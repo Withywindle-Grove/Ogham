@@ -220,7 +220,7 @@ export function PlayersStandardSpecimens({ Specimen }: { Specimen: SpecimenPart 
           <div className="more-sheet">
             <MenuItems>
               <MenuItem icon="company" onClick={none}>
-                Company
+                Party
               </MenuItem>
             </MenuItems>
             <MenuItems>

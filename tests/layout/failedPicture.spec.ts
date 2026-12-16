@@ -11,7 +11,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 const LINE = 'The picture couldn’t load.';
 
@@ -21,7 +21,7 @@ async function refuseFiles(page: Page) {
 }
 
 async function expectTaps(scope: Locator) {
-  for (const box of await Promise.all((await scope.getByRole('button').all()).map((b) => b.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
+  for (const box of await Promise.all((await allOf(scope.getByRole('button'), { atLeast: 1 })).map((b) => b.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
 }
 
 async function openGmSpot(page: Page, larger = false) {

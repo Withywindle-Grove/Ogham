@@ -28,7 +28,7 @@ async function openElsewhere(page: Page) {
   await where.getByRole('region', { name: 'The Sunken Mill' }).getByRole('button', { name: /arrive/i }).click();
   await page.getByRole('dialog', { name: /Depart$/ }).getByRole('button', { name: 'Start' }).click();
   await page.getByRole('button', { name: 'Move on' }).first().click();
-  await page.getByRole('button', { name: 'Somewhere else…' }).click();
+  await page.getByRole('button', { name: 'Somewhere else' }).click();
   const search = page.getByRole('textbox', { name: 'Search places by name or map number' });
   await search.waitFor();
   // The pack's list starts folded: open it, so its Areas' headings show.

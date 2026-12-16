@@ -1,6 +1,7 @@
 // The seven-device request counter's sums (ticket #722; spec performance-store, Seam 3 and What counts; pa-6): what
 // counts as a request, the tally of one tap per device and in all, the answer sizes, the 1 s thresholds, the gate, and
-// the read function's time with seven callers at once (the stop rule, #727; reported only).
+// the read function's time with seven callers at once (the stop rule, #727; reported only), and the time to shown of each
+// timed step against the speed budgets (spd-2, ST1 #1198).
 // Pure: scripts/perf-run.mjs drives the seven browsers and records each request; this file only reads the records.
 // A record: { device, url, method, start, end, bytes } (start and end in ms on one clock).
 
@@ -33,9 +34,12 @@ export const TARGETS = { perTap: 2, sceneFirstOpen: 10, allSeven: 30 };
 export const MEASURED_PER_TAP = {
   // The GM's device (#1194): its Next turn and another device's move, the highest of the CI runs of PR 1206 once its
   // doubled reads were fixed (78 on 8 to 10 Dec, before the device copy merge; 79 after the fix: one more clock read).
-  'gm-scene': { turn: 79, move: 78 },
-  'players-scene': { turn: 9, move: 9 },
-  'player-tab': { turn: 6, move: 6 },
+  // 80 on a turn with ST1's 150 ms wait (#1198): one more clock read (docs/09-new/st1-gm-turn-target-1198.md).
+  // 69 and 60 once ST3a and ST3b (#1200, #1202) read the band, clock, card, checks and encounter from scene_for_gm
+  // (PR 1208's CI on 26ec27b0, database shard 1/3); 47 and 44 once ST3c (#1203) moved the rest (CI on b7e69f65).
+  'gm-scene': { turn: 47, move: 44 },
+  'players-scene': { turn: 9, move: 10 },
+  'player-tab': { turn: 6, move: 7 },
   'pack-tab': { turn: 6, move: 9 },
 };
 
@@ -173,7 +177,7 @@ const PHASES = [['open', 'the first open'], ...TAPS];
  * `HELD_SCREENS`, per tap only): the measured count per tap per device (`MEASURED_PER_TAP`; 2 for a screen not named there), about 10 on the players' Scene's first open, and under 30 in all once all four screens are moved.
  * Each moved screen's chain depth per phase is held to `depths` (`MEASURED_DEPTH`) where it names one (#879), with one
  * step of jitter (`DEPTH_JITTER`): a device one step over passes, two over fails.
- * Time is reported, never gated (pa-6, ruling B7).
+ * This gate reads no time (pa-6, ruling B7); the speed budgets have their own gate, `timeGate` (spd-2).
  */
 export function gate(result, moved = MOVED_SCREENS, depths = MEASURED_DEPTH, held = HELD_SCREENS) {
   const fails = [];
@@ -203,6 +207,81 @@ export function gate(result, moved = MOVED_SCREENS, depths = MEASURED_DEPTH, hel
     }
   }
   return fails;
+}
+
+/**
+ * The wait added to each request to the database in the counter's run (spd-2, ST1 #1198): about the measured round trip
+ * of 0.13 s plus the database's time, so a chain of round trips shows as time on a local database.
+ */
+export const REQUEST_DELAY_MS = 150;
+
+/** The speed budgets (spd-2): a tap on the tapper's device, another person's change, an open after the first. */
+export const BUDGET_MS = { tap: 100, change: 500, reopen: 300 };
+
+/** Words for each kind of timed step, in the report and the gate's lines. */
+const KIND_WORDS = { tap: 'the tap', change: 'another person’s change', reopen: 'an open after the first' };
+
+/**
+ * The timed steps the run makes, each `<step>.<kind>.<screen>`: the GM's Next turn on the GM's own Scene and as seen on a
+ * players' Scene (the screens that show the turn), the Pack player's give on its own Pack tab, and each screen opened
+ * again after another tab. A device whose screen shows nothing of a change is not timed for it.
+ */
+export const TIMED_STEPS = [
+  'next-turn.tap.gm-scene',
+  'next-turn.change.players-scene',
+  'give.tap.pack-tab',
+  ...['gm-scene', 'players-scene', 'player-tab', 'pack-tab'].map((screen) => `reopen.reopen.${screen}`),
+  // The GM's taps (ST4, #1204, #1237; scripts/perf-encounter.mjs): "Show players", a reveal taken back, a new reminder.
+  ...['reveal', 'take-back', 'reminder'].map((step) => `${step}.tap.gm-scene`),
+];
+
+/**
+ * Steps not yet built to meet their budget, each with the ticket that will meet it (spd-2). This list only shrinks: a
+ * step comes off when its ticket meets the budget, and the test in scripts/perf-count.test.mjs names each entry, so a
+ * new one cannot come in unseen. A step over budget that is not listed fails the gate.
+ * - Next turn on a players' Scene (#1209, after #1205); the GM's encounter taps, never shown to the run yet (#1270).
+ */
+export const OWED_STEPS = {
+  'next-turn.change.players-scene': '#1209',
+  'reveal.tap.gm-scene': '#1270', 'take-back.tap.gm-scene': '#1270',
+};
+
+/** A timed step's id from its measure. */
+export const stepId = ({ step, kind, screen }) => `${step}.${kind}.${screen}`;
+
+/** A measure's words: "scene-1 (players-scene): Next turn, another person’s change, shown in 812 ms". */
+const shownWords = (m) => `${m.device} (${m.screen}): ${m.words ?? m.step}, ${KIND_WORDS[m.kind] ?? m.kind}, ${m.ms === null ? 'not shown' : `shown in ${m.ms} ms`}`;
+
+/**
+ * The speed budgets' gate (spd-2): what fails, one line each. `shown` is the run's measures, each { step, words, kind,
+ * screen, device, ms, untimed? } (ms null: not shown before the run's limit). A measure over its kind's budget, or not
+ * shown, fails unless owed; so does a timed tap or change the run could not time (`untimed`; PR 1208's review, finding
+ * 4), but not an open whose mark showed early (the run's limit). An owed step naming no timed step fails too.
+ */
+export function timeGate(shown, owed = OWED_STEPS, budgets = BUDGET_MS, steps = TIMED_STEPS) {
+  const fails = [];
+  for (const m of shown ?? []) {
+    const budget = budgets[m.kind];
+    if (owed[stepId(m)]) continue;
+    if (m.untimed && m.kind !== 'reopen' && steps.includes(stepId(m))) fails.push(`${shownWords(m)}: not timed, and the run is meant to time it (fix the run’s mark, or list it as owed)`);
+    else if (!m.untimed && (m.ms === null || m.ms > budget)) fails.push(`${shownWords(m)}, budget ${budget} ms`);
+  }
+  for (const id of Object.keys(owed)) if (!steps.includes(id)) fails.push(`owed step ${id} is not a timed step: take it off the owed list`);
+  return fails;
+}
+
+/** The time to shown, per device, for the report: each measure against its budget, owed and met steps said. */
+export function shownLines(shown, owed = OWED_STEPS, budgets = BUDGET_MS) {
+  if (!shown?.length) return ['Time to shown: not measured.'];
+  const lines = [`Time to shown (spd-2; each request waits ${REQUEST_DELAY_MS} ms; budgets: tap ${budgets.tap} ms, another person’s change ${budgets.change} ms, an open after the first ${budgets.reopen} ms):`];
+  for (const m of shown) {
+    const budget = budgets[m.kind];
+    const over = m.ms === null || m.ms > budget;
+    const ticket = owed[stepId(m)];
+    const verdict = m.untimed ? `not timed (the run could not see it change)${ticket ? `, owed (${ticket})` : ''}` : over ? (ticket ? `over, owed (${ticket})` : 'over') : ticket ? `within; owed to ${ticket}, so take it off the owed list` : 'within';
+    lines.push(`- ${shownWords(m)}, budget ${budget} ms: ${verdict}`);
+  }
+  return lines;
 }
 
 /** How the 1 s thresholds fare (⚑ 12): where the catching-up pill and the waiting tag would show. Reported only. */
@@ -303,9 +382,19 @@ export function formatReport(result, moved = MOVED_SCREENS) {
     for (const line of readTimeLines(result.read)) lines.push(line);
     lines.push('');
   }
-  const fails = gate(result, moved);
+  if (result.shown) {
+    for (const line of shownLines(result.shown)) lines.push(line);
+    if (!result.timeGated) lines.push('Times reported, not gated: the budgets hold on a local database only (ruling B8).');
+    lines.push('');
+  }
+  const fails = allFails(result, moved);
   const which = moved.length ? moved.join(', ') : 'none';
   lines.push(fails.length ? `Gate: fails (screens moved: ${which}).` : `Gate: passes (screens moved: ${which}).`);
   for (const fail of fails) lines.push(`- ${fail}`);
   return lines.join('\n');
+}
+
+/** Everything that fails the run: the request counts' gate, and the speed budgets where the run's times are gated. */
+export function allFails(result, moved = MOVED_SCREENS) {
+  return [...gate(result, moved), ...(result.timeGated ? timeGate(result.shown) : [])];
 }

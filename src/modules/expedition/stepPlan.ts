@@ -212,7 +212,7 @@ function advancePlan(scene: StepScene, step: AdvanceStep): AdvanceOutcome {
     campsNow.map((c) => c.camp),
   );
   const night = nightPlan({ lines: step.lines, nightChecks: scene.nightChecks, camps: campsNow.map((c) => c.camp.id), from, asked: scene.nightAsked, answered });
-  if ('stop' in night) return { stop: night.stop, asked: night.asked, toast: `The night check first, then ${step.command === 'advanceBy' ? 'Advance by…' : step.title} again` };
+  if ('stop' in night) return { stop: night.stop, asked: night.asked, toast: `The night check first, then ${step.command === 'advanceBy' ? 'Advance by' : step.title} again` };
   // A move into a new day starts each group's travel day with it (fix F86/F87); Move on and Next part of day don't.
   const readsTravelDays = step.command !== 'moveOn' && step.command !== 'partOfDay' && day(to) > day(from);
   // The morning's camp line: the fire out and the bundles used, who didn't eat, how the night went.

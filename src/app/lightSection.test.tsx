@@ -218,14 +218,14 @@ describe('the light in At hand (page 35)', () => {
     expect(screen.getByText('Lit, 6 turns left')).toBeTruthy();
   });
 
-  it('several: the ring over "Light…" opens "Which light?", and the one tapped is lit', async () => {
+  it('several: the ring over "Light" opens "Which light?", and the one tapped is lit', async () => {
     const t = table();
     t.carry('line-rush', 'Rushlights', 2, { item_data: { lightTypeId: 'rushlight' } });
     t.carry('line-lamp', 'Reed lamp', 1, { item_data: { lightTypeId: 'reed-lamp' } });
     show(t);
     const user = userEvent.setup();
     const ring = await screen.findByRole('button', { name: 'Light: choose which' });
-    expect(ring.textContent).toBe('Light…');
+    expect(ring.textContent).toBe('Light');
     expect(screen.getByText('No light lit')).toBeTruthy();
     expect(screen.getByText('Rushlights ×2; Reed lamp')).toBeTruthy();
     await user.click(ring);

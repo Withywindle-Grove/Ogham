@@ -6,13 +6,22 @@
 //   2. Notices names what waits for the GM, and a tap opens Players.
 //   3. The name in the bar opens "Edit the campaign"; Save shows the new name in the bar and says "Campaign saved.".
 //   4. In the GM's view of a player, the drawer's Your campaigns goes back to Your campaigns, not to Players.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+//   5. With nothing waiting, Notices opens "Nothing waits for you." and the GM stays on Scene; ✕ closes it (#1257).
+//   6. When the players can't be read, the count is unknown: Notices opens Players, which says it couldn't load them
+//      (review of PR 1262, Important 1).
+//   7. Something arriving behind the pop-up closes it, and once the count is back to 0 it does not come back unasked
+//      (delta review 1 of PR 1262, nit 1).
+//   8. When the other waiting reads fail (inventory, requests, or sheet changes), the count shown as 0 is unknown:
+//      Notices opens Players and no pop-up shows (the automatic review of PR 1262).
+//   9. When only the requests read fails, the one-off waiting in the inventory still counts: "Notices, 1 waiting", as on
+//      main (delta review 3 of PR 1262, nit 1).
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { findRenameTap } from '../testing/gmBar.ts';
-import { openSections } from '../testing/playerTabs.ts';
+import { openSections, openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -34,15 +43,16 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
-function table() {
+/** The GM's table: Sam plays Wren, and (unless `pending` is false) Hollis waits for the GM's approval. */
+function table({ pending = true } = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const sam = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
   const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
   world.addMember(campaign, sam, 'player', wren);
-  world.addCharacter(campaign, 'Hollis', { ownerId: sam, approval: 'pending' });
+  if (pending) world.addCharacter(campaign, 'Hollis', { ownerId: sam, approval: 'pending' });
   world.signInAs(gm);
-  return { gm, campaign };
+  return { gm, sam, campaign };
 }
 
 async function openCampaign() {
@@ -97,4 +107,93 @@ describe("the GM's Menu bar", () => {
     await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Your campaigns' }));
     expect(await screen.findByRole('heading', { name: 'Your campaigns' })).toBeTruthy();
   });
+
+  it('5. with nothing waiting, Notices says "Nothing waits for you." and the GM stays on Scene', async () => {
+    table({ pending: false });
+    const user = await openCampaign();
+    await playersRead(user);
+    await user.click(screen.getByRole('button', { name: 'Notices' }));
+    const popUp = await screen.findByRole('dialog', { name: 'Nothing waits for you.' });
+    // Title alone: no why, and not the "To read" variant's Got it.
+    expect(within(popUp).queryByRole('button', { name: 'Got it' })).toBeNull();
+    expect(popUp.querySelector('.blocked-sheet__why')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Players and characters' })).toBeNull();
+    await user.click(within(popUp).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull());
+    const sections = await openSections(user);
+    expect(sections.getByRole('button', { name: 'Scene' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it("6. when the players can't be read, Notices opens Players and its \"Couldn't load\" line", async () => {
+    table({ pending: false });
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    const open = await screen.findByRole('button', { name: /The Ash Barrows/ });
+    world.failTable('actors', 'The connection dropped.');
+    await user.click(open);
+    await findRenameTap('The Ash Barrows');
+    await user.click(screen.getByRole('button', { name: 'Notices' }));
+    expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
+    expect(await screen.findByText(/^Couldn't load the players and invites\./)).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
+  });
+
+  it('7. something arriving closes the pop-up, and it does not come back when the count is 0 again', async () => {
+    const { campaign, sam } = table({ pending: false });
+    const user = await openCampaign();
+    await playersRead(user);
+    await user.click(screen.getByRole('button', { name: 'Notices' }));
+    await screen.findByRole('dialog', { name: 'Nothing waits for you.' });
+    // A character arrives for approval; the GM's device reads again (here, coming back to the screen).
+    const hollis = world.addCharacter(campaign, 'Hollis', { ownerId: sam, approval: 'pending' });
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    await screen.findByRole('button', { name: 'Notices, 1 waiting' });
+    expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
+    // Approved elsewhere: the count is back to 0, and the pop-up stays shut.
+    world.tables.actors.find((a) => a.id === hollis)!.approval = 'approved';
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    await screen.findByRole('button', { name: 'Notices' });
+    expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
+  });
+
+  it.each(['inventory_lines', 'requests', 'sheet_changes'] as const)('8. when the %s read fails, Notices shows no count but opens Players, with no pop-up', async (failing) => {
+    table({ pending: false });
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    const open = await screen.findByRole('button', { name: /The Ash Barrows/ });
+    world.failTable(failing, 'The connection dropped.');
+    await user.click(open);
+    await findRenameTap('The Ash Barrows');
+    await playersRead(user);
+    await user.click(screen.getByRole('button', { name: 'Notices' }));
+    expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
+  });
+
+  it('9. when only the requests read fails, the waiting one-off still counts on Notices', async () => {
+    const { campaign } = table({ pending: false });
+    const wren = world.tables.actors.find((a) => a.name === 'Wren')!.id;
+    world.tables.inventory_lines.push({
+      id: 'line-mossy-idol', campaign_id: campaign, actor_id: wren, location_id: null, library_entry_id: null, name: 'Mossy idol',
+      category: 'gear', weight_coin: null, slots: null, stack: 1, qty: 1, container_line_id: null, equipped: false, how_got: 'found',
+      cost: '', notes: '', item_data: {}, source_pack_id: null, source_entry_id: null, charges_left: null, charges_hidden: false,
+      charges_used: 0, spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'pending', per_units: 1,
+      version: 1, created_at: '2026-10-23T10:00:00Z',
+    });
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    const open = await screen.findByRole('button', { name: /The Ash Barrows/ });
+    world.failTable('requests', 'The connection dropped.');
+    await user.click(open);
+    await findRenameTap('The Ash Barrows');
+    expect(await screen.findByRole('button', { name: 'Notices, 1 waiting' })).toBeTruthy();
+  });
 });
+
+/** Waits for the players read to land: Players shows Wren's row, then the GM goes back to Scene. */
+async function playersRead(user: ReturnType<typeof userEvent.setup>) {
+  await openTab(user, /^Players/);
+  await screen.findByRole('button', { name: 'View Wren’s sheet' });
+  await openTab(user, 'Scene');
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Players and characters' })).toBeNull());
+}

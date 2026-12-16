@@ -32,6 +32,18 @@ vi.mock('../modules/expedition/play.ts', async (importOriginal) => {
     },
   };
 });
+// The GM's Scene reads its band from his Scene's slice since ST3a (#1200): its read waits at the same gate.
+vi.mock('../modules/expedition/sceneForGm.ts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../modules/expedition/sceneForGm.ts')>();
+  return {
+    ...real,
+    readSceneForGm: (...args: Parameters<typeof real.readSceneForGm>) => {
+      const read = real.readSceneForGm(...args);
+      if (!gate.holding) return read;
+      return new Promise<Awaited<typeof read>>((answer) => gate.waiting.push(() => void read.then(answer)));
+    },
+  };
+});
 
 let world: FakeWorld;
 

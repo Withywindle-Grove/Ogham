@@ -68,7 +68,7 @@ import { callerOf, circleInitials, elsewhereLine, lightLine, litSummary } from '
 import { statusWordsOf, useStatusBook } from './Statuses.tsx';
 import { ringView } from './statusRings.ts';
 import { registry } from './services.ts';
-import { usePlayersScene } from './useCampaignStore.ts';
+import { useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import './MarchingOrder.css';
 
 interface Loaded {
@@ -152,13 +152,24 @@ export function MarchingOrder({
   // A move shown at once (DC8; page 71's states): the order's "waiting" tag after a second, and its fade when it went
   // back (review S1).
   const marchTap = useTapState(onStore ? db : null, campaign.id, [marchingKey(group)]);
-  /** After this device's own change, and on Try again: read again at once (the store's read too, on the store). */
+  // The GM's own Scene (beside the full time strip, which reads his Scene's slice: ST3a, #1200): the status book reads
+  // from the same slice as the strip's (ST3c, #1203), so both books read the statuses' truths (KG-5) in the same moment
+  // and share one request. The store is shared: this asks for no read of its own.
+  const gmOnStore = !onStore && player === undefined;
+  const fromGm = useGmScene(db, gmOnStore ? user.id : null, campaign.id);
+  const gmPlace = gmOnStore ? (fromGm.value?.place ?? null) : null;
+  /**
+   * After this device's own change, and on Try again: read again at once (the store's read too, on the store). On the
+   * GM's own Scene the slice is not read from here: his Scene reads it after any command of this device (onOwnWrite),
+   * and page 71's Error line on his Scene is the slice's Try again.
+   */
   const reread = () => {
     setVersion((v) => v + 1);
     if (onStore) storeRetry();
   };
   const ownKey = onStore ? 0 : logVersion + version;
-  const { book: statusBook } = useStatusBook(db, user, campaign.id, onStore ? version : logVersion + version, onStore ? storeTime : undefined);
+  const statusStored = onStore ? storeTime : gmOnStore ? (gmPlace?.time ? { ...gmPlace.time, secrets: gmPlace.statusSecrets } : null) : undefined;
+  const { book: statusBook } = useStatusBook(db, user, campaign.id, onStore ? version : gmOnStore ? 0 : logVersion + version, statusStored);
 
   // On the store, the settings are read beside it, again with each of its values, and the order is drawn from their
   // last read: a move shown at once draws at once (review S1 and S2 of the device copy loop).

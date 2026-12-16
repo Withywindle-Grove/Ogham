@@ -104,14 +104,14 @@ describe('the picker', () => {
     expect(screen.getByText('2 places')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Heron Isle \(Area\)/ })).toBeTruthy();
     expect(screen.getAllByText('Fen Marches')).toHaveLength(2);
-    expect(screen.getByRole('button', { name: 'Other… use “heron” as a new place' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Other: use “heron” as a new place' })).toBeTruthy();
     await userEvent.clear(screen.getByRole('textbox', { name: 'Search places by name or map number' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Search places by name or map number' }), '0413');
     expect(screen.getByRole('button', { name: 'Saltreach and the Eel Weirs (Hex), 0413' })).toBeTruthy();
     await userEvent.clear(screen.getByRole('textbox', { name: 'Search places by name or map number' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Search places by name or map number' }), 'xyzzy');
     expect(screen.getByText('No place called “xyzzy” in your packs.')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Other… use “xyzzy” as a new place' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Other: use “xyzzy” as a new place' }));
     expect((screen.getByRole('textbox', { name: "A place that isn't listed" }) as HTMLInputElement).value).toBe('xyzzy');
     await userEvent.click(screen.getByRole('button', { name: 'Set place' }));
     expect(picked).toEqual([{ kind: 'other', name: 'xyzzy' }]);
@@ -133,7 +133,7 @@ describe('the picker', () => {
     const picked: unknown[] = [];
     render(<PlacePickerBody places={[]} recent={[]} current={null} allowUnnamed onPick={(p) => picked.push(p)} />);
     expect(screen.getByText(/None of this campaign's packs lists places/)).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Other… a place that isn’t listed' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Other: a place that isn’t listed' }));
     await userEvent.click(screen.getByRole('button', { name: 'Move on, unnamed' }));
     expect(picked).toEqual([{ kind: 'unnamed' }]);
     cleanup();
@@ -206,7 +206,7 @@ describe('the picker offers Locations only where a pack gives them (p2p-2)', () 
     const search = screen.getByRole('textbox', { name: 'Search places by name or map number' });
     await userEvent.type(search, 'drowned harbour');
     expect(screen.queryByRole('button', { name: /The Drowned Harbour \(Area\)/ })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Other… use “drowned harbour” as a new place' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Other: use “drowned harbour” as a new place' })).toBeTruthy();
     await userEvent.clear(search);
     await userEvent.type(search, 'saltwick');
     expect(screen.queryByRole('button', { name: /Saltwick Island \(Region\)/ })).toBeNull();
@@ -292,7 +292,7 @@ describe('everything else places the party as before (the plan’s ⚑ 6, ruled 
   it('a campaign with no pack: Other… takes a typed name', async () => {
     const picked: unknown[] = [];
     render(<PlacePickerBody places={[]} recent={[]} current={null} onPick={(p) => picked.push(p)} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Other… a place that isn’t listed' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Other: a place that isn’t listed' }));
     await userEvent.type(screen.getByRole('textbox', { name: "A place that isn't listed" }), 'The Reed Camp');
     await userEvent.click(screen.getByRole('button', { name: 'Set place' }));
     expect(picked).toEqual([{ kind: 'other', name: 'The Reed Camp' }]);
@@ -304,12 +304,12 @@ describe('everything else places the party as before (the plan’s ⚑ 6, ruled 
     const picked: unknown[] = [];
     render(<PlacePickerBody places={HARBOUR} recent={[]} current={null} allowUnnamed onPick={(p) => picked.push(p)} />);
     await userEvent.type(screen.getByRole('textbox', { name: 'Search places by name or map number' }), 'The Drowned Harbour');
-    await userEvent.click(screen.getByRole('button', { name: 'Other… use “The Drowned Harbour” as a new place' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Other: use “The Drowned Harbour” as a new place' }));
     await userEvent.click(screen.getByRole('button', { name: 'Set place' }));
     expect(picked).toEqual([{ kind: 'other', name: 'The Drowned Harbour' }]);
     cleanup();
     render(<PlacePickerBody places={HARBOUR} recent={[]} current={null} allowUnnamed onPick={(p) => picked.push(p)} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Other… a place that isn’t listed' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Other: a place that isn’t listed' }));
     await userEvent.click(screen.getByRole('button', { name: 'Move on, unnamed' }));
     expect(picked).toEqual([{ kind: 'other', name: 'The Drowned Harbour' }, { kind: 'unnamed' }]);
   });

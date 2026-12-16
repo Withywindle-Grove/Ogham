@@ -2,9 +2,10 @@
 
 What's new in Grimoire, newest first, in plain words. Each milestone gets an entry when its gate passes.
 
-## Since M5 (not yet in a milestone)
+## Coming next
 
-- **Lights.** Lights no longer relight themselves. When one burns out, tap Light. A lantern's Refill sits beside it on the light's row.
+- **Party, everywhere.** The app now says Party everywhere, never Company. Buttons say their words plainly, with no "…" after them ("Enter roll", "Give to").
+- **Lights.** Lights no longer relight themselves. When one burns out, tap Light.
 
 ## M5 — into the dungeon (November 1, 2026)
 

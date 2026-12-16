@@ -12,7 +12,7 @@
 //   A light that can't be read (in the GM's view of a player, where the light keeps its own read; on the player's own
 //   screen the store's one Error line shows instead, pst-4): the words and Try again in its place, the light's tile, no
 //   heading (⚑ 6, B; page 37, 37C; the light's place is its tile since 79-11); with nothing else at hand, no At hand.
-//   Several lights: "Light…" opens "Which light?" from the foot on a phone and centred on a tablet.
+//   Several lights: "Light" opens "Which light?" from the foot on a phone and centred on a tablet.
 //   At Larger text, "Put out" stays under the ring, inside its target.
 //   No sideways scroll anywhere. At 1180, the light tile's width is measured and noted (the ruling's third note drew
 //   At hand's column at about 440; the tile is about half of it).
@@ -223,7 +223,7 @@ for (const size of SIZES) {
         await noSidewaysScroll(page);
       });
 
-      test('several lights: "Light…" opens "Which light?", from the foot on a phone, centred on a tablet', async ({ page }) => {
+      test('several lights: "Light" opens "Which light?", from the foot on a phone, centred on a tablet', async ({ page }) => {
         const { light } = await openPlayer(page, 'several');
         await expect(light.getByText('No light lit')).toBeVisible();
         const ring = await boxOf(light.getByRole('button', { name: 'Light: choose which' }));

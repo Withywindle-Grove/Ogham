@@ -85,7 +85,7 @@ const minus = (page: Page) => page.getByRole('button', { name: 'Take 1 damage' }
 /** Spends `amount` of the coin named `coin` from Wren's coin line. */
 async function spend(page: Page, coin: string, amount: number) {
   await page.getByRole('button', { name: /^Coin: / }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Spend…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Spend' }).click();
   await page.getByRole('dialog').getByRole('textbox', { name: coin }).fill(String(amount));
   await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^Spend ${amount} `) }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -94,7 +94,7 @@ async function spend(page: Page, coin: string, amount: number) {
 /** Gives Ash 5 herons from Wren's coin line, the give's write answering as `mode` says. */
 async function giveAsh(page: Page, mode: 'hold' | 'refuse') {
   await page.getByRole('button', { name: /^Coin: / }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Give to…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Give to' }).click();
   await page.getByRole('dialog').getByRole('textbox', { name: 'Herons' }).fill('5');
   await page.getByRole('dialog').getByRole('radio', { name: 'Ash', exact: true }).click();
   await tapsFromNow(page, mode);
@@ -167,7 +167,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await toPack(page);
         await tapsFromNow(page, 'hold');
         await page.getByRole('button', { name: /^Chalk/ }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Give to…' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Give to' }).click();
         await page.getByRole('dialog', { name: 'Give Chalk' }).getByRole('button', { name: /^Give to / }).first().click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await spend(page, coin, 4);

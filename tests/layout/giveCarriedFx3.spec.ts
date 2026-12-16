@@ -2,11 +2,11 @@
 // icon of 77-E1 of docs/design/mockups/december/77-fixes-loop-3-sitting-a.html, approved 2026-12-09), on the layout
 // page's wreck with Mother Sedge on it (`layout.html?as=gm&placePage=wreck&carries=1`; src/testing/layoutHarness.tsx), in
 // a real browser at 1,180 × 820 and 375 × 812, light and dark. What it checks, in plain words:
-//   77-I1. The Lantern of the Drowned, a piece that names a thing, carries Give… where its arrow stood; Mother Sedge's
+//   77-I1. The Lantern of the Drowned, a piece that names a thing, carries Give where its arrow stood; Mother Sedge's
 //          piece keeps its arrow.
 //   77-I2. Her sheet: each thing she holds ends with the open-palm give icon, "Edit the piece's words" keeps its arrow,
 //          and Send all stands at the foot, the sheet's one accent; Send all opens the Send step (To a character, To the
-//          party stash); once all is sent her piece still has its arrow and no Give….
+//          party stash); once all is sent her piece still has its arrow and no Give.
 //   77-E1. The Strongbox's sheet: each thing's row ends with the give icon, the edit row with its arrow.
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem in the
 // sheet. Pictures: test-results/layout-screens/fx3-11-<frame>-<width>-<scheme>.png, for sitting C beside the frames.
@@ -54,11 +54,11 @@ for (const size of SIZES) {
     test.describe(`giving what a person carries (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height } });
 
-      // Purpose: 77-I1, the Lantern's piece carries Give…, her piece keeps its arrow.
-      test('77-I1: a piece that names a thing carries Give…', async ({ page }) => {
+      // Purpose: 77-I1, the Lantern's piece carries Give, her piece keeps its arrow.
+      test('77-I1: a piece that names a thing carries Give', async ({ page }) => {
         await open(page, scheme);
         const give = page.getByRole('button', { name: LANTERN });
-        await expect(give).toHaveText('Give…');
+        await expect(give).toHaveText('Give');
         await expect(page.getByRole('button', { name: /give its things/ })).toHaveCount(2);
         await expect(page.getByRole('button', { name: /^Mother Sedge.*give/ })).toHaveCount(0);
         await give.evaluate((el) => el.scrollIntoView({ block: 'center' }));

@@ -6,7 +6,7 @@
 // and saves a screenshot of each in test-results/gallery for review (compared pixel by pixel once approved).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 const WIDTHS = [
   { name: 'phone', width: 375, height: 812 },
@@ -41,7 +41,7 @@ for (const size of WIDTHS) {
         const tall = await page.evaluate(() => document.documentElement.scrollHeight * window.devicePixelRatio);
         await page.screenshot({ path: `test-results/gallery/gallery-${size.name}-${theme}.png`, fullPage: tall < 32767 });
         // One picture per section too, readable for review.
-        for (const section of await page.locator('.gallery__section').all()) {
+        for (const section of await allOf(page.locator('.gallery__section'), { atLeast: 1 })) {
           const id = await section.getAttribute('id');
           // Animations stopped, as toHaveScreenshot stops them, so two runs of the same code draw the same picture
           // (scripts/gallery-changed.mjs compares these; retro of the creation entry format loop, finding 4).
@@ -61,7 +61,7 @@ for (const size of WIDTHS) {
         await page.evaluate(() => document.fonts.ready);
         // Every section is compared even after one differs (expect.soft), so one run shows every changed picture;
         // stopping at the first made the later ones look as if they came and went between runs.
-        for (const section of await page.locator('.gallery__section').all()) {
+        for (const section of await allOf(page.locator('.gallery__section'), { atLeast: 1 })) {
           const id = await section.getAttribute('id');
           await expect.soft(section).toHaveScreenshot(`${size.name}-${theme}-${id}.png`, { maxDiffPixelRatio: 0.002 });
         }
@@ -366,7 +366,7 @@ test.describe('Breakdown to-hit row', () => {
       const acs = await page.locator('.breakdown__to-hit-rows tr:first-child td').allTextContents();
       expect(acs).toEqual(['9', '8', '7', '6', '5', '4', '3', '2', '1', '0']);
       const box = (await rows.boundingBox())!;
-      for (const cell of await cells(page).all()) {
+      for (const cell of await allOf(cells(page), { atLeast: 1 })) {
         const c = (await cell.boundingBox())!;
         expect(c.x).toBeGreaterThanOrEqual(box.x - 0.5);
         expect(c.x + c.width).toBeLessThanOrEqual(Math.min(box.x + box.width, 375) + 0.5);
@@ -412,7 +412,7 @@ test.describe('Magic section states on a phone', () => {
 
     const kinds = specimen('Magic, five kinds: past two rows at full size the tabs take the small size').getByRole('group', { name: 'Kinds of magic' }).getByRole('button');
     await expect(kinds).toHaveText(['Spell book: 2', 'Prepared: 1', 'Glamours: 1', 'Runes: 1', 'Knacks: 1']);
-    for (const tab of await kinds.all()) {
+    for (const tab of await allOf(kinds, { atLeast: 1 })) {
       await expect(tab).toHaveClass(/button-secondary--small/);
       expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
     }
@@ -426,7 +426,7 @@ test.describe('Magic section states on a phone', () => {
     });
     const section = (await long.locator('.magic').boundingBox())!;
     expect(Math.abs(section.width - inner)).toBeLessThanOrEqual(0.5);
-    for (const row of await long.locator('.entry-panel__book-row').all()) expect(Math.abs((await row.boundingBox())!.width - section.width)).toBeLessThanOrEqual(0.5);
+    for (const row of await allOf(long.locator('.entry-panel__book-row'), { atLeast: 1 })) expect(Math.abs((await row.boundingBox())!.width - section.width)).toBeLessThanOrEqual(0.5);
     await expect(long.locator('.entry-panel__book-row')).toHaveCount(8);
     await long.getByRole('button', { name: '3 more' }).click();
     await expect(long.locator('.entry-panel__book-row')).toHaveCount(11);
@@ -510,7 +510,7 @@ test.describe('a word figure in a Score tile at 375 px', () => {
     const words = page.locator('#creation-review .stat-tile__value--word');
     await words.first().scrollIntoViewIfNeeded();
     expect(await words.count()).toBeGreaterThan(1);
-    for (const el of await words.all()) {
+    for (const el of await allOf(words, { atLeast: 1 })) {
       const m = await el.evaluate((node) => {
         const style = getComputedStyle(node);
         const range = document.createRange();
@@ -603,7 +603,7 @@ test.describe("The List row in the book's type at 375 px", () => {
     // Outside the book's scope: the players' screens' rows are unchanged.
     expect(await page.locator('#players-standard .list-row:not(.list-row--figure) .list-row__title').first().evaluate(size)).toBe('16px');
     // No row wider than the screen: the long title wraps at 20 px.
-    for (const row of await book.locator('.list-row').all()) {
+    for (const row of await allOf(book.locator('.list-row'), { atLeast: 1 })) {
       const fit = await row.evaluate((el) => ({ over: el.scrollWidth > el.clientWidth + 1, right: el.getBoundingClientRect().right }));
       expect(fit.over).toBe(false);
       expect(fit.right).toBeLessThanOrEqual(375);

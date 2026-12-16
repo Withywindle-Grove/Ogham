@@ -474,7 +474,7 @@ export function LightInAtHand({
         still="unlit"
       />
     ) : block.kind === 'several' ? (
-      <StatusRingTap verb="Light…" label="Light: choose which" opensPick onTap={() => setPicking(true)} name={block.name} {...flame} fraction={null} still="unlit" />
+      <StatusRingTap verb="Light" label="Light: choose which" opensPick onTap={() => setPicking(true)} name={block.name} {...flame} fraction={null} still="unlit" />
     ) : (
       // Burnt out, or nothing to light: a picture, not a tap (no verb under it, lt-5).
       // Read aloud "Storm lantern, burnt out", "Spark of the Fen, ended", "Reed lamp, not lit", or (nothing to light
