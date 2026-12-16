@@ -49,15 +49,21 @@ export function PacksSheet({
   return (
     <SheetScope.Provider value={false}>
       <Dialog label="Packs" onClose={onClose}>
-        {/* `packs-sheet` scopes the ticks' filled look (85-G3: the accent, a white ✓) to this sheet. */}
+        {/* `packs-sheet` scopes the ticks' filled look (85-G3: the accent, a white ✓) to this sheet. Each pack's count
+            stands under its name, beside the tick; the rows' rules are dotted with none over the first (85-G3;
+            ruling 13 of sitting C on PR 1053). */}
         <div className="packs-sheet">
-          <RowList label="Packs">
+          <RowList label="Packs" dotted>
             {choices.map((c) => (
               <ListRow
                 key={c.packId}
                 lead={<PickTick name={c.name} picked={on.has(c.packId)} onPick={() => toggle(c.packId)} />}
-                title={c.name}
-                sub={c.count === 1 ? '1 item' : `${c.count} items`}
+                title={
+                  <span className="packs-sheet__words">
+                    <span>{c.name}</span>
+                    <span className="list-row__sub">{c.count === 1 ? '1 item' : `${c.count} items`}</span>
+                  </span>
+                }
                 chevron={false}
               />
             ))}

@@ -258,6 +258,7 @@ export function Dialog({
   drawer = false,
   table = false,
   headAction,
+  titleIcon,
   bookHeading = false,
   picture = false,
   over,
@@ -303,6 +304,11 @@ export function Dialog({
   table?: boolean;
   /** A button beside ✕ in the head (the drawer's gear, for the GM). */
   headAction?: ReactNode;
+  /**
+   * Variant "Title icon" (85-B2; ruling 14 of sitting C on PR 1053): an icon before the title's words, hidden from a
+   * screen reader (the title's words name the pop-up); a container's sheet on the Pack tab shows its bag.
+   */
+  titleIcon?: ReactNode;
   /** The title as a book's heading (dec-10 S3, cs-4): an entry in the book format, inside creation's book type. */
   bookHeading?: boolean;
   /**
@@ -439,7 +445,7 @@ export function Dialog({
     return (
       <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
         <div className={`dialog__head${head ? ' dialog__head--figure' : ''}`}>
-          <Title label={label} over={over} bookHeading={titled} plain={plainTitle} />
+          <Title label={label} over={over} bookHeading={titled} plain={plainTitle} icon={titleIcon} />
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={onClose} />}
@@ -541,7 +547,7 @@ export function Dialog({
               </button>
             )
           )}
-          <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} />
+          <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} />
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={() => close.current()} />}
@@ -570,8 +576,13 @@ export function GotItFoot({ onClose, action }: { onClose: () => void; /** A plai
 }
 
 /** The head's title; with `over`, the small line over it (the picture pop-up's place name), read as one heading. */
-function Title({ label, over, bookHeading, plain = false }: { label: string; over?: ReactNode; bookHeading: boolean; plain?: boolean }) {
-  const title = <h2 className={`dialog__title${bookHeading ? ' book-heading' : ''}${plain ? ' dialog__title--plain' : ''}`}>{label}</h2>;
+function Title({ label, over, bookHeading, plain = false, icon }: { label: string; over?: ReactNode; bookHeading: boolean; plain?: boolean; icon?: ReactNode }) {
+  const title = (
+    <h2 className={`dialog__title${bookHeading ? ' book-heading' : ''}${plain ? ' dialog__title--plain' : ''}${icon ? ' dialog__title--icon' : ''}`}>
+      {icon}
+      {label}
+    </h2>
+  );
   if (!over) return title;
   return (
     <div className="dialog__titles">

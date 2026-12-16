@@ -1,10 +1,13 @@
 // LR-7 (#1028): the item's sheet and the container's sheet (page 85, frames 85-B1 and 85-B2, approved 2026-12-10), on
 // Wren's Pack with `lr7=1` (src/testing/layoutHarness.tsx), at 1180 × 820 and 375, light and dark. Purposes, in plain
 // words:
-//   1. 85-B1: the rope's sheet shows Move to as the J2 track, the backpack first and pressed, every place a 44 px tap,
-//      then Give to and Drop in the leaving fill, whose colour is not the plain button's.
-//   2. 85-B2: the backpack's sheet says what it holds and weighs empty, draws the fill bar, lists its three things, moves
-//      only to Worn and the Party stash, and has Empty beside Give to and Drop.
+//   1. 85-B1: the rope's sheet leads with its facts in the body face at 16 px, Type the pack's name for its category
+//      ("Adventuring gear"); Move to is separate buttons three a row (on a phone two), not the J2 track, the backpack
+//      first and pressed in the "here" look (the Selected wash, the selected edge, the chosen accent words), every place
+//      a 44 px tap, then Give to and Drop in the leaving fill, whose colour is not the plain button's (ruling 7b and 8 of
+//      sitting C on PR 1053).
+//   2. 85-B2: the backpack's sheet shows its bag before its name (ruling 14), says what it holds and weighs empty, draws
+//      the fill bar, lists its three things, moves only to Worn and the Party stash, and has Empty beside Give to and Drop.
 //   3. A tap on a container that cannot take the thing opens a pop-up saying why.
 //   4. The messy case: a 45-letter thing and 999 rations in the backpack (past its most) keep the sheet inside a 375 px
 //      phone; an empty belt pouch's sheet has no Empty and no "In it".
@@ -60,8 +63,32 @@ for (const size of SIZES) {
       const sheet = await openItem(page, 'Coil of rope', size, scheme);
       const move = sheet.getByRole('group', { name: 'Move to' });
       expect(await words(move)).toEqual(['Backpack', 'Carried loose', 'Sack', 'Belt pouch', 'Quiver', 'Party stash']);
-      await expect(move.getByRole('button', { name: 'Backpack' })).toHaveAttribute('aria-pressed', 'true');
-      await expect(move.locator('.button-group--track')).toBeVisible();
+      const here = move.getByRole('button', { name: 'Backpack' });
+      await expect(here).toHaveAttribute('aria-pressed', 'true');
+      // Separate buttons, not the J2 track (ruling 7b): three a row on a tablet, two on a phone.
+      await expect(move.locator('.button-group--track')).toHaveCount(0);
+      const tops = await move.getByRole('button').evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)));
+      expect(tops.filter((t) => t === tops[0])).toHaveLength(size.name === 'tablet' ? 3 : 2);
+      // The "here" look (85-B1's `.btn.here`): the Selected wash, the selected edge, the chosen accent words, no shadow.
+      const look = await here.evaluate((el) => {
+        const probe = el.appendChild(Object.assign(document.createElement('span'), { style: 'color: var(--track-chosen-text); background: var(--selected); border-color: var(--selected-edge)' }));
+        const [b, p] = [getComputedStyle(el), getComputedStyle(probe)];
+        const out = { mine: [b.color, b.backgroundColor, b.borderTopColor, b.boxShadow], drawn: [p.color, p.backgroundColor, p.borderTopColor, 'none'] };
+        probe.remove();
+        return out;
+      });
+      expect(look.mine).toEqual(look.drawn);
+      // The facts line (85-B1's `.bline`): the body face at 16 px, and Type the category's name (ruling 8).
+      const facts = sheet.locator('.pack__facts');
+      await expect(facts).toContainText('Type Adventuring gear');
+      const face = await facts.evaluate((el) => {
+        const probe = document.body.appendChild(Object.assign(document.createElement('span'), { style: 'font-family: var(--font-folio-body)' }));
+        const out = [getComputedStyle(el).fontFamily, getComputedStyle(probe).fontFamily, getComputedStyle(el).fontSize];
+        probe.remove();
+        return out;
+      });
+      expect(face[0]).toBe(face[1]);
+      expect(face[2]).toBe('16px');
       const leaving = sheet.getByRole('group', { name: 'Out of the pack' });
       expect(await words(leaving)).toEqual(['Give to', 'Drop']);
       // The leaving fill is its own colour, not the plain button's (pt-39), in both modes.
@@ -88,6 +115,9 @@ for (const size of SIZES) {
 
     test(`85-B2: the backpack's sheet, its fill, its things, Empty (${size.name}, ${scheme})`, async ({ page }) => {
       const sheet = await openItem(page, 'Backpack', size, scheme);
+      // Its bag before its name in the title (85-B2; ruling 14 of sitting C on PR 1053), hidden from a screen reader.
+      const title = page.getByRole('dialog', { name: 'Backpack', exact: true }).getByRole('heading', { name: 'Backpack', exact: true });
+      await expect(title.locator('svg[aria-hidden="true"]')).toHaveCount(1);
       await expect(sheet).toContainText('Holds 50 of 400 coins’ weight, weighs 20 empty');
       await expect(sheet.locator('.load-bar')).toBeVisible();
       // Its things are the tab's own rows (LR-7b, #1263): each with its pin star and its ›.

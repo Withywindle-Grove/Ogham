@@ -27,6 +27,7 @@ import { Icon } from '../ui/icons.tsx';
 import { Stepper } from '../ui/parts.tsx';
 import { useErrorToast, useToast } from '../ui/ToastHost.tsx';
 import { forSale } from './AddItem.tsx';
+import { useStuckUnderHead } from './stuckUnderHead.ts';
 import { BaseArmourChoice } from './BaseArmour.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { checkEquip, EquipWarningCard, type EquipCheck, type EquipLine } from './EquipWarning.tsx';
@@ -75,6 +76,7 @@ export function PackAddItem({
   onAdded: (bought: boolean, added?: InventoryLine, made?: { qty: number; cost: string; joined: boolean; on: ChangeTarget | null; stopped?: { short: string; undo: () => void } }) => void;
 }) {
   const id = useId();
+  const searchRow = useStuckUnderHead();
   const gm = isGm(user, campaign.id);
   const blocked = useBlockedSheet();
   const toast = useToast();
@@ -317,7 +319,7 @@ export function PackAddItem({
 
   return (
     <Dialog label="Add item" onClose={onClose} wide>
-      <div className="add-item__search-row">
+      <div ref={searchRow} className="add-item__search-row">
         <div className="field add-item__query">
           <label className="visually-hidden" htmlFor={`${id}-search`}>
             Search items
@@ -392,3 +394,4 @@ export function PackAddItem({
     </Dialog>
   );
 }
+

@@ -57,13 +57,14 @@ for (const size of SIZES) {
         await page.screenshot({ path: `test-results/layout-screens/fx3-${size.frame === '67-7' ? '67-7B' : size.frame}-${size.width}-${scheme}.png`, fullPage: true });
       });
 
-      // Purpose: 67-7 C, a long name and a two-word category, "Wondrous item", inside the sheet.
+      // Purpose: 67-7 C, a long name and a two-word category, "Wondrous items", inside the sheet.
       test('a long name and a two-word category stay inside the sheet', async ({ page }) => {
         const sheet = await openSheet(page, scheme, BELL);
-        // Since page 85 (85-B1): the setting's word stands as the facts line's Type, with the Weight, not as a Gear line.
+        // Since page 85 (85-B1): the setting's name for the category stands as the facts line's Type (ruling 8 of
+        // sitting C on PR 1053), with the Weight, not as a Gear line.
         expect(await rowsOf(sheet)).toEqual([]);
         await expect(sheet.locator('.pack__facts')).toContainText('Weight 0 coins');
-        await expect(sheet.locator('.pack__facts')).toContainText('Type Wondrous item');
+        await expect(sheet.locator('.pack__facts')).toContainText('Type Wondrous items');
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/fx3-${size.frame === '67-7' ? '67-7C' : `${size.frame}-messy`}-${size.width}-${scheme}.png`, fullPage: true });

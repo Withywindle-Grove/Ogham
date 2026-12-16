@@ -4,7 +4,8 @@
 //   1. 85-C1, 85-P2: the search with "All packs ▾" at its right end, the type group, the table and the foot with the
 //      place button and the accent: no sideways scrolling, every target at least 44 px, no serious accessibility
 //      problem; a lantern chosen shows its stepper and "Add 1 Storm lantern".
-//   2. 85-G3: the packs sheet, a tick a pack, over Add item: the same checks.
+//   2. 85-G3: the packs sheet, a tick a pack, over Add item: the same checks; each count under its pack's name, beside
+//      the tick, and no rule over the first pack (ruling 13 of sitting C on PR 1053).
 //   3. A 45-letter name and a weight of 999 (?lr8=messy), and a search that finds nothing ("Nothing found"), break
 //      nothing at either width.
 // Each run saves a picture of the frame into layout-screens, for the side-by-side with the mockup.
@@ -73,6 +74,16 @@ for (const scheme of SCHEMES) {
         await page.getByRole('dialog', { name: 'Add item' }).getByRole('button', { name: 'All packs ▾' }).click();
         const packs = page.getByRole('dialog', { name: 'Packs' });
         await expect(packs.getByRole('checkbox')).toHaveCount(2);
+        // Ruling 13 of sitting C on PR 1053 (85-G3): each pack's count sits under its name, beside the tick (its left
+        // edge the name's, right of the tick), and no rule is drawn over the first pack.
+        const row = packs.locator('.list-row').first();
+        const tick = (await row.getByRole('checkbox').boundingBox())!;
+        const name = (await row.getByText('River Rules', { exact: true }).boundingBox())!;
+        const count = (await row.getByText(/^\d+ items?$/).boundingBox())!;
+        expect(Math.abs(count.x - name.x)).toBeLessThanOrEqual(1);
+        expect(count.x).toBeGreaterThanOrEqual(tick.x + tick.width);
+        expect(count.y).toBeGreaterThan(name.y);
+        expect(await packs.locator('.row-list').evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe('none');
         await page.screenshot({ path: `test-results/layout-screens/85-G3-packs-sheet-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await noSidewaysScroll(page)).toBe(true);

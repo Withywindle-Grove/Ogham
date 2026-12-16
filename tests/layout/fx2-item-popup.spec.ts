@@ -72,10 +72,11 @@ for (const size of SIZES) {
     });
 
     // Since page 85 (85-B1; review of PR 1053, finding 3): the figures (Weight, Cost, Value) and the type lead the sheet
-    // in its facts line; the Gear and Treasure lines, which said the type again, go.
+    // in its facts line; the Gear and Treasure lines, which said the type again, go. Type says the pack's name for the
+    // category ("Lights"; ruling 8 of sitting C on PR 1053).
     for (const [frame, name, lines, facts] of [
       ['72-B5', 'Reed-plate coat', ['Armour Light', 'Armour class 13', 'Qualities', 'Floats Worn in water, it keeps its wearer up.'], ['Weight 150 coins', 'Cost 30 herons']],
-      ['72-B5b', 'Storm lantern', ['Burns 4 turns a refill of oil'], ['Weight 30 coins', 'Cost 10 herons', 'Type Light']],
+      ['72-B5b', 'Storm lantern', ['Burns 4 turns a refill of oil'], ['Weight 30 coins', 'Cost 10 herons', 'Type Lights']],
       ['72-B5c', 'Silver heron brooch', [], ['Weight 1 coin', 'Value 40 herons', 'Type Jewellery']],
     ] as const) {
       test(`${frame}: ${name} reads its kind's own lines (${size.name}, ${scheme})`, async ({ page }) => {

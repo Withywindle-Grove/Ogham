@@ -1437,11 +1437,19 @@
 /* Add item on the Pack tab (85-C1, 85-P2; LR-8): the search with "All packs ▾" at its right end (pt-44), the type
    group, then the book table. On a phone the table's rows stack (BookTable's stacked variant): the name with its pack
    and "You have N" under it, the weight and the + at the right; the Cost, Pack and You have columns go. */
+/* The search row stays in view under the pop-up's sticky head while a long list scrolls inside it (ruling 12 of sitting C
+   on PR 1053; 85-C1): it sticks where the head ends (the head stands `--pad` above the card's top, Dialog.css, and its
+   height is measured into `--add-item-head`, stuckUnderHead.ts), on the card's colour, over the list. */
 .add-item__search-row {
   display: flex;
   gap: var(--space-2);
   align-items: flex-end;
   margin-block-end: var(--space-3);
+  position: sticky;
+  top: calc(var(--add-item-head, 0px) - var(--pad));
+  z-index: 1;
+  padding-block: var(--space-1);
+  background: var(--dialog-ground);
 }
 
 .add-item__query {
@@ -1559,4 +1567,11 @@
   background: var(--accent);
   color: var(--on-accent);
   box-shadow: none;
+}
+
+/* A pack's name over its count, both beside the tick (85-G3; ruling 13 of sitting C on PR 1053). */
+.packs-sheet__words {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
 }

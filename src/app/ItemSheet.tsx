@@ -1,7 +1,7 @@
 // The item sheet (docs/06 "Item sheet"; plan m5b-players-screens-standard C; page 85, 85-B1 and 85-B2, LR-7): an item's
 // details in the book format and what can be done with it, a Sheet opened from its row in the Pack or At hand. The
-// name with the pin star and ✕, the facts and words, then Move to as a J2 group of this character's places (the one it
-// is in first, pressed; one tap moves, with Undo), then Give to, Use a charge and Drop in the leaving fill, and the
+// name with the pin star and ✕, the facts and words, then Move to as buttons three a row of this character's places
+// (the one it is in first, pressed; one tap moves, with Undo), then Give to, Use a charge and Drop in the leaving fill, and the
 // source line last. A container's sheet adds what it holds and weighs empty, its fill bar, its things, and Empty. Give
 // to and Drop on a stack open the MoveSheet (ItemMoves.tsx) for how many. After an action the item closes and the
 // screen goes back to the top of the Pack (ruled 2026-10-24).
@@ -38,7 +38,7 @@ import { withTheStart } from '../core/nameWords.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { describeEntry, sourceLine } from '../modules/library/describe.ts';
 import { itemFields } from '../modules/library/itemFields.ts';
-import { categoryWord } from '../modules/library/categoryWord.ts';
+import { categoryName, categoryWord } from '../modules/library/categoryWord.ts';
 import { modeState, weaponModesOf } from '../modules/inventory/weaponModes.ts';
 import { ItemFieldLines } from './ItemFields.tsx';
 import { saveHomebrewEntry } from '../modules/library/homebrew.ts';
@@ -308,13 +308,15 @@ export function ItemSheet(props: ItemSheetProps) {
   // Adventuring gear", before its words (85-B1); a container's Holds line stands for them (85-B2). The facts then leave
   // the field lines below, and the Gear or Treasure line, which says the type again, goes too.
   const factsFirst = dressed && !room;
-  const typeWord = categoryOf(line.category) ?? (line.category ? categoryWord(line.category, rulesSets) : '');
+  const kindWord = categoryOf(line.category) ?? (line.category ? categoryWord(line.category, rulesSets) : '');
+  // Type says the pack's name for the category ("Adventuring gear"; ruling 8 of sitting C), else the kind word.
+  const typeWord = (line.category ? categoryName(line.category, rulesSets) : undefined) ?? kindWord;
   const factLine = factsFirst
     ? [
         ...fields.figures.filter((f) => f.label === 'Weight'),
         ...fields.figures.filter((f) => f.label !== 'Weight'),
         // A weapon's or armour's own line already says its type ("Weapon Reed sling"), so Type is not said twice.
-        ...(typeWord && !fields.lines.some((l) => l.label === typeWord) ? [{ label: 'Type', value: typeWord }] : []),
+        ...(typeWord && !fields.lines.some((l) => l.label === kindWord) ? [{ label: 'Type', value: typeWord }] : []),
       ]
     : [];
   // A container's "weighs 20 empty" says its weight, so its sheet leaves the Weight line out (85-B2).
@@ -559,7 +561,9 @@ export function ItemSheet(props: ItemSheetProps) {
   return (
     // In the book's type (the Pack tab, K29; the Player tab) a thing's sheet takes its name as the entry's heading (PK8,
     // psw-4). Only in the Pack's dress does it lose its panel and take 16 px rows (PK8; the Player tab keeps pq-1's).
-    <Dialog label={title} onClose={onClose} headAction={star} preview={preview} bookHeading={inBook}>
+    // A container's sheet on the Pack tab shows its bag before its name (85-B2; ruling 14 of sitting C), the icon its
+    // Move to buttons give a container.
+    <Dialog label={title} onClose={onClose} headAction={star} preview={preview} bookHeading={inBook} titleIcon={dressed && room ? <Icon name={PLACE_ICON.container} size={24} /> : undefined}>
       <div id={id} className={`pack__sheet${dressed ? ' pack__sheet--thing' : ''}`} role="region" aria-label={title}>
         {problem && (
           <p className="pack__problem" role="note">
@@ -569,7 +573,7 @@ export function ItemSheet(props: ItemSheetProps) {
         {gmHere && unidentified && entry && <p className="auth__meta">Players see: {shownName(line.name)}</p>}
         {dressed && holdsBlock}
         {factLine.length > 0 && (
-          // The facts stand apart by a space, not the frame's middle dot (words rule 11; ⚑ for sitting C).
+          // The facts stand apart by a space, not the frame’s middle dot (words rule 11; ruling 7 of sitting C: no dot).
           <p className="book-line pack__facts">
             {factLine.map((fact) => (
               <span key={fact.label} className="pack__fact">
@@ -836,12 +840,13 @@ export function ItemSheet(props: ItemSheetProps) {
               )}
             </RowList>
             {places.length > 0 && (
-              // Move to (pt-8; 85-B1, 85-B2): J2, the place it is in first and pressed; one tap moves all of it.
+              // Move to (pt-8; 85-B1, 85-B2; ruling 7b of sitting C): separate buttons three a row, the place it is in
+              // first and pressed, in its "here" look; one tap moves all of it.
               <div className="pack__move-to" role="group" aria-labelledby={`${id}-move`}>
                 <span className="label" id={`${id}-move`}>
                   {isContainer(line) ? `Move ${withThe(shownName(line.name))} and all in it to` : 'Move to'}
                 </span>
-                <ButtonGroup variant="track" rowsOfThree>
+                <ButtonGroup rowsOfThree>
                   {places.map((place) => (
                     <button
                       key={place.kind === 'container' ? place.line.id : place.kind}

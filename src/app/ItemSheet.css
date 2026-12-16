@@ -1,6 +1,6 @@
 /* The item's sheet and the container's sheet (LR-7, #1028; page 85, frames 85-B1 and 85-B2, approved 2026-12-10): the
-   container's Holds line over its fill bar, its things, Move to's label over the J2 group, and the leaving fill's row.
-   The groups are the shared ButtonGroup's; only the spacing between the sheet's parts is set here. */
+   container's Holds line over its fill bar, its things, Move to's label over its buttons three a row, and the leaving
+   fill's row. The groups are the shared ButtonGroup's (rows of three); the sheet sets their drawn size here. */
 .pack__holds,
 .pack__inside,
 .pack__move-to {
@@ -37,7 +37,7 @@
 }
 
 /* A thing's count in the container's list: the tab's regular weight and size (main's 14 px; 85-A1 and 85-B2 draw 16 px,
-   ⚑ for sitting C), not the name's bold. */
+   kept at 14 px by ruling 16 of sitting C), not the name's bold. */
 .pack__sheet--thing .pack-tab-list .pack__qty {
   font-size: var(--text-14);
   font-weight: var(--weight-book-text);
@@ -82,12 +82,44 @@
   text-transform: none;
 }
 
-/* The facts line (85-B1): each fact, its label and figure, kept together, the facts a space apart and wrapping as a
-   whole fact; no middle dot between them (words rule 11). */
+/* The facts line (85-B1's `.bline`; ruling 7b of sitting C on PR 1053): in the body face at 16 px, each label bold in
+   the accent; each fact, its label and figure, kept together, the facts a space apart and wrapping as a whole fact; no
+   middle dot between them (words rule 11). A container's Holds line, which stands for it (85-B2), takes the same face.
+   The book's faces repoint `--font-body`, so the folio's own face is named. */
+.pack__facts,
+.pack__sheet--thing .pack__holds > .book-line {
+  font-family: var(--font-folio-body);
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+}
+
 .pack__facts {
   display: flex;
   flex-wrap: wrap;
   column-gap: var(--space-4);
+}
+
+:is(.pack__facts, .pack__sheet--thing .pack__holds > .book-line) .book-label {
+  font-family: var(--font-folio-body);
+}
+
+/* Move to's buttons and the leaving row as 85-B1 and 85-B2 draw them (ruling 7b): separate buttons three a row in the
+   folio's heading face at 20 px, Move to's at the tall tap (56 px), the leaving row's at 44 px. On a phone the rows are
+   two a row, where three at 20 px do not fit a 375 px sheet. */
+.pack__sheet--thing .button-group--threes > .button-secondary {
+  font-family: var(--font-folio-heading);
+  font-weight: var(--weight-folio-heading);
+  font-size: var(--text-20);
+}
+
+.pack__sheet--thing .pack__move-to .button-group--threes > .button-secondary {
+  min-height: var(--tap-hp);
+}
+
+@media (max-width: 699px) {
+  .pack__sheet--thing .button-group--threes:not(.button-group--list) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .pack__fact {
