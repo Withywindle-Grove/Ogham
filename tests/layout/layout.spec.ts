@@ -1966,8 +1966,11 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
       const dialog = page.getByRole('dialog', { name: 'Add item' });
       await expect(dialog).toBeVisible();
       await longer(page, 'body');
+      const before = (await dialog.getByLabel('Search items').boundingBox())!;
       await page.evaluate(() => window.scrollTo(0, 900));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
       const search = (await dialog.getByLabel('Search items').boundingBox())!;
+      expect(Math.abs(search.y - before.y)).toBeLessThanOrEqual(1);
       expect(search.y).toBeGreaterThanOrEqual(0);
       expect(search.y + search.height).toBeLessThanOrEqual(size.height);
     });

@@ -71,6 +71,14 @@ for (const size of SIZES) {
         return [getComputedStyle(drop).backgroundColor, getComputedStyle(plain).backgroundColor];
       });
       expect(fills[0]).not.toEqual(fills[1]);
+      // The facts' labels ("Weight") are in the accent (85-B1), in both modes.
+      const label = await sheet.locator('.book-label').first().evaluate((el) => {
+        const probe = el.appendChild(Object.assign(document.createElement('span'), { style: 'color: var(--accent)' }));
+        const colours = [getComputedStyle(el).color, getComputedStyle(probe).color];
+        probe.remove();
+        return colours;
+      });
+      expect(label[0]).toBe(label[1]);
       await targetsOk(move);
       await targetsOk(leaving);
       expect(await layoutProblems(page)).toEqual([]);

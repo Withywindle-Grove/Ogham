@@ -57,13 +57,13 @@
 }
 
 /* Its heading and its facts' labels in the accent, bold (85-B1, 85-B2: "Coil of rope", "Weight", "Holds"). The labels
-   take the accent through the book's own label token, so the book's look check (bookLookChecks) still holds. */
-.pack__sheet--thing {
+   take the accent through the book's own label token, set on the fact lines only, so the book's look check
+   (bookLookChecks) still holds and the sheet's other readers of the token ("What you notice") keep the book's red. */
+.pack__sheet--thing .book-line {
   --book-label: var(--accent);
 }
 
-.dialog:has(> .pack__sheet--thing) > .dialog__head .book-heading,
-.pack__sheet--thing .book-label {
+.dialog:has(> .pack__sheet--thing) > .dialog__head .book-heading {
   color: var(--accent);
 }
 
