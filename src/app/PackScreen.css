@@ -1579,3 +1579,8 @@
   flex-direction: column;
   min-inline-size: 0;
 }
+
+/* The pack's name in bold over its count (85-G3; final review of PR 1053, Important 1). */
+.packs-sheet__name {
+  font-weight: var(--weight-bold);
+}

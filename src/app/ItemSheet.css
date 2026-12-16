@@ -43,9 +43,11 @@
   font-weight: var(--weight-book-text);
 }
 
-/* The thing's own words upright on the Pack tab's sheet (85-B1), where 72-B4's pop-up set them in italic. */
+/* The thing's own words upright on the Pack tab's sheet (85-B1), where 72-B4's pop-up set them in italic, and in the
+   facts line's face (85-B1 draws both as `.bline`; final review of PR 1053, Important 1). */
 .pack__sheet--thing .item-fields__desc {
   font-style: normal;
+  font-family: var(--font-folio-body);
 }
 
 /* On a tablet a thing's sheet is the wide card (85-B1, 85-B2: 720 px), so Move to keeps its rows of three; on a phone
@@ -71,11 +73,12 @@
   font-weight: var(--weight-bold);
 }
 
-/* Its section labels ("Move to", "In it, 3 things") in bold ink, in sentence case, as drawn. */
+/* Its section labels ("Move to", "In it, 3 things") in bold ink, in sentence case, in the body sans at 14 px, as drawn
+   (85-B1's `.lab2`). The book's faces repoint `--font-body`, so the folio's own face is named. */
 .pack__sheet--thing :is(.pack__move-to, .pack__inside) > .label {
-  font-family: var(--font-body);
+  font-family: var(--font-folio-body);
   font-weight: var(--weight-bold);
-  font-size: var(--text-16);
+  font-size: var(--text-14);
   font-variant: normal;
   letter-spacing: normal;
   color: var(--ink);
