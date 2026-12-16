@@ -13,8 +13,9 @@
 //      the block has none (SB-6), then `description`, else `notes`; a range set out in bands is one figure, its bands'
 //      far ends and its unit (FX1 ⚑ 1, ruled 2026-12-06).
 //   8. An item's row says its bonus first (fx3-9; 77-G1): a bonus, a hidden bonus (cursed, or starting unidentified), none, "+999".
-//   9. The book fold (fx3-10; 77-H1): on a place with pieces it keeps only the rows no piece names, not the book's words,
-//      folded to their names ("Eel, Old Harl"); with no row left, no fold; a place with no pieces keeps the book's words.
+//   9. The book fold (fx3-10; 77-H1; #1299): on a place with pieces it keeps the book's words no piece says and the rows
+//      no piece names, folded to their names ("Eel, Old Harl"), else to the first words left; with neither, no fold; a
+//      place with no pieces keeps the book's words. The rule's own cases are in bookFold.test.ts.
 import { describe, expect, it } from 'vitest';
 import type { Piece } from '../modules/expedition/placePlay.ts';
 import { itemFields } from '../modules/library/itemFields.ts';
@@ -426,7 +427,7 @@ describe('9. the book fold (fx3-10; page 77, 77-H1; #1299)', () => {
   const text = { blocks: [{ kind: 'p' as const, lead: '', text: 'A cog on her side on the bar.' }], firstLine: 'A cog on her side on the bar.' };
   const { fold } = cardLinesAtHand(wreckPieces, wreck, read);
   // The Wreck's pieces say the book's one paragraph (spaces and case aside).
-  const said = ['A cog on  her side on the BAR.', 'Hull: Split open below the waterline.'];
+  const said = [{ text: 'A cog on  her side on the BAR.' }, { lead: 'Hull', text: 'Split open below the waterline.' }];
   // The book as the keep sets out a person: her paragraph, a sub-heading, then a list of her lines.
   const harlBook = {
     blocks: [
@@ -453,7 +454,7 @@ describe('9. the book fold (fx3-10; page 77, 77-H1; #1299)', () => {
   // Purpose: on a place with pieces, the book's lines no piece says stay in the fold (a person's "Wants" and "Fears",
   // #1299), with the sub-heading over them; a said paragraph, a heading over nothing kept, go; the source stays at the end.
   it('keeps the book lines no piece says, with their heading and the source', () => {
-    const book = bookFoldOf(['Old Harl, mending a net.', 'Hull: Split open below the waterline.'], harlBook, fold);
+    const book = bookFoldOf([{ text: 'Old Harl, mending a net.' }, { lead: 'Hull', text: 'Split open below the waterline.' }], harlBook, fold);
     expect(book?.words?.blocks).toEqual([
       { kind: 'h', text: 'What she says' },
       { kind: 'list', items: ['Wants: The eel dead.', 'Fears: The bar at low tide.'] },
@@ -462,16 +463,17 @@ describe('9. the book fold (fx3-10; page 77, 77-H1; #1299)', () => {
     expect(book?.folded).toBe('Eel, Old Harl, Bronze ring');
   });
 
-  // Purpose: a list keeps only its lines no piece says; a piece with a lead-in says "Wants: …" as the book writes it.
+  // Purpose: a list keeps only its lines no piece says; a piece with the lead-in "Wants" says "Wants: …" as the book
+  // writes it (the piece's lead-in and words joined by a colon).
   it('drops a list line a piece says', () => {
-    const book = bookFoldOf(['Wants: The eel dead.'], harlBook, null);
+    const book = bookFoldOf([{ lead: 'Wants', text: 'The eel dead.' }], harlBook, null);
     const list = book?.words?.blocks.find((b) => b.kind === 'list');
     expect(list).toEqual({ kind: 'list', items: ['Fears: The bar at low tide.'] });
   });
 
   // Purpose: with book words left and no rows, the folded line is the first of the words left, not the book's first line.
   it('folds to the first words left when no row is left', () => {
-    const book = bookFoldOf(['Old Harl, mending a net.'], harlBook, null);
+    const book = bookFoldOf([{ text: 'Old Harl, mending a net.' }], harlBook, null);
     expect(book?.statLines).toEqual([]);
     expect(book?.folded).toBe('Wants: The eel dead.');
   });

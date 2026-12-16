@@ -19,44 +19,80 @@ export interface BookFold<D> {
 /** The fold rows' names, comma-joined, in the order drawn ("Eel, Old Harl"); a row with no name gives none. */
 export const foldNamesLine = <D>(rows: readonly HandRow<D>[]): string => rows.flatMap((r) => (r.form === 'missing' ? [] : [r.name])).join(', ');
 
+/** A piece's words as the fold reads them: its lead-in, if any, and its words (a `Piece` is one). */
+export interface SaidPiece {
+  lead?: string;
+  text: string;
+}
+
 // Words as the fold compares them: spaces collapsed, case ignored.
 const sayWords = (value: string): string => value.replace(/\s+/g, ' ').trim().toLowerCase();
+const WORDISH = /[\p{L}\p{N}]/u;
+// A paragraph with a lead-in this short or shorter is judged with its lead-in ("Fears: Fire."), so a word or two is
+// never said by chance.
+const SHORT_WORDS = 3;
+
+/** Whether `words` stand whole in `said`: found, and not inside a longer word ("armed" in "unarmed"). */
+function standsIn(said: string, words: string): boolean {
+  for (let at = said.indexOf(words); at >= 0; at = said.indexOf(words, at + 1)) {
+    const before = at > 0 && WORDISH.test(words[0]!) && WORDISH.test(said[at - 1]!);
+    const end = at + words.length;
+    const after = end < said.length && WORDISH.test(words[words.length - 1]!) && WORDISH.test(said[end]!);
+    if (!before && !after) return true;
+  }
+  return false;
+}
+
+/** A said paragraph as a label over the list after it: its first sentence, cut as a folded line is ("Old Harl, a ferryman."). */
+const labelOf = (words: string): string => sectionFirstLine(words.split(/(?<=[.!?])\s/)[0] ?? words);
 
 /**
  * The book's blocks that no piece on the card says (#1299, mending fx3-10's drop): a block stays when its words, spaces
- * collapsed and case ignored, stand nowhere in the pieces' words (`pieceWords`, each piece's lead-in and words). A list
- * keeps only its lines no piece says ("Wants: …", "Fears: …"); a paragraph with a lead-in is judged by its words after
- * the lead-in; a table stays, as no piece holds one; a boxed aside keeps the blocks inside it that stay. A sub-heading
- * stays only when a block it heads stays, and the source only when something else stays. Pure.
+ * collapsed and case ignored, stand nowhere whole in the pieces' words (each piece's "lead-in: words"). A list keeps only
+ * its lines no piece says ("Wants: …", "Fears: …"); a paragraph with a lead-in is judged by its words after the lead-in,
+ * or, when they are three words or fewer, with it; a table stays, as no piece holds one; a boxed aside keeps the blocks
+ * inside it that stay. Sub-headings stay only over a block that stays; a source stays in place when a block since the
+ * last source stays. A said paragraph right before a list that stays gives the list a sub-heading of its first sentence,
+ * so whose "Wants" they are still shows. Pure.
  */
-export function blocksNoPieceSays(blocks: readonly RuleBlock[], pieceWords: readonly string[]): RuleBlock[] {
-  const said = sayWords(pieceWords.join(' \n '));
+export function blocksNoPieceSays(blocks: readonly RuleBlock[], pieces: readonly SaidPiece[]): RuleBlock[] {
+  const said = sayWords(pieces.map((p) => (p.lead ? `${p.lead}: ${p.text}` : p.text)).join(' \n '));
   const unsaid = (words: string): boolean => {
     const w = sayWords(words);
-    return w !== '' && !said.includes(w);
+    return w !== '' && !standsIn(said, w);
   };
   const kept: RuleBlock[] = [];
-  const sources: RuleBlock[] = [];
-  let heading: RuleBlock | null = null;
+  let headings: RuleBlock[] = [];
+  let keptSinceSource = false;
+  let saidBefore: string | null = null;
   const keep = (block: RuleBlock) => {
-    if (heading) kept.push(heading);
-    heading = null;
-    kept.push(block);
+    kept.push(...headings, block);
+    headings = [];
+    keptSinceSource = true;
   };
   for (const block of blocks) {
-    if (block.kind === 'h') heading = block;
-    else if (block.kind === 'source') sources.push(block);
-    else if (block.kind === 'p') {
-      if (unsaid(block.text || block.lead)) keep(block);
+    const previous = saidBefore;
+    saidBefore = null;
+    if (block.kind === 'h') headings.push(block);
+    else if (block.kind === 'source') {
+      if (keptSinceSource) kept.push(block);
+      keptSinceSource = false;
+      headings = [];
+    } else if (block.kind === 'p') {
+      const short = block.lead !== '' && block.text.trim().split(/\s+/).length <= SHORT_WORDS;
+      if (unsaid(short ? `${block.lead}: ${block.text}` : block.text || block.lead)) keep(block);
+      else saidBefore = block.text || block.lead;
     } else if (block.kind === 'list') {
       const items = block.items.filter(unsaid);
-      if (items.length > 0) keep({ ...block, items });
+      if (items.length === 0) continue;
+      if (previous) headings.push({ kind: 'h', text: labelOf(previous) });
+      keep({ ...block, items });
     } else if (block.kind === 'box') {
-      const inner = blocksNoPieceSays(block.blocks, pieceWords);
+      const inner = blocksNoPieceSays(block.blocks, pieces);
       if (inner.some((b) => b.kind !== 'source')) keep({ ...block, blocks: inner });
     } else keep(block);
   }
-  return kept.length > 0 ? [...kept, ...sources] : [];
+  return kept;
 }
 
 /** The first words of some blocks, cut as a folded section's are (mc-40): the first block that has words, past any sub-heading. */
@@ -69,18 +105,18 @@ function blocksFirstLine(blocks: readonly RuleBlock[]): string {
 }
 
 /**
- * The book fold of one place's card (fx3-10; page 77, 77-H1; #1299). `pieceWords` holds the words of the card's pieces;
- * none means a place with no pieces (reading ahead counts as one). On a place with pieces the fold keeps only the book's
+ * The book fold of one place's card (fx3-10; page 77, 77-H1; #1299). `pieces` are the card's pieces (their lead-ins and
+ * words); none means a place with no pieces (reading ahead counts as one). On a place with pieces the fold keeps only the book's
  * blocks no piece says (`blocksNoPieceSays`: a person's "Wants" and "Fears" lines stay) and the rows no piece names;
  * folded, its line names those rows, else the first of the words left; with neither, no fold. A place with no pieces
  * keeps the book's words, folded to their first line, and the rows after them. Null: no fold is drawn. Pure.
  */
-export function bookFoldOf<D>(pieceWords: readonly string[], text: PlaceBookText | null, rows: { statLines: readonly HandRow<D>[]; items: readonly HandRow<D>[] } | null): BookFold<D> | null {
+export function bookFoldOf<D>(pieces: readonly SaidPiece[], text: PlaceBookText | null, rows: { statLines: readonly HandRow<D>[]; items: readonly HandRow<D>[] } | null): BookFold<D> | null {
   const statLines = rows?.statLines ?? [];
   const items = rows?.items ?? [];
   const all = [...statLines, ...items];
-  if (pieceWords.length > 0) {
-    const left = text ? blocksNoPieceSays(text.blocks, pieceWords) : [];
+  if (pieces.length > 0) {
+    const left = text ? blocksNoPieceSays(text.blocks, pieces) : [];
     const words = left.length > 0 ? { blocks: left, firstLine: blocksFirstLine(left) } : null;
     if (!words && all.length === 0) return null;
     return { words, statLines, items, folded: all.length > 0 ? foldNamesLine(all) : (words?.firstLine ?? '') };

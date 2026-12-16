@@ -140,7 +140,7 @@ describe('4. the fold (fx3-10, replacing sf-24\'s quiet line; page 77, 77-H1; F1
   const harlShort: HandRow<BookDetail> = { form: 'short', kind: 'npc', name: 'Old Harl', count: null, detail: harl, words: 'Same stat line as the Ferryman.' };
   // A place with pieces: its one piece says the book's paragraph.
   const fold = (hasPieces: boolean, rows: { statLines: HandRow<BookDetail>[]; items: HandRow<BookDetail>[] } | null, words: { blocks: RuleBlock[]; firstLine: string } | null = text) =>
-    bookFoldOf(hasPieces ? ['A cog on her side on the bar.'] : [], words, rows);
+    bookFoldOf(hasPieces ? [{ text: 'A cog on her side on the bar.' }] : [], words, rows);
 
   // Purpose: on a place whose pieces say every book word, the folded row names its rows ("Eel, Old Harl") in place of
   // the book's first line; opened, it holds only those rows, under "Stat lines", with no book words and no quiet line;
@@ -167,7 +167,7 @@ describe('4. the fold (fx3-10, replacing sf-24\'s quiet line; page 77, 77-H1; F1
   });
 
   // Purpose: on a place with pieces, the opened fold shows the book's lines no piece says, a person's "Wants" and
-  // "Fears" (#1299), above the rows, and not the paragraph a piece says.
+  // "Fears" (#1299), above the rows; the paragraph a piece says shows only as the list's sub-heading, its first sentence.
   it("shows the book's lines no piece says on a place with pieces", async () => {
     const user = userEvent.setup();
     const book = { blocks: [...text.blocks, { kind: 'list' as const, items: ['Wants: The eel dead.', 'Fears: The bar at low tide.'] }], firstLine: text.firstLine };
@@ -178,7 +178,8 @@ describe('4. the fold (fx3-10, replacing sf-24\'s quiet line; page 77, 77-H1; F1
     const body = screen.getByRole('region', { name: 'From the book, for the GM' });
     expect(within(body).getByText('Wants: The eel dead.')).toBeTruthy();
     expect(within(body).getByText('Fears: The bar at low tide.')).toBeTruthy();
-    expect(within(body).queryByText(/A cog on her side/)).toBeNull();
+    expect(within(body).getByRole('heading', { name: 'A cog on her side on the bar.' })).toBeTruthy();
+    expect(within(body).getAllByText(/A cog on her side/)).toHaveLength(1);
     expect(within(body).getByRole('button', { name: 'Eel: read it' })).toBeTruthy();
   });
 
