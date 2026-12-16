@@ -5209,7 +5209,7 @@ describe('the Pack tab (M4 step 4)', () => {
 
   /**
    * Give through the item's Give sheet (B24): choose who, then the main button ("Give to …"). The item's sheet says
-   * "Give to" (LR-7, #1028), the At hand pop-up "Give to…".
+   * "Give to" (LR-7, #1028), and so does the At hand pop-up (#1133 rule 2: no "…" on a button).
    */
   async function giveTo(user: ReturnType<typeof openApp>, item: string, who: string) {
     await user.click(screen.getByRole('button', { name: 'Give to' }));

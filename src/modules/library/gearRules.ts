@@ -70,9 +70,12 @@ interface Panel {
 /**
  * Whether the GM sees "Only you" on a panel: the database keeps it from players. In a rules set that is any mark but
  * none or false (`panelOpenToPlayers`); at the top level a list hides only the fields it names (the import lists
- * `provenance` there), so the panel is open and only a mark that is no list closes it (delta review of PR 1053, 3).
+ * `provenance` there), so the panel is open and only a mark that is no list closes it (delta review of PR 1053, 3). A list
+ * that names `entries` keeps all its words from players, so that panel is closed too (second delta review, nit 4).
  */
-const panelClosed = (panel: Panel) => !panelOpenToPlayers(panel.data) && !(panel.top && Array.isArray(panel.data.gmOnly));
+const panelClosed = (panel: Panel) =>
+  !panelOpenToPlayers(panel.data) &&
+  !(panel.top && Array.isArray(panel.data.gmOnly) && !panel.data.gmOnly.map(String).includes('entries'));
 
 /** Every panel of a pack in its order: each rules set's `gmReference`, then the top-level panels (as the GM reference reads them). */
 function panelsOf(entries: readonly ListEntry[]): Panel[] {

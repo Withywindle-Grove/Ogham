@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The item's sheet and the container's sheet (spec pack-tab-lists-and-rules, An item's sheet, A container's sheet;
 // pt-8, pt-17, pt-18, pt-19, pt-39, pt-49; frames 85-B1, 85-B2; LR-7, #1028). Seam B. Purposes, in plain words:
-//   1. Move to is a J2 group of this character's places, the one the thing is in first and pressed; no "Put in…" row.
+//   1. Move to is a J2 group of this character's places, the one the thing is in first and pressed; no "Put in" row.
 //   2. One tap on a container moves the whole thing there at once (the built move command), with Undo in the toast,
 //      and the toast's Undo is the log's Undo of that move on the row it answered.
 //   3. A container that cannot take it stays tappable (never disabled) and says why in a pop-up; nothing is sent.
@@ -139,7 +139,7 @@ const moveTo = () => screen.getByRole('group', { name: /^Move/ });
 const buttonWords = (root: HTMLElement) => within(root).getAllByRole('button').map((b) => b.textContent?.trim());
 
 describe("the item's sheet: Move to (85-B1)", () => {
-  it('is a J2 group of this character’s places, the backpack first and pressed; no Put in… row', () => {
+  it('is a J2 group of this character’s places, the backpack first and pressed; no Put in row', () => {
     draw(rope);
     const group = moveTo();
     expect(group.querySelector('.button-group--track')).not.toBeNull();

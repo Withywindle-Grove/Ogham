@@ -231,8 +231,8 @@ describe('the places an added thing can go', () => {
   });
 
   // Purpose (delta review of PR 1053, finding 2): a bundle's weight is for the whole bundle (07), so one bundle of 6
-  // torches that weighs 30 takes 30 coins of room, not 180: it fits 20 coins of room left plus 10, and two bundles (60)
-  // do not fit 50.
+  // torches that weighs 30 takes 30 coins of room, not 180: it fits the 50 coins of room left beside the kettle, and two
+  // bundles (60) do not.
   it('weighs a bundle as one weight for the whole bundle', () => {
     const kettle = line('Copper kettle', { weightCoin: 350, containerLineId: backpack.id });
     const packFull = (bundles: number) =>
