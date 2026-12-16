@@ -300,21 +300,21 @@ export function PurseSheet({
         </div>
         {gm ? (
           <RowList>
-            <ListRow title="Give coin…" onOpen={() => go('add')} />
-            <ListRow title="Take coin…" onOpen={() => go('remove')} />
+            <ListRow title="Give coin" onOpen={() => go('add')} />
+            <ListRow title="Take coin" onOpen={() => go('remove')} />
           </RowList>
         ) : stash ? (
           // A player on the stash's coin (PC6): one row leads on; offline it stays a row and a tap opens the blocked-action
           // pop-up saying why it waits (⚑ 7, re-ruled "A" 25 Nov).
           taker && (
             <RowList>
-              <ListRow title="Take…" onOpen={() => (online ? go('take') : blocked.explain(TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY))} />
+              <ListRow title="Take" onOpen={() => (online ? go('take') : blocked.explain(TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY))} />
             </RowList>
           )
         ) : (
           <RowList>
-            <ListRow title="Spend…" onOpen={() => go('spend')} />
-            <ListRow title="Give to…" onOpen={() => go('give')} />
+            <ListRow title="Spend" onOpen={() => go('spend')} />
+            <ListRow title="Give to" onOpen={() => go('give')} />
           </RowList>
         )}
         {blocked.sheet}

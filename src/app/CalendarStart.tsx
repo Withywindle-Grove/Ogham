@@ -162,7 +162,7 @@ export function StartTimeForm({
     return (
       <div className="calendar-start">
         <p className="reading">The first day started at {shown}.</p>
-        <p className="time-strip__notes">The clock has moved since, so this only shows. To change the time, use Advance by… → To a time on Scene.</p>
+        <p className="time-strip__notes">The clock has moved since, so this only shows. To change the time, use Advance by → To a time on Scene.</p>
       </div>
     );
   }

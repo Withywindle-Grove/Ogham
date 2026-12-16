@@ -323,7 +323,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     expect(sent.findsLog).toHaveLength(2);
   });
 
-  // Purpose (B1, P2; pst-2): Give to… the Party stash shows at once: the sheet shuts, the rope leaves the pack, the
+  // Purpose (B1, P2; pst-2): Give to the Party stash shows at once: the sheet shuts, the rope leaves the pack, the
   // stash's count moves and the toast shows; past a second without an answer, the dashed "waiting" tag stands after the
   // stash's count (none beside it before); saved, the tag goes.
   it('puts a thing in the stash at once, with the waiting tag on the stash’s count after a second', async () => {

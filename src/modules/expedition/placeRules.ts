@@ -466,7 +466,7 @@ export async function loadPlaceChain(db: Db, packId: string, entryId: string, ol
   if (!versions) return null;
   const version = versions.get(packId) ?? 1;
   const chain: ChainEntry[] = [];
-  const location = (id: string) => readEntry(db, { packId, kind: 'location', entryId: id });
+  const location = (id: string) => readEntry(db, { packId, kind: 'location', entryId: id, hidden: true });
   let next = entryId;
   while (next && chain.length < CHAIN_MAX && !chain.some((c) => c.entryId === next)) {
     let read = await location(next);

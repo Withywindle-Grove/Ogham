@@ -132,12 +132,12 @@ describe('no Something else… and no Describe (A5)', () => {
     await open(t.sam, false);
     // The players' top is the GM's band (S15): before the first session its heading says so (T3a).
     await screen.findByRole('heading', { name: 'No session yet' });
-    expect(screen.queryByRole('button', { name: 'Something else…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Something else' })).toBeNull();
     cleanup();
     await startExpedition(t.gm, t.campaign);
     await open(t.sam, false);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    expect(screen.queryByRole('button', { name: 'Something else…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Something else' })).toBeNull();
     expect(screen.queryByText('Describe what you want to do')).toBeNull();
   });
 

@@ -13,7 +13,7 @@ import type { Db } from '../../core/supabase.ts';
 import type { PackEntry } from '../library/packFile.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { placeFromPack } from './placeFromPack.ts';
-import { loadPackPlaceEntry } from './placePlay.ts';
+import { loadPackPlaceEntry, loadReadablePlaceEntry } from './placePlay.ts';
 import { placesRefreshed } from './placeRefresh.ts';
 import { loadMadePlaces } from './refreshPlaces.ts';
 
@@ -58,10 +58,12 @@ const user = (): CurrentUser => ({ id: gm, roles: { [campaign]: 'gm' } });
 
 /** The GM picks the ferry house, as the Scene, Travel and the place picker do: read through the shared read, then made. */
 async function make() {
-  const entry = await loadPackPlaceEntry(db, 'pack-fen', 'ferry-house');
+  // The GM's whole read holds the hidden part: his place page shows it.
+  expect((await loadPackPlaceEntry(db, 'pack-fen', 'ferry-house'))?.data.key).toBe('7');
+  // A place is made from the readable read (#965: the type check refuses the whole one here).
+  const entry = await loadReadablePlaceEntry(db, 'pack-fen', 'ferry-house');
   if (!entry) throw new Error('The ferry house could not be read.');
-  // The GM's read holds the hidden part: his place page shows it.
-  expect(entry.data.key).toBe('7');
+  expect(entry.data.key).toBeUndefined();
   const made = await runCommand(registry, db, user(), placeFromPack, { campaignId: campaign, entry });
   if (!made.ok) throw new Error(made.message);
   return made.value;

@@ -92,7 +92,7 @@ export async function loadUsesWorld(db: Db, packId: string): Promise<UsesWorld |
  */
 export async function keepOnSave(db: Db, packId: string, incoming: readonly Entry[]): Promise<{ kind: string; pack_entry_id: string }[] | null> {
   const [stored, world] = await Promise.all([
-    readEntries(db, { packIds: [packId] , order: 'id' }).then(rowsOf),
+    readEntries(db, { packIds: [packId], order: 'id', hidden: true }).then(rowsOf),
     loadUsesWorld(db, packId),
   ]);
   if (!stored || !world) return null;

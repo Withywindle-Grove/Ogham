@@ -51,7 +51,7 @@ describe('the gallery’s Pack on the standard', () => {
   });
 
   // Purpose: the Pack and the item's sheet never write three typed dots (the Gear fold's "Dry rations ×3…"; Design on
-  // #552), and the sheet's buttons have no "…" at all: "Give to" and "Move to" (LR-7, #1028; a "…" button has no text).
+  // #552), and the sheet's buttons have no "…" at all: "Give to" and "Move to" (LR-7, #1028; #1133 rule 2).
   it('writes no "...", and no "·" at all on the sheet; the sheet’s Give to has no "…"', () => {
     render(<PackStandardSpecimens Specimen={Specimen} />);
     const stages = [...document.querySelectorAll('.stage')];

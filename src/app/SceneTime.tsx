@@ -171,7 +171,7 @@ import { readsNightResults, stepPlan, type AdvanceStep, type StepScene } from '.
 import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup, Stepper, Switch } from '../ui/parts.tsx';
 import { Icon as UiIcon, StepIcon } from '../ui/icons.tsx';
 import { PlacePicker, placeWords, type PickedPlace } from './PlacePicker.tsx';
-import { loadLastShownPlaces, loadPackPlaceEntry, loadPackPlaces, loadRecentPlaceRows, loadRegionNow, type Place } from '../modules/expedition/placePlay.ts';
+import { loadLastShownPlaces, loadPackPlaces, loadReadablePlaceEntry, loadRecentPlaceRows, loadRegionNow, type Place } from '../modules/expedition/placePlay.ts';
 import { loadLastPlaces } from '../modules/expedition/townPlaces.ts';
 import { blocksOfRead, chainAfterRead, loadPlayersCheck, noCampHere, placeCheckOf, readPlaceRulesNow, type ChainEntry, type PlaceCheck, type PlayersCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
 import { procedureInForce, type StripStep } from '../modules/expedition/stripSteps.ts';
@@ -212,7 +212,7 @@ import { LightFactSheet, type CharacterLightView } from './LightSection.tsx';
 import './SceneTime.css';
 import { EndCard, RestLines } from './EndCard.tsx';
 import { SafePlaceQuestion, StayingAWhile } from './EndSafety.tsx';
-import { entryByRef } from '../modules/library/stack.ts';
+import { entryByRef, ofKindByRef } from '../modules/library/stack.ts';
 
 // How long a press on the main advance must last to ask "how many" (ms).
 
@@ -759,7 +759,9 @@ export function SceneTime({
   const statBlockRef = (id: string) => {
     const entry = entryByRef(setting?.all, 'statBlock', id);
     if (!entry) return null;
-    const entryName = (ref: string) => (setting?.all ?? []).find((e) => e.packEntryId === ref)?.name;
+    // A name by id of any kind (a source's class), a renamed entry by its old id (arch2-7; KG-8): its own kind word
+    // ('any'), as placeLinesAtHand.ts names one.
+    const entryName = (ref: string) => ofKindByRef(setting?.all, 'any', ref)?.name;
     const pack = setting?.packs.find((p) => p.packId === entry.packId);
     return {
       name: entry.name,
@@ -1747,7 +1749,7 @@ export function SceneTime({
       // A far end the campaign hasn't made yet is made from the pack first (place.fromPack, its own line).
       let placeId = request.to.placeId;
       if (!placeId) {
-        const entry = await loadPackPlaceEntry(db, request.to.packId, request.to.entryId);
+        const entry = await loadReadablePlaceEntry(db, request.to.packId, request.to.entryId);
         if (!entry) {
           show({ text: "That place isn't in an attached pack any more.", error: true });
           return false;
@@ -2167,12 +2169,12 @@ export function SceneTime({
         {/* The method by hand (EB7, elb-13 A; 69-18 E, 69-19 D): its own pop-up, a pick acts at once with Undo. */}
         {expedition && (
           <MenuItem icon="journey" onClick={() => setAsking('method')}>
-            Exploration method…
+            Exploration method
           </MenuItem>
         )}
         {/* Set time… folded into Advance by… (B12): forward by an amount, or a chosen time as a correction. */}
         <MenuItem icon="fast-forward-button" onClick={() => setAsking('by')}>
-          Advance by…
+          Advance by
         </MenuItem>
         {/* Downtime's other moves (page 16, T5: with Advance by…). Downtime's top is provisional (dw-1). */}
         {inDowntime && (
@@ -2182,7 +2184,7 @@ export function SceneTime({
         )}
         {inDowntime && (
           <MenuItem icon="calendar" onClick={() => setAsking('day')}>
-            To day…
+            To day
           </MenuItem>
         )}
         {/* Reminders (st-3): the Reminders sheet (S10, T6). */}
@@ -2552,7 +2554,7 @@ export function SceneTime({
     const unsaved = (why: string) => `${tap.roll}: ${tap.words} wasn't saved. ${why}`;
     if (busy.current) {
       rollingRow.current = false;
-      show({ text: unsaved('Another change was still saving. Tap Roll… to try again.'), error: true });
+      show({ text: unsaved('Another change was still saving. Tap Roll to try again.'), error: true });
       return;
     }
     try {
@@ -2645,7 +2647,7 @@ export function SceneTime({
             title: weatherLine ? 'Weather: to roll' : rollsTable(line) ? rollTitle(line, tables) : `${line.name}${line.count > 1 ? ` ×${line.count}` : ''}`,
             // Every answer with its icon (S17): Enter… and Enter roll… the rolling dice, Done the tick (page 16, T2); Hit,
             // Check again and Recharge ic-6's (page 21, SI2).
-            actions: [weatherLine ? { id: 'roll', label: 'Enter…', icon: 'rolling-dices' } : { id: first.id, label: first.label, icon: first.icon }],
+            actions: [weatherLine ? { id: 'roll', label: 'Enter', icon: 'rolling-dices' } : { id: first.id, label: first.label, icon: first.icon }],
             ...answer,
             card: (
               <ReminderCard
@@ -2674,14 +2676,14 @@ export function SceneTime({
           title,
           words,
           // ic-4 (2026-11-14): "Answer…" with the scroll and quill (it was night-sleep), its words unchanged.
-          actions: [{ id: 'answer', label: 'Answer…', icon: 'scroll-quill' }],
+          actions: [{ id: 'answer', label: 'Answer', icon: 'scroll-quill' }],
           onAction: () => setRestSheet(flow.group),
           card: (
             <section className="waiting-rest" aria-label={title}>
               <h3 className="waiting-rest__title">{title}</h3>
               <p className="waiting-rest__words">{words}</p>
               {calledWords(flow) && <p className="waiting-rest__words">{calledWords(flow)}</p>}
-              <StackedButton icon="scroll-quill" label="Answer…" aria-label={`Answer…, ${title}`} variant={accentOn(id) ? 'primary' : 'secondary'} onClick={() => setRestSheet(flow.group)} />
+              <StackedButton icon="scroll-quill" label="Answer" aria-label={`Answer, ${title}`} variant={accentOn(id) ? 'primary' : 'secondary'} onClick={() => setRestSheet(flow.group)} />
             </section>
           ),
         };
@@ -2773,7 +2775,7 @@ export function SceneTime({
     if (!picked || !departMode) return setNeedPlace(true);
     const where = placeText.trim();
     if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) return show({ text: `A place's name is at most ${PLACE_NAME_MAX} characters.`, error: true });
-    const entry = picked.kind === 'pack' ? await loadPackPlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
+    const entry = picked.kind === 'pack' ? await loadReadablePlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
     if (picked.kind === 'pack' && !entry) return show({ text: "That place isn't in an attached pack any more.", error: true });
     // A second tap while a command runs (act would answer null, busy) leaves the hold to the call that set it.
     if (busy.current) return;
@@ -3542,7 +3544,7 @@ function AdvanceByDialog({
         <ButtonRow
           label="How"
           options={[
-            { value: 'forward', label: 'Forward by…' },
+            { value: 'forward', label: 'Forward by' },
             { value: 'to', label: 'To a time' },
           ]}
           value={how}

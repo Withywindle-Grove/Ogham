@@ -14,8 +14,9 @@ import { firstSpellsPlan } from '../modules/characters/firstSpells.ts';
 import { shopOpen, startingEquipment } from '../modules/characters/startingGear.ts';
 import { layoutHints, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
 import { hpReroll, rerollOffered } from '../modules/characters/whoTheyAre.ts';
-import { entryOptionOn, resolveRules } from '../modules/library/options.ts';
+import { entryOptionOn } from '../modules/library/options.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { settingOfEntries } from '../testing/settingFixture.ts';
 import { optionOn } from './GuidedCreation.tsx';
 import { campaignChoices, weaponSetup } from './weaponSetup.ts';
 import { weaponCountLine } from './WeaponSkillsStep.tsx';
@@ -31,8 +32,7 @@ const find = (kind: string, id: string) => all.find((e) => e.kind === kind && e.
 
 /** The fixture as a campaign with these choices (the rest at the pack's defaults), as the app loads it. */
 function setting(choices: Record<string, string> = {}): CampaignSetting {
-  const base = { packs: [{ packId: 'pack-fen', optionChoices: choices }], all, items: of('item'), itemCategories: new Map(), rulesSets: [] } as unknown as CampaignSetting;
-  return { ...base, rulesSets: pack.rulesSets!.map((r) => resolveRules(r, campaignChoices(base))) };
+  return settingOfEntries(all, { choices });
 }
 const choicesOf = (choices: Record<string, string>) => campaignChoices(setting(choices));
 

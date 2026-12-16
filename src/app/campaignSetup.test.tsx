@@ -302,7 +302,7 @@ describe('set-up step 3: optional rules by source', () => {
     expect(app.compareDocumentPosition(screen.getByRole('button', { name: /^Fen Rules, Advanced/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(head);
     expect(within(app).getByText('New characters need approval')).toBeTruthy();
-    await user.click(within(within(app).getByRole('group', { name: 'Companies' })).getByRole('button', { name: 'No' }));
+    await user.click(within(within(app).getByRole('group', { name: 'Parties' })).getByRole('button', { name: 'No' }));
     expect(within(app).getByRole('button', { name: /^App, \d+ settings, 1 changed$/ })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
     expect(await findCampaignTitle('The Lantern Road')).toBeTruthy();

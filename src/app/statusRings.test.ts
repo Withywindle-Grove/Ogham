@@ -104,6 +104,12 @@ describe('a secret timer', () => {
   it('the GM gets the time left, marked hidden from players', () => {
     expect(ringView(secret, book(2 * TURN, secrets), 'gm')).toMatchObject({ words: '4 turns left', count: '4 of 6 turns left, hidden from players' });
   });
+  // Purpose: where the sheet says the length is secret another way (a secret condition's eye row), the GM's count can
+  // leave out "hidden from players" when asked, with no cutting of the words afterwards.
+  it('the GM gets the time left without the mark, when asked', () => {
+    expect(ringView(secret, book(2 * TURN, secrets), 'gm', { hiddenNote: false })).toMatchObject({ count: '4 of 6 turns left' });
+    expect(ringView(secret, book(6 * TURN, secrets), 'gm', { hiddenNote: false })).toMatchObject({ count: 'Ran out' });
+  });
 });
 
 describe('⚑ 1: a clock unit the ring cannot read', () => {

@@ -110,7 +110,7 @@ export async function loadWayOut(db: Db, campaignId: string, expeditionId: strin
   const oldIdsReads: PackLocationReads = new Map();
   const [here, whole, renames, reveals] = await Promise.all([
     loadPlaceChain(db, packId, madeAs, oldIdsReads),
-    readEntries(db, { packIds: [packId], kinds: ['route'] }).then(rowsOf),
+    readEntries(db, { packIds: [packId], kinds: ['route'], hidden: true }).then(rowsOf),
     loadRenames(db, packId, oldIdsReads),
     loadWayReveals(db, campaignId, packId),
   ]);

@@ -5,7 +5,7 @@
 //      sideways scrolling, every target at least 44 px, readable text, no serious accessibility problem.
 //   2. The Purse tile is among the tiles: on a phone above the lists, on a tablet in the right column, under the load.
 //   3. Five long coin names wrap inside the tile and its Purse button stays inside it, on the screen.
-//   4. The GM on a character's Pack (K15, PC7 and PC8): the Purse tile, the sheet with Give coin… and Take coin…, Give
+//   4. The GM on a character's Pack (K15, PC7 and PC8): the Purse tile, the sheet with Give coin and Take coin, Give
 //      coin with its one accent, and Take coin refused under the row: no sideways scrolling, every target at least
 //      44 px, readable text, no serious accessibility problem; the accent's words on one line.
 import { expect, type Page } from '@playwright/test';
@@ -63,7 +63,7 @@ for (const size of SIZES) {
         name: 'pack-coin-spend-refused',
         open: async (page) => {
           await coinLine(page).click();
-          await page.getByRole('button', { name: 'Spend…' }).click();
+          await page.getByRole('button', { name: 'Spend' }).click();
           await page.getByRole('textbox', { name: 'Herons' }).fill('45');
           await page.getByRole('button', { name: 'Spend 45 herons' }).click();
           await expect(page.getByRole('alert')).toHaveText('Wren of the Lantern Wardens has 30 herons.');
@@ -73,7 +73,7 @@ for (const size of SIZES) {
         name: 'pack-coin-give',
         open: async (page) => {
           await coinLine(page).click();
-          await page.getByRole('button', { name: 'Give to…' }).click();
+          await page.getByRole('button', { name: 'Give to' }).click();
           await page.getByRole('textbox', { name: 'Herons' }).fill('10');
           await page.getByRole('radio', { name: 'Party stash' }).click();
           await expect(page.getByRole('button', { name: 'Put in 10 herons' })).toBeVisible();
@@ -105,7 +105,7 @@ for (const size of SIZES) {
     test('the accent "Spend 2 herons" keeps its words on one line under its icon, at least 88 px wide', async ({ page }) => {
       await openPack(page);
       await coinLine(page).click();
-      await page.getByRole('button', { name: 'Spend…' }).click();
+      await page.getByRole('button', { name: 'Spend' }).click();
       await page.getByRole('textbox', { name: 'Herons' }).fill('2');
       const button = page.getByRole('button', { name: 'Spend 2 herons' });
       const box = (await button.boundingBox())!;
@@ -147,14 +147,14 @@ for (const size of [{ name: 'gm-phone', width: 375, height: 812 }, { name: 'gm-i
         open: async (page) => {
           await coinLine(page).click();
           await expect(page.getByRole('dialog', { name: 'Wren of the Lantern Wardens’ coin' })).toBeVisible();
-          await expect(page.getByRole('button', { name: 'Take coin…' })).toBeVisible();
+          await expect(page.getByRole('button', { name: 'Take coin' })).toBeVisible();
         },
       },
       {
         name: 'pack-coin-gm-give',
         open: async (page) => {
           await coinLine(page).click();
-          await page.getByRole('button', { name: 'Give coin…' }).click();
+          await page.getByRole('button', { name: 'Give coin' }).click();
           await page.getByRole('textbox', { name: 'Herons' }).fill('40');
           await expect(page.getByRole('button', { name: 'Give Wren of the Lantern Wardens 40 herons' })).toBeVisible();
         },
@@ -163,7 +163,7 @@ for (const size of [{ name: 'gm-phone', width: 375, height: 812 }, { name: 'gm-i
         name: 'pack-coin-gm-take',
         open: async (page) => {
           await coinLine(page).click();
-          await page.getByRole('button', { name: 'Take coin…' }).click();
+          await page.getByRole('button', { name: 'Take coin' }).click();
           await page.getByRole('textbox', { name: 'Herons' }).fill('10');
           await expect(page.getByRole('button', { name: 'Take 10 herons' })).toBeVisible();
           // One accent on the sheet (sa-1).
@@ -174,7 +174,7 @@ for (const size of [{ name: 'gm-phone', width: 375, height: 812 }, { name: 'gm-i
         name: 'pack-coin-gm-take-refused',
         open: async (page) => {
           await coinLine(page).click();
-          await page.getByRole('button', { name: 'Take coin…' }).click();
+          await page.getByRole('button', { name: 'Take coin' }).click();
           await page.getByRole('textbox', { name: 'Herons' }).fill('45');
           await page.getByRole('button', { name: 'Take 45 herons' }).click();
           await expect(page.getByRole('alert')).toHaveText('Wren of the Lantern Wardens has 30 herons.');

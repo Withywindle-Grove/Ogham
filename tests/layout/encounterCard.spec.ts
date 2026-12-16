@@ -5,7 +5,7 @@
 //     between the picked line and the three buttons, with the accent; Done is plain; a tap opens the first sheet;
 //   * after a run (encounter steps, ES3: es-2; page 78, 78-4, 78-P4, approved 2026-12-09): the results one a line, the
 //     step's plain name in a column at the left and the result in ink at the right, the unit in full ("40 feet"); Again
-//     on the buttons' row between Reveal… and Done, 44 px, the row one line; Done with the accent; no Message…; with
+//     on the buttons' row between Reveal and Done, 44 px, the row one line; Done with the accent; no Message; with
 //     steps skipped (78-5 D), only Surprise and Initiative; with a 45-letter name (78-5 C), the result wraps under its
 //     own column, inside the card;
 //   * the GM's log (65-8 A, 65-14): the four lines, the reaction's alone with the "Only you" mark, the closed eye and its
@@ -100,7 +100,7 @@ for (const size of [
 
       // Purpose (es-2; 78-4, 78-P4): after a run the results stand where Start encounter stood, one a line, the names in
       // one column at the left and the results in ink in one column at the right, inside the card; Again sits on the
-      // buttons' row between Reveal… and Done, every button 44 px and on one line; Done has the accent; no Message….
+      // buttons' row between Reveal and Done, every button 44 px and on one line; Done has the accent; no Message.
       test('after: the results one a line, Again beside Done, Done the accent', async ({ page }) => {
         await openScene(page, 'after');
         await expect.poll(() => results(page)).toEqual(FULL);
@@ -110,7 +110,7 @@ for (const size of [
         const row = await card(page)
           .locator('.stacked-group > button')
           .evaluateAll((els) => els.map((el) => ({ words: el.textContent, top: Math.round(el.getBoundingClientRect().top), height: Math.round(el.getBoundingClientRect().height) })));
-        expect(row.map((b) => b.words)).toEqual(['Reveal…', 'Again', 'Done']);
+        expect(row.map((b) => b.words)).toEqual(['Reveal', 'Again', 'Done']);
         expect(new Set(row.map((b) => b.top)).size).toBe(1);
         for (const b of row) expect(b.height).toBeGreaterThanOrEqual(44);
         // Done is a plain button, its tick beside the word on one line, as tall as Again (78-4, 78-P4; sitting C fix 2).

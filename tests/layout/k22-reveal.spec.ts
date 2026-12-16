@@ -1,7 +1,7 @@
 // K22's screens (batch K2: K22c, K22d, K22e; page 33, approved 2026-11-21), in a real browser on a phone (375 px) and
 // a tablet held sideways (1180 px), in light and dark, on layout.html?k22=1 (Wren's Bronze ring, unidentified, and the
 // Hooded lantern with nine hidden facts, a long true name and 999 charges). Purposes, in plain words:
-//   1. The GM's sheet in the view shows "Reveal…" and "Edit what players see…" each at least 44 px high; the form
+//   1. The GM's sheet in the view shows "Reveal" and "Edit what players see" each at least 44 px high; the form
 //      opens in its own form, the Sheet: from the foot on a phone, centred on a tablet; "Save" at least 44 px high; long
 //      words grow the fields with nothing cut. No sideways scrolling, no text under 14 px, no small targets, no serious
 //      accessibility problem.
@@ -55,11 +55,11 @@ for (const size of [
       await openInView(page, size.width, size.height, scheme);
       await page.getByRole('button', { name: /^Bronze ring/ }).click();
       const sheet = page.getByRole('region', { name: 'Bronze ring' });
-      for (const name of ['Reveal…', 'Edit what players see…']) expect((await sheet.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      for (const name of ['Reveal', 'Edit what players see']) expect((await sheet.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await page.screenshot({ path: `test-results/layout-screens/k22-gm-sheet-${size.width}-${scheme}.png`, fullPage: true });
       expect(await layoutProblems(page)).toEqual([]);
 
-      await sheet.getByRole('button', { name: 'Edit what players see…' }).click();
+      await sheet.getByRole('button', { name: 'Edit what players see' }).click();
       const form = page.getByRole('dialog', { name: 'What players see' });
       await page.screenshot({ path: `test-results/layout-screens/k22-form-open-${size.width}-${scheme}.png` });
       await expectSheetForm(form, size.width, size.height);
@@ -79,7 +79,7 @@ for (const size of [
     test(`the Reveal pop-up, its rows and its toast (${size.name}, ${scheme})`, async ({ page }) => {
       await openInView(page, size.width, size.height, scheme);
       await page.getByRole('button', { name: /^Bronze ring/ }).click();
-      await page.getByRole('region', { name: 'Bronze ring' }).getByRole('button', { name: 'Reveal…' }).click();
+      await page.getByRole('region', { name: 'Bronze ring' }).getByRole('button', { name: 'Reveal' }).click();
       const popup = page.getByRole('dialog', { name: 'Reveal' });
       await page.screenshot({ path: `test-results/layout-screens/k22-reveal-open-${size.width}-${scheme}.png` });
       await expectSheetForm(popup, size.width, size.height);
@@ -113,7 +113,7 @@ for (const size of [
     test(`nine facts scroll between the title and the foot (${size.name}, ${scheme})`, async ({ page }) => {
       await openInView(page, size.width, size.height, scheme);
       await page.getByRole('button', { name: /^Hooded lantern/ }).click();
-      await page.getByRole('region', { name: 'Hooded lantern' }).getByRole('button', { name: 'Reveal…' }).click();
+      await page.getByRole('region', { name: 'Hooded lantern' }).getByRole('button', { name: 'Reveal' }).click();
       const popup = page.getByRole('dialog', { name: 'Reveal' });
       await expect(popup.locator('.reveal-popup__list > li')).toHaveCount(9);
       for (const part of [popup.getByRole('heading', { name: 'Reveal' }), popup.getByRole('button', { name: 'Tell them everything' })]) {
@@ -130,7 +130,7 @@ for (const size of [
     test(`with everything told, the list still takes focus and axe finds nothing (${size.name}, ${scheme})`, async ({ page }) => {
       await openInView(page, size.width, size.height, scheme);
       await page.getByRole('button', { name: /^Hooded lantern/ }).click();
-      await page.getByRole('region', { name: 'Hooded lantern' }).getByRole('button', { name: 'Reveal…' }).click();
+      await page.getByRole('region', { name: 'Hooded lantern' }).getByRole('button', { name: 'Reveal' }).click();
       const popup = page.getByRole('dialog', { name: 'Reveal' });
       await popup.getByRole('button', { name: 'Tell them everything' }).click();
       await expect(popup.getByText('Nothing is left hidden.')).toBeVisible();
@@ -144,7 +144,7 @@ for (const size of [
     test(`"Its charges / Not set yet" opens the blocked-action pop-up in its own form (${size.name}, ${scheme})`, async ({ page }) => {
       await openInView(page, size.width, size.height, scheme, '&k22charges=unset');
       await page.getByRole('button', { name: /^Hooded lantern/ }).click();
-      await page.getByRole('region', { name: 'Hooded lantern' }).getByRole('button', { name: 'Reveal…' }).click();
+      await page.getByRole('region', { name: 'Hooded lantern' }).getByRole('button', { name: 'Reveal' }).click();
       const popup = page.getByRole('dialog', { name: 'Reveal' });
       const row = popup.getByRole('button', { name: 'Its charges: Not set yet' });
       await expect(row).toBeVisible();
@@ -187,7 +187,7 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`the toast after "Tell them everything" on nine facts sits above the sheet, clear of its title and ✕ (phone, ${scheme})`, async ({ page }) => {
     await openInView(page, 375, 812, scheme);
     await page.getByRole('button', { name: /^Hooded lantern/ }).click();
-    await page.getByRole('region', { name: 'Hooded lantern' }).getByRole('button', { name: 'Reveal…' }).click();
+    await page.getByRole('region', { name: 'Hooded lantern' }).getByRole('button', { name: 'Reveal' }).click();
     const popup = page.getByRole('dialog', { name: 'Reveal' });
     await popup.getByRole('button', { name: 'Tell them everything' }).click();
     const toast = page.locator('.toast-host .toast');
@@ -205,13 +205,13 @@ for (const scheme of ['light', 'dark'] as const) {
     await openInView(page, 375, 812, scheme);
     await page.getByRole('button', { name: /^Bronze ring/ }).click();
     const sheet = page.getByRole('region', { name: 'Bronze ring' });
-    await sheet.getByRole('button', { name: 'Reveal…' }).click();
+    await sheet.getByRole('button', { name: 'Reveal' }).click();
     const popup = page.getByRole('dialog', { name: 'Reveal' });
     await popup.getByRole('button', { name: 'Tell That it’s cursed' }).click();
     const toast = page.locator('.toast-host .toast');
     await expect(toast).toContainText('the Bronze ring is cursed');
     await popup.getByRole('button', { name: 'Close' }).click();
-    await sheet.getByRole('button', { name: 'Edit what players see…' }).click();
+    await sheet.getByRole('button', { name: 'Edit what players see' }).click();
     const form = page.getByRole('dialog', { name: 'What players see' });
     await expect(form).toBeVisible();
     await expect(toast).toBeVisible();

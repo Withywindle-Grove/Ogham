@@ -2502,7 +2502,7 @@ describe('several characters, removing and restoring', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openYourCharacters(user);
 
-    await user.click(await screen.findByRole('button', { name: 'Delete… Hollis' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete Hollis' }));
     expect(screen.getByText('They were never approved, so they are deleted for good.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Download a copy' }));
     expect(await screen.findByText('Copy of Hollis downloaded.')).toBeTruthy();
@@ -2521,7 +2521,7 @@ describe('several characters, removing and restoring', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openYourCharacters(user);
 
-    await user.click(await screen.findByRole('button', { name: 'Remove… Wren' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove Wren' }));
     await user.click(screen.getByRole('button', { name: 'Remove' }));
     expect(await screen.findByText(/Wren was removed from The Ash Barrows/)).toBeTruthy();
     // Archived characters sit in a collapsed section; opening it shows them with a download.
@@ -2538,7 +2538,7 @@ describe('several characters, removing and restoring', () => {
     expect(world.tables.members.find((m) => m.campaign_id === campaign && m.user_id === player)?.active_actor_id).toBeNull();
 
     // The player can delete it for good, after a plain "are you sure" (no typing).
-    await user.click(within(archivedSection).getByRole('button', { name: 'Delete permanently… Wren' }));
+    await user.click(within(archivedSection).getByRole('button', { name: 'Delete permanently Wren' }));
     expect(screen.queryByRole('textbox')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Delete permanently' }));
     expect(await screen.findByText('Wren was deleted.')).toBeTruthy();
@@ -2558,7 +2558,7 @@ describe('several characters, removing and restoring', () => {
     expect(await screen.findByText(/Wren is back in the campaign/)).toBeTruthy();
     expect(world.tables.actors.find((a) => a.id === wren)).toMatchObject({ status: 'active' });
 
-    await user.click(await screen.findByRole('button', { name: 'Delete permanently… Old Tobin' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete permanently Old Tobin' }));
     expect(screen.getByText("This can't be undone. Download a copy first if you might want them again.")).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Delete permanently' }));
     expect(await screen.findByText('Old Tobin was deleted.')).toBeTruthy();
@@ -2940,7 +2940,7 @@ describe('companies', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
     await user.click(screen.getByRole('button', { name: 'Party' }));
-    const found = within(await screen.findByRole('form', { name: 'Found a company' }));
+    const found = within(await screen.findByRole('form', { name: 'Found a party' }));
     await user.type(found.getByLabelText('Name'), 'The Reed Cutters');
     await user.click(found.getByRole('checkbox', { name: 'Ash' }));
     await user.click(found.getByRole('button', { name: 'Found it' }));
@@ -2959,6 +2959,29 @@ describe('companies', () => {
     await waitFor(() => expect(screen.getAllByText('Ash').filter((el) => !el.closest('.top-row'))).not.toHaveLength(0));
     expect(world.tables.companies.find((c) => c.name === 'The Reed Cutters')?.founder_ids).toHaveLength(2);
     void gm;
+  });
+
+  // #1133 A (Francis, 11 Dec 2026): "Party", never "Company", in every word a person reads.
+  it('no word a person reads on the Party screen says Company, before and after founding one', async () => {
+    const { player } = party();
+    world.signInAs(player);
+    const user = openApp();
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    await user.click(screen.getByRole('button', { name: 'Party' }));
+    const page = await screen.findByRole('region', { name: 'Party' });
+    const words = (el: HTMLElement) =>
+      [el.textContent ?? '', ...Array.from(el.querySelectorAll('[aria-label]'), (n) => n.getAttribute('aria-label') ?? '')].join(' ');
+    expect(words(page)).toMatch(/party/i);
+    expect(words(page)).not.toMatch(/compan/i);
+    const found = within(await screen.findByRole('form', { name: 'Found a party' }));
+    await user.click(found.getByRole('button', { name: 'Found it' }));
+    expect(await screen.findByText('The party needs a name. Type one above, then found it.')).toBeTruthy();
+    expect(words(screen.getByRole('region', { name: 'Party' }))).not.toMatch(/compan/i);
+    await user.type(found.getByLabelText('Name'), 'The Reed Cutters');
+    await user.click(found.getByRole('button', { name: 'Found it' }));
+    expect(await screen.findByRole('heading', { name: 'The Reed Cutters' })).toBeTruthy();
+    expect(words(screen.getByRole('region', { name: 'Party' }))).not.toMatch(/compan/i);
   });
 
   // A12 (M4b gate 2026-10-25): a phone that was asleep missed the GM's change until a refresh.
@@ -3003,15 +3026,15 @@ describe('companies', () => {
     await openCompanies(user);
     await user.click(await screen.findByRole('button', { name: 'Parties options' }));
     await user.click(screen.getByRole('button', { name: 'New party (GM)' }));
-    await user.type(screen.getByLabelText('Company name'), 'The Sluice Gate Company');
-    await user.click(screen.getByRole('button', { name: 'Create company' }));
+    await user.type(screen.getByLabelText('Party name'), 'The Sluice Gate Company');
+    await user.click(screen.getByRole('button', { name: 'Create party' }));
     expect(await screen.findByText('The Sluice Gate Company was created.')).toBeTruthy();
-    const select = await screen.findByLabelText('Company for Wren');
+    const select = await screen.findByLabelText('Party for Wren');
     const company = [...(select as HTMLSelectElement).options].find((o) => o.text === 'The Sluice Gate Company')!.value;
     fireEvent.change(select, { target: { value: company } });
-    fireEvent.change(screen.getByLabelText('Company for Hollis'), { target: { value: company } });
+    fireEvent.change(screen.getByLabelText('Party for Hollis'), { target: { value: company } });
     const sheet = await screen.findByRole('dialog', { name: 'Still saving' });
-    expect(sheet.textContent).toContain("The last change is still saving. Choose Hollis’ company again in a moment.");
+    expect(sheet.textContent).toContain("The last change is still saving. Choose Hollis’ party again in a moment.");
     expect(await screen.findByText('Wren is now in The Sluice Gate Company.')).toBeTruthy();
     expect(screen.queryByText('Hollis is now in The Sluice Gate Company.')).toBeNull();
   });
@@ -3025,20 +3048,20 @@ describe('companies', () => {
 
     await user.click(screen.getByRole('button', { name: 'Parties options' }));
     await user.click(screen.getByRole('button', { name: 'New party (GM)' }));
-    await user.click(screen.getByRole('button', { name: 'Create company' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Give the company a name.');
-    await user.type(screen.getByLabelText('Company name'), 'The Sluice Gate Company');
-    await user.click(screen.getByRole('button', { name: 'Create company' }));
+    await user.click(screen.getByRole('button', { name: 'Create party' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Give the party a name.');
+    await user.type(screen.getByLabelText('Party name'), 'The Sluice Gate Company');
+    await user.click(screen.getByRole('button', { name: 'Create party' }));
     expect(await screen.findByText('The Sluice Gate Company was created.')).toBeTruthy();
 
-    await user.selectOptions(await screen.findByLabelText('Company for Wren'), 'The Sluice Gate Company');
+    await user.selectOptions(await screen.findByLabelText('Party for Wren'), 'The Sluice Gate Company');
     expect(await screen.findByText('Wren is now in The Sluice Gate Company.')).toBeTruthy();
-    await user.selectOptions(await screen.findByLabelText('Company for Hollis'), 'The Sluice Gate Company');
+    await user.selectOptions(await screen.findByLabelText('Party for Hollis'), 'The Sluice Gate Company');
     expect(await screen.findByText('Hollis is now in The Sluice Gate Company.')).toBeTruthy();
     expect(await screen.findByText('Wren, Hollis')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Rename The Sluice Gate Company' }));
-    const name = screen.getByLabelText('Company name');
+    const name = screen.getByLabelText('Party name');
     await user.clear(name);
     await user.type(name, 'The Reed Cutters');
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -3069,8 +3092,8 @@ describe('companies', () => {
 
     expect(await screen.findByRole('button', { name: 'Rename The Reed Cutters' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Delete The Reed Cutters' })).toBeNull();
-    await user.selectOptions(screen.getByLabelText('Company for Wren'), 'No company');
-    expect(await screen.findByText('Wren is in no company now.')).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText('Party for Wren'), 'No party');
+    expect(await screen.findByText('Wren is in no party now.')).toBeTruthy();
 
     await user.click(await screen.findByRole('button', { name: 'Delete The Reed Cutters' }));
     expect(await screen.findByText('The Reed Cutters was deleted.')).toBeTruthy();
@@ -3534,15 +3557,15 @@ describe('undo', () => {
     await screen.findByRole('heading', { name: 'Parties' });
     await gmUser.click(await screen.findByRole('button', { name: 'Parties options' }));
     await gmUser.click(screen.getByRole('button', { name: 'New party (GM)' }));
-    await gmUser.type(screen.getByLabelText('Company name'), 'The Reed Cutters');
-    await gmUser.click(screen.getByRole('button', { name: 'Create company' }));
+    await gmUser.type(screen.getByLabelText('Party name'), 'The Reed Cutters');
+    await gmUser.click(screen.getByRole('button', { name: 'Create party' }));
     await screen.findByText('The Reed Cutters was created.');
     await openLog(gmUser);
     await openLine(gmUser, "You edited Wren’s backstory.");
     expect(await screen.findByRole('button', { name: "Undo: You edited Wren’s backstory." })).toBeTruthy();
-    await openLine(gmUser, 'You made the company The Reed Cutters.');
-    expect(await screen.findByRole('button', { name: 'Add a note to: You made the company The Reed Cutters.' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Undo: You made the company The Reed Cutters.' })).toBeNull();
+    await openLine(gmUser, 'You made the party The Reed Cutters.');
+    expect(await screen.findByRole('button', { name: 'Add a note to: You made the party The Reed Cutters.' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Undo: You made the party The Reed Cutters.' })).toBeNull();
 
     await openMenu(gmUser);
     await gmUser.click(screen.getByRole('button', { name: 'Sign out' }));
@@ -3607,7 +3630,7 @@ describe('notes', () => {
     await user.click(screen.getByRole('button', { name: 'Save note' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Problem: Write something first.');
     await user.type(screen.getByLabelText('Note'), 'The ferryman wants paying before dawn.');
-    await user.click(screen.getByRole('button', { name: 'About…' }));
+    await user.click(screen.getByRole('button', { name: 'About' }));
     await user.click(within(screen.getByRole('group', { name: 'About' })).getByRole('button', { name: 'Wren' }));
     expect(screen.getByText('About Wren')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save note' }));
@@ -3837,7 +3860,7 @@ describe('the rules library', () => {
     signInAsAGm();
     const user = openApp();
     await openLibrary(user);
-    await user.click(screen.getByRole('button', { name: 'Convert a book with an AI…' }));
+    await user.click(screen.getByRole('button', { name: 'Convert a book with an AI' }));
     expect(await screen.findByRole('heading', { name: 'Convert with an AI' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Copy the instructions' }));
     expect(await screen.findByText('Instructions copied.')).toBeTruthy();
@@ -4098,7 +4121,7 @@ describe('Campaign → Setting rules', () => {
     expect(await screen.findByText("One field was added from River Rules’ sheet layout.")).toBeTruthy();
     expect(world.tables.field_definitions.map((f) => f.label)).toEqual(['Grit', 'Luck']);
     expect(world.tables.events.filter((e) => e.type === 'field.useLayout')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Sheet layout…' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sheet layout' })).toBeTruthy();
   });
 
   it('the GM imports a file straight into the campaign, then removes it from the campaign; it stays in the library', async () => {
@@ -4258,7 +4281,7 @@ describe('starting a campaign', () => {
     await user.type(screen.getByLabelText('Campaign name'), 'The Lantern Road');
     await user.click(screen.getByRole('button', { name: 'Next: setting rules' }));
     const text = ['# Pack: Table gear', '## item: Lantern', 'weight: 30 coins'];
-    await user.upload(await screen.findByLabelText('Import a file…'), new File([text.join('\n')], 'table-gear.md', { type: 'text/markdown' }));
+    await user.upload(await screen.findByLabelText('Import a file'), new File([text.join('\n')], 'table-gear.md', { type: 'text/markdown' }));
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
     expect((await screen.findByRole('checkbox', { name: 'Pick Table gear' })).getAttribute('aria-checked')).toBe('true');
     await user.click(screen.getByRole('button', { name: 'Create campaign now' }));
@@ -4293,7 +4316,7 @@ describe('deleting setting rules', () => {
   async function deleteFromMenu(user: ReturnType<typeof openApp>) {
     expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'More for River Rules' }));
-    await user.click(screen.getByRole('button', { name: /^Delete from your library…/ }));
+    await user.click(screen.getByRole('button', { name: /^Delete from your library/ }));
   }
 
   it('setting rules no campaign uses go after a plain confirm', async () => {
@@ -4363,7 +4386,7 @@ describe('retiring a campaign', () => {
     expect(screen.getByRole('button', { name: 'Invite a player' })).toBeTruthy();
     await openTab(user, 'Rules');
     // Retire sits at the foot of Rules for this campaign, before the Setting rules heading (gone from Setting rules' foot).
-    const retire = await screen.findByRole('button', { name: 'Retire campaign…' });
+    const retire = await screen.findByRole('button', { name: 'Retire campaign' });
     expect(retire.closest('.campaign-rules__screen')).toBeTruthy();
     expect(retire.closest('.setting-rules')).toBeNull();
     const settingRules = screen.getByRole('heading', { name: 'Setting rules', level: 2 });
@@ -4374,7 +4397,7 @@ describe('retiring a campaign', () => {
 
     // On a tablet the banner's place is the bar's Retired mark (mpd-7).
     expect(await screen.findByRole('button', { name: 'Retired campaign: read more' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Retire campaign…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retire campaign' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'From your library' })).toBeNull();
     expect(world.tables.campaigns.find((c) => c.name === 'The Ash Barrows')?.retired_at).toBeTruthy();
     expect(world.tables.events.some((e) => e.type === 'campaign.retire')).toBe(true);
@@ -4871,7 +4894,7 @@ describe('the in-app editor', () => {
     let article = within(await screen.findByRole('article', { name: 'Rope' }));
     await waitFor(() => expect(value(article, 'Weight (coins)')).toBe('40'));
     expect(article.getByText(/^Also in River Rules\./)).toBeTruthy();
-    await user.click(article.getByRole('button', { name: 'Delete from homebrew…' }));
+    await user.click(article.getByRole('button', { name: 'Delete from homebrew' }));
     await user.click(within(article.getByRole('group', { name: 'Delete Rope from the homebrew' })).getByRole('button', { name: 'Delete' }));
     article = within(await screen.findByRole('article', { name: 'Rope' }));
     await waitFor(() => expect(value(article, 'Weight (coins)')).toBe('50'));
@@ -5189,7 +5212,7 @@ describe('the Pack tab (M4 step 4)', () => {
    * "Give to" (LR-7, #1028), the At hand pop-up "Give to…".
    */
   async function giveTo(user: ReturnType<typeof openApp>, item: string, who: string) {
-    await user.click(screen.getByRole('button', { name: /^Give to…?$/ }));
+    await user.click(screen.getByRole('button', { name: 'Give to' }));
     const give = within(await screen.findByRole('dialog', { name: `Give ${item}` }));
     await user.click(give.getByRole('radio', { name: new RegExp(`^${who}`) }));
     await user.click(give.getAllByRole('button', { name: new RegExp(`^Give( \\d+)? to ${who}`) })[0]!);
@@ -5662,7 +5685,7 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(next.getByRole('radio', { name: /^Ash/ }).getAttribute('aria-checked')).toBe('true');
   });
 
-  it('"Someone outside the party…" gives an item away: it leaves, the toast and the log say to whom', async () => {
+  it('"Someone outside the party" gives an item away: it leaves, the toast and the log say to whom', async () => {
     const { wren, line } = packWorld('coin');
     line(wren, 'Silver tooth');
     const user = openApp();
@@ -6274,8 +6297,8 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(await screen.findByRole('button', { name: /^Humming blade/ }));
     const hidden = within(screen.getByRole('group', { name: 'Hidden from players' }));
     expect(hidden.getByText('Hums at the full moon')).toBeTruthy();
-    // K22d: the one "Reveal…" row and its pop-up, a fact a tap (k22-8).
-    await user.click(screen.getByRole('button', { name: 'Reveal…' }));
+    // K22d: the one "Reveal" row and its pop-up, a fact a tap (k22-8).
+    await user.click(screen.getByRole('button', { name: 'Reveal' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Reveal' })).getByRole('button', { name: 'Tell Curse: Hums at the full moon' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]!.item_data).toMatchObject({ fields: { Curse: 'Hums at the full moon' } }));
     expect(world.tables.events.filter((e) => e.type === 'inventory.tell' && e.campaign_id === campaign)).toHaveLength(1);
@@ -6396,7 +6419,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await gmUser.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Wren' }));
     await gmUser.click(await screen.findByRole('button', { name: /Murky wand.*Spent \(hidden\)/ }));
     // The GM tells the count (K22d, "Its charges"): the holder sees it from now on, like visible charges.
-    await gmUser.click(screen.getByRole('button', { name: 'Reveal…' }));
+    await gmUser.click(screen.getByRole('button', { name: 'Reveal' }));
     await gmUser.click(within(await screen.findByRole('dialog', { name: 'Reveal' })).getByRole('button', { name: 'Tell Its charges: 0 of 1 left' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ charges_hidden: false, charges_left: 0, spent_shown: false }));
     expect(world.tables.events.filter((e) => e.type === 'inventory.tell')).toHaveLength(1);

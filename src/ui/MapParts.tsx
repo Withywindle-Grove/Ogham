@@ -616,7 +616,7 @@ export function MapWanted({
         )}
         {!sending && onChoose && (
           <button type="button" className="button-quiet map-wanted__choose" onClick={onChoose}>
-            or choose a file…
+            or choose a file
           </button>
         )}
       </span>

@@ -273,7 +273,7 @@ async function drive({ devices, quiet }, home) {
   const unpicked = sheet.getByRole('button', { name: 'Where?: Pick a Location' });
   if ((await unpicked.count()) > 0) {
     await unpicked.click();
-    await gm.getByRole('button', { name: /^Other…/ }).click();
+    await gm.getByRole('button', { name: /^Other: / }).click();
     await gm.getByRole('textbox', { name: "A place that isn't listed" }).fill(PLACE);
     await gm.getByRole('button', { name: 'Set place' }).click();
   }

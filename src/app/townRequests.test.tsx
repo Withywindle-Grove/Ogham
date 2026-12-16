@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // M5b step 6e: buying, selling, lodging, town activities and the overnight card (docs/plans/m5b-6-settlements.md
 // "Step 6e"; ST5–ST9; dt-11, st-3), on the stand-in database. Invented names and rules only.
-//   An Ask for… the GM flips In stock reaches the player with the pack's price, and Buy it brings the item
-//   into the pack as bought. A Sell… offer the player declines changes nothing. A lodging pick logs its cost. A town
+//   An Ask for the GM flips In stock reaches the player with the pack's price, and Buy it brings the item
+//   into the pack as bought. A Sell offer the player declines changes nothing. A lodging pick logs its cost. A town
 //   activity reaches the GM with its rule. The overnight card arrives once per morning with last night's lodging.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { findTab, openTab } from '../testing/playerTabs.ts';
@@ -87,7 +87,7 @@ function table() {
   );
   world.tables.campaign_packs.push({ id: 'link-quay', campaign_id: campaign, pack_id: 'pack-quay', pack_name: 'Quay Rules', option_choices: {}, overrides: {}, priority: 1 });
   world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = 6 * 3600;
-  // TC13 piece A: Ask for… goes through the at-once answer (town.askFor). The lantern has no availability to decide by,
+  // TC13 piece A: Ask for goes through the at-once answer (town.askFor). The lantern has no availability to decide by,
   // so its default would answer it at once; the GM has put it back on "?" today (the stock table's Reset), so an ask
   // for it waits for the GM, as these journeys need.
   world.tables.shop_stock.push({ id: 'stock-lantern-day1', campaign_id: campaign, service_id: 'buy-gear', item_id: 'hooded-lantern', day: 1, answer: 'undecided', undone: false, created_by: gm, created_at: '2026-10-18T12:00:00Z', updated_at: '2026-10-18T12:00:00Z' });
@@ -147,12 +147,12 @@ async function pick(user: User, dialog: string, row: string) {
 }
 
 describe('town requests (M5b step 6e)', () => {
-  // Purpose: an Ask for… the GM flips In stock reaches the player with the pack price, and Buy it puts it in the pack as bought.
+  // Purpose: an Ask for the GM flips In stock reaches the player with the pack price, and Buy it puts it in the pack as bought.
   it('buys a lantern: the GM flips it In stock and the player buys it', async () => {
     const { gm, sam, wren } = table();
     await townReady(gm);
     let player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Ask for…' }));
+    await player.click(actions().getByRole('button', { name: 'Ask for' }));
     await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
     await pick(player, 'Ask for…', 'Hooded lantern');
     await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
@@ -184,7 +184,7 @@ describe('town requests (M5b step 6e)', () => {
     const { gm, sam, wren } = table();
     await townReady(gm);
     let player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Ask for…' }));
+    await player.click(actions().getByRole('button', { name: 'Ask for' }));
     await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
     await pick(player, 'Ask for…', 'Hooded lantern');
     await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
@@ -265,7 +265,7 @@ describe('town requests (M5b step 6e)', () => {
     const { gm, sam } = table();
     await townReady(gm);
     const player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Sell…' }));
+    await player.click(actions().getByRole('button', { name: 'Sell' }));
     await pick(player, 'Sell…', 'Otter pelt');
     await pick(player, 'Sell…', 'The Pelt Buyer');
     await player.click(within(screen.getByRole('dialog', { name: 'Sell…' })).getByRole('button', { name: 'Send to the GM' }));
@@ -276,12 +276,12 @@ describe('town requests (M5b step 6e)', () => {
     expect(world.tables.requests.filter((r) => r.status === 'waiting' && !r.undone)).toEqual([]);
   });
 
-  // Purpose: a Sell… offer the player declines changes nothing; the GM's offer starts from the pack's sale rule.
+  // Purpose: a Sell offer the player declines changes nothing; the GM's offer starts from the pack's sale rule.
   it('sells a pelt: the GM offers the suggested price, the player declines, the pelt stays', async () => {
     const { gm, sam, wren } = table();
     await townReady(gm);
     let player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Sell…' }));
+    await player.click(actions().getByRole('button', { name: 'Sell' }));
     await pick(player, 'Sell…', 'Otter pelt');
     await pick(player, 'Sell…', 'The Pelt Buyer');
     await player.click(within(screen.getByRole('dialog', { name: 'Sell…' })).getByRole('button', { name: 'Send to the GM' }));
@@ -360,7 +360,7 @@ describe('town requests (M5b step 6e)', () => {
   });
 });
 
-// Ask for… through the at-once answer (TC13 piece A; docs/specs/town-ask-buy.md, "Piece A: Ask for…"; tn-7, tn-8,
+// Ask for through the at-once answer (TC13 piece A; docs/specs/town-ask-buy.md, "Piece A: Ask for"; tn-7, tn-8,
 // sb5-6), on the stand-in database. Purposes, in plain words:
 //   * an ask for a thing the day's stock has in is answered at once: the player's answer card shows "In stock" with its
 //     price on the same screen, no toast and no Undo, the GM gets no card, and the log has the player's one line;
@@ -368,9 +368,9 @@ describe('town requests (M5b step 6e)', () => {
 //   * the day sent is the campaign day as the clock counts it, not day 1;
 //   * an ask that waits keeps "Sent to the GM" and its Undo, and the Undo withdraws that ask only, never an earlier
 //     request of the player's;
-//   * Something not listed… goes the same way and waits for the GM;
-//   * a failed Ask for… sends nothing: no request, no log line, an error toast, the dialog still open.
-describe('Ask for… answered at once (TC13 piece A)', () => {
+//   * Something not listed goes the same way and waits for the GM;
+//   * a failed Ask for sends nothing: no request, no log line, an error toast, the dialog still open.
+describe('Ask for answered at once (TC13 piece A)', () => {
   /** The GM's answer for the lantern at the stall on a day (replacing the "?" the fixture puts on day 1). */
   function lanternStock(campaign: string, answer: 'in' | 'out' | 'undecided', day = 1) {
     world.tables.shop_stock = world.tables.shop_stock.filter((r) => r.id !== 'stock-lantern-day1');
@@ -378,7 +378,7 @@ describe('Ask for… answered at once (TC13 piece A)', () => {
   }
 
   async function askForLantern(player: User) {
-    await player.click(actions().getByRole('button', { name: 'Ask for…' }));
+    await player.click(actions().getByRole('button', { name: 'Ask for' }));
     await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
     await pick(player, 'Ask for…', 'Hooded lantern');
     await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
@@ -445,7 +445,7 @@ describe('Ask for… answered at once (TC13 piece A)', () => {
     await townReady(gm);
     const player = await playerTown(sam);
     // An earlier request: a pelt offered to the buyer.
-    await player.click(actions().getByRole('button', { name: 'Sell…' }));
+    await player.click(actions().getByRole('button', { name: 'Sell' }));
     await pick(player, 'Sell…', 'Otter pelt');
     await pick(player, 'Sell…', 'The Pelt Buyer');
     await player.click(within(screen.getByRole('dialog', { name: 'Sell…' })).getByRole('button', { name: 'Send to the GM' }));
@@ -464,13 +464,13 @@ describe('Ask for… answered at once (TC13 piece A)', () => {
     expect(world.tables.requests.find((r) => r.kind === 'sell')!.status).toBe('waiting');
   });
 
-  // Purpose: Something not listed… goes through the same command and waits for the GM, who sees it in Waiting for you.
-  it('Something not listed… goes through town.askFor and waits for the GM', async () => {
+  // Purpose: Something not listed goes through the same command and waits for the GM, who sees it in Waiting for you.
+  it('Something not listed goes through town.askFor and waits for the GM', async () => {
     const { gm, sam } = table();
     await townReady(gm);
     const player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Ask for…' }));
-    await pick(player, 'Ask for…', 'Something not listed…');
+    await player.click(actions().getByRole('button', { name: 'Ask for' }));
+    await pick(player, 'Ask for…', 'Something not listed');
     await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: "What you're after" }), 'A brass bell');
     await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
     await waitFor(() => expect(events('town.askFor')).toHaveLength(1));
@@ -481,8 +481,8 @@ describe('Ask for… answered at once (TC13 piece A)', () => {
     expect((await waiting()).getByText('Wren asks for: A brass bell')).toBeTruthy();
   });
 
-  // Purpose: a failed Ask for… sends nothing: no request, no log line, an error toast, and the dialog stays open to try again.
-  it('a failed Ask for… sends nothing and keeps the dialog', async () => {
+  // Purpose: a failed Ask for sends nothing: no request, no log line, an error toast, and the dialog stays open to try again.
+  it('a failed Ask for sends nothing and keeps the dialog', async () => {
     const { gm, sam } = table();
     await townReady(gm);
     const player = await playerTown(sam);
@@ -506,11 +506,11 @@ describe('Ask for… answered at once (TC13 piece A)', () => {
 // The GM's ask card with the toggle (TC13 piece B; docs/specs/town-ask-buy.md, "Piece B: the GM's ask card"; ap-14,
 // tn-4, tn-7, sb5-1 to sb5-4; frames TW8g and TW4c), on the stand-in database. Purposes, in plain words:
 //   * the card shows "<who> asks for: <thing>", the place and the thing's chance as the stock table writes it, then
-//     Price…, "Stocked?" and the toggle on "?"; no Hit, no Miss, no note, and no accent;
+//     Price, "Stocked?" and the toggle on "?"; no Hit, no Miss, no note, and no accent;
 //   * a flip right answers "In stock" at the pack's price and sets the day's stock in, so a second ask that day is
 //     answered at once with no card; a flip left answers "Not here" and sets it out, likewise;
-//   * Something not listed… flipped right opens Price… (no price to say), and Send price answers with no stock line;
-//   * Price… shows the pack's price, refuses an empty price in words, and Send price answers with the GM's price and
+//   * Something not listed flipped right opens Price (no price to say), and Send price answers with no stock line;
+//   * Price shows the pack's price, refuses an empty price in words, and Send price answers with the GM's price and
 //     writes no stock line;
 //   * Undo after a flip puts the request back on "?" and the stock back to undecided; refused in plain words once the
 //     player has replied;
@@ -525,7 +525,7 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
   }
 
   async function askFor(player: User, find: string, thing: string) {
-    await player.click(actions().getByRole('button', { name: 'Ask for…' }));
+    await player.click(actions().getByRole('button', { name: 'Ask for' }));
     await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), find);
     await pick(player, 'Ask for…', thing);
     await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
@@ -549,14 +549,14 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
   const ropeStock = () => world.tables.shop_stock.filter((r) => r.item_id === 'coil-of-rope' && !r.undone);
   const ropeRequests = () => world.tables.requests.filter((r) => r.kind === 'buy' && (r.prompt as { itemId?: string }).itemId === 'coil-of-rope');
 
-  // Purpose: the card is TW8g's: the heading, the place with the die's glyph and "4-in-6", Price…, "Stocked?" and the toggle on "?"; no Hit, Miss, note or accent.
+  // Purpose: the card is TW8g's: the heading, the place with the die's glyph and "4-in-6", Price, "Stocked?" and the toggle on "?"; no Hit, Miss, note or accent.
   it('shows the ask as TW8g draws it, the toggle on "?"', async () => {
     const { list } = await ropeAsked();
     const card = list.getByText('Wren asks for: Coil of rope').closest('li')!;
     expect(within(card).getByText(/^At The Tinker’s Stall\./)).toBeTruthy();
     expect(within(card).getByText('4-in-6')).toBeTruthy();
     expect(card.querySelector('.die-glyph[data-die="6"]')).not.toBeNull();
-    expect(within(card).getByRole('button', { name: 'Price…' })).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'Price' })).toBeTruthy();
     expect(within(card).getByText('Stocked?')).toBeTruthy();
     expect(within(card).getByRole('radiogroup', { name: 'Coil of rope, stocked today: not decided' })).toBeTruthy();
     for (const gone of ['Hit', 'Miss', 'In stock', 'Not here']) expect(within(card).queryByRole('button', { name: gone })).toBeNull();
@@ -610,13 +610,13 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
     expect(ropeRequests()[1]).toMatchObject({ status: 'answered', answer: { result: 'notHere' } });
   });
 
-  // Purpose: Something not listed… has no price to say: a flip right opens Price… (sb5-1), and Send price answers In stock with the GM's price and writes no stock line.
-  it('Something not listed… flipped right opens Price…; Send price answers with no stock line', async () => {
+  // Purpose: Something not listed has no price to say: a flip right opens Price (sb5-1), and Send price answers In stock with the GM's price and writes no stock line.
+  it('Something not listed flipped right opens Price; Send price answers with no stock line', async () => {
     const { gm, sam } = table();
     await townReady(gm);
     const player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Ask for…' }));
-    await pick(player, 'Ask for…', 'Something not listed…');
+    await player.click(actions().getByRole('button', { name: 'Ask for' }));
+    await pick(player, 'Ask for…', 'Something not listed');
     await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: "What you're after" }), 'A brass bell');
     await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
     await screen.findAllByText('Sent to the GM');
@@ -634,10 +634,10 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
     expect(world.tables.shop_stock.filter((r) => r.id !== 'stock-lantern-day1')).toEqual([]);
   });
 
-  // Purpose: Price… shows the pack's price; Send price empty asks for the price beside the field; Send price answers with the GM's price and writes no stock line.
-  it('Price… opens the pop-up; an empty price is refused in words; Send price writes no stock', async () => {
+  // Purpose: Price shows the pack's price; Send price empty asks for the price beside the field; Send price answers with the GM's price and writes no stock line.
+  it('Price opens the pop-up; an empty price is refused in words; Send price writes no stock', async () => {
     const { user, list } = await ropeAsked();
-    await user.click(list.getByRole('button', { name: 'Price…' }));
+    await user.click(list.getByRole('button', { name: 'Price' }));
     const pop = await screen.findByRole('dialog', { name: 'Wren asks for: Coil of rope' });
     expect(within(pop).getByText("The pack's price: 1 sp")).toBeTruthy();
     await user.click(within(pop).getByRole('button', { name: 'Send price' }));
@@ -652,9 +652,9 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
   });
 
   // Purpose (ticket #619, pp-3; Francis's ⚑ 3, "Own copy"): an ask for a thing that starts unidentified (a cursed
-  // ring) is stored with no price, yet the GM's Price… still says the pack's price, read from his own copy of the
+  // ring) is stored with no price, yet the GM's Price still says the pack's price, read from his own copy of the
   // setting; a flip right asks him for the price first and sends nothing on its own.
-  it('a cursed ring: the ask holds no price; Price… says the pack’s price from the GM’s own copy', async () => {
+  it('a cursed ring: the ask holds no price; Price says the pack’s price from the GM’s own copy', async () => {
     const { gm, sam, campaign, wren } = table();
     world.tables.library_entries.push({ id: 'entry-grey-ring', pack_id: 'pack-quay', kind: 'item', pack_entry_id: 'grey-ring', name: 'Ring of Still Water', data: { id: 'grey-ring', name: 'Ring of Still Water', appearsAs: 'Grey ring', category: 'gear', cursed: true, value: { sp: 9 }, weightCoin: 1, availability: { chance: '3-in-6' } } });
     await townReady(gm);
@@ -862,7 +862,7 @@ describe("Buy it's toast (TC13 piece C)", () => {
     const { gm, sam, wren } = await heronTable();
     await townReady(gm);
     let player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Ask for…' }));
+    await player.click(actions().getByRole('button', { name: 'Ask for' }));
     await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'rope');
     await pick(player, 'Ask for…', 'Coil of rope');
     await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
@@ -990,8 +990,8 @@ describe("Buy it's toast (TC13 piece C)", () => {
     expect(within(sheet).getByRole('button', { name: 'Spend 999 herons' })).toBeTruthy();
   });
 
-  // Purpose: Something not listed…, priced by the GM's Price… in words the coins read, offers Spend like any purchase.
-  it('Something not listed… priced "2 herons" by the GM offers Spend 2 herons', async () => {
+  // Purpose: Something not listed, priced by the GM's Price in words the coins read, offers Spend like any purchase.
+  it('Something not listed priced "2 herons" by the GM offers Spend 2 herons', async () => {
     const { campaign, sam, wren } = await heronTable();
     answered(campaign, sam, wren, { item: 'A brass bell', itemId: null, result: 'inStock', price: '2 herons' });
     const user = await sceneOf(sam);
@@ -1135,7 +1135,7 @@ describe("Buy it's toast (TC13 piece C)", () => {
 });
 
 // The GM's view as the player (page 32, M3f2, M3i; C15d of plans/test-feedback-2026-11-19.md). Purposes, in plain words:
-//   In the view, the town's player-only buttons (Ask for…, Sell…, Stay here) open their "Only Sam can …" pop-up and
+//   In the view, the town's player-only buttons (Ask for, Sell, Stay here) open their "Only Sam can …" pop-up and
 //   write nothing; so do Cancel on Sam's waiting request and Accept and Decline on the GM's offer.
 // The whole app is wrapped in the view's context with Sam signed in, so his own Scene's real buttons stand for the
 // view's: the view's Scene shows them once C15f makes it the player's.
@@ -1163,15 +1163,15 @@ describe("the player-only buttons in the GM's view (C15d)", () => {
 
   // "Where you stay" is off the screen from town-rest K2 (l5b-4): its Stay here in the view is the layout check's
   // (gm-view-scene, the pop-up open from the start) and townTiles.test.tsx's.
-  it('Ask for… and Sell… open their pop-ups and write nothing', async () => {
+  it('Ask for and Sell open their pop-ups and write nothing', async () => {
     const { gm, sam } = table();
     await townReady(gm);
     const user = await inView(sam);
     await screen.findByRole('region', { name: 'In Quay Gate: Wren' });
     const before = { events: world.tables.events.length, requests: world.tables.requests.length };
-    await user.click(actions().getByRole('button', { name: 'Ask for…' }));
+    await user.click(actions().getByRole('button', { name: 'Ask for' }));
     await readAndClose(user, 'Only Sam can send this request');
-    await user.click(actions().getByRole('button', { name: 'Sell…' }));
+    await user.click(actions().getByRole('button', { name: 'Sell' }));
     await readAndClose(user, 'Only Sam can send this request');
     expect(screen.queryByRole('dialog', { name: 'Sell…' })).toBeNull();
     expect({ events: world.tables.events.length, requests: world.tables.requests.length }).toEqual(before);
@@ -1222,15 +1222,15 @@ describe("the player-only buttons in the GM's view (C15d)", () => {
 });
 
 // town-rest piece C (ticket #268; docs/specs/town-rest.md, "Piece C"; tsn-2, tsn-3, sh-1; frames TW4c, TW8g, TW4a):
-//   * Ask for… lists a pack's shop the GM shows beside the setting's, by its numbered name ("3. The Reed Market"),
+//   * Ask for lists a pack's shop the GM shows beside the setting's, by its numbered name ("3. The Reed Market"),
 //     and a pack's shop with no number by its plain name;
-//   * a shown pack place that is not a shop is not offered, and alone it brings no Ask for…;
+//   * a shown pack place that is not a shop is not offered, and alone it brings no Ask for;
 //   * the ask goes with the shop's `place:` key and its numbered name as words: the GM's card reads "At 3. The Reed
 //     Market." and the player's answer card "4 gp. At 3. The Reed Market.";
 //   * the GM's flip on that card writes the stock record the stock table reads for that shop (sh-1: the place is the
 //     stock key), so a second ask that day is answered at once;
 //   * an ask sent before keeps its words when the number changes after.
-describe("a pack's shops in Ask for…, by their map numbers (town-rest piece C)", () => {
+describe("a pack's shops in Ask for, by their map numbers (town-rest piece C)", () => {
   /**
    * Quay Gate becomes the pack town "quay-gate" of an attached adventure pack, with places in town as the GM's list
    * stores them (`place:<entry id>`, kind `shop` for a shop): the Reed Market (number 3), the Net Loft (no number),
@@ -1257,20 +1257,20 @@ describe("a pack's shops in Ask for…, by their map numbers (town-rest piece C)
   const lanternAsks = () => world.tables.requests.filter((r) => r.kind === 'buy' && (r.prompt as { itemId?: string }).itemId === 'hooded-lantern');
 
   async function askAtReedMarket(player: User) {
-    await player.click(actions().getByRole('button', { name: 'Ask for…' }));
+    await player.click(actions().getByRole('button', { name: 'Ask for' }));
     await pick(player, 'Ask for…', '3. The Reed Market');
     await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
     await pick(player, 'Ask for…', 'Hooded lantern');
     await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
   }
 
-  // Purpose: Ask for… lists "3. The Reed Market" beside the setting's shop, a pack's shop with no number by its plain name, and never a shown place that is not a shop.
+  // Purpose: Ask for lists "3. The Reed Market" beside the setting's shop, a pack's shop with no number by its plain name, and never a shown place that is not a shop.
   it("lists the pack's shops by their numbered names beside the setting's shop", async () => {
     const { gm, sam, campaign } = table();
     await townReady(gm);
     packTown(gm, campaign);
     const player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Ask for…' }));
+    await player.click(actions().getByRole('button', { name: 'Ask for' }));
     const rows = shopRows();
     expect(rows).toHaveLength(3);
     expect(rows.some((t) => t?.startsWith('The Tinker’s Stall'))).toBe(true);
@@ -1279,7 +1279,7 @@ describe("a pack's shops in Ask for…, by their map numbers (town-rest piece C)
     expect(rows.some((t) => t?.includes('Lantern Chapel'))).toBe(false);
   });
 
-  // Purpose: Ask for…'s shops are in the map number's order, those with no number after by name (l.450), even when a numbered shop's name sorts after them.
+  // Purpose: Ask for's shops are in the map number's order, those with no number after by name (l.450), even when a numbered shop's name sorts after them.
   it("lists the numbered shop first, then the unnumbered by name", async () => {
     const { gm, sam, campaign } = table();
     await townReady(gm);
@@ -1288,22 +1288,22 @@ describe("a pack's shops in Ask for…, by their map numbers (town-rest piece C)
     const list = town.town as Record<string, { name: string }>;
     list['place:reed-market'] = { ...list['place:reed-market']!, name: 'Weir market' };
     const player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Ask for…' }));
+    await player.click(actions().getByRole('button', { name: 'Ask for' }));
     expect(shopRows().map((t) => /^3\. |Net Loft|Tinker/.exec(t ?? '')?.[0])).toEqual(['3. ', 'Net Loft', 'Tinker']);
   });
 
-  // Purpose: a pack's shop alone brings Ask for…; a shown place that is not a shop alone brings none.
-  it("a pack's shop alone brings Ask for…; a place that is not a shop alone brings none", async () => {
+  // Purpose: a pack's shop alone brings Ask for; a shown place that is not a shop alone brings none.
+  it("a pack's shop alone brings Ask for; a place that is not a shop alone brings none", async () => {
     const { gm, sam, campaign } = table();
     await townReady(gm);
     packTown(gm, campaign, { settingShop: false, shops: false });
     await playerTown(sam);
-    expect(actions().queryByRole('button', { name: 'Ask for…' })).toBeNull();
+    expect(actions().queryByRole('button', { name: 'Ask for' })).toBeNull();
     cleanup();
     const town = world.tables.places.find((p) => p.name === 'Quay Gate')!;
     town.town = { ...(town.town as Record<string, unknown>), 'place:reed-market': { name: 'Reed market', kind: 'shop', shown: true, open: true } };
     const player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Ask for…' }));
+    await player.click(actions().getByRole('button', { name: 'Ask for' }));
     // One shop: it is picked already, so no list to pick from (as built for the setting's).
     expect(screen.queryByRole('radiogroup', { name: 'Which shop' })).toBeNull();
     await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
