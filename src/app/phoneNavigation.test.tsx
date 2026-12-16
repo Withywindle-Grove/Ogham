@@ -178,14 +178,32 @@ describe("a player's phone", () => {
     expect(within(within(drawer).getByRole('region', { name: 'This campaign' })).getByRole('button', { name: 'Setting rules' })).toBeTruthy();
     // A player has no gear.
     expect(within(drawer).queryByRole('button', { name: 'Campaign settings' })).toBeNull();
-    // The person at the foot unfolds This device and Sign out; switching the theme leaves the drawer open.
+    // Elsewhere holds Your campaigns, then Rules library (F-037, #1296).
+    const elsewhere = within(within(drawer).getByRole('region', { name: 'Elsewhere' }));
+    expect(elsewhere.getAllByRole('button').map((b) => b.textContent)).toEqual(['Your campaigns', 'Rules library']);
+    // The person at the foot unfolds This device and Sign out, but not the Rules library: it is in Elsewhere only.
     await user.click(within(drawer).getByRole('button', { name: /^Sam/ }));
     expect(within(drawer).getByText('This device')).toBeTruthy();
-    expect(within(drawer).getByRole('button', { name: 'Sign out' })).toBeTruthy();
+    const foot = drawer.querySelector('.nav-drawer__settings') as HTMLElement;
+    expect(within(foot).getByRole('button', { name: 'Sign out' })).toBeTruthy();
+    expect(within(foot).queryByRole('button', { name: 'Rules library' })).toBeNull();
+    expect(within(drawer).getAllByRole('button', { name: 'Rules library' })).toHaveLength(1);
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: LONG })).toBeNull());
     expect(document.activeElement).toBe(menu);
+  });
+
+  // Purpose (F-037, #1296): Rules library in the drawer's Elsewhere closes the drawer and opens the Rules library.
+  it('Rules library in the drawer opens the library', async () => {
+    windowOf(375);
+    const t = table();
+    const user = await openAs(t.sam);
+    await user.click(await screen.findByRole('button', { name: 'Menu' }));
+    const drawer = await screen.findByRole('dialog', { name: LONG });
+    await user.click(within(within(drawer).getByRole('region', { name: 'Elsewhere' })).getByRole('button', { name: 'Rules library' }));
+    expect(screen.queryByRole('dialog', { name: LONG })).toBeNull();
+    expect(await screen.findByRole('heading', { name: 'Rules library' })).toBeTruthy();
   });
 
   // Purpose: choosing a drawer item closes the drawer and does what the ⋯ item does: Your campaigns goes back to the
