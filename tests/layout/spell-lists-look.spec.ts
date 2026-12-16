@@ -44,7 +44,7 @@ for (const theme of ['light', 'dark'] as const) {
 // Delta review 1 of PR 1009 (Important 2, nit 3). Purpose, as a plain sentence:
 //   The title is 24 px in ink, as 84-H1 draws it (`.ptitle`, `--text-24`), and the pack pick's ▾ sits right after its
 //   chosen words (84-H1, "All packs ▾"), not at the far end of a pick as wide as its longest pack's name.
-test.fails('Spell lists title is 24 px and the pack pick ▾ sits right after its words (tablet 1180 px, light)', async ({ page }) => {
+test('Spell lists title is 24 px and the pack pick ▾ sits right after its words (tablet 1180 px, light)', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto('/gallery.html?theme=light');
   await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();

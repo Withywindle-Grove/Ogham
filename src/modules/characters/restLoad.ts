@@ -75,7 +75,7 @@ export async function loadHeldItems(db: Db, ids: readonly string[]): Promise<Map
 /** What one character carries, read once (review fixes B on PR 1009): the pack items' ids, for `requires.item`, and the
  * lines as their powers are read. */
 export interface CarriedLines {
-  /** The pack items carried, by the pack's item id (as `loadCarriedItemIds` reads them). */
+  /** The pack items carried, by the pack's item id (for `requires.item`). */
   ids: Set<string>;
   /** The lines as their powers are read (as `loadHeldItems` reads them): a one-off still waiting for the GM is left out. */
   held: HeldItem[];

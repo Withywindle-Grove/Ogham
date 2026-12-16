@@ -72,7 +72,7 @@ describe('a failed read of the lines on the Player screen (cs-22)', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
-  it.fails('after the screen opens: the first read failing says so in a toast, and the screen stays open', async () => {
+  it('after the screen opens: the first read failing says so in a toast, and the screen stays open', async () => {
     const { user, view } = await atView();
     // The one read of the lines (`loadCarriedLines`) is held until the screen has opened, then fails.
     const held: ((answer: { data: null; error: { message: string } }) => void)[] = [];

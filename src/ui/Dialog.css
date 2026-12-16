@@ -128,6 +128,15 @@
   font-size: var(--text-item);
 }
 
+/* Variant "Large title" (page 84, 84-G1, 84-H1; delta review 1 of PR 1009): ink, sentence case, 24 px, wherever it opens
+   (Magic rules, Spell lists). */
+.dialog__title--large {
+  color: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: var(--text-24);
+}
+
 /* The foot of every sheet and pop-up (ft-1, 2026-11-14, "buttons are right justified"; the approved Pack frames PK3,
    PK5, PK10b and the shop's TW4a): a lone accent at the right at its own width, never stretched and never at the left;
    two or more side by side, the group at the right, in code order, which is reading order and Tab order (the order
