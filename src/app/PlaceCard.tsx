@@ -668,7 +668,7 @@ export function PictureSection({
           <div className="place-card__actions">
             {/* One button group (la-4; 79-4 G2; #1121), the pop-up's icons: the easel, the cross. */}
             <ButtonGroup>
-              <button type="button" className="button-secondary" onClick={() => picker.current?.click()}>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => picker.current?.click()}>
                 <Icon name="easel" size={20} />
                 Change picture
               </button>
@@ -1139,7 +1139,7 @@ export function AddPiece({
       <div className="place-card__actions">
         {/* Save (or Add) and Cancel are one button group (la-4; 79-4 G2; #1121); Remove this piece stands apart. */}
         <ButtonGroup>
-          <button type="button" className="button-secondary" onClick={() => void submit()}>
+          <button type="button" className="button-secondary button-secondary--small" onClick={() => void submit()}>
             {editing ? 'Save' : 'Add'}
           </button>
           <button type="button" className="button-secondary button-secondary--small" onClick={close}>

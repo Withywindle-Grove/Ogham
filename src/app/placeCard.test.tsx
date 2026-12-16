@@ -295,9 +295,9 @@ describe('showing pieces, clicked through (B1)', () => {
   });
 
   // After they're added (M5b g2b): the row's text is the Edit piece button beside the eye; the form opens filled in,
-  // Save changes the piece with Undo; Remove this piece retires it with Undo; an empty Save answers in a line;
+  // Save and Cancel share one class (one size of words); Save changes the piece with Undo; Remove this piece retires it with Undo; an empty Save answers in a line;
   // Where now? back to a place visited before brings back what was shown, and the toast counts them.
-  it('each row has its Edit piece text button and its eye; tapping the text opens the form filled in', async () => {
+  it('each row has its Edit piece text button and its eye; tapping the text opens the form filled in, Save and Cancel one size', async () => {
     const { world, campaign, user } = table();
     render(
       <ToastHost>
@@ -313,9 +313,11 @@ describe('showing pieces, clicked through (B1)', () => {
     expect((screen.getByLabelText('What players will see') as HTMLInputElement).value).toBe('An archway to the east');
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Remove this piece' })).toBeTruthy();
-    // Save and Cancel are one button group (#1121, la-4); Remove this piece stands apart from it.
+    // Save and Cancel are one button group (#1121, la-4), one class so one size of words (79-4 G2);
+    // Remove this piece stands apart from it.
     const formGroup = screen.getByRole('button', { name: 'Save' }).closest('.button-group')!;
     expect([...formGroup.children].map((b) => b.textContent)).toEqual(['Save', 'Cancel']);
+    for (const b of formGroup.children) expect(b.className).toBe('button-secondary button-secondary--small');
     expect(formGroup.contains(screen.getByRole('button', { name: 'Remove this piece' }))).toBe(false);
     expect(screen.queryByRole('button', { name: '+ Piece' })).toBeNull();
     // Cancel: the form goes and + Piece is back.

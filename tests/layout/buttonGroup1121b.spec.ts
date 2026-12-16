@@ -121,8 +121,9 @@ for (const size of SIZES) {
       const lost = page.getByRole('group', { name: 'Lost' });
       oneShape(await group(lost.locator('.travel__actions > .button-group')), ['Found the way', 'Still lost'], `${size.name}, Lost`);
       expect(await layoutProblems(page)).toEqual([]);
-      await travel.scrollIntoViewIfNeeded();
-      await travel.screenshot({ path: `test-results/layout-screens/1121b-wilderness-day-${size.name}-light.png` });
+      // The Lost card in the middle of the screen, so the fixed Move on bar does not cover it; the day's group above it.
+      await lost.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      await page.screenshot({ path: `test-results/layout-screens/1121b-wilderness-day-${size.name}-light.png` });
 
       // The day's usual state: Found the way ends it, the Lost card goes and Mark lost joins the group, four buttons.
       await lost.getByRole('button', { name: 'Found the way' }).click();
