@@ -171,7 +171,8 @@
 
 /* Under about 296 px of tile (a tablet's half of the left column), a lit holder's Refill beside the name would leave the
    name a few letters wide: it goes under the name and its line instead, at their left, the ring beside both (#1132).
-   With Use too, the two side by side there. */
+   With Use too, Use over Refill there (the tile is too narrow for both on one line). Pending Francis's ⚑ on #1132;
+   tests/layout/light-tap.spec.ts and player-light-use.spec.ts pin each width's place. */
 @container light-tile (max-width: 18.5rem) {
   .player-tiles__light .light-block__row:has(> .light-block__refill, > .light-block__ends) {
     display: grid;

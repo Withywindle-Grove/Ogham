@@ -37,8 +37,8 @@ const TURN = 600;
  * with an ability without uses and the trait with uses pinned, in that order (row P3; page 28: a row and a block in the
  * right column's list), and a second trait with uses, Beacon call, unpinned (a plain row after the pins, page 38's fix 4). The light's states (plan light-tap, page 35): `unlit`, the lantern put out with 4 turns kept in
  * it (35B); `several`, nothing lit and two lights to light, the lantern and reed torches (35E2, 1); `burnt`, the lantern
- * burnt out with its oil and the torches (Refill and Light another, 35E2, 3); `burntnone`, a reed torch burnt out and no
- * light left in the pack (35E2, 4); `longlight`, the lantern named at length with 999 turns and 999 refills (35D).
+ * burnt out with its oil and the torches (Refill and Light another, 35E2, 3); `burntrefill`, it with its oil only
+ * (Refill alone); `burntnone`, a reed torch burnt out, no light left (35E2, 4); `longlight`, the lantern at length (35D).
  * `arms`, several ready weapons (frame P5b; pib-1, pib-2): three in hand (the spear, the knife and a long-named axe with
  * its Grip: three blocks), bog-ox horns worn and pinned (an At hand row with Attack and Stance) and a heron bow pinned
  * with its quiver (a row with Wield and Quiver).
@@ -85,7 +85,7 @@ export const P1_LONG_COUNTED = 'Black-water physic of the drowned abbey’s infi
 export const P1_LONG_KINDRED = 'Bog folk of the Seven Drowned Lanterns below the Old Water Gates';
 /** The heads the page can ask for (`?p1=`), one each above. */
 export const P1_HEADS = [
-  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'secret', 'secretmessy', // spread, spreadmessy: layoutP1Spread.ts (FX2-11a); secret, secretmessy: a secret condition's status (KG-4, layoutSecretStatus.ts)
+  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntrefill', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'secret', 'secretmessy', // spread, spreadmessy: layoutP1Spread.ts (FX2-11a); secret, secretmessy: a secret condition's status (KG-4, layoutSecretStatus.ts)
 ] as const;
 export type P1Head = (typeof P1_HEADS)[number];
 
@@ -365,7 +365,7 @@ export async function addP1Character(
   // The light's states (page 35): put out, with 4 turns kept; or burnt out as the clock would leave it.
   const lightRow = () => world.tables.character_lights.find((l) => l.actor_id === brannoch)!;
   if (head === 'unlit') await world.db.rpc('douse_light' as never, { actor: brannoch } as never);
-  if (head === 'burnt') Object.assign(lightRow(), { lit_at: null, left_seconds: null, out_at: 2 * TURN });
+  if (head === 'burnt' || head === 'burntrefill') Object.assign(lightRow(), { lit_at: null, left_seconds: null, out_at: 2 * TURN });
   // The last reed torch burnt out (its line went with it), as the database leaves a used-up light.
   if (head === 'burntnone') {
     world.tables.character_lights.push({

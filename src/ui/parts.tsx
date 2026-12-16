@@ -333,7 +333,7 @@ export function TypedStepper({
 }
 
 /**
- * A toggle button that stays pressed while on (M5 gate B10: Keep lit): a secondary button whose pressed look is the
+ * A toggle button that stays pressed while on (M5 gate B10, first for Keep lit, which went in #1132; Stacks uses it): a secondary button whose pressed look is the
  * state (filled with ink, never colour alone); `glow` adds the lit-light glow while pressed.
  */
 export function ToggleButton({ label, on, onChange, glow = false }: { label: string; on: boolean; onChange: (on: boolean) => void; glow?: boolean }) {
@@ -349,7 +349,7 @@ export function ToggleButton({ label, on, onChange, glow = false }: { label: str
  * whole row one 44 px target. No "On"/"Off" words: the knob's place and its mark (a cross off, a tick on) carry the
  * state with the Selected wash and a soft glow when on; a screen reader hears the name, "switch" and its state.
  * Variant **bare switch** (tg-1, frame P1 of december/14): the track alone, a 44 px target, its name read aloud only,
- * where the row beside it already says what it turns (a light's lit or out; Keep lit with its ⓘ between).
+ * where the row beside it already says what it turns (a light's lit or out).
  */
 export function Switch(
   props: { on: boolean; onChange: (on: boolean) => void } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),

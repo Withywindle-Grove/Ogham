@@ -487,6 +487,19 @@ const SCENES: Scene[] = [
     },
   },
   {
+    // The same overview with Wren's rushlight lit (`magic=1&glimmers=light`): the light and its time, no Keep lit (#1132).
+    name: 'gm-scene-overview-lit',
+    open: async (page) => {
+      await page.goto('/layout.html?as=gm&magic=1&glimmers=light');
+      await campaignRow(page).click();
+      await expectTab(page, 'Scene');
+      await page.getByRole('button', { name: /^Wren of the Lantern Wardens\b.*\. Details$/ }).click();
+      const overview = page.getByRole('dialog', { name: 'Wren of the Lantern Wardens' });
+      await expect(overview.getByText(/^Rushlight, /)).toBeVisible();
+      await expect(overview.getByText('Keep lit')).toHaveCount(0);
+    },
+  },
+  {
     // The player's Scene: the marching order's Saved orders, with Save as… (M5 step 8, DG8; circles since S12, with
     // Saved orders on the card itself).
     name: 'player-scene-saved-orders',

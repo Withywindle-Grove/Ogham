@@ -2,11 +2,14 @@
 // P1-like character (`layout.html?as=player&p1=…`, src/testing/layoutP1Character.ts). Purposes, at a phone (375) and a
 // tablet held sideways (1180 and 1024), light and dark:
 //   The ring is one target of 72 by 76 at least, at least 8 px from the light's name (its own target).
-//   Lit (#1132): no Keep lit; a holder's Refill sits on the light's own row, flush with its right edge (its tile, beside
-//   the level: 79-11, la-5), its icon left of its word; nothing under the row. Pictures: 1132-light-lit-<width>-<scheme>.
+//   Lit (#1132): no Keep lit; a holder's Refill, its icon left of its word, pinned per width (pending Francis's ⚑ on
+//   #1132): on a phone at the light row's right edge, beside the name; on a tablet (the half-column tile beside the
+//   level: 79-11, la-5) under the name and its line, at their left, the name never broken inside a word.
+//   Pictures: 1132-light-lit-<width>-<scheme>.
 //   Not lit: the ring over "Light" is the same target; no switch.
 //   Burnt out: the ring is a picture, not a tap; Refill and Light another are one button group (la-4, #1121): one width,
 //   one height, 8 px apart, each icon left of its word. Pictures: 1132-light-burnt-<width>-<scheme>.
+//   Burnt out with only its oil: Refill alone keeps its own width at the right edge (35E2, 68-F2).
 //   Burnt out with nothing left: the words alone, no button.
 //   A long name with 999 turns and 999 refills wraps beside the ring, which keeps its 72 px column.
 //   A light that can't be read (in the GM's view of a player, where the light keeps its own read; on the player's own
@@ -125,7 +128,7 @@ for (const size of SIZES) {
     test.describe(`${size.name} (${size.width} px), ${scheme}`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      test("lit: the ring is the tap, no Keep lit, Refill at the light row's right edge", async ({ page }) => {
+      test(`lit: the ring is the tap, no Keep lit, Refill ${size.width === 375 ? 'beside' : 'under'} the name`, async ({ page }) => {
         const { atHand, light } = await openPlayer(page, '1');
         await ringTarget(light, 'Put out Storm lantern', 'Storm lantern');
         await expect(light.getByRole('switch')).toHaveCount(0);
@@ -178,6 +181,21 @@ for (const size of SIZES) {
         expect(Math.abs(another.x + another.width - (block.x + block.width))).toBeLessThanOrEqual(1);
         await noSidewaysScroll(page);
         await atHand.screenshot({ path: `test-results/layout-screens/1132-light-burnt-${size.width}-${scheme}.png` });
+      });
+
+      test('burnt out with only its oil: Refill alone, its own width, at the right edge, icon left of its word', async ({ page }) => {
+        const { light } = await openPlayer(page, 'burntrefill');
+        await expect(light.getByRole('img', { name: 'Storm lantern, burnt out' })).toBeVisible();
+        await expect(light.getByRole('button', { name: 'Light another' })).toHaveCount(0);
+        const button = light.getByRole('button', { name: 'Refill' });
+        const refill = await boxOf(button);
+        const block = await boxOf(light);
+        // One alone keeps its own width at the right (frames 35E2, 68-F2), never the row's whole width.
+        expect(Math.abs(refill.x + refill.width - (block.x + block.width))).toBeLessThanOrEqual(1);
+        expect(refill.width).toBeLessThan(block.width / 2);
+        expect(Math.min(refill.width, refill.height)).toBeGreaterThanOrEqual(43.5);
+        expect((await boxOf(button.locator('svg'))).x + (await boxOf(button.locator('svg'))).width).toBeLessThanOrEqual((await boxOf(button.locator('span'))).x + 0.5);
+        await noSidewaysScroll(page);
       });
 
       test('burnt out with nothing left: the words alone, no button', async ({ page }) => {

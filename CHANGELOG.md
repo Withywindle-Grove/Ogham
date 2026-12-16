@@ -5,7 +5,7 @@ What's new in Grimoire, newest first, in plain words. Each milestone gets an ent
 ## Coming next
 
 - **Party, everywhere.** The app now says Party everywhere, never Company. Buttons say their words plainly, with no "…" after them ("Enter roll", "Give to").
-- **Lights.** Lights no longer relight themselves. When one burns out, tap Light.
+- **Lights.** A light no longer relights itself, and its Keep lit switch is gone. When one burns out, tap Refill or Light another. A lantern with oil left keeps its Refill button on its tile.
 
 ## M5 — into the dungeon (November 1, 2026)
 

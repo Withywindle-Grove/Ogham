@@ -1,4 +1,4 @@
-/* The character overview popup (M5 step 8): HP, load, light with Keep lit, what's at hand. Tokens only. */
+/* The character overview popup (M5 step 8): HP, load, the light and its time (Keep lit went, #1132), what's at hand. Tokens only. */
 .overview {
   display: flex;
   flex-direction: column;

@@ -1,12 +1,14 @@
 // A lit light with charges as one row (Player sitting piece 9; frame 47-3, approved 2026-11-28: C2, D1), on the shared
 // P1-like character (`layout.html?as=player&p1=lituse|lituselong`, src/testing/layoutP1Character.ts). Purposes, at a
 // phone (375) and a tablet held sideways (1180), light and dark:
-//   The lantern shows once in At hand: the light's row, with Use at its right; no second item row.
-//   The ring keeps its 72 by 76 target, Use is at least 44 by 44, each at least 8 px from the light's name, and the
-//   holder's Refill stands under Use, both at the row's right edge (#1132: Keep lit went).
+//   The lantern shows once in At hand: the light's row, with Use on it; no second item row.
+//   The ring keeps its 72 by 76 target, Use is at least 44 by 44, the name at least 8 px from the ring.
+//   The holder's Refill with Use (#1132: Keep lit went), pinned per width (pending Francis's ⚑ on #1132): on a phone,
+//   Use over Refill at the row's right edge, 8 px from the name and its line; on a tablet (the half-column tile), Use
+//   over Refill under the name and its line, at their left. Pictures: 1132-light-use-<width>-<scheme>.
 //   The line ends with the charges in words.
-//   A long name with 999 turns, refills and charges wraps between the ring and Use; nothing overlaps.
-//   At Larger text the same row holds. No sideways scroll anywhere.
+//   A long name with 999 turns, refills and charges: the same place per width; nothing overlaps.
+//   At Larger text the same arrangement holds. No sideways scroll anywhere.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 
@@ -30,7 +32,11 @@ async function openPlayer(page: Page, head: string, larger = false) {
 
 const boxOf = async (target: Locator) => (await target.boundingBox())!;
 
-async function oneRowWithUse(page: Page, atHand: Locator, light: Locator, name: string) {
+/** Where Use and Refill stand, per width: beside the name and its line (a phone) or under them (a tablet's tile). */
+type Place = 'beside' | 'under';
+const placeAt = (width: number): Place => (width === 375 ? 'beside' : 'under');
+
+async function lightRowWithUse(page: Page, atHand: Locator, light: Locator, name: string, place: Place) {
   // Once: the light's name is the only one, and the only Use a charge is on the light's row.
   await expect(atHand.getByText(name, { exact: true })).toHaveCount(1);
   await expect(atHand.getByRole('button', { name: `Use a charge of ${name}` })).toHaveCount(1);
@@ -46,19 +52,18 @@ async function oneRowWithUse(page: Page, atHand: Locator, light: Locator, name: 
   expect(use.height).toBeGreaterThanOrEqual(43.5);
   // The name sits 8 px from the ring.
   expect(title.x - (ring.x + ring.width)).toBeGreaterThanOrEqual(7.5);
-  // The holder's Refill (#1132: Keep lit went): where the tile has room, the name and its line sit between the ring and
-  // Use, 8 px from each, Refill under Use, both at the light row's right edge; in a tablet's narrow tile, Use and Refill
-  // go under the name and its line, side by side.
+  // The holder's Refill (#1132: Keep lit went), pinned per width: Refill under Use, 8 px apart, both ways. On a phone,
+  // the name and its line sit between the ring and Use, 8 px from each, both buttons at the light row's right edge; in
+  // a tablet's half-column tile, both go under the name and its line, at their left.
   const row = await boxOf(light.locator('.light-block__row'));
-  if (use.y >= words.y + words.height) {
+  expect(refill.y - (use.y + use.height)).toBeGreaterThanOrEqual(7.5);
+  if (place === 'under') {
     expect(use.y - (words.y + words.height)).toBeGreaterThanOrEqual(7.5);
-    expect(Math.abs(use.x - words.x)).toBeLessThanOrEqual(1);
-    expect(refill.x - (use.x + use.width) >= 7.5 || refill.y - (use.y + use.height) >= 7.5).toBe(true);
+    for (const b of [use, refill]) expect(Math.abs(b.x - words.x)).toBeLessThanOrEqual(1);
     for (const b of [use, refill]) expect(b.x + b.width).toBeLessThanOrEqual(row.x + row.width + 1);
   } else {
     expect(use.x - (title.x + title.width)).toBeGreaterThanOrEqual(7.5);
     expect(use.x - (words.x + words.width)).toBeGreaterThanOrEqual(7.5);
-    expect(refill.y - (use.y + use.height)).toBeGreaterThanOrEqual(7.5);
     expect(refill.x - (words.x + words.width)).toBeGreaterThanOrEqual(7.5);
     for (const b of [use, refill]) expect(Math.abs(b.x + b.width - (row.x + row.width))).toBeLessThanOrEqual(1);
   }
@@ -70,23 +75,23 @@ for (const size of SIZES) {
     test.describe(`${size.name} (${size.width} px), ${scheme}`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      test('a lit lantern with charges: one row, Use at its right, the charges at the end of its line', async ({ page }, info) => {
+      test(`a lit lantern with charges: Use over Refill ${placeAt(size.width)} the name, the charges at the end of its line`, async ({ page }) => {
         const { atHand, light } = await openPlayer(page, 'lituse');
         await expect(light.locator('.light-block__words')).toHaveText('Lit, 4 turns left. 3 refills left. 2 of 3 charges');
-        await oneRowWithUse(page, atHand, light, 'Storm lantern');
-        await atHand.screenshot({ path: info.outputPath(`light-use-${size.width}-${scheme}.png`) });
+        await lightRowWithUse(page, atHand, light, 'Storm lantern', placeAt(size.width));
+        await atHand.screenshot({ path: `test-results/layout-screens/1132-light-use-${size.width}-${scheme}.png` });
       });
 
-      test('a long name with 999 turns, refills and charges wraps between the ring and Use', async ({ page }, info) => {
+      test(`a long name with 999 turns, refills and charges: Use over Refill ${placeAt(size.width)} the name, nothing overlaps`, async ({ page }, info) => {
         const { atHand, light } = await openPlayer(page, 'lituselong');
         await expect(light.locator('.light-block__words')).toHaveText('Lit, 999 turns left. 999 refills left. 999 charges left');
-        await oneRowWithUse(page, atHand, light, LONG);
+        await lightRowWithUse(page, atHand, light, LONG, placeAt(size.width));
         await atHand.screenshot({ path: info.outputPath(`light-use-long-${size.width}-${scheme}.png`) });
       });
 
-      test('at Larger text the row holds', async ({ page }) => {
+      test('at Larger text the same arrangement holds', async ({ page }) => {
         const { atHand, light } = await openPlayer(page, 'lituselong', true);
-        await oneRowWithUse(page, atHand, light, LONG);
+        await lightRowWithUse(page, atHand, light, LONG, placeAt(size.width));
       });
     });
   }
