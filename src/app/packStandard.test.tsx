@@ -287,8 +287,8 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     const accents = [...pack().querySelectorAll('.button-primary')];
     expect(accents.map((b) => b.textContent)).toEqual(['Add item']);
     const foot = pack().querySelector('.pack__foot') as HTMLElement;
-    // 85-A1: the count, Make an item… (secondary), then Add item.
-    expect(foot.textContent).toBe('7 itemsMake an item…Add item');
+    // 85-A1: the count, Make an item (secondary; no "…", #1133 rule 2), then Add item.
+    expect(foot.textContent).toBe('7 itemsMake an itemAdd item');
   });
 
   it('the items waiting for the GM are the Made by you tile, which opens their list as a sheet (LR-6, 85-A1)', async () => {

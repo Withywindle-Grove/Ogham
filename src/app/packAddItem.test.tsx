@@ -9,7 +9,7 @@
 //   4. The place chosen first is LR-2's (B5): arrows go into the quiver made for them; the foot's button names it, and
 //      its sheet lists At hand first. A full container stays tappable and says why.
 //   5. At hand adds the thing carried loose and pinned (pt-21).
-//   6. The tab's foot has Make an item…, which opens the built one-off straight away.
+//   6. The tab's foot has Make an item, which opens the built one-off straight away.
 //   7. Add with nothing chosen stays tappable and says what to do.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
@@ -248,7 +248,7 @@ describe('Add item (85-C1)', () => {
   });
 });
 
-describe('Make an item… on the tab’s foot (85-A1)', () => {
+describe('Make an item on the tab’s foot (85-A1)', () => {
   it('opens the built one-off at once; ✕ closes it all', async () => {
     packsWorld();
     const user = userEvent.setup();
@@ -256,7 +256,7 @@ describe('Make an item… on the tab’s foot (85-A1)', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Pack');
     await screen.findByRole('heading', { name: 'Wren’s pack' });
-    await user.click(screen.getByRole('button', { name: 'Make an item…' }));
+    await user.click(screen.getByRole('button', { name: 'Make an item' }));
     const make = within(await screen.findByRole('dialog', { name: 'Make an item' }));
     expect(make.getByLabelText('Name')).toBeTruthy();
     await user.click(make.getByRole('button', { name: 'Close' }));

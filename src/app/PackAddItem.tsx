@@ -3,7 +3,7 @@
 // sheet: the search with "All packs ▾" at its right end (pt-44), the type as a J2 group, one book table of every
 // loaded pack's items that match (Item with its words, Cost as reference, Weight, Pack, "You have N", + that becomes a
 // stepper once chosen). The foot: where it goes as one button, "Into the Backpack ▾", which opens the places, At hand
-// first (pt-21, pt-48 finding 3); "Not here? Make an item…", which opens the built one-off until loop 10b's make sheet;
+// first (pt-21, pt-48 finding 3); "Not here? Make an item", which opens the built one-off until loop 10b's make sheet;
 // and "Add 1 Storm lantern", the accent. On a phone (85-P2) the table's rows stack: the name with its pack and "You
 // have N" under it, the weight and the + at the right. The creation shop (`AddItem`'s `shop`) is not this.
 import { useId, useState } from 'react';
@@ -68,7 +68,7 @@ export function PackAddItem({
   mode: EncumbranceMode;
   /** Everything the carrier has: "You have N", the places, and the equip checks when it goes straight on. */
   lines: InventoryLine[];
-  /** Opened from the tab's Make an item… (85-A1): the built one-off first, ✕ closing it all. */
+  /** Opened from the tab's Make an item (85-A1): the built one-off first, ✕ closing it all. */
   making?: boolean;
   onClose: () => void;
   /** Added; `made` (a player's add, K7): how many things it added, and whether it joined a stack already carried. */
@@ -374,7 +374,7 @@ export function PackAddItem({
         {placeButton}
         <button type="button" className="button-secondary button-secondary--small add-item__make" onClick={() => setOneOff({ name: searched, amount: '' })}>
           <Icon name="quill-ink" size={20} />
-          Not here? Make an item…
+          Not here? Make an item
         </button>
         <button type="button" className="button-primary" aria-busy={busy} onClick={() => void add()}>
           {/* On a phone the accent reads "Add 1" (85-P2); the thing's name stays for a screen reader. */}

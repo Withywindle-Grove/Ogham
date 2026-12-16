@@ -1472,7 +1472,7 @@
   min-inline-size: var(--tap);
 }
 
-/* The foot (85-C1): the place button and "Not here? Make an item…" at the left, the accent at the right. */
+/* The foot (85-C1): the place button and "Not here? Make an item" at the left, the accent at the right. */
 .add-item__foot > .add-item__make {
   margin-inline-end: auto;
 }
@@ -1487,7 +1487,7 @@
 }
 
 /* On a phone (85-P2; review of PR 1053, finding 12): the accent reads "Add 1" (the name is still spoken), and the foot
-   is one row, the place at the left and Add 1 at the right; "Not here? Make an item…" stands on its own line above
+   is one row, the place at the left and Add 1 at the right; "Not here? Make an item" stands on its own line above
    them, at the left, as a small button (85-P2 leaves it out; kept so a phone can still make an item). */
 @media (max-width: 699px) {
   .add-item__add-name {
@@ -1541,7 +1541,7 @@
   }
 }
 
-/* The foot's Make an item… (85-A1) sits beside Add item at the right, the count at the left. */
+/* The foot's Make an item (85-A1) sits beside Add item at the right, the count at the left. */
 .pack__make {
   margin-inline-start: auto;
 }

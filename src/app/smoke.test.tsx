@@ -6172,8 +6172,8 @@ describe('the Pack tab (M4 step 4)', () => {
     const { gm } = packWorld('coin');
     const user = openApp();
     await openPack(user);
-    // The foot's Make an item… opens the built one-off (85-A1, LR-8): it never pays.
-    await user.click(screen.getByRole('button', { name: 'Make an item…' }));
+    // The foot's Make an item opens the built one-off (85-A1, LR-8): it never pays.
+    await user.click(screen.getByRole('button', { name: 'Make an item' }));
     await user.type(await screen.findByLabelText('Name'), 'Mossy idol');
     await user.type(screen.getByLabelText('Weight in coins (optional)'), '15');
     await user.click(screen.getByRole('button', { name: 'Add' }));
@@ -6235,10 +6235,10 @@ describe('the Pack tab (M4 step 4)', () => {
     Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!.settings as object, { oneOffApproval: false });
     const user = openApp();
     await openPack(user);
-    // Add item's "Not here? Make an item…" opens the same one-off, the search's words as its name (85-C1, LR-8).
+    // Add item's "Not here? Make an item" opens the same one-off, the search's words as its name (85-C1, LR-8).
     await user.click(screen.getByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'Mossy idol');
-    await user.click(screen.getByRole('button', { name: 'Not here? Make an item…' }));
+    await user.click(screen.getByRole('button', { name: 'Not here? Make an item' }));
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Mossy idol');
     await user.type(screen.getByLabelText('Weight in coins (optional)'), '15');
     await user.click(screen.getByRole('button', { name: 'Add' }));
