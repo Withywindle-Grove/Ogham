@@ -20,6 +20,13 @@ import { pathToFileURL } from 'node:url';
 /** The jobs of `.github/workflows/check.yml` that must be green before a merge or a review. */
 export const WATCHED = ['check', 'database'];
 
+/**
+ * The layout shards (`layout shard N/12`) are judged only when some ran on the tip: they run only for a ready pull
+ * request, so none is normal on a draft. The summary `layout` job stays unwatched: it is red on every draft for the
+ * guard "Pictures not checked yet". A real red shard sat 29 h unread (retro of speed at the table, finding 2).
+ */
+const SHARD = /^layout shard \d+\/\d+$/;
+
 const GREEN = ['success', 'skipped', 'neutral'];
 
 /**
@@ -27,8 +34,10 @@ const GREEN = ['success', 'skipped', 'neutral'];
  * one word for the whole. `prOpen`: a pull request is open for the branch, so a job with no run is still to start.
  */
 export function judgeTip(checkRuns, { prOpen = false } = {}) {
-  const jobs = WATCHED.map((name) => {
-    const runs = checkRuns.filter((r) => r.name === name && (r.app?.slug ?? 'github-actions') === 'github-actions');
+  const actions = checkRuns.filter((r) => (r.app?.slug ?? 'github-actions') === 'github-actions');
+  const shards = [...new Set(actions.filter((r) => SHARD.test(r.name)).map((r) => r.name))].sort();
+  const jobs = [...WATCHED, ...shards].map((name) => {
+    const runs = actions.filter((r) => r.name === name);
     const newest = runs.reduce((a, b) => (a === undefined || b.id > a.id ? b : a), undefined);
     if (newest === undefined) return { name, state: prOpen ? 'running' : 'none', words: prOpen ? 'not started yet' : 'no run' };
     if (newest.status !== 'completed') return { name, state: 'running', words: `still ${newest.status.replace('_', ' ')}` };

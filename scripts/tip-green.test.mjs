@@ -40,6 +40,28 @@ describe('judgeTip', () => {
     expect(judgeTip([], { prOpen: false }).verdict).toBe('none');
   });
 
+  // The layout shards that ran on the tip are judged (retro of speed at the table, finding 2: a real red shard sat 29 h):
+  // one red shard makes the tip red, one still running makes it running, the summary `layout` job stays unwatched.
+  it('judges the layout shards that ran, and never the summary layout job', () => {
+    const base = [done(1, 'check', 'success'), done(2, 'database', 'success'), done(3, 'layout', 'failure')];
+    expect(judgeTip([...base, done(4, 'layout shard 1/12', 'success'), done(5, 'layout shard 2/12', 'failure')]).verdict).toBe('red');
+    const running = { id: 6, name: 'layout shard 3/12', status: 'in_progress', conclusion: null };
+    expect(judgeTip([...base, done(4, 'layout shard 1/12', 'success'), running]).verdict).toBe('running');
+    expect(judgeTip([...base, done(4, 'layout shard 1/12', 'success'), done(5, 'layout shard 2/12', 'skipped')]).verdict).toBe('green');
+  });
+
+  // On a draft no shard ran: that is normal, not "not started", whether or not a pull request is open.
+  it('does not wait for layout shards that never started', () => {
+    const runs = [done(1, 'check', 'success'), done(2, 'database', 'success'), done(3, 'layout', 'failure')];
+    expect(judgeTip(runs, { prOpen: true }).verdict).toBe('green');
+  });
+
+  // A re-run of a shard replaces its older run: the newest decides.
+  it('reads the newest run of a shard', () => {
+    const ok = [done(1, 'check', 'success'), done(2, 'database', 'success')];
+    expect(judgeTip([...ok, done(3, 'layout shard 4/12', 'failure'), done(9, 'layout shard 4/12', 'success')]).verdict).toBe('green');
+  });
+
   // A job of the same name from another app (not GitHub Actions) is not the CI job.
   it('ignores runs from other apps', () => {
     const runs = [done(1, 'check', 'success'), done(2, 'database', 'success'), { ...done(9, 'database', 'failure'), app: { slug: 'other-app' } }];
