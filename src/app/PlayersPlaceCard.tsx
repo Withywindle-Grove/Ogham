@@ -8,9 +8,9 @@
 //     shown pieces in the standard sheet, p4s-4. No other known Location: no card, heading or not (fx3-5; 77-B1). Knowledge and the Rules row
 //     left it for the Location's card (sf-10; page 44, PS1, approved 2026-11-26).
 //   PlayersLocationCard, the left column's card (PL1b, PL1c, PL1d): the trail of shown names, "1. The Jetty", the rule's
-//     icon button and the small picture button at the right of the head, then Knowledge and Area Rules side by
-//     side as stacked buttons (sf-10, sb4-5; page 44, PS1 and PS3 A; Knowledge always, sl-11; Area Rules only with a
-//     rule, alone Knowledge keeps half the row), then the shown pieces in the
+//     icon button and the small picture button at the right of the head, then the shown pieces, then Knowledge and Area
+//     Rules side by side as stacked buttons (sf-10, sb4-5, sc-2; page 44, PS1 and PS3 A; 81-1; a town's above the
+//     pieces, 54-1; Knowledge always, sl-11; Area Rules only with a rule, alone Knowledge keeps half the row); the shown pieces in the
 //     book's format (the description first, its words naming a shown piece bold and underlined; each further piece led
 //     by its own word in bold). Approved from the real screen with three fixes (ppf-6, 2026-11-20) and on the players'
 //     Scene, in place of today's place line.
@@ -89,8 +89,8 @@ export function PlayersTrail({ trail }: { trail: readonly string[] }) {
 
 /**
  * The left column's card (PL1b, PL1c, PL1d; ppf-6): the trail, the numbered name, at the head's right the rule's icon
- * buttons, the place's picture as a small button once shown (ppf-6 c; a tap opens it whole) and Move on (sl-1), Knowledge
- * and Area Rules under the name (sf-10), the shown pieces in the book's format, then what follows it (`children`). `group` ("Group 2") stands over it where a player has a card for each of their groups.
+ * buttons, the place's picture as a small button once shown (ppf-6 c; a tap opens it whole) and Move on (sl-1), the shown
+ * pieces in the book's format, Knowledge and Area Rules under them (sf-10, sc-2; a town's above them, 54-1), then what follows it (`children`). `group` ("Group 2") stands over it where a player has a card for each of their groups.
  */
 export function PlayersLocationCard({
   card,
@@ -101,6 +101,7 @@ export function PlayersLocationCard({
   picture = null,
   group = null,
   moveOn = null,
+  pairFirst = false,
   children = null,
 }: {
   /** `area`: the Area's name once shown, over the Rules list and the shared sections' list. */
@@ -115,9 +116,13 @@ export function PlayersLocationCard({
   group?: string | null;
   /** The accent Move on button at the head's right (sl-1; #914): the players' ask for the next place. */
   moveOn?: ReactNode;
+  /** A town's card keeps Knowledge and Area Rules above its words, as its frame draws (54-1); a place's card has them
+   * under its words (sc-2; 81-1, 81-P1). */
+  pairFirst?: boolean;
   children?: ReactNode;
 }) {
   const name = numbered(card.here);
+  const pair = <PlayersPair here={card.here.name} over={card.area ?? null} knowledge={knowledge} rules={rules} turns={turns} />;
   // A picture that fails leaves the square out and says so under the head, with Try again (52-3, l5-5).
   const shown = usePlacePicture(picture);
   return (
@@ -134,9 +139,10 @@ export function PlayersLocationCard({
           </div>
         </div>
         {picture && shown.link === 'failed' && <PictureFailed onRetry={shown.retry} />}
-        {/* The place's words, then Knowledge and Area Rules under them (sc-2; 81-1, 81-P1). */}
+        {/* The place's words, then Knowledge and Area Rules under them (sc-2; 81-1, 81-P1); a town's pair above (54-1). */}
+        {pairFirst && pair}
         <ShownPiecesText pieces={pieces} />
-        <PlayersPair here={card.here.name} over={card.area ?? null} knowledge={knowledge} rules={rules} turns={turns} />
+        {!pairFirst && pair}
         {children}
       </section>
     </PlayersTile>

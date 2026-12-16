@@ -15,7 +15,9 @@
 //      Notices opens Players and no pop-up shows (the automatic review of PR 1262).
 //   9. When only the requests read fails, the one-off waiting in the inventory still counts: "Notices, 1 waiting", as on
 //      main (delta review 3 of PR 1262, nit 1).
-//  10. With only a caller's ask waiting, Notices opens Scene, where Waiting for you answers it (sc-1).
+//  10. With only a caller's ask waiting, Notices opens Scene (here from Players), where Waiting for you answers it (sc-1).
+//  11. With an ask and something else waiting, Notices opens Players (sc-1's "only").
+//  12. With an ask waiting but the players unread, Notices opens Players, as case 6 (sc-1, unknown counts).
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -172,16 +174,11 @@ describe("the GM's Menu bar", () => {
   });
 
   // Purpose (sitting C of the scene loop, sc-1): a caller's ask waiting on the GM is something waiting, and only Scene's
-  // Waiting for you answers it, so with only an ask waiting Notices opens Scene, from any section, and never says
+  // Waiting for you answers it, so with only an ask waiting Notices opens Scene, from another section too, and never says
   // "Nothing waits for you.".
   it('10. with only a caller’s ask waiting, Notices opens Scene', async () => {
     const { campaign, sam } = table({ pending: false });
-    const wren = world.tables.actors.find((a) => a.name === 'Wren')!.id;
-    world.tables.requests.push({
-      id: 'ask-1', campaign_id: campaign, expedition_id: null, group_number: 1, requester_id: sam, actor_id: wren, kind: 'moveOn', direction: 'playerAsks',
-      text: 'The wreck', cost_text: '', prompt: { to: 'x', place: 'The wreck', way: 'w', word: 'Rowing', time: '1 turn', by: 'row' }, entry: null, status: 'waiting',
-      answer_kind: 'yesNo', answer: null, answered_at: null, reply: null, created_at: '2026-12-16T10:00:00Z', version: 1, undone: false, created_by: sam,
-    } as never);
+    addAsk(campaign, sam);
     const user = await openCampaign();
     await playersRead(user);
     await openTab(user, /^Players/);
@@ -191,6 +188,33 @@ describe("the GM's Menu bar", () => {
     expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
     const sections = await openSections(user);
     expect(sections.getByRole('button', { name: 'Scene' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  // Purpose (sc-1, its "only"): an ask with something else waiting is not only an ask, so Notices opens Players, where
+  // the other thing waits.
+  it('11. with an ask and a character waiting, Notices opens Players', async () => {
+    const { campaign, sam } = table();
+    addAsk(campaign, sam);
+    const user = await openCampaign();
+    await playersRead(user);
+    await user.click(screen.getByRole('button', { name: 'Notices, 1 waiting' }));
+    expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
+  });
+
+  // Purpose (sc-1, unknown counts): with an ask waiting but the players unread, what else waits is unknown, so Notices
+  // opens Players and its "Couldn't load" line, as with nothing known to wait (case 6).
+  it("12. with an ask waiting and the players unread, Notices opens Players", async () => {
+    const { campaign, sam } = table({ pending: false });
+    addAsk(campaign, sam);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    const open = await screen.findByRole('button', { name: /The Ash Barrows/ });
+    world.failTable('actors', 'The connection dropped.');
+    await user.click(open);
+    await findRenameTap('The Ash Barrows');
+    await user.click(screen.getByRole('button', { name: /^Notices/ }));
+    expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
+    expect(await screen.findByText(/^Couldn't load the players and invites\./)).toBeTruthy();
   });
 
   it('9. when only the requests read fails, the waiting one-off still counts on Notices', async () => {
@@ -212,6 +236,16 @@ describe("the GM's Menu bar", () => {
     expect(await screen.findByRole('button', { name: 'Notices, 1 waiting' })).toBeTruthy();
   });
 });
+
+/** Sam's caller's ask for Wren, waiting on the GM: a `moveOn` request of group 1. */
+function addAsk(campaign: string, sam: string) {
+  const wren = world.tables.actors.find((a) => a.name === 'Wren')!.id;
+  world.tables.requests.push({
+    id: 'ask-1', campaign_id: campaign, expedition_id: null, group_number: 1, requester_id: sam, actor_id: wren, kind: 'moveOn', direction: 'playerAsks',
+    text: 'The wreck', cost_text: '', prompt: { to: 'x', place: 'The wreck', way: 'w', word: 'Rowing', time: '1 turn', by: 'row' }, entry: null, status: 'waiting',
+    answer_kind: 'yesNo', answer: null, answered_at: null, reply: null, created_at: '2026-12-16T10:00:00Z', version: 1, undone: false, created_by: sam,
+  } as never);
+}
 
 /** Waits for the players read to land: Players shows Wren's row, then the GM goes back to Scene. */
 async function playersRead(user: ReturnType<typeof userEvent.setup>) {

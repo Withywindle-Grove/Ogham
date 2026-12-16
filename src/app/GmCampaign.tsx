@@ -236,8 +236,9 @@ export function GmCampaign({
   // A caller's ask waits on Scene, not in the count, but it is still something waiting (covering review of PR 1056).
   const knownNothingWaits = Array.isArray(players) && waitingList.read && changesRead && gmWaitingTotal === 0 && waitingList.asks === 0;
   if (nothingWaits && !knownNothingWaits) setNothingWaits(false);
-  // With only a caller's ask waiting, Notices opens Scene, whose Waiting for you answers it (sc-1).
-  const onlyAsksWait = waitingList.read && gmWaitingTotal === 0 && waitingList.asks > 0;
+  // With only a caller's ask waiting, Notices opens Scene, whose Waiting for you answers it (sc-1); only once every read
+  // of what waits is in, as for "Nothing waits for you.": while one is unknown, Players.
+  const onlyAsksWait = Array.isArray(players) && waitingList.read && changesRead && gmWaitingTotal === 0 && waitingList.asks > 0;
   const archived = Array.isArray(players)
     ? players.flatMap((player) => player.characters.filter((c) => c.archived).map((character) => ({ player, character })))
     : [];

@@ -81,7 +81,7 @@ const SHARING: KnowledgeSharing = { sharedLine: (s) => (s.at === 0 ? SHARED_LINE
 export function PlayersPlaceCardSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
   return (
     <BookFaces>
-      <Specimen name="The Location's card (PL1b; sf-10, PS1): the trail, 1. The Jetty, Knowledge and Area Rules under the name (sl-10, sl-11), the description with only a shown piece's word marked, the shown piece led by its own word">
+      <Specimen name="The Location's card (PL1b; sf-10, PS1): the trail, 1. The Jetty, the description with only a shown piece's word marked, the shown piece led by its own word, then Knowledge and Area Rules under them (sl-10, sl-11, sc-2)">
         <PlayersLocationCard card={HARBOUR} pieces={[DESCRIPTION, RING]} rules={RULES} knowledge={KNOWN_TWO} turns={TURNS} />
       </Specimen>
       <Specimen name="The Location's card (PL1c; sb4-5): only the description shown, nothing marked, one rule alone at half the row; and messy: a long name, 999, nothing shared and no rule (no pair)">
