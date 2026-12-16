@@ -5,7 +5,8 @@
 //      bar, and the tiles (Load and movement first; on a tablet in the right column, on a phone above the list): no
 //      sideways scrolling, every target at least 44 px, readable text, no serious accessibility problem.
 //   2. 85-A2: Weight tapped, the list heaviest first inside each group, the head pressed; the same checks, dark.
-//   3. On a tablet the tiles stay in view while the list scrolls.
+//   3. On a tablet the tiles stay in view while the list scrolls; the list's column is about 1.15 times the tiles', with
+//      no rule between them, and "In use ✓" stays on its name's line (ruling 15 of sitting C on PR 1053).
 //   4. A 45-letter name and 999 rations (?lr7=messy) and an empty pack (?p1=packless) break nothing at either width.
 // Each run saves a picture of the frame into layout-screens, for the side-by-side with the mockup.
 import { expect, type Page } from '@playwright/test';
@@ -106,6 +107,12 @@ for (const scheme of SCHEMES) {
         const heron = quiver.locator('.pack__item', { hasText: 'Heron-fletched arrows' });
         const silver = quiver.locator('.pack__item', { hasText: 'Silver-tipped arrows' });
         await expect(heron.locator('.pack__in-use')).toHaveText(/In use/);
+        if (size.name === 'tablet') {
+          // With the list's column at 1.15 to the tiles' 1 (ruling 15 of sitting C on PR 1053), "In use ✓" still stands
+          // on the name's line (85-A1), not wrapped under it.
+          const [name, inUse] = await Promise.all([heron.locator('.pack__name').first().boundingBox(), heron.locator('.pack__in-use').boundingBox()]);
+          expect(Math.abs(inUse!.y + inUse!.height / 2 - (name!.y + name!.height / 2))).toBeLessThanOrEqual(name!.height / 2);
+        }
         await expect(silver.locator('.pack__in-use')).toHaveCount(0);
         const fire = silver.getByRole('button', { name: 'Fire Silver-tipped arrows instead' });
         await expect(fire).toBeVisible();
@@ -120,6 +127,18 @@ for (const scheme of SCHEMES) {
         await expect(heron.getByRole('button', { name: 'Fire Heron-fletched arrows instead' })).toBeVisible();
       });
     }
+
+    // Purpose (ruling 15 of sitting C on PR 1053; 85-A1): on a tablet the list's column is wider than the tiles', about
+    // 1.15 to 1, and no rule stands between the two columns.
+    test(`on a tablet the list is wider than the tiles, with no rule between (${scheme})`, async ({ page }) => {
+      await page.setViewportSize({ width: 1180, height: 820 });
+      await openPack(page);
+      const [list, aside] = await Promise.all([page.locator('.player--pack > .player__pane').first().boundingBox(), page.locator('.player--pack > .player__aside:not([hidden])').boundingBox()]);
+      const ratio = list!.width / aside!.width;
+      expect(ratio).toBeGreaterThan(1.1);
+      expect(ratio).toBeLessThan(1.2);
+      expect(await page.locator('.player--pack > .player__aside:not([hidden])').evaluate((el) => getComputedStyle(el).borderLeftStyle)).toBe('none');
+    });
 
     test(`on a tablet the tiles stay in view while the list scrolls (${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: 1180, height: 600 });

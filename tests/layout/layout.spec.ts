@@ -1957,8 +1957,8 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
       page.evaluate((sel) => document.querySelector(sel)!.append(Object.assign(document.createElement('div'), { style: 'height: 2000px' })), selector);
 
     // Add item is a pop-up since 10a (85-C1): it stands over the page, so a scroll of the page behind it never moves
-    // its search. Whether the search should also stay in view while a long list scrolls inside the pop-up is a sitting C
-    // question (the old Add item page kept it under the bar).
+    // its search. The search also stays in view under the pop-up's title while a long list scrolls inside the pop-up
+    // (ruling 12 of sitting C on PR 1053); the next test checks that.
     test('Add item’s search stays in view in its pop-up while the page behind scrolls (85-C1)', async ({ page }) => {
       await larger(page);
       await openPack(page);
@@ -1973,6 +1973,39 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
       expect(Math.abs(search.y - before.y)).toBeLessThanOrEqual(1);
       expect(search.y).toBeGreaterThanOrEqual(0);
       expect(search.y + search.height).toBeLessThanOrEqual(size.height);
+    });
+
+    // Purpose (ruling 12 of sitting C on PR 1053; 85-C1): with a result list longer than the pop-up, a scroll inside the
+    // pop-up leaves the search in view, just under the pop-up's title, not under it or scrolled away.
+    test('Add item’s search stays in view under its title while a long list scrolls inside the pop-up (85-C1)', async ({ page }) => {
+      await larger(page);
+      await openPack(page);
+      await page.getByRole('button', { name: 'Add item' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Add item' });
+      await expect(dialog).toBeVisible();
+      // The list made longer than the pop-up: its first row copied forty times.
+      await page.evaluate(() => {
+        const row = document.querySelector('.add-item__table tbody tr')!;
+        for (let n = 0; n < 40; n += 1) row.parentElement!.append(row.cloneNode(true));
+      });
+      const scrolled = await dialog.evaluate((el) => {
+        el.scrollTop = 600;
+        return el.scrollTop;
+      });
+      expect(scrolled).toBeGreaterThan(0);
+      const card = (await dialog.boundingBox())!;
+      const title = (await dialog.getByRole('heading', { name: 'Add item' }).boundingBox())!;
+      const search = (await dialog.getByLabel('Search items').boundingBox())!;
+      // Below the title, inside the card's view, and on top there (the box a tap at its middle reaches).
+      expect(search.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
+      expect(search.y + search.height).toBeLessThanOrEqual(card.y + card.height);
+      expect(
+        await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.add-item__search-row'), { x: search.x + search.width / 2, y: search.y + search.height / 2 }),
+      ).toBe(true);
+      // Just under the title: the search's top within a few px of the head's foot (the row's 4 px band and the gap).
+      const head = (await dialog.locator('.dialog__head').boundingBox())!;
+      expect(search.y - (head.y + head.height)).toBeLessThanOrEqual(24);
+      await page.screenshot({ path: `test-results/layout-screens/85-C1-add-item-search-stuck-${size.name}.png` });
     });
 
     if (size.width >= WIDE) {

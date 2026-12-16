@@ -103,6 +103,14 @@ describe('the full rest (D23)', () => {
     ).toEqual({ wren: ['Lantern ward', 'Reed call', 'Mud sense'] });
   });
 
+  it("gives back a carried item's power by its uses.per, as a class ability's (RC-10, #988)", () => {
+    const items = [
+      { name: 'Thornhilt blade: Bolster courage', uses: 1, refill: 'day', note: '', from: 'item' as const },
+      { name: 'Bone horn: Call the geese', uses: 1, refill: 'week', note: '', from: 'item' as const },
+    ];
+    expect(restRefills([{ id: 'ash', level: 1, klass: null, race: null, items }])).toEqual({ ash: ['Thornhilt blade: Bolster courage'] });
+  });
+
   it("shows the setting's healing rule as text, the top setting first", () => {
     expect(healingText([])).toBeNull();
     expect(healingText([{ healing: 'Rest a night: heal 1.' }, { healing: { note: 'A full rest heals 1d3.', perLevel: 2 } }])).toBe('A full rest heals 1d3.');

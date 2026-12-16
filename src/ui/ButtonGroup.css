@@ -35,6 +35,16 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* Rows of three's chosen one, "here" (85-B1's `.btn.here`; ruling 7b of sitting C on PR 1053): the place a thing is in,
+   pressed, on the Selected wash with the selected edge at the control's width, no shadow, its words in the chosen
+   accent (the lighter copper in dark, ruling 6). Its pressed state, not the colour alone, says it to a screen reader. */
+.button-group--threes > .button-secondary[aria-pressed='true'] {
+  border-color: var(--selected-edge);
+  box-shadow: none;
+  background: var(--selected);
+  color: var(--track-chosen-text);
+}
+
 .button-group--list {
   grid-auto-flow: row;
   grid-template-columns: minmax(0, 1fr);

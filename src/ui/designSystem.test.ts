@@ -105,6 +105,25 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       if (contrast(named('track-chosen-text'), named('track-chosen')) < 4.5) short.push(`track-chosen-text on track-chosen: ${contrast(named('track-chosen-text'), named('track-chosen')).toFixed(2)}`);
       expect(short).toEqual([]);
     });
+
+    // Rows of three's "here" (ruling 7b of sitting C on PR 1053; 85-B1): the place a thing is in has the chosen words'
+    // colour on the Selected wash, so those words are at least 4.5:1 on it.
+    it(`${theme}: the here look's words are at least 4.5:1 on the Selected wash`, () => {
+      const darkAt = tokensCss.indexOf(":root[data-theme='dark'] {");
+      const block = theme === 'light' ? tokensCss.slice(tokensCss.indexOf(':root {'), tokensCss.indexOf('/* Spacing scale')) : tokensCss.slice(darkAt, tokensCss.indexOf('}', darkAt));
+      const m = /--track-chosen-text:\s*var\(--([a-z0-9-]+)\)/.exec(block);
+      expect(m, '--track-chosen-text names a colour token').not.toBeNull();
+      expect(contrast(c[m![1]!]!, c.selected!)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    // Purpose (RC-5; 84-M): an ember's core is a graphic that says a casting is left, so each kind's core reaches 3:1
+    // on every surface a spell row, a tile or a pinned block sits on.
+    it(`${theme}: each ember's core is at least 3:1 on page, surface, sheet and pop-up`, () => {
+      const short = ['ember-arcane', 'ember-divine'].flatMap((ember) =>
+        ['page', 'surface', 'sheet', 'popup'].filter((bg) => contrast(c[ember]!, c[bg]!) < 3).map((bg) => `${ember} on ${bg}: ${contrast(c[ember]!, c[bg]!).toFixed(2)}`),
+      );
+      expect(short).toEqual([]);
+    });
   }
 });
 
