@@ -643,6 +643,19 @@ body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
   background: var(--bar-track);
 }
 
+/* The book fold's labels on that ground (fix round 5 of #1280): the brick (--book-label, cr-c2) reads 4.2:1 on the
+   bar track in light, so in light the tile's labels take the Accent, the deeper brick (8.2:1); dark keeps its rose
+   brick (5.95:1, apart from the copper Accent as cef-11 wants). */
+:root[data-theme='light'] .place-page__book-tile {
+  --book-label: var(--accent);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .place-page__book-tile {
+    --book-label: var(--accent);
+  }
+}
+
 .place-page__card-tiles + .place-page__book-actions {
   margin-block-start: calc(var(--space-3) - var(--space-4));
 }
