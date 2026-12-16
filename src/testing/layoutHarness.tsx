@@ -2594,7 +2594,18 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
           { statBlockId: 'reed-eel', count: 1 },
           ...(messy ? [{ statBlockId: 'reed-no-such-beast', count: 2, appearance: 'Something big turns over in the silt.' }] : []),
         ],
-        gm: { text: { blocks: [{ p: 'A cog on her side on the bar, decks awash. Three ferrymen sleep under the sailcloth by day and strip her by night. Old Harl comes for them at dusk.' }, { p: 'Below. The hold is flooded to the knee. Four mud crabs have the run of it.' }] } },
+        // The book as the pieces say it, then lines no piece says (#1299): the fold keeps those, over its rows.
+        gm: {
+          text: {
+            blocks: [
+              { p: 'A cog on her side on the bar, decks awash, her mast showing at every tide.' },
+              { lead: 'Hold', text: 'Black water to the knee. Something moves in it.' },
+              { lead: 'Sailcloth', text: 'Three men sleep under the sailcloth, a boat hook beside them.' },
+              { list: ['Wants: the wreck stripped before the tide turns.', 'Fears: Old Harl at dusk.'] },
+              { source: 'p. 41' },
+            ],
+          },
+        },
       });
       // With &sf8 (44-5 B, 44-7): the Crate's lamp oil and the Bronze ring are the pack's items, carried on their hoard's
       // pieces; without it, a crate of its own.
