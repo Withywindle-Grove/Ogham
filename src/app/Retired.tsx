@@ -22,7 +22,7 @@ function RetiredWords({ retiredAt }: { retiredAt: string }) {
   );
 }
 
-/** Bring back (ic-1: the sunrise above its word), the one button the banner and the rail's pop-up share. */
+/** Bring back (ic-1: the sunrise at the left of its word), the one button the banner and the rail's pop-up share. */
 function BringBack({
   db,
   user,

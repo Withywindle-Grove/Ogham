@@ -2,7 +2,7 @@
 // The Player screen's stacked buttons on At hand's rows (plan dec-13 C6, first half; sb-2, md-1, ic-3; frames P1, P2 of
 // december/14, approved 2026-11-14; icons page 20, frame IC1). Invented rules and names only (hard rule 2). Purposes:
 //   On the Player screen, At hand's Wield, the mode button beside it, a charged thing's Use and a draught's Drink are
-//   stacked buttons: the ruled icon above the word (Wield the sword hilt, Quiver the quiver, Use the pointing hand, Drink
+//   stacked buttons: the ruled icon at the left of the word, #1130 (Wield the sword hilt, Quiver the quiver, Use the pointing hand, Drink
 //   the round flask, p47-2); each still named in full for a screen reader.
 //   Fire, Eat and Stance carry the icons Francis picked on frame 47-2 (p47-2): the striking arrows, the bread and the
 //   pikeman, so no button on At hand's rows is left with the generic mark.

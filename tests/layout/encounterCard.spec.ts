@@ -1,7 +1,7 @@
 // The GM's "An encounter" card with the encounter loop (EN4, #642; page 65, frames 65-1, 65-7 A and B, 65-8, 65-11 A
 // and B, 65-13 B, 65-14, approved 2026-12-05), in a real browser on the layout page's invented harbour (`&encounter=`).
 // What it checks, in plain words:
-//   * before a run (65-1, 65-11 A): Start encounter, the horn over its word, takes the card's width on a row of its own
+//   * before a run (65-1, 65-11 A): Start encounter, the horn at the left of its word (#1130), takes the card's width on a row of its own
 //     between the picked line and the three buttons, with the accent; Done is plain; a tap opens the first sheet;
 //   * after a run (encounter steps, ES3: es-2; page 78, 78-4, 78-P4, approved 2026-12-09): the results one a line, the
 //     step's plain name in a column at the left and the result in ink at the right, the unit in full ("40 feet"); Again

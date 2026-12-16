@@ -13,3 +13,10 @@
 .safe-place > .button-row--switch {
   margin-inline-start: auto;
 }
+
+/* Start downtime · Not yet (#1130): one button group at its words' width at the row's right, as the stacked group was;
+   where it can't fit the row (a phone at the Larger text) it becomes the group's list (la-4). */
+.button-group.staying-a-while__group {
+  inline-size: auto;
+  margin-inline-start: auto;
+}

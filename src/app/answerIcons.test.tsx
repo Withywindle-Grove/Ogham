@@ -51,7 +51,7 @@ const actions = (): CardActions => ({
   onCheckAgain: vi.fn(),
 });
 
-/** The button is a stacked button: the set's icon above its word. */
+/** The button is a stacked button: the set's icon before its word (at its left, #1130). */
 function stacked(button: HTMLElement, icon: SetIconName, word: string) {
   expect(button.className).toContain('stacked-button');
   expect(button.querySelector('path')!.getAttribute('d')).toBe(ICON_SET[icon].d);

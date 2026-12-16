@@ -348,6 +348,13 @@
   text-decoration: none;
 }
 
+/* A row's own action as the stacked button (dec-13 C6; sb-2: every one one size): with the icon at the left of the word
+   (#1130) the words' widths show, so each takes two and a half taps, room for the longest word ("Put out", "Quiver"),
+   and the column of them stays even. */
+.pack__use.stacked-button {
+  min-inline-size: calc(var(--tap) * 2.5);
+}
+
 .pack__charges {
   display: flex;
   flex-direction: column;

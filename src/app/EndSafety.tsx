@@ -10,7 +10,8 @@
 //     cross) as stacked buttons, one width (no accent, dt-2); under the question where they don't fit beside it. After
 //     No, nothing here; the band's ⋯ Start downtime stays offered in town either way.
 // The GM's alone (the card is the GM's).
-import { ButtonRow, StackedButton, StackedGroup } from '../ui/parts.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { ButtonRow, StackedButton } from '../ui/parts.tsx';
 import './EndSafety.css';
 
 type Answer = 'yes' | 'no';
@@ -40,10 +41,12 @@ export function StayingAWhile({ onStart, onNotYet }: { onStart: () => void; onNo
   return (
     <div className="staying-a-while end-card__row">
       <p className="staying-a-while__note">Staying a while?</p>
-      <StackedGroup>
+      {/* One button group (la-4): with the icons at the left of the words (#1130) the pair no longer fits a phone at the
+          Larger text, so there it becomes the group's list, in reading order. */}
+      <ButtonGroup className="staying-a-while__group">
         <StackedButton icon="calendar" label="Start downtime" onClick={onStart} />
         <StackedButton icon="cancel" label="Not yet" onClick={onNotYet} />
-      </StackedGroup>
+      </ButtonGroup>
     </div>
   );
 }

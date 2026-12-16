@@ -102,7 +102,7 @@ for (const size of SIZES) {
 
     // Purpose (the lead, 2026-11-14): the accent is a stacked button, its icon over words that keep the amount on one
     // line, and at least 88 px wide.
-    test('the accent "Spend 2 herons" keeps its words on one line under its icon, at least 88 px wide', async ({ page }) => {
+    test('the accent "Spend 2 herons" keeps its words on one line beside its icon, at least 88 px wide', async ({ page }) => {
       await openPack(page);
       await coinLine(page).click();
       await page.getByRole('button', { name: 'Spend' }).click();
