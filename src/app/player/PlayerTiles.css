@@ -171,7 +171,7 @@
 
 /* Under about 296 px of tile (a tablet's half of the left column), a lit light's Refill or Use beside the name would
    leave the name a few letters wide: it goes under the name and its line instead, at their left, the ring beside both
-   (#1132). With both, Use over Refill there, always a column. Pending Francis's ⚑ on #1132;
+   (#1132). With both, Use over Refill there, always a column. Kept until #1303 (Francis on ⚑ 1, 16 Dec);
    tests/layout/light-tap.spec.ts and player-light-use.spec.ts pin each width's place. */
 @container light-tile (max-width: 18.5rem) {
   .player-tiles__light .light-block__row:has(> .light-block__refill, > .light-block__ends, > .pack__use) {

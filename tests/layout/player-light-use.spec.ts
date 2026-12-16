@@ -1,9 +1,9 @@
-// A lit light with charges as one row (Player sitting piece 9; frame 47-3, approved 2026-11-28: C2, D1), on the shared
-// P1-like character (`layout.html?as=player&p1=lituse|lituselong`, src/testing/layoutP1Character.ts). Purposes, at a
-// phone (375) and a tablet held sideways (1180), light and dark:
+// A lit light with charges: Use on the light's row (Player sitting piece 9; frame 47-3, approved 2026-11-28: C2, D1), on
+// the shared P1-like character (`layout.html?as=player&p1=lituse|lituselong|lituseonly`,
+// src/testing/layoutP1Character.ts). Purposes, at a phone (375) and a tablet held sideways (1180 and 1024), light and dark:
 //   The lantern shows once in At hand: the light's row, with Use on it; no second item row.
 //   The ring keeps its 72 by 76 target, Use is at least 44 by 44, the name at least 8 px from the ring.
-//   The holder's Refill with Use (#1132: Keep lit went), pinned per width (pending Francis's ⚑ on #1132): on a phone,
+//   The holder's Refill with Use (#1132: Keep lit went), pinned per width (kept until #1303, Francis on ⚑ 1): on a phone,
 //   Use over Refill at the row's right edge, 8 px from the name and its line; on a tablet (the half-column tile), Use
 //   over Refill under the name and its line, at their left. Pictures: 1132-light-use-<width>-<scheme>.
 //   Use alone (the lantern with charges and no oil, so no Refill), pinned the same way: beside the name on a phone, under
@@ -17,6 +17,7 @@ import { test } from '../fails.ts';
 const SIZES = [
   { name: 'phone', width: 375, height: 812 },
   { name: 'tablet held sideways', width: 1180, height: 820 },
+  { name: 'small tablet held sideways', width: 1024, height: 768 },
 ] as const;
 
 const LONG = 'Hooded lantern of the drowned bell';
@@ -86,8 +87,10 @@ for (const size of SIZES) {
 
       test(`a lit lantern with charges and no refills: Use ${placeAt(size.width)} the name, no Refill`, async ({ page }) => {
         const { atHand, light } = await openPlayer(page, 'lituseonly');
-        await expect(light.getByRole('button', { name: 'Refill' })).toHaveCount(0);
         const name = 'Storm lantern';
+        // The row drawn first (its one Use), so the count of no Refill is read from the drawn row.
+        await expect(atHand.getByRole('button', { name: `Use a charge of ${name}` })).toHaveCount(1);
+        await expect(light.getByRole('button', { name: 'Refill' })).toHaveCount(0);
         const use = await boxOf(light.getByRole('button', { name: `Use a charge of ${name}` }));
         const ring = await boxOf(light.getByRole('button', { name: `Put out ${name}` }));
         const title = await boxOf(light.getByRole('button', { name, exact: true }));

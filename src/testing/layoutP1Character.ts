@@ -50,7 +50,7 @@ const TURN = 600;
  * `details`, Details as frame P3 draws it (pib-3): a long motto, a Background from the kindred's list (the field the
  * others leave out) and a long backstory, so Kindred, Class, the alignment and the Background each carry an entry tap.
  * `detailslong`, the same with the kindred named at 64 characters (page 53, frame 53-3 B at 375 px; plf-10).
- * `lituse`, the lantern pinned with 2 charges, lit: one row, its ring with Use (Player sitting piece 9, frame 47-3);
+ * `lituse`, the lantern pinned with 2 charges, lit: the light's row, its ring with Use and Refill (piece 9, 47-3; #1132);
  * `lituselong`, the same named at length with 999 turns, 999 refills and 999 charges (47-3's messy data); `lituseonly`, `lituse` with no oil: Use, no Refill (#1132).
  * `units`, counts that name their unit (G-233, page 49 frame 49-1): a Glow wand with no unit (3 of 5 charges), a Rum
  * bottle (2 of 3 portions) and a Rum flask whose count is hidden (Portions: ?), all pinned; `unitsmessy`, 49-1's messy
