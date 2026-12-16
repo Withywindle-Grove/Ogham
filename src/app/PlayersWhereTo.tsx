@@ -113,7 +113,7 @@ type Told = { kind: 'caller'; name: string } | { kind: 'none' } | { kind: 'view'
  * Move on for players (SC2; 81-1 head, 81-2): the accent with the footprints, beside the place's name on its tile
  * (full width under the name on a phone). A tap opens "From <here>, where to?" over "Move on": a row a destination,
  * its place as players read it ("4. Unexplored", its way under it; its name once explored), its ways as way buttons
- * with their times, headed by Area where the ways lead into more than one; no "Somewhere else…" and no "End
+ * with their times, headed by Area where the ways lead into more than one; no "Somewhere else" and no "End
  * expedition" (the GM's rows). While the first read is out, still bars; a failed read says so with Try again, keeping
  * the last list. A tap on a way moves nothing: the caller's sends the ask, with "Asked the GM: <place>" and Undo,
  * which withdraws it (81-3 A); another player's opens "<Caller> moves the party" (81-3 B); with no caller, "The GM
