@@ -15,13 +15,16 @@ import type { Db } from '../core/supabase.ts';
 import { Icon } from '../ui/icons.tsx';
 import { CloseButton } from '../ui/parts.tsx';
 import { useHeldWhileHidden } from '../ui/tabShown.ts';
-import { checkCampaignSetting, forgetCampaignSetting } from './campaignSetting.ts';
+import { checkCampaignSetting, checkKnownItems, forgetCampaignSetting, mayMakeItemKnown } from './campaignSetting.ts';
 import { LogView } from './LogView.tsx';
 import './campaignLog.css';
 
 // Log entries about these tables change the campaign's setting rules (the kept copy is forgotten; the next read checks
 // the device store's stamps and downloads only what moved, perf fix 2b). known_items: an item revealed changes what a
-// player's lists hold (chosen in docs/plans/perf-pack-cache.md).
+// player's lists hold (chosen in docs/plans/perf-pack-cache.md). It has no log line of its own, so on a player's device
+// a line that may have made an item known checks the rules' stamps, and forgets them only when one moved
+// (`mayMakeItemKnown`, `checkKnownItems`; ST2, #1199): the next read is sent only what was made known since, to patch
+// the stored copies.
 const RULES_TABLES = new Set(['library_entries', 'library_entry_secrets', 'campaign_packs', 'campaign_pack_secrets', 'packs', 'known_items']);
 // Rows players follow directly, as well as the log (supabase/migrations/…_m5_places_messages.sql).
 // group_place_signals ticks when what a group's players can see of its place changes (they can't read hidden rows).
@@ -37,6 +40,8 @@ const Context = createContext<CampaignLogValue | null>(null);
 export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: CurrentUser; campaignId: string; children: ReactNode }) {
   const [version, setVersion] = useState(0);
   const userId = user.id;
+  // The GM reads every item of the campaign's packs: a find changes nothing in the GM's rules.
+  const player = user.roles[campaignId] !== 'gm';
   const changed = useCallback(() => setVersion((v) => v + 1), []);
   // Changes made on other devices (and this one) show without reloading the page.
   useEffect(() => {
@@ -49,6 +54,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       const stopLog = watchLog(db, campaignId, (event) => {
         const rules = Boolean(event?.targetTable && RULES_TABLES.has(event.targetTable));
         if (rules) forgetCampaignSetting(campaignId);
+        else if (player && mayMakeItemKnown(event)) void checkKnownItems(db, userId, campaignId, event?.requestId).then((forgot) => forgot && bump());
         // A line of this device's own command: the screens reload for the command's answer (below), so not for it.
         // A change to the setting rules still reloads: the kept copy was forgotten only now.
         if (!rules && isOwnRequest(event?.requestId)) return;
@@ -89,7 +95,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       window.removeEventListener('focus', back);
       window.removeEventListener('online', back);
     };
-  }, [db, userId, campaignId]);
+  }, [db, userId, campaignId, player]);
   const value = useMemo(() => ({ db, user, campaignId, version, changed }), [db, user, campaignId, version, changed]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

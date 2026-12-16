@@ -20,7 +20,7 @@ import { useCutEdges } from './useCutEdges.ts';
 import { phoneTabs, playerTabs, type PlayerTab } from './navTabs.ts';
 import { noteTab, tabRestored, tabToRestore } from './placeOnReload.ts';
 import { hasSpells, MagicTab } from './MagicTab.tsx';
-import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import { forgetCampaignSetting, loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { weaponDamageRule } from '../modules/characters/weaponDamage.ts';
 import { layoutHints, pickedTraitAbilities, traitListsOf, traitLookup, traitSteps } from '../modules/characters/traitLists.ts';
@@ -387,13 +387,17 @@ export function PlayerScreen({
     if (playColumn && 'scrollTo' in playColumn) playColumn.scrollTo({ top: 0 });
   }, [tab, playColumn]);
 
+  // Read again when the kept rules are forgotten (review of PR 1208, finding 2), not only on open.
+  const rulesEpoch = useRulesEpoch(campaign.id);
   useEffect(() => {
     let current = true;
     // A read that throws counts as one that failed (C11's review): the error with Try again, never Opening… for ever.
     void loadCampaignSetting(db, user.id, campaign.id).then(
       (found) => {
         if (!current) return;
-        setSetting(found);
+        // Once opened, a read again that fails keeps the last good rules (delta review of PR 1208): the error line is
+        // for the first read only, so dropping them here would leave the tab without its rules until the next read.
+        if (found || !opened) setSetting(found);
         setSettingRead(found ? 'read' : 'failed');
       },
       () => current && setSettingRead('failed'),
@@ -401,7 +405,9 @@ export function PlayerScreen({
     return () => {
       current = false;
     };
-  }, [db, user.id, campaign.id, readAgain]);
+    // `opened` is read, not watched: it turning true asks for no read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db, user.id, campaign.id, readAgain, rulesEpoch]);
 
   useEffect(() => {
     if (onStore) return;

@@ -34,6 +34,7 @@ import { PinnedMark, PinnedName, StackedGroup, WarningLine } from '../ui/parts.t
 import { ItemSheet, useItemSheetState } from './ItemSheet.tsx';
 import { ItemAction } from './ItemAction.tsx';
 import { usePlayerView } from './playerView.ts';
+import { useRevealGlow, withRevealGlow } from './revealGlow.ts';
 import { RollFigures, RollLines } from './WeaponInHand.tsx';
 import { registry } from './services.ts';
 import { chargeFact, chargeWords, runAtOnce, type Run } from './packHelpers.ts';
@@ -211,6 +212,10 @@ export function ItemRow({
   // In the GM's view as the player the row is the player's: no hidden count (pg32-3, pg32-4).
   const view = usePlayerView();
   const gmHere = isGm(user, campaign.id) && view === null;
+  // ST5 (spd-4): an item told (its truth shown, B15) while the row shows arrives with the reveal glow, once; never on
+  // the GM's own screen. The truth's piece names the telling.
+  const truth = typeof line.details.truthPiece === 'string' ? line.details.truthPiece : null;
+  const told = useRevealGlow(isGm(user, campaign.id) ? null : truth ? [truth] : [], line.id).size > 0;
   const charged = chargesOf(line, chargeRules, rechargeDefault);
   const chargeText = !charged ? '' : chargeWords(line, gmHere ? secret : null);
   const waiting = line.approval === 'pending';
@@ -533,7 +538,7 @@ export function ItemRow({
   ].filter(Boolean);
 
   return (
-    <li className={inHand ? 'pack__item weapon-in-hand' : 'pack__item'}>
+    <li className={withRevealGlow(inHand ? 'pack__item weapon-in-hand' : 'pack__item', told)}>
       {inHand ? (
         <>
           <div className="weapon-in-hand__top">
