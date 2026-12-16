@@ -321,4 +321,81 @@ describe("a place's name reaches a player as words, with no mark id (#1302, part
     }
     expect(wrong, 'the name fields that did not reach the player as words').toEqual([]);
   });
+
+  // Purpose (#1302, part C; review of part B, Important 3): a rule and an encounter check kept on a place the shown one
+  // sits in (the harbour, around the jetty) reach a player with that place's name as the group was shown it (the
+  // harbour's own place row, its players' name holding a link mark) as words: the label, never a mark id or a raw mark.
+  // The jetty keeps neither, so the harbour's place row decides the name (private.shown_place_name's place-row path).
+  it("names a rule's and a check's outer place, from its shown place row, as words (#1302, part C)", async () => {
+    const pack = readPackJson(
+      JSON.stringify({
+        format: 'tabletop-pack',
+        formatVersion: 2,
+        meta: { name: 'The Tide Marches', version: '0.1', kind: 'adventure' },
+        locations: [
+          { id: 'saltwick-island', name: 'Saltwick Island', type: 'region', playerView: { text: 'A long grey island.' } },
+          {
+            id: 'drowned-harbour',
+            name: 'The Drowned Harbour',
+            type: 'site',
+            parentId: 'saltwick-island',
+            playerView: { name: marked('A harbour'), text: 'A silted harbour.' },
+            rules: [{ id: 'falling-in', name: 'Falling into the harbour', text: 'A character in the water is cold at once.' }],
+            encounterCheck: { when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] } },
+          },
+          { id: 'the-jetty', name: 'The Jetty', type: 'area', key: '1', parentId: 'drowned-harbour', playerView: { name: 'A jetty', text: 'Black piles and a slick deck.' } },
+        ],
+      }),
+    );
+    if (!pack.ok) throw new Error(pack.message);
+    // A campaign of its own: the GM and player A, whose character is in group 1, on an expedition.
+    const campaign = must(await world.admin.from('campaigns').insert({ name: 'The Tide Road', created_by: world.gm.id }).select('id').single()).id as string;
+    must(
+      await world.admin
+        .from('members')
+        .insert([
+          { campaign_id: campaign, user_id: world.gm.id, base_role: 'gm' },
+          { campaign_id: campaign, user_id: world.playerA.id, base_role: 'player' },
+        ])
+        .select(),
+    );
+    must(await world.admin.from('actors').insert({ campaign_id: campaign, kind: 'pc', name: 'Sedge Tidewalker', owner_type: 'user', owner_user_id: world.playerA.id, approval: 'approved', status: 'active', level: 1 }).select());
+    const pack3 = await ok(as(world.gm, importPack, { pack: pack.pack }));
+    await ok(as(world.gm, attachPack, { campaignId: campaign, packId: pack3 }));
+    const trip = (await ok(as(world.gm, startExpedition, { campaignId: campaign, mode: 'dungeon' }))).id;
+    const entries = (await loadCampaignEntries(asDb(world.gm), campaign)) ?? [];
+    const entryOf = (id: string) => {
+      const found = entries.find((e) => e.kind === 'location' && e.packId === pack3 && e.packEntryId === id);
+      if (!found) throw new Error(`no ${id}`);
+      return { packId: pack3, packEntryId: id, name: found.name, data: found.data as Record<string, unknown> };
+    };
+    const showFirstPiece = async () => {
+      const row = (await loadGroupPlaces(asDb(world.gm), campaign, trip))!.get(1)!;
+      await ok(as(world.gm, showPiece, { campaignId: campaign, row, piece: row.pieces[0]! }));
+    };
+    // The harbour first, shown (its place row takes the pack's marked players' name); then on to the jetty, shown.
+    await ok(as(world.gm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: entryOf('drowned-harbour') }));
+    await showFirstPiece();
+    const jetty = await ok(as(world.gm, placeFromPack, { campaignId: campaign, entry: entryOf('the-jetty') }));
+    const clock = must(await world.admin.from('campaign_clocks').select('id, campaign_id, seconds, version').eq('campaign_id', campaign).single());
+    await ok(
+      as(world.gm, moveOn, {
+        campaignId: campaign,
+        placeId: jetty.id,
+        turns: 1,
+        seconds: 600,
+        clock: { id: String(clock.id), campaignId: campaign, seconds: Number(clock.seconds), version: Number(clock.version) },
+        way: null,
+      }),
+    );
+    await showFirstPiece();
+
+    const wrong: string[] = [];
+    for (const name of ['place_rules_for_players', 'encounter_check_for_players']) {
+      const names = (must(await world.playerA.db.rpc(name, { campaign })) as Record<string, unknown>[]).map((row) => row.place_name);
+      if (!names.some((value) => typeof value === 'string' && value.includes('A harbour') && value.includes(LABEL))) wrong.push(`${name}.place_name: not the harbour's label (${JSON.stringify(names)})`);
+      if (names.some((value) => typeof value === 'string' && (value.includes(SECRET) || value.includes('[[')))) wrong.push(`${name}.place_name: a mark whole`);
+    }
+    expect(wrong, "the outer place's names that did not reach the player as words").toEqual([]);
+  });
 });
