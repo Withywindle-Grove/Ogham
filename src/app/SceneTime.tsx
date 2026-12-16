@@ -44,7 +44,7 @@ import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.
 import { DEPTH_LABEL, depthModifier, depthWords, hasRoll, readDungeonExit, type DungeonExit, type RolledExit } from '../modules/expedition/dungeonExit.ts';
 import { askRequests, escapePromptOf } from '../modules/requests/requests.ts';
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
-import { NEXT_TURN_HELD, useSceneMoverListener, type MoveRequest, type SceneMover } from './sceneMove.tsx';
+import { moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type MoveRequest, type SceneMover } from './sceneMove.tsx';
 import { METHOD_WORDS } from '../core/moveWords.ts';
 import { chainAreaOf } from '../modules/expedition/areas.ts';
 import type { MethodChange, MethodNow } from '../modules/expedition/moveOnRows.ts';
@@ -273,7 +273,7 @@ export function SceneTime({
    * characters' group and Rest; what the GM does here still runs as his, through `can()`.
    */
   player?: string;
-  tableView?: { /** The slot's other prompts, one keyed element each (the slot orders them, newest on top). */ prompts: ReactNode; /** The player's own light, for the Light pop-up's "Light" (PL8). */ light?: CharacterLightView; body: (restButton: (group: number) => ReactNode, dark?: (group: number) => boolean) => ReactNode };
+  tableView?: { /** The slot's other prompts, one keyed element each (the slot orders them, newest on top). */ prompts: ReactNode; /** The player's own light, for the Light pop-up's "Light" (PL8). */ light?: CharacterLightView; body: (restButton: (group: number, tile?: boolean) => ReactNode, dark?: (group: number) => boolean) => ReactNode };
 }) {
   const gm = isGm(user, campaign.id) && player === undefined;
   // Whose characters are "mine": the player's in the GM's view, else the reader's.
@@ -325,6 +325,9 @@ export function SceneTime({
   const [sceneHeld, setSceneHeld] = useState<{ after: number; scene: SceneState } | null>(null);
   const [switchesHeld, setSwitchesHeld] = useState<{ after: number; switches: TownSwitches | null } | null>(null);
   const gmScene = gmValue && sceneHeld && gmAnswered <= sceneHeld.after ? sceneHeld.scene : (gmValue?.scene ?? null);
+  // The players' prompt slot holds an accent (one accent a screen; review of PR 1056, finding 2): the page's Move on
+  // goes plain while it does.
+  const [slotAccent, setSlotAccent] = useState(false);
   // On the store: its scene; while its first read is out, loading; refused, or no answer with nothing read, the error.
   const scene: SceneState | null | 'error' = gmOnStore ? (gmScene ? gmScene : fromGm.status === 'refused' || fromGm.failed ? 'error' : null) : !onStore ? ownScene : storeTime ? storeTime.scene : fromStore.status === 'refused' || fromStore.failed || fromStore.value ? 'error' : null;
   // st-11: how many scene reads had begun, and which of them the shown `scene` is (for the band's hold below).
@@ -1340,7 +1343,7 @@ export function SceneTime({
     // However it ends, a read that throws included, an Undo tapped at once then runs (review B3).
     try {
       const moved = moving
-        ? await act(placeMoveOn, { campaignId: campaign.id, placeId: moving.placeId, turns: moving.turns, seconds: plan.seconds, clock, way: moving.way, rest: plan.rest ? restArg(plan.rest) : null, method: moving.method?.id ?? null, opens: moving.opens ? { route: moving.opens.route, label: moving.opens.label } : null, resetTown: plan.town !== null })
+        ? await act(placeMoveOn, { campaignId: campaign.id, placeId: moving.placeId, turns: moving.turns, seconds: plan.seconds, clock, way: moving.way, rest: plan.rest ? restArg(plan.rest) : null, method: moving.method?.id ?? null, opens: moving.opens ? { route: moving.opens.route, label: moving.opens.label } : null, ask: moving.ask, resetTown: plan.town !== null })
         : await act(command as ClockCommand, {
             campaignId: campaign.id,
             clock,
@@ -1397,7 +1400,8 @@ export function SceneTime({
         const finals: ToastRequest[] = dayWords.map((text, i) => (i === dayWords.length - 1 ? { text: said(quiet(text)), onUndo: undo } : { text }));
         // A crossing (EB7; 69-17, 69-18 B): "Moved to 0. Arrival. Now exploring by Wilderness."; the move's one Undo puts the method back too.
         // A lock's Yes (EB8; 69-11 D): "Moved to 7. The Strongroom. The strongroom door is open."; its Undo locks it again.
-        if (dayWords.length === 0 && moving) finals.push({ text: said(`${quiet(`${title}.`)}${moving.opens ? ` ${moving.opens.words}` : ''}${moving.method ? ` ${METHOD_WORDS.now(moving.method.name)}` : ''}`), onUndo: undo });
+        // Under it, the way, its time and what follows (SL2b, #1055; 81-4 T): "Rowing, 1 turn. Then Lurkers, 1 in 6."
+        if (dayWords.length === 0 && moving) finals.push({ text: said(`${quiet(`${title}.`)}${moving.opens ? ` ${moving.opens.words}` : ''}${moving.method ? ` ${METHOD_WORDS.now(moving.method.name)}` : ''}`), detail: moving.line, onUndo: undo });
         else if (dayWords.length === 0 && mode) {
           const reached = stepOfLine(expeditionLine(mode, expedition, result.to, units), mode.name);
           // Shown at the tap, the answer keeps the heading's time in its words (⚑ 3) and adds what the step brought.
@@ -1758,11 +1762,19 @@ export function SceneTime({
   /** The rest prompt and the GM's panel for the flows this person sees. */
   const restViews = myFlows.filter((f) => f.open);
   const restSummary = restWords[0] ?? null;
-  /** The Rest button under a group's marching order (B5, B18): for a player with a character in it, while the mode has a rest rule. */
-  const restButton = (group: number) => {
+  /**
+   * The Rest button under a group's marching order (B5, B18): for a player with a character in it, while the mode has a
+   * rest rule. `tile`: the players' turn tile's Rest while due (sl-2; 81-1 R), small, the tent beside its word.
+   */
+  const restButton = (group: number, tile = false) => {
     const flow = flows.find((f) => f.group === group);
     if (gm || !flow || !flow.members.some((id) => mineIds.includes(id))) return null;
-    return (
+    return tile ? (
+      <button type="button" className="button-secondary button-secondary--small players-facts__rest-button" onClick={() => void restCalled(group)}>
+        <UiIcon name="camping-tent" size={20} />
+        <span>Rest</span>
+      </button>
+    ) : (
       <button type="button" className="button-secondary rest-call" onClick={() => void restCalled(group)}>
         Rest
       </button>
@@ -1852,7 +1864,7 @@ export function SceneTime({
         if (!made) return false;
         placeId = made.id;
       }
-      const moveOn = { placeId, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, method: request.method ?? null, opens: request.opens ?? null };
+      const moveOn = { placeId, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, method: request.method ?? null, opens: request.opens ?? null, ask: request.ask ?? null, line: moveToastLine(request) };
       return withSeason((engine) => advanceBy(engine, { value: time.turns, unit: 'turn' }), `Moved to ${request.to.name}`, { moveOn });
     },
     // Move on's "End expedition" at a Location the pack marks a way out (B10, p2p-22): it ends the expedition as the
@@ -3131,12 +3143,17 @@ export function SceneTime({
   // The players' page (la-7; LA6; 79-12; the driver's ruling on #902): its left column takes the facts as tiles, and
   // says so (`claim`), so the band shows no row of them there. Where no players' page takes them (a wilderness day,
   // between expeditions), the band keeps its row. Folded (sf-11), the facts' tiles go with the band's fold.
+  // Rest on the turn tile (sl-2; 81-1 R): only while the rules say the player's group must rest (the Rest fact due);
+  // the page draws `restButton(group, true)` there, never under the marching order.
+  const restDue = !gm && myFlows.length > 0 && bandRest?.state === 'due';
   const pageFacts = !gm && tableView && expedition && mode && topShown
     ? {
         time: sessionNow === 'none' ? null : { label: mode.name, figure: stepFigure(stepOfLine(title, mode.name), mode.name) },
         facts: bandFacts,
         onOpen: openFact,
         claim: setFactsInPage,
+        restDue,
+        slotAccent,
       }
     : null;
   const playersBand = (
@@ -3202,7 +3219,7 @@ export function SceneTime({
                   (SC-g6-4): the rest prompt, the screen's other prompts (a request, a message, No light), the weather;
                   what is there when the screen opens keeps that order. The calls to adventure come last, always (p7-9); a
                   find card takes their one place, one of the two at a time (K18d, p45-23). */}
-              <PromptSlot after={<CallsInPromptSlot calls={playerCalls.calls} onGotIt={playerCalls.gotIt} find={findCard} />}>
+              <PromptSlot after={<CallsInPromptSlot calls={playerCalls.calls} onGotIt={playerCalls.gotIt} find={findCard} />} onAccent={setSlotAccent}>
                 {restViews.map((flow) => (
                   <RestPrompt
                     key={`rest-${flow.group}`}
@@ -3992,4 +4009,4 @@ function OfferMover({ mover, check, method }: { mover: SceneMover; check: MoveCh
 type ClockCommand = typeof advanceTime | typeof advanceTimeBy | typeof nextPartOfDay;
 
 /** Move on (5b-0): a move between linked places, run as the clock's advance by its turns (pt-f2). */
-type MoveCommand = { moveOn: { placeId: string; turns: number; way: MoveRequest['way']; throughCheck: MoveRequest['throughCheck']; intoNone: boolean; method: MethodChange | null; opens: MoveRequest['opens'] } };
+type MoveCommand = { moveOn: { placeId: string; turns: number; way: MoveRequest['way']; throughCheck: MoveRequest['throughCheck']; intoNone: boolean; method: MethodChange | null; opens: MoveRequest['opens']; ask: string | null; line: string } };

@@ -9,7 +9,9 @@ export const BANNED = ['successfully', 'simply', 'delve', 'embark', 'unleash', '
 
 // Capitalised words that are fine mid-label: names, abbreviations and the guide's own terms. "Location" is the place
 // word of p2p-1, capitalised in the Depart sheet's approved words ("Pick a Location"; page 24, DP1, 2026-11-18; B7).
-const PROPER = new Set([BRAND.appName, BRAND.persona, 'GM', 'GMs', 'HP', 'AC', 'XP', 'OK', 'I', 'Google', 'Drive', 'PDF', 'JSON', 'Markdown', 'AI', 'STR', 'INT', 'WIS', 'DEX', 'CON', 'CHA', 'Location']);
+// "Rules" is capitalised in the ruled names of the players' two rules buttons, "Area Rules" and "Campaign Rules"
+// (sl-10, sl-12; page 81, 81-1, approved 2026-12-09).
+const PROPER = new Set([BRAND.appName, BRAND.persona, 'GM', 'GMs', 'HP', 'AC', 'XP', 'OK', 'I', 'Google', 'Drive', 'PDF', 'JSON', 'Markdown', 'AI', 'STR', 'INT', 'WIS', 'DEX', 'CON', 'CHA', 'Location', 'Rules']);
 
 export interface WordProblem {
   line: number;

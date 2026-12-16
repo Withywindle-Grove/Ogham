@@ -260,9 +260,10 @@ describe('a lock is never only a key (elb-6)', () => {
     await user.click(screen.getByRole('button', { name: 'Open Move on' }));
     const chapel = within(await screen.findByRole('group', { name: '3. Chapel' }));
     expect(chapel.queryByText(/Locked/)).toBeNull();
+    // A plain way moves the party at once (sl-9, scene loop #910): no step opens, so no question either.
     await user.click(chapel.getByRole('button', { name: 'Walk, 1 turn, to 3. Chapel' }));
-    const step = within(await screen.findByRole('dialog', { name: 'Move on: Walk to 3. Chapel' }));
-    expect(step.queryByText('Do they get through?')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Move on: Walk to 3. Chapel' })).toBeNull();
+    expect(screen.queryByText('Do they get through?')).toBeNull();
   }, 30000);
 
   it('a locked door still asks Move on while the pop-up has not opened it', async () => {
