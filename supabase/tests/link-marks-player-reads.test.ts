@@ -157,17 +157,22 @@ describe("a link mark's id never reaches a player (Scene retro, finding 2b; hard
   });
 
   // Purpose: no read, as either player, sends a mark's id or a raw mark; the marks' labels arrive as words.
+  // Every leak is listed, read and field, so one run names them all.
   it('sends no mark id and no raw mark to either player, and sends the labels as words', async () => {
     let labels = 0;
+    const leaks = new Set<string>();
+    const walk = (value: unknown, path: string) => {
+      if (typeof value === 'string') {
+        if (value.includes(SECRET) || value.includes('[[')) leaks.add(path);
+        if (value.includes(LABEL)) labels += 1;
+      } else if (Array.isArray(value)) value.forEach((item) => walk(item, `${path}[]`));
+      else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) walk(item, `${path}.${key}`);
+    };
     for (const player of [world.playerA, world.playerB]) {
       const answers = await readAll(player);
-      for (const name of READS) {
-        const text = JSON.stringify(answers[name]);
-        expect(text, `${name} sent a mark's id`).not.toContain(SECRET);
-        expect(text, `${name} sent a raw mark`).not.toContain('[[');
-        if (text.includes(LABEL)) labels += 1;
-      }
+      for (const name of READS) walk(answers[name], name);
     }
+    expect([...leaks].sort(), 'the reads and fields that sent a mark whole').toEqual([]);
     expect(labels).toBeGreaterThan(0);
   });
 });
