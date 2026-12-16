@@ -56,9 +56,9 @@ for (const size of SIZES) {
         await expect(page.getByRole('dialog', { name: 'Ferryman' }).getByText('How many: 3')).toBeVisible();
       });
 
-      // Purpose: DT1 A and DT2 A as 77-H1 changes them (fx3-10): the fold holds only the rows no piece names, with no
-      // book words and no quiet line.
-      test('the fold keeps only the rows no piece names', async ({ page }) => {
+      // Purpose: DT1 A and DT2 A as 77-H1 changes them (fx3-10, #1299): the fold holds the rows no piece names and only
+      // the book words no piece says, with no quiet line.
+      test('the fold keeps only the rows no piece names and the words no piece says', async ({ page }) => {
         await open(page, scheme, '1');
         await foldRow(page).click();
         const fold = page.getByRole('region', { name: 'From the book, for the GM' });
@@ -67,6 +67,7 @@ for (const size of SIZES) {
         await expect(fold.getByText('Same stat line as the Ferryman.')).toBeVisible();
         await expect(fold.getByText(/on their own rows/)).toHaveCount(0);
         await expect(fold.getByText(/A cog on her side/)).toHaveCount(0);
+        await expect(fold.getByText('Wants: the ferrymen gone from his bar.')).toBeVisible();
         await expect(fold.getByRole('button', { name: /Show players|Hide from players/ })).toHaveCount(0);
         await fold.getByRole('button', { name: 'Old Harl: read it' }).scrollIntoViewIfNeeded();
         expect(await layoutProblems(page)).toEqual([]);
@@ -131,8 +132,9 @@ for (const size of [
       test.use({ viewport: { width: size.width, height: size.height }, reducedMotion: 'reduce' });
 
       // Purpose: folded, the row reads "From the book, for the GM" over the rows' names, not the book's first line, and
-      // keeps its 44 px target; opened, only the rows stand under it; nothing scrolls sideways and axe finds no problem.
-      test('folded it names its rows; opened it holds only them', async ({ page }) => {
+      // keeps its 44 px target; opened, the book lines no piece says ("Wants", "Fears"; #1299) and the rows stand under
+      // it, not the words the pieces say; nothing scrolls sideways and axe finds no problem.
+      test('folded it names its rows; opened it holds the unsaid lines and the rows', async ({ page }) => {
         await open(page, scheme, '1');
         const row = foldRow(page);
         await expect(row).toContainText('Eel, Old Harl');
@@ -145,7 +147,9 @@ for (const size of [
         await row.click();
         const fold = page.getByRole('region', { name: 'From the book, for the GM' });
         await expect(fold.getByRole('button', { name: 'Eel: read it' })).toBeVisible();
+        await expect(fold.getByText('Fears: the eel under the hold.')).toBeVisible();
         await expect(fold.getByText(/A cog on her side/)).toHaveCount(0);
+        await expect(fold.getByText(/Three men sleep/)).toHaveCount(0);
         await expect(fold.getByText(/on their own rows/)).toHaveCount(0);
         await expect(row).not.toContainText('Eel, Old Harl');
         // As 77-H1 draws it: the row near the top, its rows under it.

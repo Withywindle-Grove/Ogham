@@ -122,15 +122,15 @@ afterEach(cleanup);
 
 describe("the town on the GM's place page (piece E, TC1)", () => {
   // Purpose (story 3): in Reedmouth the card is the place's card as built: its rule's button, the Calls line and the
-  // picture's row, each once, and Move on; no book fold, as its pieces say the book's words (fx3-10).
+  // picture's row, each once, and Move on; the book fold once, as no piece says the book's words (fx3-10, #1299).
   it("draws the place card's parts once each, in a town", async () => {
     const { trip, row } = await inTown(REEDMOUTH, 'safe', true);
     page(trip, row);
     expect(await screen.findByRole('heading', { name: 'Reedmouth', level: 2 })).toBeTruthy();
     expect(await screen.findAllByRole('button', { name: /^The watch comes/ })).toHaveLength(1);
     expect(await screen.findAllByRole('button', { name: /^Calls to adventure/ })).toHaveLength(1);
-    // fx3-10 (page 77, 77-H1): Reedmouth's pieces say the book's words and no row is left for the fold, so no fold.
-    expect(screen.queryByRole('button', { name: /From the book, for the GM/ })).toBeNull();
+    // fx3-10 (page 77, 77-H1; #1299): no piece of Reedmouth says the book's words, so the fold keeps them, once.
+    expect(screen.getAllByRole('button', { name: /From the book, for the GM/ })).toHaveLength(1);
     // The picture's row, loaded or failed (piece L: the stand-in's file never loads): its one row and its one eye.
     expect(document.querySelectorAll('.place-page__piece--picture')).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Show players the picture' })).toHaveLength(1);
