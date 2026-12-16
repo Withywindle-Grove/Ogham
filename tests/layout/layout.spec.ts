@@ -2002,6 +2002,10 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
       expect(
         await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.add-item__search-row'), { x: search.x + search.width / 2, y: search.y + search.height / 2 }),
       ).toBe(true);
+      // Just under the title: the search's top within a few px of the head's foot (the row's 4 px band and the gap).
+      const head = (await dialog.locator('.dialog__head').boundingBox())!;
+      expect(search.y - (head.y + head.height)).toBeLessThanOrEqual(24);
+      await page.screenshot({ path: `test-results/layout-screens/85-C1-add-item-search-stuck-${size.name}.png` });
     });
 
     if (size.width >= WIDE) {

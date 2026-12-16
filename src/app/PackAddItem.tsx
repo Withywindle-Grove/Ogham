@@ -319,7 +319,7 @@ export function PackAddItem({
 
   return (
     <Dialog label="Add item" onClose={onClose} wide>
-      <div ref={searchRow} className="add-item__search-row">
+      <div ref={searchRow} className="add-item__search-row add-item__search-row--stuck">
         <div className="field add-item__query">
           <label className="visually-hidden" htmlFor={`${id}-search`}>
             Search items
@@ -394,4 +394,3 @@ export function PackAddItem({
     </Dialog>
   );
 }
-

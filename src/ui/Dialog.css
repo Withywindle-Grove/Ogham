@@ -129,6 +129,8 @@
 
 .dialog__title--icon > svg {
   flex: none;
+  /* In ink beside a red title, as 85-B2 draws the backpack's icon. */
+  color: var(--ink);
 }
 
 /* Variant "Plain title" (page 32, M3f, M3f2, M3j; audit fix 4): ink, sentence case, the Sheet's title size, wherever

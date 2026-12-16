@@ -1439,12 +1439,16 @@
    and "You have N" under it, the weight and the + at the right; the Cost, Pack and You have columns go. */
 /* The search row stays in view under the pop-up's sticky head while a long list scrolls inside it (ruling 12 of sitting C
    on PR 1053; 85-C1): it sticks where the head ends (the head stands `--pad` above the card's top, Dialog.css, and its
-   height is measured into `--add-item-head`, stuckUnderHead.ts), on the card's colour, over the list. */
+   height is measured into `--add-item-head`, stuckUnderHead.ts), on the card's colour, over the list. Add item's own row
+   only (`--stuck`): Equipment lists keeps its row at rest. */
 .add-item__search-row {
   display: flex;
   gap: var(--space-2);
   align-items: flex-end;
   margin-block-end: var(--space-3);
+}
+
+.add-item__search-row--stuck {
   position: sticky;
   top: calc(var(--add-item-head, 0px) - var(--pad));
   z-index: 1;

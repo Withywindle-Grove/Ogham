@@ -49,12 +49,13 @@
 }
 
 /* The Pack tab's two columns (85-A1; ruling 15 of sitting C on PR 1053): the list a little wider than the tiles (1.15
-   to 1), with no rule between them; the columns' gap alone sets them apart. */
-.player--pack {
+   to 1), with no rule between them; the columns' gap alone sets them apart. The tab's own view only (its tiles), not the
+   Party stash, which draws into the same column. */
+.player--pack:has(> .player__aside .pack-tiles) {
   grid-template-columns: minmax(320px, 23fr) minmax(0, 20fr);
 }
 
-.player--pack > .player__aside {
+.player--pack > .player__aside:has(.pack-tiles) {
   padding-left: 0;
   border-left: none;
 }
