@@ -3376,6 +3376,12 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //                  `window.harnessReads` to `hold` (never answers: catching up), `none` or `refuse` and wakes the page
 //                  (a `focus` event): the store reads again at once. Only with the flag (`&reads=live` for none at first).
 //                  `window.harnessRelease()` lets the reads held so far answer as the database (page 80, DC2).
+//   &net=hold      EVERY database call (each rpc and each read of a table) waits, from the first, until
+//                  `window.harnessRelease()`; then all answer as the database, and so does every call after. `&net=live`:
+//                  none held at first; a check sets `window.harnessNet` to `hold` later. A check that claims "no network"
+//                  uses this, not `&reads=hold`, which holds only the three store reads and lets everything else answer
+//                  at once (retro of device copy two, finding 1: 80-A1 passed while the real open waited for the
+//                  setting rules).
 //   &gone=<id>     that inventory line is not in the world (DC2, #886; page 80-A3): taken back since this device's copy
 //                  was made. A check loads the page once without it, so the copy holds it, then again with it.
 //   &taps=…        the taps shown at once (page 71, perf P7b; DC4, DC7): their writes (hit points' update of `actors`,
@@ -3425,6 +3431,32 @@ function tapsAnswered(db: typeof world.db, first: string) {
   };
 }
 
+/** `&net=hold` (above): every rpc and every read of a table waits while `window.harnessNet` is `hold`. */
+function netHeld(db: typeof world.db, first: string) {
+  const w = window as unknown as { harnessNet?: string; harnessRelease?: () => void };
+  w.harnessNet = first === 'live' ? undefined : first;
+  const held: (() => void)[] = [];
+  const before = w.harnessRelease;
+  w.harnessRelease = () => {
+    w.harnessNet = undefined;
+    before?.();
+    for (const answer of held.splice(0)) answer();
+  };
+  const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
+  (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
+    w.harnessNet === 'hold' ? new Promise((done) => held.push(() => done(rpc(name, args)))) : rpc(name, args);
+  type Query = { then: (done?: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => PromiseLike<unknown> };
+  const from = db.from.bind(db) as unknown as (table: string) => Query;
+  (db as unknown as { from: unknown }).from = (table: string) => {
+    const query = from(table);
+    const answer = query.then.bind(query);
+    // The builder returns itself from each step, so its `then` is the one awaited (as actorsFail relies on).
+    query.then = (done, fail) =>
+      w.harnessNet === 'hold' ? new Promise((resume) => held.push(() => resume(undefined))).then(() => answer(done, fail)) : answer(done, fail);
+    return query;
+  };
+}
+
 /** `&actors=live` (above): reads of `actors` fail while `window.harnessActors` is `fail`, from the moment it is set. */
 function actorsFail(db: typeof world.db) {
   const w = window as unknown as { harnessActors?: string };
@@ -3465,6 +3497,7 @@ function harnessDb(db: typeof world.db): typeof world.db {
       return rpc(name, args);
     };
   }
+  if (params.get('net')) netHeld(db, params.get('net')!);
   if (params.get('taps')) tapsAnswered(db, params.get('taps')!);
   if (params.get('actors') === 'live') actorsFail(db);
   if (send !== 'refuse' && send !== 'offline' && !slow) return db;

@@ -1,8 +1,8 @@
 // Page 80's opens from the device copy (DC2, ticket #886; mockup december/80-device-copy-sitting-a.html, approved
 // 2026-12-09: the tablet by Francis, the phone by Claude), in a real browser on the stand-in database, with the copy in
 // the browser's own IndexedDB. Each check opens Wren's campaign once as Sam with the reads answered, so the copy holds
-// what this device saw, then loads the page again (the store in memory is gone) with the store's reads held
-// (layout.html?…&reads=hold, src/testing/layoutHarness.tsx). Purposes, in plain words:
+// what this device saw, then loads the page again (the store in memory is gone) with every database call held
+// (layout.html?…&net=hold: every database call held, src/testing/layoutHarness.tsx; retro of device copy two, finding 1). Purposes, in plain words:
 //   1. 80-A1: the Player tab shows at once from the copy, with no "Opening…", while the reads are still out.
 //   2. 80-A2, A2t, P1, P1t: after a second still reading, "Catching up…" stands in the header; tapped, it says dc-4's
 //      words, "Showing what this device saw last time. Fresh values are on the way."
@@ -14,6 +14,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -51,22 +52,20 @@ async function seen(page: Page, width: number, height: number, scheme: 'light' |
   await expect.poll(() => copied(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
 }
 
-/** Loads the page again (nothing in memory) with the store's reads held, and opens the campaign: from the copy. */
+/** Loads the page again (nothing in memory) with every database call held, and opens the campaign: from the copy. */
 async function reopen(page: Page, flags = '') {
-  await page.goto(`/layout.html?as=player&reads=hold${flags}`);
-  await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+  // The campaign list is itself a database read, so the hold starts once it shows (`&net=live`, then `harnessNet`).
+  await page.goto(`/layout.html?as=player&net=live${flags}`);
+  const campaign = page.getByRole('button', { name: /The Drowned Marches/ });
+  await campaign.waitFor();
+  await page.evaluate(() => void ((window as unknown as { harnessNet?: string }).harnessNet = 'hold'));
+  await campaign.click();
 }
 
-/**
- * Opens the Pack tab: from the Menu bar's drawer (≡ Menu, then Sections) where the bar draws the tabs (menu put-away,
- * on main since PR 1182), else from the tab column ("Main").
- */
+/** Opens the Pack tab the way this width offers it (`openTab`, tests/layout/playerTabs.ts; retro of device copy two, finding 3). */
 async function openPack(page: Page) {
   await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
-  const column = page.getByRole('navigation', { name: 'Main' });
-  if ((await column.count()) > 0) return column.getByRole('button', { name: /^Pack/ }).click();
-  await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('region', { name: 'Sections' }).getByRole('button', { name: /^Pack/ }).click();
+  await openTab(page, 'Pack');
 }
 
 /** The reads held so far answer as the database, and so does every read from now on: the first refresh is in. */
@@ -89,7 +88,10 @@ for (const size of SIZES) {
   const tablet = size.name === 'tablet';
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`${size.name}, ${scheme}`, () => {
-      test(`${tablet ? 'A1, A2, A2t' : 'P1, P1t'}: the Player tab at once from the copy, then catching up`, async ({ page }) => {
+      // `.fails` until #1264 (DC9): with every database call held (`&net=hold`) the open still waits for the setting
+      // rules (`loadCampaignSetting`), so the Player tab does not show from the copy. The check is honest; the app is
+      // not there yet. When #1264 lands this passes, `.fails` reports it, and the fix removes `.fails` alone.
+      test.fails(`${tablet ? 'A1, A2, A2t' : 'P1, P1t'}: the Player tab at once from the copy, then catching up`, async ({ page }) => {
         await seen(page, size.width, size.height, scheme);
         await reopen(page);
         // Purpose 1: the content at once, from the copy, while the reads are out; no "Opening…", no pill yet.
@@ -114,7 +116,8 @@ for (const size of SIZES) {
         await expect(vitals).toBeVisible();
       });
 
-      test(`${tablet ? 'A3a, A3b' : 'P2'}: a line taken back since shows from the copy, then goes silently`, async ({ page }) => {
+      // `.fails` until #1264 (DC9), as the check above: the Pack tab waits for the same read.
+      test.fails(`${tablet ? 'A3a, A3b' : 'P2'}: a line taken back since shows from the copy, then goes silently`, async ({ page }) => {
         await seen(page, size.width, size.height, scheme);
         await reopen(page, '&gone=line-chalk');
         await openPack(page);

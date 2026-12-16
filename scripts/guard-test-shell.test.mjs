@@ -1,0 +1,54 @@
+// Tests for the Claude Code hook that stops a shell write to a test file (scripts/guard-test-shell.mjs; retro of device
+// copy two, finding 2). Purposes, in plain words:
+//   1. Every way the retro found to change a test file by shell is blocked: sed -i, perl -i, a redirect, tee,
+//      git checkout --, git restore, git rm.
+//   2. Reading a test file, and the same verbs on other files, go through, and so does a whole-branch checkout.
+//   3. A write chained after something harmless, or inside a `&&`, is still seen; a quoted ';' does not split.
+import { describe, expect, it } from 'vitest';
+import { decide, MESSAGE } from './guard-test-shell.mjs';
+
+const run = (command) => decide({ tool_name: 'Bash', tool_input: { command } });
+
+describe('the test files by shell guard', () => {
+  // Purpose 1.
+  it.each([
+    "sed -i 's/a/b/' src/app/hpBurstCopy.test.tsx",
+    "sed -i.bak -e 's/a/b/' tests/layout/deviceCopy.spec.ts",
+    "sed --in-place 's/a/b/' supabase/tests/m5-clock.test.ts",
+    "perl -pi -e 's/a/b/' scripts/tip-green.test.mjs",
+    'echo x >> tests/layout/deviceCopy.spec.ts',
+    'cat patch.txt > src/app/BogPicker.test.tsx',
+    'echo x >src/app/BogPicker.test.tsx',
+    'printf x | tee supabase/tests/a.test.ts',
+    'git checkout -- tests/layout/deviceCopy.spec.ts',
+    'git checkout HEAD -- src/app/BogPicker.test.tsx',
+    'git restore src/app/BogPicker.test.tsx',
+    'git rm tests/layout/old.spec.ts',
+    'git checkout -- tests/layout',
+  ])('blocks %s', (command) => {
+    expect(run(command)).toBe(MESSAGE);
+  });
+
+  // Purpose 2.
+  it.each([
+    'grep -n openTab tests/layout/deviceCopy.spec.ts',
+    'cat src/app/BogPicker.test.tsx',
+    'git diff --name-only a b -- tests/layout',
+    'git checkout claude/project-thread-x',
+    'git checkout -- src/app/BogPicker.tsx',
+    "sed -i 's/a/b/' src/app/BogPicker.tsx",
+    'echo x > notes.txt',
+    'npx vitest run src/app/BogPicker.test.tsx > /dev/null 2>&1',
+    'npx playwright test tests/layout/deviceCopy.spec.ts 2>&1 | tail -5',
+    'scripts/check-slot.sh git commit -m "add tests/layout/deviceCopy.spec.ts"',
+  ])('lets %s through', (command) => {
+    expect(run(command)).toBeNull();
+  });
+
+  // Purpose 3.
+  it('sees a write after another command, and does not split inside quotes', () => {
+    expect(run('npm ci && sed -i "s/a/b/" tests/layout/deviceCopy.spec.ts')).toBe(MESSAGE);
+    expect(run('echo "a; b" | tee notes.txt')).toBeNull();
+    expect(decide({ tool_input: {} })).toBeNull();
+  });
+});
