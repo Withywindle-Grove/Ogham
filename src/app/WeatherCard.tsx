@@ -95,10 +95,14 @@ export function useWeather(db: Db, user: CurrentUser, campaignId: string, versio
   return { view, reload: () => setOwn((n) => n + 1) };
 }
 
-/** What the campaign store holds for the weather (perf P3a): the scene and the expedition's weather, each step's. */
+/**
+ * What the campaign store holds for the weather (perf P3a): the scene and the expedition's weather, each step's. The
+ * GM's Scene's slice (ST3c, #1203) gives the people who enter it too.
+ */
 export interface WeatherStored {
   scene: SceneState;
   weather: readonly WeatherRoll[];
+  people?: ReadonlyMap<string, { name: string; gm: boolean }>;
 }
 
 async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm: boolean, stored?: WeatherStored): Promise<WeatherView> {
@@ -122,7 +126,7 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
     if (weather === undefined) return { kind: 'error' };
     const base = { campaignId, expeditionId: expedition.id, now, rolledBy, weather, lines: [] as string[], parts: [] as { label: string; words: string[] }[], die: null as string | null, enteredBy: null as string | null, enteredByGm: false, changedBy: null as string | null };
     if (weather) {
-      const people = await loadWeatherPeople(db, campaignId);
+      const people = stored?.people ?? (await loadWeatherPeople(db, campaignId));
       return {
         ...base,
         kind: 'in',

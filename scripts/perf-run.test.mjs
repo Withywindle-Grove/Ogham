@@ -138,6 +138,17 @@ describe('the phases of a run', () => {
     expect(result.phases.move.total).toBe(2);
     expect(result.tapMs).toEqual({ turn: 40, move: 80 });
   });
+
+  // Purpose (ST1 #1198): the screens opened again after the move are timed only, so their requests count in no phase,
+  // and the timed steps' measures reach the result.
+  it('counts the opens again in no phase and carries the measures', () => {
+    const shown = [{ step: 'reopen', words: 'Opened again', kind: 'reopen', device: 'gm', screen: 'gm-scene', ms: 90 }];
+    const times = { openAt: Object.fromEntries(DEVICES.map((d) => [d.id, 100])), setupAt: 1000, turnAt: 2000, moveAt: 3000, reopenAt: 4000, shown };
+    const records = [rec('pack-1', 'rpc/move_item', 3010, 3090, 'POST'), rec('gm', 'actors', 4100, 4200), rec('gm', 'events', 4300, 4400)];
+    const result = resultOf(records, times);
+    expect(result.phases.move.total).toBe(1);
+    expect(result.shown).toEqual(shown);
+  });
 });
 
 /** Stand-in steps that note their order; `drive` gives records whose counts the test chooses. */
@@ -215,6 +226,19 @@ describe('a run', () => {
     expect(done.fails).toEqual([]);
     expect(calls.at(-1)).toBe('tear down');
     expect(readFileSync(join(out, 'report.md'), 'utf8')).toContain('scene_for_players, seven callers at once: not measured (no session).');
+  });
+
+  // Purpose (ST1 #1198, spd-2): the run opens its devices with the fixed wait on each request to the database, and
+  // gates the times on a local database.
+  it('opens the devices with the 150 ms wait and gates times on a local database', async () => {
+    const calls = [];
+    const steps = standIns(calls);
+    let options = null;
+    const open = steps.openDevices;
+    steps.openDevices = async (kind, project, world, given) => ((options = given), open());
+    const done = await run({ argv: ['--out', mkdtempSync(join(tmpdir(), 'perf-'))], env: LOCAL, log: () => undefined, steps });
+    expect(options).toEqual({ delayMs: 150 });
+    expect(done.result.timeGated).toBe(true);
   });
 
   // Purpose: a wrong project stops the run before anything is made.

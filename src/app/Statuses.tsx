@@ -167,7 +167,8 @@ export function readOnceThisMoment<T>(db: Db, key: string, load: () => Promise<T
 /**
  * The campaign's statuses as this person may see them (a player's device never gets secret timers). `stored`: a
  * player's own Scene on the campaign store (perf P3a) gives the statuses and the clock read there (null: its first
- * read is still out, so nothing is read yet), and the casters' party and names (perf P3d, #738); the campaign's
+ * read is still out, so nothing is read yet), and the casters' party and names (perf P3d, #738); the GM's own Scene
+ * gives the same from his Scene's slice, with the secret timers (ST3c, #1203); the campaign's
  * settings and setting rules stay outside the store (pa-9) and are read here as before.
  */
 export function useStatusBook(
@@ -175,7 +176,7 @@ export function useStatusBook(
   user: CurrentUser,
   campaignId: string,
   refresh: number,
-  stored?: { statuses: CharacterStatus[]; scene: { clock: { seconds: number } | null }; party?: WentCharacter[]; names?: ReadonlyMap<string, string> } | null,
+  stored?: { statuses: CharacterStatus[]; scene: { clock: { seconds: number } | null }; party?: WentCharacter[]; names?: ReadonlyMap<string, string>; secrets?: Map<string, StatusSecret> } | null,
 ): { book: StatusBook | null | 'error'; reload: () => void } {
   const [book, setBook] = useState<StatusBook | null | 'error'>(null);
   const [version, setVersion] = useState(0);
@@ -186,32 +187,41 @@ export function useStatusBook(
   const storeUnread = stored === null;
   const storedParty = stored?.party;
   const storedNames = stored?.names;
+  // The GM's Scene's slice (ST3c, #1203) gives the secret timers too.
+  const storedSecrets = stored?.secrets;
   const onStore = stored !== undefined;
   // On the store (review S2 of the device copy loop): the settings and setting rules, which stay outside it (pa-9), are
   // read beside the book, again with each value of the store as before, and the book is drawn from the last read of
-  // them, so a change of the store's value (a tap shown at once) draws at once, not one round trip later.
-  const [aside, setAside] = useState<{ settings: Awaited<ReturnType<typeof loadCampaignSettings>>; setting: CampaignSetting | null } | null>(null);
+  // them, so a change of the store's value (a tap shown at once) draws at once, not one round trip later. The GM's
+  // truths (KG-5) are read here too, once per value of the store: the GM's Scene draws two status books on his Scene's
+  // slice (ST3c, #1203), and both read them in this same moment (readOnceThisMoment), so one request serves both; read
+  // in the book's own effect, which runs again when this read lands, each book's went out on its own.
+  const [aside, setAside] = useState<{ settings: Awaited<ReturnType<typeof loadCampaignSettings>>; setting: CampaignSetting | null; truths: Map<string, StatusTruth> | null } | null>(null);
   useEffect(() => {
     if (!onStore || storeUnread) return;
     let current = true;
-    void Promise.all([loadCampaignSettings(db, campaignId), loadCampaignSetting(db, user.id, campaignId)]).then(([settings, setting]) => current && setAside({ settings, setting }));
+    void Promise.all([
+      loadCampaignSettings(db, campaignId),
+      loadCampaignSetting(db, user.id, campaignId),
+      gm ? readOnceThisMoment(db, `truths:${campaignId}`, () => loadStatusTruths(db, campaignId)) : Promise.resolve(new Map<string, StatusTruth>()),
+    ]).then(([settings, setting, truths]) => current && setAside({ settings, setting, truths }));
     return () => {
       current = false;
     };
-  }, [db, user.id, campaignId, refresh, version, onStore, storeUnread, storedStatuses, storedNow]);
+  }, [db, user.id, campaignId, gm, refresh, version, onStore, storeUnread, storedStatuses, storedNow]);
   useEffect(() => {
     if (storeUnread || (onStore && !aside)) return;
     let current = true;
     void Promise.all([
       // Shared with the other status books reading in this same moment (readOnceThisMoment): one request each.
       storedStatuses ?? readOnceThisMoment(db, `statuses:${campaignId}`, () => loadStatuses(db, campaignId)),
-      gm ? readOnceThisMoment(db, `secrets:${campaignId}`, () => loadStatusSecrets(db, campaignId)) : Promise.resolve(new Map<string, StatusSecret>()),
+      gm ? (storedSecrets ?? readOnceThisMoment(db, `secrets:${campaignId}`, () => loadStatusSecrets(db, campaignId))) : Promise.resolve(new Map<string, StatusSecret>()),
       storedNow ?? loadClockNow(db, campaignId),
       aside ? aside.settings : loadCampaignSettings(db, campaignId),
       aside ? aside.setting : loadCampaignSetting(db, user.id, campaignId),
       // KG-5: the GM's device reads the truth of a secret condition's statuses (the row holds what players read), so
       // every GM reader shows it; a player's, and the GM's view as the player, read none.
-      gm ? readOnceThisMoment(db, `truths:${campaignId}`, () => loadStatusTruths(db, campaignId)) : Promise.resolve(new Map<string, StatusTruth>()),
+      aside ? aside.truths : gm ? readOnceThisMoment(db, `truths:${campaignId}`, () => loadStatusTruths(db, campaignId)) : Promise.resolve(new Map<string, StatusTruth>()),
     ]).then(async ([statuses, secrets, now, settings, setting, truths]) => {
       if (!current) return;
       if (!statuses || !secrets || !truths || now === null) return setBook('error');
@@ -234,7 +244,7 @@ export function useStatusBook(
     return () => {
       current = false;
     };
-  }, [db, user.id, campaignId, gm, refresh, version, storedStatuses, storedNow, storeUnread, storedParty, storedNames, onStore, aside]);
+  }, [db, user.id, campaignId, gm, refresh, version, storedStatuses, storedNow, storeUnread, storedParty, storedNames, storedSecrets, onStore, aside]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { book, reload };
 }
