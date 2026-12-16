@@ -2,7 +2,7 @@
 // (Francis, 2026-11-17, from docs/reviewer/project-review-2026-11-17.md: almost half of all usage went to replies
 // carrying more than 400,000 tokens of history). Past the limit, each message comes with one line. A worker started
 // from a brief finishes its task and never stops for it; the driver, and a session that runs a loop, a sitting or a
-// review over many steps (a project thread), hand over at the next stage boundary (Francis, 18 Nov; tu-2, 16 Dec).
+// review over many steps (a project thread), hand over at the next stop, even mid-stage (Francis, 18 Nov; tu-2, 16 Dec).
 //
 // How it counts: the last reply in the session's own record says how many tokens it read before answering (new input,
 // plus what was read from the cache, plus what was written to it). That is the history the next reply will carry.
@@ -44,10 +44,10 @@ export function messageFor(carried, limit = LIMIT) {
   return (
     `This conversation now carries about ${thousands},000 tokens of history; the limit is ${limit / 1000},000 ` +
     '(.claude/README.md, Short conversations). Every reply re-reads all of it. A worker started from a brief ' +
-    '(builder, reviewer, tester, docs-sync, pack worker) carries on and finishes its task: it does not stop, hand ' +
+    '(builder, reviewer subagent, tester, docs-sync, pack worker) carries on and finishes its task: it does not stop, hand ' +
     'over or start a fresh session because of this line, and just keeps its replies lean. A session that runs a loop, ' +
-    'a design sitting or a review over many steps, and the driver, bring the handover up to date at the next stage ' +
-    'boundary and ask for a fresh session for the next stage.'
+    'a design sitting or a review thread over many steps, and the driver, bring the handover up to date at the next stop, ' +
+    'even mid-stage, and ask for a fresh session for what is left.'
   );
 }
 

@@ -174,12 +174,14 @@ Used on drawings (mockup pages) and as reports on built screens; never handed to
 
 ## Short conversations
 
+The retro citations of this file's rules: `.claude/agents/driver-history.md`.
+
 Every reply re-reads the whole conversation, so a session's cost is its length times its replies (token review of 16 Dec 2026, grimoire-notes `scratch/token-usage/report-2026-12-16.md`: sessions past 250,000 tokens held half the spend).
 
 - **The limit is 150,000 tokens** (tu-1). The hook `scripts/context-warn.mjs` warns any session past it; in the cloud, `.claude/cloud/setup.sh` (v2) installs it.
 - **A fresh driver each morning, and at the limit.** At the limit the driver writes its handoff and hands over on its own, without asking.
-- **One session per loop stage** (tu-2): design sitting, spec and tickets, building and merging, review and fix round, sitting C, retro. A session that runs a stage (a project thread, for example) writes its handover to the loop's STATUS file at the stage's end and stops; the next stage starts fresh from that file. Past the limit it hands over at its next stop, even mid-stage.
-- **Few wakes** (tu-3): a session that waits on Francis or on another loop ends its turn and drops its pull request watch until the blocker clears. A long CI run is watched by a Haiku worker, not the loop's session.
+- **One session per loop stage** (tu-2): design sitting, spec and tickets, building and merging, review and fix round, sitting C, retro. A session that runs a stage (a project thread, for example) writes its handover to the loop's STATUS file (grimoire-notes `scratch/<loop>/STATUS.md`) at the stage's end and stops; the next stage starts fresh from that file. Past the limit it hands over at its next stop, even mid-stage.
+- **Few wakes** (tu-3): a session that waits on Francis or on another loop ends its turn and drops its pull request watch until the blocker clears. The coordinator wakes it with one message when the blocker clears. A session waiting on its own CI run lets the pull request watch, or one `send_later`, wake it at the run's end, and never polls (`.claude/agents/driver.md`, Start).
 - **The handoff artifact** is one file the driver writes itself and overwrites each time: `handover-driver.md` in the project's memory folder. A driver starts from it, never from history, and never resumes yesterday's conversation.
 - **The fresh context may come from `/clear`** in the same session, after the handoff is pushed with every running worker's ID, row, brief and branch. `/clear` keeps the session's trust card, pull request subscriptions, workers and container; a new session has none of them. Home Two may `/clear` likewise, restarting from the prompt the driver gives Francis.
 - **A worker started from a brief** (builder, reviewer, tester, docs-sync, pack worker) finishes its task past the limit. It does not stop, hand over or start a fresh session for it.

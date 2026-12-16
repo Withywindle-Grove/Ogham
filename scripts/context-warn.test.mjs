@@ -64,10 +64,10 @@ describe('giving the warning', () => {
     expect(message).toMatch(/does not stop, hand over or start a fresh session because of this line/);
   });
 
-  it('tells the driver and a loop, sitting or review session to hand over at the next stage boundary', () => {
-    // Purpose: a long-lived project thread starts a fresh session per stage (tu-2), so no reply re-reads 300,000 tokens.
+  it('tells the driver and a loop, sitting or review thread to hand over at the next stop, even mid-stage', () => {
+    // Purpose: a long-lived project thread past the limit hands over at once (tu-2), so no reply re-reads 300,000 tokens.
     expect(messageFor(LIMIT)).toMatch(
-      /runs a loop, a design sitting or a review over many steps, and the driver, bring the handover up to date at the next stage boundary and ask for a fresh session/,
+      /runs a loop, a design sitting or a review thread over many steps, and the driver, bring the handover up to date at the next stop, even mid-stage, and ask for a fresh session/,
     );
   });
 });

@@ -26,8 +26,8 @@ No cap unless Francis says one. The rule is to limit rework: run at once only ti
 
 ## Keeping threads short (token use, 16 Dec 2026)
 Every reply re-reads the whole thread, so a thread's cost is its length times its replies. From 7 to 16 Dec, threads past 250,000 tokens held half the spend (grimoire-notes `scratch/token-usage/report-2026-12-16.md`).
-- **One thread per loop stage** (tu-2): design sitting, spec and tickets, building and merging, review and fix round, sitting C, retro. At a stage's end the thread writes its handover to the loop's STATUS file in grimoire-notes, pushes, and stops; you open a fresh thread for the next stage from that file. A thread past 150,000 tokens (the context warning says so) hands over at its next stop, even mid-stage.
-- **Few wakes** (tu-3): a thread that waits on Francis or on another loop ends its turn and drops its pull request watch until the blocker clears; you send it one message when it does, not one per merge. A Haiku thread watches CI for a long run, not the loop thread.
+- **One thread per loop stage** (tu-2): design sitting, spec and tickets, building and merging, review and fix round, sitting C, retro. At a stage's end the thread writes its handover to the loop's STATUS file (grimoire-notes `scratch/<loop>/STATUS.md`), pushes, and stops; you open a fresh thread for the next stage from that file. A thread past 150,000 tokens (the context warning says so) hands over at its next stop, even mid-stage.
+- **Few wakes** (tu-3): a thread that waits on Francis or on another loop ends its turn and drops its pull request watch until the blocker clears; you send it one message when it does, not one per merge. A thread waiting on its own CI run lets its pull request watch, or one `send_later`, wake it at the run's end, and never polls.
 
 ## Where things live (nothing durable in the project)
 - Briefs, reviews and notes: grimoire-notes `scratch/<loop>/`, pushed. Not project files or project memory: the other account and other sessions cannot read those.
