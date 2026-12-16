@@ -8,7 +8,7 @@
 // test-results/layout-screens for a person to look at (not compared pixel by pixel).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { departStart } from './depart.ts';
 import { expectTab, openBarItem, openTab } from './playerTabs.ts';
 
@@ -424,7 +424,7 @@ const SCENES: Scene[] = [
       await expect(card.getByRole('heading', { name: 'An encounter' })).toBeVisible();
       await expect(card.locator('.waiting-encounter__line')).toHaveText(/^Pilgrims lost on the causeway with a lame mule/);
       await expect(card.getByText('How many: 999')).toBeVisible();
-      await expect(card.getByRole('button', { name: /^Change…/ })).toBeVisible();
+      await expect(card.getByRole('button', { name: /^Change/ })).toBeVisible();
       await expect(card.getByRole('button', { name: 'Done' })).toBeVisible();
     },
   },
@@ -548,7 +548,7 @@ const SCENES: Scene[] = [
       await expect(howLong.getByRole('button', { name: 'Until removed' })).toHaveAttribute('aria-pressed', 'true');
       await expect(add.getByRole('button', { name: 'Bog rot, 2 kinds' })).toBeVisible();
       await expect(add.getByText('Slow and sore until a proper rest.')).toBeVisible();
-      await howLong.getByRole('button', { name: 'Other…' }).click();
+      await howLong.getByRole('button', { name: 'Other' }).click();
       await add.getByRole('group', { name: 'Timer' }).getByRole('button', { name: 'Turns' }).click();
       await expect(add.getByRole('switch', { name: /Hide time left/ })).toBeVisible();
     },
@@ -577,7 +577,7 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: /^Ash, .*Bog-sickness/ }).click();
       await page.getByRole('dialog', { name: 'Ash' }).getByRole('button', { name: 'Add a status to Ash' }).click();
       const add = page.getByRole('dialog', { name: 'Add a status to Ash' });
-      await add.getByRole('button', { name: /Custom status…/ }).click();
+      await add.getByRole('button', { name: /Custom status/ }).click();
       await add.getByRole('button', { name: 'Stacks' }).click();
       await expect(add.getByRole('button', { name: 'Stacks' })).toHaveAttribute('aria-pressed', 'true');
       await expect(add.getByRole('button', { name: 'Add to Ash' })).toBeVisible();
@@ -622,7 +622,7 @@ const SCENES: Scene[] = [
       // SC-g6-2 (2026-11-03): the group has no light, so each circle (S12) reads "◑ No light" (symbol and words), inside its circle.
       const tiles = page.getByRole('list', { name: 'Marching order, front to back' }).getByRole('button');
       await expect(tiles.first()).toContainText('◑ No light');
-      for (const tile of await tiles.all()) {
+      for (const tile of await allOf(tiles, { atLeast: 1 })) {
         const [box, words] = await Promise.all([tile.boundingBox(), tile.getByText('No light').boundingBox()]);
         expect(words!.x + words!.width).toBeLessThanOrEqual(box!.x + box!.width + 0.5);
       }
@@ -709,7 +709,7 @@ const SCENES: Scene[] = [
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: 'Next turn' }).click();
       // Since S8b the rest is a "Rest is due" item of Waiting for you; its Answer… opens the rest panel as a sheet (ic-4, T6b).
-      await page.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: 'Answer…, Rest is due' }).click();
+      await page.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: 'Answer, Rest is due' }).click();
       await expect(page.getByRole('dialog', { name: /Rest is due$/ }).getByRole('region', { name: /^Rest due, \d+ of \d+ answered$/ }).getByRole('button', { name: 'Everyone rests' })).toBeVisible();
     },
   },
@@ -916,7 +916,7 @@ const SCENES: Scene[] = [
       await expect(campaignRow(page)).toBeVisible();
       await page.getByRole('button', { name: 'Account and device options' }).click();
       await page.getByRole('button', { name: 'Rules library' }).click();
-      await page.getByRole('button', { name: 'Convert a book with an AI…' }).click();
+      await page.getByRole('button', { name: 'Convert a book with an AI' }).click();
       await expect(page.getByRole('button', { name: 'Copy the instructions' })).toBeVisible();
     },
   },
@@ -929,7 +929,7 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Rules library' }).click();
       // Delete is in the pack's ⋯, never on the row (lr-3).
       await page.getByRole('button', { name: 'More for River Rules' }).click();
-      await page.getByRole('button', { name: /^Delete from your library…/ }).click();
+      await page.getByRole('button', { name: /^Delete from your library/ }).click();
       await expect(page.getByRole('button', { name: 'Delete for good' })).toBeVisible();
     },
   },
@@ -1107,6 +1107,17 @@ const SCENES: Scene[] = [
     },
   },
   {
+    // The player's Party page (#1133 A: "Party", never "Company", in its words; the menu item since menu put-away, mpd-5).
+    name: 'player-party',
+    open: async (page) => {
+      await page.goto('/layout.html?as=player');
+      await campaignRow(page).click();
+      await campaignMenu(page);
+      await page.getByRole('button', { name: 'Party', exact: true }).click();
+      await expect(page.getByRole('region', { name: 'Party' })).toBeVisible();
+    },
+  },
+  {
     name: 'gm-retired',
     open: async (page) => {
       // A phone shows the Retired banner; a tablet and a PC show the Menu bar's Retired mark, whose pop-up holds the
@@ -1126,7 +1137,7 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
       await openTab(page, 'Rules');
-      await page.getByRole('button', { name: 'Retire campaign…' }).click();
+      await page.getByRole('button', { name: 'Retire campaign' }).click();
       await expect(page.getByRole('button', { name: 'Retire', exact: true })).toBeVisible();
     },
   },
@@ -1146,7 +1157,7 @@ const SCENES: Scene[] = [
       await campaignRow(page).click();
       await gmPlayers(page);
       await expect(page.getByRole('heading', { name: 'Parties' })).toBeVisible();
-      await expect(page.getByLabel('Company for Wren of the Lantern Wardens')).toBeVisible();
+      await expect(page.getByLabel('Party for Wren of the Lantern Wardens')).toBeVisible();
     },
   },
   {
@@ -1375,7 +1386,7 @@ const SCENES: Scene[] = [
       open: async (page) => {
         if (theme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
         await openFenTrek(page, 'gm', /The Long Fen Road/);
-        await expect(page.getByRole('button', { name: 'Move…' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Move', exact: true })).toBeVisible();
         await expect(page.getByRole('group', { name: 'Lost' })).toBeVisible();
         await expect(page.getByRole('region', { name: /^Encounter waiting, / })).toBeVisible();
       },
@@ -1496,7 +1507,7 @@ const SCENES: Scene[] = [
     name: 'gm-move',
     open: async (page) => {
       await openFenTrek(page, 'gm', /The Long Fen Road/);
-      await page.getByRole('button', { name: 'Move…' }).click();
+      await page.getByRole('button', { name: 'Move', exact: true }).click();
       await expect(page.getByRole('dialog', { name: 'Move the party' })).toBeVisible();
     },
   },
@@ -2225,7 +2236,7 @@ for (const size of [
         const box = (await table.boundingBox())!;
         expect(box.width).toBeLessThanOrEqual(640);
         if (size.name === 'phone') expect(box.width).toBeGreaterThan(300);
-        for (const row of await table.getByRole('radio').all()) {
+        for (const row of await allOf(table.getByRole('radio'), { atLeast: 1 })) {
           const r = (await row.boundingBox())!;
           if (r.height > 0) expect(r.height).toBeGreaterThanOrEqual(44);
           expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
@@ -2268,7 +2279,7 @@ for (const size of [{ width: 1024, height: 768, perRow: 4 }, { width: 820, heigh
     test.use({ viewport: { width: size.width, height: size.height } });
     test('a two-digit score never clips; the controls stay on one line; the tiles are one height', async ({ page }) => {
       await SCENES.find((s) => s.name === 'guided-creation')!.open(page, size.width >= WIDE);
-      for (const box of await page.locator('.score-tile .typed-stepper__input').all()) await box.fill('18');
+      for (const box of await allOf(page.locator('.score-tile .typed-stepper__input'), { atLeast: 1 })) await box.fill('18');
       const tiles = await page.locator('.score-tile').evaluateAll((els) =>
         els.map((tile) => {
           const input = tile.querySelector('input')!;
@@ -2351,7 +2362,7 @@ test.describe('phone (390px): Rules tab consistency', () => {
     await campaignRow(page).click();
     await openTab(page, 'Rules');
     await expect(page.getByRole('button', { name: 'Browse these rules' })).toBeVisible();
-    // A pack's row (What's in it, Optional rules, Update from a new file, Sheet layout…, Remove…) and the list's
+    // A pack's row (What's in it, Optional rules, Update from a new file, Sheet layout, Remove) and the list's
     // foot (Browse these rules, + New homebrew entry).
     const sizes = await page.locator('.setting-rules__actions').evaluateAll((rows) =>
       rows

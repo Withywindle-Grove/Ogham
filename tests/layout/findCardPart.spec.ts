@@ -10,6 +10,7 @@
 // for the card on the Pack tab.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { allOf } from './checks.ts';
 
 const card = (page: Page, caption: string) =>
   page.locator('#find-card .gallery__specimen').filter({ has: page.getByText(caption, { exact: true }) }).locator('.find-card').first();
@@ -49,7 +50,7 @@ for (const size of [
 
       // Purpose: every button on the find cards is at least 44 px each way, and "and N more" is 8 px above "Got it".
       test('44 px targets, 8 px between "and N more" and "Got it"', async ({ page }) => {
-        for (const button of await page.locator('#find-card .find-card button').all()) {
+        for (const button of await allOf(page.locator('#find-card .find-card button'), { atLeast: 1 })) {
           const b = (await button.boundingBox())!;
           expect(b.height).toBeGreaterThanOrEqual(44);
           expect(b.width).toBeGreaterThanOrEqual(44);

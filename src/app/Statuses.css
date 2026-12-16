@@ -126,6 +126,15 @@
   font-weight: var(--weight-heading);
 }
 
+/* KG-5 (frames 83-3, 83-4): the GM's group "What players see", its label quiet and small over the secret parts' rows. */
+.status-sheet__group {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-14);
+  font-weight: var(--weight-bold);
+  color: var(--muted);
+}
+
 .status-sheet__actions {
   flex-wrap: wrap;
 }
@@ -170,6 +179,17 @@
   color: var(--muted);
   font-size: var(--text-14);
   overflow-wrap: anywhere;
+}
+
+/* KG-5 (frame 83-1): the closed eye before "Players see “Restless”.", on the line's middle. */
+.add-status__players-see {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.add-status__players-see svg {
+  flex: none;
 }
 
 .add-status__how-long {

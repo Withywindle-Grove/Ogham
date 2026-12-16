@@ -53,7 +53,7 @@ import { loadMethodOf } from './loadMethod.ts';
 import { usePhone } from './useWide.ts';
 import { useSavedToast, useToast } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
-import { choicesIfStored, ownEntriesOf, packChoiceOf, ruleChoiceKeys, ruleSourcesOf, settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { choicesIfStored, ownEntriesOf, packChoiceOf, ruleChoiceKeys, settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { kindredChanges, kindredChangeWords, kindredReading, kindredsOf } from '../modules/library/kindredLines.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
@@ -428,9 +428,8 @@ export function RulesForCampaign({
   const links: CampaignPack[] = setting ? stackOrder(setting.packs) : [];
   // The rule sources from the setting's one builder (spec setting-in-play): each pack's own rules, a supplement drawn
   // as its group (C2; 56-3) with "Written for" (sp-9) and the classes and kindreds joining its pick lists (cl-2); an
-  // option extending another pack's (of-1) on its base's row, its choices labelled by pack. A setting made by hand
-  // (tests) has none: the same builder reads its entries.
-  const built = !setting ? [] : (setting.ruleSources ?? ruleSourcesOf(setting.packs, (packId) => setting.all.filter((e) => e.packId === packId), (packId) => ownEntriesOf(setting, packId)));
+  // option extending another pack's (of-1) on its base's row, its choices labelled by pack.
+  const built = setting?.ruleSources ?? [];
   const linkByPack = new Map(links.map((link) => [link.packId, link]));
   const sources: (RuleSource & { link: CampaignPack })[] = built.flatMap((source) => {
     const link = linkByPack.get(source.packId);

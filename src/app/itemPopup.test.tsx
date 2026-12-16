@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The item's pop-up (FX2-8, #749; fx2-6, fx2-7; frames 72-B4, B5, B5b, B5c): the Pack's pop-up (ItemSheet) and the
 // item's entry (ItemEntry: Add item, the stock table, the weapon skills step) draw the same fields from the one reader,
-// a kind each; the rows (Give to…, Put in…, Drop) are as built; an unidentified line tells no more than its face.
+// a kind each; the rows (Give to, Put in, Drop) are as built; an unidentified line tells no more than its face.
 // Invented content only.
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';

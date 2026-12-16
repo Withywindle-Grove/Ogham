@@ -23,8 +23,8 @@ const setting = readPlayerActions([
 
 describe('the sheet\'s actions (DT2; 82-3)', () => {
   // Purpose: the sheet lists the setting's actions in the pack's order, then the place's own activities and its Area's as
-  // given, then Talk and plan, then Something else…, which alone needs the player's words.
-  it("lists the setting's, then the place's and its Area's, then Talk and plan and Something else…", () => {
+  // given, then Talk and plan, then Something else, which alone needs the player's words.
+  it("lists the setting's, then the place's and its Area's, then Talk and plan and Something else", () => {
     const choices = turnChoices(setting, [activity('ring-bell', 'Ring the drowned bell'), activity('read-tide', 'Read the tide marks')]);
     expect(choices.map((c) => [c.id, c.label, c.kind, c.needsWords])).toEqual([
       ['search', 'Search', 'setting', false],
@@ -33,12 +33,12 @@ describe('the sheet\'s actions (DT2; 82-3)', () => {
       ['ring-bell', 'Ring the drowned bell', 'place', false],
       ['read-tide', 'Read the tide marks', 'place', false],
       [TALK_ACTION, 'Talk and plan', 'talk', false],
-      [OTHER_ACTION, 'Something else…', 'other', true],
+      [OTHER_ACTION, 'Something else', 'other', true],
     ]);
   });
 
   // Purpose: the name a choice stores (and the GM's line shows) is its own name: a place activity reads as itself, and
-  // Something else… is stored without its dots, as DT-A's log line reads it.
+  // Something else is stored without its dots, as DT-A's log line reads it.
   it('stores each choice under its own name', () => {
     const choices = turnChoices(setting, [activity('ring-bell', 'Ring the drowned bell')]);
     expect(choices.find((c) => c.id === 'ring-bell')?.name).toBe('Ring the drowned bell');
@@ -47,7 +47,7 @@ describe('the sheet\'s actions (DT2; 82-3)', () => {
   });
 
   // Purpose: a place activity has no roll unless the pack gives it one; a setting action keeps the pack's chance; Talk
-  // and plan and Something else… have none.
+  // and plan and Something else have none.
   it('keeps a chance only where the pack gives one', () => {
     const choices = turnChoices(setting, [activity('ring-bell', 'Ring the drowned bell'), activity('pry-grate', 'Pry the grate', { die: 'd6', on: [1, 2] })]);
     expect(Object.fromEntries(choices.map((c) => [c.id, c.chance]))).toEqual({
@@ -61,9 +61,9 @@ describe('the sheet\'s actions (DT2; 82-3)', () => {
     });
   });
 
-  // Purpose: a setting with no actions and a place with none still leave Talk and plan and Something else…, so a player
+  // Purpose: a setting with no actions and a place with none still leave Talk and plan and Something else, so a player
   // always has a choice.
-  it('always offers Talk and plan and Something else…', () => {
+  it('always offers Talk and plan and Something else', () => {
     expect(turnChoices([], []).map((c) => c.id)).toEqual([TALK_ACTION, OTHER_ACTION]);
   });
 
@@ -71,7 +71,7 @@ describe('the sheet\'s actions (DT2; 82-3)', () => {
   // `other`, is left out, so a tap never stores an id that reads as two actions.
   it('leaves out a place activity whose id is already taken', () => {
     const choices = turnChoices(setting, [activity('search', 'Search the font'), activity('talk', 'Talk to the bell'), activity('ring-bell', 'Ring the drowned bell'), activity('ring-bell', 'Ring it again')]);
-    expect(choices.map((c) => c.label)).toEqual(['Search', 'Hark at a door', 'Door…', 'Ring the drowned bell', 'Talk and plan', 'Something else…']);
+    expect(choices.map((c) => c.label)).toEqual(['Search', 'Hark at a door', 'Door…', 'Ring the drowned bell', 'Talk and plan', 'Something else']);
   });
 });
 

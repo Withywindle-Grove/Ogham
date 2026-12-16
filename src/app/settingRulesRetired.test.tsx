@@ -71,7 +71,7 @@ it('in a retired campaign, no pack row offers Update from a new file, Remove… 
 
     await open('2026-11-10T12:00:00Z');
     expect(screen.queryByText('Update from a new file')).toBeNull();
-    expect(screen.queryByText('Remove…')).toBeNull();
+    expect(screen.queryByText('Remove')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Reed Lore options' })).toBeNull();
   } finally {
     cleanup();

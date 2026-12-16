@@ -1,4 +1,4 @@
-// Ask for…'s shops by their map numbers (town-rest piece C, ticket #268; docs/specs/town-rest.md, "Piece C"; tsn-2,
+// Ask for's shops by their map numbers (town-rest piece C, ticket #268; docs/specs/town-rest.md, "Piece C"; tsn-2,
 // tsn-3; frame TW4c), in a real browser on the layout page's invented river town (`?as=player&townSections=1&askShops=1`:
 // Reedmouth shown to Wren's player, with the setting's stall and three of the pack's places in town of kind shop: "3.
 // The Reed Market", one named at length numbered 999, and the Net Loft with no number, closed). Each test saves its
@@ -19,7 +19,7 @@ async function openAskFor(page: Page) {
   await page.goto('/layout.html?as=player&townSections=1&askShops=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Scene');
-  await page.getByRole('button', { name: 'Ask for…' }).click();
+  await page.getByRole('button', { name: 'Ask for' }).click();
   const dialog = page.getByRole('dialog', { name: 'Ask for…' });
   await expect(dialog.getByRole('radiogroup', { name: 'Which shop' })).toBeVisible();
   await page.evaluate(async () => {
@@ -34,7 +34,7 @@ for (const size of [
   { name: 'tablet', width: 1024, height: 768 },
 ] as const) {
   for (const scheme of ['light', 'dark'] as const) {
-    test.describe(`Ask for…'s shops (${size.name}, ${size.width} px, ${scheme})`, () => {
+    test.describe(`Ask for's shops (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
       // Purpose (tsn-2, tsn-3, TW4c): the setting's shop and the pack's, each by its numbered name or its plain one, the long one wrapping whole inside its row, every row 44 px and 8 px apart, one accent.

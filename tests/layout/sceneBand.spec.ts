@@ -172,7 +172,7 @@ for (const size of [
         }
         await page.getByRole('button', { name: 'Time options' }).click();
         const panel = page.locator('.more-menu__panel');
-        await expect(panel.getByRole('button', { name: 'Advance by…' })).toBeVisible();
+        await expect(panel.getByRole('button', { name: 'Advance by' })).toBeVisible();
         await expect(panel.getByRole('button', { name: 'Reminders' })).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/scene-band-tools-${size.width}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);

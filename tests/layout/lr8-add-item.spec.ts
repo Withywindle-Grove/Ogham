@@ -10,7 +10,7 @@
 // Each run saves a picture of the frame into layout-screens, for the side-by-side with the mockup.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { openTab } from './playerTabs.ts';
 
 const SIZES = [
@@ -34,7 +34,7 @@ const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentEl
 async function smallTargets(page: Page, dialog: string): Promise<string[]> {
   const buttons = page.getByRole('dialog', { name: dialog }).getByRole('button');
   const small: string[] = [];
-  for (const button of await buttons.all()) {
+  for (const button of await allOf(buttons, { atLeast: 1 })) {
     const box = await button.boundingBox();
     if (box && (box.height < 44 || box.width < 44)) small.push(`${(await button.getAttribute('aria-label')) ?? (await button.innerText())}: ${box.width}×${box.height}`);
   }
