@@ -11,8 +11,8 @@
 //      skills, the level line and the sheet's rows after Skills, on a tablet held sideways and on a phone.
 //   5. (The "Full character sheet" heading's size: the heading left the Player tab, tfr-4; its test went on Francis's yes
 //      of 20 Nov 2026.)
-//   6. Off the Player screen the same rows keep the book's regular weight: the Pack tab's At hand, and the full sheet's
-//      own page (opened from the menu's "Full character sheet"; the tab's row is gone, tfr-5), whose bar keeps its page
+//   6. Off the Player screen the Pack tab's row names take the folio heading weight, as page 85 draws them (85-A1), and
+//      the full sheet's own page keeps the book's regular weight (opened from the menu's "Full character sheet"; the tab's row is gone, tfr-5), whose bar keeps its page
 //      heading.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
