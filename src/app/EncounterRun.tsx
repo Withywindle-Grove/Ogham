@@ -16,7 +16,9 @@
 //     setting's rules: Fen Rules, p. 41."); then the app's question and the answers, a Button row of answers (the
 //     vertical list where a name doesn't fit). No answer has the accent.
 //   * Surprise ("Who is surprised?" Party · <name> · Both · Neither) and Initiative ("Who won?" Party · <name> · Tie):
-//     a tap logs the answer and opens the next sheet; a refusal leaves the sheet open with the reason.
+//     a tap logs the answer and opens the next sheet.
+//   * At the tap (ST4b, #1238; pst-1): an answer opens the next sheet (or, last, the closing toast) before the database
+//     answers; answers are sent in order. A refusal brings its sheet back with the error toast; later answers are not sent.
 //   * Distance (EN3b; 65-4, 65-12 B): "How far apart?", the Average stepper opening at the roll's average and stepping by
 //     its multiplier, the unit after it, the quiet line until touched, and Next, the sheet's one accent, logging the
 //     number shown (Enter too); Next on an emptied field is the ✕; the minus at 0 says why under the field.
@@ -50,7 +52,7 @@ import { TextLink } from '../ui/LinkInText.tsx';
 import { ButtonRow } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { settingSourceLine } from '../ui/SpreadPages.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
+import { useToast, useToastSwap } from '../ui/ToastHost.tsx';
 import { DistanceAnswer, RunFoot } from './EncounterDistance.tsx';
 import { EncounterRulesPopUp } from './EncounterRulesPopUp.tsx';
 import { registry } from './services.ts';
@@ -107,21 +109,31 @@ export const counterWords = (n: number, of: number): string => {
 /** The rules link's name (es-3, user story 14). */
 const RULES_LINK_NAME = 'Encounter: read the encounter rules';
 
-/** One answer logged in this run: the command that logged it and the row it answered (what Back and the toast's Undo undo), and its line's words. */
+/** What a saved answer wrote: the row it answered (what Back and the toast's Undo undo); null when it was refused or not sent. */
+type Saved = { on: ChangeTarget | null } | null;
+
+/** One answer logged in this run, at the tap (ST4b): the command, its save (the row it answered, once the database answers), and its line's words. */
 interface Logged {
   command: string;
-  on: ChangeTarget | null;
+  saved: Promise<Saved>;
   line: string;
   /** The answer as logged (Surprise's, for the Distance sheet's numbers; es-1). */
   answer: string | null;
 }
 
-/** Undoes one answer's own line (not the GM's newest of its kind, which may be another card's: review of #647, F4). */
-const undoAnswer = (db: Db, user: CurrentUser, campaignId: string, answer: Logged) => undoAnswered((on) => undoLatest(registry, db, user, campaignId, answer.command, on), answer.on);
+/** Undoes one answer's own line (not another card's: review of #647, F4) once saved; null when refused or not sent. */
+async function undoAnswer(db: Db, user: CurrentUser, campaignId: string, answer: Logged) {
+  const saved = await answer.saved;
+  if (!saved) return null;
+  return undoAnswered((on) => undoLatest(registry, db, user, campaignId, answer.command, on), saved.on);
+}
 
 export function EncounterRun({ db, user, campaignId, encounterId, run, steps, otherName, onEnd, onChanged, party = null, rules = null }: EncounterRunProps) {
   const show = useToast();
+  const swap = useToastSwap();
   const [at, setAt] = useState(0);
+  // The run ended while an answer was still saving (ST4b): no sheet shows; it ends once the answers are saved.
+  const [ended, setEnded] = useState(false);
   // The setting's encounter rules open over the sheet (es-3); closing them leaves the sheet as it was.
   const [reading, setReading] = useState(false);
   // Which steps of this run logged an answer, by their place in the run (for Back and the closing toast).
@@ -129,57 +141,90 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
   // What the GM typed or stepped in a Distance field, by its place in the run: kept across Back (es-1, critique finding 2).
   const [typed, setTyped] = useState<ReadonlyMap<number, string>>(new Map());
   const busy = useRef(false);
+  // The answers' saves, in order (ST4b): each is sent once the one before it is answered.
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
+  const saving = useRef(0);
+  // Counts the refusals: an answer queued before one is not sent, and a run ended before one does not end.
+  const refusals = useRef(0);
+  // The closing toast's id, for a refusal to turn it into the error toast (pst-1).
+  const closing = useRef<number | null>(null);
   const step = steps[at];
 
   useEffect(() => {
     if (steps.length === 0) onEnd();
   }, [steps.length, onEnd]);
-  if (!step) return null;
+  if (!step || ended) return null;
 
-  /** The run ends: the toast for the last answer still standing in it, with Undo; none when nothing was logged (SB-3). */
+  /** The run ends: the last answer's toast, with Undo; none when nothing was logged (SB-3). Ends once the answers are saved (ST4b). */
   function end(now: ReadonlyMap<number, Logged> = logged) {
     const last = [...now.keys()].sort((a, b) => b - a)[0];
     const kept = last === undefined ? undefined : now.get(last);
     if (kept) {
-      show({
+      closing.current = swap.show({
         text: closingWords(kept.line),
         onUndo: () =>
           void undoAnswer(db, user, campaignId, kept).then((result) => {
+            if (result === null) return;
             const notUndone = whyNotUndone(result);
             onChanged?.();
             if (notUndone) show({ text: notUndone, error: true });
           }),
       });
     }
-    onEnd();
+    if (saving.current === 0) return onEnd();
+    const seen = refusals.current;
+    setEnded(true);
+    void chain.current.then(() => {
+      if (refusals.current === seen) onEnd();
+    });
+  }
+
+  /** A refused answer (pst-1): its sheet back, the answers from it on forgotten, and the error toast in the refusal's words. */
+  function refused(from: number, message: string) {
+    refusals.current += 1;
+    setLogged((was) => new Map([...was].filter(([i]) => i < from)));
+    setAt(from);
+    setEnded(false);
+    if (closing.current !== null) swap.turn(closing.current, { text: message, error: true });
+    else show({ text: message, error: true });
+    closing.current = null;
   }
 
   const next = (now: ReadonlyMap<number, Logged> = logged) => (at + 1 < steps.length ? setAt(at + 1) : end(now));
 
-  /** Runs one step's command; logged, the next sheet; refused, the sheet stays with the reason. */
-  async function answer(command: string, call: () => Promise<CommandResult<EncounterAnswer>>) {
+  /** One step's answer (ST4b): the next sheet at once; sent once the answers before it are saved, never after a refusal. */
+  function answer(command: string, said: { answer: string | null; distance?: number; unit?: string }, call: () => Promise<CommandResult<EncounterAnswer>>) {
     if (busy.current) return;
-    busy.current = true;
-    const result = await call();
-    busy.current = false;
-    if (!result.ok) {
-      show({ text: result.message, error: true });
-      return;
-    }
-    const a = result.value;
-    const line = encounterAnswerLine(command, { answer: a.answer, other_name: a.otherName, distance: a.distance, unit: a.unit }) ?? '';
-    // The row the step answers it wrote (FX3-15): its own answer, which Back and the closing toast undo.
-    const now = new Map(logged).set(at, { command, on: result.target ?? null, line, answer: a.answer });
+    const from = at;
+    const seen = refusals.current;
+    const line = encounterAnswerLine(command, { answer: said.answer, other_name: otherName, distance: said.distance, unit: said.unit }) ?? '';
+    saving.current += 1;
+    const saved: Promise<Saved> = chain.current.then(async () => {
+      try {
+        if (refusals.current !== seen) return null;
+        const result = await call();
+        if (!result.ok) {
+          refused(from, result.message);
+          return null;
+        }
+        onChanged?.();
+        // The row the step answers it wrote (FX3-15): its own answer, which Back and the closing toast undo.
+        return { on: result.target ?? null };
+      } finally {
+        saving.current -= 1;
+      }
+    });
+    chain.current = saved;
+    const now = new Map(logged).set(from, { command, saved, line, answer: said.answer });
     setLogged(now);
-    onChanged?.();
     next(now);
   }
 
   const base = { campaignId, encounterId, run, otherName };
-  const surprise = (value: SurpriseAnswer) => void answer(answerSurprise.name, () => runCommand(registry, db, user, answerSurprise, { ...base, answer: value }));
-  const initiative = (value: InitiativeAnswer) => void answer(answerInitiative.name, () => runCommand(registry, db, user, answerInitiative, { ...base, answer: value }));
-  const distance = (value: number, unit: string) => void answer(answerDistance.name, () => runCommand(registry, db, user, answerDistance, { ...base, distance: value, unit }));
-  const reaction = (result: string) => void answer(answerReaction.name, () => runCommand(registry, db, user, answerReaction, { ...base, result }));
+  const surprise = (value: SurpriseAnswer) => answer(answerSurprise.name, { answer: value }, () => runCommand(registry, db, user, answerSurprise, { ...base, answer: value }));
+  const initiative = (value: InitiativeAnswer) => answer(answerInitiative.name, { answer: value }, () => runCommand(registry, db, user, answerInitiative, { ...base, answer: value }));
+  const distance = (value: number, unit: string) => answer(answerDistance.name, { answer: null, distance: value, unit }, () => runCommand(registry, db, user, answerDistance, { ...base, distance: value, unit }));
+  const reaction = (result: string) => answer(answerReaction.name, { answer: result }, () => runCommand(registry, db, user, answerReaction, { ...base, result }));
 
   async function back() {
     if (busy.current || at === 0) return;
@@ -187,8 +232,11 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
     const answered = logged.get(to);
     if (!answered) return setAt(to);
     busy.current = true;
-    const notUndone = whyNotUndone(await undoAnswer(db, user, campaignId, answered));
+    const undone = await undoAnswer(db, user, campaignId, answered);
     busy.current = false;
+    // Refused or not sent: the refusal has already brought its sheet back (ST4b).
+    if (undone === null) return;
+    const notUndone = whyNotUndone(undone);
     if (notUndone) {
       show({ text: notUndone, error: true });
       return;
