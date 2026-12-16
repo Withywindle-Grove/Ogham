@@ -1,0 +1,2 @@
+- 2026-12-16 — [ui] Only Add item's search row stays in view as its list scrolls; Equipment lists keeps its search row at rest, and the Party stash keeps its own columns — ruling 12 names Add item and ruling 15 the Pack tab only (review of fix K on PR 1053, findings 1 and 2)
+- 2026-12-16 — [ui] A container's title icon is in ink beside its red name — 85-B2 draws it so (review of fix K on PR 1053, finding 3)

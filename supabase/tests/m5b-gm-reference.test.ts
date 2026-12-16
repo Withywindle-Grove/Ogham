@@ -1,6 +1,7 @@
 // The GM reference panels are the GM's (ruled 2026-11-01, M5 gate B4; docs/07 `gmReference`, G-45). TEST project
-// only; invented content. A rules set's `gmReference` (and one inside an optional rule's override) never reaches a
-// player's device; the GM gets it whole; the rest of the rules set still reaches players.
+// only; invented content. A rules set's `gmReference` panel marked `"gmOnly": true` (and one inside an optional rule's
+// override) never reaches a player's device; the GM gets it whole; the rest of the rules set still reaches players.
+// An unmarked panel reaches players since LR-10 (#1054, G-247): lr10-open-panels.test.ts.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -28,7 +29,8 @@ const OVERRIDE_LORE = 'At high tide the abbot walks the causeway';
 const WEATHER = 'The fog hides the reavers';
 const OVERRIDE_WEATHER = 'At high tide the fog brings the reavers ashore';
 const LISTED_SECRETS = [OMEN, OVERRIDE_OMEN, LORE, OVERRIDE_LORE, WEATHER, OVERRIDE_WEATHER];
-const panel = (text: string) => [{ id: 'saints', title: "Saints' days", entries: [{ heading: 'Feast of the Heron', text }] }];
+// Marked GM-only: since LR-10 (#1054, G-247) an unmarked panel reaches players (lr10-open-panels.test.ts).
+const panel = (text: string) => [{ id: 'saints', title: "Saints' days", gmOnly: true, entries: [{ heading: 'Feast of the Heron', text }] }];
 
 let packId = '';
 beforeAll(async () => {
