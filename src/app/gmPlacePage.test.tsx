@@ -639,15 +639,15 @@ describe('the book’s text for the GM (gt-1; page 15, home B)', () => {
     expect(screen.queryByRole('region', { name: 'From the book, for the GM' })).toBeNull();
   });
 
-  // Purpose (fx3-10; page 77, 77-H1): on the jetty, whose pieces say the book's words and which leaves no stat line or
-  // item for the fold, the fold is not drawn, its words not repeated.
-  it('a place with pieces and no row left has no fold', async () => {
+  // Purpose (fx3-10; page 77, 77-H1; #1299): on the jetty, whose pieces do not say the book's words and which leaves no
+  // stat line or item for the fold, the fold is still drawn with those words, folded to their first line, so none is lost.
+  it('a place with pieces and no row left keeps the book words no piece says', async () => {
     const { trip, row } = await at('jetty');
     page(trip, row);
     await within(await screen.findByRole('region', { name: 'Tables' })).findByText('What the tide left');
     await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` });
-    expect(screen.queryByRole('button', { name: /From the book, for the GM/ })).toBeNull();
-    expect(screen.queryByText(/The ferrymen moor here/)).toBeNull();
+    const fold = screen.getByRole('button', { name: /From the book, for the GM/ });
+    expect(within(fold).getByText(/The ferrymen moor here/)).toBeTruthy();
   });
 
   // Purpose: a place whose book gives no such text has no row at all (a part with nothing behind it is absent).

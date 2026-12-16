@@ -24,7 +24,7 @@ import type { HandRow } from '../modules/expedition/pieceNames.ts';
 import { BookDetailPopUp, BookHandRow, type BookDetail } from './BookDetail.tsx';
 import { LinkInText } from '../ui/LinkInText.tsx';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
-import type { BookFold } from './placeLinesAtHand.ts';
+import type { BookFold } from './bookFold.ts';
 import './PlaceFacts.css';
 
 /**
@@ -255,12 +255,13 @@ const BOOK_TEXT_HEADING = 'From the book, for the GM';
  * The book's own text for the GM about a place (gt-1; mockup december/15 BT1, home B): one row under the place's
  * description, "From the book, for the GM", folded to one quiet line, with the chevron at the right (down folded, up
  * open); no crossed eye (Francis, F17, 2026-11-25: the heading's own words say whose it is); a tap opens it in place and
- * folds it again. Starts folded on every place. What it holds is `bookFoldOf`'s (fx3-10; page 77, 77-H1): on a place
- * with pieces, only the rows no piece names, folded to their names; on a place with none, the book's words, drawn by the
+ * folds it again. Starts folded on every place. What it holds is `bookFoldOf`'s (fx3-10; page 77, 77-H1; #1299): on a
+ * place with pieces, the book's words no piece says and the rows no piece names, folded to their names; on a place with
+ * none, the book's words, drawn by the
  * shared rule-text part (its lists and boxed asides, nothing trimmed, mc-34; F18: the section stays whole), folded to
  * their first line, then any rows.
  */
-export function BookTextFold({ fold }: { fold: BookFold }) {
+export function BookTextFold({ fold }: { fold: BookFold<BookDetail> }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
