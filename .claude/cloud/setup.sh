@@ -1,5 +1,7 @@
 #!/bin/bash
-# Tome: Ogham's safety rules for cloud sessions (rec 3, 7 Dec 2026). v3.
+# Tome: Ogham's safety rules for cloud sessions (rec 3, 7 Dec 2026). v4.
+# v4 (16 Dec 2026, retro of Magic 9a, finding 2): adds guard-slot-background.mjs, which blocks a commit or merge through
+# scripts/check-slot.sh in a foreground Bash call.
 # v3 (16 Dec 2026, retro of device copy two, finding 2): adds guard-test-shell.mjs, which blocks a shell write to a test file.
 # v2 (16 Dec 2026, tu-1): adds the context warning (scripts/context-warn.mjs), which the project's own
 # .claude/settings.json holds but a cloud thread started outside Ogham never loads.
@@ -37,6 +39,7 @@ cat > "$H/.claude/settings.json" <<EOF
     "PreToolUse": [
       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$G guard-db-push.mjs" }] },
       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$G guard-test-shell.mjs" }] },
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$G guard-slot-background.mjs" }] },
       { "matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{ "type": "command", "command": "$G guard-migrations.mjs" }] },
       { "matcher": "Write|Edit|MultiEdit", "hooks": [{ "type": "command", "command": "$G check-names.mjs --hook" }] },
       { "matcher": "Write|Edit|MultiEdit", "hooks": [{ "type": "command", "command": "$G guard-tests.mjs" }] },

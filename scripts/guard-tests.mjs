@@ -11,12 +11,18 @@
 // And (menu put-away retro, finding 7, 2026-12-12): any edit whose result is the file's text in HEAD goes through, as
 // it only undoes uncommitted work (a .fails removed in the working folder, put back); the committed test is what stays.
 // Not while a reset or an amend has dropped a commit of the file, or a merge is under way (see headOf).
+// And (Scene loop retro, finding 5, 2026-12-16): an edit that removes only the tests of deleted code goes through. Dead
+// code goes with its tests: when a source file a test file imports (a relative import) is gone from the working
+// folder, the edit may remove each test that names something imported from it, and a describe whose every test does,
+// and those import lines; nothing else may change but blank and comment lines (onlyRemovesDeadTests). A test of live
+// code still cannot be weakened. scripts/guard-test-shell.mjs lets `git rm` take a whole test file the same way
+// (isDeadTestFile).
 // The branch is read from the folder of the file being edited, so a helper agent's worktree uses its own branch.
 // Claude Code passes the tool call as JSON on stdin; exit code 2 blocks it and shows the message on stderr.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 
 // Matched in any case: Windows opens Src/ruleText.Test.ts as src/ruleText.test.ts (review-815 second round).
 const TEST_FILES = [
@@ -519,6 +525,105 @@ export function onlyTouchesNewTests(input, readFile, committed) {
   return isAllowedTestChange(before.text, after.text);
 }
 
+const RELATIVE_IMPORT = /^[ \t]*import\s+(?:type\s+)?((?:(?!\sfrom\s)[^;'"])+?)\s+from\s+['"](\.{1,2}\/[^'"]+)['"];?[ \t]*$/gm;
+const SOURCE_EXTENSIONS = ['', '.ts', '.tsx', '.mts', '.js', '.jsx', '.mjs', '/index.ts', '/index.tsx', '/index.js'];
+
+/** Whether a relative import from `testPath` names a file that is there (any usual extension, or an index). */
+function importExists(testPath, specifier, exists) {
+  const base = resolve(dirname(resolve(testPath)), specifier);
+  const bare = extname(base) ? base.slice(0, -extname(base).length) : base;
+  return [base, ...SOURCE_EXTENSIONS.map((ext) => bare + ext)].some((path) => exists(path));
+}
+
+/** The local names an import clause binds: `a`, `{ b, c as d }`, `* as e`, `type f`. */
+function importedNames(clause) {
+  const names = [];
+  const braces = /\{([^}]*)\}/.exec(clause);
+  if (braces) {
+    for (const part of braces[1].split(',')) {
+      const name = part.trim().replace(/^type\s+/, '').split(/\s+as\s+/).pop()?.trim();
+      if (name) names.push(name);
+    }
+  }
+  const outside = clause.replace(/\{[^}]*\}/, '').split(',').map((part) => part.trim()).filter(Boolean);
+  for (const part of outside) names.push(part.replace(/^\*\s+as\s+/, '').trim());
+  return names.filter((name) => /^[\w$]+$/.test(name));
+}
+
+/** The import lines of a text whose relative module is gone: { lines, names } (names: what those lines import). */
+function deadImports(text, testPath, exists) {
+  const lines = [];
+  const names = [];
+  for (const match of text.matchAll(RELATIVE_IMPORT)) {
+    if (importExists(testPath, match[2], exists)) continue;
+    lines.push(match[0]);
+    names.push(...importedNames(match[1]));
+  }
+  return { lines, names };
+}
+
+const usesAny = (text, names) => names.some((name) => new RegExp(`(?<![\\w$])${name.replace(/\$/g, '\\$')}(?![\\w$])`).test(text));
+
+/**
+ * The spans of `text` that are tests of dead code: each test call that names one of `names`, and each describe whose
+ * every test (at least one) does, outermost only. Null when the text can't be read for sure.
+ */
+function deadTestSpans(text, names) {
+  const calls = findCalls(text);
+  if (!calls) return null;
+  const inside = (outer, inner) => inner.start > outer.start && inner.end <= outer.end;
+  const dead = (call) => usesAny(text.slice(call.start, call.end), names);
+  const spans = [];
+  for (const call of calls) {
+    if (call.kind === 'test' && !dead(call)) continue;
+    if (call.kind === 'describe') {
+      const tests = calls.filter((one) => one.kind === 'test' && inside(call, one));
+      if (tests.length === 0 || !tests.every(dead)) continue;
+    }
+    spans.push(call);
+  }
+  return spans.filter((span) => !spans.some((other) => other !== span && inside(other, span)));
+}
+
+/** The text without blank lines and lines that hold only a comment. */
+const withoutBlanks = (text) =>
+  text
+    .split('\n')
+    .filter((line) => line.trim() !== '' && !/^\s*(?:\/\/|\/\*|\*)/.test(line))
+    .join('\n');
+
+/**
+ * True when changing `before` into `after` removes only tests of deleted code (Scene loop retro, finding 5): `after`
+ * is `before` less some of the tests that name what a gone module exported (and less those import lines), blank and
+ * comment lines aside. `exists(path)` says whether a file is there.
+ */
+export function onlyRemovesDeadTests(before, after, testPath, exists = existsSync) {
+  if (typeof before !== 'string' || typeof after !== 'string' || before === after) return false;
+  const { lines, names } = deadImports(before, testPath, exists);
+  if (names.length === 0) return false;
+  const spans = deadTestSpans(before, names);
+  if (!spans) return false;
+  const dropImports = (text) => lines.reduce((acc, line) => acc.split(line).join(''), text);
+  const target = withoutBlanks(dropImports(after));
+  // Each dead test may stay or go: try removing every subset is too many, so each must be wholly kept or wholly gone.
+  let rest = before;
+  for (const span of [...spans].sort((a, b) => b.start - a.start)) {
+    const piece = before.slice(span.start, span.end);
+    if (!after.includes(piece)) rest = rest.slice(0, span.start) + rest.slice(span.end);
+  }
+  return withoutBlanks(dropImports(rest)) === target;
+}
+
+/** A whole test file whose every test (at least one) names what a gone module exported: `git rm` may take it. */
+export function isDeadTestFile(text, testPath, exists = existsSync) {
+  const { names } = deadImports(text, testPath, exists);
+  if (names.length === 0) return false;
+  const calls = findCalls(text);
+  if (!calls) return false;
+  const tests = calls.filter((call) => call.kind === 'test');
+  return tests.length > 0 && tests.every((call) => usesAny(text.slice(call.start, call.end), names));
+}
+
 /** Every (before, after) pair the tool call makes, or null when it can't be read for sure. */
 function changesOf(input, readFile) {
   const tool = input?.tool_name;
@@ -549,6 +654,7 @@ export function decide(
   committedOf = () => undefined,
   canonical = (p) => p,
   headOf = () => undefined,
+  sourceExists = existsSync,
 ) {
   const given = input?.tool_input?.file_path;
   if (typeof given !== 'string') return null;
@@ -571,6 +677,8 @@ export function decide(
   const changes = changesOf(input, readFile);
   if (changes && changes.every(([before, after]) => isAllowedTestChange(before, after))) return null;
   if (onlyTouchesNewTests(input, readFile, committedOf(filePath))) return null;
+  // Only for a test file that is there: its imports are read beside it (a path the system has not got proves nothing).
+  if (whole && sourceExists(filePath) && onlyRemovesDeadTests(whole[0], whole[1], filePath, sourceExists)) return null;
   return blocked;
 }
 

@@ -4,6 +4,7 @@
 //      git checkout --, git restore, git rm.
 //   2. Reading a test file, and the same verbs on other files, go through, and so does a whole-branch checkout.
 //   3. A write chained after something harmless, or inside a `&&`, is still seen; a quoted ';' does not split.
+//   4. `git rm` of a test file that tests only deleted code goes through (Scene loop retro, finding 5).
 import { describe, expect, it } from 'vitest';
 import { decide, MESSAGE } from './guard-test-shell.mjs';
 
@@ -43,6 +44,24 @@ describe('the test files by shell guard', () => {
     'scripts/check-slot.sh git commit -m "add tests/layout/deviceCopy.spec.ts"',
   ])('lets %s through', (command) => {
     expect(run(command)).toBeNull();
+  });
+
+  // Purpose 4 (Scene loop retro, finding 5): `git rm` of a test file that tests only deleted code goes through; one
+  // that still tests live code, or whose source is still there, is blocked.
+  it('lets git rm take a test file whose every test names a deleted source, and nothing else', () => {
+    const files = {
+      'src/app/TravelPopUp.test.tsx': "import { it } from 'vitest';\nimport { wayTapWords } from './TravelPopUp';\nit('names the way', () => wayTapWords('n'));\n",
+      'src/app/Travel.test.tsx': "import { it } from 'vitest';\nimport { wayTapWords } from './TravelPopUp';\nimport { days } from './travel';\nit('a', () => wayTapWords('n'));\nit('b', () => days(1));\n",
+    };
+    const gone = (path) => /TravelPopUp(?:\.\w+)?$/.test(path) && !path.endsWith('.test.tsx');
+    const world = { exists: (path) => path in files || (!gone(path) && /travel/.test(path)), read: (path) => files[path] };
+    const rm = (command) => decide({ tool_name: 'Bash', tool_input: { command } }, world);
+    expect(rm('git rm src/app/TravelPopUp.test.tsx')).toBeNull();
+    expect(rm('git rm src/app/TravelPopUp.tsx src/app/TravelPopUp.test.tsx')).toBeNull();
+    expect(rm('git rm src/app/Travel.test.tsx')).toBe(MESSAGE);
+    expect(rm('git rm src/app/TravelPopUp.test.tsx src/app/Travel.test.tsx')).toBe(MESSAGE);
+    const stillThere = { exists: (path) => path in files || /travel/i.test(path), read: (path) => files[path] };
+    expect(decide({ tool_name: 'Bash', tool_input: { command: 'git rm src/app/TravelPopUp.test.tsx' } }, stillThere)).toBe(MESSAGE);
   });
 
   // Purpose 3.

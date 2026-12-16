@@ -1,0 +1,173 @@
+// A link mark's id never reaches a player (retro of the Scene loop, finding 2b; docs/09-decisions-log.md, Standing
+// rulings, "A link mark's id is a GM-only fact"; supabase/migrations/20261113200000_players_never_get_link_ids.sql;
+// hard rule 5). Three loops in a row found a hidden-fact leak only in review, the last a place's player actions sent
+// with their marks whole (#915). This test seeds a link mark into every text the fixture's pack and places hold, reads
+// as each player through every read of the players' Scene, and fails on any mark id or any raw `[[` in an answer.
+// Tested on what the DATABASE sends, never on what a screen draws. TEST project or CI's local database; invented packs,
+// places and words only. Written in a cloud thread; Home One runs it (`npm run test:db`).
+//
+// The fixture is that of c15f-reads-as-player.test.ts: Wren's group (player A) at the jetty, an adventure Location
+// with a shown piece, a shown picture, a shared section, a rule and its own check; Ash's group (player B) in a town,
+// the town's piece shown, a place in town listed, and that place's piece and picture shown. What it checks:
+//   * every read sends rows to one of the two players (so no read passes by sending nothing);
+//   * no answer, as either player, holds a mark's id or a raw mark (`[[`);
+//   * the marks' labels do reach the players, as words.
+// A new player read of a place's or the Scene's text belongs in READS (on main: `place_activities_for_players`, #915,
+// joins it once main is merged into this branch).
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createAppRegistry } from '../../src/app/commandRegistry.ts';
+import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
+import { loadCurrentUser } from '../../src/core/currentUser.ts';
+import type { Db } from '../../src/core/supabase.ts';
+import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
+import { setKnowledgeShare } from '../../src/modules/expedition/placeKnowledge.ts';
+import { loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
+import { startExpedition } from '../../src/modules/expedition/play.ts';
+import { showTownPiece } from '../../src/modules/expedition/townParts.ts';
+import { attachPack, loadCampaignEntries } from '../../src/modules/library/campaignPacks.ts';
+import { importPack } from '../../src/modules/library/library.ts';
+import { readPackJson } from '../../src/modules/library/packFile.ts';
+import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
+
+let world: World;
+let campaignId = '';
+let packId = '';
+let tripId = '';
+const registry = createAppRegistry();
+const asDb = (person: Person) => person.db as unknown as Db;
+const userOf = async (person: Person) => (await loadCurrentUser(asDb(person))) as CurrentUser;
+async function as<I, T, O>(person: Person, command: Parameters<typeof runCommand<I, T, O>>[3], input: I) {
+  return runCommand(registry, asDb(person), await userOf(person), command, input);
+}
+async function ok<T>(result: Promise<{ ok: true; value: T } | { ok: false; message: string }>): Promise<T> {
+  const done = await result;
+  if (!done.ok) throw new Error(done.message);
+  return done.value;
+}
+
+/** The hidden id every mark names; it must never reach a player. */
+const SECRET = 'marsh-hag-in-disguise';
+/** The label every mark shows; it reaches players as words. */
+const LABEL = 'Old Tom';
+/** Words with a mark in them: a labelled mark, a mark with no label, and one naming another pack. */
+const marked = (words: string) => `${words} [[npc:${SECRET}|${LABEL}]] and [[place:${SECRET}]] and [[item:other-pack:${SECRET}|${LABEL}]].`;
+
+/** An invented adventure whose every text holds marks: an island Region, a harbour Area and a Location. */
+const harbourPack = () => {
+  const read = readPackJson(
+    JSON.stringify({
+      format: 'tabletop-pack',
+      formatVersion: 2,
+      meta: { name: 'The Reed Marches', version: '0.1', kind: 'adventure' },
+      locations: [
+        { id: 'saltwick-island', name: 'Saltwick Island', type: 'region', playerView: { text: marked('A long grey island.') } },
+        { id: 'drowned-harbour', name: 'The Drowned Harbour', type: 'site', parentId: 'saltwick-island', playerView: { text: marked('A silted harbour.') } },
+        {
+          id: 'the-jetty',
+          name: 'The Jetty',
+          type: 'area',
+          key: '1',
+          parentId: 'drowned-harbour',
+          playerView: { text: marked('Black piles and a slick deck.') },
+          gm: { sections: [{ heading: 'What everyone knows', text: marked('The harbour silted in a single winter.') }] },
+          rules: [{ id: 'falling-in', name: 'Falling into the harbour', text: marked('A character in the water is cold at once.') }],
+          encounterCheck: { when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] } },
+        },
+      ],
+    }),
+  );
+  if (!read.ok) throw new Error(read.message);
+  return read.pack;
+};
+
+/** Every read of the players' Scene (as in c15f-reads-as-player.test.ts). */
+const READS = [
+  'scene_pieces',
+  'scene_pictures',
+  'known_places_campaign',
+  'place_card_for_players',
+  'knowledge_for_players',
+  'place_rules_for_players',
+  'encounter_check_for_players',
+  'scene_town',
+  'scene_town_pieces',
+  'scene_town_pictures',
+] as const;
+
+/** What each read sends this person for the campaign. An error fails the test. */
+const readAll = async (person: Person) => {
+  const out: Record<string, unknown[]> = {};
+  for (const name of READS) out[name] = must(await person.db.rpc(name, { campaign: campaignId })) as unknown[];
+  return out;
+};
+const place = async (row: Record<string, unknown>) => must(await world.admin.from('places').insert({ campaign_id: campaignId, ...row }).select('id').single()).id as string;
+const piece = async (placeId: string, kind: string, body: string, extra: Record<string, unknown> = {}) =>
+  must(await world.admin.from('place_pieces').insert({ campaign_id: campaignId, place_id: placeId, kind, body, ...extra }).select('id').single()).id as string;
+const asset = async (name: string) => must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'place', name, visibility: 'gm' }).select('id').single()).id as string;
+
+beforeAll(async () => {
+  world = await buildWorld();
+  campaignId = world.campaignId;
+  packId = await ok(as(world.gm, importPack, { pack: harbourPack() }));
+  await ok(as(world.gm, attachPack, { campaignId, packId }));
+  tripId = (await ok(as(world.gm, startExpedition, { campaignId, mode: 'dungeon' }))).id;
+  await ok(as(world.playerB, chooseGroup, { character: { id: world.ashId, campaignId, ownerUserId: world.playerB.id }, group: null }));
+
+  // Group 1, Wren's: the jetty, its first piece and a picture shown, a section shared.
+  const found = ((await loadCampaignEntries(asDb(world.gm), campaignId)) ?? []).find((e) => e.kind === 'location' && e.packId === packId && e.packEntryId === 'the-jetty');
+  if (!found) throw new Error('no jetty');
+  await ok(as(world.gm, setPlace, { campaignId, group: 1, name: '', packEntry: { packId, packEntryId: 'the-jetty', name: found.name, data: found.data as Record<string, unknown> } }));
+  const jetty = (await loadGroupPlaces(asDb(world.gm), campaignId, tripId))!.get(1)!;
+  await ok(as(world.gm, showPiece, { campaignId, row: jetty, piece: jetty.pieces[0]! }));
+  const jettyPicture = await piece(jetty.place!.id, 'picture', marked('A picture'), { asset_id: await asset('The jetty at dusk'), position: -1 });
+  must(await world.admin.from('piece_shows').insert({ campaign_id: campaignId, group_place_id: jetty.id, piece_id: jettyPicture, group_number: 1 }).select());
+  await ok(as(world.gm, setKnowledgeShare, { campaignId, group: 1, packId, entryId: 'the-jetty', sectionAt: 0, share: true }));
+
+  // Group 2, Ash's: a town with a place in it, every text the GM could type holding marks.
+  const townPack = crypto.randomUUID();
+  const town = await place({
+    name: 'Fenwick',
+    players_name: marked('A market town'),
+    pack_id: townPack,
+    pack_entry_id: 'fenwick',
+    safety: 'safe',
+    town: { 'place:chapel': { name: marked('A small chapel'), kind: 'other', shown: true, open: true } },
+  });
+  const chapel = await place({ name: 'The Lantern Chapel', players_name: marked('A small chapel'), pack_id: townPack, pack_entry_id: 'chapel', pack_parent_id: 'fenwick' });
+  const townPiece = await piece(town, 'description', marked('Stalls under a leaning clock tower.'), { lead: marked('The clock') });
+  const chapelPiece = await piece(chapel, 'description', marked('Candles in green glass.'), { lead: marked('The candles') });
+  const chapelPicture = await piece(chapel, 'picture', marked('A picture'), { asset_id: await asset('The chapel door'), position: -1 });
+  const visit = must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: tripId, group_number: 2, place_id: town }).select('id').single()).id as string;
+  must(await world.admin.from('piece_shows').insert({ campaign_id: campaignId, group_place_id: visit, piece_id: townPiece, group_number: 2 }).select());
+  for (const pieceId of [chapelPiece, chapelPicture]) await ok(as(world.gm, showTownPiece, { campaignId, visitId: visit, pieceId }));
+}, 300_000);
+
+afterAll(async () => {
+  await world.admin.from('packs').delete().eq('owner_user_id', world.gm.id).is('campaign_id', null);
+  await tearDownWorld(world);
+}, 60_000);
+
+describe("a link mark's id never reaches a player (Scene retro, finding 2b; hard rule 5)", () => {
+  // Purpose: every read of the players' Scene sends rows to one of the two players, so the checks below read real
+  // answers, not empty ones.
+  it('gets rows from every read for one player or the other', async () => {
+    const wrens = await readAll(world.playerA);
+    const ashs = await readAll(world.playerB);
+    for (const name of READS) expect(wrens[name]!.length + ashs[name]!.length, name).toBeGreaterThan(0);
+  });
+
+  // Purpose: no read, as either player, sends a mark's id or a raw mark; the marks' labels arrive as words.
+  it('sends no mark id and no raw mark to either player, and sends the labels as words', async () => {
+    let labels = 0;
+    for (const player of [world.playerA, world.playerB]) {
+      const answers = await readAll(player);
+      for (const name of READS) {
+        const text = JSON.stringify(answers[name]);
+        expect(text, `${name} sent a mark's id`).not.toContain(SECRET);
+        expect(text, `${name} sent a raw mark`).not.toContain('[[');
+        if (text.includes(LABEL)) labels += 1;
+      }
+    }
+    expect(labels).toBeGreaterThan(0);
+  });
+});

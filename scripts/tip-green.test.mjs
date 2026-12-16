@@ -107,6 +107,23 @@ describe('the tip:green command', () => {
     expect(setUp({ pr_open: true, check_runs: [] }).code()).toBe(2);
   });
 
+  // A branch that changes src/ with no full layout run started by hand gets a warning, and its exit code stays as the
+  // checks say (retro of the Scene loop, finding 1); one run by hand, or no change to src/, gives no warning.
+  it('warns when a branch that changes src/ has no full layout run, without changing the exit code', () => {
+    const green = [done(1, 'check', 'success'), done(2, 'database', 'success')];
+    const none = setUp({ check_runs: green, changes_src: true, layout_full_runs: 0 });
+    expect(none.code()).toBe(0);
+    expect(none.lines.join('\n')).toContain('no full layout run on some-branch yet');
+    rmSync(root, { recursive: true, force: true });
+    const ran = setUp({ check_runs: green, changes_src: true, layout_full_runs: 1 });
+    ran.code();
+    expect(ran.lines.join('\n')).not.toContain('no full layout run');
+    rmSync(root, { recursive: true, force: true });
+    const docs = setUp({ check_runs: green, changes_src: false, layout_full_runs: 0 });
+    docs.code();
+    expect(docs.lines.join('\n')).not.toContain('no full layout run');
+  });
+
   // A branch not on GitHub has nothing to read; a GitHub that cannot be read stops with 3, never a guess.
   it('exits 0 for a branch not pushed, and 3 when GitHub cannot be read', () => {
     expect(setUp({ missing: true }).code()).toBe(0);

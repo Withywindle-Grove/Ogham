@@ -10,10 +10,14 @@
 // (`tests/layout`, `supabase/tests`). Reading is free:
 // `grep`, `cat`, `git diff`, `git log` and `git checkout <branch>` (no `--`, no test file) go through. It stops a mistake;
 // it is not a lock (a script that writes the file, `python -c`, is not seen).
+// Except (Scene loop retro, finding 5): `git rm` of test files that each test only code already deleted goes through
+// (`isDeadTestFile`, scripts/guard-tests.mjs: every test names what a gone module exported), so dead code and its
+// tests leave in one commit.
 // Claude Code passes the tool call as JSON on stdin; exit code 2 blocks it and shows the message on stderr.
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { isTestFile } from './guard-tests.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { isDeadTestFile, isTestFile } from './guard-tests.mjs';
 
 export const MESSAGE =
   'Blocked: this command writes to a test file. Test files are changed only with the Edit or Write tool, so the test ' +
@@ -57,8 +61,19 @@ function segments(command) {
   return out.filter((s) => s.trim() !== '');
 }
 
+/** Whether a word names a test file that tests only deleted code. */
+function isDeadWord(word, world) {
+  const path = word.replace(/\\/g, '/').replace(/^\.\//, '');
+  if (!isTestFile(path) || !world.exists(path)) return false;
+  try {
+    return isDeadTestFile(world.read(path), path, world.exists);
+  } catch {
+    return false;
+  }
+}
+
 /** Whether one segment writes to a test file. */
-function writesTest(segment) {
+function writesTest(segment, world) {
   const w = words(segment);
   const verb = w.findIndex((x) => /^(?:sed|perl|tee|git)(?:\.exe)?$/i.test(x.split('/').pop() ?? ''));
   const command = verb >= 0 ? w[verb].split('/').pop().replace(/\.exe$/i, '').toLowerCase() : '';
@@ -78,16 +93,17 @@ function writesTest(segment) {
   if (command === 'git') {
     const sub = w[verb + 1];
     if (sub === 'checkout') return w.includes('--');
-    return sub === 'restore' || sub === 'rm' || sub === 'mv';
+    if (sub === 'rm') return !w.slice(verb + 2).filter(isTestWord).every((word) => isDeadWord(word, world));
+    return sub === 'restore' || sub === 'mv';
   }
   return false;
 }
 
 /** The block message, or null to let the call through. */
-export function decide(input) {
+export function decide(input, world = { exists: existsSync, read: (path) => readFileSync(path, 'utf8') }) {
   const command = input?.tool_input?.command;
   if (typeof command !== 'string') return null;
-  return segments(command).some(writesTest) ? MESSAGE : null;
+  return segments(command).some((segment) => writesTest(segment, world)) ? MESSAGE : null;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
