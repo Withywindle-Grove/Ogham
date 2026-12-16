@@ -14,7 +14,7 @@ import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from '../characters/commands.ts';
 import type { BonusHpColumns } from '../characters/hp.ts';
-import { limitedAbilities } from '../characters/playState.ts';
+import { limitedAbilities, type LimitedAbility } from '../characters/playState.ts';
 import { clockShown, isPartOfDay, partOfDay, readClock, timeExtraOf, timeUnits, turnsPerHourOf, unitName, type Amount, type TimeUnits } from './clock.ts';
 import type { Chance, Mode } from './modes.ts';
 import { backAtPlace } from './placePlay.ts';
@@ -978,13 +978,15 @@ export interface Rester {
   level: number;
   klass: Record<string, unknown> | null;
   race: Record<string, unknown> | null;
+  /** The powers of the items they carry (`itemPowersOf`; RC-10, #988), whose uses come back as a class ability's. */
+  items?: readonly LimitedAbility[];
 }
 
 /** For each character, the abilities whose uses come back on a rest or a day (D23); characters with none are left out. */
 export function restRefills(characters: readonly Rester[]): Record<string, string[]> {
   const refills: Record<string, string[]> = {};
   for (const c of characters) {
-    const names = limitedAbilities(c.klass, c.race, c.level)
+    const names = [...limitedAbilities(c.klass, c.race, c.level), ...(c.items ?? [])]
       .filter((a) => /^(rest|day)$/i.test(a.refill.trim()))
       .map((a) => a.name);
     if (names.length > 0) refills[c.id] = [...new Set(names)];

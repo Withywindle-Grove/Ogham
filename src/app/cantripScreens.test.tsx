@@ -127,7 +127,8 @@ const spellsSection = () => screen.getByRole('heading', { name: 'Spells' }).clos
 const levelHeadings = () => within(spellsSection()).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
 
 async function openPrepare(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: /^Prepare/ }));
+  // Next rest's button opens Prepare (RC-6: it takes the Prepare row's place; "Memorise" or "Pray").
+  await user.click(screen.getByRole('button', { name: /^(Memorise|Pray)$/ }));
   return within(await screen.findByRole('dialog', { name: 'Prepare' }));
 }
 

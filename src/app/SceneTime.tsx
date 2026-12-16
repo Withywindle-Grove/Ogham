@@ -36,6 +36,8 @@ import { showUndo, whenQueueEmpty, type StoreChange } from '../core/commandQueue
 import { dropUndo, undoGone } from '../core/tapUndo.ts';
 import { undoAnswered, whyNotUndone } from './undoWords.ts';
 import { bonusHpNow, setHp, splitHpChange } from '../modules/characters/hp.ts';
+import { itemPowersOf } from '../modules/characters/itemPowers.ts';
+import { loadHeldItems, type HeldItem } from '../modules/characters/restLoad.ts';
 import { useTapState, WAITING_AFTER, wentBackWords } from './tapShown.tsx';
 import { addHandModifier, allDone, cardFrom, addCheckNow, checkAgain, checkNowLines, groupOfCheckName, mergeCard, perGroup, takeOne, withoutLines, type CardLine } from '../modules/expedition/card.ts';
 import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.ts';
@@ -235,6 +237,9 @@ const AT_ONCE_ON_SCENE: ReadonlySet<string> = new Set([
   'check.showWords', 'check.takeBackWords', 'encounter.start', 'encounter.dismiss', 'encounter.watch', 'check.setRoll', 'check.reveal',
   'check.record', 'check.again', 'check.now', 'reminder.add', 'reminder.edit',
 ]);
+
+/** Start downtime's words when the characters or what they carry can't be read (one sentence for each read that fails). */
+const CHARACTERS_UNREAD = "Couldn't read the characters. Check your connection and try again.";
 
 export function SceneTime({
   db,
@@ -1931,10 +1936,20 @@ export function SceneTime({
    */
   async function beginDowntime() {
     if (busy.current) return;
-    const party = await loadParty(db, campaign.id);
-    if (party === null) return show({ text: "Couldn't read the characters. Check your connection and try again.", error: true });
+    // What they carry, for their items' powers (RC-10, #988): a full rest gives those uses back too. Read beside the party,
+    // for every approved character the scene knows (review fixes B, nit 2), so the chain gets no longer; one in play the
+    // scene does not know yet is read after.
+    const known = marchers.map((m) => m.id);
+    const [party, heldKnown] = await Promise.all([loadParty(db, campaign.id), loadHeldItems(db, known)]);
+    if (party === null || heldKnown === null) return show({ text: CHARACTERS_UNREAD, error: true });
+    const unknown = party.map((w) => w.ref.id).filter((id) => !known.includes(id));
+    const heldMore = unknown.length > 0 ? await loadHeldItems(db, unknown) : new Map<string, HeldItem[]>();
+    if (heldMore === null) return show({ text: CHARACTERS_UNREAD, error: true });
+    const held = new Map([...heldKnown, ...heldMore]);
     const entry = (kind: string, id: string | null) => (id ? (entryByRef(setting?.all, kind, id)?.data ?? null) : null);
-    const refills = restRefills(party.map((w) => ({ id: w.ref.id, level: w.level, klass: entry('class', w.classRef), race: entry('race', w.raceRef) })));
+    const refills = restRefills(
+      party.map((w) => ({ id: w.ref.id, level: w.level, klass: entry('class', w.classRef), race: entry('race', w.raceRef), items: itemPowersOf(held.get(w.ref.id) ?? [], w.level) })),
+    );
     const done = await actOn(startDowntime, { campaignId: campaign.id, refills });
     if (!done) return;
     downtimeRow.current = done.on;
@@ -3856,7 +3871,9 @@ function EndSummary({
     // Unread, nothing is applied: the old full rest would skip the prompt without saying why.
     if (!resters) return show({ text: REST_READ_FAILED, error: true });
     if (restListed(resters).length > 0) return setAsking(resters);
-    const refills = restRefills((went ?? []).map((w) => ({ id: w.ref.id, level: w.level, klass: entry('class', w.classRef), race: entry('race', w.raceRef) })));
+    // A carried item's day uses come back too (RC-10, #988), read with the rest's characters.
+    const items = (id: string) => resters.find((r) => r.ref.id === id)?.items ?? [];
+    const refills = restRefills((went ?? []).map((w) => ({ id: w.ref.id, level: w.level, klass: entry('class', w.classRef), race: entry('race', w.raceRef), items: items(w.ref.id) })));
     const done = await act(fullRest, { campaignId: campaign.id, expedition, refills });
     if (done) setRested(true);
   }

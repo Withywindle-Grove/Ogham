@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { itemPowerLine, itemPowersOf } from './itemPowers.ts';
 import { limitedAbilities, powersWithUses, preparedByLevel, preparedProblem, readPlay, shownAbove, slotsOf, spellLine, spellListOf, traitsWithUsesOf } from './playState.ts';
 
 // Invented content only (hard rule 2).
@@ -120,5 +121,42 @@ describe('a spell list naming an old id', () => {
     ];
     expect(spellListOf({ spellcasting: { listId: 'warden-list' } }, lists, spells).get(1)).toEqual(['glimmer', 'song-04']);
     expect(spellListOf({ spellcasting: { listId: 'warden-list' } }, lists).get(1)).toEqual(['glimmer', 'old-hush']);
+  });
+});
+
+// Invented content only (hard rule 2).
+describe("an item's powers with uses (RC-10, #988; 07 items[].abilities {name, note, uses})", () => {
+  const blade = { name: 'Thornhilt blade', details: { abilities: [{ name: 'Bolster courage', note: 'Casts Unmake fear', uses: { count: 1, per: 'day' } }] } };
+
+  it('reads each carried item’s abilities with uses as powers, keyed "<item>: <power>", as a class ability is read', () => {
+    expect(itemPowersOf([blade], 1)).toEqual([{ name: 'Thornhilt blade: Bolster courage', uses: 1, refill: 'day', note: 'Casts Unmake fear', from: 'item' }]);
+  });
+
+  it('reads uses by level at the holder’s level, and leaves out an ability with no uses, no name, or not yet reached', () => {
+    const horn = {
+      name: 'Bone horn',
+      details: {
+        abilities: [
+          { name: 'Call the geese', note: '', uses: { byLevel: [{ level: 1, count: 1 }, { level: 4, count: 2 }], per: 'rest' } },
+          { name: 'Hum', note: 'No uses' },
+          { note: 'No name', uses: { count: 1, per: 'day' } },
+        ],
+      },
+    };
+    expect(itemPowersOf([horn], 5).map((p) => [p.name, p.uses, p.refill])).toEqual([['Bone horn: Call the geese', 2, 'rest']]);
+    expect(itemPowersOf([horn], 2).map((p) => p.uses)).toEqual([1]);
+  });
+
+  it('shows a power once when two lines of the same item are carried, and nothing for an item with no abilities', () => {
+    expect(itemPowersOf([blade, blade, { name: 'Rope', details: {} }], 1)).toHaveLength(1);
+    expect(itemPowersOf([], 1)).toEqual([]);
+  });
+
+  it('says what is left on the At hand line: today for a day’s uses, when they come back otherwise', () => {
+    // A comma where 84-I1 draws a middle dot (words rule 11, no middle dot).
+    expect(itemPowerLine({ note: 'Casts Unmake fear', uses: 1, refill: 'day' }, 0)).toBe('Casts Unmake fear, 1 of 1 left today');
+    expect(itemPowerLine({ note: 'Casts Unmake fear', uses: 1, refill: 'day' }, 1)).toBe('Casts Unmake fear, None of 1 left today');
+    expect(itemPowerLine({ note: '', uses: 3, refill: 'rest' }, 1)).toBe('2 of 3 left, back each rest');
+    expect(itemPowerLine({ note: '', uses: 2, refill: '' }, 0)).toBe('2 of 2 left');
   });
 });

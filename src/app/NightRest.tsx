@@ -23,7 +23,12 @@ import {
   restRowPowers,
   type RestMarks,
 } from "../modules/characters/nightRest.ts";
-import { limitedAbilities, slotsOf } from "../modules/characters/playState.ts";
+import { itemPowersOf } from "../modules/characters/itemPowers.ts";
+import {
+  limitedAbilities,
+  slotsOf,
+  type LimitedAbility,
+} from "../modules/characters/playState.ts";
 import { loadRestActors } from "../modules/characters/restLoad.ts";
 import type { CampaignSetting } from "../modules/library/settingInPlay.ts";
 import { characterFigures } from "./fromSetting.ts";
@@ -34,6 +39,8 @@ export interface Rester {
   ref: CharacterRef;
   name: string;
   rest: RestCharacter;
+  /** The powers of the items they carry (RC-10, #988): the full rest gives their uses back as a class ability's. */
+  items?: LimitedAbility[];
 }
 
 /**
@@ -59,16 +66,20 @@ export async function loadRestCharacters(
         },
         [],
       );
+      const items = itemPowersOf(a.items, a.level);
       return {
         ref: a.ref,
         name: a.name,
+        items,
         rest: {
           id: a.ref.id,
           play: a.play,
           slots: slotsOf(figures.filled),
-          powers: limitedAbilities(figures.klass, figures.race, a.level).map(
-            (p) => ({ name: p.name, uses: p.uses, refill: p.refill }),
-          ),
+          // The class's and kindred's powers, then the carried items' (RC-10, #988): their uses come back alike.
+          powers: [
+            ...limitedAbilities(figures.klass, figures.race, a.level),
+            ...items,
+          ].map((p) => ({ name: p.name, uses: p.uses, refill: p.refill })),
         },
       };
     }) ?? null

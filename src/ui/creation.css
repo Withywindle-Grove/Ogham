@@ -711,6 +711,13 @@ body:has(.creation-step__bar--app) .top-row {
   padding-block-start: var(--space-3);
 }
 
+/* The act variant's foot drawn by the caller (the spell's sheet's two-way Cast, RC-7): its row takes the foot's width,
+   so a long name wraps inside its button, or the row turns into the list (ButtonRow's answers). */
+.entry-panel__foot--own > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* The act after a line (pp-33; page 66, 66-A1): one plain button on its own row under the line, about 12 px from the
    line above and the line under. */
 .entry-panel__after {

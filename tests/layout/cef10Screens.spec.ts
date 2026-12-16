@@ -260,7 +260,7 @@ const SCREENS: Screen[] = [
       await open(page, '/layout.html?as=player&magic=1', size, scheme);
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await openTab(page, 'Magic');
-      await page.getByRole('button', { name: 'Prepare, For your next rest' }).click();
+      await page.getByRole('button', { name: /^(Memorise|Pray)$/ }).click();
       const prepare = page.getByRole('dialog', { name: 'Prepare' });
       await settle(page, prepare);
       return prepare;
