@@ -11,7 +11,7 @@
 //   6. A new thing she puts in a container keeps its tag there (p45-11).
 //   7. A stack a find joined carries the tag, and loses it at Got it (p45-22).
 //   8. The GM's Undo before Got it: the row goes, the card stays with the quiet line, and "Got it" clears it (p45-25).
-//   9. Coin the GM gives puts the tag on the coin line.
+//   9. Coin the GM gives puts the tag on the Purse tile (LR-6; it was the coin line).
 //  10. Hidden means hidden: another player's Pack, and the GM's own view of her Pack, draw no card and no tag.
 // K21b, coin on the card (FD4, FD4b, FD5b, FD5c; PK3, PK5):
 //  11. Coin alone heads the card "New in your coin": the amount on its line, and no "In your coin." beside it.
@@ -165,7 +165,7 @@ describe('New on the Pack tab (K20b)', () => {
     await waitFor(() => expect(card()).toBeTruthy());
     expect(within(card() as HTMLElement).getByText('Moon opal')).toBeTruthy();
     expect(tags().map((t) => t.closest('.pack__name')?.textContent)).toEqual(['Moon opal New', 'Bronze ring New']);
-    expect(rowNames('Carried')).toEqual(['Moon opal', 'Bronze ring', 'Coil of reed rope', 'River pearls', 'Sack']);
+    expect(rowNames('Carried loose')).toEqual(['Moon opal', 'Bronze ring', 'Coil of reed rope', 'River pearls']);
   });
 
   it('"Got it" clears the card and every tag, writes the mark once, and raises no toast', async () => {
@@ -180,7 +180,7 @@ describe('New on the Pack tab (K20b)', () => {
     expect(tags()).toEqual([]);
     expect(marks()).toHaveLength(1);
     expect(document.querySelector('.toast')).toBeNull();
-    expect(rowNames('Carried')).toEqual(['Bronze ring', 'Coil of reed rope', 'River pearls', 'Sack']);
+    expect(rowNames('Carried loose')).toEqual(['Bronze ring', 'Coil of reed rope', 'River pearls']);
   });
 
   it('opening a new thing’s sheet clears nothing', async () => {
@@ -237,7 +237,7 @@ describe('New on the Pack tab (K20b)', () => {
     });
     await openPack();
     await waitFor(() => expect(tags()).toHaveLength(1));
-    expect(rowNames('In the Sack')).toEqual(['Bronze ring']);
+    expect(rowNames('Sack')).toEqual(['Bronze ring']);
   });
 
   it('a stack a find joined carries the tag, and loses it at Got it', async () => {
@@ -270,21 +270,21 @@ describe('New on the Pack tab (K20b)', () => {
     world.signInAs(sam);
     expect(await screen.findByText('Your GM took back the Bronze ring.')).toBeTruthy();
     expect(tags()).toEqual([]);
-    expect(rowNames('Carried')).toEqual(['Coil of reed rope', 'River pearls', 'Sack']);
+    expect(rowNames('Carried loose')).toEqual(['Coil of reed rope', 'River pearls']);
     await user.click(screen.getByRole('button', { name: /^Got it/ }));
     await waitFor(() => expect(card()).toBeNull());
   });
 
-  it('coin the GM gives puts the tag on the coin line', async () => {
+  it('coin the GM gives puts the tag on the Purse tile (LR-6; it was the coin line)', async () => {
     await findsWorld();
     world.signInAs(gm);
     const given = await runCommand(registry, world.db, asGm(), addCoin, { to: wrenCarrier(), coins: { heron: 40 } });
     expect(given.ok).toBe(true);
     world.signInAs(sam);
     await openPack();
-    const coin = await screen.findByRole('button', { name: /^Coin: / });
-    await waitFor(() => expect(coin.querySelector('.pack__new')).toBeTruthy());
-    expect(coin.getAttribute('aria-label')).toBe('Coin: 40 herons, new');
+    const coin = await screen.findByRole('button', { name: /^Purse: / });
+    await waitFor(() => expect(coin.closest('.tile')!.querySelector('.pack__new')).toBeTruthy());
+    expect(coin.getAttribute('aria-label')).toBe('Purse: 40 herons, new');
   });
 
   it('another player’s Pack and the GM draw no card and no tag', async () => {

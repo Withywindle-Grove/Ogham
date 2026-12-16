@@ -3470,6 +3470,83 @@ if (new URLSearchParams(window.location.search).get('fx2item') === '1') {
   });
 }
 
+// The item's sheet and the container's sheet (LR-7, #1028; page 85, frames 85-B1 and 85-B2, approved 2026-12-10), only
+// with ?lr7=1: Wren wears a backpack holding a coil of rope, dry rations and a waterskin; an empty belt pouch, and a
+// quiver that holds only arrows; with ?lr7=messy the backpack holds a 45-letter thing and 999 rations, which fill it
+// past its most. Invented names and figures.
+const lr7 = new URLSearchParams(window.location.search).get('lr7');
+if (lr7 === '1' || lr7 === 'messy' || lr7 === 'quiver') {
+  line('line-backpack', wren, 'Backpack', { weight_coin: 20, equipped: true, item_data: { slot: 'worn', container: { capacityCoin: 400 }, description: 'Waxed canvas on a willow frame.' } });
+  // The rope's category has the pack's own name, "Adventuring gear", which its sheet's Type says (85-B1; ruling 8 of
+  // sitting C on PR 1053); its word for one, "Piece of gear", is not what Type says.
+  const lr7Rules = world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>;
+  lr7Rules.itemCategories = [...(Array.isArray(lr7Rules.itemCategories) ? lr7Rules.itemCategories : []), { id: 'lr7-gear', name: 'Adventuring gear', singular: 'Piece of gear' }];
+  line('line-rope', wren, 'Coil of rope', { category: 'lr7-gear', weight_coin: 25, container_line_id: 'line-backpack', item_data: { description: 'Fifty feet of hemp rope, tarred at both ends.', value: { heron: 1 } } });
+  line('line-rations', wren, 'Dry rations', { weight_coin: 5, qty: lr7 === 'messy' ? 999 : 3, stack: 999, container_line_id: 'line-backpack' });
+  line('line-waterskin', wren, 'Waterskin', { weight_coin: 10, container_line_id: 'line-backpack' });
+  line('line-pouch', wren, 'Belt pouch', { weight_coin: 1, item_data: { container: { capacityCoin: 50 } } });
+  line('line-quiver', wren, 'Quiver', { weight_coin: 5, item_data: { container: { capacityCount: 24, holds: ['ammunition'] } } });
+  if (lr7 === 'messy') line('line-long-net', wren, 'Long weighted eel net of the drowned ferrymen', { weight_coin: 60, container_line_id: 'line-backpack' });
+}
+// The quiver's kind in use (pt-29; 85-A1; review of PR 1053, finding 6), only with ?lr7=quiver: the same pack, and Wren
+// holds a bow that fires either of two kinds of arrow, both in the quiver; the bow fires the heron-fletched ones now, so
+// they read "In use ✓" and the silver-tipped ones offer "Fire these". Invented names and figures.
+if (lr7 === 'quiver') {
+  const quiverMode = (id: string, name: string, itemId: string) => ({ id, name, draws: { itemId } });
+  line('line-lr7-bow', wren, 'Fen bow', {
+    category: 'weapon', weight_coin: 30, equipped: true, mode_id: 'heron',
+    item_data: { slot: 'hand', hands: 2, weapon: { damage: '1d6', modes: { button: 'quiver', list: [quiverMode('heron', 'Heron-fletched arrows', 'lr7-heron-arrows'), quiverMode('silver', 'Silver-tipped arrows', 'lr7-silver-arrows')] } } },
+  });
+  line('line-lr7-heron', wren, 'Heron-fletched arrows', { category: 'ammunition', weight_coin: 1, qty: 18, stack: 20, source_entry_id: 'lr7-heron-arrows', container_line_id: 'line-quiver' });
+  line('line-lr7-silver', wren, 'Silver-tipped arrows', { category: 'ammunition', weight_coin: 1, qty: 4, stack: 20, source_entry_id: 'lr7-silver-arrows', container_line_id: 'line-quiver' });
+}
+
+// Add item (LR-8, #1029; page 85, 85-C1, 85-G3, 85-P2), only with ?lr8=1: lanterns from both packs (the River's storm
+// lantern, the Fen's bullseye), so the table and the packs sheet show two packs; with ?lr8=messy also a lantern with a
+// 45-letter name and one that weighs 999. Invented names and figures.
+const lr8 = new URLSearchParams(window.location.search).get('lr8');
+if (lr8 === '1' || lr8 === 'messy') {
+  world.tables.library_entries.push(
+    { id: 'entry-lr8-storm-lantern', pack_id: 'pack-river', kind: 'item', pack_entry_id: 'storm-lantern', name: 'Storm lantern', data: { id: 'storm-lantern', name: 'Storm lantern', category: 'gear', weightCoin: 30, value: { heron: 4 }, blurb: 'Hooded; burns oil' } },
+    { id: 'entry-lr8-bullseye', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'bullseye-lantern', name: 'Bullseye lantern', data: { id: 'bullseye-lantern', name: 'Bullseye lantern', category: 'gear', weightCoin: 35, blurb: 'Throws a beam 60 ft' } },
+  );
+}
+if (lr8 === 'messy') {
+  world.tables.library_entries.push(
+    { id: 'entry-long-lantern', pack_id: 'pack-river', kind: 'item', pack_entry_id: 'long-lantern', name: 'Long hooded lantern of the drowned ferrymen', data: { id: 'long-lantern', name: 'Long hooded lantern of the drowned ferrymen', category: 'gear', weightCoin: 40, value: { heron: 12 }, blurb: 'Hung from the prow; burns fish oil all night' } },
+    { id: 'entry-iron-lantern', pack_id: 'pack-river', kind: 'item', pack_entry_id: 'iron-lantern', name: 'Iron lighthouse lantern', data: { id: 'iron-lantern', name: 'Iron lighthouse lantern', category: 'gear', weightCoin: 999, value: { heron: 999 } } },
+  );
+}
+
+// Equipment rules and Equipment lists (LR-9, #1030; page 85, 85-G1, 85-G2, 85-P1), only with ?lr9=1: gear's rules in
+// both packs (the River's two pages, the Fen's one) and two weapons, so the lists hold a Weapons table across both
+// packs; with ?lr9=messy also a weapon with a 45-letter name that weighs 999, and a page with a 45-letter heading.
+// Invented names, words and figures.
+const lr9 = new URLSearchParams(window.location.search).get('lr9');
+if (lr9 === '1' || lr9 === 'messy') {
+  const gearEntry = (pack: string, kind: string, id: string, name: string, data: Record<string, unknown>) => ({ id: `entry-lr9-${id}`, pack_id: pack, kind, pack_entry_id: id, name, data: { id, name, ...data } });
+  world.tables.library_entries.push(
+    gearEntry('pack-river', 'gmReferencePanel', 'river-gear', 'Equipment', {
+      title: 'Equipment',
+      rulesFor: 'gear',
+      entries: [
+        { heading: 'Buying gear', text: 'A character starts with the coin they rolled and buys from the lists.', source: 'p. 12' },
+        { heading: 'Weight', text: 'Every thing’s weight is given in coins. Small things a character carries without counting are marked "small".' },
+      ],
+    }),
+    gearEntry('pack-river', 'gmReferencePanel', 'river-treasure', 'Treasure’s weight', { title: 'Treasure’s weight', rulesFor: 'gear', entries: [{ heading: 'Coins and gems', text: 'A coin weighs one; a gem weighs one; a ring weighs ten.' }] }),
+    gearEntry('pack-fen', 'gmReferencePanel', 'fen-loads', 'Loads by the thing', { title: 'Loads by the thing', rulesFor: 'gear', entries: [{ heading: 'Counting', text: 'Each thing counts as one.' }] }),
+    gearEntry('pack-river', 'item', 'eel-knife', 'Eel knife', { category: 'weapon', weightCoin: 10, value: { heron: 3 }, weapon: { damage: '1d4', qualities: ['Melee', 'Thrown'] }, description: 'A thin blade for gutting eels.' }),
+    gearEntry('pack-fen', 'item', 'marsh-spear', 'Marsh spear', { category: 'weapon', weightCoin: 30, value: { heron: 4 }, weapon: { damage: '1d6', qualities: ['Melee', 'Thrown', 'Brace'] } }),
+  );
+  if (lr9 === 'messy') {
+    world.tables.library_entries.push(
+      gearEntry('pack-river', 'item', 'long-hook', 'Long barbed eel hook of the drowned ferrymen', { category: 'weapon', weightCoin: 999, value: { heron: 999 }, weapon: { damage: '1d8', qualities: ['Melee', 'Reach', 'Two-handed'] } }),
+      gearEntry('pack-fen', 'gmReferencePanel', 'fen-long', 'Long', { title: 'Carrying the boats of the drowned ferrymen', rulesFor: 'gear', entries: [{ heading: 'Portage', text: 'Two carry a boat; it counts as 999 coins.' }] }),
+    );
+  }
+}
+
 // The Scene in the GM's view as the player (page 32, M3i; C15f), only with ?viewScene=1: Sam's request waiting on the
 // GM ("Search the hold"), so the view's prompt slot shows it with its Cancel. Use with &placePage=spot&ways=1 for M3i's
 // place and ways.

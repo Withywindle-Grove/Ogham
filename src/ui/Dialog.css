@@ -119,6 +119,20 @@
   font-size: var(--text-item);
 }
 
+/* Variant "Title icon" (85-B2; ruling 14 of sitting C on PR 1053; `Dialog`'s `titleIcon`): the icon before the title's
+   words, 8 px apart, centred on the title; a long title wraps beside it. */
+.dialog__title--icon {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dialog__title--icon > svg {
+  flex: none;
+  /* In ink beside a red title, as 85-B2 draws the backpack's icon. */
+  color: var(--ink);
+}
+
 /* Variant "Plain title" (page 32, M3f, M3f2, M3j; audit fix 4): ink, sentence case, the Sheet's title size, wherever
    it opens (the book's pop-up scope and a reading pop-up give the others the book's red heading). */
 .dialog__title--plain {
