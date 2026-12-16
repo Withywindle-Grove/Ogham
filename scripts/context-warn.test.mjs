@@ -46,26 +46,28 @@ describe('giving the warning', () => {
     expect(messageFor(null)).toBe('');
   });
 
-  it('warns from 250,000 tokens on, and says how long the conversation is', () => {
-    // Purpose: the driver is told to hand over at the limit Francis ruled on 27 Nov (lp-6), and not before it.
-    expect(LIMIT).toBe(250_000);
-    expect(messageFor(249_999)).toBe('');
-    expect(messageFor(LIMIT)).toMatch(/about 250,000 tokens of history; the limit is 250,000/);
+  it('warns from 150,000 tokens on, and says how long the conversation is', () => {
+    // Purpose: a long session is told to hand over at the limit Francis chose on 16 Dec (tu-1), and not before it.
+    expect(LIMIT).toBe(150_000);
+    expect(messageFor(149_999)).toBe('');
+    expect(messageFor(LIMIT)).toMatch(/about 150,000 tokens of history; the limit is 150,000/);
     const message = messageFor(412_300);
     expect(message).toMatch(/about 412,000 tokens/);
     expect(message).toMatch(/handover/);
     expect(message).toMatch(/fresh session/);
   });
 
-  it('tells a worker started from a brief, cloud sessions included, to finish its task and not stop', () => {
+  it('tells a worker started from a brief to finish its task and not stop', () => {
+    // Purpose: a builder or reviewer is never cut off mid-task by the warning.
     const message = messageFor(LIMIT);
-    expect(message).toMatch(/worker started from a brief .*any cloud session.* carries on and finishes its task/);
+    expect(message).toMatch(/worker started from a brief .* carries on and finishes its task/);
     expect(message).toMatch(/does not stop, hand over or start a fresh session because of this line/);
   });
 
-  it('tells only the driver, or a session Francis talks to directly, to bring its handover up to date', () => {
+  it('tells the driver and a loop, sitting or review session to hand over at the next stage boundary', () => {
+    // Purpose: a long-lived project thread starts a fresh session per stage (tu-2), so no reply re-reads 300,000 tokens.
     expect(messageFor(LIMIT)).toMatch(
-      /Only the driver, or another session Francis talks to directly, brings its handover up to date .* time for a fresh session/,
+      /runs a loop, a design sitting or a review over many steps, and the driver, bring the handover up to date at the next stage boundary and ask for a fresh session/,
     );
   });
 });
