@@ -5,7 +5,8 @@
 // lamp oil, the spear in hand, the eel knife pinned). Invented names only. Purposes:
 //   The light sits in its tile, and the Player screen has no "Light" heading and no Light section, lit or not (lt-4).
 //   The light's line carries the count of refills ("Lit, 4 turns left. 3 refills left"), its ring the tap "Put out"
-//   (lt-1; no lit toggle), Refill at its row's right, no Keep lit (#1132).
+//   (lt-1; no lit toggle), Refill at its row's end (beside or under the name per width, light-tap.spec.ts), no Keep lit
+//   (#1132).
 //   The light's tile comes before At hand's own rows (the pinned knife), after the weapon in hand (79-11),
 //   and a pinned trait no longer joins At hand (euf-3, row P3 of plans/test-feedback-2026-11-19; page 28): it is a block
 //   in the right column's list instead.

@@ -6,6 +6,8 @@
 //   The holder's Refill with Use (#1132: Keep lit went), pinned per width (pending Francis's ⚑ on #1132): on a phone,
 //   Use over Refill at the row's right edge, 8 px from the name and its line; on a tablet (the half-column tile), Use
 //   over Refill under the name and its line, at their left. Pictures: 1132-light-use-<width>-<scheme>.
+//   Use alone (the lantern with charges and no oil, so no Refill), pinned the same way: beside the name on a phone, under
+//   the name and its line in a tablet's tile, so the name keeps its room. Pictures: 1132-light-use-only-<width>-<scheme>.
 //   The line ends with the charges in words.
 //   A long name with 999 turns, refills and charges: the same place per width; nothing overlaps.
 //   At Larger text the same arrangement holds. No sideways scroll anywhere.
@@ -80,6 +82,32 @@ for (const size of SIZES) {
         await expect(light.locator('.light-block__words')).toHaveText('Lit, 4 turns left. 3 refills left. 2 of 3 charges');
         await lightRowWithUse(page, atHand, light, 'Storm lantern', placeAt(size.width));
         await atHand.screenshot({ path: `test-results/layout-screens/1132-light-use-${size.width}-${scheme}.png` });
+      });
+
+      test(`a lit lantern with charges and no refills: Use ${placeAt(size.width)} the name, no Refill`, async ({ page }) => {
+        const { atHand, light } = await openPlayer(page, 'lituseonly');
+        await expect(light.getByRole('button', { name: 'Refill' })).toHaveCount(0);
+        const name = 'Storm lantern';
+        const use = await boxOf(light.getByRole('button', { name: `Use a charge of ${name}` }));
+        const ring = await boxOf(light.getByRole('button', { name: `Put out ${name}` }));
+        const title = await boxOf(light.getByRole('button', { name, exact: true }));
+        const words = await boxOf(light.locator('.light-block__words'));
+        const row = await boxOf(light.locator('.light-block__row'));
+        expect(Math.min(use.width, use.height)).toBeGreaterThanOrEqual(43.5);
+        expect(title.x - (ring.x + ring.width)).toBeGreaterThanOrEqual(7.5);
+        if (placeAt(size.width) === 'under') {
+          // Under the name and its line, at their left; the name not squeezed beside Use: its block reaches the row's
+          // right edge.
+          const body = await boxOf(light.locator('.light-block__body'));
+          expect(use.y - (words.y + words.height)).toBeGreaterThanOrEqual(7.5);
+          expect(Math.abs(use.x - words.x)).toBeLessThanOrEqual(1);
+          expect(Math.abs(body.x + body.width - (row.x + row.width))).toBeLessThanOrEqual(1);
+        } else {
+          expect(use.x - (words.x + words.width)).toBeGreaterThanOrEqual(7.5);
+          expect(Math.abs(use.x + use.width - (row.x + row.width))).toBeLessThanOrEqual(1);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+        await atHand.screenshot({ path: `test-results/layout-screens/1132-light-use-only-${size.width}-${scheme}.png` });
       });
 
       test(`a long name with 999 turns, refills and charges: Use over Refill ${placeAt(size.width)} the name, nothing overlaps`, async ({ page }, info) => {

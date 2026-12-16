@@ -2,7 +2,8 @@
 // journey 5; ruled M5-8, M5-9, D29; lt-1 to lt-9, page 35). The light sits in At hand with no heading, lit or not
 // (`LightInAtHand`): its Status ring is the tap ("Put out"; "Light" for the one light, at once; "Light…" for the pick),
 // its time left in the ring's arc and its line, turning the warning colour with the ▲ shape at its warnAt; a holder's
-// Refill at the lit row's right (Keep lit went, #1132). Burnt out: the ring struck through, the words ("Burnt out. 3
+// Refill at the lit row's end: at its right on a phone, under the name in the Player tab's narrow tile (Keep lit went,
+// #1132; PlayerTiles.css). Burnt out: the ring struck through, the words ("Burnt out. 3
 // refills left"), Refill and Light another as one button group (la-4, #1121) when each can act, or the words alone when nothing's left.
 // useCharacterLight is mounted for the whole Player screen, so the burnout toast ("Torch burnt out · Light another",
 // no Undo: undoing the turn from the log brings it back) reaches the player on any tab.
@@ -363,8 +364,8 @@ export interface LightUse {
  * At hand's light (lt-1 to lt-6; page 35, frames 35A to 35F; dec-13 C9): the light's own row among At hand's rows, with
  * no heading, lit or not. The ring leads it: lit, a tap over "Put out"; one light to light, a tap over "Light"; several,
  * "Light…" opening the pick; burnt out, struck through and still, with Refill and Light another under it when each can
- * act. Its name opens the item's sheet (`onOpenItem`). Lit, a holder with refills has Refill at its row's right (#1132:
- * Keep lit went; frame 79-11's two lines).
+ * act. Its name opens the item's sheet (`onOpenItem`). Lit, a holder with refills has Refill at its row's end (#1132:
+ * Keep lit went): at its right on a phone, under the name in the Player tab's narrow tile (`PlayerTiles.css`).
  * A light a cast lit (the magic loop, MG6; SB-9; page 68, frames 68-F1 to 68-F3), with no item line: the same block,
  * its name opening the spell's entry (`onOpenSpell`), no Refill, and "Ended" in place of "Burnt out".
  */
@@ -441,8 +442,9 @@ export function LightInAtHand({
             {`Lit, ${words}${refills ? `. ${refillsWords(fuel.left)}` : ''}${use ? `. ${use.words}` : ''}`}
           </>,
           low,
-          // At the row's right (frame 47-3): the item's own Use a charge; a holder's Refill, its icon left of its word
-          // (#1132; a spell's light has no fuel, so no Refill). Both: Use over Refill, so the name keeps its room.
+          // At the row's end (frame 47-3; under the name in the Player tab's narrow tile, PlayerTiles.css): the item's own
+          // Use a charge; a holder's Refill, its icon left of its word (#1132; a spell's light has no fuel, so no Refill).
+          // Both: Use over Refill, so the name keeps its room.
           use && refills ? (
             <div className="light-block__ends">
               {use.button}

@@ -6,7 +6,8 @@
 //   No switch for lit or out anywhere.
 //   One light not lit: the ring "Light <light>" lights it at once (key journey 5), toast "Lit <light>" with Undo.
 //   Several: the ring "Light: choose which" opens today's "Which light?", its "Refill and light" rows included.
-//   Keep lit went (#1132): no Keep lit anywhere; a lit holder with refills has Refill at its row's right, nothing under.
+//   Keep lit went (#1132): no Keep lit anywhere; a lit holder with refills ends its row with Refill, nothing
+//   after it (its place per width, beside the name or under it, is a layout check: tests/layout/light-tap.spec.ts).
 //   Burnt out, Refill and Light another are one button group (la-4, #1121), each icon left of its word.
 //   Refill is a stacked button with the jug (ic-3); its count of refills is in the light's line.
 //   When the clock burns the light out, the burnout toast says so with "Light another" (no Undo), which lights the
@@ -246,7 +247,7 @@ describe('the light in At hand (page 35)', () => {
     expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.queryByText('Keep lit')).toBeNull();
     expect(screen.queryByRole('button', { name: 'About Keep lit' })).toBeNull();
-    // Refill is the light row's last part, the ring first: one row, with no row under it (frame 79-11's two lines).
+    // Refill is the light row's last part, the ring first: no row under it (where it stands per width is light-tap's).
     const row = ring.closest('.light-block__row')!;
     const refill = within(row as HTMLElement).getByRole('button', { name: 'Refill' });
     expect(row.lastElementChild).toBe(refill);

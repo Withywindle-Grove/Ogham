@@ -169,12 +169,12 @@
   container: light-tile / inline-size;
 }
 
-/* Under about 296 px of tile (a tablet's half of the left column), a lit holder's Refill beside the name would leave the
-   name a few letters wide: it goes under the name and its line instead, at their left, the ring beside both (#1132).
-   With Use too, Use over Refill there (the tile is too narrow for both on one line). Pending Francis's ⚑ on #1132;
+/* Under about 296 px of tile (a tablet's half of the left column), a lit light's Refill or Use beside the name would
+   leave the name a few letters wide: it goes under the name and its line instead, at their left, the ring beside both
+   (#1132). With both, Use over Refill there, always a column. Pending Francis's ⚑ on #1132;
    tests/layout/light-tap.spec.ts and player-light-use.spec.ts pin each width's place. */
 @container light-tile (max-width: 18.5rem) {
-  .player-tiles__light .light-block__row:has(> .light-block__refill, > .light-block__ends) {
+  .player-tiles__light .light-block__row:has(> .light-block__refill, > .light-block__ends, > .pack__use) {
     display: grid;
     grid-template-columns: var(--ring-tap-width) minmax(0, 1fr);
     column-gap: var(--space-2);
@@ -182,23 +182,23 @@
     align-items: center;
   }
 
-  .player-tiles__light .light-block__row:has(> .light-block__refill, > .light-block__ends) > :first-child {
+  .player-tiles__light .light-block__row:has(> .light-block__refill, > .light-block__ends, > .pack__use) > :first-child {
     grid-row: 1 / span 2;
   }
 
   .player-tiles__light .light-block__row > .light-block__refill,
-  .player-tiles__light .light-block__row > .light-block__ends {
+  .player-tiles__light .light-block__row > .light-block__ends,
+  .player-tiles__light .light-block__row > .pack__use {
     grid-column: 2;
     justify-self: start;
   }
 
   .player-tiles__light .light-block__ends {
-    flex-direction: row;
-    flex-wrap: wrap;
+    align-items: flex-start;
   }
 
   .player-tiles__light .light-block__ends > * {
-    align-self: center;
+    align-self: flex-start;
   }
 }
 
