@@ -1,8 +1,9 @@
 // A link mark's id never reaches a player (retro of the Scene loop, finding 2b; docs/09-decisions-log.md, Standing
 // rulings, "A link mark's id is a GM-only fact"; supabase/migrations/20261113200000_players_never_get_link_ids.sql;
 // hard rule 5). Three loops in a row found a hidden-fact leak only in review, the last a place's player actions sent
-// with their marks whole (#915). This test seeds a link mark into every text the fixture's pack and places hold, reads
-// as each player through every read of the players' Scene, and fails on any mark id or any raw `[[` in an answer.
+// with their marks whole (#915). This test seeds link marks into the fixture's texts and place names, reads as each
+// player through the reads listed in READS (and, in its second part, the name fields listed there), and fails on any
+// mark id or any raw `[[` in an answer. A text or read the fixture does not fill is not checked here.
 // Tested on what the DATABASE sends, never on what a screen draws. TEST project or CI's local database; invented packs,
 // places and words only. Written in a cloud thread; Home One runs it (`npm run test:db`).
 //
@@ -86,7 +87,10 @@ const harbourPack = () => {
   return read.pack;
 };
 
-/** Every read of the players' Scene (as in c15f-reads-as-player.test.ts). */
+/**
+ * The reads of the players' Scene that c15f-reads-as-player.test.ts lists. `campaign_ways_on`, `party_moves` and
+ * `known_places` send nothing for this fixture, so their names are checked in the second part, on a campaign of its own.
+ */
 const READS = [
   'scene_pieces',
   'scene_pictures',
@@ -106,7 +110,10 @@ const readAll = async (person: Person) => {
   for (const name of READS) out[name] = must(await person.db.rpc(name, { campaign: campaignId })) as unknown[];
   return out;
 };
-/** A place's name in a read's answer: where #1302's leak was (`place_name`, and `name` in `scene_town`). */
+/**
+ * A `place_name` or `name` field in any read's answer. It holds #1302's five place-name fields, and also other `name`
+ * fields (a rule's name, the place card's name); the second part checks each place-name field by itself.
+ */
 const NAME_FIELD = /\.(?:place_name|name)$/;
 
 /** Every read's answer for both players, walked: the paths of strings holding a mark whole, and how many hold a label. */
