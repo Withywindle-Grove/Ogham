@@ -23,7 +23,7 @@ describe("the stand-in sends a place's name to players as words (#1302)", () => 
   // marked players' names, reaches the player as words with no mark id or raw mark: part A's scene_pieces,
   // known_places_campaign, scene_town and scene_town_pieces, and part B's place card rows, shared knowledge, rules,
   // encounter check, ways on and moves; and scene_town sorts its lines by the name players read.
-  it.fails('sends each place name as words, never a mark id, and sorts the town by them', async () => {
+  it('sends each place name as words, never a mark id, and sorts the town by them', async () => {
     const world = createFakeDb();
     const registry = createAppRegistry();
     const gm = world.addPerson('priya@lantern.example', 'Priya');

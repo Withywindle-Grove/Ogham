@@ -207,7 +207,7 @@ describe("a place's name reaches a player as words, with no mark id (#1302, part
   // the rules' and the encounter check's place, the ways on's far place and its Area, both ends of a move, the old
   // known places read and part A's place names; and the jetty's activity reaches the card's `activities` row as words.
   // Its own campaign, so the move here leaves the fixture above as it is.
-  it.fails("sends each place name this fixture fills as words, never a mark id (#1302, part B)", async () => {
+  it("sends each place name this fixture fills as words, never a mark id (#1302, part B)", async () => {
     const pack = readPackJson(
       JSON.stringify({
         format: 'tabletop-pack',

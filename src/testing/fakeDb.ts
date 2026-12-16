@@ -1524,6 +1524,8 @@ export function createFakeDb(): FakeWorld {
     const uses = (value: unknown): unknown[] => (typeof value === 'string' ? [value] : Array.isArray(value) ? value : []);
     return [...uses(data.uses), ...uses(data.use)].includes('world.rumours') || data.kind === 'rumours';
   };
+  // A place's name as players read it goes through it too (#1302: …_fix_1302_place_names_plain.sql, part A, and
+  // …_fix_1302b_more_place_names_plain.sql, part B); the GM's reads, and town_parts_for, keep the name as typed.
   const plainText = (value: string): string => plainLinks(value).replace(/\[\[[A-Za-z]+:[^\]\s]*(\]\])?/g, '');
   // A place's or Area's activity as players get it (#915; fix round of PR 1056, finding 1): an entry keeps only
   // id, name, group, text, source and chance, so no other key a writer added reaches a player.
@@ -1586,7 +1588,7 @@ export function createFakeDb(): FakeWorld {
         !p.undone &&
         tables.group_places.some((g) => g.place_id === p.id && Number(g.group_number) === group && !g.undone && visitShown(g.id)),
     );
-    return shown ? String(shown.players_name || shown.name) : shownName;
+    return plainText(shown ? String(shown.players_name || shown.name) : shownName);
   };
   // The name of a pack's place when it counts as shown to the group (P4's private.known_entry_name): a place made from it
   // the group was shown, or (ppf-1) a place inside it the group was shown, then under the pack's name for players.
@@ -1603,7 +1605,7 @@ export function createFakeDb(): FakeWorld {
         fakeChain(pack, q.pack_entry_id).slice(1).includes(entry),
     );
     const view = ((entry.data ?? {}) as Row).playerView as Row | undefined;
-    return inside ? (typeof view?.name === 'string' && view.name.trim() ? view.name.trim().slice(0, 200) : String(entry.name ?? '')) : null;
+    return inside ? plainText(typeof view?.name === 'string' && view.name.trim() ? view.name.trim().slice(0, 200) : String(entry.name ?? '')) : null;
   };
   // The campaign's shares of Knowledge, one for each section: the newest, where one was made under an old id of the place
   // and one under its new id (…_renamed_place_reads_465.sql).
@@ -1685,7 +1687,7 @@ export function createFakeDb(): FakeWorld {
         tables.expeditions.some((x) => x.id === gp.expedition_id && !x.undone) &&
         tables.piece_shows.some((s) => s.group_place_id === gp.id && s.shown === true && !s.undone && tables.place_pieces.some((pc) => pc.id === s.piece_id && !pc.undone)),
     );
-    return shown ? String(place.players_name || place.name) : null;
+    return shown ? plainText(String(place.players_name || place.name)) : null;
   };
   const noPending = { pending_place_name: null, pending_place_id: null, pending_terrain_id: null, pending_route_id: null, pending_owed: null };
   const payOwed = (row: Row, points: number, tag: Tag): Row => {
@@ -2181,7 +2183,7 @@ export function createFakeDb(): FakeWorld {
           .sort((a, b) => String(a.shown_at).localeCompare(String(b.shown_at)))
           .flatMap((s) => {
             const pc = tables.place_pieces.find((x) => x.id === s.piece_id && !x.undone);
-            return pc ? [{ group_number: group, place_name: place.players_name || place.name, piece_id: pc.id, kind: pc.kind, body: plainText(String(pc.body)), lead: pc.lead == null ? null : plainText(String(pc.lead)) }] : [];
+            return pc ? [{ group_number: group, place_name: plainText(String(place.players_name || place.name)), piece_id: pc.id, kind: pc.kind, body: plainText(String(pc.body)), lead: pc.lead == null ? null : plainText(String(pc.lead)) }] : [];
           });
       });
       return { data: rows, error: null };
@@ -2230,7 +2232,7 @@ export function createFakeDb(): FakeWorld {
             const eye = switchOf(campaign, place.pack_id, entry, r.id, 'eye');
             // Never a rule the pack keeps for the GM, whatever a switch says; else open unless the GM closed it.
             if (r.gmOnly === true || (eye && eye.value !== true)) return [];
-            const own = String(place.players_name || place.name);
+            const own = plainText(String(place.players_name || place.name));
             const placeName = depth === 0 ? own : fakeShownPlaceName(campaign, group, place.pack_id, entry, own);
             return [{ group_number: group, place_name: placeName, name: plainText(String(r.name)), body: r.text === undefined ? null : plainDeep(r.text), button: fakeButtonText(r.button) }];
           });
@@ -2259,7 +2261,7 @@ export function createFakeDb(): FakeWorld {
         const off = switchOf(campaign, place.pack_id, owner, 'encounterCheck', 'inForce')?.value === false;
         if (off) return [];
         const checked = none ? { none: true } : Object.fromEntries(['when', 'every', 'chance'].filter((k) => check[k] !== undefined && check[k] !== null).map((k) => [k, check[k]]));
-        const own = String(place.players_name || place.name);
+        const own = plainText(String(place.players_name || place.name));
         return [{ group_number: group, place_name: chain[0] === owner ? own : fakeShownPlaceName(campaign, group, place.pack_id, owner, own), checked }];
       });
       return { data: rows, error: null };
@@ -2297,7 +2299,7 @@ export function createFakeDb(): FakeWorld {
         const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
         // A detached pack's place sends nothing (local review of the P4 fixes, 1).
         if (!visit || !place || !visitShown(visit.id) || (place.pack_id && !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id))) return [];
-        const out: Row[] = [{ group_number: group, kind: 'here', at: 0, place_id: place.id, key: String(place.pack_key ?? ''), name: String(place.players_name || place.name) }];
+        const out: Row[] = [{ group_number: group, kind: 'here', at: 0, place_id: place.id, key: String(place.pack_key ?? ''), name: plainText(String(place.players_name || place.name)) }];
         if (!place.pack_id) return out;
         const above = fakeChain(place.pack_id, place.pack_entry_id).slice(1);
         const names = above.map((entry) => fakeKnownEntryName(campaign, group, place.pack_id, entry));
@@ -2322,7 +2324,7 @@ export function createFakeDb(): FakeWorld {
               .find(Boolean);
             return first ? plainText(String(first.body)) : '';
           };
-          known.forEach((q, i) => out.push({ group_number: group, kind: 'known', at: i + 1, place_id: q.id, key: String(q.pack_key ?? ''), name: String(q.players_name || q.name), line: lineOf(q) }));
+          known.forEach((q, i) => out.push({ group_number: group, kind: 'known', at: i + 1, place_id: q.id, key: String(q.pack_key ?? ''), name: plainText(String(q.players_name || q.name)), line: lineOf(q) }));
         }
         // The place's own activities, then its Area's (#915, …_sl7_915_place_activities_for_players.sql): the nearest
         // Area above a place that is neither an Area nor a Region; each side only when it is a list with something in it.
@@ -2358,7 +2360,7 @@ export function createFakeDb(): FakeWorld {
         if (!visit || !place || !place.pack_id || !visitShown(visit.id)) return [];
         const chain = fakeChain(place.pack_id, place.pack_entry_id).map((e) => e.pack_entry_id);
         const parent = String(place.pack_parent_id ?? '');
-        const own = String(place.players_name || place.name);
+        const own = plainText(String(place.players_name || place.name));
         // The places and the shares by the ids their entries have now (…_renamed_place_reads_465.sql).
         return newestShares(campaign)
           .filter((k) => Number(k.group_number) === group && k.pack_id === place.pack_id && k.shared === true)
@@ -2426,8 +2428,9 @@ export function createFakeDb(): FakeWorld {
         return Object.entries(town)
           .filter(([, e]) => e.shown === true)
           .map(([key, e]) => ({ key, e, inTown: townPlaceRead(place, key) }))
-          .sort((x, y) => (x.inTown.name ?? x.e.name).toLowerCase().localeCompare((y.inTown.name ?? y.e.name).toLowerCase()) || x.key.localeCompare(y.key))
-          .map(({ key, e, inTown }) => ({ group_number: group, place_name: place.players_name || place.name, entry_key: key, name: inTown.name ?? e.name, kind: e.kind ?? '', open: e.open, map_number: inTown.mapNumber }));
+          .map((t) => ({ ...t, said: plainText(String(t.inTown.name ?? t.e.name)) }))
+          .sort((x, y) => x.said.toLowerCase().localeCompare(y.said.toLowerCase()) || x.key.localeCompare(y.key))
+          .map(({ key, e, inTown, said }) => ({ group_number: group, place_name: plainText(String(place.players_name || place.name)), entry_key: key, name: said, kind: e.kind ?? '', open: e.open, map_number: inTown.mapNumber }));
       });
       return { data: rows, error: null };
     },
@@ -2438,7 +2441,7 @@ export function createFakeDb(): FakeWorld {
     // …_c15f_reads_as_player.sql: a live piece (never a person) of a place one level under the group's shown town, shown
     // on the visit, while the place's row in the town's list is shown (tri-2).
     scene_town_pieces: ({ campaign, as_player }) => ({
-      data: townPartsFor(campaign, as_player).map((t) => ({ group_number: t.group, place_name: t.placeName, piece_id: t.piece.id, kind: t.piece.kind, body: t.piece.body ?? '', lead: t.piece.lead ?? '', entry_key: t.entryKey })),
+      data: townPartsFor(campaign, as_player).map((t) => ({ group_number: t.group, place_name: plainText(t.placeName), piece_id: t.piece.id, kind: t.piece.kind, body: t.piece.body ?? '', lead: t.piece.lead ?? '', entry_key: t.entryKey })),
       error: null,
     }),
     scene_town_pictures: ({ campaign, as_player }) => {
@@ -4379,7 +4382,7 @@ export function createFakeDb(): FakeWorld {
             tables.expeditions.some((x) => x.id === g.expedition_id && !x.undone) &&
             tables.piece_shows.some((s) => s.group_place_id === g.id && s.shown === true && !s.undone && tables.place_pieces.some((pc) => pc.id === s.piece_id && !pc.undone)),
         );
-        return shown ? String(place.players_name || place.name) : null;
+        return shown ? plainText(String(place.players_name || place.name)) : null;
       };
       const rows = tables.place_moves
         .filter((m) => m.campaign_id === campaign && (gm || inMyGroup(campaign, Number(m.group_number))))
@@ -5084,9 +5087,9 @@ export function createFakeDb(): FakeWorld {
           const nameable = (typeof areaType === 'string' && placeTypeOf(areaType.trim(), areaPackVersion) === 'area') || areaPlaces.some((a) => shownToGroup(a.id));
           const areaName =
             known && farContainer !== '' && nameable
-              ? (typeof areaPlace?.players_name === 'string' && areaPlace.players_name.trim()) || (typeof packAreaName === 'string' && packAreaName.trim().slice(0, 200)) || null
+              ? plainText((typeof areaPlace?.players_name === 'string' && areaPlace.players_name.trim()) || (typeof packAreaName === 'string' && packAreaName.trim().slice(0, 200)) || '') || null
               : null;
-          rows.push({ group_number: group, route_id: r.id, to_place_id: far?.id ?? null, to_name: far ? far.players_name || far.name : null, ways, to_number: number, elsewhere: !known, to_area_name: areaName });
+          rows.push({ group_number: group, route_id: r.id, to_place_id: far?.id ?? null, to_name: far ? plainText(String(far.players_name || far.name)) : null, ways, to_number: number, elsewhere: !known, to_area_name: areaName });
         }
       }
       rows.sort((a, b) => Number(a.group_number) - Number(b.group_number) || String(a.route_id).localeCompare(String(b.route_id)));
@@ -5106,7 +5109,7 @@ export function createFakeDb(): FakeWorld {
           const pc = s.group_place_id === gp.id && s.shown === true && !s.undone ? tables.place_pieces.find((p) => p.id === s.piece_id && !p.undone) : undefined;
           if (!pc) continue;
           rows.push({
-            expedition_id: x.id, current: x.ended_at === null, expedition_started: x.started_at, visit_id: gp.id, group_number: gp.group_number, place_id: place.id, place_name: place.players_name || place.name,
+            expedition_id: x.id, current: x.ended_at === null, expedition_started: x.started_at, visit_id: gp.id, group_number: gp.group_number, place_id: place.id, place_name: plainText(String(place.players_name || place.name)),
             visited_at: gp.created_at, piece_id: pc.id, kind: pc.kind, body: plainText(String(pc.body)), lead: pc.lead == null ? null : plainText(String(pc.lead)), _x: x.created_at, _s: s.shown_at, _sid: s.id,
           });
         }
