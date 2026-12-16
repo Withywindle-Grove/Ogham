@@ -268,7 +268,7 @@ describe('the weapon skills step in creation', () => {
     render(<Root db={world.db} />);
     await toWeaponStep(user);
     await user.click(row('Reed spear'));
-    await user.click(screen.getByRole('button', { name: /Other…/ }));
+    await user.click(screen.getByRole('button', { name: /^Other/ }));
     await user.type(screen.getByLabelText("A weapon the list doesn't have"), 'Eel hook');
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(row('Eel hook').getAttribute('aria-checked')).toBe('true');

@@ -6,7 +6,7 @@
 //     both), and has no line at all when nothing is listed;
 //   * each tile opens the pop-up its button opened before K2, and nothing else changes in them;
 //   * "Where you stay" and the stay line are gone, even with a lodging shown and a stay chosen;
-//   * in the GM's view as the player, the tiles' pop-ups write nothing: Ask for… and Sell… say only Sam can send, Things
+//   * in the GM's view as the player, the tiles' pop-ups write nothing: Ask for and Sell say only Sam can send, Things
 //     to do's Send to the GM says the same, and the kept lodging pop-up's Stay here says only Sam can choose.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -89,19 +89,19 @@ describe('"In town" as three tiles (K2)', () => {
   it('draws three tiles with their quiet lines, "3 here" counting everything Things to do lists', () => {
     town();
     const tiles = actions().getAllByRole('button');
-    expect(tiles.map((b) => b.getAttribute('aria-labelledby') && document.getElementById(b.getAttribute('aria-labelledby')!)?.textContent)).toEqual(['Ask for…', 'Sell…', 'Things to do']);
-    expect(tile('Ask for…').getAttribute('aria-describedby')).toBeTruthy();
-    expect(within(tile('Ask for…')).getByText('Buy something')).toBeTruthy();
-    expect(within(tile('Sell…')).getByText('An item, to a buyer')).toBeTruthy();
+    expect(tiles.map((b) => b.getAttribute('aria-labelledby') && document.getElementById(b.getAttribute('aria-labelledby')!)?.textContent)).toEqual(['Ask for', 'Sell', 'Things to do']);
+    expect(tile('Ask for').getAttribute('aria-describedby')).toBeTruthy();
+    expect(within(tile('Ask for')).getByText('Buy something')).toBeTruthy();
+    expect(within(tile('Sell')).getByText('An item, to a buyer')).toBeTruthy();
     expect(within(tile('Things to do')).getByText('3 here')).toBeTruthy();
     for (const b of tiles) expect(b.querySelector('svg.icon')).toBeTruthy();
   });
 
-  // Purpose (54-7 C and D): with no shop shown there is no "Ask for…" tile; with nothing listed to do, "Things to do"
+  // Purpose (54-7 C and D): with no shop shown there is no "Ask for" tile; with nothing listed to do, "Things to do"
   // keeps its name and has no line at all (not "0 here").
-  it('has no Ask for… with no shop shown, and no line on Things to do with nothing listed', () => {
+  it('has no Ask for with no shop shown, and no line on Things to do with nothing listed', () => {
     town({ places: [INN], activities: [], setting: { ...rules, services: [] } });
-    expect(actions().queryByRole('button', { name: 'Ask for…' })).toBeNull();
+    expect(actions().queryByRole('button', { name: 'Ask for' })).toBeNull();
     expect(actions().getAllByRole('button')).toHaveLength(2);
     expect(tile('Things to do').textContent).toBe('Things to do');
     expect(tile('Things to do').getAttribute('aria-describedby')).toBeNull();
@@ -121,19 +121,24 @@ describe('"In town" as three tiles (K2)', () => {
   it('opens each pop-up from its tile', async () => {
     town();
     const user = userEvent.setup();
-    for (const name of ['Ask for…', 'Sell…', 'Things to do']) {
+    // A pop-up's title is not a button and keeps its "…" (06, rule 20; review finding 4 of PR 1261).
+    for (const [name, title] of [
+      ['Ask for', 'Ask for…'],
+      ['Sell', 'Sell…'],
+      ['Things to do', 'Things to do'],
+    ] as const) {
       await user.click(tile(name));
-      const pop = await screen.findByRole('dialog', { name });
+      const pop = await screen.findByRole('dialog', { name: title });
       expect(within(pop).getByRole('button', { name: 'Send to the GM' })).toBeTruthy();
       await user.keyboard('{Escape}');
-      await waitFor(() => expect(screen.queryByRole('dialog', { name })).toBeNull());
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).toBeNull());
     }
   });
 });
 
 describe("the tiles in the GM's view as the player (K2)", () => {
   // Purpose (seam 1; pg32-6): in the GM's view as Sam, the tiles' pop-ups stay the player's and write nothing.
-  it('Ask for…, Sell… and Things to do open their pop-ups and write nothing', async () => {
+  it('Ask for, Sell and Things to do open their pop-ups and write nothing', async () => {
     const { written } = town({ view: true });
     const before = written();
     const user = userEvent.setup();
@@ -142,9 +147,9 @@ describe("the tiles in the GM's view as the player (K2)", () => {
       await user.click(within(pop).getByRole('button', { name: 'Got it' }));
       await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).toBeNull());
     };
-    await user.click(tile('Ask for…'));
+    await user.click(tile('Ask for'));
     await readAndClose('Only Sam can send this request');
-    await user.click(tile('Sell…'));
+    await user.click(tile('Sell'));
     await readAndClose('Only Sam can send this request');
     await user.click(tile('Things to do'));
     const todo = await screen.findByRole('dialog', { name: 'Things to do' });

@@ -2,6 +2,9 @@
 // the "Main" navigation; on a tablet and a PC the Menu bar's ≡, then the tab's row in the drawer's Sections (mpd-1,
 // mpd-2). A Sections row keeps a count in its words ("Pack, 2 new"), so the row is found by its first word. The GM's
 // sections (#1169) are reached the same way: their tab bar is "Campaign sections".
+// Plain Node also loads this file, from scripts/perf-run.mjs, scripts/perf-feel.mjs and scripts/bench-steps.mjs (#1244):
+// keep it to TypeScript Node can strip (no enum, no parameter property, imports with their extension), and use nothing
+// of Playwright's runner but `expect`.
 import { expect, type Page } from '@playwright/test';
 
 /** The tab bar: the player's "Main" or the GM's "Campaign sections". */

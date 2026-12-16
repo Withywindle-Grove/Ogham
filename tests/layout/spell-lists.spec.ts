@@ -9,7 +9,7 @@
 // Named pictures go to test-results/layout-screens (84-H1-spell-lists-*) for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 const WIDTHS = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -36,18 +36,18 @@ for (const size of WIDTHS) {
 
       const targets = section.locator('.spell-lists__name, .spell-lists__filters button, .spell-lists__filters input, .spell-lists__filters select');
       expect(await targets.count()).toBeGreaterThan(20);
-      for (const target of await targets.all()) {
+      for (const target of await allOf(targets, { atLeast: 1 })) {
         const box = (await target.boundingBox())!;
         expect(Math.round(box.height), `${await target.textContent()} is 44 px tall`).toBeGreaterThanOrEqual(44);
       }
-      for (const row of await section.locator('.spell-lists__table tbody tr').all()) {
+      for (const row of await allOf(section.locator('.spell-lists__table tbody tr'), { atLeast: 1 })) {
         expect(Math.round((await row.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
       }
 
       // Each sheet's right edge holds everything inside it: the long name, range and list name wrap.
       for (const sheet of await sheets.all()) {
         const edge = (await sheet.boundingBox())!;
-        for (const cell of await sheet.locator('td, th, .spell-lists__filters > *').all()) {
+        for (const cell of await allOf(sheet.locator('td, th, .spell-lists__filters > *'), { atLeast: 1 })) {
           const box = (await cell.boundingBox())!;
           expect(box.x + box.width, 'a cell stays inside its sheet').toBeLessThanOrEqual(edge.x + edge.width + 1);
         }

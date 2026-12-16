@@ -10,7 +10,7 @@
 // The pictures go to test-results/layout-screens/magic-rules-* for sitting C, beside 84-G1.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 const LONG = 'Lanterns, wards and the turning of the restless';
 
@@ -28,7 +28,7 @@ async function openSheet(page: Page, scheme: 'light' | 'dark') {
 
 /** Every one at least 44 px tall and wide enough to tap. */
 async function expectTargets(buttons: Locator, what: string) {
-  for (const button of await buttons.all()) {
+  for (const button of await allOf(buttons, { atLeast: 1 })) {
     const box = (await button.boundingBox())!;
     expect(Math.round(box.height), `${what} "${await button.textContent()}" is 44 px tall`).toBeGreaterThanOrEqual(44);
     expect(Math.round(box.width), `${what} "${await button.textContent()}" is 44 px wide`).toBeGreaterThanOrEqual(44);

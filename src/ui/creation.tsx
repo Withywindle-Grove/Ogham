@@ -1866,7 +1866,7 @@ export function OtherRow({ label, blurb, withNote, max = 40, onAdd, onEmpty }: {
     <div className="other-row">
       <button type="button" className="other-row__open" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span>
-          <span className="other-row__name">Other…</span>
+          <span className="other-row__name">Other</span>
           {blurb && <span className="other-row__blurb">{blurb}</span>}
         </span>
         <span className="creation-fold__square" aria-hidden="true">

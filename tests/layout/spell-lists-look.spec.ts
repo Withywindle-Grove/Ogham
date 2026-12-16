@@ -5,6 +5,7 @@
 // Named pictures go to test-results/layout-screens (84-H1-spell-lists-look-*) for sitting C, beside 84-H1.
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
+import { allOf } from './checks.ts';
 
 for (const theme of ['light', 'dark'] as const) {
   test(`Spell lists look as 84-H1 draws them (tablet 1180 px, ${theme})`, async ({ page }) => {
@@ -27,7 +28,7 @@ for (const theme of ['light', 'dark'] as const) {
     });
     expect(await title.evaluate((el) => getComputedStyle(el).color), 'the title is in ink').toBe(ink);
 
-    for (const caption of await sheet.locator('.spell-lists__table caption').all()) {
+    for (const caption of await allOf(sheet.locator('.spell-lists__table caption'), { atLeast: 1 })) {
       const look = await caption.evaluate((el) => ({ align: getComputedStyle(el).textAlign, transform: getComputedStyle(el).textTransform }));
       expect(look, 'a caption is centred in sentence case').toEqual({ align: 'center', transform: 'none' });
     }

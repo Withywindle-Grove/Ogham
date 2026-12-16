@@ -643,7 +643,7 @@ export function Gallery() {
                   Full character sheet
                 </MenuItem>
                 <MenuItem icon="company" onClick={() => undefined}>
-                  Company
+                  Party
                 </MenuItem>
                 <MenuItem icon="scales" onClick={() => undefined}>
                   Setting rules

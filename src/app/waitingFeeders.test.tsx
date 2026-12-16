@@ -5,11 +5,11 @@
 //   * a line of the reminder card that comes due is an item of the panel ("Due" inside it), and no card stands
 //     outside it;
 //   * a light that simply burns out with the move is not an item: the step's toast says so, and the log keeps its line;
-//   * the rest due is an item "Rest is due" whose Answer… carries the scroll and quill (ic-4) and opens the rest panel
+//   * the rest due is an item "Rest is due" whose Answer carries the scroll and quill (ic-4) and opens the rest panel
 //     as a sheet; no rest panel stands in the page;
 //   * an encounter check's hit is one item, the encounter's one card (sf-4), its Done the page's one accent;
 //   * the open item's first answer is the one accent (a check's Hit);
-//   * a check with a table and no chance is a roll on its table: one Roll…, the table opened in its pop-up, a tapped
+//   * a check with a table and no chance is a roll on its table: one Roll, the table opened in its pop-up, a tapped
 //     row its answer that closes the pop-up, a toast with the row's range that never says "a hit", Undo of both, and the
 //     X that records nothing (B9; sf-5, page 44 EN2);
 //   * where no panel shows (a town), the strip draws today's card and rest panel, as before.
@@ -166,17 +166,17 @@ describe('the feeders of Waiting for you (S8b)', () => {
     expect(new Set(world.tables.events.filter((e) => e.type === 'light.burnOut' && e.level === 'simple').map((e) => e.request_id))).toHaveProperty('size', 1);
   });
 
-  // Purpose (T2, ic-4): the rest due is an item "Rest is due" whose Answer… carries the scroll and quill and opens the
+  // Purpose (T2, ic-4): the rest due is an item "Rest is due" whose Answer carries the scroll and quill and opens the
   // rest panel as a sheet, where a tap flips a character's answer; no rest panel stands in the page.
-  it('offers the rest as "Rest is due" with Answer… (the scroll and quill), opening the rest panel as a sheet', async () => {
+  it('offers the rest as "Rest is due" with Answer (the scroll and quill), opening the rest panel as a sheet', async () => {
     const t = await table();
     scene(t);
     const user = userEvent.setup();
     for (const to of [2, 3, 4]) await nextTurn(user, to);
     // Wait: the rest's item reaches the panel a read after turn 4's heading, so on a busy machine the walk ran first.
-    await within(await screen.findByRole('region', { name: 'Waiting for you' })).findAllByRole('button', { name: 'Answer…, Rest is due' }, { timeout: 5000 });
+    await within(await screen.findByRole('region', { name: 'Waiting for you' })).findAllByRole('button', { name: 'Answer, Rest is due' }, { timeout: 5000 });
     await openWaiting(user, 'Rest is due');
-    const answer = await panel().findByRole('button', { name: 'Answer…, Rest is due' });
+    const answer = await panel().findByRole('button', { name: 'Answer, Rest is due' });
     expect(answer.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['scroll-quill'].d);
     expect(document.querySelector('.rest-panel')).toBeNull();
     await user.click(answer);
@@ -206,12 +206,12 @@ describe('the feeders of Waiting for you (S8b)', () => {
   });
 
   // Purpose (B9; p2p-19; sf-5, page 44 EN2): a check with a table and no chance is a roll on the table: its card has the
-  // pack's sentence and one Roll…, the accent, with no Hit, no Miss, no ±1 and no Modifier. Roll… opens the table in a
+  // pack's sentence and one Roll, the accent, with no Hit, no Miss, no ±1 and no Modifier. Roll opens the table in a
   // pop-up titled with the table's name ("Roll d20, then tap the row."); a tap on the rolled row records the check's
   // result and the row through today's two commands and closes the pop-up, and the toast names the row's range and
   // never says "a hit": "11–20: Gulls, …", the range, a colon and the row's words, no "Rolled:" (finding 7's form,
   // ruled 2026-11-26). Its Undo takes both back and the check waits again.
-  it('a roll on its table: Roll… opens the table in a pop-up; a tapped row is the answer', async () => {
+  it('a roll on its table: Roll opens the table in a pop-up; a tapped row is the answer', async () => {
     const t = await table({ rollOnTable: true });
     scene(t);
     const user = userEvent.setup();
@@ -243,7 +243,7 @@ describe('the feeders of Waiting for you (S8b)', () => {
   });
 
   // Purpose (sf-4; page 44, EN1 A; #126's review, finding 3): a due check that rolls its table is one encounter's card:
-  // the crossed swords, the table's name as its title and heading (not the check's name, no "Due now"), Roll… and
+  // the crossed swords, the table's name as its title and heading (not the check's name, no "Due now"), Roll and
   // Dismiss.
   it("a due roll on its table is titled by the table's name, under the crossed swords", async () => {
     const t = await table({ rollOnTable: true, checkName: 'Wandering things' });
@@ -263,7 +263,7 @@ describe('the feeders of Waiting for you (S8b)', () => {
   });
 
   // Purpose (sf-5, page 44 EN2; of-19): the pop-up's X closes it with nothing recorded, and the check still waits on its
-  // card with Roll….
+  // card with Roll.
   it('a roll on its table: the X records nothing and the check waits', async () => {
     const t = await table({ rollOnTable: true });
     scene(t);
@@ -324,9 +324,9 @@ describe('the feeders of Waiting for you (S8b)', () => {
   });
 
   // Purpose (#1086's review, finding 1): a check's table opened in its pop-up closes when its line leaves the card
-  // unanswered (here the move is undone), so the next time that check comes due its card opens on Roll… again, not
+  // unanswered (here the move is undone), so the next time that check comes due its card opens on Roll again, not
   // straight onto the table (the line's key is the same each period).
-  it('a roll on its table left unanswered: its next card opens on Roll… again', async () => {
+  it('a roll on its table left unanswered: its next card opens on Roll again', async () => {
     const t = await table({ rollOnTable: true });
     scene(t);
     const user = userEvent.setup();
@@ -341,7 +341,7 @@ describe('the feeders of Waiting for you (S8b)', () => {
     expect(screen.queryByText('Roll d20, then tap the row.')).toBeNull();
   });
 
-  // Purpose (sf-4; page 44, EN1 A and F; EN6, 65-9 B): a due roll on its table has "Roll…", the accent, and "Dismiss"
+  // Purpose (sf-4; page 44, EN1 A and F; EN6, 65-9 B): a due roll on its table has "Roll", the accent, and "Dismiss"
   // beside it; "Dismiss" takes the card away at once, records no result (a dismissal is never a hit or a miss) but
   // runs check.dismiss under the check's shown name, and the toast's Undo reverses that dismissal and brings the line back.
   it('a due check: Dismiss takes it away, logs check.dismiss, and Undo reverses it and brings it back', async () => {
@@ -430,11 +430,11 @@ describe('the feeders of Waiting for you (S8b)', () => {
     expect(screen.queryByText('Only you')).toBeNull();
   });
 
-  // Purpose (sf-4, sf-5; page 44, EN1 B, EN2 B; #111's finding 1 and review): on the one card, "Change…" opens the
+  // Purpose (sf-4, sf-5; page 44, EN1 B, EN2 B; #111's finding 1 and review): on the one card, "Change" opens the
   // table's pop-up with the row picked before ticked and holding the focus; a tap on another row changes the result
   // through check.setRoll alone (no second check.record), the toast names the new row's range, and its Undo puts the
   // first row back. The X changes nothing.
-  it('Change… opens the table with the row ticked; another row changes the result, with Undo', async () => {
+  it('Change opens the table with the row ticked; another row changes the result, with Undo', async () => {
     const t = await table({ rollOnTable: true });
     scene(t);
     const user = userEvent.setup();
@@ -445,7 +445,7 @@ describe('the feeders of Waiting for you (S8b)', () => {
     expect(card.getByRole('heading', { name: 'An encounter' })).toBeTruthy();
     expect(card.queryByRole('button', { name: 'Start' })).toBeNull();
     // The X: nothing changes.
-    await user.click(card.getByRole('button', { name: 'Change…, Encounters in the harbour' }));
+    await user.click(card.getByRole('button', { name: 'Change, Encounters in the harbour' }));
     let pop = within(await screen.findByRole('dialog', { name: 'Encounters in the harbour' }));
     const ticked = pop.getByRole('radio', { name: /Gulls, mobbing the boat/ });
     expect(ticked.getAttribute('aria-checked')).toBe('true');
@@ -453,7 +453,7 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await user.click(pop.getByRole('button', { name: 'Close' }));
     expect(world.tables.events.filter((e) => e.type === 'check.setRoll')).toHaveLength(1);
     // Another row: check.setRoll alone.
-    await user.click(card.getByRole('button', { name: 'Change…, Encounters in the harbour' }));
+    await user.click(card.getByRole('button', { name: 'Change, Encounters in the harbour' }));
     pop = within(await screen.findByRole('dialog', { name: 'Encounters in the harbour' }));
     await user.click(pop.getByRole('radio', { name: /Nothing stirs/ }));
     await waitFor(() => expect(world.tables.events.filter((e) => e.type === 'check.setRoll')).toHaveLength(2));
@@ -489,7 +489,7 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await user.click(await panel().findByRole('button', { name: 'Roll, Encounters in the harbour' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Encounters in the harbour' })).getByRole('radio', { name: /Gulls, mobbing the boat/ }));
     const card = within(await panel().findByRole('region', { name: /^Encounter waiting, / }));
-    await user.click(card.getByRole('button', { name: 'Reveal…' }));
+    await user.click(card.getByRole('button', { name: 'Reveal' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'An encounter: Reveal to players' })).getByRole('button', { name: 'Show players' }));
     expect(await card.findByRole('button', { name: 'Revealed: take it back' })).toBeTruthy();
     expect(world.tables.check_reveals.filter((r) => !r.taken_back)).toHaveLength(1);

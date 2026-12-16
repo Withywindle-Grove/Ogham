@@ -11,7 +11,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 const SIZES = [
   { name: 'tab', width: 1180, height: 820 },
@@ -41,7 +41,7 @@ for (const size of SIZES) {
         const where = await openScene(page, true);
         await expect(where.getByRole('group', { name: '4. Unexplored' })).toBeVisible();
         await expect(where.getByText(/breakwater/i)).toHaveCount(0);
-        for (const button of await where.getByRole('button').all()) {
+        for (const button of await allOf(where.getByRole('button'), { atLeast: 1 })) {
           const box = (await button.boundingBox())!;
           expect(box.height).toBeGreaterThanOrEqual(44);
           expect(box.width).toBeGreaterThanOrEqual(44);

@@ -16,7 +16,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page, ways: '1' | 'none' | 'messy' | 'areas' | null) {
   await page.goto(`/layout.html?as=player&placePage=spot&session=running${ways ? `&ways=${ways}` : ''}`);
@@ -42,7 +42,7 @@ for (const width of [375, 834, 1024] as const) {
         await expect(wreck.getByRole('button', { name: 'Swimming, 3 turns, to 2. The wreck' })).toBeVisible();
         await expect(where.getByRole('group', { name: '4. Unexplored' }).getByText('Walking.')).toBeVisible();
         await expect(page.locator('body')).not.toContainText(/sea cave|customs shed/i);
-        for (const button of await where.locator('.way-button').all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        for (const button of await allOf(where.locator('.way-button'), { atLeast: 1 })) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         // The rows stand inside the place's card.
         const [card, list] = await Promise.all([left(page).locator('.players-page__card').first().boundingBox(), where.boundingBox()]);
         expect(list!.y + list!.height).toBeLessThanOrEqual(card!.y + card!.height);

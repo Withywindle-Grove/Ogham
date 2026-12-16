@@ -124,7 +124,7 @@ describe('the trait-list step', () => {
   it('Other… takes a typed name and a note; Next saves them', async () => {
     const user = userEvent.setup();
     const onSave = renderStep({ onLater: () => undefined });
-    await user.click(screen.getByRole('button', { name: /^Other…/ }));
+    await user.click(screen.getByRole('button', { name: /^Other/ }));
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByText('Type a name first, then tap Add.')).toBeTruthy();
     await user.type(screen.getByLabelText('Your own fen backgrounds'), 'Basket weaver');

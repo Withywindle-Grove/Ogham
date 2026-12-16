@@ -14,7 +14,7 @@
 // Each run saves the frame's picture (`layout-screens/84-<frame>-magic-tab-<size>-<kind>-<scheme>.png`).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { openTab } from './playerTabs.ts';
 
 const SIZES = [
@@ -36,7 +36,7 @@ const frameOf = (size: string, kind: string, scheme: string) => (size === '375' 
 
 async function targets(page: Page) {
   const bento = page.getByRole('group', { name: 'Magic today' });
-  for (const button of await bento.getByRole('button').all()) {
+  for (const button of await allOf(bento.getByRole('button'), { atLeast: 1 })) {
     const box = (await button.boundingBox())!;
     expect(Math.round(box.height), `${await button.textContent()} is 44 px tall`).toBeGreaterThanOrEqual(44);
     expect(Math.round(box.width), `${await button.textContent()} is 44 px wide`).toBeGreaterThanOrEqual(44);
@@ -99,7 +99,7 @@ for (const size of SIZES) {
         const memory = page.locator('.magic-memory');
         await expect(memory).toContainText('×');
         const m = (await memory.boundingBox())!;
-        for (const mark of await memory.locator('.embers__count').all()) {
+        for (const mark of await allOf(memory.locator('.embers__count'), { atLeast: 1 })) {
           const box = (await mark.boundingBox())!;
           expect(box.x + box.width, 'the count stays inside the tile').toBeLessThanOrEqual(m.x + m.width + 0.5);
         }

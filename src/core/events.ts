@@ -758,7 +758,7 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
   const thing = (map: Map<string, string>, fallback: string) =>
     String(after.name ?? before.name ?? '') || named(map, main.targetId, fallback);
   const character = () => named(names.characters, main.targetId, '') || String(after.name ?? before.name ?? 'a character');
-  const company = (id: unknown) => named(names.companies, id, 'a company');
+  const company = (id: unknown) => named(names.companies, id, 'a party');
   const field = () => String(after.label ?? before.label ?? '') || named(names.fields, main.targetId, 'a field');
   // The pack's link, even when the entry's main event is the campaign's settings (a ruleKey pick pinned or cleared).
   const packEvent = main.targetTable === 'campaign_packs' ? main : (entry.events.find((e) => e.targetTable === 'campaign_packs') ?? main);
@@ -1105,7 +1105,7 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
             : main.targetTable === 'door_states'
               ? 'a door'
             : main.targetTable === 'companies'
-              ? `the company ${named(names.companies, main.targetId, '')}`.trim()
+              ? `the party ${named(names.companies, main.targetId, '')}`.trim()
               : main.targetTable === 'field_definitions'
                 ? `the field ${field()}`
                 : main.targetTable === 'library_entries'
@@ -2163,7 +2163,7 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     // Companies run by the players (ruled 2026-10-24): founding, asking, inviting and answering.
     case 'company.found': {
       const made = entry.events.find((e) => e.targetTable === 'companies' && e.after && e.before === null);
-      return by(`founded the company ${String(made?.after?.name ?? 'a new company')}`);
+      return by(`founded the party ${String(made?.after?.name ?? 'a new party')}`);
     }
     case 'company.ask':
     case 'company.invite': {
@@ -2179,13 +2179,13 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       return inv.status === 'accepted' ? `${who} joined ${company(row.company_id)}.` : by(`declined ${who} joining ${company(row.company_id)}`);
     }
     case 'company.cancel':
-      return by('took back an ask or invitation to a company');
+      return by('took back an ask or invitation to a party');
     case 'company.create':
-      return by(`made the company ${thing(names.companies, 'a company')}`);
+      return by(`made the party ${thing(names.companies, 'a party')}`);
     case 'company.rename':
-      return by(`renamed the company ${String(before.name)} to ${String(after.name)}`);
+      return by(`renamed the party ${String(before.name)} to ${String(after.name)}`);
     case 'company.delete':
-      return by(`deleted the company ${thing(names.companies, 'a company')}`);
+      return by(`deleted the party ${thing(names.companies, 'a party')}`);
     case 'field.create':
       return by(`added the field ${field()}`);
     case 'field.update':
@@ -2254,7 +2254,7 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     main.targetTable === 'actors'
       ? character()
       : main.targetTable === 'companies'
-        ? `the company ${thing(names.companies, '')}`.trim()
+        ? `the party ${thing(names.companies, '')}`.trim()
         : main.targetTable === 'campaigns'
           ? 'the campaign'
           : 'something';

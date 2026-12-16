@@ -67,7 +67,7 @@ function kindOf(character: CharacterRef): Kind {
   return character.approval === 'approved' ? 'archive' : 'delete';
 }
 
-const OPEN_LABEL: Record<Kind, string> = { delete: 'Delete…', archive: 'Remove…', permanent: 'Delete permanently…' };
+const OPEN_LABEL: Record<Kind, string> = { delete: 'Delete', archive: 'Remove', permanent: 'Delete permanently' };
 const CONFIRM_LABEL: Record<Kind, string> = { delete: 'Delete', archive: 'Remove', permanent: 'Delete permanently' };
 
 // The "Remove…" / "Delete…" button and its confirm panel, with "Download a copy" first.
