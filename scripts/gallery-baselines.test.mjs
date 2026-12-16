@@ -18,6 +18,7 @@ const WAITING = {
   'button-group': 'new section (#897 part A, la-4): the labelled CI run draws its four pictures',
   'tile-grid': 'new section (#900, la-5): the labelled CI run draws its four pictures',
   'menu-bar': 'new section (#1167, mpd-1 to mpd-3): the labelled CI run draws its four pictures',
+  'pack-picks': 'new section (LR-5, #1026, pt-38 and pt-39): the labelled CI run draws its four pictures',
   'magic-rules': 'loop 9a, RC-3 #981: a new section (84-G1); its pictures land from CI with the spec\'s layout run',
   'spell-lists': 'new section (RC-4 #982, 84-H1): its pictures are committed from the labelled CI run',
 };

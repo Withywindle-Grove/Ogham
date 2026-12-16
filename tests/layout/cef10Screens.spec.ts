@@ -129,15 +129,17 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // A player's Scene with Where to?: its heading and the place's headings.
+    // A player's Scene with Move on's sheet open (SC2, #914): the page's headings and the sheet's rows.
     id: 'where-to',
     heads: 1,
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?as=player&placePage=spot&session=running&ways=1', size, scheme);
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
       await openTab(page, 'Scene');
-      const where = page.getByRole('region', { name: 'Where to?' }).first();
-      await settle(page, where);
+      await page.getByRole('button', { name: 'Move on' }).first().click();
+      const sheet = page.getByRole('dialog').last();
+      await expect(sheet.locator('.destination-row').first()).toBeVisible();
+      await settle(page, sheet);
       return page.locator('body');
     },
   },
@@ -207,17 +209,17 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // Add item, one thing chosen (review of PR 713, nit 3): its labelled lines.
+    // Add item, one thing chosen (review of PR 713, nit 3; the sheet rebuilt by LR-8, 85-C1): its table and foot.
     id: 'add-item',
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?as=player&coin=1', size, scheme);
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await openTab(page, 'Pack');
       await page.getByRole('button', { name: 'Add item' }).first().click();
-      await page.getByLabel('Search items').fill('storm');
-      await page.getByRole('button', { name: /Storm lantern/ }).click();
-      await expect(page.getByLabel('Cost')).toHaveValue('4 herons');
-      const sheet = page.getByRole('region', { name: 'Add an item' });
+      const sheet = page.getByRole('dialog', { name: 'Add item' });
+      await sheet.getByLabel('Search items').fill('storm');
+      await sheet.getByRole('button', { name: 'Choose Storm lantern' }).click();
+      await expect(sheet.getByRole('button', { name: 'Add 1 Storm lantern' })).toBeVisible();
       await settle(page, sheet);
       return sheet;
     },

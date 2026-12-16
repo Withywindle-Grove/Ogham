@@ -37,9 +37,6 @@
   "src/app/AddItem.tsx": {
     "@typescript-eslint/no-misused-promises": {
       "count": 1
-    },
-    "tome/max-lines": {
-      "count": 1
     }
   },
   "src/app/AppUpdate.test.tsx": {
@@ -753,11 +750,6 @@
     }
   },
   "tests/layout/picturesLeftBehind.spec.ts": {
-    "tome/layout-open-tab": {
-      "count": 1
-    }
-  },
-  "tests/layout/playersPlaceCard.spec.ts": {
     "tome/layout-open-tab": {
       "count": 1
     }

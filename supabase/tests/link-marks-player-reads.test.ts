@@ -13,8 +13,8 @@
 //   * no text in any answer, as either player, holds a mark's id or a raw mark (`[[`);
 //   * the marks' labels do reach the players, as words;
 //   * no place name does either: marked `.fails` until #1302 (five name fields send the mark whole, found by this test).
-// A new player read of a place's or the Scene's text belongs in READS (on main: `place_activities_for_players`, #915,
-// joins it once main is merged into this branch).
+// A new player read of a place's or the Scene's text belongs in READS (#915's player actions come through
+// `place_card_for_players`, already listed).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';

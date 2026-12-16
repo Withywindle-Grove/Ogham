@@ -47,8 +47,9 @@ for (const scheme of SCHEMES) {
         const tier = movement.locator('.pack__tier');
         await expect(tier).toHaveText('Light');
         await expect(movement.locator('.pack__load')).not.toContainText(/speed/i);
-        await expect(movement.locator('.pack__bar')).toBeVisible();
-        await expect(movement.getByText('260 of 1,200 coins’ weight')).toBeVisible();
+        // The load bar (M1, LR-4) and the Load tile's line (85-N): the load of the most, the next level and where it starts.
+        await expect(movement.locator('.load-bar')).toBeVisible();
+        await expect(movement.locator('.pack__load > .auth__meta')).toHaveText('260 of 1,200, Laden at 450');
 
         // 44 px targets (t44-1).
         for (const target of [speed, tier]) expect((await target.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -76,7 +77,8 @@ for (const scheme of SCHEMES) {
       await expect(tier).toHaveText('');
       await expect(tier).toHaveAccessibleName(/^Encumbrance: Can't move, /);
       await expect(tier.locator('svg, .warning-sign').first()).toBeVisible();
-      await expect(movement.getByText('1,259 of 1,200 coins')).toBeVisible();
+      // The Load tile's line (85-N): over the most, no next level is named.
+      await expect(movement.getByText('1,259 of 1,200', { exact: true })).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
       expect(await noSidewaysScroll(page)).toBe(true);
     });

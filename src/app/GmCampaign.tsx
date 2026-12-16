@@ -195,7 +195,7 @@ export function GmCampaign({
   const [nothingWaits, setNothingWaits] = useState(false);
   const show = useToast();
   // Waiting for you (2026-10-23; M5 step 12; bq3-8): players' one-offs to approve, requests to answer, bases to pick.
-  const [waitingList, setWaitingList] = useState({ oneOffs: 0, bases: 0, requests: 0, read: false });
+  const [waitingList, setWaitingList] = useState({ oneOffs: 0, bases: 0, requests: 0, asks: 0, read: false });
   // Whether the waiting sheet changes were read (#1257): until they have (and the counts, `waitingList.read`), or after
   // either failed, "nothing waits" is unknown.
   const [changesRead, setChangesRead] = useState(false);
@@ -235,8 +235,12 @@ export function GmCampaign({
   // Players (review of PR 1262 and its automatic review). Something arriving puts the pop-up away for good, so it
   // never comes back unasked (delta review 1).
   const gmWaitingTotal = waitingTotal(gmWaiting);
-  const knownNothingWaits = Array.isArray(players) && waitingList.read && changesRead && gmWaitingTotal === 0;
+  // A caller's ask waits on Scene, not in the count, but it is still something waiting (covering review of PR 1056).
+  const knownNothingWaits = Array.isArray(players) && waitingList.read && changesRead && gmWaitingTotal === 0 && waitingList.asks === 0;
   if (nothingWaits && !knownNothingWaits) setNothingWaits(false);
+  // With only a caller's ask waiting, Notices opens Scene, whose Waiting for you answers it (sc-1); only once every read
+  // of what waits is in, as for "Nothing waits for you.": while one is unknown, Players.
+  const onlyAsksWait = Array.isArray(players) && waitingList.read && changesRead && gmWaitingTotal === 0 && waitingList.asks > 0;
   const archived = Array.isArray(players)
     ? players.flatMap((player) => player.characters.filter((c) => c.archived).map((character) => ({ player, character })))
     : [];
@@ -523,7 +527,7 @@ export function GmCampaign({
   // waits in its words), then Notices, counting what waits for the GM and opening Players, then a retired campaign's
   // mark; the campaign's name in the middle, its sigil before it, the tap that renames it; Messages at the right. The
   // drawer's Log and Reference are the Menu bar's own (MenuBarStart). With nothing waiting, Notices opens "Nothing waits
-  // for you." instead (#1257; `knownNothingWaits` above).
+  // for you." instead (#1257; `knownNothingWaits` above), and with only a caller's ask waiting it opens Scene (sc-1).
   // Page 71's pill on the GM's Scene (ST3a, #1200), on either top row.
   const pill = section === 'scene' ? sceneStates.pill : undefined;
   const top = bar ? (
@@ -532,7 +536,7 @@ export function GmCampaign({
       drawer={heading.name}
       menuBar={{
         sections: <DrawerSections tabs={gmTabs(gmWaiting)} current={section} onSelect={select} />,
-        notices: <NoticesButton count={gmWaitingTotal} countWord="waiting" onOpen={() => (knownNothingWaits ? setNothingWaits(true) : select('players'))} />,
+        notices: <NoticesButton count={gmWaitingTotal} countWord="waiting" onOpen={() => (knownNothingWaits ? setNothingWaits(true) : select(onlyAsksWait ? 'scene' : 'players'))} />,
         mark: <RetiredRailMark db={db} user={user} campaign={campaign} onChanged={onRetiredChange} />,
         ...(heading.sigilAssetId ? { sigil: <Portrait db={db} campaignId={campaign.id} assetId={heading.sigilAssetId} name={heading.name} size="small" /> } : {}),
         ...(retired ? {} : { titleTap: { label: `Rename ${heading.name} and change its sigil`, onOpen: () => setRenaming(true) } }),

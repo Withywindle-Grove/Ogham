@@ -148,7 +148,14 @@ describe('each tap shown at once on the Scene, and its Undo', () => {
     // taken out of hand too, and the Undo shown at once brings back what was in hand.
     const hook = { id: 'hook', name: 'Boat hook', qty: 1, equipped: true, containerLineId: null, version: 3 };
     const was = scene([lamp, sling, hook]);
-    const wield = equipItem.change!({ line: { id: 'lamp', carrier: wren, version: 4 }, equipped: true, putAway: [{ id: 'sling', version: 7 }, { id: 'hook', version: 3 }] })!;
+    // The command works out what it puts away from the lines it is given (LR-12): here a two-handed weapon going into
+    // the hands beside two weapons in hand.
+    const weapons = [
+      { ...lamp, category: 'weapon', details: { hands: 2 } },
+      { ...sling, category: 'weapon', details: {} },
+      { ...hook, category: 'weapon', details: {} },
+    ] as unknown as InventoryLine[];
+    const wield = equipItem.change!({ line: { id: 'lamp', carrier: wren, version: 4 }, equipped: true, lines: weapons })!;
     expect(wield.values).toEqual([lineKey('lamp'), lineKey('sling'), lineKey('hook')]);
     const after = shown(wield, was);
     expect(linesOf(after)).toEqual([{ ...lamp, equipped: true, containerLineId: null }, { ...sling, equipped: false }, { ...hook, equipped: false }]);

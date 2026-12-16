@@ -3,7 +3,7 @@
 // hand"; elb-2 C, elb-12 A, elb-13 A; frames 69-17, 69-18 A, B and E, 69-19 B to D), clicked through against the
 // stand-in database: Move on's sheet beside the time strip, as the place page puts it. Invented places, rules and people.
 // The tests, purpose first:
-//   - Before the tap, a way into an Area played another way says "Changes to Trekking, as The Shingle Beach is played.";
+//   - Before the tap, the row of a way into an Area played another way says "Changes to Trekking, as The Shingle Beach is played" (sl-9);
 //     a way inside the same Area says nothing of the method.
 //   - The move changes the method in the same request: one log line; no time passes for the change (the clock moves by
 //     the way's turns only); the toast says "Now exploring by Trekking."; the band reads the new method from step 1.
@@ -112,14 +112,15 @@ const hereNow = (t: Table) => world.tables.group_places.find((g) => g.campaign_i
 const placeOf = (t: Table, entryId: string) => world.tables.places.find((p) => p.campaign_id === t.campaign && p.pack_entry_id === entryId && !p.undone)?.id;
 /** What a crossing changes, and its Undo puts back. */
 const state = (t: Table) => ({ clock: clock(t), place: hereNow(t), mode: expeditionRow(t).mode, stepsFrom: expeditionRow(t).steps_from ?? null });
-const moveSheet = (name: string) => screen.findByRole('dialog', { name: `Move on: ${name}` });
+/** How many Move on pop-ups are open: the list alone, since a plain way has no step (sl-9). */
+const moveSheetsOpen = () => screen.queryAllByRole('dialog', { name: /^Move on:/ }).length;
 
 async function crossToTheBeach(t: Table, user: ReturnType<typeof userEvent.setup>) {
   const list = within(await screen.findByRole('dialog'));
-  await user.click(await list.findByRole('button', { name: 'Walk, 2 turns, to 0. Arrival' }));
-  const step = await moveSheet('Walk to 0. Arrival');
-  await waitFor(() => expect(step.textContent).toContain('Changesto Trekking, as The Shingle Beach is played.'));
-  await user.click(within(step).getByRole('button', { name: 'Move' }));
+  const row = await list.findByRole('group', { name: '0. Arrival' });
+  // The row says it before the tap (sl-9; 81-4): the tap then moves at once.
+  await waitFor(() => expect(row.textContent).toContain('Changes to Trekking, as The Shingle Beach is played'));
+  await user.click(within(row).getByRole('button', { name: 'Walk, 2 turns, to 0. Arrival' }));
   await waitFor(() => expect(expeditionRow(t).mode).toBe('trek'));
 }
 
@@ -127,17 +128,13 @@ describe('The method at a crossing (EB7)', () => {
   it('a way inside the same Area says nothing of the method; a way into the beach says what changes', async () => {
     const t = await table();
     render(<Page t={t} />);
-    const user = userEvent.setup();
     const list = within(await screen.findByRole('dialog'));
-    await user.click(await list.findByRole('button', { name: 'Wading, 1 turn, to 2. The Sluice Gate' }));
-    const inside = await moveSheet('Wading to 2. The Sluice Gate');
-    // The step waits for the strip's method before it could say anything: give it the time a crossing's line takes.
-    await new Promise((r) => setTimeout(r, 200));
-    expect(inside.textContent).not.toContain('Changes');
-    await user.click(within(inside).getByRole('button', { name: 'Back' }));
-    await user.click(await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Walk, 2 turns, to 0. Arrival' }));
-    const across = await moveSheet('Walk to 0. Arrival');
-    await waitFor(() => expect(across.textContent).toContain('Changesto Trekking, as The Shingle Beach is played.'));
+    // The rows say it (sl-9; 81-4): the crossing line under the beach's row once the strip's method is known, none under
+    // the Sluice Gate's, which stays in the same Area.
+    const across = await list.findByRole('group', { name: '0. Arrival' });
+    await waitFor(() => expect(across.querySelector('.destination-row__sub--changes')?.textContent).toBe('Changes to Trekking, as The Shingle Beach is played'));
+    expect(list.getByRole('group', { name: '2. The Sluice Gate' }).textContent).not.toContain('Changes');
+    expect(moveSheetsOpen()).toBe(1);
   }, 30000);
 
   it('the move changes the method in its own request; no time passes for it; the toast says so and the band counts from 1', async () => {
@@ -234,10 +231,9 @@ describe('The method by hand (EB7)', () => {
     await pickByHand(user, 'Trekking');
     await waitFor(() => expect(expeditionRow(t).mode).toBe('trek'));
     await user.click(screen.getByRole('button', { name: 'Open Move on' }));
-    await user.click(await within(await screen.findByRole('dialog', { name: /where to\?/ })).findByRole('button', { name: 'Wading, 1 turn, to 2. The Sluice Gate' }));
-    const inside = await moveSheet('Wading to 2. The Sluice Gate');
+    const inside = await within(await screen.findByRole('dialog', { name: /where to\?/ })).findByRole('group', { name: '2. The Sluice Gate' });
     expect(inside.textContent).not.toContain('Changes');
-    await user.click(within(inside).getByRole('button', { name: 'Move' }));
+    await user.click(within(inside).getByRole('button', { name: 'Wading, 1 turn, to 2. The Sluice Gate' }));
     await waitFor(() => expect(hereNow(t)).toBe(placeOf(t, 'sluice')));
     expect(expeditionRow(t).mode).toBe('trek');
   }, 30000);
