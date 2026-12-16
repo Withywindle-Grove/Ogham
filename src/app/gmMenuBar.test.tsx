@@ -170,6 +170,23 @@ describe("the GM's Menu bar", () => {
     expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
   });
 
+  // Purpose (covering review of PR 1056's merge of main, Important 1): a caller's ask waiting on the GM is something
+  // waiting, so Notices never says "Nothing waits for you." while one does; it opens Players instead.
+  it.fails('10. with only a caller’s ask waiting, Notices does not say nothing waits', async () => {
+    const { campaign, sam } = table({ pending: false });
+    const wren = world.tables.actors.find((a) => a.name === 'Wren')!.id;
+    world.tables.requests.push({
+      id: 'ask-1', campaign_id: campaign, expedition_id: null, group_number: 1, requester_id: sam, actor_id: wren, kind: 'moveOn', direction: 'playerAsks',
+      text: 'The wreck', cost_text: '', prompt: { to: 'x', place: 'The wreck', way: 'w', word: 'Rowing', time: '1 turn', by: 'row' }, entry: null, status: 'waiting',
+      answer_kind: 'yesNo', answer: null, answered_at: null, reply: null, created_at: '2026-12-16T10:00:00Z', version: 1, undone: false, created_by: sam,
+    } as never);
+    const user = await openCampaign();
+    await playersRead(user);
+    await user.click(screen.getByRole('button', { name: /^Notices/ }));
+    expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
+  });
+
   it('9. when only the requests read fails, the waiting one-off still counts on Notices', async () => {
     const { campaign } = table({ pending: false });
     const wren = world.tables.actors.find((a) => a.name === 'Wren')!.id;
