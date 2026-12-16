@@ -60,7 +60,7 @@ export function PacksSheet({
                 lead={<PickTick name={c.name} picked={on.has(c.packId)} onPick={() => toggle(c.packId)} />}
                 title={
                   <span className="packs-sheet__words">
-                    <span>{c.name}</span>
+                    <span className="packs-sheet__name">{c.name}</span>
                     <span className="list-row__sub">{c.count === 1 ? '1 item' : `${c.count} items`}</span>
                   </span>
                 }

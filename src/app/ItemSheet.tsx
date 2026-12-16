@@ -856,7 +856,7 @@ export function ItemSheet(props: ItemSheetProps) {
                       aria-busy={busy}
                       onClick={() => moveTo(place)}
                     >
-                      <Icon name={PLACE_ICON[place.kind === 'equip' ? place.words : place.kind]} size={20} />
+                      <Icon name={PLACE_ICON[place.kind === 'equip' ? place.words : place.kind]} size={24} />
                       {placeWords(place)}
                     </button>
                   ))}
@@ -878,17 +878,17 @@ export function ItemSheet(props: ItemSheetProps) {
                       void leaving(emptyContainer.name, () => runCommand(registry, db, user, emptyContainer, { line: ref, to: 'carried' }), `Emptied ${withThe(shownName(line.name))}: ${things} to Carried loose`);
                     }}
                   >
-                    <Icon name="jug" size={20} />
+                    <Icon name="jug" size={24} />
                     Empty
                   </button>
                 )}
                 <button type="button" className={LEAVING} aria-busy={busy} onClick={() => (busy ? undefined : setMoving('give'))}>
-                  <Icon name="open-palm" size={20} />
+                  <Icon name="open-palm" size={24} />
                   Give to
                 </button>
                 {counted && (
                   <button type="button" className={LEAVING} aria-busy={busy} onClick={spendCharge}>
-                    <Icon name="round-bottom-flask" size={20} />
+                    <Icon name="round-bottom-flask" size={24} />
                     {spendOneWords(unit)}
                   </button>
                 )}
@@ -898,7 +898,7 @@ export function ItemSheet(props: ItemSheetProps) {
                   aria-busy={busy}
                   onClick={() => (busy ? undefined : stackable(line) && line.qty > 1 ? setMoving('drop') : onMove(line.qty, null, 'drop'))}
                 >
-                  <Icon name="drop-weapon" size={20} />
+                  <Icon name="drop-weapon" size={24} />
                   Drop
                 </button>
               </ButtonGroup>

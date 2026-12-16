@@ -89,6 +89,17 @@ for (const size of SIZES) {
       });
       expect(face[0]).toBe(face[1]);
       expect(face[2]).toBe('16px');
+      // The "Move to" label (85-B1's `.lab2`): the folio's body face at 14 px; the buttons' icons at 24 px (final review of PR 1053, Important 1).
+      const moveLabel = await sheet.locator('.pack__move-to > .label').evaluate((el) => {
+        const probe = document.body.appendChild(Object.assign(document.createElement('span'), { style: 'font-family: var(--font-folio-body)' }));
+        const out = [getComputedStyle(el).fontFamily, getComputedStyle(probe).fontFamily, getComputedStyle(el).fontSize];
+        probe.remove();
+        return out;
+      });
+      expect(moveLabel[0]).toBe(moveLabel[1]);
+      expect(moveLabel[2]).toBe('14px');
+      const icons = await move.locator('svg').evaluateAll((ss) => ss.map((s) => Math.round(s.getBoundingClientRect().width)));
+      expect(icons.every((w) => w === 24)).toBe(true);
       const leaving = sheet.getByRole('group', { name: 'Out of the pack' });
       expect(await words(leaving)).toEqual(['Give to', 'Drop']);
       // The leaving fill is its own colour, not the plain button's (pt-39), in both modes.
