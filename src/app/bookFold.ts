@@ -63,7 +63,7 @@ export function blocksNoPieceSays(blocks: readonly RuleBlock[], pieces: readonly
     return w !== '' && !standsIn(said, w);
   };
   // A piece's own words, whole: a short lead-in paragraph a piece holds without the book's lead-in is still said.
-  const whole = new Set(pieces.map((p) => sayWords(p.text)));
+  const whole = new Set(pieces.filter((p) => !p.lead).map((p) => sayWords(p.text)));
   const kept: RuleBlock[] = [];
   let headings: RuleBlock[] = [];
   let keptSinceSource = false;

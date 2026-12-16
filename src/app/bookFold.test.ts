@@ -1,8 +1,10 @@
 // The book fold's own rule (#1299, mending fx3-10; page 77, 77-H1): which of the book's blocks no piece on the card says.
 //   1. "Says" means the words stand whole in a piece: never inside a longer word ("armed" in "unarmed").
-//   2. A lead-in paragraph of three words or fewer is judged with its lead-in ("Fears: Fire."); a longer one by its words.
+//   2. A lead-in paragraph of three words or fewer is judged with its lead-in ("Fears: Fire."), or said when a piece with
+//      no lead-in holds its words whole; a longer one by its words.
 //   3. A said paragraph right before a kept list labels it with its first sentence, so whose "Wants" they are still shows.
-//   4. Sub-headings stay only over a kept block, all of them in order; a source stays in place only after kept words.
+//   4. Sub-headings stay only over a kept block, all of them in order; a heading heads what follows it up to the next
+//      heading; a source stays in place only after kept words.
 //   5. A boxed aside keeps the blocks inside it that stay; a table stays.
 // All invented.
 import { describe, expect, it } from 'vitest';
@@ -17,6 +19,11 @@ describe('1. words stand whole', () => {
   it('never counts words inside a longer word as said', () => {
     expect(blocksNoPieceSays([p('Armed.'), p('Ten men.')], [{ text: 'The guard is unarmed. Fifteen men.' }])).toEqual([p('Armed.'), p('Ten men.')]);
     expect(blocksNoPieceSays([p('Armed.'), p('Ten men.')], [{ text: 'The guard is armed. Ten men.' }])).toEqual([]);
+  });
+
+  // Purpose: an accent written as its own mark (e + U+0301) counts as part of the word, so "cafe" is not said by "café".
+  it('counts a written-apart accent as part of the word', () => {
+    expect(blocksNoPieceSays([p('Cafe')], [{ text: 'The café by the bar.' }])).toEqual([p('Cafe')]);
   });
 });
 
@@ -35,7 +42,7 @@ describe('2. a short lead-in paragraph is judged with its lead-in', () => {
   it('puts the edge between three words and four', () => {
     const three = p('Shut, barred, rotten.', 'Door');
     const four = p('Shut, barred, rotten, swollen.', 'Door');
-    const pieces = [{ text: 'The cellar door is shut, barred, rotten, swollen.' }];
+    const pieces = [{ text: 'The door is shut, barred, rotten. The cellar door is shut, barred, rotten, swollen.' }];
     expect(blocksNoPieceSays([three, four], pieces)).toEqual([three]);
   });
 
@@ -43,6 +50,12 @@ describe('2. a short lead-in paragraph is judged with its lead-in', () => {
   // it never comes back a second time.
   it("counts a short lead-in paragraph said when a piece holds its words whole", () => {
     expect(blocksNoPieceSays([p('Cold and wet.', 'Fireplace')], [{ text: 'Cold and wet.' }])).toEqual([]);
+  });
+
+  // Purpose: a piece with a lead-in of its own ("Door: Locked.") does not say another short lead-in paragraph with the
+  // same words ("Chest: Locked."): only a piece with no lead-in holds the words whole.
+  it('never lets a piece with its own lead-in hold a short paragraph whole', () => {
+    expect(blocksNoPieceSays([p('Locked.', 'Chest')], [{ lead: 'Door', text: 'Locked.' }])).toEqual([p('Locked.', 'Chest')]);
   });
 });
 
