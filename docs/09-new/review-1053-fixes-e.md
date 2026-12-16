@@ -1,2 +1,2 @@
 - 2026-12-16 — [perm] A top-level GM reference panel whose `gmOnly` list names `entries` reads as closed: the GM sees "Only you" on it — players get none of its words, so the sheet must say so (second delta review of PR 1053, nit 4; hard rule 5); technical
-- 2026-12-16 — [ui] A thing's count in the container's list on its sheet takes the tab's 14 px regular face, not the name's bold — 85-A1 and 85-B2 draw it so (second delta review of PR 1053, finding 2)
+- 2026-12-16 — [ui] A thing's count in the container's list on its sheet takes the tab's regular face, not the name's bold, at the tab's 14 px — 85-A1 and 85-B2 draw it regular and muted but at 16 px, a ⚑ for sitting C (second and third delta reviews of PR 1053)

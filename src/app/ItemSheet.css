@@ -36,7 +36,8 @@
   display: none;
 }
 
-/* A thing's count in the container's list: the tab's size and regular weight (85-A1, 85-B2), not the name's bold. */
+/* A thing's count in the container's list: the tab's regular weight and size (main's 14 px; 85-A1 and 85-B2 draw 16 px,
+   ⚑ for sitting C), not the name's bold. */
 .pack__sheet--thing .pack-tab-list .pack__qty {
   font-size: var(--text-14);
   font-weight: var(--weight-book-text);

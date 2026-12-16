@@ -244,7 +244,7 @@ export function ItemSheet(props: ItemSheetProps) {
   const { figure, setFigure, recharging, setRecharging, alsoHomebrew, setAlsoHomebrew, moving, setMoving, warned, setWarned, rechargeBy, setRechargeBy } = state;
   // The GM's view as the player (pg32-3, pg32-4; M3g, M3g2): the sheet is the player's, with no GM tool and no hidden
   // figure, plus the GM's line. "Reveal" opens the Reveal pop-up (k22-8, replacing ⚑ 40's reading for G3), in the view
-  // and out of it; "Edit what players see…" its form, on an unidentified item (K22c).
+  // and out of it; "Edit what players see" its form, on an unidentified item (K22c).
   const view = usePlayerView();
   const gmTruth = isGm(user, campaign.id);
   const gmHere = gmTruth && view === null;
@@ -349,7 +349,7 @@ export function ItemSheet(props: ItemSheetProps) {
   // The GM's line shrinks to what is still hidden (K22g 1 to 3): the facts, then any other hidden field (his notes).
   const gmLine = view && gmTruth ? gmLineWords([...factLines(facts), ...hiddenOf(unrevealed.filter((key) => !FACT_KEYS.has(key))), ...valueLines], line.chargesHidden && secret ? { ...secret, used: line.chargesUsed } : null, gmFacts, gmUnit) : null;
   // "Reveal" above the player's own rows (M3g), on every item with a fact still hidden (k22-8; pg32-4: none, no row);
-  // "Edit what players see…" under it while the item is unidentified (pick 1). Both the GM's alone.
+  // "Edit what players see" under it while the item is unidentified (pick 1). Both the GM's alone.
   const revealRow = gmTruth && (facts.length > 0 || unidentified) && (
     <>
       {facts.length > 0 && <ListRow icon={<Icon name="eye" size={24} />} title="Reveal" onOpen={() => (busy ? undefined : setRevealing(true))} />}

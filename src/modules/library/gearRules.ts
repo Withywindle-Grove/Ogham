@@ -75,7 +75,7 @@ interface Panel {
  */
 const panelClosed = (panel: Panel) =>
   !panelOpenToPlayers(panel.data) &&
-  !(panel.top && Array.isArray(panel.data.gmOnly) && !panel.data.gmOnly.map(String).includes('entries'));
+  !(panel.top && Array.isArray(panel.data.gmOnly) && !panel.data.gmOnly.includes('entries'));
 
 /** Every panel of a pack in its order: each rules set's `gmReference`, then the top-level panels (as the GM reference reads them). */
 function panelsOf(entries: readonly ListEntry[]): Panel[] {
