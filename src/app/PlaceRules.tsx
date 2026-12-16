@@ -148,7 +148,7 @@ export function PlayersRuleSheet({ open, rules, onClose }: { open: { placeName: 
 }
 
 /**
- * "Rules" on a player's place card (rp-7; frames 09-PR1 to PR5b; under the place's name since sf-10, page 44, PS1):
+ * "Rules" on a player's place card (rp-7; frames 09-PR1 to PR5b; on the place's card since sf-10, page 44, PS1; under its words, sc-2):
  * `open` is the button's tap, null with no rule (no button). One rule opens at once; more open the list in the panel
  * a rule opens in, each rule by its name with the information mark, under each place's name only when two shown places
  * have rules (the place the party is at first). `here` is the place's name as the read gives it (the rules of a place

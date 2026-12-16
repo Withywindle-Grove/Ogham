@@ -130,7 +130,7 @@ describe("the Area's card (the right column)", () => {
 
 const jettyPieces = [{ id: 'p1', kind: 'description', text: 'Past the mooring ring, a skiff rocks under the ladder.', lead: '' }];
 
-/** The Location's card at the Jetty with what is shared and ruled there (sf-10: the pair under the place's name). */
+/** The Location's card at the Jetty with what is shared and ruled there (sf-10, sc-2: the pair under the place's words). */
 function location(props: Partial<Parameters<typeof PlayersLocationCard>[0]> = {}) {
   return render(<PlayersLocationCard card={harbourCard} pieces={jettyPieces} rules={[rule('The tide')]} knowledge={knowledge} turns={null} {...props} />);
 }
@@ -149,6 +149,15 @@ describe('Knowledge and Area Rules under the place\'s words (sf-10, sb4-5, sl-10
     const pieces = cardEl.querySelector('.players-place__pieces')!;
     expect(cardEl.querySelector('.players-place__head')!.compareDocumentPosition(pieces) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(pieces.compareDocumentPosition(pair) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // Purpose (54-1, kept by sc-2): a town's card keeps Knowledge and Area Rules above its words, as its frame draws.
+  it('stands above the words on a town’s card', () => {
+    location({ pairFirst: true });
+    const cardEl = screen.getByRole('region', { name: 'Where you are: 1. The Jetty' });
+    const pair = cardEl.querySelector('.players-place__pair')!;
+    expect(cardEl.querySelector('.players-place__head')!.compareDocumentPosition(pair) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(pair.compareDocumentPosition(cardEl.querySelector('.players-place__pieces')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   // Purpose (sl-11): Knowledge always stands, shared or not; Area Rules only with a rule here, Knowledge then alone in

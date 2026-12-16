@@ -759,12 +759,13 @@ export function PartyGroups({
                     card={card}
                     pieces={here.pieces.map((p) => ({ id: p.id, kind: p.kind, text: p.text, lead: p.lead ?? '' }))}
                     rules={placeRules.filter((r) => r.group === n)}
-                    // sf-10: "What everyone knows" and "Rules" under the place's name, from the right column's card.
+                    // sf-10, sc-2: Knowledge and Area Rules under the place's words (a town's above them, 54-1).
                     knowledge={areaCards.knowledge.filter((k) => k.group === n)}
                     turns={turns}
                     picture={here.pictureAssetId ? { db, campaignId: campaign.id, assetId: here.pictureAssetId } : null}
                     group={cardGroup(n)}
                     moveOn={moveOnOf(n, card.here.name || here.name)}
+                    pairFirst={townsHere.has(n)}
                   >
                     {/* K1 (TC14; 54-1): "Places you know" in a town's card, under the shown description (l5b-3). */}
                     {townsHere.has(n) && <PlacesYouKnow key={here.placeId ?? ''} db={db} campaignId={campaign.id} group={n} townName={card.here.name || here.name} rules={townRules} asPlayer={readAs} storeUser={storeUser} />}
@@ -830,7 +831,7 @@ export function PartyGroups({
             return !placeLineShows(scene.get(n)) ? <NothingSharedYet key={n} group={cardGroup(n)} map={card ?? undefined} /> : card;
           })}
           {/* The Area's card (P4; PL1b): its name once shown and the other Locations the group knows ("What everyone
-              knows" and Rules moved under the place's name, sf-10). Only once something of the place is shown, as the
+              knows" and Rules moved to the place's card, sf-10). Only once something of the place is shown, as the
               read itself sends nothing before. */}
           {shown.map((n) => {
             const card = placeLineShows(scene.get(n)) ? areaCards.cards.get(n) : undefined;
