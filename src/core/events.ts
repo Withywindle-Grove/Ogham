@@ -369,19 +369,33 @@ function statusRowName(row: { name?: unknown; levels?: unknown; level?: unknown 
 }
 
 /**
+ * A new line of the log, as `watchLog` hands it on: its table, its request, and its values before and after (null for
+ * none: an insert has no `before`; a change keeps only the values that changed).
+ */
+export interface LoggedChange {
+  targetTable?: string;
+  requestId?: string;
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
+}
+
+/**
  * Calls `onNew` whenever an event this person may see is written in the campaign (Supabase Realtime, which
  * applies the same rules as reading); `onReady` once listening has started. Returns a function that stops listening.
  */
-export function watchLog(db: Db, campaignId: string, onNew: (event?: { targetTable?: string; requestId?: string }) => void, onReady?: () => void): () => void {
+export function watchLog(db: Db, campaignId: string, onNew: (event?: LoggedChange) => void, onReady?: () => void): () => void {
   const channel = db
     .channel(`log-${campaignId}-${crypto.randomUUID()}`)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events', filter: `campaign_id=eq.${campaignId}` }, (payload?: { new?: Record<string, unknown> }) => {
       // Reads sent from now on must see this change: none joins a read already in flight (readFetch.ts).
       readsChanged();
       const row = payload?.new;
+      const values = (key: string) => (typeof row?.[key] === 'object' && row[key] !== null && !Array.isArray(row[key]) ? (row[key] as Record<string, unknown>) : null);
       onNew({
         targetTable: typeof row?.target_table === 'string' ? row.target_table : undefined,
         requestId: typeof row?.request_id === 'string' ? row.request_id : undefined,
+        before: values('before'),
+        after: values('after'),
       });
     })
     .subscribe((status) => {
