@@ -418,7 +418,7 @@ export interface GmDestination {
 /**
  * The GM's own Move on (frames 11, 13; frame 11's ways under each destination are superseded by mc-36 and mc-36a:
  * one row a destination, its ways stacked buttons at the right; page 24, WY1d; page 81, 81-4). The list: "From <here>,
- * where to?", a row for each destination, "Somewhere else…", then, at a Location the pack marks a way out, "End
+ * where to?", a row for each destination, "Somewhere else", then, at a Location the pack marks a way out, "End
  * expedition" last (p2p-22, B10). No foot line (p2p-17). Each row carries, under its built lines, "Then …" where the
  * move puts a check and the crossing line where the step changes (sl-9; `moveOf` of the row's first way). A tap on a
  * way moves at once (`onMove`; sl-9, F-013: no second step; the move's toast carries Undo). Only a way whose obstacle

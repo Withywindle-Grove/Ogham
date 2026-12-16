@@ -89,7 +89,7 @@ for (const size of [
           // too (sl-11: the bare card), beside Area Rules (sl-10).
           await expect(area.getByRole('button', { name: /Knowledge|Rules/ })).toHaveCount(0);
           await expectPair(location, ['Knowledge', 'Area Rules']);
-          for (const box of await Promise.all((await allOf(area.getByRole('button'), { atLeast: 0 })).map((b) => b.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
+          for (const box of await Promise.all((await allOf(area.getByRole('button'), { atLeast: 1 })).map((b) => b.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
           expect(await layoutProblems(page), state).toEqual([]);
           expect(await accessibilityProblems(page), state).toEqual([]);
         }

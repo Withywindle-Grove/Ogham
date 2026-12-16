@@ -81,7 +81,7 @@ for (const size of [
       });
 
       // Purpose (B9, B10; page 24, WY1a and WY1d): the list has no foot line; at a Location the pack marks a way out it
-      // ends with End expedition, after Somewhere else…, as wide as the list and a 44 px target; a decided way's step has
+      // ends with End expedition, after Somewhere else, as wide as the list and a 44 px target; a decided way's step has
       // no Where line and no line about the log, its one foot row Back alone (PU1 A; sl-9 took Move away).
       test('no foot line; End expedition at a way out', async ({ page }) => {
         await page.goto('/layout.html?moveOn=way-out');
