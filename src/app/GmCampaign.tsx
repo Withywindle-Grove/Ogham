@@ -82,6 +82,8 @@ import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
 import { SceneWaitingProvider, useWaitingState } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
+import { useGmSceneStates } from './gmSceneStates.tsx';
+import { CatchingUpSay, PlayerStateLine } from './player/PlayerStates.tsx';
 import { BookType } from '../ui/creation.tsx';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
@@ -193,7 +195,7 @@ export function GmCampaign({
   const [nothingWaits, setNothingWaits] = useState(false);
   const show = useToast();
   // Waiting for you (2026-10-23; M5 step 12; bq3-8): players' one-offs to approve, requests to answer, bases to pick.
-  const [waitingList, setWaitingList] = useState({ oneOffs: 0, bases: 0, requests: 0, read: false });
+  const [waitingList, setWaitingList] = useState({ oneOffs: 0, bases: 0, requests: 0, asks: 0, read: false });
   // Whether the waiting sheet changes were read (#1257): until they have (and the counts, `waitingList.read`), or after
   // either failed, "nothing waits" is unknown.
   const [changesRead, setChangesRead] = useState(false);
@@ -233,8 +235,12 @@ export function GmCampaign({
   // Players (review of PR 1262 and its automatic review). Something arriving puts the pop-up away for good, so it
   // never comes back unasked (delta review 1).
   const gmWaitingTotal = waitingTotal(gmWaiting);
-  const knownNothingWaits = Array.isArray(players) && waitingList.read && changesRead && gmWaitingTotal === 0;
+  // A caller's ask waits on Scene, not in the count, but it is still something waiting (covering review of PR 1056).
+  const knownNothingWaits = Array.isArray(players) && waitingList.read && changesRead && gmWaitingTotal === 0 && waitingList.asks === 0;
   if (nothingWaits && !knownNothingWaits) setNothingWaits(false);
+  // With only a caller's ask waiting, Notices opens Scene, whose Waiting for you answers it (sc-1); only once every read
+  // of what waits is in, as for "Nothing waits for you.": while one is unknown, Players.
+  const onlyAsksWait = Array.isArray(players) && waitingList.read && changesRead && gmWaitingTotal === 0 && waitingList.asks > 0;
   const archived = Array.isArray(players)
     ? players.flatMap((player) => player.characters.filter((c) => c.archived).map((character) => ({ player, character })))
     : [];
@@ -245,7 +251,7 @@ export function GmCampaign({
 
   /** Whether a character has a Magic tab (tfg-2), as its Player screen decides it (`hasSpells`). */
   const hasMagicTab = (character: PlayerCharacter | GmCharacter) =>
-    !!setting && (prepared.has(character.id) || hasSpells(characterFigures(setting, character, fieldsInPlay(fieldDefs, fieldsOffFor(setting, character))), null));
+    !!setting && (prepared.has(character.id) || hasSpells(characterFigures(setting, character, fieldsInPlay(fieldDefs, fieldsOffFor(setting, character))), null, character.level));
 
   /**
    * One character's row on the Players page: a player's ("Sam, joined 12 Oct") or the GM's own ("Yours"). An approved
@@ -400,6 +406,8 @@ export function GmCampaign({
   // The Compact time strip (DG2): under the top row on every GM screen but Scene (which has the whole strip), shown
   // only while an expedition is under way. Its "Scene ›" comes back to Scene.
   const onScene = section === 'scene' && !stashOpen && !sheetFor && !editFor;
+  // Page 71's pill and Error line on the GM's Scene, from his Scene's slice (ST3a, #1200), as on a player's.
+  const sceneStates = useGmSceneStates(db, onScene && !viewing ? user.id : null, campaign.id);
   const compactStrip = onScene ? null : (
     <SceneTime
       db={db}
@@ -519,21 +527,24 @@ export function GmCampaign({
   // waits in its words), then Notices, counting what waits for the GM and opening Players, then a retired campaign's
   // mark; the campaign's name in the middle, its sigil before it, the tap that renames it; Messages at the right. The
   // drawer's Log and Reference are the Menu bar's own (MenuBarStart). With nothing waiting, Notices opens "Nothing waits
-  // for you." instead (#1257; `knownNothingWaits` above).
+  // for you." instead (#1257; `knownNothingWaits` above), and with only a caller's ask waiting it opens Scene (sc-1).
+  // Page 71's pill on the GM's Scene (ST3a, #1200), on either top row.
+  const pill = section === 'scene' ? sceneStates.pill : undefined;
   const top = bar ? (
     <TopRow
       onBack={onBack}
       drawer={heading.name}
       menuBar={{
         sections: <DrawerSections tabs={gmTabs(gmWaiting)} current={section} onSelect={select} />,
-        notices: <NoticesButton count={gmWaitingTotal} countWord="waiting" onOpen={() => (knownNothingWaits ? setNothingWaits(true) : select('players'))} />,
+        notices: <NoticesButton count={gmWaitingTotal} countWord="waiting" onOpen={() => (knownNothingWaits ? setNothingWaits(true) : select(onlyAsksWait ? 'scene' : 'players'))} />,
         mark: <RetiredRailMark db={db} user={user} campaign={campaign} onChanged={onRetiredChange} />,
         ...(heading.sigilAssetId ? { sigil: <Portrait db={db} campaignId={campaign.id} assetId={heading.sigilAssetId} name={heading.name} size="small" /> } : {}),
         ...(retired ? {} : { titleTap: { label: `Rename ${heading.name} and change its sigil`, onOpen: () => setRenaming(true) } }),
       }}
+      catchingUp={pill}
     />
   ) : (
-    <TopRow back="Your campaigns" backShort="Campaigns" onBack={onBack} actions={section === 'scene' ? sceneActions : undefined} drawer={campaign.name} logTab />
+    <TopRow back="Your campaigns" backShort="Campaigns" onBack={onBack} actions={section === 'scene' ? sceneActions : undefined} drawer={campaign.name} logTab catchingUp={pill} />
   );
 
   return (
@@ -580,6 +591,9 @@ export function GmCampaign({
       <div className="gm__main">
         {section === 'scene' ? (
           <>
+            {/* The pill's sentence on a phone, the page's first line (pst-12); the Error line over the last content (pst-4). */}
+            {phone && sceneStates.sayShown && <CatchingUpSay />}
+            {sceneStates.noAnswer && <PlayerStateLine state={{ kind: 'no-answer', onTryAgain: sceneStates.retry }} />}
             {/* The GM console's Explore, as far as M5 step 8 goes: the time strip with the reminder card, the
                 encounter table and the reminders, the party's groups and marching order, then a few recent log
                 lines. */}

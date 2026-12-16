@@ -369,19 +369,33 @@ function statusRowName(row: { name?: unknown; levels?: unknown; level?: unknown 
 }
 
 /**
+ * A new line of the log, as `watchLog` hands it on: its table, its request, and its values before and after (null for
+ * none: an insert has no `before`; a change keeps only the values that changed).
+ */
+export interface LoggedChange {
+  targetTable?: string;
+  requestId?: string;
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
+}
+
+/**
  * Calls `onNew` whenever an event this person may see is written in the campaign (Supabase Realtime, which
  * applies the same rules as reading); `onReady` once listening has started. Returns a function that stops listening.
  */
-export function watchLog(db: Db, campaignId: string, onNew: (event?: { targetTable?: string; requestId?: string }) => void, onReady?: () => void): () => void {
+export function watchLog(db: Db, campaignId: string, onNew: (event?: LoggedChange) => void, onReady?: () => void): () => void {
   const channel = db
     .channel(`log-${campaignId}-${crypto.randomUUID()}`)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events', filter: `campaign_id=eq.${campaignId}` }, (payload?: { new?: Record<string, unknown> }) => {
       // Reads sent from now on must see this change: none joins a read already in flight (readFetch.ts).
       readsChanged();
       const row = payload?.new;
+      const values = (key: string) => (typeof row?.[key] === 'object' && row[key] !== null && !Array.isArray(row[key]) ? (row[key] as Record<string, unknown>) : null);
       onNew({
         targetTable: typeof row?.target_table === 'string' ? row.target_table : undefined,
         requestId: typeof row?.request_id === 'string' ? row.request_id : undefined,
+        before: values('before'),
+        after: values('after'),
       });
     })
     .subscribe((status) => {
@@ -576,10 +590,10 @@ function bonusPhrase(details: Record<string, unknown>): { gives: string } | { ba
   return null;
 }
 
-/** The powers a line carries now that it didn't before, by name. */
-function newPowers(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
-  const had = new Set((Array.isArray(before.properties) ? before.properties : []).map((p) => JSON.stringify(p)));
-  return (Array.isArray(after.properties) ? after.properties : [])
+/** The powers (or, with `abilities`, the abilities with uses: RC-10, #988) a line carries now that it didn't before, by name. */
+function newPowers(before: Record<string, unknown>, after: Record<string, unknown>, field: 'properties' | 'abilities' = 'properties'): string[] {
+  const had = new Set((Array.isArray(before[field]) ? before[field] : []).map((p) => JSON.stringify(p)));
+  return (Array.isArray(after[field]) ? after[field] : [])
     .filter((p) => !had.has(JSON.stringify(p)))
     .map((p) => (isObj(p) && typeof p.name === 'string' ? p.name : typeof p === 'string' ? p : ''))
     .filter(Boolean);
@@ -593,8 +607,8 @@ function factPhrase(fact: string, details: Record<string, unknown>, beforeDetail
     const bonus = bonusPhrase(details);
     return bonus === null ? ' has a bonus' : 'gives' in bonus ? ` gives ${bonus.gives}` : ` has a bonus of ${bonus.bare}`;
   }
-  if (fact.startsWith('power:')) {
-    const power = newPowers(beforeDetails, details)[0];
+  if (fact.startsWith('power:') || fact.startsWith('ability:')) {
+    const power = newPowers(beforeDetails, details, fact.startsWith('ability:') ? 'abilities' : 'properties')[0];
     return power ? ` has a power: ${power}` : ' has a power';
   }
   // In the unit the line's copy names ("has 2 portions left"; G-233).
@@ -614,7 +628,7 @@ function hiddenAgainPhrase(fact: string, item: string, details: Record<string, u
   if (fact === 'name') return `${possessive(withThe(item))} true name`;
   if (fact === 'bonus') return `${possessive(withThe(item))} bonus`;
   if (fact === 'charges') return `${possessive(withThe(item))} ${chargeUnitOf(details).many}`;
-  if (fact.startsWith('power:')) return `a power of ${withThe(item)}`;
+  if (fact.startsWith('power:') || fact.startsWith('ability:')) return `a power of ${withThe(item)}`;
   if (fact.startsWith('fields.')) return `${possessive(withThe(item))} ${fact.slice(7)}`;
   return `what was told about ${withThe(item)}`;
 }

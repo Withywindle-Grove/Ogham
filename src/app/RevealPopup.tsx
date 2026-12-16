@@ -83,7 +83,7 @@ export function toldWords(fact: HiddenFact | 'everything' | 'all but charges', l
             ? fact.detail
               ? `${the} has ${fact.detail.replace(/ left$/, '')} ${units} left`
               : `${possessive(the)} ${units}`
-            : fact.id.startsWith('power:')
+            : fact.id.startsWith('power:') || fact.id.startsWith('ability:')
               ? `${the} has a power${fact.detail ? `: ${fact.detail}` : ''}`
               : `${possessive(the)} ${fact.label}${fact.detail ? `: ${fact.detail}` : ''}`;
   return `Told ${who}: ${said}.`;
