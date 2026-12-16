@@ -8,10 +8,13 @@ import './shellMenu.css';
 
 // What every ⋯ menu ends with (2026-10-23, the single top row): inside a campaign, the campaign's own items (one ⋯
 // menu everywhere in a campaign, ruled 2026-10-28, N17); then This device; then the account items Root fills in
-// once someone is signed in (Rules library, Sign out); and at the foot, the version on this device with Check for a
-// new version (F55, au-1). Each screen's own options go above, before a divider.
-// The phone's drawer (final drafts A11, slice E) shows the same items, grouped (`ShellDrawer`, below): build once.
+// once someone is signed in (Rules library, About this app, Sign out); and at the foot, the version on this device with
+// Check for a new version (F55, au-1). Each screen's own options go above, before a divider.
+// The drawer (final drafts A11, slice E) shows the same items, grouped (`ShellDrawer`, below): build once. The Rules
+// library row is given apart (`LibraryItem`): first of the account's items in the ⋯, in Elsewhere in the drawer (F-037).
 const AccountItems = createContext<ReactNode>(null);
+/** The Rules library row, kept apart from the account's other items: the drawer shows it in Elsewhere (F-037, #1296). */
+const LibraryItem = createContext<ReactNode>(null);
 const CampaignItems = createContext<CampaignMenu | null>(null);
 const Person = createContext<string | null>(null);
 
@@ -33,8 +36,16 @@ type CampaignMenu = {
   rules?: () => void;
 };
 
-export function ShellMenuProvider({ account, children }: { account: ReactNode; children: ReactNode }) {
-  return <AccountItems.Provider value={account}>{children}</AccountItems.Provider>;
+/**
+ * The account's items (About this app, Sign out) and `library`, the Rules library row. The ⋯ shows the library first
+ * among the account's items; the drawer shows it in Elsewhere, under Your campaigns, and not in the foot (F-037, #1296).
+ */
+export function ShellMenuProvider({ account, library = null, children }: { account: ReactNode; library?: ReactNode; children: ReactNode }) {
+  return (
+    <AccountItems.Provider value={account}>
+      <LibraryItem.Provider value={library}>{children}</LibraryItem.Provider>
+    </AccountItems.Provider>
+  );
 }
 
 /** Who is signed in, by their table name: the drawer's foot (slice E). */
@@ -59,6 +70,7 @@ export function useCampaignRules(): (() => void) | null {
 /** The campaign's items (inside a campaign), the This device section (theme, text size) and the account section, for inside a MoreMenu. */
 export function ShellMenuItems() {
   const account = useContext(AccountItems);
+  const library = useContext(LibraryItem);
   const campaign = useContext(CampaignItems);
   const any = campaign && (campaign.characters || campaign.items || campaign.gm);
   return (
@@ -71,7 +83,12 @@ export function ShellMenuItems() {
         </MenuItems>
       )}
       <DeviceMenuSection />
-      {account && <MenuItems>{account}</MenuItems>}
+      {(library || account) && (
+        <MenuItems>
+          {library}
+          {account}
+        </MenuItems>
+      )}
       <AppVersionSection />
     </>
   );
@@ -121,8 +138,8 @@ export function DrawerSections<T extends string>({ tabs, current, onSelect }: { 
 /**
  * The phone's drawer (final drafts A11, slice E; mockup creation/17), opened by ≡ at the top left of a campaign's
  * screen: the campaign's name (with the GM's gear, which opens Rules for this campaign; Design on #549), then **This campaign**, **Your characters**, **As the GM** (the GM's items) and
- * **Elsewhere** (Your campaigns), each left out when empty; the person at the foot, whose row unfolds This device and
- * the account's items (Rules library, Sign out). Every item is the ⋯'s own (`CampaignMenuProvider`,
+ * **Elsewhere** (Your campaigns, then Rules library: F-037, #1296), each left out when empty; the person at the foot,
+ * whose row unfolds This device and the account's items (About this app, Sign out). Every item is the ⋯'s own (`CampaignMenuProvider`,
  * `ShellMenuProvider`), never a copy. Choosing an item closes it; a switch (theme, text size) or the foot's fold
  * doesn't. On a tablet and a PC (the Menu bar, mpd-2) it opens from ≡ too, and takes a first group, **Sections**:
  * `sections` (`DrawerSections`), then **Log** (`onLog`); and `reference`, the GM's Reference, first in As the GM.
@@ -148,6 +165,7 @@ export function ShellDrawer({
   reference?: ReactNode;
 }) {
   const account = useContext(AccountItems);
+  const library = useContext(LibraryItem);
   const campaign = useContext(CampaignItems);
   const person = useContext(Person);
   const [footOpen, setFootOpen] = useState(false);
@@ -207,6 +225,7 @@ export function ShellDrawer({
           <MenuItem icon="banners" onClick={onYourCampaigns}>
             Your campaigns
           </MenuItem>
+          {library}
         </DrawerGroup>
         <div className="nav-drawer__foot">
           <button type="button" className="more-menu__item nav-drawer__person" aria-expanded={footOpen} onClick={() => setFootOpen((open) => !open)}>

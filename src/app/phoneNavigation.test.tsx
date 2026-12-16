@@ -6,7 +6,8 @@
 //   Player, Scene, Pack and Log (the current one marked); Log opens the log full screen, so the top row leaves its Log out;
 //   Scene's badge counts the GM's unread messages, in its name for screen readers;
 //   ≡ opens the drawer: focus moves into it, Escape closes it and focus comes back to ≡;
-//   the drawer's groups: a player's This campaign, Your characters (the active one marked) and Elsewhere, no gear; the
+//   the drawer's groups: a player's This campaign, Your characters (the active one marked) and Elsewhere (Your
+//   campaigns, then Rules library, which the foot no longer holds: F-037), no gear; the
 //   GM's As the GM, never Your characters, and a gear that opens Rules; Your campaigns goes back to the list;
 //   the GM's phone bar is Scene, Players, Rules, Log, the waiting count a badge on Players (in words for screen readers);
 //   the GM's Players tab names what waits by kind and is lit (plan m5b-sheet-revised PR 2); Scene and Rules never are yet;
@@ -157,9 +158,10 @@ describe("a player's phone", () => {
   });
 
   // Purpose: ≡ opens the drawer named after the campaign; focus moves into it; its groups are This campaign, Your
-  // characters (each character, the active one marked current, then the way to the list) and Elsewhere, with no As
-  // the GM; Escape closes it and focus is back on ≡.
-  it('≡ opens the drawer: focus goes in, the groups, Escape brings focus back', async () => {
+  // characters (each character, the active one marked current, then the way to the list) and Elsewhere (Your
+  // campaigns, then Rules library; the foot holds no Rules library: F-037, #1296), with no As the GM; Escape closes it
+  // and focus is back on ≡.
+  it('≡ opens the drawer: focus goes in, the groups, Rules library in Elsewhere only, Escape brings focus back', async () => {
     windowOf(375);
     const t = table();
     const user = await openAs(t.sam);
@@ -178,14 +180,30 @@ describe("a player's phone", () => {
     expect(within(within(drawer).getByRole('region', { name: 'This campaign' })).getByRole('button', { name: 'Setting rules' })).toBeTruthy();
     // A player has no gear.
     expect(within(drawer).queryByRole('button', { name: 'Campaign settings' })).toBeNull();
-    // The person at the foot unfolds This device and Sign out; switching the theme leaves the drawer open.
+    // Elsewhere holds Your campaigns, then Rules library (F-037, #1296).
+    const elsewhere = within(within(drawer).getByRole('region', { name: 'Elsewhere' }));
+    expect(elsewhere.getAllByRole('button').map((b) => b.textContent)).toEqual(['Your campaigns', 'Rules library']);
+    // The person at the foot unfolds This device and Sign out, but not the Rules library: it is in Elsewhere only.
     await user.click(within(drawer).getByRole('button', { name: /^Sam/ }));
     expect(within(drawer).getByText('This device')).toBeTruthy();
     expect(within(drawer).getByRole('button', { name: 'Sign out' })).toBeTruthy();
+    expect(within(drawer).getAllByRole('button', { name: 'Rules library' })).toHaveLength(1);
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: LONG })).toBeNull());
     expect(document.activeElement).toBe(menu);
+  });
+
+  // Purpose (F-037, #1296): Rules library in the drawer's Elsewhere closes the drawer and opens the Rules library.
+  it('Rules library in the drawer opens the library', async () => {
+    windowOf(375);
+    const t = table();
+    const user = await openAs(t.sam);
+    await user.click(await screen.findByRole('button', { name: 'Menu' }));
+    const drawer = await screen.findByRole('dialog', { name: LONG });
+    await user.click(within(within(drawer).getByRole('region', { name: 'Elsewhere' })).getByRole('button', { name: 'Rules library' }));
+    expect(screen.queryByRole('dialog', { name: LONG })).toBeNull();
+    expect(await screen.findByRole('heading', { name: 'Rules library' })).toBeTruthy();
   });
 
   // Purpose: choosing a drawer item closes the drawer and does what the ⋯ item does: Your campaigns goes back to the

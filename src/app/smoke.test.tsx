@@ -2389,7 +2389,7 @@ describe('the single top row (2026-10-23)', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 
-  it("inside a GM's campaign: no header, the bar names the campaign, ≡'s drawer has This device, Rules library and Your campaigns (mpd-1, mpd-2)", async () => {
+  it("inside a GM's campaign: no header, the bar names the campaign, ≡'s drawer has This device, and Your campaigns then Rules library in Elsewhere (mpd-1, mpd-2, F-037)", async () => {
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     world.addCampaign('The Ash Barrows', gm);
     world.signInAs(gm);
@@ -2402,7 +2402,8 @@ describe('the single top row (2026-10-23)', () => {
 
     await openMenu(user);
     expect(screen.getByText('This device')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Rules library' }));
+    // Rules library is in Elsewhere, under Your campaigns (F-037, #1296), not in the foot.
+    await user.click(within(screen.getByRole('region', { name: 'Elsewhere' })).getByRole('button', { name: 'Rules library' }));
     expect(await screen.findByRole('heading', { name: 'Rules library' })).toBeTruthy();
     // Outside a campaign the back link says where it goes.
     expect(screen.queryByRole('banner')).toBeNull();
