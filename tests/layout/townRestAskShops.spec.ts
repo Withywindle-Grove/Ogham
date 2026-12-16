@@ -64,7 +64,9 @@ for (const size of [
           expect(r.right).toBeLessThanOrEqual(box.right + 0.5);
           if (i > 0) expect(r.top - rows[i - 1]!.bottom).toBeGreaterThanOrEqual(-0.5);
         }
-        await expect(page.locator('.button-primary:visible')).toHaveCount(1);
+        // One accent on the surface a person can act on (sa-1): the dimmed page under the backdrop
+        // keeps its own (the players' Move on, scene loop), so count inside the pop-up only.
+        await expect(dialog.locator('.button-primary:visible')).toHaveCount(1);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/ask-shops-${size.name}-${scheme}.png` });

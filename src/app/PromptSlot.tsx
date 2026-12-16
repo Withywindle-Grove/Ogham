@@ -27,7 +27,22 @@ export function slotOrder(keys: readonly string[], arrived: ReadonlyMap<string, 
     .map((k) => k.key);
 }
 
-export function PromptSlot({ children, after = null, settleMs = SETTLE_MS }: { children: ReactNode; /** Drawn last, always (p7-9). */ after?: ReactNode; settleMs?: number }) {
+export function PromptSlot({
+  children,
+  after = null,
+  settleMs = SETTLE_MS,
+  onAccent,
+}: {
+  children: ReactNode;
+  /** Drawn last, always (p7-9). */
+  after?: ReactNode;
+  settleMs?: number;
+  /**
+   * Told whether a prompt in the slot holds an accent button now (one accent a screen: the players' Move on goes plain
+   * while one does; review of PR 1056, finding 2).
+   */
+  onAccent?: (held: boolean) => void;
+}) {
   const items = Children.toArray(children).filter(isValidElement);
   const keys = items.map((item) => String(item.key));
   const box = useRef<HTMLDivElement>(null);
@@ -84,6 +99,24 @@ export function PromptSlot({ children, after = null, settleMs = SETTLE_MS }: { c
       root.removeEventListener('focusout', left);
     };
   }, [arrived, settleMs, shown, opened, setArrived]);
+
+  // Whether the slot holds an accent (`.button-primary`, the app's accent class), watched as its prompts come and go.
+  useLayoutEffect(() => {
+    const root = box.current;
+    if (!root || !onAccent) return;
+    let held: boolean | null = null;
+    const look = () => {
+      const now = root.querySelector('.button-primary') !== null;
+      if (now !== held) onAccent((held = now));
+    };
+    look();
+    const watcher = new MutationObserver(look);
+    watcher.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    return () => {
+      watcher.disconnect();
+      onAccent(false);
+    };
+  }, [onAccent]);
 
   // A prompt that went is forgotten, so it comes back on top if it returns.
   useEffect(() => {
