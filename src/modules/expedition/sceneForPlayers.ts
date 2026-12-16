@@ -174,7 +174,7 @@ const isObject = (value: unknown): value is Record<string, unknown> => !!value &
 const byGroup = <T>(rows: Rows, read: (row: Record<string, unknown>) => T) => new Map(rows.map((row) => [Number(row.group_number ?? 1), read(row)]));
 
 /** The time part's player path from the answer's parts, or null when it has none (perf P3a). Pure. */
-function playersTimeOf(parts: Record<string, unknown>, campaign: Record<string, unknown>): PlayersTime | null {
+export function playersTimeOf(parts: Record<string, unknown>, campaign: Record<string, unknown>): PlayersTime | null {
   const time = parts.scene_time;
   if (!isObject(time)) return null;
   const rows = (name: string) => rowsOf(parts, name);

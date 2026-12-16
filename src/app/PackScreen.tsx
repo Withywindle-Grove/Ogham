@@ -29,7 +29,7 @@ import {
 import { atHandAction, atHandLines, carrierLoad, countWords, inWeaponBlock, isContainer, isSeparate, lightCarriesUse, possessive } from '../modules/inventory/packView.ts';
 import { AddItem } from './AddItem.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import { forgetCampaignSetting, loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 // The Pack's parts, each in its own file so other screens can reuse them (M5 step 3).
 import { CarrierItems, type WeaponBreakdown, type WeaponLine, type WeaponRolls } from './CarrierItems.tsx';
@@ -269,6 +269,8 @@ function PackTab({
     setSettingsFor({ lines: storedLines, hadLines: settingsFor.hadLines || storedLines !== null, round: settingsFor.round + (again ? 1 : 0) });
   }
   const settingsRound = settingsFor.round;
+  // A forget of the kept rules that lands after the store's answer reads them again too (review of PR 1208, finding 2).
+  const rulesEpoch = useRulesEpoch(campaign.id);
   useEffect(() => {
     if (!onStore) return;
     let current = true;
@@ -281,7 +283,7 @@ function PackTab({
     return () => {
       current = false;
     };
-  }, [db, user.id, campaign.id, onStore, settingsRound]);
+  }, [db, user.id, campaign.id, onStore, settingsRound, rulesEpoch]);
   const storeLoaded = useMemo((): Loaded | null | 'error' => {
     if (!stored) return null;
     if (stored.failed || outside === 'error') return 'error';

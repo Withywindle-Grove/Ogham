@@ -164,7 +164,8 @@ describe('The encounter run', () => {
     expect(answers()).toHaveLength(1);
   });
 
-  // Purpose: a refused step leaves its sheet open with the reason (here the card was dismissed meanwhile).
+  // Purpose: a refused step brings its sheet back with the reason (here the card was dismissed meanwhile; the next sheet
+  // opened at the tap, ST4b).
   it('keeps the sheet open with the reason when a step is refused', async () => {
     const { onEnd, user: tap } = run([SURPRISE, INITIATIVE]);
     world.tables.waiting_encounters[0]!.state = 'dismissed';
@@ -418,7 +419,7 @@ describe('Distance (EN3b)', () => {
     expect(box.value).toBe('2');
   });
 
-  // Purpose: a number that isn't whole is refused with the command's words, and the sheet stays open.
+  // Purpose: a number that isn't whole is refused with the command's words, and its sheet comes back (ST4b).
   it('keeps the sheet open with the reason for a number that is not whole', async () => {
     const { user: tap } = run([DISTANCE, INITIATIVE]);
     await tap.clear(field());
