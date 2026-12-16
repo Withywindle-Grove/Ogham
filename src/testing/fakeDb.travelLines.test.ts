@@ -206,7 +206,7 @@ describe("a travel line's words for the place being entered (fm-1)", () => {
 
   // Purpose (#1302, part C): as the database, a shown place whose whole players' name is a link mark no label can be
   // read from gives the group no name (null), not an empty one, on a later Move… toward it.
-  it.fails("gives the group no name for a shown place whose players' name is only an unreadable mark (#1302)", async () => {
+  it("gives the group no name for a shown place whose players' name is only an unreadable mark (#1302)", async () => {
     await startDay(1, 4);
     await move(1, 6, 'The Sunken Causeway');
     await done(as(gm, 'start_travel_day', { campaign, group_no: 1, day: 1, total: 6, pace: 'foot', gm_per_day: null }, 'travel.dayStart'));

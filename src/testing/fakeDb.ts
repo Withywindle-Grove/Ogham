@@ -1687,7 +1687,8 @@ export function createFakeDb(): FakeWorld {
         tables.expeditions.some((x) => x.id === gp.expedition_id && !x.undone) &&
         tables.piece_shows.some((s) => s.group_place_id === gp.id && s.shown === true && !s.undone && tables.place_pieces.some((pc) => pc.id === s.piece_id && !pc.undone)),
     );
-    return shown ? plainText(String(place.players_name || place.name)) : null;
+    // A players' name with no words once its marks are labels gives no name, as the database since #1302, part C.
+    return shown ? plainText(String(place.players_name || place.name)) || null : null;
   };
   const noPending = { pending_place_name: null, pending_place_id: null, pending_terrain_id: null, pending_route_id: null, pending_owed: null };
   const payOwed = (row: Row, points: number, tag: Tag): Row => {

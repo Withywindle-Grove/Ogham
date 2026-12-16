@@ -420,7 +420,7 @@ describe("the place a group is entering is the GM's until it has been shown (fm-
   // Purpose (#1302, part C; review of part B, Important 1): a shown place whose whole players' name is a link mark no
   // label can be read from (`[[npc:old-tom`) gives the group no name, not an empty one: a Move… toward it with points
   // owed succeeds, and the group's `pending_place_name` is null (an empty one breaks the row's own check).
-  it.fails("gives the group no name, and still moves, for a shown place whose players' name is only an unreadable mark (#1302)", async () => {
+  it("gives the group no name, and still moves, for a shown place whose players' name is only an unreadable mark (#1302)", async () => {
     const t = await freshTrail();
     const mill = must(
       await world.admin
