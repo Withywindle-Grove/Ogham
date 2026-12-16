@@ -84,6 +84,20 @@ for (const scheme of SCHEMES) {
         expect(count.x).toBeGreaterThanOrEqual(tick.x + tick.width);
         expect(count.y).toBeGreaterThan(name.y);
         expect(await packs.locator('.row-list').evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe('none');
+        // 85-G3's faces: the name in the folio's heading face, bold, at 20 px; the count in the folio's body face at 14 px
+        // (delta review of PR 1053 at dc4eac59, finding 1).
+        const faces = await row.evaluate((el) => {
+          const probe = document.body.appendChild(Object.assign(document.createElement('span'), { style: 'font-family: var(--font-folio-heading); font-weight: var(--weight-bold)' }));
+          const body = document.body.appendChild(Object.assign(document.createElement('span'), { style: 'font-family: var(--font-folio-body)' }));
+          const n = getComputedStyle(el.querySelector('.packs-sheet__name')!);
+          const c = getComputedStyle(el.querySelector('.packs-sheet__count')!);
+          const out = { name: [n.fontFamily, n.fontWeight, n.fontSize], count: [c.fontFamily, c.fontSize], drawn: [getComputedStyle(probe).fontFamily, getComputedStyle(probe).fontWeight, getComputedStyle(body).fontFamily] };
+          probe.remove();
+          body.remove();
+          return out;
+        });
+        expect(faces.name).toEqual([faces.drawn[0], faces.drawn[1], '20px']);
+        expect(faces.count).toEqual([faces.drawn[2], '14px']);
         await page.screenshot({ path: `test-results/layout-screens/85-G3-packs-sheet-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await noSidewaysScroll(page)).toBe(true);
