@@ -1017,7 +1017,13 @@ export function EntryPanel({
   headAction,
   tableOf,
   pages,
+  foot,
 }: {
+  /**
+   * The act variant's foot drawn by the caller, in place of `action`'s one button (the spell's sheet's two-way Cast,
+   * loop 9a RC-7: one button a way). The sheet's ✕ is then the way out. Not with `onPick`.
+   */
+  foot?: ReactNode;
   /**
    * The entry as the book's spread, in pages (FX2-11b, #758; frame 72-B7): the caller draws the pages (`SpreadPages`)
    * with the foot's one button it is handed (Pick, Ask the GM to allow it, or the way back), in place of the headings.
@@ -1113,8 +1119,11 @@ export function EntryPanel({
   const backTop = !onPick && asSheet && backTo ? backTo : null;
   // The act variant's button takes the foot; the sheet's ✕ is then the way out (no Close beside an X, 2026-11-12).
   const act = !onPick && action ? action : null;
-  const footWord = act ? undefined : (backLabel ?? (backTo ? `Back to ${backTo}` : undefined));
-  const actButton = act && (
+  const ownFoot = !onPick && foot ? foot : null;
+  const footWord = act || ownFoot ? undefined : (backLabel ?? (backTo ? `Back to ${backTo}` : undefined));
+  const actButton = ownFoot ? (
+    <div className={book ? 'entry-panel__foot entry-panel__foot--own book-foot' : 'entry-panel__foot entry-panel__foot--own'}>{ownFoot}</div>
+  ) : act && (
     <div className={book ? 'entry-panel__foot book-foot' : 'entry-panel__foot'}>
       {act.icon ? (
         <StackedButton icon={act.icon} label={act.label} aria-label={act.spoken} onClick={act.onAction} />
@@ -1153,7 +1162,7 @@ export function EntryPanel({
       {extra}
       {list && list.length > 0 && <EntryList label={`In ${name}`} rows={list} />}
       {sourceWords && <p className="book-source">{`From your setting\u2019s rules: ${sourceWords}${/[.!?]$/.test(sourceWords) ? '' : '.'}`}</p>}
-      {!onPick && asSheet && backLabel && !backTop && !act && (
+      {!onPick && asSheet && backLabel && !backTop && !act && !ownFoot && (
         <div className="entry-panel__foot book-foot">{wayOut(backLabel)}</div>
       )}
       {closed?.onAsk && !onPick && (

@@ -1505,8 +1505,8 @@ describe('invites', () => {
     expect(await screen.findByRole('region', { name: 'Abilities and traits' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Spells' })).toBeNull();
     await openTab(user, 'Magic');
-    // Prepare is the first row, for the next rest (frame 04; dec-8 C brings its words back).
-    expect(screen.getByRole('button', { name: 'Prepare, For your next rest' })).toBeTruthy();
+    // Next rest's button opens Prepare (RC-6; 84-A1: it takes the Prepare row's place).
+    expect(screen.getByRole('button', { name: /^(Memorise|Pray)$/ })).toBeTruthy();
 
     // One row for Glimmer, taken twice: two dots, both left (mm-1).
     const level = within(await screen.findByRole('region', { name: 'Level 1, 2 a day' }));
@@ -1594,7 +1594,7 @@ describe('invites', () => {
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Magic');
-    await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
+    await user.click(await screen.findByRole('button', { name: /^(Memorise|Pray)$/ }));
 
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
     expect(prepare.getByText("For Wren’s next rest. Ready today stays as it is: Mire lamp, Reed whisper.")).toBeTruthy();
@@ -1688,7 +1688,7 @@ describe('invites', () => {
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Magic');
-    await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
+    await user.click(await screen.findByRole('button', { name: /^(Memorise|Pray)$/ }));
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
     const one = within(prepare.getByRole('region', { name: 'Level 1' }));
 
@@ -1745,7 +1745,7 @@ describe('invites', () => {
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Magic');
-    await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
+    await user.click(await screen.findByRole('button', { name: /^(Memorise|Pray)$/ }));
 
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
     const one = within(prepare.getByRole('region', { name: 'Level 1' }));
@@ -1791,7 +1791,7 @@ describe('invites', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Magic');
     expect(await screen.findByText("You haven't chosen since your last rest. Choose in Prepare; they're ready after you rest.")).toBeTruthy();
-    await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
+    await user.click(await screen.findByRole('button', { name: /^(Memorise|Pray)$/ }));
 
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
     expect(prepare.getByText('No spells in your book yet. Your GM adds one when you learn it.')).toBeTruthy();
@@ -1834,7 +1834,9 @@ describe('invites', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Magic');
     expect(await screen.findByText('Choose in Prepare. What you choose is ready at once.')).toBeTruthy();
-    await user.click(await screen.findByRole('button', { name: 'Prepare, Ready at once. 2 slots empty' }));
+    // Next rest's line says it (RC-6: the tile takes the Prepare row's line, fsr-9); its button opens Prepare.
+    expect(await screen.findByText('Ready at once. 2 slots empty')).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: /^(Memorise|Pray)$/ }));
 
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
     expect(prepare.getByText('Until your first cast or rest, what you choose is ready at once.')).toBeTruthy();
@@ -1855,7 +1857,7 @@ describe('invites', () => {
     expect(await prepare.findByText('Ready as you choose')).toBeTruthy();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Prepare' })).toBeNull());
-    expect(await screen.findByRole('button', { name: 'Prepare, Ready at once' })).toBeTruthy();
+    expect(await screen.findByText('Ready at once')).toBeTruthy();
 
     // The cast that closes the first spells says so; its Undo opens them again, and the next cast says it again; the
     // cast after that is today's.
@@ -1863,10 +1865,11 @@ describe('invites', () => {
     const closing = 'Mire lamp cast. From now, what you choose is ready after you rest.';
     await user.click(await level.findByRole('button', { name: 'Cast Mire lamp' }));
     expect(await screen.findByText(closing)).toBeTruthy();
-    expect(await screen.findByRole('button', { name: 'Prepare, For your next rest' })).toBeTruthy();
+    // Closed: Next rest's line is the recovery's again, no longer "Ready at once".
+    await waitFor(() => expect(screen.queryByText('Ready at once')).toBeNull());
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === wren)!.spells_cast).toEqual({}));
-    expect(await screen.findByRole('button', { name: 'Prepare, Ready at once' })).toBeTruthy();
+    expect(await screen.findByText('Ready at once')).toBeTruthy();
     await user.click(await level.findByRole('button', { name: 'Cast Mire lamp' }));
     expect(await screen.findByText(closing)).toBeTruthy();
     await user.click(await level.findByRole('button', { name: 'Cast Mire lamp' }));
@@ -1905,7 +1908,7 @@ describe('invites', () => {
     await openTab(user, 'Magic');
     expect(await screen.findByText('Nothing ready')).toBeTruthy();
     expect(screen.queryByText("You haven't chosen since your last rest. Choose in Prepare; they're ready after you rest.")).toBeNull();
-    await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
+    await user.click(await screen.findByRole('button', { name: /^(Memorise|Pray)$/ }));
 
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
     expect(prepare.getByText('No spells in your book yet. Your GM adds one when you learn it.')).toBeTruthy();
@@ -1947,14 +1950,13 @@ describe('invites', () => {
 
     // The tab's own content is in the book's faces (the lead's rule under pq-1), and so is Prepare's screen (piece C).
     expect((await screen.findByRole('region', { name: 'Spells' })).closest('.book-type')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Prepare, For your next rest' }).closest('.book-type')).not.toBeNull();
-    // Prepare is a row (ic-2): the spell book before its word, the chevron kept.
-    const prepareRow = screen.getByRole('button', { name: 'Prepare, For your next rest' });
+    expect(screen.getByRole('button', { name: /^(Memorise|Pray)$/ }).closest('.book-type')).not.toBeNull();
+    // Next rest's Pray (RC-6, 84-B1): the sunrise left of its word (the button's Beside shape; Francis, 11 Dec 2026).
+    const prepareRow = screen.getByRole('button', { name: /^(Memorise|Pray)$/ });
     const prepareIcons = [...prepareRow.querySelectorAll('svg')];
-    expect(prepareIcons).toHaveLength(2);
-    expect(prepareIcons[0]!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['spell-book'].d);
-    expect(prepareRow.querySelector('.list-row__title')!.firstElementChild!.tagName.toLowerCase()).toBe('svg');
-    expect(prepareRow.querySelector('.list-row__chevron')).not.toBeNull();
+    expect(prepareIcons).toHaveLength(1);
+    expect(prepareIcons[0]!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.sunrise.d);
+    expect(prepareRow.classList.contains('stacked-button--beside')).toBe(true);
     await user.click(prepareRow);
     const prepare = await screen.findByRole('dialog', { name: 'Prepare' });
     expect(prepare.closest('.book-type')).not.toBeNull();
@@ -1964,11 +1966,10 @@ describe('invites', () => {
     await user.click(one.getByRole('button', { name: 'Bog lantern, 1 hour, 30 ft' }));
     const dialog = await screen.findByRole('dialog', { name: 'Bog lantern' });
     const spell = within(dialog);
-    // The head: labelled lines in the book's way, "Range 30 ft", not a list of small-capital headings.
-    const line = (label: string) => spell.getByText(label, { selector: '.book-label' }).parentElement!.textContent;
-    expect(line('Level')).toBe('Level 1');
-    expect(line('Range')).toBe('Range 30 ft');
-    expect(line('Duration')).toBe('Duration 1 hour');
+    // The head: one line of labelled facts in the book's way (RC-7, 84-F1), not a list of small-capital headings.
+    const facts = dialog.querySelector('.spell-sheet__facts')!;
+    expect([...facts.querySelectorAll('.book-label')].map((l) => l.textContent)).toEqual(['Level', 'Range', 'Duration']);
+    expect(facts.textContent).toMatch(/^Level 1(, \w+)?, Range 30 ft, Duration 1 hour$/);
     expect(spell.queryByText('Rules')).toBeNull();
     expect(dialog.querySelector('dl')).toBeNull();
     // The whole description, as the pack sets it out.
@@ -2019,7 +2020,7 @@ describe('invites', () => {
     await user.click(zero.getByRole('button', { name: 'Tinder spark, Touch' }));
     const rules = within(await screen.findByRole('dialog', { name: 'Tinder spark' }));
     expect(rules.getByText('A wick catches.')).toBeTruthy();
-    expect(rules.getByText('0')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Tinder spark' }).querySelector('.spell-sheet__facts')!.textContent).toMatch(/^Level 0[,]/);
     expect(rules.queryByText(/cantrip/i)).toBeNull();
     expect(screen.queryByText(/cantrip/i)).toBeNull();
     await user.click(rules.getByRole('button', { name: 'Cast Tinder spark' }));
@@ -2069,8 +2070,9 @@ describe('invites', () => {
     expect(screen.queryByRole('region', { name: 'Level 0' })).toBeNull();
     await user.click(glimmers.getByRole('button', { name: 'Tinder spark, Touch' }));
     const rules = within(await screen.findByRole('dialog', { name: 'Tinder spark' }));
-    expect(rules.getByText('Glimmer')).toBeTruthy();
-    expect(rules.queryByText('0')).toBeNull();
+    const glimmerFacts = screen.getByRole('dialog', { name: 'Tinder spark' }).querySelector('.spell-sheet__facts')!.textContent;
+    expect(glimmerFacts).toMatch(/^Level Glimmer[,]/);
+    expect(glimmerFacts).not.toMatch(/\b0\b/);
     await user.click(rules.getByRole('button', { name: 'Close' }));
 
     const rites = within(screen.getByRole('region', { name: 'Ember rites, 2 a day' }));
