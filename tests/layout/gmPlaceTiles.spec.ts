@@ -13,7 +13,7 @@
 //      tile at the top of its screen.
 //   Also 79-9 B's measures: the book's tile and the check 12 px apart in one grid, the book's small muted label, the
 //   turn's 24 px figure, Checks here outlined while it holds the switch, Knowledge and Rules 12 px under the tiles, the
-//   card's static tiles a ground apart from the card's (dark too), Waiting for you and the party with level feet.
+//   card's static tiles a ground apart from the card's (the tile's --surface in light, --bar-track in dark), Waiting for you and the party with level feet.
 //   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), no serious
 //      accessibility problem; at 1180 × 820 (light and dark), 1024 and 375 px.
 // Named pictures go to test-results/layout-screens for sitting C.
@@ -32,6 +32,20 @@ const box = async (l: Locator) => {
   if (!b) throw new Error('not drawn');
   return b;
 };
+
+// The colour a token resolves to on this page, as a computed background (rgb(...)), to compare with a tile's ground.
+const tokenColour = (page: Page, token: string) =>
+  page.evaluate((name) => {
+    const probe = document.createElement('div');
+    probe.style.background = `var(${name})`;
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return colour;
+  }, token);
+
+// The card's static tiles' ground: the tile's own --surface in light, --bar-track in dark only (review fixes 3).
+const staticGround = (scheme: string) => (scheme === 'dark' ? '--bar-track' : '--surface');
 
 async function openPage(page: Page, extra = '') {
   // The map's picture, served as mapParts.spec.ts serves it, so the map card draws (review of #1280, round 2, Important 3).
@@ -89,8 +103,12 @@ for (const size of SIZES) {
         const tiles = await box(page.locator('.place-page__card-tiles'));
         const below = (await box(page.locator('.place-page__book-actions'))).y - (tiles.y + tiles.height);
         expect(Math.abs(below - 12)).toBeLessThan(1.5);
-        // The card's static tiles stand on a ground apart from the card's, in light and dark (round 2, Important 2).
+        // The card's static tiles stand on a ground apart from the card's, in light and dark (round 2, Important 2):
+        // the tile's own --surface in light, --bar-track in dark only (review fixes 3; review 4, nit 1).
         const ground = (l: Locator) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
+        const expected = await tokenColour(page, staticGround(scheme));
+        expect(await ground(turn)).toBe(expected);
+        expect(await ground(book)).toBe(expected);
         expect(await ground(turn)).not.toBe(await ground(card));
         expect(await ground(book)).not.toBe(await ground(card));
         // The map draws its picture (round 2, Important 3); a phone has the map's button instead (S13).
@@ -199,7 +217,9 @@ for (const size of SIZES) {
         await expect(checks).toBeVisible();
         await expect(checks.getByRole('switch')).toHaveCount(0);
         await expect(checks).not.toHaveClass(/tile--outlined/);
-        expect(await checks.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(await page.locator('.place-page__card').evaluate((el) => getComputedStyle(el).backgroundColor));
+        const checksGround = await checks.evaluate((el) => getComputedStyle(el).backgroundColor);
+        expect(checksGround).toBe(await tokenColour(page, staticGround(scheme)));
+        expect(checksGround).not.toBe(await page.locator('.place-page__card').evaluate((el) => getComputedStyle(el).backgroundColor));
         await page.screenshot({ path: `test-results/layout-screens/903-place-tiles-static-${size.name}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
