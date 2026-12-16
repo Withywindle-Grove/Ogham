@@ -441,6 +441,10 @@ if (new URLSearchParams(window.location.search).get('supplement') === '1') {
       created_at: '2026-12-02T12:00:00Z',
     });
 }
+// An item a player made up, waiting for the GM (#1118, #1121), only with ?madeUp=1: Wren's "Lantern of the drowned
+// ferryman", 3 coins, so the GM's Waiting for you shows its Approve, Edit first and Decline as one group.
+if (new URLSearchParams(window.location.search).get('madeUp') === '1')
+  world.tables.inventory_lines.push({ id: 'line-made-up-lantern', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Lantern of the drowned ferryman', category: 'gear', qty: 1, stack: 1, weight_coin: 3, slots: null, approval: 'pending', item_data: {}, source_entry_id: null, version: 1 });
 // A setting in the book's chapters (#378; mockup december/57), only with ?setting=1, off, setup, none or joined (layoutSetting.ts).
 const setting = new URLSearchParams(window.location.search).get('setting');
 if (setting) addSetting(world, { gm, campaign, carrier: wren, state: setting });
