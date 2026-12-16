@@ -48,8 +48,8 @@ for (const size of [
       expect(await line.evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px');
       await expect(line.locator('svg')).toHaveCount(1);
       // Under the item's figures, after its details (M3g2; audit fix 7): the figures are the one reader's lines since
-      // FX2-8 (#749, frame 72-B4), in `.item-fields`.
-      expect(await sheet.evaluate((el) => !!(el.querySelector('.item-fields')!.compareDocumentPosition(el.querySelector('.gm-line')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+      // FX2-8 (#749, frame 72-B4), in `.item-fields`, or the facts line `.pack__facts` on the Pack tab's sheet (85-B1).
+      expect(await sheet.evaluate((el) => !!((el.querySelector('.item-fields') ?? el.querySelector('.pack__facts'))!.compareDocumentPosition(el.querySelector('.gm-line')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
       // Give to is in the leaving fill under the rows since LR-7 (#1028; 85-B1).
       const words = (await sheet.getByRole('button').allTextContents()).map((w) => w.trim());
       expect(words.indexOf('Reveal')).toBeGreaterThanOrEqual(0);
