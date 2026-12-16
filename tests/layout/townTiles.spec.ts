@@ -65,14 +65,16 @@ for (const size of [
         if (size.name === 'phone') {
           // One a row: each tile on its own line, the same left edge, 8 px between.
           expect(new Set(all.map((t) => t.x)).size).toBe(1);
-          expect(sell.y - ask.bottom).toBeGreaterThanOrEqual(8);
-          expect(todo.y - sell.bottom).toBeGreaterThanOrEqual(8);
+          // The 8 px gap within half a pixel: the card can sit on a fractional y (the scene loop's Move on above it), and
+          // the browser then rounds the tiles' edges apart by a fraction of a pixel (PR 1056).
+          expect(sell.y - ask.bottom).toBeGreaterThanOrEqual(7.5);
+          expect(todo.y - sell.bottom).toBeGreaterThanOrEqual(7.5);
         } else {
-          // Two across: Ask for and Sell side by side, 8 px apart; Things to do under Ask for.
+          // Two across: Ask for and Sell side by side, 8 px apart; Things to do under Ask for (half a pixel, as above).
           expect(ask.y).toBe(sell.y);
-          expect(sell.x - ask.right).toBeGreaterThanOrEqual(8);
+          expect(sell.x - ask.right).toBeGreaterThanOrEqual(7.5);
           expect(todo.x).toBe(ask.x);
-          expect(todo.y - ask.bottom).toBeGreaterThanOrEqual(8);
+          expect(todo.y - ask.bottom).toBeGreaterThanOrEqual(7.5);
         }
         // Each name stays on one line at these widths (finding 8): its height is a line's.
         for (const name of await allOf(tiles.locator('.town-tile__words > :first-child'), { atLeast: 1 })) {

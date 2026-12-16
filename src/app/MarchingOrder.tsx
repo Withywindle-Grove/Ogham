@@ -18,9 +18,14 @@
 // a player) "Front → Rear" shares the title line, one column per rank, front first, and the one to three characters
 // of a rank stacked in its column, each circle with the name and hit points beside it (under it below 600 px). Hold a
 // rank to move it, sideways now (SortableList's across variant). The GM's own card keeps its ranks top to bottom.
-// In tiles (LA-T6 #902; la-7, 79-12): on the players' Scene the card stands as three tiles of the right column's grid:
-// the caller (its banner, group 1 only) and "Marching" (Rest and Saved orders as a button group) side by side, then the
-// order itself across.
+// Circles only (#1128; Francis, 11 Dec 2026, in for 20 Dec without a drawing): on every card each marcher is the
+// circle alone, its light's ring and flame kept; the name, hit points, light and statuses leave the card for the
+// circle's label (a screen reader hears them, only what this viewer may see) and the overview a tap opens, which also
+// shows the hit-point bar and any bonus held. A hold still moves a rank; a tap opens the overview.
+// In tiles (LA-T6 #902; la-7, 79-12): on the players' Scene the card stands as tiles of the right column's grid: the
+// caller (its banner, group 1 only) and the tile beside it (`beside`: Campaign Rules, sl-12) side by side, then the
+// order itself across. No "Marching" tile and no Saved orders there (sl-2, sl-4; 81-1): the Rest button moved to the
+// turn tile, shown only while rest is due.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
@@ -50,7 +55,6 @@ import {
 import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { groupName, groupOf, type GroupOf } from '../core/partyGroups.ts';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
 import { InfoButton, SkeletonRows, StackedButton, SyncTag, ValueReturn } from '../ui/parts.tsx';
@@ -64,9 +68,8 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { CharacterOverview } from './CharacterOverview.tsx';
 import { PartyCircle, type CircleLight } from './PartyCircle.tsx';
 import { CallerBanner } from './CallerBanner.tsx';
-import { callerOf, circleInitials, elsewhereLine, lightLine, litSummary } from './partyCircles.ts';
+import { callerOf, circleInitials, elsewhereLine, litSummary } from './partyCircles.ts';
 import { statusWordsOf, useStatusBook } from './Statuses.tsx';
-import { ringView } from './statusRings.ts';
 import { registry } from './services.ts';
 import { useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import './MarchingOrder.css';
@@ -93,6 +96,7 @@ export function MarchingOrder({
   dark = false,
   player,
   tiles = false,
+  beside,
   across: acrossWanted = false,
 }: {
   db: Db;
@@ -117,10 +121,12 @@ export function MarchingOrder({
    */
   player?: string;
   /**
-   * The players' Scene (la-7; 79-12): the card as tiles of its column's grid, the caller and "Marching" (`footer` and
-   * Saved orders as one group) side by side, then the order across. Only where the ranks run across (not the GM's own).
+   * The players' Scene (la-7; 79-12; 81-1): the card as tiles of its column's grid, the caller and `beside` side by
+   * side, then the order across, with no Saved orders and no `footer`. Only where the ranks run across (not the GM's own).
    */
   tiles?: boolean;
+  /** In tiles: the tile beside the caller's (sl-12: Campaign Rules), across where the caller has none. */
+  beside?: ReactNode;
   /**
    * The ranks across for the GM too (la-13; frame 82-1: the GM's place page in a dungeon, DT6, #952): "Front → Rear" on
    * the title line, a column a rank. The players' card is across whatever this says.
@@ -248,9 +254,8 @@ export function MarchingOrder({
   const order = orders.find((o) => o.group === group) ?? null;
   const partyOrder = orders.find((o) => o.group === 1) ?? null;
   const gm = isGm(user, campaign.id);
-  // In the GM's view the tiles read as the player's (C15f): hit points and statuses as that player sees them.
+  // In the GM's view the circles' labels and the overview read as the player's (C15f): hit points as that player sees them.
   const seesAsGm = gm && player === undefined;
-  const viewer = seesAsGm ? 'gm' : 'player';
   // The players' card reads front to rear from left to right (la-13); the GM's own stays top to bottom, but on his place page in a dungeon (82-1).
   const across = !seesAsGm || acrossWanted;
   const target: MarchingTarget = { campaignId: campaign.id, group, playersReorder: playersReorderOf(settings) };
@@ -361,9 +366,11 @@ export function MarchingOrder({
     const of = light.fullSeconds ?? light.burnSeconds;
     const data = light.typeId ? lightTypes.get(light.typeId) : undefined;
     const words = leftWords(left, data ? unitOf(data, units) : null);
-    return { name: light.name, fraction: left === null || !of ? 1 : left / of, line: lightLine(light.name, words), low: state === 'low', words };
+    return { name: light.name, fraction: left === null || !of ? 1 : left / of, low: state === 'low', words };
   };
-  const ringsOf = (id: string) => (statusBook && statusBook !== 'error' ? statusBook.statuses.filter((st) => st.actorId === id).map((st) => ringView(st, statusBook, viewer)) : []);
+  /** Bonus hit points held now (pp-33, page 66 R4), none past an end on the clock. */
+  const bonusOf = (marcher: Marcher | undefined) =>
+    marcher?.bonusHp ? (bonusHpNow(marcher.bonusHp, statusBook && statusBook !== 'error' ? statusBook.now : null)?.amount ?? 0) : 0;
   const said = litSummary(
     rows.flat().flatMap((id) => {
       const light = lightOf(id);
@@ -451,8 +458,7 @@ export function MarchingOrder({
                   {item.row.map((id) => {
                     const marcher = byId.get(id);
                     const light = lightOf(id);
-                    // With them, their bonus hit points held (pp-33, page 66 R4), none past an end on the clock.
-                    const bonus = marcher?.bonusHp ? (bonusHpNow(marcher.bonusHp, statusBook && statusBook !== 'error' ? statusBook.now : null)?.amount ?? 0) : 0;
+                    const bonus = bonusOf(marcher);
                     const hp = marcher && seesHp(marcher) && marcher.hpMax !== null ? { current: marcher.hpCurrent, max: marcher.hpMax, bonus } : null;
                     const statuses = statusWordsOf(statusBook, id);
                     const noLight = dark && !light;
@@ -465,9 +471,6 @@ export function MarchingOrder({
                         initials={initials.get(id) ?? '?'}
                         portraitAssetId={marcher?.portraitAssetId ?? null}
                         light={light}
-                        dark={noLight}
-                        hp={hp}
-                        statuses={ringsOf(id)}
                         label={`${nameOf(id)}${light ? `, ${light.name} lit, ${light.words}` : noLight ? ', no light' : ''}${hp ? `, ${hp.current ?? 'not set'} of ${hp.max} hit points${hp.bonus ? `, and ${hp.bonus} bonus` : ''}` : ''}${statuses ? `, ${statuses}` : ''}. Details`}
                         onOpen={() => setOpen(id)}
                       />
@@ -492,6 +495,7 @@ export function MarchingOrder({
           settings={settings}
           showHp={seesHp(overview)}
           refresh={logVersion + version}
+          bonus={bonusOf(overview)}
           moves={movesFor(overview.id)}
           onClose={() => setOpen(null)}
         />
@@ -549,20 +553,19 @@ export function MarchingOrder({
     </section>
   );
   if (!inTiles) return card;
-  // la-7 (79-12): the caller and "Marching" side by side (each across when alone), then the order across.
+  // la-7 (81-1): the caller and the tile beside it side by side (each across when alone), then the order across.
   return (
     <>
       {callerBanner && (
-        <Tile look="outlined" cols={2} flush className="players-marching__caller">
+        <Tile look="outlined" cols={beside ? 2 : 4} phone={beside ? 'half' : 'full'} flush className="players-marching__caller">
           {callerBanner}
         </Tile>
       )}
-      <Tile look="outlined" cols={callerBanner ? 2 : 4} phone={callerBanner ? 'half' : 'full'} label="Marching" className="players-marching__buttons">
-        <ButtonGroup>
-          {footer}
-          {savedButton}
-        </ButtonGroup>
-      </Tile>
+      {beside && (
+        <Tile look="outlined" cols={callerBanner ? 2 : 4} phone={callerBanner ? 'half' : 'full'} className="players-marching__beside">
+          {beside}
+        </Tile>
+      )}
       <Tile cols={4} phone="full" flush className="players-marching__order">
         {card}
       </Tile>

@@ -624,21 +624,22 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The player's table view during an expedition with a rest rule (B18, B5): the Rest fact in the players' top (S15,
-    // where the time band's rest marker was) and the Rest button under the marching tiles.
+    // The player's table view during an expedition with a rest rule (B18, B5): the Rest fact on the players' turn tile
+    // (S15, la-7) and, while the rest is due, "Rest due now" and the Rest button on that tile (sl-2; 81-1 R).
     name: 'player-scene-rest',
     open: async (page) => {
-      await page.goto('/layout.html?as=player');
+      await page.goto('/layout.html?as=player&restDue=1');
       await page.getByRole('button', { name: /The Weary Causeway/ }).click();
       await openTab(page, 'Scene');
-      await expect(page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Rest: (In \d+|Rest due)/ })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Rest', exact: true })).toBeVisible();
-      // SC-g6-2 (2026-11-03): the group has no light, so each circle (S12) reads "◑ No light" (symbol and words), inside its circle.
+      await expect(page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Rest: Rest due/ })).toBeVisible();
+      await expect(page.locator('.players-facts__time').getByRole('button', { name: 'Rest', exact: true })).toBeVisible();
+      // SC-g6-2 (2026-11-03): the group has no light. Circles only (#1128): no words on a circle, so each circle's label
+      // says "no light" (what a screen reader hears), and the circle writes nothing beside it.
       const tiles = page.getByRole('list', { name: 'Marching order, front to back' }).getByRole('button');
-      await expect(tiles.first()).toContainText('◑ No light');
+      await expect(tiles.first()).toHaveAttribute('aria-label', /, no light/);
       for (const tile of await allOf(tiles, { atLeast: 1 })) {
-        const [box, words] = await Promise.all([tile.boundingBox(), tile.getByText('No light').boundingBox()]);
-        expect(words!.x + words!.width).toBeLessThanOrEqual(box!.x + box!.width + 0.5);
+        await expect(tile).toHaveAttribute('aria-label', /, no light/);
+        await expect(tile.getByText('No light')).toHaveCount(0);
       }
     },
   },

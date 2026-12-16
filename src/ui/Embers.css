@@ -1,0 +1,75 @@
+/* Embers (loop 9a, RC-5; mt-23, mt-25; frames 84-L1 and 84-M): a glowing ember a casting left, in the caster chip's
+   colour, its glow from a pale heart out to nothing; a cold dashed ring in the muted colour a casting spent. A spell
+   row's embers are 22 px, the In memory today tile's 32 px (84-A1's `.lrow .emb` and `.emb`). Colours: tokens only
+   (hard rule 7), the `--ember-*` group at the end of the colour tokens. */
+.embers {
+  --ember-size: 22px;
+  --ember-core: var(--muted);
+  --ember-heart: transparent;
+  --ember-glow: transparent;
+  /* One line, never squeezed: beside a long name the name wraps, the embers stay a row (at most five and a count). */
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  vertical-align: middle;
+}
+
+.embers--large {
+  --ember-size: 32px;
+  gap: var(--space-2);
+}
+
+.embers--arcane {
+  --ember-core: var(--ember-arcane);
+  --ember-heart: var(--ember-arcane-heart);
+  --ember-glow: var(--ember-arcane-glow);
+}
+
+.embers--divine {
+  --ember-core: var(--ember-divine);
+  --ember-heart: var(--ember-divine-heart);
+  --ember-glow: var(--ember-divine-glow);
+}
+
+.embers__ember,
+.embers__spent {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  inline-size: var(--ember-size);
+  block-size: var(--ember-size);
+  border-radius: var(--radius-pill);
+}
+
+/* The glow: the pale heart, the glow at 45 %, fading to nothing at the edge (84-M's radial gradient). */
+.embers__ember {
+  background: radial-gradient(circle closest-side, var(--ember-heart) 0%, var(--ember-glow) 45%, transparent 100%);
+}
+
+/* The core: five twelfths of the ember across (the drawing's r 5 of 12). */
+.embers__ember::after,
+.embers__spent::after {
+  content: '';
+  position: absolute;
+  inset: 29%;
+  border-radius: var(--radius-pill);
+}
+
+.embers__ember::after {
+  background: var(--ember-core);
+}
+
+.embers__spent::after {
+  border: var(--line-control) dashed var(--muted);
+}
+
+/* Past five: one mark and its count ("×98"), in the muted words' size. */
+.embers__count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-variant-numeric: lining-nums tabular-nums;
+}

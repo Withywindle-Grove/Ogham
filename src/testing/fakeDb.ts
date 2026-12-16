@@ -1495,6 +1495,12 @@ export function createFakeDb(): FakeWorld {
     return [...uses(data.uses), ...uses(data.use)].includes('world.rumours') || data.kind === 'rumours';
   };
   const plainText = (value: string): string => plainLinks(value).replace(/\[\[[A-Za-z]+:[^\]\s]*(\]\])?/g, '');
+  // A place's or Area's activity as players get it (#915; fix round of PR 1056, finding 1): an entry keeps only
+  // id, name, group, text, source and chance, so no other key a writer added reaches a player.
+  const PLAYERS_ACTION_KEYS = ['id', 'name', 'group', 'text', 'source', 'chance'];
+  // Null for an entry that is not an object (the read sends none).
+  const playersActionOf = (entry: unknown): Row | null =>
+    entry && typeof entry === 'object' && !Array.isArray(entry) ? Object.fromEntries(Object.entries(entry).filter(([k]) => PLAYERS_ACTION_KEYS.includes(k))) : null;
   const plainDeep = (value: unknown): unknown =>
     typeof value === 'string' ? plainText(value) : Array.isArray(value) ? value.map(plainDeep) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, plainDeep(v)])) : value;
   // A rule's button as `r.value ->> 'button'` gives it, put into words: a string as it is, an object as its JSON text
@@ -2288,6 +2294,25 @@ export function createFakeDb(): FakeWorld {
           };
           known.forEach((q, i) => out.push({ group_number: group, kind: 'known', at: i + 1, place_id: q.id, key: String(q.pack_key ?? ''), name: String(q.players_name || q.name), line: lineOf(q) }));
         }
+        // The place's own activities, then its Area's (#915, …_sl7_915_place_activities_for_players.sql): the nearest
+        // Area above a place that is neither an Area nor a Region; each side only when it is a list with something in it.
+        const version = Number(tables.packs.find((k) => k.id === place.pack_id)?.format_version ?? 1);
+        const chain = fakeChain(place.pack_id, place.pack_entry_id).map((e) => (e.data ?? {}) as Row);
+        const typeOf = (d: Row) => (typeof d.type === 'string' ? placeTypeOf(d.type.trim(), version) : null);
+        // Each list as players may read it (…_sl7_915_place_activities_for_players.sql; review of PR 1056, finding 1;
+        // hard rule 5): only the entries that are objects, each with only the fields the reader reads (one with none
+        // of them is dropped), their link marks made plain (private.plain_link_marks); a list with nothing left is none.
+        const listOf = (d: Row | undefined) => {
+          const kept = (d && Array.isArray(d.playerActions) ? d.playerActions : []).flatMap((a: unknown) => {
+            const entry = playersActionOf(a);
+            return entry && Object.keys(entry).length > 0 ? [plainDeep(entry)] : [];
+          });
+          return kept.length > 0 ? kept : null;
+        };
+        const own = chain[0];
+        const holder = !own || typeOf(own) === 'area' || typeOf(own) === 'region';
+        const activities = { place: listOf(own), area: holder ? null : listOf(chain.slice(1).find((d) => typeOf(d) === 'area')) };
+        if (activities.place || activities.area) out.push({ group_number: group, kind: 'activities', at: 0, place_id: place.id, key: null, name: null, line: JSON.stringify(activities) });
         return out;
       });
       return { data: rows, error: null };
@@ -3606,6 +3631,11 @@ export function createFakeDb(): FakeWorld {
       if (told.some((t) => t.startsWith('power:')) && whole && Array.isArray(whole.properties)) {
         const own = Array.isArray(data.properties) ? (data.properties as unknown[]).map((p) => JSON.stringify(p)) : [];
         data.properties = (whole.properties as unknown[]).filter((p, i) => told.includes(`power:${i}`) || own.includes(JSON.stringify(p)));
+      }
+      // …_rc10a_988_item_abilities_hidden.sql (RC-10a): a told ability with uses is laid on the line, and only that one.
+      if (told.some((t) => t.startsWith('ability:')) && whole && Array.isArray(whole.abilities)) {
+        const own = Array.isArray(data.abilities) ? (data.abilities as unknown[]).map((a) => JSON.stringify(a)) : [];
+        data.abilities = (whole.abilities as unknown[]).filter((a, i) => told.includes(`ability:${i}`) || own.includes(JSON.stringify(a)));
       }
       for (const t of told.filter((x) => x.startsWith('fields.'))) data.fields = { ...((data.fields as Row) ?? {}), [t.slice(7)]: (whole?.fields as Row)[t.slice(7)] };
       if (told.includes('charges')) {
