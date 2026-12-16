@@ -5,7 +5,7 @@
 
 /** The facts the place page's own tiles show, outside a dungeon. */
 export interface PlaceTiles {
-  /** The turn tile: the mode's name and its count ("turn 14"); null where the mode counts none (a day, a town). */
+  /** The turn tile: the mode's name and its count ("turn 14"); null where the mode goes no turns (by the day, an hour, in town). */
   turn: { modeName: string; step: string } | null;
   /** The party tile: how many of this group are here, and who is hurt; null for a group with no characters. */
   party: PartyTile | null;
@@ -44,6 +44,15 @@ export const hereWords = (party: PartyTile): string => `${party.here} here`;
 /** The party tile's line: "Pell at 3 of 9 HP", each hurt character in turn; null when nobody is hurt. */
 export function hurtWords(party: PartyTile): string | null {
   return party.hurt.length > 0 ? party.hurt.map((h) => `${h.name} at ${h.hp} of ${h.max} HP`).join(', ') : null;
+}
+
+/**
+ * The turn tile of a mode (review of #1280, Important 1): the mode's name and its count, only where the mode goes turn by
+ * turn. A day-by-day mode (its count "day 3", an hour-step mode among them), a part of the day and no count at all give
+ * no tile: the tile reads a turn (answer 4 of #903; 79-9 B).
+ */
+export function turnTileOf(mode: { name: string; pace: 'turn' | 'day' } | null, step: string | null): PlaceTiles['turn'] {
+  return mode && mode.pace === 'turn' && step ? { modeName: mode.name, step } : null;
 }
 
 /** The turn tile's figure: the count as the band writes it, its first letter a capital ("Turn 14"). */

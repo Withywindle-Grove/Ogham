@@ -550,6 +550,32 @@ describe('the GM’s place page', () => {
     expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
   });
 
+  // Purpose (review of #1280, round 2, nit 4): on a phone with no Scene's waiting provider above it, the page cannot
+  // know that nothing waits, so it never hides Waiting for you's cell (the panel decides for itself).
+  it('on a phone with no waiting provider above it, Waiting for you’s cell is not hidden', async () => {
+    const { trip, row } = await at('harbour');
+    const { container } = render(
+      <ToastHost>
+        <GmPlacePage
+          db={world.db}
+          user={gm()}
+          campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }}
+          expeditionId={trip}
+          group={1}
+          groupLabel={null}
+          row={row}
+          checks={[SETTING_CHECK]}
+          recent={[]}
+          phone
+          onChanged={vi.fn()}
+        />
+      </ToastHost>,
+    );
+    await screen.findByRole('region', { name: 'Locations' });
+    expect(container.querySelector('.place-page__waiting-cell')).not.toBeNull();
+    expect(container.querySelector('.place-page__waiting-cell--hidden')).toBeNull();
+  });
+
   // Purpose (#958 review; the plan's fix 5): only a phone leaves the empty panel out, so in one column on a wider
   // screen (the day view) "Waiting for you" still says "Nothing waits.".
   it('in one column (the day view), an empty Waiting for you says Nothing waits.', async () => {

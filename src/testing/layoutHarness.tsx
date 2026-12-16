@@ -2762,8 +2762,25 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // date line keeps the sun's light left (in a dungeon it is hidden and Light is the only light fact).
   const outdoors = new URLSearchParams(window.location.search).get('outdoors') === '1';
   const daylightRules = world.tables.library_entries.find((e) => e.id === 'entry-fen-daylight');
+  // &travel=1 with &outdoors=1 (review of #1280, round 2, Important 6): the walk has a travel budget, so the GM's Scene
+  // is the wilderness day's view, its place page in one column beside the day's controls.
+  const travelDay = new URLSearchParams(window.location.search).get('travel') === '1';
+  // &walkCheck=1 with &outdoors=1 (the same review): the walk has a check of its own, so with &check=none the GM's place
+  // page's Checks here holds the setting's line only, no switch: a static tile.
+  const walkCheck = new URLSearchParams(window.location.search).get('walkCheck') === '1';
   if (outdoors && daylightRules)
-    (daylightRules.data as Record<string, unknown>).exploration = { modes: [{ id: 'fen-walk', name: 'Walking the fen', step: { value: 1, unit: 'day' }, procedure: [], checks: [] }] };
+    (daylightRules.data as Record<string, unknown>).exploration = {
+      modes: [
+        {
+          id: 'fen-walk',
+          name: 'Walking the fen',
+          step: { value: 1, unit: 'day' },
+          procedure: [],
+          checks: walkCheck ? [{ id: 'fen-wander', name: 'Wandering things', every: { value: 1, unit: 'day' }, chance: { die: 'd6', on: [1] } }] : [],
+          ...(travelDay ? { movement: { kind: 'budget', name: 'Travel points', unit: 'points' } } : {}),
+        },
+      ],
+    };
   // &weather=due (B12, p2p-20; the review of #1048): outdoors, the setting has a weather rule and today's weather is not
   // rolled yet, so the Weather fact is due ("To roll") and the folded band shows its one line.
   if (outdoors && daylightRules && new URLSearchParams(window.location.search).get('weather') === 'due')

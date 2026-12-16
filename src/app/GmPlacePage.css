@@ -636,6 +636,17 @@ body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
   font-size: var(--text-16);
 }
 
+/* The card's tiles (review of #1280, round 2): a static tile takes the bar track's ground, a step apart from the card's
+   sheet in light and dark (the surface is the sheet's near twin in dark); Knowledge and Rules 12 px under the tiles, as
+   79-9 B draws them, not the card's 16 px. */
+.place-page__card-tiles > .tile:not(.tile--outlined) {
+  background: var(--bar-track);
+}
+
+.place-page__card-tiles + .place-page__book-actions {
+  margin-block-start: calc(var(--space-3) - var(--space-4));
+}
+
 /* Checks here in its tile: the check's own card loses its box inside the tile. */
 .place-page__checks-tile .place-page__check {
   padding: 0;
@@ -669,7 +680,15 @@ body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
 }
 
 .place-page__side-tiles--beside > .place-page__waiting-cell {
+  display: flex;
+  flex-direction: column;
   grid-column: span 2;
+}
+
+/* Beside the party, Waiting for you's box takes the row's height, so the two tiles' feet are level (review of #1280,
+   round 2, Important 5). */
+.place-page__side-tiles--beside > .place-page__waiting-cell > * {
+  flex-grow: 1;
 }
 
 @media (max-width: 599px) {

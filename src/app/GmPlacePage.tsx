@@ -1000,8 +1000,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   );
   // Waiting for you beside the party while nothing waits; while something waits it goes across (its built cards need
   // the column) and the party across under it. A phone hides an empty one (T8a), and the party goes across. Read
-  // from what waits, not from the panel's drawing, so nothing jumps while its list loads (cs-6).
-  const nothingWaits = waitingState?.view.empty ?? true;
+  // from what waits, not from the panel's drawing, so nothing jumps while its list loads (cs-6). With no provider
+  // above to say (review of #1280, round 2, nit 4), the panel counts as holding something: never hidden.
+  const nothingWaits = waitingState?.view.empty ?? false;
   const waitingFirst = single && !phone;
   // An empty one on a phone stays mounted, hidden, so it still reads the players' own asks as they come.
   const waitingCell = !waitingFirst;
