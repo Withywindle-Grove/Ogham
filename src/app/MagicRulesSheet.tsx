@@ -40,7 +40,7 @@ export function MagicRulesSheet({
 
   if (sections.length === 0)
     return (
-      <Dialog label="Magic rules" onClose={onClose} preview={preview}>
+      <Dialog label="Magic rules" largeTitle onClose={onClose} preview={preview}>
         <p className="magic-rules__empty">Your setting has no magic rules to read here.</p>
       </Dialog>
     );
@@ -76,13 +76,13 @@ export function MagicRulesSheet({
 
   if (!two && shown)
     return (
-      <Dialog label="Magic rules" onClose={onClose} wide preview={preview} onBack={() => setChosen(null)} backTo="Contents">
+      <Dialog label="Magic rules" largeTitle onClose={onClose} wide preview={preview} onBack={() => setChosen(null)} backTo="Contents">
         {section}
       </Dialog>
     );
 
   return (
-    <Dialog label="Magic rules" onClose={onClose} wide preview={preview}>
+    <Dialog label="Magic rules" largeTitle onClose={onClose} wide preview={preview}>
       <div className={two ? 'magic-rules magic-rules--two' : 'magic-rules'}>
         {contents}
         {two && section}

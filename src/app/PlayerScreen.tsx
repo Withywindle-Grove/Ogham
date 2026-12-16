@@ -31,6 +31,7 @@ import { PackScreen, type StoredPack } from './PackScreen.tsx';
 import { SpendSheetHost, useSpendSheetState } from './spendSheet.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
 import { loadCarriedLines, type HeldItem } from '../modules/characters/restLoad.ts';
+import { carriesUnreadWords } from '../modules/expedition/personHolds.ts';
 import { possessive } from '../modules/inventory/packView.ts';
 import { SceneTime } from './SceneTime.tsx';
 import { RetiredBanner } from './Retired.tsx';
@@ -437,14 +438,19 @@ export function PlayerScreen({
     if (onTab) tabRetry();
   };
   // Off the store, one read of the lines gives both (review fixes B, nit 2). A failed read says so (cs-22): before the
-  // screen opens, as the other reads' error with Try again; once open, in a toast, keeping what was read before.
+  // screen opens, as the other reads' error with Try again; once open, in a toast, keeping what was read before. Whether
+  // it has opened is read at the answer, through a ref (delta review 1, nit 1): the first read starts before it opens.
+  const openedNow = useRef(opened);
+  useEffect(() => {
+    openedNow.current = opened;
+  }, [opened]);
   useEffect(() => {
     if (onStore) return;
     let current = true;
     const failedRead = () => {
       if (!current) return;
       setLinesFailed(true);
-      if (opened) toastMove({ text: `Couldn't read what ${character.name} carries. Check your connection and try again.`, error: true });
+      if (openedNow.current) toastMove({ text: carriesUnreadWords(character.name), error: true });
     };
     void loadCarriedLines(db, character.id).then((found) => {
       if (!current) return;
@@ -456,7 +462,7 @@ export function PlayerScreen({
     return () => {
       current = false;
     };
-    // `opened` and the toast are read at the answer; a change of either is no reason to read again.
+    // The name and the toast are read at the answer; a change of either is no reason to read again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, character.id, logVersion, onStore, readAgain]);
   // The armour and shields worn: AC is worked out from them (ruled 2026-10-29, B9); read again on the way back here.

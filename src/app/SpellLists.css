@@ -27,6 +27,9 @@
   min-inline-size: 0;
 }
 
+/* The pick holds its chosen words again, unseen, in the flow: they give it its width, and the select lies over them
+   (`.spell-lists__pack-select`), so the pick is as wide as what it shows and its ▾ follows the words (84-H1, "All
+   packs ▾"), never the end of the longest pack's name. */
 .spell-lists__pack-pick {
   position: relative;
   display: inline-flex;
@@ -35,8 +38,8 @@
   max-inline-size: 100%;
 }
 
-/* The pack pick drawn as the small secondary button with ▾ after its words (84-H1, "All packs ▾"; the ▾ button of a
-   rule row, tf-3): the browser's own select under it, so the choices stay the device's own list. */
+/* Variant "pick" of the small secondary button (06, Buttons; the ▾ button of a rule row, tf-3): drawn as the button
+   with ▾ after its words, the browser's own select under it, so the choices stay the device's own list. */
 .spell-lists__pack-button {
   appearance: none;
   max-inline-size: 100%;
@@ -44,6 +47,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.spell-lists__pack-select {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+}
+
+.spell-lists__pack-sizer {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .spell-lists__pack-open {
@@ -61,8 +75,8 @@
   color: var(--muted);
 }
 
-/* The caption centred in sentence case (84-H1), as the rules' own tables draw theirs (`.rule-text__table caption`):
-   not the book table's capitals. */
+/* Variant "sentence caption" of the Book table (06, Components): the caption centred in sentence case (84-H1), as the
+   rules' own tables draw theirs (`.rule-text__table caption`), not the book table's capitals. */
 .spell-lists__table caption {
   font-family: inherit;
   font-weight: var(--weight-heading);

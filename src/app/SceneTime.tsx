@@ -224,6 +224,9 @@ type RechargeItem = Awaited<ReturnType<typeof loadRecharging>>[number];
 /** The GM's facts the main advance changes, worked out by the database: they wait for the Scene's read (DC4, #887). */
 const MOVE_BRINGS: ReadonlySet<Fact['id']> = new Set<Fact['id']>(['light', 'rest']);
 
+/** Start downtime's words when the characters or what they carry can't be read (one sentence for each read that fails). */
+const CHARACTERS_UNREAD = "Couldn't read the characters. Check your connection and try again.";
+
 export function SceneTime({
   db,
   user,
@@ -1837,10 +1840,10 @@ export function SceneTime({
     // scene does not know yet is read after.
     const known = marchers.map((m) => m.id);
     const [party, heldKnown] = await Promise.all([loadParty(db, campaign.id), loadHeldItems(db, known)]);
-    if (party === null || heldKnown === null) return show({ text: "Couldn't read the characters. Check your connection and try again.", error: true });
+    if (party === null || heldKnown === null) return show({ text: CHARACTERS_UNREAD, error: true });
     const unknown = party.map((w) => w.ref.id).filter((id) => !known.includes(id));
     const heldMore = unknown.length > 0 ? await loadHeldItems(db, unknown) : new Map<string, HeldItem[]>();
-    if (heldMore === null) return show({ text: "Couldn't read the characters. Check your connection and try again.", error: true });
+    if (heldMore === null) return show({ text: CHARACTERS_UNREAD, error: true });
     const held = new Map([...heldKnown, ...heldMore]);
     const entry = (kind: string, id: string | null) => (id ? (entryByRef(setting?.all, kind, id)?.data ?? null) : null);
     const refills = restRefills(
