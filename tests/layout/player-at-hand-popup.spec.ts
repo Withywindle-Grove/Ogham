@@ -12,6 +12,7 @@
 // At 375 px (a phone) and 1024 px (a tablet).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { allOf } from './checks.ts';
 
 const SIZES = [
   { name: 'phone', width: 375, height: 812 },
@@ -33,7 +34,7 @@ async function fits(page: Page, dialog: Locator) {
   );
   expect(smallest).toBeGreaterThanOrEqual(14);
   const outer = (await dialog.boundingBox())!;
-  for (const inner of await dialog.locator('button, .list-row, .roll-row').all()) {
+  for (const inner of await allOf(dialog.locator('button, .list-row, .roll-row'), { atLeast: 1 })) {
     const box = await inner.boundingBox();
     if (!box) continue;
     expect(box.x).toBeGreaterThanOrEqual(outer.x - 0.5);

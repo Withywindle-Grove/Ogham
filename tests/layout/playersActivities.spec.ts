@@ -14,7 +14,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page, state: 'spots' | 'spot', activities: '1' | 'long' | 'blocks' = '1') {
   await page.goto(`/layout.html?as=player&placePage=${state}&session=running&activities=${activities}`);
@@ -39,7 +39,7 @@ for (const width of [375, 834, 1024] as const) {
         expect(cardBox!.y).toBeGreaterThan(placeBox!.y + placeBox!.height);
         const buttons = card.getByRole('button');
         await expect(buttons).toHaveText(['Search', 'Listen', 'Force a door', 'Listen at the iron-bound door of the Drowned Customs House']);
-        for (const box of await Promise.all((await buttons.all()).map((b) => b.boundingBox()))) {
+        for (const box of await Promise.all((await allOf(buttons, { atLeast: 1 })).map((b) => b.boundingBox()))) {
           expect(box!.height).toBeGreaterThanOrEqual(44);
           expect(box!.x + box!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + 0.5);
         }
