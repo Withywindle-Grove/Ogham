@@ -82,16 +82,16 @@ for (const size of [
     test(`Pack tab: the burden opens the same pop-up and the Pack doesn't move (${size.name}, ${scheme})`, async ({ page }) => {
       await openPlayer(page, size.width, size.height, scheme);
       await openTab(page, 'Pack');
-      // The shown tab's (the Player tab stays drawn, hidden, with At hand's own load: SB-5).
-      const tier = page.locator('.pack__load:visible .pack__tier').first();
+      // The Pack tab's Load tile, one button (LR-6, 85-A1; the Player tab stays drawn, hidden, with its own load: SB-5).
+      const tier = page.locator('.pack-tiles__load-button:visible').first();
       await expect(tier).toBeVisible();
-      const load = await placeOf(page.locator('.pack__load:visible').first());
+      const load = await placeOf(page.locator('.pack-tiles__load:visible').first());
       await tier.click();
       const dialog = page.getByRole('dialog', { name: 'Encumbrance' });
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole('region', { name: 'Encumbrance by weight' })).toBeVisible();
       await expect(page.locator('.pack__explain')).toHaveCount(0);
-      expect(await placeOf(page.locator('.pack__load:visible').first())).toEqual(load);
+      expect(await placeOf(page.locator('.pack-tiles__load:visible').first())).toEqual(load);
       expect(await layoutProblems(page)).toEqual([]);
       await page.keyboard.press('Escape');
       await expect(tier).toBeFocused();

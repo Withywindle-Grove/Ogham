@@ -163,9 +163,9 @@ for (const size of [
       await journey.tap(page.getByRole('button', { name: 'Give to' }));
       // The Party stash is first and chosen (ruled 2026-10-23), so choosing the person is already done.
       await journey.tap(page.getByRole('dialog', { name: 'Give Chalk' }).getByRole('button', { name: 'Give to Party stash' }));
-      // It's left the pack; the Pack's Party stash row (K11) counts one more.
+      // It's left the pack; the Pack's Party stash tile (K11; LR-6) counts one more.
       await expect(page.getByRole('button', { name: /^Chalk/ })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /^Party stash/ })).toContainText('2 things');
+      await expect(page.getByRole('button', { name: /^Party stash: 2 things/ })).toBeVisible();
       journey.expectWithin({ taps: 4, screens: 1 });
     });
 

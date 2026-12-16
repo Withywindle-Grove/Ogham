@@ -418,6 +418,13 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     expect(panel({ entries: [{ heading: 'High water', text: { blocks: [] } }] })).toEqual(['gmReference: "tides": each entry needs a heading and text.']);
   });
 
+  // Purpose (B1): a top-level panel's gear mark is checked as a rules set's panel's: an unknown value is a note.
+  it('notes an unknown gear mark on a top-level panel', () => {
+    const pack = good();
+    pack.gmReference = [{ id: 'tides', title: 'Tides', rulesFor: 'tides', entries: [{ heading: 'High water', text: 'Floods at dusk.' }] }];
+    expect(additionNotes(pack).filter((n) => n.startsWith('gmReference'))).toEqual(['gmReference: "tides": rulesFor "tides" isn\'t a mark the app knows; the one mark is "gear". It is read as no mark.']);
+  });
+
   // Purpose (lb-18, E-D10): a pack's place words are read by its formatVersion. A version 4 pack writing version 3's
   // `site` is told the version 4 word; a version 3 pack writing version 4's `location` is told to set its version or
   // write the version 3 word; a word of neither version is told the version 4 words. The right words get no note.

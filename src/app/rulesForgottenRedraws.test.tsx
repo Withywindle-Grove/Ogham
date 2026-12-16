@@ -129,7 +129,8 @@ describe('a forget after the store’s answer is drawn (purposes 1 and 2)', () =
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     await storeSettled();
     await raiseLoadThenSendHeld();
-    expect(await screen.findByText('300 of 1,500 coins')).toBeTruthy();
+    // The Pack tab's load line (85-A1) reads "300 of 1,500 coins’ weight, …" in one line.
+    expect(await screen.findByText(/^300 of 1,500 coins’ weight/)).toBeTruthy();
   });
 });
 
