@@ -2,8 +2,8 @@
 // P1-like character (`layout.html?as=player&p1=lituse|lituselong`, src/testing/layoutP1Character.ts). Purposes, at a
 // phone (375) and a tablet held sideways (1180), light and dark:
 //   The lantern shows once in At hand: the light's row, with Use at its right; no second item row.
-//   The ring keeps its 72 by 76 target, Use is at least 44 by 44, each at least 8 px from the light's name, and Use's
-//   right edge lines up with Keep lit's switch under it (At hand's right edge).
+//   The ring keeps its 72 by 76 target, Use is at least 44 by 44, each at least 8 px from the light's name, and the
+//   holder's Refill stands under Use, both at the row's right edge (#1132: Keep lit went).
 //   The line ends with the charges in words.
 //   A long name with 999 turns, refills and charges wraps between the ring and Use; nothing overlaps.
 //   At Larger text the same row holds. No sideways scroll anywhere.
@@ -38,7 +38,8 @@ async function oneRowWithUse(page: Page, atHand: Locator, light: Locator, name: 
   const ring = await boxOf(light.getByRole('button', { name: `Put out ${name}` }));
   const title = await boxOf(light.getByRole('button', { name, exact: true }));
   const words = await boxOf(light.locator('.light-block__words'));
-  const toggle = await boxOf(light.getByRole('switch', { name: 'Keep lit' }));
+  const refill = await boxOf(light.getByRole('button', { name: 'Refill' }));
+  await expect(light.getByRole('switch')).toHaveCount(0);
   expect(ring.width).toBeGreaterThanOrEqual(71.5);
   expect(ring.height).toBeGreaterThanOrEqual(75.5);
   expect(use.width).toBeGreaterThanOrEqual(43.5);
@@ -47,8 +48,19 @@ async function oneRowWithUse(page: Page, atHand: Locator, light: Locator, name: 
   expect(title.x - (ring.x + ring.width)).toBeGreaterThanOrEqual(7.5);
   expect(use.x - (title.x + title.width)).toBeGreaterThanOrEqual(7.5);
   expect(use.x - (words.x + words.width)).toBeGreaterThanOrEqual(7.5);
-  // Use at At hand's right edge, over Keep lit's switch.
-  expect(Math.abs(use.x + use.width - (toggle.x + toggle.width))).toBeLessThanOrEqual(1);
+  // The holder's Refill (#1132: Keep lit went): where the tile has room, under Use, 8 px or more apart, both at the
+  // light row's right edge; in a tablet's narrow tile, Use and Refill go under the name and its line, side by side.
+  const row = await boxOf(light.locator('.light-block__row'));
+  if (use.y >= words.y + words.height) {
+    expect(use.y - (words.y + words.height)).toBeGreaterThanOrEqual(7.5);
+    expect(Math.abs(use.x - words.x)).toBeLessThanOrEqual(1);
+    expect(refill.x - (use.x + use.width) >= 7.5 || refill.y - (use.y + use.height) >= 7.5).toBe(true);
+    for (const b of [use, refill]) expect(b.x + b.width).toBeLessThanOrEqual(row.x + row.width + 1);
+  } else {
+    expect(refill.y - (use.y + use.height)).toBeGreaterThanOrEqual(7.5);
+    expect(refill.x - (words.x + words.width)).toBeGreaterThanOrEqual(7.5);
+    for (const b of [use, refill]) expect(Math.abs(b.x + b.width - (row.x + row.width))).toBeLessThanOrEqual(1);
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
 }
 

@@ -6,7 +6,8 @@
 //   No switch for lit or out anywhere.
 //   One light not lit: the ring "Light <light>" lights it at once (key journey 5), toast "Lit <light>" with Undo.
 //   Several: the ring "Light: choose which" opens today's "Which light?", its "Refill and light" rows included.
-//   Keep lit's row (lt-6): its name, ⓘ, a holder's Refill, the switch, in that order; off by default; only while lit.
+//   Keep lit went (#1132): no Keep lit anywhere; a lit holder with refills has Refill at its row's right, nothing under.
+//   Burnt out, Refill and Light another are one button group (la-4, #1121), each icon left of its word.
 //   Refill is a stacked button with the jug (ic-3); its count of refills is in the light's line.
 //   When the clock burns the light out, the burnout toast says so with "Light another" (no Undo), which lights the
 //   next one; with none left, the words alone ("Burnt out. No rushlights left") and no button, the ring a picture.
@@ -208,7 +209,7 @@ describe('the light in At hand (page 35)', () => {
     expect(await screen.findByRole('button', { name: 'Light Rushlight' })).toBeTruthy();
     expect(screen.getByText('Not lit. 6 turns left')).toBeTruthy();
     expect(world.tables.character_lights.find((l) => l.actor_id === t.wren)).toMatchObject({ lit_at: null, left_seconds: 6 * TURN });
-    // Keep lit shows only while a light burns.
+    // No switch of any kind (Keep lit went, #1132).
     expect(screen.queryByRole('switch')).toBeNull();
     await user.click(within(await toastOf('Put out Rushlight')).getByRole('button', { name: 'Undo' }));
     const back = await screen.findByRole('button', { name: 'Put out Rushlight' });
@@ -233,25 +234,36 @@ describe('the light in At hand (page 35)', () => {
     expect(await screen.findByRole('button', { name: 'Put out Reed lamp' })).toBeTruthy();
   });
 
-  it("Keep lit's row: its name, ⓘ, Refill and the switch in that order, off until switched on", async () => {
+  it('a lit lamp with refills: no Keep lit anywhere, Refill at the end of the light\'s own row, nothing under it (#1132)', async () => {
     const t = table();
     t.carry('line-lamp', 'Reed lamp', 1, { item_data: { lightTypeId: 'reed-lamp' } });
     t.carry('line-oil', 'Fen oil', 2, { source_entry_id: 'fen-oil' });
     show(t);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Light Reed lamp' }));
-    const keep = await screen.findByRole('switch', { name: 'Keep lit' });
-    expect(keep.getAttribute('aria-checked')).toBe('false');
-    const keepRow = keep.closest('.light-block__keep')!;
-    expect([...keepRow.querySelectorAll('.keep-lit__name, button')].map((c) => c.getAttribute('aria-label') ?? c.textContent)).toEqual(['Keep lit', 'About Keep lit', 'Refill', 'Keep lit']);
-    // Under the light's own row.
-    expect(keepRow.previousElementSibling?.classList.contains('light-block__row')).toBe(true);
-    await user.click(keep);
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Keep lit' }).getAttribute('aria-checked')).toBe('true'));
-    expect(await screen.findByText('Reed lamp will be kept lit')).toBeTruthy();
-    // ⓘ says what it does.
-    await user.click(screen.getByRole('button', { name: 'About Keep lit' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Keep lit' })).getByText(/another one from this character's own pack is lit/)).toBeTruthy();
+    const ring = await screen.findByRole('button', { name: 'Put out Reed lamp' });
+    // Keep lit went: no switch, no name, no ⓘ.
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByText('Keep lit')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'About Keep lit' })).toBeNull();
+    // Refill is the light row's last part, the ring first: one row, with no row under it (frame 79-11's two lines).
+    const row = ring.closest('.light-block__row')!;
+    const refill = within(row as HTMLElement).getByRole('button', { name: 'Refill' });
+    expect(row.lastElementChild).toBe(refill);
+    expect(row.nextElementSibling).toBeNull();
+    expect(row.parentElement!.querySelector('.light-block__keep')).toBeNull();
+  });
+
+  it('a lit light with no refills (a rushlight) has no Refill and nothing under its row', async () => {
+    const t = table();
+    t.carry('line-rush', 'Rushlights', 2, { item_data: { lightTypeId: 'rushlight' } });
+    show(t);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Light Rushlight' }));
+    const ring = await screen.findByRole('button', { name: 'Put out Rushlight' });
+    const row = ring.closest('.light-block__row')!;
+    expect(within(row.parentElement as HTMLElement).queryByRole('button', { name: 'Refill' })).toBeNull();
+    expect(row.nextElementSibling).toBeNull();
   });
 
   it("a lit lamp's line counts its refills, and Refill is a stacked button with the jug that uses one", async () => {
@@ -401,12 +413,14 @@ describe('the light in At hand (page 35)', () => {
     const block = screen.getByRole('region', { name: 'At hand' });
     const another = await within(block).findByRole('button', { name: 'Light another' });
     const refill = within(block).getByRole('button', { name: 'Refill' });
-    // The two in one group (one width), Refill first.
+    // The two in one button group (la-4, #1121: one height, equal widths), Refill first, each icon left of its word.
     expect(another.parentElement).toBe(refill.parentElement);
-    expect(another.parentElement!.classList.contains('stacked-group')).toBe(true);
+    expect(another.parentElement!.classList.contains('button-group')).toBe(true);
     expect([...another.parentElement!.children]).toEqual([refill, another]);
-    // The burnt-out pair keeps the stacked shape until #1130: only the lit light's Refill takes the beside variant.
-    expect(refill.classList.contains('stacked-button--beside')).toBe(false);
+    for (const button of [refill, another]) {
+      expect(button.classList.contains('stacked-button--beside')).toBe(true);
+      expect(button.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    }
     // Light another: the rushlight (the lamp is out of the running), then put it out.
     await user.click(another);
     await user.click(await screen.findByRole('button', { name: 'Put out Rushlight' }));

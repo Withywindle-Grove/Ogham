@@ -65,19 +65,18 @@ const lightView = (light: CharacterLight | null, fuelLeft = 0, options: LightOpt
   lightIt: async () => true,
   lightAnother: nothing,
   douse: nothing,
-  keepLit: nothing,
   refill: nothing,
   refillAndLight: async () => true,
   reload: none,
 });
 const STORM = lightLine('Storm lantern', 1, 'lamp-oil');
 /**
- * Lit just now (the full ring; a holder with 3 refills and Keep lit on, as frame P1 draws it), at its last sixth (the
+ * Lit just now (the full ring; a holder with 3 refills, its Refill at the row's right, #1132), at its last sixth (the
  * warning sign), a light that never runs out (dashed); then one light not lit (35E1: "Light"), several (35E2: "No
  * light lit", "Light…"), and a holder burnt out with Refill and Light another (35E2).
  */
 export const LIGHT_SPECIMENS: readonly CharacterLightView[] = [
-  lightView({ ...lantern('Storm lantern', NOW, 3600), fuelItem: 'lamp-oil', keepLit: true }, 3),
+  lightView({ ...lantern('Storm lantern', NOW, 3600), fuelItem: 'lamp-oil' }, 3),
   lightView(lantern('Rushlight', 600, 3600)),
   lightView(lantern('Glow-moss jar', 0, null)),
   lightView(null, 0, [lightLine('Torch', 4)]),

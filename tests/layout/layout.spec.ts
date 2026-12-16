@@ -476,7 +476,7 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The GM's Scene with the marching order, a character's overview open (M5 step 8): HP, light, Keep lit, moves.
+    // The GM's Scene with the marching order, a character's overview open (M5 step 8): HP, light, moves (no Keep lit, #1132).
     name: 'gm-scene-overview',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');

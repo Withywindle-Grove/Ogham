@@ -1,14 +1,14 @@
 // The character overview (docs/06 "The character overview", Components; ruled M5-6, 2026-10-25): one popup for any
 // character, opened by a tap in the marching order (and later the party, cards and combat), showing only what this
 // viewer may see. HP (per "Show each other's HP"; always to the GM and the character's own player), load and
-// speed, the light and its time left with Keep lit (05: the switch lives here; the owner or the GM), and what's at
+// speed, the light and its time left (Keep lit went, #1132), and what's at
 // hand; and (M5 step 9) every status with how it ends, tap one for its details, + Status for whoever may. Marching
 // moves (join the row ahead, a row of their own) come from whoever opened it.
 import { useEffect, useMemo, useState } from 'react';
 import { encumbranceModeOf } from '../core/campaignSettings.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { isCastLight, leftWords, lightState, mayLight, secondsLeft } from '../modules/expedition/lightPlay.ts';
+import { isCastLight, leftWords, lightState, secondsLeft } from '../modules/expedition/lightPlay.ts';
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { atHandLines, carrierLoad } from '../modules/inventory/packView.ts';
@@ -27,7 +27,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { LightSymbol } from '../ui/parts.tsx';
 import { lineInPlay } from './lineInPlay.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { KeepLit, useCharacterLight } from './LightSection.tsx';
+import { useCharacterLight } from './LightSection.tsx';
 import { LoadSummary } from './LoadSummary.tsx';
 import { CharacterStatuses, useStatusBook } from './Statuses.tsx';
 import './CharacterOverview.css';
@@ -105,7 +105,6 @@ export function CharacterOverview({
   const speed = load.mode === 'coin' || load.mode === 'slot' ? (load.tier?.movement ?? null) : null;
   const atHand = setting ? atHandLines(lines.filter((l) => l.approval === 'approved'), setting.charges) : [];
   const hp = showHp ? hpWords(character.hpCurrent, character.hpMax) : null;
-  const may = mayLight(user, { id: character.id, campaignId: character.campaignId, ownerUserId: character.ownerUserId });
 
   const row = light && light !== 'error' ? light : null;
   const state = lightState(row, now);
@@ -151,8 +150,6 @@ export function CharacterOverview({
           ) : (
             <p className="overview__words">{row && state === 'out' ? `${row.name} ${isCastLight(row) ? 'ended' : 'burnt out'}` : row?.typeId ? `${row.name}, not lit` : 'No light lit'}</p>
           )}
-          {/* A spell's light (MG6) has no Keep lit: no item to light again. */}
-          {may && row?.typeId && !isCastLight(row) && <KeepLit on={row.keepLit} onChange={(on) => void view.keepLit(on)} />}
         </div>
 
         <div className="overview__part">

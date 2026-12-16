@@ -1,11 +1,12 @@
 // The light's ring is the tap (plan light-tap, rows LT1 to LT3; lt-1 to lt-6; page 35, frames 35A to 35F), on the shared
 // P1-like character (`layout.html?as=player&p1=…`, src/testing/layoutP1Character.ts). Purposes, at a phone (375) and a
-// tablet held sideways (1180), light and dark:
+// tablet held sideways (1180 and 1024), light and dark:
 //   The ring is one target of 72 by 76 at least, at least 8 px from the light's name (its own target).
-//   Keep lit's toggle sits flush with the light's right edge (its tile, beside the level: 79-11, la-5), Refill 8 px to
-//   its left, on one line.
-//   Not lit: the ring over "Light" is the same target; no Keep lit row.
-//   Burnt out: the ring is a picture, not a tap; Refill and Light another are one width, 8 px apart.
+//   Lit (#1132): no Keep lit; a holder's Refill sits on the light's own row, flush with its right edge (its tile, beside
+//   the level: 79-11, la-5), its icon left of its word; nothing under the row. Pictures: 1132-light-lit-<width>-<scheme>.
+//   Not lit: the ring over "Light" is the same target; no switch.
+//   Burnt out: the ring is a picture, not a tap; Refill and Light another are one button group (la-4, #1121): one width,
+//   one height, 8 px apart, each icon left of its word. Pictures: 1132-light-burnt-<width>-<scheme>.
 //   Burnt out with nothing left: the words alone, no button.
 //   A long name with 999 turns and 999 refills wraps beside the ring, which keeps its 72 px column.
 //   A light that can't be read (in the GM's view of a player, where the light keeps its own read; on the player's own
@@ -22,6 +23,7 @@ import { openTab } from './playerTabs.ts';
 const SIZES = [
   { name: 'phone', width: 375, height: 812 },
   { name: 'tablet held sideways', width: 1180, height: 820 },
+  { name: 'small tablet held sideways', width: 1024, height: 768 },
 ] as const;
 
 async function openPlayer(page: Page, head: string, larger = false) {
@@ -64,24 +66,53 @@ async function ringTarget(light: Locator, ringName: string, nameName: string) {
   return ring;
 }
 
+/**
+ * A lit holder's Refill (#1132): on the light's own row, a 44 px target, its icon left of its word; nothing under the
+ * row. Where the tile has room (a phone), beside the name and its line, flush with the row's right edge, 8 px or more
+ * from them; in a tablet's narrow tile, under the name and its line at their left, 8 px below, the ring beside both, so
+ * the name keeps its width. Returns which.
+ */
+async function litRefill(light: Locator): Promise<'beside' | 'under'> {
+  const row = light.locator('.light-block__row');
+  const box = await boxOf(row);
+  const button = row.getByRole('button', { name: 'Refill' });
+  const refill = await boxOf(button);
+  const words = await boxOf(row.locator('.light-block__body'));
+  const ring = await boxOf(row.locator('.status-ring-tap'));
+  const under = refill.y >= words.y + words.height;
+  if (under) {
+    expect(refill.y - (words.y + words.height)).toBeGreaterThanOrEqual(7.5);
+    expect(Math.abs(refill.x - words.x)).toBeLessThanOrEqual(1);
+    expect(refill.x - (ring.x + ring.width)).toBeGreaterThanOrEqual(7.5);
+    // The name is never squeezed: its line wraps at whole words, at least 120 px wide.
+    expect(words.width).toBeGreaterThanOrEqual(120);
+  } else {
+    expect(Math.abs(refill.x + refill.width - (box.x + box.width))).toBeLessThanOrEqual(1);
+    expect(refill.x - (words.x + words.width)).toBeGreaterThanOrEqual(7.5);
+    expect(refill.y < words.y + words.height && words.y < refill.y + refill.height).toBe(true);
+  }
+  expect(Math.min(refill.width, refill.height)).toBeGreaterThanOrEqual(43.5);
+  const icon = await boxOf(button.locator('svg'));
+  const word = await boxOf(button.locator('span'));
+  expect(icon.x + icon.width).toBeLessThanOrEqual(word.x + 0.5);
+  expect((await boxOf(light)).y + (await boxOf(light)).height).toBeLessThanOrEqual(box.y + box.height + 0.5);
+  return under ? 'under' : 'beside';
+}
+
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`${size.name} (${size.width} px), ${scheme}`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      test("lit: the ring is the tap, Keep lit's toggle at the right edge with Refill 8 px to its left", async ({ page }) => {
+      test("lit: the ring is the tap, no Keep lit, Refill at the light row's right edge", async ({ page }) => {
         const { atHand, light } = await openPlayer(page, '1');
         await ringTarget(light, 'Put out Storm lantern', 'Storm lantern');
-        await expect(light.getByRole('switch', { name: /: lit$/ })).toHaveCount(0);
-        const block = await boxOf(light);
-        const toggle = await boxOf(light.getByRole('switch', { name: 'Keep lit' }));
-        const refill = await boxOf(light.getByRole('button', { name: 'Refill' }));
-        expect(Math.abs(toggle.x + toggle.width - (block.x + block.width))).toBeLessThanOrEqual(1);
-        expect(toggle.x - (refill.x + refill.width)).toBeGreaterThanOrEqual(7.5);
-        expect(toggle.x - (refill.x + refill.width)).toBeLessThanOrEqual(8.5);
-        // One line: Refill and the toggle overlap top to bottom.
-        expect(refill.y < toggle.y + toggle.height && toggle.y < refill.y + refill.height).toBe(true);
+        await expect(light.getByRole('switch')).toHaveCount(0);
+        await expect(light.getByText('Keep lit')).toHaveCount(0);
+        // Beside the name on a phone; under it in a tablet's half-column tile.
+        expect(await litRefill(light)).toBe(size.width === 375 ? 'beside' : 'under');
         await noSidewaysScroll(page);
+        await atHand.screenshot({ path: `test-results/layout-screens/1132-light-lit-${size.width}-${scheme}.png` });
         if (size.width === 1180) {
           const column = await boxOf(atHand);
           test.info().annotations.push({ type: 'Light tile at 1180', description: `${Math.round(column.width)} px` });
@@ -89,7 +120,7 @@ for (const size of SIZES) {
         }
       });
 
-      test('not lit, one light: the ring over "Light" is the same target, and no Keep lit row', async ({ page }) => {
+      test('not lit, one light: the ring over "Light" is the same target, and no switch', async ({ page }) => {
         const { light } = await openPlayer(page, 'unlit');
         await ringTarget(light, 'Light Storm lantern', 'Storm lantern');
         await expect(light.getByText('Not lit. 4 turns left. 3 refills left')).toBeVisible();
@@ -97,19 +128,35 @@ for (const size of SIZES) {
         await noSidewaysScroll(page);
       });
 
-      test('burnt out: the ring a picture; Refill and Light another one width, 8 px apart', async ({ page }) => {
-        const { light } = await openPlayer(page, 'burnt');
+      test('burnt out: the ring a picture; Refill and Light another one group, one width, 8 px apart', async ({ page }) => {
+        const { atHand, light } = await openPlayer(page, 'burnt');
         await expect(light.getByRole('img', { name: 'Storm lantern, burnt out' })).toBeVisible();
         await expect(light.getByRole('button', { name: /^(Put out|Light) Storm lantern/ })).toHaveCount(0);
         await expect(light.getByText('Burnt out. 3 refills left')).toBeVisible();
         const refill = await boxOf(light.getByRole('button', { name: 'Refill' }));
         const another = await boxOf(light.getByRole('button', { name: 'Light another' }));
         expect(Math.abs(refill.width - another.width)).toBeLessThanOrEqual(0.5);
-        expect(another.x - (refill.x + refill.width)).toBeGreaterThanOrEqual(7.5);
+        // One button group (la-4, #1121): one height, each icon left of its word; side by side 8 px apart, or, where the
+        // tile is too narrow for both (the tablets' half-column tile), the group's list: one under the other, 8 px apart.
+        expect(Math.abs(refill.height - another.height)).toBeLessThanOrEqual(0.5);
+        const list = await light.locator('.button-group--list').count();
+        test.info().annotations.push({ type: 'Burnt-out group', description: list ? 'list' : 'row' });
+        if (list) {
+          expect(Math.abs(refill.x - another.x)).toBeLessThanOrEqual(0.5);
+          expect(another.y - (refill.y + refill.height)).toBeGreaterThanOrEqual(7.5);
+        } else {
+          expect(Math.abs(refill.y - another.y)).toBeLessThanOrEqual(0.5);
+          expect(another.x - (refill.x + refill.width)).toBeGreaterThanOrEqual(7.5);
+        }
         for (const b of [refill, another]) expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(43.5);
+        for (const name of ['Refill', 'Light another']) {
+          const button = light.getByRole('button', { name });
+          expect((await boxOf(button.locator('svg'))).x + (await boxOf(button.locator('svg'))).width).toBeLessThanOrEqual((await boxOf(button.locator('span'))).x + 0.5);
+        }
         const block = await boxOf(light);
         expect(Math.abs(another.x + another.width - (block.x + block.width))).toBeLessThanOrEqual(1);
         await noSidewaysScroll(page);
+        await atHand.screenshot({ path: `test-results/layout-screens/1132-light-burnt-${size.width}-${scheme}.png` });
       });
 
       test('burnt out with nothing left: the words alone, no button', async ({ page }) => {
@@ -190,11 +237,7 @@ test('at Larger text on a phone, "Put out" stays under the ring, inside its targ
   expect(verb.x).toBeGreaterThanOrEqual(target.x - 0.5);
   expect(verb.x + verb.width).toBeLessThanOrEqual(target.x + target.width + 0.5);
   expect(verb.y + verb.height).toBeLessThanOrEqual(target.y + target.height + 0.5);
-  // Keep lit's toggle still at the right edge, on one line with Refill.
-  const block = await boxOf(light);
-  const toggle = await boxOf(light.getByRole('switch', { name: 'Keep lit' }));
-  const refill = await boxOf(light.getByRole('button', { name: 'Refill' }));
-  expect(Math.abs(toggle.x + toggle.width - (block.x + block.width))).toBeLessThanOrEqual(1);
-  expect(refill.y < toggle.y + toggle.height && toggle.y < refill.y + refill.height).toBe(true);
+  // Refill still at the light row's right edge, beside the name and its line.
+  await litRefill(light);
   await noSidewaysScroll(page);
 });

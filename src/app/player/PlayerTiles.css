@@ -159,36 +159,45 @@
   letter-spacing: 0;
 }
 
-/* The light in its tile (79-11): the lit line's own list holds only its sheet, so it draws no rule or room; Keep lit's
-   row wraps in a narrow tile, its name and ⓘ on one line, Refill and the switch at the right under them. */
+/* The light in its tile (79-11): the lit line's own list holds only its sheet, so it draws no rule or room. Its two
+   lines, with a holder's Refill at the lit row's right, or under them in a narrow tile (Keep lit went, #1132). */
 .player-tiles__light > .pack__group:not(:has(.pack__item)) {
   display: none;
 }
 
-.player-tiles__light .keep-lit {
-  flex-wrap: wrap;
-  row-gap: var(--space-2);
-}
-
-.player-tiles__light .keep-lit__name {
-  white-space: nowrap;
-}
-
-/* Under about 296 px of tile (a 1180 px tablet's half of the left column, now that no tab column takes room, mpd-1),
-   the row breaks after ⓘ, so Refill and the switch go under together at the right: never the switch alone. */
 .player-tiles__light {
   container: light-tile / inline-size;
 }
 
+/* Under about 296 px of tile (a tablet's half of the left column), a lit holder's Refill beside the name would leave the
+   name a few letters wide: it goes under the name and its line instead, at their left, the ring beside both (#1132).
+   With Use too, the two side by side there. */
 @container light-tile (max-width: 18.5rem) {
-  .player-tiles__light .keep-lit::after {
-    content: '';
-    flex-basis: 100%;
-    order: 1;
+  .player-tiles__light .light-block__row:has(> .light-block__refill, > .light-block__ends) {
+    display: grid;
+    grid-template-columns: var(--ring-tap-width) minmax(0, 1fr);
+    column-gap: var(--space-2);
+    row-gap: var(--space-2);
+    align-items: center;
   }
 
-  .player-tiles__light .keep-lit > :nth-child(n + 3) {
-    order: 2;
+  .player-tiles__light .light-block__row:has(> .light-block__refill, > .light-block__ends) > :first-child {
+    grid-row: 1 / span 2;
+  }
+
+  .player-tiles__light .light-block__row > .light-block__refill,
+  .player-tiles__light .light-block__row > .light-block__ends {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .player-tiles__light .light-block__ends {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .player-tiles__light .light-block__ends > * {
+    align-self: center;
   }
 }
 

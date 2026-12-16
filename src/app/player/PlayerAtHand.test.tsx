@@ -5,7 +5,7 @@
 // lamp oil, the spear in hand, the eel knife pinned). Invented names only. Purposes:
 //   The light sits in its tile, and the Player screen has no "Light" heading and no Light section, lit or not (lt-4).
 //   The light's line carries the count of refills ("Lit, 4 turns left. 3 refills left"), its ring the tap "Put out"
-//   (lt-1; no lit toggle), Keep lit and Refill under it.
+//   (lt-1; no lit toggle), Refill at its row's right, no Keep lit (#1132).
 //   The light's tile comes before At hand's own rows (the pinned knife), after the weapon in hand (79-11),
 //   and a pinned trait no longer joins At hand (euf-3, row P3 of plans/test-feedback-2026-11-19; page 28): it is a block
 //   in the right column's list instead.
@@ -134,14 +134,15 @@ describe('the light on the Player tab (dec-13 C9; its tile, la-5)', () => {
     noHeading();
   });
 
-  // Purpose: the light's line carries the count of refills, with its ring the tap, Keep lit and Refill in its tile.
-  it('reads the refills in its line, with its ring the tap, Keep lit and Refill', async () => {
+  // Purpose: the light's line carries the count of refills, with its ring the tap and Refill in its tile; no Keep lit
+  // (#1132).
+  it('reads the refills in its line, with its ring the tap and Refill, and no Keep lit', async () => {
     const { light } = await brannoch();
     const inHand = within(light);
     expect(inHand.getByText('Lit, 4 turns left. 3 refills left')).toBeTruthy();
     expect(inHand.getByRole('button', { name: 'Put out Storm lantern' }).textContent).toBe('Put out');
     expect(inHand.queryByRole('switch', { name: 'Storm lantern: lit' })).toBeNull();
-    expect(inHand.getByRole('switch', { name: 'Keep lit' })).toBeTruthy();
+    expect(inHand.queryByRole('switch', { name: 'Keep lit' })).toBeNull();
     expect(inHand.getByRole('button', { name: 'Refill' })).toBeTruthy();
     // Refill's button carries only its word: the count is in the line.
     expect(inHand.queryByRole('button', { name: /Refill \(/ })).toBeNull();

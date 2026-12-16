@@ -1,8 +1,8 @@
 /* The light in At hand (LightSection.tsx): its own stylesheet, so the Player screen, the character overview and the
    gallery draw it alike (it was in PlayerScreen.css, which the gallery doesn't load; Design on #561). */
 /* The light's row (lt-1 to lt-5, page 35): the ring at the left (a tap over its verb, 72 by 76; or still, burnt out),
-   the light's name and its line beside it, nothing at its right. Under it, lit, Keep lit's row; burnt out, Refill and
-   Light another at the right. */
+   the light's name and its line beside it; lit, a holder's Refill at its right (Keep lit went, #1132); burnt out,
+   Refill and Light another under it, one button group. */
 .light-block__row {
   display: flex;
   align-items: center;
@@ -11,9 +11,31 @@
 }
 
 /* Lit, with its own item At hand and charged (Player sitting piece 9, frame 47-3): Use at the row's right, centred
-   beside the name and its line as the ring is (a secondary button's own `align-self` would put it at the top). */
-.light-block__row > .pack__use {
+   beside the name and its line as the ring is (a secondary button's own `align-self` would put it at the top); a
+   holder's Refill likewise, its own width (#1132). */
+.light-block__row > .pack__use,
+.light-block__row > .light-block__refill {
   align-self: center;
+}
+
+.light-block__row > .light-block__refill {
+  flex: none;
+}
+
+/* Use and Refill both (a holder At hand with charges and refills): Use over Refill at the row's right, 8 px apart, so
+   the name and its line keep their room in a half-column tile (#1132). */
+.light-block__ends {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  align-self: center;
+  gap: var(--space-2);
+}
+
+/* Each at the right edge (a secondary button's own `align-self` would put it at the left of the column). */
+.light-block__ends > * {
+  align-self: flex-end;
 }
 
 /* Beside the ring: the name, then "Lit, 4 turns left. 3 refills left". */
@@ -39,23 +61,6 @@
   color: var(--warning);
 }
 
-/* Keep lit's own row (lt-6): its name and ⓘ at the left, the switch at the row's right edge, a holder's Refill 8 px to
-   its left (the third of Keep lit's parts, after the name and ⓘ, takes the space: Refill, or the switch). One line. */
-.light-block__keep {
-  display: flex;
-  min-block-size: var(--tap);
-}
-
-.light-block__keep > .keep-lit {
-  display: flex;
-  flex: 1;
-  min-inline-size: 0;
-}
-
-.light-block__keep > .keep-lit > :nth-child(3) {
-  margin-inline-start: auto;
-}
-
 /* A ring that is not a tap (burnt out, or nothing to light): the same 72 px column as the tap, so names line up. */
 .light-block__still {
   display: inline-flex;
@@ -69,9 +74,14 @@
   align-self: flex-start;
 }
 
-/* Burnt out (lt-5): Refill and Light another, one width (a StackedGroup), at the right under the light's row. */
+/* Burnt out (lt-5): Refill and Light another under the light's row, one button group (la-4, #1121); a narrow tile
+   turns the group into its list. One alone (Refill, or Light another) stays at the right, as frames 35E2 and 68-F2
+   draw it. */
 .light-block__acts {
   display: flex;
+}
+
+.light-block__acts > .button-group:has(> :only-child) {
   justify-content: flex-end;
 }
 
