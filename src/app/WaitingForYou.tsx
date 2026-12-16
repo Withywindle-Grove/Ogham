@@ -54,7 +54,7 @@ import { entryByRef } from '../modules/library/stack.ts';
  * What waits for the GM in this list, by kind (for the Players tab's name and glow): one-offs to approve, worn
  * armour's bases to pick, and requests to answer.
  */
-export async function countWaiting(db: Db, campaignId: string): Promise<{ oneOffs: number; bases: number; requests: number; read: boolean }> {
+export async function countWaiting(db: Db, campaignId: string): Promise<{ oneOffs: number; bases: number; requests: number; asks: number; read: boolean }> {
   const [found, requests] = await Promise.all([loadInventory(db, campaignId), loadRequests(db, campaignId, { waiting: true })]);
   const lines = found?.lines ?? [];
   return {
@@ -62,6 +62,8 @@ export async function countWaiting(db: Db, campaignId: string): Promise<{ oneOff
     bases: lines.filter((l) => l.approval !== 'pending' && waitingForBase(l)).length,
     // The caller's ask is answered on Scene, beside the time strip (CallerAsks.tsx; sl-1, #911).
     requests: (requests ?? []).filter((r) => r.kind !== 'moveOn').length,
+    // The asks left out above still wait on the GM: Notices never says "Nothing waits for you." while one does.
+    asks: (requests ?? []).filter((r) => r.kind === 'moveOn').length,
     // Whether both reads landed: a failed one counts 0, which is unknown, not "nothing waits" (#1257, review of PR 1262).
     read: found !== null && requests !== null,
   };

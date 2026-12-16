@@ -172,7 +172,7 @@ describe("the GM's Menu bar", () => {
 
   // Purpose (covering review of PR 1056's merge of main, Important 1): a caller's ask waiting on the GM is something
   // waiting, so Notices never says "Nothing waits for you." while one does; it opens Players instead.
-  it.fails('10. with only a caller’s ask waiting, Notices does not say nothing waits', async () => {
+  it('10. with only a caller’s ask waiting, Notices does not say nothing waits', async () => {
     const { campaign, sam } = table({ pending: false });
     const wren = world.tables.actors.find((a) => a.name === 'Wren')!.id;
     world.tables.requests.push({

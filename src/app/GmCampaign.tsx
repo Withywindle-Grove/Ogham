@@ -193,7 +193,7 @@ export function GmCampaign({
   const [nothingWaits, setNothingWaits] = useState(false);
   const show = useToast();
   // Waiting for you (2026-10-23; M5 step 12; bq3-8): players' one-offs to approve, requests to answer, bases to pick.
-  const [waitingList, setWaitingList] = useState({ oneOffs: 0, bases: 0, requests: 0, read: false });
+  const [waitingList, setWaitingList] = useState({ oneOffs: 0, bases: 0, requests: 0, asks: 0, read: false });
   // Whether the waiting sheet changes were read (#1257): until they have (and the counts, `waitingList.read`), or after
   // either failed, "nothing waits" is unknown.
   const [changesRead, setChangesRead] = useState(false);
@@ -233,7 +233,8 @@ export function GmCampaign({
   // Players (review of PR 1262 and its automatic review). Something arriving puts the pop-up away for good, so it
   // never comes back unasked (delta review 1).
   const gmWaitingTotal = waitingTotal(gmWaiting);
-  const knownNothingWaits = Array.isArray(players) && waitingList.read && changesRead && gmWaitingTotal === 0;
+  // A caller's ask waits on Scene, not in the count, but it is still something waiting (covering review of PR 1056).
+  const knownNothingWaits = Array.isArray(players) && waitingList.read && changesRead && gmWaitingTotal === 0 && waitingList.asks === 0;
   if (nothingWaits && !knownNothingWaits) setNothingWaits(false);
   const archived = Array.isArray(players)
     ? players.flatMap((player) => player.characters.filter((c) => c.archived).map((character) => ({ player, character })))
