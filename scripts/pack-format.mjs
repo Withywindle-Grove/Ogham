@@ -308,6 +308,10 @@ function classNotes(file) {
       if (part === 'classes' && isObject(entry.spellcasting) && entry.spellcasting.recover !== undefined && !RECOVER.includes(entry.spellcasting.recover)) {
         notes.push(`${where}: spellcasting.recover "${entry.spellcasting.recover}" isn't one of ${list(RECOVER)}.`);
       }
+      // What casting needs (sitting B, B3; loop 9a, RC-7): the pack's words, read by the spell's sheet's "To cast" Notice.
+      if (part === 'classes' && isObject(entry.spellcasting) && entry.spellcasting.castingNeeds !== undefined && !isText(entry.spellcasting.castingNeeds)) {
+        notes.push(`${where}: spellcasting.castingNeeds should be words (what casting needs, in the pack's words); the spell's sheet leaves its "To cast" Notice out.`);
+      }
       if (part === 'classes') notes.push(...classFieldNotes(where, entry, file));
     }
   }
@@ -728,6 +732,32 @@ function foodNotes(file) {
 }
 
 /**
+ * An item's powers with uses (loop 9a, RC-10 #988; sitting B, B2; 07 items): `abilities` [{ name, note, uses }], each
+ * read as a class's ability is (`uses` { count, per } or { byLevel, per }); the holder pins one At hand and uses it there.
+ */
+function itemAbilityNotes(file) {
+  const notes = [];
+  for (const item of entriesOf(file, 'items')) {
+    if (item.abilities === undefined) continue;
+    const where = `items: "${label(item)}"`;
+    if (!Array.isArray(item.abilities)) {
+      notes.push(`${where}: abilities should be a list like [{ "name": "…", "note": "…", "uses": { "count": 1, "per": "day" } }].`);
+      continue;
+    }
+    for (const [i, ability] of item.abilities.entries()) {
+      if (!isObject(ability) || !isText(ability.name)) {
+        notes.push(`${where}: abilities[${i}] needs a name; the app shows none without one.`);
+        continue;
+      }
+      const at = `${where}, ability "${ability.name}"`;
+      if (ability.uses === undefined) notes.push(`${at}: has no uses; an item's ability is a power with uses (07), so the app shows it nowhere.`);
+      notes.push(...usesNotes(at, ability));
+    }
+  }
+  return notes;
+}
+
+/**
  * `meta.replaces` (ruled 2026-10-30): the ids this pack used before, as a list. Never the pack's own `meta.id`.
  * Whether an id belongs to another pack in the library can't be seen from one file: check-pack.mjs says so.
  */
@@ -833,6 +863,8 @@ export function formatNotes(file) {
   notes.push(...ruledFieldNotes(file));
   // The dungeon turn's pack fields (DT1, DT2, DT5; #945): chances, a hazard's on, perStep, a weather tag's icon.
   notes.push(...dungeonTurnNotes(file));
+  // An item's powers with uses (RC-10, #988).
+  notes.push(...itemAbilityNotes(file));
   const proposed = isObject(file.meta) && Array.isArray(file.meta.proposedExtensions) ? file.meta.proposedExtensions : [];
   for (const line of proposed.filter((p) => typeof p === 'string' && NOW_IN_FORMAT.test(p))) {
     notes.push(`meta.proposedExtensions lists "${line}", which is now part of the format (07); it can come off the list.`);
@@ -856,6 +888,7 @@ export function formatCounts(file) {
   add('abilities with uses', abilities.filter((a) => a.uses !== undefined).length);
   add('rules sets with creationGuide', entriesOf(file, 'rulesSets').filter((r) => r.creationGuide !== undefined).length);
   add('classes with spellcasting.recover', entriesOf(file, 'classes').filter((c) => isObject(c.spellcasting) && c.spellcasting.recover !== undefined).length);
+  add('classes with spellcasting.castingNeeds', entriesOf(file, 'classes').filter((c) => isObject(c.spellcasting) && isText(c.spellcasting.castingNeeds)).length);
   add('rules sets with named abilities', entriesOf(file, 'rulesSets').filter((r) => Array.isArray(r.abilities) && r.abilities.some(isObject)).length);
   add('classes with race', entriesOf(file, 'classes').filter((c) => c.race !== undefined).length);
   add('races with creation tables', entriesOf(file, 'races').filter((r) => isObject(r.tables)).length);

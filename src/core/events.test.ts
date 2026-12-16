@@ -1027,6 +1027,17 @@ describe('a told fact, by reader (K22b; K22h picture 6, K22c picture 4)', () => 
     expect(read(sam, magic)).toBe('Wren learned the Bronze ring is magic.');
   });
 
+  // Purpose: an item's ability with uses told (RC-10, #988) reads as a told power does, by its name, and its Undo names
+  // "a power of" the item, never the raw fact id.
+  it('an ability: "has a power: …", and its Undo "a power of …"', () => {
+    const geese = { name: 'Call the geese', note: 'Three geese come', uses: { count: 1, per: 'day' } };
+    const told = tell({ revealed_fields: ['magic'], item_data: FACE }, { revealed_fields: ['magic', 'ability:0'], item_data: { ...FACE, abilities: [geese] } });
+    expect(read(gm, told)).toBe('You told Wren the Bronze ring has a power: Call the geese.');
+    expect(read(sam, told)).toBe('Wren learned the Bronze ring has a power: Call the geese.');
+    const undone = event('event.undo', { ...ring, revertsEventId: 'event-told', before: { revealed_fields: ['magic', 'ability:0'], item_data: { ...FACE, abilities: [geese] } }, after: { revealed_fields: ['magic'], item_data: FACE } });
+    expect(read(gm, undone)).toBe('You undid a reveal: a power of the Bronze ring is hidden again.');
+  });
+
   // Purpose: the true name's line: the GM "showed the players", every player "learned the … true name".
   it('the true name', () => {
     const named = tell({ revealed_fields: ['magic', 'cursed'], name: 'Bronze ring', identified: false }, { revealed_fields: ['magic', 'cursed', 'name'], name: 'Ring of the Drowned Bell', identified: true });

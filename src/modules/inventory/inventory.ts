@@ -863,6 +863,8 @@ export const hideFromAtHand = defineCommand({
 function factsOfField(field: string, value: unknown): FactId[] | null {
   if (field === 'bonus' || field === 'cursed' || field === 'name') return [field];
   if (field === 'properties') return Array.isArray(value) && value.length > 0 ? value.map((_, i) => `power:${i}` as const) : null;
+  // An item's abilities with uses (RC-10a, #988): each a fact of its own, as each power is.
+  if (field === 'abilities') return Array.isArray(value) && value.length > 0 ? value.map((_, i) => `ability:${i}` as const) : null;
   if (field === 'fields') {
     const labels = value && typeof value === 'object' && !Array.isArray(value) ? Object.keys(value) : [];
     return labels.length > 0 ? labels.map((label) => `fields.${label}` as const) : null;

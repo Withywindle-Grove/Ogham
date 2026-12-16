@@ -127,7 +127,7 @@ export function toldTraits(line: Pick<InventoryLine, 'revealedFields' | 'details
 }
 
 /** The gmOnly keys a fact speaks for (K22b's list): the GM's line says them as facts, not again as hidden fields. */
-const FACT_KEYS = new Set(['name', 'bonus', 'cursed', 'properties', 'fields', 'weapon', 'armour']);
+const FACT_KEYS = new Set(['name', 'bonus', 'cursed', 'properties', 'abilities', 'fields', 'weapon', 'armour']);
 
 interface ItemSheetProps {
   /** The item's category's singular name (k22-3, ⚑ 4): what an emptied "Appears as" reads as. */
