@@ -143,8 +143,9 @@ describe('the equipment chapter', () => {
 
   // Purpose (delta review of PR 1053, findings 1 and 3): a top-level panel whose mark is a list is open to players, its
   // listed fields hidden. With a provenance the import adds `provenance` to the list (so it never reaches a player), and
-  // the GM sees no "Only you" on it; nor on an open panel whose provenance the import listed.
-  it('reads a top-level panel with a list mark, and one with a provenance, as open', () => {
+  // the GM sees no "Only you" on it; nor on an open panel whose provenance the import listed. A list that names
+  // `entries` keeps all the panel's words from players, so the GM sees "Only you" there (second delta review, nit 4).
+  it('reads a top-level panel with a provenance as open, and one whose list names its entries as closed', () => {
     const listed = {
       ...ZINE,
       gmReference: [
@@ -157,7 +158,7 @@ describe('the equipment chapter', () => {
     const marks = read.pack.entries.filter((e: PackEntry) => e.kind === 'gmReferencePanel').map((e: PackEntry) => e.data.gmOnly);
     expect(marks).toEqual([['provenance'], ['entries', 'provenance']]);
     const [, other] = equipmentChapter([fen, source('zine', listed)]);
-    expect(other!.sections.map((s) => [s.title, s.gmOnly])).toEqual([['Credited stock', false], ['Listed stock', false]]);
+    expect(other!.sections.map((s) => [s.title, s.gmOnly])).toEqual([['Credited stock', false], ['Listed stock', true]]);
   });
 
   // Purpose (B1): until a pack is marked, the sheet shows its chapter named "Equipment" and its encumbrance rule.

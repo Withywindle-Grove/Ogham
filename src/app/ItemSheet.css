@@ -36,6 +36,12 @@
   display: none;
 }
 
+/* A thing's count in the container's list: the tab's size and regular weight (85-A1, 85-B2), not the name's bold. */
+.pack__sheet--thing .pack-tab-list .pack__qty {
+  font-size: var(--text-14);
+  font-weight: var(--weight-book-text);
+}
+
 /* The thing's own words upright on the Pack tab's sheet (85-B1), where 72-B4's pop-up set them in italic. */
 .pack__sheet--thing .item-fields__desc {
   font-style: normal;

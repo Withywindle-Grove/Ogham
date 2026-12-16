@@ -152,7 +152,7 @@ export function addPlaces(
   item: { category: string; slot: string; qty?: number; weightCoin?: number | null; perUnits?: number; slots?: number | null; stack?: number; details?: Record<string, unknown> },
   lines: readonly InventoryLine[],
   mode: EncumbranceMode,
-  /** `rules`: the campaign's encumbrance rules, so a thing weighs here as Move to weighs it (a treasure's weight by rule). */
+  /** `rules`: the campaign's encumbrance rules, handed to `cannotTake` as Move to hands them (they weigh a treasure only in armour mode, where no container has room). */
   options: { character?: boolean; rules?: EncumbranceRules } = {},
 ): { places: AddPlace[]; first: AddPlace } {
   const character = options.character ?? true;
