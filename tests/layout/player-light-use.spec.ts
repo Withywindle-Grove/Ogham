@@ -44,12 +44,11 @@ async function oneRowWithUse(page: Page, atHand: Locator, light: Locator, name: 
   expect(ring.height).toBeGreaterThanOrEqual(75.5);
   expect(use.width).toBeGreaterThanOrEqual(43.5);
   expect(use.height).toBeGreaterThanOrEqual(43.5);
-  // The name and its line sit between the ring and Use, 8 px from each.
+  // The name sits 8 px from the ring.
   expect(title.x - (ring.x + ring.width)).toBeGreaterThanOrEqual(7.5);
-  expect(use.x - (title.x + title.width)).toBeGreaterThanOrEqual(7.5);
-  expect(use.x - (words.x + words.width)).toBeGreaterThanOrEqual(7.5);
-  // The holder's Refill (#1132: Keep lit went): where the tile has room, under Use, 8 px or more apart, both at the
-  // light row's right edge; in a tablet's narrow tile, Use and Refill go under the name and its line, side by side.
+  // The holder's Refill (#1132: Keep lit went): where the tile has room, the name and its line sit between the ring and
+  // Use, 8 px from each, Refill under Use, both at the light row's right edge; in a tablet's narrow tile, Use and Refill
+  // go under the name and its line, side by side.
   const row = await boxOf(light.locator('.light-block__row'));
   if (use.y >= words.y + words.height) {
     expect(use.y - (words.y + words.height)).toBeGreaterThanOrEqual(7.5);
@@ -57,6 +56,8 @@ async function oneRowWithUse(page: Page, atHand: Locator, light: Locator, name: 
     expect(refill.x - (use.x + use.width) >= 7.5 || refill.y - (use.y + use.height) >= 7.5).toBe(true);
     for (const b of [use, refill]) expect(b.x + b.width).toBeLessThanOrEqual(row.x + row.width + 1);
   } else {
+    expect(use.x - (title.x + title.width)).toBeGreaterThanOrEqual(7.5);
+    expect(use.x - (words.x + words.width)).toBeGreaterThanOrEqual(7.5);
     expect(refill.y - (use.y + use.height)).toBeGreaterThanOrEqual(7.5);
     expect(refill.x - (words.x + words.width)).toBeGreaterThanOrEqual(7.5);
     for (const b of [use, refill]) expect(Math.abs(b.x + b.width - (row.x + row.width))).toBeLessThanOrEqual(1);

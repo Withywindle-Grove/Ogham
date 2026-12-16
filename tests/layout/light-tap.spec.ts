@@ -66,6 +66,25 @@ async function ringTarget(light: Locator, ringName: string, nameName: string) {
   return ring;
 }
 
+/** The words inside `target` that a line break splits (each word's text drawn on more than one line); none is right. */
+async function brokenWords(target: Locator): Promise<string[]> {
+  return target.evaluate((el) => {
+    const broken: string[] = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? '';
+      for (const match of text.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+        if (tops.size > 1) broken.push(match[0]);
+      }
+    }
+    return broken;
+  });
+}
+
 /**
  * A lit holder's Refill (#1132): on the light's own row, a 44 px target, its icon left of its word; nothing under the
  * row. Where the tile has room (a phone), beside the name and its line, flush with the row's right edge, 8 px or more
@@ -84,8 +103,10 @@ async function litRefill(light: Locator): Promise<'beside' | 'under'> {
     expect(refill.y - (words.y + words.height)).toBeGreaterThanOrEqual(7.5);
     expect(Math.abs(refill.x - words.x)).toBeLessThanOrEqual(1);
     expect(refill.x - (ring.x + ring.width)).toBeGreaterThanOrEqual(7.5);
-    // The name is never squeezed: its line wraps at whole words, at least 120 px wide.
-    expect(words.width).toBeGreaterThanOrEqual(120);
+    // The name is never squeezed: it takes the row's whole width beside the ring, and its lines wrap at whole words,
+    // never inside one (a 1024 px tablet's tile leaves it about 96 px: "Storm" over "lantern").
+    expect(Math.abs(words.x + words.width - (box.x + box.width))).toBeLessThanOrEqual(1);
+    expect(await brokenWords(row.locator('.light-block__body'))).toEqual([]);
   } else {
     expect(Math.abs(refill.x + refill.width - (box.x + box.width))).toBeLessThanOrEqual(1);
     expect(refill.x - (words.x + words.width)).toBeGreaterThanOrEqual(7.5);
