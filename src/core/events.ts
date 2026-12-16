@@ -590,10 +590,10 @@ function bonusPhrase(details: Record<string, unknown>): { gives: string } | { ba
   return null;
 }
 
-/** The powers a line carries now that it didn't before, by name. */
-function newPowers(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
-  const had = new Set((Array.isArray(before.properties) ? before.properties : []).map((p) => JSON.stringify(p)));
-  return (Array.isArray(after.properties) ? after.properties : [])
+/** The powers (or, with `abilities`, the abilities with uses: RC-10, #988) a line carries now that it didn't before, by name. */
+function newPowers(before: Record<string, unknown>, after: Record<string, unknown>, field: 'properties' | 'abilities' = 'properties'): string[] {
+  const had = new Set((Array.isArray(before[field]) ? before[field] : []).map((p) => JSON.stringify(p)));
+  return (Array.isArray(after[field]) ? after[field] : [])
     .filter((p) => !had.has(JSON.stringify(p)))
     .map((p) => (isObj(p) && typeof p.name === 'string' ? p.name : typeof p === 'string' ? p : ''))
     .filter(Boolean);
@@ -607,8 +607,8 @@ function factPhrase(fact: string, details: Record<string, unknown>, beforeDetail
     const bonus = bonusPhrase(details);
     return bonus === null ? ' has a bonus' : 'gives' in bonus ? ` gives ${bonus.gives}` : ` has a bonus of ${bonus.bare}`;
   }
-  if (fact.startsWith('power:')) {
-    const power = newPowers(beforeDetails, details)[0];
+  if (fact.startsWith('power:') || fact.startsWith('ability:')) {
+    const power = newPowers(beforeDetails, details, fact.startsWith('ability:') ? 'abilities' : 'properties')[0];
     return power ? ` has a power: ${power}` : ' has a power';
   }
   // In the unit the line's copy names ("has 2 portions left"; G-233).
@@ -628,7 +628,7 @@ function hiddenAgainPhrase(fact: string, item: string, details: Record<string, u
   if (fact === 'name') return `${possessive(withThe(item))} true name`;
   if (fact === 'bonus') return `${possessive(withThe(item))} bonus`;
   if (fact === 'charges') return `${possessive(withThe(item))} ${chargeUnitOf(details).many}`;
-  if (fact.startsWith('power:')) return `a power of ${withThe(item)}`;
+  if (fact.startsWith('power:') || fact.startsWith('ability:')) return `a power of ${withThe(item)}`;
   if (fact.startsWith('fields.')) return `${possessive(withThe(item))} ${fact.slice(7)}`;
   return `what was told about ${withThe(item)}`;
 }

@@ -3637,6 +3637,11 @@ export function createFakeDb(): FakeWorld {
         const own = Array.isArray(data.properties) ? (data.properties as unknown[]).map((p) => JSON.stringify(p)) : [];
         data.properties = (whole.properties as unknown[]).filter((p, i) => told.includes(`power:${i}`) || own.includes(JSON.stringify(p)));
       }
+      // …_rc10a_988_item_abilities_hidden.sql (RC-10a): a told ability with uses is laid on the line, and only that one.
+      if (told.some((t) => t.startsWith('ability:')) && whole && Array.isArray(whole.abilities)) {
+        const own = Array.isArray(data.abilities) ? (data.abilities as unknown[]).map((a) => JSON.stringify(a)) : [];
+        data.abilities = (whole.abilities as unknown[]).filter((a, i) => told.includes(`ability:${i}`) || own.includes(JSON.stringify(a)));
+      }
       for (const t of told.filter((x) => x.startsWith('fields.'))) data.fields = { ...((data.fields as Row) ?? {}), [t.slice(7)]: (whole?.fields as Row)[t.slice(7)] };
       if (told.includes('charges')) {
         const total = tables.inventory_line_secrets.find((s) => s.id === l.id)?.charges_total;
