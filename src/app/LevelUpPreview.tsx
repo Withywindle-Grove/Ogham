@@ -5,11 +5,17 @@
 // to new, with its source. Right: Abilities and traits as the Player tab's rows, marked New or Changed, each with Read;
 // Choices as rows opening creation's pickers (LU8), keeping the pick; "Read your class's level rules ›". The foot says
 // what is left; Confirm level N stays tappable (hard rule 10): with something left it says what, and when everything is
-// made it hands the picks to `onConfirm`, or, until LU12 builds the command, says in a pop-up that it comes next.
+// made it hands the picks to `onConfirm`, or, with no command to run, says in a pop-up that it comes next.
 //   LevelUpSheet: the sheet for one level, from the reader's preview and the pickers' data.
-//   LevelUpPreview: the sheet for a character in a campaign's setting, one level after another (story 69).
+//   LevelUpPreview: the sheet for a character in a campaign's setting, one level after another (story 69). With
+//     `taking` (LU12b, #834; lu-25, lu-26, lu-31, lu-32; frame 75-F1) Confirm runs `level.confirm` in one request; its
+//     toast's Undo is the player's one undo of the level; a level undone reopens with its earlier picks.
 // Pop-ups opened from inside keep their own form (CLAUDE.md; #864, #877).
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import type { Db } from '../core/supabase.ts';
+import { undoLatest } from '../core/undo.ts';
+import { confirmLevel, type LevellingCharacter } from '../modules/characters/levelUpData.ts';
 import { diceRange } from '../modules/characters/creationRules.ts';
 import { previewFootWords, type LevelUpPreview as Preview, type PreviewAbility, type PreviewChoice } from '../modules/characters/levelUpPreview.ts';
 import { classEntry } from '../modules/characters/listEntries.ts';
@@ -24,12 +30,16 @@ import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { ListRow, RowList, SourceLine, UsePips } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { loadLevelTaking, NO_TAKING, type LevelTaking } from '../modules/characters/levelTaking.ts';
+import { hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelToastWords, picksOfRecord } from './levelUpConfirm.ts';
+import { registry } from './services.ts';
+import { whyNotUndone } from './undoWords.ts';
 import { ChoicePicker, levelUpFor, type LevelUpCharacter, type LevelUpPickers, type LevelUpPicks } from './levelUpPickers.tsx';
 import './LevelUpPreview.css';
 
 export type { LevelUpCharacter, LevelUpPicks, LevelUpPickers } from './levelUpPickers.tsx';
 
-/** What Confirm says once everything is made, until LU12 builds the command (hard rule 10: tappable, says why). */
+/** What Confirm says once everything is made where no command can run (the gallery; hard rule 10: tappable, says why). */
 export const CONFIRM_LATER = { title: 'Confirm comes next', why: 'Taking the level from here is on its way. Your picks are made; until then the level waits here, and nothing is lost.' };
 
 const NO_LEVEL_PICKS = (preview: Preview): LevelUpPicks => ({
@@ -73,8 +83,11 @@ export function LevelUpSheet({
   sourceOf: (source: string | null) => string | null;
   /** "Read your class's level rules ›" (lu-21): the class's entry; left out, no link. */
   onRules?: () => void;
-  /** Confirm with every choice made: hands the picks on (LU12). Left out, Confirm says it comes next. */
-  onConfirm?: (picks: LevelUpPicks) => void;
+  /**
+   * Confirm with every choice made: hands the picks on, with each choice's words as made (LU12b). Left out, Confirm
+   * says it comes next.
+   */
+  onConfirm?: (picks: LevelUpPicks, made: readonly (string | null)[]) => void;
   onClose: () => void;
   drawn?: boolean;
 }) {
@@ -212,7 +225,7 @@ export function LevelUpSheet({
 
   const confirm = () => {
     if (!ready) return blocked.explain('Not ready yet', `${say}. Every choice is made before the level is taken. Close this to come back later: level ${to} keeps waiting.`);
-    if (onConfirm) return onConfirm(picks);
+    if (onConfirm) return onConfirm(picks, made);
     blocked.explain(CONFIRM_LATER.title, CONFIRM_LATER.why);
   };
 
@@ -273,6 +286,7 @@ export function LevelUpPreview({
   setting,
   character,
   levels,
+  taking,
   onConfirm,
   onClose,
 }: {
@@ -280,14 +294,58 @@ export function LevelUpPreview({
   character: LevelUpCharacter;
   /** The levels waiting, in order (`levelsWaiting`). */
   levels: readonly number[];
+  /**
+   * Who takes the level, and how (LU12b): Confirm runs `level.confirm` and shows its toast with Undo. Left out
+   * (the gallery), Confirm hands the picks to `onConfirm`, or says it comes next.
+   */
+  taking?: { db: Db; user: CurrentUser; who: LevellingCharacter };
   onConfirm?: (level: number, picks: LevelUpPicks) => void;
   onClose: () => void;
 }) {
   const [index, setIndex] = useState(0);
   const [rules, setRules] = useState(false);
+  // The trainings allowed and the undone records (lu-31), read once as the preview opens; until then, none.
+  const [read, setRead] = useState<LevelTaking | null>(taking ? null : NO_TAKING);
+  const toast = useToast();
+  const db = taking?.db;
+  const actorId = taking?.who.id;
+  useEffect(() => {
+    if (!db || !actorId) return;
+    let current = true;
+    void loadLevelTaking(db, actorId).then(
+      (found) => current && setRead(found ?? NO_TAKING),
+      () => current && setRead(NO_TAKING),
+    );
+    return () => {
+      current = false;
+    };
+  }, [db, actorId]);
   const to = levels[index];
   const built = useMemo(() => (to === undefined ? null : levelUpFor(setting, character, to)), [setting, character, to]);
-  if (!built || to === undefined) return null;
+  if (!built || to === undefined || !read) return null;
+  const earlier = read.undoneFor(to);
+  const next = () => (index + 1 < levels.length ? setIndex(index + 1) : onClose());
+  // Confirm (lu-26): one request; its toast's Undo is the player's (lu-32). Refused, the sheet stays with the reason.
+  const take = taking
+    ? async (picks: LevelUpPicks, made: readonly (string | null)[]) => {
+        const preview = built.preview;
+        const gains = levelGains(preview, made);
+        const input = levelConfirmOf({ who: taking.who, preview, picks, gains, trainingId: read.trainingFor(to)?.id ?? null });
+        const done = await runCommand(registry, taking.db, taking.user, confirmLevel, input);
+        if (!done.ok) return toast({ text: done.message, error: true });
+        const before = preview.hp.kind === 'none' ? null : preview.hp.before;
+        const words = levelToastWords(character.name, to, hpChangeWords(before, hpGainOf(preview, picks).gain), gains.map((g) => g.split(': ').pop() ?? g));
+        toast({
+          text: words,
+          onUndo: () =>
+            void undoLatest(registry, taking.db, taking.user, taking.who.campaignId, confirmLevel.name, done.target ?? null).then((undone) => {
+              const why = whyNotUndone(undone);
+              if (why) toast({ text: why, error: true });
+            }),
+        });
+        next();
+      }
+    : null;
   const klassPack = entryByRef(setting.all, 'class', character.classRef)?.packId;
   const packName = klassPack ? (setting.packs.find((p) => p.packId === klassPack)?.shortName ?? setting.packs.find((p) => p.packId === klassPack)?.name ?? '') : '';
   const sourceOf = (source: string | null) => (source ? (packName ? packAndPage(packName, source) : source) : null);
@@ -299,17 +357,19 @@ export function LevelUpPreview({
         name={character.name}
         preview={built.preview}
         pickers={built.pickers}
+        {...(earlier ? { initial: picksOfRecord(earlier, built.preview) } : {})}
         sourceOf={sourceOf}
         {...(character.classRef ? { onRules: () => setRules(true) } : {})}
-        {...(onConfirm
-          ? {
-              onConfirm: (picks: LevelUpPicks) => {
-                onConfirm(to, picks);
-                if (index + 1 < levels.length) setIndex(index + 1);
-                else onClose();
-              },
-            }
-          : {})}
+        {...(take
+          ? { onConfirm: (picks: LevelUpPicks, made: readonly (string | null)[]) => void take(picks, made) }
+          : onConfirm
+            ? {
+                onConfirm: (picks: LevelUpPicks) => {
+                  onConfirm(to, picks);
+                  next();
+                },
+              }
+            : {})}
         onClose={onClose}
       />
       {entry && (

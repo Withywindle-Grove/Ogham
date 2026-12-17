@@ -8,7 +8,7 @@ import { grantBonusHp, setHp } from '../../modules/characters/hp.ts';
 import { redoCreation } from '../../modules/characters/redo.ts';
 import { addToPartyXp, giveXp, shareOutPartyXp } from '../../modules/characters/partyXp.ts';
 import { giveLevel } from '../../modules/characters/levelUpData.ts';
-import { allowTraining, askTraining, notYetTraining } from '../../modules/characters/levelUpData.ts';
+import { allowTraining, askTraining, confirmLevel, notYetTraining } from '../../modules/characters/levelUpData.ts';
 import type { LightType } from '../../modules/expedition/light.ts';
 import { douseLight, keepLightLit, lightLight, refillLight, toCharacterLight, type CharacterLight } from '../../modules/expedition/lightPlay.ts';
 import { addStatus, hideStatusPart, removeStatus, setStatusTime, showStatusPart, stepStatus, toCharacterStatus, type CharacterStatus } from '../../modules/expedition/statusPlay.ts';
@@ -180,6 +180,11 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
   rowCase('the player asks the GM to train Wren alone', askTraining, 'player', (w) => ({ character: { id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id }, level: 2, weeks: 2, cost: {}, text: 'Wren asks to train for level 2' })),
   rowCase('the GM allows Wren’s training', allowTraining, 'gm', (w) => ({ training: askedTraining(w) })),
   rowCase('the GM says Not yet to Wren’s training', notYetTraining, 'gm', (w) => ({ training: askedTraining(w) })),
+  // Confirm (LU12b, #834): the player takes Wren's level; the level_ups row it made, where the toast's Undo looks.
+  rowCase('the player takes Wren’s level 2', confirmLevel, 'player', (w) => {
+    Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { level: 1, classes: [{ classRef: 'lantern-warden', level: 1, xp: 2000 }] });
+    return { character: { id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id }, classIndex: 0, level: 2, hpGain: 4, hpRoll: 4, figures: {}, picks: { words: ['Hit points 6 → 10'] } };
+  }),
 ];
 
 /** Wren's training asked for, waiting on the GM: its row and its request, as ask_training writes them. */

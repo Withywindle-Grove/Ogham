@@ -1,0 +1,182 @@
+// @vitest-environment jsdom
+// Confirm on the level-up preview, its toast and the two Undo doors (the level-up loop, LU12b, #834; Seams 2 and 3;
+// lu-25, lu-26, lu-31, lu-32; frames 75-F1, 75-F2), against the stand-in database. Invented names only (hard rule 2).
+// In plain words:
+//   1. Confirm with everything made takes the level in one request (the level, the hit points, the record with the
+//      picks, the training done); the sheet closes and the toast says the level, the hit points and the gains (75-F1).
+//   2. The toast's Undo and the GM's log Undo each take everything back and leave the same state: level 3, the hit
+//      points as before, the record marked undone, the training still done (lu-31).
+//   3. A refusal keeps the sheet open and says the database's reason.
+//   4. A level undone opens again with its earlier picks (lu-31): the roll as typed and the knack chosen.
+//   5. A player is refused on another player's character.
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { runCommand } from '../core/commands.ts';
+import type { Db } from '../core/supabase.ts';
+import { confirmLevel } from '../modules/characters/levelUpData.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { createFakeDb } from '../testing/fakeDb.ts';
+import { ToastHost } from '../ui/ToastHost.tsx';
+import { LevelUpPreview, type LevelUpCharacter } from './LevelUpPreview.tsx';
+import { LogView } from './LogView.tsx';
+import { registry } from './services.ts';
+
+afterEach(cleanup);
+
+const entry = (kind: string, data: Record<string, unknown>) => ({ kind, packId: 'fen', packEntryId: String(data.id), name: String(data.name ?? data.id), data });
+
+const WARDEN = {
+  id: 'lantern-warden',
+  name: 'Lantern Warden',
+  hitDie: 'd6',
+  progression: [
+    { level: 3, hitDice: '3d6', attack: 2 },
+    { level: 4, hitDice: '4d6', attack: 3 },
+  ],
+  abilities: [{ name: 'Beacon call', fromLevel: 4, notes: 'Your lantern’s light reaches twice as far for a turn.' }],
+};
+
+const setting = {
+  all: [
+    entry('class', WARDEN),
+    entry('hook', { id: 'fill-level', kind: 'fill', when: 'levelUp', from: 'classProgression', target: ['hitDice', 'attack'] }),
+    entry('traitList', { id: 'fen-knack', name: 'Fen knack', atLevels: [1, 4], forClasses: ['lantern-warden'], entries: [{ id: 'reed-step', name: 'Reed-step' }, { id: 'eel-grip', name: 'Eel grip' }] }),
+  ],
+  rulesSets: [{ id: 'fen-rules' }],
+  packs: [{ packId: 'fen', shortName: 'Fen Almanac', name: 'Fen Almanac' }],
+  items: [],
+  ruleGroups: [],
+  patches: [],
+  choices: {},
+} as unknown as CampaignSetting;
+
+const wren: LevelUpCharacter = { name: 'Wren', level: 3, hpMax: 22, fields: {}, creation: {}, classRef: 'lantern-warden', raceRef: null, spellBook: [] };
+
+function world({ refuse = null as string | null } = {}) {
+  const fake = createFakeDb();
+  const gmId = fake.addPerson('gm@example.test');
+  const playerId = fake.addPerson('player@example.test');
+  const otherId = fake.addPerson('other@example.test');
+  const camp = fake.addCampaign('The Reed Marches', gmId);
+  const actor = fake.addCharacter(camp, 'Wren', { ownerId: playerId });
+  fake.addMember(camp, playerId, 'player', actor);
+  fake.addMember(camp, otherId, 'player');
+  const hero = fake.tables.actors.find((a) => a.id === actor)!;
+  Object.assign(hero, { level: 3, classes: [{ ref: 'lantern-warden', level: 3, xp: 6457 }], hp_max: 22, hp_current: 19 });
+  fake.tables.trainings.push({ id: 'tr-1', campaign_id: camp, actor_id: actor, level: 4, mentor_id: 'm1', mentor_name: 'Dame Orrin', weeks: 3, cost: { heron: 600 }, started_clock: null, state: 'allowed', request_id: null, undone: false, version: 1 });
+  fake.signInAs(playerId);
+  const base = fake.db as unknown as Db;
+  // A refusal the stand-in can't make (the database's own reason), for case 3 only.
+  const db = refuse
+    ? new Proxy(base, {
+        get(target, property, receiver) {
+          if (property === 'rpc') return (name: string, args: unknown) => (name === 'confirm_level' ? Promise.resolve({ data: null, error: { message: refuse } }) : (target.rpc as (...a: unknown[]) => unknown)(name, args));
+          const found = Reflect.get(target, property, receiver) as unknown;
+          return typeof found === 'function' ? (found as (...a: unknown[]) => unknown).bind(target) : found;
+        },
+      })
+    : base;
+  const user = { id: playerId, roles: { [camp]: 'player' as const } };
+  const gm = { id: gmId, roles: { [camp]: 'gm' as const } };
+  const who = { id: actor, campaignId: camp, ownerUserId: playerId };
+  return { fake, db, user, gm, who, hero, camp, gmId, otherId };
+}
+
+function open(w: ReturnType<typeof world>) {
+  const onClose = vi.fn();
+  render(
+    <ToastHost>
+      <LevelUpPreview setting={setting} character={wren} levels={[4]} taking={{ db: w.db, user: w.user, who: w.who }} onClose={onClose} />
+    </ToastHost>,
+  );
+  return { onClose };
+}
+
+async function makeEverything(user: ReturnType<typeof userEvent.setup>) {
+  const sheet = await screen.findByRole('dialog', { name: 'Wren reaches level 4' });
+  await user.click(within(sheet).getByRole('button', { name: 'Raise Hit points rolled' }));
+  await user.click(within(sheet).getByRole('button', { name: 'Fen knack, choose' }));
+  await user.click(within(screen.getByRole('dialog', { name: 'Fen knack' })).getByRole('checkbox', { name: /Reed-step/ }));
+  await user.click(within(screen.getByRole('dialog', { name: 'Fen knack' })).getByRole('button', { name: 'Done' }));
+  return sheet;
+}
+
+/** What a level leaves on the stand-in: the character, the record and the training. */
+const stateOf = (w: ReturnType<typeof world>) => ({
+  level: w.hero.level,
+  classLevel: (w.hero.classes as { level: number }[])[0]!.level,
+  hp: [w.hero.hp_current, w.hero.hp_max],
+  records: w.fake.tables.level_ups.map((r) => ({ level: r.level, undone: r.undone, picks: r.picks })),
+  training: w.fake.tables.trainings[0]!.state,
+});
+
+const TAKEN_PICKS = { hp: '4', traits: { 'fen-knack': [{ entryId: 'reed-step' }] }, spells: [], cantrips: [], words: ['Beacon call', 'Fen knack: Reed-step'] };
+
+describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
+  // Purpose (stories 68, 71, 79, 82): Confirm takes the level in one request, and the toast's Undo takes it all back,
+  // keeping the record (undone) and the training done.
+  it('takes the level with one toast, and its Undo puts everything back but the training', async () => {
+    const w = world();
+    const user = userEvent.setup();
+    const { onClose } = open(w);
+    const sheet = await makeEverything(user);
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(stateOf(w)).toEqual({ level: 4, classLevel: 4, hp: [23, 26], records: [{ level: 4, undone: false, picks: TAKEN_PICKS }], training: 'done' });
+    expect(await screen.findByText('Wren reached level 4. Hit points 22 → 26, Beacon call, Reed-step.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(w.hero.level).toBe(3));
+    expect(stateOf(w)).toEqual({ level: 3, classLevel: 3, hp: [19, 22], records: [{ level: 4, undone: true, picks: TAKEN_PICKS }], training: 'done' });
+  });
+
+  // Purpose (story 80; an Undo has two doors): the GM's log Undo leaves the same state as the toast's.
+  it('the GM’s log Undo leaves the same state as the toast’s', async () => {
+    const w = world();
+    const user = userEvent.setup();
+    const { onClose } = open(w);
+    const sheet = await makeEverything(user);
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    cleanup();
+    w.fake.signInAs(w.gmId);
+    render(<LogView db={w.db} user={w.gm} campaignId={w.camp} />);
+    await user.click(await screen.findByRole('button', { name: /Wren reached level 4/ }));
+    await user.click(await screen.findByRole('button', { name: /^Undo: Wren reached level 4/ }));
+    await waitFor(() => expect(w.hero.level).toBe(3));
+    expect(stateOf(w)).toEqual({ level: 3, classLevel: 3, hp: [19, 22], records: [{ level: 4, undone: true, picks: TAKEN_PICKS }], training: 'done' });
+  });
+
+  // Purpose (lu-25; hard rule 10): a refusal keeps the sheet and says the reason.
+  it('keeps the sheet open with the reason when refused', async () => {
+    const w = world({ refuse: 'A level is taken one at a time: the next is level 3.' });
+    const user = userEvent.setup();
+    const { onClose } = open(w);
+    const sheet = await makeEverything(user);
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
+    expect(await screen.findByText('A level is taken one at a time: the next is level 3.')).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Wren reaches level 4' })).toBeTruthy();
+  });
+
+  // Purpose (story 81; lu-31): a level undone opens again with the picks made before.
+  it('opens an undone level with its earlier picks', async () => {
+    const w = world();
+    w.fake.tables.level_ups.push({ id: 'lu-0', campaign_id: w.camp, actor_id: w.who.id, class_index: 0, level: 4, hp_gain: 2, picks: { hp: '2', traits: { 'fen-knack': [{ entryId: 'eel-grip' }] } }, undone: true, created_at: '2026-12-17T10:00:00Z' });
+    open(w);
+    const sheet = await screen.findByRole('dialog', { name: 'Wren reaches level 4' });
+    expect(within(sheet).getByRole('textbox', { name: 'Hit points rolled' })).toHaveProperty('value', '2');
+    expect(within(sheet).getByRole('button', { name: 'Fen knack: Eel grip, change' })).toBeTruthy();
+    expect(within(sheet).getByText('Ready')).toBeTruthy();
+  });
+
+  // Purpose (hard rule 3; a player refused on another's character): can() refuses before anything is sent.
+  it('refuses a player on another player’s character', async () => {
+    const w = world();
+    w.fake.signInAs(w.otherId);
+    const other = { id: w.otherId, roles: { [w.camp]: 'player' as const } };
+    const done = await runCommand(registry, w.db, other, confirmLevel, { character: w.who, classIndex: 0, level: 4, hpGain: 3 });
+    expect(done.ok).toBe(false);
+    expect(w.hero.level).toBe(3);
+  });
+});

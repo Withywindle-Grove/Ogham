@@ -27,7 +27,9 @@ import { loadCampaignSetting } from './campaignSetting.ts';
 import { setPlaceMap } from '../modules/expedition/placeMap.ts';
 import { undoAddedMap } from './PlaceMap.tsx';
 import { registry } from './services.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { GmMark } from '../ui/GmLine.tsx';
+import { StackedButton } from '../ui/parts.tsx';
 import { useTabShown } from '../ui/tabShown.ts';
 import './LogView.css';
 
@@ -35,6 +37,35 @@ import './LogView.css';
 // dismissed encounter check; and an encounter's reaction, EN4, 65-8 A and 65-14), in the whole log and in its
 // "Recently" lines alike. Other GM-alone lines stay unmarked, as built.
 const ONLY_YOU: ReadonlySet<string> = new Set(['check.dismiss', 'encounter.reaction']);
+
+/**
+ * A level taken (LU12b, #834; lu-32): after its toast only the GM undoes it, from here; a player's own line offers
+ * none. Every other line keeps `undoOffered`'s rule.
+ */
+const GM_UNDOES_ONLY: ReadonlySet<string> = new Set(['level.confirm']);
+
+/**
+ * The words under a level's line (75-F2): its hit points and what it brought, as the record kept them; under its
+ * Undo, that the level waits again and the training stays done (lu-31). Null on any other line.
+ */
+export function levelLineSub(entry: LogEntry): string | null {
+  const record = entry.events.find((e) => e.targetTable === 'level_ups');
+  if (!record) return null;
+  const row = record.after ?? record.before ?? {};
+  const level = typeof row.level === 'number' ? row.level : null;
+  if (entry.main.type === 'event.undo') {
+    if (level === null) return null;
+    return `Level ${level} waits again${typeof row.training_id === 'string' ? '; the training stays done' : ''}`;
+  }
+  if (entry.main.type !== 'level.confirm') return null;
+  const actor = entry.events.find((e) => e.targetTable === 'actors');
+  const before = typeof actor?.before?.hp_max === 'number' ? actor.before.hp_max : null;
+  const after = typeof actor?.after?.hp_max === 'number' ? actor.after.hp_max : null;
+  const picks = row.picks && typeof row.picks === 'object' ? (row.picks as { words?: unknown }) : {};
+  const words = Array.isArray(picks.words) ? picks.words.filter((w): w is string => typeof w === 'string') : [];
+  const parts = [before !== null && after !== null ? `Hit points ${before} → ${after}` : null, ...words].filter((p): p is string => !!p);
+  return parts.length > 0 ? parts.join('; ') : null;
+}
 
 /** The run an activity's line made (M5b step 3), not yet undone: its Undo is the activity's own. */
 const activityRunOf = (entry: LogEntry): string | null =>
@@ -279,7 +310,9 @@ export function LogView({
               names={names}
               undone={entry.events.some((e) => undone.has(e.id))}
               canUndo={
-                undoOffered(entry.main.actorUserId, { gm, userId: user.id }) && (mayUndo(entry.main.type, entry.events) || activityRunOf(entry) !== null)
+                undoOffered(entry.main.actorUserId, { gm, userId: user.id }) &&
+                (gm || !GM_UNDOES_ONLY.has(entry.main.type)) &&
+                (mayUndo(entry.main.type, entry.events) || activityRunOf(entry) !== null)
               }
               mayEdit={mayEdit}
               busy={busy}
@@ -383,6 +416,7 @@ function LogLine({
         </span>
         {note && entry.main.type === 'note.add' && <span className="log__note-text">{note.text}</span>}
         {entry.main.fiat && entry.main.reason && <span className="log__reason">Reason: {entry.main.reason}</span>}
+        {levelLineSub(entry) && <span className="log__note-text">{levelLineSub(entry)}</span>}
         {entry.main.type === 'note.edit' && typeof entry.main.before?.text === 'string' && (
           <span className="log__note-text">Was: {entry.main.before.text}</span>
         )}
@@ -423,19 +457,12 @@ function LogLine({
           {mode === 'menu' && (
             <>
               {entry.main.type === 'library.update' && <PackUpdateList entry={entry} />}
-              <button type="button" className="button-secondary" aria-label={`Add a note to: ${line}`} onClick={() => setMode('annotate')}>
-                Add a note to this
-              </button>
-              {note && mayEdit(note) && (
-                <button type="button" className="button-secondary" aria-label={`Edit note: ${note.text}`} onClick={() => setMode(note)}>
-                  Edit note
-                </button>
-              )}
-              {canUndo && !undone && (
-                <button type="button" className="button-secondary button-secondary--small" aria-label={`Undo: ${line}`} aria-busy={busy} onClick={() => void onUndo()}>
-                  Undo
-                </button>
-              )}
+              {/* One button group (la-4, #1121): one height, equal widths, each icon left of its word. */}
+              <ButtonGroup>
+                <StackedButton icon="quill-ink" label="Add a note" beside aria-label={`Add a note to: ${line}`} onClick={() => setMode('annotate')} />
+                {note && mayEdit(note) && <StackedButton icon="stabbed-note" label="Edit note" beside aria-label={`Edit note: ${note.text}`} onClick={() => setMode(note)} />}
+                {canUndo && !undone && <StackedButton icon="anticlockwise-rotation" label="Undo" beside aria-label={`Undo: ${line}`} onClick={() => void (busy ? undefined : onUndo())} />}
+              </ButtonGroup>
             </>
           )}
           {mode === 'annotate' && (

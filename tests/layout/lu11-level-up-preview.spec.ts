@@ -26,8 +26,9 @@ async function openPreview(page: Page, width: number, height: number, scheme: Sc
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(page.locator('.player-level')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  const box = page.locator('.notices-box');
-  await expect(box).toContainText(/Ready for level 4|\d+ notices/);
+  // Where the notices open: the box on a phone, the bar's Notices on a tablet and a PC (as buttonGroup1121a.spec.ts).
+  const box = page.locator('.notices-box, .top-row--menu-bar .notices-button').first();
+  await expect(box).toBeVisible();
   if (((await box.textContent()) ?? '').includes('Ready for level 4')) {
     await box.click();
   } else {
@@ -81,7 +82,8 @@ for (const size of SIZES) {
     });
 
     // Purpose (75-E2): the roll typed, the knack picked in creation's picker (a pop-up from inside the sheet, in its own
-    // form), the row keeping it with Change, the foot Ready; Confirm says it comes next.
+    // form), the row keeping it with Change, the foot Ready; Confirm takes the level and closes the sheet (LU12b, #834;
+    // the toast after it is lu12b-confirm-undo.spec.ts's 75-F1).
     test(`the preview, all made (${at})`, async ({ page }) => {
       const sheet = await openPreview(page, size.width, size.height, scheme, 'preview');
       await sheet.getByRole('button', { name: 'Lower Hit points rolled' }).click();
@@ -98,7 +100,7 @@ for (const size of SIZES) {
       await targetsAndAccent(sheet);
       await checked(page, `75-E2-preview-ready-${shot(size.width)}-${scheme}`);
       await sheet.getByRole('button', { name: 'Confirm level 4' }).click();
-      await expect(page.getByRole('dialog', { name: 'Confirm comes next' })).toBeVisible();
+      await expect(sheet).toHaveCount(0);
       expect(await layoutProblems(page)).toEqual([]);
     });
 

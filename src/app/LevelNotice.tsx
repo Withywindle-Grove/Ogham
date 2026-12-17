@@ -127,6 +127,7 @@ export function useLevelNotice({
         setting={setting}
         character={levelUpCharacter}
         levels={levels.length > 0 ? levels : [character.level + 1]}
+        {...(user ? { taking: { db, user, who: { id: character.id, campaignId: character.campaignId, ownerUserId: character.ownerUserId ?? null } } } : {})}
         onClose={() => setLevelling(false)}
       />
     ) : null;
