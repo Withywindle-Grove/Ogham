@@ -104,6 +104,9 @@ async function markSafe() {
 /** The GM's town on the place card (piece F: its places, things to do and Safety and encounters stand in the card). */
 const town = () => screen.getByRole('region', { name: 'Where the party is' });
 const events = (type: string) => world.tables.events.filter((e) => e.type === type);
+/** The town's place eyes, and those open (the "N of M shown" count went in #1133 B, G3). */
+const eyes = (checked?: boolean) =>
+  within(within(town()).getByRole('group', { name: 'Places in town' })).queryAllByRole('switch', { name: /^Shown to players:/, ...(checked === undefined ? {} : { checked }) });
 const placeRow = () => world.tables.places.find((p) => p.name === 'Quay Gate')!;
 
 /** Gives Quay Gate a description piece (hidden): a town's name reaches players once a piece of it is shown. */
@@ -151,7 +154,9 @@ describe('the town screen (M5b step 6c)', () => {
     expect(within(here).queryByRole('heading', { name: 'Shops' })).toBeNull();
     expect(within(here).getByText('Lodging, 2 sp a night')).toBeTruthy();
     expect(within(here).getByText('Shop, buys at 40% of the price')).toBeTruthy();
-    expect(within(here).getByText('0 of 3 shown')).toBeTruthy();
+    expect(eyes()).toHaveLength(3);
+    expect(eyes(true)).toHaveLength(0);
+    expect(within(here).queryByText(/ of \d+ shown/)).toBeNull();
     // Things to do: the setting's `other` services, each rule one tap away.
     expect(within(here).getByRole('heading', { name: 'Things to do' })).toBeTruthy();
     expect(within(here).getByText('An evening at the well.')).toBeTruthy();
@@ -306,7 +311,8 @@ describe('the town screen (M5b step 6c)', () => {
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(descriptionShows()).toHaveLength(0));
     expect((placeRow().town as Record<string, { shown: boolean }>)['service:buy-gear']?.shown ?? false).toBe(false);
-    expect(await within(town()).findByText('0 of 3 shown')).toBeTruthy();
+    await waitFor(() => expect(eyes(true)).toHaveLength(0));
+    expect(eyes()).toHaveLength(3);
 
     // An entry marked shown in a town that isn't shown: a player's device gets nothing of it.
     Object.assign(placeRow(), { town: { 'service:buy-gear': { name: 'The Tinker’s Stall', kind: 'shop', shown: true, open: true } } });
@@ -373,7 +379,8 @@ describe("the town follows its entries' options and a rules overlay (fix-town-op
     expect(screen.getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe.');
     expect(within(town()).queryByText('The Glass-eyed Valuer')).toBeNull();
     expect(within(town()).getByText('The Tinker’s Stall')).toBeTruthy();
-    expect(within(town()).getByText('0 of 3 shown')).toBeTruthy();
+    expect(eyes()).toHaveLength(3);
+    expect(eyes(true)).toHaveLength(0);
 
     choose({ 'living-costs': 'on', valuing: 'on' });
     await openAs(gm);
@@ -381,7 +388,8 @@ describe("the town follows its entries' options and a rules overlay (fix-town-op
     // Piece E of loop 5b (TC1): the cost of living is read in the place page's Overview.
     expect(screen.getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe. Living: Threadbare, 1 sp a day.');
     expect(within(town()).getByText('The Glass-eyed Valuer')).toBeTruthy();
-    expect(within(town()).getByText('0 of 4 shown')).toBeTruthy();
+    expect(eyes()).toHaveLength(4);
+    expect(eyes(true)).toHaveLength(0);
   });
 
   // Purpose: a place the GM showed while its option was on leaves the player's town line once the option is off.

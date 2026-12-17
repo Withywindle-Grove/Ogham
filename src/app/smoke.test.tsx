@@ -5401,7 +5401,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await openPack(user);
     expect(screen.getByRole('button', { name: /^Load and movement: Unhurried,/ })).toBeTruthy();
     expect(screen.getByText(/^0 of 1,000 coins/, { ignore: 'script, style, [hidden] *' })).toBeTruthy();
-    expect(screen.getByText('Nothing carried yet. Add what you take on the road.')).toBeTruthy();
+    expect(screen.getByText('Nothing carried yet.')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'rope');
