@@ -1,4 +1,4 @@
-// Give XP or a level… (the level-up loop, LU6, #829; docs/specs/level-up-loop.md, "The screens", LU6; page 75, frames
+// Give XP or a level (the level-up loop, LU6, #829; docs/specs/level-up-loop.md, "The screens", LU6; page 75, frames
 // 75-G1, 75-G2, 75-P5 and 75-P6, approved 2026-12-08; rulings lu-28, lu-29):
 //   GiveXp: under the GM console's ⋯. A book pop-up (a sheet from the foot on a phone, 75-P6): XP · A level as the
 //     two-sided segmented control; To, a
@@ -22,6 +22,7 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { ButtonRow, SkeletonRows } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { giveLevel } from '../modules/characters/levelUpData.ts';
@@ -210,13 +211,18 @@ export function GiveXp({
           </label>
           <input id="give-xp-why" className="field__input" type="text" autoComplete="off" maxLength={200} value={why} onChange={(e) => setWhy(e.target.value)} />
         </div>
-        <p className="reading give-xp__hint">
-          {kind === 'level'
-            ? 'Each can level up at once, with no gate. XP below the level’s start rises to it.'
-            : party
-              ? 'Goes into party XP and waits for safety. The log says why.'
-              : 'Taken at once, with no wait for safety. The log says why.'}
-        </p>
+        {/* What happens, behind ⓘ (page 75's redraw, 75-G1, G3, D6; #1330). */}
+        <InfoWords
+          title="What happens"
+          words={
+            kind === 'level'
+              ? 'Each can level up at once, with no gate. XP below the level’s start rises to it.'
+              : party
+                ? 'Goes into party XP and waits for safety. The log says why.'
+                : 'Taken at once, with no wait for safety. The log says why.'
+          }
+          end
+        />
         {missing && (
           <p className="reading give-xp__missing" role="alert">
             {missing}

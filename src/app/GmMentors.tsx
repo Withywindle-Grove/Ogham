@@ -2,7 +2,7 @@
 // every loaded pack's people with a mentor block, then the people the GM marked, each with their class and level,
 // where to find them and where they come from (the pack's name, or "You marked them"), and Shown or Show players. A tap
 // shows the mentor to players (mentor.show) or hides them again (mentor.hide); each has a toast with Undo. The list
-// stands beside Waiting for you in downtime. "Mark a person as a mentor…" stays tappable and says why it waits: its
+// stands beside Waiting for you in downtime. "Mark a person as a mentor" stays tappable and says why it waits: its
 // pop-up has no approved picture yet (⚑ in the ticket's status).
 import { useCallback, useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -32,7 +32,7 @@ export interface MentorRow {
   row: Mentor | null;
 }
 
-/** What "Mark a person as a mentor…" says until its pop-up has an approved picture. */
+/** What "Mark a person as a mentor" says until its pop-up has an approved picture. */
 export const MARK_MENTOR_LATER = {
   title: 'Mark a person as a mentor',
   why: 'Marking one of your own people as a mentor comes once its screen is drawn and approved. Until then, the mentors your packs name are here to show.',
@@ -136,7 +136,7 @@ export function GmMentors({ db, user, campaignId, setting }: { db: Db; user: Cur
         </ul>
       )}
       <button type="button" className="button-quiet button-quiet--inline gm-mentors__mark" onClick={() => blocked.explain(MARK_MENTOR_LATER.title, MARK_MENTOR_LATER.why)}>
-        Mark a person as a mentor…
+        Mark a person as a mentor
       </button>
       {blocked.sheet}
     </section>

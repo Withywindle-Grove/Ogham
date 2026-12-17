@@ -69,10 +69,13 @@ export function Note({ tone, children }: { tone: 'warning' | 'danger' | 'info'; 
   );
 }
 
-/** ⓘ: opens its explanation (the only place explanations live on play screens). */
-export function InfoButton({ label, onOpen }: { label: string; onOpen: () => void }) {
+/**
+ * ⓘ: opens its explanation (the only place explanations live on play screens). `said`: its spoken name in place of
+ * "About <label>", where the line it holds is its name (`InfoWords`; page 75's redraw, D6).
+ */
+export function InfoButton({ label, onOpen, said }: { label: string; onOpen: () => void; said?: string }) {
   return (
-    <button type="button" className="info-button" aria-label={`About ${label}`} onClick={onOpen}>
+    <button type="button" className="info-button" aria-label={said ?? `About ${label}`} onClick={onOpen}>
       <span aria-hidden="true">ⓘ</span>
     </button>
   );
@@ -173,8 +176,11 @@ export function ButtonRow<T extends string>({
   reaction = false,
 }: {
   label: string;
-  /** `range` and `meaning`: a reaction row's two lines of words (the `reaction` variant only). */
-  options: { value: T; label: string; range?: string; meaning?: string | null }[];
+  /**
+   * `range` and `meaning`: a reaction row's two lines of words (the `reaction` variant only). `icon`: the option's icon
+   * from the app's set, at the left of its word (09 `la-1130-icon-left`; training's Alone and With a mentor, #1330).
+   */
+  options: { value: T; label: string; range?: string; meaning?: string | null; icon?: SetIconName }[];
   value: T | null;
   onChange: (value: T) => void;
   /** The small secondary size (still 44 px tall): the Magic section's tabs when full size would take more than two rows (sr-4). */
@@ -234,6 +240,7 @@ export function ButtonRow<T extends string>({
       {options.map((o) => (
         <button key={o.value} type="button" className={small ? 'button-secondary button-secondary--small' : 'button-secondary'} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
           {tick && value === o.value && <span aria-hidden="true">✓ </span>}
+          {o.icon && <Icon name={o.icon} size={20} />}
           {o.label}
         </button>
       ))}

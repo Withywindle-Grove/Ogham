@@ -42,6 +42,13 @@
   margin: 0;
 }
 
+/* Who shares and its ⓘ on one line (75-B2 as redrawn; #1330). */
+.share-xp__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .share-xp__heading {
   margin: 0;
   font-family: var(--font-heading);

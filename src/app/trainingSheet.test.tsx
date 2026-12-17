@@ -16,6 +16,7 @@ import type { Db } from '../core/supabase.ts';
 import type { RequirementGate } from '../modules/library/levelUpRules.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
+import { ICON_SET } from '../ui/iconSet.ts';
 import { TrainingPlanHost } from './TrainingPlan.tsx';
 import { TrainingSheet, type TrainingPlan } from './TrainingSheet.tsx';
 
@@ -58,8 +59,10 @@ const PLAN: TrainingPlan = {
 };
 
 describe('the training sheet (75-D1 to D3)', () => {
-  // Purpose (story 43; 75-D1): one thing at a time: who trains, nothing chosen, no accent yet.
-  it('opens on who trains, with nothing chosen and no accent', () => {
+  // Purpose (story 43; 75-D1 as redrawn 17 Dec, #1330): one thing at a time: who trains, nothing chosen, no accent
+  // yet; Alone and With a mentor each with its icon (walk, three-friends) at the left of its word; the how-to and the
+  // source line behind ⓘ, as their names, and a tap on the how-to's ⓘ shows it.
+  it('opens on who trains, with nothing chosen, icons, the how-to behind ⓘ and no accent', async () => {
     render(<TrainingSheet plan={PLAN} onClose={() => {}} onAsk={async () => null} />);
     const sheet = screen.getByRole('dialog', { name: 'Training for level 4' });
     expect(within(sheet).getByText(RULE.note!)).toBeTruthy();
@@ -68,9 +71,14 @@ describe('the training sheet (75-D1 to D3)', () => {
       ['Alone', 'false'],
       ['With a mentor', 'false'],
     ]);
-    expect(within(sheet).getByText('Alone: the weeks come next. With a mentor: pick one the GM has shown you.')).toBeTruthy();
-    expect(within(sheet).getByText('From your setting: Fen Almanac, p. 44')).toBeTruthy();
+    expect(within(who).getAllByRole('button').map((b) => b.firstElementChild!.querySelector('path')!.getAttribute('d'))).toEqual([ICON_SET.walk.d, ICON_SET['three-friends'].d]);
+    const how = 'Alone: the weeks come next. With a mentor: pick one the GM has shown you.';
+    expect(within(sheet).queryByText(how)).toBeNull();
+    expect(within(sheet).queryByText('From your setting: Fen Almanac, p. 44')).toBeNull();
+    expect(within(sheet).getByRole('button', { name: 'From your setting: Fen Almanac, p. 44' }).className).toBe('info-button');
     expect(sheet.querySelectorAll('.button-primary')).toHaveLength(0);
+    await userEvent.setup().click(within(sheet).getByRole('button', { name: how }));
+    expect(within(screen.getByRole('dialog', { name: 'Who trains Wren' })).getByText(how)).toBeTruthy();
   });
 
   // Purpose (stories 44 to 47; 75-D2, D3): the mentors who qualify, Pick, then the weeks on their average and the cost

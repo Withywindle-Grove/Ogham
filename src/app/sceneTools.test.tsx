@@ -522,8 +522,8 @@ describe("the band's menu (S3)", () => {
     const panel = await openMenu(user);
     expect(within(panel).getByRole('switch', { name: /Travelling in darkness/ }).getAttribute('aria-checked')).toBe('false');
     // "Encounter tables" first during an expedition (sf-3, ⚑ 4; page 44, EN7 A); "Exploration method" (EB7, elb-13 A);
-    // "Give XP or a level…" last, always (lu-28, LU6).
-    expect(menuWords(panel)).toEqual(['Encounter tables', 'Travelling in darkness', 'Exploration method', 'Advance by', 'Reminders', 'End expedition', 'End session', 'Give XP or a level…']);
+    // "Give XP or a level" last, always (lu-28, LU6), with no "…" (06, words rule 20; #1330).
+    expect(menuWords(panel)).toEqual(['Encounter tables', 'Travelling in darkness', 'Exploration method', 'Advance by', 'Reminders', 'End expedition', 'End session', 'Give XP or a level']);
     for (const b of panel.querySelectorAll('button')) expect(b.querySelector('svg')).toBeTruthy();
   });
 
@@ -547,7 +547,7 @@ describe("the band's menu (S3)", () => {
     const user = await openGm(t.gm);
     await band().findByRole('button', { name: 'Next day' });
     const panel = await openMenu(user);
-    expect(menuWords(panel)).toEqual(['Advance by', '+1 week', 'To day', 'Reminders', 'End downtime', 'End session', 'Give XP or a level…']);
+    expect(menuWords(panel)).toEqual(['Advance by', '+1 week', 'To day', 'Reminders', 'End downtime', 'End session', 'Give XP or a level']);
   });
 
   // Purpose: Reminders opens the Reminders sheet (+ Reminder; S10); nothing of the reminders or the

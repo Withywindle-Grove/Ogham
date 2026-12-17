@@ -45,8 +45,9 @@ for (const size of SIZES) {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
       const shot = (name: string) => `test-results/layout-screens/${name}-${size.width}-${scheme}.png`;
 
-      // Purpose (86-A1, A2, P1; lu-34): after a run Done opens Foes' XP: the table, the count, the pack's words and page,
-      // No XP and the one accent Add 70 XP on one row, 44 px each; the screen passes the layout and accessibility checks.
+      // Purpose (86-A1, A2, P1; lu-34; #1330): after a run Done opens Foes' XP: the table, the count, the pack's words,
+      // their page behind ⓘ, No XP and the one accent Add 70 XP as one button group, on one row (8 px apart) or, where
+      // their words don't fit, its list (B19), 44 px each; the screen passes the layout and accessibility checks.
       test("Done opens Foes' XP", async ({ page }) => {
         await openScene(page, '1');
         const card = page.locator('.waiting-encounter');
@@ -60,7 +61,7 @@ for (const size of SIZES) {
         await expect(pop.getByRole('textbox', { name: 'How many Bog lurker' })).toHaveValue('2');
         await expect(pop.getByText('35 each')).toBeVisible();
         await expect(pop.locator('.foes-xp__rule')).toHaveCSS('font-style', 'italic');
-        await expect(pop.getByText(/p\. 31/)).toBeVisible();
+        await expect(pop.getByRole('button', { name: /p\. 31/ })).toBeVisible();
         const noXp = pop.getByRole('button', { name: 'No XP' });
         const add = pop.getByRole('button', { name: 'Add 70 XP' });
         await expect(add).toHaveClass(/button-primary/);
@@ -68,10 +69,15 @@ for (const size of SIZES) {
         const [a, b] = [await noXp.boundingBox(), await add.boundingBox()];
         expect(a!.height).toBeGreaterThanOrEqual(44);
         expect(b!.height).toBeGreaterThanOrEqual(44);
-        // One row: their middles level.
-        expect(Math.abs(a!.y + a!.height / 2 - (b!.y + b!.height / 2))).toBeLessThan(2);
-        expect(b!.x).toBeGreaterThan(a!.x + a!.width + 8);
         await page.screenshot({ path: shot('86-A2-foes-xp') });
+        // One group (la-4): one row, their middles level, 8 px apart; where the words don't fit their halves (a phone),
+        // the group's list, one under the other in reading order (B19).
+        if (await page.locator('.foes-xp__foot .button-group--list').count()) {
+          expect(b!.y).toBeGreaterThanOrEqual(a!.y + a!.height + 7.5);
+        } else {
+          expect(Math.abs(a!.y + a!.height / 2 - (b!.y + b!.height / 2))).toBeLessThan(2);
+          expect(b!.x).toBeGreaterThanOrEqual(a!.x + a!.width + 7.5);
+        }
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });

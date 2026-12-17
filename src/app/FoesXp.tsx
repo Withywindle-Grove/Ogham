@@ -17,7 +17,9 @@ import { packAndPage } from '../modules/library/sourceTitles.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import { AverageStepper, BookTable } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { SourceLine } from '../ui/parts.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
 import { xpPackName } from './usePartyXp.ts';
 import './FoesXp.css';
 
@@ -61,6 +63,9 @@ export function foesXpAskOf(card: WaitingCard, answered: boolean, tables: Readon
 
 /** The XP a line of party XP keeps at most (public.add_party_xp). */
 const LINE_MAX = 10_000_000;
+
+/** The no-XP how-to, behind ⓘ (D6, Francis's #1133 B picks; spec, "App-wide rules"; #1330). */
+export const FOE_NO_XP_HOW = 'A foe with no XP in the pack counts nothing here. Give its XP by hand from the console’s ⋯, Give XP or a level.';
 
 /**
  * Foes' XP (86-A2, A4; 86-P1 on a phone, the sheet from the foot): the GM sets how many of each, then No XP (the card
@@ -114,18 +119,26 @@ export function FoesXpPopUp({ ask, onClose, onNoXp, onAdd, preview = false }: { 
       <div className="foes-xp">
         <p className="reading foes-xp__lead">Beaten or got past? Their XP goes to party XP, given out back in safety.</p>
         <BookTable title="Foes’ XP" head={['Foe', 'How many', 'XP']} rows={rows} wordsColumn={0} titleStart className="foes-xp__table" />
-        {noXpInPack && <p className="foes-xp__quiet">A foe with no XP in the pack counts nothing here. Give its XP by hand from the console’s ⋯, Give XP or a level…</p>}
-        {/* The pack's own words, in italic (page 75's standard), with their page as the Party XP pop-up has it. */}
+        {/* The pack's own words, in italic (page 75's standard). */}
         {ask.note && <p className="reading foes-xp__rule">{ask.note}</p>}
-        {ask.source && <SourceLine>From your setting: {ask.source}</SourceLine>}
+        {/* The no-XP how-to and the source line behind ⓘ, at the right (D6, Francis's #1133 B picks; #1330). */}
+        {(noXpInPack || ask.source) && (
+          <p className="info-words--end">
+            {noXpInPack && <InfoWords title="A foe with no XP" words={FOE_NO_XP_HOW} />}
+            {ask.source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${ask.source}`} />}
+          </p>
+        )}
         {missing && (
           <p className="reading foes-xp__missing" role="alert">
             {missing}
           </p>
         )}
       </div>
+      {/* One button group, icon left of each word (la-4, 09 la-1121a-groups, la-1130-icon-left; #1330). */}
       <div className="dialog__actions foes-xp__foot">
+      <ButtonGroup>
         <button type="button" className="button-secondary" onClick={onNoXp}>
+          <Icon name="cancel" size={20} />
           No XP
         </button>
         <button
@@ -139,8 +152,10 @@ export function FoesXpPopUp({ ask, onClose, onNoXp, onAdd, preview = false }: { 
             onAdd(total, foesXpWhat(ask.rows, counts.map((n) => n ?? 0)));
           }}
         >
+          <Icon name="check-mark" size={20} />
           {`Add ${figure(total)} XP`}
         </button>
+      </ButtonGroup>
       </div>
       {why && (
         // A pop-up opened from inside another keeps its own form (CLAUDE.md, Things Claude gets wrong).

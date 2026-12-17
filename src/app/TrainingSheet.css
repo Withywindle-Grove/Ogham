@@ -18,6 +18,14 @@
   gap: var(--space-1);
 }
 
+/* "Who trains <name>" with its ⓘ beside it (page 75's redraw, 75-D1; #1330). */
+.training__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+}
+
 .training__hint,
 .training__sub {
   margin: 0;
@@ -110,8 +118,7 @@
   flex: 1 1 12rem;
 }
 
+/* Not yet · Allow, one button group on its own line under the words (la-4; page 75's redraw, 75-D4; #1330). */
 .training__answers {
-  display: flex;
-  gap: var(--space-2);
-  margin-inline-start: auto;
+  flex: 1 1 100%;
 }

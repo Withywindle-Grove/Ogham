@@ -1,6 +1,6 @@
 // LU9 (#831; the level-up loop, Seam 4; frames 75-C1, 75-C2, 75-C3, 75-G3 and 75-G4 of
 // docs/design/mockups/december/75-level-up-loop-sitting-a.html, approved 2026-12-08): the level notice in the Player tab's
-// Notices box and its book pop-up (`layout.html?as=player&p1=1&levelUp=…`), and the A level side of Give XP or a level…
+// Notices box and its book pop-up (`layout.html?as=player&p1=1&levelUp=…`), and the A level side of Give XP or a level
 // (`layout.html?as=gm&givexp=1`), src/testing/layoutHarness.tsx. Tablet 1180 × 820, the PC 1440 × 900 and a phone
 // 375 × 812, light and dark; `levelUp=messy`: 999,999 XP and long words.
 // It saves pictures in test-results/layout-screens for sitting C to set beside the frames; not compared pixel by pixel.
@@ -103,20 +103,21 @@ for (const size of SIZES) {
       await checked(page, `75-G4-given-${shot(size.width)}-${scheme}`);
     });
 
-    // Purpose (75-G3): Give XP or a level…'s A level side: no amount, its line, one accent "Give a level to 3".
+    // Purpose (75-G3, as redrawn 17 Dec, #1330): Give XP or a level's A level side (no "…" on the menu item): no
+    // amount, its line behind ⓘ as its name, one accent "Give a level to 3".
     test(`Give a level (${at})`, async ({ page }) => {
       if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
       await page.setViewportSize({ width: size.width, height: size.height });
       await page.goto('/layout.html?as=gm&givexp=1');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).first().click();
       await page.getByRole('button', { name: 'Time options' }).click();
-      await page.getByRole('button', { name: 'Give XP or a level…' }).click();
+      await page.getByRole('button', { name: 'Give XP or a level' }).click();
       const pop = page.getByRole('dialog', { name: 'Give XP or a level' });
       await expect(pop.getByText(/^Wren.*, Odo, Sister Hale/)).toBeVisible();
       await pop.getByRole('button', { name: 'A level' }).click();
       await expect(pop.getByLabel('How much each')).toHaveCount(0);
-      await pop.getByLabel('Why').fill('At the keep’s door');
-      await expect(pop.getByText('Each can level up at once, with no gate. XP below the level’s start rises to it.')).toBeVisible();
+      await pop.getByLabel('Why', { exact: true }).fill('At the keep’s door');
+      await expect(pop.getByRole('button', { name: 'Each can level up at once, with no gate. XP below the level’s start rises to it.' })).toBeVisible();
       const give = pop.getByRole('button', { name: 'Give a level to 3' });
       expect((await give.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       expect(await page.locator('.dialog .button-primary').count()).toBe(1);

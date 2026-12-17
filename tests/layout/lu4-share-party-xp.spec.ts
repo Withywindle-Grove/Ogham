@@ -81,7 +81,7 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page)).toEqual([]);
     });
 
-    // Purpose (75-M2, the SheetScope rule): "+ XP from the GM…" opens its pop-up over the sheet with its own form (its
+    // Purpose (75-M2, the SheetScope rule): "XP from the GM" opens its pop-up over the sheet with its own form (its
     // fields and Add button stay inside it, not in the sheet's foot), and the screen passes the checks.
     test(`the XP from the GM pop-up (${size.name} ${size.width}, ${scheme})`, async ({ page }) => {
       const sheet = await openSheet(page, size.width, size.height, scheme);

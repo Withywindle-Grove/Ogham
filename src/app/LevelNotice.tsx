@@ -25,7 +25,7 @@ import { levelsWaiting } from '../modules/characters/levelUpPreview.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { SourceLine } from '../ui/parts.tsx';
+import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
 import { levelNoticeOf, type LevelNotice, type NeedRow, type RunningTraining } from './levelNotice.ts';
 import type { LevelUpCharacter } from './levelUpPickers.tsx';
 import { LevelUpPreview } from './LevelUpPreview.tsx';
@@ -285,7 +285,8 @@ export function LevelPopUp({
           </ul>
         )}
         {view.rule && <p className="reading level-notice__quote">{view.rule.note}</p>}
-        {source && <SourceLine>From your setting: {source}</SourceLine>}
+        {/* The source line behind ⓘ (page 75's redraw, 75-C1 to C3, D6; #1330). */}
+        {source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${source}`} end />}
       </div>
       {accent && <div className="dialog__actions">{accent}</div>}
       {/* Pop-ups opened from inside keep their own form (CLAUDE.md; #864, #877). */}
@@ -294,7 +295,7 @@ export function LevelPopUp({
         {rules && (
           <Dialog label={rules.title} bookHeading onClose={() => setRules(null)} reading>
             <p className="reading level-notice__quote">{rules.note}</p>
-            {rulesSource && <SourceLine>From your setting: {rulesSource}</SourceLine>}
+            {rulesSource && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${rulesSource}`} end />}
           </Dialog>
         )}
       </SheetScope.Provider>

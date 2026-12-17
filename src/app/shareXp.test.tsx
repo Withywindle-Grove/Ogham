@@ -93,17 +93,27 @@ describe('the End card’s Share party XP row (75-B1)', () => {
 });
 
 describe('the Share party XP sheet (75-B2, M2, P1)', () => {
-  // Purpose (stories 17, 19, 24, 25, 30; 75-B2): everything the frame draws, with the one accent.
-  it('draws the sources, Who shares, the split, the sum and the foot', () => {
+  // Purpose (stories 17, 19, 24, 25, 30; 75-B2 as redrawn 17 Dec, #1330): everything the frame draws, with the one
+  // accent; "XP from the GM" with no "+" or "…"; Who shares's how-to and the split's sum behind ⓘ, as their names.
+  it('draws the sources, Who shares, the split, the sum behind ⓘ and the foot', async () => {
     render(<Sheet />);
     const sheet = screen.getByRole('dialog', { name: 'Share party XP' });
     const sources = within(sheet).getByRole('region', { name: 'Party XP by source' });
     expect(within(sources).getAllByRole('row').map((r) => r.textContent)).toEqual(['SourceWhatXP', 'FoesBog lurker35', 'TreasureSilver chalice, counted in Brindle200', 'ExplorationThe hidden shrine20', 'All255']);
-    expect(within(sheet).getByRole('button', { name: '+ XP from the GM…' })).toBeTruthy();
+    expect(within(sheet).getByRole('button', { name: 'XP from the GM' })).toBeTruthy();
     expect(within(sheet).getByRole('heading', { name: 'Who shares' })).toBeTruthy();
+    const how = 'Tap a person to leave them out or put them back. Shares follow your setting’s rules.';
+    expect(within(sheet).queryByText(how)).toBeNull();
     const split = within(sheet).getByRole('region', { name: 'The split' });
     expect(within(split).getAllByRole('row').map((r) => r.textContent)).toEqual(['WhoShareBonusGets', 'Wren73+477', 'Odo7373', 'Sister Hale7373', 'Pip, half3636', 'All255+4259']);
-    expect(within(sheet).getByText('3 full shares and a half: 255 ÷ 3½ = 73 a full share, 36 a half. Whole numbers, halves up.')).toBeTruthy();
+    const sum = '3 full shares and a half: 255 ÷ 3½ = 73 a full share, 36 a half. Whole numbers, halves up.';
+    expect(within(sheet).queryByText(sum)).toBeNull();
+    expect(within(sheet).getByRole('button', { name: sum }).className).toBe('info-button');
+    // Who shares's ⓘ holds its how-to and the setting's rules, as Rules › did.
+    await userEvent.setup().click(within(sheet).getByRole('button', { name: how }));
+    const rules = screen.getByRole('dialog', { name: 'How party XP is shared' });
+    expect(within(rules).getByText(how)).toBeTruthy();
+    expect(within(rules).getByText('A character takes a full share.')).toBeTruthy();
     expect(within(sheet).getByText('255 party XP and 4 from bonuses')).toBeTruthy();
     expect(sheet.querySelectorAll('.button-primary')).toHaveLength(1);
     expect(within(sheet).getByRole('button', { name: 'Give out 259 XP' }).className).toContain('button-primary');
@@ -142,12 +152,12 @@ describe('the Share party XP sheet (75-B2, M2, P1)', () => {
     expect(onGiveOut).not.toHaveBeenCalled();
   });
 
-  // Purpose (story 33; 75-M2): an empty sheet says what fills it, keeps + XP from the GM…, and closes plainly.
+  // Purpose (story 33; 75-M2): an empty sheet says what fills it, keeps XP from the GM, and closes plainly.
   it('says what fills it when nothing waits', () => {
     render(<Sheet view={partyXpOf([], xpSourcesOf(RULES_SETS))} />);
     const sheet = screen.getByRole('dialog', { name: 'Share party XP' });
     expect(within(sheet).getByText('Nothing waiting. XP from foes, finds and treasure gathers here until the party is back in a safe place.')).toBeTruthy();
-    expect(within(sheet).getByRole('button', { name: '+ XP from the GM…' })).toBeTruthy();
+    expect(within(sheet).getByRole('button', { name: 'XP from the GM' })).toBeTruthy();
     expect(within(sheet).getByText('Nothing to give out')).toBeTruthy();
     // Closed by the bar's ✕ alone: every Close is the ✕ part (tf-8), so the foot has no Close of its own.
     expect(within(sheet).getAllByRole('button', { name: 'Close' })).toHaveLength(1);

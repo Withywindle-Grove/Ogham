@@ -126,17 +126,19 @@ describe('party groups on Scene', () => {
     await waitFor(() => expect(groupOf(t.ash)).toBe(2));
   });
 
-  // Purpose (S17): once the party is split, the stacked button reads "Change groups" with the parting arrows, and "Join up" stands beside it; both are there to tap.
-  it('split: the stacked button reads Change groups with its icon, and Join up stands beside it', async () => {
+  // Purpose (S17; la-4, #1121 held for the level-up loop, #1330): once the party is split, "Change groups" with the
+  // parting arrows and "Join up" with its icon are one button group, each icon at the left of its word; both are there to tap.
+  it('split: Change groups and Join up are one button group, each with its icon', async () => {
     const t = table();
     world.signInAs(t.jo);
     await world.db.rpc('choose_party_group', { actor: t.ash });
     show(t, 'gm');
     const change = await screen.findByRole('button', { name: 'Change groups' });
     expect(screen.queryByRole('button', { name: 'Split party' })).toBeNull();
-    expect(change.className).toContain('stacked-button');
-    expect(change.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['split-arrows'].d);
+    expect(change.parentElement!.className).toContain('button-group');
+    expect(change.firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['split-arrows'].d);
     const join = screen.getByRole('button', { name: 'Join up' });
+    expect(join.firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.campfire.d);
     expect(join.hasAttribute('disabled')).toBe(false);
     expect(change.hasAttribute('disabled')).toBe(false);
     expect(change.parentElement).toBe(join.parentElement);

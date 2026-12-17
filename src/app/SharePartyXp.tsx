@@ -1,6 +1,6 @@
 // The Share party XP sheet's parts (the level-up loop, LU4, #827; page 75, 75-B2, M2, P1, approved 2026-12-08): the
-// whole-screen sheet drawn from the split (`SharePartyXp`), Rules › under Who shares (`ShareRules`), and "+ XP from the
-// GM…"'s pop-up (`XpFromGm`). What reads and runs them is ShareXp.tsx.
+// whole-screen sheet drawn from the split (`SharePartyXp`), Who shares's ⓘ (`shareRuleLines`; #1330), and "XP from the
+// GM"'s pop-up (`XpFromGm`). What reads and runs them is ShareXp.tsx.
 import { useState, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import type { PartyXpView } from '../modules/characters/partyXpRead.ts';
@@ -10,6 +10,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BreakdownSheet } from '../ui/BreakdownSheet.tsx';
 import { BookTable } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { PartyCircle } from './PartyCircle.tsx';
 import { circleInitials } from './partyCircles.ts';
@@ -56,7 +57,6 @@ export function SharePartyXp({
   children?: ReactNode;
 }) {
   const blocked = useBlockedSheet();
-  const [rulesOpen, setRulesOpen] = useState(false);
   const [fromId, setFromId] = useState<string | null>(null);
   const nothing = view.total <= 0;
   const from = fromId === null ? null : (split.rows.find((r) => r.id === fromId) ?? null);
@@ -72,19 +72,23 @@ export function SharePartyXp({
         <BookTable title="Party XP by source" head={['Source', 'What', 'XP']} rows={[...sources, ['All', '', figure(view.total)]]} marked={sources.length} wordsColumn={1} titleStart />
       )}
       <button type="button" className="button-quiet share-xp__add" onClick={onAdd}>
-        + XP from the GM…
+        XP from the GM
       </button>
       {!nothing && (
         <section className="share-xp__who" aria-labelledby="share-xp-who">
-          <h3 id="share-xp-who" className="share-xp__heading">
-            Who shares
-          </h3>
-          <p className="share-xp__hint">
-            Tap a person to leave them out or put them back. Shares follow your setting’s rules{' '}
-            <button type="button" className="button-quiet button-quiet--inline" onClick={() => setRulesOpen(true)}>
-              Rules ›
-            </button>
-          </p>
+          {/* The how-to and the rules behind ⓘ (page 75's redraw, 75-B2, D6; #1330). */}
+          <div className="share-xp__head">
+            <h3 id="share-xp-who" className="share-xp__heading">
+              Who shares
+            </h3>
+            <InfoWords title="How party XP is shared" words={WHO_SHARES_HOW}>
+              {shareRuleLines(split).map((line) => (
+                <p key={line} className="reading">
+                  {line}
+                </p>
+              ))}
+            </InfoWords>
+          </div>
           {folk === null ? (
             <SkeletonRows rows={2} label="Loading who shares" />
           ) : folk === 'failed' ? (
@@ -134,7 +138,8 @@ export function SharePartyXp({
           className="share-xp__split"
         />
       )}
-      <p className="reading share-xp__sum">{split.sumLine}</p>
+      {/* How the split is worked out, behind ⓘ (75-B2 as redrawn); "Nobody shares yet" stays a line. */}
+      {split.rows.length > 0 ? <InfoWords title="How the split is worked out" words={split.sumLine} end /> : <p className="reading share-xp__sum">{split.sumLine}</p>}
       {split.rows
         .filter((r) => r.cap && r.capLost > 0)
         .map((r) => (
@@ -167,7 +172,6 @@ export function SharePartyXp({
       {/* Pop-ups opened from the sheet keep their own form (CLAUDE.md; #864, #877). */}
       <SheetScope.Provider value={false}>
         {blocked.sheet}
-        {rulesOpen && <ShareRules split={split} onClose={() => setRulesOpen(false)} />}
         {from && <WhereFromSheet row={from} split={split} view={view} onClose={() => setFromId(null)} />}
         {children}
       </SheetScope.Provider>
@@ -263,21 +267,23 @@ export function WhereFromPopUp({ name, given, read, onClose, preview = false }: 
 
 type Props = Parameters<typeof SharePartyXp>[0];
 
-/** "Rules ›" under Who shares: how this setting shares party XP, in the app's words from the pack's figures. */
-function ShareRules({ split, onClose }: { split: Split; onClose: () => void }) {
+/** Who shares's how-to, behind its ⓘ (page 75's redraw, D6; #1330). */
+export const WHO_SHARES_HOW = 'Tap a person to leave them out or put them back. Shares follow your setting’s rules.';
+
+/** Under Who shares's ⓘ: how this setting shares party XP, in the app's words from the pack's figures. */
+function shareRuleLines(split: Split): string[] {
   const kinds = new Map<string, string>();
   for (const p of split.people) if (!kinds.has(p.kind)) kinds.set(p.kind, p.words.replace(/, .*’s retainer$/, ''));
-  const lines = [
+  return [
     'Party XP is shared out among those who share, back in a safe place.',
     ...(kinds.has('character') ? ['A character takes a full share.'] : []),
     ...(kinds.has('retainer') ? [`A retainer takes a ${kinds.get('retainer')!.toLowerCase().replace(/ share.*$/, '')} share.`] : []),
     ...(kinds.has('hireling') ? [kinds.get('hireling')!.startsWith('No share') ? 'A hireling takes no share.' : `A hireling takes a ${kinds.get('hireling')!.toLowerCase().replace(/ share.*$/, '')} share.`] : []),
     'Each person’s bonuses are added to their share.',
   ];
-  return <BreakdownSheet title="How party XP is shared" lines={lines} onClose={onClose} />;
 }
 
-/** "+ XP from the GM…": How much and Why; Add puts one line into party XP. Add stays tappable and says what is missing. */
+/** "XP from the GM": How much and Why; Add puts one line into party XP. Add stays tappable and says what is missing. */
 export function XpFromGm({ onClose, onAdd }: { onClose: () => void; onAdd: (amount: number, why: string) => void }) {
   const [amount, setAmount] = useState('');
   const [why, setWhy] = useState('');
