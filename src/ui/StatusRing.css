@@ -4,6 +4,8 @@
 .status-ring-row {
   display: flex;
   flex-wrap: wrap;
+  /* The rings line up at the top, the names hanging under them, whatever a name's length (lsc-7; 91-P, 91-PP). */
+  align-items: flex-start;
   gap: var(--space-3);
   min-inline-size: 0;
 }
@@ -175,6 +177,12 @@
   font-weight: var(--weight-heading);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+}
+
+/* Beside bare rings (frame P1) the 44 px "+N" sits level with the 52 px rings' middles:
+   (52 - 44) / 2 = 4 px down from the row's top. Beside tiles (64-C1) and named rings (89-D1) it stays at the top. */
+.status-ring--bare ~ .status-ring-more {
+  margin-block-start: var(--space-1);
 }
 
 /* Variant ring as a tap (lt-2; page 35): the 52 px ring over its verb, one button with no edge, 72 by 76 px (the
