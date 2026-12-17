@@ -6,7 +6,7 @@
 // It saves pictures in test-results/layout-screens for sitting C to set beside the frames; not compared pixel by pixel.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 type Scheme = 'light' | 'dark';
 
@@ -66,7 +66,7 @@ for (const size of SIZES) {
       await expect(to).toBeVisible();
       await expect(to.getByRole('button', { name: /^Wren.*, Level 3$/ })).toHaveAttribute('aria-pressed', 'true');
       await expect(to.getByRole('button', { name: 'Pip, A hireling' })).toHaveAttribute('aria-pressed', 'false');
-      for (const circle of await to.locator('.party-circle--toggle').all()) {
+      for (const circle of await allOf(to.locator('.party-circle--toggle'), { atLeast: 1 })) {
         expect((await circle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       }
       expect(await page.locator('.dialog .button-primary').count()).toBe(1);

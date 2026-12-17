@@ -107,9 +107,6 @@ export function SharePartyXp({
                   initials={initials.get(p.id) ?? '?'}
                   portraitAssetId={portraits.get(p.id) ?? null}
                   light={null}
-                  dark={false}
-                  hp={null}
-                  statuses={[]}
                   label={`${p.name}, ${p.words}`}
                   toggle={{ chosen: p.chosen, words: p.words }}
                   onOpen={() => (p.canShare ? onToggle(p.id) : blocked.explain(`${p.name} takes no share`, `${p.words.replace(/^No share: /, `${p.name} is `)}, so takes no share of party XP.`))}

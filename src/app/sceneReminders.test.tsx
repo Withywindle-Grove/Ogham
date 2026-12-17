@@ -13,6 +13,7 @@
 //   a row tapped there is recorded "rolled by hand". Table library › opens the table library full screen (no Enter roll).
 //   The hour track shows the turns of the hour. A timed recharge comes due in Downtime with its one-tap Recharge.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
@@ -92,7 +93,7 @@ async function openScene(who: string, gm: boolean) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: gm ? 'Campaign sections' : 'Main' })).getByRole('button', { name: 'Scene' }));
+  await openTab(user, 'Scene');
   // The GM's band reads "No session yet" before the first session (st-2); players keep the strip's "Downtime".
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
   // Next turn, the turn count and "+ Reminder" need a running session (st-1, st-2): the GM starts one first.
@@ -259,7 +260,7 @@ describe('the reminder card (M5 step 6)', () => {
     expect(card.getByText('Bog lurkers, 1d4')).toBeTruthy();
     // A secret result: the GM shows the players the words in "Reveal to players" (sf-4, EN6), and nothing of the check:
     // the result itself stays unrevealed (sf-7a; its own lines open at the next Downtime, sf-22).
-    await user.click(card.getByRole('button', { name: 'Reveal…' }));
+    await user.click(card.getByRole('button', { name: 'Reveal' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'An encounter: Reveal to players' })).getByRole('button', { name: 'Show players' }));
     expect(await screen.findByText('Shown to the players.')).toBeTruthy();
     expect(world.tables.check_reveals[0]).toMatchObject({ words: 'Bog lurkers, 1d4', taken_back: false });
@@ -516,7 +517,7 @@ describe('what players see (M5 step 6)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     const reference = within(await screen.findByRole('region', { name: 'Reference' }));
     expect(reference.getByText('Check the lamps')).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'This hour' })).toBeNull();

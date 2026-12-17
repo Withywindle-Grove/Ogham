@@ -43,6 +43,7 @@ import {
   type EscapePrompt,
   type Request,
 } from '../modules/requests/requests.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Chip, Switch } from '../ui/parts.tsx';
 import { useErrorToast, useToast } from '../ui/ToastHost.tsx';
@@ -615,20 +616,23 @@ export function GmRequestCard({
           <input id={noteId} className="field__input" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
         <div className="pack__actions">
-          <button
-            type="button"
-            className="button-secondary"
-            onClick={() => {
-              const spend = secret?.prompt.spend ?? 0;
-              const cost = spend === 'all' ? `, all of today's ${(budget?.name ?? 'travel points').toLowerCase()}` : spend > 0 ? `, ${spend} ${unitFor(spend, budget?.unit ?? 'points')}` : '';
-              void answer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}${cost}`);
-            }}
-          >
-            Yes
-          </button>
-          <button type="button" className="button-secondary button-secondary--small" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
-            No
-          </button>
+          {/* The yes and no answers as a button group (la-4; 79-4 G2; #1121): one height, equal widths. */}
+          <ButtonGroup>
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={() => {
+                const spend = secret?.prompt.spend ?? 0;
+                const cost = spend === 'all' ? `, all of today's ${(budget?.name ?? 'travel points').toLowerCase()}` : spend > 0 ? `, ${spend} ${unitFor(spend, budget?.unit ?? 'points')}` : '';
+                void answer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}${cost}`);
+              }}
+            >
+              Yes
+            </button>
+            <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+              No
+            </button>
+          </ButtonGroup>
         </div>
       </li>
     );
@@ -645,16 +649,19 @@ export function GmRequestCard({
         <input id={noteId} className="field__input" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <div className="pack__actions">
-        <button
-          type="button"
-          className="button-secondary"
-          onClick={() => void answer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}`)}
-        >
-          Yes
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
-          No
-        </button>
+        {/* The yes and no answers as a button group (la-4; 79-4 G2; #1121): one height, equal widths. */}
+        <ButtonGroup>
+          <button
+            type="button"
+            className="button-secondary"
+            onClick={() => void answer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}`)}
+          >
+            Yes
+          </button>
+          <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+            No
+          </button>
+        </ButtonGroup>
       </div>
     </li>
   );

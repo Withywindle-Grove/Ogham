@@ -172,6 +172,17 @@ describe('which migrations it checks', () => {
     expect(lines[0]).toMatch(/^supabase\/migrations\/20261210000000_mossy_tower\.sql:1: update on public\.events/);
   });
 
+  // Purpose: a migration named on the ruled list passes the realtime check too; another new one is still refused.
+  it('lets through a migration on the ruled list, and only that one', () => {
+    write('20261210000000_mossy_tower.sql', WRITE);
+    write('20261211000000_mossy_tower_two.sql', WRITE);
+    const lines = [];
+    const code = run({ cwd: repo, log: (line) => lines.push(line), error: (line) => lines.push(line), exceptions: new Map([['20261210000000', 'ruled']]) });
+    expect(code).toBe(1);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^supabase\/migrations\/20261211000000_mossy_tower_two\.sql:1:/);
+  });
+
   it('does not check a migration already pushed to a remote branch', () => {
     write('20261210000000_mossy_tower.sql', WRITE);
     git('add', '.');

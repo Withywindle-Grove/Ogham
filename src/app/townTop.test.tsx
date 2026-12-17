@@ -14,6 +14,7 @@
 //   Depart only while a session runs (p2p-4; page 24, DP2, approved 2026-11-18; B6): with no session the band shows
 //   Start alone, paused Resume alone, running in town Advance time and Depart; the same in downtime.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -136,17 +137,17 @@ describe("the town's top (S5, T4)", () => {
     expect(within(facts()!).getByText('Morning comes next.')).toBeTruthy();
   });
 
-  // Purpose: a tap on the part of the day opens Advance by…, and its name says so.
-  it('the part of the day opens Advance by…, read aloud as such', async () => {
+  // Purpose: a tap on the part of the day opens Advance by, and its name says so.
+  it('the part of the day opens Advance by, read aloud as such', async () => {
     const { gm } = table();
     const user = await openGm(gm);
-    await user.click(await screen.findByRole('button', { name: 'Part of the day: Morning. Afternoon comes next. Advance by…' }));
-    expect(await screen.findByRole('dialog', { name: /Advance by…/ })).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Part of the day: Morning. Afternoon comes next. Advance by' }));
+    expect(await screen.findByRole('dialog', { name: /Advance by/ })).toBeTruthy();
   });
 
   // Purpose (S15; #883's review): a player in town reads the part of the day but never moves the clock: their tile's
-  // name has no "Advance by…", and a tap opens the part's words to read, never the clock's sheet.
-  it("a player's part of the day opens its words, never Advance by…", async () => {
+  // name has no "Advance by", and a tap opens the part's words to read, never the clock's sheet.
+  it("a player's part of the day opens its words, never Advance by", async () => {
     const { gm, sam, campaign } = table();
     world.signInAs(gm);
     await world.db.rpc('start_session', { campaign });
@@ -154,13 +155,13 @@ describe("the town's top (S5, T4)", () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     const part = await screen.findByRole('button', { name: 'Part of the day: Morning. Afternoon comes next.' });
-    expect(screen.queryByRole('button', { name: /Advance by…/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Advance by/ })).toBeNull();
     await user.click(part);
     const words = within(await screen.findByRole('dialog', { name: 'Part of the day' }));
     expect(words.getByText('Morning. Afternoon comes next.')).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: /Advance by…/ })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /Advance by/ })).toBeNull();
     expect(words.queryByRole('textbox')).toBeNull();
   });
 
@@ -321,7 +322,7 @@ describe("the Depart sheet's Where?: Locations only (p2p-2, p2p-5; page 24, DP1)
     expect(picker.getByRole('textbox', { name: 'Search places by name or map number' })).toBeTruthy();
     await user.click(picker.getByRole('button', { name: 'Show Fen Wilds' }));
     expect(picker.getByRole('button', { name: '0412. Oath Isle' })).toBeTruthy();
-    await user.click(picker.getByRole('button', { name: /^Other… a place/ }));
+    await user.click(picker.getByRole('button', { name: /^Other: a place/ }));
     await user.type(picker.getByRole('textbox', { name: "A place that isn't listed" }), 'Bog Ford');
     await user.click(picker.getByRole('button', { name: 'Set place' }));
     expect(await sheet.findByRole('button', { name: 'Where?: Bog Ford' })).toBeTruthy();
@@ -344,7 +345,7 @@ describe("the Depart sheet's Where?: Locations only (p2p-2, p2p-5; page 24, DP1)
       '1. The Jetty',
       '2. The Wreck',
       'Show The Shingle Beach',
-      'Other… a place that isn’t listed',
+      'Other: a place that isn’t listed',
     ]);
   });
 

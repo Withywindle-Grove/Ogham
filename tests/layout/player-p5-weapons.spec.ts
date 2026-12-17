@@ -9,7 +9,7 @@
 //      the page's own layout checks find nothing.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { layoutProblems } from './checks.ts';
+import { allOf, layoutProblems } from './checks.ts';
 
 const SIZES = [
   { name: 'phone', width: 375, height: 812 },
@@ -54,14 +54,14 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(quiver).toBeVisible();
 
         // 4. 44 px targets, everything inside its block, no sideways scroll, no layout problems.
-        for (const target of [horns, atHand.getByRole('button', { name: /^Stance/ }), wield, quiver, ...(await region.getByRole('button').all())]) {
+        for (const target of [horns, atHand.getByRole('button', { name: /^Stance/ }), wield, quiver, ...(await allOf(region.getByRole('button'), { atLeast: 1 }))]) {
           const box = (await target.boundingBox())!;
           expect(box.height).toBeGreaterThanOrEqual(44);
           expect(box.width).toBeGreaterThanOrEqual(44);
         }
-        for (const block of await region.locator('.weapon-in-hand').all()) {
+        for (const block of await allOf(region.locator('.weapon-in-hand'), { atLeast: 1 })) {
           const outer = (await block.boundingBox())!;
-          for (const inner of await block.locator('button, .weapon-in-hand__roll').all()) {
+          for (const inner of await allOf(block.locator('button, .weapon-in-hand__roll'), { atLeast: 1 })) {
             const box = (await inner.boundingBox())!;
             expect(box.x).toBeGreaterThanOrEqual(outer.x - 0.5);
             expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5);

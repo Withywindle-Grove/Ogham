@@ -28,12 +28,14 @@ import { creatureLines, CreatureRows } from './EncounterCreatures.tsx';
 import { TableRollPopUp, type TableTap } from './EncounterTables.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Chip, StackedButton, StackedGroup } from '../ui/parts.tsx';
+import { CardReturn, type CardTaps } from './EncounterCardReturn.tsx';
+import { shownWatch, watchChipWords } from './encounterWatch.ts';
 import { RevealToPlayers } from './RevealToPlayers.tsx';
 import './SceneExplore.css';
 import './EncounterCard.css';
 import { useWaitingAccentItem, useWaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
-import { pickedWords, rowWordsOf, shownWatch, startWords, watchChipWords } from './encounterWords.ts';
-export { pickedWords, rowWordsOf, shownWatch, startWords, watchChipWords } from './encounterWords.ts';
+import { pickedWords, rowWordsOf, startWords } from './encounterWords.ts';
+export { pickedWords, rowWordsOf, shownWatch, startWords, watchChipWords };
 export { creatureDetail, creatureLines, CreatureRows, encounterPiecesOf, type CreatureLine } from './EncounterCreatures.tsx';
 
 export interface StatBlockRef {
@@ -54,10 +56,8 @@ export interface EncounterCardLoop {
   results: readonly EncounterResult[] | null;
   onStart: () => void;
   onAgain: () => void;
-  /**
-   * What Done asks (LU13, lu-34; 86-A2): the foes' XP, once an answer stands and a foe on the card has XP in the pack;
-   * null or absent, Done closes the card as built (lu-36).
-   */
+  /** What Done asks (LU13, lu-34; 86-A2): the foes' XP, once an answer stands and a foe on the card has XP in the pack;
+   * null or absent, Done closes the card as built (lu-36). */
   foes?: FoesXpAsk | null;
 }
 
@@ -106,6 +106,8 @@ export interface EncounterWaitingProps {
   lead?: readonly WaitingSourceItem[];
   /** The encounter loop for a card (EN4): Start encounter, the results and Again; null or absent where it has none. */
   loopFor?: (card: WaitingCard) => EncounterCardLoop | null;
+  /** The GM's taps shown at once (ST4, #1237; page 71): a card fades when a tap on it went back. Absent: no fade. */
+  taps?: CardTaps;
 }
 
 const CardsUnread = () => <p className="scene-card__note">Couldn't load the waiting encounters. They'll show when the connection is back.</p>;
@@ -176,8 +178,8 @@ function EncounterOneCard({
         <div className="waiting-encounter__picked">
           <p className="scene-card__note">{pickedWords(found.table, hit.roll)}</p>
           {onChange && (
-            <button type="button" className="button-secondary button-secondary--small" aria-haspopup="dialog" aria-label={`Change…, ${found.table.name}`} onClick={onChange}>
-              Change…
+            <button type="button" className="button-secondary button-secondary--small" aria-haspopup="dialog" aria-label={`Change, ${found.table.name}`} onClick={onChange}>
+              Change
             </button>
           )}
         </div>
@@ -186,7 +188,7 @@ function EncounterOneCard({
         onRoll && (
           <div className="waiting-encounter__picked">
             <button type="button" className="button-secondary" aria-haspopup="dialog" onClick={onRoll}>
-              Roll…
+              Roll
             </button>
           </div>
         )
@@ -194,7 +196,7 @@ function EncounterOneCard({
       {loop && <CardLoop loop={loop} accent={accent} />}
       {watches.length > 0 && (
         <button type="button" className="button-secondary waiting-encounter__awake" aria-haspopup="dialog" onClick={() => setAsking(true)}>
-          Who is awake…
+          Who is awake
         </button>
       )}
       {shown !== null && (
@@ -209,7 +211,7 @@ function EncounterOneCard({
         {shown !== null && onTakeBack ? (
           <StackedButton icon="eye" label="Revealed" pressed aria-label="Revealed: take it back" onClick={onTakeBack} />
         ) : (
-          onReveal && <StackedButton icon="eye" label="Reveal…" aria-haspopup="dialog" onClick={onReveal} />
+          onReveal && <StackedButton icon="eye" label="Reveal" aria-haspopup="dialog" onClick={onReveal} />
         )}
         {loop?.results && <AgainButton loop={loop} />}
         <EncounterDoneButton primary={accent && !starting} onDone={onDone} />
@@ -268,6 +270,7 @@ export function EncounterWaitingSource({
   loopFor,
   met = [],
   metDetails = () => [],
+  taps,
 }: EncounterWaitingProps) {
   const [changing, setChanging] = useState<EncounterCard | null>(null);
   // "Reveal to players" open for a card, with the words its box starts from; a send that failed keeps the GM's words
@@ -297,6 +300,7 @@ export function EncounterWaitingSource({
       actions: [{ id: 'done', label: 'Done', icon: 'check-mark' }],
       onAction: (action) => (action === 'done' ? done(card) : undefined),
       card: (
+        <CardReturn taps={taps} card={card}>
         <EncounterOneCard
           card={card}
           tables={tables}
@@ -314,6 +318,7 @@ export function EncounterWaitingSource({
           note={noteFor?.(card) ?? null}
           loop={loopFor?.(card) ?? null}
         />
+        </CardReturn>
       ),
     };
   }), ...(met ?? []).map((card, n): WaitingSourceItem => {

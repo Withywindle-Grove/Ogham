@@ -2674,8 +2674,9 @@ export function PlayerCampaign({
         </MenuItem>
       )}
       {active && withCompanies && active.approval === 'approved' && (
+        // "Party", not "Company", in the menu (mpd-5; Francis's standing rule, 11 Dec 2026).
         <MenuItem icon="company" onClick={() => go('company')}>
-          Company
+          Party
         </MenuItem>
       )}
       <MenuItem icon="scales" onClick={() => go('rules')}>
@@ -2684,7 +2685,7 @@ export function PlayerCampaign({
     </>
   );
   const wrap = (screen: ReactNode) => (
-    <CampaignMenuProvider items={campaignItems} characters={yourCharacters} characterRows={characterRows}>
+    <CampaignMenuProvider items={campaignItems} characters={yourCharacters} characterRows={characterRows} rules={() => go('rules')}>
       {screen}
     </CampaignMenuProvider>
   );

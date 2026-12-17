@@ -25,6 +25,8 @@ import { PlayersPlaceCardSpecimens } from './PlayersPlaceCardSpecimens.tsx';
 import { CallCardSpecimens } from './CallCardSpecimens.tsx';
 import { ButtonGroupSpecimens } from './ButtonGroupSpecimens.tsx';
 import { TileGridSpecimens } from './TileGridSpecimens.tsx';
+import { PackPicksSpecimens } from './PackPicksSpecimens.tsx';
+import { MenuBarSpecimens } from './MenuBarSpecimens.tsx';
 import { FindCardSpecimens } from './FindCardSpecimens.tsx';
 import { TraitListSpecimens } from './TraitListSpecimens.tsx';
 import { GmAttentionSpecimens } from './GmAttentionSpecimens.tsx';
@@ -38,6 +40,8 @@ import {
   GuidedInstruction,
   HowMany,
   HpBar,
+  LoadBar,
+  FillBar,
   Breakdown,
   CloseButton,
   InfoButton,
@@ -45,6 +49,7 @@ import {
   Note,
   OfflinePill,
   OptionRow,
+  PinStar,
   RowList,
   SaveRow,
   SkeletonRows,
@@ -75,6 +80,7 @@ import { CreationGearSpecimens } from './CreationGearSpecimens.tsx';
 import { CreationLongTablesSpecimens } from './CreationLongTablesSpecimens.tsx';
 import { EndSafetySpecimens } from './EndSafetySpecimens.tsx';
 import { NightRestSpecimens } from './NightRestSpecimens.tsx';
+import { MagicRulesSpecimens } from './MagicRulesSpecimens.tsx';
 import { PrepareSpecimens } from './PrepareSpecimens.tsx';
 import { PackLoadSpecimens } from './PackLoadSpecimens.tsx';
 import { PackStandardSpecimens } from './PackStandardSpecimens.tsx';
@@ -88,6 +94,7 @@ import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
 import { LevelNameSpecimens } from './LevelNameSpecimens.tsx';
 import { WeatherSheetSpecimens } from './WeatherSheetSpecimens.tsx';
 import { StockToggleSpecimens } from './StockToggleSpecimens.tsx';
+import { SpellListsSpecimens } from './SpellListsSpecimens.tsx';
 import { MagicBlock } from '../ui/MagicBlock.tsx';
 import { magicOf } from '../modules/characters/magic.ts';
 
@@ -519,6 +526,15 @@ export function Gallery() {
             <HpBar fills={[0, 0, 0, 0, 0, 0]} />
           </div>
         </Specimen>
+        <Specimen name="Load bar (M1, pt-43): a block a level, pale to red, the load the dark fill; with the levels named (85-A1); empty; 999; over the most; the fill bar (pt-49), a container's one band">
+          <div className="gallery__col gallery__col--full">
+            <LoadBar load={173} limits={[250, 500, 750, 1000]} names={['Unhurried', 'Laden', 'Slowed', 'Burdened']} />
+            <LoadBar load={0} limits={[250, 500, 750, 1000]} />
+            <LoadBar load={999} limits={[400, 1200]} />
+            <LoadBar load={1300} limits={[250, 500, 750, 1000]} over />
+            <FillBar value={63} of={400} />
+          </div>
+        </Specimen>
         <Specimen name="Breakdown (sr-8: rows, the to-hit row by AC, where it comes from)">
           <div className="gallery__col">
             <Breakdown
@@ -584,21 +600,28 @@ export function Gallery() {
             />
           </div>
         </Specimen>
-        <Specimen name="Use dots (2 of 3 left, none left) and the Magic tab's spells by level (dots a casting, Cast; a cast one crossed out, last)">
+        <Specimen name="Use dots (2 of 3 left, none left) and the Magic tab's spells by level (embers a casting, arcane blue and divine gold; the pin star first; a reversible spell's other way; Cast; a cast one crossed out, last)">
           <div className="gallery__col">
             <UseDots name="Ember ward" uses={3} spent={1} onChange={(n) => setToast(`${3 - n} left`)} />
             <UseDots name="Reed step" uses={1} spent={1} onChange={(n) => setToast(`${1 - n} left`)} />
             <SpellLevel
               level={1}
               slots={2}
-              spells={[{ key: 'm', name: 'Mire lamp', line: '6 turns, 30 ft', times: 2, left: 1 }]}
+              kind="arcane"
+              star={(key) => <PinStar pinned={key === 'm'} of={key === 'm' ? 'Mire lamp' : 'Glimmer'} onToggle={() => setToast(`Pinned ${key}`)} />}
+              spells={[
+                { key: 'm', name: 'Mire lamp', line: '6 turns, 30 ft', times: 2, left: 1 },
+                { key: 'g', name: 'Glimmer', line: '5 turns, 30 ft', times: 3, left: 3 },
+              ]}
               onOpen={(key) => setToast(`Opened ${key}`)}
               onCast={(key) => setToast(`Cast ${key}`)}
             />
             <SpellLevel
               level={2}
               slots={99}
+              kind="divine"
               spells={[
+                { key: 'w', name: 'Mend wounds', line: 'instant, touch', times: 2, left: 2, reverse: { name: 'Open wounds', at: 'cast' } },
                 { key: 'b', name: 'Beacon', line: 'Until dawn, Touch', times: 1, left: 0 },
                 { key: 'h', name: 'Hush of the long fen at the hour before the tide turns', line: '12 turns, 120 ft', times: 1, left: 1 },
               ]}
@@ -632,7 +655,7 @@ export function Gallery() {
                   Full character sheet
                 </MenuItem>
                 <MenuItem icon="company" onClick={() => undefined}>
-                  Company
+                  Party
                 </MenuItem>
                 <MenuItem icon="scales" onClick={() => undefined}>
                   Setting rules
@@ -1000,6 +1023,27 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (la-5, 79-7 B1, 79-11); new pictures. */}
       <Section id="tile-grid" title="The tile grid: four columns, static and outlined tiles">
         <TileGridSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (mpd-1 to mpd-3; 89-D1, 89-D2, 89-D6); new pictures. */}
+      <Section id="menu-bar" title="The Menu bar and its drawer: ≡ and Notices, the title, Sections">
+        <MenuBarSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (loop 9a, RC-3 #981; page 84, 84-G1): new pictures. */}
+      <Section id="magic-rules" title="Magic rules: the setting's magic chapter, its headings as contents">
+        <MagicRulesSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (loop 9a, RC-4 #982; page 84, 84-H1): new pictures. */}
+      <Section id="spell-lists" title="Spell lists: every spell on every list, as the book's tables">
+        {/* No BookType: the Magic tab opens Spell lists outside its book type (delta review 2 of PR 1009). */}
+        <SpellListsSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their approved pictures (LR-5, #1026; page 85, 85-J and 85-K). */}
+      <Section id="pack-picks" title="The Pack tab's picks: J2, the track; K1 Rose, the leaving fill">
+        <PackPicksSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (

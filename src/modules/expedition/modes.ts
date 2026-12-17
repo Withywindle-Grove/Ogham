@@ -200,11 +200,17 @@ export interface Camp {
  * (`note`; a provisional `effect` is read as an alias), the change to today's travel budget, and the GM's movement
  * warning. Players read all of it; the app shows players the name, the text and the number.
  */
+/** The weather icons a tag may name (DT2, dungeon-turn spec: Francis, comment on 82-13 C); none: the built cloud. */
+export const WEATHER_ICONS = ['clear', 'cloudy', 'rain', 'storm', 'snow', 'fog', 'wind'] as const;
+export type WeatherIcon = (typeof WEATHER_ICONS)[number];
+
 export interface WeatherTag {
   name: string;
   note: string | null;
   budget: number | null;
   warn: string | null;
+  /** The icon for the weather state, from WEATHER_ICONS; null when the pack gives none or another word. */
+  icon: WeatherIcon | null;
 }
 
 export interface Weather {
@@ -235,6 +241,8 @@ export interface Mode {
   /** Show Other… on the activities row (default true). */
   other: boolean;
   movement: Record<string, unknown> | null;
+  /** A turn mode's `{ kind: "perStep", formula, familiarFormula?, unit? }` movement, read (DT1); null for any other. */
+  perStep: PerStepMovement | null;
   note: string | null;
   /** One of the app's plain fallbacks (no pack defines modes). */
   fallback: boolean;
@@ -252,6 +260,26 @@ export interface Mode {
    * `methodOfArea` (areas.ts).
    */
   forArea?: ForArea;
+}
+
+/**
+ * How far a group goes in one step of a turn mode (07, Movement; DT1 of docs/specs/dungeon-turn.md): the pack's formula
+ * of a character's speed, and the faster one for familiar ground, as written; the turn's distance reads them.
+ */
+export interface PerStepMovement {
+  formula: string;
+  /** The formula when the turn is marked familiar; null when the pack gives none. */
+  familiarFormula: string | null;
+  /** Its unit as the pack writes it ("ft" when it gives none). */
+  unit: string;
+}
+
+/** A mode's `perStep` movement; null for another kind, or a perStep with no formula (pack:check notes it). */
+export function perStepOf(movement: unknown): PerStepMovement | null {
+  if (!isRecord(movement) || movement.kind !== 'perStep') return null;
+  const formula = text(movement.formula)?.trim();
+  if (!formula) return null;
+  return { formula, familiarFormula: text(movement.familiarFormula)?.trim() ?? null, unit: text(movement.unit)?.trim() ?? 'ft' };
 }
 
 /** The kinds of Area a mode may be marked for (07 `forArea`, EB1). */
@@ -312,6 +340,15 @@ export function chanceOf(value: unknown, die: string | null = null): Chance | nu
   if (!isRecord(value)) return null;
   const on = faces(value.on);
   return on ? { die: text(value.die) ?? die, on } : null;
+}
+
+/**
+ * A roll's chance on a thing the GM rolls for (a common player action, a hazard: DT2, DT5): `chanceOf`, and none when
+ * it names no face, so "no roll" shows rather than a roll that can't hit.
+ */
+export function rollChanceOf(value: unknown): Chance | null {
+  const chance = chanceOf(value);
+  return chance && chance.on.length > 0 ? chance : null;
 }
 
 function readStep(data: Record<string, unknown>, i: number): Step | null {
@@ -493,13 +530,16 @@ function readActivity(data: Record<string, unknown>): Activity | null {
   };
 }
 
+const weatherIconWord = (value: unknown): WeatherIcon | null =>
+  typeof value === 'string' && (WEATHER_ICONS as readonly string[]).includes(value) ? (value as WeatherIcon) : null;
+
 export function readWeather(value: unknown): Weather | null {
   if (!isRecord(value)) return null;
   const tables = stringMap(value.tables);
   const tags = isRecord(value.tags)
     ? Object.fromEntries(
         Object.entries(value.tags).flatMap(([id, tag]) =>
-          isRecord(tag) ? [[id, { name: text(tag.name) ?? id, note: noteOf(tag) ?? text(tag.effect), budget: int(tag.budget), warn: text(tag.warn) }] as const] : [],
+          isRecord(tag) ? [[id, { name: text(tag.name) ?? id, note: noteOf(tag) ?? text(tag.effect), budget: int(tag.budget), warn: text(tag.warn), icon: weatherIconWord(tag.icon) }] as const] : [],
         ),
       )
     : {};
@@ -557,6 +597,7 @@ export function readMode(data: Record<string, unknown>): Mode | null {
     chanceDie: text(data.chanceDie) && /^d\d+$/i.test((data.chanceDie as string).trim()) ? (data.chanceDie as string).trim() : null,
     other: data.other !== false,
     movement: isRecord(data.movement) ? data.movement : null,
+    perStep: perStepOf(data.movement),
     note: noteOf(data),
     fallback: false,
     wild: readWild(data),
@@ -585,6 +626,7 @@ const fallback = (id: string, name: string, unit: string, pace: Mode['pace']): M
   chanceDie: null,
   other: true,
   movement: null,
+  perStep: null,
   note: null,
   fallback: true,
   wild: NO_WILD,
@@ -676,6 +718,7 @@ export function pointToPoint(modes: readonly Mode[], unit: string = POINT_TO_POI
     chanceDie: null,
     other: true,
     movement: null,
+    perStep: null,
     note: null,
     fallback: false,
     wild: NO_WILD,

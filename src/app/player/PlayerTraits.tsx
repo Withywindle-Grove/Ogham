@@ -76,7 +76,10 @@ export function EntryPinStar({
   pinKey = name,
   pins,
   onChanged,
+  named = false,
 }: {
+  /** The star names its thing ("Pin Mend wounds to top"), where stars stand in a list: a Magic tab row's (RC-5). */
+  named?: boolean;
   db: Db;
   user: CurrentUser;
   character: MyCharacter;
@@ -100,7 +103,7 @@ export function EntryPinStar({
   }
   return (
     <>
-      <PinStar pinned={pinned} onToggle={() => void pin(!pinned)} />
+      <PinStar pinned={pinned} onToggle={() => void pin(!pinned)} {...(named ? { of: name } : {})} />
       {blocked.sheet}
     </>
   );
@@ -283,7 +286,7 @@ export function PlayerTraits({
       </p>
       {/* The dots stay here: tap a filled one to mark a use, a spent one to give it back (ruled 2026-10-26). */}
       <UseDots name={shown.a.name} uses={shown.a.uses} spent={spentOf(shown.a)} onChange={(spent) => void mark(shown.a.name, spent, shown.a.uses)} />
-      {shown.a.from !== 'trait' && sourceLine(source(shown.a.from))}
+      {(shown.a.from === 'class' || shown.a.from === 'race') && sourceLine(source(shown.a.from))}
       <PinMoves name={shown.a.name} live={shownOrder} onMove={(from, to) => void move(from, to)} />
     </Dialog>
   );

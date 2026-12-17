@@ -15,6 +15,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { EncounterWaitingSource } from './EncounterWaiting.tsx';
 import { foesOnCard, foesXpAskOf, FoesXpPopUp, type FoesXpAsk } from './FoesXp.tsx';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -257,7 +258,7 @@ describe("Foes' XP on the GM's Scene (lu-35)", () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
     const start = screen.queryByRole('button', { name: 'Start session' });
     if (start) await user.click(start);
@@ -303,7 +304,7 @@ describe("Foes' XP on the GM's Scene (lu-35)", () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
     const start = screen.queryByRole('button', { name: 'Start session' });
     if (start) await user.click(start);

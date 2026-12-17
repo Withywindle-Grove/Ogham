@@ -278,7 +278,7 @@ async function send<Input, Target, Output>(
       // Not done (refused, failed, or no answer): its lines, should they still come, reload the screens as before.
       if (log !== 'none' && !done) forgetOwnRequest(requestId);
       // Done or failed, what it changed is in the database: the screens reload now, once, and not for its own lines.
-      if (log !== 'none') ownWriteDone();
+      if (log !== 'none') ownWriteDone(requestId);
     }
   } catch (error) {
     return withRequest(failed<Output>(error instanceof Error ? error.message : 'Something went wrong.'), requestId);

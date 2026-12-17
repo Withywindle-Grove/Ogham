@@ -11,12 +11,13 @@
 //   A light that can't be read (in the GM's view of a player, where the light keeps its own read; on the player's own
 //   screen the store's one Error line shows instead, pst-4): the words and Try again in its place, the light's tile, no
 //   heading (⚑ 6, B; page 37, 37C; the light's place is its tile since 79-11); with nothing else at hand, no At hand.
-//   Several lights: "Light…" opens "Which light?" from the foot on a phone and centred on a tablet.
+//   Several lights: "Light" opens "Which light?" from the foot on a phone and centred on a tablet.
 //   At Larger text, "Put out" stays under the ring, inside its target.
 //   No sideways scroll anywhere. At 1180, the light tile's width is measured and noted (the ruling's third note drew
 //   At hand's column at about 440; the tile is about half of it).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { name: 'phone', width: 375, height: 812 },
@@ -38,7 +39,7 @@ async function openPlayer(page: Page, head: string, larger = false) {
 async function openGmView(page: Page, head: string) {
   await page.goto(`/layout.html?as=gm&p1=${head}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: /^Players/ }).click();
+  await openTab(page, 'Players');
   await page.getByRole('button', { name: "View Brannoch Fenward’s sheet" }).click();
   // The light's own tile (79-11, la-5); At hand's rows stay in their region.
   const atHand = page.locator('.player-tiles__light');
@@ -154,7 +155,7 @@ for (const size of SIZES) {
         await noSidewaysScroll(page);
       });
 
-      test('several lights: "Light…" opens "Which light?", from the foot on a phone, centred on a tablet', async ({ page }) => {
+      test('several lights: "Light" opens "Which light?", from the foot on a phone, centred on a tablet', async ({ page }) => {
         const { light } = await openPlayer(page, 'several');
         await expect(light.getByText('No light lit')).toBeVisible();
         const ring = await boxOf(light.getByRole('button', { name: 'Light: choose which' }));

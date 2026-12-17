@@ -2,7 +2,7 @@
 // Encounter waiting on the GM console (M5b step 2; docs/05 "Encounter waiting", ruled 2026-10-30, D11 and S2-4), now
 // one encounter, one card (sf-4; page 44, EN1 B to D), clicked through against the stand-in database. Invented rules.
 //   A hit of the wandering check queues exactly one card, with no extra tap; it reads the row once the GM taps it:
-//   "An encounter", the row's words, its creature as a detail row, the picked line, then Reveal… and Done (no Message…
+//   "An encounter", the row's words, its creature as a detail row, the picked line, then Reveal and Done (no Message
 //   on the encounter cards, es-2; the page's own Messages stays). After a run, the results one a line and Again on the
 //   buttons' row, on a hit's card and on a card made at a place (es-2; page 78, 78-4, 78-5 C and D).
 //   No Start, no View, no link: Done closes the card and Undo brings it back (⚑ 2).
@@ -10,6 +10,7 @@
 //   A miss queues nothing; undoing the hit takes its card away.
 //   A player never receives a waiting encounter.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -93,12 +94,12 @@ async function startSession(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByText('Session 1.');
 }
 
-async function openScene(who: string, gm: boolean, heading: string | RegExp = /^(No session yet|Downtime)$/) {
+async function openScene(who: string, _gm: boolean, heading: string | RegExp = /^(No session yet|Downtime)$/) {
   world.signInAs(who);
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: gm ? 'Campaign sections' : 'Main' })).getByRole('button', { name: 'Scene' }));
+  await openTab(user, 'Scene');
   await screen.findByRole('heading', { name: heading });
   return user;
 }
@@ -129,7 +130,7 @@ async function hitAndRoll(user: ReturnType<typeof userEvent.setup>, afterStart?:
 describe('Encounter waiting (M5b step 2)', () => {
   // Purpose (sf-4; EN1 B, F5 a, F6 c, ⚑ 2): a hit queues exactly one card, the only item for it: the heading "An
   // encounter", the row's words (not the table's name), its count, its creature as a detail row, the picked line with
-  // the table and the row's range and "Change…", then Reveal… and Done (no Message…, es-2), Done the one accent; no Start, no
+  // the table and the row's range and "Change", then Reveal and Done (no Message, es-2), Done the one accent; no Start, no
   // View, no link. Done closes it (logged as played) and Undo brings it back.
   it('a hit queues exactly one card that reads the rolled row; Done closes it and Undo brings it back', async () => {
     const { gm, campaign } = table();
@@ -146,14 +147,14 @@ describe('Encounter waiting (M5b step 2)', () => {
     expect(card.getByText('They wait under the reeds.')).toBeTruthy();
     expect(card.getByRole('button', { name: 'Bog lurker: read it' })).toBeTruthy();
     expect(card.getByText('Shallow things, 1–3.')).toBeTruthy();
-    expect(card.getByRole('button', { name: 'Change…, Shallow things' })).toBeTruthy();
+    expect(card.getByRole('button', { name: 'Change, Shallow things' })).toBeTruthy();
     for (const gone of ['Start', 'View', 'Dismiss']) expect(card.queryByRole('button', { name: gone })).toBeNull();
     expect(document.querySelector('.waiting-encounter__link')).toBeNull();
     // The answers on one row, with their icons. The row names a creature, so Start encounter stands over them with the
     // page's one accent while no answer stands, and Done is plain (EN4, enc-18; fl-2: on the place page Move on and
     // Next turn go plain while a card waits).
     const answers = [...document.querySelectorAll('.waiting-encounter .stacked-group > button')];
-    expect(answers.map((b) => b.textContent)).toEqual(['Reveal…', 'Done']);
+    expect(answers.map((b) => b.textContent)).toEqual(['Reveal', 'Done']);
     expect(card.getByRole('button', { name: 'Done' }).querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
     expect(card.getByRole('button', { name: 'Done' }).className).toBe('button-secondary waiting-encounter__done');
     expect(card.getByRole('button', { name: 'Start encounter' }).className).toContain('button-primary');
@@ -171,14 +172,14 @@ describe('Encounter waiting (M5b step 2)', () => {
     const card = () => within(screen.getByRole('region', { name: /^Encounter waiting, Wandering things/ }));
     const answers = () => [...document.querySelectorAll('.waiting-encounter .stacked-group > button')].map((b) => b.textContent);
     async function openReveal(user: ReturnType<typeof userEvent.setup>) {
-      await user.click(card().getByRole('button', { name: 'Reveal…' }));
+      await user.click(card().getByRole('button', { name: 'Reveal' }));
       return within(await screen.findByRole('dialog', { name: 'An encounter: Reveal to players' }));
     }
 
-    // Purpose (EN6 A; finding 1, "Preview, then send"): "Reveal…" opens the words as the row has them, in a box the GM
-    // may change, under "An encounter", with the line saying what goes; nothing reaches the players on "Reveal…", and
+    // Purpose (EN6 A; finding 1, "Preview, then send"): "Reveal" opens the words as the row has them, in a box the GM
+    // may change, under "An encounter", with the line saying what goes; nothing reaches the players on "Reveal", and
     // while the pop-up is open its "Show players" is the screen's one accent (the card's Done drawn plain).
-    it('Reveal… opens the row’s words and sends nothing; Show players is the one accent while it is open', async () => {
+    it('Reveal opens the row’s words and sends nothing; Show players is the one accent while it is open', async () => {
       const { gm, campaign } = table();
       withSetting(campaign, gm);
       const user = await openScene(gm, true);
@@ -198,9 +199,9 @@ describe('Encounter waiting (M5b step 2)', () => {
     });
 
     // Purpose (EN6 B, C; EN1 C; sf-7a's hidden data): "Show players" sends only the words in the box, cut by the GM,
-    // and nothing of the check (the result stays unrevealed); after it no button has moved: "Reveal…" is the pressed
+    // and nothing of the check (the result stays unrevealed); after it no button has moved: "Reveal" is the pressed
     // "Revealed" and a line quotes what the players see. The toast's Undo takes the reveal back.
-    it('Show players sends only the words in the box; Reveal… becomes the pressed Revealed in its place; Undo takes it back', async () => {
+    it('Show players sends only the words in the box; Reveal becomes the pressed Revealed in its place; Undo takes it back', async () => {
       const { gm, campaign } = table();
       withSetting(campaign, gm);
       const user = await openScene(gm, true);
@@ -223,7 +224,7 @@ describe('Encounter waiting (M5b step 2)', () => {
 
       await user.click(await toastUndo('Shown to the players.'));
       await waitFor(() => expect(world.tables.check_reveals[0]).toMatchObject({ taken_back: true }));
-      expect(await card().findByRole('button', { name: 'Reveal…' })).toBeTruthy();
+      expect(await card().findByRole('button', { name: 'Reveal' })).toBeTruthy();
       expect(card().queryByText(/^Players see:/)).toBeNull();
     });
 
@@ -238,8 +239,8 @@ describe('Encounter waiting (M5b step 2)', () => {
       await user.click(await card().findByRole('button', { name: 'Revealed: take it back' }));
       await screen.findByText('Taken back from the players.');
       expect(world.tables.check_reveals[0]).toMatchObject({ taken_back: true });
-      expect(await card().findByRole('button', { name: 'Reveal…' })).toBeTruthy();
-      expect(answers()).toEqual(['Reveal…', 'Done']);
+      expect(await card().findByRole('button', { name: 'Reveal' })).toBeTruthy();
+      expect(answers()).toEqual(['Reveal', 'Done']);
 
       await user.click(await toastUndo('Taken back from the players.'));
       await waitFor(() => expect(world.tables.check_reveals.filter((r) => !r.taken_back)).toHaveLength(1));
@@ -267,8 +268,8 @@ describe('Encounter waiting (M5b step 2)', () => {
     });
 
     // Purpose (N5; EN7 C): a send the server refuses, or that drops mid-way, has sent nothing: N5's words in a toast
-    // with no Undo, the card as before ("Reveal…", not pressed, no line); "Reveal…" opens the GM's words again.
-    it('a send that fails says so with no Undo, leaves Reveal… unpressed, and keeps the words for the next try', async () => {
+    // with no Undo, the card as before ("Reveal", not pressed, no line); "Reveal" opens the GM's words again.
+    it('a send that fails says so with no Undo, leaves Reveal unpressed, and keeps the words for the next try', async () => {
       const { gm, campaign } = table();
       withSetting(campaign, gm);
       const user = await openScene(gm, true);
@@ -281,26 +282,26 @@ describe('Encounter waiting (M5b step 2)', () => {
       const spy = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) =>
         name === 'show_check_words' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name as never, args as never)) as never);
       await user.click(pop.getByRole('button', { name: 'Show players' }));
-      const toast = (await screen.findByText("Couldn't show the players. Nothing was sent. Tap Reveal… to try again.")).closest('.toast') as HTMLElement;
+      const toast = (await screen.findByText("Couldn't show the players. Nothing was sent. Tap Reveal to try again.")).closest('.toast') as HTMLElement;
       expect(within(toast).queryByRole('button', { name: 'Undo' })).toBeNull();
       expect(world.tables.check_reveals).toHaveLength(0);
-      const reveal = card().getByRole('button', { name: 'Reveal…' });
+      const reveal = card().getByRole('button', { name: 'Reveal' });
       expect(reveal.hasAttribute('aria-pressed')).toBe(false);
       expect(card().queryByText(/^Players see:/)).toBeNull();
       spy.mockRestore();
       expect((await openReveal(user)).getByRole('textbox', { name: 'What players will see' })).toHaveProperty('value', 'Grey shapes');
     });
 
-    // Purpose (finding 9 of #126's review): "Change…" on a revealed card leaves the players' words as they are (only the
+    // Purpose (finding 9 of #126's review): "Change" on a revealed card leaves the players' words as they are (only the
     // GM's tap changes their screen), and the change's toast says the players still see the earlier words.
-    it('Change… on a revealed card keeps the reveal and says the players still see the earlier words', async () => {
+    it('Change on a revealed card keeps the reveal and says the players still see the earlier words', async () => {
       const { gm, campaign } = table();
       withSetting(campaign, gm);
       const user = await openScene(gm, true);
       await hitAndRoll(user);
       await user.click((await openReveal(user)).getByRole('button', { name: 'Show players' }));
       await card().findByRole('button', { name: 'Revealed: take it back' });
-      await user.click(card().getByRole('button', { name: 'Change…, Shallow things' }));
+      await user.click(card().getByRole('button', { name: 'Change, Shallow things' }));
       await user.click(within(await screen.findByRole('dialog', { name: 'Shallow things' })).getByRole('radio', { name: /Reed wraith/ }));
       expect(await screen.findByText(/^4–6: .*Reed wraith.*\. Players still see the earlier words\.$/)).toBeTruthy();
       expect(world.tables.check_reveals).toHaveLength(1);
@@ -317,25 +318,28 @@ describe('Encounter waiting (M5b step 2)', () => {
       const real = world.db.rpc.bind(world.db);
       let release: () => void = () => undefined;
       const held = new Promise<void>((done) => (release = done));
+      // The other change: "Change" to another row, held. (A first "Show players" shows "Revealed" at once since ST4,
+      // #1204, so it can no longer be the change still saving under a second "Reveal".)
       const spy = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) =>
-        name === 'show_check_words' ? held.then(() => real(name as never, args as never)) : real(name as never, args as never)) as never);
-      await user.click((await openReveal(user)).getByRole('button', { name: 'Show players' }));
+        name === 'set_check_roll' ? held.then(() => real(name as never, args as never)) : real(name as never, args as never)) as never);
+      await user.click(card().getByRole('button', { name: 'Change, Shallow things' }));
+      await user.click(within(await screen.findByRole('dialog', { name: 'Shallow things' })).getByRole('radio', { name: /Reed wraith/ }));
       const again = await openReveal(user);
       await user.clear(again.getByRole('textbox', { name: 'What players will see' }));
       await user.type(again.getByRole('textbox', { name: 'What players will see' }), 'Grey shapes');
       await user.click(again.getByRole('button', { name: 'Show players' }));
-      expect(await screen.findByText('Another change was still saving. Tap Reveal… to try again.')).toBeTruthy();
+      expect(await screen.findByText('Another change was still saving. Tap Reveal to try again.')).toBeTruthy();
+      expect(world.tables.check_reveals).toHaveLength(0);
       expect((await openReveal(user)).getByRole('textbox', { name: 'What players will see' })).toHaveProperty('value', 'Grey shapes');
       release();
-      await screen.findByText('Shown to the players.');
-      expect(world.tables.check_reveals).toHaveLength(1);
+      expect(await screen.findByText(/^4–6: .*Reed wraith/)).toBeTruthy();
       spy.mockRestore();
     });
   });
 
-  // Purpose (es-2, user stories 31 and 35): the encounter card has no Message…; the page's own Messages stays and
+  // Purpose (es-2, user stories 31 and 35): the encounter card has no Message; the page's own Messages stays and
   // still opens the messages.
-  it('has no Message… on the card, and the page’s own Messages still opens', async () => {
+  it('has no Message on the card, and the page’s own Messages still opens', async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openScene(gm, true);
@@ -404,6 +408,23 @@ describe('Encounter waiting (M5b step 2)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Bog lurker' })).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(view.getByRole('button', { name: 'Bog lurker: read it' })));
     expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' });
+  });
+
+  // Purpose (KG-8, #967): a stat block whose source is keyed by a class's old id names the class it was renamed to in
+  // its pop-up's source line, not the old id.
+  it('names a renamed class in a creature’s source line', async () => {
+    const { gm, campaign } = table();
+    withSetting(campaign, gm);
+    const lurker = world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-lurker')!;
+    lurker.data = { ...(lurker.data as Record<string, unknown>), source: { 'old-warden': 'p. 12' } };
+    world.tables.library_entries.push({ id: 'entry-lantern-warden', pack_id: 'pack-fen', kind: 'class', pack_entry_id: 'lantern-warden', name: 'Lantern Warden', data: { id: 'lantern-warden', name: 'Lantern Warden', replaces: ['old-warden'] } });
+    const user = await openScene(gm, true);
+    await hitAndRoll(user);
+    const view = within(await screen.findByRole('region', { name: /^Encounter waiting, Wandering things/ }));
+    await user.click(view.getByRole('button', { name: 'Bog lurker: read it' }));
+    const popUp = await screen.findByRole('dialog', { name: 'Bog lurker' });
+    expect(popUp.querySelector('.source-line')?.textContent).toMatch(/Lantern Warden p\.\s12/);
+    expect(popUp.textContent).not.toContain('old-warden');
   });
 
   // Purpose (#642 review): a stat block with no notes, no lines and no source still shows its name and how many in its
@@ -513,9 +534,9 @@ describe('the Encounter waiting card (fl-2)', () => {
   const rowOf = () => [...document.querySelectorAll('.waiting-encounter .stacked-group > button')].map((b) => b.textContent);
 
   // Purpose (es-2; 78-4, sitting B): once an answer stands, a hit's card lists the results, one a line beside each
-  // step's plain name, and its buttons' row reads Reveal…, Again, Done; Again has no mark and opens the next run, Done
-  // keeps the accent; no Message….
-  it('lists the results and puts Again between Reveal… and Done on a hit’s card', async () => {
+  // step's plain name, and its buttons' row reads Reveal, Again, Done; Again has no mark and opens the next run, Done
+  // keeps the accent; no Message.
+  it('lists the results and puts Again between Reveal and Done on a hit’s card', async () => {
     const again = vi.fn();
     const results = [
       { step: 'Surprise', words: 'Party surprised' },
@@ -523,7 +544,7 @@ describe('the Encounter waiting card (fl-2)', () => {
     ];
     cards([card('a')], { accent: true, onShow: () => Promise.resolve(true), loopFor: () => ({ results, onStart: () => undefined, onAgain: again }) });
     expect(resultsOf()).toEqual(['Surprise: Party surprised', 'Distance: 30 yards']);
-    expect(rowOf()).toEqual(['Reveal…', 'Again', 'Done']);
+    expect(rowOf()).toEqual(['Reveal', 'Again', 'Done']);
     // Its spoken name carries the results (review fix 14): a screen reader hears which run it does again.
     expect(screen.getByRole('button', { name: 'Again: Party surprised, 30 yards' }).querySelector('svg')).toBeNull();
     expect(screen.getByRole('button', { name: 'Done' }).className).toContain('button-primary');
@@ -572,8 +593,8 @@ describe('the Encounter waiting card (fl-2)', () => {
   it('asks Which watch? with chips that read "1st: Reed, Moss"', async () => {
     const onWatch = vi.fn();
     cards([card('a')], { watchChoices: () => ['1st watch: Reed, Moss', '2nd watch: Fern'], onWatch });
-    // S8b (T2): "Who is awake…", a stacked button, opens the watches' chips.
-    await userEvent.click(screen.getByRole('button', { name: 'Who is awake…' }));
+    // S8b (T2): "Who is awake", a stacked button, opens the watches' chips.
+    await userEvent.click(screen.getByRole('button', { name: 'Who is awake' }));
     const which = within(screen.getByRole('group', { name: 'Which watch?' }));
     expect(which.getAllByRole('button').map((b) => [b.textContent, b.className])).toEqual([
       ['1st: Reed, Moss', 'chip'],

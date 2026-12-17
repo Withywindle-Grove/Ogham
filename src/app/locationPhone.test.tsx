@@ -19,6 +19,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { PlaceCard } from './PlaceCard.tsx';
 import { startExpedition } from '../testing/depart.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -78,8 +79,9 @@ async function openScene(who: string, start: boolean, gm = start) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  const nav = await screen.findByRole('navigation', { name: gm ? 'Campaign sections' : 'Main' });
-  await user.click(within(nav).getByRole('button', { name: 'Scene' }));
+  // The tab row on a phone; the Menu bar's drawer on a tablet (mpd-2), the GM's and the player's alike.
+  void gm;
+  await openTab(user, 'Scene');
   if (start) {
     // The GM's band reads "No session yet" before the first session (st-2).
     await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
@@ -89,9 +91,9 @@ async function openScene(who: string, start: boolean, gm = start) {
   return user;
 }
 
-/** Move… with a terrain and a place name. */
+/** Move with a terrain and a place name. */
 async function move(user: ReturnType<typeof userEvent.setup>, terrain: RegExp, place: string) {
-  await user.click(await screen.findByRole('button', { name: 'Move…' }));
+  await user.click(await screen.findByRole('button', { name: 'Move' }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Move the party' }));
   await user.click(within(dialog.getByRole('group', { name: 'Terrain' })).getByRole('button', { name: terrain }));
   await typePlace(user, place, 'Place (optional)', dialog);

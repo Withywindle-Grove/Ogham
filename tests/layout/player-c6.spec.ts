@@ -143,8 +143,7 @@ for (const size of SIZES) {
     await page.setViewportSize({ width: size.width, height: size.height });
     await openPlayer(page);
     await expect(page.locator('.player').getByRole('button', { name: /^Edit/ })).toHaveCount(0);
-    if (size.width < 600) await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
-    else await page.getByRole('button', { name: 'Character options' }).click();
+    await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Your characters', exact: true }).click();
     const edit = page.getByRole('button', { name: /^Edit / }).first();
     await expect(edit).toBeVisible();

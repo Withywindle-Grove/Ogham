@@ -4,7 +4,7 @@
 // approved 2026-11-14 (ap-10); set 1's `01-08` and `01-09` (body), approved 2026-11-12.
 //
 // Structure only. Two columns of one width under the top: at the left what the party may do next (the place the
-// party is at; "Where to?" and Activities join it with rows P2 and P6), at the right what there is to read (the map,
+// party is at; Move on at its head (SC2, #914) and Activities with row P6), at the right what there is to read (the map,
 // the place's card, the marching order last). In one column, on a phone, the left column comes first and the right
 // after it, which is PL5's order. What stands in the columns is `PartyGroups`' business: today's parts, until their
 // own rows are built.
@@ -19,14 +19,18 @@
 // nothing is proposed, rolled or sent. No such rules, no block (01-08e).
 import { createContext, useLayoutEffect, useState, type ReactNode } from 'react';
 import { blocksOfRead, type RuleBlock } from '../modules/expedition/placeRules.ts';
-import type { PlayerAction } from '../modules/expedition/playerActions.ts';
+import { groupActions, type PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { SkeletonRows } from '../ui/parts.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
 import '../ui/TileGrid.css';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { ListRow, RowList, SkeletonRows, StackedButton, WarningSign } from '../ui/parts.tsx';
 import { RuleSheet } from './PlaceRules.tsx';
+import { useCampaignRules } from './shellMenu.tsx';
 import { FactTile, factName } from './SceneBand.tsx';
 import './PlayersScenePage.css';
 
@@ -110,6 +114,13 @@ export interface PlayersSceneFactsView {
   onOpen: (id: Fact['id']) => void;
   /** Said by the page while it shows the tiles, so the band leaves its own row of facts out. */
   claim: (on: boolean) => void;
+  /** Rest (sl-2; 81-1 R): due for the player's group; otherwise the tile is as la-7 draws it. */
+  restDue?: boolean;
+  /**
+   * A prompt in the slot over the page holds the screen's accent (a rest called, a request): the players' Move on goes
+   * plain (one accent a screen; review of PR 1056, finding 2).
+   */
+  slotAccent?: boolean;
 }
 
 /** "Turn 14" from the mode's count ("turn 14"); the mode's name where it has none. */
@@ -120,7 +131,11 @@ export function stepFigure(step: string | null, modeName: string): string {
 /** The facts for the players' page; null where the Scene draws no players' page, or before the time is read. */
 export const PlayersSceneFactsContext = createContext<PlayersSceneFactsView | null>(null);
 
-export function PlayersSceneFacts({ view }: { view: PlayersSceneFactsView | null }) {
+/**
+ * `rest`: the turn tile's Rest button (the Scene's `restButton(group, true)`), drawn while `restDue`. `turn`: the
+ * players' turn button (DT2, #947), in a dungeon mode only.
+ */
+export function PlayersSceneFacts({ view, rest = null, turn = null }: { view: PlayersSceneFactsView | null; rest?: ReactNode; turn?: ReactNode }) {
   const claim = view?.claim;
   useLayoutEffect(() => {
     if (!claim) return;
@@ -128,12 +143,14 @@ export function PlayersSceneFacts({ view }: { view: PlayersSceneFactsView | null
     return () => claim(false);
   }, [claim]);
   if (!view) return null;
-  const { time, facts, onOpen } = view;
+  const { time, facts, onOpen, restDue: due = false } = view;
   const weather = facts.find((f) => f.id === 'weather');
   const light = facts.find((f) => f.id === 'light');
-  const lines = facts.filter((f) => f !== weather && f !== light);
-  const factTile = (f: Fact, cols: 2 | 4, className: string) => (
-    <Tile key={f.id} cols={cols} phone={cols === 4 ? 'full' : 'half'} flush className={`players-facts__fact ${className}`}>
+  // While rest is due, its line becomes the warning sign, "Rest due now" and the Rest button, at the tile's foot (81-1 R).
+  const restDue = due && rest && time ? facts.find((f) => f.id === 'rest') : undefined;
+  const lines = facts.filter((f) => f !== weather && f !== light && f !== restDue);
+  const factTile = (f: Fact, cols: 2 | 4, className: string, phone?: 'full') => (
+    <Tile key={f.id} cols={cols} phone={phone ?? (cols === 4 ? 'full' : 'half')} flush className={`players-facts__fact ${className}`}>
       <FactTile fact={f} onOpen={() => onOpen(f.id)} />
     </Tile>
   );
@@ -142,18 +159,32 @@ export function PlayersSceneFacts({ view }: { view: PlayersSceneFactsView | null
   return (
     <div role="group" aria-label="Scene facts" className="players-facts tile-grid">
       {time ? (
-        <Tile cols={weather ? 2 : 4} phone={weather ? 'half' : 'full'} label={time.label} figure={time.figure} className="players-facts__time">
+        <Tile cols={weather ? 2 : 4} phone={turn || !weather ? 'full' : 'half'} label={time.label} figure={time.figure} className="players-facts__time">
+          {/* "What do you do?" under the turn, in a dungeon mode (DT2, sb-1; 82-13 C): the Scene's caller places it. */}
+          {turn}
           {lines.map((f) => (
             <button key={f.id} type="button" className="players-facts__line" aria-label={factName(f)} onClick={() => onOpen(f.id)}>
               <span className="players-facts__line-label">{f.label}:</span> {f.value}
               {f.sub ? `, ${f.sub.charAt(0).toLowerCase()}${f.sub.slice(1)}` : ''}
             </button>
           ))}
+          {restDue && (
+            <div className="players-facts__rest">
+              <button type="button" className="players-facts__line players-facts__rest-due" aria-label={factName(restDue)} onClick={() => onOpen(restDue.id)}>
+                {/* The warning sign, never a plain ▲ (06 rule 12), in the warning colour as 81-1 R draws it. */}
+                <span className="players-facts__warn">
+                  <WarningSign />
+                </span>{' '}
+                Rest due now
+              </button>
+              {rest}
+            </div>
+          )}
         </Tile>
       ) : (
         lines.map((f) => factTile(f, 2, 'players-facts__other'))
       )}
-      {weather && factTile(weather, time ? 2 : 4, 'players-facts__weather')}
+      {weather && factTile(weather, time ? 2 : 4, 'players-facts__weather', turn ? 'full' : undefined)}
       {light && factTile(light, 4, 'players-facts__light')}
     </div>
   );
@@ -164,7 +195,7 @@ const named = (group: string | null, words: string) => (group ? `${group}: ${wor
 
 /**
  * PL2's left card, before anything of the place is shown: no name, said in one line. `group` names whose card it is,
- * where the page has one for each of a player's groups. `children` stand under the line (PL2's "Where to?", P2).
+ * where the page has one for each of a player's groups. `children` stand under the line (Move on, SC2, #914).
  */
 export function SomewhereNew({ group = null, children }: { group?: string | null; children?: ReactNode }) {
   const over = named(group, 'Where you are');
@@ -213,26 +244,70 @@ export function activityBlocks(action: PlayerAction): RuleBlock[] {
 }
 
 /**
- * Activities (P6; mc-45a; 01-08, 01-08j): a card at the left under the place's, the actions in the pack's order, each a
- * button with the book mark and its name that opens its rule. Nothing on the card or the sheet proposes, rolls or sends
- * anything. Absent, with nothing in its place, when the pack carries no such rules (01-08e).
+ * The Activities tile (SC5 of docs/specs/scene-loop.md; sl-5 to sl-8, sb-2; frames 81-1, 81-5, 81-P1, approved
+ * 2026-12-09; was P6's card, mc-45a): the heading "Activities" with a bare open book beside it that opens the setting's
+ * common activities as one pop-up (81-5); under them the place's own activities, then its Area's, a button each that
+ * opens its words. `common`: the setting's actions with rule text (`activitiesWithRules`); `own`: the place's and its
+ * Area's (`PlayersPlaceCard.activities`). Neither: no tile. Own only: no book. Common only: the heading and the book.
+ * Nothing on the tile or its sheets proposes, rolls or sends anything.
  */
-export function PlayersActivities({ activities }: { activities: readonly PlayerAction[] }) {
+export function PlayersActivities({ common, own }: { common: readonly PlayerAction[]; own: readonly PlayerAction[] }) {
   const [open, setOpen] = useState<PlayerAction | null>(null);
-  if (activities.length === 0) return null;
+  const [commonOpen, setCommonOpen] = useState(false);
+  if (common.length === 0 && own.length === 0) return null;
   return (
     <PlayersSceneCard label="Activities">
-      <h3 className="players-page__heading">Activities</h3>
-      <div className="players-activities">
-        {activities.map((action) => (
-          <button key={action.id} type="button" className="button-secondary players-activities__button" onClick={() => setOpen(action)}>
-            <Icon name="open-book" size={20} />
-            <span>{action.name}</span>
+      <div className="players-activities__head">
+        <h3 className="players-page__heading">Activities</h3>
+        {common.length > 0 && (
+          <button type="button" className="players-activities__book" aria-label="Common activities" aria-haspopup="dialog" onClick={() => setCommonOpen(true)}>
+            <Icon name="open-book" size={24} />
           </button>
-        ))}
+        )}
       </div>
+      {own.length > 0 && (
+        <ButtonGroup className="players-activities">
+          {own.map((action) => (
+            <button key={action.id} type="button" className="button-secondary button-secondary--small players-activities__button" onClick={() => setOpen(action)}>
+              <Icon name="open-book" size={20} />
+              <span>{action.name}</span>
+            </button>
+          ))}
+        </ButtonGroup>
+      )}
       {open && <RuleSheet placeName="" line="Activities" name={open.name} blocks={activityBlocks(open)} onClose={() => setOpen(null)} />}
+      {commonOpen && <CommonActivities actions={common} onClose={() => setCommonOpen(false)} />}
     </PlayersSceneCard>
+  );
+}
+
+/**
+ * The common activities' pop-up (81-5; sl-6, sl-7): "What anyone can do anywhere" under "Activities", the setting's
+ * actions grouped as the pack groups them (`groupActions`), a row each that opens its words. The rule's sheet opened
+ * from it keeps its own form over this one (a card, never a second sheet from the foot; CLAUDE.md).
+ */
+export function CommonActivities({ actions, onClose }: { actions: readonly PlayerAction[]; onClose: () => void }) {
+  const [open, setOpen] = useState<PlayerAction | null>(null);
+  return (
+    <>
+      <Dialog wide over="Activities" label="What anyone can do anywhere" onClose={onClose}>
+        {groupActions(actions).map((group) => (
+          <section key={group.name} className="players-common__group" aria-label={group.name}>
+            <h4 className="players-common__group-name">{group.name}</h4>
+            <RowList>
+              {group.actions.map((action) => (
+                <ListRow key={action.id} title={action.name} onOpen={() => setOpen(action)} />
+              ))}
+            </RowList>
+          </section>
+        ))}
+      </Dialog>
+      {open && (
+        <SheetScope.Provider value={false}>
+          <RuleSheet placeName="" line="Activities" name={open.name} blocks={activityBlocks(open)} onClose={() => setOpen(null)} />
+        </SheetScope.Provider>
+      )}
+    </>
   );
 }
 
@@ -251,5 +326,25 @@ export function PlayersSceneLoading() {
         </PlayersSceneCard>
       }
     />
+  );
+}
+
+/** Why Campaign Rules opens nothing in the GM's view as a player (hard rule 10: it stays tappable and says why). */
+export const CAMPAIGN_RULES_GM_VIEW = 'The player opens the campaign\'s rules from their own Scene. Yours are in the Rules tab.';
+
+/**
+ * Campaign Rules (sl-12, sb-3; 81-1): the tile beside the caller's holds only this button, the scales beside its word,
+ * worded apart from the place's Area Rules (sl-10). A tap opens the player's read-only rules browser for the whole
+ * campaign, the ⋯'s own Setting rules screen, as built (05 "Browsing setting rules"). Where no player's menu stands
+ * (the GM's view as a player) it stays tappable and says why.
+ */
+export function CampaignRulesButton() {
+  const open = useCampaignRules();
+  const blocked = useBlockedSheet();
+  return (
+    <>
+      <StackedButton icon="scales" label="Campaign Rules" wide className="players-rules__campaign" onClick={() => (open ? open() : blocked.explain("Can't open the rules here", CAMPAIGN_RULES_GM_VIEW))} />
+      {blocked.sheet}
+    </>
   );
 }

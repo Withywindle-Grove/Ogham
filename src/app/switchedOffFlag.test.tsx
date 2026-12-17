@@ -25,6 +25,7 @@ import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -108,7 +109,7 @@ async function openPlayers() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await screen.findByRole('button', { name: 'View Brannoch’s sheet' });
   return user;
 }
@@ -153,8 +154,7 @@ describe("the GM's flag on the Players page (56-4)", () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    const sections = within(await screen.findByRole('navigation', { name: 'Campaign sections' }));
-    await user.click(sections.getByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     const zine = within(await within(await screen.findByRole('region', { name: 'Rules for this campaign' })).findByRole('region', { name: 'The Reed Zine' }));
     await user.click(zine.getByRole('button', { name: /^Optional rules, / }));
     await user.click(zine.getByRole('button', { name: 'New kindreds: 2 of 3 allowed. Change' }));
@@ -162,7 +162,7 @@ describe("the GM's flag on the Players page (56-4)", () => {
     await user.click(sheet.getByRole('switch', { name: 'Ash-kin' }));
     await waitFor(() => expect(stored()['$pick:ash-kin']).toBe('off'));
     await user.click(sheet.getByRole('button', { name: 'Close' }));
-    await user.click(sections.getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await screen.findByRole('button', { name: 'View Brannoch’s sheet' });
     expect(await within(rowOf('Wren')).findByRole('button', { name: LINE })).toBeTruthy();
     expect(within(rowOf('Pell')).getByRole('button', { name: LINE })).toBeTruthy();

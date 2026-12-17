@@ -1,6 +1,5 @@
 // The encounter card's words (moved out of EncounterWaiting.tsx, which re-exports them): the row's words, the picked
-// line, what "Reveal to players" starts from, and a watch choice as read and as its chip reads.
-import { shownWords } from '../core/storedWords.ts';
+// line and what "Reveal to players" starts from. A watch choice's words are in encounterWatch.ts.
 import { rowOfHit, type EncounterCard } from '../modules/expedition/encounterPlay.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
 
@@ -28,14 +27,3 @@ export function startWords(card: EncounterCard, tables: ReadonlyMap<string, Read
   return card.hit.rowText ? rowWordsOf(card.hit.rowText, found?.table ?? null) : (note ?? '');
 }
 
-/**
- * A watch choice as saved on the encounter ("2nd watch · Reed, Moss", the old format kept: the sweep's review, #561)
- * as a person reads it: "2nd watch: Reed, Moss".
- */
-export const shownWatch = (watch: string): string => shownWords(watch.replace(/^(\S+ watch) · /, '$1: '));
-
-/** A watch choice as its chip reads: "2nd: Reed, Moss" (from "2nd watch · Reed, Moss"; "2nd watch: …" reads the same). */
-export const watchChipWords = (watch: string): string => {
-  const parts = /^(\S+) watch(?:(?::| ·)( .*))?$/.exec(watch);
-  return parts ? `${parts[1]!}${parts[2] ? `:${parts[2]}` : ''}` : watch;
-};

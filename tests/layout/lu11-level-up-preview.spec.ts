@@ -6,7 +6,7 @@
 // It saves pictures in test-results/layout-screens for sitting C to set beside the frames; not compared pixel by pixel.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 type Scheme = 'light' | 'dark';
 
@@ -50,7 +50,7 @@ async function checked(page: Page, name: string) {
 
 /** Every button on the sheet is a 44 px target, and Confirm is its one accent. */
 async function targetsAndAccent(sheet: Locator) {
-  for (const button of await sheet.getByRole('button').all()) {
+  for (const button of await allOf(sheet.getByRole('button'), { atLeast: 1 })) {
     if (!(await button.isVisible())) continue;
     expect((await button.boundingBox())?.height ?? 0, (await button.getAttribute('aria-label')) ?? (await button.textContent()) ?? '').toBeGreaterThanOrEqual(44);
   }

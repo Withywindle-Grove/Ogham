@@ -6,7 +6,7 @@
 // It saves pictures in test-results/layout-screens for sitting C to set beside the frames; not compared pixel by pixel.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 type Scheme = 'light' | 'dark';
 
@@ -62,7 +62,7 @@ for (const size of SIZES) {
       await expect(pop.getByRole('listitem')).toHaveCount(3);
       await expect(pop.getByRole('listitem').nth(0).getByRole('img', { name: 'Done' })).toBeVisible();
       await expect(pop.getByRole('listitem').nth(1).getByRole('img', { name: 'Still needed' })).toBeVisible();
-      for (const rules of await pop.getByRole('button', { name: /^Rules for/ }).all()) expect((await rules.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      for (const rules of await allOf(pop.getByRole('button', { name: /^Rules for/ }), { atLeast: 1 })) expect((await rules.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await expect(pop.getByRole('button', { name: 'Got it' })).toBeVisible();
       expect(await pop.locator('.button-primary').count()).toBe(0);
       await checked(page, `75-C1-gate-${shot(size.width)}-${scheme}`);

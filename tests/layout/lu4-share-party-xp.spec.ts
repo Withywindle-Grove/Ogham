@@ -6,7 +6,7 @@
 // It saves pictures in test-results/layout-screens for sitting C to set beside the frames; not compared pixel by pixel.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { departStart } from './depart.ts';
 
 type Scheme = 'light' | 'dark';
@@ -73,7 +73,7 @@ for (const size of SIZES) {
       await expect(give).toBeVisible();
       expect((await give.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       expect(await sheet.locator('.button-primary').count()).toBe(1);
-      for (const circle of await sheet.locator('.party-circle--toggle').all()) {
+      for (const circle of await allOf(sheet.locator('.party-circle--toggle'), { atLeast: 1 })) {
         expect((await circle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       }
       await page.screenshot({ path: `test-results/layout-screens/75-B2-share-sheet-${size.width}-${scheme}.png` });

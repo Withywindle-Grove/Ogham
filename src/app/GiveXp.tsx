@@ -279,9 +279,6 @@ function GiveTo({
             initials=""
             portraitAssetId={null}
             light={null}
-            dark={false}
-            hp={null}
-            statuses={[]}
             label="Party XP, waits for safety"
             icon="sack"
             toggle={{ chosen: party, words: 'Waits for safety' }}
@@ -296,9 +293,6 @@ function GiveTo({
               initials={initials.get(p.id) ?? '?'}
               portraitAssetId={p.portraitAssetId}
               light={null}
-              dark={false}
-              hp={null}
-              statuses={[]}
               label={`${p.name}, ${circleWords(p)}`}
               toggle={{ chosen: !party && chosen.includes(p.id), words: circleWords(p) }}
               onOpen={() => (p.hasClass ? onPerson(p.id) : blocked.explain(`${p.name} has no class yet`, `XP is kept on a class, so ${p.name} can be given XP once they have one.`))}

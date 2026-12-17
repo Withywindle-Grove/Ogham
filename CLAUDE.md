@@ -124,6 +124,7 @@ TypeScript (strict), React, Vite, vite-plugin-pwa, Dexie (IndexedDB), Supabase (
 - Check a setting-rules pack: `npm run pack:check -- <file>`
 - Function-lineage check: part of `npm run check` (rvw-7); see `docs/testing.md`
 - Backup of the main project before a migration: `npm run db:backup` (see `docs/testing.md`, Backups)
+- Push to the main project (Francis's PC, manual mode, after the backup): `npm run db:push:main -- <migration file> … [--include-all] [--accept-overlap=<file>:<later file> …]`; it runs the checks, the push, `db:types` and the advisors, and prints one report (`docs/testing.md`, Backups)
 
 ## Definition of done (per step)
 
@@ -143,4 +144,7 @@ One line each, added when a review flags the same mistake twice (`REVIEW.md`, Fe
 - A pull request that conflicts with `main` starts no CI run on push: before a final push check `gh pr view <n> --json mergeable` and merge `main` in first if it says CONFLICTING. (Merely behind `main` is not a reason to merge it in.)
 - A pull request brought up to `main` after a long wait keeps stale paperwork: the departures in its own text and the spec lines it touches must be brought up to what has been ruled and applied since, in the same push as the merge (flagged twice on #628).
 - A test that runs git must strip every `GIT_*` variable from its env (`withoutGitVariables`, `scripts/git-test-env.mjs`): inside a commit hook they aim its throwaway repository at the real one.
+- Rules tried in order each need a test where a rule and the next one give different answers, or the order is untested (flagged twice: #1249).
+- When an assertion's expected words change, change the test's name, its Purpose line and its comments in the same edit (flagged twice: #1261).
 - A pop-up opened from inside a sheet keeps its own form: wrap it in `SheetScope.Provider value={false}`, and add a layout check (flagged twice: #864, #877).
+- In SQL, a bare `btrim()` removes spaces only, but the app's `.trim()` also removes tab, newline, carriage return, no-break space and the other Unicode blanks (25 in all); SQL that compares ids or names with app input must trim that whole set (copy the list in `supabase/migrations/20261203210000_rules_rename_470_trimmed.sql`). Flagged twice: #481 (no trim at all), #1062 (bare `btrim`).

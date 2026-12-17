@@ -1,6 +1,6 @@
 // Every sheet opens in the middle (FX3-3, ticket #813; ruling fx3-7; frame 77-E1 of
 // docs/design/mockups/december/77-fixes-loop-3-sitting-a.html, approved 2026-12-09), in a real browser on the layout
-// page. Each pop-up that opened as the Side panel at the right until this ticket is opened here: Give… and its steps
+// page. Each pop-up that opened as the Side panel at the right until this ticket is opened here: Give and its steps
 // (the find, Send, Send to), a person's sheet, Who do they meet?, a place in town on the GM's screen and on the players'.
 // What it checks, in plain words:
 //   * at 1,180 × 820 and the PC (1,440 × 900) each is the centred card: its middle is the screen's middle, it is
@@ -14,6 +14,7 @@
 // layout page (only the gallery's specimen), so its screen tests carry it (aboutCredits.test.tsx).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -28,7 +29,6 @@ type Size = (typeof SIZES)[number];
 async function openCampaign(page: Page, size: Size, scheme: 'light' | 'dark', query: string) {
   await page.setViewportSize({ width: size.width, height: size.height });
   await page.emulateMedia({ colorScheme: scheme });
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
   await page.goto(`/layout.html?${query}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
@@ -75,9 +75,9 @@ async function expectCentred(page: Page, card: Locator, size: Size, scheme: stri
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`every sheet in the middle (${size.name}, ${scheme})`, () => {
-      // Purpose (user story 11): Give… on the Strongbox, then Send all, then To a character: each step opens in the
+      // Purpose (user story 11): Give on the Strongbox, then Send all, then To a character: each step opens in the
       // middle on a tablet and the PC, and from the foot on a phone.
-      test('Give… and its steps', async ({ page }) => {
+      test('Give and its steps', async ({ page }) => {
         await openCampaign(page, size, scheme, 'as=gm&placePage=wreck&session=running&sf8=sent');
         await page.getByRole('button', { name: 'Strongbox: give its things' }).click();
         await expect(page.getByRole('button', { name: 'Send all' })).toBeVisible();
@@ -122,7 +122,7 @@ for (const size of SIZES) {
         await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
         await page.goto('/layout.html?as=player&playersTown=3&placePicture=1');
         await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+        await openTab(page, 'Scene');
         const known = page.getByRole('group', { name: 'Places you know' });
         await known.getByRole('button', { name: 'Open 1. The Lantern Chapel' }).click();
         await expectCentred(page, page.getByRole('dialog', { name: /1\. The Lantern Chapel/ }), size, scheme, 'town-players');

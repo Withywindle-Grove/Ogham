@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { Root } from './App.tsx';
 import { FinishCreation } from './FinishCreation.tsx';
@@ -195,8 +195,8 @@ describe('the sheet (ex-6, X6)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
-    await user.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Full character sheet' }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Full character sheet' }));
     const skills = await screen.findByRole('region', { name: 'Skills' });
     await user.click(within(skills).getByRole('button', { name: /^Keen ear/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Keen ear' });
@@ -211,13 +211,7 @@ describe('the sheet (ex-6, X6)', () => {
 });
 
 describe('To finish after a level (ex-5, X5)', () => {
-  const setting = {
-    all: [{ kind: 'class', packEntryId: 'fen-prowler', packId: 'pack-fen', name: 'Fen Prowler', data: { id: 'fen-prowler', name: 'Fen Prowler', skills: { ...prowlerSkills, points } } }],
-    rulesSets: [],
-    packs: [],
-    items: [],
-    ruleGroups: [],
-  } as unknown as CampaignSetting;
+  const setting = settingOfEntries([entryOf('class', { id: 'fen-prowler', name: 'Fen Prowler', skills: { ...prowlerSkills, points } })]);
 
   function finish(level: number, expertise: Record<string, number>) {
     const { me, campaign } = prowlerWorld();
