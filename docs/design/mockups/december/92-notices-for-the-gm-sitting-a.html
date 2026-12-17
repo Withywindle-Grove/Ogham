@@ -1,0 +1,596 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Page 92 · Waiting for you moves to Notices (#1297), sitting A</title>
+<style>  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
+  @font-face { font-family:"EB Garamond"; src:url(fonts/eb-garamond-latin-600-normal.woff2) format("woff2"); font-weight:600; }
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). New on this page, not ruled:
+     --button-fill (one value per option, A, B, C) and --button-press. The only sizes that are not tokens are the drawn
+     devices' own screens (--device-*), the drawing's frame. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px; --text-30:30px; --text-48:48px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --weight-heading:600; --weight-bold:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px; --line-body:1.5; --line-heading:1.2;
+    --radius:4px; --radius-card:8px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px; --tap-hp:56px; --gutter:var(--space-4);
+    --shadow-button:0 1px 2px rgb(0 0 0 / 18%); --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --device-phone-w:375px; --crop-popup-w:720px; --crop-col-w:520px;
+  }
+  .light, :root { --info:#2F5D7C; --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --danger:#9B1C1C; --warning:#7A4A00; --tint:#EDEAE3; --button-fill:#FFFFFF; --button-press:var(--tint); }
+  .dark { --info:#8DB4D0; --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --danger:#F08A7E; --warning:#F2D46B; --tint:#4A3A22; --button-fill:#1E1A16; --button-press:var(--tint); }
+  /* the three options */
+  .light.oA { --button-fill:#E9E5DC; --button-press:#DCD6CA; }
+  .dark.oA  { --button-fill:#3A342B; --button-press:#4A4237; }
+  .light.oB { --button-fill:#F3E6C9; --button-press:#E8D6AE; }
+  .dark.oB  { --button-fill:#3F3423; --button-press:#504129; }
+  .light.oC { --button-fill:#F4E4DF; --button-press:#E9D3CC; }
+  .dark.oC  { --button-fill:#42302A; --button-press:#523B33; }
+  .grey { filter:grayscale(1); }
+
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:var(--on-accent); }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:1180px; background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:var(--on-accent); margin:0 0 var(--space-1); }
+  .row { display:flex; gap:var(--space-5); flex-wrap:wrap; align-items:flex-start; margin-bottom:var(--space-5); }
+  table.sc { border-collapse:collapse; background:var(--sheet); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+
+  /* a crop at real size */
+  .crop { box-sizing:border-box; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); padding:var(--space-5); }
+  .popup { box-sizing:border-box; width:var(--crop-popup-w); background:var(--popup); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-4) var(--space-5) var(--space-5); }
+  .counter { font-size:var(--text-14); color:var(--muted); letter-spacing:0.04em; text-transform:uppercase; }
+  .ptitle { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); margin:0 0 var(--space-3); }
+  .q { font-weight:var(--weight-bold); margin:var(--space-3) 0 var(--space-2); }
+  .x { float:right; width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; font-size:var(--text-24); margin:calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0 0; }
+
+  /* buttons */
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--button-fill); color:var(--ink); box-shadow:var(--shadow-button); box-sizing:border-box; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); line-height:var(--line-heading); white-space:nowrap; }
+  .btn.small { font-family:var(--font-body); font-weight:var(--weight-bold); font-size:var(--text-16); }
+  .btn.pri { background:var(--accent); border-color:var(--accent); color:var(--on-accent); min-height:var(--tap-hp); padding:0 var(--space-5); }
+  .btn.press { background:var(--button-press); box-shadow:none; transform:translateY(1px); }
+  .btn.on { background:var(--selected); border-color:var(--selected-edge); box-shadow:inset 0 0 0 calc(var(--line-selected) - var(--line-control)) var(--selected-edge); }
+  .btn.warn { color:var(--danger); border-color:var(--danger); }
+  .btn.busy { opacity:0.75; }
+  .btn.sq { padding:0; width:var(--tap); }
+  .btn.round { padding:0; width:var(--tap); border-radius:var(--radius-pill); }
+  .btn.stack { flex-direction:column; gap:0; font-family:var(--font-body); font-weight:var(--weight-bold); font-size:var(--text-14); padding:var(--space-1) var(--space-2); }
+  .ans { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:var(--space-2); }
+  .ans .btn { min-height:var(--tap-hp); }
+  .ic { width:var(--space-5); height:var(--space-5); display:inline-block; }
+  .ic svg { width:100%; height:100%; stroke:currentColor; fill:none; stroke-width:1.6; }
+
+  /* the place page column */
+  .col { box-sizing:border-box; width:var(--crop-col-w); background:var(--sheet); border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); padding:var(--space-4); }
+  .crumbs { font-size:var(--text-14); color:var(--muted); }
+  .head { display:flex; align-items:center; gap:var(--space-2); margin:var(--space-2) 0 var(--space-3); }
+  .head .nm { flex:1; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-30); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); margin-bottom:var(--space-2); }
+  .one { display:grid; margin-bottom:var(--space-3); }
+  .foot { display:flex; align-items:center; gap:var(--space-2); border-top:var(--line-hair) dotted var(--rule); padding-top:var(--space-3); }
+  .foot .sp { flex:1; text-align:right; font-size:var(--text-14); color:var(--muted); }
+  .eq3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:var(--space-2); flex:1; }
+  .lines { font-size:var(--text-16); border-top:var(--line-hair) dotted var(--rule); padding:var(--space-2) 0; margin:0; }
+
+  /* states strip */
+  .states { display:flex; gap:var(--space-3); flex-wrap:wrap; align-items:flex-end; }
+  .states figure { margin:0; display:flex; flex-direction:column; gap:var(--space-1); align-items:flex-start; }
+  .states figcaption { font-size:var(--text-14); color:var(--muted); }
+
+  /* phone */
+  .ph { box-sizing:border-box; width:var(--device-phone-w); height:520px; background:var(--page); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); position:relative; overflow:hidden; }
+  .ph .dim { position:absolute; inset:0; background:rgb(0 0 0 / 35%); }
+  .ph .sheet { position:absolute; left:0; right:0; bottom:0; background:var(--popup); border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; padding:var(--space-4) var(--gutter) var(--space-5); }
+  .ph .ans { grid-template-columns:1fr 1fr; }
+  .pal { display:flex; flex-direction:column; gap:var(--space-4); width:1180px; }
+  .pgh { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); margin-bottom:var(--space-2); }
+  .pg.new { border:var(--line-selected) dashed var(--control); border-radius:var(--radius-card); padding:var(--space-3); }
+  .sw { display:flex; gap:var(--space-3); flex-wrap:wrap; }
+  .sw figure { margin:0; width:168px; }
+  .sw .chip { display:block; height:var(--space-8); border-radius:var(--radius); outline:var(--line-hair) solid var(--rule); }
+  .sw figcaption { font-size:var(--text-14); color:var(--muted); margin-top:var(--space-1); }
+  .sw figcaption b { color:var(--ink); }
+  .light.oL1 { --button-fill:#E9E5DC; --button-press:#DCD6CA; }
+  .light.oL2 { --button-fill:#EEE8DC; --button-press:#E1D9C9; }
+  .light.oL3 { --button-fill:#EDE3D0; --button-press:#E0D3BA; }
+  .light.oL4 { --button-fill:#F4E4DF; --button-press:#E9D3CC; }
+  .light.oL5 { --button-fill:#E9E1DD; --button-press:#DDD2CD; }
+  /* part 2: bento on the Player tab head (la-1..la-4 applied: Linen / Vellum buttons) */
+  .light.lin { --button-fill:#EEE8DC; --button-press:#E1D9C9; }
+  .dark.lin { --button-fill:#3F3423; --button-press:#504129; }
+  .pt { box-sizing:border-box; background:var(--page); color:var(--ink); padding:var(--space-4); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); }
+  .pt.colw { width:500px; } .pt.wide { width:1100px; } .pt.phw { width:var(--device-phone-w); padding:var(--space-3) var(--gutter); }
+  .who2 { display:flex; gap:var(--space-3); align-items:center; margin-bottom:var(--space-3); }
+  .av2 { width:var(--space-8); height:var(--space-8); border-radius:var(--radius-pill); background:var(--surface); border:var(--line-hair) solid var(--rule); display:flex; align-items:center; justify-content:center; font-family:var(--font-heading); font-size:var(--text-30); flex:none; }
+  .nm2 { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-30); line-height:var(--line-heading); }
+  .sub2 { font-size:var(--text-14); color:var(--muted); }
+  .tile { background:var(--surface); border-radius:var(--radius-card); padding:var(--space-3); box-sizing:border-box; display:flex; flex-direction:column; gap:var(--space-1); min-width:0; }
+  .tile.out { background:var(--sheet); border:var(--line-control) solid var(--control); }
+  .tl { display:block; font-size:var(--text-14); color:var(--muted); }
+  .tv { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-30); line-height:var(--line-heading); }
+  .tv.big { font-size:var(--text-48); }
+  .tv.mid { font-size:var(--text-24); }
+  .segbar { display:grid; grid-template-columns:repeat(4,1fr); gap:var(--space-1); }
+  .segbar i { height:var(--space-2); border-radius:var(--radius-pill); background:var(--ink); }
+  .segbar i.half { background:linear-gradient(90deg,var(--ink) 50%,var(--rule) 50%); }
+  .segbar i.off { background:var(--rule); }
+  .hpr { display:flex; align-items:center; gap:var(--space-2); }
+  .hpr .tv { flex:1; }
+  .ring { width:var(--space-7); height:var(--space-7); border-radius:var(--radius-pill); border:calc(var(--space-1) + 1px) solid #B97F1C; box-sizing:border-box; display:flex; align-items:center; justify-content:center; flex:none; }
+  .dark .ring { border-color:#E6BA66; }
+  .lv { height:var(--space-2); border-radius:var(--radius-pill); background:var(--rule); overflow:hidden; } .lv b { display:block; height:100%; width:57%; background:var(--ink); }
+  .stack > * + * { margin-top:var(--space-3); }
+  .b1 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-3); }
+  .b2 { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:var(--space-3); }
+  .bp { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2); }
+  .sec { font-size:var(--text-14); letter-spacing:0.04em; text-transform:uppercase; color:var(--muted); border-bottom:var(--line-hair) solid var(--rule); padding-bottom:var(--space-1); margin-top:var(--space-4); }
+  /* part 3: the toast */
+  .tcol { display:flex; flex-direction:column; gap:var(--space-3); width:520px; padding:var(--space-5); box-sizing:border-box; background:var(--page); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); }
+  .toast { position:relative; display:flex; align-items:center; gap:var(--space-3); min-height:60px; box-sizing:border-box; padding:var(--space-3) var(--space-4) var(--space-4); overflow:hidden; }
+  .toast .w { flex:1; min-width:0; }
+  .toast .t1 { font-weight:var(--weight-bold); }
+  .toast .t2 { font-size:var(--text-14); }
+  .toast .bar { position:absolute; left:var(--space-4); right:var(--space-4); bottom:var(--space-2); height:3px; border-radius:var(--radius-pill); }
+  .toast .disc { width:var(--space-5); height:var(--space-5); border-radius:var(--radius-pill); display:flex; align-items:center; justify-content:center; flex:none; font-size:var(--text-14); font-weight:var(--weight-bold); }
+  .toast .cx { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; flex:none; margin:calc(var(--space-2) * -1) calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0; color:var(--muted); }
+  /* T0, ruled 25 Nov (dress D): ink back, page words, sheet corner */
+  .toast.t0 { background:var(--ink); color:var(--page); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); }
+  .toast.t0 .bar { background:color-mix(in srgb, var(--page) 65%, transparent); }
+  .toast.t0 .disc.err { background:var(--page); color:var(--ink); }
+  .toast.t0 .ub { color:var(--page); text-decoration:underline; font-weight:var(--weight-bold); min-height:var(--tap); display:flex; align-items:center; padding:0 var(--space-2); }
+  /* T1, from Francis's reference: a light card, a leading mark, a title and a muted line */
+  .toast.tc { background:var(--popup); color:var(--ink); border-radius:var(--radius-card); box-shadow:var(--shadow-popup); border:var(--line-hair) solid var(--rule); }
+  .toast.tc .t2 { color:var(--muted); }
+  .toast.tc .bar { background:var(--control); }
+  .toast.tc .disc { background:var(--surface); color:var(--ink); border:var(--line-hair) solid var(--rule); }
+  .toast.tc .disc.err { background:var(--danger); color:var(--popup); border-color:var(--danger); }
+  .toast.tc .disc.warn { background:none; border:none; color:var(--warning); font-size:var(--text-20); }
+  /* part 4: bento on five more screens */
+  .scr { box-sizing:border-box; width:1100px; background:var(--page); color:var(--ink); padding:var(--space-4) var(--space-5); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); }
+  .scr .topb { display:flex; align-items:center; gap:var(--space-3); border-bottom:var(--line-hair) solid var(--rule); padding-bottom:var(--space-2); margin-bottom:var(--space-4); }
+  .scr .topb .tt { flex:1; text-align:center; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); }
+  .scr .topb .bk { color:var(--accent); text-decoration:underline; font-size:var(--text-14); }
+  .cols { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-6); align-items:start; }
+  .bg { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-3); grid-auto-rows:minmax(84px,auto); }
+  .pic { background:repeating-linear-gradient(135deg,var(--surface) 0 12px,var(--rule) 12px 13px); border-radius:var(--radius); flex:1; min-height:120px; display:flex; align-items:flex-end; padding:var(--space-2); font-size:var(--text-14); color:var(--muted); }
+  .row2 { display:flex; gap:var(--space-2); flex-wrap:wrap; }
+  .row2.eq { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .row2.eq3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .mini { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-2); }
+  .mini div { background:var(--sheet); border-radius:var(--radius); padding:var(--space-2); text-align:center; }
+  .mini b { display:block; font-family:var(--font-heading); font-size:var(--text-24); }
+  .dots { letter-spacing:0.2em; font-size:var(--text-20); }
+  .lrow { display:flex; align-items:center; gap:var(--space-2); border-bottom:var(--line-hair) dotted var(--rule); padding:var(--space-2) 0; }
+  .lrow .n { flex:1; }
+  .lrow .n b { font-family:var(--font-heading); font-size:var(--text-20); }
+  .march { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-2); }
+  .march div { background:var(--surface); border-radius:var(--radius-card); padding:var(--space-2); text-align:center; font-size:var(--text-14); }
+  .march b { display:block; font-family:var(--font-heading); font-size:var(--text-20); }
+  .tog { width:52px; height:28px; border-radius:var(--radius-pill); border:var(--line-control) solid var(--accent); background:var(--selected); flex:none; }
+  /* part 5: the ruled screens, final */
+  .scr.ph5 { width:var(--device-phone-w); padding:var(--space-3) var(--gutter); }
+  .scr.ph5 .cols { grid-template-columns:minmax(0,1fr); gap:var(--space-3); }
+  .scr.ph5 .bg { grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2); }
+  .scr.ph5 .bg > .tile { grid-column:auto !important; grid-row:auto !important; }
+  .scr.ph5 .bg > .tile.full { grid-column:1/-1 !important; }
+  .scr.ph5 .mini { grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
+  .scr.ph5 .march { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .scr .whohead { grid-column:1/-1; }
+  .banner { display:flex; align-items:center; justify-content:center; gap:var(--space-3); color:var(--ink); }
+  .banner svg { width:36px; height:40px; fill:var(--ink); }
+  .banner i { flex:1; height:0; border-top:var(--line-hair) solid var(--muted); max-width:72px; }
+  .circ { width:var(--space-7); height:var(--space-7); border-radius:var(--radius-pill); border:var(--line-hair) solid var(--muted); display:flex; align-items:center; justify-content:center; font-family:var(--font-heading); font-size:var(--text-24); margin:0 auto var(--space-1); background:var(--page); }
+  .march .hpm { font-size:var(--text-14); }
+  /* 79-11: the die glyphs, as the app draws them (dice.css: d4 info, d6 ink, d20 warning) */
+  .die { display:inline-block; width:1.1em; height:1.1em; vertical-align:-0.18em; margin-right:var(--space-1); }
+  .die svg { width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; }
+  .die.d20 { color:var(--warning); } .die.d6 { color:var(--ink); } .die.d4 { color:var(--info); }
+  .headrow { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-6); align-items:center; margin-bottom:var(--space-3); }
+  .chips { display:flex; gap:var(--space-1); margin-top:var(--space-1); }
+  .chip2 { font-size:var(--text-14); border:var(--line-hair) solid var(--rule); border-radius:var(--radius-pill); padding:0 var(--space-2); }
+  .scr.ph5 .headrow { grid-template-columns:minmax(0,1fr); gap:var(--space-2); }
+  .ranks { display:flex; gap:var(--space-2); align-items:flex-start; }
+  .rank { flex:1; display:flex; flex-direction:column; gap:var(--space-2); background:var(--surface); border-radius:var(--radius-card); padding:var(--space-2); }
+  .rank > div { display:flex; align-items:center; gap:var(--space-2); font-size:var(--text-14); }
+  .rank > div .circ { margin:0; flex:none; }
+  .rank b { display:block; font-family:var(--font-heading); font-size:var(--text-16); }
+  .rank .circ.lit { border:calc(var(--space-1) + 1px) solid #B97F1C; }
+  .dark .rank .circ.lit { border-color:#E6BA66; }
+  .rank .hp { display:block; white-space:nowrap; color:var(--muted); }
+  .fr { display:flex; justify-content:space-between; align-items:baseline; font-size:var(--text-14); color:var(--muted); margin-bottom:var(--space-1); }
+  .scr.ph5 .rank > div { flex-direction:column; gap:0; text-align:center; } .scr.ph5 .rank b { font-size:var(--text-14); }
+  /* page 81 additions (tokens only) */
+  .light.lin { --button-fill:#EEE8DC; --button-press:#E1D9C9; }
+  .dark.lin { --button-fill:#3F3423; --button-press:#504129; }
+  .namerow { display:flex; align-items:center; gap:var(--space-3); }
+  .namerow .tv { flex:1; }
+  .bwide { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-2); margin-top:var(--space-2); }
+  .own { display:flex; flex-wrap:wrap; gap:var(--space-2); }
+  .dimwrap { position:relative; }
+  .dimwrap > .veil { position:absolute; inset:0; background:rgb(0 0 0 / 35%); border-radius:var(--radius-sheet); display:flex; align-items:center; justify-content:center; }
+  .veil .popup { width:640px; }
+  .veil .popup.narrow { width:480px; }
+  .dest { display:flex; align-items:center; gap:var(--space-3); border:var(--line-hair) solid var(--control); border-radius:var(--radius-card); padding:var(--space-3); margin-bottom:var(--space-2); }
+  .dest .n { flex:1; min-width:0; }
+  .dest .n b { display:block; font-family:var(--font-heading); font-size:var(--text-20); }
+  .dest .n .sub2 { display:block; }
+  .way { flex-direction:column; gap:0; min-width:112px; min-height:var(--tap-hp); font-size:var(--text-20); }
+  .way small { font-family:var(--font-body); font-weight:400; font-size:var(--text-14); color:var(--muted); }
+  .glist { border-top:var(--line-hair) solid var(--rule); }
+  .glist .r { display:flex; align-items:center; min-height:var(--tap); border-bottom:var(--line-hair) solid var(--rule); padding:0 var(--space-1); gap:var(--space-2); }
+  .glist .r span:first-child { flex:1; }
+  .gh { font-size:var(--text-14); color:var(--muted); letter-spacing:0.04em; text-transform:uppercase; margin:var(--space-3) 0 var(--space-1); }
+  .toastpos { position:absolute; left:50%; bottom:var(--space-5); transform:translateX(-50%); width:440px; }
+  .scr.rel { position:relative; }
+  .bare { display:inline-flex; align-items:center; justify-content:center; width:var(--tap); height:var(--tap); color:var(--ink); }
+  .tag { display:inline-block; font-size:var(--text-14); font-weight:var(--weight-bold); background:#B97F1C; color:#FFFFFF; border-radius:var(--radius); padding:0 var(--space-2); margin-left:var(--space-2); vertical-align:middle; }
+  .ph81 { box-sizing:border-box; width:var(--device-phone-w); background:var(--page); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); position:relative; overflow:hidden; color:var(--ink); }
+  .ph81 .sheet81 { background:var(--popup); border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; padding:var(--space-4) var(--gutter) var(--space-5); margin-top:180px; box-shadow:var(--shadow-popup); }
+  .ph81 .top81 { position:absolute; inset:0 0 auto 0; height:180px; background:rgb(0 0 0 / 35%); }
+  .ph81 .dest { flex-wrap:wrap; }
+  .ph81 .dest .ways { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); width:100%; }
+  .ph81 .way { min-width:0; }
+
+  /* page 82 */
+  .light, .dark { color:var(--ink); }
+  .popup.wide { width:1100px; }
+  .lvls { display:flex; gap:var(--space-2); flex-wrap:wrap; margin-bottom:var(--space-3); }
+  .mwrap { display:grid; grid-template-columns:minmax(0,1fr) 260px; gap:var(--space-4); align-items:start; }
+  .mbox { border:var(--line-hair) solid var(--rule); border-radius:var(--radius); overflow:hidden; background:var(--surface); line-height:0; }
+  .map { display:block; width:100%; height:auto; }
+  .key .ktitle { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); color:var(--accent); margin-bottom:var(--space-1); }
+  .krow { border-bottom:var(--line-hair) solid var(--rule); padding:var(--space-1) 0; }
+  .arow { display:flex; align-items:center; gap:var(--space-3); border-bottom:var(--line-hair) solid var(--rule); padding:var(--space-2) 0; min-height:44px; }
+  .arow > b { min-width:5.5em; }
+  .krow.hl { background:var(--selected); }
+  .side { display:flex; flex-direction:column; gap:var(--space-3); }
+  .mfoot { display:flex; align-items:center; gap:var(--space-2); margin-top:var(--space-3); }
+  .mfoot .sp { flex:1; }
+  .feet { font-weight:var(--weight-bold); }
+  .warnl { color:var(--warning); }
+  .legend { font-size:var(--text-14); color:var(--muted); display:flex; gap:var(--space-4); flex-wrap:wrap; }
+  .sw2 { display:inline-block; width:var(--space-4); height:var(--space-3); vertical-align:middle; margin-right:var(--space-1); border:var(--line-hair) solid var(--rule); }
+  .chips { display:flex; gap:var(--space-2); flex-wrap:wrap; }
+  .chance { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); }
+  .ans2 { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); margin-top:var(--space-3); }
+  .ans2 .btn { min-height:var(--tap-hp); }
+  .msg { max-width:560px; }
+  .ttoast { width:520px; }
+  .chk { display:flex; align-items:center; gap:var(--space-3); min-height:var(--tap); border-bottom:var(--line-hair) solid var(--rule); }
+  .box { width:var(--space-5); height:var(--space-5); border:var(--line-control) solid var(--control); border-radius:var(--radius); display:flex; align-items:center; justify-content:center; font-weight:var(--weight-bold); flex:none; }
+  .box.on { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+  .ph .scrl { position:absolute; inset:0; overflow:hidden; padding:var(--space-3) var(--gutter); box-sizing:border-box; }
+  .tgl { width:52px; height:var(--space-6); border-radius:var(--radius-pill); border:var(--line-control) solid var(--control); background:var(--sheet); position:relative; flex:none; }
+  .tgl::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:var(--radius-pill); background:var(--control); }
+  .tgl.on { background:var(--accent); border-color:var(--accent); } .tgl.on::after { left:auto; right:3px; background:var(--on-accent); }
+  .lvls .btn .ic, .btn .ic { margin-right:var(--space-2); vertical-align:-0.25em; }
+  .book .bkp { font-family:"Bitter", Georgia, serif; margin:0; }
+  .book .lb { color:#B5482C; margin-right:var(--space-1); }
+  .dark .book .lb { color:#E9877C; }
+  .book .src { font-size:var(--text-14); color:var(--muted); }
+  .bookt { font-family:"Bitter", Georgia, serif; }
+  .ef { display:flex; justify-content:flex-end; gap:var(--space-2); margin-top:var(--space-3); }
+  .bare { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; flex:none; }
+  .glow { border-radius:var(--radius-pill); color:#7A4A00; background:#F6E3BC; box-shadow:0 0 0 2px #B97F1C, 0 0 14px 4px rgba(185,127,28,.55); }
+  .glowb { box-shadow:0 0 0 2px #B97F1C, 0 0 14px 4px rgba(185,127,28,.55); }
+  .find { counter-reset:f; } .find li { margin:var(--space-2) 0; }
+  /* Redraw of 17 Dec to the app-wide rules (D1, D9, D6). */
+  .btn.stack { flex-direction:row; gap:var(--space-2); }
+  .btn .aic { flex:none; }
+  .lvls > .btn:has(svg) { min-width:calc(var(--tap) * 2 + var(--space-4)); } /* D2: Key and Reveal, one width */
+  .rank { align-items:center; } /* a rank is a column of circles: Front at the left, Rear at the right */
+  .rank > div > span:not(.circ) { display:none; }
+  .rank .circ { width:var(--space-8); height:var(--space-8); font-size:var(--text-20); }
+  .grp2 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--space-2); }
+  .grp2 > .btn { min-height:var(--tap-hp); }
+  .ionly { display:flex; justify-content:flex-end; margin:0; }
+  .i44 { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; color:var(--info); font-weight:var(--weight-bold); }
+  .i44 i { font-style:normal; border:var(--line-control) solid var(--info); border-radius:var(--radius-pill); width:var(--space-5); height:var(--space-5); box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-14); }
+  .p91 .popup.ctr { overflow:visible; }
+</style><style>
+  /* Page 92 (#1297): the Menu bar's Notices for the GM; the Notices sheet; the cards in it. */
+  .mbar { display:flex; align-items:center; gap:var(--space-3); }
+  .mbar .tt { flex:1; text-align:center; }
+  .mgrp { display:inline-flex; gap:var(--space-1); border:var(--line-hair) solid var(--rule); border-radius:var(--radius-pill); padding:var(--space-1); }
+  .mb { position:relative; width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; border-radius:var(--radius-pill); color:var(--ink); }
+  .mb.lit { background:color-mix(in srgb, var(--warning) 18%, transparent); }
+  .badge { position:absolute; top:2px; right:0; min-width:20px; height:20px; padding:0 4px; box-sizing:border-box; border-radius:var(--radius-pill); background:var(--accent); color:var(--on-accent); font-size:var(--text-14); font-weight:var(--weight-bold); display:inline-flex; align-items:center; justify-content:center; }
+  .rel { position:relative; display:inline-block; }
+  .veil2 { position:absolute; inset:0; background:rgba(25,23,20,0.35); border-radius:inherit; }
+  .nsheet { position:absolute; top:0; right:0; bottom:0; width:440px; overflow:hidden; background:var(--sheet); border-left:var(--line-hair) solid var(--rule); box-shadow:-8px 0 24px rgba(0,0,0,0.18); padding:var(--space-4); box-sizing:border-box; }
+  .nsheet.nph { position:static; width:auto; box-shadow:none; border:0; padding:var(--space-3); }
+  .nsheet .phead { display:flex; align-items:center; gap:var(--space-3); margin-bottom:var(--space-2); }
+  .nsec { font-size:var(--text-14); text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); margin:var(--space-3) 0 var(--space-2); }
+  .ncard { background:var(--surface); border-radius:var(--radius-card); padding:var(--space-3); margin-bottom:var(--space-2); display:flex; flex-direction:column; gap:var(--space-1); }
+  .nk { font-size:var(--text-14); color:var(--muted); }
+  .nt1 { flex:1; font-family:var(--font-heading); font-size:var(--text-20); }
+  .foes { display:flex; flex-wrap:wrap; gap:var(--space-1) var(--space-3); font-size:var(--text-16); }
+  .bgrp { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:var(--space-2); margin-top:var(--space-2); }
+  .popup .phead { display:flex; align-items:center; gap:var(--space-3); }
+  .popup.run { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:520px; }
+  .popup.pnone { position:absolute; left:50%; top:30%; transform:translateX(-50%); }
+  .tpos { position:absolute; left:50%; bottom:var(--space-4); transform:translateX(-50%); width:420px; }
+  .p91 { width:375px; height:812px; overflow:hidden; }
+  .mb.urg { box-sizing:border-box; background:none; border:var(--line-control) solid var(--control); color:var(--control); font-family:var(--font-heading); font-weight:var(--weight-bold); font-size:var(--text-24); }
+  .mb.urg.on { background:var(--danger); border-color:var(--danger); box-shadow:0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent), 0 0 16px 3px color-mix(in srgb, var(--danger) 50%, transparent); }
+  .light .mb.urg.on { color:var(--popup); } .dark .mb.urg.on { color:var(--page); }
+  .popup.ctr { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:600px; max-height:calc(100% - 2 * var(--space-6)); overflow:hidden; }
+  .popup.ctr .ptitle { margin:0; }
+  .p91 .popup.ctr { position:static; transform:none; width:auto; max-height:none; box-shadow:none; border-radius:0; padding:0; background:none; }
+</style>
+<style>.ncard .btn { white-space:nowrap; } .p91 .bgrp:has(> :nth-child(3)) { grid-auto-flow:row; }</style>
+</head>
+<body>
+<h1>Page 92 · Waiting for you moves to Notices (#1297), sitting A</h1>
+<div class="note"><p><b>For Francis.</b> Sitting A for #1297: you ruled on 16 Dec, “Waiting on you moves to the notice button at the top of the screen.” These frames show where the Scene’s items go once the place page has no Waiting for you. Tablet frames are yours to approve; the phone is Claude’s, after the audit. Drawn on the dungeon page (82-1); the place page outside a dungeon (tiles, #903) loses its panel the same way.</p>
+<ul>
+<li><b>92-1</b> The place page with no Waiting for you. Player Actions takes the row. Notices in the Menu bar counts the slow items that wait, lit with a count. Nothing is urgent here, so the “!” is grey.</li>
+<li><b>92-2</b> A tap on Notices opens a pop-up in the middle of the screen (your ⚑ 2 answer, 17 Dec). It holds the slow items: sheet changes, made things, training, messages. It shows them all as a list (your ⚑ 1 answer). Each card keeps its own buttons, so the GM answers in place.</li>
+<li><b>92-3</b> Start encounter: the run (surprise, distance, rules) opens over the page.</li>
+<li><b>92-3b</b> The run ends. No toast. The “!” beside ✉ turns solid red and glows (your idea and your comments, 17 Dec: solid when something is urgent, a grey hollow ring when not). The encounter card waits behind it.</li>
+<li><b>92-4</b> Nothing waits: Notices is quiet; a tap says “Nothing waits for you.” (as built, #1257). The “!” is grey; a tap on it says “Nothing urgent.”</li>
+<li><b>92-5</b> A tap on “!” opens the Urgent pop-up, in the middle like Notices: the encounter card, a rest due now, a light that goes out next turn. When the last urgent item is answered, the “!” turns grey again.</li>
+<li><b>92-5d</b> The same Menu bar in dark, to check the red against the dark page.</li>
+<li><b>92-P1, 92-P2</b> The phone: each pop-up fills the screen.</li>
+<li><b>Move on.</b> With no panel, Move on is always the place page’s accent (mc-27 changes: the first waiting item no longer takes it).</li>
+</ul>
+<p><b>Answered.</b> ⚑ 1: the whole list (17 Dec 14:29 UTC). ⚑ 2: a pop-up in the middle (14:30 UTC). ⚑ 3 (does Notices open by itself after a run): replaced by your “!” idea (14:35 UTC).</p>
+<p><b>Answered 17 Dec, 14:51 UTC (cards).</b> ⚑ 4: the urgent items are a new encounter card, a rest due now, and a light that goes out this turn or next; everything else stays in Notices. ⚑ 5: the Urgent pop-up never opens by itself; the glow is the signal. ⚑ 6: the “!” is always there, grey when nothing is urgent; and (your comment on 92-3b, 14:50) it is a grey hollow ring when nothing is urgent; (14:59) a solid red circle that glows when something is. ⚑ 7: decide all toasts here: the planned “Fewer toasts” loop (F-024, F-025, F-026, F-032) is folded into this sitting; its frames follow on this page.</p>
+<p><b>Tablet frames APPROVED by Francis, 17 Dec 2026, 14:55 UTC</b> (“go, approved other than what I called out”); the “!” is redrawn to his comments (14:50, 14:59).</p><p><b>Critique of the “!” frames</b> (Claude, to the impeccable critique’s headings: hierarchy, groups, words, states):</p><ol>
+<li>Hierarchy: the “!” is now the strongest thing in the Menu bar, which is right only while something is urgent. Grey and hollow when nothing is, it stays quiet (⚑ 6).</li>
+<li>Colour: the danger red sits near the accent red of Move on (92-3b). The glow and the round shape tell them apart, but they are two reds on one screen. Contrast of “!” on its circle: white on danger in light, dark ink on danger in dark (92-5d); both pass.</li>
+<li>Groups: “!” sits in the same pill as ✉, at the right, as you drew it. Notices stays at the left with the menu. Two places for “things waiting” is the cost of your split; the words “Urgent” and “Notices” on the pop-ups name the difference.</li>
+<li>States: 92-3b (urgent waits), 92-5 (open), 92-4 and 92-1 (none). Not drawn: urgent items answered one by one (the pop-up shrinks, then closes and the “!” goes).</li>
+<li>The player’s side is not drawn. Whether players get a “!” too belongs to the “Fewer toasts” loop.</li>
+</ol><p><b>Phone:</b> 92-P1 and 92-P2 pass the 375 px check (17 Dec: width, overflow, clipped text, 44 px targets, text size). APPROVED by Claude, 17 Dec, after ⚑ 4-7 were answered.</p></div>
+<h2>92-1 · The place page with no Waiting for you; Notices counts 3 (tablet, light)</h2><div class="row" data-frame="92-1"><div class="scr light lin"><div class="topb mbar"><span class="mgrp"><span class="mb" aria-label="Menu" data-ai="menu"></span><span class="mb nt lit" role="button" aria-label="Notices: 3 waiting" data-ai="trumpet-flag"><span class="badge">3</span></span></span><span class="tt">Ground floor</span><span class="mgrp"><span class="mb urg" role="button" aria-label="Urgent: nothing waiting">!</span><span class="mb" aria-label="Messages" data-ai="messages"></span></span></div>
+<div class="cols"><div><div class="bg">
+ <div class="tile full" style="grid-column:1/5"><span class="sub2">The Gull Tower · level 2 of 4</span><div class="hpr"><span class="tv" style="flex:1">Ground floor</span><span class="btn pri"><span class="ic"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><ellipse cx="8" cy="8" rx="2.6" ry="4"/><ellipse cx="8" cy="15" rx="1.8" ry="1.6"/><ellipse cx="16" cy="12" rx="2.6" ry="4"/><ellipse cx="16" cy="19" rx="1.8" ry="1.6"/></svg></span>Move on</span></div>
+ <span>Between the gate hall and the stair hall. Wet stone, a draught from the east.</span></div>
+ <div class="tile" style="grid-column:1/3"><span class="tl">Encounter check</span><b>Every 2 turns</b><span class="sub2">Next on turn 16 · <span class="die" role="img" aria-label="d8"><svg viewBox="0 0 20 20"><path d="M10 1.5 18.5 10 10 18.5 1.5 10Z"/><path d="M1.5 10H18.5"/></svg></span>1d8</span></div>
+ <div class="tile" style="grid-column:3/5"><span class="tl">Dungeon · Turn 14</span><span class="tv mid">60 of 100 ft left</span><div class="hpr"><span class="sub2" style="flex:1">Familiar ground</span><span class="tgl"></span></div></div>
+ <div class="tile full" style="grid-column:1/5"><div class="row2 eq3"><span class="btn small" data-ai="open-book">Knowledge</span><span class="btn small" data-ai="scales">Area Rules</span><span class="btn small" data-ai="hunting-horn">Start encounter</span></div></div>
+ <div class="tile full book" style="grid-column:1/5"><span class="tl">From the book</span><p class="bkp"><span class="lb">Read aloud.</span>The corridor runs east from the gate hall. Water drips from the vault; somewhere ahead, iron scrapes on stone.</p><span class="src" style="text-align:right"><span class="i44" role="button" aria-label="Where this comes from: The Gull Tower, p. 14"><i>i</i></span></span></div>
+</div></div>
+<div><div class="bg">
+ <div class="tile full" style="grid-column:1/5"><span class="tl">Ground floor · tap to open</span><div class="mbox"><svg class="map" viewBox="0 0 480 320" width="480" role="img" aria-label="Invented tower, ground floor"><defs><pattern id="ga1" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#B9B1A2" stroke-width="0.6"/></pattern><pattern id="ra1" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#CFC7B8"/><path d="M0 0V8" stroke="#BDB4A3" stroke-width="2"/></pattern></defs><rect x="0" y="0" width="480" height="320" fill="url(#ra1)"/><rect x="40" y="120" width="120" height="120" fill="#EFE9DC"/><rect x="40" y="120" width="120" height="120" fill="url(#ga1)"/><rect x="280" y="40" width="120" height="120" fill="#EFE9DC"/><rect x="280" y="40" width="120" height="120" fill="url(#ga1)"/><rect x="280" y="200" width="120" height="100" fill="#EFE9DC"/><rect x="280" y="200" width="120" height="100" fill="url(#ga1)"/><rect x="400" y="120" width="60" height="120" fill="#EFE9DC"/><rect x="400" y="120" width="60" height="120" fill="url(#ga1)"/><rect x="40" y="40" width="100" height="80" fill="#EFE9DC"/><rect x="40" y="40" width="100" height="80" fill="url(#ga1)"/><rect x="160" y="160" width="240" height="40" fill="#EFE9DC"/><rect x="160" y="160" width="240" height="40" fill="url(#ga1)"/><rect x="40" y="120" width="120" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="280" y="40" width="120" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="280" y="200" width="120" height="100" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="400" y="120" width="60" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="40" y="40" width="100" height="80" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="160" y="160" width="240" height="40" fill="none" stroke="#2A251F" stroke-width="3"/><line x1="420" y1="128.0" x2="452.0" y2="128.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="133.0" x2="452.0" y2="133.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="138.0" x2="452.0" y2="138.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="143.0" x2="452.0" y2="143.0" stroke="#2A251F" stroke-width="1.5"/><text x="436.0" y="155.0" font-size="11" text-anchor="middle" fill="#2A251F" font-family="Atkinson Hyperlegible, sans-serif">up</text><line x1="420" y1="202.0" x2="452.0" y2="202.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="207.0" x2="452.0" y2="207.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="212.0" x2="452.0" y2="212.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="217.0" x2="452.0" y2="217.0" stroke="#2A251F" stroke-width="1.5"/><text x="436.0" y="231.0" font-size="11" text-anchor="middle" fill="#2A251F" font-family="Atkinson Hyperlegible, sans-serif">down</text><rect x="36.0" y="180" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="156.0" y="170.0" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="300" y="156.0" width="20" height="8.0" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="320" y="196.0" width="20" height="8.0" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="396.0" y="170.0" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="80" y="116.0" width="20" height="8.0" fill="#EFE9DC" stroke="#7A4A00" stroke-width="1.5" stroke-dasharray="3 2"/><text x="90.0" y="111.0" font-size="12" font-weight="700" text-anchor="middle" fill="#7A4A00" font-family="Atkinson Hyperlegible, sans-serif">S</text><rect x="288.0" y="260" width="40" height="20" fill="none" stroke="#9B1C1C" stroke-width="1.5" stroke-dasharray="4 3"/><text x="308.0" y="274.0" font-size="11" font-weight="700" text-anchor="middle" fill="#9B1C1C" font-family="Atkinson Hyperlegible, sans-serif">pit</text><circle cx="100.0" cy="180.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="100.0" y="185.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">1</text><circle cx="340.0" cy="100.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="340.0" y="105.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">2</text><circle cx="340.0" cy="250.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="340.0" y="255.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">3</text><circle cx="430.0" cy="180.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="430.0" y="185.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">4</text><circle cx="90.0" cy="80.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="90.0" y="85.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">5</text><mask id="fa1"><rect width="480" height="320" fill="white"/><rect x="37.599999999999994" y="117.6" width="124.80000000000001" height="124.80000000000001" fill="black"/><rect x="157.6" y="157.6" width="104.80000000000001" height="44.800000000000004" fill="black"/></mask><rect width="480" height="320" fill="#191714" opacity="0.28" mask="url(#fa1)"/><circle cx="220" cy="180" r="13" fill="#6E2A1F" stroke="#FFFFFF" stroke-width="2.5"/><g transform="translate(212,172) scale(0.67)" fill="#FFFFFF"><ellipse cx="8" cy="8" rx="2.6" ry="4"/><ellipse cx="8" cy="15" rx="1.8" ry="1.6"/><ellipse cx="16" cy="12" rx="2.6" ry="4"/><ellipse cx="16" cy="19" rx="1.8" ry="1.6"/></g></svg></div></div>
+ <div class="tile" style="grid-column:1/5"><div class="hpr"><span class="tl" style="flex:1">Player Actions</span><span class="btn small" data-ai="check-mark">3 of 4 ready</span></div><span class="sub2">Wenna and Orrin listen at the door · Tamsin searches room 3 · Pell: not yet</span></div>
+ <div class="tile full" style="grid-column:1/5"><div class="fr"><span class="tl">Marching order</span><span>Front → Rear</span></div><div class="ranks">
+      <div class="rank"><div><span class="circ lit">We</span><span><b>Wenna</b><span class="hp">14 of 18</span></span></div><div><span class="circ">Ta</span><span><b>Tamsin</b><span class="hp">9 of 9</span></span></div></div>
+      <div class="rank"><div><span class="circ lit">Or</span><span><b>Orrin</b><span class="hp">6 of 11</span></span></div><div><span class="circ">Pe</span><span><b>Pell</b><span class="hp">3 of 9</span></span></div></div></div></div>
+</div></div></div></div>
+</div>
+<h2>92-2 · Notices open in the middle: the slow items (tablet, light)</h2><div class="row" data-frame="92-2"><div class="rel"><div class="scr light lin"><div class="topb mbar"><span class="mgrp"><span class="mb" aria-label="Menu" data-ai="menu"></span><span class="mb nt lit" role="button" aria-label="Notices: 3 waiting" data-ai="trumpet-flag"><span class="badge">3</span></span></span><span class="tt">Ground floor</span><span class="mgrp"><span class="mb urg" role="button" aria-label="Urgent: nothing waiting">!</span><span class="mb" aria-label="Messages" data-ai="messages"></span></span></div>
+<div class="cols"><div><div class="bg">
+ <div class="tile full" style="grid-column:1/5"><span class="sub2">The Gull Tower · level 2 of 4</span><div class="hpr"><span class="tv" style="flex:1">Ground floor</span><span class="btn pri"><span class="ic"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><ellipse cx="8" cy="8" rx="2.6" ry="4"/><ellipse cx="8" cy="15" rx="1.8" ry="1.6"/><ellipse cx="16" cy="12" rx="2.6" ry="4"/><ellipse cx="16" cy="19" rx="1.8" ry="1.6"/></svg></span>Move on</span></div>
+ <span>Between the gate hall and the stair hall. Wet stone, a draught from the east.</span></div>
+ <div class="tile" style="grid-column:1/3"><span class="tl">Encounter check</span><b>Every 2 turns</b><span class="sub2">Next on turn 16 · <span class="die" role="img" aria-label="d8"><svg viewBox="0 0 20 20"><path d="M10 1.5 18.5 10 10 18.5 1.5 10Z"/><path d="M1.5 10H18.5"/></svg></span>1d8</span></div>
+ <div class="tile" style="grid-column:3/5"><span class="tl">Dungeon · Turn 14</span><span class="tv mid">60 of 100 ft left</span><div class="hpr"><span class="sub2" style="flex:1">Familiar ground</span><span class="tgl"></span></div></div>
+ <div class="tile full" style="grid-column:1/5"><div class="row2 eq3"><span class="btn small" data-ai="open-book">Knowledge</span><span class="btn small" data-ai="scales">Area Rules</span><span class="btn small" data-ai="hunting-horn">Start encounter</span></div></div>
+ <div class="tile full book" style="grid-column:1/5"><span class="tl">From the book</span><p class="bkp"><span class="lb">Read aloud.</span>The corridor runs east from the gate hall. Water drips from the vault; somewhere ahead, iron scrapes on stone.</p><span class="src" style="text-align:right"><span class="i44" role="button" aria-label="Where this comes from: The Gull Tower, p. 14"><i>i</i></span></span></div>
+</div></div>
+<div><div class="bg">
+ <div class="tile full" style="grid-column:1/5"><span class="tl">Ground floor · tap to open</span><div class="mbox"><svg class="map" viewBox="0 0 480 320" width="480" role="img" aria-label="Invented tower, ground floor"><defs><pattern id="ga1" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#B9B1A2" stroke-width="0.6"/></pattern><pattern id="ra1" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#CFC7B8"/><path d="M0 0V8" stroke="#BDB4A3" stroke-width="2"/></pattern></defs><rect x="0" y="0" width="480" height="320" fill="url(#ra1)"/><rect x="40" y="120" width="120" height="120" fill="#EFE9DC"/><rect x="40" y="120" width="120" height="120" fill="url(#ga1)"/><rect x="280" y="40" width="120" height="120" fill="#EFE9DC"/><rect x="280" y="40" width="120" height="120" fill="url(#ga1)"/><rect x="280" y="200" width="120" height="100" fill="#EFE9DC"/><rect x="280" y="200" width="120" height="100" fill="url(#ga1)"/><rect x="400" y="120" width="60" height="120" fill="#EFE9DC"/><rect x="400" y="120" width="60" height="120" fill="url(#ga1)"/><rect x="40" y="40" width="100" height="80" fill="#EFE9DC"/><rect x="40" y="40" width="100" height="80" fill="url(#ga1)"/><rect x="160" y="160" width="240" height="40" fill="#EFE9DC"/><rect x="160" y="160" width="240" height="40" fill="url(#ga1)"/><rect x="40" y="120" width="120" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="280" y="40" width="120" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="280" y="200" width="120" height="100" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="400" y="120" width="60" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="40" y="40" width="100" height="80" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="160" y="160" width="240" height="40" fill="none" stroke="#2A251F" stroke-width="3"/><line x1="420" y1="128.0" x2="452.0" y2="128.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="133.0" x2="452.0" y2="133.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="138.0" x2="452.0" y2="138.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="143.0" x2="452.0" y2="143.0" stroke="#2A251F" stroke-width="1.5"/><text x="436.0" y="155.0" font-size="11" text-anchor="middle" fill="#2A251F" font-family="Atkinson Hyperlegible, sans-serif">up</text><line x1="420" y1="202.0" x2="452.0" y2="202.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="207.0" x2="452.0" y2="207.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="212.0" x2="452.0" y2="212.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="217.0" x2="452.0" y2="217.0" stroke="#2A251F" stroke-width="1.5"/><text x="436.0" y="231.0" font-size="11" text-anchor="middle" fill="#2A251F" font-family="Atkinson Hyperlegible, sans-serif">down</text><rect x="36.0" y="180" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="156.0" y="170.0" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="300" y="156.0" width="20" height="8.0" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="320" y="196.0" width="20" height="8.0" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="396.0" y="170.0" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="80" y="116.0" width="20" height="8.0" fill="#EFE9DC" stroke="#7A4A00" stroke-width="1.5" stroke-dasharray="3 2"/><text x="90.0" y="111.0" font-size="12" font-weight="700" text-anchor="middle" fill="#7A4A00" font-family="Atkinson Hyperlegible, sans-serif">S</text><rect x="288.0" y="260" width="40" height="20" fill="none" stroke="#9B1C1C" stroke-width="1.5" stroke-dasharray="4 3"/><text x="308.0" y="274.0" font-size="11" font-weight="700" text-anchor="middle" fill="#9B1C1C" font-family="Atkinson Hyperlegible, sans-serif">pit</text><circle cx="100.0" cy="180.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="100.0" y="185.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">1</text><circle cx="340.0" cy="100.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="340.0" y="105.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">2</text><circle cx="340.0" cy="250.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="340.0" y="255.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">3</text><circle cx="430.0" cy="180.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="430.0" y="185.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">4</text><circle cx="90.0" cy="80.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="90.0" y="85.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">5</text><mask id="fa1"><rect width="480" height="320" fill="white"/><rect x="37.599999999999994" y="117.6" width="124.80000000000001" height="124.80000000000001" fill="black"/><rect x="157.6" y="157.6" width="104.80000000000001" height="44.800000000000004" fill="black"/></mask><rect width="480" height="320" fill="#191714" opacity="0.28" mask="url(#fa1)"/><circle cx="220" cy="180" r="13" fill="#6E2A1F" stroke="#FFFFFF" stroke-width="2.5"/><g transform="translate(212,172) scale(0.67)" fill="#FFFFFF"><ellipse cx="8" cy="8" rx="2.6" ry="4"/><ellipse cx="8" cy="15" rx="1.8" ry="1.6"/><ellipse cx="16" cy="12" rx="2.6" ry="4"/><ellipse cx="16" cy="19" rx="1.8" ry="1.6"/></g></svg></div></div>
+ <div class="tile" style="grid-column:1/5"><div class="hpr"><span class="tl" style="flex:1">Player Actions</span><span class="btn small" data-ai="check-mark">3 of 4 ready</span></div><span class="sub2">Wenna and Orrin listen at the door · Tamsin searches room 3 · Pell: not yet</span></div>
+ <div class="tile full" style="grid-column:1/5"><div class="fr"><span class="tl">Marching order</span><span>Front → Rear</span></div><div class="ranks">
+      <div class="rank"><div><span class="circ lit">We</span><span><b>Wenna</b><span class="hp">14 of 18</span></span></div><div><span class="circ">Ta</span><span><b>Tamsin</b><span class="hp">9 of 9</span></span></div></div>
+      <div class="rank"><div><span class="circ lit">Or</span><span><b>Orrin</b><span class="hp">6 of 11</span></span></div><div><span class="circ">Pe</span><span><b>Pell</b><span class="hp">3 of 9</span></span></div></div></div></div>
+</div></div></div></div>
+<div class="veil2"></div><div class="popup ctr"><div class="phead"><span class="ptitle" style="flex:1">Notices</span><span class="sub2">3 waiting</span><span class="x" aria-label="Close">✕</span></div><div class="nsec">Players</div><div class="ncard"><div class="nk">Players · Odo Marsh</div><div class="hpr"><b class="nt1">Muscle 16 → 17</b></div><span class="sub2">Sent today · “Trained all winter.”</span><div class="bgrp"><span class="btn small" data-ai="check-mark">Approve</span><span class="btn small" data-ai="cancel">Refuse</span></div></div><div class="ncard"><div class="nk">Players · Wenna Rook</div><div class="hpr"><b class="nt1">Made: Bone whistle</b></div><span class="sub2">Gear · 1 coin · 2 silver</span><div class="bgrp"><span class="btn small" data-ai="quill-ink">Edit</span><span class="btn small" data-ai="anticlockwise-rotation">Send back</span><span class="btn small" data-ai="check-mark">Approve</span></div></div><div class="ncard"><div class="nk">Players · Wenna Rook</div><div class="hpr"><b class="nt1">“Who owns the black barge at the weir?”</b></div><span class="sub2">To the harbour reeve · 2. Eel and Lantern, dusk</span><div class="bgrp"><span class="btn small" data-ai="scroll-quill">Answer</span></div></div></div></div></div>
+<h2>92-3 · Start encounter: the run opens over the page (tablet, light)</h2><div class="row" data-frame="92-3"><div class="rel"><div class="scr light lin"><div class="topb mbar"><span class="mgrp"><span class="mb" aria-label="Menu" data-ai="menu"></span><span class="mb nt lit" role="button" aria-label="Notices: 3 waiting" data-ai="trumpet-flag"><span class="badge">3</span></span></span><span class="tt">Ground floor</span><span class="mgrp"><span class="mb urg" role="button" aria-label="Urgent: nothing waiting">!</span><span class="mb" aria-label="Messages" data-ai="messages"></span></span></div>
+<div class="cols"><div><div class="bg">
+ <div class="tile full" style="grid-column:1/5"><span class="sub2">The Gull Tower · level 2 of 4</span><div class="hpr"><span class="tv" style="flex:1">Ground floor</span><span class="btn pri"><span class="ic"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><ellipse cx="8" cy="8" rx="2.6" ry="4"/><ellipse cx="8" cy="15" rx="1.8" ry="1.6"/><ellipse cx="16" cy="12" rx="2.6" ry="4"/><ellipse cx="16" cy="19" rx="1.8" ry="1.6"/></svg></span>Move on</span></div>
+ <span>Between the gate hall and the stair hall. Wet stone, a draught from the east.</span></div>
+ <div class="tile" style="grid-column:1/3"><span class="tl">Encounter check</span><b>Every 2 turns</b><span class="sub2">Next on turn 16 · <span class="die" role="img" aria-label="d8"><svg viewBox="0 0 20 20"><path d="M10 1.5 18.5 10 10 18.5 1.5 10Z"/><path d="M1.5 10H18.5"/></svg></span>1d8</span></div>
+ <div class="tile" style="grid-column:3/5"><span class="tl">Dungeon · Turn 14</span><span class="tv mid">60 of 100 ft left</span><div class="hpr"><span class="sub2" style="flex:1">Familiar ground</span><span class="tgl"></span></div></div>
+ <div class="tile full" style="grid-column:1/5"><div class="row2 eq3"><span class="btn small" data-ai="open-book">Knowledge</span><span class="btn small" data-ai="scales">Area Rules</span><span class="btn small" data-ai="hunting-horn">Start encounter</span></div></div>
+ <div class="tile full book" style="grid-column:1/5"><span class="tl">From the book</span><p class="bkp"><span class="lb">Read aloud.</span>The corridor runs east from the gate hall. Water drips from the vault; somewhere ahead, iron scrapes on stone.</p><span class="src" style="text-align:right"><span class="i44" role="button" aria-label="Where this comes from: The Gull Tower, p. 14"><i>i</i></span></span></div>
+</div></div>
+<div><div class="bg">
+ <div class="tile full" style="grid-column:1/5"><span class="tl">Ground floor · tap to open</span><div class="mbox"><svg class="map" viewBox="0 0 480 320" width="480" role="img" aria-label="Invented tower, ground floor"><defs><pattern id="ga1" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#B9B1A2" stroke-width="0.6"/></pattern><pattern id="ra1" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#CFC7B8"/><path d="M0 0V8" stroke="#BDB4A3" stroke-width="2"/></pattern></defs><rect x="0" y="0" width="480" height="320" fill="url(#ra1)"/><rect x="40" y="120" width="120" height="120" fill="#EFE9DC"/><rect x="40" y="120" width="120" height="120" fill="url(#ga1)"/><rect x="280" y="40" width="120" height="120" fill="#EFE9DC"/><rect x="280" y="40" width="120" height="120" fill="url(#ga1)"/><rect x="280" y="200" width="120" height="100" fill="#EFE9DC"/><rect x="280" y="200" width="120" height="100" fill="url(#ga1)"/><rect x="400" y="120" width="60" height="120" fill="#EFE9DC"/><rect x="400" y="120" width="60" height="120" fill="url(#ga1)"/><rect x="40" y="40" width="100" height="80" fill="#EFE9DC"/><rect x="40" y="40" width="100" height="80" fill="url(#ga1)"/><rect x="160" y="160" width="240" height="40" fill="#EFE9DC"/><rect x="160" y="160" width="240" height="40" fill="url(#ga1)"/><rect x="40" y="120" width="120" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="280" y="40" width="120" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="280" y="200" width="120" height="100" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="400" y="120" width="60" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="40" y="40" width="100" height="80" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="160" y="160" width="240" height="40" fill="none" stroke="#2A251F" stroke-width="3"/><line x1="420" y1="128.0" x2="452.0" y2="128.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="133.0" x2="452.0" y2="133.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="138.0" x2="452.0" y2="138.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="143.0" x2="452.0" y2="143.0" stroke="#2A251F" stroke-width="1.5"/><text x="436.0" y="155.0" font-size="11" text-anchor="middle" fill="#2A251F" font-family="Atkinson Hyperlegible, sans-serif">up</text><line x1="420" y1="202.0" x2="452.0" y2="202.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="207.0" x2="452.0" y2="207.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="212.0" x2="452.0" y2="212.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="217.0" x2="452.0" y2="217.0" stroke="#2A251F" stroke-width="1.5"/><text x="436.0" y="231.0" font-size="11" text-anchor="middle" fill="#2A251F" font-family="Atkinson Hyperlegible, sans-serif">down</text><rect x="36.0" y="180" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="156.0" y="170.0" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="300" y="156.0" width="20" height="8.0" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="320" y="196.0" width="20" height="8.0" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="396.0" y="170.0" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="80" y="116.0" width="20" height="8.0" fill="#EFE9DC" stroke="#7A4A00" stroke-width="1.5" stroke-dasharray="3 2"/><text x="90.0" y="111.0" font-size="12" font-weight="700" text-anchor="middle" fill="#7A4A00" font-family="Atkinson Hyperlegible, sans-serif">S</text><rect x="288.0" y="260" width="40" height="20" fill="none" stroke="#9B1C1C" stroke-width="1.5" stroke-dasharray="4 3"/><text x="308.0" y="274.0" font-size="11" font-weight="700" text-anchor="middle" fill="#9B1C1C" font-family="Atkinson Hyperlegible, sans-serif">pit</text><circle cx="100.0" cy="180.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="100.0" y="185.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">1</text><circle cx="340.0" cy="100.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="340.0" y="105.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">2</text><circle cx="340.0" cy="250.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="340.0" y="255.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">3</text><circle cx="430.0" cy="180.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="430.0" y="185.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">4</text><circle cx="90.0" cy="80.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="90.0" y="85.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">5</text><mask id="fa1"><rect width="480" height="320" fill="white"/><rect x="37.599999999999994" y="117.6" width="124.80000000000001" height="124.80000000000001" fill="black"/><rect x="157.6" y="157.6" width="104.80000000000001" height="44.800000000000004" fill="black"/></mask><rect width="480" height="320" fill="#191714" opacity="0.28" mask="url(#fa1)"/><circle cx="220" cy="180" r="13" fill="#6E2A1F" stroke="#FFFFFF" stroke-width="2.5"/><g transform="translate(212,172) scale(0.67)" fill="#FFFFFF"><ellipse cx="8" cy="8" rx="2.6" ry="4"/><ellipse cx="8" cy="15" rx="1.8" ry="1.6"/><ellipse cx="16" cy="12" rx="2.6" ry="4"/><ellipse cx="16" cy="19" rx="1.8" ry="1.6"/></g></svg></div></div>
+ <div class="tile" style="grid-column:1/5"><div class="hpr"><span class="tl" style="flex:1">Player Actions</span><span class="btn small" data-ai="check-mark">3 of 4 ready</span></div><span class="sub2">Wenna and Orrin listen at the door · Tamsin searches room 3 · Pell: not yet</span></div>
+ <div class="tile full" style="grid-column:1/5"><div class="fr"><span class="tl">Marching order</span><span>Front → Rear</span></div><div class="ranks">
+      <div class="rank"><div><span class="circ lit">We</span><span><b>Wenna</b><span class="hp">14 of 18</span></span></div><div><span class="circ">Ta</span><span><b>Tamsin</b><span class="hp">9 of 9</span></span></div></div>
+      <div class="rank"><div><span class="circ lit">Or</span><span><b>Orrin</b><span class="hp">6 of 11</span></span></div><div><span class="circ">Pe</span><span><b>Pell</b><span class="hp">3 of 9</span></span></div></div></div></div>
+</div></div></div></div>
+<div class="veil2"></div><div class="popup run"><div class="phead"><span class="ptitle" style="flex:1">Surprise</span><span class="sub2">1 of 3</span><span class="x" aria-label="Close">✕</span></div>
+<p>Who is surprised? Roll for each side.</p><div class="row2 eq"><div class="tile"><span class="tl">The party</span><span class="tv mid">4</span><span class="sub2">not surprised</span></div><div class="tile"><span class="tl">3 bog lurkers</span><span class="tv mid">2</span><span class="sub2">surprised</span></div></div>
+<div class="bgrp" style="margin-top:var(--space-4)"><span class="btn small" data-ai="rolling-dices">Roll again</span><span class="btn pri" data-ai="chevron">Next: distance</span></div></div></div></div>
+<h2>92-3b · The run ends: the “!” glows beside ✉; no toast (tablet, light)</h2><div class="row" data-frame="92-3b"><div class="rel"><div class="scr light lin"><div class="topb mbar"><span class="mgrp"><span class="mb" aria-label="Menu" data-ai="menu"></span><span class="mb nt lit" role="button" aria-label="Notices: 3 waiting" data-ai="trumpet-flag"><span class="badge">3</span></span></span><span class="tt">Ground floor</span><span class="mgrp"><span class="mb urg on" role="button" aria-label="Urgent: 1 waiting">!</span><span class="mb" aria-label="Messages" data-ai="messages"></span></span></div>
+<div class="cols"><div><div class="bg">
+ <div class="tile full" style="grid-column:1/5"><span class="sub2">The Gull Tower · level 2 of 4</span><div class="hpr"><span class="tv" style="flex:1">Ground floor</span><span class="btn pri"><span class="ic"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><ellipse cx="8" cy="8" rx="2.6" ry="4"/><ellipse cx="8" cy="15" rx="1.8" ry="1.6"/><ellipse cx="16" cy="12" rx="2.6" ry="4"/><ellipse cx="16" cy="19" rx="1.8" ry="1.6"/></svg></span>Move on</span></div>
+ <span>Between the gate hall and the stair hall. Wet stone, a draught from the east.</span></div>
+ <div class="tile" style="grid-column:1/3"><span class="tl">Encounter check</span><b>Every 2 turns</b><span class="sub2">Next on turn 16 · <span class="die" role="img" aria-label="d8"><svg viewBox="0 0 20 20"><path d="M10 1.5 18.5 10 10 18.5 1.5 10Z"/><path d="M1.5 10H18.5"/></svg></span>1d8</span></div>
+ <div class="tile" style="grid-column:3/5"><span class="tl">Dungeon · Turn 14</span><span class="tv mid">60 of 100 ft left</span><div class="hpr"><span class="sub2" style="flex:1">Familiar ground</span><span class="tgl"></span></div></div>
+ <div class="tile full" style="grid-column:1/5"><div class="row2 eq3"><span class="btn small" data-ai="open-book">Knowledge</span><span class="btn small" data-ai="scales">Area Rules</span><span class="btn small" data-ai="hunting-horn">Start encounter</span></div></div>
+ <div class="tile full book" style="grid-column:1/5"><span class="tl">From the book</span><p class="bkp"><span class="lb">Read aloud.</span>The corridor runs east from the gate hall. Water drips from the vault; somewhere ahead, iron scrapes on stone.</p><span class="src" style="text-align:right"><span class="i44" role="button" aria-label="Where this comes from: The Gull Tower, p. 14"><i>i</i></span></span></div>
+</div></div>
+<div><div class="bg">
+ <div class="tile full" style="grid-column:1/5"><span class="tl">Ground floor · tap to open</span><div class="mbox"><svg class="map" viewBox="0 0 480 320" width="480" role="img" aria-label="Invented tower, ground floor"><defs><pattern id="ga1" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#B9B1A2" stroke-width="0.6"/></pattern><pattern id="ra1" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#CFC7B8"/><path d="M0 0V8" stroke="#BDB4A3" stroke-width="2"/></pattern></defs><rect x="0" y="0" width="480" height="320" fill="url(#ra1)"/><rect x="40" y="120" width="120" height="120" fill="#EFE9DC"/><rect x="40" y="120" width="120" height="120" fill="url(#ga1)"/><rect x="280" y="40" width="120" height="120" fill="#EFE9DC"/><rect x="280" y="40" width="120" height="120" fill="url(#ga1)"/><rect x="280" y="200" width="120" height="100" fill="#EFE9DC"/><rect x="280" y="200" width="120" height="100" fill="url(#ga1)"/><rect x="400" y="120" width="60" height="120" fill="#EFE9DC"/><rect x="400" y="120" width="60" height="120" fill="url(#ga1)"/><rect x="40" y="40" width="100" height="80" fill="#EFE9DC"/><rect x="40" y="40" width="100" height="80" fill="url(#ga1)"/><rect x="160" y="160" width="240" height="40" fill="#EFE9DC"/><rect x="160" y="160" width="240" height="40" fill="url(#ga1)"/><rect x="40" y="120" width="120" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="280" y="40" width="120" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="280" y="200" width="120" height="100" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="400" y="120" width="60" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="40" y="40" width="100" height="80" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="160" y="160" width="240" height="40" fill="none" stroke="#2A251F" stroke-width="3"/><line x1="420" y1="128.0" x2="452.0" y2="128.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="133.0" x2="452.0" y2="133.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="138.0" x2="452.0" y2="138.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="143.0" x2="452.0" y2="143.0" stroke="#2A251F" stroke-width="1.5"/><text x="436.0" y="155.0" font-size="11" text-anchor="middle" fill="#2A251F" font-family="Atkinson Hyperlegible, sans-serif">up</text><line x1="420" y1="202.0" x2="452.0" y2="202.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="207.0" x2="452.0" y2="207.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="212.0" x2="452.0" y2="212.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="217.0" x2="452.0" y2="217.0" stroke="#2A251F" stroke-width="1.5"/><text x="436.0" y="231.0" font-size="11" text-anchor="middle" fill="#2A251F" font-family="Atkinson Hyperlegible, sans-serif">down</text><rect x="36.0" y="180" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="156.0" y="170.0" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="300" y="156.0" width="20" height="8.0" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="320" y="196.0" width="20" height="8.0" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="396.0" y="170.0" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="80" y="116.0" width="20" height="8.0" fill="#EFE9DC" stroke="#7A4A00" stroke-width="1.5" stroke-dasharray="3 2"/><text x="90.0" y="111.0" font-size="12" font-weight="700" text-anchor="middle" fill="#7A4A00" font-family="Atkinson Hyperlegible, sans-serif">S</text><rect x="288.0" y="260" width="40" height="20" fill="none" stroke="#9B1C1C" stroke-width="1.5" stroke-dasharray="4 3"/><text x="308.0" y="274.0" font-size="11" font-weight="700" text-anchor="middle" fill="#9B1C1C" font-family="Atkinson Hyperlegible, sans-serif">pit</text><circle cx="100.0" cy="180.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="100.0" y="185.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">1</text><circle cx="340.0" cy="100.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="340.0" y="105.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">2</text><circle cx="340.0" cy="250.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="340.0" y="255.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">3</text><circle cx="430.0" cy="180.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="430.0" y="185.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">4</text><circle cx="90.0" cy="80.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="90.0" y="85.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">5</text><mask id="fa1"><rect width="480" height="320" fill="white"/><rect x="37.599999999999994" y="117.6" width="124.80000000000001" height="124.80000000000001" fill="black"/><rect x="157.6" y="157.6" width="104.80000000000001" height="44.800000000000004" fill="black"/></mask><rect width="480" height="320" fill="#191714" opacity="0.28" mask="url(#fa1)"/><circle cx="220" cy="180" r="13" fill="#6E2A1F" stroke="#FFFFFF" stroke-width="2.5"/><g transform="translate(212,172) scale(0.67)" fill="#FFFFFF"><ellipse cx="8" cy="8" rx="2.6" ry="4"/><ellipse cx="8" cy="15" rx="1.8" ry="1.6"/><ellipse cx="16" cy="12" rx="2.6" ry="4"/><ellipse cx="16" cy="19" rx="1.8" ry="1.6"/></g></svg></div></div>
+ <div class="tile" style="grid-column:1/5"><div class="hpr"><span class="tl" style="flex:1">Player Actions</span><span class="btn small" data-ai="check-mark">3 of 4 ready</span></div><span class="sub2">Wenna and Orrin listen at the door · Tamsin searches room 3 · Pell: not yet</span></div>
+ <div class="tile full" style="grid-column:1/5"><div class="fr"><span class="tl">Marching order</span><span>Front → Rear</span></div><div class="ranks">
+      <div class="rank"><div><span class="circ lit">We</span><span><b>Wenna</b><span class="hp">14 of 18</span></span></div><div><span class="circ">Ta</span><span><b>Tamsin</b><span class="hp">9 of 9</span></span></div></div>
+      <div class="rank"><div><span class="circ lit">Or</span><span><b>Orrin</b><span class="hp">6 of 11</span></span></div><div><span class="circ">Pe</span><span><b>Pell</b><span class="hp">3 of 9</span></span></div></div></div></div>
+</div></div></div></div>
+</div></div>
+<h2>92-4 · Nothing waits (tablet, light)</h2><div class="row" data-frame="92-4"><div class="rel"><div class="scr light lin"><div class="topb mbar"><span class="mgrp"><span class="mb" aria-label="Menu" data-ai="menu"></span><span class="mb nt" role="button" aria-label="Notices: nothing waiting" data-ai="trumpet-flag"></span></span><span class="tt">Ground floor</span><span class="mgrp"><span class="mb urg" role="button" aria-label="Urgent: nothing waiting">!</span><span class="mb" aria-label="Messages" data-ai="messages"></span></span></div>
+<div class="cols"><div><div class="bg">
+ <div class="tile full" style="grid-column:1/5"><span class="sub2">The Gull Tower · level 2 of 4</span><div class="hpr"><span class="tv" style="flex:1">Ground floor</span><span class="btn pri"><span class="ic"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><ellipse cx="8" cy="8" rx="2.6" ry="4"/><ellipse cx="8" cy="15" rx="1.8" ry="1.6"/><ellipse cx="16" cy="12" rx="2.6" ry="4"/><ellipse cx="16" cy="19" rx="1.8" ry="1.6"/></svg></span>Move on</span></div>
+ <span>Between the gate hall and the stair hall. Wet stone, a draught from the east.</span></div>
+ <div class="tile" style="grid-column:1/3"><span class="tl">Encounter check</span><b>Every 2 turns</b><span class="sub2">Next on turn 16 · <span class="die" role="img" aria-label="d8"><svg viewBox="0 0 20 20"><path d="M10 1.5 18.5 10 10 18.5 1.5 10Z"/><path d="M1.5 10H18.5"/></svg></span>1d8</span></div>
+ <div class="tile" style="grid-column:3/5"><span class="tl">Dungeon · Turn 14</span><span class="tv mid">60 of 100 ft left</span><div class="hpr"><span class="sub2" style="flex:1">Familiar ground</span><span class="tgl"></span></div></div>
+ <div class="tile full" style="grid-column:1/5"><div class="row2 eq3"><span class="btn small" data-ai="open-book">Knowledge</span><span class="btn small" data-ai="scales">Area Rules</span><span class="btn small" data-ai="hunting-horn">Start encounter</span></div></div>
+ <div class="tile full book" style="grid-column:1/5"><span class="tl">From the book</span><p class="bkp"><span class="lb">Read aloud.</span>The corridor runs east from the gate hall. Water drips from the vault; somewhere ahead, iron scrapes on stone.</p><span class="src" style="text-align:right"><span class="i44" role="button" aria-label="Where this comes from: The Gull Tower, p. 14"><i>i</i></span></span></div>
+</div></div>
+<div><div class="bg">
+ <div class="tile full" style="grid-column:1/5"><span class="tl">Ground floor · tap to open</span><div class="mbox"><svg class="map" viewBox="0 0 480 320" width="480" role="img" aria-label="Invented tower, ground floor"><defs><pattern id="ga1" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#B9B1A2" stroke-width="0.6"/></pattern><pattern id="ra1" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#CFC7B8"/><path d="M0 0V8" stroke="#BDB4A3" stroke-width="2"/></pattern></defs><rect x="0" y="0" width="480" height="320" fill="url(#ra1)"/><rect x="40" y="120" width="120" height="120" fill="#EFE9DC"/><rect x="40" y="120" width="120" height="120" fill="url(#ga1)"/><rect x="280" y="40" width="120" height="120" fill="#EFE9DC"/><rect x="280" y="40" width="120" height="120" fill="url(#ga1)"/><rect x="280" y="200" width="120" height="100" fill="#EFE9DC"/><rect x="280" y="200" width="120" height="100" fill="url(#ga1)"/><rect x="400" y="120" width="60" height="120" fill="#EFE9DC"/><rect x="400" y="120" width="60" height="120" fill="url(#ga1)"/><rect x="40" y="40" width="100" height="80" fill="#EFE9DC"/><rect x="40" y="40" width="100" height="80" fill="url(#ga1)"/><rect x="160" y="160" width="240" height="40" fill="#EFE9DC"/><rect x="160" y="160" width="240" height="40" fill="url(#ga1)"/><rect x="40" y="120" width="120" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="280" y="40" width="120" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="280" y="200" width="120" height="100" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="400" y="120" width="60" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="40" y="40" width="100" height="80" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="160" y="160" width="240" height="40" fill="none" stroke="#2A251F" stroke-width="3"/><line x1="420" y1="128.0" x2="452.0" y2="128.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="133.0" x2="452.0" y2="133.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="138.0" x2="452.0" y2="138.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="143.0" x2="452.0" y2="143.0" stroke="#2A251F" stroke-width="1.5"/><text x="436.0" y="155.0" font-size="11" text-anchor="middle" fill="#2A251F" font-family="Atkinson Hyperlegible, sans-serif">up</text><line x1="420" y1="202.0" x2="452.0" y2="202.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="207.0" x2="452.0" y2="207.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="212.0" x2="452.0" y2="212.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="217.0" x2="452.0" y2="217.0" stroke="#2A251F" stroke-width="1.5"/><text x="436.0" y="231.0" font-size="11" text-anchor="middle" fill="#2A251F" font-family="Atkinson Hyperlegible, sans-serif">down</text><rect x="36.0" y="180" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="156.0" y="170.0" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="300" y="156.0" width="20" height="8.0" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="320" y="196.0" width="20" height="8.0" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="396.0" y="170.0" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="80" y="116.0" width="20" height="8.0" fill="#EFE9DC" stroke="#7A4A00" stroke-width="1.5" stroke-dasharray="3 2"/><text x="90.0" y="111.0" font-size="12" font-weight="700" text-anchor="middle" fill="#7A4A00" font-family="Atkinson Hyperlegible, sans-serif">S</text><rect x="288.0" y="260" width="40" height="20" fill="none" stroke="#9B1C1C" stroke-width="1.5" stroke-dasharray="4 3"/><text x="308.0" y="274.0" font-size="11" font-weight="700" text-anchor="middle" fill="#9B1C1C" font-family="Atkinson Hyperlegible, sans-serif">pit</text><circle cx="100.0" cy="180.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="100.0" y="185.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">1</text><circle cx="340.0" cy="100.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="340.0" y="105.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">2</text><circle cx="340.0" cy="250.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="340.0" y="255.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">3</text><circle cx="430.0" cy="180.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="430.0" y="185.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">4</text><circle cx="90.0" cy="80.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="90.0" y="85.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">5</text><mask id="fa1"><rect width="480" height="320" fill="white"/><rect x="37.599999999999994" y="117.6" width="124.80000000000001" height="124.80000000000001" fill="black"/><rect x="157.6" y="157.6" width="104.80000000000001" height="44.800000000000004" fill="black"/></mask><rect width="480" height="320" fill="#191714" opacity="0.28" mask="url(#fa1)"/><circle cx="220" cy="180" r="13" fill="#6E2A1F" stroke="#FFFFFF" stroke-width="2.5"/><g transform="translate(212,172) scale(0.67)" fill="#FFFFFF"><ellipse cx="8" cy="8" rx="2.6" ry="4"/><ellipse cx="8" cy="15" rx="1.8" ry="1.6"/><ellipse cx="16" cy="12" rx="2.6" ry="4"/><ellipse cx="16" cy="19" rx="1.8" ry="1.6"/></g></svg></div></div>
+ <div class="tile" style="grid-column:1/5"><div class="hpr"><span class="tl" style="flex:1">Player Actions</span><span class="btn small" data-ai="check-mark">3 of 4 ready</span></div><span class="sub2">Wenna and Orrin listen at the door · Tamsin searches room 3 · Pell: not yet</span></div>
+ <div class="tile full" style="grid-column:1/5"><div class="fr"><span class="tl">Marching order</span><span>Front → Rear</span></div><div class="ranks">
+      <div class="rank"><div><span class="circ lit">We</span><span><b>Wenna</b><span class="hp">14 of 18</span></span></div><div><span class="circ">Ta</span><span><b>Tamsin</b><span class="hp">9 of 9</span></span></div></div>
+      <div class="rank"><div><span class="circ lit">Or</span><span><b>Orrin</b><span class="hp">6 of 11</span></span></div><div><span class="circ">Pe</span><span><b>Pell</b><span class="hp">3 of 9</span></span></div></div></div></div>
+</div></div></div></div>
+<div class="veil2"></div><div class="popup narrow pnone"><div class="phead"><span class="ptitle" style="flex:1">Nothing waits for you.</span><span class="x" aria-label="Close">✕</span></div></div></div></div>
+<h2>92-5 · A tap on “!”: the urgent items, in the middle (tablet, light)</h2><div class="row" data-frame="92-5"><div class="rel"><div class="scr light lin"><div class="topb mbar"><span class="mgrp"><span class="mb" aria-label="Menu" data-ai="menu"></span><span class="mb nt lit" role="button" aria-label="Notices: 3 waiting" data-ai="trumpet-flag"><span class="badge">3</span></span></span><span class="tt">Ground floor</span><span class="mgrp"><span class="mb urg on" role="button" aria-label="Urgent: 3 waiting">!</span><span class="mb" aria-label="Messages" data-ai="messages"></span></span></div>
+<div class="cols"><div><div class="bg">
+ <div class="tile full" style="grid-column:1/5"><span class="sub2">The Gull Tower · level 2 of 4</span><div class="hpr"><span class="tv" style="flex:1">Ground floor</span><span class="btn pri"><span class="ic"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><ellipse cx="8" cy="8" rx="2.6" ry="4"/><ellipse cx="8" cy="15" rx="1.8" ry="1.6"/><ellipse cx="16" cy="12" rx="2.6" ry="4"/><ellipse cx="16" cy="19" rx="1.8" ry="1.6"/></svg></span>Move on</span></div>
+ <span>Between the gate hall and the stair hall. Wet stone, a draught from the east.</span></div>
+ <div class="tile" style="grid-column:1/3"><span class="tl">Encounter check</span><b>Every 2 turns</b><span class="sub2">Next on turn 16 · <span class="die" role="img" aria-label="d8"><svg viewBox="0 0 20 20"><path d="M10 1.5 18.5 10 10 18.5 1.5 10Z"/><path d="M1.5 10H18.5"/></svg></span>1d8</span></div>
+ <div class="tile" style="grid-column:3/5"><span class="tl">Dungeon · Turn 14</span><span class="tv mid">60 of 100 ft left</span><div class="hpr"><span class="sub2" style="flex:1">Familiar ground</span><span class="tgl"></span></div></div>
+ <div class="tile full" style="grid-column:1/5"><div class="row2 eq3"><span class="btn small" data-ai="open-book">Knowledge</span><span class="btn small" data-ai="scales">Area Rules</span><span class="btn small" data-ai="hunting-horn">Start encounter</span></div></div>
+ <div class="tile full book" style="grid-column:1/5"><span class="tl">From the book</span><p class="bkp"><span class="lb">Read aloud.</span>The corridor runs east from the gate hall. Water drips from the vault; somewhere ahead, iron scrapes on stone.</p><span class="src" style="text-align:right"><span class="i44" role="button" aria-label="Where this comes from: The Gull Tower, p. 14"><i>i</i></span></span></div>
+</div></div>
+<div><div class="bg">
+ <div class="tile full" style="grid-column:1/5"><span class="tl">Ground floor · tap to open</span><div class="mbox"><svg class="map" viewBox="0 0 480 320" width="480" role="img" aria-label="Invented tower, ground floor"><defs><pattern id="ga1" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#B9B1A2" stroke-width="0.6"/></pattern><pattern id="ra1" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#CFC7B8"/><path d="M0 0V8" stroke="#BDB4A3" stroke-width="2"/></pattern></defs><rect x="0" y="0" width="480" height="320" fill="url(#ra1)"/><rect x="40" y="120" width="120" height="120" fill="#EFE9DC"/><rect x="40" y="120" width="120" height="120" fill="url(#ga1)"/><rect x="280" y="40" width="120" height="120" fill="#EFE9DC"/><rect x="280" y="40" width="120" height="120" fill="url(#ga1)"/><rect x="280" y="200" width="120" height="100" fill="#EFE9DC"/><rect x="280" y="200" width="120" height="100" fill="url(#ga1)"/><rect x="400" y="120" width="60" height="120" fill="#EFE9DC"/><rect x="400" y="120" width="60" height="120" fill="url(#ga1)"/><rect x="40" y="40" width="100" height="80" fill="#EFE9DC"/><rect x="40" y="40" width="100" height="80" fill="url(#ga1)"/><rect x="160" y="160" width="240" height="40" fill="#EFE9DC"/><rect x="160" y="160" width="240" height="40" fill="url(#ga1)"/><rect x="40" y="120" width="120" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="280" y="40" width="120" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="280" y="200" width="120" height="100" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="400" y="120" width="60" height="120" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="40" y="40" width="100" height="80" fill="none" stroke="#2A251F" stroke-width="3"/><rect x="160" y="160" width="240" height="40" fill="none" stroke="#2A251F" stroke-width="3"/><line x1="420" y1="128.0" x2="452.0" y2="128.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="133.0" x2="452.0" y2="133.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="138.0" x2="452.0" y2="138.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="143.0" x2="452.0" y2="143.0" stroke="#2A251F" stroke-width="1.5"/><text x="436.0" y="155.0" font-size="11" text-anchor="middle" fill="#2A251F" font-family="Atkinson Hyperlegible, sans-serif">up</text><line x1="420" y1="202.0" x2="452.0" y2="202.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="207.0" x2="452.0" y2="207.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="212.0" x2="452.0" y2="212.0" stroke="#2A251F" stroke-width="1.5"/><line x1="420" y1="217.0" x2="452.0" y2="217.0" stroke="#2A251F" stroke-width="1.5"/><text x="436.0" y="231.0" font-size="11" text-anchor="middle" fill="#2A251F" font-family="Atkinson Hyperlegible, sans-serif">down</text><rect x="36.0" y="180" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="156.0" y="170.0" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="300" y="156.0" width="20" height="8.0" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="320" y="196.0" width="20" height="8.0" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="396.0" y="170.0" width="8.0" height="20" fill="#8E5A2B" stroke="#2A251F" stroke-width="1.5"/><rect x="80" y="116.0" width="20" height="8.0" fill="#EFE9DC" stroke="#7A4A00" stroke-width="1.5" stroke-dasharray="3 2"/><text x="90.0" y="111.0" font-size="12" font-weight="700" text-anchor="middle" fill="#7A4A00" font-family="Atkinson Hyperlegible, sans-serif">S</text><rect x="288.0" y="260" width="40" height="20" fill="none" stroke="#9B1C1C" stroke-width="1.5" stroke-dasharray="4 3"/><text x="308.0" y="274.0" font-size="11" font-weight="700" text-anchor="middle" fill="#9B1C1C" font-family="Atkinson Hyperlegible, sans-serif">pit</text><circle cx="100.0" cy="180.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="100.0" y="185.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">1</text><circle cx="340.0" cy="100.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="340.0" y="105.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">2</text><circle cx="340.0" cy="250.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="340.0" y="255.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">3</text><circle cx="430.0" cy="180.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="430.0" y="185.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">4</text><circle cx="90.0" cy="80.0" r="11" fill="#FAF6EC" stroke-width="1.5" stroke="#2A251F"/><text x="90.0" y="85.0" font-size="14" font-weight="600" text-anchor="middle" font-family="EB Garamond, serif" fill="#191714">5</text><mask id="fa1"><rect width="480" height="320" fill="white"/><rect x="37.599999999999994" y="117.6" width="124.80000000000001" height="124.80000000000001" fill="black"/><rect x="157.6" y="157.6" width="104.80000000000001" height="44.800000000000004" fill="black"/></mask><rect width="480" height="320" fill="#191714" opacity="0.28" mask="url(#fa1)"/><circle cx="220" cy="180" r="13" fill="#6E2A1F" stroke="#FFFFFF" stroke-width="2.5"/><g transform="translate(212,172) scale(0.67)" fill="#FFFFFF"><ellipse cx="8" cy="8" rx="2.6" ry="4"/><ellipse cx="8" cy="15" rx="1.8" ry="1.6"/><ellipse cx="16" cy="12" rx="2.6" ry="4"/><ellipse cx="16" cy="19" rx="1.8" ry="1.6"/></g></svg></div></div>
+ <div class="tile" style="grid-column:1/5"><div class="hpr"><span class="tl" style="flex:1">Player Actions</span><span class="btn small" data-ai="check-mark">3 of 4 ready</span></div><span class="sub2">Wenna and Orrin listen at the door · Tamsin searches room 3 · Pell: not yet</span></div>
+ <div class="tile full" style="grid-column:1/5"><div class="fr"><span class="tl">Marching order</span><span>Front → Rear</span></div><div class="ranks">
+      <div class="rank"><div><span class="circ lit">We</span><span><b>Wenna</b><span class="hp">14 of 18</span></span></div><div><span class="circ">Ta</span><span><b>Tamsin</b><span class="hp">9 of 9</span></span></div></div>
+      <div class="rank"><div><span class="circ lit">Or</span><span><b>Orrin</b><span class="hp">6 of 11</span></span></div><div><span class="circ">Pe</span><span><b>Pell</b><span class="hp">3 of 9</span></span></div></div></div></div>
+</div></div></div></div>
+<div class="veil2"></div><div class="popup ctr"><div class="phead"><span class="ptitle" style="flex:1">Urgent</span><span class="sub2">3 waiting</span><span class="x" aria-label="Close">✕</span></div><div class="ncard"><div class="nk">Scene · encounter</div><div class="hpr"><b class="nt1">3 bog lurkers</b></div><span class="sub2">Room 3 · 40 ft away · the party is not surprised</span><div class="foes"><span>Bog lurker 1 · <b>9</b> hp</span><span>Bog lurker 2 · <b>6</b> hp</span><span>Bog lurker 3 · <b>11</b> hp</span></div><div class="bgrp"><span class="btn small" data-ai="eye">Reveal</span><span class="btn small" data-ai="rolling-dice-cup">Again</span><span class="btn small" data-ai="check-mark">Done</span></div></div><div class="ncard"><div class="nk">Scene · rest</div><div class="hpr"><b class="nt1">Turn 18: the party must rest</b></div><span class="sub2">One turn in six. Not rested since turn 12</span><div class="bgrp"><span class="btn small" data-ai="night-sleep">Rest now</span><span class="btn small" data-ai="cancel">Not yet</span></div></div><div class="ncard"><div class="nk">Scene · light</div><div class="hpr"><b class="nt1">Torch: Orrin’s goes out next turn</b></div><div class="bgrp"><span class="btn small" data-ai="check-mark">Got it</span></div></div></div></div></div>
+<h2>92-5d · The Menu bar in dark: “!” beside ✉ (tablet, dark)</h2><div class="row" data-frame="92-5d"><div class="scr dark lin"><div class="topb mbar" style="margin-bottom:0"><span class="mgrp"><span class="mb" aria-label="Menu" data-ai="menu"></span><span class="mb nt lit" role="button" aria-label="Notices: 3 waiting" data-ai="trumpet-flag"><span class="badge">3</span></span></span><span class="tt">Ground floor</span><span class="mgrp"><span class="mb urg on" role="button" aria-label="Urgent: 1 waiting">!</span><span class="mb" aria-label="Messages" data-ai="messages"></span></span></div></div></div>
+<h2>92-P1 · The phone, 375: Notices as the whole screen; the slow items; a long name; three buttons stack (Claude’s to approve)</h2><div class="row" data-frame="92-P1"><div class="scr light lin ph5 p91"><div class="popup ctr"><div class="phead"><span class="ptitle" style="flex:1">Notices</span><span class="sub2">3 waiting</span><span class="x" aria-label="Close">✕</span></div><div class="nsec">Players</div><div class="ncard"><div class="nk">Players · Mirabel Ashcombe-Fairweather</div><div class="hpr"><b class="nt1">Made: A very long invented name for a lantern of the drowned chapel</b></div><span class="sub2">Gear · 999 coins</span><div class="bgrp"><span class="btn small" data-ai="quill-ink">Edit</span><span class="btn small" data-ai="anticlockwise-rotation">Send back</span><span class="btn small" data-ai="check-mark">Approve</span></div></div><div class="ncard"><div class="nk">Players · Odo Marsh</div><div class="hpr"><b class="nt1">Muscle 16 → 17</b></div><span class="sub2">Sent today · “Trained all winter.”</span><div class="bgrp"><span class="btn small" data-ai="check-mark">Approve</span><span class="btn small" data-ai="cancel">Refuse</span></div></div><div class="ncard"><div class="nk">Players · Wenna Rook</div><div class="hpr"><b class="nt1">“Who owns the black barge at the weir?”</b></div><span class="sub2">To the harbour reeve · 2. Eel and Lantern, dusk</span><div class="bgrp"><span class="btn small" data-ai="scroll-quill">Answer</span></div></div></div></div></div>
+<h2>92-P2 · The phone, 375: the urgent items as the whole screen; a long foe name (Claude’s to approve)</h2><div class="row" data-frame="92-P2"><div class="scr light lin ph5 p91"><div class="popup ctr"><div class="phead"><span class="ptitle" style="flex:1">Urgent</span><span class="sub2">3 waiting</span><span class="x" aria-label="Close">✕</span></div><div class="ncard"><div class="nk">Scene · encounter</div><div class="hpr"><b class="nt1">3 wardens of the drowned chapel lanterns</b></div><span class="sub2">Room 3 · 40 ft away · the party is not surprised</span><div class="foes"><span>Lantern warden 1 · <b>9</b> hp</span><span>Lantern warden 2 · <b>6</b> hp</span><span>Lantern warden 3 · <b>11</b> hp</span></div><div class="bgrp"><span class="btn small" data-ai="eye">Reveal</span><span class="btn small" data-ai="rolling-dice-cup">Again</span><span class="btn small" data-ai="check-mark">Done</span></div></div><div class="ncard"><div class="nk">Scene · rest</div><div class="hpr"><b class="nt1">Turn 18: the party must rest</b></div><span class="sub2">One turn in six. Not rested since turn 12</span><div class="bgrp"><span class="btn small" data-ai="night-sleep">Rest now</span><span class="btn small" data-ai="cancel">Not yet</span></div></div><div class="ncard"><div class="nk">Scene · light</div><div class="hpr"><b class="nt1">Torch: Orrin’s goes out next turn</b></div><div class="bgrp"><span class="btn small" data-ai="check-mark">Got it</span></div></div></div></div></div>
+<style>
+  /* part 2: toasts, all of them (⚑ 7, 17 Dec) */
+  .scr.tw { width:var(--crop-col-w); position:relative; min-height:320px; }
+  .scr.tw.ph5 { width:var(--device-phone-w); min-height:560px; }
+  .lrow { display:flex; align-items:center; gap:var(--space-3); min-height:var(--tap); padding:var(--space-2) var(--space-2); border-bottom:var(--line-hair) dotted var(--rule); border-radius:var(--radius); }
+  .lrow .w { flex:1; min-width:0; }
+  .lrow .w b { display:block; }
+  .lrow.glow, .lrow.glow b { color:var(--ink); }
+  .lrow.glow { background:var(--selected); box-shadow:inset 0 0 0 var(--line-selected) var(--selected-edge); }
+  .eyeb { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; border-radius:var(--radius); color:var(--muted); flex:none; }
+  .eyeb.on { color:var(--ink); }
+  .okl { font-size:var(--text-14); color:var(--muted); }
+  .tip { position:absolute; box-sizing:border-box; width:280px; background:var(--popup); color:var(--ink); border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); box-shadow:var(--shadow-popup); padding:var(--space-3) var(--space-4); }
+  .tip::after { content:""; position:absolute; left:var(--space-6); bottom:calc(var(--space-2) * -1); width:var(--space-4); height:var(--space-4); background:var(--popup); border-right:var(--line-hair) solid var(--rule); border-bottom:var(--line-hair) solid var(--rule); transform:rotate(45deg); }
+  .tfoot { position:absolute; left:var(--space-4); right:var(--space-4); bottom:var(--space-4); }
+  .tfoot .toast { width:100%; }
+  .tap-hint { position:absolute; width:var(--space-7); height:var(--space-7); border-radius:var(--radius-pill); border:var(--line-selected) dashed var(--info); box-sizing:border-box; }
+  table.sc.tmap { max-width:1180px; }
+  table.sc.tmap td:first-child { font-weight:var(--weight-bold); }
+</style>
+<h1 id="toasts">Part 2 · Toasts, all of them (⚑ 7: “Decide all toasts here”)</h1>
+<div class="note"><p><b>For Francis.</b> You said toasts are distracting, last too long and are too many (F-024, F-025, F-026, F-032). This part proposes one rule for every toast in the app. The table says what each kind of toast becomes. The frames show each case. Five questions (⚑ 8 to 12) are at the end, each with the option I recommend.</p>
+<p><b>The rule, in one line:</b> a toast shows only when a tap has an effect you cannot see, or when the app learns too late that something failed. Everything else says itself in place, and Undo is in the log.</p>
+<ol>
+<li><b>Keeps a toast, with Undo:</b> something leaves your view (a drop, a give that leaves the party, emptying a container, the last of a stack), or a tap changes something elsewhere (“Chainmail stops arcane casting”, “Your class was cleared”).</li>
+<li><b>Keeps a toast, error:</b> a change the server refuses after the tap, when the button is gone or the screen has moved on. The ✕ log line stays, as now.</li>
+<li><b>No toast, on/off controls:</b> an eye, a switch, a toggle. A second tap is the undo (F-026). The row glows once (the reveal glow, spd-4) and its words change.</li>
+<li><b>No toast, result in place:</b> the screen already shows it: “✓ Sent to …” under the row (F-025), the HP figure, the card that goes, the roll in its tile. Undo is in the log.</li>
+<li><b>No toast, confirmations:</b> “Sent to your GM.”, “Campaign saved.”, “Note added.”, “Approved: …”. The card or line on screen shows it. Settings screens: ⚑ 11.</li>
+<li><b>No toast, refusals and help:</b> “Pick one first.”, “Only someone in the camp can cook.”, “Still saving…”, “1d6 rolls 1 to 6.” A small pop-up from the tapped button says it (hr10-1’s pop-up), and the next tap closes it.</li>
+<li><b>No toast, things that wait:</b> a new encounter card, a rest due, a light going out go behind the “!” (⚑ 4-6). “A new version is ready” goes into Notices.</li>
+</ol>
+<p><b>What does not change:</b> one toast at a time; a new one replaces the old one; the hold pauses it; the toast’s look (la-6, 79-8 T1). Hard rule 10 holds: Undo over confirm. Undo still exists for every change; it is in the log, and in the toast only where the change is out of sight.</p>
+</div>
+<h2>92-T · Every toast in the app today, and what it becomes</h2>
+<div class="row"><table class="sc tmap">
+<tr><th>Kind today</th><th>Calls on main</th><th>Examples (the app’s words)</th><th>Becomes</th></tr>
+<tr><td>Undo after a change you still see</td><td rowspan="2">159 with Undo (not split)</td><td>“Shown to the party: Shining Lady.” · “Sent to Dunnel Cantalba: 2,500 gp.” · “Took 3 damage, 5 of 8”</td><td>No toast. The row glows once and shows the change. On/off: tap again. Others: Undo in the log.</td></tr>
+<tr><td>Undo after something leaves your view</td><td>“Dropped 3 torches” · “Gave the rope to Pell” · “Class changed. Your patron was cleared.”</td><td>Toast with Undo (92-9).</td></tr>
+<tr><td>A warning about an effect elsewhere</td><td>2</td><td>“Chainmail stops arcane casting”</td><td>Toast with Undo, the warning mark (92-9).</td></tr>
+<tr><td>Confirmations and information</td><td>about 125</td><td>“Sent to your GM.” · “Campaign saved.” · “Note added.” · “Recovery roll: 4”</td><td>No toast. The screen shows it. Settings: ⚑ 11.</td></tr>
+<tr><td>Refusals the app knows at once</td><td>about 85</td><td>“Pick one first.” · “Only someone in the camp can cook.” · “Still saving…”</td><td>A pop-up from the tapped button, until the next tap (92-8).</td></tr>
+<tr><td>Errors</td><td>about 250 (wrappers over-count)</td><td>“Couldn’t undo that. Check your connection and try again.”</td><td>The answer comes while the button is on screen: the pop-up from the button. Later, or the screen moved: the error toast (92-10).</td></tr>
+<tr><td>A card or action is ready</td><td>2</td><td>“Torch burnt out · Light another” · the encounter run’s closing toast</td><td>Behind the “!” (92-3b, 92-5). No toast.</td></tr>
+<tr><td>App update</td><td>1</td><td>“A new version is ready”</td><td>An item in Notices, with Reload.</td></tr>
+</table></div>
+<p class="cap">Counts: a scan of main on 17 Dec (grimoire-notes, design-reworks-carry/toasts). A call is one place in the code, not one toast a player sees; a wrapper can count twice. The split between “still see” and “leaves your view” is not counted: each call is sorted when it is built.</p>
+
+<h2>92-6 · An on/off control: no toast; the row glows once (F-024, F-026; tablet, light)</h2>
+<div class="row" data-frame="92-6">
+<figure style="margin:0"><figcaption class="cap">Before the tap</figcaption><div class="scr light lin tw" style="min-height:0"><div class="tl">In this room</div>
+<div class="lrow"><span class="w"><b>Hull. Shining Lady.</b><span class="okl">Hidden from the party</span></span><span class="eyeb" role="button" aria-label="Show to the party" data-ai="eye-shut"></span></div>
+<div class="lrow"><span class="w"><b>Rope ladder</b><span class="okl">Shown to the party</span></span><span class="eyeb on" role="button" aria-label="Hide from the party" data-ai="eye"></span></div></div></figure>
+<figure style="margin:0"><figcaption class="cap">After the tap: the eye opens, the words change, the row glows and fades (spd-4). No toast. A second tap hides it again.</figcaption><div class="scr light lin tw" style="min-height:0"><div class="tl">In this room</div>
+<div class="lrow glow"><span class="w"><b>Hull. Shining Lady.</b><span class="okl">Shown to the party</span></span><span class="eyeb on" role="button" aria-label="Hide from the party" data-ai="eye"></span></div>
+<div class="lrow"><span class="w"><b>Rope ladder</b><span class="okl">Shown to the party</span></span><span class="eyeb on" role="button" aria-label="Hide from the party" data-ai="eye"></span></div></div></figure>
+</div>
+
+<h2>92-7 · The result is on screen: no toast (F-025; tablet, light)</h2>
+<div class="row" data-frame="92-7"><div class="scr light lin tw" style="min-height:0"><div class="pgh">4. Two masts</div><div class="tl">Metal</div>
+<div class="lrow glow"><span class="w"><b>2,500 gp</b><span class="okl">✓ Sent to Dunnel Cantalba</span></span></div>
+<div class="lrow"><span class="w"><b>Grenades of an invented fire ×4</b><span class="okl">Not sent yet</span></span><span class="btn small" data-ai="receive-money">Send</span></div>
+<p class="okl" style="margin:var(--space-3) 0 0">No “Sent to …” toast. The ✓ line says it. To take it back: the log’s Undo.</p></div></div>
+
+<h2>92-8 · A refusal: a pop-up from the tapped button, not a toast (hr10-1; tablet, light)</h2>
+<div class="row" data-frame="92-8"><div class="scr light lin tw" style="min-height:260px"><div class="pgh">Camp</div><div class="okl">In the camp: Wenna, Tamsin</div>
+<div class="tip" style="left:var(--space-5);top:72px"><b>Only someone in the camp can cook.</b><br><span class="okl">Odo is on watch outside it.</span></div>
+<div class="bgrp" style="position:absolute;left:var(--space-5);right:var(--space-5);bottom:var(--space-5)"><span class="btn small press" data-ai="campfire">Cook</span><span class="btn small" data-ai="night-sleep">Set watches</span><span class="btn small" data-ai="sleeping-bag">Rest</span></div></div></div>
+<p class="cap">No timer and no bar. It stays until the next tap anywhere. It points at the button that was tapped, so the reason sits where the eye already is.</p>
+
+<h2>92-9 · The toast that stays: something left your view (tablet, light and dark; and the warning)</h2>
+<div class="row" data-frame="92-9">
+<div class="scr light lin tw"><div class="pgh">Pack · Wenna</div>
+<div class="lrow"><span class="w"><b>Rope, 50 ft</b><span class="okl">Backpack · 10</span></span></div>
+<div class="lrow"><span class="w"><b>Rations ×6</b><span class="okl">Backpack · 6</span></span></div>
+<div class="tfoot"><div class="toast tc"><span class="disc" aria-hidden="true">✓</span><span class="w"><span class="t1">Dropped 3 torches</span><span class="t2" style="display:block">Left in the gate hall</span></span><span class="btn small">Undo</span><span class="bar" style="right:45%"></span></div></div></div>
+<div class="scr dark lin tw"><div class="pgh">Pack · Wenna</div>
+<div class="lrow"><span class="w"><b>Rope, 50 ft</b><span class="okl">Backpack · 10</span></span></div>
+<div class="lrow"><span class="w"><b>Rations ×6</b><span class="okl">Backpack · 6</span></span></div>
+<div class="tfoot"><div class="toast tc"><span class="disc" aria-hidden="true">✓</span><span class="w"><span class="t1">Dropped 3 torches</span><span class="t2" style="display:block">Left in the gate hall</span></span><span class="btn small">Undo</span><span class="bar" style="right:45%"></span></div></div></div>
+<div class="scr light lin tw"><div class="pgh">Pack · Orrin</div>
+<div class="lrow glow"><span class="w"><b>Chainmail</b><span class="okl">Worn</span></span></div>
+<div class="lrow"><span class="w"><b>Spellbook</b><span class="okl">Backpack · 1</span></span></div>
+<div class="tfoot"><div class="toast tc"><span class="disc warn" aria-hidden="true">▲</span><span class="w"><span class="t1">Chainmail stops arcane casting</span></span><span class="btn small">Undo</span><span class="bar" style="right:30%"></span></div></div></div>
+</div>
+<p class="cap">The torches are no longer in the list, so the toast is the only sign: it keeps Undo. Its time (⚑ 8) and how it goes early (⚑ 9) are the questions. The worn chainmail is on screen, but the casting it stops is on the Magic tab: a warning toast.</p>
+
+<h2>92-10 · A late error: the server refused after the screen moved on (tablet, light)</h2>
+<div class="row" data-frame="92-10"><div class="scr light lin tw"><div class="pgh">Pack · Wenna</div>
+<div class="lrow glow"><span class="w"><b>Torches ×3</b><span class="okl">Backpack · 3</span></span></div>
+<div class="lrow"><span class="w"><b>Rope, 50 ft</b><span class="okl">Backpack · 10</span></span></div>
+<div class="tfoot"><div class="toast tc"><span class="disc err" aria-hidden="true">✕</span><span class="w"><span class="t1">Couldn’t drop 3 torches.</span><span class="t2" style="display:block">The GM’s copy refused it. They are back in the pack.</span></span><span class="bar" style="right:20%"></span></div></div></div></div>
+<p class="cap">The torches come back and glow. The ✕ line stays in the log, as now. An error that comes while the tapped button is still on screen uses the pop-up of 92-8 instead.</p>
+
+<h2>92-P3 · The phone, 375: the toast and a refusal (Claude’s to approve)</h2>
+<div class="row" data-frame="92-P3">
+<div class="scr light lin tw ph5"><div class="pgh">Pack · Wenna</div>
+<div class="lrow"><span class="w"><b>Rope, 50 ft</b><span class="okl">Backpack · 10</span></span></div>
+<div class="lrow"><span class="w"><b>Rations ×6</b><span class="okl">Backpack · 6</span></span></div>
+<div class="lrow"><span class="w"><b>A very long invented name for a lantern of the drowned chapel</b><span class="okl">Belt · 999</span></span></div>
+<div class="tfoot" style="left:var(--space-3);right:var(--space-3)"><div class="toast tc"><span class="disc" aria-hidden="true">✓</span><span class="w"><span class="t1">Dropped 3 torches</span><span class="t2" style="display:block">Left in the gate hall</span></span><span class="btn small">Undo</span><span class="bar" style="right:45%"></span></div></div></div>
+<div class="scr light lin tw ph5"><div class="pgh">Camp</div><div class="okl">In the camp: Wenna, Tamsin</div>
+<div class="tip" style="left:var(--space-3);top:76px;width:auto;right:var(--space-3)"><b>Only someone in the camp can cook.</b><br><span class="okl">Odo is on watch outside it.</span></div>
+<div class="bgrp" style="position:absolute;left:var(--space-3);right:var(--space-3);top:172px"><span class="btn small press" data-ai="campfire">Cook</span><span class="btn small" data-ai="sleeping-bag">Rest</span></div></div>
+</div>
+
+
+<h2>92-11 · The player’s “!” (⚑ 12): their urgent things, the same rule as the GM (tablet, light)</h2>
+<div class="row" data-frame="92-11"><div class="rel"><div class="scr light lin" style="min-height:560px"><div class="topb mbar"><span class="mgrp"><span class="mb" aria-label="Menu" data-ai="menu"></span></span><span class="tt">Wenna Rook</span><span class="mgrp"><span class="mb urg on" role="button" aria-label="Urgent: 2 waiting">!</span><span class="mb" aria-label="Messages" data-ai="messages"></span></span></div>
+<div class="veil2"></div>
+<div class="popup ctr" style="width:520px"><div class="phead"><span class="ptitle" style="flex:1">Urgent</span><span class="sub2">2 waiting</span><span class="x" aria-label="Close">✕</span></div>
+<div class="ncard"><div class="nk">Your light</div><div class="hpr"><b class="nt1">Your torch goes out next turn</b></div><span class="sub2">Torches left: 2</span><div class="bgrp"><span class="btn small" data-ai="torch">Light another</span></div></div>
+<div class="ncard"><div class="nk">The GM asks</div><div class="hpr"><b class="nt1">Roll to search room 3</b></div><span class="sub2">1d6, now</span><div class="bgrp"><span class="btn small" data-ai="rolling-dices">Enter roll</span></div></div>
+</div></div></div></div>
+<p class="cap">The player’s Menu bar has the same “!” beside ✉: a grey hollow ring when nothing is urgent, solid red when something is. Urgent for a player: their own light going out this turn or next, having no light at all, and a roll the GM asks for now. <b>No light</b> (Francis, picture comment on the Player tab, 17 Dec 2026, 15:07 UTC: “This moves to our new alerts menu”): the “No light, Light a rushlight” line beside the portrait leaves the Player tab and is an item behind the player’s “!”, with its action; not drawn in this frame yet. The rest stays in the Player tab’s Notices box. “Torch burnt out · Light another” is no longer a toast.</p>
+<h2>92-P4 · The phone, 375: the player’s Urgent pop-up (Claude’s to approve)</h2>
+<div class="row" data-frame="92-P4"><div class="scr light lin ph5 p91"><div class="popup ctr"><div class="phead"><span class="ptitle" style="flex:1">Urgent</span><span class="sub2">2 waiting</span><span class="x" aria-label="Close">✕</span></div>
+<div class="ncard"><div class="nk">Your light</div><div class="hpr"><b class="nt1">Your torch goes out next turn</b></div><span class="sub2">Torches left: 2</span><div class="bgrp"><span class="btn small" data-ai="torch">Light another</span></div></div>
+<div class="ncard"><div class="nk">The GM asks</div><div class="hpr"><b class="nt1">Roll to search room 3</b></div><span class="sub2">1d6, now</span><div class="bgrp"><span class="btn small" data-ai="rolling-dices">Enter roll</span></div></div>
+</div></div></div>
+<div class="note" id="toast-flags"><p><b>Answered 17 Dec 2026, 15:02 UTC (cards).</b> ⚑ 8: <b>3 seconds</b> (not the 4 I recommended; an error over two lines keeps its 6 s, tr-15). ⚑ 9: any tap elsewhere or a swipe on it closes it. ⚑ 10: a pop-up from the tapped button. ⚑ 11: a quiet “Saved” beside the heading. ⚑ 12: players get their own “!” (92-11). <b>Part 2 tablet frames (92-6 to 92-11) APPROVED by Francis, 17 Dec 2026, 15:05 UTC</b> (“approve”, on 92-11, after his card answers). The rule in the box above stands as written; frames 92-9, 92-10 and 92-P3 show a 3-second bar.</p><p><b>⚑ as they were put</b> (the recommended option first):</p>
+<ol start="8">
+<li><b>⚑ 8 How long a toast stays.</b> 4 seconds (recommended: long enough to reach Undo, a second shorter than now) · 3 seconds · 5 seconds as now. An error stays 4, or 6 when it is over two lines.</li>
+<li><b>⚑ 9 How a toast goes early.</b> Any tap elsewhere, or a swipe on it, closes it (recommended; no ✕ to aim at; fixes F-024) · a ✕ on the toast · both.</li>
+<li><b>⚑ 10 Refusals and “why” answers.</b> A pop-up from the tapped button, until the next tap (recommended; 92-8) · a line under the button that fades after 4 seconds.</li>
+<li><b>⚑ 11 Settings screens’ “Saved”.</b> A quiet “Saved” beside the screen’s heading, no toast (recommended) · nothing at all.</li>
+<li><b>⚑ 12 Players get the “!” too.</b> Yes: a player’s urgent things (a light going out on their character, a roll the GM asks now) go behind their own “!” (recommended; the same rule as the GM) · No: players keep today’s Notices box only.</li>
+</ol>
+<p><b>Critique</b> (Claude, to the impeccable critique’s headings):</p>
+<ol>
+<li>Hierarchy: with toasts rare, the one that shows matters; the drop toast keeps its bold words and Undo. Good.</li>
+<li>Feedback: dropping a toast for on-screen changes needs the row’s glow to be seen. The glow (spd-4) is 450 ms; on a busy tile it may be missed. The words that change (“Shown to the party”) carry it when the glow is missed.</li>
+<li>Undo: Undo for on-screen changes moves to the log, one tap further away. Hard rule 10 holds (no confirm added), but a mistaken send costs two taps more.</li>
+<li>Pop-up from the button (92-8): it can cover the row above the button; it is placed above or below, whichever side has room. On a phone it takes the width between the margins.</li>
+<li>States: not drawn: two toasts in a row (the new replaces the old, as now); a refusal on a button inside a pop-up (the pop-up from it sits over the pop-up).</li>
+</ol>
+<p><b>Phone:</b> 92-P3 and 92-P4 pass the 375 px check by eye (toast within the margins, 44 px targets, the long name wraps). APPROVED by Claude, 17 Dec, after ⚑ 8-12.</p>
+<p><b>Building it</b> (after the ruling): one ticket a screen family, each sorting its calls by the table. Not a visible change for the toast’s look. Docs 06 “Toasts with Undo” and the voice guide’s Toast row change with the ruling.</p></div>
+
+<script src="icons/app-icons.js"></script>
+<script>document.querySelectorAll('[data-ai]').forEach((e) => e.insertAdjacentHTML('afterbegin', AI(e.dataset.ai, e.classList.contains('mb') ? 24 : 20)));</script>
+</body></html>

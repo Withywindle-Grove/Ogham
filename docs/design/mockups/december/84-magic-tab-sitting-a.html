@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>December: page 84, the Magic tab redesign (sitting A). Drawn 2026-12-10; not approved.</title>
+<title>December: page 84, the Magic tab redesign (sitting A). Drawn 2026-12-10; not approved. Redrawn 2026-12-17 to the app-wide rules (D1-D6, D9); not yet approved.</title>
 <style>@font-face { font-family:"Bitter"; src:url(fonts/Bitter-wght.ttf) format("truetype"); font-weight:100 900; }</style>
 <style>
   @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
@@ -61,7 +61,7 @@
   .btn.busy { opacity:0.75; }
   .btn.sq { padding:0; width:var(--tap); }
   .btn.round { padding:0; width:var(--tap); border-radius:var(--radius-pill); }
-  .btn.stack { flex-direction:column; gap:0; font-family:var(--font-body); font-weight:var(--weight-bold); font-size:var(--text-14); padding:var(--space-1) var(--space-2); }
+  .btn.stack { flex-direction:row; gap:var(--space-2); font-family:var(--font-body); font-weight:var(--weight-bold); font-size:var(--text-14); padding:var(--space-1) var(--space-2); }
   .ans { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:var(--space-2); }
   .ans .btn { min-height:var(--tap-hp); }
   .ic { width:var(--space-5); height:var(--space-5); display:inline-block; }
@@ -245,6 +245,11 @@
   .grp { display:flex; justify-content:space-between; align-items:baseline; }
   .grp .sec { flex:1; }
   .pfoot { display:flex; justify-content:flex-end; gap:var(--space-2); margin-top:var(--space-4); align-items:center; }
+  /* Redraw of 17 Dec (D2, D3, D6): a row's buttons are one group, one height and width, each with its icon; a rule's how-to is behind ⓘ. */
+  .bgrp { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:var(--space-2); }
+  .i44 { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; color:var(--info); font-weight:var(--weight-bold); flex:none; }
+  .i44 i { font-style:normal; border:var(--line-control) solid var(--info); border-radius:var(--radius-pill); width:var(--space-5); height:var(--space-5); box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-14); }
+  .ionly { display:flex; justify-content:flex-end; margin:0; }
   .pfoot .l { flex:1; font-size:var(--text-14); color:var(--muted); }
   .wide { width:1000px; }
   .twocol { display:grid; grid-template-columns:260px minmax(0,1fr); gap:var(--space-5); }
@@ -330,6 +335,8 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><radialGradient id="emberG"><stop offset="0" stop-color="#FFF1C9"/><stop offset="0.45" stop-color="#E6BA66"/><stop offset="1" stop-color="#B97F1C" stop-opacity="0"/></radialGradient><radialGradient id="emberA"><stop offset="0" stop-color="#E6F1FF"/><stop offset="0.45" stop-color="#86B6EC"/><stop offset="1" stop-color="#2C69B0" stop-opacity="0"/></radialGradient></defs></svg>
 
 <h1>Page 84 · The Magic tab redesign, sitting A</h1>
+<div class="note" id="redraw-17-dec"><p><b>Redrawn 17 Dec 2026 to the app-wide rules. Tablet frames APPROVED by Francis, 17 Dec 2026, 14:47 UTC</b> (“approve all unless I’ve commented otherwise”; his comments were approvals only). You chose “Redraw the frames” (17 Dec). Please look again before these screens are built; the earlier approval stands for everything else.</p><ul><li>Cast, Turn and Use: the icon at the left of the word (it stood over it).</li><li>Memorise’s and Pray’s foot: Same as today · Memorise (or Pray) one group with icons. The Spellbook’s foot: Mark lost or captured · Add a spell one group.</li><li>“Memorise…”, “Pray…”, “Spellbook…”, “Mark lost or captured…”, “+ Add a spell…”, “Reduced spellcasting…” lose their “…” (and “+”).</li><li>Magic rules · Spell lists on the phone and 84-Q get their icons.</li><li>A level’s count: “3 a day. 3 chosen” becomes “Level 1 · 3 a day” in its heading (the steppers show what is chosen).</li><li><b>Moved behind ⓘ</b> (its words are the ⓘ’s name):<ul><li>Ready after your next rest: a full night’s sleep with no break, then 1 hour of study. Only spells in the book you have with you.</li><li>Ready after your next rest: 1 hour of prayer. Any spell of your list, up to your level’s count.</li><li>Standard spell books. A book holds as many spells as you can memorise. New spells come at a new level, by a mentor or by research.</li><li>After a full night’s sleep, then 1 hour. Book with you only.</li><li>withheld by the Lantern Saint</li><li>From your setting’s rules: p. 9.</li><li>From your setting’s rules: Spell books.</li></ul></li><li><b>Icons:</b> Memorise: night-sleep; Pray: sunrise; Spellbook: spell-book; Same as today: refresh; Mark lost or captured, Mark lost: drop-weapon (invented); Mark captured: grab (invented); Add a spell: quill-ink; Cast: magic-palm; Spell lists: open-book.</li><li><b>Rules applied</b> (carry list D1-D6, D9): a button’s icon stands at the left of its word (D1); two or more buttons in a row are one group, one height and width, each with an icon (D2, D3); no “…” in a button’s, row’s or option’s words (D5); “Party”, never “Company” (D4); a how-to or source line goes behind ⓘ, a count the player can make goes, book text, key mechanics and plain facts stay (D6, your #1133 B picks); the marching order is circles (D9).</li><li><b>Not redrawn here:</b> the light tile, the speed and encounter tile and the charge ring: the thread “Design the light, speed and charge tiles” redraws them. Parts drawn “as built” (bars, heads) keep their look except D1.</li><li><b>Still to come (D11, #1297):</b> cards drawn in Waiting for you move to Notices once you answer page 92.</li></ul><p><b>Critique</b> (Claude, to the impeccable critique’s headings: hierarchy, groups, words, states):</p><ol><li>The rest rule’s ⓘ sits in the sheet’s head, beside ✕. The “Rules: Memorising spells ›” link stays at the foot, so the rule is a tap away twice. Keep both, or drop the link? (⚑ small).</li><li>84-D2: a withheld level’s row shows only its name and the ⓘ; the warning box above still says why.</li><li>84-N2 Penalty: −X to rolls, Reduced spellcasting, Other are choices that stay pressed (option chips), so they are not a group and keep no icons.</li><li>The tile lines “After a full night’s sleep, 1 hour” stay: they say when, not how.</li></ol><p><b>Phone:</b> audited 17 Dec (Claude, to the impeccable audit’s headings: accessibility, theming, responsive, anti-patterns). The 375 px check (a script: width, overflow, clipped text, 44 px targets, text under 14 px) is clean. Light and dark read well; a long spell name wraps beside its stepper. Phone frames APPROVED by Claude, 17 Dec.</p></div>
+
 <div class="note">
   <p><b>For Francis.</b> Your goals of 10 Dec, drawn as one Magic tab in a bento layout, from 79-9 D (la-10). The setting's magic chapter is the guide. Four loops build it in turn (your card, 10 Dec): <b>1 read and cast</b> (84-A, B, F, G, H, I), <b>2 memorise</b> (84-C, D), <b>3 spell books</b> (84-E), <b>4 spell effects</b> (the effect part of 84-F). Research, new spells and magic items stay with downtime.</p>
   <p>Tablet landscape first (1180 px), dark on two frames, the phone last (Claude's to approve after the audit). Buttons in Linen and Vellum (la-1, la-2). Invented names and figures only: "Wenna Rook" an arcane caster, "Brother Aldo" a divine one, "the Lantern Saint" his deity, spells such as "Glimmer" and "Reed whisper". The questions are in the ⚑ list at the foot; the critique is beside it.</p>
@@ -344,8 +351,8 @@
     <div>
       <div class="bg">
         <div class="tile" style="grid-column:1/3;grid-row:span 2"><span class="tl">In memory today</span><div class="mem"><div class="lvl"><b>Level 1</b><span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2 2"/></svg></span></div><div class="lvl"><b>Level 2</b><span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2 2"/></svg></span></div><div class="lvl"><b>Level 3</b><span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg></span></div></div></div>
-        <div class="tile" style="grid-column:3/5"><span class="tl">Next rest</span><span class="tv mid">Same as today</span><span class="sub2">After a full night’s sleep, 1 hour</span><div class="tilebtns"><span class="btn small"><span class="gi" data-gi="night-sleep"></span>Memorise…</span></div></div>
-        <div class="tile" style="grid-column:3/5"><span class="tl">Spell book</span><span class="tv mid">Travelling book</span><span class="sub2">11 spells, with you. Home book at the tower</span><div class="tilebtns"><span class="btn small"><span class="gi" data-gi="spell-book"></span>Spellbook…</span></div></div>
+        <div class="tile" style="grid-column:3/5"><span class="tl">Next rest</span><span class="tv mid">Same as today</span><span class="sub2">After a full night’s sleep, 1 hour</span><div class="tilebtns"><span class="btn small"><span class="gi" data-gi="night-sleep"></span>Memorise</span></div></div>
+        <div class="tile" style="grid-column:3/5"><span class="tl">Spell book</span><span class="tv mid">Travelling book</span><span class="sub2">11 spells, with you. Home book at the tower</span><div class="tilebtns"><span class="btn small"><span class="gi" data-gi="spell-book"></span>Spellbook</span></div></div>
         <div class="tile" style="grid-column:1/3"><span class="th"><span class="tl">Casting</span><span class="chev">›</span></span><span class="tv mid">Save vs spells 13</span><span class="sub2">Speak, move your hands, see the target</span></div>
         <div class="tile" style="grid-column:3/5"><span class="th"><span class="tl">Running now</span><span class="chev">›</span></span><span class="tv mid">Phantom lantern</span><span class="sub2">Concentrating. 3 turns left</span></div>
         <div class="row2 eq" style="grid-column:1/5;align-self:center"><span class="btn"><span class="gi" data-gi="scroll-unfurled"></span>Magic rules</span><span class="btn"><span class="gi" data-gi="secret-book"></span>Spell lists</span></div>
@@ -374,7 +381,7 @@
     <div>
       <div class="bg">
         <div class="tile" style="grid-column:1/3"><span class="tl">In memory today</span><div class="mem"><div class="lvl"><b>Level 1</b><span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberG)"/><circle cx="12" cy="12" r="5" fill="#C9872A"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberG)"/><circle cx="12" cy="12" r="5" fill="#C9872A"/></svg></span></div><div class="lvl"><b>Level 2</b><span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2 2"/></svg></span></div></div></div>
-        <div class="tile" style="grid-column:3/5"><span class="tl">Next rest</span><span class="tv mid">Same as today</span><span class="sub2">After rest, 1 hour of prayer</span><div class="tilebtns"><span class="btn small"><span class="gi" data-gi="sunrise"></span>Pray…</span></div></div>
+        <div class="tile" style="grid-column:3/5"><span class="tl">Next rest</span><span class="tv mid">Same as today</span><span class="sub2">After rest, 1 hour of prayer</span><div class="tilebtns"><span class="btn small"><span class="gi" data-gi="sunrise"></span>Pray</span></div></div>
         <div class="tile" style="grid-column:1/5"><span class="th"><span class="tl">Serves</span><span class="chev">›</span></span><span class="tv mid">The Lantern Saint</span><span class="sub2">In favour</span></div>
         <div class="tile" style="grid-column:1/5"><span class="th"><span class="tl">Turn the undead</span><span class="chev">›</span></span>
           <div style="display:flex;gap:var(--space-3);align-items:center"><div style="flex:1"><span class="tv mid">1 to 4 Hit Dice by a roll</span><span class="sub2" style="display:block">2 HD: 5+ · 3 HD: 9+ · 4 HD: 13+ on <span class="die d20"><svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z M12 2v20 M3 7l9 5 9-5"/></svg></span>d20</span></div><span class="btn stack"><span class="gi" data-gi="sun"></span>Turn</span></div></div>
@@ -395,23 +402,22 @@
 <div class="row">
 <div><p class="cap">84-C1 · The rule first; only the book at hand; a stepper a spell, so a spell can be memorised twice; a reversible spell chooses its way here</p>
 <div class="crop light lin" data-frame="84-C1"><div class="popup">
-  <div class="phead"><div class="ptitle">Memorise</div><span class="x2">✕</span></div>
-  <div class="need"><b>Ready after your next rest:</b> a full night’s sleep with no break, then 1 hour of study. Only spells in the book you have with you.</div>
-  <div class="grp"><div class="sec">Travelling book · Level 1</div></div><p class="sub2" style="margin:var(--space-1) 0">3 a day. 3 chosen</p>
+  <div class="phead"><div class="ptitle">Memorise</div><span class="i44" role="button" aria-label="Ready after your next rest: a full night’s sleep with no break, then 1 hour of study. Only spells in the book you have with you."><i>i</i></span><span class="x2">✕</span></div>
+  <div class="grp"><div class="sec">Travelling book · Level 1 · 3 a day</div></div>
   <div class="lrow"><div class="n"><b>Glimmer</b><span class="meta2">5 turns · 30 ft</span></div><span class="step2"><span>−</span><span class="v">2</span><span>+</span></span></div>
   <div class="lrow"><div class="n"><b>Reed whisper</b><span class="meta2">instant · touch</span></div><span class="step2"><span>−</span><span class="v">1</span><span>+</span></span></div>
   <div class="lrow"><div class="n"><b>Ward of the fen</b><span class="meta2">1 turn · the caster</span></div><span class="step2"><span>−</span><span class="v">0</span><span>+</span></span></div>
-  <div class="grp"><div class="sec">Travelling book · Level 2</div></div><p class="sub2" style="margin:var(--space-1) 0">2 a day. 2 chosen</p>
+  <div class="grp"><div class="sec">Travelling book · Level 2 · 2 a day</div></div>
   <div class="lrow"><div class="n"><b>Unmake fear</b><span class="meta2">1 turn · 60 ft</span><span class="seg" style="margin-top:var(--space-1)"><span>Unmake fear</span><span class="on">Make fear</span></span></div><span class="step2"><span>−</span><span class="v">1</span><span>+</span></span></div>
   <div class="lrow"><div class="n"><b>Phantom lantern</b><span class="meta2">3 turns · 30 ft · concentration</span></div><span class="step2"><span>−</span><span class="v">1</span><span>+</span></span></div>
-  <div class="pfoot"><span class="l">Rules: Memorising spells ›</span><span class="btn">Same as today</span><span class="btn pri">Memorise</span></div>
+  <div class="pfoot"><span class="l">Rules: Memorising spells ›</span><span class="bgrp"><span class="btn" data-ai="refresh">Same as today</span><span class="btn pri" data-ai="night-sleep">Memorise</span></span></div>
 </div></div></div>
 <div><p class="cap">84-C2 · The book is not at hand: why, and what to do (never a disabled button)</p>
 <div class="crop light lin" data-frame="84-C2"><div class="popup">
   <div class="phead"><div class="ptitle">Memorise</div><span class="x2">✕</span></div>
   <div class="need" style="border-color:var(--warning)"><span class="warnl">⚠ Your spell book is not with you.</span> An arcane caster memorises only from a book at hand. Your Travelling book is marked <b>lost</b> since 3 Thawmonth.</div>
   <p>You keep the spells already in memory until you cast them.</p>
-  <div class="pfoot"><span class="l">Rules: Lost spell books ›</span><span class="btn small"><span class="gi" data-gi="spell-book"></span>Spellbook…</span></div>
+  <div class="pfoot"><span class="l">Rules: Lost spell books ›</span><span class="btn small"><span class="gi" data-gi="spell-book"></span>Spellbook</span></div>
 </div></div></div>
 </div>
 
@@ -420,23 +426,22 @@
 <div class="row">
 <div><p class="cap">84-D1 · The whole list of the level, no book; a reversible spell is chosen at the cast, so no switch here</p>
 <div class="crop dark lin" data-frame="84-D1"><div class="popup">
-  <div class="phead"><div class="ptitle">Pray</div><span class="x2">✕</span></div>
-  <div class="need"><b>Ready after your next rest:</b> 1 hour of prayer. Any spell of your list, up to your level’s count.</div>
-  <div class="grp"><div class="sec">Level 1</div></div><p class="sub2" style="margin:var(--space-1) 0">2 a day. 2 chosen</p>
+  <div class="phead"><div class="ptitle">Pray</div><span class="i44" role="button" aria-label="Ready after your next rest: 1 hour of prayer. Any spell of your list, up to your level’s count."><i>i</i></span><span class="x2">✕</span></div>
+  <div class="grp"><div class="sec">Level 1 · 2 a day</div></div>
   <div class="lrow"><div class="n"><b>Mend wounds</b><span class="meta2">⇄ reversible, chosen at the cast</span></div><span class="step2"><span>−</span><span class="v">2</span><span>+</span></span></div>
   <div class="lrow"><div class="n"><b>Lamp of the saint</b><span class="meta2">2 hours · touch</span></div><span class="step2"><span>−</span><span class="v">0</span><span>+</span></span></div>
   <div class="lrow"><div class="n"><b>Sense the wicked</b><span class="meta2">1 turn · 120 ft</span></div><span class="step2"><span>−</span><span class="v">0</span><span>+</span></span></div>
-  <div class="pfoot"><span class="l">Rules: Divine magic ›</span><span class="btn">Same as today</span><span class="btn pri">Pray</span></div>
+  <div class="pfoot"><span class="l">Rules: Divine magic ›</span><span class="bgrp"><span class="btn" data-ai="refresh">Same as today</span><span class="btn pri" data-ai="sunrise">Pray</span></span></div>
 </div></div></div>
 <div><p class="cap">84-D2 · In disfavour, set by the GM: the withheld levels say why</p>
 <div class="crop dark lin" data-frame="84-D2"><div class="popup">
   <div class="phead"><div class="ptitle">Pray</div><span class="x2">✕</span></div>
   <div class="need" style="border-color:var(--warning)"><span class="warnl">⚠ The Lantern Saint is displeased.</span> Your GM set this on 4 Thawmonth: “Left the shrine burning.” Level 2 spells are withheld until you atone.</div>
-  <div class="grp"><div class="sec">Level 1</div></div><p class="sub2" style="margin:var(--space-1) 0">2 a day. 2 chosen</p>
+  <div class="grp"><div class="sec">Level 1 · 2 a day</div></div>
   <div class="lrow"><div class="n"><b>Mend wounds</b></div><span class="step2"><span>−</span><span class="v">2</span><span>+</span></span></div>
   <div class="grp"><div class="sec">Level 2 · withheld</div></div>
-  <div class="lrow"><div class="n" style="color:var(--muted)"><b>Hold the wicked</b><span class="meta2">withheld by the Lantern Saint</span></div><span class="sub2">ⓘ</span></div>
-  <div class="pfoot"><span class="l">Rules: Deity disfavour ›</span><span class="btn pri">Pray</span></div>
+  <div class="lrow"><div class="n" style="color:var(--muted)"><b>Hold the wicked</b></div><span class="i44" role="button" aria-label="withheld by the Lantern Saint until you atone"><i>i</i></span></div>
+  <div class="pfoot"><span class="l">Rules: Deity disfavour ›</span><span class="btn pri" data-ai="sunrise">Pray</span></div>
 </div></div></div>
 </div>
 
@@ -445,9 +450,8 @@
 <div class="row">
 <div><p class="cap">84-E1 · One tab a book; the setting's rule on top (standard here); Add a spell… and the book's state at the foot</p>
 <div class="crop light lin" data-frame="84-E1"><div class="popup">
-  <div class="phead"><div class="ptitle">Spellbook</div><span class="x2">✕</span></div>
+  <div class="phead"><div class="ptitle">Spellbook</div><span class="i44" role="button" aria-label="Standard spell books. A book holds as many spells as you can memorise. New spells come at a new level, by a mentor or by research."><i>i</i></span><span class="x2">✕</span></div>
   <div class="seg" style="margin-bottom:var(--space-3)"><span class="on">Travelling book · with you</span><span>Home book · at the tower</span></div>
-  <div class="need"><b>Standard spell books.</b> A book holds as many spells as you can memorise. New spells come at a new level, by a mentor or by research.</div>
   <div class="sec">Level 1 · 3 of 3</div>
   <div class="lrow"><div class="n"><b>Glimmer</b></div><span class="chev">›</span></div>
   <div class="lrow"><div class="n"><b>Reed whisper</b></div><span class="chev">›</span></div>
@@ -455,7 +459,7 @@
   <div class="sec">Level 2 · 2 of 2</div>
   <div class="lrow"><div class="n"><b>Unmake fear</b> <span class="rev">⇄ <b>Make fear</b></span></div><span class="chev">›</span></div>
   <div class="lrow"><div class="n"><b>Phantom lantern</b></div><span class="chev">›</span></div>
-  <div class="pfoot"><span class="btn small">Mark lost or captured…</span><span class="l"></span><span class="btn small">+ Add a spell…</span></div>
+  <div class="pfoot"><span class="bgrp" style="flex:1"><span class="btn small" data-ai="drop-weapon">Mark lost or captured</span><span class="btn small" data-ai="quill-ink">Add a spell</span></span></div>
 </div></div></div>
 <div><p class="cap">84-E2 · Add a spell: the three ways; each says what it takes; research waits for downtime</p>
 <div class="crop light lin" data-frame="84-E2"><div class="popup">
@@ -463,13 +467,13 @@
   <div class="lrow"><span class="gi" data-gi="three-friends"></span><div class="n"><b>From a mentor</b><span class="meta2">About a week. Your GM picks the spells.</span></div><span class="chev">›</span></div>
   <div class="lrow"><span class="gi" data-gi="quill-ink"></span><div class="n"><b>Copy from a scroll or book</b><span class="meta2">Advanced books: roll your chance, 65% (INT 14)</span></div><span class="chev">›</span></div>
   <div class="lrow"><span class="gi" data-gi="hourglass"></span><div class="n"><b>By research</b><span class="meta2">Weeks and coin, in downtime. Comes with the downtime loop</span></div><span class="chev">›</span></div>
-  <p class="src">From your setting’s rules: Spell books.</p>
+  <p class="src ionly"><span class="i44" role="button" aria-label="From: From your setting’s rules: Spell books."><i>i</i></span></p>
 </div></div></div>
 <div><p class="cap">84-E3 · Lost or captured: one tap with Undo, the rule a link away</p>
 <div class="crop light lin" data-frame="84-E3"><div class="popup">
   <div class="phead"><div class="ptitle">Travelling book</div><span class="x2">✕</span></div>
-  <div class="lrow"><div class="n"><b>Lost</b><span class="meta2">Gone. Replace it in downtime, spell by spell</span></div><span class="btn small">Mark lost</span></div>
-  <div class="lrow"><div class="n"><b>Captured</b><span class="meta2">Someone holds it. It can be won back</span></div><span class="btn small">Mark captured</span></div>
+  <div class="lrow"><div class="n"><b>Lost</b><span class="meta2">Gone. Replace it in downtime, spell by spell</span></div><span class="btn small" data-ai="drop-weapon">Mark lost</span></div>
+  <div class="lrow"><div class="n"><b>Captured</b><span class="meta2">Someone holds it. It can be won back</span></div><span class="btn small" data-ai="grab">Mark captured</span></div>
   <div class="toast tc" style="margin-top:var(--space-4)"><span class="disc">✓</span><div class="w"><div class="t1">Travelling book marked lost</div><div class="t2">You can’t memorise from it</div></div><span class="ub" style="font-weight:var(--weight-bold);text-decoration:underline">Undo</span><span class="bar"></span></div>
 </div></div></div>
 </div>
@@ -487,7 +491,7 @@
   <div class="need"><b>To cast:</b> speak and move your hands freely; see the target. Once cast, it leaves your memory.</div>
   <div class="bsub">What it does in play</div>
   <p class="bline"><b>Targets</b> creatures in range, chosen by you · <b>Puts on</b> Frightened, 1 turn · <b>Cumulative</b> no: a second casting does not add</p>
-  <p class="src">From your setting’s rules: p. 9.</p>
+  <p class="src ionly"><span class="i44" role="button" aria-label="From: From your setting’s rules: p. 9."><i>i</i></span></p>
   <div class="pfoot"><span class="l">Memorised as Make fear</span><span class="btn stack"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
 </div></div></div>
 <div><p class="cap">84-F2 · After Cast, only for a spell that puts a condition on someone (finding 2): who it reaches. Party members by their circles; others in words until the combat loop</p>
@@ -497,7 +501,7 @@
   <div class="circs"><div class="c"><span class="circ">P</span>Pell</div><div class="c"><span class="circ">T</span>Tamsin</div><div class="c"><span class="circ">A</span>Aldo</div></div>
   <div class="q">Others</div>
   <div class="lrow"><div class="n"><b>Others: 3 bog lurkers</b><span class="meta2">Frightened, 1 turn, if they fail their save. Words for your GM, who rolls</span></div></div>
-  <div class="pfoot"><span class="l">Nothing changes on a sheet for others yet</span><span class="btn pri">Cast</span></div>
+  <div class="pfoot"><span class="l">Nothing changes on a sheet for others yet</span><span class="btn pri" data-ai="magic-palm">Cast</span></div>
   <div class="toast tc" style="margin-top:var(--space-3)"><span class="disc">✓</span><div class="w"><div class="t1">Make fear cast</div><div class="t2">3 bog lurkers save or flee. Your GM sees it</div></div><span class="ub" style="font-weight:var(--weight-bold);text-decoration:underline">Undo</span><span class="bar"></span></div>
 </div></div></div>
 </div>
@@ -612,7 +616,7 @@
   <p class="bline"><b>Patron</b> deity · <b>Served by</b> Brother Aldo</p>
   <div class="prow"><span class="lab">Favoured</span><span class="tgl" role="switch" aria-checked="false"><span class="knob"></span></span></div>
   <div class="grp"><div class="sec">Penalty</div></div>
-  <div class="picks"><span class="pick on">−X to rolls</span><span class="pick on">Reduced spellcasting…</span><span class="pick">Other</span></div>
+  <div class="picks"><span class="pick on">−X to rolls</span><span class="pick on">Reduced spellcasting</span><span class="pick">Other</span></div>
   <div class="pdet"><span class="lab">To rolls</span><span class="step2"><span>−</span><span class="v">−1</span><span>+</span></span></div>
   <div class="pdet"><span class="lab">Level 2 spells withheld</span><span class="chev">›</span></div>
   <div class="grp"><div class="sec">Why (optional)</div></div>
@@ -663,11 +667,11 @@
   <div class="topb"><span class="bk">‹</span><span class="who" style="flex-wrap:wrap;gap:var(--space-1) var(--space-2)"><span class="nm2" style="font-size:var(--text-20)">Wenna Rook</span><span class="kind arc"><span class="gi" data-gi="crystal-wand"></span>Arcane</span></span><span class="sub2">⋯</span></div>
   <div class="cols"><div><div class="bg">
     <div class="tile full" style=""><span class="tl">In memory today</span><div class="mem"><div class="lvl"><b>Level 1</b><span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2 2"/></svg></span></div><div class="lvl"><b>Level 2</b><span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2 2"/></svg></span></div><div class="lvl"><b>Level 3</b><span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg></span></div></div></div>
-    <div class="tile"><span class="tl">Next rest</span><span class="tv mid" style="font-size:var(--text-20)">Same as today</span><div class="tilebtns"><span class="btn small">Memorise…</span></div></div>
-    <div class="tile"><span class="tl">Spell book</span><span class="tv mid" style="font-size:var(--text-20)">11 spells</span><div class="tilebtns"><span class="btn small">Spellbook…</span></div></div>
+    <div class="tile"><span class="tl">Next rest</span><span class="tv mid" style="font-size:var(--text-20)">Same as today</span><div class="tilebtns"><span class="btn small" data-ai="night-sleep">Memorise</span></div></div>
+    <div class="tile"><span class="tl">Spell book</span><span class="tv mid" style="font-size:var(--text-20)">11 spells</span><div class="tilebtns"><span class="btn small" data-ai="spell-book">Spellbook</span></div></div>
     <div class="tile"><span class="th"><span class="tl">Casting</span><span class="chev">›</span></span><span class="tv mid" style="font-size:var(--text-20)">Save 13</span></div>
     <div class="tile"><span class="th"><span class="tl">Running now</span><span class="chev">›</span></span><span class="tv mid" style="font-size:var(--text-20)">Phantom lantern</span><span class="sub2">3 turns</span></div>
-    <div class="row2 eq full" style="grid-column:1/-1;align-self:center"><span class="btn small">Magic rules</span><span class="btn small">Spell lists</span></div>
+    <div class="row2 eq full" style="grid-column:1/-1;align-self:center"><span class="btn small" data-ai="scroll-unfurled">Magic rules</span><span class="btn small" data-ai="open-book">Spell lists</span></div>
   </div></div>
   <div><div class="sec">Level 1 · 3 a day</div>
     <div class="lrow"><span class="pinx on"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><div class="n"><b>Glimmer</b> <span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg></span><span class="meta2">5 turns · 30 ft</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
@@ -676,14 +680,13 @@
 </div></div>
 <div><p class="cap">84-P2 · Memorise, dark: the sheet from the foot</p>
 <div class="scr ph5 dark lin" data-frame="84-P2">
-  <div class="phead"><div class="ptitle">Memorise</div><span class="x2">✕</span></div>
-  <div class="need">After a full night’s sleep, then 1 hour. Book with you only.</div>
+  <div class="phead"><div class="ptitle">Memorise</div><span class="i44" role="button" aria-label="After a full night’s sleep, then 1 hour. Book with you only."><i>i</i></span><span class="x2">✕</span></div>
   <div class="sec">Level 1 · 3 chosen of 3</div>
   <div class="lrow"><div class="n"><b>Glimmer</b></div><span class="step2"><span>−</span><span class="v">2</span><span>+</span></span></div>
   <div class="lrow"><div class="n"><b>A very long invented spell name that wraps</b></div><span class="step2"><span>−</span><span class="v">1</span><span>+</span></span></div>
   <div class="sec">Level 2 · 2 chosen of 2</div>
   <div class="lrow"><div class="n"><b>Unmake fear</b><span class="seg" style="margin-top:var(--space-1)"><span>Unmake</span><span class="on">Make fear</span></span></div><span class="step2"><span>−</span><span class="v">1</span><span>+</span></span></div>
-  <div class="pfoot"><span class="btn">Same as today</span><span class="btn pri">Memorise</span></div>
+  <div class="pfoot"><span class="bgrp"><span class="btn" data-ai="refresh">Same as today</span><span class="btn pri" data-ai="night-sleep">Memorise</span></span></div>
 </div></div>
 </div>
 
@@ -781,11 +784,11 @@
   <div class="mhead new2"><span class="kind arc"><span class="gi" data-gi="crystal-wand"></span>Arcane caster</span><span class="mcls">Magic-user, level 5</span></div>
   <div class="cols"><div><div class="bg">
     <div class="tile full" style=""><span class="tl">In memory today</span><div class="mem"><div class="lvl"><b>Level 1</b><span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2 2"/></svg></span></div><div class="lvl"><b>Level 2</b><span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2 2"/></svg></span></div><div class="lvl"><b>Level 3</b><span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg></span></div></div></div>
-    <div class="tile"><span class="tl">Next rest</span><span class="tv mid" style="font-size:var(--text-20)">Same as today</span><div class="tilebtns"><span class="btn small">Memorise</span></div></div>
-    <div class="tile"><span class="tl">Spell book</span><span class="tv mid" style="font-size:var(--text-20)">11 spells</span><div class="tilebtns"><span class="btn small">Spellbook</span></div></div>
+    <div class="tile"><span class="tl">Next rest</span><span class="tv mid" style="font-size:var(--text-20)">Same as today</span><div class="tilebtns"><span class="btn small" data-ai="night-sleep">Memorise</span></div></div>
+    <div class="tile"><span class="tl">Spell book</span><span class="tv mid" style="font-size:var(--text-20)">11 spells</span><div class="tilebtns"><span class="btn small" data-ai="spell-book">Spellbook</span></div></div>
     <div class="tile"><span class="th"><span class="tl">Casting</span><span class="chev">›</span></span><span class="tv mid" style="font-size:var(--text-20)">Save 13</span></div>
     <div class="tile"><span class="th"><span class="tl">Running now</span><span class="chev">›</span></span><span class="tv mid" style="font-size:var(--text-20)">Phantom lantern</span><span class="sub2">3 turns</span></div>
-    <div class="row2 eq full" style="grid-column:1/-1;align-self:center"><span class="btn small">Magic rules</span><span class="btn small">Spell lists</span></div>
+    <div class="row2 eq full" style="grid-column:1/-1;align-self:center"><span class="btn small" data-ai="scroll-unfurled">Magic rules</span><span class="btn small" data-ai="open-book">Spell lists</span></div>
   </div></div>
   <div><div class="sec">Level 1 · 3 a day</div>
     <div class="lrow"><span class="pinx on"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><div class="n"><b>Glimmer</b> <span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg></span><span class="meta2">5 turns · 30 ft</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
@@ -838,5 +841,8 @@
 
 <script src="icons/icons.js"></script>
 <script>document.querySelectorAll('[data-gi]').forEach((e) => { e.innerHTML = gi(e.dataset.gi, 24); });</script>
+<script src="icons/app-icons.js"></script>
+<script>/* Redraw of 17 Dec (D3): each button marked data-ai gets the app's icon at the left of its word. */
+document.querySelectorAll('[data-ai]').forEach((e) => e.insertAdjacentHTML('afterbegin', AI(e.dataset.ai, 20)));</script>
 </body>
 </html>
