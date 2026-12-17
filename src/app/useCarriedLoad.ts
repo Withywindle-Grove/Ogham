@@ -7,7 +7,8 @@ import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import type { Db } from '../core/supabase.ts';
 import type { CarriedLoad, EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { loadInventory, loadInventorySettings, type InventoryLine } from '../modules/inventory/inventory.ts';
-import { carrierLines, carrierLoad } from '../modules/inventory/packView.ts';
+import { characterLoad, readCarried } from '../modules/inventory/carriedReading.ts';
+import { carrierLines } from '../modules/inventory/packView.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 
 export interface Carried {
@@ -51,7 +52,7 @@ export function useCarriedLoad(
   const fromStore = useMemo((): Carried | null | 'error' => {
     if (!rules || !storedLines || mode === null) return null;
     if (mode === 'error') return 'error';
-    return { load: carrierLoad([...storedLines], actorId, rules, mode, treasureSwitch), lines: carrierLines([...storedLines], actorId, rules), mode, treasureSwitch };
+    return { load: readCarried(characterLoad(rules, mode, actorId, treasureSwitch), storedLines, actorId).load, lines: carrierLines([...storedLines], actorId, rules), mode, treasureSwitch };
   }, [rules, storedLines, mode, actorId, treasureSwitch]);
   useEffect(() => {
     if (!campaignId || !rules || stored !== undefined) return;
@@ -64,7 +65,7 @@ export function useCarriedLoad(
           return;
         }
         setCarried({
-          load: carrierLoad(inventory.lines, actorId, rules, settings.mode, treasureSwitch),
+          load: readCarried(characterLoad(rules, settings.mode, actorId, treasureSwitch), inventory.lines, actorId).load,
           lines: carrierLines(inventory.lines, actorId, rules),
           mode: settings.mode,
           treasureSwitch,
