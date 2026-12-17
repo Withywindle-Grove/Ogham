@@ -144,8 +144,12 @@ function hasRef(ref, cwd) {
   }
 }
 
-/** The problems, one plain line each; null when there is no origin/main to compare with. */
-function problems({ cwd = process.cwd(), exceptions = APPLIED_EXCEPTIONS } = {}) {
+/**
+ * The migrations on disk: { texts, fresh }. `texts` maps every file name to its SQL; `fresh` lists the new ones (newer
+ * than main's newest, on no remote branch, not excepted), sorted. Null when there is no origin/main to compare with.
+ * Shared with scripts/migration-btrim.mjs.
+ */
+export function newMigrations({ cwd = process.cwd(), exceptions = APPLIED_EXCEPTIONS } = {}) {
   if (!hasRef(MAIN, cwd)) return null;
   const folder = join(cwd, MIGRATIONS);
   const onDisk = existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith('.sql')).sort() : [];
@@ -153,11 +157,18 @@ function problems({ cwd = process.cwd(), exceptions = APPLIED_EXCEPTIONS } = {})
   const newestOnMain = onMain.map(timestampOf).sort(compareTimestamps).pop();
   const pushed = new Set(remoteBranches(cwd).flatMap((ref) => migrationsOn(ref, cwd)));
   const texts = new Map(onDisk.map((file) => [file, readFileSync(join(folder, file), 'utf8')]));
-  const tables = realtimeTables([...texts.values()]);
-  return onDisk
+  const fresh = onDisk
     .filter((file) => !isExcepted(file, exceptions))
-    .filter((file) => !pushed.has(file) && (!newestOnMain || compareTimestamps(timestampOf(file), newestOnMain) > 0))
-    .flatMap((file) => fileProblems(`${MIGRATIONS}${file}`, texts.get(file), tables));
+    .filter((file) => !pushed.has(file) && (!newestOnMain || compareTimestamps(timestampOf(file), newestOnMain) > 0));
+  return { texts, fresh };
+}
+
+/** The problems, one plain line each; null when there is no origin/main to compare with. */
+function problems({ cwd = process.cwd(), exceptions = APPLIED_EXCEPTIONS } = {}) {
+  const found = newMigrations({ cwd, exceptions });
+  if (found === null) return null;
+  const tables = realtimeTables([...found.texts.values()]);
+  return found.fresh.flatMap((file) => fileProblems(`${MIGRATIONS}${file}`, found.texts.get(file), tables));
 }
 
 /** Runs the check; returns the exit code. */

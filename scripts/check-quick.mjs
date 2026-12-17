@@ -11,7 +11,8 @@
 // so a builder reads their assertions by hand (docs/09-decisions-log.md, [process], 1 Dec). The verdict is its last
 // line, so a builder reading the tail sees it (retro of loop 7b, change 1). After the type check, the migration stamp
 // order (scripts/migration-stamp-order.mjs; retro of the magic loop, change 4) and the migration writes to realtime
-// tables (scripts/migration-realtime-writes.mjs; retro of the player-pack loop, finding 1); the frame marks on changed
+// tables (scripts/migration-realtime-writes.mjs; retro of the player-pack loop, finding 1) and one-argument btrim in
+// new migrations (scripts/migration-btrim.mjs; retro of the keep pack gaps loop, finding 1a); the frame marks on changed
 // mockup pages (scripts/frame-marks.mjs; retro of the look of the app loop, finding 2); then the twins a change
 // touches on one side only (scripts/twin-check.mjs; retro of fixes loop 2, finding 1a), listed, never failing.
 // "Changed" is against OGHAM_QUICK_BASE when it is set; else the remote branch HEAD was cut from, else origin/main
@@ -28,6 +29,7 @@ import { pathToFileURL } from 'node:url';
 import { configDefaults as vitestDefaults } from 'vitest/config';
 import { diffBase } from './diff-base.mjs';
 import { run as frameMarks } from './frame-marks.mjs';
+import { run as btrimCalls } from './migration-btrim.mjs';
 import { run as realtimeWrites } from './migration-realtime-writes.mjs';
 import { run as stampOrder } from './migration-stamp-order.mjs';
 import { run as twinCheck } from './twin-check.mjs';
@@ -238,6 +240,8 @@ async function main() {
   if (stampOrder() !== 0) fail('the migration stamp order');
   console.log('\ncheck:quick: migration writes to realtime tables (scripts/migration-realtime-writes.mjs)');
   if (realtimeWrites() !== 0) fail('the migration writes to realtime tables');
+  console.log('\ncheck:quick: one-argument btrim in new migrations (scripts/migration-btrim.mjs)');
+  if (btrimCalls() !== 0) fail('one-argument btrim in a new migration');
   console.log('\ncheck:quick: frame marks on changed mockup pages (scripts/frame-marks.mjs)');
   if (frameMarks(paths) !== 0) fail('the mockup frame marks');
   console.log('\ncheck:quick: twins changed on one side only (scripts/twin-check.mjs; lists, never fails)');
