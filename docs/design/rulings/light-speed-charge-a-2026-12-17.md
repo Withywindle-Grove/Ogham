@@ -19,11 +19,15 @@ Asked: Francis's #1133 B picks, 2026-12-17 (grimoire-notes `scratch/visual-rewor
 | lsc-5 | The speed tile is option S2: two halves, "In a fight" and "Out of a fight", each a figure of the same size with "paces" under it, in white boxes as the scores are. On a phone, Movement takes the whole row and Encumbrance goes under it. | "I like S2" | 91-P (1180, 1024, 375) |
 | lsc-6 | The ember is the app's one mark for uses left and used, everywhere a count of uses shows (an ability or trait, an item's charges, a light's charges): a glowing ember a use left, the cold dashed ring a use spent, past five one of each and "×N". Arcane stays blue, divine stays gold; every other thing takes the new plain colour, verdigris green (`--ember-plain`, with its heart and glow; core #2f7a5a light, #62c296 dark). The words "1 of 1 left, back each day" go from the row; the row's screen-reader label keeps them. | "I like the green." (P7: "add our glowing circle from magic tab as standard 'charged/uncharged' indicator") | 91-E1, 91-E2 (A) |
 | lsc-7 | The status row's rings line up at the top: every ring's top on one line, the names hanging under them. | "These icons should be aligned top (i dont like the staggered look here)" | 91-P |
+| lsc-8 | The light tile's ring and name are centred in the tile's height. | "Center this vertically in the tile." | 91-P |
 
-## ⚑ For Francis
-- ⚑1 lsc-3 departs from your words in one place: you described "Light?" first, then a sheet of choices. The drawing puts the question and the choices in one pop-up ("Light which?"), one tap fewer. Keep the one pop-up, or two steps?
-- ⚑2 Refilling a lit light before it burns out, and Use a charge, have no place on the tile now. The drawing puts them in the light's own pop-up (a tap on its name), first, above Give to and Drop (91-R5), as #1303 planned. Right place?
-- ⚑3 An item's kind of magic (arcane or divine) is not stored today, so every item's ember is green until a pack says its kind. Is green for all items fine for now?
+## Approval
+Francis, 2026-12-17, 15:00 UTC, on 91-P: "Center this vertically in the tile." then "other than that comment, approved". The light's ring and name sit in the middle of the tile's height (lsc-8). The three questions below were put to him with the pictures and the approval covers the frames as drawn, so each is read as answered as drawn.
+
+## Questions (answered as drawn by the approval)
+- lsc-3 departs from your words in one place: you described "Light?" first, then a sheet of choices. The drawing puts the question and the choices in one pop-up ("Light which?"), one tap fewer. As drawn: one pop-up.
+- Refilling a lit light before it burns out, and Use a charge, have no place on the tile now. The drawing puts them in the light's own pop-up (a tap on its name), first, above Give to and Drop (91-R5), as #1303 planned. As drawn: there.
+- An item's kind of magic (arcane or divine) is not stored today, so every item's ember is green until a pack says its kind. As drawn: green for all items until then.
 
 ## Notes for the spec
 - Hard rule 10 (undo over confirm): Put out now opens a pop-up before it acts. Francis ruled it (lsc-3); the pop-up is a choice of what to do, and Put out keeps its Undo after.

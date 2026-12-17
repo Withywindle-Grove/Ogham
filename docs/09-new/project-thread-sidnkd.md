@@ -2,3 +2,4 @@
 - 2026-12-17 — [ui] The speed tile shows "In a fight" and "Out of a fight" as two figures of the same size; on a phone Movement takes the whole row (lsc-5, page 91) — Francis: the fight speed needs more prominence.
 - 2026-12-17 — [ui] The Magic tab's ember is the app's one mark for uses left and used; arcane blue, divine gold, everything else verdigris green; "1 of 1 left, back each day" goes from the row (lsc-6, page 91) — Francis's P7 pick: one standard charged and uncharged mark.
 - 2026-12-17 — [ui] The status row's rings line up at the top, names hanging under (lsc-7, page 91) — Francis: the staggered look.
+- 2026-12-17 — [ui] Page 91 approved: the light's ring and name are centred in the tile; "Light which?" is one pop-up; Refill and Use a charge sit in the light's own pop-up; every item's ember is green until a pack names its kind (lsc-8, page 91) — Francis: "other than that comment, approved".
