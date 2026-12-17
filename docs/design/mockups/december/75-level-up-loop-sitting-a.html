@@ -181,6 +181,11 @@
   /* choice buttons (Depart, item 9) */
   .grid2 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--space-2); }
   .grid2 .btn { white-space:normal; text-align:center; }
+  /* Redraw of 17 Dec (D2, D3, D6): a row's buttons are one group, one height and width, each with its icon; how-to and source lines behind ⓘ. */
+  .bgrp { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:var(--space-2); }
+  .i44 { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; color:var(--info); font-weight:var(--weight-bold); flex:none; vertical-align:middle; }
+  .i44 i { font-style:normal; border:var(--line-control) solid var(--info); border-radius:var(--radius-pill); width:var(--space-5); height:var(--space-5); box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-14); }
+  p.src.ionly { margin:0; text-align:right; }
   .radio { display:grid; grid-template-columns:var(--tap) minmax(0,1fr); align-items:center; min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); }
   .radio .o { width:var(--space-5); height:var(--space-5); border:var(--line-control) solid var(--control); border-radius:var(--radius-pill); box-sizing:border-box; justify-self:center; }
   .radio .o.on { border:calc(var(--space-1) + var(--line-control)) solid var(--accent); }
@@ -297,7 +302,7 @@
   .bsub { font-size:var(--text-14); color:var(--muted); }
   .bline { font-family:var(--font-body); font-size:var(--text-16); }
   .bline b { font-size:var(--text-20); }
-  .stk { display:inline-flex; flex-direction:column; align-items:center; justify-content:center; min-width:calc(var(--space-8) + var(--space-5)); min-height:calc(var(--tap) + var(--space-2)); padding:var(--space-1) var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); font-weight:var(--weight-bold); font-size:var(--text-14); box-sizing:border-box; gap:0; }
+  .stk { display:inline-flex; flex-direction:row; column-gap:var(--space-2); align-items:center; justify-content:center; min-width:calc(var(--space-8) + var(--space-5)); min-height:calc(var(--tap) + var(--space-2)); padding:var(--space-1) var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); font-weight:var(--weight-bold); font-size:var(--text-14); box-sizing:border-box; gap:0; }
   .stk.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
   .brow { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--space-2); min-height:var(--space-8); border-bottom:var(--line-hair) dotted var(--rule); padding:var(--space-2) 0; }
   .brow.lit { grid-template-columns:auto minmax(0,1fr) auto; }
@@ -429,6 +434,7 @@
 </head>
 <body>
 <div id="out"></div>
+<script src="icons/icons.js"></script>
 <script>
 const LONG = 'Bartholomew Reedwater-Finch of the Lower Fens'; // 45 letters
 const svg = (p, w = 20) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
@@ -518,7 +524,8 @@ const bPlayerDetails = `<div class="bcols"><div class="l" style="margin-top:calc
 // shown as the book has them; here they are invented.
 const ADV4 = '6,400';
 const R = (what) => `<span class="lk" role="button" aria-label="Rules for ${what}">Rules ›</span>`;
-const src = (p) => `<p class="src">From your setting's rules: Fen Almanac, p. ${p}.</p>`;
+const info = (l) => `<span class="i44" role="button" aria-label="${l}"><i>i</i></span>`;
+const src = (p) => `<p class="src ionly">${info('Where this rule comes from (Fen Almanac, p. ' + p + ')')}</p>`;
 const quote = (w) => `<p class="desc">${w}</p>`;
 const hd = (t, acts = '') => `<div class="hd"><h2>${t}</h2>${acts ? `<span class="acts">${acts}${X}</span>` : X}</div>`;
 const hdInk = (t) => `<div class="hd"><h2 style="color:var(--ink)">${t}</h2>${X}</div>`;
@@ -565,10 +572,10 @@ const sourcesT = (o = {}) => bkT('Party XP by source', ['Source', 'What', 'XP'],
 const splitT = (rows, totals) => bkT('The split', ['Who', 'Share', 'Bonus', 'Gets'], [...rows, meRow(...totals)], { num: [1, 2, 3] });
 const gets = (name, n) => `<span class="lk" role="button" aria-label="Where ${name}’s ${n} comes from">${n}</span>`;
 const SPLIT = [row('Wren', '73', '+4', gets('Wren', '77')), row('Odo', '73', '', gets('Odo', '73')), row('Sister Hale', '73', '', gets('Sister Hale', '73')), row('Pip, half', '36', '', gets('Pip', '36'))];
-const shareLeft = (o = {}) => `${sourcesT(o)}<p class="lk" role="button" style="display:inline-flex;min-height:var(--tap);align-items:center;margin:0">+ XP from the GM…</p>
-  <div class="sh">Who shares</div><p class="bsub" style="margin:0">Tap a person to leave them out or put them back. Shares follow your setting’s rules ${R('shares')}</p>${whoShares(o.party)}`;
+const shareLeft = (o = {}) => `${sourcesT(o)}<p class="lk" role="button" style="display:inline-flex;min-height:var(--tap);align-items:center;margin:0">+ XP from the GM</p>
+  <div class="sh">Who shares ${info('Tap a person to leave them out or put them back. Shares follow your setting’s rules.')}</div>${whoShares(o.party)}`;
 const shareRight = (o = {}) => `${splitT(o.split || SPLIT, o.totals || ['All', '255', '+4', '259'])}
-  <p>${o.how || '3 full shares and a half: 255 ÷ 3½ = 73 a full share, 36 a half. Whole numbers, halves up.'}</p>${o.extra || ''}`;
+  <p class="src ionly">${info('How the split is worked out: ' + (o.how || '3 full shares and a half: 255 ÷ 3½ = 73 a full share, 36 a half. Whole numbers, halves up.'))}</p>${o.extra || ''}`;
 const shareSheet = (o = {}) => ws('Share party XP', shareLeft(o), shareRight(o), `${tot(o.say || '255 party XP and 4 from bonuses')}${btn(o.give || 'Give out 259 XP', { pri: true })}`);
 const B2 = bDev('75-B2-share-party-xp-tablet', { noBar: true, raw: true, body: shareSheet() });
 const whereFrom = `${hd('Wren’s 77 XP')}
@@ -602,8 +609,8 @@ const trainPop = (stage) => {
   const choice = stage === 1 ? 0 : 2;
   return `${hd('Training for level 4')}
   ${quote('A week or more under a mentor of the warden’s own calling and a higher level; or alone, twice as long.')}
-  <div class="blabel">Who trains Wren</div><div class="grid2" style="margin:var(--space-1) 0 var(--space-3)">${btn('Alone', { on: false })}${btn('With a mentor', { on: choice === 2 })}</div>
-  ${stage === 1 ? '<p class="bsub">Alone: the weeks come next. With a mentor: pick one the GM has shown you.</p>' : `<div class="field" role="button" style="justify-content:space-between;margin-bottom:var(--space-3)"><span class="mentorline"><span class="cmini">D</span><span><b>Dame Orrin</b><br><span class="bsub">Lantern Warden, level 7. The Fenwatch keep</span></span></span>${IC.chev}</div>
+  <div class="blabel">Who trains Wren ${info('Alone: the weeks come next. With a mentor: pick one the GM has shown you.')}</div><div class="grid2" style="margin:var(--space-1) 0 var(--space-3)">${btn(`${gi('walk',18)}Alone`, { on: false })}${btn(`${gi('three-friends',18)}With a mentor`, { on: choice === 2 })}</div>
+  ${stage === 1 ? '' : `<div class="field" role="button" style="justify-content:space-between;margin-bottom:var(--space-3)"><span class="mentorline"><span class="cmini">D</span><span><b>Dame Orrin</b><br><span class="bsub">Lantern Warden, level 7. The Fenwatch keep</span></span></span>${IC.chev}</div>
   <div class="blabel">How many weeks</div>${diceA('1d4', stage === 3 ? 3 : 2, stage !== 3, { what: 'Weeks', after: 'Your roll.' })}
   <div class="wk"><span>${stage === 3 ? 3 : 2} weeks at level 4 × 50 herons a week</span><b>${stage === 3 ? '600' : '400'} herons</b></div>
   <p class="bsub" style="margin-top:var(--space-2)">From Wren’s purse (840 herons), when the GM allows it. ${R('training')}</p>`}
@@ -619,12 +626,12 @@ const D1 = bDev('75-D1-who-trains-stage-1-tablet', { body: player({ xp: '6,457',
 const D2 = bDev('75-D2-mentor-list-tablet', { body: player({ xp: '6,457', fill: '1fr 0fr', party: false, notice: note('Level 4 waits', 'Training') }), pop: mentorsPop });
 const D3 = bDev('75-D3-who-trains-done-tablet', { body: player({ xp: '6,457', fill: '1fr 0fr', party: false, notice: note('Level 4 waits', 'Training') }), pop: trainPop(3) });
 const dtActs = `${stk('', 'Next day')}${stk('', 'Depart')}`;
-const askCard = `<div class="bcard"><div class="bsec plain" style="margin-top:0">Waiting for you</div><div class="mrow" style="border:none"><span class="cmini">W</span><div><div class="bname" style="font-size:var(--text-16)">Wren asks to train for level 4</div><div class="bsub">With Dame Orrin, 3 weeks, 600 herons from her purse</div></div><span style="display:flex;gap:var(--space-2)">${btn('Not yet')}${btn('Allow', { pri: true })}</span></div></div>`;
+const askCard = `<div class="bcard"><div class="bsec plain" style="margin-top:0">Waiting for you</div><div class="mrow" style="border:none"><span class="cmini">W</span><div><div class="bname" style="font-size:var(--text-16)">Wren asks to train for level 4</div><div class="bsub">With Dame Orrin, 3 weeks, 600 herons from her purse</div></div><span class="bgrp">${btn(`${gi('cancel',18)}Not yet`)}${btn(`${gi('check-mark',18)}Allow`, { pri: true })}</span></div></div>`;
 const gmMentors = `<div class="bcard"><div class="bsec plain" style="margin-top:0">Mentors <span class="say">From your packs and people you marked</span></div>
   ${mentorRow('D', 'Dame Orrin', 'Lantern Warden, level 7. The Fenwatch keep. Fen Almanac', { pick: 'Shown', on: true })}
   ${mentorRow('F', 'Brother Fenn', 'Hedge caster, level 5. The Mill House, Brindle. You marked him', { pick: 'Shown', on: true })}
   ${mentorRow('H', 'Mother Rook', 'Priest of the Heron Mother, level 9. The Heron shrine, Saltmere. Saltmere Port', { pick: 'Show players' })}
-  <p class="lk" role="button" style="display:inline-flex;min-height:var(--tap);align-items:center;margin:0">Mark a person as a mentor…</p></div>`;
+  <p class="lk" role="button" style="display:inline-flex;min-height:var(--tap);align-items:center;margin:0">Mark a person as a mentor</p></div>`;
 const D4 = gm('75-D4-gm-downtime-tablet', `${gmHead2('Downtime', dtActs)}<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-4)">${askCard}${gmMentors}</div>`);
 const progPop = `${hd('Training for level 4')}<p>With Dame Orrin, at the Fenwatch keep. Week 1 of 3.</p><div class="segs"><i class="f"></i><i></i><i></i></div>
   <p style="margin-top:var(--space-3)">No XP while training. Level 4 opens when the weeks end.</p>${quote('A warden in training wins no experience.')}${src(44)}<div class="ef">${btn('Got it')}</div>`;
@@ -672,7 +679,7 @@ const givePop = (lvl) => `${hdInk('Give XP or a level')}
   <div class="blabel">To</div><div class="field" role="button" style="justify-content:space-between;margin:var(--space-1) 0 var(--space-3)"><span class="mentorline"><span class="avs"><span class="cmini">W</span><span class="cmini">O</span><span class="cmini">S</span></span>Wren, Odo, Sister Hale</span>${IC.chev}</div>
   ${lvl ? '' : `<div class="blabel">How much each</div><span class="field num" role="textbox" style="margin:var(--space-1) 0 var(--space-3)">150</span>`}
   <div class="blabel">Why</div><span class="field" role="textbox" style="margin:var(--space-1) 0 var(--space-2)">At the keep’s door</span>
-  <p class="bsub">${lvl ? 'Each can level up at once, with no gate. XP below the level’s start rises to it.' : 'Taken at once, with no wait for safety. The log says why.'}</p>
+  <p class="src ionly">${info(lvl ? 'Each can level up at once, with no gate. XP below the level’s start rises to it.' : 'Taken at once, with no wait for safety. The log says why.')}</p>
   <div class="ef">${btn(lvl ? 'Give a level to 3' : 'Give 150 XP to 3', { pri: true })}</div>`;
 const toPop = `${hdInk('Give to')}
   <div class="who">${person('', 'Party XP', 'Waits for safety', { off: true }).replace('<span class="c">', `<span class="c">${IC.sack}`)}${person('W', 'Wren', 'Level 3')}${person('O', 'Odo', 'Level 2')}${person('S', 'Sister Hale', 'Level 9')}${person('P', 'Pip', 'Odo’s retainer', { off: true })}</div>
@@ -688,7 +695,7 @@ const G4 = bDev('75-G4-given-level-player-tablet', { body: player({ xp: '5,210',
 const PARTY_M = [['W', 'Wren', 'Full share'], ['O', 'Odo', 'Full share'], ['B', LONG, 'Full share'], ['P', 'Pip', 'Half share, Odo’s retainer']];
 const SPLIT_M = [row(`Wren<br><span class="warnw">Capped · 1,781 lost</span>`, '8,000', '+400', `${gets('Wren', '6,619')}<br>${btn('Keep')}`), row('Odo', '8,000', '', gets('Odo', '8,000')), row(LONG, '8,000', '', gets(LONG, '8,000')), row('Pip, half', '4,000', '', gets('Pip', '4,000'))];
 const M1 = bDev('75-M1-capped-long-tablet', { noBar: true, raw: true, body: shareSheet({ rows: [row('Foes', 'The drowned king and 40 others', '6,000'), row('Treasure', 'The drowned hoard, counted in Brindle', '22,000'), meRow('All', '', '28,000')], party: PARTY_M, split: SPLIT_M, totals: ['All', '28,000', '+400', '26,619'], how: '3 full shares and a half: 28,000 ÷ 3½ = 8,000 a full share.', extra: `<p class="bsub">Capped: one level at a time. Wren stops at 12,999, one short of level 5 ${R('the one-level limit')}</p>`, say: '28,000 party XP, 400 from bonuses, 1,781 lost', give: 'Give out 26,619 XP' }) });
-const M2 = bDev('75-M2-nothing-waiting-tablet', { noBar: true, raw: true, body: ws('Share party XP', `<p>Nothing waiting. XP from foes, finds and treasure gathers here until the party is back in a safe place.</p><p class="lk" role="button" style="display:inline-flex;min-height:var(--tap);align-items:center;margin:0">+ XP from the GM…</p>`, '', `${tot('Nothing to give out')}${btn('Close')}`) });
+const M2 = bDev('75-M2-nothing-waiting-tablet', { noBar: true, raw: true, body: ws('Share party XP', `<p>Nothing waiting. XP from foes, finds and treasure gathers here until the party is back in a safe place.</p><p class="lk" role="button" style="display:inline-flex;min-height:var(--tap);align-items:center;margin:0">+ XP from the GM</p>`, '', `${tot('Nothing to give out')}${btn('Close')}`) });
 
 // ---- P. Phone ----
 const phWs = (shot, inner, o = {}) => (m) => `<div class="dev ph ${m}" data-shot="${shot}-${m}">${inner}${o.pop ? `<div class="scrim"></div><div class="pop">${o.pop}</div>` : ''}</div>`;
@@ -789,7 +796,7 @@ ${qTable}
 ${critTable}
 <div class="note"><ol>
 <li><b>Medium. The Gets numbers are small links</b> (B2, M1). Each is about 20 px tall inside a 30 px row. Fix offered: the whole row of the split table opens its where-from pop-up. (<code>adapt</code>)</li>
-<li><b>Low. “+ XP from the GM…” sits between the sources and Who shares</b> (B2). It reads as part of the sources table, which is right, but it pushes Who shares down. Fix offered: keep it, under the table, as drawn; move it only if the build’s column runs long. (<code>layout</code>)</li>
+<li><b>Low. “+ XP from the GM” sits between the sources and Who shares</b> (B2). It reads as part of the sources table, which is right, but it pushes Who shares down. Fix offered: keep it, under the table, as drawn; move it only if the build’s column runs long. (<code>layout</code>)</li>
 <li><b>Low. Leaving a person out says nothing after the tap</b> (B2). The circle goes dashed and the split changes. Fix offered: the split table’s row goes away and its sum changes, which is enough; no toast. (<code>clarify</code>)</li>
 <li><b>Low. A cost above the purse is not drawn</b> (D3). Fix offered: the cost line says “Wren has 210 herons: 390 short”, and Ask the GM stays tappable (the GM may lend). (<code>harden</code>)</li>
 </ol></div>
