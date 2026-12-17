@@ -114,12 +114,14 @@ export function TopRow({
    * Variant **"Menu bar"** (mpd-1; frames 89-D1, 89-D3, 89-D5): a campaign's top level on a tablet and a PC. On the left
    * one rounded group, ≡ (the drawer, with `sections` as its first group, then Log; mpd-2), `notices` (the
    * `NoticesButton`) and `mark` (a retired campaign's, mpd-7); in the middle the title (`title`, else `drawer`), cut
-   * with "…"; on the right Messages alone. No Log, Reference or ⋯ in the bar. The owner gives it off a phone only: the
+   * with "…"; on the right the urgent "!" (`urgent`, notices-for-the-gm) and Messages. No Log, Reference or ⋯ in the bar. The owner gives it off a phone only: the
    * phone keeps ≡ beside the title and its tab bar.
    */
   menuBar?: {
     sections: ReactNode;
     notices?: ReactNode;
+    /** The urgent "!" (notices-for-the-gm; 92-1): in the right group, left of Messages. */
+    urgent?: ReactNode;
     mark?: ReactNode;
     /** Before the title (mpd-7): the GM's campaign sigil, when it has a picture. */
     sigil?: ReactNode;
@@ -234,6 +236,7 @@ export function TopRow({
         <div className="top-row__end">
           {pillAtEnd}
           <span className="top-row__group top-row__group--end">
+            {menuBar.urgent}
             <MessagesButton />
           </span>
         </div>

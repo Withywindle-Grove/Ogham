@@ -14,7 +14,12 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { RunAskProvider } from './runAsk.tsx';
-import { openAfterAnswer, waitingItems, waitingView, type WaitingAction, type WaitingItem, type WaitingKind, type WaitingMark, type WaitingSources, type WaitingView } from '../modules/expedition/waitingModel.ts';
+import { openAfterAnswer, waitingItems, waitingView, type WaitingAction, type WaitingItem, type WaitingKind, type WaitingMark, type WaitingView } from '../modules/expedition/waitingModel.ts';
+import { APPROVAL_KEY, keysWhere, NO_STUB, sourcesOf, usePopUpSide, type PopUpItem, type Registered, type SceneStub, type WaitingPopUp } from './waitingPopUpState.ts';
+
+export type { PopUpItem, SceneStub, WaitingPopUp } from './waitingPopUpState.ts';
+export { accentOwner, type AccentOwner } from './waitingAccent.ts';
+import { moveCards, noteFocus } from './waitingCardMoves.ts';
 
 /** One thing a source has waiting: the model's input, its kind, its whole card, and what its answers do. */
 export interface WaitingSourceItem {
@@ -31,9 +36,9 @@ export interface WaitingSourceItem {
   card: ReactNode;
   /** One of its answers tapped on its row. */
   onAction?: (actionId: string) => void;
+  /** A player's item: the player it comes from, named in its source line ("Players, Odo Marsh"). */
+  player?: string;
 }
-
-type Registered = Omit<WaitingSourceItem, 'card' | 'onAction'>;
 
 interface Shared {
   /** Everything waiting, in the panel's order. */
@@ -60,77 +65,23 @@ interface Shared {
   /** No session runs (none yet, or paused; nothing folds since st-2): the band's Start or Resume session is the accent. */
   paused: boolean;
   setPaused: (paused: boolean) => void;
+  /** The pop-ups' side (usePopUpSide): their items, whether the Scene's is known, and the ids the open one draws. */
+  all: PopUpItem[];
+  settled: boolean;
+  popup: WaitingPopUp | null;
+  setPopup: (popup: WaitingPopUp | null) => void;
+  popupIds: ReadonlySet<string>;
+  /** The players' source: still reading its lists; fed by the screen above (the GM's campaign screen), not each panel. */
+  playersReading: boolean;
+  setPlayersReading: (reading: boolean) => void;
+  playersFed: boolean;
 }
 
 const WaitingContext = createContext<Shared | null>(null);
 
-
-
-/**
- * Who holds the screen's one accent on Scene (one accent a screen; page 11, page 12 W1; the #785 review; st-2 on
- * page 16): Start or Resume session while no session runs; else the first action of "Waiting for you"; else Move on
- * on the place page; else Start expedition in town (`between`; downtime has no accent, T5); else none. Next turn is
- * never the accent (page 16, T1, T2).
- */
-export type AccentOwner = 'session' | 'waiting' | 'move' | 'expedition' | 'none';
-
-export function accentOwner({ running, waiting, page, between = false }: { running: boolean; waiting: boolean; page: boolean; between?: boolean }): AccentOwner {
-  if (!running) return 'session';
-  if (waiting) return 'waiting';
-  if (page) return 'move';
-  return between ? 'expedition' : 'none';
-}
-
-/**
- * Moves a card's container into `parent`, keeping focus where it was: a browser drops the focus of a node that moves,
- * so a GM's tap inside a card (Which watch?) would lose its place (the #785 re-review).
- */
-function moveCards(container: HTMLElement, parent: HTMLElement): void {
-  if (container.parentElement === parent && parent.lastElementChild === container) {
-    // Not moved: a focus noted as an old host went is stale now (#857's review).
-    refocus.delete(container);
-    return;
-  }
-  const active = typeof document !== 'undefined' ? document.activeElement : null;
-  // A focus noted as its old host went is given back only if it was lost (nothing else took it since).
-  const lost = !active || active === document.body;
-  const inside = active instanceof HTMLElement && container.contains(active) ? active : lost ? (refocus.get(container) ?? null) : null;
-  refocus.delete(container);
-  parent.appendChild(container);
-  if (inside && container.contains(inside) && document.activeElement !== inside) inside.focus({ preventScroll: true });
-}
-
-/**
- * The focus inside a container whose host is going (the strip's host as the panel comes, the panel's card as it goes):
- * the host's node leaves the page before the next host takes the container, so the focus is noted here and given back
- * when it does.
- */
-const refocus = new WeakMap<HTMLElement, HTMLElement>();
-
-function noteFocus(containers: (HTMLElement | null)[]): void {
-  const active = typeof document !== 'undefined' ? document.activeElement : null;
-  if (!(active instanceof HTMLElement)) return;
-  for (const c of containers) if (c?.contains(active)) refocus.set(c, active);
-}
-
-/** What a source registered, as the model takes it. */
-function sourcesOf(registered: ReadonlyMap<string, Registered[]>): WaitingSources {
-  const all = [...registered.values()].flat();
-  const of = (kind: WaitingKind) => all.filter((i) => i.kind === kind).map(({ id, title, words, actions, mark }) => ({ id, title, ...(words !== undefined ? { words } : {}), ...(mark !== undefined ? { mark } : {}), actions }));
-  return {
-    expeditionEnd: of('expeditionEnd'),
-    encounters: of('encounter'),
-    rests: of('rest'),
-    lights: of('light'),
-    weather: of('weather'),
-    reminders: of('reminder'),
-    effects: of('decision').map((i) => ({ ...i, decide: true })),
-    playerItems: of('playerItem'),
-    ways: of('way'),
-  };
-}
-
-export function SceneWaitingProvider({ children }: { children: ReactNode }) {
+// The shared state of what waits; on the GM's campaign screen above the top row and every tab (notices-for-the-gm, "The
+// provider"): `sceneOpen`, the Scene's `stub` kept across tabs, `playersFed`. Elsewhere Scene is taken as open.
+export function SceneWaitingProvider({ children, sceneOpen = true, stub: givenStub, onStub, playersFed = false }: { children: ReactNode; sceneOpen?: boolean; stub?: SceneStub; onStub?: (stub: SceneStub) => void; playersFed?: boolean }) {
   const [registered, setRegistered] = useState<ReadonlyMap<string, Registered[]>>(() => new Map());
   const handlers = useRef(new Map<string, Map<string, (actionId: string) => void>>());
   const containers = useRef(new Map<string, HTMLElement>());
@@ -139,9 +90,22 @@ export function SceneWaitingProvider({ children }: { children: ReactNode }) {
   const [accentHeld, setAccentHeld] = useState(false);
   const [paused, setPausedNow] = useState(false);
   const [expected, setExpectedNow] = useState(false);
-  const setExpected = useCallback((e: boolean) => setExpectedNow((was) => (was === e ? was : e)), []);
+  // The newest host and expected (usePopUpSide): set as a page's layout effect sets them, before the state has them.
+  const expectedNow = useRef(false);
+  const hostNow = useRef<string | null>(null);
+  const setExpected = useCallback((e: boolean) => {
+    expectedNow.current = e;
+    setExpectedNow((was) => (was === e ? was : e));
+  }, []);
+  const [popup, setPopupNow] = useState<WaitingPopUp | null>(null);
+  const setPopup = useCallback((p: WaitingPopUp | null) => setPopupNow(p), []);
+  const [playersReading, setReadingNow] = useState(false);
+  const setPlayersReading = useCallback((r: boolean) => setReadingNow((was) => (was === r ? was : r)), []);
+  const [ownStub, setOwnStub] = useState<SceneStub>(NO_STUB);
 
-  const items = useMemo(() => waitingItems(sourcesOf(registered)), [registered]);
+  // The panel's items: everything registered but the Players tab's Waiting for approval (never on the place page).
+  const items = useMemo(() => waitingItems(sourcesOf(keysWhere(registered, (key) => key !== APPROVAL_KEY))), [registered]);
+  const { all, settled, popupIds } = usePopUpSide({ registered, sceneOpen, panelOn: host !== null || expected, hostNow, expectedNow, stub: givenStub ?? ownStub, setStub: onStub ?? setOwnStub, popup });
   // wy-1: the open one answered (gone from the list), the next opens; another answered, the open one stays. Before
   // the paint, so the first never shows open for a moment in between.
   const before = useRef<WaitingItem[]>([]);
@@ -151,7 +115,11 @@ export function SceneWaitingProvider({ children }: { children: ReactNode }) {
     if (openId === null || items.some((i) => i.id === openId)) return;
     setOpenId(was.some((i) => i.id === openId) ? openAfterAnswer(was, openId, openId) : null);
   }, [items, openId]);
-  const view = useMemo(() => waitingView(items, openId), [items, openId]);
+  // No accent inside the pop-ups (notices-for-the-gm, "Notices" and "The \"!\""): while one is open, no waiting item holds it.
+  const view = useMemo(() => {
+    const v = waitingView(items, openId);
+    return popup ? { ...v, accent: null } : v;
+  }, [items, openId, popup]);
   // A container goes with its item (#857's review): no card is drawn into it once its source stops registering it.
   // Only an id that was registered and has left: a new source draws into its container before it registers.
   const registeredBefore = useRef<Set<string>>(new Set());
@@ -201,8 +169,14 @@ export function SceneWaitingProvider({ children }: { children: ReactNode }) {
     }
     return el;
   }, []);
-  const claimHost = useCallback((token: string) => setHost((was) => was ?? token), []);
-  const releaseHost = useCallback((token: string) => setHost((was) => (was === token ? null : was)), []);
+  const claimHost = useCallback((token: string) => {
+    hostNow.current ??= token;
+    setHost((was) => was ?? token);
+  }, []);
+  const releaseHost = useCallback((token: string) => {
+    if (hostNow.current === token) hostNow.current = null;
+    setHost((was) => (was === token ? null : was));
+  }, []);
   const setPaused = useCallback((p: boolean) => setPausedNow((was) => (was === p ? was : p)), []);
   /** The opened card's first control (or its heading) takes the focus, once, after a row was opened by a tap. */
   const takeFocus = useCallback((id: string, container: HTMLElement) => {
@@ -216,8 +190,11 @@ export function SceneWaitingProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const shared = useMemo(
-    () => ({ items, view, open: setOpenId, openRow, takeFocus, act, register, unregister, containerOf, host, expected, setExpected, claimHost, releaseHost, accentHeld, setAccentHeld, paused, setPaused }),
-    [items, view, openRow, takeFocus, act, register, unregister, containerOf, host, expected, setExpected, claimHost, releaseHost, accentHeld, paused, setPaused],
+    () => ({
+      items, view, open: setOpenId, openRow, takeFocus, act, register, unregister, containerOf, host, expected, setExpected, claimHost, releaseHost, accentHeld, setAccentHeld, paused, setPaused,
+      all, settled, popup, setPopup, popupIds, playersReading, setPlayersReading, playersFed,
+    }),
+    [items, view, openRow, takeFocus, act, register, unregister, containerOf, host, expected, setExpected, claimHost, releaseHost, accentHeld, paused, setPaused, all, settled, popup, setPopup, popupIds, playersReading, setPlayersReading, playersFed],
   );
   return (
     <WaitingContext.Provider value={shared}>
@@ -230,12 +207,14 @@ function sameItems(a: Registered[] | undefined, b: Registered[]): boolean {
   if (!a || a.length !== b.length) return false;
   return a.every((x, i) => {
     const y = b[i]!;
-    return x.id === y.id && x.kind === y.kind && x.title === y.title && x.words === y.words && x.mark === y.mark && JSON.stringify(x.actions) === JSON.stringify(y.actions);
+    return x.id === y.id && x.kind === y.kind && x.title === y.title && x.words === y.words && x.mark === y.mark && x.player === y.player && JSON.stringify(x.actions) === JSON.stringify(y.actions);
   });
 }
 
 /** Where a source draws its cards while no panel shows: a host that takes their containers, in order. */
-function StripHost({ ids, containerOf }: { ids: string[]; containerOf: (id: string) => HTMLElement | null }) {
+function StripHost({ ids: given, containerOf, popupIds }: { ids: string[]; containerOf: (id: string) => HTMLElement | null; popupIds: ReadonlySet<string> }) {
+  // An open pop-up's cards are its own.
+  const ids = given.filter((id) => !popupIds.has(id));
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -254,11 +233,11 @@ function StripHost({ ids, containerOf }: { ids: string[]; containerOf: (id: stri
  * the panel when it is open there; where the source stands when no panel shows). Without a provider (a player's
  * screen, a test) the cards are drawn in place.
  */
-export function useWaitingSource(key: string, items: readonly WaitingSourceItem[]): ReactNode {
+export function useWaitingSource(key: string, items: readonly WaitingSourceItem[], { inPlace = true }: { inPlace?: boolean } = {}): ReactNode {
   const shared = useContext(WaitingContext);
   const register = shared?.register;
   const unregister = shared?.unregister;
-  const list: Registered[] = items.map(({ id, kind, title, words, actions, mark }) => ({ id, kind, title, ...(words !== undefined ? { words } : {}), ...(mark !== undefined ? { mark } : {}), actions }));
+  const list: Registered[] = items.map(({ id, kind, title, words, actions, mark, player }) => ({ id, kind, title, ...(words !== undefined ? { words } : {}), ...(mark !== undefined ? { mark } : {}), ...(player !== undefined ? { player } : {}), actions }));
   const handlers = new Map(items.flatMap((i) => (i.onAction ? [[i.id, i.onAction] as const] : [])));
   useEffect(() => {
     register?.(key, list, handlers);
@@ -274,7 +253,7 @@ export function useWaitingSource(key: string, items: readonly WaitingSourceItem[
         const container = shared.containerOf(i.id);
         return container ? createPortal(i.card, container, i.id) : null;
       })}
-      {!shared.host && !shared.expected && <StripHost ids={items.map((i) => i.id)} containerOf={shared.containerOf} />}
+      {inPlace && !shared.host && !shared.expected && <StripHost ids={items.map((i) => i.id)} containerOf={shared.containerOf} popupIds={shared.popupIds} />}
     </>
   );
 }
@@ -332,8 +311,23 @@ export function useWaitingPanelOn(): boolean {
 }
 
 /** The panel's drawing side: what waits, the view, opening and answering (null without a provider). */
-export function useWaitingState(): Pick<Shared, 'items' | 'view' | 'open' | 'openRow' | 'act'> | null {
+export function useWaitingState(): Pick<Shared, 'items' | 'view' | 'open' | 'openRow' | 'act' | 'playersReading'> | null {
   return useContext(WaitingContext);
+}
+
+/** The Menu bar's side (Notices, the "!", their pop-ups): what they count and draw (null without a provider). */
+export function useWaitingPopUps(): Pick<Shared, 'all' | 'settled' | 'popup' | 'setPopup' | 'playersReading'> | null {
+  return useContext(WaitingContext);
+}
+
+/** The players' source's side: whether it is fed above (the GM's campaign screen), and its reading state. */
+export function useWaitingFeed(): Pick<Shared, 'playersFed' | 'setPlayersReading'> | null {
+  return useContext(WaitingContext);
+}
+
+/** Leaves what waits out (the compact strip off Scene): its cards are drawn where they stand, as before the provider moved up. */
+export function WithoutWaiting({ children }: { children: ReactNode }) {
+  return <WaitingContext.Provider value={null}>{children}</WaitingContext.Provider>;
 }
 
 /** Whether a provider is above (the panel makes its own where none is: the Players tab). */
@@ -341,11 +335,15 @@ export function useHasWaitingProvider(): boolean {
   return useContext(WaitingContext) !== null;
 }
 
-/** The panel's side: puts an item's container into the open card. */
-export function CardHost({ id }: { id: string }) {
+/**
+ * The panel's side: puts an item's container into the open card. `inPopUp`: a pop-up's host; while a pop-up is open,
+ * the cards it draws are its own, and every other host leaves them (one card in one place at a time, nfg-b1).
+ */
+export function CardHost({ id, inPopUp = false }: { id: string; inPopUp?: boolean }) {
   const shared = useContext(WaitingContext);
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
+    if (!inPopUp && shared?.popupIds.has(id)) return;
     const container = shared?.containerOf(id) ?? null;
     if (container && ref.current) {
       moveCards(container, ref.current);

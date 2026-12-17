@@ -47,7 +47,7 @@ import { isSetIconName } from '../ui/iconSet.ts';
 import { StackedButton } from '../ui/parts.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import type { WaitingKind, WaitingMark, WaitingRow } from '../modules/expedition/waitingModel.ts';
-import { CardHost, SceneWaitingProvider, useHasWaitingProvider, useWaitingPanel, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
+import { CardHost, SceneWaitingProvider, useHasWaitingProvider, useWaitingFeed, useWaitingPanel, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 
@@ -84,8 +84,10 @@ export interface WaitingForYouProps {
 }
 
 /**
- * The panel with its own list. Under the Scene's provider it draws everything waiting there; on its own (the Players
- * tab) it makes a provider of its own. One panel a provider: a split party's second place page draws none.
+ * The panel. Under a provider it draws everything waiting there; on its own it makes a provider of its own. One panel a
+ * provider: a split party's second place page draws none. On the GM's campaign screen the players' items are fed once,
+ * above every tab (`PlayersWaitingSource`, notices-for-the-gm "The provider"); elsewhere (a test, the gallery) the panel
+ * feeds its own, as before.
  */
 export function WaitingForYou(props: WaitingForYouProps) {
   return useHasWaitingProvider() ? (
@@ -99,11 +101,24 @@ export function WaitingForYou(props: WaitingForYouProps) {
 
 function HostedWaiting(props: WaitingForYouProps) {
   const panel = useWaitingPanel();
-  return panel?.hosting ? <PlayersWaiting {...props} /> : null;
+  const fed = useWaitingFeed()?.playersFed ?? false;
+  const reading = useWaitingState()?.playersReading ?? false;
+  if (!panel?.hosting) return null;
+  if (fed) return <WaitingPanel quiet={props.quiet ?? false} loading={reading} />;
+  return (
+    <>
+      <PlayersWaitingSource {...props} />
+      <WaitingPanel quiet={props.quiet ?? false} loading={reading} />
+    </>
+  );
 }
 
-/** This list's own items (players' items), fed to the panel as a source, and the panel. */
-function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: WaitingForYouProps) {
+/**
+ * The players' items (one-offs, armour bases, requests), fed to the provider as the source `players`: drawn by the
+ * panel that hosts them (the place page's, the Players tab's) or by the open Notices pop-up, nowhere else. It says
+ * while its lists are still being read (`setPlayersReading`).
+ */
+export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<WaitingForYouProps, 'quiet'>) {
   const [waiting, setWaiting] = useState<{ line: InventoryLine; carrier: NamedCarrier }[] | null>(null);
   // Worn magic armour waiting for its base (bq3-8), and the setting's item names for the bases.
   const [bases, setBases] = useState<{ list: { line: InventoryLine; carrier: NamedCarrier; choices: string[] }[]; names: Map<string, string> } | null>(null);
@@ -242,6 +257,11 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
   }
 
   const loading = waiting === null || requests === null || bases === null;
+  const setReading = useWaitingFeed()?.setPlayersReading;
+  useEffect(() => {
+    setReading?.(loading);
+  }, [setReading, loading]);
+  useEffect(() => () => setReading?.(false), [setReading]);
   // Each of its own items, whole, as it always was: a one-off with its words, a base to pick, a request's card.
   const oneOff = (line: InventoryLine, carrier: NamedCarrier) => (
     <ul className="pack__rows">
@@ -317,6 +337,7 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
         ...waiting.map(({ line, carrier }): WaitingSourceItem => ({
           id: `oneOff:${line.id}`,
           kind: 'playerItem',
+          player: carrier.name,
           title: `${line.name}${line.qty > 1 ? ` ×${line.qty}` : ''}, ${carrier.name}`,
           actions: [],
           card: oneOff(line, carrier),
@@ -324,6 +345,7 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
         ...bases.list.map(({ line, carrier, choices }): WaitingSourceItem => ({
           id: `base:${line.id}`,
           kind: 'playerItem',
+          player: carrier.name,
           title: `Pick the base for ${line.name} (worn by ${carrier.name})`,
           actions: [],
           card: (
@@ -339,6 +361,7 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
           return {
             id: `request:${request.id}`,
             kind: 'playerItem',
+            player: who,
             ...(buying ? { mark: 'bag' as const } : {}),
             title: buying ? `${who} asks for: ${buying.item}` : request.kind === 'escapeRoll' ? `${who}, escape roll` : request.text ? `${who} asks: ${request.text}` : `${who} asks`,
             actions: [],
@@ -366,10 +389,9 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
           };
         }),
       ];
-  const cards = useWaitingSource('players', items);
+  const cards = useWaitingSource('players', items, { inPlace: false });
   return (
     <>
-      <WaitingPanel quiet={quiet} loading={loading} />
       {cards}
       {lost && <LostBelowDialog table={lost.table} who={lost.who} onClose={() => setLost(null)} />}
       {tableOpen && <TableDialog table={tableOpen.table} title={tableOpen.table.name} intro={`For ${possessive(tableOpen.who)} secret activity. Roll on the pack's table; tell them what comes of it.`} onClose={() => setTableOpen(null)} />}
