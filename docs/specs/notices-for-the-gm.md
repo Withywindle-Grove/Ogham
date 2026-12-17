@@ -1,9 +1,9 @@
 ---
 status: written 2026-12-17 from the `/to-spec` step (Francis typed it for #1297, after page 92's approval and its merge to `main` with PR 1315, f578f76). No interview: everything below was ruled at the sitting or is Claude's technical decision (Implementation Decisions, marked "technical"). Test seams and the sitting B questions: Further Notes.
-loop: Waiting for you moves to the GM's Notices and the urgent "!" (#1297; one spec)
+loop: Waiting for you moves to the GM's Notices and the urgent "!" (#1297), with fewer toasts (page 92 part 2; F-024, F-025, F-026, F-032), one spec (folded in by Francis's time savers, 17 Dec 16:43 UTC)
 parent: #1327
 rulings: page 92's answers (⚑ 1 to 7, and Francis's comments of 17 Dec 14:50 and 14:59 UTC), recorded on the page and in `docs/09-new/claude-project-thread-5jay6m.md` (tag `redraw-17-dec`, lines 1, 3, 5 and 7). Read with them: mpd-1 to mpd-3 (the Menu bar and Notices), #1257 ("Nothing waits for you."), sc-1 (a caller's ask), st-1, st-2 and wy-1 (the panel and the accent), mc-27 (Move on's accent), hr10-1 (a tap that can't act explains in a pop-up)
-mockups: december/92-notices-for-the-gm-sitting-a.html, part 1 (92-1, 92-2, 92-3, 92-3b, 92-4, 92-5, 92-5d), tablet frames approved by Francis 2026-12-17 14:55 UTC; the phone frames 92-P1 and 92-P2 approved by Claude after the 375 px check. Part 2 (toasts, 92-6 to 92-11) is not this spec. The D11 frames on pages 63, 75, 82, 85, 87 and 88 belong to their own loops and follow this one
+mockups: december/92-notices-for-the-gm-sitting-a.html, part 1 (92-1, 92-2, 92-3, 92-3b, 92-4, 92-5, 92-5d), tablet frames approved by Francis 2026-12-17 14:55 UTC; the phone frames 92-P1 and 92-P2 approved by Claude after the 375 px check. Part 2 (toasts: 92-T, 92-6 to 92-11, 92-P3, 92-P4), tablet frames approved by Francis 2026-12-17 15:05 UTC, ⚑ 8 to 12 answered 15:02 UTC; its phones approved by Claude. The D11 frames on pages 63, 75, 82, 85, 87 and 88 belong to their own loops and follow this one
 order: first of the loops that land a card in Notices (Francis's card, 17 Dec 12:21 UTC): level-up training, the dungeon caller's path (#961), Pack 10b's made thing (#1033) and the town's messages build after this spec is on `main`. Follows #903 (PR 1280, merged)
 migrations: none
 tickets: (from /to-tickets)
@@ -11,7 +11,7 @@ tickets: (from /to-tickets)
 
 # Spec: Notices and the urgent "!" for the GM
 
-The GM's place page no longer draws "Waiting for you". What waits for the GM goes into two pop-ups opened from the Menu bar. Notices, at the left, holds the slow items: what players send (sheet changes, made things, requests, armour bases, characters to approve) and the Scene's slow items (the weather to roll, a reminder, a decision, a proposed way, a caller's ask, the end of an expedition). A new "!" beside ✉ holds the urgent items: an encounter card, a rest due now, a light that goes out this turn or next. The "!" is a grey hollow ring when nothing is urgent and a solid red circle that glows when something is. Neither pop-up opens by itself. Move on is always the place page's accent. Every example is invented ("Bog lurker", "The Gull Tower").
+The GM's place page no longer draws "Waiting for you". What waits for the GM goes into two pop-ups opened from the Menu bar. Notices, at the left, holds the slow items: what players send (sheet changes, made things, requests, armour bases, characters to approve) and the Scene's slow items (the weather to roll, a reminder, a decision, a proposed way, a caller's ask, the end of an expedition). A new "!" beside ✉ holds the urgent items: an encounter card, a rest due now, a light that goes out this turn or next. The "!" is a grey hollow ring when nothing is urgent and a solid red circle that glows when something is. Neither pop-up opens by itself. Move on is always the place page's accent. Part 2 cuts the app's toasts to two kinds (an effect out of sight, and a late error), turns refusals into a pop-up from the tapped button, and gives players their own "!". Every example is invented ("Bog lurker", "The Gull Tower").
 
 ## Problem Statement
 
@@ -34,6 +34,29 @@ The GM's place page has a "Waiting for you" panel in its right column (in a dung
 **Move on** (92 note; mc-27 changes). On the place page Move on is always the accent, except as built while no session runs (Start or Resume session), while a find sheet or Edit piece is open, and between expeditions. No waiting item takes the accent. Inside the two pop-ups no button is the accent.
 
 **The phone** (92-P1, 92-P2). Each pop-up fills the screen. The GM's phone has no Menu bar, so Notices and "!" go into the phone's top row (Further Notes, sitting B, ⚑ B3).
+
+### Part 2: fewer toasts (page 92 part 2; ⚑ 8 to 12; docs/06 "Toasts with Undo")
+
+**The rule.** A toast shows only when a tap has an effect the person cannot see, or when the app learns too late that a change failed. Everything else says itself in place, and Undo is in the log.
+
+| What happened | Today | Becomes | Frame |
+|---|---|---|---|
+| Something leaves the view (a drop, a give out of the party, emptying a container, the last of a stack) | toast with Undo | toast with Undo, kept | 92-9 |
+| A change elsewhere ("Chainmail stops arcane casting", "Your class was cleared") | toast | warning toast with Undo, kept | 92-9 |
+| A change the server refused after the screen moved on | error toast | error toast, kept; its ✕ log line stays | 92-10 |
+| An on/off control (an eye, a switch) | toast with Undo | no toast; the row glows once (spd-4) and its words change; a second tap undoes | 92-6 |
+| A result the screen shows ("✓ Sent to …", an HP figure, a pick, "Shown to the party") | toast with Undo | no toast; Undo in the log | 92-7 |
+| A confirmation or information ("Sent to your GM.", "Note added.", "Campaign saved.") | toast | no toast | 92-T |
+| A refusal the app knows at once, or an error back while the tapped button is on screen ("Pick one first.", "Only someone in the camp can cook.") | toast | a pop-up from the tapped button, until the next tap | 92-8 |
+| A card or action is ready (the encounter run's end, a light burnt out) | toast | behind the "!" (the GM's, or the player's own) | 92-3b, 92-11 |
+| "A new version is ready" | toast with Reload | an item in Notices with Reload (the GM's Notices; the player's Notices box) | 92-T |
+| A settings screen's save (Rules for this campaign, Character fields) | "Saved" toast | a quiet "Saved" beside the screen's heading | 92-T, ⚑ 11 |
+
+**A toast that stays** (⚑ 8, 9). It stays 3 seconds; an error toast over two lines stays 6. Any tap elsewhere, or a swipe on it, closes it; it has no close button. The hold (a finger, a pointer, focus) still pauses it. One toast at a time; a new one replaces the old one. Its look is unchanged (la-6).
+
+**The pop-up from the button** (⚑ 10; 92-8). A small card that points at the tapped button, above or below it, whichever side has room; on a phone it takes the width between the margins. It holds the reason in bold and, where there is one, a second line. No timer, no bar. The next tap anywhere closes it. It replaces hr10-1's centred pop-up for a blocked button.
+
+**The player's "!"** (⚑ 12; 92-11, 92-P4). The player's Menu bar has the same "!" beside ✉, grey hollow ring or solid red glowing circle. Its Urgent pop-up holds the player's own urgent items: their light that goes out this turn or next (with Light another), having no light at all (the "No light, Light a rushlight" line leaves the Player tab and becomes this item, with its action; Francis 15:07 UTC), and a roll the GM asks for now (with Enter roll). Everything else stays in the Player tab's Notices box. "Torch burnt out · Light another" is no longer a toast.
 
 ## User Stories
 
@@ -103,6 +126,32 @@ The GM's place page has a "Waiting for you" panel in its right column (in a dung
 49. As a GM using a screen reader, I want each pop-up to be a dialog named by its title, with the focus inside, so that I can work through it.
 50. As a GM, I want every button in the pop-ups at least 44 px, so that I hit it at the table.
 
+**Fewer toasts**
+51. As a player or GM, I want no toast when the screen already shows what my tap did, so that the table is not distracted.
+52. As a player or GM, I want an eye or a switch to show its change in place with a short glow, so that I see it without a toast.
+53. As a player or GM, I want a second tap on an on/off control to undo it, so that I need no Undo button.
+54. As a player or GM, I want Undo for any change in the log, so that a toast is not my only way back.
+55. As a player, I want a toast with Undo when something leaves my view (a drop, a give), so that I can take it back.
+56. As a player, I want a warning toast when my tap changes something on another tab, so that I learn it at once.
+57. As a player or GM, I want a toast to last 3 seconds, so that it goes quickly.
+58. As a player or GM, I want a long error toast to last 6 seconds, so that I can read it.
+59. As a player or GM, I want any tap elsewhere or a swipe on a toast to close it, so that I never aim at a small ✕.
+60. As a player or GM, I want a toast to pause while my finger is on it, so that I can read it.
+61. As a player or GM, I want a refusal to say its reason in a small pop-up beside the button I tapped, so that the reason sits where I look.
+62. As a player or GM, I want the next tap to close that pop-up, so that it never blocks me.
+63. As a player or GM, I want an error toast when the server refuses a change after I moved on, so that I know it did not happen.
+64. As a GM, I want a quiet "Saved" beside a settings screen's heading, so that I know my change stuck without a toast.
+65. As a player or GM, I want "A new version is ready" in my Notices with Reload, so that it waits for a calm moment.
+66. As a player, I want no "Sent to your GM." toast, so that sending is calm; the card shows it is sent.
+
+**The player's "!"**
+67. As a player, I want a "!" beside ✉ that turns red when something is urgent for me, so that I see it at once.
+68. As a player, I want my light going out this turn or next behind it, with Light another, so that I relight in time.
+69. As a player with no light, I want that behind the "!" with its action, so that the Player tab's columns stay level.
+70. As a player, I want a roll the GM asks for now behind it, with Enter roll, so that I answer at once.
+71. As a player, I want no "Torch burnt out" toast, so that the "!" says it once.
+72. As a player using a screen reader, I want the "!" named "Urgent, N waiting" or "Urgent, nothing waiting", so that I hear its state.
+
 ## Implementation Decisions
 
 **The model (technical)**
@@ -139,6 +188,19 @@ The GM's place page has a "Waiting for you" panel in its right column (in a dung
 - The advance's light lines (`light-low:` and `light-out:` in `card.ts`) become items of the kind `light` on the GM's place page, in place of the reminder items (`light-low`) and the step toast's words (`light-out`, the `ended` words in `SceneTime`'s step toast, st-1). Which lights: a light that goes out this turn or next (from the light's time left, `light.ts`, at the clock after the step), and a light that burnt out with the step. The builder checks that `warned` matches "this turn or next"; if it warns earlier, the item shows only from the turn before.
 - Words: title "‹Light›: ‹owner's› goes out next turn", "… goes out this turn", "… burnt out"; one action "Got it" with the tick, which clears the line as the reminder card's Done does today.
 
+**Toasts (part 2)**
+- `ToastHost` (`src/ui/ToastHost.tsx`) and `Toast` (`parts.tsx`): the time becomes 3 seconds (it is 5, tr-2); an error toast whose words take more than two lines, 6 (tr-16, as built); a tap anywhere outside the toast, or a swipe on it, closes it. The hold, one toast at a time, the replace rule and the look stay as built.
+- **Every toast call is sorted by the table above** (92-T). There are 84 files that call `useToast()` and about 650 calls (`useToast`, `useToastSwap`, `useTapToast`, `useErrorToast` and their wrappers; a scan of 17 Dec: grimoire-notes `scratch/design-reworks-carry/toasts/toast-calls-main.csv`, a map, not a count). Each call keeps its toast, drops it, or becomes the pop-up from the button. The tickets go by screen family (the Player tab, the Pack, the Magic tab, the Scene and place page, the GM's Players and Rules, creation and the library); each ticket lists every call it sorted, by file, with its row of the table, in `pr-text.md`. Undo that leaves a toast stays in the log as built (`LogView`); a builder who finds a change whose log line has no Undo writes a scope check, not a new toast.
+- **The row's glow for an on/off control** is spd-4's reveal glow as built (450 ms); the control's words change as built.
+- **The pop-up from the button** is a new part (`ButtonTip`, `src/ui/`), opened by `useBlockedSheet`'s `explain` in place of `BlockedSheet` when the caller gives the tapped button; `BlockedSheet` stays for "Nothing waits for you." and "Nothing urgent." (centred, title alone). Position: above or below the button, whichever has room; on a phone the width between the margins. Closed by the next tap anywhere (that tap does not act), by Escape, and when the button leaves the page. A screen reader hears it as a status at once. `aria-disabled` buttons keep it (hr10-1).
+- **"Saved" on settings screens**: `RulesForCampaign`, `SettingRules` and Character fields show "Saved" in the muted line beside their heading for 3 seconds after a save, with no toast; a failed save keeps its error toast.
+- **"A new version is ready"** (`AppUpdateProvider`): an item in the GM's Notices pop-up (Scene group: kind word "app") and in the player's Notices box, each with Reload; no toast. It counts in Notices.
+- **Readers of the toast's time** (each prints or tests 5 s): `ToastHost` and its tests, `docs/06` Toast row (already says 3 s, not built), the gallery's toast specimen, and the layout checks that wait on a toast; the builder lists every other one found by searching `5000` and "5 seconds" near toasts.
+
+**The player's "!" (part 2)**
+- `PlayerScreen`'s Menu bar (`TopRow` `menuBar`, the player's) takes `UrgentButton` beside ✉, on every tab, with the player's urgent items: from `PlayerNotices` (its list is read on the Player tab only, mpa2; the "!" reads the three urgent kinds on every tab: the character's lights, the GM's asks for a roll now): a light that goes out this turn or next (`useCharacterLight`; its action Light another opens the light's pop-up, lsc-b1), no light at all ("No light", today `Darkness` beside the portrait, which leaves the Player tab), and a roll the GM asks for now (the weather or a check the GM sends, `useWeatherNotice` and the asks' read; Enter roll). The phone: in the player's phone top row, as ⚑ B3 for the GM.
+- The burnout toast "‹light› burnt out · Light another" (`useCharacterLight`) goes; the item behind the "!" replaces it.
+
 **Readers of "Waiting for you"** (each prints or names it; the builder changes each named "changes", keeps each named "kept")
 - `WaitingPanel` and its region "Waiting for you" (`WaitingForYou.tsx`): changes, no longer drawn on the place page; on the Players tab per ⚑ B1.
 - `GmPlacePage`'s right column, side tiles, dungeon tile and phone top: changes (gone).
@@ -158,19 +220,19 @@ The GM's place page has a "Waiting for you" panel in its right column (in a dung
 - **Seam 1, unit tests on the model** (Vitest), prior art `src/modules/expedition/waitingModel.test.ts`: the split of every kind into urgent or slow; the order inside each; the two groups of Notices; the counts; the source line words; the new `light` kind's place; repeats renamed as built.
 - **Seam 2, component tests on the GM's campaign screen** (Vitest and Testing Library), prior art `src/app/gmMenuBar.test.tsx`, `src/app/gmMenuBarReview.test.tsx`, `src/app/waitingPanel.test.tsx`, `src/app/gmPlacePage.test.tsx`, `src/app/endCard.test.tsx`: Notices's count with Scene items and players' items; its pop-up's head, groups, source lines and cards; an answered card leaving and the count going down; "Nothing waits for you."; the "!" names and its two taps ("Nothing urgent.", the Urgent pop-up); the Urgent pop-up closing on its last answer; the place page with no "Waiting for you" region; Move on the accent while an item waits; the run's end with no toast and the "!" on; the light item and its Got it; the off-Scene stub and the tap that goes to Scene. Rules tried in order get a test where two rules give different answers: an item that is urgent by kind against one slow; a quiet "!" against a stub that keeps it on; Notices's three answers (nothing, still reading, the list).
 - **Seam 3, layout checks** (Playwright, real browser), prior art `tests/layout/menuBar.spec.ts`, `tests/layout/waitingPanel.spec.ts`, `tests/layout/dungeonPlacePage.spec.ts`: the place page at 1180 and 1440, light and dark, with no panel (92-1); each pop-up centred (92-2, 92-5) and at 375 the whole screen (92-P1, 92-P2) with a long name, 999 coins and three stacked buttons; the "!" quiet and on (92-1, 92-3b, 92-5d), its 44 px target, its contrast in both themes; no sideways scroll. Pictures saved beside the frames for sitting C. `waitingPanel.spec.ts` pins today's panel; its purpose lines are rewritten in the same edit as its assertions.
+- **Part 2, toasts** (component tests per screen family, prior art `src/ui/ToastHost.test.tsx` and each screen's own tests): for each sorted call, the tap's outcome as the table says (a toast with Undo; none, with the change shown in place; the pop-up from the button with its words). The host: 3 s, 6 s for a long error, closed by a tap outside and by a swipe, paused by a hold. `ButtonTip`: its words, its status role, the next tap closing it without acting. Tests that assert a toast which now goes have their purpose, name and assertion rewritten in one edit (the test-words rule). Layout: 92-8's pop-up above and below a button at 1180 and 375; 92-9 and 92-P3's toast; the player's "!" (92-11, 92-P4).
 
 ## Out of Scope
 
-- Page 92 part 2: the app-wide toast rules (92-6 to 92-10, 92-T), built by the Fewer toasts tickets. Only the two toasts named above go here: the run's closing toast and the step toast's burnt-out words.
-- The player's own "!" (92-11, 92-P4) and the player's "No light" item: a later spec, reusing `UrgentButton`.
 - The D11 frames of other loops (63 monsters at the table, 75 level-up training, 82-10 the caller's path, 85-D2 a made thing, 87 and 88 the town): each loop lands its own cards in the pop-ups once this spec is on `main`.
 - The town with no place page: the strip's own boxes, as built.
-- The GM's view of a player (its Menu bar keeps "‹ Players"), and the player's Notices box and sheet.
+- The GM's view of a player (its Menu bar keeps "‹ Players"); the player's Notices box and sheet beyond the items that move behind the "!" and the new-version item.
+- A toast's look (la-6), its bar and its hold: as built.
 - Any change to what an item's card shows or does inside the pop-ups (per ⚑ B2).
 
 ## Further Notes
 
-- **Seams** proposed to Francis on a card, 2026-12-17; his answer is recorded here.
+- **Seams** agreed by Francis on a card, 2026-12-17 16:44 UTC ("Yes, the three seams"). Part 2's tests sit in the same three seams.
 - **Sitting B** (⚑, each with the option recommended first):
   - **⚑ B1, the Players tab.** Page 92 drew only the place page. Recommended: the Players tab keeps its "Waiting for you" and "Waiting for approval" as built, the same cards also in Notices (one card in one place at a time: the open pop-up takes it). Other option: the Players tab loses both; Notices is the only home, and the player-only pop-ups' "Go to Waiting for you" becomes "Open Notices".
   - **⚑ B2, the cards in the pop-ups.** The frames draw some cards with other buttons than the built ones (92-2's made thing: Edit, Send back, Approve, against the built Approve, Edit first, Decline; 92-5's rest: Rest now and Not yet, against the built Answer). Recommended: each card as built, inside the pop-up's frame and source line; the frames' buttons were sketches. Other option: rebuild those cards to the frames.
