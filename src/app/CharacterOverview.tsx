@@ -1,19 +1,23 @@
 // The character overview (docs/06 "The character overview", Components; ruled M5-6, 2026-10-25): one popup for any
 // character, opened by a tap in the marching order (and later the party, cards and combat), showing only what this
-// viewer may see. HP (per "Show each other's HP"; always to the GM and the character's own player), load and
-// speed, the light and its time left with Keep lit (05: the switch lives here; the owner or the GM), and what's at
+// viewer may see. HP (per "Show each other's HP"; always to the GM and the character's own player) with its bar and
+// any bonus hit points held (#1128: the marching order's circles no longer show them; the bar keeps the app's rule,
+// as the circle's small bar did), load and
+// speed, the light and its time left (Keep lit went, #1132), and what's at
 // hand; and (M5 step 9) every status with how it ends, tap one for its details, + Status for whoever may. Marching
 // moves (join the row ahead, a row of their own) come from whoever opened it.
 import { useEffect, useMemo, useState } from 'react';
 import { encumbranceModeOf } from '../core/campaignSettings.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { isCastLight, leftWords, lightState, mayLight, secondsLeft } from '../modules/expedition/lightPlay.ts';
+import { isCastLight, leftWords, lightState, secondsLeft } from '../modules/expedition/lightPlay.ts';
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { atHandLines, carrierLoad } from '../modules/inventory/packView.ts';
 import { hasModeButton, modeLine, modeState, weaponModesOf } from '../modules/inventory/weaponModes.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
+import { bonusWords } from '../modules/characters/hp.ts';
+import { hpSegments } from '../modules/characters/play.ts';
 
 /**
  * A weapon's mode in use for the GM's list (ah-3), or nothing for a weapon without a mode button. Read from the item
@@ -24,13 +28,14 @@ function modeWords(line: InventoryLine, lines: readonly InventoryLine[], setting
   return hasModeButton(modes) ? modeLine(modeState(modes, line.modeId ?? null, lines, line.actorId)) : '';
 }
 import { Dialog } from '../ui/Dialog.tsx';
-import { LightSymbol } from '../ui/parts.tsx';
+import { HpBar, LightSymbol } from '../ui/parts.tsx';
 import { lineInPlay } from './lineInPlay.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { KeepLit, useCharacterLight } from './LightSection.tsx';
+import { useCharacterLight } from './LightSection.tsx';
 import { LoadSummary } from './LoadSummary.tsx';
 import { CharacterStatuses, useStatusBook } from './Statuses.tsx';
 import './CharacterOverview.css';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 /** Who the overview is about, as the marching order (or another list) has them. */
 export interface OverviewCharacter {
@@ -58,6 +63,7 @@ export function CharacterOverview({
   settings,
   showHp,
   refresh,
+  bonus = 0,
   moves = [],
   onClose,
 }: {
@@ -70,6 +76,8 @@ export function CharacterOverview({
   /** Whether this viewer may see the character's HP. */
   showHp: boolean;
   refresh: number;
+  /** Bonus hit points held now (pp-33), said beside the bar; shown only with the HP. */
+  bonus?: number;
   /** Marching moves this viewer may make for the character (each closes the popup). */
   moves?: { label: string; run: () => void }[];
   onClose: () => void;
@@ -104,7 +112,9 @@ export function CharacterOverview({
   const speed = load.mode === 'coin' || load.mode === 'slot' ? (load.tier?.movement ?? null) : null;
   const atHand = setting ? atHandLines(lines.filter((l) => l.approval === 'approved'), setting.charges) : [];
   const hp = showHp ? hpWords(character.hpCurrent, character.hpMax) : null;
-  const may = mayLight(user, { id: character.id, campaignId: character.campaignId, ownerUserId: character.ownerUserId });
+  const bar = hp !== null && character.hpMax !== null ? hpSegments(character.hpCurrent, character.hpMax) : null;
+  // Past 20 segments the rule gives one continuous bar (one fill a whole most): drawn whole, not as one pip.
+  const wholeBar = !!bar && bar.fills.length === 1 && bar.per === character.hpMax && (character.hpMax ?? 0) > 1;
 
   const row = light && light !== 'error' ? light : null;
   const state = lightState(row, now);
@@ -117,6 +127,8 @@ export function CharacterOverview({
         {hp !== null && (
           <p className="overview__hp">
             <span className="label">HP</span> <span className="overview__hp-value">{hp}</span>
+            {bar && <HpBar fills={bar.fills} whole={wholeBar} />}
+            {bonus > 0 && <b className="overview__bonus">{bonusWords(bonus)}</b>}
           </p>
         )}
 
@@ -150,8 +162,6 @@ export function CharacterOverview({
           ) : (
             <p className="overview__words">{row && state === 'out' ? `${row.name} ${isCastLight(row) ? 'ended' : 'burnt out'}` : row?.typeId ? `${row.name}, not lit` : 'No light lit'}</p>
           )}
-          {/* A spell's light (MG6) has no Keep lit: no item to light again. */}
-          {may && row?.typeId && !isCastLight(row) && <KeepLit on={row.keepLit} onChange={(on) => void view.keepLit(on)} />}
         </div>
 
         <div className="overview__part">
@@ -175,11 +185,13 @@ export function CharacterOverview({
           <div className="overview__part">
             <h3 className="label">Marching order</h3>
             <div className="overview__actions">
-              {moves.map((m) => (
-                <button key={m.label} type="button" className="button-secondary" onClick={m.run}>
-                  {m.label}
-                </button>
-              ))}
+              <ButtonGroup>
+                {moves.map((m) => (
+                  <button key={m.label} type="button" className="button-secondary" onClick={m.run}>
+                    {m.label}
+                  </button>
+                ))}
+              </ButtonGroup>
             </div>
           </div>
         )}

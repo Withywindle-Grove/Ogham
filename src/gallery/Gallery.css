@@ -66,7 +66,8 @@
 .gallery__stage > .action-bar,
 .gallery__stage > .note,
 .gallery__stage > .stat-row,
-.gallery__stage > .dialog--preview {
+.gallery__stage > .dialog--preview,
+.gallery__stage > .waiting-encounter {
   align-self: stretch;
 }
 
@@ -367,4 +368,23 @@
   inline-size: 100%;
   max-inline-size: calc(var(--tap) * 8);
   min-block-size: calc(var(--tap) + var(--space-2));
+}
+
+/* Spell lists (RC-4, 84-H1) is a Wide pop-up; the preview draws no variant's width, so its specimens take the Wide
+   card's width here, as the tab opens it on a tablet. */
+.gallery__stage > .dialog--preview:has(.spell-lists__filters) {
+  inline-size: min(var(--popup-width-max), 100%);
+}
+
+/* The Menu bar (mpd-1, ticket 1167) at the stage's whole width. The gallery also holds creation's app bar, which
+   hides every top row on its page (creation.css, cw-11), so the specimens bring theirs back here. */
+.gallery .gallery__stage > .top-row.top-row--menu-bar {
+  display: grid;
+  align-self: stretch;
+}
+
+/* A top row keeps its height in --top-row-h on the page's root, for what sticks below it. The gallery's other sections
+   (the open ⋯ specimen's height) are drawn as if no top row were there: inside the gallery the value is unset again. */
+.gallery {
+  --top-row-h: initial;
 }

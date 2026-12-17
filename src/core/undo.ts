@@ -110,6 +110,9 @@ export const UNDOABLE_MAKINGS: readonly string[] = [
   // The dungeon maps (DM-C, #955): a level's grid, a group's move on it and a reveal each make a row (Undo marks it
   // undone: the old grid back, the marker back and only that move's explored squares gone, the reveal hidden).
   'place.addGrid', 'party.step', 'party.place', 'map.reveal',
+  // The dungeon turn (DT-A, #944): a Player Action, the turn's familiar mark, a hidden way's reveal and a door's first
+  // change each make a row (Undo marks it undone; a later change to the same row is put back).
+  'turnAction.set', 'turn.setFamiliar', 'way.reveal', 'door.setState',
 ];
 
 /**

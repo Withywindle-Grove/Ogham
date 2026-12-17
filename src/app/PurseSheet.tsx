@@ -222,7 +222,7 @@ export function PurseSheet({
     if (page === 'give' && !chosen) return show({ text: 'Choose who gets it.' });
     if (page === 'spend' && atOnce && carrier.actorId !== null) return spendAtOnce(carrier.actorId, wanted);
     if (page === 'give' && atOnce && carrier.actorId !== null && chosen) return moveAtOnce(runCommand(registry, db, user, giveCoin, { from: carrier, to: chosen, coins: wanted, names: namesOf(rows) }), gaveWords(name, chosen, amount), giveCoin.name, [purseKey(carrier), purseKey(chosen)]);
-    if (page === 'take' && atOnce && taker) return moveAtOnce(runCommand(registry, db, user, takeCoin, { from: { ...carrier, downOrDead: false }, to: taker, coins: wanted, names: namesOf(rows) }), tookWords(taker.name, amount), takeCoin.name, [purseKey(carrier), purseKey(taker)], true);
+    if (page === 'take' && atOnce && taker) return moveAtOnce(runCommand(registry, db, user, takeCoin, { from: { ...carrier, downOrDead: false }, to: taker, coins: wanted, names: namesOf(rows) }), tookWords(taker.name, amount), takeCoin.name, [purseKey(carrier), purseKey(taker)]);
     setBusy(true);
     const names = namesOf(rows);
     const done =
@@ -242,8 +242,8 @@ export function PurseSheet({
     const type = page === 'add' ? addCoin.name : page === 'remove' ? removeCoin.name : page === 'take' ? takeCoin.name : page === 'spend' ? spendCoin.name : giveCoin.name;
     onClose();
     onChanged();
-    // The stash's Take: Undo with the turned-back arrow above the word, as a thing's take (⚑ 6, ruled 24 Nov).
-    show({ text: words, onUndo: () => void undo(type, done.target), ...(page === 'take' ? { undoIcon: true } : {}) });
+    // The stash's Take: Undo with the turned-back arrow at the left of the word (#1130), as a thing's take (⚑ 6, ruled 24 Nov).
+    show({ text: words, onUndo: () => void undo(type, done.target) });
   }
 
   /**
@@ -270,13 +270,13 @@ export function PurseSheet({
    * refused or unanswered, the toast turns into the error toast and the coin comes back (pst-1, pst-9). A purse short
    * of coin by then is "someone changed this first", with what it holds now.
    */
-  function moveAtOnce(tap: ReturnType<typeof runCommand<unknown, unknown, unknown>>, text: string, type: string, keys: string[], undoIcon = false) {
+  function moveAtOnce(tap: ReturnType<typeof runCommand<unknown, unknown, unknown>>, text: string, type: string, keys: string[]) {
     onClose();
     const short = (result: { reason: string; message: string }) => {
       const now = heldNow(result.message, name);
       return now ? { reason: 'stale', now } : { reason: result.reason, now: null };
     };
-    void tapToast(tap, { text, onUndo: () => void undo(type, answeredOf(tap)), ...(undoIcon ? { undoIcon: true } : {}) }, { db, campaignId: carrier.campaignId, keys, undoAtOnce: true }, short).then((result) => {
+    void tapToast(tap, { text, onUndo: () => void undo(type, answeredOf(tap)) }, { db, campaignId: carrier.campaignId, keys, undoAtOnce: true }, short).then((result) => {
       if (result.ok) onChanged();
     });
   }
@@ -300,21 +300,21 @@ export function PurseSheet({
         </div>
         {gm ? (
           <RowList>
-            <ListRow title="Give coin…" onOpen={() => go('add')} />
-            <ListRow title="Take coin…" onOpen={() => go('remove')} />
+            <ListRow title="Give coin" onOpen={() => go('add')} />
+            <ListRow title="Take coin" onOpen={() => go('remove')} />
           </RowList>
         ) : stash ? (
           // A player on the stash's coin (PC6): one row leads on; offline it stays a row and a tap opens the blocked-action
           // pop-up saying why it waits (⚑ 7, re-ruled "A" 25 Nov).
           taker && (
             <RowList>
-              <ListRow title="Take…" onOpen={() => (online ? go('take') : blocked.explain(TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY))} />
+              <ListRow title="Take" onOpen={() => (online ? go('take') : blocked.explain(TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY))} />
             </RowList>
           )
         ) : (
           <RowList>
-            <ListRow title="Spend…" onOpen={() => go('spend')} />
-            <ListRow title="Give to…" onOpen={() => go('give')} />
+            <ListRow title="Spend" onOpen={() => go('spend')} />
+            <ListRow title="Give to" onOpen={() => go('give')} />
           </RowList>
         )}
         {blocked.sheet}
@@ -376,7 +376,7 @@ export function PurseSheet({
         />
       ) : null}
       <div className="dialog__actions purse-sheet__foot">
-        {/* Stacked (ic-1, stk-1): the icon over the words, which keep the amount on one line (the lead, 2026-11-14). */}
+        {/* Stacked (ic-1, stk-1): the icon at the left of the words (#1130), which keep the amount on one line (the lead, 2026-11-14). */}
         <StackedButton
           variant="primary"
           icon={page === 'spend' ? 'two-coins' : page === 'remove' || page === 'take' ? 'grab' : page === 'add' ? 'receive-money' : !chosen?.locationId ? 'open-palm' : 'open-chest'}

@@ -2,22 +2,23 @@
 // The Pack on creation's standard (plan m5b-players-screens-standard C; mockup players/01). Invented rules and names
 // only (hard rule 2). Purposes:
 //   The Pack draws no " · ", "›" or "▲": the list, its fold rows, the waiting card, the foot, and an item's sheet.
-//   The load line with its bar comes first, before any group.
+//   The Load and movement tile with its bar comes first, before any group (LR-6, 85-A1).
 //   A row opens the item's sheet (a chevron says so); the sheet holds the actions as rows, Drop last and set apart.
 //   An At hand row's button acts; a tap on its body opens the item's sheet.
 //   The star in the sheet's head toggles pinned (aria-pressed); a pinned item's line starts with the filled star and
 //   a screen reader hears "pinned"; the toast's Undo unpins.
 //   Drop removes the item at once with an Undo toast; no confirm appears, and Undo brings it back.
 //   Add item is the only accent button on the Pack, in the foot with the count.
-//   The items waiting for the GM are a card with the warning sign that opens their list as a sheet.
+//   The items waiting for the GM are the Made by you tile, which opens their list as a sheet (LR-6, 85-A1).
 //   The Pack's At hand group holds the pinned items, first, each listed only there (Design on #552, scope check 1 (a)).
 //   At hand holds only items with an action (Francis, 2026-11-07, on #552); every row carries it: Use a charge, Light or
 //   Put out, use one up (Fire, Drink, Eat, Use: Drop's own command for one, logged, Undo in the toast, the last one
 //   leaving play with the log keeping a copy), and Attack for a weapon in hand, which opens the Attack sheet (ah-1).
-//   A container pinned to At hand still has its things under "In the <container>", not under Carried.
+//   A container pinned to At hand still has its things in its own box, not under Carried loose (LR-6).
 //   An item's row, on the Pack and the Party stash, shows its weight at the right and one line: the state words, then
 //   the description (pir-1).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -120,7 +121,7 @@ async function openPack(): Promise<User> {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+  await openTab(user, 'Pack');
   expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
   return user;
 }
@@ -145,6 +146,9 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: /waiting for the GM/ }));
     await user.click(screen.getByRole('button', { name: 'Close' }));
+    // The Heaviest tile's rows (LR-6) and their sheets too.
+    await user.click(screen.getByRole('button', { name: /^Heaviest: Coil of rope/ }));
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: /^Coil of rope/ }));
     await user.click(screen.getByRole('button', { name: 'Drop' }));
     await screen.findByText('Dropped Coil of rope');
@@ -157,37 +161,43 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
   it('the bar carries the title on the Pack tab; the Pack keeps its heading for screen readers only', async () => {
     fenWorld([{ name: 'Coil of rope' }]);
     await openPack();
-    expect(document.querySelector('.top-row__title')!.textContent).toBe('Wren’s pack');
+    // On a tablet the Menu bar's title is the character's on every tab (mpd-1): Wren has no kindred or title here.
+    expect(document.querySelector('.top-row__title')!.textContent).toBe('Wren');
     expect(screen.getByRole('heading', { name: 'Wren’s pack' }).className).toBe('visually-hidden');
   });
 
   // A name ending in "s" takes a bare apostrophe in the Pack's heading, its region's name and the bar: "Wardens’ pack",
   // never "Wardens’s pack" (Home One audit of #50 round 3, finding 1).
-  it('a name ending in "s" reads "Wren of the Lantern Wardens’ pack" in the heading, the region and the bar', async () => {
+  it('a name ending in "s" reads "Wren of the Lantern Wardens’ pack" in the heading and the region', async () => {
     fenWorld([{ name: 'Coil of rope' }]);
     world.tables.actors.find((a) => a.id === wren)!.name = 'Wren of the Lantern Wardens';
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     const words = 'Wren of the Lantern Wardens’ pack';
     expect(await screen.findByRole('heading', { name: words })).toBeTruthy();
     expect(screen.getByRole('region', { name: words })).toBeTruthy();
-    expect(document.querySelector('.top-row__title')!.textContent).toBe(words);
+    // The Menu bar (a tablet, mpd-1) reads the character's name on every tab; the phone's bar keeps "<name>’s pack".
+    expect(document.querySelector('.top-row__title')!.textContent).toBe('Wren of the Lantern Wardens');
   });
 
-  it('puts the load line and its bar first, before any group', async () => {
+  it('puts the Load and movement tile with its bar first, before any group', async () => {
     fenWorld([{ name: 'Coil of rope' }]);
     await openPack();
-    const load = pack().querySelector('.pack__load')!;
+    const load = pack().querySelector('.pack-tiles__load')!;
     const firstGroup = pack().querySelector('.pack__group')!;
     expect(load).toBeTruthy();
-    expect(load.querySelector('.pack__bar')).toBeTruthy();
+    // The load bar (M1, LR-4): a block a level, each level named under its block on the Pack tab (85-A1).
+    expect(load.querySelector('.load-bar')).toBeTruthy();
+    expect(load.querySelector('.load-bar__names')).toBeTruthy();
     expect(load.compareDocumentPosition(firstGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(load as HTMLElement).getByRole('button', { name: /^Encumbrance: Light, speed 40/ })).toBeTruthy();
+    // The band, the feet a turn and the line under the bar (LR-6, 85-A1); the whole tile opens the levels.
+    expect(within(load as HTMLElement).getByRole('button', { name: /^Load and movement: Light, 40 ft a turn, 10 of 1,000 coins’ weight, Laden at 400\. Open the levels$/ })).toBeTruthy();
   });
 
-  it('a row ends in a chevron and opens the item’s sheet: the actions as rows, Drop last and set apart', async () => {
+  // LR-7 (#1028; 85-B1): the sheet's actions are Move to (J2) and the leaving fill's Give to and Drop, Drop last.
+  it('a row ends in a chevron and opens the item’s sheet: Move to, then Give to and Drop in the leaving fill', async () => {
     fenWorld([{ name: 'Coil of rope' }, { name: 'Satchel', extra: { item_data: { container: { capacityCoin: 100 } } } }]);
     const user = await openPack();
     const row = screen.getByRole('button', { name: /^Coil of rope/ });
@@ -195,11 +205,11 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(row.querySelector('.pack__chevron')).toBeTruthy();
     await user.click(row);
     const sheet = await screen.findByRole('dialog', { name: 'Coil of rope' });
-    const rows = [...sheet.querySelectorAll('.list-row__body')].map((b) => b.getAttribute('aria-label'));
-    expect(rows).toEqual(['Give to…', 'Put in…', 'Drop']);
-    // The rows that ask more carry a chevron; Drop is set apart, last.
-    expect(within(sheet).getByRole('button', { name: 'Give to…' }).querySelector('.list-row__chevron')).toBeTruthy();
-    expect(within(sheet).getByRole('button', { name: 'Drop' }).closest('.list-row')!.className).toContain('list-row--apart');
+    const moves = within(within(sheet).getByRole('group', { name: 'Move to' })).getAllByRole('button').map((b) => b.textContent);
+    expect(moves.slice(0, 2)).toEqual(['Carried loose', 'Satchel']);
+    const leaving = within(within(sheet).getByRole('group', { name: 'Out of the pack' })).getAllByRole('button');
+    expect(leaving.map((b) => b.textContent)).toEqual(['Give to', 'Drop']);
+    for (const b of leaving) expect(b.className).toContain('button-secondary--leaving');
     // The old "Pin to At hand" row is gone: the star in the head pins.
     expect(within(sheet).queryByRole('button', { name: /Pin to At hand/ })).toBeNull();
   });
@@ -277,15 +287,17 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     const accents = [...pack().querySelectorAll('.button-primary')];
     expect(accents.map((b) => b.textContent)).toEqual(['Add item']);
     const foot = pack().querySelector('.pack__foot') as HTMLElement;
-    expect(foot.textContent).toBe('7 itemsAdd item');
+    // 85-A1: the count, Make an item (secondary; no "…", #1133 rule 2), then Add item.
+    expect(foot.textContent).toBe('7 itemsMake an itemAdd item');
   });
 
-  it('the items waiting for the GM are a card with the warning sign that opens their list as a sheet', async () => {
+  it('the items waiting for the GM are the Made by you tile, which opens their list as a sheet (LR-6, 85-A1)', async () => {
     fenWorld([{ name: 'Coil of rope' }, { name: 'Strange key', extra: { approval: 'pending' } }]);
     const user = await openPack();
-    const card = screen.getByRole('button', { name: /1 item waiting for the GM/ });
-    expect(card.querySelector('.warning-sign')).toBeTruthy();
-    expect(card.textContent).toContain('Strange key');
+    const card = screen.getByRole('button', { name: 'Made by you: 1 item waiting for the GM, Strange key' });
+    expect(card.textContent).toBe('Made by you1 waitingStrange key');
+    // Not in the list: the card left it for its tile.
+    expect(pack().querySelector('.pack__list .pack__waiting')).toBeNull();
     await user.click(card);
     const sheet = within(await screen.findByRole('dialog', { name: 'Waiting for the GM' }));
     expect(sheet.getByRole('button', { name: /^Strange key/ })).toBeTruthy();
@@ -308,7 +320,7 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(within(atHand).getByRole('button', { name: /^Reed spear/ }).textContent).toContain('In hand');
     // Nothing to do: the worn lantern stays in Worn and in hand, the pinned rope in Carried, its star still on its line.
     expect(within(screen.getByRole('region', { name: 'Worn and in hand' })).getByRole('button', { name: /^Lantern/ })).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'Carried' })).getByRole('button', { name: /^Coil of rope 10 coins pinned/ })).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Carried loose' })).getByRole('button', { name: /^Coil of rope 10 coins pinned/ })).toBeTruthy();
   });
 
   it('every At hand row carries its action: Light then Put out, Drink, and Attack opening the Attack sheet (ah-1)', async () => {
@@ -380,7 +392,7 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     await waitFor(() => expect(line('Moss draught')).toMatchObject({ actor_id: wren }));
   });
 
-  it('a container pinned to At hand keeps its things under "In the <container>", not under Carried', async () => {
+  it('a container pinned to At hand keeps its things in its own box, not under Carried loose', async () => {
     fenWorld([
       // A container with an action: a sling bag (a weapon) holding its stones.
       { name: 'Sling bag', extra: { pinned: true, category: 'weapon', item_data: { container: { capacityCoin: 200 } } } },
@@ -390,10 +402,11 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     ]);
     await openPack();
     expect(within(screen.getByRole('region', { name: 'At hand' })).getByRole('button', { name: /^Sling bag/ })).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: /^Sling bag/ })).toHaveLength(1);
-    const inside = within(screen.getByRole('region', { name: 'In the Sling bag' }));
+    // One row for it on the whole screen (its box's head is the fold, not a row), so one sheet.
+    expect(screen.getAllByRole('button', { name: /^Sling bag/ }).filter((b) => b.classList.contains('pack__row-main'))).toHaveLength(1);
+    const inside = within(screen.getByRole('region', { name: 'Sling bag' }));
     expect(inside.getAllByRole('button', { name: /^(Chalk|Eel hooks)/ }).map((b) => b.textContent?.split(' ')[0])).toEqual(['Chalk', 'Eel']);
-    const carried = within(screen.getByRole('region', { name: 'Carried' }));
+    const carried = within(screen.getByRole('region', { name: 'Carried loose' }));
     expect(carried.getAllByRole('button', { name: /^(Chalk|Eel hooks|Coil of rope|Sling bag)/ }).map((b) => b.textContent?.split(' ')[0])).toEqual(['Coil']);
   });
 

@@ -8,7 +8,7 @@
 //   On a phone (375) the line may wrap under its heading, but stays above the tiles, inside the screen, its glyph
 //   beside its words.
 //   The saves' line is drawn once (not again under the tiles).
-//   The shared character's screen shows the lit storm lantern's line with its refills, and Refill, in At hand (C9).
+//   The shared character's screen shows the lit storm lantern's line with its refills, and Refill, in the light's tile (79-11, la-5).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 
@@ -61,8 +61,8 @@ for (const size of [
 test("the shared character's lantern: its line counts the refills, and Refill shows (375 px)", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await openP1(page);
-  // The lit lantern sits in At hand with no Light heading (dec-13 C9, frames P1 and P2).
-  const light = page.getByRole('region', { name: 'At hand' }).locator('.light-block--at-hand');
+  // The lit lantern sits in its own tile with no Light heading (79-11, la-5).
+  const light = page.locator('.player-tiles__light .light-block--at-hand');
   await expect(light.getByText('Lit, 4 turns left. 3 refills left')).toBeVisible();
   await expect(light.getByRole('button', { name: 'Refill' })).toBeVisible();
   await expect(light.getByRole('button', { name: 'Put out Storm lantern' })).toBeVisible();

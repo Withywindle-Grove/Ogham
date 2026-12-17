@@ -58,9 +58,12 @@ export function playerTabOf(answer: { role?: unknown; parts?: unknown }): Player
  * The store's read function for the Player tab (a StoreReader of src/core/campaignStore.ts): as the reader, nobody
  * named. Its refusal (⚑ 6) is 'refused'; an error, or an answer with no part, is no answer (null).
  */
-export async function readPlayerTabForPlayers(db: Db, campaignId: string): Promise<{ value: PlayerTab; tick: number } | 'refused' | null> {
+export async function readPlayerTabForPlayers(db: Db, campaignId: string): Promise<{ value: PlayerTab; tick: number; kept: unknown } | 'refused' | null> {
   const read = await readPlayerTabRows(db, campaignId);
   if (read === null || read === 'refused') return read;
   const value = playerTabOf(read.value);
-  return value ? { value, tick: read.tick } : null;
+  // The device copy keeps the rows as sent (DC2, #886): the value holds a function, which IndexedDB can't keep.
+  return value ? { value, tick: read.tick, kept: read.value } : null;
 }
+/** The Player tab again from the device copy's rows (DC2, #886). */
+readPlayerTabForPlayers.fromKept = (kept: unknown): PlayerTab | null => (kept && typeof kept === 'object' ? playerTabOf(kept as { role?: unknown; parts?: unknown }) : null);

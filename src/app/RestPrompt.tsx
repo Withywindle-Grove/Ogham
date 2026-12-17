@@ -14,6 +14,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { InfoButton, StepSymbol } from '../ui/parts.tsx';
 import { ANSWER_WORDS, type RestAnswer, type RestFlow } from '../modules/expedition/restFlow.ts';
 import './Statuses.css';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 /** The rest rule in the pack's words (ⓘ on the rest marker), for the GM and players alike. */
 export function RestRule({ words, head = null, onClose }: { words: string[]; head?: string | null; onClose: () => void }) {
@@ -182,12 +183,14 @@ export function RestPanel({
         })}
       </ul>
       <div className="rest-panel__actions">
-        <button type="button" className="button-secondary" onClick={() => onAll('rest')}>
-          Everyone rests
-        </button>
-        <button type="button" className="button-secondary" onClick={() => onAll('push')}>
-          No one rests
-        </button>
+        <ButtonGroup>
+          <button type="button" className="button-secondary" onClick={() => onAll('rest')}>
+            Everyone rests
+          </button>
+          <button type="button" className="button-secondary" onClick={() => onAll('push')}>
+            No one rests
+          </button>
+        </ButtonGroup>
       </div>
       <p className="rest-prompt__note">{`Unanswered count as Push on when you tap ${day ? 'Next day' : 'Next turn'}.`}</p>
     </section>

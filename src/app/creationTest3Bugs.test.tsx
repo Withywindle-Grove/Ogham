@@ -18,11 +18,10 @@ import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { layoutHelp } from '../modules/characters/traitLists.ts';
-import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { characterFigures, unclaimed } from './fromSetting.ts';
 
 vi.mock('./services.ts', async () => {
@@ -190,8 +189,8 @@ describe('a sheet layout field’s atCreation: false (ct3-3, ruled B 2026-11-03)
     Object.assign(world.tables.actors.find((a) => a.id === wren)!, { level: 1, fields: { affiliation: 'Heron watch' }, class_ref: 'lantern-warden', race_ref: 'bog-folk' });
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
-    await user.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Full character sheet' }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Full character sheet' }));
     expect(await screen.findByText('Affiliation')).toBeTruthy();
     expect(screen.getByText('Heron watch')).toBeTruthy();
   });
@@ -275,13 +274,13 @@ describe('Back beside Next, all the way back (ct3-5)', () => {
 describe('the full sheet (ct3-10, ct3-3)', () => {
   // The fixture as a campaign's setting reads it, for the sheet's figures; without its movement hook, so the figure is
   // the rules set's own (its speed, 30).
-  const resolved = (kind: string, data: Record<string, unknown>): ResolvedEntry => ({ kind, packEntryId: String(data.id), name: String(data.name ?? data.id), data, packId: 'pack-fen' }) as unknown as ResolvedEntry;
-  const setting = {
-    packs: [],
-    ruleGroups: [],
-    rulesSets: pack.rulesSets!,
-    all: [...pack.races!.map((r) => resolved('race', r)), ...pack.classes!.map((c) => resolved('class', c)), ...pack.hooks!.filter((h) => h.id !== 'fen-fill-movement').map((h) => resolved('hook', h)), ...pack.fieldTemplates!.map((t) => resolved('fieldTemplate', t))],
-  } as unknown as CampaignSetting;
+  const setting = settingOfEntries([
+    ...pack.rulesSets!.map((r) => entryOf('rulesSet', r)),
+    ...pack.races!.map((r) => entryOf('race', r)),
+    ...pack.classes!.map((c) => entryOf('class', c)),
+    ...pack.hooks!.filter((h) => h.id !== 'fen-fill-movement').map((h) => entryOf('hook', h)),
+    ...pack.fieldTemplates!.map((t) => entryOf('fieldTemplate', t)),
+  ]);
   const fieldDefs: FieldDefinition[] = layoutFields.map((f, order) => ({ id: `field-${f.key}`, campaignId: 'c', key: f.key, label: f.label, type: f.type as FieldDefinition['type'], choices: f.choices ?? [], group: f.group ?? '', order, showOnCard: false, hidden: false, fill: f.fill ?? null, required: false, from: null }));
   const stoneKin = { level: 1, fields: {}, creation: { scores: { MUS: 9, NIM: 9, GRT: 9, WIT: 9, LORE: 9, CHARM: 9 } }, classRef: 'lantern-warden', raceRef: 'stone-kin' };
 

@@ -5,7 +5,7 @@
 // words:
 //   * a card whose row names a creature has Start encounter with the accent and Done plain; a row of weather has none;
 //   * a full run by taps leaves the results one a line, each beside its step's plain name ("Distance: 65 feet"; es-2,
-//     78-4), Again beside Done on the buttons' row and Done with the accent, no Message…; the closing toast and the four
+//     78-4), Again beside Done on the buttons' row and Done with the accent, no Message; the closing toast and the four
 //     lines in the GM's log keep their one-line words, the reaction's marked "Only you";
 //   * every step skipped leaves the card as before;
 //   * Again is a complete do-over: every sheet from Surprise, the old list kept until the new run's first answer, then
@@ -127,7 +127,7 @@ const log = () => within(screen.getByRole('region', { name: 'The log' }));
 /** The card's results as "<step>: <result>", one a line (78-4). */
 const results = () => [...card().querySelectorAll('.waiting-encounter__results dt')].map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`);
 /** The card's buttons' row, in order. */
-const buttonsRow = () => [...card().querySelectorAll('.stacked-group > button')].map((b) => b.textContent);
+const buttonsRow = () => [...card().querySelectorAll('.waiting-encounter__answers > button')].map((b) => b.textContent);
 
 async function openLurkers(tap: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('region', { name: 'Waiting for you' });
@@ -169,7 +169,7 @@ describe('The "An encounter" card with Start encounter', () => {
 
   // Purpose: Start encounter writes nothing by itself; a full run by taps leaves the results one a line in the steps'
   // order, each beside its step's plain name, the distance's unit in full (es-2, 78-4); Again joins Done on the
-  // buttons' row, after Reveal… (the check's card, sitting B), with no mark, and Done has the accent; no Message…. The
+  // buttons' row, after Reveal (the check's card, sitting B), with no mark, and Done has the accent; no Message. The
   // closing toast and the GM's log keep their one-line words (ES3: not changed), the reaction's marked "Only you".
   it('lists the results after a full run, with Again beside Done and Done the accent; the toast and the log unchanged', async () => {
     const t = await table();
@@ -188,7 +188,7 @@ describe('The "An encounter" card with Start encounter', () => {
     expect(after.queryByText(/Lurkers surprised, 65/)).toBeNull();
     expect(after.queryByRole('button', { name: 'Start encounter' })).toBeNull();
     expect(after.queryByRole('button', { name: /Message/ })).toBeNull();
-    expect(buttonsRow()).toEqual(['Reveal…', 'Again', 'Done']);
+    expect(buttonsRow()).toEqual(['Reveal', 'Again', 'Done']);
     // Its spoken name carries the results it runs again (review fix 14), as before ES3.
     const again = after.getByRole('button', { name: 'Again: Lurkers surprised, 65 feet, Party first, Neutral' });
     expect(again.querySelector('svg')).toBeNull();

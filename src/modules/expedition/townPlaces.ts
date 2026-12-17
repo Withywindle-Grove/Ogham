@@ -97,7 +97,7 @@ export const TOWN_PLACE_COMMANDS = [showTownPlace, openTownPlace] as const;
  * with kind `'shop'` (piece F), the kind Ask for… reads (piece C). Null if it couldn't be read.
  */
 export async function loadShopPlaces(db: Db, packId: string): Promise<Set<string> | null> {
-  const rows = rowsOf(await readEntries(db, { packIds: [packId], kinds: ['shop'], fields: ['locationId'] }));
+  const rows = rowsOf(await readEntries(db, { packIds: [packId], kinds: ['shop'], fields: ['locationId'], hidden: true }));
   if (!rows) return null;
   return new Set(rows.flatMap((row) => {
     const at = row.data.locationId;

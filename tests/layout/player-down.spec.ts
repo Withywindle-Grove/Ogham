@@ -2,13 +2,14 @@
 // until M6 builds the death panel), on the shared P1-like character with nine statuses, at 0 hit points under rules
 // that mark Down at 0 (`layout.html?as=player&p1=messy&down=1`, src/testing/layoutP1Character.ts). Purposes, each in
 // light and dark, on a tablet and at 375 px:
-//   1. Down leads the rings: the first ring in the head, a 52 px ring like the others (on a phone a 72 px tile like the
-//      others, #629), read aloud "Down", a status and
+//   1. Down leads the rings: the first ring in the head, a 72 px tile like the others (a phone's, #629; a tablet's
+//      named ring, mpd-4), read aloud "Down", a status and
 //      not a button (no tap until M6), its track dashed and drawn in the harm tone, no arc.
 //   2. Down counts among the rings in view and the "+N": ten in all, four in view and "+6" on a tablet, three and "+7"
 //      on a phone; the "+N" sheet still holds the nine statuses (Down has no sheet of its own to open there).
 //   3. Nothing under the hit points bar says Down.
-//   4. Down with no other status (`&down=alone`): the word "Down" beside its ring, inside the screen.
+//   4. Down with no other status (`&down=alone`): the word "Down" beside its ring (under it on a tablet, mpd-4), inside
+//      the screen.
 //   5. The shared checks: no sideways scroll, 44 px targets, nothing under 14 px, axe on the head.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -42,9 +43,9 @@ for (const scheme of SCHEMES) {
         expect(await down.evaluate((el) => el.tagName)).not.toBe('BUTTON');
         expect(await down.evaluate((el) => el.closest('button') === null)).toBe(true);
         const box = (await down.boundingBox())!;
-        // A 52 px ring alone beside the portrait (a tablet held sideways); on a phone, where the rings have their own
-        // row, the 72 px tile with its words under the ring (64-C1; Francis, 6 Dec, "C"; #629).
-        expect(Math.round(box.width)).toBe(size.name === 'phone' ? 72 : 52);
+        // A 72 px tile like the others: on a phone, where the rings have their own row, with its words under the ring
+        // (64-C1; Francis, 6 Dec, "C"; #629); on a tablet with its name under the ring (mpd-4, #1168).
+        expect(Math.round(box.width)).toBe(72);
         // The dashed track (no end), no arc, in the harm tone (--danger).
         const look = await down.evaluate((el) => {
           const track = el.querySelector('.status-ring__track')!;
@@ -88,7 +89,9 @@ for (const scheme of SCHEMES) {
         await expect(word).toBeVisible();
         const mark = (await down.locator('.status-ring__mark').boundingBox())!;
         const words = (await word.boundingBox())!;
-        expect(words.x).toBeGreaterThanOrEqual(mark.x + mark.width);
+        // Beside its ring on a phone; under it on a tablet (mpd-4, #1168).
+        if (size.name === 'tablet') expect(words.y).toBeGreaterThanOrEqual(mark.y + mark.height - 1);
+        else expect(words.x).toBeGreaterThanOrEqual(mark.x + mark.width);
         expect(words.x + words.width).toBeLessThanOrEqual(size.width);
         await expect(page.locator('.player-head .status-ring-more')).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);

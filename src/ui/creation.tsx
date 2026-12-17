@@ -928,7 +928,8 @@ export function BookTable({
         <thead>
           <tr>
             {head.map((cell, m) => (
-              <th key={cell} scope="col" className={cellClass(m)}>
+              // Keyed by place: a head may be empty, and two may be (Add item's last two columns, 85-C1).
+              <th key={m} scope="col" className={cellClass(m)}>
                 {cell}
               </th>
             ))}
@@ -1017,7 +1018,13 @@ export function EntryPanel({
   headAction,
   tableOf,
   pages,
+  foot,
 }: {
+  /**
+   * The act variant's foot drawn by the caller, in place of `action`'s one button (the spell's sheet's two-way Cast,
+   * loop 9a RC-7: one button a way). The sheet's ✕ is then the way out. Not with `onPick`.
+   */
+  foot?: ReactNode;
   /**
    * The entry as the book's spread, in pages (FX2-11b, #758; frame 72-B7): the caller draws the pages (`SpreadPages`)
    * with the foot's one button it is handed (Pick, Ask the GM to allow it, or the way back), in place of the headings.
@@ -1033,8 +1040,8 @@ export function EntryPanel({
    * An entry read in play with its own act at the foot, plain (the **act** variant; mockup magic/04, a spell's rules
    * with Cast): the foot's one button, in place of the way back (the sheet's ✕ closes it). Not with `onPick`.
    */
-  action?: { label: string; spoken?: string; /** Its icon above the word (ic-2; the shared `StackedButton`). */ icon?: SetIconName; onAction: () => void };
-  /** The way out's icon above `backLabel` (ic-2: "Got it" with the tick); without, the plain word button. */
+  action?: { label: string; spoken?: string; /** Its icon at the left of the word (ic-2; the shared `StackedButton`). */ icon?: SetIconName; onAction: () => void };
+  /** The way out's icon at the left of `backLabel` (ic-2: "Got it" with the tick); without, the plain word button. */
   backIcon?: SetIconName;
   name: string;
   /** The source line: "Fen rules · p. 12". */
@@ -1113,8 +1120,11 @@ export function EntryPanel({
   const backTop = !onPick && asSheet && backTo ? backTo : null;
   // The act variant's button takes the foot; the sheet's ✕ is then the way out (no Close beside an X, 2026-11-12).
   const act = !onPick && action ? action : null;
-  const footWord = act ? undefined : (backLabel ?? (backTo ? `Back to ${backTo}` : undefined));
-  const actButton = act && (
+  const ownFoot = !onPick && foot ? foot : null;
+  const footWord = act || ownFoot ? undefined : (backLabel ?? (backTo ? `Back to ${backTo}` : undefined));
+  const actButton = ownFoot ? (
+    <div className={book ? 'entry-panel__foot entry-panel__foot--own book-foot' : 'entry-panel__foot entry-panel__foot--own'}>{ownFoot}</div>
+  ) : act && (
     <div className={book ? 'entry-panel__foot book-foot' : 'entry-panel__foot'}>
       {act.icon ? (
         <StackedButton icon={act.icon} label={act.label} aria-label={act.spoken} onClick={act.onAction} />
@@ -1125,7 +1135,7 @@ export function EntryPanel({
       )}
     </div>
   );
-  // The way out by its word ("Got it"), its icon above the word where one is given (ic-2).
+  // The way out by its word ("Got it"), its icon at the left of the word where one is given (ic-2).
   const wayOut = (word: string) =>
     backIcon && word === backLabel ? (
       <StackedButton icon={backIcon} label={word} onClick={onClose} />
@@ -1153,7 +1163,7 @@ export function EntryPanel({
       {extra}
       {list && list.length > 0 && <EntryList label={`In ${name}`} rows={list} />}
       {sourceWords && <p className="book-source">{`From your setting\u2019s rules: ${sourceWords}${/[.!?]$/.test(sourceWords) ? '' : '.'}`}</p>}
-      {!onPick && asSheet && backLabel && !backTop && !act && (
+      {!onPick && asSheet && backLabel && !backTop && !act && !ownFoot && (
         <div className="entry-panel__foot book-foot">{wayOut(backLabel)}</div>
       )}
       {closed?.onAsk && !onPick && (
@@ -1857,7 +1867,7 @@ export function OtherRow({ label, blurb, withNote, max = 40, onAdd, onEmpty }: {
     <div className="other-row">
       <button type="button" className="other-row__open" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span>
-          <span className="other-row__name">Other…</span>
+          <span className="other-row__name">Other</span>
           {blurb && <span className="other-row__blurb">{blurb}</span>}
         </span>
         <span className="creation-fold__square" aria-hidden="true">

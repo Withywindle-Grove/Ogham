@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { PostgrestError } from '@supabase/supabase-js';
 import { createRegistry, defineCommand, failed, fromWrite, isGm, ok, runCommand, STALE, type CurrentUser } from './commands.ts';
 import type { Db } from './supabase.ts';
+import { describeEntry, groupEntries, type LogSentence } from './events.ts';
+import { event, playerReads } from '../testing/logRecordParts.ts';
 
 // A stand-in database that fails the test if anything touches it.
 const untouchable = new Proxy({}, {
@@ -110,6 +112,65 @@ describe('the registry', () => {
     expect(registry.can(gm, 'test.lightLantern', { campaignId: 'reedmouth' })).toBe(true);
     expect(registry.can(player, 'test.lightLantern', { campaignId: 'reedmouth' })).toBe(false);
     expect(registry.can(null, 'test.lightLantern', { campaignId: 'reedmouth' })).toBe(false);
+  });
+});
+
+describe('a command’s log sentence (LW2, #1087)', () => {
+  // Priya (the GM) lit a lantern; Sam reads the line. The kind is made up, so core's own switch only has its fallback.
+  const lit = (type = 'test.lightLantern') =>
+    groupEntries([event(type, 'lanterns', 'lantern-1', null, { name: 'Marsh lantern' })])[0]!;
+  const withSentence = (describe: LogSentence) => defineCommand({ ...lightLantern, describe });
+
+  it('reads the line in the command’s own sentence first, with core’s words', () => {
+    // A command that words its own line is read in its words, and "by" names who did it as core does.
+    const registry = registryWith(withSentence((entry, words) => words.by(`lit the ${String(entry.main.after?.name)}`)));
+    expect(describeEntry(lit(), playerReads, registry)).toBe('Priya lit the Marsh lantern.');
+  });
+
+  it('falls back to core’s words when the sentence answers null', () => {
+    // A sentence that says "not mine" (null) leaves the line to describeEntry's own cases, as today.
+    const registry = registryWith(withSentence(() => null));
+    expect(describeEntry(lit(), playerReads, registry)).toBe(describeEntry(lit(), playerReads));
+    expect(describeEntry(lit(), playerReads, registry)).toBe('Priya changed something.');
+  });
+
+  it('falls back to core’s words when the kind has no sentence', () => {
+    // A command without a sentence, and a kind no command claims, read as they do without the registry.
+    const registry = registryWith(lightLantern);
+    expect(registry.sentenceOf('test.lightLantern')).toBeUndefined();
+    expect(describeEntry(lit(), playerReads, registry)).toBe('Priya changed something.');
+    expect(describeEntry(lit('test.unknown'), playerReads, registry)).toBe('Priya changed something.');
+  });
+
+  it('refuses a second sentence for one kind', () => {
+    // Two modules cannot both claim one line: a kind's second sentence throws.
+    const registry = createRegistry();
+    registry.registerKind('test.oldLantern', { describe: () => 'one' });
+    expect(() => registry.registerKind('test.oldLantern', { describe: () => 'two' })).toThrow(/already has a log sentence/);
+  });
+
+  it('refuses a kind of entry named for a registered command, with or without its own sentence', () => {
+    // A command's parts sit on its definition: registerKind cannot give a sentence to a command, even one that has none.
+    expect(() => registryWith(withSentence(() => 'one')).registerKind('test.lightLantern', { describe: () => 'two' })).toThrow(/is a command/);
+    expect(() => registryWith(lightLantern).registerKind('test.lightLantern', { describe: () => 'two' })).toThrow(/is a command/);
+    expect(registryWith(lightLantern).sentenceOf('test.lightLantern')).toBeUndefined();
+  });
+
+  it('refuses a command registered later under a kind already named by registerKind', () => {
+    // The other order: the command would take the kind's sentence unseen, so registering it throws.
+    const registry = createRegistry();
+    registry.registerKind('test.lightLantern', { describe: () => 'older' });
+    expect(() => registry.register(lightLantern)).toThrow(/no command is named for/);
+  });
+
+  it('reads a kind no command is named for in the sentence given for it', () => {
+    // Old lines of a kind no command writes still read in their module's words; a kind with no parts reads as core does.
+    const registry = createRegistry();
+    registry.registerKind('test.oldLantern', { describe: (_entry, words) => words.by('put out a lantern') });
+    registry.registerKind('test.burnOut', {});
+    expect(registry.has('test.oldLantern')).toBe(false);
+    expect(describeEntry(lit('test.oldLantern'), playerReads, registry)).toBe('Priya put out a lantern.');
+    expect(registry.sentenceOf('test.burnOut')).toBeUndefined();
   });
 });
 

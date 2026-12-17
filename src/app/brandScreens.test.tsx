@@ -66,7 +66,8 @@ describe('the wordmark (Tome, option A)', () => {
     expect(await screen.findByRole('heading', { name: 'Your campaigns' })).toBeTruthy();
     expect(within(screen.getByRole('banner')).getByText(BRAND.appName).classList.contains('wordmark--head')).toBe(true);
     await user.click(await screen.findByRole('button', { name: /The Lantern Marsh/ }));
-    await screen.findByRole('button', { name: '‹ Your campaigns' });
+    // The GM's Menu bar on a tablet (mpd-1): ≡ at the start.
+    await screen.findByRole('button', { name: 'Menu' });
     expect(screen.queryByText(BRAND.appName)).toBeNull();
     expect(document.querySelector('.wordmark')).toBeNull();
   });

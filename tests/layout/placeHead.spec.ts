@@ -22,10 +22,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
-async function openPlace(page: Page, name: '' | 'long' | 'word', menu: 'folded' | 'open' = 'folded') {
-  // mn-1: the campaign menu folded to its rail or open, as the stored choice says ('yes' folded, 'no' open; nothing
-  // stored is folded since mn-1).
-  await page.addInitScript((kept) => localStorage.setItem('grimoire.navCollapsed', kept), menu === 'folded' ? 'yes' : 'no');
+async function openPlace(page: Page, name: '' | 'long' | 'word') {
   await page.goto(`/layout.html?as=gm&placePage=spots&session=running${name ? `&name=${name}` : ''}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
@@ -116,15 +113,14 @@ for (const size of [
   });
 }
 
-// Purpose: with the campaign menu open at 1024 px the card is narrower, so the head's buttons go under the name and its
-// line (T12 A), every word of the longest name whole (a picture for the lead).
-test.describe('the menu open (1024 px)', () => {
+// Purpose: at 1024 px the longest name keeps every word whole beside or above the head's buttons (T12 A; a picture for
+// the lead). The open campaign menu that once narrowed the card is retired with the GM's column (#1169).
+test.describe('the longest name (1024 px)', () => {
   test.use({ viewport: { width: 1024, height: 768 } });
-  test('the buttons under the name, words unbroken', async ({ page }) => {
-    await openPlace(page, 'long', 'open');
+  test('the buttons and the name, words unbroken', async ({ page }) => {
+    await openPlace(page, 'long');
     await expect(page.getByRole('button', { name: 'Someone fell in' }).first()).toBeVisible();
     expect(await wordSplit(page)).toBeNull();
-    await expect(page.locator('.place-page__title-row--under .place-page__head-actions')).toHaveCount(1);
     await page.screenshot({ path: 'test-results/layout-screens/place-head-long-1024-menu-open.png', fullPage: true });
   });
 });
@@ -171,7 +167,6 @@ for (const size of [
     test('the book’s format, the count at the foot, Notes folded whole', async ({ page }) => {
       // Two shows and a wait for their toast to go before the picture: more than the default 30 s under load.
       test.setTimeout(60_000);
-      await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
       await page.goto('/layout.html?as=gm&placePage=spot&session=running');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
       await expect(page.getByRole('heading', { name: '1. The jetty' })).toBeVisible();
@@ -214,14 +209,14 @@ for (const size of [
       expect(Math.abs(hide.x + hide.width - (f.x + f.width))).toBeLessThanOrEqual(1);
       expect(count.x + count.width).toBeLessThanOrEqual(hide.x);
       if (size.name === 'tablet') expect(Math.abs(add.y + add.height / 2 - (hide.y + hide.height / 2))).toBeLessThanOrEqual(1);
-      // "+ Piece" and "Hide all" are the stacked button, an icon above the word (LA1, LA4; Francis 2026-11-19: "Yes, as
-      // the frame"), the two at one height; "+ Picture" (no picture yet), a word button, takes that height beside them.
+      // "+ Piece" and "Hide all" are the stacked button, an icon at the left of the word since #1130 (LA1, LA4), the
+      // two at one height; "+ Picture" (no picture yet), a word button, takes that height beside them.
       for (const name of ['+ Piece', 'Hide all']) {
         const button = foot.getByRole('button', { name });
         await expect(button).toHaveClass(/stacked-button/);
         const [icon, word] = await Promise.all([button.locator('svg').boundingBox(), button.locator('span').boundingBox()]);
         if (!icon || !word) throw new Error('not drawn');
-        expect(icon.y + icon.height).toBeLessThanOrEqual(word.y + 1);
+        expect(icon.x + icon.width).toBeLessThanOrEqual(word.x + 0.5);
       }
       expect(Math.abs(add.height - hide.height)).toBeLessThanOrEqual(1);
       const picture = await foot.getByRole('button', { name: '+ Picture' }).boundingBox();
@@ -239,7 +234,9 @@ for (const size of [
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
-      // A picture of the page for the pull request, once the last toast has gone (it would cover the card).
+      // A picture of the page for the pull request, once the last toast has gone (it would cover the card). The mouse
+      // is moved off first: a pointer resting over a toast holds it (tr-2).
+      await page.mouse.move(0, 0);
       await expect(page.locator('.toast-host').getByRole('button', { name: 'Undo' })).toHaveCount(0, { timeout: 12_000 });
       // Tall enough that the page needs no scrolling, so the fixed top bar never lies over the card in the picture.
       await page.setViewportSize({ width: size.width, height: 3000 });
@@ -270,7 +267,6 @@ for (const size of [
     test.use({ viewport: { width: size.width, height: size.height } });
     test('the Locations panel, then a Location read ahead', async ({ page }) => {
       test.setTimeout(60_000);
-      await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
       await page.goto('/layout.html?as=gm&placePage=spot&session=running&kinds=p2p');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
       await expect(page.getByRole('heading', { name: '1. The jetty' })).toBeVisible();

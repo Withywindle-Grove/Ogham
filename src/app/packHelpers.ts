@@ -6,7 +6,7 @@ import type { TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { countWords, shownName, stackable } from '../modules/inventory/packView.ts';
 
 /** "1 item" or "N items" (counts read as words, never after a middle dot; plan m5b-players-screens-standard A2). */
-export const itemCount = (n: number) => (n === 1 ? '1 item' : `${n} items`);
+export const itemCount = (n: number) => (n === 1 ? '1 item' : `${n.toLocaleString('en')} items`);
 
 /** Up to this many things, a fold row's summary names them; past it, "…" follows the third. */
 const NAMED_IN_SUMMARY = 3;

@@ -17,14 +17,15 @@
 //   8. "and N more" brings the new rows into view and clears nothing (p45-16, p45-9).
 //   9. A find onto a stack she carries: the card says "River pearls ×2, now 8" and the whole stack carries the tag (p45-22).
 // K21b, coin on the card (FD4, FD4b, FD5b; FD11b's drawing fix 2):
-//  10. Coin alone heads "New in your coin", "Got it" beside its line, and the coin line carries "New" (FD4, FD4b A).
+//  10. Coin alone heads "New in your coin", "Got it" beside its line, and the Purse tile (LR-6; was the coin line) carries "New" (FD4, FD4b A).
 //  11. Two coins in one send, one at its cap, are one line that wraps beside "Got it", which keeps its width; nothing is
 //      cut at 375 px (FD4b B).
 //  12. A hoard's coin and things: one card, the giver said once, the coin first with "In your coin.", then the things;
-//      the coin line and each thing's row carry "New" (FD5b).
+//      the Purse tile and each thing's row carry "New" (FD5b).
 //  13. The GM takes back a card's one thing: the card keeps "From your GM, just now." under its head (FD11b B, fix 2).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -36,7 +37,7 @@ async function openPack(page: Page, finds: string, theme: 'light' | 'dark' = 'li
   await page.emulateMedia({ colorScheme: theme });
   await page.goto(`/layout.html?as=player&coin=1&finds=${finds}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -61,7 +62,8 @@ for (const size of SIZES) {
         const group = page.locator('.pack__group').filter({ has: ring });
         await expect(group.locator('.pack__item').first()).toHaveText(/Bronze ring/);
         const c = (await card(page).boundingBox())!;
-        const load = (await page.locator('.pack__load').first().boundingBox())!;
+        // The Pack tab's Load tile (LR-6, 85-A1; the Player tab stays drawn, hidden, with its own load: SB-5).
+        const load = (await page.locator('.pack-tiles__load:visible').first().boundingBox())!;
         const list = (await page.locator('.pack__list').boundingBox())!;
         if (size.name === 'phone') {
           // First on a phone: above the load and the lists.
@@ -76,6 +78,25 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
     }
+
+    // Purpose (KG-6, P-7): a hoard row of one bundle of ten arrows, sent by the hoard's own rows (`hoardRows`, `sendOf`),
+    // arrives as ten single pieces: the card names "Arrow ×10", with the screen's checks; its picture is kept for sitting C.
+    test('a hoard’s bundle arrives as its pieces: “Arrow ×10” (light)', async ({ page }) => {
+      await openPack(page, 'bundle', 'light');
+      await expect(card(page).locator('.find-card__name', { hasText: 'Arrow ×10' })).toBeVisible();
+      await page.screenshot({ path: `test-results/layout-screens/kg6-bundle-find-light-${size.width}.png`, fullPage: true });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+    });
+
+    // Purpose (KG-6, P-7): the same card in dark.
+    test('a hoard’s bundle arrives as its pieces: “Arrow ×10” (dark)', async ({ page }) => {
+      await openPack(page, 'bundle', 'dark');
+      await expect(card(page).locator('.find-card__name', { hasText: 'Arrow ×10' })).toBeVisible();
+      await page.screenshot({ path: `test-results/layout-screens/kg6-bundle-find-dark-${size.width}.png`, fullPage: true });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+    });
 
     // Purpose 3.
     test('"Got it" takes the card and every tag away at once, with no toast', async ({ page }) => {
@@ -150,12 +171,12 @@ for (const size of SIZES) {
     });
 
     // Purpose 10.
-    test('coin alone heads “New in your coin”, and the coin line carries the tag', async ({ page }) => {
+    test('coin alone heads “New in your coin”, and the Purse tile carries the tag', async ({ page }) => {
       await openPack(page, 'coin');
       await expect(card(page).getByRole('heading', { name: 'New in your coin' })).toBeVisible();
       await expect(card(page).locator('.find-card__name')).toHaveText(['240 herons']);
       await expect(card(page).getByText('In your coin.')).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /^Coin: .*, new$/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Purse: .*, new$/ })).toBeVisible();
       await expect(page.locator('.pack__item .pack__new')).toHaveCount(0);
       const line = (await card(page).locator('.find-card__line').boundingBox())!;
       const got = (await gotIt(page).boundingBox())!;
@@ -186,7 +207,7 @@ for (const size of SIZES) {
       await expect(card(page).locator('.find-card__once')).toHaveText('From your GM, just now.');
       await expect(card(page).locator('.find-card__name')).toHaveText(['240 herons', /^(Moon opals ×2|Boat hooks ×4|Hooded lantern)$/, /./, /./]);
       await expect(card(page).locator('.find-card__line').first().locator('.find-card__quiet')).toHaveText('In your coin.');
-      await expect(page.getByRole('button', { name: /^Coin: .*, new$/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Purse: .*, new$/ })).toBeVisible();
       for (const name of ['Moon opals', 'Boat hooks', 'Hooded lantern']) await expect(row(page, name).locator('.pack__new')).toBeVisible();
       await page.screenshot({ path: `test-results/layout-screens/k21b-hoard-${size.width}.png`, fullPage: true });
       expect(await layoutProblems(page)).toEqual([]);

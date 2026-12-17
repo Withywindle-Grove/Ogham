@@ -34,6 +34,7 @@ export const COPY_TABLES = [
   'character_rests',
   'character_statuses',
   'status_secrets',
+  'status_hidden_parts',
   'carrier_loads',
   'party_group_members',
   'purses',
@@ -65,6 +66,9 @@ export const COPY_TABLES = [
   'level_grids',
   'grid_moves',
   'grid_reveals',
+  'way_reveals',
+  'door_states',
+  'turn_states',
   'knowledge_shares',
   'reminders',
   'table_pins',
@@ -79,8 +83,8 @@ export const HAND_TABLES = ['members'];
 
 /**
  * The tables left out: the history (the log, messages, sheet changes, rolls, check results and their reveals, place
- * moves, activity runs), the requests (Q4 = c: none copied), the invites (a code is unique, and the player is added directly) and the
- * campaign's tick (made again on the first change).
+ * moves, activity runs), the requests (Q4 = c: none copied), the invites (a code is unique, and the player is added directly) the
+ * campaign's tick (made again on the first change) and a turn's Player Actions (chosen afresh each turn).
  */
 export const SKIP_TABLES = [
   'events',
@@ -96,7 +100,15 @@ export const SKIP_TABLES = [
   'requests',
   'invites',
   'campaign_ticks',
+  // A turn's Player Actions: chosen afresh each turn, and the closed ones are history (#1079).
+  'turn_actions',
 ];
+
+/**
+ * Not the campaign's: the app's own tables (accounts, and the lists the database reads), which hold no campaign's rows
+ * and no link to one. The copy never reads this list; the static check that every table is named does (#1217).
+ */
+export const APP_TABLES = ['profiles', 'logged_commands', 'undoable_tables', 'undoable_deletions', 'undoable_makings'];
 
 /**
  * Which rows of a table are the campaign's (`$1` is the campaign's id; `s` the table). Most tables hold a campaign_id;

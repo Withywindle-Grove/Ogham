@@ -37,9 +37,6 @@
   "src/app/AddItem.tsx": {
     "@typescript-eslint/no-misused-promises": {
       "count": 1
-    },
-    "tome/max-lines": {
-      "count": 1
     }
   },
   "src/app/AppUpdate.test.tsx": {
@@ -689,6 +686,91 @@
   },
   "src/ui/ruleRows.tsx": {
     "tome/max-lines": {
+      "count": 1
+    }
+  },
+  "tests/layout/gmHiddenFacts.spec.ts": {
+    "tome/layout-open-tab": {
+      "count": 1
+    }
+  },
+  "tests/layout/importCard.spec.ts": {
+    "tome/layout-open-tab": {
+      "count": 1
+    }
+  },
+  "tests/layout/importCardStates.spec.ts": {
+    "tome/layout-open-tab": {
+      "count": 1
+    }
+  },
+  "tests/layout/joinedPickList.spec.ts": {
+    "tome/layout-open-tab": {
+      "count": 1
+    }
+  },
+  "tests/layout/journeys.spec.ts": {
+    "tome/layout-open-tab": {
+      "count": 1
+    }
+  },
+  "tests/layout/layout.spec.ts": {
+    "tome/layout-open-tab": {
+      "count": 12
+    }
+  },
+  "tests/layout/magic-tab.spec.ts": {
+    "tome/layout-open-tab": {
+      "count": 1
+    }
+  },
+  "tests/layout/menuBar.spec.ts": {
+    "tome/layout-open-tab": {
+      "count": 1
+    }
+  },
+  "tests/layout/mpa2-player-bar.spec.ts": {
+    "tome/layout-open-tab": {
+      "count": 5
+    }
+  },
+  "tests/layout/mpa3-gm-bar.spec.ts": {
+    "tome/layout-open-tab": {
+      "count": 7
+    }
+  },
+  "tests/layout/packBundle.spec.ts": {
+    "tome/layout-open-tab": {
+      "count": 1
+    }
+  },
+  "tests/layout/packCount.spec.ts": {
+    "tome/layout-open-tab": {
+      "count": 7
+    }
+  },
+  "tests/layout/picturesLeftBehind.spec.ts": {
+    "tome/layout-open-tab": {
+      "count": 1
+    }
+  },
+  "tests/layout/settingGroup.spec.ts": {
+    "tome/layout-open-tab": {
+      "count": 4
+    }
+  },
+  "tests/layout/stashToast.spec.ts": {
+    "tome/layout-open-tab": {
+      "count": 2
+    }
+  },
+  "tests/layout/updateGrouped.spec.ts": {
+    "tome/layout-open-tab": {
+      "count": 1
+    }
+  },
+  "tests/layout/updateNames.spec.ts": {
+    "tome/layout-open-tab": {
       "count": 1
     }
   }

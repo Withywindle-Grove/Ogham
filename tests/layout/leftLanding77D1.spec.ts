@@ -4,13 +4,14 @@
 // the harbour's arrival place (the page's stand-in, as 77-D says). In a real browser at 1180 × 820, the PC (1440) and
 // 375, light and dark. Test pictures under test-results/layout-screens/77-D1-*.png, to be set beside the frames.
 // Purposes, in plain words:
-//   * once the party has left the arrival place, Where to? lists 2. The wreck and 4. Unexplored, and no row for the
+//   * once the party has left the arrival place, Move on's sheet lists 2. The wreck and 4. Unexplored, and no row for the
 //     breakwater; the Area's card still names it (it is a place of the Area, only not a way on);
 //   * with no arrival place, the same visits leave the breakwater on the list (the rule takes only the landing);
 //   * nothing scrolls sideways, no text under 14 px, no tap target under 44 px, and axe finds no serious problem.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 const SIZES = [
   { name: 'tab', width: 1180, height: 820 },
@@ -21,9 +22,11 @@ const SIZES = [
 async function openScene(page: Page, arrival: boolean) {
   await page.goto(`/layout.html?as=player&placePage=spot&session=running&ways=1&kinds=p2p${arrival ? '&arrival=1' : ''}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
-  const where = page.getByRole('region', { name: 'Where to?' });
+  // The players' ways are in Move on's sheet (SC2, #914), which took the place of the list on the Scene.
+  await page.getByRole('button', { name: 'Move on' }).first().click();
+  const where = page.getByRole('dialog').last();
   await expect(where.getByRole('group', { name: '2. The wreck' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return where;
@@ -40,13 +43,12 @@ for (const size of SIZES) {
         const where = await openScene(page, true);
         await expect(where.getByRole('group', { name: '4. Unexplored' })).toBeVisible();
         await expect(where.getByText(/breakwater/i)).toHaveCount(0);
-        for (const button of await where.getByRole('button').all()) {
+        for (const button of await allOf(where.getByRole('button'), { atLeast: 1 })) {
           const box = (await button.boundingBox())!;
           expect(box.height).toBeGreaterThanOrEqual(44);
           expect(box.width).toBeGreaterThanOrEqual(44);
         }
-        // The frame's view: the place's card and its list in sight.
-        await where.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        // The frame's view: the sheet of ways in sight.
         await page.screenshot({ path: `test-results/layout-screens/77-D1-where-after-${size.name}-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

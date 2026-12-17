@@ -172,7 +172,7 @@ for (const size of [
         }
         await page.getByRole('button', { name: 'Time options' }).click();
         const panel = page.locator('.more-menu__panel');
-        await expect(panel.getByRole('button', { name: 'Advance by…' })).toBeVisible();
+        await expect(panel.getByRole('button', { name: 'Advance by' })).toBeVisible();
         await expect(panel.getByRole('button', { name: 'Reminders' })).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/scene-band-tools-${size.width}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
@@ -389,8 +389,9 @@ for (const size of [
     test.describe(`the band's words (${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      // Purpose (sf-18): from 1180 px each of the band's marks has its word under it ("Camp", "Encounter", "Leave"), the
-      // marks at one width, and the place's name with its turn stays on one line beside them; at 1179 px and on a phone
+      // Purpose (sf-18; #1130, the icon at the left of the word everywhere): from 1180 px each of the band's marks has its
+      // word at its right ("Camp", "Encounter", "Leave"), level with it, the band's one height (52 px), the marks at one
+      // width, and the place's name with its turn stays on one line beside them; at 1179 px and on a phone
       // the marks stand alone, 52 px squares. Nothing scrolls sideways, and axe finds no serious problem.
       test('the marks and their words', async ({ page }) => {
         await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=4&daylight=1&marks=all');
@@ -407,7 +408,7 @@ for (const size of [
             return {
               name: el.getAttribute('aria-label')!,
               word: shown ? word.textContent : null,
-              under: shown ? word.getBoundingClientRect().top >= icon.bottom - 1 : null,
+              beside: shown ? word.getBoundingClientRect().left >= icon.right - 0.5 && Math.abs((icon.top + icon.bottom) / 2 - (word.getBoundingClientRect().top + word.getBoundingClientRect().bottom) / 2) < 4 : null,
               oneLine: shown ? Math.round(word.getBoundingClientRect().height / parseFloat(getComputedStyle(word).lineHeight)) === 1 : null,
               width: Math.round(box.width),
               height: Math.round(box.height),
@@ -417,7 +418,7 @@ for (const size of [
         expect(marks.map((m) => m.name)).toEqual(Object.keys(MARK_WORDS));
         for (const mark of marks) {
           if (size.words) {
-            expect(mark).toMatchObject({ word: MARK_WORDS[mark.name], under: true, oneLine: true });
+            expect(mark).toMatchObject({ word: MARK_WORDS[mark.name], beside: true, oneLine: true, height: BAND_CONTROL });
             expect(mark.width).toBe(marks[0]!.width);
             expect(mark.width).toBeGreaterThanOrEqual(88);
           } else expect(mark).toMatchObject({ word: null, width: 52, height: 52 });
@@ -457,19 +458,19 @@ for (const size of [
   }
 }
 
-// Review of #219 (B): the GM's band beside the place's page, on a landscape tablet with the rail open.
-test.describe("the GM's band beside the place's page (1180 px, the rail open)", () => {
+// Review of #219 (B): the GM's band beside the place's page, on a landscape tablet. (The rail it was checked beside is
+// retired since #1169: the GM's page now has the full width under the Menu bar, so the band is at least as wide.)
+test.describe("the GM's band beside the place's page (1180 px)", () => {
   test.use({ viewport: { width: 1180, height: 820 } });
 
-  // Purpose (sf-18, review of #219 B): at 1180 px with the rail open and the place's page in the right column, the
-  // GM's band is too narrow for the marks' words, so the marks stand alone (52 px squares, no word), the place's name
-  // with its turn keeps at least one control's width, a long name too, and every control stays inside the band.
+  // Purpose (sf-18, review of #219 B): at 1180 px with the place's page in the right column, the GM's band may be too
+  // narrow for the marks' words, so the marks stand alone (52 px squares, no word), the place's name with its turn
+  // keeps at least one control's width, a long name too, and every control stays inside the band.
   test('keeps the place name beside the marks, a long name too, and the controls inside the band', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'no'));
     await page.goto('/layout.html?as=gm');
     await page.getByRole('button', { name: /The Long Fen Road/ }).click();
     await expect(page.getByRole('region', { name: 'Where the party is' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Fold the menu' })).toBeVisible();
+    await expect(page.locator('.top-row--menu-bar')).toBeVisible();
     const heading = page.getByRole('heading', { name: /^Fen trek, day/ }).first();
     await expect(heading).toBeVisible();
     const marks = page.getByRole('group', { name: 'Quick actions' }).getByRole('button');

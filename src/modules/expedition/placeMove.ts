@@ -6,10 +6,12 @@
 // party's own group (no split party in this cut). The app sends what the GM picked (the place, the way's `by` and
 // `name`, its turns); the database reads no route, but a lock's (EB8: the route a Yes leaves open must have one). No
 // screen here: the Move on sheet (piece b) calls this; Open the way (EB8) is here too.
-import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
+import type { Db } from '../../core/supabase.ts';
 import { closeWaitingAsks } from './moveOnAsks.ts';
 import { toClock, type Clock } from './play.ts';
+import { resetInStep } from './townPlay.ts';
 
 /** The way of moving the GM picked on a link (07 `routes`, `travel`): its short id and its words. */
 export interface WayTaken {
@@ -31,6 +33,8 @@ export interface MoveOnInput {
   way?: WayTaken | null;
   /** As Advance by…: the open rest flows' answers to apply with the move. */
   rest?: Json | null;
+  /** As the clock's commands (CS2, #1070): the move reaches the morning with a town switch on; both turn off with it. */
+  resetTown?: boolean;
   /**
    * A crossing into an Area played another way (EB7, elb-2 C): the method's id, changed in the same request after the
    * clock has moved, so the move's one Undo puts the method back too. The app decides the crossing; only the id is sent.
@@ -60,6 +64,19 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 
 /**
+ * A move that reaches the morning with a town switch on (CS2, ap5-2; #1070): the reset joins the move's request once
+ * the clock has moved, so the move's one Undo puts the switches back too. A refused move resets nothing.
+ */
+async function withTownReset(db: Db, input: MoveOnInput, meta: RunMeta | undefined, move: () => Promise<CommandResult<MovedOn>>): Promise<CommandResult<MovedOn>> {
+  const moved = await move();
+  if (!moved.ok || !input.resetTown) return moved;
+  // The clock has moved: a failure of the reset is "may have changed", as `advance`'s camps (review of #1101).
+  meta?.landed?.();
+  const error = await resetInStep(db, input.campaignId, meta);
+  return error ? fromError(error) : moved;
+}
+
+/**
  * Move on (place.moveOn): the party goes to the place and the clock moves on by the way's turns, as one logged step
  * with one Undo. A place visited before starts with what was shown at the end of its last visit, in the same step.
  */
@@ -70,7 +87,7 @@ export const moveOn = defineCommand({
   allowed: gmOnly,
   // The group's new visit (FX3-15, #938), as Where now?'s.
   wrote: (_input, moved: MovedOn) => (moved.id ? { table: 'group_places', id: moved.id } : null),
-  run: async (db, _user, input): Promise<CommandResult<MovedOn>> => {
+  run: (db, _user, input, meta) => withTownReset(db, input, meta, async (): Promise<CommandResult<MovedOn>> => {
     if (!Number.isInteger(input.turns) || input.turns < 1 || !Number.isInteger(input.seconds) || input.seconds < 1) {
       return failed('A move takes a whole number of turns, 1 or more.');
     }
@@ -94,11 +111,13 @@ export const moveOn = defineCommand({
     const clock = made && isRecord(made.clock) ? made.clock : null;
     if (!visit || !clock) return fromError({ code: '42501', message: '' });
     // The party's waiting asks close with the move (sl-1, SC1): in this request, so the move's Undo reopens them. The
-    // party's own group: Move on moves no other (no split party in this cut).
+    // party's own group: Move on moves no other (no split party in this cut). The move has landed: a failure here is
+    // "may have changed", as the town reset's (RunMeta.landed).
+    meta?.landed?.();
     const closing = await closeWaitingAsks(db, input.campaignId, 1, input.ask ?? null);
     if (closing) return failed(`The party moved, but the caller's ask to move on couldn't be closed: ${closing.message}`);
     return ok({ id: String(visit.id ?? ''), backShown: typeof made!.back_shown === 'number' ? made!.back_shown : 0, clock: toClock(clock) });
-  },
+  }),
 });
 
 /** What the GM opens with "Open the way" (EB8, elb-7 A): a way of an adventure pack that waits for an event. */

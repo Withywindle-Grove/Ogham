@@ -45,6 +45,7 @@ import { readStoredMap } from '../modules/library/packMaps.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { readStatBlockLayout } from '../modules/library/statBlockLayout.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 /** A pack just saved: what the import's card shows until it is closed (FX2-15), and IM1b's panel when a picture is missing. */
 interface Imported extends PackPictures {
@@ -568,7 +569,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
           <p>Nothing in your library yet.</p>
           <p className="auth__meta">Import a pack file (JSON or Markdown, made with the converter skill or by hand), or convert a book with an AI.</p>
           <button type="button" className="button-secondary button-secondary--small" onClick={() => setConverting(true)}>
-            Convert a book with an AI…
+            Convert a book with an AI
           </button>
         </div>
       )}
@@ -577,7 +578,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
           <p className="auth__meta library__own">
             Your own: {list.length === 1 ? '1 pack' : `${list.length} packs`}.{' '}
             <button type="button" className="button-secondary button-secondary--small" onClick={() => setConverting(true)}>
-              Convert a book with an AI…
+              Convert a book with an AI
             </button>
           </p>
           <div className="library__tools">
@@ -670,7 +671,7 @@ function ImportedPanel({ imported, onAdd, onUndo, onClose }: { imported: Importe
               Undo
             </button>
           )}
-          <StackedButton icon="easel" label={missing.length === 1 ? 'Add it…' : 'Add them…'} variant="primary" onClick={() => picker.current?.click()} />
+          <StackedButton icon="easel" label={missing.length === 1 ? 'Add it' : 'Add them'} variant="primary" onClick={() => picker.current?.click()} />
           <input
             ref={picker}
             type="file"
@@ -699,7 +700,7 @@ function ZipPicker({ name, onZip }: { name: string; onZip: (file: File | undefin
   return (
     <>
       <button type="button" className="button-primary" onClick={() => picker.current?.click()}>
-        Import the .zip…
+        Import the .zip
       </button>
       <input
         ref={picker}
@@ -801,7 +802,7 @@ function LibraryRow({
                   Export as a pack file
                 </MenuItem>
                 <MenuItem icon="delete" onClick={onDelete} sub={deleteNote}>
-                  Delete from your library…
+                  Delete from your library
                 </MenuItem>
               </MenuItems>
             </MoreMenu>
@@ -894,12 +895,14 @@ function DeleteConfirm({
         </>
       )}
       <div className="library__actions">
-        <button type="button" className="button-secondary" aria-busy={busy} onClick={onDelete}>
-          {busy ? 'Deleting…' : 'Delete for good'}
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
-          Cancel
-        </button>
+        <ButtonGroup>
+          <button type="button" className="button-secondary" aria-busy={busy} onClick={onDelete}>
+            {busy ? 'Deleting…' : 'Delete for good'}
+          </button>
+          <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
+            Cancel
+          </button>
+        </ButtonGroup>
       </div>
     </div>
   );

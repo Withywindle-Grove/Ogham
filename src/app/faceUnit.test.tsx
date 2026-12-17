@@ -20,6 +20,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { ChargesDialog } from './ChargesDialog.tsx';
 import { registry } from './services.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -126,7 +127,7 @@ async function inViewAsGm() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await user.click(await screen.findByRole('button', { name: 'Open Wren’s pack' }));
   await screen.findByRole('note');
   return user;
@@ -138,7 +139,7 @@ async function outsideAsGm() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await user.click(await screen.findByRole('button', { name: 'Inventory' }));
   await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Wren' }));
   return user;
@@ -152,7 +153,7 @@ describe('the GM reads the unit from the GM’s copy (dec5-gaps C; #197’s revi
     world.tables.inventory_line_secrets.push({ id: 'line-flask', campaign_id: campaign, charges_total: 3, spent: false });
     const user = await inViewAsGm();
     await user.click(await screen.findByRole('button', { name: /^Grey flask/ }));
-    await user.click(screen.getByRole('button', { name: 'Reveal…' }));
+    await user.click(screen.getByRole('button', { name: 'Reveal' }));
     const popup = within(await screen.findByRole('dialog', { name: 'Reveal' }));
     await user.click(popup.getByRole('button', { name: 'Tell Its doses: 2 of 3 left' }));
     expect(await screen.findByText('Told Wren: the Grey flask has 2 of 3 doses left.')).toBeTruthy();

@@ -14,16 +14,19 @@ export interface RestActor {
   fields: unknown;
   creation: unknown;
   play: CharacterPlay;
+  /** The lines they carry, for their items' powers (RC-10, #988). */
+  items: HeldItem[];
 }
 
 /** The characters in the order given (those no longer readable left out); null if unreadable. */
 export async function loadRestActors(db: Db, ids: readonly string[]): Promise<RestActor[] | null> {
   if (ids.length === 0) return [];
-  const [actors, plays] = await Promise.all([
+  const [actors, plays, held] = await Promise.all([
     db.from('actors').select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, classes, race_ref, fields, creation').in('id', [...ids]),
     db.from('character_play').select('actor_id, prepared, uses_spent, ac_override, form_id, chosen, spells_cast, rested_once').in('actor_id', [...ids]),
+    loadHeldItems(db, ids),
   ]);
-  if (actors.error || plays.error) return null;
+  if (actors.error || plays.error || held === null) return null;
   const rows = (actors.data ?? []) as Record<string, unknown>[];
   const playRows = (plays.data ?? []) as Record<string, unknown>[];
   return ids.flatMap((id) => {
@@ -40,7 +43,55 @@ export async function loadRestActors(db: Db, ids: readonly string[]): Promise<Re
         fields: r.fields,
         creation: r.creation,
         play: readPlay(playRows.find((p) => p.actor_id === id) ?? null),
+        items: held.get(id) ?? [],
       },
     ];
   });
+}
+
+/** A carried line as an item's powers are read from it (`itemPowersOf`; RC-10, #988): its name and its details. */
+export interface HeldItem {
+  name: string;
+  details: Record<string, unknown>;
+}
+
+/**
+ * The lines each character carries, as their powers are read (RC-10, #988), by character id; a character with none is
+ * absent. A player's one-off still waiting for the GM counts for nothing, so it gives no power. Null if unreadable.
+ */
+export async function loadHeldItems(db: Db, ids: readonly string[]): Promise<Map<string, HeldItem[]> | null> {
+  const held = new Map<string, HeldItem[]>();
+  if (ids.length === 0) return held;
+  const { data, error } = await db.from('inventory_lines').select('actor_id, name, item_data, approval').in('actor_id', [...ids]);
+  if (error) return null;
+  for (const row of (data ?? []) as { actor_id: string | null; name: string | null; item_data: unknown; approval: string | null }[]) {
+    if (!row.actor_id || row.approval === 'pending') continue;
+    const details = row.item_data && typeof row.item_data === 'object' && !Array.isArray(row.item_data) ? (row.item_data as Record<string, unknown>) : {};
+    held.set(row.actor_id, [...(held.get(row.actor_id) ?? []), { name: String(row.name ?? ''), details }]);
+  }
+  return held;
+}
+
+/** What one character carries, read once (review fixes B on PR 1009): the pack items' ids, for `requires.item`, and the
+ * lines as their powers are read. */
+export interface CarriedLines {
+  /** The pack items carried, by the pack's item id (for `requires.item`). */
+  ids: Set<string>;
+  /** The lines as their powers are read (as `loadHeldItems` reads them): a one-off still waiting for the GM is left out. */
+  held: HeldItem[];
+}
+
+/** One read of a character's lines that gives both answers; null if unreadable (cs-22). */
+export async function loadCarriedLines(db: Db, actorId: string): Promise<CarriedLines | null> {
+  const { data, error } = await db.from('inventory_lines').select('source_entry_id, name, item_data, approval').eq('actor_id', actorId);
+  if (error) return null;
+  const ids = new Set<string>();
+  const held: HeldItem[] = [];
+  for (const row of (data ?? []) as { source_entry_id: string | null; name: string | null; item_data: unknown; approval: string | null }[]) {
+    if (typeof row.source_entry_id === 'string') ids.add(row.source_entry_id);
+    if (row.approval === 'pending') continue;
+    const details = row.item_data && typeof row.item_data === 'object' && !Array.isArray(row.item_data) ? (row.item_data as Record<string, unknown>) : {};
+    held.push({ name: String(row.name ?? ''), details });
+  }
+  return { ids, held };
 }

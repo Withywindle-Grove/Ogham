@@ -4,7 +4,7 @@
 //      (?longRule=1) opens 720 px wide with its middle at the screen's middle, across and down (± 1 px).
 //   2. On the same tablets, on the GM's place card in a town with calls (?gmTown=under&calls=1), a call to adventure
 //      with a long text fits out to 720 px (55-3 B), and a short choice (its "Who hears it?") stays 440 px, centred.
-//   3. On the same tablets the hook's edit box (Edit before sending) and What players will see (Reveal…, on an
+//   3. On the same tablets the hook's edit box (Edit before sending) and What players will see (Reveal, on an
 //      encounter waiting) open Wide: 720 px, centred (55-3 D; pw-1).
 //   4. On a phone (375 px) What players will see is the sheet from the bottom, the screen's full width, as before; the
 //      hook's edit box, being Wide, is the whole screen (Wide's own form on a phone).
@@ -14,6 +14,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const campaignRow = (page: Page) => page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ });
 
@@ -38,7 +39,7 @@ async function expectCentred(dialog: Locator, width: number, what: string) {
 async function openRules(page: Page) {
   await page.goto('/layout.html?as=gm&longRule=1');
   await campaignRow(page).click();
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await openTab(page, 'Rules');
   await page.getByRole('button', { name: 'Optional rules, 1 changed' }).click();
   await page.getByRole('button', { name: 'Change rules for this campaign' }).click();
   await expect(page.locator('.campaign-rules .rule-row').first()).toBeVisible();
@@ -49,7 +50,6 @@ const ruleInfo = (page: Page) => page.getByRole('dialog', { name: 'Armour class'
 
 /** The GM's place card in a town with calls, a long call to adventure open. */
 async function openCall(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto('/layout.html?as=gm&gmTown=under&calls=1');
   await campaignRow(page).click();
   await page.getByRole('button', { name: /^Calls to adventure/ }).click();
@@ -58,11 +58,10 @@ async function openCall(page: Page) {
 }
 
 async function openReveal(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=2');
   await campaignRow(page).click();
   await expect(page.getByText('Opening…')).toHaveCount(0);
-  await page.getByRole('region', { name: /^Encounter waiting, / }).getByRole('button', { name: 'Reveal…' }).click();
+  await page.getByRole('region', { name: /^Encounter waiting, / }).getByRole('button', { name: 'Reveal' }).click();
   await page.evaluate(() => document.fonts.ready);
   return page.getByRole('dialog', { name: 'An encounter: Reveal to players' });
 }

@@ -6,14 +6,15 @@
 //   Two devices move it from the same copy: the late one is told "That's changed since. Here's the latest." and shows
 //   the first device's move: nothing is lost silently.
 //   Tapping a character opens the character overview: HP (per "Show each other's HP"; always your own), the
-//   light with Keep lit for whoever may light it, what's at hand, and the marching moves (walk beside the row ahead, a
+//   light and its time (no Keep lit, #1132), what's at hand, and the marching moves (walk beside the row ahead, a
 //   row of their own).
 //   No lock (B11; p2p-21 and flag 5, ruled 2026-11-18): no lock switch for the GM or a player; in a campaign locked
 //   before the lock went, a player still moves it, logged, with Undo. "Players can reorder marching order" off still
 //   stops players: the rows stay holdable and a hold says why in a pop-up; the GM always may.
 //   Saved orders: Save as… keeps the order; using it puts the party back in it; Delete removes one (Undo brings it back).
-//   As circles (S12): each character's hit points under their own circle, a player seeing another's only where "Show
-//   each other's HP" is on (the GM always); no "You" tag; initials with no portrait; the lights lit over the ranks.
+//   As circles (S12; circles only, #1128): each circle shows its initials alone; its label says the hit points, a
+//   player hearing another's only where "Show each other's HP" is on (the GM always); a tap opens the overview with
+//   the hit points and their bar on the same terms; a hold still moves a rank; no "You" tag; the lights lit over the ranks.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -52,12 +53,12 @@ function table() {
   return { gm, sam, jo, campaign, wren, ash, users };
 }
 
-function show(t: ReturnType<typeof table>, who: 'gm' | 'sam' | 'jo') {
+function show(t: ReturnType<typeof table>, who: 'gm' | 'sam' | 'jo', across = false) {
   world.signInAs(t[who]);
   const campaign = { id: t.campaign, name: 'The Ash Barrows', role: who === 'gm' ? ('gm' as const) : ('player' as const), line: null };
   return render(
     <ToastHost>
-      <MarchingOrder db={world.db} user={t.users[who]} campaign={campaign} />
+      <MarchingOrder db={world.db} user={t.users[who]} campaign={campaign} across={across} />
     </ToastHost>,
   );
 }
@@ -100,7 +101,7 @@ describe('marching order', () => {
     await waitFor(() => expect(rowsShown()).toEqual([['Wren', 'Ash']]));
   });
 
-  it('the overview: HP per the setting (always your own), Keep lit for your own light only, and the marching moves', async () => {
+  it('the overview: HP per the setting (always your own), no Keep lit, and the marching moves', async () => {
     const t = table();
     world.tables.campaigns.find((c) => c.id === t.campaign)!.settings = { playersSeeHp: false };
     show(t, 'sam');
@@ -123,7 +124,8 @@ describe('marching order', () => {
     await waitFor(() => expect(rowsShown()).toEqual([['Ash'], ['Wren']]));
   });
 
-  it("Keep lit sits in the overview for the light's owner, with Undo", async () => {
+  // Purpose (#1132): Keep lit went from the overview too; the owner sees the lit light and its time, no switch.
+  it("the overview shows the light's owner the lit light and its time, with no Keep lit", async () => {
     const t = table();
     world.tables.inventory_lines.push({ id: 'line-rush', campaign_id: t.campaign, actor_id: t.wren, location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
     world.signInAs(t.sam);
@@ -132,15 +134,10 @@ describe('marching order', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: /^Wren, Rushlight lit/ }));
     const card = await screen.findByRole('dialog', { name: 'Wren' });
-    const keep = within(card).getByRole('switch', { name: 'Keep lit' });
-    expect(keep.getAttribute('aria-checked')).toBe('false');
-    // As it was before page 35 (lt-9): its name, ⓘ and the switch, not At hand's row.
-    const keepLit = keep.closest('.keep-lit')!;
-    expect([...keepLit.children].map((c) => c.getAttribute('aria-label') ?? c.textContent)).toEqual(['Keep lit', 'About Keep lit', 'Keep lit']);
-    expect(keepLit.closest('.light-block__keep')).toBeNull();
-    await user.click(keep);
-    await waitFor(() => expect(world.tables.character_lights.find((l) => l.actor_id === t.wren)?.keep_lit).toBe(true));
-    expect(await screen.findByText('Rushlight will be kept lit')).toBeTruthy();
+    expect(within(card).getByText(/^Rushlight, /)).toBeTruthy();
+    expect(within(card).queryByRole('switch', { name: 'Keep lit' })).toBeNull();
+    expect(within(card).queryByText('Keep lit')).toBeNull();
+    expect(within(card).queryByRole('button', { name: 'About Keep lit' })).toBeNull();
   });
 
   // Purpose (B11, p2p-21): the marching order has no lock switch, for the GM or for a player, and its "about" pop-up
@@ -253,8 +250,9 @@ describe('marching order', () => {
     await waitFor(() => expect(rowsShown()).toEqual([['Wren'], ['Ash']]));
   });
 
-  // As circles (S12, page 16 T10): hit points under each circle by "Show each other's HP"; no "You" tag; the lights lit.
-  it("shows each character's hit points under their own circle; with Show each other's HP off a player sees only their own", async () => {
+  // As circles (S12, page 16 T10; circles only, #1128): each circle's label says its hit points by "Show each other's
+  // HP"; the circle itself shows its initials alone; no "You" tag; the lights lit.
+  it("says each character's hit points in their circle's label; with Show each other's HP off a player hears only their own", async () => {
     const t = table();
     const first = show(t, 'sam');
     expect(await screen.findByRole('button', { name: 'Ash, 9 of 12 hit points. Details' })).toBeTruthy();
@@ -263,8 +261,8 @@ describe('marching order', () => {
     world.tables.campaigns.find((c) => c.id === t.campaign)!.settings = { playersSeeHp: false };
     const second = show(t, 'sam');
     const ash = await screen.findByRole('button', { name: 'Ash. Details' });
-    expect(ash.textContent).not.toContain('of 12');
-    expect(screen.getByRole('button', { name: 'Wren, 7 of 12 hit points. Details' }).textContent).toContain('7 of 12');
+    expect(ash.textContent).toBe('A');
+    expect(screen.getByRole('button', { name: 'Wren, 7 of 12 hit points. Details' }).textContent).toBe('W');
     second.unmount();
     // The GM always sees them.
     show(t, 'gm');
@@ -282,7 +280,8 @@ describe('marching order', () => {
     expect(within(wren).getByText('W')).toBeTruthy();
   });
 
-  it("says which light is lit over the ranks, and the light's words under its circle", async () => {
+  // Circles only (#1128, point 1): the lit circle keeps its ring and flame; the light's words are in its label, not under it.
+  it("says which light is lit over the ranks, and the light in its circle's label, with the ring and flame", async () => {
     const t = table();
     world.tables.inventory_lines.push({ id: 'line-rush', campaign_id: t.campaign, actor_id: t.wren, location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
     world.signInAs(t.sam);
@@ -290,7 +289,9 @@ describe('marching order', () => {
     show(t, 'gm');
     expect(await screen.findByText(/^One light lit: Wren’s rushlight, /)).toBeTruthy();
     const wren = screen.getByRole('button', { name: /^Wren, Rushlight lit/ });
-    expect(within(wren).getByText(/^Rushlight, /)).toBeTruthy();
+    expect(wren.textContent).toBe('W');
+    expect(wren.querySelector('.party-circle__ring')).not.toBeNull();
+    expect(wren.querySelector('.party-circle__badge')).not.toBeNull();
     expect(screen.queryByText(/^No light$/)).toBeNull();
   });
 
@@ -341,13 +342,41 @@ describe('marching order', () => {
     expect(world.tables.events.some((e) => e.type === 'campaign.update')).toBe(false);
   });
 
-  it('a character whose hit points are not set shows "—" of the most, not 0', async () => {
+  it('a character whose hit points are not set: the label says "not set", and the overview shows "—" of the most, not 0', async () => {
     const t = table();
     Object.assign(world.tables.actors.find((a) => a.id === t.ash)!, { hp_current: null, hp_max: 12 });
     show(t, 'gm');
-    const ash = await screen.findByRole('button', { name: 'Ash, not set of 12 hit points. Details' });
-    expect(ash.textContent).toContain('— of 12');
-    expect(ash.textContent).not.toContain('0 of 12');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Ash, not set of 12 hit points. Details' }));
+    const card = await screen.findByRole('dialog', { name: 'Ash' });
+    expect(within(card).getByText('— / 12')).toBeTruthy();
+    expect(within(card).queryByText('0 / 12')).toBeNull();
+  });
+
+  // Purpose (#1128, points 2 and 3, and hard rule 5): a tap on a circle opens its overview with the hit points and
+  // their bar; with "Show each other's HP" off, a player's tap on another's circle shows no hit points and no bar,
+  // and a tap on their own shows both. A hold (here the arrow keys) still moves a rank without opening anything.
+  it('a tap opens the overview with the bar, only where the viewer sees the hit points; a hold still moves', async () => {
+    const t = table();
+    world.tables.campaigns.find((c) => c.id === t.campaign)!.settings = { playersSeeHp: false };
+    show(t, 'sam');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Ash. Details' }));
+    let card = await screen.findByRole('dialog', { name: 'Ash' });
+    expect(within(card).queryByText(/\/ 12/)).toBeNull();
+    expect(card.querySelector('.hp-bar')).toBeNull();
+    await user.click(within(card).getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'Wren, 7 of 12 hit points. Details' }));
+    card = await screen.findByRole('dialog', { name: 'Wren' });
+    expect(within(card).getByText('7 / 12')).toBeTruthy();
+    expect(card.querySelectorAll('.hp-bar__segment')).toHaveLength(12);
+    await user.click(within(card).getByRole('button', { name: 'Close' }));
+    const slider = screen.getByRole('slider', { name: 'Move Ash' });
+    slider.focus();
+    // A player's ranks run across: the next rank is to the right.
+    await user.keyboard('{ArrowRight}');
+    await waitFor(() => expect(rowsShown()).toEqual([['Wren'], ['Ash']]));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it("a player sees the same banner; their press says the GM changes the caller, and nothing is written", async () => {
@@ -375,5 +404,66 @@ describe('marching order', () => {
     expect(world.tables.events.some((e) => e.type === 'marching.deletePreset')).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(await within(saved).findByRole('button', { name: 'Ford' })).toBeTruthy();
+  });
+});
+
+// The players' marching order as ranks left to right (LA-T7 #899; la-13, frame 79-12): one column per rank, front
+// first, a rank's characters stacked in order; "Front → Rear" on the title line. The GM's card is unchanged.
+describe('the marching order as ranks left to right', () => {
+  /** Six characters in three ranks: Wren and Tam at the front, Ash alone, then Pell, Orrin and Briar. */
+  async function sixInThree(t: ReturnType<typeof table>) {
+    const tam = world.addCharacter(t.campaign, 'Tam', { ownerId: t.jo });
+    const pell = world.addCharacter(t.campaign, 'Pell', { ownerId: t.jo });
+    const orrin = world.addCharacter(t.campaign, 'Orrin', { ownerId: t.sam });
+    const briar = world.addCharacter(t.campaign, 'Briar', { ownerId: t.sam });
+    world.signInAs(t.jo);
+    await world.db.rpc('set_marching_order', { campaign: t.campaign, new_rows: [[t.wren, tam], [t.ash], [pell, orrin, briar]] });
+  }
+
+  // Purpose: a player sees the ranks front first as columns, each rank's characters in their order, and "Front → Rear" on the title line, with no "↑ Front" or "Rear" lines.
+  it('a player: ranks as columns, front first, a rank in order, and Front → Rear on the title line', async () => {
+    const t = table();
+    await sixInThree(t);
+    show(t, 'sam');
+    await waitFor(() => expect(rowsShown()).toEqual([['Wren', 'Tam'], ['Ash'], ['Pell', 'Orrin', 'Briar']]));
+    const card = screen.getByRole('region', { name: 'Marching order' });
+    expect(card.className).toContain('marching--across');
+    expect(within(card).getByText((_, el) => el?.className === 'marching__direction' && /^Front\s*→\s*to\s*Rear$/.test(el.textContent ?? ''))).toBeTruthy();
+    expect(within(card).queryByText('Rear', { selector: 'p' })).toBeNull();
+    expect(within(card).queryByText(/Front/, { selector: 'p' })).toBeNull();
+    // Hold-to-move goes sideways now; the arrow keys still move a rank.
+    const slider = screen.getByRole('slider', { name: 'Move Ash' });
+    expect(slider.getAttribute('aria-orientation')).toBe('horizontal');
+    const user = userEvent.setup();
+    slider.focus();
+    await user.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(rowsShown()).toEqual([['Ash'], ['Wren', 'Tam'], ['Pell', 'Orrin', 'Briar']]));
+  });
+
+  // Purpose: the GM's own card is unchanged: ranks top to bottom, "↑ Front" and "Rear" around them, and a vertical slider.
+  it("the GM's card keeps its ranks top to bottom", async () => {
+    const t = table();
+    await sixInThree(t);
+    show(t, 'gm');
+    await waitFor(() => expect(rowsShown()).toEqual([['Wren', 'Tam'], ['Ash'], ['Pell', 'Orrin', 'Briar']]));
+    const card = screen.getByRole('region', { name: 'Marching order' });
+    expect(card.className).not.toContain('marching--across');
+    expect(within(card).getByText('Rear', { selector: 'p' })).toBeTruthy();
+    expect(within(card).getByText(/Front/, { selector: 'p' })).toBeTruthy();
+    expect(screen.getByRole('slider', { name: 'Move Ash' }).getAttribute('aria-orientation')).toBe('vertical');
+  });
+
+  // Purpose (DT6, #952; frame 82-1, la-13): on the GM's place page in a dungeon his card reads across too, "Front → Rear"
+  // on the title line, a rank a column, moved sideways.
+  it("the GM's card reads across on his place page in a dungeon", async () => {
+    const t = table();
+    await sixInThree(t);
+    show(t, 'gm', true);
+    await waitFor(() => expect(rowsShown()).toEqual([['Wren', 'Tam'], ['Ash'], ['Pell', 'Orrin', 'Briar']]));
+    const card = screen.getByRole('region', { name: 'Marching order' });
+    expect(card.className).toContain('marching--across');
+    expect(within(card).getByText((_, el) => el?.className === 'marching__direction' && /^Front\s*→\s*to\s*Rear$/.test(el.textContent ?? ''))).toBeTruthy();
+    expect(within(card).queryByText('Rear', { selector: 'p' })).toBeNull();
+    expect(screen.getByRole('slider', { name: 'Move Ash' }).getAttribute('aria-orientation')).toBe('horizontal');
   });
 });

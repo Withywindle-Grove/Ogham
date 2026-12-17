@@ -9,7 +9,7 @@ import { defineCommand, fromError, isGm, isMember, ok, failed, type CommandResul
 import type { Json } from '../../core/database.types.ts';
 import { loadTargetLog, type LogEvent } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
-import type { Coins, HoardRow } from './hoard.ts';
+import { thingPieces, type Coins, type HoardRow } from './hoard.ts';
 
 /** One thing to send: an item of the setting rules by its library entry, or a one-off by its words. */
 export type FindThing = { libraryEntryId: string; qty: number } | { name: string; qty: number };
@@ -42,7 +42,7 @@ export function heldOfKey(key: string): { personId: string; itemId: string } | n
 
 /**
  * What the chosen rows send: each thing row a thing (a known item by its library entry, from `libraryIds`, the pack's
- * item id to the campaign's library entry id; else a one-off by its words, never dropped), every coin row's coins added
+ * item id to the campaign's library entry id; else a one-off by its words, never dropped) in single pieces (KG-6), every coin row's coins added
  * together (a row read under pk-11 sends the coin it is read as, its `coins`), and the rows' keys for the log.
  */
 export function sendOf(rows: readonly HoardRow[], libraryIds: ReadonlyMap<string, string>): { things: FindThing[]; coins: Coins; rows: string[] } {
@@ -51,8 +51,10 @@ export function sendOf(rows: readonly HoardRow[], libraryIds: ReadonlyMap<string
   for (const row of rows) {
     if (row.kind === 'thing') {
       const entry = row.itemId ? libraryIds.get(row.itemId) : undefined;
-      // As many as the pack's qty (B15, p2p-28, b15f-1); a magic item goes under its plain words, never its real name.
-      things.push(entry ? { libraryEntryId: entry, qty: row.qty } : { name: row.text, qty: row.qty });
+      // As many single pieces as the pack counts (B15, p2p-28, b15f-1; KG-6, P-7: a bundle's `qty` times its `bundle`, or
+      // its `units`); a magic item goes under its plain words, never its real name.
+      const qty = thingPieces(row);
+      things.push(entry ? { libraryEntryId: entry, qty } : { name: row.text, qty });
     } else {
       for (const [key, n] of Object.entries(row.coins)) coins[key] = (coins[key] ?? 0) + n;
     }
@@ -89,12 +91,24 @@ export interface GiveFindResult {
 /** The words for a send whose magic item arrived plain: no database message, only what to do (docs/06 words guide). */
 export const NOT_NAMED_WORDS = "The magic item arrived under its plain name. Tap its eye again.";
 
+/**
+ * The most single pieces of one thing a send carries: public.give_find refuses a thing of more
+ * (supabase/migrations/20261128160000_dec5_e_held_send.sql, `amount::integer > 100000`). A bundle counted out in pieces
+ * (KG-6, `thingPieces`) can pass it, so the app says so before the request (Francis, sitting C, 12 Dec 2026, #966).
+ */
+export const MAX_SEND_PIECES = 100_000;
+
+/** The words for a send with a thing over the cap: that it is too many, and how many one send carries (docs/06 words). */
+export const TOO_MANY_WORDS = `Too many to send: one send carries at most ${MAX_SEND_PIECES.toLocaleString('en-GB')} of each thing.`;
+
 /** find.give: the GM sends things and coin, in one request. Answers the send's first log line (for its Undo). */
 export const giveFind = defineCommand({
   name: 'find.give',
   target: (input: GiveFindInput) => ({ campaignId: input.campaignId }),
   allowed: (user, target: { campaignId: string }) => isMember(user, target.campaignId) && isGm(user, target.campaignId),
   run: async (db, _user, input, meta): Promise<CommandResult<GiveFindResult>> => {
+    // Over the database's cap, said plainly and never asked for; any other refusal keeps the database's own words.
+    if (input.things.some((thing) => thing.qty > MAX_SEND_PIECES)) return failed(TOO_MANY_WORDS);
     const { data, error } = await db.rpc('give_find', {
       campaign: input.campaignId,
       to_actor: input.to as string,

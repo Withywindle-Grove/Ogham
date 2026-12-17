@@ -6,7 +6,7 @@
 //     number and players' name, in the number's order, no count; a hidden place is absent; a setting's shop the GM has
 //     shown is a plain row, its name and its kind, with no chevron, and tapping it opens nothing (trb-2);
 //   * with nothing shown in the list: "Your GM hasn't shown any places here yet.", no old town line, and "In town"
-//     with Sell… and Things to do (the signal names no place; spec l.349);
+//     with Sell and Things to do (the signal names no place; spec l.349);
 //   * twelve places show eight and "4 more places. Show all 12";
 //   * a tap opens the wide sheet with the town's name over the heading and only the shown pieces, no person; a closed
 //     place says "Closed today." on its row and in its sheet;
@@ -14,7 +14,7 @@
 //   * a failed read says "Couldn't load the places you know." with Try again, keeping what was there; a failed sheet
 //     says "Couldn't open what you know of this place." with Try again and stays open;
 //   * nothing of the town is kept once the group leaves it;
-//   * "In town" under the town's card is three tiles (K2, #279; l5b-4, 54-7), with no Ask for… before a shop is shown,
+//   * "In town" under the town's card is three tiles (K2, #279; l5b-4, 54-7), with no Ask for before a shop is shown,
 //     and no "Where you stay" or stay line.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -159,9 +159,9 @@ describe("the players' town: Places you know (K1)", () => {
   });
 
   // Purpose (54-5 A; trk-1; spec l.349): in a town with nothing in its list shown, the heading stands with "Your GM
-  // hasn't shown any places here yet."; "In town" still stands, from scene_town_here, with Sell… and Things to do but
-  // no Ask for… (no shop shown) and no Where you stay; no old town line.
-  it('says the GM has shown no places yet, and "In town" has Sell… and Things to do', async () => {
+  // hasn't shown any places here yet."; "In town" still stands, from scene_town_here, with Sell and Things to do but
+  // no Ask for (no shop shown) and no Where you stay; no old town line.
+  it('says the GM has shown no places yet, and "In town" has Sell and Things to do', async () => {
     const t = await table();
     t.list({ 'place:hall': { name: 'Wardens’ Hall', shown: false } });
     const { container } = open(t);
@@ -169,13 +169,13 @@ describe("the players' town: Places you know (K1)", () => {
     expect(await within(list).findByText('Your GM hasn’t shown any places here yet.')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Places in town' })).toBeNull();
     const buttons = await screen.findByRole('region', { name: 'In Reedmouth: Wren' });
-    expect(within(buttons).getAllByRole('button').map((b) => b.querySelector('.town-tile__words > :first-child')?.textContent)).toEqual(['Sell…', 'Things to do']);
+    expect(within(buttons).getAllByRole('button').map((b) => b.querySelector('.town-tile__words > :first-child')?.textContent)).toEqual(['Sell', 'Things to do']);
     for (const name of [/Ask for/, /Where you stay/]) expect(screen.queryByRole('button', { name })).toBeNull();
     expect(container.textContent).not.toContain('Wardens’ Hall');
   });
 
   // Purpose (K2, l5b-4; 54-1, 54-7): once a shop is shown, "In town" stands under the town's card on the players' page
-  // as three tiles, Ask for… first, with no "Where you stay" and no stay line; with nothing listed to do, "Things to
+  // as three tiles, Ask for first, with no "Where you stay" and no stay line; with nothing listed to do, "Things to
   // do" has no line.
   it('draws "In town" under the card as three tiles once a shop is shown, with no Where you stay', async () => {
     const t = await table();
@@ -183,8 +183,8 @@ describe("the players' town: Places you know (K1)", () => {
     const { container } = open(t);
     const buttons = await screen.findByRole('region', { name: /^In Reedmouth/ });
     expect(screen.getByRole('heading', { name: 'In town' })).toBeTruthy();
-    expect(within(buttons).getAllByRole('button').map((b) => b.querySelector('.town-tile__words > :first-child')?.textContent)).toEqual(['Ask for…', 'Sell…', 'Things to do']);
-    expect(within(buttons).getByRole('button', { name: 'Ask for…' }).textContent).toBe('Ask for…Buy something');
+    expect(within(buttons).getAllByRole('button').map((b) => b.querySelector('.town-tile__words > :first-child')?.textContent)).toEqual(['Ask for', 'Sell', 'Things to do']);
+    expect(within(buttons).getByRole('button', { name: 'Ask for' }).textContent).toBe('Ask forBuy something');
     expect(within(buttons).getByRole('button', { name: 'Things to do' }).textContent).toBe('Things to do');
     expect(screen.queryByRole('button', { name: /Where you stay/ })).toBeNull();
     expect(container.textContent).not.toMatch(/stays at|nowhere to stay/);
@@ -192,13 +192,13 @@ describe("the players' town: Places you know (K1)", () => {
     expect(screen.queryByRole('heading', { name: 'Places in town' })).toBeNull();
   });
 
-  // Purpose (54-7 C): with a place shown that is not a shop, no "Ask for…" tile: Sell… and Things to do alone.
-  it('has no Ask for… tile with no shop shown', async () => {
+  // Purpose (54-7 C): with a place shown that is not a shop, no "Ask for" tile: Sell and Things to do alone.
+  it('has no Ask for tile with no shop shown', async () => {
     const t = await table();
     t.list({ 'place:chapel': { name: 'The Lantern Chapel', kind: 'other' } });
     open(t);
     const buttons = await screen.findByRole('region', { name: /^In Reedmouth/ });
-    expect(within(buttons).queryByRole('button', { name: 'Ask for…' })).toBeNull();
+    expect(within(buttons).queryByRole('button', { name: 'Ask for' })).toBeNull();
     expect(within(buttons).getAllByRole('button')).toHaveLength(2);
   });
 

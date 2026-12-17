@@ -6,6 +6,7 @@ import { Icon } from '../ui/icons.tsx';
 import { StackedButton, StackedGroup } from '../ui/parts.tsx';
 import { BookDetailRow, countedName, type BookDetail } from './BookDetail.tsx';
 import type { EncounterCardLoop } from './EncounterWaiting.tsx';
+import './EncounterCard.css';
 
 /**
  * Start encounter (the wide stacked button, the accent while no answer stands), or the results (es-2; 78-4): one a

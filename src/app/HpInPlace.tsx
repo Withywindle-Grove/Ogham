@@ -24,8 +24,9 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { HpBox } from '../ui/HpBox.tsx';
 import { useToast, useToastSwap } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
-import { useTapState, wentBackSilently, wentBackWords } from './tapShown.tsx';
+import { STALE_WORDS, useTapState, wentBackSilently, wentBackWords } from './tapShown.tsx';
 import { whoMayChange } from './whoMayChange.ts';
+import { changedSince, dropBurst, hpFromCopy } from './hpBurstCopy.ts';
 import { possessive } from '../core/nameWords.ts';
 
 export type HpCharacter = CharacterRef & { name: string; hpCurrent: number | null; hpMax: number | null; bonusHp?: KeptBonusHp };
@@ -84,8 +85,7 @@ export function HpInPlace({
   // The bonus hit points held now (none past an end on the clock), and the figure the band shows as taps move it.
   const held = useBonusHpHeld(db, character.campaignId, character.bonusHp, clockNow);
   const heldAmount = held?.amount ?? 0;
-  // An end on the clock not read yet (or a read that failed): the band is drawn, but a − tap takes nothing from it, so
-  // an ended bonus never soaks up damage (review of #651, finding 1).
+  // An end on the clock not read yet (or failed): the band is drawn, but − takes nothing from it (review of #651, 1).
   const unread = held?.unread === true;
   const [bonus, setBonusShown] = useState(heldAmount);
   const bonusRef = useRef(heldAmount);
@@ -101,6 +101,7 @@ export function HpInPlace({
     if (!result.ok) {
       shownRef.current = before;
       setHpShown(before);
+      setWentBack((n) => n + 1);
       // Ruling 1's sentences, once the answer is in (P7b ⚑ 4): the pop-up still waits for it.
       setError(wentBackWords(result));
       return false;
@@ -115,14 +116,14 @@ export function HpInPlace({
   const blocked = useBlockedSheet();
   const mayChange = registry.can(user, setHp.name, character);
   const shownRef = useRef(hp);
-  // A burst: where it started (hit points and bonus), what its − taps took from each (the split, pp-33), its timer, and
-  // once sent with the bonus, its write and that write's event (its Undo is the log's).
-  // A burst begun while the bonus's end was unread leaves the band alone throughout (`unread`).
-  // Its toast's id, so a refusal turns that toast (pst-1).
-  type Burst = { start: number; startBonus: number; unread: boolean; fromBonus: number; fromHp: number; timer: ReturnType<typeof setTimeout>; sent?: Promise<boolean>; target?: ChangeTarget | null; eventId?: string | null; toastId?: number };
+  // A burst: where it started (hit points and bonus), what its − taps took from each (the split, pp-33), its timer, once
+  // sent with the bonus its write and that write's event (its Undo is the log's); `unread`: begun while the bonus's end
+  // was unread, it leaves the band alone; its toast's id, so a refusal turns it (pst-1); `onCopy`: hpBurstCopy.ts.
+  type Burst = { start: number; startBonus: number; unread: boolean; fromBonus: number; fromHp: number; timer: ReturnType<typeof setTimeout>; sent?: Promise<boolean>; target?: ChangeTarget | null; eventId?: string | null; toastId?: number; onCopy?: boolean };
   const burstRef = useRef<Burst | null>(null);
   // Writes on their way (fix-hp-remount-race): while one is, the figure shown is newer than the character passed in.
   const outRef = useRef(0);
+  const [wentBack, setWentBack] = useState(0); // A write went back: the figure read while it was out shows (⚑ 1 of #886).
   function sending<T>(work: Promise<T>): Promise<T> {
     outRef.current += 1;
     return work.finally(() => {
@@ -134,9 +135,7 @@ export function HpInPlace({
     setBonusShown(next);
   };
   /** Puts the band back where a burst found it; a burst that took nothing from it (its end unread) leaves it be. */
-  const restoreBonus = (burst: Pick<Burst, 'startBonus' | 'unread'>) => {
-    if (!burst.unread) showBonus(burst.startBonus);
-  };
+  const restoreBonus = (burst: Pick<Burst, 'startBonus' | 'unread'>) => void (burst.unread || showBonus(burst.startBonus));
 
   /**
    * Sends a burst's total: one setHp from where it started to where it is now, with the bonus left when its taps took
@@ -157,8 +156,7 @@ export function HpInPlace({
       }
       return false;
     }
-    // The write's own event, kept for its Undo (as the caller's toast in MarchingOrder keeps its own).
-    // The row the command answers (FX3-15, #941).
+    // The write's own event, kept for its Undo (as MarchingOrder's toast keeps its own); the row it answers (FX3-15, #941).
     burst.target = result.target ?? null;
     if (tookBonus && burst.target) {
       const found = await findLatestChange(db, character.campaignId, setHp.name, user.id, burst.target);
@@ -180,6 +178,7 @@ export function HpInPlace({
         shownRef.current = pending.start;
         setHpShown(pending.start);
         restoreBonus(pending);
+        setWentBack((n) => n + 1);
       }
       return sent;
     });
@@ -204,7 +203,8 @@ export function HpInPlace({
     shownRef.current = next.hp;
     setHpShown(next.hp);
     if (!untaken) showBonus(next.bonus);
-    const mine: Burst = { start, startBonus, unread: untaken, fromBonus, fromHp, timer: setTimeout(() => void flush(), HP_BURST_MS) };
+    const onCopy = pending ? pending.onCopy : hpFromCopy(db, user.id, character.campaignId);
+    const mine: Burst = { start, startBonus, unread: untaken, fromBonus, fromHp, onCopy, timer: setTimeout(() => void flush(), HP_BURST_MS) };
     burstRef.current = mine;
     // Undo: still waiting, the burst is dropped and nothing is sent; once sent, the figure goes back in one change. A
     // burst that took bonus hit points is undone as the log undoes it (its event reversed), so the bonus comes back with
@@ -300,13 +300,14 @@ export function HpInPlace({
     setOpen('type');
   };
 
-  // The box stays drawn across a reload (fix-hp-remount-race): each time the character is read again (a new object: a
-  // save landing, an undo from the log, the GM's change) its figure shows, even when the number read is the one read
-  // before, unless a burst is waiting or a write is on its way; then the figure on screen is newer than the one passed
-  // in, and a tap must start from it.
+  // The box stays drawn across a reload (fix-hp-remount-race): each time the character is read again (a save landing,
+  // an Undo from the log, the GM's change) its figure shows, even when the number is unchanged, unless a burst waits or
+  // a write is on its way: then the figure on screen is newer than the one passed in, and a tap must start from it.
   const given = shownHp(character.hpCurrent, character.hpMax);
   // The bonus held is read again with it (a grant taken, a rest, an Undo), on the same terms.
   const takeGiven = useEffectEvent((next: number | null, nextBonus: number) => {
+    // A burst begun on the device copy whose figure moved since goes back unsent (⚑ 1 of #886): the fresh one shows.
+    if (changedSince(burstRef.current, next, nextBonus)) burstRef.current = dropBurst(burstRef.current, swap, STALE_WORDS);
     if (burstRef.current || outRef.current > 0) return;
     if (bonusRef.current !== nextBonus) showBonus(nextBonus);
     if (shownRef.current === next) return;
@@ -314,11 +315,10 @@ export function HpInPlace({
     setHpShown(next);
   });
 
-  // Leaving the screen mid-burst still sends it. The effects come after every handler that changes the burst's refs
-  // (the React compiler's rule: no change to a value after an effect reads it).
+  // Leaving mid-burst still sends it. Effects come after every handler that changes the burst's refs (React compiler).
   const flushOnLeave = useEffectEvent(() => void flush());
   useEffect(() => () => flushOnLeave(), []);
-  useEffect(() => takeGiven(given, heldAmount), [given, heldAmount, character]);
+  useEffect(() => takeGiven(given, heldAmount), [given, heldAmount, character, wentBack]);
 
   return (
     <>

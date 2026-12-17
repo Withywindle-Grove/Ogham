@@ -68,6 +68,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `company.rename` | simple | GM: the GM can rename a company | Player A: a player can't rename a company |
 | `creation.redo` | simple | Player A: a player redoes the scores, race or class of their draft<br>Player A: a player redoes their waiting character<br>Player A: a player redoes their sent-back character<br>GM: the GM redoes a waiting character | Player A: a player can't redo their approved character<br>Player B: another player can't redo someone else's draft<br>Outsider: an outsider can't redo a draft |
 | `creation.spellBook.set` | simple | Player A: a player writes the spell book of their waiting character<br>Player A: a player writes the spell book of their draft<br>GM: the GM writes any spell book | Player A: a player can't write the spell book of their approved character (no First spells left to finish)<br>Player B: another player can't write someone else's spell book<br>Outsider: an outsider can't write a spell book |
+| `door.setState` | simple | GM: the GM can set a door's state | Player B: a player can't set a door's state |
 | `downtime.end` | simple | GM: the GM can end downtime | Player B: a player can't end downtime |
 | `downtime.start` | simple | GM: the GM can start downtime | Player A: a player can't start downtime |
 | `encounter.dismiss` | simple | GM: the GM can dismiss a waiting encounter | Player A: a player can't dismiss a waiting encounter |
@@ -209,8 +210,10 @@ Every change goes through one of these commands, which checks `can(user, command
 | `sheet.requestChange` | simple | Player A: a player asks the GM to change their own character's Max HP | Player B: a player can't ask for a change to someone else's character<br>GM: the GM doesn't ask: their own edit applies at once<br>Outsider: an outsider can't ask for a sheet change |
 | `sheet.takeBackChange` | simple | Player A: a player takes back their own waiting sheet change | Player B: another player can't take back someone else's sheet change<br>GM: the GM can't take back a player's sheet change (they refuse it) |
 | `status.add` | simple | GM: the GM can put a status on a player's character<br>GM: the GM can put a status on any character, with a secret timer<br>GM: the GM can put a status on with its caster and the figures of its length<br>GM: the GM can end one status and put another on in one request | Player A: a player can't put a status on their own character<br>Player B: a player can't put a status on someone else's character<br>Player A: a player can't keep a status's timer secret<br>Outsider: an outsider can't put a status on anyone<br>Player A: a player can't put a status on with a caster<br>Player A: a player can't end a status by putting another on |
+| `status.hide` | simple | GM: the GM can hide a shown part of a secret status again | Player A: a player can't hide a part of their own character's secret status<br>Outsider: an outsider can't hide a part of a secret status |
 | `status.remove` | simple | Player A: a player can remove a status from their own character<br>GM: the GM can remove any character's status | Player B: a player can't remove a status from someone else's character |
 | `status.setTime` | simple | GM: the GM can change a status's time left | Player A: a player can't change the time left of their own character's status<br>Outsider: an outsider can't change a status's time left |
+| `status.show` | simple | GM: the GM can show a secret status's name to the party | Player A: a player can't show their own character's secret status<br>Outsider: an outsider can't show a secret status |
 | `status.step` | simple | Player A: a player can step their own character's status up a level | Player B: a player can't step someone else's status |
 | `stock.reset` | simple | GM: the GM can reset a shop's stock | Player A: a player can't reset a shop's stock |
 | `stock.set` | simple | GM: the GM can set a thing in stock for the day | Player A: a player can't set a thing in stock<br>Outsider: an outsider can't set a thing in stock |
@@ -240,6 +243,10 @@ Every change goes through one of these commands, which checks `can(user, command
 | `travel.move` | simple | GM: the GM can move the party (Move…) | Player B: a player can't move the party |
 | `travel.setBudget` | verbose | GM: the GM can set the budget by hand | Player A: a player can't set the budget |
 | `travel.spendDay` | simple | GM: the GM can spend the day looking | Player A: a player can't spend the day looking |
+| `turn.setFamiliar` | simple | GM: the GM can mark the turn as familiar ground | Player A: a player can't mark the turn as familiar ground |
+| `turnAction.clear` | simple | Player A: a player can clear their own character’s action<br>GM: the GM can clear any character’s action | Player B: a player can't clear another player's character's action |
+| `turnAction.set` | simple | Player A: a player can choose their own character’s action for the turn<br>GM: the GM can set any character’s action for the turn | Player B: a player can't choose another player's character's action<br>Outsider: an outsider can't choose a character's action |
 | `way.open` | simple | GM: the GM can open a way that waits for an event | Player A: a player can't open a way<br>Outsider: an outsider can't open a way |
+| `way.reveal` | simple | GM: the GM can show players a hidden way | Player A: a player can't show a hidden way<br>Outsider: an outsider can't show a hidden way |
 | `weather.correct` | simple | GM: the GM can change today's weather | Player A: a player can't change today's weather |
 | `weather.enter` | simple | Player A: a player can enter the weather roll while players roll it<br>GM: the GM can enter the weather roll instead | Player A: a player can't enter the weather roll when the GM rolls it<br>Outsider: an outsider can't enter the weather roll |

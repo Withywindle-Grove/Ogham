@@ -6,7 +6,9 @@
 //   No switch for lit or out anywhere.
 //   One light not lit: the ring "Light <light>" lights it at once (key journey 5), toast "Lit <light>" with Undo.
 //   Several: the ring "Light: choose which" opens today's "Which light?", its "Refill and light" rows included.
-//   Keep lit's row (lt-6): its name, ⓘ, a holder's Refill, the switch, in that order; off by default; only while lit.
+//   Keep lit went (#1132): no Keep lit anywhere; a lit holder with refills ends its row with Refill, nothing
+//   after it (its place per width, beside the name or under it, is a layout check: tests/layout/light-tap.spec.ts).
+//   Burnt out, Refill and Light another are one button group (la-4, #1121), each icon left of its word.
 //   Refill is a stacked button with the jug (ic-3); its count of refills is in the light's line.
 //   When the clock burns the light out, the burnout toast says so with "Light another" (no Undo), which lights the
 //   next one; with none left, the words alone ("Burnt out. No rushlights left") and no button, the ring a picture.
@@ -26,7 +28,7 @@ import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
 import { LightInAtHand, useCharacterLight, type StoredLight } from './LightSection.tsx';
 import { useEffect, useState } from 'react';
 import { loadClockNow, loadLights } from '../modules/expedition/lightPlay.ts';
@@ -69,16 +71,12 @@ function lightReadsFail(failing: () => boolean) {
 const TURN = 600;
 
 /** Invented lights: rushlights (used up, 6 turns) and a reed lamp that burns fen oil (4 turns). */
-const setting = {
-  packs: [],
-  rulesSets: [],
-  items: [{ kind: 'item', packEntryId: 'fen-oil', name: 'Fen oil', data: { id: 'fen-oil', name: 'Fen oil' } }],
-  all: [
-    { kind: 'lightType', packEntryId: 'rushlight', name: 'Rushlight', data: { id: 'rushlight', name: 'Rushlight', duration: 6, unit: 'turn', radius: '30 ft', warnAt: 1, consumed: true } },
-    { kind: 'lightType', packEntryId: 'reed-lamp', name: 'Reed lamp', data: { id: 'reed-lamp', name: 'Reed lamp', duration: 4, unit: 'turn', fuel: 'fen-oil' } },
-    { kind: 'lightType', packEntryId: 'glow-moss', name: 'Glow moss', data: { id: 'glow-moss', name: 'Glow moss', duration: 'permanent', radius: '10 ft' } },
-  ],
-} as unknown as CampaignSetting;
+const setting = settingOfEntries([
+  entryOf('item', { id: 'fen-oil', name: 'Fen oil' }),
+  entryOf('lightType', { id: 'rushlight', name: 'Rushlight', duration: 6, unit: 'turn', radius: '30 ft', warnAt: 1, consumed: true }),
+  entryOf('lightType', { id: 'reed-lamp', name: 'Reed lamp', duration: 4, unit: 'turn', fuel: 'fen-oil' }),
+  entryOf('lightType', { id: 'glow-moss', name: 'Glow moss', duration: 'permanent', radius: '10 ft' }),
+]);
 
 function table() {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
@@ -212,7 +210,7 @@ describe('the light in At hand (page 35)', () => {
     expect(await screen.findByRole('button', { name: 'Light Rushlight' })).toBeTruthy();
     expect(screen.getByText('Not lit. 6 turns left')).toBeTruthy();
     expect(world.tables.character_lights.find((l) => l.actor_id === t.wren)).toMatchObject({ lit_at: null, left_seconds: 6 * TURN });
-    // Keep lit shows only while a light burns.
+    // No switch of any kind (Keep lit went, #1132).
     expect(screen.queryByRole('switch')).toBeNull();
     await user.click(within(await toastOf('Put out Rushlight')).getByRole('button', { name: 'Undo' }));
     const back = await screen.findByRole('button', { name: 'Put out Rushlight' });
@@ -221,14 +219,14 @@ describe('the light in At hand (page 35)', () => {
     expect(screen.getByText('Lit, 6 turns left')).toBeTruthy();
   });
 
-  it('several: the ring over "Light…" opens "Which light?", and the one tapped is lit', async () => {
+  it('several: the ring over "Light" opens "Which light?", and the one tapped is lit', async () => {
     const t = table();
     t.carry('line-rush', 'Rushlights', 2, { item_data: { lightTypeId: 'rushlight' } });
     t.carry('line-lamp', 'Reed lamp', 1, { item_data: { lightTypeId: 'reed-lamp' } });
     show(t);
     const user = userEvent.setup();
     const ring = await screen.findByRole('button', { name: 'Light: choose which' });
-    expect(ring.textContent).toBe('Light…');
+    expect(ring.textContent).toBe('Light');
     expect(screen.getByText('No light lit')).toBeTruthy();
     expect(screen.getByText('Rushlights ×2; Reed lamp')).toBeTruthy();
     await user.click(ring);
@@ -237,25 +235,36 @@ describe('the light in At hand (page 35)', () => {
     expect(await screen.findByRole('button', { name: 'Put out Reed lamp' })).toBeTruthy();
   });
 
-  it("Keep lit's row: its name, ⓘ, Refill and the switch in that order, off until switched on", async () => {
+  it('a lit lamp with refills: no Keep lit anywhere, Refill at the end of the light\'s own row, nothing under it (#1132)', async () => {
     const t = table();
     t.carry('line-lamp', 'Reed lamp', 1, { item_data: { lightTypeId: 'reed-lamp' } });
     t.carry('line-oil', 'Fen oil', 2, { source_entry_id: 'fen-oil' });
     show(t);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Light Reed lamp' }));
-    const keep = await screen.findByRole('switch', { name: 'Keep lit' });
-    expect(keep.getAttribute('aria-checked')).toBe('false');
-    const keepRow = keep.closest('.light-block__keep')!;
-    expect([...keepRow.querySelectorAll('.keep-lit__name, button')].map((c) => c.getAttribute('aria-label') ?? c.textContent)).toEqual(['Keep lit', 'About Keep lit', 'Refill', 'Keep lit']);
-    // Under the light's own row.
-    expect(keepRow.previousElementSibling?.classList.contains('light-block__row')).toBe(true);
-    await user.click(keep);
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Keep lit' }).getAttribute('aria-checked')).toBe('true'));
-    expect(await screen.findByText('Reed lamp will be kept lit')).toBeTruthy();
-    // ⓘ says what it does.
-    await user.click(screen.getByRole('button', { name: 'About Keep lit' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Keep lit' })).getByText(/another one from this character's own pack is lit/)).toBeTruthy();
+    const ring = await screen.findByRole('button', { name: 'Put out Reed lamp' });
+    // Keep lit went: no switch, no name, no ⓘ.
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByText('Keep lit')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'About Keep lit' })).toBeNull();
+    // Refill is the light row's last part, the ring first: no row under it (where it stands per width is light-tap's).
+    const row = ring.closest('.light-block__row')!;
+    const refill = within(row as HTMLElement).getByRole('button', { name: 'Refill' });
+    expect(row.lastElementChild).toBe(refill);
+    expect(row.nextElementSibling).toBeNull();
+    expect(row.parentElement!.querySelector('.light-block__keep')).toBeNull();
+  });
+
+  it('a lit light with no refills (a rushlight) has no Refill and nothing under its row', async () => {
+    const t = table();
+    t.carry('line-rush', 'Rushlights', 2, { item_data: { lightTypeId: 'rushlight' } });
+    show(t);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Light Rushlight' }));
+    const ring = await screen.findByRole('button', { name: 'Put out Rushlight' });
+    const row = ring.closest('.light-block__row')!;
+    expect(within(row.parentElement as HTMLElement).queryByRole('button', { name: 'Refill' })).toBeNull();
+    expect(row.nextElementSibling).toBeNull();
   });
 
   it("a lit lamp's line counts its refills, and Refill is a stacked button with the jug that uses one", async () => {
@@ -270,6 +279,9 @@ describe('the light in At hand (page 35)', () => {
     const refill = screen.getByRole('button', { name: 'Refill' });
     expect(refill.classList.contains('stacked-button')).toBe(true);
     expect(refill.querySelector('svg')).not.toBeNull();
+    // Its icon stands at the left of its word, one line (the beside variant; Francis, sitting C, 11 Dec 2026).
+    expect(refill.classList.contains('stacked-button--beside')).toBe(true);
+    expect(refill.firstElementChild?.tagName.toLowerCase()).toBe('svg');
     await user.click(refill);
     expect(await screen.findByText('Lit, 4 turns left. 1 refill left')).toBeTruthy();
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-oil')?.qty).toBe(1);
@@ -402,10 +414,14 @@ describe('the light in At hand (page 35)', () => {
     const block = screen.getByRole('region', { name: 'At hand' });
     const another = await within(block).findByRole('button', { name: 'Light another' });
     const refill = within(block).getByRole('button', { name: 'Refill' });
-    // The two in one group (one width), Refill first.
+    // The two in one button group (la-4, #1121: one height, equal widths), Refill first, each icon left of its word.
     expect(another.parentElement).toBe(refill.parentElement);
-    expect(another.parentElement!.classList.contains('stacked-group')).toBe(true);
+    expect(another.parentElement!.classList.contains('button-group')).toBe(true);
     expect([...another.parentElement!.children]).toEqual([refill, another]);
+    for (const button of [refill, another]) {
+      expect(button.classList.contains('stacked-button--beside')).toBe(true);
+      expect(button.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    }
     // Light another: the rushlight (the lamp is out of the running), then put it out.
     await user.click(another);
     await user.click(await screen.findByRole('button', { name: 'Put out Rushlight' }));

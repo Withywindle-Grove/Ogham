@@ -2,7 +2,7 @@
 // B7, moved to departGrid.spec.ts when it became a grid (FX2-13, fx2-24; page 72, 72-G1, P5).
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { openDepartWhere } from './depart.ts';
 
 // The Depart list as one view (sf-2; plan dec-scene-feedback C2; page 44, DP3 and DP3b, approved 2026-11-26; N4). On
@@ -64,7 +64,7 @@ for (const width of [375, 1024] as const) {
         await expect(moss.locator('.depart-pick__words')).toHaveText(['The Ford', '1. The Drowned Jetty', '2. The Reeve’s Post']);
         await expect(picker.getByRole('region', { name: 'Thornwater' }).getByText('45 places')).toBeVisible();
         await expect(picker.getByRole('button', { name: /Back/ })).toHaveCount(0);
-        for (const tap of await picker.locator('.depart-pick__row, .depart-pick__fold').all()) expect((await tap.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        for (const tap of await allOf(picker.locator('.depart-pick__row, .depart-pick__fold'), { atLeast: 1 })) expect((await tap.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await page.screenshot({ path: `test-results/layout-screens/depart-list-pack-${width}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -88,7 +88,7 @@ for (const width of [375, 1024] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
         await search.fill('quay');
         await expect(picker.getByText('No place matches “quay”.')).toBeVisible();
-        await expect(picker.getByRole('button', { name: 'Other… use “quay” as a new place' })).toBeVisible();
+        await expect(picker.getByRole('button', { name: 'Other: use “quay” as a new place' })).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/depart-list-none-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
       });
@@ -139,7 +139,7 @@ for (const [width, height] of [[375, 667], [1024, 768]] as const) {
       // Purpose (the audit's finding 3; hard rule 7): with no name typed, Set place says why and picks nothing.
       test('Set place with no name says why', async ({ page }) => {
         const picker = await openDepartWhere(page, 'isle');
-        await picker.getByRole('button', { name: /^Other… a place/ }).click();
+        await picker.getByRole('button', { name: /^Other: a place/ }).click();
         await picker.getByRole('button', { name: 'Set place' }).click();
         const why = page.getByRole('dialog', { name: "Can't set the place" });
         await expect(why).toBeVisible();

@@ -28,6 +28,7 @@ import { addP1Character, P1_CAMPAIGN, P1_CHARACTER } from '../testing/layoutP1Ch
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -85,7 +86,7 @@ async function inGmView() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await user.click(await screen.findByRole('button', { name: `View ${P1_CHARACTER}’s sheet` }));
   await screen.findByRole('region', { name: 'Vitals' });
   await waitFor(() => expect(rings()).toHaveLength(3));
@@ -104,7 +105,7 @@ async function byGm<T>(act_: () => Promise<T>, back: string): Promise<T> {
   }
 }
 
-/** The GM's clock moves on `turns` (Advance by…): the database ends what ran out with the move. */
+/** The GM's clock moves on `turns` (Advance by): the database ends what ran out with the move. */
 async function clockMoves(turns: number, back = sam) {
   const clock = world.tables.campaign_clocks.find((c) => c.campaign_id === campaignId())!;
   const moved = await byGm(
@@ -198,6 +199,33 @@ describe('the toast when a status ends on its own (pp-16, 64-C3)', () => {
     await clockMoves(1);
     expect(await screen.findByText('Reed-pollen sneeze ended for Brannoch Fenward.', {}, { timeout: 3000 })).toBeTruthy();
     await waitFor(() => expect(rings()).toHaveLength(2));
+  });
+
+  // KG-4 (#970; spec keep-pack-gaps, story 13): a status from a secret condition, its length secret, ends: the
+  // player's toast names it by the name players see (the row's, as #968 keeps it), never the truth.
+  it("a secret condition's status ending names it as players see it", async () => {
+    await setUp(() => {
+      Object.assign(statusRow('status-p1-sneeze'), { name: 'Restless', condition_id: null, tone: 'harm', secret: true, ends_at: null, total_seconds: null, unit: null, length_figures: null });
+      world.tables.status_secrets.push({ id: 'status-p1-sneeze', campaign_id: campaignId(), ends_at: 3 * TURN, total_seconds: 5 * TURN, unit: 'turn', length_figures: null });
+    });
+    await asSam();
+    await clockMoves(1);
+    expect(await screen.findByText('Restless ended for Brannoch Fenward.', {}, { timeout: 3000 })).toBeTruthy();
+    await waitFor(() => expect(rings()).toHaveLength(2));
+  });
+
+  // KG-5 (#971; pg32-3): the GM's view as the player shows the player's statuses exactly, so the same end names a
+  // secret condition's status as players see it there too, though the GM's own device holds the truth.
+  it("in the GM's view, a secret condition's status ending names it as players see it", async () => {
+    await setUp(() => {
+      Object.assign(statusRow('status-p1-sneeze'), { name: 'Restless', condition_id: null, tone: 'harm', secret: true, ends_at: null, total_seconds: null, unit: null, length_figures: null });
+      world.tables.status_secrets.push({ id: 'status-p1-sneeze', campaign_id: campaignId(), ends_at: 3 * TURN, total_seconds: 5 * TURN, unit: 'turn', length_figures: null });
+      world.tables.status_hidden_parts.push({ id: 'status-p1-sneeze', campaign_id: campaignId(), condition_id: 'fen-lure', name: 'Fen lure', note: null, levels: null, players_name: 'Restless', parts: ['name', 'duration'], shown: [], version: 1 });
+    });
+    await inGmView();
+    await clockMoves(1, gm);
+    expect(await screen.findByText('Restless ended for Brannoch Fenward.', {}, { timeout: 3000 })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Fen lure/);
   });
 
   it('a read caught mid-move (its time up, not yet ended) drops the ring at once, and the end still toasts after', async () => {

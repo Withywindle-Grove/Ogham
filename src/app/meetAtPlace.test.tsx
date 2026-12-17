@@ -130,6 +130,21 @@ describe('Start encounter on the place card', () => {
     expect(inFoot.getByText(/\d+ of \d+ shown/)).toBeTruthy();
   });
 
+  // Purpose (79-9 B, LA7; review of #1280, nit 4 and Important 7): outside a dungeon Start encounter's row stands straight
+  // under Knowledge and Rules' group, the two in one stack (8 px apart in CSS), before the pieces.
+  it('puts Start encounter straight under Knowledge and Rules, before the pieces', async () => {
+    const t = await table({ playerView: { text: SHED_WORDS, people: [{ description: 'A tall woman in a salt-stiff coat.', npcId: 'mother-sedge' }] } });
+    scene(t);
+    const start = await within(placeCard()).findByRole('button', { name: 'Start encounter' });
+    const row = start.parentElement!;
+    const stack = row.parentElement!;
+    expect(stack.className).toBe('place-page__book-actions');
+    expect(row.previousElementSibling?.className).toContain('button-group');
+    expect(within(row.previousElementSibling as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(['Knowledge', 'Rules']);
+    const piece = placeCard().querySelector('.place-page__piece')!;
+    expect(stack.compareDocumentPosition(piece) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   // Purpose (FX3-7, "shown when it is shown today"; FX3 review, nit 3): as before the row moved, Start encounter steps
   // aside while the + Piece form or a piece's edit is open, and comes back when it closes.
   it('hides Start encounter while the + Piece form or a piece edit is open', async () => {
@@ -160,9 +175,9 @@ describe('Start encounter on the place card', () => {
     const made = within(card());
     expect(made.getByText('At 3. The Customs Shed.')).toBeTruthy();
     expect(made.getByText(/Mother Sedge/)).toBeTruthy();
-    expect(made.queryByRole('button', { name: /Change…/ })).toBeNull();
-    expect(made.queryByRole('button', { name: 'Roll…' })).toBeNull();
-    expect(made.queryByRole('button', { name: 'Reveal…' })).toBeNull();
+    expect(made.queryByRole('button', { name: /^Change\b/ })).toBeNull();
+    expect(made.queryByRole('button', { name: /^Roll\b/ })).toBeNull();
+    expect(made.queryByRole('button', { name: 'Reveal' })).toBeNull();
   });
 
   // Purpose: two creatures there: "Who do they meet?" lists each by name and count, then "All of them", and writes
