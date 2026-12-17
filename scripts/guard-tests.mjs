@@ -530,7 +530,8 @@ const SOURCE_EXTENSIONS = ['', '.ts', '.tsx', '.mts', '.js', '.jsx', '.mjs', '/i
 
 /** Whether a relative import from `testPath` names a file that is there (any usual extension, or an index). */
 function importExists(testPath, specifier, exists) {
-  const base = resolve(dirname(resolve(testPath)), specifier);
+  // `./page.html?raw` and `./x#y` name the file before the `?` or `#` (review of PR 1295, finding 1).
+  const base = resolve(dirname(resolve(testPath)), specifier.replace(/[?#].*$/, ''));
   const bare = extname(base) ? base.slice(0, -extname(base).length) : base;
   return [base, ...SOURCE_EXTENSIONS.map((ext) => bare + ext)].some((path) => exists(path));
 }
@@ -585,20 +586,76 @@ function deadTestSpans(text, names) {
   return spans.filter((span) => !spans.some((other) => other !== span && inside(other, span)));
 }
 
+const isCommentLine = (line) => /^\s*(?:\/\/|\/\*|\*)/.test(line);
+
 /** The text without blank lines and lines that hold only a comment. */
 const withoutBlanks = (text) =>
   text
     .split('\n')
-    .filter((line) => line.trim() !== '' && !/^\s*(?:\/\/|\/\*|\*)/.test(line))
+    .filter((line) => line.trim() !== '' && !isCommentLine(line))
     .join('\n');
+
+/** True when every comment line of `after` was already in `before` (as often): comments may go, never come. */
+function addsNoComments(before, after) {
+  const count = new Map();
+  for (const line of before.split('\n')) if (isCommentLine(line)) count.set(line.trim(), (count.get(line.trim()) ?? 0) + 1);
+  for (const line of after.split('\n')) {
+    if (!isCommentLine(line)) continue;
+    const left = count.get(line.trim()) ?? 0;
+    if (left === 0) return false; // A new `/*` … `*/` pair could hide a live test (review of PR 1295, finding 2).
+    count.set(line.trim(), left - 1);
+  }
+  return true;
+}
+
+/**
+ * Whether `path` counts as there for the dead-test rule: it is on disk, or git does not list it as deleted (against
+ * HEAD, or against where the branch left origin/main), so a moved or renamed source keeps its tests (review of PR
+ * 1295, finding 1). When git can't answer, the file counts as there.
+ */
+export function presentUnlessDeleted(path, onDisk = existsSync, git = runGitIn) {
+  if (onDisk(path)) return true;
+  let top;
+  try {
+    top = git(existingDir(path, onDisk), ['rev-parse', '--show-toplevel']).trim();
+  } catch {
+    return true;
+  }
+  const name = relative(top, path).split('\\').join('/');
+  const deletedSince = (rev) => {
+    try {
+      return git(top, ['diff', '--name-only', '--diff-filter=D', '-M', rev]).split('\n').includes(name);
+    } catch {
+      return false;
+    }
+  };
+  let base = null;
+  try {
+    base = git(top, ['merge-base', 'HEAD', 'origin/main']).trim();
+  } catch {
+    // No origin/main: HEAD alone.
+  }
+  return !(deletedSince('HEAD') || (base !== null && deletedSince(base)));
+}
+
+/** Runs git in `cwd` and returns what it prints (throws when git fails). */
+const runGitIn = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+
+/** The nearest folder of `path` that is on disk. */
+function existingDir(path, onDisk = existsSync) {
+  let dir = dirname(path);
+  while (!onDisk(dir) && dirname(dir) !== dir) dir = dirname(dir);
+  return dir;
+}
 
 /**
  * True when changing `before` into `after` removes only tests of deleted code (Scene loop retro, finding 5): `after`
  * is `before` less some of the tests that name what a gone module exported (and less those import lines), blank and
  * comment lines aside. `exists(path)` says whether a file is there.
  */
-export function onlyRemovesDeadTests(before, after, testPath, exists = existsSync) {
+export function onlyRemovesDeadTests(before, after, testPath, exists = presentUnlessDeleted) {
   if (typeof before !== 'string' || typeof after !== 'string' || before === after) return false;
+  if (!addsNoComments(before, after)) return false;
   const { lines, names } = deadImports(before, testPath, exists);
   if (names.length === 0) return false;
   const spans = deadTestSpans(before, names);
@@ -615,7 +672,7 @@ export function onlyRemovesDeadTests(before, after, testPath, exists = existsSyn
 }
 
 /** A whole test file whose every test (at least one) names what a gone module exported: `git rm` may take it. */
-export function isDeadTestFile(text, testPath, exists = existsSync) {
+export function isDeadTestFile(text, testPath, exists = presentUnlessDeleted) {
   const { names } = deadImports(text, testPath, exists);
   if (names.length === 0) return false;
   const calls = findCalls(text);
@@ -655,6 +712,7 @@ export function decide(
   canonical = (p) => p,
   headOf = () => undefined,
   sourceExists = existsSync,
+  importPresent = presentUnlessDeleted,
 ) {
   const given = input?.tool_input?.file_path;
   if (typeof given !== 'string') return null;
@@ -678,7 +736,7 @@ export function decide(
   if (changes && changes.every(([before, after]) => isAllowedTestChange(before, after))) return null;
   if (onlyTouchesNewTests(input, readFile, committedOf(filePath))) return null;
   // Only for a test file that is there: its imports are read beside it (a path the system has not got proves nothing).
-  if (whole && sourceExists(filePath) && onlyRemovesDeadTests(whole[0], whole[1], filePath, sourceExists)) return null;
+  if (whole && sourceExists(filePath) && onlyRemovesDeadTests(whole[0], whole[1], filePath, importPresent)) return null;
   return blocked;
 }
 

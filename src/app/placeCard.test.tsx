@@ -16,6 +16,7 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { loadGroupPlaces, type GroupPlace, type Piece } from '../modules/expedition/placePlay.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
+import { StepIcon } from '../ui/icons.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { namedParts, NotesFold, PlaceCard } from './PlaceCard.tsx';
 
@@ -130,6 +131,27 @@ describe('the place card as pieces (B1)', () => {
     cleanup();
     card(row([piece('a', 'An archway to the east', true), piece('b', 'A drain')]));
     expect(screen.getByRole('button', { name: 'Hide all' })).toBeTruthy();
+  });
+
+  // Purpose (la-4; 79-4 G2; #1121): the card's actions are one button group, each with its icon beside its word:
+  // Hide all (the closed eye) and Change place (the pin).
+  it('draws Hide all and Change place as one button group, each with its icon', () => {
+    card(row([piece('a', 'An archway to the east', true)]));
+    const hide = screen.getByRole('button', { name: 'Hide all' });
+    const group = hide.closest('.button-group')!;
+    expect(group.parentElement?.className).toBe('place-card__actions');
+    const buttons = [...group.children];
+    expect(buttons.map((b) => b.textContent)).toEqual(['Hide all', 'Change place']);
+    for (const b of buttons) expect(b.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+  });
+
+  // Purpose (la-4; #1121, review of #1278): with no place yet, Set place carries the footprints, the place page's mark
+  // for Set place, not Change place's pin.
+  it('draws Set place with the footprints when there is no place yet', () => {
+    card({ ...row([]), placeId: null, place: null });
+    const set = screen.getByRole('button', { name: 'Set place' });
+    const footprints = render(<StepIcon name="travel" size={20} />).container.querySelector('svg')!;
+    expect(set.querySelector('svg')?.innerHTML).toBe(footprints.innerHTML);
   });
 
   it('shows "+ Piece" alone for a place with no pieces', () => {
@@ -273,9 +295,9 @@ describe('showing pieces, clicked through (B1)', () => {
   });
 
   // After they're added (M5b g2b): the row's text is the Edit piece button beside the eye; the form opens filled in,
-  // Save changes the piece with Undo; Remove this piece retires it with Undo; an empty Save answers in a line;
+  // Save and Cancel share one class (one size of words); Save changes the piece with Undo; Remove this piece retires it with Undo; an empty Save answers in a line;
   // Where now? back to a place visited before brings back what was shown, and the toast counts them.
-  it('each row has its Edit piece text button and its eye; tapping the text opens the form filled in', async () => {
+  it('each row has its Edit piece text button and its eye; tapping the text opens the form filled in, Save and Cancel one size', async () => {
     const { world, campaign, user } = table();
     render(
       <ToastHost>
@@ -291,6 +313,12 @@ describe('showing pieces, clicked through (B1)', () => {
     expect((screen.getByLabelText('What players will see') as HTMLInputElement).value).toBe('An archway to the east');
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Remove this piece' })).toBeTruthy();
+    // Save and Cancel are one button group (#1121, la-4), one class so one size of words (79-4 G2);
+    // Remove this piece stands apart from it.
+    const formGroup = screen.getByRole('button', { name: 'Save' }).closest('.button-group')!;
+    expect([...formGroup.children].map((b) => b.textContent)).toEqual(['Save', 'Cancel']);
+    for (const b of formGroup.children) expect(b.className).toBe('button-secondary button-secondary--small');
+    expect(formGroup.contains(screen.getByRole('button', { name: 'Remove this piece' }))).toBe(false);
     expect(screen.queryByRole('button', { name: '+ Piece' })).toBeNull();
     // Cancel: the form goes and + Piece is back.
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));

@@ -1,6 +1,6 @@
 // Tests for the Claude Code hook that keeps tests fixed on fix branches (scripts/guard-tests.mjs; P5, bq-6).
 import { describe, expect, it } from 'vitest';
-import { decide, isDeadTestFile, isTestFile, onlyAddsFailsTests, onlyRemovesDeadTests, onlyRemovesFails } from './guard-tests.mjs';
+import { decide, isDeadTestFile, isTestFile, onlyAddsFailsTests, onlyRemovesDeadTests, onlyRemovesFails, presentUnlessDeleted } from './guard-tests.mjs';
 import { branchOf, canonicalPath, committedOf, headOf, runGit } from './guard-tests.mjs';
 import { execFileSync } from 'node:child_process';
 import { withoutGitVariables } from './git-test-env.mjs';
@@ -834,5 +834,35 @@ describe('the fix-branch test guard: the tests of deleted code', () => {
     expect(isDeadTestFile(dead, TEST_PATH, exists)).toBe(true);
     expect(isDeadTestFile(BEFORE, TEST_PATH, exists)).toBe(false);
     expect(isDeadTestFile(dead, TEST_PATH, () => true)).toBe(false);
+  });
+
+  // Purpose: an import with a query (`./page.html?raw`) names the file before the `?`, so a test that reads a file
+  // still there is not read as a test of deleted code (review of PR 1295, finding 1).
+  it('reads `./x.html?raw` as the file x.html', () => {
+    const raw = "import { it, expect } from 'vitest';\nimport page from './page.html?raw';\nit('has a title', () => expect(page).toContain('<title>'));\n";
+    const here = (path) => path === '/repo/src/modules/expedition/page.html';
+    expect(isDeadTestFile(raw, TEST_PATH, here)).toBe(false);
+    expect(isDeadTestFile(raw, TEST_PATH, () => false)).toBe(true);
+  });
+
+  // Purpose: new comment lines may not be added, so a live test can't be hidden inside a new `/*` … `*/` pair
+  // (review of PR 1295, finding 2).
+  it('refuses commenting out a live test', () => {
+    const hidden = AFTER.replace("  it('counts the days'", "  /*\n  it('counts the days'").replace('  });\n});', '  });\n  */\n});');
+    expect(onlyRemovesDeadTests(BEFORE, hidden, TEST_PATH, exists)).toBe(false);
+  });
+
+  // Purpose: a source counts as gone only when git lists it as deleted; a moved or renamed one keeps its tests
+  // (review of PR 1295, finding 1).
+  it('counts a missing source as gone only when git lists it as deleted', () => {
+    const gitWith = (deleted) => (cwd, args) => {
+      if (args[0] === 'rev-parse') return '/repo\n';
+      if (args[0] === 'merge-base') return 'abc123\n';
+      return deleted.join('\n') + '\n';
+    };
+    const onDisk = (path) => path === '/repo' || path === '/repo/src';
+    expect(presentUnlessDeleted('/repo/src/Gone.tsx', onDisk, gitWith(['src/Gone.tsx']))).toBe(false);
+    expect(presentUnlessDeleted('/repo/src/Moved.tsx', onDisk, gitWith(['src/Gone.tsx']))).toBe(true);
+    expect(presentUnlessDeleted('/repo/src/Gone.tsx', onDisk, () => { throw new Error('no git'); })).toBe(true);
   });
 });

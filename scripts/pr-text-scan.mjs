@@ -22,7 +22,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { findDenylist, findNames, parseDenylist } from './check-names.mjs';
 import { ANNOUNCE_LINE } from './ci-redraws.mjs';
-import { frameIds } from './frame-ids.mjs';
+import { frameIds, isMarkedFrame, loadPages } from './frame-ids.mjs';
 import { SECTION as SCREENS_SECTION } from './screens-affected.mjs';
 
 /** What counts as a local path: a Linux home or temp folder, a Windows drive path, a Windows user folder. */
@@ -121,7 +121,7 @@ export function findPaperworkErrors(text) {
  * written only as a note counted as unlisted in review (retro of the Scene loop, finding 3: three rounds to settle).
  * Returns { line, kind: "departure without flag" } entries.
  */
-export function findUnflaggedDepartures(text) {
+export function findUnflaggedDepartures(text, isFrame = markedOnItsPage()) {
   const departures = [];
   const flagged = new Set();
   let section = '';
@@ -131,11 +131,19 @@ export function findUnflaggedDepartures(text) {
       section = /⚑|\bopen flags\b/i.test(line) ? 'flags' : /\bdepartures?\b/i.test(line) ? 'departures' : '';
       return;
     }
-    const ids = frameIds(line).map(({ id }) => id);
+    // Only ids their page marks count, so a time or line range that reads as an id is not a departure (review of PR
+    // 1295, finding 7).
+    const ids = frameIds(line).map(({ id }) => id).filter(isFrame);
     if (section === 'flags' || line.includes('⚑')) for (const id of ids) flagged.add(id);
     else if (section === 'departures' && ids.length > 0) departures.push({ line: index + 1, ids });
   });
   return departures.filter(({ ids }) => ids.some((id) => !flagged.has(id))).map(({ line }) => ({ line, kind: 'departure without flag' }));
+}
+
+/** Whether an id is a frame its mockup page marks; the pages are read once, on first use. */
+function markedOnItsPage() {
+  let pages;
+  return (id) => isMarkedFrame(id, (pages ??= loadPages()));
 }
 
 /** A Not done bullet tagged [ticket] whose number comes first: "[ticket] #1125: …" or "[ticket] #1125 …". */

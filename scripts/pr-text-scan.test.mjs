@@ -286,17 +286,24 @@ describe('the departures from a frame (retro of the Scene loop, finding 3)', () 
   // A Departures line that names a frame id with no ⚑ line naming the same id is refused: a departure written only as
   // a note took three review rounds to reach Francis.
   it('refuses a departure that names a frame no flag line names', () => {
-    const text = '## Departures\n- The words sit above Knowledge, not below as 81-1 draws them.\n## Open flags\n- #915: none\n';
+    const text = '## Departures\n- The filters sit above the list, not below as 84-H1 draws them.\n## Open flags\n- #915: none\n';
     expect(findPaperworkErrors(text)).toEqual([{ line: 2, kind: 'departure without flag' }]);
     expect(scanText(text, []).map((p) => p.kind)).toEqual(['departure without flag']);
+  });
+
+  // Only a frame its page marks counts (review of PR 1295, finding 7): a line range, a time range, a decimal range
+  // and a date that read like ids are not departures from a frame.
+  it('asks no flag for a line range, a time range or a date that reads like a frame id', () => {
+    const text = '## Departures\n- Moved the check (src/app/Foo.tsx:41-56).\n- It takes 12-18 minutes, 0.26-0.6 s a tap, since 16-Dec.\n';
+    expect(findPaperworkErrors(text)).toEqual([]);
   });
 
   // The same id on a line with ⚑, or under an Open flags or ⚑ for Francis heading, answers it, before or after.
   it('passes a departure whose frame a flag line names, wherever the flag stands', () => {
     const flagged = [
-      '## Open flags\n- #915: build 81-1 as drawn, or keep the built order?\n## Departures\n- Words above Knowledge (81-1).\n',
-      '## Departures\n- Words above Knowledge (81-1).\n### 5. ⚑ for Francis\n1. Keep the built order over 81-1?\n',
-      '## Departures\n- Words above Knowledge (81-1). ⚑ 81-1: keep it?\n',
+      '## Open flags\n- #915: build 84-H1 as drawn, or keep the built order?\n## Departures\n- Filters above the list (84-H1).\n',
+      '## Departures\n- Filters above the list (84-H1).\n### 5. ⚑ for Francis\n1. Keep the built order over 84-H1?\n',
+      '## Departures\n- Filters above the list (84-H1). ⚑ 84-H1: keep it?\n',
     ];
     for (const text of flagged) expect(findPaperworkErrors(text)).toEqual([]);
   });

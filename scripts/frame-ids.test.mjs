@@ -4,6 +4,7 @@
 //   3. A section's id passes when a frame under it is marked; a page that makes its marks with a script passes when
 //      the id is written in it or in a script beside it.
 //   4. Only the lines a change adds to a spec are read.
+//   5. Line ranges, decimals, times and dates that read like ids are not ids; sections are exact; a line can opt out.
 import { describe, expect, it } from 'vitest';
 import { addedLines, frameIds, run, unmarked } from './frame-ids.mjs';
 
@@ -42,6 +43,17 @@ describe('the frame id check', () => {
     expect(check('The patron pop-up, 84-N.').code).toBe(0);
     expect(check('The card as 78-4 and 78-5.').code).toBe(0);
     expect(check('The card as 78-9.').code).toBe(1);
+  });
+
+  // Purpose 5 (review of PR 1295, finding 7): a line range, a decimal range, a time range and a month after a day are
+  // not frame ids; an all-digit name counts only on a page that marks all-digit frames; `82-1` is not a section of
+  // `82-10`; a line holding `frame-ids: ignore` is not read.
+  it('reads no id from a line range, a decimal, "12-18 minutes" or "16-Dec", and keeps sections exact', () => {
+    expect(frameIds('src/a/Foo.tsx:41-56, 0.26-0.6 s, 16-Dec').map(({ id }) => id)).toEqual([]);
+    expect(check('It takes 84-18 minutes.').code).toBe(0);
+    const tens = new Map([['82', [page('docs/design/mockups/december/82-x.html', '<div data-frame="82-10"></div>')]]]);
+    expect(unmarked(frameIds('As 82-1 draws it.'), tens).map(({ id }) => id)).toEqual(['82-1']);
+    expect(check('Build as 84-H1 draws it. frame-ids: ignore').code).toBe(0);
   });
 
   // Purpose 4.

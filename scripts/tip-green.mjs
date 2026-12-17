@@ -117,7 +117,7 @@ function readGitHub(repo, ref) {
   }
   let fullRuns;
   if (!isSha) {
-    const runs = gh(`repos/${repo}/actions/workflows/check.yml/runs?branch=${encodeURIComponent(ref)}&event=workflow_dispatch&per_page=1`);
+    const runs = gh(`repos/${repo}/actions/workflows/check.yml/runs?branch=${encodeURIComponent(ref)}&event=workflow_dispatch&status=completed&per_page=1`);
     if (!runs.error) fullRuns = runs.json.total_count;
   }
   return { sha, checkRuns, prOpen, fullRuns };

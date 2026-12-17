@@ -70,4 +70,32 @@ describe('the test files by shell guard', () => {
     expect(run('echo "a; b" | tee notes.txt')).toBeNull();
     expect(decide({ tool_input: {} })).toBeNull();
   });
+
+  // Purpose 5 (review of PR 1295, finding 3): git's own options, a checkout from a commit without `--`, plain rm, mv
+  // and cp, and the `>|` and `&>` redirects do not get round the guard; a quoted `>` is not a redirect.
+  it.each([
+    'git -C /home/user/Ogham checkout -- src/a.test.ts',
+    'git -C /w restore tests/layout/x.spec.ts',
+    'git -c core.pager=cat rm src/a.test.ts',
+    'git checkout HEAD~1 src/a.test.ts',
+    'git checkout origin/main tests/layout/x.spec.ts',
+    'rm src/a.test.ts',
+    'mv src/a.test.ts src/b.ts',
+    'mv src/b.ts src/a.test.ts',
+    'cp /tmp/old.ts src/a.test.ts',
+    'echo x >| src/a.test.ts',
+    'echo x &> src/a.test.ts',
+  ])('blocks %s', (command) => {
+    expect(run(command)).toBe(MESSAGE);
+  });
+
+  // Purpose 5, the other side.
+  it.each([
+    "grep '>' src/a.test.ts",
+    'cp src/a.test.ts /tmp/a.ts',
+    'git -C /w checkout main',
+    'rm -f /tmp/out.txt',
+  ])('lets %s through', (command) => {
+    expect(run(command)).toBeNull();
+  });
 });

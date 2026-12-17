@@ -7,7 +7,8 @@
 // Usage: node scripts/frame-ids.mjs <base>            the lines a change adds to docs/specs/*.md against <base>
 //        node scripts/frame-ids.mjs --file <file> ... every line of these files (a ticket's text saved to a file)
 // Only ids whose page number has a mockup page are checked; a date such as 2026-12-10 is not an id (a number joined to
-// another by a dash before or after it is left out, and so is a page range such as 55-104). A section's id (`84-N`)
+// another by a dash before or after it is left out, and so is a page range such as 55-104; a line holding
+// `frame-ids: ignore` is not read). A section's id (`84-N`)
 // passes when a frame under it (`84-N1`) is marked. A page that makes its marks with a script (`dataset.frame`,
 // `setAttribute('data-frame', …)` or `data-frame="${…}"`) cannot be read without a browser: there the id must appear
 // in the page's text, or in a script beside it, as a whole word. Exit 0: every id is marked. Exit 1: an id is not;
@@ -19,16 +20,24 @@ import { pathToFileURL } from 'node:url';
 
 const SPEC = /^docs\/specs\/.+\.md$/;
 const MOCKUPS = 'docs/design/mockups';
-const ID = /(?<![\w-])(\d{2,3})-([0-9A-Z][0-9A-Za-z]*(?:-[0-9A-Z][0-9A-Za-z]*)?)(?![\w-])/g;
+// A name is digits (`78-4`), or one or two capitals then digits and a letter or two (`H1`, `N1b`, `A3a`, `N`), and may
+// have a second such part (`79-9-B`). Not after a word, a dot, a colon or a dash (`Foo.tsx:41-56`, `0.26-0.6 s`), and
+// not before a word, a dash or a decimal (review of PR 1295, finding 7): `16-Dec` is not a name.
+const NAME = '(?:\\d{1,2}|[A-Z]{1,2}(?:\\d+[a-z]{0,2})?)';
+const ID = new RegExp(`(?<![\\w.:-])(\\d{2,3})-(${NAME}(?:-${NAME})?)(?![\\w-]|\\.\\d)`, 'g');
+/** A line holding this is not read for frame ids (a time range or a line range that still reads as one). */
+const IGNORE = 'frame-ids: ignore';
 const STATIC_MARK = /data-frame\s*=\s*(["'])([^"'$]+)\1/g;
 const SCRIPT_MARK = [/setAttribute\(\s*['"`]data-frame['"`]\s*,/, /\.dataset\.frame\s*=/, /data-frame\s*=\s*["'`]?\$\{/];
 
 /** The frame ids a text names, each once, in order: { id, page } with the page number as written. */
 export function frameIds(text) {
   const seen = new Map();
-  for (const match of String(text ?? '').matchAll(ID)) {
-    // A page range ("pp. 55-104") is not a frame: an all-digit name is at most two digits.
-    if (/^\d{3,}$/.test(match[2])) continue;
+  const kept = String(text ?? '')
+    .split('\n')
+    .filter((line) => !line.includes(IGNORE))
+    .join('\n');
+  for (const match of kept.matchAll(ID)) {
     const id = `${match[1]}-${match[2]}`;
     if (!seen.has(id)) seen.set(id, { id, page: match[1] });
   }
@@ -43,6 +52,19 @@ export function pageMarks(text) {
 
 const wholeWord = (id) => new RegExp(`(?<![\\w-])${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`);
 
+/** Whether a page (its text, and the scripts beside it) marks frame `id`, or a frame under it. */
+function marks(text, scripts, id) {
+  const { ids: marked, scripted } = pageMarks(text);
+  // A section (`84-N`) names its frames (`84-N1`, `84-N2b`), and `79-9` names `79-9-B`: one mark under it is
+  // enough. `82-1` is not a section of `82-10`.
+  const section = [...marked].some((mark) => {
+    if (!mark.startsWith(id)) return false;
+    const rest = mark.slice(id.length);
+    return rest.startsWith('-') || (/[A-Za-z]$/.test(id) && /^\d/.test(rest));
+  });
+  return marked.has(id) || section || (scripted && (wholeWord(id).test(text) || wholeWord(id).test(scripts ?? '')));
+}
+
 /**
  * The ids among `ids` ({ id, page }) not marked on their page. `pages` maps a page number to its pages
  * ([{ path, text, scripts }], scripts being the text of the scripts beside it). An id whose number has no page is
@@ -53,15 +75,25 @@ export function unmarked(ids, pages) {
   for (const { id, page } of ids) {
     const found = pages.get(page) ?? pages.get(String(Number(page)).padStart(2, '0'));
     if (!found || found.length === 0) continue;
+    const allDigits = /^\d+-\d+$/.test(id);
     const ok = found.some(({ text, scripts = '' }) => {
       const { ids: marked, scripted } = pageMarks(text);
-      // A section (`84-N`) names its frames (`84-N1`, `84-N2b`): one mark under it is enough.
-      const section = [...marked].some((mark) => mark.startsWith(id) && /^-?[0-9A-Za-z]/.test(mark.slice(id.length)));
-      return marked.has(id) || section || (scripted && (wholeWord(id).test(text) || wholeWord(id).test(scripts)));
+      // `12-18 minutes` reads as an id: an all-digit name counts only where the page marks all-digit frames.
+      if (allDigits && !scripted && ![...marked].some((mark) => /^\d+-\d+(?:-|$)/.test(mark))) return true;
+      return marks(text, scripts, id);
     });
     if (!ok) out.push({ id, paths: found.map(({ path }) => path) });
   }
   return out;
+}
+
+/** Whether `id` is a frame its page marks (or, on a scripted page, names): the scan counts only those. */
+export function isMarkedFrame(id, pages = loadPages()) {
+  const page = /^(\d{2,3})-/.exec(id)?.[1];
+  if (!page) return false;
+  const found = pages.get(page) ?? pages.get(String(Number(page)).padStart(2, '0'));
+  if (!found || found.length === 0) return false;
+  return found.some(({ text, scripts }) => marks(text, scripts, id));
 }
 
 /** Every mockup page under docs/design/mockups, by its page number: Map<number, [{ path, text, scripts }]>. */
