@@ -182,6 +182,8 @@
   /* The light's ring as a tap (lt-2, page 35): the 52 px ring over its verb, one target; a still ring keeps the width. */
   --ring-tap-width: 72px;
   --ring-tap-height: 76px;
+  /* The light tile's ring (lsc-1; page 91): 96 px across, its own tap. */
+  --light-ring: 96px;
   --tab-bar: 62px;
   /* A Scene fact tile's narrowest (S4): its icon, padding and a 20 px value such as "On every move", whole on one line;
      scaled with the device's text size. */
