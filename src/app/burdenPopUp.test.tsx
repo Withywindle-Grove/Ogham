@@ -205,6 +205,17 @@ describe('the burden’s levels as a pop-up (tfb-4)', () => {
     expect(tables[0]!.marked).toBe(tables[0]!.rows.length - 1);
   });
 
+  // Purpose (#1133 B, K1; Francis, 2026-12-17: "behind i"): the levels' pop-up every app host opens says what small gear
+  // weighs, as its own line; a setting with no small-gear weight has no such line.
+  it('says what small gear weighs in the levels’ pop-up, where the setting gives it', () => {
+    const withGear = combineEncumbrance([
+      { mode: 'coin', coin: { maxLoadCoin: 1200, tiers: [{ label: 'Light', max: 400, movement: '120 paces' }], overMax: '', miscGearCoin: 80 } },
+    ]);
+    const load = coin(100) as Extract<CarriedLoad, { mode: 'coin' | 'slot' }>;
+    expect(burdenParts(load, withGear).lines).toContainEqual({ label: 'Small gear', words: 'counts as 80 coins’ weight.' });
+    expect(burdenParts(load, coinRules).lines.map((l) => l.label)).not.toContain('Small gear');
+  });
+
   // Purpose 3, two bands at the same speed: neither alone sets it, so one table still, the band whose levels give it.
   it('draws one table when both bands give the same speed', () => {
     const load = carriedLoad(slots(1, 4), bandRules, 'slot') as Extract<CarriedLoad, { mode: 'coin' | 'slot' }>;

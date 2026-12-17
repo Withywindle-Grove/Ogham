@@ -50,7 +50,7 @@ for (const width of [375, 834, 1024] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (PL8): the Light pop-up ends with the player's "Light" button (the torch over the word) at the right, a
+      // Purpose (PL8): the Light pop-up ends with the player's "Light" button (the torch at the left of the word, #1130) at the right, a
       // 44 px target, nothing cut; with several lights it turns the same card to the pick (the next test).
       test('the Light pop-up’s Light button', async ({ page }) => {
         await openHarbour(page, false);

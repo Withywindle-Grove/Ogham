@@ -1,6 +1,6 @@
 // Tests for the screens a change reaches (scripts/screens-affected.mjs). The files here are invented.
 import { describe, expect, it } from 'vitest';
-import { affectedScreens, importers, isScreen, section } from './screens-affected.mjs';
+import { affectedScreens, FOLD_AT, importers, isScreen, section } from './screens-affected.mjs';
 
 /** A small app: a shared picker drawn by a card and, through a helper, by a page; a style sheet only the root draws. */
 const FILES = {
@@ -72,5 +72,27 @@ describe('the screens a change reaches', () => {
     expect(section(affectedScreens(['src/app/BogPicker.tsx', 'src/app/WardenCard.tsx'], FILES))).toBe(
       ['### Screens affected', '', '- GmMarsh (through BogPicker): ?', '- LanternPage (through BogPicker): ?', '- WardenCard (through BogPicker): ?'].join('\n'),
     );
+  });
+
+  // Purpose (retro of speed at the table, finding 5): more than FOLD_AT screens reached only through one shared file
+  // are one line with their count, still waiting for an answer; a screen another changed file also reaches, and a
+  // changed screen, keep their own lines; `all` lists every screen.
+  it('folds the screens reached only through one shared file into one line, and lists all on request', () => {
+    const through = (file, count) => Array.from({ length: count }, (_, i) => ({ screen: `src/app/Bog${i}Page.tsx`, from: [file] }));
+    const screens = [
+      ...through('src/ui/parts.css', FOLD_AT + 1),
+      { screen: 'src/app/OwnCard.tsx', from: ['src/app/OwnCard.tsx'] },
+      { screen: 'src/app/BothPage.tsx', from: ['src/ui/parts.css', 'src/ui/Rule.css'] },
+      ...through('src/ui/small.css', FOLD_AT).map((s) => ({ ...s, screen: s.screen.replace('Bog', 'Fen') })),
+    ];
+    const folded = section(screens).split('\n');
+    expect(folded).toContain('- OwnCard: ?');
+    expect(folded).toContain('- BothPage (through parts.css, Rule.css): ?');
+    expect(folded.filter((l) => l.includes('screens through parts.css alone'))).toEqual([
+      `- ${FOLD_AT + 1} screens through parts.css alone (\`npm run screens:affected -- <base> --all\` names them): ?`,
+    ]);
+    expect(folded.filter((l) => l.startsWith('- Fen'))).toHaveLength(FOLD_AT);
+    expect(folded.some((l) => l.startsWith('- Bog'))).toBe(false);
+    expect(section(screens, { all: true }).split('\n').filter((l) => l.startsWith('- Bog'))).toHaveLength(FOLD_AT + 1);
   });
 });

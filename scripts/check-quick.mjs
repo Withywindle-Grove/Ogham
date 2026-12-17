@@ -13,7 +13,8 @@
 // order (scripts/migration-stamp-order.mjs; retro of the magic loop, change 4) and the migration writes to realtime
 // tables (scripts/migration-realtime-writes.mjs; retro of the player-pack loop, finding 1) and one-argument btrim in
 // new migrations (scripts/migration-btrim.mjs; retro of the keep pack gaps loop, finding 1a); the frame marks on changed
-// mockup pages (scripts/frame-marks.mjs; retro of the look of the app loop, finding 2); then the twins a change
+// mockup pages (scripts/frame-marks.mjs; retro of the look of the app loop, finding 2); the frame ids that the lines
+// a change adds to a spec name, each marked on its page (scripts/frame-ids.mjs; retro of Magic 9a, finding 1b); then the twins a change
 // touches on one side only (scripts/twin-check.mjs; retro of fixes loop 2, finding 1a), listed, never failing.
 // "Changed" is against OGHAM_QUICK_BASE when it is set; else the remote branch HEAD was cut from, else origin/main
 // (scripts/diff-base.mjs, shared with gallery:changed and layout:affected; menu put-away retro, change 9). Against
@@ -28,6 +29,7 @@ import { join, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { configDefaults as vitestDefaults } from 'vitest/config';
 import { diffBase } from './diff-base.mjs';
+import { changedSpecTexts, run as frameIds } from './frame-ids.mjs';
 import { run as frameMarks } from './frame-marks.mjs';
 import { run as btrimCalls } from './migration-btrim.mjs';
 import { run as realtimeWrites } from './migration-realtime-writes.mjs';
@@ -244,6 +246,8 @@ async function main() {
   if (btrimCalls() !== 0) fail('one-argument btrim in a new migration');
   console.log('\ncheck:quick: frame marks on changed mockup pages (scripts/frame-marks.mjs)');
   if (frameMarks(paths) !== 0) fail('the mockup frame marks');
+  console.log('\ncheck:quick: frame ids the changed specs name are marked on their pages (scripts/frame-ids.mjs)');
+  if (frameIds(changedSpecTexts(gitLines(['merge-base', 'HEAD', base]).trim() || base, paths)) !== 0) fail('the frame ids in changed specs');
   console.log('\ncheck:quick: twins changed on one side only (scripts/twin-check.mjs; lists, never fails)');
   twinCheck([], { base: gitLines(['merge-base', 'HEAD', base]).trim() || base });
   const limit = argChars(process.env.OGHAM_QUICK_ARG_CHARS);

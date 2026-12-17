@@ -44,8 +44,8 @@ import { ActivityButtons, offeredActivities, yieldItemOf } from './ActivityButto
 import type { ActorFacts } from '../modules/expedition/activities.ts';
 import { loadTravelView, loadTurnTravellers, terrainOf, type TravelView } from './travelView.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
-import { nextCheckStep } from '../modules/expedition/dungeonPage.ts';
 import type { DungeonTurnParts } from './GmPlacePage.tsx';
+import { partyTileOf, turnTileOf, type PlaceTiles } from './gmPlaceTiles.ts';
 import { CampCard } from './CampCard.tsx';
 import { campInfo } from './campView.ts';
 import { campsOn, loadCamps, type CampRow } from '../modules/expedition/campPlay.ts';
@@ -567,7 +567,7 @@ export function PartyGroups({
   // `ownGroup`: a player's own group alone on their page (PL6), its line naming who is elsewhere.
   // `tiles`: the players' page, where the card stands as tiles of the right column (la-7; 79-12), with no Rest under
   // it (sl-2: Rest is on the turn tile while due) and `beside` by the caller's tile (sl-12: Campaign Rules).
-  // `across`: the GM's ranks across, on his place page in a dungeon (la-13; DT6, #952).
+  // `across`: the GM's ranks across, on his place page (la-13; DT6, #952; everywhere on it since #1133 B, G4).
   const marchingOf = (n: number, ownGroup = false, tiles = false, beside?: ReactNode, across = false) => (
     <MarchingOrder
       db={db}
@@ -603,12 +603,18 @@ export function PartyGroups({
             members: turnTravellers.get(n) ?? [],
             party: turnPartyOf(marchers, members, me, campaign.id).party,
             actions: readPlayerActions(setting?.rulesSets ?? []),
-            nextCheck: (check) => nextCheckStep(check, tripMode, expedition, now, units),
             stepAt: (seconds) => stepNowOf(tripMode, expedition, seconds, units),
             nameOf: (id) => marchers.find((m) => m.id === id)?.name ?? null,
             placeName: (placeId) => [...places.values()].find((p) => p.place?.id === placeId)?.place?.name ?? null,
           }
         : null;
+    // Outside a dungeon (LA7, #903; 79-9 B): the turn tile (the mode and its count, only turn by turn: none by the day or in town) and the
+    // party tile (this group's characters, who is hurt), from what this screen already reads.
+    const step = !dungeon && expedition && tripMode && units ? stepNowOf(tripMode, expedition, now, units) : null;
+    const tiles: PlaceTiles = {
+      turn: turnTileOf(tripMode, step),
+      party: partyTileOf((groups.find((g) => g.number === n)?.ids ?? []).flatMap((id) => marchers.filter((m) => m.id === id))),
+    };
     return (
       <GmPlacePage
         db={db}
@@ -624,11 +630,14 @@ export function PartyGroups({
         terrain={travel ? (terrainOf(travel.mode, travel.rows.get(n)?.terrainId)?.name ?? null) : null}
         phone={phone}
         oneColumn={day}
-        marching={marchingOf(n, false, false, undefined, dungeon !== null)}
+        // #1133 B, G4 (Francis, 2026-12-17): the GM's order on his place page reads as the players' does, Front at the
+        // left and Rear at the right, the direction at the top, in a dungeon or not.
+        marching={marchingOf(n, false, false, undefined, true)}
         turns={turns}
         townRules={townRules}
         town={townOf(row)}
         dungeon={dungeon}
+        tiles={tiles}
         onChanged={() => setVersion((v) => v + 1)}
       />
     );

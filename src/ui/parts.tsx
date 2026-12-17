@@ -334,7 +334,7 @@ export function TypedStepper({
 }
 
 /**
- * A toggle button that stays pressed while on (M5 gate B10: Keep lit): a secondary button whose pressed look is the
+ * A toggle button that stays pressed while on (M5 gate B10, first for Keep lit, which went in #1132; Stacks uses it): a secondary button whose pressed look is the
  * state (filled with ink, never colour alone); `glow` adds the lit-light glow while pressed.
  */
 export function ToggleButton({ label, on, onChange, glow = false }: { label: string; on: boolean; onChange: (on: boolean) => void; glow?: boolean }) {
@@ -350,7 +350,7 @@ export function ToggleButton({ label, on, onChange, glow = false }: { label: str
  * whole row one 44 px target. No "On"/"Off" words: the knob's place and its mark (a cross off, a tick on) carry the
  * state with the Selected wash and a soft glow when on; a screen reader hears the name, "switch" and its state.
  * Variant **bare switch** (tg-1, frame P1 of december/14): the track alone, a 44 px target, its name read aloud only,
- * where the row beside it already says what it turns (a light's lit or out; Keep lit with its ⓘ between).
+ * where the row beside it already says what it turns (a light's lit or out).
  */
 export function Switch(
   props: { on: boolean; onChange: (on: boolean) => void } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
@@ -719,7 +719,7 @@ export function ListRow({
   /** What a screen reader hears for the action ("Use Bird friend"). */
   actionLabel?: string;
   /**
-   * The **icon action** variant (ic-2; the Magic tab's Cast): the action is the shared `StackedButton`, this icon above
+   * The **icon action** variant (ic-2; the Magic tab's Cast): the action is the shared `StackedButton`, this icon beside
    * its word, in place of the small word button. Rows without it (Use, Fire) are unchanged.
    */
   actionIcon?: SetIconName;
@@ -1915,9 +1915,16 @@ export function SpellLevel({
   spells,
   kind = null,
   star,
+  titleHidden = false,
   onOpen,
   onCast,
 }: {
+  /**
+   * The heading for a screen reader only (variant **heading hidden**; #1133 B, M5; Francis, 2026-12-17: the Magic tab's
+   * "In memory today" tile already shows each level and its count, top left). An at-will group keeps its heading in
+   * sight: that tile leaves it out.
+   */
+  titleHidden?: boolean;
   /** The caster's kind, the embers' colour (mt-25): arcane blue, divine gold; null the muted ink. */
   kind?: EmberKind;
   /** The pin star at a row's start, by the row's key (the built `EntryPinStar`; mt-38 finding 5). None: no star. */
@@ -1944,7 +1951,8 @@ export function SpellLevel({
   const heading = atWill ? `${title}, at will` : slots > 0 ? `${title}, ${slots} a day` : title;
   return (
     <section className="spell-level" aria-label={heading}>
-      <h3 className="spell-level__title">{heading}</h3>
+      {/* An at-will group keeps its heading in sight: "In memory today" leaves it out (#1133 B, M5 review). */}
+      <h3 className={titleHidden && !atWill ? 'visually-hidden' : 'spell-level__title'}>{heading}</h3>
       <RowList>
         {ordered.map((spell) => {
           const spent = spell.left <= 0;
@@ -2176,12 +2184,12 @@ export function StockRow({ name, line, price, warn, onOpen, onBuy }: { name: str
   );
 }
 
-/** The set's generic mark (the scales; pf-12e, sb-2): a button whose word has no ruled icon yet carries it over its word. */
+/** The set's generic mark (the scales; pf-12e, sb-2): a button whose word has no ruled icon yet carries it beside its word. */
 export const GENERIC_MARK = 'scales' as const;
 
 /**
- * The stacked button (stk-1, st-6, stk-2; the shape of the shop's Buy, cs-21): an icon from the set above its word,
- * never the icon alone, at least a 44 px tap high and 88 px wide; the word in 14 px, centred, always on one line, a long
+ * The stacked button (stk-2; the shape of the shop's Buy, cs-21): an icon from the set at the left of its word (#1130;
+ * the button group's shape, la-4), never the icon alone, at least a 44 px tap high and 88 px wide; the word in 14 px, centred, always on one line, a long
  * one widening the button (no widest). Where several sit together, `StackedGroup` gives them one width. Secondary by default;
  * `primary` is the screen's one accent button. `aria-label` gives a fuller name where the word alone is too short
  * (Buy names the thing and its price); `className` adds a row's own class.
@@ -2201,7 +2209,7 @@ export function StackedButton({
 }: {
   /**
    * An icon from the set, or one of the app's line icons where an approved frame draws one (Hide all's closed eye, B3);
-   * null where none is ruled yet, which draws the generic mark (sb-2, pf-12e) over the word.
+   * null where none is ruled yet, which draws the generic mark (sb-2, pf-12e) beside the word.
    */
   icon: IconName | SetIconName | null;
   label: string;
@@ -2224,10 +2232,10 @@ export function StackedButton({
    */
   wide?: boolean;
   /**
-   * Variant **beside** (Francis, sitting C of the look of the app, 11 Dec 2026; the button group's shape, la-4): one
-   * button with its icon at the left of its word, on one line, still 44 px high and 88 px wide. Built for the Player
-   * tab's Attack, the weapon in hand's mode button (the pair in a StackedGroup) and the light's Refill; the app's other
-   * stacked buttons follow in #1130.
+   * Was the **beside** variant (sitting C of the look of the app, 11 Dec 2026): since #1130 every stacked button draws
+   * its icon at the left of its word, so this changes nothing on screen. It only marks the button with
+   * `.stacked-button--beside`, which the checks of its first callers still read (the light's Refill, in a file an open
+   * pull request changes); it goes, with its callers' `beside`, once that pull request is merged.
    */
   beside?: boolean;
 }) {

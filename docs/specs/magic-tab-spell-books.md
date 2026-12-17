@@ -12,6 +12,8 @@ migrations: one (the spell book becomes a list of books). It runs on Home One, n
 
 # Spec: the Magic tab, spell books (loop 9c)
 
+**App-wide rules (`redraw-17-dec`).** Page 84 is redrawn to the app-wide rules (PR 1315, "not yet approved" on the page); Francis approves the redrawn tablet frames before a screen ticket of this loop is briefed, and the redrawn frames win over this spec's older words. The rules: a button's icon stands at the left of its word (D1, 09 `la-1130-icon-left`); two or more buttons in a row are one button group, one height and one width, each with an icon from the app's set (D2, D3; 09 `la-1121a-groups`); no "…" in a button's words (06, Words and voice, rule 20: the words below follow it); "Party", never "Company" (rule 19); a rule's how-to or source line goes behind ⓘ, a count the player can make goes, book text, key mechanics and plain facts stay (D6, Francis's #1133 B picks). For this loop: the Spellbook's foot is Mark lost or captured · Add a spell, one group (icons: drop-weapon and quill-ink; Mark lost drop-weapon, Mark captured grab; "Add a spell" has no "+"). The setting's rule Notice goes behind ⓘ (84-E1 as redrawn), and so does the rule's source line on each sheet.
+
 Today an arcane caster has one spell book: a flat list of spell ids on the character (`actors.spell_book`), written by First spells at creation (`src/modules/characters/spellBook.ts`, `setSpellBook`, command `creation.spellBook.set`). After approval only the GM can change it. The app does not know where the book is, whether it is lost or captured, or that a caster may own a second book. It does not say the setting's rule for spell books (standard or advanced), and it offers no way to add a spell: from a mentor, by copying, or by research. This loop gives each caster several named books, each with its state, the setting's rule on top, a way to add a spell, and one tap to mark a book lost or captured with Undo.
 
 Every example is invented (hard rule 2): Wenna Rook (arcane, INT 14), her Travelling book (with her) and her Home book (at the tower in Saltmere); spells Glimmer, Reed whisper, Ward of the fen, Unmake fear (reversed: Make fear), Phantom lantern; the mentor Old Corve.
@@ -22,9 +24,9 @@ A magic-user's book is the heart of the class. The player needs to know which sp
 
 ## Solution
 
-**Spellbook…** (mt-6; 84-E1). Loop 9a's Spell book tile opens the Spellbook sheet (it replaces the built Spell book tab that 9a opens for now). The sheet has one tab a book, each with its name and state: "Travelling book · with you", "Home book · at the tower". Under the tabs, the setting's rule in a Notice (the full box, mt-38 finding 1), from the campaign's choice of the setting's spell-book option: "Standard spell books. A book holds as many spells as you can memorise. New spells come at a new level, by a mentor or by research." (the pack's words, never the app's). Then the book's spells by level, "Level 1 · 3 of 3" where the rule caps a level, each row the spell's name (a reversible spell with "⇄ Make fear") and a chevron to its sheet (loop 9a's 84-F1). The foot: **Mark lost or captured…** and **+ Add a spell…**, one height.
+**Spellbook** (mt-6; 84-E1). Loop 9a's Spell book tile opens the Spellbook sheet (it replaces the built Spell book tab that 9a opens for now). The sheet has one tab a book, each with its name and state: "Travelling book · with you", "Home book · at the tower". Under the tabs, the setting's rule in a Notice (the full box, mt-38 finding 1), from the campaign's choice of the setting's spell-book option: "Standard spell books. A book holds as many spells as you can memorise. New spells come at a new level, by a mentor or by research." (the pack's words, never the app's). Then the book's spells by level, "Level 1 · 3 of 3" where the rule caps a level, each row the spell's name (a reversible spell with "⇄ Make fear") and a chevron to its sheet (loop 9a's 84-F1). The foot: **Mark lost or captured** and **Add a spell**, one height.
 
-**Add a spell** (84-E2). **+ Add a spell…** opens a sheet with three ways, each a row that says what it takes:
+**Add a spell** (84-E2). **Add a spell** opens a sheet with three ways, each a row that says what it takes:
 
 - **From a mentor**: "About a week. Your GM picks the spells." The player's tap asks the GM (a request in the GM's queue); the GM picks the spells from the class's list and they go into the book chosen. The time comes from the pack's words.
 - **Copy from a scroll or book**: under advanced books, "roll your chance, 65% (INT 14)", the chance read from the setting's table for the caster's INT. The player picks the spell (a scroll in the pack, or a spell typed from another book's list), taps Roll, and the app rolls d100 against the chance and writes the result: on a success the spell goes into the book; on a failure the toast says so and what the rule says next. A scroll is used up where the class's `scrollCopy.consumesScroll` says so. Under standard books, copying has no roll: the spell goes in, within the book's cap.
@@ -32,7 +34,7 @@ A magic-user's book is the heart of the class. The player needs to know which sp
 
 A source line at the foot: "From your setting's rules: Spell books." opens the magic chapter at that section (loop 9a's reader).
 
-**Lost or captured** (84-E3). **Mark lost or captured…** opens the book's sheet with two rows: **Lost** ("Gone. Replace it in downtime, spell by spell") with **Mark lost**, and **Captured** ("Someone holds it. It can be won back") with **Mark captured**. One tap marks it, with a toast "Travelling book marked lost. You can't memorise from it" and Undo. A lost or captured book's tab says so, and loop 9b's Memorise shows the book-not-at-hand Notice (84-C2) when no book is with the caster. The spells already in memory stay until cast (the rule; loop 9b).
+**Lost or captured** (84-E3). **Mark lost or captured** opens the book's sheet with two rows: **Lost** ("Gone. Replace it in downtime, spell by spell") with **Mark lost**, and **Captured** ("Someone holds it. It can be won back") with **Mark captured**. One tap marks it, with a toast "Travelling book marked lost. You can't memorise from it" and Undo. A lost or captured book's tab says so, and loop 9b's Memorise shows the book-not-at-hand Notice (84-C2) when no book is with the caster. The spells already in memory stay until cast (the rule; loop 9b).
 
 **The cap** (the setting's rule). Under standard books a level holds as many spells as the caster can memorise at that level; + refuses one more with a pop-up saying why (never a disabled button). Under advanced books the cap and the chance come from the setting's table. With no spell-book option in the campaign's packs, no cap and no roll: the GM's word rules.
 
@@ -51,12 +53,12 @@ A source line at the foot: "From your setting's rules: Spell books." opens the m
 8. As an arcane caster's player, I want a reversible spell to show its other name, so that I know both are in the book.
 9. As an arcane caster's player, I want a tap on a spell to open its full sheet, so that the spell's rules are one tap away.
 10. As an arcane caster's player, I want the two foot buttons one height, so that the sheet looks finished (mt-18).
-11. As an arcane caster's player with an empty book, I want the sheet to say the book is empty and offer Add a spell…, so that I know what to do.
+11. As an arcane caster's player with an empty book, I want the sheet to say the book is empty and offer Add a spell, so that I know what to do.
 12. As a divine caster's player, I want no Spellbook sheet, so that I am not shown a rule that is not mine.
 13. As a GM, I want to open any caster's Spellbook sheet from their sheet, so that I can check their books.
 
 **Adding a spell**
-14. As an arcane caster's player, I want + Add a spell… to show the three ways, each with what it takes, so that I choose with the rule in view.
+14. As an arcane caster's player, I want Add a spell to show the three ways, each with what it takes, so that I choose with the rule in view.
 15. As an arcane caster's player, I want From a mentor to ask my GM, so that the GM picks the spells as the rule says.
 16. As a GM, I want a mentor request in my queue with the caster's name and book, so that I can answer it between scenes.
 17. As a GM, I want to pick the spells from the caster's class list for the book chosen, so that the spells go in with one confirm.
@@ -81,7 +83,7 @@ A source line at the foot: "From your setting's rules: Spell books." opens the m
 34. As an arcane caster's player, I want a spell copied from one of my books into another, so that my Home book can back up my Travelling book.
 
 **Lost or captured**
-35. As an arcane caster's player, I want Mark lost or captured… to explain both states, so that I pick the right one.
+35. As an arcane caster's player, I want Mark lost or captured to explain both states, so that I pick the right one.
 36. As an arcane caster's player, I want to mark a book lost in one tap with Undo, so that a river does not cost me three taps.
 37. As an arcane caster's player, I want a captured book to say it can be won back, so that I know there is hope.
 38. As an arcane caster's player, I want a lost or captured book's tab to show its state, so that I see it at once.
@@ -127,7 +129,7 @@ From a search of `spell_book`, `spellBookOf` and `spellBook`: `src/app/Character
 
 - **Spellbook**, **Add a spell** and **Lost or captured** are new sheets (`SheetScope.Provider value={false}` for a pop-up opened from a sheet, the CLAUDE.md line). The book tabs are the app's built segmented tabs. A plain ✕ closes each (mt-37).
 - The GM's mentor answer is a sheet with the class's list by level and a check a spell (the built pick list look).
-- Words follow the voice guide (06): "Spellbook", "Add a spell", "From a mentor", "Copy from a scroll or book", "By research", "Mark lost or captured…", "Mark lost", "Mark captured", "with you", "at home".
+- Words follow the voice guide (06): "Spellbook", "Add a spell", "From a mentor", "Copy from a scroll or book", "By research", "Mark lost or captured", "Mark lost", "Mark captured", "with you", "at home".
 
 ### Pack format (07)
 

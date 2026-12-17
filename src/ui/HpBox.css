@@ -65,8 +65,9 @@
   border-radius: var(--radius);
   background: var(--button-fill);
   color: var(--ink);
-  font: inherit;
-  font-size: var(--text-24);
-  line-height: 1;
   cursor: pointer;
+  /* The minus and plus icons centred in the square (#1133 B, I3). */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
