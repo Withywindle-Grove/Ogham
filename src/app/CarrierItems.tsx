@@ -22,7 +22,7 @@ import { allowedByRule, castingStoppedBy, classAllowsWeapon, equipBlocks } from 
 import { ItemRow } from './ItemRow.tsx';
 import { usePlayerView } from './playerView.ts';
 import { rollFace } from './WeaponInHand.tsx';
-import { lightFactsOf } from './AtHandSheets.tsx';
+import { lightActsOf, lightFactsOf } from './AtHandSheets.tsx';
 import { useFoldOpen } from './packOpen.ts';
 import { foldSummary, itemCount, type Run } from './packHelpers.ts';
 import { tinyCountsNothing } from '../modules/inventory/packView.ts';
@@ -468,6 +468,8 @@ export function CarrierItems({
                     lightAction={atHand ? lightFor(line) : null}
                     // The Player tab's At hand pop-up shows a burning light's time and refills (tfh-3; page M2, M2n).
                     lightFacts={atHand && playerAtHand ? lightFactsOf(light, line.id) : []}
+                    // The light's own pop-up's Refill and Use a charge, first (lsc-3; page 91, 91-R5).
+                    lightActs={atHand && playerAtHand ? lightActsOf(light, line.id) : null}
                     busy={busy}
                     run={run}
                     entry={entry}
