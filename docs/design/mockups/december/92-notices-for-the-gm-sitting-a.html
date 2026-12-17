@@ -314,7 +314,8 @@
   .tpos { position:absolute; left:50%; bottom:var(--space-4); transform:translateX(-50%); width:420px; }
   .p91 { width:375px; height:812px; overflow:hidden; }
   .mb.urg { box-sizing:border-box; background:none; border:var(--line-control) solid var(--control); color:var(--control); font-family:var(--font-heading); font-weight:var(--weight-bold); font-size:var(--text-24); }
-  .mb.urg.on { border-color:var(--danger); color:var(--danger); box-shadow:0 0 12px 2px color-mix(in srgb, var(--danger) 45%, transparent), inset 0 0 8px color-mix(in srgb, var(--danger) 30%, transparent); text-shadow:0 0 8px color-mix(in srgb, var(--danger) 70%, transparent); }
+  .mb.urg.on { background:var(--danger); border-color:var(--danger); box-shadow:0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent), 0 0 16px 3px color-mix(in srgb, var(--danger) 50%, transparent); }
+  .light .mb.urg.on { color:var(--popup); } .dark .mb.urg.on { color:var(--page); }
   .popup.ctr { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:600px; max-height:calc(100% - 2 * var(--space-6)); overflow:hidden; }
   .popup.ctr .ptitle { margin:0; }
   .p91 .popup.ctr { position:static; transform:none; width:auto; max-height:none; box-shadow:none; border-radius:0; padding:0; background:none; }
@@ -328,7 +329,7 @@
 <li><b>92-1</b> The place page with no Waiting for you. Player Actions takes the row. Notices in the Menu bar counts the slow items that wait, lit with a count. Nothing is urgent here, so the “!” is grey.</li>
 <li><b>92-2</b> A tap on Notices opens a pop-up in the middle of the screen (your ⚑ 2 answer, 17 Dec). It holds the slow items: sheet changes, made things, training, messages. It shows them all as a list (your ⚑ 1 answer). Each card keeps its own buttons, so the GM answers in place.</li>
 <li><b>92-3</b> Start encounter: the run (surprise, distance, rules) opens over the page.</li>
-<li><b>92-3b</b> The run ends. No toast. The “!” beside ✉ turns red and glows: a hollow ring and the “!” (your idea and your comment, 17 Dec). The encounter card waits behind it.</li>
+<li><b>92-3b</b> The run ends. No toast. The “!” beside ✉ turns solid red and glows (your idea and your comments, 17 Dec: solid when something is urgent, a grey hollow ring when not). The encounter card waits behind it.</li>
 <li><b>92-4</b> Nothing waits: Notices is quiet; a tap says “Nothing waits for you.” (as built, #1257). The “!” is grey; a tap on it says “Nothing urgent.”</li>
 <li><b>92-5</b> A tap on “!” opens the Urgent pop-up, in the middle like Notices: the encounter card, a rest due now, a light that goes out next turn. When the last urgent item is answered, the “!” turns grey again.</li>
 <li><b>92-5d</b> The same Menu bar in dark, to check the red against the dark page.</li>
@@ -336,8 +337,8 @@
 <li><b>Move on.</b> With no panel, Move on is always the place page’s accent (mc-27 changes: the first waiting item no longer takes it).</li>
 </ul>
 <p><b>Answered.</b> ⚑ 1: the whole list (17 Dec 14:29 UTC). ⚑ 2: a pop-up in the middle (14:30 UTC). ⚑ 3 (does Notices open by itself after a run): replaced by your “!” idea (14:35 UTC).</p>
-<p><b>Answered 17 Dec, 14:51 UTC (cards).</b> ⚑ 4: the urgent items are a new encounter card, a rest due now, and a light that goes out this turn or next; everything else stays in Notices. ⚑ 5: the Urgent pop-up never opens by itself; the glow is the signal. ⚑ 6: the “!” is always there, grey when nothing is urgent; and (your comment on 92-3b, 14:50) it is a hollow ring: the ring and the “!” glow red when something is urgent, and are grey when not. ⚑ 7: decide all toasts here: the planned “Fewer toasts” loop (F-024, F-025, F-026, F-032) is folded into this sitting; its frames follow on this page.</p>
-<p><b>Tablet frames APPROVED by Francis, 17 Dec 2026, 14:55 UTC</b> (“go, approved other than what I called out”); the “!” is redrawn to his comment.</p><p><b>Critique of the “!” frames</b> (Claude, to the impeccable critique’s headings: hierarchy, groups, words, states):</p><ol>
+<p><b>Answered 17 Dec, 14:51 UTC (cards).</b> ⚑ 4: the urgent items are a new encounter card, a rest due now, and a light that goes out this turn or next; everything else stays in Notices. ⚑ 5: the Urgent pop-up never opens by itself; the glow is the signal. ⚑ 6: the “!” is always there, grey when nothing is urgent; and (your comment on 92-3b, 14:50) it is a grey hollow ring when nothing is urgent; (14:59) a solid red circle that glows when something is. ⚑ 7: decide all toasts here: the planned “Fewer toasts” loop (F-024, F-025, F-026, F-032) is folded into this sitting; its frames follow on this page.</p>
+<p><b>Tablet frames APPROVED by Francis, 17 Dec 2026, 14:55 UTC</b> (“go, approved other than what I called out”); the “!” is redrawn to his comments (14:50, 14:59).</p><p><b>Critique of the “!” frames</b> (Claude, to the impeccable critique’s headings: hierarchy, groups, words, states):</p><ol>
 <li>Hierarchy: the “!” is now the strongest thing in the Menu bar, which is right only while something is urgent. Grey and hollow when nothing is, it stays quiet (⚑ 6).</li>
 <li>Colour: the danger red sits near the accent red of Move on (92-3b). The glow and the round shape tell them apart, but they are two reds on one screen. Contrast of “!” on its circle: white on danger in light, dark ink on danger in dark (92-5d); both pass.</li>
 <li>Groups: “!” sits in the same pill as ✉, at the right, as you drew it. Notices stays at the left with the menu. Two places for “things waiting” is the cost of your split; the words “Urgent” and “Notices” on the pop-ups name the difference.</li>
