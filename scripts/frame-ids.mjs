@@ -20,10 +20,10 @@ import { pathToFileURL } from 'node:url';
 
 const SPEC = /^docs\/specs\/.+\.md$/;
 const MOCKUPS = 'docs/design/mockups';
-// A name is digits (`78-4`), or one or two capitals then digits and a letter or two (`H1`, `N1b`, `A3a`, `N`), and may
+// A name is digits and maybe a letter (`78-4`, `88-5b`), or one or two capitals then digits and a letter or two (`H1`, `N1b`, `A3a`, `N`), and may
 // have a second such part (`79-9-B`). Not after a word, a dot, a colon or a dash (`Foo.tsx:41-56`, `0.26-0.6 s`), and
 // not before a word, a dash or a decimal (review of PR 1295, finding 7): `16-Dec` is not a name.
-const NAME = '(?:\\d{1,2}|[A-Z]{1,2}(?:\\d+[a-z]{0,2})?)';
+const NAME = '(?:\\d{1,2}[a-z]?|[A-Z]{1,2}(?:\\d+[a-z]{0,2})?)';
 const ID = new RegExp(`(?<![\\w.:-])(\\d{2,3})-(${NAME}(?:-${NAME})?)(?![\\w-]|\\.\\d)`, 'g');
 /** A line holding this is not read for frame ids (a time range or a line range that still reads as one). */
 const IGNORE = 'frame-ids: ignore';
@@ -87,13 +87,20 @@ export function unmarked(ids, pages) {
   return out;
 }
 
-/** Whether `id` is a frame its page marks (or, on a scripted page, names): the scan counts only those. */
+/**
+ * Whether the scan counts `id` as a frame: its page exists, and either marks it (or, on a scripted page, names it) or
+ * marks no frame at all (most older pages: there every id counts, as `81-1` must). On a page that marks frames, an id
+ * it does not mark (`12-18 minutes`) is not one (review of PR 1295, finding 7 and delta finding 4).
+ */
 export function isMarkedFrame(id, pages = loadPages()) {
   const page = /^(\d{2,3})-/.exec(id)?.[1];
   if (!page) return false;
   const found = pages.get(page) ?? pages.get(String(Number(page)).padStart(2, '0'));
   if (!found || found.length === 0) return false;
-  return found.some(({ text, scripts }) => marks(text, scripts, id));
+  return found.some(({ text, scripts }) => {
+    const { ids, scripted } = pageMarks(text);
+    return (ids.size === 0 && !scripted) || marks(text, scripts, id);
+  });
 }
 
 /** Every mockup page under docs/design/mockups, by its page number: Map<number, [{ path, text, scripts }]>. */

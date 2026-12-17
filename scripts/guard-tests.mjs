@@ -528,12 +528,19 @@ export function onlyTouchesNewTests(input, readFile, committed) {
 const RELATIVE_IMPORT = /^[ \t]*import\s+(?:type\s+)?((?:(?!\sfrom\s)[^;'"])+?)\s+from\s+['"](\.{1,2}\/[^'"]+)['"];?[ \t]*$/gm;
 const SOURCE_EXTENSIONS = ['', '.ts', '.tsx', '.mts', '.js', '.jsx', '.mjs', '/index.ts', '/index.tsx', '/index.js'];
 
-/** Whether a relative import from `testPath` names a file that is there (any usual extension, or an index). */
-function importExists(testPath, specifier, exists) {
+/**
+ * Whether a relative import from `testPath` names a file that is there (any usual extension, or an index). `exists`
+ * says whether one path is on disk; `deleted` whether git lists it as deleted. The import is there when any candidate
+ * is on disk, or when none is listed as deleted (a moved or renamed source keeps its tests: review of PR 1295, delta
+ * finding 1).
+ */
+function importExists(testPath, specifier, exists, deleted) {
   // `./page.html?raw` and `./x#y` name the file before the `?` or `#` (review of PR 1295, finding 1).
   const base = resolve(dirname(resolve(testPath)), specifier.replace(/[?#].*$/, ''));
   const bare = extname(base) ? base.slice(0, -extname(base).length) : base;
-  return [base, ...SOURCE_EXTENSIONS.map((ext) => bare + ext)].some((path) => exists(path));
+  const candidates = [base, ...SOURCE_EXTENSIONS.map((ext) => bare + ext)];
+  if (candidates.some((path) => exists(path))) return true;
+  return !candidates.some((path) => deleted(path));
 }
 
 /** The local names an import clause binds: `a`, `{ b, c as d }`, `* as e`, `type f`. */
@@ -552,11 +559,11 @@ function importedNames(clause) {
 }
 
 /** The import lines of a text whose relative module is gone: { lines, names } (names: what those lines import). */
-function deadImports(text, testPath, exists) {
+function deadImports(text, testPath, exists, deleted) {
   const lines = [];
   const names = [];
   for (const match of text.matchAll(RELATIVE_IMPORT)) {
-    if (importExists(testPath, match[2], exists)) continue;
+    if (importExists(testPath, match[2], exists, deleted)) continue;
     lines.push(match[0]);
     names.push(...importedNames(match[1]));
   }
@@ -609,42 +616,55 @@ function addsNoComments(before, after) {
 }
 
 /**
- * Whether `path` counts as there for the dead-test rule: it is on disk, or git does not list it as deleted (against
- * HEAD, or against where the branch left origin/main), so a moved or renamed source keeps its tests (review of PR
- * 1295, finding 1). When git can't answer, the file counts as there.
+ * A `deleted(path)` test for the dead-test rule: true when git lists `path` as deleted against HEAD or against where
+ * the branch left origin/main (`--diff-filter=D -M`, so a moved or renamed file is not deleted). The lists are read
+ * once per repo. When git can't answer, nothing counts as deleted (review of PR 1295, finding 1).
  */
-export function presentUnlessDeleted(path, onDisk = existsSync, git = runGitIn) {
-  if (onDisk(path)) return true;
-  let top;
-  try {
-    top = git(existingDir(path, onDisk), ['rev-parse', '--show-toplevel']).trim();
-  } catch {
-    return true;
-  }
-  const name = relative(top, path).split('\\').join('/');
-  const deletedSince = (rev) => {
+export function gitDeleted(git = runGitIn) {
+  const byTop = new Map();
+  const listFor = (path) => {
+    let top;
     try {
-      return git(top, ['diff', '--name-only', '--diff-filter=D', '-M', rev]).split('\n').includes(name);
+      top = git(existingDir(path), ['rev-parse', '--show-toplevel']).trim();
     } catch {
-      return false;
+      return null;
     }
+    if (!byTop.has(top)) {
+      const names = new Set();
+      const add = (rev) => {
+        try {
+          for (const name of git(top, ['diff', '--name-only', '--diff-filter=D', '-M', rev]).split('\n')) if (name) names.add(name);
+        } catch {
+          // This list is not there: the others still count.
+        }
+      };
+      add('HEAD');
+      try {
+        add(git(top, ['merge-base', 'HEAD', 'origin/main']).trim());
+      } catch {
+        // No origin/main: HEAD alone.
+      }
+      byTop.set(top, names);
+    }
+    return { top, names: byTop.get(top) };
   };
-  let base = null;
-  try {
-    base = git(top, ['merge-base', 'HEAD', 'origin/main']).trim();
-  } catch {
-    // No origin/main: HEAD alone.
-  }
-  return !(deletedSince('HEAD') || (base !== null && deletedSince(base)));
+  return (path) => {
+    const found = listFor(resolve(path));
+    if (!found) return false;
+    return found.names.has(relative(found.top, resolve(path)).split('\\').join('/'));
+  };
 }
 
+/** The default `deleted` test: git's list with the real git, and "not on disk" with a given `exists` (unit tests). */
+const deletedFor = (exists) => (exists === existsSync ? gitDeleted() : (path) => !exists(path));
+
 /** Runs git in `cwd` and returns what it prints (throws when git fails). */
-const runGitIn = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+const runGitIn = (cwd, args) => runGit(args, cwd); // GIT_* left out, as runGit does.
 
 /** The nearest folder of `path` that is on disk. */
-function existingDir(path, onDisk = existsSync) {
+function existingDir(path) {
   let dir = dirname(path);
-  while (!onDisk(dir) && dirname(dir) !== dir) dir = dirname(dir);
+  while (!existsSync(dir) && dirname(dir) !== dir) dir = dirname(dir);
   return dir;
 }
 
@@ -653,14 +673,29 @@ function existingDir(path, onDisk = existsSync) {
  * is `before` less some of the tests that name what a gone module exported (and less those import lines), blank and
  * comment lines aside. `exists(path)` says whether a file is there.
  */
-export function onlyRemovesDeadTests(before, after, testPath, exists = presentUnlessDeleted) {
+export function onlyRemovesDeadTests(before, after, testPath, exists = existsSync, deleted = deletedFor(exists)) {
   if (typeof before !== 'string' || typeof after !== 'string' || before === after) return false;
   if (!addsNoComments(before, after)) return false;
-  const { lines, names } = deadImports(before, testPath, exists);
+  const { lines, names } = deadImports(before, testPath, exists, deleted);
   if (names.length === 0) return false;
   const spans = deadTestSpans(before, names);
   if (!spans) return false;
-  const dropImports = (text) => lines.reduce((acc, line) => acc.split(line).join(''), text);
+  // Every live test of `before` must still be a test call of `after`, word for word: a test moved inside a comment is
+  // no call (review of PR 1295, delta finding 3).
+  const beforeCalls = findCalls(before);
+  const afterCalls = findCalls(after);
+  if (!beforeCalls || !afterCalls) return false;
+  const inDead = (call) => spans.some((span) => call.start >= span.start && call.end <= span.end);
+  const afterTests = new Set(afterCalls.filter((call) => call.kind === 'test').map((call) => after.slice(call.start, call.end)));
+  const liveTests = beforeCalls.filter((call) => call.kind === 'test' && !inDead(call));
+  if (!liveTests.every((call) => afterTests.has(before.slice(call.start, call.end)))) return false;
+  // The dead import lines go as whole lines only, so nothing can be glued to one (delta finding 3).
+  const dead = new Set(lines.map((line) => line.trim()));
+  const dropImports = (text) =>
+    text
+      .split('\n')
+      .filter((line) => !dead.has(line.trim()))
+      .join('\n');
   const target = withoutBlanks(dropImports(after));
   // Each dead test may stay or go: try removing every subset is too many, so each must be wholly kept or wholly gone.
   let rest = before;
@@ -672,8 +707,8 @@ export function onlyRemovesDeadTests(before, after, testPath, exists = presentUn
 }
 
 /** A whole test file whose every test (at least one) names what a gone module exported: `git rm` may take it. */
-export function isDeadTestFile(text, testPath, exists = presentUnlessDeleted) {
-  const { names } = deadImports(text, testPath, exists);
+export function isDeadTestFile(text, testPath, exists = existsSync, deleted = deletedFor(exists)) {
+  const { names } = deadImports(text, testPath, exists, deleted);
   if (names.length === 0) return false;
   const calls = findCalls(text);
   if (!calls) return false;
@@ -712,7 +747,6 @@ export function decide(
   canonical = (p) => p,
   headOf = () => undefined,
   sourceExists = existsSync,
-  importPresent = presentUnlessDeleted,
 ) {
   const given = input?.tool_input?.file_path;
   if (typeof given !== 'string') return null;
@@ -736,7 +770,7 @@ export function decide(
   if (changes && changes.every(([before, after]) => isAllowedTestChange(before, after))) return null;
   if (onlyTouchesNewTests(input, readFile, committedOf(filePath))) return null;
   // Only for a test file that is there: its imports are read beside it (a path the system has not got proves nothing).
-  if (whole && sourceExists(filePath) && onlyRemovesDeadTests(whole[0], whole[1], filePath, importPresent)) return null;
+  if (whole && sourceExists(filePath) && onlyRemovesDeadTests(whole[0], whole[1], filePath, sourceExists)) return null;
   return blocked;
 }
 

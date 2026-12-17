@@ -62,6 +62,13 @@ describe('the test files by shell guard', () => {
     expect(rm('git rm src/app/TravelPopUp.test.tsx src/app/Travel.test.tsx')).toBe(MESSAGE);
     const stillThere = { exists: (path) => path in files || /travel/i.test(path), read: (path) => files[path] };
     expect(decide({ tool_name: 'Bash', tool_input: { command: 'git rm src/app/TravelPopUp.test.tsx' } }, stillThere)).toBe(MESSAGE);
+    // Review of PR 1295, delta finding 2: a source that is only gone from disk (moved, not deleted in git) keeps its
+    // test file, for rm and git rm alike.
+    const moved = { ...world, deleted: () => false };
+    for (const command of ['rm src/app/TravelPopUp.test.tsx', 'git rm src/app/TravelPopUp.test.tsx', 'git -C /w rm src/app/TravelPopUp.test.tsx']) {
+      expect(decide({ tool_name: 'Bash', tool_input: { command } }, moved)).toBe(MESSAGE);
+    }
+    expect(decide({ tool_name: 'Bash', tool_input: { command: 'rm src/app/TravelPopUp.test.tsx' } }, world)).toBeNull();
   });
 
   // Purpose 3.

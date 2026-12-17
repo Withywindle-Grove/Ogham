@@ -291,11 +291,18 @@ describe('the departures from a frame (retro of the Scene loop, finding 3)', () 
     expect(scanText(text, []).map((p) => p.kind)).toEqual(['departure without flag']);
   });
 
-  // Only a frame its page marks counts (review of PR 1295, finding 7): a line range, a time range, a decimal range
-  // and a date that read like ids are not departures from a frame.
+  // A line range, a decimal range and a date are not ids; on a page that marks its frames (84), an id it does not mark
+  // (`84-18 minutes`) is not a frame (review of PR 1295, finding 7).
   it('asks no flag for a line range, a time range or a date that reads like a frame id', () => {
-    const text = '## Departures\n- Moved the check (src/app/Foo.tsx:41-56).\n- It takes 12-18 minutes, 0.26-0.6 s a tap, since 16-Dec.\n';
+    const text = '## Departures\n- Moved the check (src/app/Foo.tsx:41-56).\n- It takes 84-18 minutes, 0.26-0.6 s a tap, since 16-Dec.\n';
     expect(findPaperworkErrors(text)).toEqual([]);
+  });
+
+  // On a page that marks no frame (81), every id still counts: the Scene loop's own case (review of PR 1295, delta
+  // finding 4).
+  it('still asks a flag for a frame of a page that marks no frame', () => {
+    const text = '## Departures\n- The words sit above Knowledge, not below as 81-1 draws them.\n';
+    expect(findPaperworkErrors(text)).toEqual([{ line: 2, kind: 'departure without flag' }]);
   });
 
   // The same id on a line with ⚑, or under an Open flags or ⚑ for Francis heading, answers it, before or after.

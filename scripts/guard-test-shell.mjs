@@ -75,7 +75,8 @@ function isDeadWord(word, world) {
   const path = word.replace(/\\/g, '/').replace(/^\.\//, '');
   if (!isTestFile(path) || !world.exists(path)) return false;
   try {
-    return isDeadTestFile(world.read(path), path, world.exists);
+    // `world.deleted` (git's deleted list by default): a moved source is not deleted (review of PR 1295, delta 2).
+    return isDeadTestFile(world.read(path), path, world.exists, world.deleted);
   } catch {
     return false;
   }

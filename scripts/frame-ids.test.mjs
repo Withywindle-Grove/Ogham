@@ -56,6 +56,11 @@ describe('the frame id check', () => {
     expect(check('Build as 84-H1 draws it. frame-ids: ignore').code).toBe(0);
   });
 
+  // Purpose 5, again (review of PR 1295, delta finding 5): a digit then a letter (`88-5b`) is a frame name.
+  it('reads a digit-and-letter name such as 88-5b', () => {
+    expect(frameIds('As 88-5b and 54-3b draw them.').map(({ id }) => id)).toEqual(['88-5b', '54-3b']);
+  });
+
   // Purpose 4.
   it('reads only the lines a diff adds', () => {
     const diff = '--- a/docs/specs/magic.md\n+++ b/docs/specs/magic.md\n@@ -1 +1 @@\n-Old 84-H1 line.\n+New 84-Q1 line.\n';
