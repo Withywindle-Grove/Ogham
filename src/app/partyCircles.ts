@@ -19,11 +19,6 @@ export function circleInitials(people: readonly { id: string; name: string }[]):
   return new Map(people.map((p) => [p.id, (count.get(one(p.name)) ?? 0) > 1 && one(p.name) !== '?' ? two(p.name) : one(p.name)]));
 }
 
-/** A lit light under its circle: its name and what is left, without "left" ("Torch, 4 turns"). */
-export function lightLine(light: string, words: string): string {
-  return `${light}, ${words.replace(/ left$/, '')}`;
-}
-
 /** The caller (mc-76), kept in the campaign's settings as a character's id (the lead, 2026-11-14): null for none, or
  * when it names someone no longer in the party. */
 export function callerOf(settings: unknown, party: readonly string[]): string | null {
@@ -48,18 +43,4 @@ export function litSummary(lit: readonly { who: string; light: string; words: st
   const count = COUNT_WORDS[lit.length] ?? String(lit.length);
   const each = lit.map((l) => `${possessive(l.who)} ${l.light.charAt(0).toLowerCase()}${l.light.slice(1)}, ${l.words.replace(/ left$/, '')}`);
   return `${count} light${lit.length === 1 ? '' : 's'} lit: ${each.join('; ')}.`;
-}
-
-/** How long a name runs before it steps down a size (FX2-16, item 21; page 72, D1 and P4). */
-export const NAME_LONG = 20;
-export const NAME_LONG_ON_PHONE = 14;
-
-/**
- * A circle's name size: `long` past 20 letters (16 px on every screen), `phone` past 14 (16 px on a phone's cards
- * only), else `plain`. Letters as the page counts them: the name's length, the spaces round it left out.
- */
-export function nameStep(name: string): 'plain' | 'phone' | 'long' {
-  const letters = name.trim().length;
-  if (letters > NAME_LONG) return 'long';
-  return letters > NAME_LONG_ON_PHONE ? 'phone' : 'plain';
 }

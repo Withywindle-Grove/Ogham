@@ -290,6 +290,30 @@ beforeAll(async () => {
       must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'route', pack_entry_id: route, name: 'The Reed Gate way', data }).select());
       return { packId, route };
     },
+    async freshHiddenWay() {
+      // DT3: a `hidden` route of an attached pack (invented words), never revealed.
+      const { packId } = await this.freshAttachedPack();
+      const route = `bolt-hole-way-${crypto.randomUUID().slice(0, 8)}`;
+      const data = { id: route, from: 'lamp-quay', to: 'bolt-hole', hidden: true, type: 'secret', travel: { value: 1, unit: 'turn' } };
+      must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'route', pack_entry_id: route, name: 'The Bolt Hole way', data }).select());
+      return { packId, route };
+    },
+    async freshDoor() {
+      // DT4: a door of an attached pack (invented words), its state never set: stuck, as it has no lock.
+      const { packId } = await this.freshAttachedPack();
+      const route = `strongroom-door-${crypto.randomUUID().slice(0, 8)}`;
+      const data = { id: route, from: 'lamp-quay', to: 'strongroom', type: 'door', travel: { value: 1, unit: 'turn' } };
+      must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'route', pack_entry_id: route, name: 'The strongroom door', data }).select());
+      return { packId, route };
+    },
+    async freshTurnAction(on) {
+      // DT2: an expedition under way with the party at a place, and a live line the GM set for the character.
+      await this.freshPlace(true);
+      const character = on === 'wren' ? this.wren : this.ash;
+      const set = await world.gm.db.rpc('set_turn_action', { actor: character.id, action_id: `search-${crypto.randomUUID().slice(0, 8)}`, action_name: 'Search' });
+      if (set.error) throw set.error;
+      return character;
+    },
     async freshIdlePlace() {
       const campaignId = await this.freshCampaign(false);
       const place = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Drowned Stair' }).select().single());
@@ -596,8 +620,22 @@ beforeAll(async () => {
       }
       return at();
     },
-    async freshStatus(on, levels = false, timed = false) {
+    async freshStatus(on, levels = false, timed = false, secretName) {
       const actor = on === 'wren' ? this.wren : this.ash;
+      if (secretName) {
+        // KG-2: a status from the invented secret condition "Fen lure" (players see "Restless"), its truth in the GM's
+        // table; with its name shown, nothing is hidden, so the row carries the truth and the condition's id.
+        const shown = secretName === 'shown';
+        const row = { campaign_id: world.campaignId, actor_id: actor.id, source: 'condition', name: shown ? 'Fen lure' : 'Restless', condition_id: shown ? 'fen-lure' : null };
+        const status = must(await world.admin.from('character_statuses').insert(row).select().single());
+        must(
+          await world.admin
+            .from('status_hidden_parts')
+            .insert({ id: status.id, campaign_id: world.campaignId, condition_id: 'fen-lure', name: 'Fen lure', players_name: 'Restless', parts: ['name'], shown: shown ? ['name'] : [] })
+            .select(),
+        );
+        return toCharacterStatus(status);
+      }
       const levelled = { name: 'Dazed', condition_id: 'dazed', source: 'condition', levels: [{ id: 'dazed', name: 'Dazed' }, { id: 'reeling', name: 'Reeling' }, { id: 'out-cold', name: 'Out cold' }], level: 0 };
       const row = { campaign_id: world.campaignId, actor_id: actor.id, ...(levels ? levelled : { name: 'Muddy boots' }) };
       if (timed) {
@@ -685,6 +723,13 @@ beforeAll(async () => {
           .select(),
       );
       return campaignId;
+    },
+    async freshCaller() {
+      const campaignId = await this.freshPlayersCampaign();
+      const pc = (name: string, owner: 'playerA' | 'playerB') => ({ campaign_id: campaignId, kind: 'pc', name, owner_type: 'user', owner_user_id: person(owner).id, approval: 'approved', status: 'active' });
+      const [caller, other] = must(await world.admin.from('actors').insert([pc('Wenna Rook', 'playerA'), pc('Tam of the Reeds', 'playerB')]).select());
+      must(await world.admin.from('campaigns').update({ settings: { caller: caller!.id } }).eq('id', campaignId).select());
+      return { caller: toCharacterRef(caller!), other: toCharacterRef(other!) };
     },
     async freshWeather(rolledBy) {
       const campaignId = await this.freshPlayersCampaign();

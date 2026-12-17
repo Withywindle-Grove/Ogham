@@ -5,7 +5,8 @@
 //   What asks for an act comes first; the rest keep their order.
 //   "No light" with something to light carries its one-tap light as the sheet's accent; with nothing, its words alone.
 //   The sheet shows one notice at a time: "1 of 3" over it, Next and Back at its foot; one notice has neither; the last
-//   has no Next and the first no Back; a notice with no button of its own has only the ✕.
+//   has no Next and the first no Back; a notice with no button of its own has only the ✕. Back and Next together are
+//   one button group (la-4; #1121), Back with its arrow; a tap on Next that brings Back in leaves the focus on Next.
 //   The box with nothing is quiet (no glow) and still opens, on "Nothing new."; with something it glows (and its words
 //   say how many, so the glow is never the only sign).
 //   With its open state held above it, the box drawn afresh (a turned tablet moves its place) keeps its sheet open.
@@ -28,7 +29,7 @@ import { forgetCampaignSetting } from '../campaignSetting.ts';
 import { finishSteps } from '../FinishCreation.tsx';
 import { NoticesSheet, type Notice } from './NoticesSheet.tsx';
 import { lightQuickWords } from '../../modules/expedition/darkness.ts';
-import { noLightNotice, noticesBoxOf, noticesWords, orderNotices, PlayerNotices, type NoticesHeld } from './PlayerNotices.tsx';
+import { noLightNotice, NoticeStrip, noticesBoxOf, noticesWords, orderNotices, PlayerNotices, quickNotices, type NoticesHeld } from './PlayerNotices.tsx';
 
 const offline = vi.hoisted(() => ({ asOf: null as string | null }));
 vi.mock('../campaignSetting.ts', async () => {
@@ -177,6 +178,12 @@ describe('the notices sheet, one at a time', () => {
     await user.click(sheet.getByRole('button', { name: 'Next' }));
     expect(sheet.getByText('2 of 3')).toBeTruthy();
     expect(sheet.getByText('Notice b')).toBeTruthy();
+    // Back joining the group does not redraw Next: the focus stays on it, so a second tap needs no aiming (#1121).
+    expect(document.activeElement).toBe(sheet.getByRole('button', { name: 'Next' }));
+    // la-4 (79-4 G2; #1121): Back and Next are one button group inside the foot's own box, Back first, with its arrow.
+    const group = sheet.getByRole('button', { name: 'Next' }).closest('.notices__foot > .button-group');
+    expect([...(group?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toEqual(['Back', 'Next']);
+    expect(sheet.getByRole('button', { name: 'Back' }).querySelector('svg')).toBeTruthy();
     await user.click(sheet.getByRole('button', { name: 'Next' }));
     expect(sheet.getByText('Notice c')).toBeTruthy();
     expect(sheet.queryByRole('button', { name: 'Next' })).toBeNull();
@@ -270,7 +277,67 @@ async function brannoch({ another = false, whileOpening }: { another?: boolean; 
   return { user };
 }
 
+/** A window this many pixels wide: matchMedia answers min-width and max-width queries for it. */
+function windowOf(width: number) {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+  window.matchMedia = ((query: string) => {
+    const min = /min-width:\s*(\d+)px/.exec(query);
+    const max = /max-width:\s*(\d+)px/.exec(query);
+    const matches = (!min || width >= Number(min[1])) && (!max || width <= Number(max[1])) && Boolean(min || max);
+    return { matches, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false };
+  }) as typeof window.matchMedia;
+}
+
+describe('the head’s strip (mpd-8)', () => {
+  // Purpose: a notice with a one-tap action is a strip of its words and the action's, heard whole, and one tap runs it;
+  // only such notices make strips.
+  it('says the notice and its action, is heard with what is left, and runs the action on a tap', async () => {
+    const run = vi.fn();
+    const notice = note('no-light', { title: 'No light', sign: 'warning', quick: { words: 'Light a torch', heard: 'Light a torch, 3 left', run } });
+    render(<NoticeStrip notice={notice as Parameters<typeof NoticeStrip>[0]['notice']} />);
+    const strip = screen.getByRole('button', { name: 'No light. Light a torch, 3 left' });
+    expect(strip.textContent).toBe('No light, Light a torch');
+    await userEvent.setup().click(strip);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(quickNotices([notice, note('weather')]).map((n) => n.key)).toEqual(['no-light']);
+  });
+});
+
+describe('the Menu bar’s Notices on a tablet (mpd-3)', () => {
+  // Purpose: on a tablet there is no box; the bar's Notices counts the notices in words and opens the same sheet.
+  it('counts a change waiting for the GM, opens the sheet, and counts nothing once it is taken back', async () => {
+    const { user } = await brannoch();
+    expect(document.querySelector('.notices-box')).toBeNull();
+    const bar = within(document.querySelector('.top-row--menu-bar') as HTMLElement);
+    await user.click(await bar.findByRole('button', { name: 'Notices, 1 new' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Notices' }));
+    await user.click(sheet.getByRole('button', { name: 'Take back Muscle 15 → 16' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notices' })).toBeNull());
+    expect(await bar.findByRole('button', { name: 'Notices' })).toBeTruthy();
+  });
+
+  // Purpose: when the kept Player tab lets its notices go (a tablet turned while Pack shows), the bar keeps the last
+  // count it was told, so the badge does not vanish until Player opens again (PR 1182 delta review, nit).
+  it('keeps the last count when the Player tab’s notices go away', () => {
+    const onCount = vi.fn();
+    const user: CurrentUser = { id: 'person-1', roles: {} };
+    const { unmount } = render(
+      <PlayerNotices db={world.db} user={user} notices={[note('a')]} sheetNotices={[note('b')]} characterId="actor-1" campaignId="campaign-1" bar={{ strip: null, onCount }} />,
+    );
+    expect(onCount).toHaveBeenLastCalledWith(2);
+    unmount();
+    expect(onCount).toHaveBeenLastCalledWith(2);
+    expect(onCount).not.toHaveBeenCalledWith(0);
+  });
+});
+
+// The box is the phone's from mpa2 (#1168, mpd-3).
 describe('the box on the Player tab', () => {
+  beforeEach(() => windowOf(375));
+  afterEach(() => {
+    delete (window as { matchMedia?: unknown }).matchMedia;
+  });
+
   it('holds a change waiting for the GM, not the columns; Take back takes it out and the box goes quiet', async () => {
     const { user } = await brannoch();
     const box = await screen.findByRole('button', { name: /, open it$/ });

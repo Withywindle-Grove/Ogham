@@ -5,7 +5,7 @@
 // docs/status/2026-11-09-m5b-wrap-guards.md.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { layoutProblems } from './checks.ts';
+import { allOf, layoutProblems } from './checks.ts';
 import { wrapProblems } from './wrapChecks.ts';
 
 const campaignRow = (page: Page) => page.getByRole('button', { name: /The Drowned Marches/ });
@@ -32,7 +32,7 @@ test.describe('wrapping at 375 px', () => {
   test('Scores: no text squeezed, past the side or cut off, with two-digit scores', async ({ page }) => {
     await startGuided(page);
     await expect(page.getByRole('heading', { name: /^Scores|How do you want to build\?/ })).toBeVisible();
-    for (const box of await page.locator('.score-tile .typed-stepper__input').all()) await box.fill('18');
+    for (const box of await allOf(page.locator('.score-tile .typed-stepper__input'), { atLeast: 1 })) await box.fill('18');
     expect(await wrapProblems(page)).toEqual([]);
     expect(await layoutProblems(page)).toEqual([]);
   });

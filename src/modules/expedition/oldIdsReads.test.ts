@@ -2,7 +2,7 @@
 // places it meets (#513): Move on and the dungeon's way out, through the stand-in database. Invented places only.
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../../core/supabase.ts';
-import { createFakeDb } from '../../testing/fakeDb.ts';
+import { createFakeDb, type FailingRead } from '../../testing/fakeDb.ts';
 import { loadWayOut } from './dungeonWayOut.ts';
 import { loadMoveOn } from './moveOnWays.ts';
 import { loadPlaceChain } from './placeRules.ts';
@@ -44,9 +44,9 @@ async function landing(renamed = false) {
     query.select = (columns) => {
       if (table !== 'library_entries' || columns !== OLD_IDS) return select(columns);
       reads.count += 1;
-      if (!reads.broken) return select(columns);
-      const failed = { eq: () => failed, in: () => failed, order: () => failed, range: () => Promise.resolve({ data: null, error: { message: 'no connection' } }) };
-      return failed;
+      // While broken, the stand-in's own failure (the one `failTable` uses, for this read only).
+      const read = select(columns) as FailingRead;
+      return reads.broken ? read.failing({ message: 'no connection' }) : read;
     };
     return query;
   };

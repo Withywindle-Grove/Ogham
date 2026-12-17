@@ -34,8 +34,8 @@ describe('reading the travel budget', () => {
   it("takes the weather tags from the rules set's weather (or the mode's own) through the one weather reader", () => {
     expect(tags.mired).toMatchObject({ name: 'Mired', budget: -2, warn: null });
     expect(tags.murk).toMatchObject({ budget: null, warn: 'Hard to keep your bearings' });
-    expect(weatherTagsFor({ ...trek, weather: { tables: {}, rollEvery: { value: 1, unit: 'day' }, onlyWithOption: null, tags: { soak: { name: 'Soak', note: null, budget: -1, warn: null } } } }, mire)).toEqual({
-      soak: { name: 'Soak', note: null, budget: -1, warn: null },
+    expect(weatherTagsFor({ ...trek, weather: { tables: {}, rollEvery: { value: 1, unit: 'day' }, onlyWithOption: null, tags: { soak: { name: 'Soak', note: null, budget: -1, warn: null, icon: null } } } }, mire)).toEqual({
+      soak: { name: 'Soak', note: null, budget: -1, warn: null, icon: null },
     });
     expect(weatherTagsFor({ ...trek, pace: 'turn' }, mire)).toEqual({});
     const old = readExploration([{ ...mireRules, weather: { tables: {}, tags: { damp: { name: 'Damp', effect: 'Fires are hard to light' } } } }]);

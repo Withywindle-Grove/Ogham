@@ -26,7 +26,7 @@ import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
 import { LightInAtHand, useCharacterLight, type StoredLight } from './LightSection.tsx';
 import { useEffect, useState } from 'react';
 import { loadClockNow, loadLights } from '../modules/expedition/lightPlay.ts';
@@ -69,16 +69,12 @@ function lightReadsFail(failing: () => boolean) {
 const TURN = 600;
 
 /** Invented lights: rushlights (used up, 6 turns) and a reed lamp that burns fen oil (4 turns). */
-const setting = {
-  packs: [],
-  rulesSets: [],
-  items: [{ kind: 'item', packEntryId: 'fen-oil', name: 'Fen oil', data: { id: 'fen-oil', name: 'Fen oil' } }],
-  all: [
-    { kind: 'lightType', packEntryId: 'rushlight', name: 'Rushlight', data: { id: 'rushlight', name: 'Rushlight', duration: 6, unit: 'turn', radius: '30 ft', warnAt: 1, consumed: true } },
-    { kind: 'lightType', packEntryId: 'reed-lamp', name: 'Reed lamp', data: { id: 'reed-lamp', name: 'Reed lamp', duration: 4, unit: 'turn', fuel: 'fen-oil' } },
-    { kind: 'lightType', packEntryId: 'glow-moss', name: 'Glow moss', data: { id: 'glow-moss', name: 'Glow moss', duration: 'permanent', radius: '10 ft' } },
-  ],
-} as unknown as CampaignSetting;
+const setting = settingOfEntries([
+  entryOf('item', { id: 'fen-oil', name: 'Fen oil' }),
+  entryOf('lightType', { id: 'rushlight', name: 'Rushlight', duration: 6, unit: 'turn', radius: '30 ft', warnAt: 1, consumed: true }),
+  entryOf('lightType', { id: 'reed-lamp', name: 'Reed lamp', duration: 4, unit: 'turn', fuel: 'fen-oil' }),
+  entryOf('lightType', { id: 'glow-moss', name: 'Glow moss', duration: 'permanent', radius: '10 ft' }),
+]);
 
 function table() {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
@@ -221,14 +217,14 @@ describe('the light in At hand (page 35)', () => {
     expect(screen.getByText('Lit, 6 turns left')).toBeTruthy();
   });
 
-  it('several: the ring over "Light…" opens "Which light?", and the one tapped is lit', async () => {
+  it('several: the ring over "Light" opens "Which light?", and the one tapped is lit', async () => {
     const t = table();
     t.carry('line-rush', 'Rushlights', 2, { item_data: { lightTypeId: 'rushlight' } });
     t.carry('line-lamp', 'Reed lamp', 1, { item_data: { lightTypeId: 'reed-lamp' } });
     show(t);
     const user = userEvent.setup();
     const ring = await screen.findByRole('button', { name: 'Light: choose which' });
-    expect(ring.textContent).toBe('Light…');
+    expect(ring.textContent).toBe('Light');
     expect(screen.getByText('No light lit')).toBeTruthy();
     expect(screen.getByText('Rushlights ×2; Reed lamp')).toBeTruthy();
     await user.click(ring);
@@ -270,6 +266,9 @@ describe('the light in At hand (page 35)', () => {
     const refill = screen.getByRole('button', { name: 'Refill' });
     expect(refill.classList.contains('stacked-button')).toBe(true);
     expect(refill.querySelector('svg')).not.toBeNull();
+    // Its icon stands at the left of its word, one line (the beside variant; Francis, sitting C, 11 Dec 2026).
+    expect(refill.classList.contains('stacked-button--beside')).toBe(true);
+    expect(refill.firstElementChild?.tagName.toLowerCase()).toBe('svg');
     await user.click(refill);
     expect(await screen.findByText('Lit, 4 turns left. 1 refill left')).toBeTruthy();
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-oil')?.qty).toBe(1);
@@ -406,6 +405,8 @@ describe('the light in At hand (page 35)', () => {
     expect(another.parentElement).toBe(refill.parentElement);
     expect(another.parentElement!.classList.contains('stacked-group')).toBe(true);
     expect([...another.parentElement!.children]).toEqual([refill, another]);
+    // The burnt-out pair keeps the stacked shape until #1130: only the lit light's Refill takes the beside variant.
+    expect(refill.classList.contains('stacked-button--beside')).toBe(false);
     // Light another: the rushlight (the lamp is out of the running), then put it out.
     await user.click(another);
     await user.click(await screen.findByRole('button', { name: 'Put out Rushlight' }));

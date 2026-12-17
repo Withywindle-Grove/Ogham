@@ -149,6 +149,28 @@ describe('reading modes (G-07)', () => {
   });
 });
 
+describe("a turn mode's perStep movement (DT1)", () => {
+  const modeWith = (movement: unknown) =>
+    readExploration([{ exploration: { modes: [{ id: 'delve', name: 'Delving', step: { value: 1, unit: 'turn' }, movement }] } }]).modes[0]!;
+
+  // Purpose: a mode written `{ kind: "perStep", formula, familiarFormula, unit }` reads as its formula, its familiar
+  // formula and its unit, for the turn's distance; the unit defaults to feet (07).
+  it('reads the formula, the familiar formula and the unit', () => {
+    expect(modeWith({ kind: 'perStep', formula: 'speed', familiarFormula: 'speed * 3', unit: 'yd' }).perStep).toEqual({ formula: 'speed', familiarFormula: 'speed * 3', unit: 'yd' });
+    expect(modeWith({ kind: 'perStep', formula: ' speed ' }).perStep).toEqual({ formula: 'speed', familiarFormula: null, unit: 'ft' });
+    expect(creep.perStep).toEqual({ formula: 'speed', familiarFormula: null, unit: 'ft' });
+  });
+
+  // Purpose: no perStep movement reads as none: another kind, no movement, or a perStep with no formula (the checker
+  // notes that one); the raw movement stays as it was for the readers that use it.
+  it('reads none for another kind, no movement, or no formula', () => {
+    expect(modeWith({ kind: 'budget', name: 'Travel points', perDay: 'speed / 5' }).perStep).toBeNull();
+    expect(modeWith(undefined).perStep).toBeNull();
+    expect(modeWith({ kind: 'perStep', familiarFormula: 'speed * 3' }).perStep).toBeNull();
+    expect(modeWith({ kind: 'perStep', formula: '   ' }).movement).toEqual({ kind: 'perStep', formula: '   ' });
+  });
+});
+
 // Point to point (plan scene-point-to-point, piece B8; p2p-6, ruled 2026-11-18): a third exploration method, the app's
 // own, beside whatever modes the campaign has. Invented modes only.
 describe('point to point, the app’s own method (p2p-6)', () => {

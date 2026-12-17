@@ -24,21 +24,17 @@ import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { acAtTimesLines, saveModifierLines } from '../modules/characters/play.ts';
 import { saveWorking } from '../modules/characters/saveWorking.ts';
 import { chipLabel, traitGroups } from '../modules/characters/traitChips.ts';
-import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
+import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { characterFigures } from './fromSetting.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
   return { db: null, missingSettings: [], registry: createAppRegistry() };
 });
-
-const resolved = (kind: string, data: Record<string, unknown>): ResolvedEntry =>
-  ({ kind, packEntryId: String(data.id), name: String(data.name ?? data.id), data, packId: 'pack-fen' }) as unknown as ResolvedEntry;
 
 // An invented setting: ascending AC 10 unarmoured; saves rolled at or over on a d20; Stone kin always add 1 to AC and
 // 10% to experience, and 2 to Doom vs rot; a Lantern Warden adds 1 in the dark. The "Hedge gifts" list, rolled twice:
@@ -57,8 +53,7 @@ const hedgeGifts = {
     { id: 'long-halls', name: LONG, acBonus: 2 },
   ],
 };
-const settingOf = (all: ResolvedEntry[] = [resolved('race', stoneKin), resolved('class', warden), resolved('traitList', hedgeGifts)]) =>
-  ({ packs: [], ruleGroups: [], rulesSets: [rules], all }) as unknown as CampaignSetting;
+const settingOf = () => settingOfEntries([entryOf('rulesSet', rules), entryOf('race', stoneKin), entryOf('class', warden), entryOf('traitList', hedgeGifts)]);
 const field = (key: string, extra: Partial<FieldDefinition> = {}): FieldDefinition => ({
   id: `field-${key}`,
   campaignId: 'c',

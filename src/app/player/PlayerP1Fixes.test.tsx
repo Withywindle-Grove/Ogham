@@ -31,6 +31,7 @@
 //   7a, 7b. A pinned weapon's and a pinned trait's star leads its name (P1's "★ Shortbow", "★ Horn charge").
 //   8a. A trait row's pips are drawn in ink, as P1 draws them.
 import { cleanup, render, screen, within } from '@testing-library/react';
+import { openSections } from '../../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -199,8 +200,8 @@ describe('the Player screen brought to frame P1', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-    // Muscle 15 → 16 waits: the notices box says so (row C1).
-    await user.click(await screen.findByRole('button', { name: /, open it$/ }));
+    // Muscle 15 → 16 waits: the notices say so (row C1), behind the Menu bar's Notices on a tablet (mpd-3).
+    await user.click(await screen.findByRole('button', { name: /, open it$|^Notices, 1 new$/ }));
     expect(within(await screen.findByRole('dialog', { name: 'Notices' })).getByText('Waiting for your GM: Muscle 15 → 16')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Close' }));
     const muscle = screen.getByRole('button', { name: /^Muscle 15/ });
@@ -210,13 +211,14 @@ describe('the Player screen brought to frame P1', () => {
   });
 
   // Purpose 4.
-  it('puts the Log before Messages in the top row', async () => {
-    await brannoch();
+  // From mpa2 (#1168, mpd-1) a tablet's Menu bar holds Messages alone at its end; Log is the drawer's, after the tabs.
+  it('keeps Messages alone at the end of the Menu bar, and puts Log in the drawer after the tabs', async () => {
+    const { user } = await brannoch();
     const names = [...document.querySelectorAll('.top-row__end button')].map((b) => b.getAttribute('aria-label'));
-    const log = names.indexOf('Log');
-    const messages = names.findIndex((n) => n?.startsWith('Messages'));
-    expect(log).toBeGreaterThanOrEqual(0);
-    expect(log).toBeLessThan(messages);
+    expect(names.filter((n) => !n?.startsWith('Messages'))).toEqual([]);
+    expect(names.some((n) => n?.startsWith('Messages'))).toBe(true);
+    const rows = (await openSections(user)).getAllByRole('button').map((b) => b.textContent);
+    expect(rows.at(-1)).toBe('Log');
   });
 
   // Purpose 5. The sample says its speed as P1 does (the review's nit of 19 Nov 2026): "120 paces", named "Speed".
@@ -227,12 +229,12 @@ describe('the Player screen brought to frame P1', () => {
     expect(speed.querySelector('.auth__meta')!.textContent).toBe('Speed, 40 paces in a fight');
   });
 
-  // Purpose 6.
-  it('says the load in coins’ weight, left-aligned and upright', async () => {
+  // Purpose 6, as the Load tile of 85-N (LR-4) says it: the load of the most, then the next level and where it starts.
+  it('says the load of the most with the next level, left-aligned and upright', async () => {
     await brannoch();
     const load = document.querySelector('.pack__load--once')!;
     expect(load).not.toBeNull();
-    expect(load.querySelector('.auth__meta')!.textContent).toMatch(/^\d[\d,]* of 1,200 coins’ weight$/);
+    expect(load.querySelector('.auth__meta')!.textContent).toMatch(/^\d[\d,]* of 1,200(, \w[\w ]* at [\d,]+)?$/);
     expect(ruleOf(packCss, '.pack__load--once')).toMatch(/align-items:\s*stretch/);
     const tier = ruleOf(packCss, '.pack__load--once .pack__tier');
     expect(tier).toMatch(/font-style:\s*normal/);

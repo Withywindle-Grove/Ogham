@@ -26,6 +26,20 @@ export function categoryWord(category: string, rulesSets: readonly Record<string
 }
 
 /**
+ * A category's own name (`itemCategories[].name`, "Adventuring gear"), the highest rules set that names it winning;
+ * undefined where no set names it, or names it blank. The Pack tab's item sheet reads it for its Type (ruling 8 of
+ * sitting C on PR 1053; 85-B1), keeping its kind word where there is none.
+ */
+export function categoryName(category: string, rulesSets: readonly Record<string, unknown>[] = []): string | undefined {
+  for (const rules of [...rulesSets].reverse()) {
+    const cats: unknown[] = Array.isArray(rules.itemCategories) ? rules.itemCategories : [];
+    const cat = cats.find((c): c is Record<string, unknown> => isRecord(c) && c.id === category);
+    if (typeof cat?.name === 'string' && cat.name.trim() !== '') return cat.name.trim();
+  }
+  return undefined;
+}
+
+/**
  * A stack's rules sets as `categoryWord` reads them, lowest first, from its packs (top of the stack first, as the
  * campaign's packs are loaded) and their entries: every `rulesSet` entry of each pack, the lowest pack's first.
  */

@@ -1,0 +1,11 @@
+/* The GM's turn tile (DT1; 82-1): the Familiar ground switch under the figure, across the tile, its row the 44 px target. */
+.gm-turn__familiar {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-2);
+}
+
+.gm-turn__familiar .switch {
+  width: 100%;
+  color: inherit;
+}

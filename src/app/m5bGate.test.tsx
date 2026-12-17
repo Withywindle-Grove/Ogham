@@ -5,15 +5,16 @@
 // invented fixture pack's Fen trek (scripts/fixtures/m5b-creation.fixture.json); every name is invented.
 // Purpose: prove, in one run, that the pieces of M5b work together, and fail if any step's budget, place, statuses or
 // log drift:
-//   day 1: a player rolls the weather; Move… on the causeway (no lost check) with Undo; Cut reeds with a yield, its
+//   day 1: a player rolls the weather; Move on the causeway (no lost check) with Undo; Cut reeds with a yield, its
 //          Undo, and its Undo refused once the bundles burn; camp with the fire, cooking, eating, watches and an easy
 //          sleep; Next day stops at the night check first (a quiet night), then applies the camp, and its Undo;
-//   day 2: Move… leaving the causeway sets off Going astray on the card (its Hit, then Mark lost, unseen by players); a move beyond the
+//   day 2: Move leaving the causeway sets off Going astray on the card (its Hit, then Mark lost, unseen by players); a move beyond the
 //          day's leagues ("Entering <place> · N more tomorrow"); a player's Force march (its rest due in camp's Sleep
 //          step, SC-4-3 A); camp, then Next day's night check a hit → Which watch? → Encounter waiting (SC-5-1 B);
 //   day 3: the arrival paid first, the forced march's rest applied, the Lost card's Found the way, End expedition
 //          (the campaign stays in Adventure, dt-2), then Start downtime and End downtime (checks 45 and 51, M5b step 6a).
 import { cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import { notWaiting, openDue, openWaiting } from '../testing/openWaiting.ts';
 import userEvent from '@testing-library/user-event';
@@ -58,7 +59,7 @@ async function open(who: string, gm: boolean) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Long Fen Road/ }));
-  if (!gm) await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+  if (!gm) await openTab(user, 'Scene');
   // The GM's band names the place (or the mode) and the count, or "No session yet" (st-1, st-2); players keep the strip's.
   await screen.findByRole('heading', { name: /^(Fen trek|Downtime|No session yet|.+, day \d+)/ });
   return user;
@@ -133,7 +134,7 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   // The head's folded weather icon is the Weather fact in the facts row now (st-1).
   expect(await screen.findByRole('button', { name: /^Weather:\s*Clear/ })).toBeTruthy();
   const moveTo = async (choice: { route?: RegExp; terrain?: RegExp; place?: string; cost?: string }) => {
-    await user.click((await travelCard()).getByRole('button', { name: 'Move…' }));
+    await user.click((await travelCard()).getByRole('button', { name: 'Move' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Move the party' }));
     // A chip already picked (the dialog starts from where the party is) isn't tapped again: a tap lets go of it.
     const pick = async (group: string, name: RegExp) => {
@@ -379,12 +380,12 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
     expect(screen.queryByRole('dialog')).toBeNull();
   };
   // S8b: the night's check is opened in "Waiting for you"; after the hit, the hit is open first, and the encounter it
-  // queued is opened from its row; "Who is awake…" (T2) opens its watches.
+  // queued is opened from its row; "Who is awake" (T2) opens its watches.
   await user.click((await openDue(user, 'Prowlers')).getByRole('button', { name: 'Hit, Prowlers' }));
   await readRow('Prowlers', 'check:mode:fen-prowl');
   await openWaiting(user, 'Bog lurkers (1d4)');
   const waiting = within(await screen.findByRole('region', { name: 'Encounter waiting, Prowlers, Fen prowlers: Bog lurkers (1d4)' }));
-  await user.click(waiting.getByRole('button', { name: 'Who is awake…' }));
+  await user.click(waiting.getByRole('button', { name: 'Who is awake' }));
   expect(within(screen.getByRole('group', { name: 'Which watch?' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['1st: Reed', '2nd: Moss']);
   const which = within(screen.getByRole('group', { name: 'Which watch?' }));
   await user.click(which.getByRole('button', { name: '2nd: Moss' }));
@@ -401,7 +402,7 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   // Both are named by their row; the older one is still open, so the newer one is the row of that name.
   await user.click(within(screen.getByRole('region', { name: 'Waiting for you' })).getByRole('button', { name: 'Open: Bog lurkers (1d4)' }));
   const nowCard = within(await screen.findByRole('region', { name: 'Encounter waiting, Prowlers, now, Fen prowlers: Bog lurkers (1d4)' }));
-  await user.click(nowCard.getByRole('button', { name: 'Who is awake…' }));
+  await user.click(nowCard.getByRole('button', { name: 'Who is awake' }));
   await user.click(within(screen.getByRole('group', { name: 'Which watch?' })).getByRole('button', { name: '1st: Reed' }));
   await toast('Awake: 1st watch: Reed');
   await waitFor(() => expect(live(world.tables.waiting_encounters).map((w) => w.watch)).toEqual(['2nd watch · Moss', '1st watch · Reed']));
@@ -490,7 +491,7 @@ it("an encounter check by terrain shows the odds of the party's ground", async (
   await user.click(due.getByRole('button', { name: 'Miss, Prowlers, now' }));
   await waitFor(() => expect(live(world.tables.check_results)).toHaveLength(1));
   // Into the Bog, off the causeway.
-  await user.click(within(await screen.findByRole('region', { name: "The party's travel" })).getByRole('button', { name: 'Move…' }));
+  await user.click(within(await screen.findByRole('region', { name: "The party's travel" })).getByRole('button', { name: 'Move' }));
   const move = within(await screen.findByRole('dialog', { name: 'Move the party' }));
   for (const [group, name] of [['Route', /Wild/], ['Terrain', /Bog/]] as const) {
     const chip = within(move.getByRole('group', { name: group })).getByRole('button', { name });
@@ -590,7 +591,7 @@ it("the time strip follows a move's Undo, and a hit offers the terrain's table",
     return openDue(user, /^Prowlers, now( ×\d+)?$/);
   };
   const moveTo = async (terrain: RegExp) => {
-    await user.click(await within(await screen.findByRole('region', { name: "The party's travel" })).findByRole('button', { name: 'Move…' }));
+    await user.click(await within(await screen.findByRole('region', { name: "The party's travel" })).findByRole('button', { name: 'Move' }));
     const move = within(await screen.findByRole('dialog', { name: 'Move the party' }));
     for (const [group, name] of [['Route', /Wild/], ['Terrain', terrain]] as const) {
       const chip = within(move.getByRole('group', { name: group })).getByRole('button', { name });
@@ -648,7 +649,7 @@ it("a forced march on a day the GM started away from Scene still makes the force
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(row()).toMatchObject({ day: 0, total: 12, spent: 0, forced: 0 }));
   // Day 1: a move beyond the day's points owes 11 tomorrow.
-  await user.click(await (await travelCard()).findByRole('button', { name: 'Move…' }));
+  await user.click(await (await travelCard()).findByRole('button', { name: 'Move' }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Move the party' }));
   await user.type(dialog.getByLabelText(/cost/), '23');
   await typePlace(user, 'Black Mere', 'Place (optional)', dialog);
@@ -657,7 +658,7 @@ it("a forced march on a day the GM started away from Scene still makes the force
   await waitFor(() => expect(row()).toMatchObject({ day: 0, spent: 12, pending_owed: 11 }));
 
   // The GM goes to Players and taps Next day on the compact strip there: no travel card is on that screen.
-  await user.click(within(screen.getByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await waitFor(() => expect(screen.queryByRole('region', { name: "The party's travel" })).toBeNull());
   await user.click(await within(await screen.findByRole('region', { name: 'Time' })).findByRole('button', { name: 'Next day' }));
   await waitFor(() => expect(Number(clockRow().seconds)).toBe(DAY));
@@ -706,14 +707,14 @@ it("after Next day tapped away from Scene, a player's travel card shows the new 
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(row()).toMatchObject({ day: 0, total: 12, spent: 0 }));
   // Day 1: a move of 5.
-  await user.click(await (await travelCard()).findByRole('button', { name: 'Move…' }));
+  await user.click(await (await travelCard()).findByRole('button', { name: 'Move' }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Move the party' }));
   await user.type(dialog.getByLabelText(/cost/), '5');
   await user.click(dialog.getByRole('button', { name: 'Move' }));
   await waitFor(() => expect(row()).toMatchObject({ day: 0, spent: 5 }));
 
   // The GM goes to Players and taps Next day on the compact strip there: no travel card is on that screen.
-  await user.click(within(screen.getByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await waitFor(() => expect(screen.queryByRole('region', { name: "The party's travel" })).toBeNull());
   await user.click(await within(await screen.findByRole('region', { name: 'Time' })).findByRole('button', { name: 'Next day' }));
   await waitFor(() => expect(Number(clockRow().seconds)).toBe(DAY));

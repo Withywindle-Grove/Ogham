@@ -9,10 +9,10 @@
 import { describe, expect, it } from 'vitest';
 import { alignmentAbout, hpPromptLine, literacyAbout } from '../modules/characters/guidance.ts';
 import { acLines, workOutAc } from '../modules/characters/play.ts';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
 import { CREATION_AC_CHECKED, creationAcLines } from './fromSetting.ts';
 
-const settingOf = (rulesSets: Record<string, unknown>[]) => ({ rulesSets, ruleGroups: [], all: [] }) as unknown as CampaignSetting;
+const settingOf = (rulesSets: Record<string, unknown>[]) => settingOfEntries(rulesSets.map((r) => entryOf('rulesSet', r)));
 const MIRE = settingOf([{ id: 'mire-rules', attack: { unarmouredAC: 10, style: 'ascending' }, abilities: [{ key: 'NIM', name: 'Nimbleness' }] }]);
 const nimble = { 'abilityModifiers.NIM': { ac: 1 } };
 

@@ -7,7 +7,9 @@
 //   Leave the dungeon: only when the pack has the rule; asks one escape roll per character; the player enters the
 //   roll with the pack's modifiers and depth; the GM sends the outcome, and a failure opens the pack's table.
 //   Resumed: after End session and Start session mid-dungeon the strip says where and when it resumed.
+//   The GM's Yes and No on a secret activity are one button group of one class (la-4; #1121).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import { openWaiting } from '../testing/openWaiting.ts';
 import userEvent from '@testing-library/user-event';
@@ -18,6 +20,10 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openDepart, startExpedition as departStart } from '../testing/depart.ts';
+import type { CurrentUser } from '../core/commands.ts';
+import type { Request } from '../modules/requests/requests.ts';
+import type { OpenCampaign } from './Campaigns.tsx';
+import { GmRequestCard } from './RequestCard.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -81,13 +87,13 @@ function withSetting(campaign: string, gm: string, exit: boolean | Record<string
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
 }
 
-async function open(who: string, gm: boolean, section: 'Scene' | 'Players' = 'Scene') {
+async function open(who: string, _gm: boolean, section: 'Scene' | 'Players' = 'Scene') {
   world.signInAs(who);
   forgetCampaignSetting();
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: gm ? 'Campaign sections' : 'Main' })).getByRole('button', { name: new RegExp(`^${section}`) }));
+  await openTab(user, new RegExp(`^${section}`));
   return user;
 }
 
@@ -126,12 +132,12 @@ describe('no Something else… and no Describe (A5)', () => {
     await open(t.sam, false);
     // The players' top is the GM's band (S15): before the first session its heading says so (T3a).
     await screen.findByRole('heading', { name: 'No session yet' });
-    expect(screen.queryByRole('button', { name: 'Something else…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Something else' })).toBeNull();
     cleanup();
     await startExpedition(t.gm, t.campaign);
     await open(t.sam, false);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    expect(screen.queryByRole('button', { name: 'Something else…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Something else' })).toBeNull();
     expect(screen.queryByText('Describe what you want to do')).toBeNull();
   });
 
@@ -158,6 +164,9 @@ describe('no Something else… and no Describe (A5)', () => {
     expect(waiting.getByText('Wren asks')).toBeTruthy();
     expect(waiting.queryByText('Cost in turns')).toBeNull();
     const before = Number(t.clock().seconds);
+    // la-4 (79-4 G2; #1121): Yes and No are one button group.
+    const group = waiting.getByRole('button', { name: 'Yes' }).closest('.button-group');
+    expect([...(group?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toEqual(['Yes', 'No']);
     await user.click(waiting.getByRole('button', { name: 'Yes' }));
     await user.click(await toastUndo('Yes to Wren'));
     expect(t.clock().seconds).toBe(before);
@@ -412,6 +421,26 @@ describe('Leave the dungeon', () => {
     await menuItem(user, 'End expedition');
     expect(await screen.findByText('Expedition ended')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Leave the dungeon' })).toBeNull();
+  });
+});
+
+describe("the GM's Yes and No on a secret activity (la-4; #1121)", () => {
+  // Purpose: the secret ask's Yes and No are one button group whose two buttons share one class, so one size of words,
+  // as on the plain ask (the layout page has no secret ask to draw).
+  it('Yes and No are one group, in order, with one class', () => {
+    const t = table();
+    const request: Request = {
+      id: 'request-sing', campaignId: t.campaign, expeditionId: null, group: 1, requesterId: t.sam, actorId: t.wren, kind: 'secretActivity', direction: 'playerAsks',
+      text: 'Sing low', costText: '1 point', prompt: { activityId: 'sing-low' }, entry: null, status: 'waiting', answerKind: 'yesNo', answer: null, answeredAt: null,
+      reply: null, createdAt: '2026-11-03T10:00:00Z', version: 1,
+    };
+    const campaign: OpenCampaign = { id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null };
+    const user: CurrentUser = { id: t.gm, roles: { [t.campaign]: 'gm' } };
+    render(<GmRequestCard db={world.db} user={user} campaign={campaign} request={request} who="Wren" doomTable={null} onChanged={() => undefined} onLost={() => undefined} secret={null} />);
+    const group = screen.getByRole('button', { name: 'Yes' }).closest('.button-group');
+    const buttons = [...(group?.querySelectorAll('button') ?? [])];
+    expect(buttons.map((b) => b.textContent)).toEqual(['Yes', 'No']);
+    expect(buttons.map((b) => b.className)).toEqual(['button-secondary', 'button-secondary']);
   });
 });
 

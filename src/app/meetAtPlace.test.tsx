@@ -160,9 +160,9 @@ describe('Start encounter on the place card', () => {
     const made = within(card());
     expect(made.getByText('At 3. The Customs Shed.')).toBeTruthy();
     expect(made.getByText(/Mother Sedge/)).toBeTruthy();
-    expect(made.queryByRole('button', { name: /Change…/ })).toBeNull();
-    expect(made.queryByRole('button', { name: 'Roll…' })).toBeNull();
-    expect(made.queryByRole('button', { name: 'Reveal…' })).toBeNull();
+    expect(made.queryByRole('button', { name: /^Change\b/ })).toBeNull();
+    expect(made.queryByRole('button', { name: /^Roll\b/ })).toBeNull();
+    expect(made.queryByRole('button', { name: 'Reveal' })).toBeNull();
   });
 
   // Purpose: two creatures there: "Who do they meet?" lists each by name and count, then "All of them", and writes

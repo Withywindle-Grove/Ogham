@@ -1,0 +1,2 @@
+- 2026-12-16 — [words] The Pack tab's Make an item (85-A1; "Make" on a phone, 85-P1) and Add item's "Not here? Make an item" (85-C1) have no "…"; a departure from 85-A1, 85-C1 and 85-P1 for sitting C, and spec pack-tab-lists-and-rules quotes the old words until docs-sync — #1133 rule 2 (no "…" in a button's words, Francis 2026-12-11) is newer than page 85, which drew them with one
+- 2026-12-16 — [process] lr8 and lr9's 44 px loops go through `allOf(buttons, { atLeast: 1 })` — main's #1245 rule: a loop that runs zero times checks nothing; technical

@@ -24,8 +24,8 @@
 // name and a summary line) whose tap opens the same card in a sheet (Dialog, variant Wide: the whole screen, ✕ at the
 // top right). The empty state is "Where are we? · Set place" (not "Somewhere unnamed"); Set place opens Where now?.
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadStatBlockName } from '../modules/expedition/placePlay.ts';
-import type { PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
+import { couldNotRead, loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadStatBlockName } from '../modules/expedition/placePlay.ts';
+import type { WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
 import { idsInFacts, namedFacts, pieceNamesFrom, type HandRow, type PieceNames } from '../modules/expedition/pieceNames.ts';
 import { BookHandRow, type BookDetail } from './BookDetail.tsx';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
@@ -64,8 +64,9 @@ import {
   type ScenePlace,
 } from '../modules/expedition/placePlay.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { Icon } from '../ui/icons.tsx';
-import { Chip, OpenCard, SourceLine, StackedButton, StackedGroup, WarningLine } from '../ui/parts.tsx';
+import { Icon, StepIcon } from '../ui/icons.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Chip, OpenCard, SourceLine, StackedButton, WarningLine } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
@@ -125,7 +126,7 @@ export function PlaceCard({ db, user, campaign, group, groupLabel, row, checks, 
   // December piece 2c: what the pack's entry says about the place (the GM's: identity, facts, headed prose, tables,
   // the watch), read on the GM's device; null while it loads or for a typed place, and a pack without it reads as before.
   const packKey = place?.pack ? `${place.pack.packId}/${place.pack.entryId}` : '';
-  const [entry, setEntry] = useState<{ key: string; entry: PackPlaceEntry | null } | null>(null);
+  const [entry, setEntry] = useState<{ key: string; entry: WholePlaceEntry | null } | null>(null);
   useEffect(() => {
     if (!packKey || !place?.pack) return;
     let live = true;
@@ -142,7 +143,10 @@ export function PlaceCard({ db, user, campaign, group, groupLabel, row, checks, 
     if (!tableKey || !facts || !place?.pack) return;
     let live = true;
     const packId = place.pack.packId;
-    void Promise.all([loadPackTables(db, packId, facts.tableIds), loadStatBlockName(db, packId, facts.watch?.statBlockId ?? '')]).then(([tables, watch]) => live && setPackTables({ key: tableKey, tables, watch }));
+    // A read that failed shows as before, without the tables or the name (#969 shows the warning on the place page only).
+    void Promise.all([loadPackTables(db, packId, facts.tableIds), loadStatBlockName(db, packId, facts.watch?.statBlockId ?? '')]).then(
+      ([tables, watch]) => live && setPackTables({ key: tableKey, tables: couldNotRead(tables) ? new Map() : tables, watch: couldNotRead(watch) ? '' : watch }),
+    );
     return () => {
       live = false;
     };
@@ -260,22 +264,27 @@ export function PlaceCard({ db, user, campaign, group, groupLabel, row, checks, 
         </div>
       )}
       <div className="place-card__actions">
-        {/* hx-2: offered only while something is shown (a piece or the picture). */}
-        {place && (shownCount(pieces) > 0 || !!row?.picture?.shown) && (
-          <button type="button" className="button-secondary" onClick={() => void hideAll()}>
-            Hide all
+        {/* One button group (la-4; page 79, 79-4 G2; #1121): each with its icon beside its word, Hide all's closed eye
+            as on the place page; Change place the pin, Set place the footprints, as the place page's Set place. */}
+        <ButtonGroup>
+          {/* hx-2: offered only while something is shown (a piece or the picture). */}
+          {place && (shownCount(pieces) > 0 || !!row?.picture?.shown) && (
+            <button type="button" className="button-secondary" onClick={() => void hideAll()}>
+              <Icon name="eye-shut" size={20} />
+              Hide all
+            </button>
+          )}
+          <button type="button" className="button-secondary" onClick={() => setMoving(true)}>
+            {place ? <Icon name="pin" size={20} /> : <StepIcon name="travel" size={20} />}
+            {place ? 'Change place' : 'Set place'}
           </button>
-        )}
-        <button type="button" className="button-secondary" onClick={() => setMoving(true)}>
-          {place && <Icon name="pin" size={20} />}
-          {place ? 'Change place' : 'Set place'}
-        </button>
-        {place && hasRules && (
-          <button type="button" className="button-secondary" onClick={() => setRulesOpen(true)}>
-            <Icon name="scales" size={20} />
-            Rules
-          </button>
-        )}
+          {place && hasRules && (
+            <button type="button" className="button-secondary" onClick={() => setRulesOpen(true)}>
+              <Icon name="scales" size={20} />
+              Rules
+            </button>
+          )}
+        </ButtonGroup>
       </div>
       {rulesOpen && <PlaceRulesSheet db={db} user={user} campaignId={campaign.id} chain={placeChain} settingCheck={settingCheck} onChanged={onChanged} onClose={() => setRulesOpen(false)} />}
 
@@ -587,7 +596,7 @@ export function PictureSection({
     if (!picture) return null;
     // TW13 (ic-4, for first play): the row keeps the thumbnail, "Picture." and its eye; a tap on it opens the picture
     // large in the standing pop-up titled "Picture", whose foot carries Change (the easel) and Take it off (the cross) as
-    // stacked buttons, right-justified (ft-1, ic-1). Take it off happens at once, with Undo in the toast.
+    // one button group across the foot (ic-1; la-4, #1121). Take it off happens at once, with Undo in the toast.
     return (
       <li className="place-page__piece place-page__piece--picture">
         {thumb.link === 'failed' ? (
@@ -619,10 +628,11 @@ export function PictureSection({
               </p>
             ) : (
               <div className="dialog__actions">
-                <StackedGroup>
+                {/* One button group in the foot's own box (la-4; 79-4 G2; #1121): the icon beside the word. */}
+                <ButtonGroup>
                   <StackedButton icon="easel" label="Change" aria-label="Change the picture" onClick={() => picker.current?.click()} />
                   <StackedButton icon="cancel" label="Take it off" aria-label="Take the picture off" onClick={() => void takeOff()} />
-                </StackedGroup>
+                </ButtonGroup>
               </div>
             )}
           </Dialog>
@@ -656,12 +666,17 @@ export function PictureSection({
         <>
           <p className="place-card__hint">{picture.shown ? `Shown to ${who}.` : 'Hidden: players see it once you show it.'}</p>
           <div className="place-card__actions">
-            <button type="button" className="button-secondary" onClick={() => picker.current?.click()}>
-              Change picture
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => void takeOff()}>
-              Take it off
-            </button>
+            {/* One button group (la-4; 79-4 G2; #1121), the pop-up's icons: the easel, the cross. */}
+            <ButtonGroup>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => picker.current?.click()}>
+                <Icon name="easel" size={20} />
+                Change picture
+              </button>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => void takeOff()}>
+                <Icon name="cancel" size={20} />
+                Take it off
+              </button>
+            </ButtonGroup>
           </div>
         </>
       ) : (
@@ -916,7 +931,7 @@ export function PieceRow({
             A): a Treasure piece with something left to give carries Give… there instead, the Stacked button at its own
             size; with everything sent its arrow opens the find sheet, saying where the thing went. */}
         {find?.left ? (
-          <StackedButton icon="open-palm" label="Give…" className="place-page__give" aria-label={`${find.name}: give its things`} aria-haspopup="dialog" onClick={find.onOpen} />
+          <StackedButton icon="open-palm" label="Give" className="place-page__give" aria-label={`${find.name}: give its things`} aria-haspopup="dialog" onClick={find.onOpen} />
         ) : find ? (
           <button type="button" className="place-page__opens" aria-label={`${find.name}: sent. Open it`} aria-haspopup="dialog" onClick={find.onOpen}>
             <Icon name="chevron" size={20} />
@@ -1079,14 +1094,19 @@ export function AddPiece({
               Remove this piece
             </button>
           )}
-          <span className="place-page__form-end">
-            <button type="button" className="button-secondary button-secondary--small" onClick={close}>
-              Cancel
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => void submit()}>
-              {editing ? 'Save' : 'Add'}
-            </button>
-          </span>
+          <div className="place-page__form-end">
+            {/* Cancel and Add (or Save) are one button group (la-4; 79-4 G2; #1121); Remove this piece stands apart. The
+                group keeps the foot's right, at its own width. */}
+            <ButtonGroup>
+              <button type="button" className="button-secondary button-secondary--small" onClick={close}>
+                <Icon name="cancel" size={20} />
+                Cancel
+              </button>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => void submit()}>
+                {editing ? 'Save' : 'Add'}
+              </button>
+            </ButtonGroup>
+          </div>
         </div>
       </div>
     );
@@ -1117,12 +1137,16 @@ export function AddPiece({
       </label>
       {editing?.shown && <p className="place-card__hint">{`Shown to ${who ?? 'the party'} now, players see the change as you save it.`}</p>}
       <div className="place-card__actions">
-        <button type="button" className="button-secondary" onClick={() => void submit()}>
-          {editing ? 'Save' : 'Add'}
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" onClick={close}>
-          Cancel
-        </button>
+        {/* Save (or Add) and Cancel are one button group (la-4; 79-4 G2; #1121); Remove this piece stands apart. */}
+        <ButtonGroup>
+          <button type="button" className="button-secondary button-secondary--small" onClick={() => void submit()}>
+            {editing ? 'Save' : 'Add'}
+          </button>
+          <button type="button" className="button-secondary button-secondary--small" onClick={close}>
+            <Icon name="cancel" size={20} />
+            Cancel
+          </button>
+        </ButtonGroup>
         {editing && onRemove && (
           <button type="button" className="button-secondary button-secondary--small place-card__remove" onClick={onRemove}>
             Remove this piece

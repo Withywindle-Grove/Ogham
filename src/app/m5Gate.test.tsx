@@ -2,10 +2,11 @@
 // The M5 gate's regression spine (build order 6 of docs/plans/m5-12-leaving.md): one scripted delve through the
 // stand-in database, clicked like a person at two devices (the GM's and a player's). Invented rules only.
 // Purpose: prove, in one run, that the pieces of M5 work together: a session and an expedition at a place shown to
-// players, a light that burns down, Next turn with a wandering check recorded, rest falling due, no Something else…
+// players, a light that burns down, Next turn with a wandering check recorded, rest falling due, no Something else
 // for the player (removed at the M5 gate, A5), Leave the dungeon with an escape roll sent, and End expedition with its
 // summary.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import { openWaiting } from '../testing/openWaiting.ts';
 import userEvent from '@testing-library/user-event';
@@ -36,19 +37,19 @@ afterEach(() => {
   cleanup();
 });
 
-async function open(who: string, gm: boolean, section: 'Scene' | 'Players') {
+async function open(who: string, _gm: boolean, section: 'Scene' | 'Players') {
   cleanup();
   world.signInAs(who);
   forgetCampaignSetting();
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: gm ? 'Campaign sections' : 'Main' })).getByRole('button', { name: new RegExp(`^${section}`) }));
+  await openTab(user, new RegExp(`^${section}`));
   return user;
 }
 
 
-it('a ten-turn delve: place, light, turns with a wandering check, rest, no Something else…, the escape and the summary', async () => {
+it('a ten-turn delve: place, light, turns with a wandering check, rest, no Something else, the escape and the summary', async () => {
   // The table: Priya runs it, Sam plays Wren (four rushlights), Jo plays Ash.
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const sam = world.addPerson('sam@lantern.example', 'Sam');
@@ -127,17 +128,17 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
 
   // Step 5. Rest falls due on the third turn: the GM's rest panel opens (B5), and the player is prompted.
   await nextTurn(4);
-  // S8b (T2): the rest is an item of "Waiting for you"; its Answer… opens the rest panel as a sheet.
+  // S8b (T2): the rest is an item of "Waiting for you"; its Answer opens the rest panel as a sheet.
   // Wait: the rest's item reaches the panel a read after turn 4's heading, so on a busy machine the walk ran first.
-  await within(await screen.findByRole('region', { name: 'Waiting for you' })).findAllByRole('button', { name: 'Answer…, Rest is due' }, { timeout: 5000 });
+  await within(await screen.findByRole('region', { name: 'Waiting for you' })).findAllByRole('button', { name: 'Answer, Rest is due' }, { timeout: 5000 });
   await openWaiting(user, 'Rest is due');
-  await user.click(await screen.findByRole('button', { name: 'Answer…, Rest is due' }));
+  await user.click(await screen.findByRole('button', { name: 'Answer, Rest is due' }));
   expect(await screen.findByRole('region', { name: /^Rest due, 0 of \d+ answered$/ })).toBeTruthy();
   user = await open(sam, false, 'Scene');
   expect(await screen.findByRole('region', { name: 'Rest due' })).toBeTruthy();
 
-  // Step 6. Sam has no Something else… and no Describe (A5): actions are narrated. The GM plays two more turns.
-  expect(screen.queryByRole('button', { name: 'Something else…' })).toBeNull();
+  // Step 6. Sam has no Something else and no Describe (A5): actions are narrated. The GM plays two more turns.
+  expect(screen.queryByRole('button', { name: 'Something else' })).toBeNull();
   expect(screen.queryByText('Describe what you want to do')).toBeNull();
   user = await open(gm, true, 'Scene');
   await nextTurn(5);

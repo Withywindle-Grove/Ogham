@@ -6,6 +6,7 @@
 //   A screen change is the page's main heading (h1) changing; a sheet or dialog over the page isn't one.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { expectTab, openTab } from './playerTabs.ts';
 import { departStart } from './depart.ts';
 
 interface Budget {
@@ -70,7 +71,7 @@ async function playerScreen(page: Page) {
 async function gmScene(page: Page, session = false) {
   await page.goto('/layout.html?as=gm');
   await campaignRow(page).click();
-  await expect(page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: 'Scene' })).toHaveAttribute('aria-current', 'page');
+  await expectTab(page, 'Scene');
   await expect(page.getByRole('heading', { name: 'No session yet' })).toBeVisible();
   if (session) {
     await page.getByRole('button', { name: 'Start session' }).click();
@@ -80,7 +81,7 @@ async function gmScene(page: Page, session = false) {
 
 async function pack(page: Page) {
   await playerScreen(page);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeVisible();
 }
 
@@ -99,7 +100,7 @@ for (const size of [
       await journey.tap(page.getByRole('button', { name: 'Start session' }));
       // The band's session line names it (S1; on a phone the top bar names the campaign and the line is hidden, T8a).
       await expect(page.getByRole('button', { name: 'Start session' })).toHaveCount(0);
-      if (size.name !== 'phone') await expect(page.getByText('Session 1.')).toBeVisible();
+      if (size.name !== 'phone') await expect(page.getByRole('button', { name: /^Session 1\./ })).toBeVisible();
       journey.expectWithin({ taps: 1, screens: 0 });
     });
 
@@ -159,12 +160,12 @@ for (const size of [
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: /^Chalk/ }));
-      await journey.tap(page.getByRole('button', { name: 'Give to…' }));
+      await journey.tap(page.getByRole('button', { name: 'Give to' }));
       // The Party stash is first and chosen (ruled 2026-10-23), so choosing the person is already done.
       await journey.tap(page.getByRole('dialog', { name: 'Give Chalk' }).getByRole('button', { name: 'Give to Party stash' }));
-      // It's left the pack; the Pack's Party stash row (K11) counts one more.
+      // It's left the pack; the Pack's Party stash tile (K11; LR-6) counts one more.
       await expect(page.getByRole('button', { name: /^Chalk/ })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /^Party stash/ })).toContainText('2 things');
+      await expect(page.getByRole('button', { name: /^Party stash: 2 things/ })).toBeVisible();
       journey.expectWithin({ taps: 4, screens: 1 });
     });
 
@@ -173,7 +174,7 @@ for (const size of [
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: /^Reed arrows/ }));
-      await journey.tap(page.getByRole('button', { name: 'Give to…' }));
+      await journey.tap(page.getByRole('button', { name: 'Give to' }));
       const give = page.getByRole('dialog', { name: 'Give Reed arrows' });
       await journey.tap(give.getByRole('button', { name: 'Less how many' }));
       await journey.tap(give.getByRole('radio', { name: /^Party stash/ }));
@@ -190,12 +191,16 @@ for (const size of [
       await playerScreen(page);
       const journey = new Journey(page);
       await journey.start();
-      await journey.tap(page.getByRole('button', { name: 'Log', exact: true }));
+      // On a tablet Log is a row of the drawer's Sections (mpd-2, #1168): ≡ first, so one tap more than a phone's.
+      const phone = size.width < 600;
+      if (!phone) await journey.tap(page.locator('.top-row--menu-bar').getByRole('button', { name: 'Menu' }));
+      const from = phone ? page : page.locator('.dialog--drawer:not(.dialog--preview)');
+      await journey.tap(from.getByRole('button', { name: 'Log', exact: true }));
       await journey.tap(page.getByRole('button', { name: 'Write a note' }));
       await page.getByLabel('Note', { exact: true }).fill('The ferryman wanted two rations.');
       await journey.tap(page.getByRole('button', { name: 'Save note' }));
       await expect(page.getByText('The ferryman wanted two rations.').first()).toBeVisible();
-      journey.expectWithin({ taps: 3, screens: 0 });
+      journey.expectWithin({ taps: phone ? 3 : 4, screens: 0 });
     });
 
     test.fixme('9. Show a picture (GM): 2 taps, 0 screen changes', async () => {
@@ -229,7 +234,7 @@ for (const size of [
       // Through the picker (pull request 2): Where? opens it; Other… takes a typed name.
       await page.getByRole('button', { name: 'Depart' }).click();
       await page.getByRole('button', { name: /^Where\?:/ }).click();
-      await page.getByRole('button', { name: /^Other…/ }).click();
+      await page.getByRole('button', { name: /^Other: / }).click();
       await page.getByRole('textbox', { name: "A place that isn't listed" }).fill('The Moth Gallery');
       await page.getByRole('button', { name: 'Set place' }).click();
       await departStart(page);
@@ -252,7 +257,7 @@ for (const size of [
     test('Places: a player sees the place the GM has shown on Scene (375 px phone, tablet)', async ({ page }) => {
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Lantern Hall/ }).click();
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+      await openTab(page, 'Scene');
       const where = page.getByRole('region', { name: 'Where you are' });
       await expect(where.getByRole('heading', { name: 'The Moth Gallery' })).toBeVisible();
       await expect(where.getByText('Dusty frames line the walls and a draught stirs the cobwebs.')).toBeVisible();

@@ -4,7 +4,8 @@
 // Purposes, in plain words:
 //   1. The Saves roll line ends with an ⓘ, a 44 px target 8 px or more from the line's words and from the tiles, inside
 //      the screen. On a phone (375 px) the line wraps under "Saves" and the ⓘ stays at its end, beside its last words;
-//      at 1,024 px the line with its ⓘ takes its own row under "Saves"; at 1,180 px they sit beside "Saves", one row.
+//      at 1,024 px and 1,180 px they sit beside "Saves", one row (1,024 px took its own row while a tab column took
+//      room; mpd-1, #1168).
 //   2. The ⓘ opens one pop-up in the book's format, "Saves" with the roll line, the general rule and the source and
 //      "Got it"; Got it closes it and focus is back on the ⓘ.
 //   3. Fever's sheet opens with Fever's own line, and no save's sheet says the general rule.
@@ -30,7 +31,8 @@ async function openPlayer(page: Page, width: number, height: number, scheme: 'li
 for (const size of [
   { width: 375, height: 812, scheme: 'light', place: 'wrapped' },
   { width: 375, height: 812, scheme: 'dark', place: 'wrapped' },
-  { width: 1024, height: 768, scheme: 'light', place: 'own row' },
+  // With no tab column (mpd-1, #1168) the 1024 px right column holds the line beside "Saves" too.
+  { width: 1024, height: 768, scheme: 'light', place: 'one row' },
   { width: 1180, height: 820, scheme: 'dark', place: 'one row' },
 ] as const) {
   test(`the Saves line's ⓘ, its pop-up and a save's own line (${size.width} px, ${size.scheme})`, async ({ page }) => {
@@ -56,10 +58,6 @@ for (const size of [
       // Under "Saves", the words on two lines or more, the ⓘ beside them.
       expect(w!.y).toBeGreaterThanOrEqual(h!.y + h!.height - 0.5);
       expect(w!.height).toBeGreaterThan(lineHeight * 1.5);
-    } else if (size.place === 'own row') {
-      // Its own row under "Saves", one line.
-      expect(w!.y).toBeGreaterThanOrEqual(h!.y + h!.height - 0.5);
-      expect(w!.height).toBeLessThan(lineHeight * 1.5);
     } else {
       // Beside "Saves", on the same row.
       expect(w!.x).toBeGreaterThanOrEqual(h!.x + h!.width);
