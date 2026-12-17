@@ -162,7 +162,7 @@ The one home for an item that hides its truth (lb-8): what players see, what the
 ```json
 { "id": "torch", "name": "Torch", "duration": 6, "unit": "turn", "radius": "30 ft", "warnAt": 1 }
 ```
-*What the app does with it* (lightTypes): players read light types. The light reads `duration` (a whole number, a level formula or `"permanent"`, which never runs out) in its `unit`, warns at `warnAt` (one step before it runs out when left out), and shows `radius` as written. A light type's **`notes`** (plain words; link marks allowed, 07 Links) are its rule: the players' Light pop-up says them under its state as the labelled line "The rule." for each lit light's type, none without notes (pp-15, ⚑ 5 ruled A, #628).
+*What the app does with it* (lightTypes): players read light types. The light reads `duration` (a whole number, a level formula or `"permanent"`, which never runs out) in its `unit`, warns at `warnAt` (one step before it runs out when left out), and shows `radius` as written. The fog on a level's map (dungeon-maps DM5, #958) reads `radius` as feet: a whole number with `ft`, `feet`, `foot` or `'` after it, or nothing (`"30 ft"`); a radius in other words gives no sight beyond the party's own squares. A light type's **`notes`** (plain words; link marks allowed, 07 Links) are its rule: the players' Light pop-up says them under its state as the labelled line "The rule." for each lit light's type, none without notes (pp-15, ⚑ 5 ruled A, #628).
 
 ### classes
 ```json
