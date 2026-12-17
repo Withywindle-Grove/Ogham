@@ -1,0 +1,44 @@
+// The Player tab's pinned spells At hand, one block each (Player sitting piece 2; frame M4g), read from the Magic tab's
+// rows (magicView.ts's `magicTabLevels`). Moved out of magicView.ts by MP-2 (#990) to keep each file at 400 lines (cs-10).
+import { magicTabLevels, type TabCantrips } from './magicView.ts';
+import { livePins, type CharacterPlay, type Pin } from './playState.ts';
+
+/**
+ * One pinned spell's block At hand (Player sitting piece 2; frame M4g): the spell, and its castings today. A spell in
+ * the book but not ready today keeps its block, with no castings and no level (psb-5); the caller reads the book's.
+ */
+export type PinnedSpellBlock =
+  | { spell: string; ready: false }
+  | {
+      spell: string;
+      ready: true;
+      /** Castings today, every level together (psb-6: one block for the spell). */
+      times: number;
+      left: number;
+      /** The lowest level it is ready at, for its name and facts. */
+      level: number;
+      /** The level Cast spends: the lowest with a casting left, as the Magic tab's first row for it; null with none. */
+      castLevel: number | null;
+      /** The casting Cast spends is memorised the reversed way (MP-2): the cast passes it on. */
+      castReversed?: true;
+      usesPerDay?: number; atWill?: true; // a glimmer's uses a day, passed on with its cast (MG3, SB-5); none: atWill, no count (M6)
+    };
+
+/**
+ * The pinned spells At hand, in the pins' order (pss-5, psb-5, psb-6). Pins are read through `livePins`: a spell pin is
+ * live while the spell is ready today or `inBook` says the caster has it; a pin whose spell has left the book is
+ * ignored, and stays stored. A spell ready at two levels is one block counting both; read as on the Magic tab (MG3).
+ */
+export function pinnedSpellBlocks(pins: readonly Pin[], play: Pick<CharacterPlay, 'prepared' | 'spellsCast'>, inBook: (spell: string) => boolean, cantrips: TabCantrips | null = null): PinnedSpellBlock[] {
+  const levels = magicTabLevels(play, [], undefined, cantrips), ready = levels.flatMap((l) => l.rows);
+  const live = livePins(pins, { spell: (key) => inBook(key) || ready.some((r) => r.spell === key), trait: () => false });
+  return live.map(({ key }): PinnedSpellBlock => {
+    const rows = ready.filter((r) => r.spell === key);
+    const first = rows[0];
+    if (!first) return { spell: key, ready: false };
+    const times = rows.reduce((n, r) => n + r.times, 0);
+    const left = rows.reduce((n, r) => n + r.left, 0);
+    const castRow = rows.find((r) => r.offersCast);
+    return { spell: key, ready: true, level: first.level, times, left, castLevel: castRow?.level ?? null, ...(castRow?.reversed ? { castReversed: true as const } : {}), ...(first.usesPerDay ? { usesPerDay: first.usesPerDay } : {}), ...(levels.some((l) => l.group === 'always' && l.slots === 0 && l.rows.some((r) => r.spell === key)) ? { atWill: true as const } : {}) };
+  });
+}
