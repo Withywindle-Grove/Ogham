@@ -3723,7 +3723,7 @@ export function createFakeDb(): FakeWorld {
       changeRow('inventory_lines', l, { appears_as: appears, noticed, ...(l.identified === false ? { name: appears || singularOf(l.campaign_id, String(l.category)) } : {}) }, tag);
       return { data: null, error: null };
     },
-    // Like public.untell_item (MG-1, B3; MG-1b, B5; …_mg1b_1061_shut_spark_only.sql), in short: the GM takes told facts
+    // Like public.untell_item (MG-1, B3; MG-1b, B5; newest body …_pack10b_1066_hidden_facts_both_rules.sql), in short: the GM takes told facts
     // off the line ("everything": every told one; "magic": only the spark), and what each tell laid on the copy comes off it again (the
     // stand-in has no item face, so a key comes off unless the entry's visible part holds it). Not told: nothing changes.
     untell_item: (args, tag) => {
@@ -3750,6 +3750,15 @@ export function createFakeDb(): FakeWorld {
       }
       if (hiding.includes('cursed')) back('cursed');
       if (hiding.some((h) => h.startsWith('power:'))) back('properties');
+      // …_pack10b_1066_hidden_facts_both_rules.sql: a hidden ability comes off the copy, and only that one (the entry's
+      // visible part here may hold every ability, so `back` would lay them all on); the list goes once empty.
+      if (hiding.some((h) => h.startsWith('ability:')) && Array.isArray(data.abilities)) {
+        const whole: Row = { ...visible, ...((tables.library_entry_secrets.find((s) => s.id === entry.id)?.data as Row | undefined) ?? {}) };
+        const all = Array.isArray(whole.abilities) ? (whole.abilities as unknown[]) : [];
+        const gone = all.filter((_, i) => hiding.includes(`ability:${i}`)).map((a) => JSON.stringify(a));
+        data.abilities = (data.abilities as unknown[]).filter((a) => !gone.includes(JSON.stringify(a)));
+        if ((data.abilities as unknown[]).length === 0) delete data.abilities;
+      }
       for (const h of hiding.filter((x) => x.startsWith('fields.'))) if (data.fields && typeof data.fields === 'object') delete (data.fields as Row)[h.slice(7)];
       if (hiding.includes('charges')) {
         const total = tables.inventory_line_secrets.find((s) => s.id === l.id)?.charges_total;

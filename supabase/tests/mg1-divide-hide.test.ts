@@ -456,7 +456,7 @@ describe('Hide a told fact again (B3; hard rule 5)', () => {
     expect((await lineRow(world.gm, lamp.id)).revealed_fields).toEqual(['bonus']);
   });
 
-  it.fails("hiding one told ability takes that one alone off the line, and no read of the player's holds it; Undo tells it again", async () => {
+  it("hiding one told ability takes that one alone off the line, and no read of the player's holds it; Undo tells it again", async () => {
     const whistle = await pack('race-whistle');
     await ok(as(world.gm, tellItem, { line: refOf(whistle, wren()), fact: ['ability:0', 'ability:1'] }));
     const told = await lineRow(world.gm, whistle.id);
@@ -472,7 +472,7 @@ describe('Hide a told fact again (B3; hard rule 5)', () => {
     expect(await lineRow(world.gm, whistle.id)).toMatchObject({ revealed_fields: told.revealed_fields, item_data: told.item_data });
   });
 
-  it.fails('hiding "everything" after everything was told leaves no ability on the line, and each is a hidden fact again', async () => {
+  it('hiding "everything" after everything was told leaves no ability on the line, and each is a hidden fact again', async () => {
     const whistle = await pack('race-whistle');
     await ok(as(world.gm, tellItem, { line: refOf(whistle, wren()), fact: 'everything' }));
     expect(await lineRow(world.playerA, whistle.id)).toMatchObject({ identified: true, item_data: { abilities: [WHEEL, HUSH] } });
@@ -484,7 +484,7 @@ describe('Hide a told fact again (B3; hard rule 5)', () => {
     expect([again.error, again.data]).toEqual([null, 3]);
   });
 
-  it.fails('with the true name told, the spark shut and one ability untold, the facts still hidden are the spark, then that ability', async () => {
+  it('with the true name told, the spark shut and one ability untold, the facts still hidden are the spark, then that ability', async () => {
     const whistle = await pack('race-whistle');
     await ok(as(world.gm, tellItem, { line: refOf(whistle, wren()), fact: ['name', 'ability:1'] }));
     await ok(as(world.gm, untellItem, { line: refOf(whistle, wren()), fact: 'magic' }));

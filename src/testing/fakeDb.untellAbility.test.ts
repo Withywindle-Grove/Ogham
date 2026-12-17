@@ -41,7 +41,7 @@ const line = () => ({ id: 'line-horn', carrier: { campaignId: campaign, actorId:
 const asGm = <I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], input: I) => runCommand(registry, world.db, { id: gm, roles: { [campaign]: 'gm' } }, command, input);
 
 describe('the stand-in hides a told ability again (#1066)', () => {
-  it.fails('hiding "ability:0", with both told, takes that one alone off the line', async () => {
+  it('hiding "ability:0", with both told, takes that one alone off the line', async () => {
     expect((await asGm(tellItem, { line: line(), fact: ['ability:0', 'ability:1'] })).ok).toBe(true);
     expect((horn().item_data as { abilities?: unknown }).abilities).toEqual([GEESE, HUSH]);
     expect((await asGm(untellItem, { line: line(), fact: 'ability:0' })).ok).toBe(true);
@@ -49,7 +49,7 @@ describe('the stand-in hides a told ability again (#1066)', () => {
     expect(horn().revealed_fields).toEqual(['magic', 'ability:1']);
   });
 
-  it.fails('hiding "everything" leaves no ability on the line', async () => {
+  it('hiding "everything" leaves no ability on the line', async () => {
     expect((await asGm(tellItem, { line: line(), fact: 'everything' })).ok).toBe(true);
     expect((await asGm(untellItem, { line: line(), fact: 'everything' })).ok).toBe(true);
     expect(horn().item_data).not.toHaveProperty('abilities');
