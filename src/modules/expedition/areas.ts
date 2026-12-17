@@ -1,11 +1,10 @@
 // An Area's own fields, and the Area a place sits in (lb-19; spec adventure-format, B1, ticket #372). Pure: a place entry
-// in, its Area fields out; a place and its pack's places in, the nearest Area up its `parentId` chain out; a route in,
-// whether its own time is free (ar-1, ar-1d to ar-1g). Nothing in the app reads them yet (07 Adventure packs §2): the
-// checker does (scripts/pack-areas.mjs), and the loops that play an Area's mode and its arrival place will.
+// in, its Area fields out; a place and its pack's places in, the nearest Area up its `parentId` chain out; a far end in,
+// whether it is a landing place the party has left (fx3-1). The checker reads them too (scripts/pack-areas.mjs).
 // An Area's knowledge is its own `gm.sections` (⚑ B-1 ruled B, 2026-12-01), read as any place's (placeFacts.ts).
 
 import { isPointToPoint, modeById, POINT_TO_POINT_ID, type Mode } from './modes.ts';
-import { isArea, isLocation, placeTypeOf, type PackPlace } from './placeTree.ts';
+import { isArea, placeTypeOf, type PackPlace } from './placeTree.ts';
 
 /** The ways an Area is played (lb-19), as a pack writes them. */
 export const AREA_MODES = ['pointToPoint', 'dungeon', 'settlement'] as const;
@@ -84,24 +83,14 @@ export function areaOf<P extends Pick<AreaPlace, 'packId' | 'entryId' | 'parentI
   return null;
 }
 
-/** Whether a route's own time is free, and the obstacle's extra turns that still count (ar-1, ar-1e). */
-export interface ArrivalTrip {
-  free: boolean;
-  extraTurns: number;
-}
-
 /**
- * The free trip into an arrival place (ar-1, ar-1d to ar-1g, ruled 2026-12-02): a route's own time is free when its `to`
- * is the `arrivalId` of the Area that place sits in (`areaOf`), from any Location, of that Area or another; leaving the
- * arrival place costs its way's time. An obstacle's `extraTurns` still count; no route is added. `places` are the
- * route's own pack's (`areaPlacesOf`). Read by nothing yet (G-251).
+ * Whether a way's far end is a landing place the party has left (fx3-1, FX3-2; it retires ar-1's free trip back): the far
+ * end is its Area's arrival place (`arrivalId`) and the party has stood there and moved on (`left`: the pack ids of the
+ * places with a visit not undone and moved on, in this campaign). Such a far end is not offered as a destination; the
+ * GM's "Somewhere else…" still reaches it. No arrival place, or a far end not yet left: false. Pure.
  */
-export function arrivalTrip(route: { to: string }, obstacle: { extraTurns: number } | null, places: readonly AreaPlace[]): ArrivalTrip {
-  const extraTurns = obstacle?.extraTurns ?? 0;
-  const to = places.find((p) => p.entryId === route.to);
-  if (!to || !isLocation(to)) return { free: false, extraTurns };
-  const area = areaOf(to, places);
-  return { free: !!area?.arrivalId && area.arrivalId === to.entryId, extraTurns };
+export function leftLanding(farEnd: string, arrivalId: string | null | undefined, left: ReadonlySet<string>): boolean {
+  return !!arrivalId && arrivalId === farEnd && left.has(farEnd);
 }
 
 /** A place of a chain as the GM's device reads it (`loadPlaceChain`): its id, its name and its entry, types in the new words. */

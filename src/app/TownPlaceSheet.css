@@ -1,4 +1,4 @@
-/* A place in town opened in the "Side, wide" sheet (loop 5b piece G, TC3; page 19 TW2, TW2 at 375, TW3). Tokens only. */
+/* A place in town opened in its sheet, the Wide card (fx3-7; loop 5b piece G, TC3; page 19 TW2, TW2 at 375, TW3). Tokens only. */
 
 .town-sheet {
   display: flex;
@@ -14,7 +14,8 @@
 }
 
 .town-sheet__left,
-.town-sheet__right {
+.town-sheet__right,
+.town-sheet__foot {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -44,6 +45,13 @@
   /* Under the picture, or at the top with none (the first free cell of the left column). */
   .town-sheet--two .town-sheet__people {
     grid-column: 1;
+  }
+
+  /* A shop's stock, Open today and Inside under both columns: the 720 px card's right column is too narrow for the
+     stock table's one row (TW3; fx3-7, FX3-3). */
+  .town-sheet--two .town-sheet__foot {
+    grid-column: 1 / -1;
+    grid-row: 3;
   }
 }
 

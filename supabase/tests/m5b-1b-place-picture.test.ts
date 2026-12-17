@@ -120,7 +120,7 @@ describe("a place's picture: shown on its own (ruled B, 2026-11-03; docs/03)", (
     const t = await freshTable();
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row: await t.visit(), piece: { id: t.piece } }));
     await t.showPicture();
-    expect(await ok(as(world.gm, hideAllPieces, { campaignId: t.campaignId, row: await t.visit() }))).toBe(2);
+    expect((await ok(as(world.gm, hideAllPieces, { campaignId: t.campaignId, row: await t.visit() }))).count).toBe(2);
     expect(await reads(world.playerA, t.campaignId, t.assetId)).toEqual(nothing);
   });
 

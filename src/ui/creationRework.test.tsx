@@ -58,7 +58,7 @@ describe('the creation step shell in creation (cw-11)', () => {
     expect(container.textContent).not.toMatch(/[‹›]/);
     // The fold and Other… opened still draw neither.
     await user.click(screen.getByText('Not open to stone kin: 1'));
-    await user.click(screen.getByRole('button', { name: /Other…/ }));
+    await user.click(screen.getByRole('button', { name: /^Other/ }));
     expect(container.textContent).not.toMatch(/[‹›]/);
     const header = container.querySelector('header') as HTMLElement;
     const [first, title, last] = [...header.children];

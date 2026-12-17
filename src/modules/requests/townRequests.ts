@@ -217,6 +217,7 @@ async function rpcRequest(call: PromiseLike<{ data: unknown; error: { code?: str
  */
 export const replyRequest = defineCommand({
   name: 'request.reply',
+  wrote: (input) => ({ table: 'requests', id: input.request.id }),
   log: 'simple',
   target: (input: {
     request: Request;
@@ -243,6 +244,7 @@ export const replyRequest = defineCommand({
 /** Stay here (town.stay): a lodging from the town's list, for a player's own character; no GM needed (dt-11, st-3). */
 export const chooseStay = defineCommand({
   name: 'town.stay',
+  wrote: (_input, request: Request) => ({ table: 'requests', id: request.id }),
   log: 'simple',
   target: (input: { character: AskingCharacter; stay: StayPrompt }) => ({ campaignId: input.character.campaignId, ownerUserId: input.character.ownerUserId }),
   allowed: (user: CurrentUser, target: { campaignId: string; ownerUserId: string | null }) => isMember(user, target.campaignId) && target.ownerUserId === user.id,

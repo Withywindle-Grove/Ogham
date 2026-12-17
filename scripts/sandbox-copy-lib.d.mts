@@ -14,6 +14,8 @@ export const PACK_FILES_BUCKET: string;
 export const COPY_TABLES: string[];
 export const HAND_TABLES: string[];
 export const SKIP_TABLES: string[];
+export const APP_TABLES: string[];
+export function unlistedTables(files: { name: string; text: string }[]): string[];
 export const SCOPES: Record<string, string>;
 export const OVERRIDES: Record<string, string>;
 export const DRY_RUN_MARK: string;

@@ -204,6 +204,22 @@ describe("a travel line's words for the place being entered (fm-1)", () => {
     expect(describeEntry(moves[moves.length - 1]!, names)).toBe('Priya moved the party on: 2 more tomorrow to enter the next place.');
   });
 
+  // Purpose (#1302, part C): as the database, a shown place whose whole players' name is a link mark no label can be
+  // read from gives the group no name (null), not an empty one, on a later Move… toward it.
+  it("gives the group no name for a shown place whose players' name is only an unreadable mark (#1302)", async () => {
+    await startDay(1, 4);
+    await move(1, 6, 'The Sunken Causeway');
+    await done(as(gm, 'start_travel_day', { campaign, group_no: 1, day: 1, total: 6, pace: 'foot', gm_per_day: null }, 'travel.dayStart'));
+    const place = world.tables.places.find((p) => p.name === 'The Sunken Causeway')!;
+    place.players_name = '[[npc:old-tom';
+    const visit = world.tables.group_places.find((g) => g.place_id === place.id && !g.undone && !g.moved_on)!;
+    const piece = await done(as(gm, 'add_place_piece', { place: place.id, kind: 'description', body: 'A drowned road of black stones' }, 'place.addPiece'));
+    await done(as(gm, 'show_place_piece', { visit: visit.id, piece: piece.id, show_it: true }, 'place.showPiece'));
+    await move(1, 1, 'The Heron Stones');
+    await move(1, 9, 'The Sunken Causeway');
+    expect(rowOf(1)).toMatchObject({ pending_owed: 6, pending_place_name: null });
+  });
+
   // Purpose (the #528 look-back): a place picked by its id and undone before the group arrives is no place: the group
   // arrives somewhere unnamed, not at the undone place.
   it('arrives somewhere unnamed when the place picked was undone before the group got there', async () => {

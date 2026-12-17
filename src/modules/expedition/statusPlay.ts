@@ -8,7 +8,7 @@
 // today) is the character's choice for the step under way; the GM's Next turn (Next day) applies it, and resting
 // ends the rest condition Push on marked. The database ends timers and applies rests with the clock's move.
 // statusTimer.ts beside this is the pure timer maths.
-import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, isGm, isMember, ok, requestIdOf, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { inUnit, toSeconds, unitName, type Amount, type TimeUnits } from './clock.ts';
@@ -59,6 +59,11 @@ export interface CharacterStatus {
   lengthFigures?: LengthFigures | null;
   /** pp-26: the status whose adding ended this one (pp-17), or null. */
   endedFor?: string | null;
+  /**
+   * KG-2 (kpg-5): the ring's colour of a status from a secret condition, which players can't look up; null for every
+   * other status (its condition gives the colour).
+   */
+  tone?: string | null;
   endedAt: number | null;
   version: number;
 }
@@ -99,6 +104,26 @@ function levelsOf(value: unknown): StatusLevel[] | null {
   return levels.length > 0 ? levels : null;
 }
 
+const isHiddenLevel = (value: unknown) => isRecord(value) && Object.keys(value).length === 0;
+
+/**
+ * A status row's levels (KG-2, #968): a level whose name is kept from players is stored as `{}`. It keeps its place,
+ * with no name (`name: ''`), so the count and the level the status is at stay right; `shownName` never shows it. A
+ * row with no hidden level reads as before.
+ */
+function rowLevelsOf(value: unknown): StatusLevel[] | null {
+  if (!Array.isArray(value) || !value.some(isHiddenLevel)) return levelsOf(value);
+  const levels = value.flatMap((l, i) => (isHiddenLevel(l) ? [{ id: `hidden-${i}`, name: '' }] : (levelsOf([l]) ?? [])));
+  return levels.length > 0 ? levels : null;
+}
+
+/**
+ * KG-4 (P-3): a status from a secret condition that still hides a part from players: the row holds no condition id
+ * while any part is hidden (#968). On such a status a secret timer is the pack's secret length, which shows players
+ * no time words at all.
+ */
+export const fromSecretCondition = (status: Pick<CharacterStatus, 'source' | 'conditionId'>): boolean => status.source === 'condition' && status.conditionId === null;
+
 export function toCharacterStatus(row: Record<string, unknown>): CharacterStatus {
   const source = row.source === 'condition' || row.source === 'rest' ? row.source : 'typed';
   return {
@@ -110,7 +135,7 @@ export function toCharacterStatus(row: Record<string, unknown>): CharacterStatus
     icon: textOrNull(row.icon),
     stacks: numOrNull(row.stacks) ?? 1,
     stacking: row.stacking === true,
-    levels: levelsOf(row.levels),
+    levels: rowLevelsOf(row.levels),
     level: numOrNull(row.level),
     source,
     note: textOrNull(row.note),
@@ -123,6 +148,7 @@ export function toCharacterStatus(row: Record<string, unknown>): CharacterStatus
     casterId: textOrNull(row.caster_id),
     lengthFigures: readLengthFigures(row.length_figures),
     endedFor: textOrNull(row.ended_for),
+    tone: textOrNull(row.tone),
     endedAt: numOrNull(row.ended_at),
     version: numOrNull(row.version) ?? 1,
   };
@@ -184,6 +210,57 @@ export async function loadActorNames(db: Db, campaignId: string): Promise<Map<st
   return new Map(((data ?? []) as Record<string, unknown>[]).map((r) => [String(r.id), String(r.name ?? '')]));
 }
 
+/**
+ * KG-2 (P-5, P-6): a part of a status from a secret condition that the GM can show or hide: its name, what it does
+ * (`notes`), how long it lasts (`duration`), or one level's name (`level:<its place from 0>`).
+ */
+export type StatusPart = 'name' | 'notes' | 'duration' | `level:${number}`;
+
+/** A part a pack may keep secret on a condition (07 `gmOnly`, P-1). */
+export type SecretPart = 'name' | 'notes' | 'duration' | 'levels';
+
+/**
+ * KG-2: the truth of a status put on from a secret condition (supabase/migrations/…_kg2_968_secret_statuses.sql), the
+ * GM's only: the status row holds only what players may read.
+ */
+export interface StatusTruth {
+  id: string;
+  conditionId: string;
+  name: string;
+  note: string | null;
+  levels: StatusLevel[] | null;
+  /** The name players see while the name is hidden. */
+  playersName: string;
+  /** The parts the pack keeps secret (gmOnly). */
+  parts: SecretPart[];
+  /** The parts shown since. */
+  shown: StatusPart[];
+}
+
+const SECRET_PARTS: readonly SecretPart[] = ['name', 'notes', 'duration', 'levels'];
+const isStatusPart = (value: unknown): value is StatusPart => typeof value === 'string' && (['name', 'notes', 'duration'].includes(value) || /^level:\d{1,2}$/.test(value));
+
+export function toStatusTruth(row: Record<string, unknown>): StatusTruth {
+  const list = (value: unknown) => (Array.isArray(value) ? value : []);
+  return {
+    id: String(row.id),
+    conditionId: String(row.condition_id ?? ''),
+    name: typeof row.name === 'string' ? row.name : '',
+    note: textOrNull(row.note),
+    levels: levelsOf(row.levels),
+    playersName: typeof row.players_name === 'string' ? row.players_name : '',
+    parts: list(row.parts).filter((p): p is SecretPart => (SECRET_PARTS as readonly unknown[]).includes(p)),
+    shown: list(row.shown).filter(isStatusPart),
+  };
+}
+
+/** The truths of the campaign's statuses from secret conditions, by status id: the GM's only (a player gets none). Null on error. */
+export async function loadStatusTruths(db: Db, campaignId: string): Promise<Map<string, StatusTruth> | null> {
+  const { data, error } = await db.from('status_hidden_parts').select('*').eq('campaign_id', campaignId);
+  if (error) return null;
+  return new Map(((data ?? []) as Record<string, unknown>[]).map((r) => [String(r.id), toStatusTruth(r)]));
+}
+
 /** The campaign's secret timers, by status id: the GM's only (a player's device gets none). Null on error. */
 export async function loadStatusSecrets(db: Db, campaignId: string): Promise<Map<string, StatusSecret> | null> {
   const { data, error } = await db.from('status_secrets').select('*').eq('campaign_id', campaignId);
@@ -214,6 +291,10 @@ export interface Condition {
   durationHidden?: boolean;
   /** Its option is switched off (pp-4): never offered, but a status already on keeps its symbol, tone and words. */
   off?: boolean;
+  /** KG-5 (P-1, P-4): the parts its pack keeps from players (`gmOnly`), as the GM reads it; absent when none. */
+  secretParts?: SecretPart[];
+  /** KG-5 (P-1): the name players see while its name is secret (`appearsAs`). */
+  appearsAs?: string;
 }
 
 /** A condition entry's data, read leniently; null without a name. */
@@ -233,7 +314,15 @@ export function readCondition(id: string, data: Record<string, unknown>): Condit
     tone: (STATUS_TONES as readonly unknown[]).includes(data.tone) ? String(data.tone) : null,
     ...(data.duration !== undefined && data.duration !== null ? { duration: data.duration } : {}),
     ...(data.durationHidden === true ? { durationHidden: true } : {}),
+    ...secretPartsOf(data),
   };
+}
+
+/** KG-5: a condition's `gmOnly` parts and `appearsAs`, where the pack gives them (P-1). */
+function secretPartsOf(data: Record<string, unknown>): Pick<Condition, 'secretParts' | 'appearsAs'> {
+  const parts = Array.isArray(data.gmOnly) ? SECRET_PARTS.filter((p) => (data.gmOnly as unknown[]).includes(p)) : [];
+  const appearsAs = textOrNull(data.appearsAs);
+  return { ...(parts.length > 0 ? { secretParts: parts } : {}), ...(appearsAs ? { appearsAs } : {}) };
 }
 
 /** An entry as the setting keeps it: `optionOff` is set when the campaign's options switch it off (of-3). */
@@ -312,7 +401,7 @@ export function durationChoices(units: TimeUnits): { value: DurationChoice; labe
     ...(have.includes('hour') ? [{ value: 'hour' as const, label: '1 hour' }] : []),
     { value: 'rest', label: 'Until rest' },
     { value: 'removed', label: 'Until removed' },
-    { value: 'other', label: 'Other…' },
+    { value: 'other', label: 'Other' },
   ];
 }
 
@@ -499,9 +588,12 @@ export function customCondition(conditions: readonly Pick<Condition, 'id'>[], na
 
 // What a status shows ------------------------------------------------------------------------------------------------
 
-/** Its name as shown: the level it's at for a status with levels ("Reeling"), else its own name. */
+/**
+ * Its name as shown: the level it's at for a status with levels ("Reeling"), else its own name; and its own name at a
+ * level whose name is kept from this reader (KG-4).
+ */
 export function shownName(status: Pick<CharacterStatus, 'name' | 'levels' | 'level'>): string {
-  if (status.levels && status.levels.length > 0) return status.levels[Math.max(0, Math.min(status.levels.length - 1, status.level ?? 0))]!.name;
+  if (status.levels && status.levels.length > 0) return status.levels[Math.max(0, Math.min(status.levels.length - 1, status.level ?? 0))]!.name || status.name;
   return status.name;
 }
 
@@ -533,17 +625,28 @@ export interface StatusTime {
 }
 
 /** A status's time for the GM or a player: a player never sees a secret timer's time left (05; 2026-10-29). */
-export function statusTime(status: CharacterStatus, secrets: ReadonlyMap<string, StatusSecret>, now: number, units: TimeUnits, viewer: 'gm' | 'player'): StatusTime {
+/** `hiddenNote: false` leaves ", hidden from players" off the GM's words, where the screen says it another way. */
+export function statusTime(
+  status: CharacterStatus,
+  secrets: ReadonlyMap<string, StatusSecret>,
+  now: number,
+  units: TimeUnits,
+  viewer: 'gm' | 'player',
+  { hiddenNote = true }: { hiddenNote?: boolean } = {},
+): StatusTime {
   const timer = timerOf(status, secrets, now);
   const restEnds = status.source === 'rest' || status.untilRest ? 'Ends when they rest.' : null;
   if (!timer) return { shown: null, words: null, ends: restEnds ?? (status.levels ? 'Lasts until stepped down or removed.' : 'Lasts until removed.') };
+  // KG-4 (P-3; frame 83-2): a secret condition's secret length shows a player no time words at all, not even that the
+  // time is the GM's; the ring has no arc.
+  if (viewer === 'player' && timer.secret && fromSecretCondition(status)) return { shown: { left: null, fillPercent: null, hiddenFromViewer: true }, words: null, ends: '' };
   if (timer.remaining === null || (timer.secret && viewer === 'player')) {
     return { shown: { left: null, fillPercent: null, hiddenFromViewer: true }, words: "Time left is the GM's", ends: 'Ends when its time is up. Only the GM sees how long.' };
   }
   const shown = showTimer(timer, units, viewer);
   const left = shown.left ?? inUnit(timer.remaining, 'minute', units);
   const words = left ? `${plural(left.value, left.unit)} left` : null;
-  return { shown, words: `${words ?? 'Ending'}${timer.secret ? ', hidden from players' : ''}`, ends: left && left.value > 0 ? `Ends in ${plural(left.value, left.unit)}.` : 'Ends with the next move of the clock.' };
+  return { shown, words: `${words ?? 'Ending'}${timer.secret && hiddenNote ? ', hidden from players' : ''}`, ends: left && left.value > 0 ? `Ends in ${plural(left.value, left.unit)}.` : 'Ends with the next move of the clock.' };
 }
 
 /** Where it came from, in words. */
@@ -752,7 +855,29 @@ export const addStatus = defineCommand({
   name: 'status.add',
   target: (input: { target: StatusTarget; status: NewStatus }) => input.target,
   allowed: mayAdd,
-  run: (db, _user, input) => statusRows(db.rpc('add_status', addArgs(input, input.status.condition ? 'condition' : 'typed'))),
+  // The first status it put on or added to (FX3-15, #941): one request, so Undo there takes back every character's.
+  wrote: (_input, rows: CharacterStatus[]) => (rows[0] ? onStatus(rows[0].id) : null),
+  run: async (db, _user, input, meta) => {
+    // The characters' running statuses before (FX3 review, Important 1): add_status also answers one a character had
+    // already and left as it was (it doesn't stack, or is at its top), which holds no event of this run, so the answer
+    // keeps only rows it put on or changed. A repeat of this request (a retry, the same id; review round 2) changes
+    // nothing and answers what the first run wrote, which this request's events show: that answer is kept whole.
+    // Unread, nothing is written (cs-22).
+    const [before, wrote] = await Promise.all([
+      db
+        .from('character_statuses')
+        .select('id, version')
+        .in('actor_id', input.target.characters.map((c) => c.id))
+        .is('ended_at', null),
+      db.from('events').select('id').eq('request_id', requestIdOf(meta)).eq('target_table', 'character_statuses').limit(1),
+    ]);
+    if (before.error) return fromError(before.error);
+    if (wrote.error) return fromError(wrote.error);
+    const repeat = (wrote.data ?? []).length > 0;
+    const was = new Map(((before.data ?? []) as { id: string; version: number }[]).map((r) => [r.id, Number(r.version)]));
+    const answer = await statusRows(db.rpc('add_status', addArgs(input, input.status.condition ? 'condition' : 'typed')));
+    return answer.ok && !repeat ? ok(answer.value.filter((s) => was.get(s.id) !== s.version)) : answer;
+  },
 });
 
 /**
@@ -768,6 +893,9 @@ export const pushOn = defineCommand({
 
 type StatusChange = { character: Character; status: CharacterStatus };
 
+/** The status's own row, which holds the event of a change to it (FX3-15, #941). */
+const onStatus = (id: string): ChangeTarget => ({ table: 'character_statuses', id });
+
 async function statusRow(call: PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>): Promise<CommandResult<CharacterStatus>> {
   const { data, error } = await call;
   if (error) return fromError(error);
@@ -775,12 +903,39 @@ async function statusRow(call: PromiseLike<{ data: unknown; error: { code?: stri
   return isRecord(row) && typeof row.id === 'string' ? ok(toCharacterStatus(row)) : fromError({ code: '42501', message: '' });
 }
 
+/**
+ * A Remove or a Step shown at once (DC8, #894; docs/specs/device-copy.md, The taps): the status and the step (null:
+ * Remove). A step down from its first level ends it; a step up past its last is refused by the database, and shows
+ * nothing at once.
+ */
+export interface StatusStepChange {
+  statusId: string;
+  step: 1 | -1 | null;
+}
+
+/** The key a status is known by while a tap on it waits or goes back. */
+export const statusKey = (statusId: string): string => `status:${statusId}`;
+
+function statusStoreChange(kind: string, input: StatusChange, payload: StatusStepChange) {
+  return { campaignId: input.character.campaignId, kind, values: [statusKey(input.status.id)], versioned: input.status.id, payload };
+}
+
+/** A status's row and version, as an answer carries it (a queued tap on it sends the version taken at send time). */
+const statusAnswered = (status: CharacterStatus) => ({ key: status.id, version: status.version });
+
+/** The newer of the version taken at send time (perf P7a) and the screen's copy: a status's version only grows. */
+const seenStatusVersion = (status: CharacterStatus, meta?: { seenVersion?: number }) =>
+  meta?.seenVersion === undefined ? status.version : Math.max(meta.seenVersion, status.version);
+
 /** Remove: the status ends now. Logged (Simple); Undo puts it back. */
 export const removeStatus = defineCommand({
   name: 'status.remove',
   target: (input: StatusChange) => input.character,
   allowed: mayChangeStatus,
-  run: (db, _user, input) => statusRow(db.rpc('remove_status', { status: input.status.id, seen_version: input.status.version })),
+  change: (input) => statusStoreChange('status.remove', input, { statusId: input.status.id, step: null }),
+  answered: statusAnswered,
+  wrote: (input) => onStatus(input.status.id),
+  run: (db, _user, input, meta) => statusRow(db.rpc('remove_status', { status: input.status.id, seen_version: seenStatusVersion(input.status, meta) })),
 });
 
 /** Step up / Step down a status with levels; down from its first level ends it. Logged (Simple); Undo steps back. */
@@ -788,7 +943,10 @@ export const stepStatus = defineCommand({
   name: 'status.step',
   target: (input: StatusChange & { step: 1 | -1 }) => input.character,
   allowed: mayChangeStatus,
-  run: (db, _user, input) => statusRow(db.rpc('step_status', { status: input.status.id, step: input.step, seen_version: input.status.version })),
+  change: (input) => statusStoreChange('status.step', input, { statusId: input.status.id, step: input.step }),
+  answered: statusAnswered,
+  wrote: (input) => onStatus(input.status.id),
+  run: (db, _user, input, meta) => statusRow(db.rpc('step_status', { status: input.status.id, step: input.step, seen_version: seenStatusVersion(input.status, meta) })),
 });
 
 /**
@@ -800,13 +958,62 @@ export const setStatusTime = defineCommand({
   name: 'status.setTime',
   target: (input: StatusChange & { secondsLeft: number }) => input.character,
   allowed: (user: CurrentUser, character: Character) => isGm(user, character.campaignId),
+  // A secret timer's time is kept in the GM's table (…_m5b_status_time.sql): its row, of the same id, holds the change.
+  wrote: (input) => (input.status.secret ? { table: 'status_secrets', id: input.status.id } : onStatus(input.status.id)),
   run: (db, _user, input) => statusRow(db.rpc('set_status_time', { status: input.status.id, seconds_left: input.secondsLeft })),
+});
+
+/** Which part of which status the GM shows or hides (KG-2, P-6). */
+type StatusPartChange = StatusChange & { part: StatusPart };
+
+/**
+ * Show a part (KG-2, P-6): one secret part of a status from a secret condition, shown to the whole table at once:
+ * the database copies it onto the status every player reads. The GM's only. Logged (Simple); Undo hides it again.
+ */
+export const showStatusPart = defineCommand({
+  name: 'status.show',
+  target: (input: StatusPartChange) => input.character,
+  allowed: (user: CurrentUser, character: Character) => isGm(user, character.campaignId),
+  // KG-5: every show and hide changes the GM's row of the status's truth (status_hidden_parts, of the same id), so its
+  // toast's Undo finds the change there, as the log's does.
+  wrote: (input) => ({ table: 'status_hidden_parts', id: input.status.id }),
+  run: (db, _user, input) => statusRow(db.rpc('show_status_part', { status: input.status.id, part: input.part })),
+});
+
+/** Hide a part again (KG-2, P-6): a shown part taken back off the status players read. The GM's only. Logged (Simple); Undo shows it again. */
+export const hideStatusPart = defineCommand({
+  name: 'status.hide',
+  target: (input: StatusPartChange) => input.character,
+  allowed: (user: CurrentUser, character: Character) => isGm(user, character.campaignId),
+  // KG-5: every show and hide changes the GM's row of the status's truth (status_hidden_parts, of the same id), so its
+  // toast's Undo finds the change there, as the log's does.
+  wrote: (input) => ({ table: 'status_hidden_parts', id: input.status.id }),
+  run: (db, _user, input) => statusRow(db.rpc('hide_status_part', { status: input.status.id, part: input.part })),
 });
 
 /** Who a rest choice is for: the campaign and the characters (all this person's to play). */
 export interface RestTarget {
   campaignId: string;
   characters: Character[];
+}
+
+/**
+ * A rest choice or answer shown at once (DC8, #894): whose, and what they said, as public.answer_rest and
+ * public.choose_rest write it. An answer: `rest` sets when they chose to rest and clears Push on, `push` the reverse,
+ * `wait` clears both, each only where it changes something. A choice (Rest today): `chosen` sets when they chose to
+ * rest, `not` clears it; Push on is left as it is. The time set is the campaign clock's now, as the database sets it.
+ */
+export interface RestChange {
+  actorIds: string[];
+  answer: 'rest' | 'push' | 'wait' | 'chosen' | 'not';
+}
+
+/** The key a character's rest is known by while a tap on it waits or goes back. */
+export const restKey = (actorId: string): string => `rest:${actorId}`;
+
+/** The store change of a rest choice or answer. */
+export function restStoreChange(kind: string, target: { campaignId: string }, payload: RestChange) {
+  return { campaignId: target.campaignId, kind, values: payload.actorIds.map(restKey), payload };
 }
 
 /**
@@ -817,6 +1024,8 @@ export const chooseRest = defineCommand({
   name: 'rest.choose',
   target: (input: { target: RestTarget; resting: boolean }) => input.target,
   allowed: (user: CurrentUser, target: RestTarget) => target.characters.length > 0 && target.characters.every((c) => c.campaignId === target.campaignId && mayChangeStatus(user, c)),
+  // The rest's target by name, not as `input.target`: a call beside `.target` reads as an answered row's (undoNamesItsRow.test.ts).
+  change: ({ target, resting }) => restStoreChange('rest.choose', target, { actorIds: target.characters.map((c) => c.id), answer: resting ? 'chosen' : 'not' }),
   run: async (db, _user, input): Promise<CommandResult<CharacterRest[]>> => {
     const { data, error } = await db.rpc('choose_rest', { actors: input.target.characters.map((c) => c.id), resting: input.resting });
     if (error) return fromError(error);
@@ -824,4 +1033,4 @@ export const chooseRest = defineCommand({
   },
 });
 
-export const STATUS_COMMANDS = [addStatus, pushOn, removeStatus, stepStatus, setStatusTime, chooseRest] as const;
+export const STATUS_COMMANDS = [addStatus, pushOn, removeStatus, stepStatus, setStatusTime, showStatusPart, hideStatusPart, chooseRest] as const;

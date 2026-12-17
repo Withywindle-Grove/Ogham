@@ -6,6 +6,7 @@
 // fill asks for nothing (of-2).
 import { classSpellList, spellChoice, type SpellChoice, type SpellEntry } from './firstSpells.ts';
 import { levelNameOf, levelWord, startCapital } from './levelNames.ts';
+import { ofKindByRef } from '../library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -40,8 +41,8 @@ export interface SpellRollPlan {
 /** The roll's rows from the setting's spells and spell lists in play (those an option switches off left out). */
 export function spellRollPlan(roll: SpellRoll, setting: { spells: readonly SpellEntry[]; lists: readonly SpellEntry[] }): SpellRollPlan {
   const ids = classSpellList('', roll.listId, setting.lists, setting.spells).get(roll.level) ?? [];
-  const known = ids.filter((id) => setting.spells.some((s) => s.packEntryId === id));
-  const list = setting.lists.find((l) => l.packEntryId === roll.listId) ?? null;
+  const known = ids.filter((id) => ofKindByRef(setting.spells, 'spell', id));
+  const list = ofKindByRef(setting.lists, 'spellList', roll.listId) ?? null;
   const rows = known.map((id, i) => ({ n: i + 1, spell: spellChoice(id, roll.level, setting.spells, [roll.listId], 1, list) }));
   return { die: rows.length > 0 ? `d${rows.length}` : '', rows, what: levelWord(levelNameOf(list, roll.level), roll.level, 'aSpell') };
 }

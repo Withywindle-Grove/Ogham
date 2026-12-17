@@ -12,10 +12,11 @@
 //   the pack's chance, recorded as the GM's secret check (GM-only until Downtime; never in the request); then Yes
 //   (the cost comes off the group's budget, one Undo puts both back) or No, with a note.
 import { useEffect, useId, useRef, useState } from 'react';
+import { useTabState } from '../ui/tabShown.ts';
 import { isGm, runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { findLatestChange, undoChange, undoLatest, type CameBack, type ChangeTarget } from '../core/undo.ts';
-import { rowOf, whyNotUndone } from './undoWords.ts';
+import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import { activityModifierWords } from '../modules/expedition/activities.ts';
 import { depthWords } from '../modules/expedition/dungeonExit.ts';
 import { recordCheck } from '../modules/expedition/reminderPlay.ts';
@@ -42,6 +43,7 @@ import {
   type EscapePrompt,
   type Request,
 } from '../modules/requests/requests.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Chip, Switch } from '../ui/parts.tsx';
 import { useErrorToast, useToast } from '../ui/ToastHost.tsx';
@@ -103,13 +105,19 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
   }, [db, campaign.id, logVersion, version, onStore]);
 
   async function run<I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], input: I): Promise<O | null> {
+    const done = await runOn(command, input);
+    return done ? done.value : null;
+  }
+
+  /** `run`, with the row the command answers it changed (FX3-15): its toast's Undo takes back that change, on that row. */
+  async function runOn<I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], input: I): Promise<{ value: O; on: ChangeTarget | null } | null> {
     const result = await runCommand(registry, db, user, command, input);
     reread();
     if (!result.ok) {
       show({ text: result.message, error: true });
       return null;
     }
-    return result.value;
+    return { value: result.value, on: result.target ?? null };
   }
 
   /**
@@ -134,7 +142,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
       if (!prompt || !line) return show({ text: "That item isn't in your pack any more.", error: true });
       input = { ...input, sell: { line: { id: line.id, carrier, version: line.version }, qty: Math.min(prompt.qty, line.qty), of: line.qty } };
     }
-    const done = await run(replyRequest, input);
+    const done = await runOn(replyRequest, input);
     if (!done) return;
     setSeen((s) => [...s, request.id]);
     if (accept && request.kind === 'buy') {
@@ -174,7 +182,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
     const words = request.kind === 'sell' ? (accept ? `Sold for ${price}` : 'Declined the offer') : accept ? `Bought for ${price}: it's in your pack` : 'Left it';
     // runCommand never throws and each failure is shown, so the toast can let go of the promise.
     const undoReply = async () => {
-      const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, replyRequest.name, { table: 'requests', id: request.id }));
+      const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, replyRequest.name, row), done.on));
       if (notUndone) show({ text: notUndone, error: true });
       else setSeen((s) => s.filter((id) => id !== request.id));
       reread();
@@ -244,10 +252,11 @@ function EscapeRollCard({ request, onEnter, forName }: { request: Request; onEnt
   const id = useId();
   const prompt = readEscapePrompt(request.prompt);
   const entry = readEscapeEntry(request.entry);
-  const [on, setOn] = useState<string[]>(entry?.on ?? []);
-  const [text, setText] = useState(entry ? String(entry.roll) : '');
-  const [changing, setChanging] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
+  const [on, setOn] = useTabState<string[]>(entry?.on ?? []);
+  const [text, setText] = useTabState(entry ? String(entry.roll) : '');
+  const [changing, setChanging] = useTabState(false);
+  const [problem, setProblem] = useTabState<string | null>(null);
   const whose = forName ? possessive(forName) : request.requesterId === null ? "the party's" : 'your';
 
   if (!prompt) {
@@ -365,8 +374,8 @@ export function GmRequestCard({
   const [entering, setEntering] = useState(false);
 
   /** The log's own Undo of this GM's newest event of a command on one row (#711): why nothing was undone, or null. */
-  async function undoNewest(command: string, on: ChangeTarget) {
-    return whyNotUndone(await undoLatest(registry, db, user, campaign.id, command, on));
+  async function undoNewest(command: string, on: ChangeTarget | null) {
+    return whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, command, row), on));
   }
 
   async function enterFor(entry: EscapeEntry) {
@@ -403,11 +412,11 @@ export function GmRequestCard({
     setRolled(outcome);
     show({
       text: `${outcome === 'hit' ? 'Hit' : 'Miss'} recorded for ${secret.activity.name}`,
-      onUndo: () => void undoRoll(rowOf('check_results', result.value)),
+      onUndo: () => void undoRoll(result.target ?? null),
     });
   }
 
-  async function undoRoll(on: ChangeTarget) {
+  async function undoRoll(on: ChangeTarget | null) {
     const notUndone = await undoNewest('check.record', on);
     if (notUndone) show({ text: notUndone, error: true });
     else setRolled(null);
@@ -427,21 +436,21 @@ export function GmRequestCard({
     then?.();
     show({
       text: words,
-      onUndo: () => void undoAnswer(),
+      onUndo: () => void undoAnswer(result.target ?? null),
     });
     onChanged();
   }
 
-  async function undoAnswer() {
-    const notUndone = await undoNewest(answerRequest.name, { table: 'requests', id: request.id });
+  async function undoAnswer(on: ChangeTarget | null) {
+    const notUndone = await undoNewest(answerRequest.name, on);
     if (notUndone) show({ text: notUndone, error: true });
     else show({ text: `Put ${possessive(who)} request back` });
     onChanged();
   }
 
   /** The Undo of a buy answer: the answer, then the stock lines its flips wrote, newest first; the first refusal stops the rest and is said. */
-  async function undoBuyAnswer(wrote: string[]) {
-    const notUndone = await undoNewest(answerRequest.name, { table: 'requests', id: request.id });
+  async function undoBuyAnswer(on: ChangeTarget | null, wrote: string[]) {
+    const notUndone = await undoNewest(answerRequest.name, on);
     let back: CommandResult<CameBack | null> | null = null;
     for (const eventId of notUndone === null ? [...wrote].reverse() : []) {
       back = await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id });
@@ -468,6 +477,8 @@ export function GmRequestCard({
     const prompt = readBuyPrompt(request.prompt);
     const item = prompt?.item ?? request.text;
     setBusy(true);
+    // The row the answer answers it changed (FX3-15): the toast's Undo takes back that answer, on that row.
+    let answeredOn: ChangeTarget | null = null;
     const done = await (async () => {
       if (stock && prompt?.serviceId && prompt.itemId) {
         const seconds = units ? await loadClockNow(db, campaign.id) : null;
@@ -484,7 +495,9 @@ export function GmRequestCard({
         if (after && after !== before) stockLines.current = [...stockLines.current, after];
       }
       const answered = await runCommand(registry, db, user, answerRequest, { request, answer: { kind: 'buy', result, price, note: '' } });
-      return answered.ok ? null : answered.message;
+      if (!answered.ok) return answered.message;
+      answeredOn = answered.target ?? null;
+      return null;
     })();
     setBusy(false);
     if (done !== null) {
@@ -495,7 +508,7 @@ export function GmRequestCard({
     stockLines.current = [];
     show({
       text: result === 'notHere' ? `Not here: told ${who}` : `${who}: ${item}, ${price}`,
-      onUndo: () => void undoBuyAnswer(wrote),
+      onUndo: () => void undoBuyAnswer(answeredOn, wrote),
     });
     onChanged();
     return true;
@@ -603,20 +616,23 @@ export function GmRequestCard({
           <input id={noteId} className="field__input" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
         <div className="pack__actions">
-          <button
-            type="button"
-            className="button-secondary"
-            onClick={() => {
-              const spend = secret?.prompt.spend ?? 0;
-              const cost = spend === 'all' ? `, all of today's ${(budget?.name ?? 'travel points').toLowerCase()}` : spend > 0 ? `, ${spend} ${unitFor(spend, budget?.unit ?? 'points')}` : '';
-              void answer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}${cost}`);
-            }}
-          >
-            Yes
-          </button>
-          <button type="button" className="button-secondary button-secondary--small" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
-            No
-          </button>
+          {/* The yes and no answers as a button group (la-4; 79-4 G2; #1121): one height, equal widths. */}
+          <ButtonGroup>
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={() => {
+                const spend = secret?.prompt.spend ?? 0;
+                const cost = spend === 'all' ? `, all of today's ${(budget?.name ?? 'travel points').toLowerCase()}` : spend > 0 ? `, ${spend} ${unitFor(spend, budget?.unit ?? 'points')}` : '';
+                void answer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}${cost}`);
+              }}
+            >
+              Yes
+            </button>
+            <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+              No
+            </button>
+          </ButtonGroup>
         </div>
       </li>
     );
@@ -633,16 +649,19 @@ export function GmRequestCard({
         <input id={noteId} className="field__input" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <div className="pack__actions">
-        <button
-          type="button"
-          className="button-secondary"
-          onClick={() => void answer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}`)}
-        >
-          Yes
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
-          No
-        </button>
+        {/* The yes and no answers as a button group (la-4; 79-4 G2; #1121): one height, equal widths. */}
+        <ButtonGroup>
+          <button
+            type="button"
+            className="button-secondary"
+            onClick={() => void answer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}`)}
+          >
+            Yes
+          </button>
+          <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+            No
+          </button>
+        </ButtonGroup>
       </div>
     </li>
   );
@@ -684,10 +703,11 @@ export function GmBasePickCard({
       return onChanged();
     }
     onChanged();
-    toast({ text: result.value.cameOff ?? `${line.name}: ${nameOf(id)}`, onUndo: () => void undoPick() });
+    const on = answeredRow(result);
+    toast({ text: result.value.cameOff ?? `${line.name}: ${nameOf(id)}`, onUndo: () => void undoPick(on) });
   }
-  async function undoPick() {
-    await undoLatest(registry, db, user, line.campaignId, 'inventory.setBaseArmour', { table: 'inventory_lines', id: line.id });
+  async function undoPick(on: ChangeTarget | null) {
+    await undoAnswered((row) => undoLatest(registry, db, user, line.campaignId, 'inventory.setBaseArmour', row), on);
     onChanged();
   }
   return (

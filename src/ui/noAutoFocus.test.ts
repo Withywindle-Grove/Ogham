@@ -42,6 +42,8 @@ const FOCUS_CALLS: Record<string, number> = {
   // button or a row's radio, never a field.
   '/src/app/EncounterTables.tsx': 3,
   '/src/app/NewCampaign.tsx': 1,
+  // Back to the Menu bar's ≡ when the log opened from the drawer closes (mpd-2, #1167): a button.
+  '/src/app/MenuBarStart.tsx': 1,
   '/src/app/RulesBrowser.tsx': 1,
   '/src/app/RulesForCampaign.tsx': 1,
   // The GM's place page (#785): focus given back to where it already was, inside a waiting card whose node just moved

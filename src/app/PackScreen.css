@@ -80,33 +80,6 @@
   color: var(--warning);
 }
 
-.pack__bar {
-  position: relative;
-  width: 100%;
-  height: 8px;
-  border-radius: var(--radius);
-  background: var(--bar-track);
-}
-
-.pack__fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: var(--radius);
-  background: var(--ink);
-}
-
-.pack__fill--over {
-  background: var(--warning);
-}
-
-.pack__mark {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  width: 2px;
-  background: var(--page);
-}
-
 .pack__cells {
   display: flex;
   flex-wrap: wrap;
@@ -237,6 +210,11 @@
 
   .pack__row--two-buttons > .pack__row-main {
     flex-basis: 100%;
+  }
+
+  /* With the Pack tab's pin star at its start (LR-6), the words take the rest of the first line beside it. */
+  .pack__row--two-buttons:has(> .pack__pin) > .pack__row-main {
+    flex-basis: calc(100% - var(--tap) - var(--gap));
   }
 }
 
@@ -642,8 +620,13 @@
   grid-area: list;
 }
 
-/* Beside the Player screen, the load sits in the right-hand column (moved there by the screen). */
-.player__aside > .pack__summary {
+/* Beside the Player screen, the load sits in the right-hand column (moved there by the screen). The column runs the
+   list's height, so the tiles stay in view while the list scrolls (85-A1, critique 1; LR-6). */
+.player__aside:has(.pack-tiles) {
+  align-self: stretch;
+}
+
+.player__aside .pack__summary {
   position: sticky;
   top: calc(var(--top-row-h, 0px) + var(--pad));
 }
@@ -745,6 +728,7 @@
 /* The foot: the count, then Add item, the screen's one accent button. */
 .pack__foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -1094,4 +1078,519 @@
   font-size: var(--text-14);
   font-weight: var(--weight-bold);
   white-space: nowrap;
+}
+
+/* The Pack's item rows (pir-1, pir-2; page 76, frames 76-B1, 76-B2, 76-P1, 76-P2): the weight at the right of the name's
+   line, before the chevron, 16 px in the quiet colour, figures lined up, never wrapping; it is no target of its own. The
+   quiet line runs under the name and the weight, cut at one line with "…" (on screen only: the words stay whole for a
+   screen reader and in the item's pop-up). A long name wraps (a phone) or is cut (`.pack--wide`) beside the weight. */
+.pack__row-main.pack__row-main--weighed {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.pack__weight {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--muted);
+  font-size: var(--text-16);
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+  text-align: end;
+}
+
+.pack__row-main--weighed .pack__sub {
+  grid-column: 1 / span 2;
+}
+
+/* The chevron keeps to the name's line, beside the weight, as the frames draw it (centred on a name that wraps). */
+.pack__row-main--weighed .pack__chevron {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.pack__sub--line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The Pack tab rebuilt (LR-6, #1027; page 85, 85-A1, 85-A2, 85-P1). */
+
+/* The column heads (F-021): Name at the left, Weight at the right over the rows' weights; the chosen one in the accent
+   with its arrow; a rule under them. Each head is a 44 px target. */
+.pack-sort {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-inline-start: var(--tap);
+  border-bottom: var(--line-hair) solid var(--ink);
+}
+
+.pack-sort__button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-14);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.pack-sort__button--on {
+  color: var(--accent);
+}
+
+/* The list's faces and rules (85-A1, 85-A2; review of PR 1053, finding 4): the names in the heading face (EB Garamond
+   600), the lines, stack counts and weights in the body face (Atkinson Hyperlegible), not the book's type the rest of
+   the tab wears (K29); one hair rule under each group's head, no double rule above it, and none again where the rows
+   come in their own group. The wrapper adds no box. */
+.pack-tab-list {
+  display: contents;
+}
+
+.pack-tab-list :is(.pack__name, .pack-box__name) {
+  font-family: var(--font-folio-heading);
+  font-weight: var(--weight-folio-heading);
+}
+
+.pack-tab-list .pack-box--tiny .pack-box__name {
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-descriptor);
+}
+
+.pack-tab-list :is(.pack__sub, .pack__qty, .pack__weight, .pack-box__summary, .pack-box__room .auth__meta, .pack__group-head > .auth__meta, .pack__in-use) {
+  font-family: var(--font-folio-body);
+}
+
+.pack-tab-list .pack__group {
+  border-top: none;
+}
+
+.pack-tab-list .pack__group .pack__group {
+  padding-top: 0;
+}
+
+.pack-tab-list .pack__group-head {
+  border-bottom: var(--line-hair) solid var(--rule);
+}
+
+/* A long name wraps beside its weight at every width (story 67), not cut as `.pack--wide` cuts the Player tab's rows. */
+.pack-tab-list .pack__row-main .pack__name {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The quiver's › at the head's right end, after its words (85-A1). */
+.pack__group--quiver > .pack__group-head > .pack-box__open {
+  margin-inline-start: auto;
+}
+
+.pack-sort__button.pack-sort__head--weight {
+  padding-inline-end: var(--space-6);
+}
+
+/* The pin star at the start of every row (pt-6): muted when not pinned, the accent when pinned. */
+.pack__pin {
+  color: var(--muted);
+}
+
+.pack__pin[aria-pressed='true'] {
+  background: none;
+  color: var(--accent);
+}
+
+/* The quiver's kind in use (pt-29): a small edged tag after the name, not a target. */
+.pack__in-use {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: var(--space-2);
+  padding: 0 var(--space-2);
+  border: var(--line-hair) solid var(--accent);
+  border-radius: var(--radius-pill);
+  color: var(--accent);
+  font-family: var(--font-body);
+  font-size: var(--text-14);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.pack__fire {
+  flex: none;
+  min-height: var(--tap);
+}
+
+/* A container's box (pt-13): a tinted card, its head the fold with its name, "Holds 63 of 400" over the fill bar,
+   and › to its sheet; its things inside, indented, or the one line when folded. */
+.pack-box {
+  padding: 0 var(--space-2) var(--space-2);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.pack-box--tiny {
+  background: none;
+  padding: 0;
+}
+
+.pack-box__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(var(--tap) + var(--space-2));
+}
+
+.pack-box__fold {
+  display: inline-flex;
+  inline-size: 100%;
+  font: inherit;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+}
+
+/* The fold's mark, filled (85-A1): ▼ open, ▶ folded, in the body face at 14 px. */
+.pack-box__mark {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  min-inline-size: var(--space-4);
+  color: var(--ink);
+  font-family: var(--font-folio-body);
+  font-size: var(--text-14);
+}
+
+.pack-box__name {
+  flex: 1 1 auto;
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
+  font-size: var(--text-20);
+  overflow-wrap: anywhere;
+}
+
+.pack-box--tiny .pack-box__name {
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-descriptor);
+  font-size: var(--text-14);
+  letter-spacing: var(--tracking-label);
+  color: var(--muted);
+}
+
+.pack-box__room {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  min-inline-size: calc(var(--space-8) * 2);
+}
+
+.pack-box__room .auth__meta {
+  white-space: nowrap;
+}
+
+.pack-box__open {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.pack-box__summary {
+  margin: 0;
+  padding-inline-start: calc(var(--space-4) + var(--space-2));
+}
+
+.pack-box .pack__rows {
+  padding-inline-start: var(--space-2);
+}
+
+/* The tiles (la-9; 85-A1): each value in the heading type at 24 px. */
+.pack-tiles .tile__figure {
+  font-size: var(--text-24);
+}
+
+.pack-tiles__load-button,
+.pack-tiles__waiting-button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  inline-size: 100%;
+  block-size: 100%;
+  padding: var(--space-3);
+  border: none;
+  border-radius: var(--radius-card);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.pack-tiles__label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pack-tiles__load-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.pack-tiles__band--over {
+  color: var(--warning);
+}
+
+.pack-tiles__heavy {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pack-tiles__heavy-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-height: var(--tap);
+  padding: 0;
+  border: none;
+  border-bottom: var(--line-hair) solid var(--rule);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-bold);
+  text-align: start;
+  cursor: pointer;
+}
+
+.pack-tiles__heavy-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pack-tiles__heavy-weight {
+  flex: none;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.pack-tiles__with-button {
+  position: relative;
+}
+
+.pack-tiles__button {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+}
+
+/* The phone (85-P1): load across, purse and stash side by side; the heaviest are left to the tablet's column. */
+@media (max-width: 599px) {
+  .tile-grid.pack-tiles > .pack-tiles__heaviest {
+    display: none;
+  }
+
+  /* A box's "Holds … of …" and its bar take their own line under the name, so a two-word name keeps one line. */
+  .pack-box__head {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .pack-box__room {
+    order: 3;
+    flex-basis: 100%;
+    padding-inline-start: calc(var(--space-4) + var(--space-2));
+    padding-block-end: var(--space-2);
+  }
+}
+
+/* Add item on the Pack tab (85-C1, 85-P2; LR-8): the search with "All packs ▾" at its right end (pt-44), the type
+   group, then the book table. On a phone the table's rows stack (BookTable's stacked variant): the name with its pack
+   and "You have N" under it, the weight and the + at the right; the Cost, Pack and You have columns go. */
+/* The search row stays in view under the pop-up's sticky head while a long list scrolls inside it (ruling 12 of sitting C
+   on PR 1053; 85-C1): it sticks where the head ends (the head stands `--pad` above the card's top, Dialog.css, and its
+   height is measured into `--add-item-head`, stuckUnderHead.ts), on the card's colour, over the list. Add item's own row
+   only (`--stuck`): Equipment lists keeps its row at rest. */
+.add-item__search-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+  margin-block-end: var(--space-3);
+}
+
+.add-item__search-row--stuck {
+  position: sticky;
+  top: calc(var(--add-item-head, 0px) - var(--pad));
+  z-index: 1;
+  padding-block: var(--space-1);
+  background: var(--dialog-ground);
+}
+
+.add-item__query {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.equipment-filters__packs {
+  flex: none;
+}
+
+.equipment-filters__types {
+  margin-block-end: var(--space-3);
+}
+
+.add-item__item {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.add-item__phone {
+  display: none;
+}
+
+.add-item__choose {
+  min-inline-size: var(--tap);
+}
+
+/* The foot (85-C1): the place button and "Not here? Make an item" at the left, the accent at the right. */
+.add-item__foot > .add-item__make {
+  margin-inline-end: auto;
+}
+
+/* 85-C1: the table's title bar centred, in the body face, bold, as written ("3 found for “lantern”"), not the book's
+   small capitals. */
+.book-table.add-item__table caption {
+  font-family: var(--font-folio-body);
+  font-weight: var(--weight-bold);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* On a phone (85-P2; review of PR 1053, finding 12): the accent reads "Add 1" (the name is still spoken), and the foot
+   is one row, the place at the left and Add 1 at the right; "Not here? Make an item" stands on its own line above
+   them, at the left, as a small button (85-P2 leaves it out; kept so a phone can still make an item). */
+@media (max-width: 699px) {
+  .add-item__add-name {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .dialog__actions.add-item__foot,
+  .dialog__actions.add-item__foot.dialog__actions--stacked {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    justify-content: stretch;
+    justify-items: start;
+  }
+
+  .add-item__foot > .add-item__make {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    margin-inline-end: 0;
+  }
+
+  .add-item__foot > .button-primary {
+    justify-self: end;
+  }
+}
+
+@container (max-width: 34em) {
+  .add-item__table thead {
+    display: none;
+  }
+
+  .add-item__table tr {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .add-item__table :is(th, td):first-child {
+    grid-column: auto;
+  }
+
+  .add-item__table .add-item__wide,
+  .add-item__table .add-item__words {
+    display: none;
+  }
+
+  .add-item__table .add-item__phone {
+    display: block;
+  }
+}
+
+/* The foot's Make an item (85-A1) sits beside Add item at the right, the count at the left. */
+.pack__make {
+  margin-inline-start: auto;
+}
+
+/* Equipment rules and Equipment lists (85-A1, 85-P1; LR-9): one button group across the tiles' column. */
+.pack-tiles__gear {
+  grid-column: 1 / -1;
+  align-self: center;
+}
+
+/* The packs sheet's ticks (85-G3): a ticked pack's box filled with the accent, its ✓ in the accent's ink; an unticked
+   one stays the outlined box. Only this sheet: campaign set-up keeps the shared ✓ slot as built. */
+.packs-sheet .pick-row__tick--on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
+}
+
+/* A pack's name over its count, both beside the tick (85-G3; ruling 13 of sitting C on PR 1053). */
+.packs-sheet__words {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+/* The pack's name in the folio's heading face, bold, over its count in the folio's body face, muted (85-G3's
+   `.pickrow .w b` and `.sub2`). The book's faces repoint `--font-body`, so the folio's own faces are named
+   (final review of PR 1053, Important 1; delta review at dc4eac59, finding 1). */
+.packs-sheet__name {
+  font-family: var(--font-folio-heading);
+  font-size: var(--text-20);
+  font-weight: var(--weight-bold);
+}
+
+.packs-sheet__count {
+  font-family: var(--font-folio-body);
+  font-size: var(--text-14);
+  color: var(--muted);
 }

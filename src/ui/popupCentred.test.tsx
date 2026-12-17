@@ -101,11 +101,10 @@ describe('one rule for every pop-up off the phone (pw-1)', () => {
     expect(card.classList.contains('dialog--centred')).toBe(false);
   });
 
-  // Purpose: Full screen, Side, Table, Picture and the drawer keep their own forms: none is fitted to its content.
-  it('leaves Full, Side, Table, Picture and the drawer their own forms', async () => {
+  // Purpose: Full screen, Table, Picture and the drawer keep their own forms: none is fitted to its content.
+  it('leaves Full, Table, Picture and the drawer their own forms', async () => {
     const forms: [Partial<Parameters<typeof Dialog>[0]>, string][] = [
       [{ full: true }, 'dialog--full'],
-      [{ side: true }, 'dialog--side'],
       [{ table: true }, 'dialog--table'],
       [{ picture: true }, 'dialog--picture'],
       [{ drawer: true }, 'dialog--drawer'],

@@ -2,6 +2,7 @@
 // group's heading carries its count ("Worn and in hand", "4 items"); the groups that fold (Gear, Tiny things) are fold
 // rows with a one-line summary (plan m5b-players-screens-standard C), N19's rule saying how they start.
 import { useEffect, useState, type ReactNode } from 'react';
+import { useTabState } from '../ui/tabShown.ts';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { isGm, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -9,7 +10,7 @@ import type { CharacterPlay } from '../modules/characters/playState.ts';
 import type { ChargeRules } from '../modules/inventory/charges.ts';
 import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { mayChangeCarrier, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
-import { groupPack, packGroupsWithTiny, withThe } from '../modules/inventory/packView.ts';
+import { atHandAction, groupPack, packGroupsWithTiny, withThe } from '../modules/inventory/packView.ts';
 import type { CampaignPack } from '../modules/library/campaignPacks.ts';
 import { categoryWord } from '../modules/library/categoryWord.ts';
 import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
@@ -28,7 +29,7 @@ import { tinyCountsNothing } from '../modules/inventory/packView.ts';
 import { FoldedGroup } from '../ui/creation.tsx';
 import { lightState } from '../modules/expedition/lightPlay.ts';
 import type { CharacterLightView } from './LightSection.tsx';
-import { attackRange, attackRules, inflictedBy, modeState, weaponModesOf, withMode, type ModeState } from '../modules/inventory/weaponModes.ts';
+import { attackRange, attackRules, hasModeButton, inflictedBy, modeState, weaponModesOf, withMode, type ModeState } from '../modules/inventory/weaponModes.ts';
 import { conditionsOf } from '../modules/expedition/statusPlay.ts';
 import { HIDDEN_FROM_PLAYER, magicNoteLines, ruleDamage, weaponMagic, type AttackPart, type AttackRoll, type WeaponMagic } from '../modules/characters/play.ts';
 import './PackScreen.css';
@@ -126,8 +127,9 @@ export function modeFigureParts(state: ModeState | null): ModeFigureParts | unde
 }
 
 /** A group's explanation, one tap away behind an ⓘ (ruled 2026-10-24: no explanations on screen). */
-function GroupNote({ title, note }: { title: string; note: string }) {
-  const [shown, setShown] = useState(false);
+export function GroupNote({ title, note }: { title: string; note: string }) {
+  // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
+  const [shown, setShown] = useTabState(false);
   return (
     <>
       {' '}
@@ -185,6 +187,10 @@ export function CarrierItems({
   tinyCategories,
   rowNote,
   rowEnd,
+  rowStart,
+  rowTag,
+  rowInside,
+  tinyRows = false,
   newLines = [],
   equip,
 }: {
@@ -207,6 +213,14 @@ export function CarrierItems({
   rowNote?: (line: InventoryLine) => string | null;
   /** What ends each row in place of its chevron (the stash's Take, K12). */
   rowEnd?: (line: InventoryLine) => ReactNode;
+  /** With `flat`: the rows are Tiny things' (the Pack tab's fold, LR-6), so they show no weight. */
+  tinyRows?: boolean;
+  /** What starts each row (the Pack tab's pin star, LR-6). */
+  rowStart?: (line: InventoryLine) => ReactNode;
+  /** A tag after each row's name (the quiver's "In use ✓", LR-6). */
+  rowTag?: (line: InventoryLine) => ReactNode;
+  /** A container's sheet: its things as the Pack tab's rows (LR-7b, #1263), given the container and what is in it. */
+  rowInside?: (container: InventoryLine, inside: InventoryLine[]) => ReactNode;
   /** At hand (M5 gate C3): a weapon's attack bonus and damage from its item data, or null; with a weapon mode's parts (ah-1). */
   weaponLine?: WeaponLine;
   /** At hand (sq-4): that figure's parts, for the breakdown a tap on the weapon's row opens. */
@@ -270,7 +284,7 @@ export function CarrierItems({
   // leaves its own group, but what's inside it still reads "In the <container>" (Design on #552).
   const shown = new Set(lines.map((l) => l.id));
   const groups = flat
-    ? [{ key: 'pins', title: '', lines }]
+    ? [{ key: tinyRows ? 'tiny' : 'pins', title: '', lines }]
     : (tinyCategories && carrier.locationId === null
         ? packGroupsWithTiny(allLines, mode, rules, tinyCategories, categoryName)
         : groupPack(allLines, mode, rules, categoryName, { stash: carrier.locationId !== null })
@@ -394,7 +408,11 @@ export function CarrierItems({
                   // Found as the equip check finds it (asItem's lookup): through a rename, else none.
                   const base = entryByRef(setting?.all, 'item', baseId)?.data ?? null;
                   const item = { ...(entry?.data ?? {}), ...line.details, category: line.category, ...(base ? { base } : {}) };
-                  const modes = atHand ? weaponModesOf(item) : null;
+                  const found = atHand ? weaponModesOf(item) : null;
+                  // A grip splits the lines by kind (#1174) only on a row that carries its button (two grips, Attack or
+                  // Wield, as ItemRow draws it): a stack of darts (Use) or a lone grip keeps every line, as before.
+                  const action = atHand ? atHandAction(line, charges, rechargeDefault) : null;
+                  const modes = found?.button === 'grip' && !(hasModeButton(found) && (action === 'Attack' || action === 'Wield')) ? null : found;
                   // The chosen mode is the line's own (Design on #569: shared and logged).
                   const state = modes ? modeState(modes, line.modeId ?? null, allLines, carrier.actorId) : null;
                   const inMode = withMode(item, state?.engaged ? state.mode : null);
@@ -483,6 +501,9 @@ export function CarrierItems({
                     isNew={isNew.has(line.id)}
                     note={rowNote?.(line) ?? null}
                     end={rowEnd?.(line) ?? null}
+                    start={rowStart?.(line) ?? null}
+                    tag={rowTag?.(line) ?? null}
+                    insideRows={rowInside ? (inside) => rowInside(line, inside) : undefined}
                   />
                   );
                 })}

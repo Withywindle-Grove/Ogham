@@ -1,5 +1,5 @@
 import { useContext, useId } from 'react';
-import { Dialog } from '../ui/Dialog.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { BuildContext } from './AppUpdate.tsx';
 import { FONT_CREDITS, aboutVersionLine, creditsLine, iconCreditName, iconCredits, type FontCredit, type IconCredit } from './aboutCredits.ts';
@@ -48,27 +48,29 @@ export function AboutThisApp({ onClose, preview = false, icons = iconCredits(), 
   const build = useContext(BuildContext);
   const headingId = useId();
   return (
-    <Dialog label="About this app" onClose={onClose} side preview={preview}>
-      <div className="about">
-        <p className="about__version">{aboutVersionLine(build)}</p>
-        <h3 id={headingId} className="about__heading">
-          Credits
-        </h3>
-        <p className="about__line">{creditsLine(icons)}</p>
-        {/* A region of its own that scrolls, reachable by keyboard (Tab), named by the heading. */}
-        <div className="about__scroll" role="region" aria-labelledby={headingId} tabIndex={0}>
-          <ul className="about__list" aria-label="Icons">
-            {icons.map((icon) => (
-              <IconRow key={icon.name} icon={icon} />
-            ))}
-          </ul>
-          <ul className="about__list about__list--fonts" aria-label="Fonts">
-            {fonts.map((font) => (
-              <FontRow key={font.pkg} font={font} />
-            ))}
-          </ul>
+    <SheetScope.Provider value>
+      <Dialog label="About this app" onClose={onClose} preview={preview}>
+        <div className="about">
+          <p className="about__version">{aboutVersionLine(build)}</p>
+          <h3 id={headingId} className="about__heading">
+            Credits
+          </h3>
+          <p className="about__line">{creditsLine(icons)}</p>
+          {/* A region of its own that scrolls, reachable by keyboard (Tab), named by the heading. */}
+          <div className="about__scroll" role="region" aria-labelledby={headingId} tabIndex={0}>
+            <ul className="about__list" aria-label="Icons">
+              {icons.map((icon) => (
+                <IconRow key={icon.name} icon={icon} />
+              ))}
+            </ul>
+            <ul className="about__list about__list--fonts" aria-label="Fonts">
+              {fonts.map((font) => (
+                <FontRow key={font.pkg} font={font} />
+              ))}
+            </ul>
+          </div>
         </div>
-      </div>
-    </Dialog>
+      </Dialog>
+    </SheetScope.Provider>
   );
 }

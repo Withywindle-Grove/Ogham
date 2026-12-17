@@ -12,6 +12,7 @@ import type { Db } from '../../core/supabase.ts';
 import type { CheckLine } from './card.ts';
 import { ENCOUNTER_STEP_COMMANDS } from './encounterSteps.ts';
 import { toCheckResult, type CheckResult } from './reminderPlay.ts';
+import { encounterKey, type EncounterChange } from './encounterTaps.ts';
 import { keyedName } from './placeTree.ts';
 import { rowLabel, type ReadTable, type TableRow } from './tables.ts';
 
@@ -98,7 +99,7 @@ export async function loadWaitingEncounters(db: Db, campaignId: string, expediti
     .order('created_at', { ascending: false });
   if (error) return null;
   // A card made at a place has no hit (EN2); the place's card is shown by EN5, so this list keeps the hits' cards.
-  const waiting = ((data ?? []) as Record<string, unknown>[]).map(toWaitingEncounter).filter((w): w is WaitingEncounter & { checkResultId: string } => w.checkResultId !== null);
+  const waiting = hitCardsWaiting((data ?? []) as Record<string, unknown>[]);
   if (waiting.length === 0) return [];
   const hits = await db
     .from('check_results')
@@ -109,11 +110,39 @@ export async function loadWaitingEncounters(db: Db, campaignId: string, expediti
     )
     .eq('undone', false);
   if (hits.error) return null;
-  const byId = new Map(((hits.data ?? []) as Record<string, unknown>[]).map((r) => [String(r.id), toCheckResult(r)]));
-  return waiting.flatMap((encounter) => {
+  return encounterCardsOf((data ?? []) as Record<string, unknown>[], (hits.data ?? []) as Record<string, unknown>[]);
+}
+
+/** The waiting rows queued by a hit (a card made at a place has none, EN2), in the rows' order. Pure. */
+function hitCardsWaiting(rows: readonly Record<string, unknown>[]): (WaitingEncounter & { checkResultId: string })[] {
+  return rows.map(toWaitingEncounter).filter((w): w is WaitingEncounter & { checkResultId: string } => w.checkResultId !== null);
+}
+
+/**
+ * The hits' cards from the waiting rows (newest first) and the hits read for them (not undone): a card whose hit is not
+ * among them is left out. Pure: loadWaitingEncounters and the GM's Scene's slice (ST3b, #1202) share it.
+ */
+export function encounterCardsOf(rows: readonly Record<string, unknown>[], hits: readonly Record<string, unknown>[]): EncounterCard[] {
+  const byId = new Map(hits.map((r) => [String(r.id), toCheckResult(r)]));
+  return hitCardsWaiting(rows).flatMap((encounter) => {
     const hit = byId.get(encounter.checkResultId);
     return hit ? [{ encounter, hit }] : [];
   });
+}
+
+/** The waiting rows made at a place (EN5), in the rows' order. Pure. */
+function metWaiting(rows: readonly Record<string, unknown>[]): (WaitingEncounter & { placeId: string })[] {
+  return rows.map(toWaitingEncounter).filter((w): w is WaitingEncounter & { placeId: string } => w.checkResultId === null && typeof w.placeId === 'string');
+}
+
+/**
+ * The cards made at a place from the waiting rows (newest first) and their places' rows (id, name, pack_key): each
+ * named "4. The Customs Shed", or null when its place is not among them. Pure: loadMetEncounters and the GM's Scene's
+ * slice (ST3b, #1202) share it.
+ */
+export function metCardsOf(rows: readonly Record<string, unknown>[], places: readonly Record<string, unknown>[]): MetCard[] {
+  const names = new Map(places.map((r) => [String(r.id), keyedName(typeof r.pack_key === 'string' ? r.pack_key : null, String(r.name ?? ''))]));
+  return metWaiting(rows).map((encounter) => ({ encounter, hit: null, placeName: names.get(encounter.placeId) || null }));
 }
 
 /**
@@ -130,11 +159,11 @@ export async function loadMetEncounters(db: Db, campaignId: string, expeditionId
     .eq('undone', false)
     .order('created_at', { ascending: false });
   if (error) return null;
-  const met = ((data ?? []) as Record<string, unknown>[]).map(toWaitingEncounter).filter((w): w is WaitingEncounter & { placeId: string } => w.checkResultId === null && typeof w.placeId === 'string');
+  const rows = (data ?? []) as Record<string, unknown>[];
+  const met = metWaiting(rows);
   if (met.length === 0) return [];
   const places = await db.from('places').select('id, name, pack_key').in('id', [...new Set(met.map((w) => w.placeId))]);
-  const names = new Map(((places.data ?? []) as Record<string, unknown>[]).map((r) => [String(r.id), keyedName(typeof r.pack_key === 'string' ? r.pack_key : null, String(r.name ?? ''))]));
-  return met.map((encounter) => ({ encounter, hit: null, placeName: names.get(encounter.placeId) || null }));
+  return metCardsOf(rows, (places.data ?? []) as Record<string, unknown>[]);
 }
 
 /** "Encounter waiting · Wandering check · Abbey › Mortal: Pilgrims · 1d6", or "· no row yet" before the table pick. */
@@ -179,6 +208,12 @@ async function rpcRow(call: PromiseLike<{ data: unknown; error: { code?: string;
   return isRecord(row) ? ok(toWaitingEncounter(row)) : fromError({ code: '42501', message: '' });
 }
 
+/** The change of a tap on one waiting card (ST4, #1204), shown at once on the GM's Scene. */
+const cardChange = (kind: string, input: { campaignId: string; encounter: WaitingEncounter }, watch?: string) => {
+  const payload: EncounterChange = watch === undefined ? { encounterId: input.encounter.id } : { encounterId: input.encounter.id, watch };
+  return { campaignId: input.campaignId, kind, values: [encounterKey(input.encounter.id)], payload };
+};
+
 /** A hit of an encounter check queues its card (one per hit). Logged Verbose (the hit is the Simple line); Undo takes the card away. */
 export const queueEncounter = defineCommand({
   name: 'encounter.queue',
@@ -191,8 +226,10 @@ export const queueEncounter = defineCommand({
 /** Start: in M5b it marks the card started and opens the row's text (M6 turns it into a fight). Logged Simple; Undo puts it back. */
 export const startEncounter = defineCommand({
   name: 'encounter.start',
+  wrote: (input) => ({ table: 'waiting_encounters', id: input.encounter.id }),
   target: (input: { campaignId: string; encounter: WaitingEncounter }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  change: (input) => cardChange('encounter.start', input),
   run: (db, _user, input) => rpcRow(db.rpc('start_encounter', { encounter: input.encounter.id, seen_version: input.encounter.version })),
 });
 
@@ -201,15 +238,18 @@ export const dismissEncounter = defineCommand({
   name: 'encounter.dismiss',
   target: (input: { campaignId: string; encounter: WaitingEncounter }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  change: (input) => cardChange('encounter.dismiss', input),
   run: (db, _user, input) => rpcRow(db.rpc('dismiss_encounter', { encounter: input.encounter.id, seen_version: input.encounter.version })),
 });
 
 /** Which watch? (M5b step 4, D18): a night hit's card names the watch that was awake ("2nd watch · Reed, Moss"). The GM's; Undo clears it. */
 export const setEncounterWatch = defineCommand({
   name: 'encounter.watch',
+  wrote: (input) => ({ table: 'waiting_encounters', id: input.encounter.id }),
   log: 'verbose',
   target: (input: { campaignId: string; encounter: WaitingEncounter; watch: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  change: (input) => cardChange('encounter.watch', input, input.watch),
   run: (db, _user, input) => rpcRow(db.rpc('set_encounter_watch', { encounter: input.encounter.id, watch: input.watch, seen_version: input.encounter.version })),
 });
 

@@ -55,3 +55,13 @@ export function activity(now = () => Date.now()) {
     },
   };
 }
+
+/** The app's settings from `npx supabase status -o env`, under the CLI's new names or its old ones (as CI reads them). */
+export function envFromStatus(text) {
+  const value = (name) => new RegExp(`^${name}="?([^"\\n]*)"?$`, 'm').exec(text)?.[1] ?? '';
+  return {
+    VITE_SUPABASE_URL: value('API_URL'),
+    VITE_SUPABASE_PUBLISHABLE_KEY: value('PUBLISHABLE_KEY') || value('ANON_KEY'),
+    SUPABASE_SECRET_KEY: value('SECRET_KEY') || value('SERVICE_ROLE_KEY'),
+  };
+}

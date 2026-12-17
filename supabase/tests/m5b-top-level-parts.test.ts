@@ -1,8 +1,8 @@
 // A pack's top-level `gmReference` (07 G-55) and its `locations` (07 G-58) are kept on import as two GM-only kinds
 // (ruled A by Francis, 2026-11-03; migration 20261103150000). TEST project only; invented content. What it checks:
 //   * the database takes both kinds, and the GM reads them back whole;
-//   * a player in the campaign never receives either (neither kind is player-facing), while the pack's class still
-//     reaches them;
+//   * a player in the campaign never receives either (a location is not player-facing; the panel is marked
+//     "gmOnly": true, LR-10), while the pack's class still reaches them;
 //   * an Update with the same file keeps both.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
@@ -32,7 +32,8 @@ const read = () => {
       formatVersion: 2,
       meta: { name: 'Lantern Wardens', version: '0.1', kind: 'homebrew', requires: [{ packId: 'fen-rules' }] },
       classes: [{ id: 'lantern-warden', name: 'Lantern Warden', hitDie: 'd6' }],
-      gmReference: [{ id: 'lantern-lore', title: 'Lantern lore', entries: [{ heading: 'Wick of the Warden', text: PANEL_SECRET }] }],
+      // Marked GM-only: since LR-10 (#1054, G-247) an unmarked panel reaches players (lr10-open-panels.test.ts).
+      gmReference: [{ id: 'lantern-lore', title: 'Lantern lore', gmOnly: true, entries: [{ heading: 'Wick of the Warden', text: PANEL_SECRET }] }],
       locations: [{ id: 'the-reed-inn', name: 'The Reed Inn', type: 'building', playerView: { text: 'Smoke and eel stew.' }, gm: { notes: PLACE_SECRET } }],
     }),
   );

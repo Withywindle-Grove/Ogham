@@ -1,5 +1,6 @@
-// The app's one toast (docs/06 "Toasts with Undo"; ruled 2026-10-25): one at a time, above the tab bar, 6 seconds
-// with a draining bar and Undo. Any screen shows one through useToast(); a new toast replaces the one showing.
+// The app's one toast (docs/06 "Toasts with Undo"; ruled 2026-10-25, la-6): one at a time, above the tab bar, 5 seconds
+// with a draining bar and Undo, held while a pointer, a finger or focus is on it (tr-2, tr-15). Any screen shows one
+// through useToast(); a new toast replaces the one showing, held or not (tr-7).
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { SHEET_PHONE } from './Dialog.tsx';
 import { Toast } from './parts.tsx';
@@ -17,8 +18,6 @@ export interface ToastRequest {
   warning?: string;
   /** A plain second line under the words: the split after damage (pp-33, page 66, "4 from bonus HP, 2 from HP"). */
   detail?: string;
-  /** The **icon Undo** variant: Undo as a small stacked button, the turned-back arrow above the word (the stash's Take, ⚑ 6). */
-  undoIcon?: boolean;
   /** Drawn in the book's faces (`.book-faces`): set for every toast shown from inside `BookToasts` (the Pack tab, K29). */
   book?: boolean;
 }
@@ -158,9 +157,8 @@ export function ToastHost({ children }: { children: ReactNode }) {
   // pop-up is the sheet from the foot, the toast sits just above the sheet's top edge, so it never covers a row or the
   // foot. The sheet gives up the toast's height at its top (`--toast-above-height`, parts.css), so a sheet at full height
   // never pushes the toast over its title or ✕ (Home Two's audit of #50, finding 1); it keeps that room until it closes,
-  // so it doesn't jump back when the toast goes. A Side sheet that asks for it by name (`data-toast-above="side"`: the
-  // Imported panel, fxl-11 and fxl-12; page 67, 67-19 A) is the whole screen on a phone: it gives up the same room at its
-  // top, so the toast stands above it too. Elsewhere, and on a tablet, the screen's foot.
+  // so it doesn't jump back when the toast goes. Elsewhere, and on a tablet, the screen's foot (over the dimmed page,
+  // under the centred card).
   const host = useRef<HTMLDivElement>(null);
   const [lift, setLift] = useState<{ top: number; height: number } | null>(null);
   useLayoutEffect(() => {
@@ -168,7 +166,7 @@ export function ToastHost({ children }: { children: ReactNode }) {
     const place = () => {
       const open = document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]');
       const card = open[open.length - 1];
-      const asks = card?.classList.contains('dialog--sheet') ? '[data-toast-above]' : card?.classList.contains('dialog--side') ? '[data-toast-above="side"]' : null;
+      const asks = card?.classList.contains('dialog--sheet') ? '[data-toast-above]' : null;
       const above = card && asks && window.innerWidth < SHEET_PHONE && card.querySelector(asks);
       const height = above ? (host.current?.firstElementChild?.getBoundingClientRect().height ?? 0) : 0;
       if (above) card.style.setProperty('--toast-above-height', `${Math.ceil(height)}px`);
@@ -214,7 +212,8 @@ export function ToastHost({ children }: { children: ReactNode }) {
     };
     place();
     const watch = typeof MutationObserver !== 'undefined' ? new MutationObserver(place) : null;
-    watch?.observe(document.body, { childList: true, subtree: true });
+    // A kept tab shown or hidden flips `hidden` and adds no node (SB-5; the review of PR 906, finding 4).
+    watch?.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
     return () => {
@@ -263,7 +262,6 @@ export function ToastHost({ children }: { children: ReactNode }) {
             detail={current.detail}
             warning={current.warning}
             error={current.error}
-            undoIcon={current.undoIcon}
             onDone={done}
             onUndo={
               current.onUndo

@@ -1,5 +1,7 @@
 #!/bin/bash
-# Tome: Ogham's safety rules for cloud sessions (rec 3, 7 Dec 2026). v1.
+# Tome: Ogham's safety rules for cloud sessions (rec 3, 7 Dec 2026). v2.
+# v2 (16 Dec 2026, tu-1): adds the context warning (scripts/context-warn.mjs), which the project's own
+# .claude/settings.json holds but a cloud thread started outside Ogham never loads.
 # Writes the user-level settings: the deny list and the guard hooks, each run
 # through a wrapper that allows the call when no Ogham checkout is found.
 set -e
@@ -28,6 +30,9 @@ cat > "$H/.claude/settings.json" <<EOF
     ]
   },
   "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "[ -f \$CLAUDE_PROJECT_DIR/scripts/context-warn.mjs ] || $G context-warn.mjs" }] }
+    ],
     "PreToolUse": [
       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$G guard-db-push.mjs" }] },
       { "matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{ "type": "command", "command": "$G guard-migrations.mjs" }] },

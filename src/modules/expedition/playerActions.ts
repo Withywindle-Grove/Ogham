@@ -1,12 +1,15 @@
 // The pack's common player actions (07 `exploration.playerActions`, added 2026-10-31; ruled 2026-10-30, DG10): a
-// grouped reference. Reference only: no cost, chance or table. The top rules set that lists any wins (as the stack
+// grouped reference. No cost or table; an optional chance since DT2 (below). The top rules set that lists any wins (as the stack
 // does). Pure. Players' Something else… that showed it was removed at the M5 gate (A5); the list moves to the GM
 // reference screen (B4), which will read it from here. The players' Activities on their Scene read it again (mc-45a,
 // plan dec-9-the-players-scene P6): only those with rule text, each opening its rule.
 // An action's `text` is plain words or pf-18's `{ blocks }` (d5-16, 2026-11-20; frame 01-08j), read by the one reader
 // (readWordsOrBlocks, library/ruleText.ts): `text` keeps its words for a line and a search, `blocks` its blocks for its
 // sheet. Plain words read exactly as before.
+// An action may carry a `chance` (DT2, dungeon-turn spec; the checks' chance format, read by `rollChanceOf`): the GM's
+// Player Actions sheet shows it with its die; none reads "no roll".
 import { readWordsOrBlocks, type RuleTextBlocks } from '../library/ruleText.ts';
+import { rollChanceOf, type Chance } from './modes.ts';
 
 export interface PlayerAction {
   id: string;
@@ -19,6 +22,8 @@ export interface PlayerAction {
   blocks: RuleTextBlocks | null;
   /** Its page reference, if the pack gives one. */
   source: string | null;
+  /** Its chance (DT2), as a check writes one; null when the pack gives none or writes one that can't be read. */
+  chance: Chance | null;
 }
 
 export interface ActionGroup {
@@ -32,19 +37,36 @@ export const OTHER_GROUP = 'Other';
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const words = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
 
+/** A list of actions as the pack writes them, in its order: an entry with no name is left out; one with no id is named `<prefix>-<n>`. */
+function readActionList(listed: unknown, prefix: string): PlayerAction[] {
+  if (!Array.isArray(listed)) return [];
+  return listed.filter(isRecord).flatMap((a, i): PlayerAction[] => {
+    const name = words(a.name);
+    if (!name) return [];
+    const rule = readWordsOrBlocks(a.text);
+    return [{ id: words(a.id) ?? `${prefix}-${i}`, name, group: words(a.group) ?? OTHER_GROUP, text: rule.words, blocks: rule.blocks, source: words(a.source), chance: rollChanceOf(a.chance) }];
+  });
+}
+
 /** The common player actions of the highest rules set (lowest first in `rulesSets`) that lists any. */
 export function readPlayerActions(rulesSets: readonly Record<string, unknown>[]): PlayerAction[] {
   for (const rules of [...rulesSets].reverse()) {
-    const listed = isRecord(rules.exploration) && Array.isArray(rules.exploration.playerActions) ? rules.exploration.playerActions : [];
-    const actions = listed.filter(isRecord).flatMap((a, i): PlayerAction[] => {
-      const name = words(a.name);
-      if (!name) return [];
-      const rule = readWordsOrBlocks(a.text);
-      return [{ id: words(a.id) ?? `action-${i}`, name, group: words(a.group) ?? OTHER_GROUP, text: rule.words, blocks: rule.blocks, source: words(a.source) }];
-    });
+    const actions = readActionList(isRecord(rules.exploration) ? rules.exploration.playerActions : undefined, 'action');
     if (actions.length > 0) return actions;
   }
   return [];
+}
+
+/**
+ * A place's own activities (SC4 of docs/specs/scene-loop.md; sl-8, sb-2): the place's `playerActions`, in the pack's
+ * order, then its Area's, each in the common actions' shape (07, A place's own activities). `place` and `area` are the
+ * pack's entries as written (the Area null for a place in none); an empty list when neither has any. Pure: it decides
+ * nothing about who may read them. A player's device gets a place's only through the players' read of a shown place,
+ * which the database decides (hard rule 5).
+ */
+export function placeOwnActions(place: unknown, area: unknown): PlayerAction[] {
+  const listOf = (entry: unknown) => (isRecord(entry) ? entry.playerActions : undefined);
+  return [...readActionList(listOf(place), 'place-action'), ...readActionList(listOf(area), 'area-action')];
 }
 
 /**

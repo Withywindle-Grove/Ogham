@@ -501,8 +501,8 @@ describe('the details on the sheet (cs-1: all editable later from the sheet)', (
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
-    await user.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Full character sheet' }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Full character sheet' }));
     // The Combat block is gone (plan m5b-sheet-revised A1); the sheet is open once its Level row is there.
     await screen.findByRole('region', { name: 'Level' });
     return user;

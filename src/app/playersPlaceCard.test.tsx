@@ -87,6 +87,32 @@ describe("the Area's card (the right column)", () => {
     expect(container.textContent).toBe('');
   });
 
+  // Purpose (fx3-5, F-006; 77-B1): the Area shown but no other Location known yet: no card under the map, not even
+  // its heading, which only repeats the map's title.
+  it('draws nothing while the card has no row, even with the Area shown', () => {
+    const headed = card([
+      { group_number: 1, kind: 'trail', at: 1, name: 'Saltwick Island' },
+      { group_number: 1, kind: 'area', at: 0, name: 'Saltwick Island' },
+    ]);
+    expect(areaCardShows(headed)).toBe(false);
+    const { container } = render(<PlayersAreaCard db={db} campaignId="c1" card={headed} />);
+    expect(container.textContent).toBe('');
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  // Purpose (fx3-5; 77-B1): from its first row the card shows as today, headed by the Area's name, the row under it.
+  it('shows the card, heading and row, from its first row', () => {
+    const one = card([
+      { group_number: 1, kind: 'area', at: 0, name: 'Saltwick Island' },
+      { group_number: 1, kind: 'known', at: 1, place_id: 'q2', key: '2', name: 'The Wreck', line: '' },
+    ]);
+    expect(areaCardShows(one)).toBe(true);
+    render(<PlayersAreaCard db={db} campaignId="c1" card={one} />);
+    const section = screen.getByRole('region', { name: 'Saltwick Island' });
+    expect(within(section).getByRole('heading', { name: 'Saltwick Island' })).toBeTruthy();
+    expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['2. The Wreck']);
+  });
+
   // Purpose (p4s-4): a tap on a known Location opens the standard sheet titled with its numbered name, holding only its
   // shown pieces, each once, the description first with the shown piece's word marked, and nothing of another place.
   it("opens a known Location's shown pieces in the book's format", async () => {
@@ -104,7 +130,7 @@ describe("the Area's card (the right column)", () => {
 
 const jettyPieces = [{ id: 'p1', kind: 'description', text: 'Past the mooring ring, a skiff rocks under the ladder.', lead: '' }];
 
-/** The Location's card at the Jetty with what is shared and ruled there (sf-10: the pair under the place's name). */
+/** The Location's card at the Jetty with what is shared and ruled there (sf-10, sc-2: the pair under the place's words). */
 function location(props: Partial<Parameters<typeof PlayersLocationCard>[0]> = {}) {
   return render(<PlayersLocationCard card={harbourCard} pieces={jettyPieces} rules={[rule('The tide')]} knowledge={knowledge} turns={null} {...props} />);
 }
@@ -112,35 +138,73 @@ function location(props: Partial<Parameters<typeof PlayersLocationCard>[0]> = {}
 /** The pair's buttons, by their words, in the order they stand. */
 const pairWords = () => [...document.querySelectorAll('.players-place__pair button')].map((b) => b.textContent);
 
-describe('"What everyone knows" and "Rules" under the place\'s name (sf-10, sb4-5; page 44, PS1, PS3 A)', () => {
-  // Purpose: with something shared and a rule, the two stand side by side under the place's name, before its words.
-  it('stands under the name with both, "What everyone knows" first', () => {
+describe('Knowledge and Area Rules under the place\'s words (sf-10, sb4-5, sl-10, sl-11, sc-2; page 44, PS1, PS3 A; page 81, 81-1, 81-6)', () => {
+  // Purpose (sc-2; 81-1, 81-P1): with something shared and a rule, the two stand side by side after the place's name
+  // and its words.
+  it('stands under the place’s words with both, Knowledge first', () => {
     location();
-    expect(pairWords()).toEqual(['What everyone knows', 'Rules']);
+    expect(pairWords()).toEqual(['Knowledge', 'Area Rules']);
+    const cardEl = screen.getByRole('region', { name: 'Where you are: 1. The Jetty' });
+    const pair = cardEl.querySelector('.players-place__pair')!;
+    const pieces = cardEl.querySelector('.players-place__pieces')!;
+    expect(cardEl.querySelector('.players-place__head')!.compareDocumentPosition(pieces) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(pieces.compareDocumentPosition(pair) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // Purpose (54-1, kept by sc-2): a town's card keeps Knowledge and Area Rules above its words, as its frame draws.
+  it('stands above the words on a town’s card', () => {
+    location({ pairFirst: true });
     const cardEl = screen.getByRole('region', { name: 'Where you are: 1. The Jetty' });
     const pair = cardEl.querySelector('.players-place__pair')!;
     expect(cardEl.querySelector('.players-place__head')!.compareDocumentPosition(pair) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(pair.compareDocumentPosition(cardEl.querySelector('.players-place__pieces')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  // Purpose: each shows only when it has something (sb4-5: the one left stands alone), and with neither the row is
-  // left out.
-  it('shows only what has something, and leaves the row out with neither', () => {
+  // Purpose (sl-11): Knowledge always stands, shared or not; Area Rules only with a rule here, Knowledge then alone in
+  // the row's first half (sb4-5).
+  it('always shows Knowledge, and Area Rules only with a rule', () => {
     const { rerender } = location({ rules: [] });
-    expect(pairWords()).toEqual(['What everyone knows']);
+    expect(pairWords()).toEqual(['Knowledge']);
     expect(document.querySelector('.players-place__pair--one')).toBeTruthy();
     rerender(<PlayersLocationCard card={harbourCard} pieces={jettyPieces} rules={[rule('The tide')]} knowledge={[]} turns={null} />);
-    expect(pairWords()).toEqual(['Rules']);
+    expect(pairWords()).toEqual(['Knowledge', 'Area Rules']);
     rerender(<PlayersLocationCard card={harbourCard} pieces={jettyPieces} rules={[]} knowledge={[]} turns={null} />);
-    expect(document.querySelector('.players-place__pair')).toBeNull();
+    expect(pairWords()).toEqual(['Knowledge']);
+  });
+
+  // Purpose (sl-11; 81-6 A): Knowledge with nothing shared opens the sheet titled with the place, "Knowledge" over it,
+  // and says nothing is shared yet and who shares it.
+  it('says so when nothing is shared', async () => {
+    const user = userEvent.setup();
+    location({ knowledge: [] });
+    await user.click(screen.getByRole('button', { name: 'Knowledge' }));
+    const sheet = screen.getByRole('dialog', { name: /The Drowned Harbour/ });
+    expect(sheet.textContent).toContain('Knowledge');
+    expect(sheet.textContent).toContain('Nothing shared with you here yet. The GM shares what you learn.');
+  });
+
+  // Purpose (sl-11): the old words "What everyone knows" are nowhere a player reads them on the card.
+  it('never says "What everyone knows"', () => {
+    location({ knowledge: readSharedKnowledge([{ group_number: 1, share_id: 's1', place_name: 'The Jetty', heading: '', body: 'Nobody crosses at slack water.', shared_clock: 0 }]) });
+    expect(document.body.textContent).not.toContain('What everyone knows');
   });
 
   // Purpose: one shared section opens its full words at once, in the standard sheet titled with its heading.
   it('opens a lone shared section at once', async () => {
     const user = userEvent.setup();
     location();
-    await user.click(screen.getByRole('button', { name: 'What everyone knows' }));
+    await user.click(screen.getByRole('button', { name: 'Knowledge' }));
     const sheet = screen.getByRole('dialog', { name: /What everyone knows/ });
+    expect(sheet.textContent).toContain('Nobody crosses at slack water.');
+  });
+
+  // Purpose (sl-11): a shared section with no heading of its own is headed "Knowledge".
+  it('heads a section with no heading "Knowledge"', async () => {
+    const user = userEvent.setup();
+    location({ knowledge: readSharedKnowledge([{ group_number: 1, share_id: 's1', place_name: 'The Jetty', heading: '', body: 'Nobody crosses at slack water.', shared_clock: 0 }]) });
+    await user.click(screen.getByRole('button', { name: 'Knowledge' }));
+    const sheet = screen.getByRole('dialog', { name: /Knowledge/ });
+    expect(sheet.querySelector('h2, h3')?.textContent ?? sheet.textContent).toContain('Knowledge');
     expect(sheet.textContent).toContain('Nobody crosses at slack water.');
   });
 
@@ -153,20 +217,20 @@ describe('"What everyone knows" and "Rules" under the place\'s name (sf-10, sb4-
       { group_number: 1, share_id: 's2', place_name: 'The Drowned Harbour', heading: 'The silting', body: 'The harbour silted in a single winter.', shared_clock: 0 },
     ]);
     location({ knowledge: two });
-    await user.click(screen.getByRole('button', { name: 'What everyone knows' }));
-    const list = screen.getByRole('dialog', { name: /What everyone knows/ });
+    await user.click(screen.getByRole('button', { name: 'Knowledge' }));
+    const list = screen.getByRole('dialog', { name: /The Drowned Harbour/ });
     expect(within(list).getByRole('button', { name: 'What everyone knows: Shared.' })).toBeTruthy();
     await user.click(within(list).getByRole('button', { name: 'The silting: Shared.' }));
     expect(screen.getByRole('dialog', { name: /The silting/ }).textContent).toContain('The harbour silted in a single winter.');
   });
 });
 
-describe('the Rules button (rp-7, under the place since sf-10)', () => {
+describe('the Area Rules button (rp-7, under the place since sf-10, "Area Rules" since sl-10)', () => {
   // Purpose: one rule opens at once (no list of one); its words show.
   it('opens a lone rule at once', async () => {
     const user = userEvent.setup();
     location();
-    await user.click(screen.getByRole('button', { name: 'Rules' }));
+    await user.click(screen.getByRole('button', { name: 'Area Rules' }));
     expect(screen.getByRole('dialog', { name: 'The tide' }).textContent).toContain("The tide: the book's words.");
   });
 
@@ -175,7 +239,7 @@ describe('the Rules button (rp-7, under the place since sf-10)', () => {
   it('lists several under their places, and opens one', async () => {
     const user = userEvent.setup();
     location({ rules: [rule('Weather on the island', 'Saltwick Island'), rule('The tide'), rule('Rowing and swimming')] });
-    await user.click(screen.getByRole('button', { name: 'Rules' }));
+    await user.click(screen.getByRole('button', { name: 'Area Rules' }));
     const list = screen.getByRole('dialog', { name: /Rules/ });
     expect([...list.querySelectorAll('.players-rules__heading')].map((h) => h.textContent)).toEqual(['The Jetty', 'Saltwick Island']);
     await user.click(within(list).getByRole('button', { name: 'Rowing and swimming' }));
@@ -186,7 +250,7 @@ describe('the Rules button (rp-7, under the place since sf-10)', () => {
   it('says a rule is closed when it leaves the read while open', async () => {
     const user = userEvent.setup();
     const { rerender } = location({ knowledge: [] });
-    await user.click(screen.getByRole('button', { name: 'Rules' }));
+    await user.click(screen.getByRole('button', { name: 'Area Rules' }));
     rerender(<PlayersLocationCard card={harbourCard} pieces={jettyPieces} rules={[]} knowledge={[]} turns={null} />);
     const sheet = screen.getByRole('dialog', { name: 'The tide' });
     expect(sheet.textContent).toContain('Your GM has closed this rule.');

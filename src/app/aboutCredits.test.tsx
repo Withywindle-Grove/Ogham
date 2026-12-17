@@ -136,3 +136,15 @@ describe('the menu item (ds-6a)', () => {
     expect(screen.queryByRole('dialog', { name: 'About this app' })).toBeNull();
   });
 });
+
+describe('the sheet’s form (FX3-3, #813; fx3-7)', () => {
+  // Purpose: "About this app" opens as the centred card on a tablet and the PC, never the Side panel at the right; it is
+  // the Sheet, so on a phone it rises from the foot (Dialog.css draws both from the same card).
+  it('opens as the centred card, the sheet from the foot on a phone', () => {
+    render(<AboutThisApp onClose={() => undefined} />);
+    const card = screen.getByRole('dialog', { name: 'About this app' });
+    expect(card.className).toContain('dialog--centred');
+    expect(card.className).toContain('dialog--sheet');
+    expect(card.className).not.toContain('dialog--side');
+  });
+});

@@ -7,6 +7,7 @@
 //   screen stands on its own where the party stayed. A setting with no settlement mode (a turn-by-turn mode only)
 //   still gets the town screen at a settlement place.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -131,7 +132,7 @@ const descriptionShows = () => world.tables.piece_shows.filter((s) => s.piece_id
 async function playerScene(person: string) {
   cleanup();
   const player = await openAs(person);
-  await player.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+  await openTab(player, 'Scene');
   await screen.findByRole('region', { name: 'Time' });
   return player;
 }

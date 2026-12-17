@@ -9,6 +9,7 @@ import type { Db } from '../core/supabase.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 it('a pack dragged up a place shows there at once, before the save is done; then it is saved, logged and stays there', async () => {
   // The campaign's homebrew on top, then Fen Rules (a tall row), then River Rules (a short one).
@@ -52,7 +53,7 @@ it('a pack dragged up a place shows there at once, before the save is done; then
     const user = userEvent.setup();
     render(<Root db={db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     await screen.findByText('Press and hold a row to move it.');
     expect(packNames()).toEqual(['The Ash Barrows homebrew', 'Fen Rules', 'River Rules']);
     // Each row's height on a tablet, wherever it stands now: the homebrew 120 px, Fen Rules 320, River Rules 80.
@@ -109,7 +110,7 @@ it('a tall pack, held near its foot, lands below a short one once the finger is 
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     await screen.findByText('Press and hold a row to move it.');
     expect(packNames()).toEqual(['The Ash Barrows homebrew', 'Fen Rules', 'River Rules']);
     // Each row's height on a tablet, wherever it stands now: the homebrew 120 px, Fen Rules 320, River Rules 80.
@@ -163,7 +164,7 @@ it('a setting pack dragged above the campaign’s homebrew is refused out loud, 
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     await screen.findByText('Press and hold a row to move it.');
     expect(packNames()).toEqual(['The Ash Barrows homebrew', 'Fen Rules', 'River Rules']);
     // Each row's height on a tablet, wherever it stands now: the homebrew 120 px, Fen Rules 320, River Rules 80.
@@ -239,7 +240,7 @@ it('a hold on another row while a move is still saving says so, rather than doin
     const user = userEvent.setup();
     render(<Root db={db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     await screen.findByText('Press and hold a row to move it.');
     // Each row's height on a tablet, wherever it stands now: the homebrew 120 px, Fen Rules 320, River Rules 80.
     const heights: Record<string, number> = { 'The Ash Barrows homebrew': 120, 'Fen Rules': 320, 'River Rules': 80 };

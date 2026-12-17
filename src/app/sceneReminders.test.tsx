@@ -13,6 +13,7 @@
 //   a row tapped there is recorded "rolled by hand". Table library › opens the table library full screen (no Enter roll).
 //   The hour track shows the turns of the hour. A timed recharge comes due in Downtime with its one-tap Recharge.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
@@ -92,7 +93,7 @@ async function openScene(who: string, gm: boolean) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: gm ? 'Campaign sections' : 'Main' })).getByRole('button', { name: 'Scene' }));
+  await openTab(user, 'Scene');
   // The GM's band reads "No session yet" before the first session (st-2); players keep the strip's "Downtime".
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
   // Next turn, the turn count and "+ Reminder" need a running session (st-1, st-2): the GM starts one first.
@@ -121,11 +122,11 @@ describe('the reminder card (M5 step 6)', () => {
     await madeReminder(campaign, gm);
     const user = await openScene(gm, true);
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
     const prompted: number[] = [];
     for (let turn = 1; turn <= 6; turn += 1) {
       await user.click(screen.getByRole('button', { name: 'Next turn' }));
-      await screen.findByRole('heading', { name: `The Mustering Field, turn ${turn + 1}` });
+      await screen.findByRole('heading', { name: `Dungeon, turn ${turn + 1}` });
       const due = card();
       if (due && within(due).queryByRole('button', { name: 'Hit, Wandering check' })) {
         prompted.push(turn);
@@ -173,9 +174,9 @@ describe('the reminder card (M5 step 6)', () => {
     const user = await openScene(gm, true);
     await startExpedition(user);
     await user.click(await screen.findByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 2' });
+    await screen.findByRole('heading', { name: 'Dungeon, turn 2' });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 3' });
+    await screen.findByRole('heading', { name: 'Dungeon, turn 3' });
     const due = within(await screen.findByRole('region', { name: 'Due' }));
     expect(due.getByText('Roll 1d6, on 1')).toBeTruthy();
     // Counted as the strip counts (m5b-2 Departures item 9): due on turn 3, every 2 turns, so next on the strip's turn 5.
@@ -198,10 +199,10 @@ describe('the reminder card (M5 step 6)', () => {
     expect(due.getByText('next at turn 5')).toBeTruthy();
     await user.click(due.getByRole('button', { name: 'Miss, Wandering check' }));
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 4' });
+    await screen.findByRole('heading', { name: 'Dungeon, turn 4' });
     expect(screen.queryByRole('button', { name: 'Hit, Wandering check' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 5' });
+    await screen.findByRole('heading', { name: 'Dungeon, turn 5' });
     expect(await screen.findByRole('button', { name: 'Hit, Wandering check' })).toBeTruthy();
   });
 
@@ -210,10 +211,11 @@ describe('the reminder card (M5 step 6)', () => {
     withSetting(campaign, gm);
     const user = await openScene(gm, true);
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     // A turn with nothing due says so in its toast (sf-3, ⚑ 4).
-    await screen.findByText('Turn 2, nothing due.');
+    // Its words lead with the heading's new time (review ⚑ 3, Francis, 9 Dec).
+    await screen.findByText('The Mustering Field, turn 2, nothing due.');
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     const due = within(await screen.findByRole('region', { name: 'Due' }));
     expect(due.getByText('Roll 1d6, on 1')).toBeTruthy();
@@ -258,7 +260,7 @@ describe('the reminder card (M5 step 6)', () => {
     expect(card.getByText('Bog lurkers, 1d4')).toBeTruthy();
     // A secret result: the GM shows the players the words in "Reveal to players" (sf-4, EN6), and nothing of the check:
     // the result itself stays unrevealed (sf-7a; its own lines open at the next Downtime, sf-22).
-    await user.click(card.getByRole('button', { name: 'Reveal…' }));
+    await user.click(card.getByRole('button', { name: 'Reveal' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'An encounter: Reveal to players' })).getByRole('button', { name: 'Show players' }));
     expect(await screen.findByText('Shown to the players.')).toBeTruthy();
     expect(world.tables.check_reveals[0]).toMatchObject({ words: 'Bog lurkers, 1d4', taken_back: false });
@@ -327,7 +329,7 @@ describe('the reminder card (M5 step 6)', () => {
     expect(screen.queryByRole('list', { name: 'This hour' })).toBeNull();
     // B5, B14: the procedure opens by tapping the mode and turn (no Procedure button).
     expect(screen.queryByRole('button', { name: 'Procedure' })).toBeNull();
-    await user.click(await screen.findByRole('button', { name: 'The Mustering Field, turn 1' }));
+    await user.click(await screen.findByRole('button', { name: 'Dungeon, turn 1' }));
     expect(await screen.findByRole('dialog', { name: 'Dungeon: the procedure' })).toBeTruthy();
   });
 
@@ -385,11 +387,9 @@ describe('the reminder card (M5 step 6)', () => {
     expect(await screen.findByText('Recharged Wand of Reeds by 2')).toBeTruthy();
     const secret = () => world.tables.inventory_line_secrets.find((s) => s.id === 'line-wand')!;
     await waitFor(() => expect(secret().charges_total).toBe(5));
-    // Like the database (private.log_change): `spent_shown` was already false, so the line's update is not logged.
-    for (let i = world.tables.events.length - 1; i >= 0; i -= 1) {
-      const e = world.tables.events[i]!;
-      if (e.type === 'inventory.recharge' && e.target_table === 'inventory_lines') world.tables.events.splice(i, 1);
-    }
+    // Like the database (private.log_change): `spent_shown` was already false, so the stand-in logs nothing on the line
+    // itself (FX3-15: the fake follows the real one); the change is on the secret row the command answers.
+    expect(world.tables.events.filter((e) => e.type === 'inventory.recharge').map((e) => e.target_table)).toEqual(['inventory_line_secrets']);
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(secret().charges_total).toBe(3));
   });
@@ -399,9 +399,9 @@ describe('the reminder card (M5 step 6)', () => {
     withSetting(campaign, gm, true);
     const user = await openScene(gm, true);
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
-    await nextTurn(user, 'The Mustering Field', 2);
-    await nextTurn(user, 'The Mustering Field', 3);
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
+    await nextTurn(user, 'Creeping', 2);
+    await nextTurn(user, 'Creeping', 3);
     // S8b: each line of the card is its own item of "Waiting for you" (both named "Wandering things"): the check is
     // open, its Hit the one Hit on the page; the second look is the row after it, its button Check again.
     // One prompt for the check, and the optional second look (05, Once per period; ruled 2026-10-29).
@@ -517,7 +517,7 @@ describe('what players see (M5 step 6)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     const reference = within(await screen.findByRole('region', { name: 'Reference' }));
     expect(reference.getByText('Check the lamps')).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'This hour' })).toBeNull();

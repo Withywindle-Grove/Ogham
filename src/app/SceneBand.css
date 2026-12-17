@@ -571,6 +571,11 @@
   text-overflow: ellipsis;
 }
 
+/* The waiting tag after the GM's advance (DC4, pst-2; 80-C2): whole, after the small line, which gives way. */
+.scene-fact__sub .sync-tag {
+  flex: none;
+}
+
 /* Due (st-1): the warm edge and ground, its small line in ink and bold. */
 .scene-fact--due {
   border: var(--line-selected) solid var(--accent);

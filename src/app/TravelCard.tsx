@@ -12,7 +12,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
-import { rowOf, whyNotUndone } from './undoWords.ts';
+import { whyNotUndone } from './undoWords.ts';
 import { checkPrompt, type CheckPrompt } from '../modules/expedition/checks.ts';
 import { moveCheckLines } from '../modules/expedition/card.ts';
 import { iconForCheck } from '../modules/expedition/eventChecks.ts';
@@ -33,11 +33,12 @@ import {
 } from '../modules/expedition/travel.ts';
 import { enterLostRoll, forceMarch, resolveLost, setLost, setTravelBudget, spendTravelDay, startTravelDay, travelMove, type TravelGroup } from '../modules/expedition/travelPlay.ts';
 import { Dialog } from '../ui/Dialog.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { ButtonRow, Chip, InfoButton, Note } from '../ui/parts.tsx';
 import { TRAVEL_PLACE_WORDS } from '../core/travelWords.ts';
-import { loadPackPlaceEntry, loadPackPlaces, type Place } from '../modules/expedition/placePlay.ts';
+import { loadPackPlaces, loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
 import { wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
-import { Icon } from '../ui/icons.tsx';
+import { Icon, StepIcon } from '../ui/icons.tsx';
 import { PlacePickerBody, placeWords, type PickedPlace } from './PlacePicker.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -120,9 +121,12 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
   const forcedNow = row ? forcedMarchOf(mode, row, budget) : null;
   const activityButtons = !gm && row && activities ? activities(row) : null;
 
-  /** Undoes this person's newest change of a kind on this group's row (#711: its travel day or its Lost mark). */
-  const undoNewest = async (type: string, on: ChangeTarget) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type, on));
+  /**
+   * Undoes this person's newest change of a kind on the row the command answered, this group's travel day or its Lost
+   * mark (#711; FX3-15, #939).
+   */
+  const undoNewest = async (type: string, on: ChangeTarget | null | undefined) => {
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on) : { kind: 'nothing' });
     onChanged();
     // As after the move itself: the time strip reads the party's ground again.
     logChanged();
@@ -192,7 +196,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: done, onUndo: () => void undoNewest(command.name, rowOf('travel_groups', result.value)) });
+    show({ text: done, onUndo: () => void undoNewest(command.name, result.target) });
   }
 
   async function move(input: { routeId: string | null; terrainId: string | null; placeName: string; cost: number; picked: PickedPlace | null }) {
@@ -205,7 +209,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     setBusy(true);
     // A place picked from a pack (pull request 2): made or found in the move's own request (one line, one Undo).
     const picked = input.picked;
-    const entry = picked?.kind === 'pack' ? await loadPackPlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
+    const entry = picked?.kind === 'pack' ? await loadReadablePlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
     if (picked?.kind === 'pack' && !entry) {
       setBusy(false);
       return show({ text: "That place isn't in an attached pack any more.", error: true });
@@ -235,7 +239,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
       text: lines.join(', '),
       onUndo: () => {
         if (onCard) sendToCard({ remove: checkLines.map((l) => l.key) });
-        void undoNewest(travelMove.name, rowOf('travel_groups', result.value));
+        void undoNewest(travelMove.name, result.target);
       },
     });
   }
@@ -264,7 +268,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     parts.push('rest due this evening');
     // Whoever marched can take it back (fm-1; Undo over confirm): the same Undo as the log line's. The database
     // refuses, and the toast says why, once the points are spent or the day has moved on.
-    show({ text: parts.join(', '), onUndo: () => void undoNewest(forceMarch.name, rowOf('travel_groups', result.value)).then(logChanged) });
+    show({ text: parts.join(', '), onUndo: () => void undoNewest(forceMarch.name, result.target).then(logChanged) });
   }
 
   async function markLost() {
@@ -273,7 +277,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `${capital(who)} is lost`, onUndo: () => void undoNewest(setLost.name, rowOf('group_lost', result.value)) });
+    show({ text: `${capital(who)} is lost`, onUndo: () => void undoNewest(setLost.name, result.target) });
   }
 
   async function enterRoll() {
@@ -294,7 +298,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: outcome === 'found' ? `${capital(who)} found the way` : `${capital(who)} is still lost`, onUndo: () => void undoNewest(resolveLost.name, rowOf('group_lost', result.value)) });
+    show({ text: outcome === 'found' ? `${capital(who)} found the way` : `${capital(who)} is still lost`, onUndo: () => void undoNewest(resolveLost.name, result.target) });
   }
 
   // The lost check's chance here (the pack's recovery chance is the same check, ruled S2-5: each morning until found).
@@ -358,20 +362,26 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
             onChange={(next) => void setPace(next)}
           />
           <div className="travel__actions">
-            <button type="button" className="button-secondary" onClick={() => setMoving(true)}>
-              Move…
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => void spendDay()}>
-              Spend the day looking
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setByHand('hand')}>
-              Set by hand…
-            </button>
-            {!lost && (
-              <button type="button" className="button-secondary button-secondary--small" onClick={() => void markLost()}>
-                Mark lost
+            {/* One button group (la-4; page 79, 79-4 G2; #1121): the list where four don't fit, one size of words. Move
+                takes the footprints, as the move-on screen's step does; the others have no icon of the app's for their
+                act yet (#1133). */}
+            <ButtonGroup>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => setMoving(true)}>
+                <StepIcon name="travel" size={20} />
+                Move
               </button>
-            )}
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => void spendDay()}>
+                Spend the day looking
+              </button>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => setByHand('hand')}>
+                Set by hand
+              </button>
+              {!lost && (
+                <button type="button" className="button-secondary button-secondary--small" onClick={() => void markLost()}>
+                  Mark lost
+                </button>
+              )}
+            </ButtonGroup>
           </div>
         </>
       )}
@@ -412,12 +422,15 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
           </div>
           {gm && (
             <div className="travel__actions">
-              <button type="button" className="button-secondary" onClick={() => void resolve('found')}>
-                Found the way
-              </button>
-              <button type="button" className="button-secondary button-secondary--small" onClick={() => void resolve('still')}>
-                Still lost
-              </button>
+              {/* One button group (la-4; 79-4 G2; #1121). */}
+              <ButtonGroup>
+                <button type="button" className="button-secondary button-secondary--small" onClick={() => void resolve('found')}>
+                  Found the way
+                </button>
+                <button type="button" className="button-secondary button-secondary--small" onClick={() => void resolve('still')}>
+                  Still lost
+                </button>
+              </ButtonGroup>
             </div>
           )}
         </div>

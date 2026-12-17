@@ -1,68 +1,51 @@
 // @vitest-environment jsdom
-// The party circle (S12; page 16 T10). Purposes:
-//   The hit-point bar under a circle keeps the app's rule at every size, as T10's does (one segment a point to 12, one
-//   a 5 above, past 20 segments one continuous bar): 1 point is 1 segment, 14 is 3, 30 is 6, 999 one whole bar.
-//   Hit points not set read "— of N", with an empty bar.
-import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+// The party circle (S12; page 16 T10), circles only (#1128). Purposes:
+//   A circle shows the circle alone: the initials (or portrait), and no name, hit points, bar, light words or
+//   statuses beside it; a screen reader hears its label, the name and what this viewer may see.
+//   A lit light keeps its ring and its flame badge (#1128, point 1); a light near its end keeps the warning look.
+//   A tap opens the character's details (point 3).
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../core/supabase.ts';
-import { PartyCircle } from './PartyCircle.tsx';
+import { PartyCircle, type CircleLight } from './PartyCircle.tsx';
 
 afterEach(() => cleanup());
 
-const circle = (current: number | null, max: number) =>
-  render(<PartyCircle db={{} as Db} campaignId="campaign-1" name="Bram" initials="B" portraitAssetId={null} light={null} dark={false} hp={{ current, max }} statuses={[]} label="Bram" onOpen={() => undefined} />);
+const NAME = 'Bartholomew Reedwater-Finch of the Lower Fens';
+const circle = (light: CircleLight | null, onOpen = () => undefined) =>
+  render(
+    <PartyCircle db={{} as Db} campaignId="campaign-1" name={NAME} initials="B" portraitAssetId={null} light={light} label={`${NAME}, 0 of 999 hit points, Bog-sick. Details`} onOpen={onOpen} />,
+  );
 
-describe('the party circle', () => {
-  it('draws the hit-point bar by the app rule at 1, 14, 30 and 999 points', () => {
-    for (const [max, segments] of [
-      [1, 1],
-      [14, 3],
-      [30, 6],
-      [999, 1],
-    ] as const) {
-      const { container, unmount } = circle(max, max);
-      expect(container.querySelectorAll('.hp-bar__segment')).toHaveLength(segments);
-      expect(container.querySelector('.hp-bar')!.className).toContain('hp-bar--small');
-      if (max === 999) expect(container.querySelector('.hp-bar')!.className).toContain('hp-bar--whole');
-      unmount();
-    }
+describe('the party circle, circles only', () => {
+  it('shows the initials alone, and says the name and figures only to a screen reader', () => {
+    const { container } = circle(null);
+    const button = screen.getByRole('button', { name: `${NAME}, 0 of 999 hit points, Bog-sick. Details` });
+    expect(button.textContent).toBe('B');
+    expect(container.querySelector('.hp-bar')).toBeNull();
+    expect(container.textContent).not.toContain('999');
+    expect(container.textContent).not.toContain('Bog-sick');
+    expect(container.querySelector('.party-circle__ring')).toBeNull();
+    expect(container.querySelector('.party-circle__badge')).toBeNull();
   });
 
-  // Purpose (FX2-16, item 21; page 72, D1 and P4): a 45-letter name shows whole, never cut to "…"; it steps down a
-  // size; and the hit points, the bar and the light sit together in the circle's foot, so a rank's places end level.
-  it('shows a 45-letter name whole, a step smaller, with the figures in the foot', () => {
-    const name = 'Bartholomew Reedwater-Finch of the Lower Fens';
-    const light = { name: 'Torch', fraction: 0.5, line: 'Torch, 4 turns', low: false };
-    const { container } = render(
-      <PartyCircle db={{} as Db} campaignId="campaign-1" name={name} initials="B" portraitAssetId={null} light={light} dark={false} hp={{ current: 0, max: 999 }} statuses={[]} label={name} onOpen={() => undefined} />,
-    );
-    const shown = container.querySelector('.party-circle__name')!;
-    expect(shown.textContent).toBe(name);
-    expect(shown.className).toContain('party-circle__name--long');
-    expect(container.querySelector('.party-circle__word')).toBeNull();
-    const foot = container.querySelector('.party-circle__foot')!;
-    expect(foot.textContent).toContain('0 of 999');
-    expect(foot.querySelector('.hp-bar')).not.toBeNull();
-    expect(foot.textContent).toContain('Torch, 4 turns');
+  it("keeps a lit light's ring and flame badge, and the warning look near its end", () => {
+    const { container, unmount } = circle({ name: 'Torch', fraction: 0.5, low: false });
+    expect(container.querySelector('.party-circle--lit')).not.toBeNull();
+    expect(container.querySelector('.party-circle__ring')).not.toBeNull();
+    expect(container.querySelector('.party-circle__badge')).not.toBeNull();
+    expect(container.querySelector('.party-circle--low')).toBeNull();
+    expect(container.textContent).not.toContain('Torch');
+    unmount();
+    const low = circle({ name: 'Torch', fraction: 0.1, low: true });
+    expect(low.container.querySelector('.party-circle--low')).not.toBeNull();
   });
 
-  it('keeps a short name at its size, and steps a 15-letter name down on a phone only', () => {
-    const named = (name: string) => {
-      const { container, unmount } = render(
-        <PartyCircle db={{} as Db} campaignId="campaign-1" name={name} initials="W" portraitAssetId={null} light={null} dark={false} hp={null} statuses={[]} label={name} onOpen={() => undefined} />,
-      );
-      const className = container.querySelector('.party-circle__name')!.className;
-      unmount();
-      return className;
-    };
-    expect(named('Wren')).toBe('party-circle__name');
-    expect(named('Tam Siltwater 1')).toBe('party-circle__name party-circle__name--phone');
-  });
-
-  it('reads "— of 9" when the hit points are not set, with every segment empty', () => {
-    const { container } = circle(null, 9);
-    expect(container.textContent).toContain('— of 9');
-    expect(container.querySelectorAll('.hp-bar__segment--lost')).toHaveLength(9);
+  it('opens the details on a tap', async () => {
+    const onOpen = vi.fn();
+    circle(null, onOpen);
+    await userEvent.setup().click(screen.getByRole('button'));
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 });

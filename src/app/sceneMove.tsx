@@ -6,7 +6,7 @@
 // says so.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { Check } from '../modules/expedition/modes.ts';
-import type { MoveCheck } from '../modules/expedition/moveOn.ts';
+import { timeWords, type MoveCheck } from '../modules/expedition/moveOn.ts';
 import type { MethodChange, MethodNow } from '../modules/expedition/moveOnRows.ts';
 import type { WayTaken } from '../modules/expedition/placeMove.ts';
 
@@ -37,7 +37,34 @@ export interface MoveRequest {
    * request (one Undo locks it again), and the toast's sentence ("The strongroom door is open.").
    */
   opens?: { route: string; label: string | null; words: string } | null;
+  /**
+   * What the move puts on the card, in the row's words (`thenWords`: "Lurkers, 1 in 6."): the toast's "Then …" (SL2b,
+   * #1055; 81-4 T). Null or absent: the move puts no check.
+   */
+  then?: string | null;
+  /**
+   * The caller's ask the GM moves by (sl-1, SC1; #911): sent as `place.moveOn`'s `ask`, so that ask is answered Yes in
+   * the move's own request and every other waiting ask No. Absent: a move of the GM's own.
+   */
+  ask?: string | null;
 }
+
+/**
+ * The move's toast's second line (SL2b, #1055; 81-4 T, la-6), under "Moved to <place>": "<way>, <time>. Then <what
+ * follows>." (a full stop for the frame's middle dot, words rule 11, as the caller's toast, 81-3 A), each part only
+ * when it applies. A way with no name has no word; an obstacle's extra turns count in the
+ * time ("4 turns", where the way's own unit is the turn; else the way's time and the extra turns).
+ */
+export function moveToastLine(request: Pick<MoveRequest, 'way' | 'time' | 'extraTurns' | 'then'>): string {
+  const { value, unit } = request.time;
+  const extra = request.extraTurns;
+  const time = extra === 0 ? timeWords(value, unit) : /^turns?$/i.test(unit.trim()) ? timeWords(value + extra, 'turn') : `${timeWords(value, unit)} and ${timeWords(extra, 'turn')}`;
+  const way = request.way?.name ? `${request.way.name}, ${time}` : time;
+  return request.then ? `${way}. Then ${request.then.replace(/\.$/, '')}.` : `${way}.`;
+}
+
+/** Said where Next turn can't run from outside the band: no session runs, or no expedition is under way. */
+export const NEXT_TURN_HELD = 'Next turn runs during a session on an expedition. Start or resume the session first.';
 
 /** What the strip offers Move on. */
 export interface SceneMover {
@@ -48,6 +75,11 @@ export interface SceneMover {
    * ends as the menu's End expedition ends it, its own command, its toast with Undo. False when it didn't end.
    */
   leave: () => Promise<boolean>;
+  /**
+   * The band's own Next turn (the mode's main advance, with its procedure): the GM's Player Actions sheet on the place
+   * page in a dungeon (DT2, DT6; #952) runs it. False when it didn't run (the strip says why).
+   */
+  next: () => boolean;
 }
 
 // Two contexts, as sceneCard.tsx keeps one: the mover's ref (read at the moment of use) and the check (state, so the

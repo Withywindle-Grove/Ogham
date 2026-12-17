@@ -5,11 +5,18 @@
 // Simple log line with Undo; the morning's reset is its own Simple line (town.reset); Start downtime's reset (today:
 // End expedition, which puts the campaign into Downtime) is done by the database in the same change, so its line and
 // its Undo carry it.
-import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromWrite, isGm, ok, requestIdOf, type ChangeTarget, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
+import { taggedDb } from '../../core/eventTags.ts';
 import type { Db } from '../../core/supabase.ts';
 import { SWITCHES_OFF, type TownSwitches } from './townSwitches.ts';
 
 type Flip = { campaignId: string; on: boolean };
+
+/**
+ * The campaign's own row (FX3-15, #938): the two switches are fields of it, so each flip's Undo is on it; play.ts's
+ * campaign changes (the calendar's start, the season, travelling in darkness) are on it too.
+ */
+export const campaignRow = (input: { campaignId: string }): ChangeTarget => ({ table: 'campaigns', id: input.campaignId });
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 
 /** The campaign's switches; null when they can't be read. */
@@ -35,6 +42,7 @@ export const setOutDay = defineCommand({
   name: 'town.outDay',
   target: (input: Flip) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => campaignRow(input),
   run: async (db, _user, input) => fromWrite(await db.from('campaigns').update(flipWrite('outDay', input.on)).eq('id', input.campaignId).select('id')),
 });
 
@@ -43,6 +51,7 @@ export const setActiveNight = defineCommand({
   name: 'town.activeNight',
   target: (input: Flip) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => campaignRow(input),
   run: async (db, _user, input) => fromWrite(await db.from('campaigns').update(flipWrite('activeNight', input.on)).eq('id', input.campaignId).select('id')),
 });
 
@@ -54,6 +63,8 @@ export const resetTownSwitches = defineCommand({
   name: 'town.reset',
   target: (input: { campaignId: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  // Nothing on: nothing changed, and no line (nor a row).
+  wrote: (input, reset: boolean) => (reset ? campaignRow(input) : null),
   run: async (db, _user, input): Promise<CommandResult<boolean>> => {
     const was = await loadTownSwitches(db, input.campaignId);
     if (!was) return failed("Couldn't read the town switches. Try again.");
@@ -62,5 +73,25 @@ export const resetTownSwitches = defineCommand({
     return done.ok ? ok(was.outDay || was.activeNight) : done;
   },
 });
+
+/**
+ * The first part number of the reset written inside a step's request: past any part the step's own requests use (the
+ * clock, the camps, a crossing's method), so a repeat of the step matches each request with its own.
+ */
+const RESET_PART = 100;
+
+/**
+ * The morning's reset inside a step of time's own request (CS2, ap5-2; #1070): both switches off, after the clock has
+ * moved, through a tag of its own (town.reset, Simple) that carries the step's request id. The log keeps the reset's own
+ * line (sw-3), and the step's one Undo puts the switches back with the clock. Nothing on: nothing changes, and no line.
+ * `db` is the step's tagged connection; gives back the database's error, or null.
+ */
+export async function resetInStep(db: Db, campaignId: string, meta: RunMeta | undefined): Promise<{ code?: string; message: string } | null> {
+  const tagged = taggedDb(db, { type: resetTownSwitches.name, level: 'simple', requestId: requestIdOf(meta), part: RESET_PART });
+  // As the reset on its own (`fromWrite`): a write that matched no row is a refusal, not done (review of #1101, nit 2).
+  const { data, error } = await tagged.from('campaigns').update({ out_day: false, active_night: false }).eq('id', campaignId).select('id');
+  if (error) return error;
+  return data?.length ? null : { code: '42501', message: '' };
+}
 
 export const TOWN_COMMANDS = [setOutDay, setActiveNight, resetTownSwitches] as const;

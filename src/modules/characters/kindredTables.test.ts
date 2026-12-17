@@ -230,3 +230,13 @@ describe('the Body cards (final drafts D)', () => {
     expect(lines).toEqual([{ key: 'age', label: 'Age', value: '21, the average, not rolled' }]);
   });
 });
+
+// #905 (arch2-7): a table renamed since the kindred named it is found by the kindred's old id.
+describe('a kindred naming a renamed table', () => {
+  // Purpose: the kindred's detail table is offered through its old id, under the id it has now.
+  it('finds the table by its old id', () => {
+    const renamed = table('looks', looks.data.rows, { replaces: ['old-looks'] });
+    const found = kindredTables({ data: { tables: { details: ['old-looks'] } } }, [renamed]);
+    expect(found.details.map((t) => t.id)).toEqual(['looks']);
+  });
+});

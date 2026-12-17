@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 // How the three taps shown at once show on the campaign store's slices (perf P7a, #730; seam 2 of
 // docs/specs/performance-store.md), and the move's send-time version on the stand-in database. Invented names only.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearCampaignStores } from '../core/campaignStore.ts';
 import { createRegistry, runCommand, STALE, type CurrentUser } from '../core/commands.ts';
 import type { SheetCharacter } from '../core/characterSheet.ts';
@@ -11,7 +12,10 @@ import { carrierKey, lineKey, moveItem, type CarrierRef, type InventoryLine } fr
 import type { PackForPlayers } from '../modules/inventory/packForPlayers.ts';
 import { coinKey, spendCoin } from '../modules/inventory/purse.ts';
 import type { PlayerTab } from './playerTabForPlayers.ts';
-import { PACK_SLICE, PLAYER_TAB_SLICE, SCENE_SLICE, registerStorePredictions, storeMapping } from './storePredictions.ts';
+import { PACK_SLICE, PLAYER_TAB_SLICE, SCENE_SLICE, gatherGroups, predictedTaps, registerStorePredictions, storeMapping } from './storePredictions.ts';
+import { campaignStore } from '../core/campaignStore.ts';
+import { lastWentBack, showUndo } from '../core/commandQueue.ts';
+import { undoChange, undoLatest } from '../core/undo.ts';
 
 const CAMPAIGN = 'camp-eel';
 const stash: CarrierRef = { campaignId: CAMPAIGN, actorId: null, locationId: 'stash-1', ownerUserId: null, archived: false };
@@ -167,5 +171,150 @@ describe("a GM's later move of the same line, on a device with no Scene slice (r
     Object.assign(world.tables.inventory_lines.find((l) => l.id === 'rope')!, { actor_id: null, location_id: stashOf.locationId, version: 3 });
     const second = await runCommand(registry, world.db, gm, moveItem, { line: { id: 'rope', carrier: stashOf, version: 3 }, to: wrenOf, qty: 1, of: 1 });
     expect(second).toMatchObject({ ok: true, value: { actorId: wrenOf.actorId } });
+  });
+});
+
+describe('the registry of tap groups (DC1, #884)', () => {
+  it("gathers each group file's taps by command name, the three built ones among them", () => {
+    // Purpose: a group is added by its own file alone; the mapping reads every gathered tap and none other.
+    expect([...predictedTaps.keys()]).toEqual(expect.arrayContaining(['character.setHp', 'inventory.move', 'purse.spend']));
+    const unknown = { campaignId: CAMPAIGN, kind: 'test.none', values: [], payload: null };
+    expect(storeMapping.slices(unknown)).toEqual([]);
+    expect(storeMapping.undo!(unknown, new Map())).toBeNull();
+    expect(storeMapping.row!(unknown)).toBeNull();
+  });
+
+  it('refuses a command that two group files name, saying which', () => {
+    // Purpose: two tickets that both predict a command find out when the app is built, not on a player's screen.
+    const tap = { slices: () => [] };
+    expect(() => gatherGroups({ './a.ts': { 'test.tap': tap }, './b.ts': { 'test.tap': tap } })).toThrow('test.tap is predicted by two groups: ./a.ts and ./b.ts.');
+  });
+});
+
+describe('the Undo of each built tap, from the slices as they were before it (DC1, #884)', () => {
+  /** Makes a change's Undo, from the values before the tap, on the values given (each slice's now). */
+  function undone(change: Parameters<typeof storeMapping.slices>[0], was: Record<string, unknown>, now: Record<string, unknown>) {
+    return Object.fromEntries(storeMapping.undo!(change, new Map(Object.entries(was)))!.map(({ screen, apply }) => [screen, apply(now[screen])]));
+  }
+
+  it("puts the hit points and the bonus back on the host's row and on the Player tab's sheet", () => {
+    // Purpose: an Undo of a blow shows the hit points and the bonus as they were before it, on both slices.
+    const change = setHp.change!({ character: { id: 'wren', campaignId: CAMPAIGN } as never, hpCurrent: 7, bonusLeft: 0 })!;
+    const bonusHp = { bonus_hp: 4, bonus_hp_source: { name: 'Reed charm' }, bonus_hp_until_rest: true, bonus_hp_ends_at: null };
+    const sheet = { id: 'wren', hpCurrent: 11, bonusHp } as SheetCharacter;
+    const was = { [SCENE_SLICE]: scene([], [{ id: 'wren', hp_current: 11, ...bonusHp }, { id: 'tam', hp_current: 9 }]), [PLAYER_TAB_SLICE]: { sheets: new Map([['wren', sheet]]) } };
+    const back = undone(change, was, made(change, was));
+    expect((back[SCENE_SLICE] as PlayersScene).shared!.host.characters).toEqual([{ id: 'wren', hp_current: 11, ...bonusHp }, { id: 'tam', hp_current: 9 }]);
+    expect((back[PLAYER_TAB_SLICE] as PlayerTab).sheets.get('wren')).toMatchObject({ hpCurrent: 11, bonusHp });
+    expect(storeMapping.row!(change)).toEqual({ table: 'actors', id: 'wren' });
+  });
+
+  it("leaves the Player tab's bonus as it is now when the blow wrote no bonus (review B5)", () => {
+    // Purpose: as the Scene's half, the sheet's Undo puts back only what the tap wrote: hit points, not a bonus given since.
+    const change = setHp.change!({ character: { id: 'wren', campaignId: CAMPAIGN } as never, hpCurrent: 7 })!;
+    const given = { bonus_hp: 3, bonus_hp_source: { name: 'Reed charm' }, bonus_hp_until_rest: true, bonus_hp_ends_at: null };
+    const was = { [SCENE_SLICE]: scene([], [{ id: 'wren', hp_current: 11 }]), [PLAYER_TAB_SLICE]: { sheets: new Map([['wren', { id: 'wren', hpCurrent: 11 } as SheetCharacter]]) } };
+    const now = { [SCENE_SLICE]: scene([], [{ id: 'wren', hp_current: 7 }]), [PLAYER_TAB_SLICE]: { sheets: new Map([['wren', { id: 'wren', hpCurrent: 7, bonusHp: given } as SheetCharacter]]) } };
+    expect((undone(change, was, now)[PLAYER_TAB_SLICE] as PlayerTab).sheets.get('wren')).toMatchObject({ hpCurrent: 11, bonusHp: given });
+  });
+
+  it("puts a whole line back in its place, and part of a stack back on the line's count", () => {
+    // Purpose: an Undo of a move shows the line where it was, or its count as it was; the rest waits for the read.
+    const lamps = { id: 'lamps', name: 'Reed lamp', qty: 5, actorId: null, locationId: 'stash-1', containerLineId: 'sack', equipped: true, version: 3 };
+    const whole = moveItem.change!({ line: { id: 'lamps', carrier: stash, version: 3 }, to: wren, qty: 5, of: 5 })!;
+    const was = { [SCENE_SLICE]: scene([lamps]) };
+    expect((undone(whole, was, made(whole, was))[SCENE_SLICE] as PlayersScene).shared!.inventory!.lines).toEqual([lamps]);
+    const part = moveItem.change!({ line: { id: 'lamps', carrier: stash, version: 3 }, to: wren, qty: 2, of: 5 })!;
+    expect((undone(part, was, made(part, was))[SCENE_SLICE] as PlayersScene).shared!.inventory!.lines).toEqual([lamps]);
+    // A line the read no longer holds (merged away) is left to the read after the Undo.
+    expect((undone(whole, was, { [SCENE_SLICE]: scene([]) })[SCENE_SLICE] as PlayersScene).shared!.inventory!.lines).toEqual([]);
+    expect(storeMapping.row!(whole)).toEqual({ table: 'inventory_lines', id: 'lamps' });
+  });
+
+  it('puts the spent coins back as the purse held them, leaving a coin the spend did not touch as it is now', () => {
+    // Purpose: an Undo of a spend shows the purse as before it, even a coin the spend took to 0; another coin keeps its read.
+    const from = { campaignId: CAMPAIGN, actorId: 'wren', locationId: null, ownerUserId: 'sam', archived: false };
+    const change = spendCoin.change!({ from, coins: { gold: 3, silver: 9 } })!;
+    const pack = (coins: Record<string, number>) => ({ purses: new Map([['wren', coins]]) }) as unknown as PackForPlayers;
+    const back = undone(change, { [PACK_SLICE]: pack({ gold: 10, silver: 4 }) }, { [PACK_SLICE]: pack({ gold: 7, silver: 0, copper: 2 }) })[PACK_SLICE] as PackForPlayers;
+    expect(back.purses.get('wren')).toEqual({ gold: 10, silver: 4, copper: 2 });
+    expect(storeMapping.row!(change)).toBeNull();
+  });
+
+  it('adds the spent coins back to the purse now, so coin given since the spend stays (review B4)', () => {
+    // Purpose: Wren spends 3 gold (10 to 7); 5 gold reach the purse; the Undo shows 15, not the 10 held before the spend.
+    const from = { campaignId: CAMPAIGN, actorId: 'wren', locationId: null, ownerUserId: 'sam', archived: false };
+    const change = spendCoin.change!({ from, coins: { gold: 3 } })!;
+    const pack = (coins: Record<string, number>) => ({ purses: new Map([['wren', coins]]) }) as unknown as PackForPlayers;
+    const back = undone(change, { [PACK_SLICE]: pack({ gold: 10 }) }, { [PACK_SLICE]: pack({ gold: 12 }) })[PACK_SLICE] as PackForPlayers;
+    expect(back.purses.get('wren')).toEqual({ gold: 15 });
+  });
+});
+
+describe('Undo of a spend shown at once, on the stand-in database: the toast and the log (DC1, #884)', () => {
+  let world: FakeWorld;
+  let sam: CurrentUser;
+  let campaign: string;
+  let wrenId: string;
+  let from: { campaignId: string; actorId: string; locationId: null; ownerUserId: string; archived: false };
+  let stopSlice: () => void = () => undefined;
+  let unregister: () => void = () => undefined;
+  const registry = createRegistry();
+  registry.register(spendCoin as never);
+  registry.register(undoChange as never);
+  const purse = () => world.tables.purses.find((p) => p.actor_id === wrenId)!;
+  const shownCoins = () => (campaignStore(world.db, sam.id, campaign).snapshot<PackForPlayers>(PACK_SLICE).value)?.purses.get(wrenId);
+
+  beforeEach(async () => {
+    world = createFakeDb();
+    const gmId = world.addPerson('priya@weirs.example', 'Priya');
+    const samId = world.addPerson('sam@weirs.example', 'Sam');
+    campaign = world.addCampaign('The Eel Weirs', gmId);
+    wrenId = world.addCharacter(campaign, 'Wren', { ownerId: samId });
+    world.addMember(campaign, samId, 'player', wrenId);
+    sam = { id: samId, roles: { [campaign]: 'player' } };
+    world.signInAs(samId);
+    await world.db.from('purses' as never).select('*');
+    purse().coins = { heron: 10 };
+    from = { campaignId: campaign, actorId: wrenId, locationId: null, ownerUserId: samId, archived: false };
+    unregister = registerStorePredictions();
+    // The Pack's slice, read from the stand-in's purse row.
+    let tick = 0;
+    const reader = async () => ({ value: { purses: new Map([[wrenId, { ...(purse().coins as Record<string, number>) }]]) } as unknown as PackForPlayers, tick: (tick += 1) });
+    stopSlice = campaignStore(world.db, samId, campaign).subscribe(PACK_SLICE, reader, () => undefined);
+    await vi.waitFor(() => expect(shownCoins()).toEqual({ heron: 10 }));
+  });
+  afterEach(() => {
+    stopSlice();
+    unregister();
+    clearCampaignStores(world.db, null);
+  });
+
+  it("shows the toast's Undo at once, keeps it when the database agrees, and leaves the state the log's Undo leaves", async () => {
+    // Purpose: the coin comes back on the Undo's tap, before any request; both doors end with the purse as before the spend.
+    expect(await runCommand(registry, world.db, sam, spendCoin, { from, coins: { heron: 3 } })).toMatchObject({ ok: true });
+    expect(shownCoins()).toEqual({ heron: 7 });
+    const row = { table: 'purses' as const, id: purse().id as string };
+    const shown = showUndo(world.db, sam.id, campaign, spendCoin.name, { value: coinKey(wrenId) });
+    expect(shownCoins()).toEqual({ heron: 10 });
+    expect(await undoLatest(registry, world.db, sam, campaign, spendCoin.name, row, undefined, shown)).toMatchObject({ kind: 'undone', result: { ok: true } });
+    expect(shownCoins()).toEqual({ heron: 10 });
+    const byToast = { ...(purse().coins as object) };
+    expect(lastWentBack(world.db, campaign, coinKey(wrenId))).toBeNull();
+
+    // The log's door: the same spend, undone by its event; it is not shown at once, and the purse ends the same.
+    expect(await runCommand(registry, world.db, sam, spendCoin, { from, coins: { heron: 3 } })).toMatchObject({ ok: true });
+    const event = world.tables.events.filter((e) => e.type === spendCoin.name).at(-1)!;
+    expect(await runCommand(registry, world.db, sam, undoChange, { campaignId: campaign, eventId: event.id as string, authorUserId: sam.id })).toMatchObject({ ok: true });
+    expect(purse().coins).toEqual(byToast);
+    expect(byToast).toEqual({ heron: 10 });
+  });
+
+  it('shows nothing at once for an Undo of a tap that was not shown at once, which runs as before', async () => {
+    // Purpose: only a tap predicted on this device is undone at once; any other Undo waits for the database, as today.
+    expect(showUndo(world.db, sam.id, campaign, spendCoin.name, { value: coinKey(wrenId) })).toBeNull();
+    expect(showUndo(world.db, sam.id, campaign, 'purse.add', { value: coinKey(wrenId) })).toBeNull();
+    expect(await undoLatest(registry, world.db, sam, campaign, spendCoin.name, { table: 'purses', id: purse().id as string })).toEqual({ kind: 'nothing' });
+    expect(shownCoins()).toEqual({ heron: 10 });
   });
 });

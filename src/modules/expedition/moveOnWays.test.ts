@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Db } from '../../core/supabase.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import type { Barrier, Route } from '../library/routes.ts';
+import { loadWaysOn } from '../library/waysOn.ts';
 import { timeUnits } from './clock.ts';
 import { FALLBACK_MODES, pointToPoint } from './modes.ts';
 import { areaSections, destinationsOf, PLAYERS_READ_WORDS, wayMoveOf } from './moveOnRows.ts';
@@ -517,6 +518,15 @@ describe('a place made before its entry was renamed (#315 part c)', () => {
     expect(t.world.tables.places.map((p) => p.pack_entry_id)).toEqual(['jetty', 'islet']);
   });
 
+  // Purpose (#905, arch2-7): a route that still names a renamed far end by its old id shows that far end by its name and
+  // number, read from the renamed entry.
+  it('names a far end a route still names by its old id', async () => {
+    const t = await mere();
+    rename(t, 'islet', 'islet-camp', false);
+    const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
+    expect(destinationsOf(read).find((r) => r.name === 'The Islet')?.number).toBe('2');
+  });
+
   // Purpose: a route that opens after a visit to a renamed place opens on a visit to the place made under its old id.
   it('opens a route after a visit to a place made under the old id', async () => {
     const t = await mere();
@@ -600,5 +610,30 @@ describe('a place made before its entry was renamed (#315 part c)', () => {
     const later = await bothRead(t);
     expect(later.gm).toEqual([]);
     expect(later.players).toEqual([]);
+  });
+});
+
+describe('a hidden way the GM shows (DT3, way.reveal; #949)', () => {
+  // Purpose (stories 34, 36, 37): a hidden route never reaches a player's Move on until the GM shows it; once shown it
+  // does, and the GM's own row no longer marks it hidden; hidden again, it is gone from the players' read once more.
+  it('reaches the players’ Move on only while the GM shows it', async () => {
+    const t = await mere();
+    const db = t.world.db as unknown as Db;
+    const playersSee = async () => {
+      t.world.signInAs(t.sam);
+      const ways = await loadWaysOn(db, t.campaign);
+      t.world.signInAs(t.gm);
+      return (ways ?? []).map((w) => w.routeId);
+    };
+    const gmRow = async () => destinationsOf((await loadMoveOn(db, t.campaign, t.expedition)) as MoveOnRead).find((r) => r.name === 'The Tower')?.shown;
+    expect(await playersSee()).not.toContain('entry-route-jetty-tower');
+    expect(await gmRow()).toBe('hidden');
+    const shown = await db.rpc('reveal_way', { campaign: t.campaign, pack: 'pack-mere', route: 'jetty-tower', shown: true, label: '5. The Tower' });
+    expect(shown.error).toBeNull();
+    expect(await playersSee()).toContain('entry-route-jetty-tower');
+    expect(await gmRow()).toBe('unshown');
+    expect((await db.rpc('reveal_way', { campaign: t.campaign, pack: 'pack-mere', route: 'jetty-tower', shown: false })).error).toBeNull();
+    expect(await playersSee()).not.toContain('entry-route-jetty-tower');
+    expect(await gmRow()).toBe('hidden');
   });
 });

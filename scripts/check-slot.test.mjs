@@ -74,8 +74,8 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
    * A repository with the real .githooks/pre-merge-commit beside a pre-commit that passes or fails, hooks on, and a
    * branch `side` one commit apart from main, so `git merge --no-ff side` makes a merge commit.
    */
-  function withMergeHook(preCommit) {
-    const ctx = setUp();
+  function withMergeHook(preCommit, extraEnv = {}) {
+    const ctx = setUp(extraEnv);
     const { repo, env } = ctx;
     const hooks = join(repo, 'hooks');
     mkdirSync(hooks);
@@ -123,6 +123,65 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     const result = run('git', 'merge', 'side');
     expect(result.status).toBe(1);
     expect(result.stdout).toContain('this merge would run no check');
+  });
+
+  /**
+   * withMergeHook with a passing check, an origin on GitHub, and the tip's check runs read from a file in place of
+   * GitHub (OGHAM_TIP_GREEN_RUNS): `database` with this conclusion, or still running when it is null.
+   */
+  function withTip(databaseConclusion) {
+    const runs = join(tmpdir(), `tip-runs-${process.pid}-${Date.now()}.json`);
+    const database = databaseConclusion === null ? { status: 'in_progress', conclusion: null } : { status: 'completed', conclusion: databaseConclusion };
+    writeFileSync(runs, JSON.stringify({ pr_open: true, check_runs: [{ id: 1, name: 'check', status: 'completed', conclusion: 'success' }, { id: 2, name: 'database', ...database }] }));
+    const ctx = withMergeHook('#!/bin/sh\ntouch "$PWD/check-ran"\n', { OGHAM_TIP_GREEN_RUNS: runs });
+    ctx.git('remote', 'add', 'origin', 'https://github.com/example/repo.git');
+    return { ...ctx, runs };
+  }
+
+  // A merge onto a tip whose database check is red is refused before any check runs, with the way to merge the fix
+  // and an end line (retro of fixes loop 3, finding 2: 6 merges landed on a red tip unread).
+  it('refuses a merge onto a red tip, and says how to merge its fix', () => {
+    const { git, run, log, runs, repo } = withTip('failure');
+    const start = git('rev-parse', 'HEAD');
+    const refused = run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side');
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(refused.stdout).toContain('database: failure');
+    expect(refused.stdout).toContain('--fixes-red <fix branch>');
+    expect(git('rev-parse', 'HEAD')).toBe(start);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(false);
+    expect(log()).toMatch(/ end tip rc=1 secs=0 /);
+  });
+
+  // A tip still being checked is not green either: the merge waits.
+  it('refuses a merge onto a tip still being checked', () => {
+    const { run, runs } = withTip(null);
+    const refused = run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side');
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(refused.stdout).toContain('still being checked');
+  });
+
+  // The fix of a red tip, named with --fixes-red, merges onto it; the flag never reaches git.
+  it('merges the branch named with --fixes-red onto a red tip', () => {
+    const { git, run, runs, repo } = withTip('failure');
+    const before = git('rev-parse', 'HEAD');
+    const result = run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', '--fixes-red', 'side');
+    rmSync(runs, { force: true });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('--fixes-red names side as its fix');
+    expect(git('rev-parse', 'HEAD^1')).toBe(before);
+    expect(git('log', '-1', '--format=%s')).toBe('merge side');
+    expect(existsSync(join(repo, 'check-ran'))).toBe(true);
+  });
+
+  // A green tip lets the merge through as before.
+  it('merges onto a green tip', () => {
+    const { run, runs } = withTip('success');
+    const result = run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side');
+    rmSync(runs, { force: true });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('is green');
   });
 
   /** Hooks on, with a pre-commit that writes "free" or "held": whether the slot's lock was held while it ran. */

@@ -2,22 +2,23 @@
 // S2-4; docs/06 Components "Encounter waiting card"). One card per hit of an encounter check, newest first; nothing when
 // none wait. One encounter, one card (sf-4; page 44, EN1 B to D and EN4 C, approved 2026-11-26): the heading "An
 // encounter", the row's words at body size, a detail row for each creature it names (sf-6a), one quiet line naming the
-// table and the row's range with "Change…" (it opens "Roll…"'s pop-up with that row ticked, sf-5), then "Reveal…",
-// "Message…" and "Done", on one row. No "Start" until fights are built; "Done" closes the card (⚑ 2, ruled 26 Nov).
+// table and the row's range with "Change…" (it opens "Roll…"'s pop-up with that row ticked, sf-5), then "Reveal…"
+// and "Done", on one row (no Message… on either encounter card, es-2). No "Start" until fights are built; "Done" closes the card (⚑ 2, ruled 26 Nov).
 // "Reveal…" opens "Reveal to players" (EN6); once the words are shown it is the pressed "Revealed" in the same place,
 // a tap taking them back, and a line quotes what the players see (EN1 C).
 // "Who is awake…" stays where a camp's night hit asks which watch. Built from the scene card's parts, the detail row,
 // the stacked buttons and the roll's pop-up.
 // The encounter loop (EN4; page 65, 65-1, 65-7, 65-11 A and B, approved 2026-12-05): where a Detail row names a
 // creature, "Start encounter" (the Stacked button's wide variant, the hunting horn) on a row of its own between the
-// picked line and the three buttons opens the run of sheets; once an answer stands, the results line in its place with
-// "Again" at its end (the small secondary). One accent: Start encounter while no answer stands, then Done. EN5's cards
+// picked line and the buttons opens the run of sheets; once an answer stands, the results in its place, one a line
+// beside each step's plain name, and "Again" joins the buttons' row before Done (es-2; page 78, 78-4, 78-5 C and D,
+// approved 2026-12-09). One accent: Start encounter while no answer stands, then Done. EN5's cards
 // made at a place (EncounterMetCard.tsx) follow the hits' cards.
 import { useState } from 'react';
-import { shownWords } from '../core/storedWords.ts';
 import { cardWords, rowOfHit, type EncounterCard, type MetCard, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
 import type { BookDetail } from './BookDetail.tsx';
-import { CardLoop, MetEncounterCard, metWords } from './EncounterMetCard.tsx';
+import { AgainButton, CardLoop, EncounterDoneButton, MetEncounterCard, metWords } from './EncounterMetCard.tsx';
+import type { EncounterResult } from '../modules/expedition/encounterResults.ts';
 import { missingWords } from '../modules/expedition/rowLinks.ts';
 import { rowCountShown, rowLabel, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -26,9 +27,13 @@ import { creatureLines, CreatureRows } from './EncounterCreatures.tsx';
 import { TableRollPopUp, type TableTap } from './EncounterTables.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Chip, StackedButton, StackedGroup } from '../ui/parts.tsx';
+import { CardReturn, type CardTaps } from './EncounterCardReturn.tsx';
+import { shownWatch, watchChipWords } from './encounterWatch.ts';
 import { RevealToPlayers } from './RevealToPlayers.tsx';
 import './SceneExplore.css';
+import './EncounterCard.css';
 import { useWaitingAccentItem, useWaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
+export { shownWatch, watchChipWords };
 export { creatureDetail, creatureLines, CreatureRows, encounterPiecesOf, type CreatureLine } from './EncounterCreatures.tsx';
 
 export interface StatBlockRef {
@@ -41,11 +46,12 @@ export interface StatBlockRef {
 }
 
 /**
- * The encounter loop on a card (EN4): the results line (null while no answer stands), Start encounter and Again. The
+ * The encounter loop on a card (EN4): the results (null while no answer stands), Start encounter and Again. The
  * caller gives it only where the card can meet the party (`encounterPiecesOf` names someone).
  */
 export interface EncounterCardLoop {
-  results: string | null;
+  /** The newest run's results, one a line (es-2); null while no answer stands. */
+  results: readonly EncounterResult[] | null;
   onStart: () => void;
   onAgain: () => void;
 }
@@ -77,8 +83,6 @@ export interface EncounterWaitingProps {
   shownFor?: (card: EncounterCard) => string | null;
   /** A tap on the pressed "Revealed" (EN1 C): the reveal is taken back (A1's check.takeBackWords). */
   onTakeBack?: (card: EncounterCard) => void;
-  /** "Message…": the row's words into a new message (absent where messages can't be sent). */
-  onMessage?: (card: WaitingCard, words: string) => void;
   /** A card with no row picked yet: the way to its tables, where the caller has one for this hit. */
   rollFor?: (card: EncounterCard) => (() => void) | null;
   /** The check's own words for a hit (its `onHit.note`), where the caller knows them: the body of a card with no row. */
@@ -93,8 +97,10 @@ export interface EncounterWaitingProps {
   accent?: boolean;
   /** Items that stand before the cards, in the same source (the hit just rolled, S8b): their order kept. */
   lead?: readonly WaitingSourceItem[];
-  /** The encounter loop for a card (EN4): Start encounter, the results line and Again; null or absent where it has none. */
+  /** The encounter loop for a card (EN4): Start encounter, the results and Again; null or absent where it has none. */
   loopFor?: (card: WaitingCard) => EncounterCardLoop | null;
+  /** The GM's taps shown at once (ST4, #1237; page 71): a card fades when a tap on it went back. Absent: no fade. */
+  taps?: CardTaps;
 }
 
 const CardsUnread = () => <p className="scene-card__note">Couldn't load the waiting encounters. They'll show when the connection is back.</p>;
@@ -116,8 +122,8 @@ export const pickedWords = (table: ReadTable, roll: string): string => `${table.
 
 /**
  * The encounter's one card, whole (sf-4; page 44, EN1 B and D, EN4 C): "An encounter"; the row's words; its count and
- * note; each creature a detail row (sf-6a); the picked line with "Change…"; then "Reveal…", "Message…" and "Done"
- * (the page's accent when `accent`), which keep their places. With no row picked yet it reads the check's own words
+ * note; each creature a detail row (sf-6a); the picked line with "Change…"; then "Reveal…", "Again" once an answer
+ * stands (es-2), and "Done" (the page's accent when `accent`), which keep their places. With no row picked yet it reads the check's own words
  * for a hit, or says no row is picked, with "Roll…" where the hit's tables can open. A camp's night hit keeps "Who is awake…" (its watches, as chips, in a sheet).
  */
 function EncounterOneCard({
@@ -131,7 +137,6 @@ function EncounterOneCard({
   onReveal,
   shown,
   onTakeBack,
-  onMessage,
   onRoll,
   onDone,
   note,
@@ -150,12 +155,11 @@ function EncounterOneCard({
   /** The words the players see while a reveal stands: "Reveal…" is the pressed "Revealed", a line quotes them. */
   shown: string | null;
   onTakeBack?: () => void;
-  onMessage?: (words: string) => void;
   onRoll: (() => void) | null;
   onDone: () => void;
   /** The check's own words for its hit, which stand in for a row not picked (as the hit's card had them). */
   note: string | null;
-  /** Start encounter, the results line and Again (EN4); null where the card has none. */
+  /** Start encounter, the results and Again (EN4); null where the card has none. */
   loop: EncounterCardLoop | null;
 }) {
   const [asking, setAsking] = useState(false);
@@ -182,8 +186,8 @@ function EncounterOneCard({
         <div className="waiting-encounter__picked">
           <p className="scene-card__note">{pickedWords(found.table, hit.roll)}</p>
           {onChange && (
-            <button type="button" className="button-secondary button-secondary--small" aria-haspopup="dialog" aria-label={`Change…, ${found.table.name}`} onClick={onChange}>
-              Change…
+            <button type="button" className="button-secondary button-secondary--small" aria-haspopup="dialog" aria-label={`Change, ${found.table.name}`} onClick={onChange}>
+              Change
             </button>
           )}
         </div>
@@ -192,7 +196,7 @@ function EncounterOneCard({
         onRoll && (
           <div className="waiting-encounter__picked">
             <button type="button" className="button-secondary" aria-haspopup="dialog" onClick={onRoll}>
-              Roll…
+              Roll
             </button>
           </div>
         )
@@ -200,7 +204,7 @@ function EncounterOneCard({
       {loop && <CardLoop loop={loop} accent={accent} />}
       {watches.length > 0 && (
         <button type="button" className="button-secondary waiting-encounter__awake" aria-haspopup="dialog" onClick={() => setAsking(true)}>
-          Who is awake…
+          Who is awake
         </button>
       )}
       {shown !== null && (
@@ -215,10 +219,10 @@ function EncounterOneCard({
         {shown !== null && onTakeBack ? (
           <StackedButton icon="eye" label="Revealed" pressed aria-label="Revealed: take it back" onClick={onTakeBack} />
         ) : (
-          onReveal && <StackedButton icon="eye" label="Reveal…" aria-haspopup="dialog" onClick={onReveal} />
+          onReveal && <StackedButton icon="eye" label="Reveal" aria-haspopup="dialog" onClick={onReveal} />
         )}
-        {onMessage && <StackedButton icon="messages" label="Message…" aria-haspopup="dialog" onClick={() => onMessage(words ?? hit.name)} />}
-        <StackedButton icon="check-mark" label="Done" variant={accent && !starting ? 'primary' : 'secondary'} onClick={onDone} />
+        {loop?.results && <AgainButton loop={loop} />}
+        <EncounterDoneButton primary={accent && !starting} onDone={onDone} />
       </StackedGroup>
       {asking && watches.length > 0 && (
         <Dialog label="Who is awake?" onClose={() => setAsking(false)}>
@@ -264,7 +268,6 @@ export function EncounterWaitingSource({
   onShow,
   shownFor,
   onTakeBack,
-  onMessage,
   rollFor,
   noteFor,
   watchChoices,
@@ -274,6 +277,7 @@ export function EncounterWaitingSource({
   loopFor,
   met = [],
   metDetails = () => [],
+  taps,
 }: EncounterWaitingProps) {
   const [changing, setChanging] = useState<EncounterCard | null>(null);
   // "Reveal to players" open for a card, with the words its box starts from; a send that failed keeps the GM's words
@@ -294,6 +298,7 @@ export function EncounterWaitingSource({
       actions: [{ id: 'done', label: 'Done', icon: 'check-mark' }],
       onAction: (action) => (action === 'done' ? onDone(card) : undefined),
       card: (
+        <CardReturn taps={taps} card={card}>
         <EncounterOneCard
           card={card}
           tables={tables}
@@ -306,12 +311,12 @@ export function EncounterWaitingSource({
           onReveal={onShow ? () => setRevealing({ card, start: drafts.get(card.hit.id) ?? startWords(card, tables, noteFor?.(card) ?? null) }) : undefined}
           shown={shownFor?.(card) ?? null}
           onTakeBack={onTakeBack ? () => onTakeBack(card) : undefined}
-          onMessage={onMessage ? (words) => onMessage(card, words) : undefined}
           onRoll={rollFor?.(card) ?? null}
           onDone={() => onDone(card)}
           note={noteFor?.(card) ?? null}
           loop={loopFor?.(card) ?? null}
         />
+        </CardReturn>
       ),
     };
   }), ...(met ?? []).map((card, n): WaitingSourceItem => {
@@ -329,7 +334,6 @@ export function EncounterWaitingSource({
           details={details}
           accent={accent && revealing === null && (accentItem === undefined ? n + (cards ?? []).length === 0 : accentItem === id)}
           loop={loopFor?.(card) ?? null}
-          onMessage={onMessage ? (words) => onMessage(card, words) : undefined}
           onDone={() => onDone(card)}
         />
       ),
@@ -386,15 +390,3 @@ export function startWords(card: EncounterCard, tables: ReadonlyMap<string, Read
   const found = rowOfHit(card.hit, tables);
   return card.hit.rowText ? rowWordsOf(card.hit.rowText, found?.table ?? null) : (note ?? '');
 }
-
-/**
- * A watch choice as saved on the encounter ("2nd watch · Reed, Moss", the old format kept: the sweep's review, #561)
- * as a person reads it: "2nd watch: Reed, Moss".
- */
-export const shownWatch = (watch: string): string => shownWords(watch.replace(/^(\S+ watch) · /, '$1: '));
-
-/** A watch choice as its chip reads: "2nd: Reed, Moss" (from "2nd watch · Reed, Moss"; "2nd watch: …" reads the same). */
-export const watchChipWords = (watch: string): string => {
-  const parts = /^(\S+) watch(?:(?::| ·)( .*))?$/.exec(watch);
-  return parts ? `${parts[1]!}${parts[2] ? `:${parts[2]}` : ''}` : watch;
-};

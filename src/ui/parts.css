@@ -227,7 +227,7 @@
   min-height: var(--tap-step);
   border: var(--line-control) solid var(--control);
   border-radius: var(--radius);
-  background: var(--sheet);
+  background: var(--button-fill);
   font-size: var(--text-24);
   line-height: 1;
   cursor: pointer;
@@ -853,6 +853,34 @@
   }
 }
 
+/* The reveal glow (spd-4, page 90; `useRevealGlow`, src/app/revealGlow.ts): a reveal that reaches a player's device while
+   the screen shows arrives with the Selected fill, the Selected-edge ring and a soft halo, fading to the part's own look,
+   once. Only colour and shadow: the words are readable from the first frame and nothing moves. Reduced motion: below. */
+.reveal-glow {
+  animation: reveal-glow var(--reveal-glow) ease-out;
+}
+
+@keyframes reveal-glow {
+  from {
+    background-color: var(--selected);
+    box-shadow:
+      0 0 0 var(--line-selected) var(--selected-edge),
+      0 0 var(--glow-peak) var(--line-selected) var(--selected-edge);
+  }
+}
+
+@keyframes reveal-glow-still {
+  from,
+  to {
+    background-color: var(--selected);
+    box-shadow: 0 0 0 var(--line-selected) var(--selected-edge);
+  }
+}
+
+:root[data-motion='reduced'] .reveal-glow {
+  animation: reveal-glow-still var(--reveal-glow-still) linear;
+}
+
 .sync-tag {
   white-space: nowrap;
   margin-inline-start: var(--space-1);
@@ -863,86 +891,146 @@
   font-size: var(--text-14);
 }
 
+/* The toast (la-6, 79-8 T1): a light card, the pop-up's back with a hair edge and the pop-up's shadow, the card corner.
+   A mark in a small disc at the left, the words in two lines (bold, then muted), Undo or the action as a small button,
+   and the draining bar in the control colour. At least 60 px tall (tr-11); never narrower than five taps (tr-17). */
 .toast {
   position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
+  box-sizing: border-box;
+  min-block-size: calc(var(--tap) + var(--space-2) + var(--space-3));
+  min-inline-size: calc(var(--tap) * 5);
   max-inline-size: calc(var(--reading-width) + var(--space-6));
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-2) var(--space-3) var(--space-4);
   overflow: hidden;
+  border: var(--line-hair) solid var(--rule);
   border-radius: var(--radius-card);
-  background: var(--ink);
-  color: var(--page);
+  background: var(--popup);
+  color: var(--ink);
   box-shadow: var(--shadow-popup);
+  /* A long press on the body selects nothing and opens no menu of the phone's own (tr-22): the finger's hold. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
-/* The message keeps the toast's width: when it and its Undo or action won't fit on one line, the button wraps to its
-   own line under it, at the right (the lead's toast ruling, 2026-11-13). A short toast stays one line. */
-.toast__text {
+/* The mark in its disc (la-6): an ink mark on the surface, never a success colour; the error's ✕ on a danger disc
+   (tr-9); a warning's sign bare in the warning colour. In the words' own grid, level with their first line (the disc is
+   as tall as a line, 24 px), the words hanging clear of it on every line. */
+.toast__mark {
+  display: flex;
+  grid-row: 1 / span 3;
+  align-self: start;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+  border: var(--line-hair) solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.toast__mark--error {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--popup);
+}
+
+.toast__mark--warning {
+  border: none;
+  background: none;
+  color: var(--warning);
+}
+
+/* The words take the room beside the mark and the button, and wrap there; the button drops under, at the right, only
+   when it can't fit beside them (tr-5, tw-1). A short toast stays one line. */
+.toast__words {
+  display: grid;
   flex: 1 1 auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  column-gap: var(--space-3);
+  /* The first line sits in a 44 px band, as tall as the button beside it, so a one-line toast is one row (tr-11). */
+  padding-block: calc((var(--tap) - var(--space-5)) / 2);
   /* Balanced lines, so a last word such as "20." is never left alone (pst-13, corrected to balance: ⚑ 9, sitting B). */
   text-wrap: balance;
 }
 
-/* The warning variant (K12, PK4b): its own line under the words; on the ink toast the sign and words take the toast's
-   colour, the shape and the bold carrying the warning. */
+/* From tablet width the words take the room beside the button and wrap there; the button drops under only when it is
+   wider than half the toast (tr-5, 43H3). */
+@media (min-width: 600px) {
+  .toast__words {
+    flex-basis: 50%;
+  }
+}
+
+/* What happened, in bold (la-6); it and the lines under it take the column beside the mark. */
+.toast__text,
+.toast__detail,
+.toast__warning {
+  grid-column: 2;
+}
+
+.toast__text {
+  font-weight: var(--weight-bold);
+}
+
+/* The warning variant (K12, PK4b): its own line under the words, the sign and words in the warning colour. */
 .toast__warning {
   display: block;
   margin-block-start: var(--space-1);
 }
 
-.toast__warning .warning-line {
-  color: inherit;
-}
-
-/* The second-line variant (pp-33; page 66, 66-D1 to D3): a line of its own under the words, in the toast's colour (the
-   split after damage, "4 from bonus HP, 2 from HP"). */
+/* The second line (pp-33; la-6): where or to whom, muted, under the bold line ("To Tamsin Reed"). */
 .toast__detail {
   display: block;
+  color: var(--muted);
+  font-size: var(--text-14);
 }
 
+/* Undo and the action: the small secondary button (la-6), at the right; a long label wraps with its lines at the right. */
 .toast__undo {
   margin-inline-start: auto;
-  text-align: end; /* a label too long for one line wraps with its lines at the right */
-  min-height: var(--tap);
-  padding: 0 var(--space-3);
-  border: none;
-  background: none;
-  color: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: var(--space-1);
-  cursor: pointer;
+  text-align: end;
 }
 
-/* The action and Undo variant (K7, PK10b): the action first, at the start of its line, Undo at the right. */
+/* The action and Undo variant (K7, PK10b): the action first, Undo at the right. */
 .toast__action {
   margin-inline-start: 0;
 }
 
-/* The icon Undo variant (K12, ⚑ 6 of #66): the small stacked button at the right, the arrow above the word; a light
-   button on the ink toast, its own colours, no underline (fl-1). It clears the draining bar under it. */
-.toast__undo-icon {
-  margin-inline-start: auto;
-  margin-block-end: var(--space-1);
-}
-
+/* The draining bar (tr-6, la-6): in the control colour, inset to the words' edge, lifted off the foot, rounded. */
 .toast__bar {
   position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
-  block-size: var(--space-1);
-  background: var(--page);
-  opacity: 0.5;
+  inset-inline: var(--space-4);
+  inset-block-end: var(--space-1);
+  block-size: calc(var(--line-control) * 2);
+  border-radius: var(--radius-pill);
+  background: var(--control);
   transform-origin: left;
-  animation: toast-drain linear forwards;
+  animation: toast-drain var(--toast-time) linear forwards;
+}
+
+/* Held (a pointer over it, a finger on it, focus in it; tr-2, tr-15): the bar stops where it is, nothing else shows (tr-14). */
+.toast--held .toast__bar {
+  animation-play-state: paused;
 }
 
 @keyframes toast-drain {
   to {
     transform: scaleX(0);
+  }
+}
+
+/* Reduced motion (tr-10): the bar is whole and still and fades over the toast's whole time; held, the fade stops too. */
+@keyframes toast-fade {
+  to {
+    opacity: 0;
   }
 }
 
@@ -1304,6 +1392,80 @@
   flex-basis: calc(var(--space-6) + var(--space-5));
 }
 
+/* The load bar (M1, pt-43; page 85, 85-M, 85-N): a block a band, 14 px tall, pale to red (`--load-1` to `--load-4`),
+   the load the ink fill; over the most, the warning colour. The fill bar (pt-49) is its one-band form: one track graded
+   from the first shade to the last. Names under the blocks (85-A1), the band the load is in bold, in ink. */
+.load-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  inline-size: 100%;
+}
+
+.load-bar__blocks {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-1);
+}
+
+.load-bar__block {
+  display: block;
+  block-size: 14px;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.load-bar__block--1 {
+  background: var(--load-1);
+}
+
+.load-bar__block--2 {
+  background: var(--load-2);
+}
+
+.load-bar__block--3 {
+  background: var(--load-3);
+}
+
+.load-bar__block--4 {
+  background: var(--load-4);
+}
+
+.load-bar--one .load-bar__block {
+  background: linear-gradient(90deg, var(--load-1), var(--load-4));
+}
+
+.load-bar__fill {
+  display: block;
+  block-size: 100%;
+  background: var(--ink);
+}
+
+.load-bar--over .load-bar__fill {
+  background: var(--warning);
+}
+
+.load-bar__names {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-1);
+  font-size: var(--text-14);
+  color: var(--muted);
+}
+
+.load-bar__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.load-bar__name--on {
+  color: var(--ink);
+  font-weight: var(--weight-bold);
+}
+
 /* Variant bonus band (pp-33; page 66, 66-C1 to C6): its own row under the bar, the words, the pips in the boon tone at
    a fixed size (they never stretch with the bar, 66-C3), then the source, muted, taking its own line when the row is
    full. The pip keeps the bar segment's own sizes (12 px tall, a 2 px corner, 4 px at the narrowest). */
@@ -1614,7 +1776,7 @@ details[open] > summary > .disclosure::before {
   min-height: var(--tap-step);
   border: var(--line-control) solid var(--control);
   border-radius: var(--radius);
-  background: var(--sheet);
+  background: var(--button-fill);
   color: var(--ink);
   font-size: var(--text-20);
   line-height: 1;
@@ -1666,13 +1828,12 @@ details[open] > summary > .disclosure::before {
   border-block-start: var(--line-hair) solid var(--rule);
 }
 
-/* Variant at the end (B14 audit 4, IM1b): in a Side sheet's body the foot sits at the sheet's bottom, not under the
-   rows, with the sheet's own air under it. */
+/* Variant at the end (B14 audit 4, IM1b): the foot sits at the sheet's bottom, not under the rows; the card's own
+   padding is the air under it (the Side panel's own air went with it, fx3-7, #813). */
 .sheet-foot--end {
   margin-block-start: auto;
-  /* The inline end inset (re-audit New 1, 2026-11-25): the body scrolls, so it clips; the button's 3 px ring, 2 px out,
+  /* The inline end inset (re-audit New 1, 2026-11-25): the card scrolls, so it clips; the button's 3 px ring, 2 px out,
      needs this room to show whole. */
-  padding-block-end: var(--pad);
   padding-inline-end: var(--space-2);
 }
 
@@ -1697,20 +1858,31 @@ details[open] > summary > .disclosure::before {
 /* Reduced motion: rings, bars and skeletons step or hold still. */
 @media (prefers-reduced-motion: reduce) {
   .skeleton__row,
-  .toast__bar,
   .value-return {
     animation: none;
+  }
+
+  .toast__bar {
+    animation-name: toast-fade;
   }
 
   .status-symbol__fill,
   .switch__thumb {
     transition: none;
   }
+
+  /* The reveal glow holds its fill and ring for 1 s, then goes at once (spd-4). */
+  .reveal-glow {
+    animation: reveal-glow-still var(--reveal-glow-still) linear;
+  }
 }
 
-:root[data-motion='reduced'] .skeleton__row,
-:root[data-motion='reduced'] .toast__bar {
+:root[data-motion='reduced'] .skeleton__row {
   animation: none;
+}
+
+:root[data-motion='reduced'] .toast__bar {
+  animation-name: toast-fade;
 }
 
 :root[data-motion='reduced'] .switch__thumb {
@@ -1732,6 +1904,28 @@ details[open] > summary > .disclosure::before {
   pointer-events: auto;
 }
 
+/* Under 600 px the toast fills the width between the margins (tr-12), and the page colour runs under it down to the
+   tab bar (tr-18), so the row behind never shows as a cut sliver in the gap: a band the screen's whole width, drawn by
+   the tab bar just above its top rule, rising behind the toast past its foot corners (the toast stands over it, the
+   tab bar's rule still shows). The tab bar's own height grows with the text, so the band starts from the bar, not from
+   the toast. Only with a toast in its own place over the tab bar: none over an open pop-up, none while it is lifted over
+   a sheet or a page's accent button, none where no tab bar is under it. It takes no taps. */
+@media (max-width: 599px) {
+  .toast-host > .toast {
+    inline-size: 100%;
+  }
+
+  :root:has(.toast-host:not(.toast-host--lifted, .toast-host--clear) > .toast):not(:has([aria-modal='true'])) .section-nav::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: calc(100% + var(--line-hair));
+    block-size: calc(var(--space-3) + var(--radius-card));
+    background: var(--page);
+    pointer-events: none;
+  }
+}
+
 /* Over a pop-up that asks for it, on a phone (K22d, pick 10; ToastHost.tsx): just above the sheet's top edge, over the
    dimmed page, and never off the screen's top. */
 .toast-host.toast-host--lifted {
@@ -1749,14 +1943,6 @@ details[open] > summary > .disclosure::before {
 @media (max-width: 699px) {
   .dialog.dialog--sheet:has([data-toast-above]) {
     max-height: min(90dvh, calc(100dvh - var(--toast-above-height, 0px) - var(--gutter) - var(--space-2)));
-  }
-
-  /* A Side sheet is the whole screen on a phone; one that asks for it by name (the Imported panel, fxl-11 and fxl-12;
-     67-19 A): with a toast over it, it stands at the foot and gives up the toast's height and its air at its top; with
-     none yet, the whole screen, as built. */
-  .dialog.dialog--side:not(.dialog--preview):has([data-toast-above='side']) {
-    align-self: flex-end;
-    height: calc(100dvh - var(--toast-above-height, 0px) - min(var(--toast-above-height, 0px), var(--gutter) + var(--space-2)));
   }
 }
 
@@ -2062,6 +2248,11 @@ details[open] > summary > .disclosure::before {
   color: var(--muted);
 }
 
+/* The give variant (fx3-14; page 77, 77-E1, 77-I2): the open palm in the text colour, where the chevron stands. */
+.list-row__chevron--icon {
+  color: var(--ink);
+}
+
 .list-row__action {
   flex: none;
 }
@@ -2275,6 +2466,14 @@ details[open] > summary > .disclosure::before {
 .stacked-button--wide,
 .button-primary.stacked-button--wide {
   inline-size: 100%;
+}
+
+/* Variant beside (Francis, sitting C of the look of the app, 11 Dec 2026): a button with its icon at the left of its
+   word, on one line, as the button group draws its buttons (la-4); still 44 px high and 88 px wide. Alone (Attack,
+   Refill) or in a stacked group (the weapon in hand's mode button and Attack). */
+.stacked-button--beside {
+  flex-direction: row;
+  gap: var(--space-2);
 }
 
 /* Variant Pressed (sf-4; page 44, EN1 C): an act that stands ("Revealed"), washed and edged as a pressed chip. */

@@ -7,7 +7,6 @@
 //     run's author or the GM, the same day. Logged as an undo, each change linked to the one it reverses.
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
-import type { Db } from '../../core/supabase.ts';
 import type { ItemCopy } from '../inventory/inventory.ts';
 import { mayName, type EnteredRoll } from './activities.ts';
 import type { Activity } from './modes.ts';
@@ -136,10 +135,3 @@ export const runOfEntry = (events: readonly { targetTable?: string | null; targe
   events.find((e) => e.targetTable === 'activity_runs' && e.before === null)?.targetId ?? null;
 
 export const ACTIVITY_COMMANDS = [applyActivity, undoActivity] as const;
-
-/** The pack items a character carries, by the pack's item id (for `requires.item`); empty when unreadable. */
-export async function loadCarriedItemIds(db: Db, actorId: string): Promise<Set<string>> {
-  const { data, error } = await db.from('inventory_lines').select('source_entry_id').eq('actor_id', actorId);
-  if (error || !data) return new Set();
-  return new Set((data as { source_entry_id: string | null }[]).map((l) => l.source_entry_id).filter((id): id is string => typeof id === 'string'));
-}

@@ -67,6 +67,11 @@ export interface CampaignSetting {
   racesAsWritten?: ResolvedEntry[];
   /** The rules sets with their optional rules applied, lowest in the stack first. */
   rulesSets: Record<string, unknown>[];
+  /**
+   * The same rules sets, in the same order, each with its pack and its `optionOff` mark (the encounter rules' pop-up
+   * reads its pack's name from it, encounterRulesOf.ts). Absent in fixtures built by hand: read as none.
+   */
+  rulesSetsByPack?: { packId: string; optionOff?: string; rules: Record<string, unknown> }[];
   /** The campaign's items after stacking (one per id: the winner), marked as in `all`. */
   items: ResolvedEntry[];
   encumbrance: EncumbranceRules;
@@ -98,22 +103,22 @@ export interface CampaignSetting {
   asOf?: string;
   /**
    * The settled choices (spec setting-in-play): every option's choice in play by its id, and each attached pack's own
-   * option also under its pack's keys (`packChoiceKey`, cl-1), as every entry of `all` was read. Absent in fixtures
-   * built by hand: read them with `choicesWithPackKeys`.
+   * option also under its pack's keys (`packChoiceKey`, cl-1), as every entry of `all` was read. Always present: a
+   * fixture goes through `settingInPlay` too (#969).
    */
-  choices?: Readonly<Record<string, string>>;
-  /** The attached packs as one value (ap4-3): lookup by any of a pack's ids, each pack's gate. Absent in fixtures built by hand. */
-  attached?: AttachedPacks;
+  choices: Readonly<Record<string, string>>;
+  /** The attached packs as one value (ap4-3): lookup by any of a pack's ids, each pack's gate. */
+  attached: AttachedPacks;
   /**
    * The rule sources, complete (one builder, `ruleSourcesOf`): each attached pack's optional rules, its stored choices
    * and presets, and for a pack with parts its supplement with the joined picks (cl-2), top of the stack first; an
-   * option extending another pack's joins its base's (of-1). `ruleGroups` is read from them. Absent in fixtures built by hand.
+   * option extending another pack's joins its base's (of-1). `ruleGroups` is read from them.
    */
-  ruleSources?: RuleSource[];
+  ruleSources: RuleSource[];
 }
 
 /** The setting as the module builds it: every answer present. */
-export type SettingInPlay = CampaignSetting & Required<Pick<CampaignSetting, 'choices' | 'attached' | 'ruleSources' | 'ownEntries'>>;
+export type SettingInPlay = CampaignSetting & Required<Pick<CampaignSetting, 'ownEntries'>>;
 
 /**
  * A pack's own entries, before stacking (#560): what its pick lists, parts and chapters are built from, so a member
@@ -227,7 +232,9 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
     Object.fromEntries(Object.entries(pack.optionChoices).filter(([id]) => !isAllowedKey(id) && !stacked.some((e) => e.kind === 'option' && e.packEntryId === id && e.packId === pack.packId)));
   const bottomUp = [...stackOrder(packs)].reverse();
   const sets = bottomUp.flatMap((pack) =>
-    resolved.filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId && !keptOut(e)).map((e) => ({ pack, rules: resolveRules(e.data, { ...choices, ...ownChoices(pack) }) })),
+    resolved
+      .filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId && !keptOut(e))
+      .map((e) => ({ pack, optionOff: e.optionOff, rules: resolveRules(e.data, { ...choices, ...ownChoices(pack) }) })),
   );
   // The burden reads every pack's rules set, a copy another pack's rules set of the same id hides in the stack too
   // (FX2-5, #746, item 5): each through its own pack's choices and the patches in play, lowest first, so a higher
@@ -253,6 +260,7 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
     xpTables: entries.filter((e) => e.kind === 'xpTable').map((e) => inPlayOf({ ...e, alsoIn: [], preferred: false })),
     ruleGroups,
     rulesSets: sets.map((s) => s.rules),
+    rulesSetsByPack: sets.map((s) => ({ packId: s.pack.packId, ...(s.optionOff ? { optionOff: s.optionOff } : {}), rules: s.rules })),
     items: resolved.filter((e) => e.kind === 'item').sort((a, b) => a.name.localeCompare(b.name)),
     // The heading and each level's word from the stack (fx2-15, fx2-17): burdenWords.ts.
     encumbrance: nameLevels(

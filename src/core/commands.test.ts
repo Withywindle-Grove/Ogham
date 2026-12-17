@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { PostgrestError } from '@supabase/supabase-js';
 import { createRegistry, defineCommand, failed, fromWrite, isGm, ok, runCommand, STALE, type CurrentUser } from './commands.ts';
 import type { Db } from './supabase.ts';
+import { describeEntry, groupEntries, type LogSentence } from './events.ts';
+import { event, playerReads } from '../testing/logRecordParts.ts';
 
 // A stand-in database that fails the test if anything touches it.
 const untouchable = new Proxy({}, {
@@ -110,6 +112,65 @@ describe('the registry', () => {
     expect(registry.can(gm, 'test.lightLantern', { campaignId: 'reedmouth' })).toBe(true);
     expect(registry.can(player, 'test.lightLantern', { campaignId: 'reedmouth' })).toBe(false);
     expect(registry.can(null, 'test.lightLantern', { campaignId: 'reedmouth' })).toBe(false);
+  });
+});
+
+describe('a command’s log sentence (LW2, #1087)', () => {
+  // Priya (the GM) lit a lantern; Sam reads the line. The kind is made up, so core's own switch only has its fallback.
+  const lit = (type = 'test.lightLantern') =>
+    groupEntries([event(type, 'lanterns', 'lantern-1', null, { name: 'Marsh lantern' })])[0]!;
+  const withSentence = (describe: LogSentence) => defineCommand({ ...lightLantern, describe });
+
+  it('reads the line in the command’s own sentence first, with core’s words', () => {
+    // A command that words its own line is read in its words, and "by" names who did it as core does.
+    const registry = registryWith(withSentence((entry, words) => words.by(`lit the ${String(entry.main.after?.name)}`)));
+    expect(describeEntry(lit(), playerReads, registry)).toBe('Priya lit the Marsh lantern.');
+  });
+
+  it('falls back to core’s words when the sentence answers null', () => {
+    // A sentence that says "not mine" (null) leaves the line to describeEntry's own cases, as today.
+    const registry = registryWith(withSentence(() => null));
+    expect(describeEntry(lit(), playerReads, registry)).toBe(describeEntry(lit(), playerReads));
+    expect(describeEntry(lit(), playerReads, registry)).toBe('Priya changed something.');
+  });
+
+  it('falls back to core’s words when the kind has no sentence', () => {
+    // A command without a sentence, and a kind no command claims, read as they do without the registry.
+    const registry = registryWith(lightLantern);
+    expect(registry.sentenceOf('test.lightLantern')).toBeUndefined();
+    expect(describeEntry(lit(), playerReads, registry)).toBe('Priya changed something.');
+    expect(describeEntry(lit('test.unknown'), playerReads, registry)).toBe('Priya changed something.');
+  });
+
+  it('refuses a second sentence for one kind', () => {
+    // Two modules cannot both claim one line: a kind's second sentence throws.
+    const registry = createRegistry();
+    registry.registerKind('test.oldLantern', { describe: () => 'one' });
+    expect(() => registry.registerKind('test.oldLantern', { describe: () => 'two' })).toThrow(/already has a log sentence/);
+  });
+
+  it('refuses a kind of entry named for a registered command, with or without its own sentence', () => {
+    // A command's parts sit on its definition: registerKind cannot give a sentence to a command, even one that has none.
+    expect(() => registryWith(withSentence(() => 'one')).registerKind('test.lightLantern', { describe: () => 'two' })).toThrow(/is a command/);
+    expect(() => registryWith(lightLantern).registerKind('test.lightLantern', { describe: () => 'two' })).toThrow(/is a command/);
+    expect(registryWith(lightLantern).sentenceOf('test.lightLantern')).toBeUndefined();
+  });
+
+  it('refuses a command registered later under a kind already named by registerKind', () => {
+    // The other order: the command would take the kind's sentence unseen, so registering it throws.
+    const registry = createRegistry();
+    registry.registerKind('test.lightLantern', { describe: () => 'older' });
+    expect(() => registry.register(lightLantern)).toThrow(/no command is named for/);
+  });
+
+  it('reads a kind no command is named for in the sentence given for it', () => {
+    // Old lines of a kind no command writes still read in their module's words; a kind with no parts reads as core does.
+    const registry = createRegistry();
+    registry.registerKind('test.oldLantern', { describe: (_entry, words) => words.by('put out a lantern') });
+    registry.registerKind('test.burnOut', {});
+    expect(registry.has('test.oldLantern')).toBe(false);
+    expect(describeEntry(lit('test.oldLantern'), playerReads, registry)).toBe('Priya put out a lantern.');
+    expect(registry.sentenceOf('test.burnOut')).toBeUndefined();
   });
 });
 
@@ -244,5 +305,48 @@ describe('request ids (M5 step 4: a command tried again is applied once)', () =>
     await settle();
     expect(again.tags.map((t) => [t.requestId, t.part])).toEqual(first.tags.map((t) => [t.requestId, t.part]));
     expect(again.tags.every((t) => t.requestId === requestId)).toBe(true);
+  });
+});
+
+describe('the row a command wrote (FX3-15, #866)', () => {
+  // Commands that declare the row they wrote, worked out from their input and their answer.
+  const markRope = defineCommand({
+    name: 'test.markRope',
+    target: () => ({}),
+    allowed: () => true,
+    run: async (_db, _user, input: { lineId: string; fail?: boolean }) => (input.fail ? failed<string>('The rope is gone.') : ok(`marked ${input.lineId}`)),
+    wrote: (input) => ({ table: 'inventory_lines', id: input.lineId }),
+  });
+  const countReset = defineCommand({
+    name: 'test.countReset',
+    target: () => ({}),
+    allowed: () => true,
+    run: async () => ok({ count: 0, row: null as string | null }),
+    wrote: (_input: object, answer) => (answer.row === null ? null : { table: 'shop_stock', id: answer.row }),
+  });
+
+  // Purpose: an Undo can take back exactly what the command changed, because the command's answer names that row.
+  it('a command that declares its row answers it with its result', async () => {
+    const result = await runCommand(registryWith(markRope), untouchable, player, markRope, { lineId: 'line-rope' });
+    expect(result).toEqual({ ok: true, value: 'marked line-rope', target: { table: 'inventory_lines', id: 'line-rope' } });
+  });
+
+  // Purpose: a command that changed no row says so plainly (null), never with an empty id.
+  it('a command that changed no row answers null', async () => {
+    const result = await runCommand(registryWith(countReset), untouchable, player, countReset, {});
+    expect(result).toEqual({ ok: true, value: { count: 0, row: null }, target: null });
+  });
+
+  // Purpose: a refused or failed command names no row, so no toast offers an Undo of it.
+  it('a failed command answers no row', async () => {
+    const result = await runCommand(registryWith(markRope), untouchable, player, markRope, { lineId: 'line-rope', fail: true });
+    expect(result.ok).toBe(false);
+    expect('target' in result).toBe(false);
+  });
+
+  // Purpose: a command that declares nothing answers as before, with no `target` at all.
+  it('a command that declares no row answers as before', async () => {
+    const registry = registryWith(markRope, countReset, harmless);
+    expect(await runCommand(registry, untouchable, player, harmless, {})).toStrictEqual({ ok: true, value: 'done' });
   });
 });

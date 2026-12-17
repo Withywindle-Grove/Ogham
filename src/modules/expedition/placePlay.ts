@@ -16,18 +16,20 @@
 // starts with what was shown at the end of its last visit (place.backAt, one line with Undo, written by Where now?
 // as its own request so the log line and its Undo are its own). place.show / place.hide (the whole place, M5 step
 // 11) are retired: unregistered, their logged_commands rows deleted; events.ts keeps their words for old lines.
-import { defineCommand, failed, fromError, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, fromWrite, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { taggedDb } from '../../core/eventTags.ts';
 import { fileLinks } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readArea } from './areas.ts';
+import { closeWaitingAsks } from './moveOnAsks.ts';
 import { addPlacePicture, setPlacePicture } from './placePicture.ts';
-import { makePlaceInRequest, type PackPlaceEntry } from './placeFromPack.ts';
+import { makePlaceInRequest, readablePlaceEntry, type PackPlaceEntry, type WholePlaceEntry } from './placeFromPack.ts';
 import { placeTypeOf, type PackPlace } from './placeTree.ts';
 import { readTable, type ReadTable } from './tables.ts';
 import { readTownState, type TownState } from './town.ts';
 import { readEntries, readEntry, rowsOf } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
+import { renamedLocationId } from './renamedPlaces.ts';
 
 /** The headings the GM's notes on a place sit under (R1 text; structured in R2, DG13), in order. */
 export const NOTE_HEADINGS = ['traps', 'puzzles', 'encounters', 'treasure', 'doors'] as const;
@@ -219,7 +221,7 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
   const versions = await loadFormatVersions(db, packs.map((p) => p.id));
   if (!versions) return null;
   const rows = rowsOf(
-    await readEntries(db, { packIds: packs.map((p) => p.id), kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId'], order: 'id' }),
+    await readEntries(db, { packIds: packs.map((p) => p.id), kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId'], order: 'id', hidden: true }),
   );
   if (!rows) return null;
   const out: PackPlace[] = [];
@@ -272,29 +274,56 @@ export async function loadFormatVersions(db: Db, packIds: readonly string[]): Pr
  * place entry passes it through here, so the rest of the app compares the new words only (E-D3). Its blanks are trimmed
  * first, as the database trims them, so a padded word reads the same on both sides.
  */
-export const withPlaceType = (data: Record<string, unknown>, formatVersion: number): Record<string, unknown> => ({ ...data, type: placeTypeOf(rawType(data.type), formatVersion) });
+export const withPlaceType = <D extends Record<string, unknown>>(data: D, formatVersion: number): D => ({ ...data, type: placeTypeOf(rawType(data.type), formatVersion) });
 
 /**
- * One location entry as this person may read it (the shared read: the GM gets its hidden part laid over), its `type` in
+ * One location entry whole (the shared read with `hidden: true`: the GM gets its hidden part laid over), its `type` in
  * the new words (`withPlaceType`): null when it isn't there or can't be read. The GM's place page and place card show
- * it whole; a place made from it takes its readable part only (`composePackPlace`, `readablePart`).
+ * it whole; a place made from it takes its readable part only (`loadReadablePlaceEntry`, `readablePlaceEntry`). An id
+ * the pack no longer has reads as the entry whose `replaces` lists it (#534), which keeps its own id.
  */
-export async function loadPackPlaceEntry(db: Db, packId: string, entryId: string): Promise<PackPlaceEntry | null> {
-  const [found, versions] = await Promise.all([readEntry(db, { packId, kind: 'location', entryId }), loadFormatVersions(db, [packId])]);
+export async function loadPackPlaceEntry(db: Db, packId: string, entryId: string): Promise<WholePlaceEntry | null> {
+  const [first, versions] = await Promise.all([readEntry(db, { packId, kind: 'location', entryId, hidden: true }), loadFormatVersions(db, [packId])]);
+  let found = first;
+  if (found.kind === 'nothing') {
+    // An id the pack no longer has: the entry that replaced it, when one did (#534; #315 part c; the stored id stays).
+    const renamed = await renamedLocationId(db, packId, entryId);
+    if (renamed && renamed !== entryId) found = await readEntry(db, { packId, kind: 'location', entryId: renamed, hidden: true });
+  }
   if (found.kind !== 'found' || !versions) return null;
   const { row } = found;
   return { packId: row.packId, packEntryId: row.packEntryId, name: text(row.name), data: withPlaceType(row.data, versions.get(packId) ?? 1) };
 }
 
 /**
- * Each place's one line, by its pack id, for the GM's "Spots here" (dec-7 piece 5b, page 11 frame 8): the entry's
- * `identity` as the pack writes it, a link's marks read as their words. Only the places that have one; an empty map
- * when they can't be read (the rows then show their names alone).
+ * One location entry as a place is made from it: its readable part (`readablePlaceEntry`, #965), so the type check
+ * refuses the whole entry on a path that stores a place. Null as `loadPackPlaceEntry`.
  */
-export async function loadPlaceLines(db: Db, packId: string, ids: readonly string[]): Promise<Map<string, string>> {
+export async function loadReadablePlaceEntry(db: Db, packId: string, entryId: string): Promise<PackPlaceEntry | null> {
+  const whole = await loadPackPlaceEntry(db, packId, entryId);
+  return whole && readablePlaceEntry(whole);
+}
+
+/**
+ * A read of the pack that failed (#969, #905's left-over lines): said so, never read as "nothing", so a slow link is
+ * not mistaken for an empty place. The GM's place page shows the warning line with Try again.
+ */
+export type CouldNotRead = { kind: 'couldNotRead' };
+const COULD_NOT_READ: CouldNotRead = { kind: 'couldNotRead' };
+/** Whether a loader's answer is a read that failed. */
+export const couldNotRead = (answer: unknown): answer is CouldNotRead => !!answer && typeof answer === 'object' && (answer as { kind?: unknown }).kind === 'couldNotRead';
+
+/**
+ * Each place's one line, by its pack id, for the GM's "Spots here" (dec-7 piece 5b, page 11 frame 8): the entry's
+ * `identity` as the pack writes it, a link's marks read as their words. Only the places that have one; "could not
+ * read" when they can't be read (the rows then show their names alone, and the page says so).
+ */
+export async function loadPlaceLines(db: Db, packId: string, ids: readonly string[]): Promise<Map<string, string> | CouldNotRead> {
   const out = new Map<string, string>();
   if (ids.length === 0) return out;
-  for (const row of rowsOf(await readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: ids, fields: ['identity'] })) ?? []) {
+  const rows = rowsOf(await readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: ids, fields: ['identity'], hidden: true }));
+  if (!rows) return COULD_NOT_READ;
+  for (const row of rows) {
     const line = plainLinks(text(row.data.identity).trim());
     if (line) out.set(row.packEntryId, line);
   }
@@ -303,22 +332,28 @@ export async function loadPlaceLines(db: Db, packId: string, ids: readonly strin
 
 /**
  * A pack's tables by id, read for the place panel (December piece 2c: a place's `tableIds` and the tables its text
- * links to). Only the ones the pack has; an empty map when none could be read (the panel says so).
+ * links to). Only the ones the pack has; "could not read" when they can't be read (the panel says so).
  */
-export async function loadPackTables(db: Db, packId: string, ids: readonly string[]): Promise<Map<string, ReadTable>> {
+export async function loadPackTables(db: Db, packId: string, ids: readonly string[]): Promise<Map<string, ReadTable> | CouldNotRead> {
   const out = new Map<string, ReadTable>();
   if (ids.length === 0) return out;
-  for (const row of rowsOf(await readEntries(db, { packIds: [packId], kinds: ['table'], entryIds: ids })) ?? []) {
+  const rows = rowsOf(await readEntries(db, { packIds: [packId], kinds: ['table'], entryIds: ids, hidden: true }));
+  if (!rows) return COULD_NOT_READ;
+  for (const row of rows) {
     const table = readTable(row.packEntryId, text(row.name), row.data);
     if (table) out.set(row.packEntryId, table);
   }
   return out;
 }
 
-/** A stat block's name in a pack (the watch's "In a fight"); '' when it isn't there (its id is never shown). */
-export async function loadStatBlockName(db: Db, packId: string, id: string): Promise<string> {
+/**
+ * A stat block's name in a pack (the watch's "In a fight"); '' when it isn't there (its id is never shown); "could not
+ * read" when it can't be read.
+ */
+export async function loadStatBlockName(db: Db, packId: string, id: string): Promise<string | CouldNotRead> {
   if (!id) return '';
   const found = await readEntry(db, { packId, kind: 'statBlock', entryId: id, fields: [] });
+  if (found.kind === 'couldNotRead') return COULD_NOT_READ;
   return found.kind === 'found' ? text(found.row.name) : '';
 }
 
@@ -643,6 +678,7 @@ export const setPlace = defineCommand({
   log: 'simple',
   target: (input: { campaignId: string; group: number; name: string; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, moved: Moved) => (moved.id ? { table: 'group_places', id: moved.id } : null),
   run: async (db, user, input): Promise<CommandResult<Moved>> => {
     // A place picked from a pack (pull request 2): made (or found) in this same request, so the move is one line and
     // one Undo takes the place, its pieces and the move back together.
@@ -653,6 +689,11 @@ export const setPlace = defineCommand({
       ? await db.rpc('set_group_place_at', { campaign: input.campaignId, group_no: input.group, place: placeId })
       : await db.rpc('set_group_place', { campaign: input.campaignId, group_no: input.group, place_name: input.name.trim() });
     if (error) return fromError(error);
+    // The group's waiting asks to move on close with the move (sl-1, SC1), as the GM's answer in a request of its own: a
+    // player's device reads no line of this move, so a part of it would give the caller a line naming no place. Undo of
+    // the move leaves them answered.
+    const closing = await closeWaitingAsks(taggedDb(db, { type: 'request.answer', level: 'simple' }), input.campaignId, input.group);
+    if (closing) return failed(`${groupWord(input.group)} moved, but the caller's ask to move on couldn't be closed: ${closing.message}`);
     const row = (Array.isArray(data) ? data[0] : data) as { id?: string; place_id?: string | null } | null;
     const id = String(row?.id ?? '');
     if (!id || !row?.place_id) return ok({ id, backShown: 0 });
@@ -672,6 +713,7 @@ export const addPiece = defineCommand({
   log: 'verbose',
   target: (input: { campaignId: string; placeId: string; kind: PieceKind; text: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, id: string) => pieceRow(id),
   run: async (db, _user, input): Promise<CommandResult<string>> => {
     const { data, error } = await db.rpc('add_place_piece', { place: input.placeId, kind: input.kind, body: input.text.trim() });
     if (error) return fromError(error);
@@ -680,25 +722,39 @@ export const addPiece = defineCommand({
   },
 });
 
+/** A piece's own row (FX3-15, #938): what + Piece, Edit piece and Remove this piece change; null when none came back. */
+const pieceRow = (id: string | null): ChangeTarget | null => (id ? { table: 'place_pieces', id } : null);
+
+/** The show row a write gave back (its id), or null when none came back (a hide of a piece never shown writes none). */
+export const showIdOf = (data: unknown): string | null => {
+  const row: unknown = Array.isArray(data) ? data[0] : data;
+  return row && typeof row === 'object' && typeof (row as { id?: unknown }).id === 'string' ? (row as { id: string }).id : null;
+};
+
+/**
+ * Show / Hide one piece. Its answer is the piece's show row on the visit, as public.show_place_piece gives it back (#711:
+ * what the eye's toast Undo is on, so Undo on one piece's eye leaves another's; FX3-15, #938); null when none came back.
+ */
 const pieceShowing = (name: string, show: boolean) =>
   defineCommand({
     name,
     log: 'verbose',
     target: (input: { campaignId: string; row: Pick<GroupPlace, 'id'>; piece: Pick<Piece, 'id'> }) => ({ campaignId: input.campaignId }),
     allowed: gmOnly,
-    run: async (db, _user, input): Promise<CommandResult<boolean>> => {
-      const { error } = await db.rpc('show_place_piece', { visit: input.row.id, piece: input.piece.id, show_it: show });
-      return error ? fromError(error) : ok(show);
+    wrote: (_input, showId: string | null) => (showId ? { table: 'piece_shows', id: showId } : null),
+    run: async (db, _user, input): Promise<CommandResult<string | null>> => {
+      const { data, error } = await db.rpc('show_place_piece', { visit: input.row.id, piece: input.piece.id, show_it: show });
+      return error ? fromError(error) : ok(showIdOf(data));
     },
   });
 
 /**
- * A piece's show row on a visit (#711): what an eye's toast Undo is on, so Undo on one piece's eye (or a magic item's)
- * leaves another piece's. Its id is empty when there is none, or it couldn't be read: that Undo then finds nothing.
+ * A piece's show row on a visit (#711): what a magic item's eye's toast Undo is on, so Undo on one item leaves another
+ * piece's. Null when there is none, or it couldn't be read.
  */
-export async function pieceShowOf(db: Db, visitId: string, pieceId: string): Promise<{ table: 'piece_shows'; id: string }> {
+export async function pieceShowOf(db: Db, visitId: string, pieceId: string): Promise<string | null> {
   const found = await db.from('piece_shows').select('id').eq('group_place_id', visitId).eq('piece_id', pieceId).eq('undone', false).limit(1);
-  return { table: 'piece_shows', id: (found.error ? null : (found.data as { id: string }[])[0]?.id) ?? '' };
+  return (found.error ? null : (found.data as { id: string }[])[0]?.id) ?? null;
 }
 
 /** Show players, one piece: that group's players see it, after what they already see. */
@@ -712,6 +768,7 @@ export const editPiece = defineCommand({
   log: 'verbose',
   target: (input: { campaignId: string; piece: Pick<Piece, 'id' | 'version'>; kind: PieceKind; text: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, id: string) => pieceRow(id),
   run: async (db, _user, input): Promise<CommandResult<string>> => {
     const { data, error } = await db.rpc('edit_place_piece', { piece: input.piece.id, kind: input.kind, body: input.text.trim(), seen: input.piece.version });
     if (error) return fromError(error);
@@ -726,6 +783,7 @@ export const removePiece = defineCommand({
   log: 'verbose',
   target: (input: { campaignId: string; piece: Pick<Piece, 'id'> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, id: string) => pieceRow(id),
   run: async (db, _user, input): Promise<CommandResult<string>> => {
     const { data, error } = await db.rpc('remove_place_piece', { piece: input.piece.id });
     if (error) return fromError(error);
@@ -734,15 +792,25 @@ export const removePiece = defineCommand({
   },
 });
 
-/** Hide all (place.hideAll): every piece this group sees, in one line. Returns how many were hidden. */
+/**
+ * Hide all (place.hideAll): every piece this group sees, in one line. Answers how many were hidden, and one show row it
+ * hid (FX3-15, #938: its toast's Undo is on it, so it takes back this visit's Hide all, not another group's): read just
+ * before, with public.hide_all_pieces's own filter (the visit's shows, shown, not undone); null when none was shown. When
+ * that read fails, nothing is hidden.
+ */
 export const hideAllPieces = defineCommand({
   name: 'place.hideAll',
   log: 'verbose',
   target: (input: { campaignId: string; row: Pick<GroupPlace, 'id'> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
-  run: async (db, _user, input): Promise<CommandResult<number>> => {
+  wrote: (_input, hidden: { count: number; row: string | null }) => (hidden.row ? { table: 'piece_shows', id: hidden.row } : null),
+  run: async (db, _user, input): Promise<CommandResult<{ count: number; row: string | null }>> => {
+    const shown = await db.from('piece_shows').select('id').eq('group_place_id', input.row.id).eq('shown', true).eq('undone', false).limit(1);
+    // Unread, nothing is hidden: a Hide all that landed with no row would have no Undo (cs-22; FX3 review, nit 2).
+    if (shown.error) return fromError(shown.error);
+    const row = (shown.data as { id: string }[])[0]?.id ?? null;
     const { data, error } = await db.rpc('hide_all_pieces', { visit: input.row.id });
-    return error ? fromError(error) : ok(Number(data ?? 0));
+    return error ? fromError(error) : ok({ count: Number(data ?? 0), row });
   },
 });
 

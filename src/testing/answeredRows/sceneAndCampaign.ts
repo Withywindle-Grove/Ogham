@@ -1,0 +1,89 @@
+// The Scene's last undoable commands and the campaign's settings, each with the row it answers (FX3-15 contract,
+// #849; answeredRows.ts): a reminder its own row, a pin and a row read by hand theirs, a called rest the caller's rest
+// row, the campaign's settings the campaign's row, the day's weather its roll. Every name is invented (hard rule 2).
+import { updateCampaign } from '../../core/campaignCommands.ts';
+import { addReminder, editReminder, toReminder } from '../../modules/expedition/reminderPlay.ts';
+import { callRest } from '../../modules/expedition/restFlow.ts';
+import { pinTable, readTableByHand, toTablePin, unpinTable } from '../../modules/expedition/tablePins.ts';
+import { correctWeather, enterWeather, toWeatherRoll } from '../../modules/expedition/weatherPlay.ts';
+import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
+
+/** An invented weather table, in an invented setting pack the campaign plays (its rules name it for the weather). */
+const REED_SKY = { id: 'reed-sky', name: 'Reed sky', die: 'd6', rows: [{ roll: '1-3', result: 'Mist', tags: [] }, { roll: '4-6', result: 'Rain', tags: ['wet'] }] };
+
+const withPack = (w: RowWorld) => {
+  const t = w.fake.tables;
+  t.packs.push({ id: 'pack-reed', owner_user_id: w.gm.id, campaign_id: null, name: 'Reed sample', version: '0.1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z', extra_meta: {} });
+  t.library_entries.push({ id: 'e-rules', pack_id: 'pack-reed', kind: 'rulesSet', pack_entry_id: 'reed-rules', name: 'Reed rules', data: { id: 'reed-rules', weather: { tables: { any: 'reed-sky' } } } });
+  t.library_entries.push({ id: 'e-sky', pack_id: 'pack-reed', kind: 'table', pack_entry_id: 'reed-sky', name: 'Reed sky', data: REED_SKY });
+  t.campaign_packs.push({ id: 'link-reed', campaign_id: w.campaignId, pack_id: 'pack-reed', pack_name: 'Reed sample', option_choices: {}, overrides: {}, priority: 1 });
+};
+
+/** An expedition under way, as start_expedition leaves it. */
+const underWay = (w: RowWorld) => {
+  w.fake.tables.expeditions.push({ id: 'expedition-1', campaign_id: w.campaignId, mode: 'wading', started_at: 0, ended_at: null, who_went: [w.wrenId], undone: false, version: 1 });
+  w.fake.tables.campaigns.find((c) => c.id === w.campaignId)!.mode = 'adventure';
+};
+
+const reminderOf = (w: RowWorld) => {
+  const row = {
+    id: 'reminder-1', campaign_id: w.campaignId, label: 'Lantern oil', kind: 'reminder', encounter_check: false, every_value: 3, every_unit: 'turn', anchor: 0, active: true,
+    is_public: false, chance: null, table_id: null, note: null, created_by: w.gm.id, undone: false, version: 1, created_at: '2026-12-01T18:00:00Z',
+  };
+  w.fake.tables.reminders.push(row);
+  return toReminder(row);
+};
+
+const pinOf = (w: RowWorld) => {
+  const row = { id: 'pin-1', campaign_id: w.campaignId, table_id: 'reed-sky', pinned_at: '2026-12-01T18:00:00Z', pinned_by: w.gm.id, unpinned_at: null, undone: false, version: 1 };
+  w.fake.tables.table_pins.push(row);
+  return toTablePin(row);
+};
+
+const weatherOf = (w: RowWorld) => {
+  const row = {
+    id: 'weather-1', campaign_id: w.campaignId, expedition_id: 'expedition-1', period: 0, starts_at: 0, table_id: 'reed-sky', roll: '2', result: 'Mist', tags: [],
+    entered_by: w.gm.id, entered_at: '2026-12-01T18:00:00Z', corrected_by: null, undone: false, version: 1,
+  };
+  w.fake.tables.weather_rolls.push(row);
+  return toWeatherRoll(row);
+};
+
+/** Wren as the rest's caller holds her: a character of the campaign, played by Sam. */
+const wrenOf = (w: RowWorld) => ({ id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id });
+
+const fields = { label: 'Lantern oil', kind: 'reminder' as const, encounterCheck: false, every: { value: 3, unit: 'turn' }, isPublic: false, chance: null, tableId: null, note: null };
+
+export const SCENE_AND_CAMPAIGN_ROW_CASES: RowCase[] = [
+  rowCase('the GM makes a reminder', addReminder, 'gm', (w) => ({ campaignId: w.campaignId, fields }), { table: 'reminders' }),
+  rowCase('the GM changes a reminder', editReminder, 'gm', (w) => ({ campaignId: w.campaignId, reminder: reminderOf(w), changes: { label: 'Lamp oil' } }), { table: 'reminders' }),
+  rowCase('the GM stops a reminder', editReminder, 'gm', (w) => ({ campaignId: w.campaignId, reminder: reminderOf(w), changes: { active: false } }), { table: 'reminders' }),
+  rowCase('the GM pins a table for the session', pinTable, 'gm', (w) => {
+    withPack(w);
+    return { campaignId: w.campaignId, tableId: 'reed-sky' };
+  }, { table: 'table_pins' }),
+  rowCase('the GM unpins a table', unpinTable, 'gm', (w) => {
+    withPack(w);
+    return { campaignId: w.campaignId, pin: pinOf(w) };
+  }, { table: 'table_pins' }),
+  rowCase('the GM reads a row of a table by hand', readTableByHand, 'gm', (w) => {
+    withPack(w);
+    return { campaignId: w.campaignId, tableId: 'reed-sky', roll: '4', rowText: 'Rain' };
+  }, { table: 'table_reads' }),
+  rowCase('a player calls a rest for the group', callRest, 'player', (w) => {
+    underWay(w);
+    return { character: wrenOf(w) };
+  }, { table: 'character_rests' }),
+  rowCase("the GM changes the campaign's settings", updateCampaign, 'gm', (w) => ({ campaignId: w.campaignId, settings: { travelInDarkness: true } }), { table: 'campaigns' }),
+  rowCase("the GM renames the campaign", updateCampaign, 'gm', (w) => ({ campaignId: w.campaignId, name: 'The Reed Weirs' }), { table: 'campaigns' }),
+  rowCase("the GM enters the day's weather", enterWeather, 'gm', (w) => {
+    withPack(w);
+    underWay(w);
+    return { campaignId: w.campaignId, expeditionId: 'expedition-1', period: 0, startsAt: 0, tableId: 'reed-sky', roll: '5', rolledBy: 'players' as const };
+  }, { table: 'weather_rolls' }),
+  rowCase("the GM changes the day's weather", correctWeather, 'gm', (w) => {
+    withPack(w);
+    underWay(w);
+    return { campaignId: w.campaignId, weather: weatherOf(w), tableId: 'reed-sky', roll: '5' };
+  }, { table: 'weather_rolls' }),
+];

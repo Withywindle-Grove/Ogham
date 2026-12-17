@@ -145,7 +145,7 @@ describe('the record in the stand-in database', () => {
     for (const [itemId, answer] of [['lantern', 'in'], ['rope', 'out'], ['eel-trap', 'in']] as const) {
       expect(await runCommand(registry, w.db, w.gm, setStock, { ...base, itemId, answer })).toMatchObject({ ok: true });
     }
-    expect(await runCommand(registry, w.db, w.gm, resetStock, { ...base, itemIds: ['eel-trap'] })).toMatchObject({ ok: true, value: 1 });
+    expect(await runCommand(registry, w.db, w.gm, resetStock, { ...base, itemIds: ['eel-trap'] })).toMatchObject({ ok: true, value: { count: 1 } });
     expect((await loadStockLines(w.db, base.campaignId, 'svc-general', 1))?.map((l) => [l.itemId, l.answer]).sort()).toEqual([['eel-trap', 'undecided'], ['lantern', 'in'], ['rope', 'out']]);
     w.fake.signInAs(w.playerId);
     expect((await loadStockLines(w.db, base.campaignId, 'svc-general', 1))?.map((l) => l.itemId)).toEqual([]);

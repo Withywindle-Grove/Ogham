@@ -7,6 +7,7 @@
 //   With descending AC, Attack's breakdown has the to-hit row; with ascending, it doesn't (and the figure is the bonus).
 //   The Player screen names everyone's skills as the pack does ("Hark", not "hark").
 import { cleanup, render, screen, within } from '@testing-library/react';
+import { openMenuItem } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -98,8 +99,7 @@ async function openSheet(): Promise<User> {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(await screen.findByRole('button', { name: 'Character options' }));
-  await user.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Full character sheet' }));
+  await openMenuItem(user, 'Full character sheet');
   // The Combat block is gone (plan m5b-sheet-revised A1): the sheet is open once its Level row is there.
   await screen.findByRole('region', { name: 'Level' });
   return user;
@@ -222,8 +222,7 @@ describe("the Player tab's Attack box (test feedback of 19 Nov 2026, A3 and B3)"
     expect(labels.slice(0, 2)).toEqual(['Set by hand', 'Mire Stalker at level 1']);
     expect(sheet.textContent).toContain('Missile, NIM +1+4');
     await user.click(within(sheet).getByRole('button', { name: /close/i }));
-    await user.click(screen.getByRole('button', { name: 'Character options' }));
-    await user.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Full character sheet' }));
+    await openMenuItem(user, 'Full character sheet');
     await screen.findByRole('region', { name: 'Level' });
     const tile = within(document.querySelector('.sheet__vitals') as HTMLElement).getByRole('button', { name: /^Attack \+3: how it's worked out$/ });
     expect(tile.textContent).toContain(line);

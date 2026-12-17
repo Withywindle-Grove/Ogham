@@ -28,10 +28,13 @@ export function commandIdentifiers(sources) {
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Whether `text` names the command: its name in quotes, or one of its export names as a whole word. */
+/**
+ * Whether `text` names the command: its name in quotes, or one of its export names as a whole word. An export name
+ * that is a field or property (`{ recharge: 1 }`, `line.recharge`) is not the command (#1215).
+ */
 function names(text, name, ids) {
   if (new RegExp(`['"\`]${escape(name)}['"\`]`).test(text)) return true;
-  return [...ids].some((id) => new RegExp(`\\b${escape(id)}\\b`).test(text));
+  return [...ids].some((id) => new RegExp(`(?<![.\\w])${escape(id)}\\b(?!\\s*:)`).test(text));
 }
 
 /**

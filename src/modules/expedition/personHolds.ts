@@ -4,8 +4,8 @@
 // place (`sentHeld`, piece E; dg-12's technical pick), never stored. Pure: no database, no screen.
 import { capitalised } from '../../core/chargeUnit.ts';
 import { amountWords, priceWords, type Denomination } from '../inventory/coinWords.ts';
-import { resolveReplaced } from '../library/stack.ts';
-import { heldKey } from './findSend.ts';
+import { ofKindByRef } from '../library/stack.ts';
+import { heldKey, type FindThing } from './findSend.ts';
 import { magicItemOf } from './placeFromPack.ts';
 
 /** A library entry as the campaign's setting rules hold it (`CampaignEntry`): the fields read here. */
@@ -27,6 +27,12 @@ export interface HeldThing {
   name: string;
   /** A whole number of 1 or more (1 when the pack leaves it out). */
   qty: number;
+  /**
+   * The single pieces a send carries, when that isn't `qty` (KG-6, P-7; 07 items: "A `qty` counts bundles"): the line's
+   * `units` (a whole number of 1 or more, which wins), else `qty` times the item's `bundle`. Left out when it is `qty`;
+   * her row's words keep the pack's `qty` (`heldThingWords`).
+   */
+  pieces?: number;
   /** The book's note ("On a cord at her neck"); null when none. */
   note: string | null;
   libraryEntryId: string | null;
@@ -111,10 +117,13 @@ const bare = (ref: string): string => {
   return (at < 0 ? ref : ref.slice(at + 1)).trim();
 };
 
-/** The item an old id names now (`resolveReplaced`), in this pool only; an item whose data isn't an object replaces nothing. */
-function renamed<T extends HoldsEntry>(pool: readonly T[], id: string): T | undefined {
-  const found = resolveReplaced(pool.map((entry) => ({ entry, kind: entry.kind, packEntryId: entry.packEntryId, data: isObject(entry.data) ? entry.data : {} })), 'item', id);
-  return found?.entry;
+/**
+ * The first entry of each id, in the order given (the packs' order, `ranked`): a later pack's copy of the same entry
+ * (the same id and the same `replaces`) is not a second claim on its old id, so the rename lookup still finds it (#417).
+ */
+function firstOfEach<T extends HoldsEntry>(entries: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return entries.filter((e) => !seen.has(e.packEntryId) && !!seen.add(e.packEntryId));
 }
 
 /** The packs in the order they are searched: `first` (the place's or her own pack), then the campaign's order. */
@@ -151,13 +160,14 @@ export function heldTreasureOf(line: unknown, index: number, personId: string): 
 
 /** The person a piece names ("NPC: <id>"), found by her pack id in the place's own pack first, then the packs' order. */
 export function personOf<T extends HoldsEntry>(entries: readonly T[], personId: string, order: readonly string[], placePack: string | null): T | null {
-  return ranked(entries.filter((e) => e.kind === 'npc' && e.packEntryId === personId), order, placePack)[0] ?? null;
+  // Her own id or an old one (`replaces`, arch2-7), the place's own pack's copy first.
+  return ofKindByRef(firstOfEach(ranked(entries.filter((e) => e.kind === 'npc'), order, placePack)), 'npc', personId) ?? null;
 }
 
 /**
  * What she carries (dg-10, dg-15): each `holds` line's item (`itemId` in her own pack only; `itemRef` with its pack
  * dropped, as a shop's stock line, found in her own pack first and then in the packs' order); `qty` a whole number of 1 or more, else 1 (the
- * checker warns); the book's `note`. A line whose item no attached pack has, or that names none, is counted. The same
+ * checker warns), and the single pieces it sends (`pieces`, KG-6); the book's `note`. A line whose item no attached pack has, or that names none, is counted. The same
  * item twice on her is one thing, the first line kept. A line in the hoard's shape is her coin or a priced lump
  * (`treasure`, EB1), never counted. Null when she holds nothing.
  */
@@ -165,10 +175,13 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
   const lines = isObject(person.data) && Array.isArray(person.data.holds) ? person.data.holds : [];
   if (lines.length === 0) return null;
   // An `itemId` is in her own pack only (piece F); an `itemRef`'s item is searched in her pack, then the packs' order.
-  const items = ranked(
-    entries.filter((e) => e.kind === 'item'),
-    order,
-    person.packId,
+  // One copy of each item, the first in the order (#417): two packs carrying it don't hide its old id.
+  const items = firstOfEach(
+    ranked(
+      entries.filter((e) => e.kind === 'item'),
+      order,
+      person.packId,
+    ),
   );
   const own = items.filter((e) => e.packId === person.packId);
   const things: HeldThing[] = [];
@@ -186,7 +199,7 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
     const pool = itemId ? own : items;
     // Its own id first; else the item whose `replaces` names it (spec setting-format A-D12, #365). The key keeps the
     // line's id, so a send logged before the rename still marks it.
-    const found = id ? (pool.find((e) => e.packEntryId === id) ?? renamed(pool, id)) : undefined;
+    const found = ofKindByRef(pool, 'item', id);
     const key = found ? heldKey(person.packEntryId, id) : null;
     if (!found || !key) {
       missing += 1;
@@ -196,7 +209,11 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
     const qty = isObject(line) && Number.isInteger(line.qty) && (line.qty as number) >= 1 ? (line.qty as number) : 1;
     const note = isObject(line) ? text(line.note) : '';
     const magic = isObject(line) ? magicItemOf(line) : null;
-    things.push({ key, itemId: id, name: text(found.name) || id, qty, note: note || null, libraryEntryId: found.entryId ?? null, ...(magic ? { magic } : {}) });
+    // KG-6 (P-7): `units` are single pieces and win; else `qty` counts whole bundles of the item.
+    const units = isObject(line) && whole(line.units) && line.units >= 1 ? line.units : null;
+    const bundle = isObject(found.data) && whole(found.data.bundle) && found.data.bundle > 1 ? found.data.bundle : 1;
+    const pieces = units ?? qty * bundle;
+    things.push({ key, itemId: id, name: text(found.name) || id, qty, ...(pieces !== qty ? { pieces } : {}), note: note || null, libraryEntryId: found.entryId ?? null, ...(magic ? { magic } : {}) });
   }
   return { personId: person.packEntryId, things, treasure, missing };
 }
@@ -318,6 +335,39 @@ export const heldTakenBackWords = (thing: Pick<HeldThing, 'name' | 'qty'>, to: s
  * says why instead (#805 round 2's ⚑, ruled (a) by Francis, 9 Dec 2026); a send of it would carry nothing.
  */
 export const cannotSendCoin = (thing: Pick<HeldThing, 'treasure' | 'coins'>): boolean => thing.treasure === 'coin' && Object.keys(thing.coins ?? {}).length === 0;
+
+/**
+ * Whether a row of her sheet can be given now (FX3-11, fx3-12, fx3-14): she still holds it, and it is not coin a send
+ * can't carry. Such a row ends with the give icon, and Send all sends every one.
+ */
+export const heldGivable = (thing: Pick<HeldState, 'sent' | 'treasure' | 'coins'>): boolean => thing.sent === null && !cannotSendCoin(thing);
+
+/**
+ * What a send of her rows carries (FX3-11, fx3-12: Send all; one row too): each thing by its library entry, else by its
+ * words, with its count; her coin rows' coins added together, the setting's coins only (hard rule 8); a lump a thing by
+ * its words, its worth never sent; and the rows' held keys for the log. Pure.
+ */
+export function heldSendOf(rows: readonly HeldThing[]): { things: FindThing[]; coins: Record<string, number>; rows: string[] } {
+  const things: FindThing[] = [];
+  const coins: Record<string, number> = {};
+  for (const row of rows) {
+    if (row.treasure === 'coin') for (const [key, amount] of Object.entries(row.coins ?? {})) coins[key] = (coins[key] ?? 0) + amount;
+    else {
+      // In single pieces (KG-6, P-7): a bundle's `qty` times its `bundle`, or the line's `units`.
+      const qty = row.pieces ?? row.qty;
+      things.push(row.libraryEntryId ? { libraryEntryId: row.libraryEntryId, qty } : { name: row.name, qty });
+    }
+  }
+  return { things, coins, rows: rows.map((r) => r.key) };
+}
+
+/** What Send all carries, said once on the Send step (PK5): "Warden’s lantern, Iron key, 240 herons", as her rows name them. */
+export const heldSendAllWords = (rows: readonly Pick<HeldThing, 'name' | 'qty' | 'treasure' | 'sends'>[]): string =>
+  rows.map((r) => (r.treasure === 'coin' ? (r.sends ?? r.name) : heldThingWords(r))).join(', ');
+
+/** Send all's toast, as a find's (PK5b): "Sent to Wren: Warden’s lantern, Iron key, 240 herons." or "Put in the party stash: …". */
+export const heldAllSentWords = (rows: readonly Pick<HeldThing, 'name' | 'qty' | 'treasure' | 'sends'>[], to: string | null, nameOf: (id: string) => string): string =>
+  `${to === null ? 'Put in the party stash' : `Sent to ${nameOf(to)}`}: ${heldSendAllWords(rows)}.`;
 
 /** That sheet's line, in place of where it goes: "The setting has no such coin, so it can’t be sent.". */
 export const CANNOT_SEND_COIN_WORDS = 'The setting has no such coin, so it can’t be sent.';

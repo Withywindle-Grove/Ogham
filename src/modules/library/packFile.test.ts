@@ -99,17 +99,21 @@ describe('reading a pack file', () => {
     expect(read.pack.warnings).toEqual(['races: "marsh-folk": classMaxLevels is empty, so this race has no class limits; every class is offered.']);
   });
 
-  it('a table\'s "gmOnly": false is the flag that opens it to players (fs-1), not a mistaken list; any other non-list still warns', () => {
+  it('a table\'s "gmOnly": false opens it and "gmOnly": true keeps it the GM\'s (fs-1), neither a mistaken list; any other non-list still warns', () => {
+    // Purpose: "gmOnly": true on a GM reference panel or a table is the right mark (07 7c-18), so the checker stays quiet;
+    // a word that is neither true, false nor a list still warns.
     const read = readPackJson(
       pack({
         tables: [
           { id: 'first-whispers', name: 'First whispers', die: 'd4', gmOnly: false, rows: [] },
           { id: 'bog-omens', name: 'Bog omens', die: 'd6', gmOnly: true, rows: [] },
+          { id: 'reed-signs', name: 'Reed signs', die: 'd6', gmOnly: 'yes', rows: [] },
         ],
+        gmReference: [{ id: 'mire-rulings', title: 'Mire rulings', gmOnly: true, entries: [{ heading: 'Sinking', text: 'x' }] }],
       }),
     );
     if (!read.ok) throw new Error(read.message);
-    expect(read.pack.warnings).toEqual(['tables: "Bog omens" has gmOnly that isn\'t a list, so nothing is hidden. Write it like ["cursed"].']);
+    expect(read.pack.warnings).toEqual(['tables: "Reed signs" has gmOnly that isn\'t a list, so nothing is hidden. Write it like ["cursed"].']);
     expect(read.pack.entries.find((e: PackEntry) => e.packEntryId === 'first-whispers')?.data.gmOnly).toBe(false);
   });
 
@@ -254,6 +258,27 @@ describe('reading a pack file', () => {
       'tables: "Fen meetings", row 1, treasure 1: valueOf "per piece" isn\'t "each" or "lot", so its worth is read as the lot\'s.',
       'locations: "The Reed Stair", treasure 1: valueOf 2 isn\'t "each" or "lot", so its worth is read as the lot\'s.',
     ]);
+  });
+
+  it("keeps a place's and an Area's own activities as written, and nothing makes the place a player's entry (SC4, #912)", () => {
+    // Purpose: the importer keeps `playerActions` on a place and on an Area exactly as the pack writes them, with no
+    // warning; a place stays the GM's entry, so its activities reach a player only through the players' read of a shown place.
+    const gate = { id: 'sm-gate', name: 'Lift the sluice gate', group: 'Sluice', text: { blocks: [{ p: 'The chain is rusted.' }] }, source: 'p. 4' };
+    const wheel = { id: 'sm-wheel', name: 'Turn the millwheel', text: 'Two hands on the spoke.' };
+    const read = readPackJson(
+      pack({
+        locations: [
+          { id: 'sm', name: 'The Sunken Mill', type: 'area', playerActions: [wheel] },
+          { id: 'sm-sluice', name: 'The Sluice', type: 'location', parentId: 'sm', playerActions: [gate] },
+        ],
+      }),
+    );
+    if (!read.ok) throw new Error(read.message);
+    const data = (id: string) => read.pack.entries.find((e: PackEntry) => e.packEntryId === id)!.data;
+    expect(data('sm').playerActions).toEqual([wheel]);
+    expect(data('sm-sluice').playerActions).toEqual([gate]);
+    expect(PLAYER_FACING).not.toContain('location');
+    expect(read.pack.warnings).toEqual([]);
   });
 
   it("leaves a row's whole treasure off a table opened to players, whatever its shape, and says so (F7, hard rule 5, #308 ruled A)", () => {
