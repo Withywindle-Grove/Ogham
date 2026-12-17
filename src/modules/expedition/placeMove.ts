@@ -9,6 +9,7 @@
 import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
+import { closeWaitingAsks } from './moveOnAsks.ts';
 import { toClock, type Clock } from './play.ts';
 import { resetInStep } from './townPlay.ts';
 
@@ -44,6 +45,11 @@ export interface MoveOnInput {
    * request, so the move's one Undo locks it again; `label` is the lock's name for the line ("the strongroom door").
    */
   opens?: { route: string; label: string | null } | null;
+  /**
+   * The caller's ask the GM moved by (sl-1, SC1): answered Yes in the same request; every other waiting ask of the
+   * party is answered No by the move either way (closeWaitingAsks).
+   */
+  ask?: string | null;
 }
 
 /** Move on's answer: the new visit's row id, how many pieces came back shown (0: a first visit), and the clock. */
@@ -104,6 +110,12 @@ export const moveOn = defineCommand({
     const visit = made && isRecord(made.visit) ? made.visit : null;
     const clock = made && isRecord(made.clock) ? made.clock : null;
     if (!visit || !clock) return fromError({ code: '42501', message: '' });
+    // The party's waiting asks close with the move (sl-1, SC1): in this request, so the move's Undo reopens them. The
+    // party's own group: Move on moves no other (no split party in this cut). The move has landed: a failure here is
+    // "may have changed", as the town reset's (RunMeta.landed).
+    meta?.landed?.();
+    const closing = await closeWaitingAsks(db, input.campaignId, 1, input.ask ?? null);
+    if (closing) return failed(`The party moved, but the caller's ask to move on couldn't be closed: ${closing.message}`);
     return ok({ id: String(visit.id ?? ''), backShown: typeof made!.back_shown === 'number' ? made!.back_shown : 0, clock: toClock(clock) });
   }),
 });

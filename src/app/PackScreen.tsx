@@ -23,20 +23,28 @@ import {
   loadInventory,
   mayChangeCarrier,
   moveItem,
+  pinItem,
+  setWeaponMode,
   type InventoryLine,
   type NamedCarrier,
 } from '../modules/inventory/inventory.ts';
-import { atHandAction, atHandLines, carrierLoad, countWords, inWeaponBlock, isContainer, isSeparate, lightCarriesUse, possessive } from '../modules/inventory/packView.ts';
-import { AddItem } from './AddItem.tsx';
+import { atHandAction, atHandLines, carrierLoad, countWords, inWeaponBlock, isSeparate, lightCarriesUse, possessive, shownName } from '../modules/inventory/packView.ts';
+import { PackAddItem } from './PackAddItem.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { forgetCampaignSetting, loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 // The Pack's parts, each in its own file so other screens can reuse them (M5 step 3).
-import { CarrierItems, type WeaponBreakdown, type WeaponLine, type WeaponRolls } from './CarrierItems.tsx';
+import { CarrierItems, newFirst, type WeaponBreakdown, type WeaponLine, type WeaponRolls } from './CarrierItems.tsx';
 import { ChargesDialog } from './ChargesDialog.tsx';
 import { LoadSummary } from './LoadSummary.tsx';
 import { tierWords } from './packHelpers.ts';
-import { startsOpen, useFoldOpen } from './packOpen.ts';
+import { startsOpen, useFoldOpen, usePackSort } from './packOpen.ts';
+import { packTabView } from '../modules/inventory/packTabView.ts';
+import { PackTabList, type PackRows } from './PackTabList.tsx';
+import { PackTabTiles } from './PackTabTiles.tsx';
+import { EquipmentLists, EquipmentRules } from './EquipmentSheets.tsx';
+import { PinStar } from '../ui/parts.tsx';
+import { Icon } from '../ui/icons.tsx';
 import './PackScreen.css';
 import './RulesBrowser.css';
 import { useLogVersion } from './campaignLog.tsx';
@@ -60,7 +68,7 @@ import type { EquipSheet } from './EquipWarning.tsx';
 import type { CharacterLightView, LightUse } from './LightSection.tsx';
 import { LitLightUse } from './LitLightUse.tsx';
 import { registry } from './services.ts';
-import { usePlayerView } from './playerView.ts';
+import { usePlayerView, useViewer } from './playerView.ts';
 import { markFindsSeen, type FindEntry } from '../modules/characters/findsSeen.ts';
 import { anchorIn, FINDS_NOT_MARKED, packFindsOf, readPackFinds, type PackFinds } from './packFinds.ts';
 import { FindCard } from './FindCard.tsx';
@@ -298,7 +306,20 @@ function PackTab({
   // What a person left open on the tab that is not a pop-up goes when the tab hides (useTabState), as when a tab change
   // unmounted the tab: Add item, the stash's taker, the notes and the error line (the review of PR 906, finding 1).
   const [open, setOpen] = useTabState<string | null>(null);
+  // A thing's sheet opened from its container's sheet (LR-7b, #1263; 85-B2): the container's sheet stays under it, and
+  // closing the thing's comes back to it. Holds only while `open` is that thing, so any other change of `open` ends it.
+  const [openFrom, setOpenFrom] = useTabState<{ container: string; thing: string } | null>(null);
+  // Add item's sheet (85-C1), and whether it opened on the built one-off from Make an item (85-A1).
   const [adding, setAdding] = useTabState<NamedCarrier | null>(null);
+  const [making, setMaking] = useTabState(false);
+  const openAdding = (carrier: NamedCarrier, make = false) => {
+    setMaking(make);
+    setAdding(carrier);
+  };
+  // Equipment rules or Equipment lists (85-G1, 85-G2), opened from the tab's button group.
+  const [gearSheet, setGearSheet] = useTabState<'rules' | 'lists' | null>(null);
+  // The column head chosen (F-021, B3): kept on this device, one choice for every character's pack.
+  const [sort, setSort] = usePackSort();
   // How each folding group was left on this device (undefined until toggled here); until then they start as N19
   // says, from what's At hand (below, once the pack is loaded).
   const [gearSaved, setGearOpen] = useFoldOpen('gear');
@@ -339,6 +360,8 @@ function PackTab({
   const logVersion = useLogVersion();
   // The GM's view as the player (pg32-3): set inside the view, null outside it.
   const playerView = usePlayerView();
+  // Who is looking (cs-41, ap5-10): the equipment sheets' GM reading reads the viewer value.
+  const viewer = useViewer(user, campaign.id);
   // What is new is read on the whole Pack tab only, never At hand's, the GM's console or the GM's view (⚑ F5's lean).
   const findsOf = view === 'pack' && carrierId !== null && playerView === null ? carrierId : null;
 
@@ -579,8 +602,14 @@ function PackTab({
   }
 
   /** Undo from the toast after Add item (K7): the generic Undo of the add on the row it answered (#711, FX3-15), as the log's (a joined add today). */
-  async function undoAdd(on: ChangeTarget | null) {
-    const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, 'inventory.add', row), on));
+  const undoAdd = (on: ChangeTarget | null) => undoOn('inventory.add', on);
+
+  /**
+   * A toast's Undo of this person's newest change of a kind on the row it answered (cs-40, ap5-13): the log's Undo, then
+   * the pack read again; a refusal says why.
+   */
+  async function undoOn(type: string, on: ChangeTarget | null) {
+    const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, type, row), on));
     const again = await load();
     if (again) setLoaded(again);
     onChanged?.();
@@ -589,12 +618,6 @@ function PackTab({
 
   /** Back to the top of the Pack: after an action on an item, or adding one (ruled 2026-10-24). */
   const toTop = () => window.scrollTo?.({ top: 0 });
-  // Add item takes the screen (not beside the pack): it opens at its top, with "‹ Pack" and its search in view,
-  // wherever the Pack was scrolled to (M4b re-test, 2026-10-26).
-  const takesScreen = adding !== null && !side;
-  useEffect(() => {
-    if (takesScreen) window.scrollTo?.({ top: 0 });
-  }, [takesScreen]);
 
   async function run<T>(write: () => Promise<{ ok: true; value: T } | { ok: false; message: string; reason?: string }>, close = false) {
     setBusy(true);
@@ -762,17 +785,25 @@ function PackTab({
       </p>
     );
   }
+  const gearReader = viewer.seesAsGm;
+  const gearSheets =
+    gearSheet === 'rules' ? (
+      <EquipmentRules setting={loaded.setting} gm={gearReader} onClose={() => setGearSheet(null)} />
+    ) : gearSheet === 'lists' ? (
+      <EquipmentLists setting={loaded.setting} gm={gearReader} lines={linesOf(main)} onClose={() => setGearSheet(null)} />
+    ) : null;
   const addItem = adding && (
-      <AddItem
+      // A sheet over the tab (85-C1, 85-P2): the tab stays under it.
+      <PackAddItem
         db={db}
         user={user}
         campaign={campaign}
         carrier={adding}
         setting={loaded.setting}
         mode={mode}
-        containers={linesOf(adding).filter(isContainer)}
         lines={linesOf(adding)}
-        onBack={() => setAdding(null)}
+        making={making}
+        onClose={() => setAdding(null)}
         onAdded={async (bought, added, made) => {
           forgetCampaignSetting(campaign.id);
           const fresh = await load();
@@ -823,7 +854,6 @@ function PackTab({
         }}
       />
   );
-  if (addItem && !side) return addItem;
 
   const others = (from: NamedCarrier) => carriers.filter((c) => c !== from);
   const categoryName = (id: string) => loaded.setting.itemCategories.get(id)?.name ?? (id ? `${id.charAt(0).toUpperCase()}${id.slice(1).replace(/[-_]+/g, ' ')}` : 'Other');
@@ -878,6 +908,131 @@ function PackTab({
       }}
     />
   );
+  // The Pack tab as page 85 draws it (LR-6): a character's pack as the view model gives it; the Party stash (the GM's
+  // console) keeps its list as built.
+  const tabView =
+    mine && mine.actorId
+      ? packTabView({
+          lines: linesOf(main),
+          carrierId: mine.actorId,
+          mode,
+          rules,
+          charges: loaded.setting.charges,
+          tinyCategories: loaded.setting.tinyCategories ?? NO_TINY,
+          treasureSwitch,
+          sort,
+          stashLines,
+        })
+      : null;
+  // The stash's coin on its tile (85-A1, "5 things, 412 gold"): as the campaign store holds it; off the store, none.
+  const stashCoins = stash?.locationId && storedTab ? (storedTab.stashCoins.get(stash.locationId) ?? null) : null;
+  const stashCoinWords = stashCoins && Object.values(stashCoins).some((n) => n > 0) ? coinLine(denominations, stashCoins) : null;
+  // The quiver's kinds (pt-29): the one in use carries "In use", another a button that makes it the one fired.
+  const quiverRows = new Map((tabView?.groups ?? []).flatMap((g) => (g.kind === 'quiver' ? g.rows.map((r) => [r.line.id, r] as const) : [])));
+  const mayPin = !!mine && mayChangeCarrier(user, main);
+  /** The row's pin star (pt-6): pins or unpins at once, the toast with Undo (as the sheet's star, `inventory.pin`). */
+  const togglePin = (line: InventoryLine) => {
+    if (busy) return;
+    const pinned = !line.pinned;
+    let on: ChangeTarget | null = null;
+    void run(async () => {
+      const done = await runCommand(registry, db, user, pinItem, { line: { id: line.id, carrier: main, version: line.version }, pinned });
+      on = answeredRow(done);
+      return done;
+    }).then((done) => {
+      if (!done) return;
+      show({ text: pinned ? `${line.name} pinned to the top` : `${line.name} unpinned`, onUndo: () => void undoOn(pinItem.name, on) });
+    });
+  };
+  /** A tap on another kind in the quiver (pt-29): the weapon fires it now (the built Quiver's `item.setMode`), with Undo. */
+  const fireThese = (line: InventoryLine, fires: { weaponLineId: string; modeId: string }) => {
+    const weapon = loaded.lines.find((l) => l.id === fires.weaponLineId);
+    if (!weapon || busy) return;
+    let on: ChangeTarget | null = null;
+    void run(async () => {
+      const done = await runCommand(registry, db, user, setWeaponMode, { line: { id: weapon.id, carrier: main, version: weapon.version }, modeId: fires.modeId });
+      on = answeredRow(done);
+      return done;
+    }).then((done) => {
+      if (!done) return;
+      show({ text: `${shownName(weapon.name)} fires ${shownName(line.name)}`, onUndo: () => void undoOn(setWeaponMode.name, on) });
+    });
+  };
+  // The thing opened from its container's sheet (LR-7b): the list then keeps the container's sheet open under it.
+  const fromSheet = openFrom !== null && openFrom.thing === open ? openFrom : null;
+  const openOnTab = (id: string | null) => {
+    setOpenFrom(null);
+    setOpen(id);
+  };
+  /**
+   * A container's things on its sheet (LR-7b, #1263; 85-B2): the tab's own rows, in the order its box shows them. A tap
+   * opens the thing's sheet over the container's; closing it comes back to the container's sheet.
+   */
+  const insideRows = (container: InventoryLine, inside: InventoryLine[]) => {
+    const box = tabView?.groups.find((g) => (g.kind === 'box' || g.kind === 'quiver') && g.container.id === container.id);
+    const order = new Map((box?.rows ?? []).map((r, i) => [r.line.id, i] as const));
+    const sorted = [...inside].sort((a, b) => (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size));
+    return packRows(sorted, {}, fromSheet?.container === container.id ? open : null, (id) => {
+      setOpenFrom(id === null ? null : { container: container.id, thing: id });
+      setOpen(id ?? container.id);
+    });
+  };
+  const tabRows: PackRows = (lines, how) => packRows(lines, how, fromSheet ? fromSheet.container : open, openOnTab);
+  const packRows = (lines: InventoryLine[], how: Parameters<PackRows>[1], openId: string | null, setOpenId: (id: string | null) => void): ReactNode => (
+    <CarrierItems
+      equip={stored?.equip}
+      carrier={main}
+      // What is new stands first in its group, newest first (K20b), the rest in the chosen sort.
+      lines={newFirst(lines, newLines)}
+      allLines={carriedLines}
+      mode={mode}
+      rules={rules}
+      user={user}
+      campaign={campaign}
+      others={others(main)}
+      open={openId}
+      setOpen={setOpenId}
+      busy={busy}
+      gearOpen
+      setGearOpen={() => undefined}
+      run={run}
+      db={db}
+      items={loaded.setting.items}
+      charges={loaded.setting.charges}
+      rechargeDefault={loaded.rechargeDefault}
+      onNote={setNote}
+      hidden={loaded.hidden}
+      packs={loaded.setting.packs}
+      setting={loaded.setting}
+      flat
+      tinyRows={!!how.tiny}
+      atHand={how.atHand}
+      sheetOnly={how.sheetOnly ?? null}
+      sheetAlone={!!how.sheetOnly}
+      light={how.atHand ? light : null}
+      weaponLine={how.atHand ? weaponLine : undefined}
+      weaponBreakdown={how.atHand ? weaponBreakdown : undefined}
+      weaponRolls={how.atHand || playerView ? weaponRolls : undefined}
+      newLines={newLines}
+      rowStart={mayPin ? (line) => <PinStar pinned={line.pinned} name={shownName(line.name)} className="pack__pin" onToggle={() => togglePin(line)} /> : undefined}
+      rowTag={(line) =>
+        quiverRows.get(line.id)?.inUse ? (
+          <span className="pack__in-use">
+            {' '}In use <Icon name="tick" size={14} />
+          </span>
+        ) : null
+      }
+      rowInside={insideRows}
+      rowEnd={(line) => {
+        const fires = quiverRows.get(line.id)?.fires;
+        return fires && mayPin ? (
+          <button type="button" className="button-secondary button-secondary--small pack__fire" aria-label={`Fire ${shownName(line.name)} instead`} onClick={() => fireThese(line, fires)}>
+            Fire these
+          </button>
+        ) : null;
+      }}
+    />
+  );
   // The load and its notes: at the top on narrow screens; on the right on a landscape tablet.
   const summary = (
     <div className="pack__summary">
@@ -893,41 +1048,52 @@ function PackTab({
           {note}
         </p>
       )}
-      {mine && (
-        <LoadSummary
-          load={carried}
+      {tabView && rules && (
+        // The tiles (85-A1; la-9's bento): load and movement, heaviest, purse, Party stash, what waits for the GM.
+        <PackTabTiles
+          view={tabView}
           rules={rules}
           from={loaded.setting.encumbranceFrom}
           treasure={carried.mode === 'armour' ? { gmSwitch: treasureSwitch, onSwitch: gmTools ? () => void flipTreasure() : null } : undefined}
-          // A tap on the burden opens its levels in a pop-up (tfb-4, frame M2h).
-          levelsPopUp
+          onOpenItem={(id) => setOpen(id)}
+          purse={coinShown ? { words: coinLine(denominations, purse), onOpen: () => setCoinOpen(true), isNew: coinNew, waiting: coinTap.waiting, returnedAt: coinTap.returnedAt } : null}
+          stash={
+            stashRow
+              ? {
+                  things: online ? thingCount(stashLines.length) : `${thingCount(stashLines.length)}, as last seen`,
+                  coin: stashCoinWords,
+                  waiting: stashTap.waiting,
+                  returnedAt: stashTap.returnedAt,
+                  onOpen: () => {
+                    setOpen(null);
+                    setStash(true);
+                    toTop();
+                  },
+                }
+              : null
+          }
+          waiting={waitingLines.length > 0 ? { count: waitingLines.length, first: shownName(waitingLines[0]!.name), onOpen: () => setWaitingShown(true) } : null}
+          gear={{ onRules: () => setGearSheet('rules'), onLists: () => setGearSheet('lists') }}
         />
       )}
-      {coinShown && (
-        // The coin line and the sheets it opens, in the tab's dress (K29) like the rest.
-        <>
-          <CoinLine words={coinLine(denominations, purse)} onOpen={() => setCoinOpen(true)} isNew={coinNew} waiting={coinTap.waiting} returnedAt={coinTap.returnedAt} />
-          {coinOpen && mine && purse && (
-            <PurseSheet
-              db={db}
-              user={user}
-              carrier={mine}
-              recipients={carriers.filter((c) => c !== mine)}
-              denominations={denominations}
-              coins={purse}
-              gm={coinAsGm}
-              onClose={() => setCoinOpen(false)}
-              onChanged={() => {
-                purseChanged();
-                onChanged?.();
-              }}
-            />
-          )}
-        </>
+      {coinOpen && mine && purse && (
+        <PurseSheet
+          db={db}
+          user={user}
+          carrier={mine}
+          recipients={carriers.filter((c) => c !== mine)}
+          denominations={denominations}
+          coins={purse}
+          gm={coinAsGm}
+          onClose={() => setCoinOpen(false)}
+          onChanged={() => {
+            purseChanged();
+            onChanged?.();
+          }}
+        />
       )}
       {/* A toast's Spend, where no screen above hosts it (the GM's own pack). */}
       {spendSheet.sheet}
-      {stashRow}
     </div>
   );
   if (stashShown && mine && stash && own) {
@@ -1056,8 +1222,8 @@ function PackTab({
           )}
           coin={coinRow}
           onTake={(line, qty) => void take(line, qty)}
-          onPutIn={() => setAdding(stash)}
-          side={addItem ? null : side}
+          onPutIn={() => openAdding(stash)}
+          side={side}
           version={logVersion + stashVersion}
           stored={storedTab?.stash}
           onChanged={() => {
@@ -1065,7 +1231,7 @@ function PackTab({
             onChanged?.();
           }}
         />
-        {addItem && side && createPortal(<PackDress>{addItem}</PackDress>, side)}
+        {addItem}
       </SheetScope.Provider>
     );
   }
@@ -1099,6 +1265,14 @@ function PackTab({
       <div className="pack__list" ref={listRef}>
       <ErrorToast message={problem} />
 
+      {tabView ? (
+        <PackTabList view={tabView} sort={sort} onSort={setSort} rows={tabRows} mode={mode} categoryName={categoryName}
+          onOpen={openOnTab}
+          somethingAtHand={atHand}
+          containerNote={mode === 'armour' ? null : rules.containers === 'add' ? 'adds capacity' : 'holds things; doesn’t add capacity'}
+        />
+      ) : (
+      <>
       {pinnedLines.length > 0 && (
         <section className="pack__group pack__group--at-hand" aria-label="At hand">
           <div className="pack__group-head">
@@ -1176,6 +1350,8 @@ function PackTab({
         // card with the warning sign (plan C) that opens their list as a sheet.
         <WaitingCard names={waitingLines.map((l) => l.name)} onOpen={() => setWaitingShown(true)} />
       )}
+      </>
+      )}
       {waitingShown && waitingLines.length > 0 && (
         <Dialog label="Waiting for the GM" onClose={() => setWaitingShown(false)}>
           <section aria-label="Waiting for the GM">
@@ -1208,11 +1384,12 @@ function PackTab({
         </Dialog>
       )}
 
-      {/* The foot (plan C): the count, then Add item, the screen's one accent button. */}
-      <PackFoot count={carriedCount} onAdd={mayChangeCarrier(user, main) ? () => setAdding(main) : null} />
+      {/* The foot (85-A1): the count, Make an item (the built one-off until loop 10b), then Add item, the accent. */}
+      <PackFoot count={carriedCount} onAdd={mayChangeCarrier(user, main) ? () => openAdding(main) : null} onMake={mayChangeCarrier(user, main) ? () => openAdding(main, true) : null} />
       </div>
-      {addItem && side && createPortal(<PackDress>{addItem}</PackDress>, side)}
-      {!addItem && side && createPortal(<PackDress>{summary}</PackDress>, side)}
+      {addItem}
+      {gearSheets}
+      {side && createPortal(<PackDress>{summary}</PackDress>, side)}
       {askCharges && (
         <ChargesDialog
           line={askCharges}

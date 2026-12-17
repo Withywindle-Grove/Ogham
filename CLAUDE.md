@@ -124,7 +124,7 @@ TypeScript (strict), React, Vite, vite-plugin-pwa, Dexie (IndexedDB), Supabase (
 - Check a setting-rules pack: `npm run pack:check -- <file>`
 - Function-lineage check: part of `npm run check` (rvw-7); see `docs/testing.md`
 - Backup of the main project before a migration: `npm run db:backup` (see `docs/testing.md`, Backups)
-- Push to the main project (Francis's PC, manual mode, after the backup): `npm run db:push:main -- <migration file> … [--include-all]`; it runs the checks, the push, `db:types` and the advisors, and prints one report (`docs/testing.md`, Backups)
+- Push to the main project (Francis's PC, manual mode, after the backup): `npm run db:push:main -- <migration file> … [--include-all] [--accept-overlap=<file>:<later file> …]`; it runs the checks, the push, `db:types` and the advisors, and prints one report (`docs/testing.md`, Backups)
 
 ## Definition of done (per step)
 

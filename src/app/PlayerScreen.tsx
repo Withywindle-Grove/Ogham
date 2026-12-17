@@ -9,6 +9,7 @@ import { useShownHp } from './HpInPlace.tsx';
 import { combatFields, skillsOf } from '../modules/characters/play.ts';
 import { SheetScope } from '../ui/Dialog.tsx';
 import { limitedAbilities, loadCharacterPlay, pinnedNames, powersWithUses, readPlay, type CharacterPlay, type LimitedAbility } from '../modules/characters/playState.ts';
+import { itemPowersOf } from '../modules/characters/itemPowers.ts';
 import { SectionNav } from '../ui/SectionNav.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { CompanyPage } from './CompanyPage.tsx';
@@ -29,7 +30,8 @@ import { LogView } from './LogView.tsx';
 import { PackScreen, type StoredPack } from './PackScreen.tsx';
 import { SpendSheetHost, useSpendSheetState } from './spendSheet.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
-import { loadCarriedItemIds } from '../modules/expedition/activityPlay.ts';
+import { loadCarriedLines, type HeldItem } from '../modules/characters/restLoad.ts';
+import { carriesUnreadWords } from '../modules/expedition/personHolds.ts';
 import { possessive } from '../modules/inventory/packView.ts';
 import { SceneTime } from './SceneTime.tsx';
 import { RetiredBanner } from './Retired.tsx';
@@ -46,7 +48,7 @@ import { useStatusBook, useStatusEndToast } from './Statuses.tsx';
 import { MessageCard, useMessaging } from './Messages.tsx';
 import { PlayerRequests } from './RequestCard.tsx';
 import { fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
-import { CharacterSheet, type SheetPins, type StoredSheet } from './CharacterSheet.tsx';
+import type { SheetPins, StoredSheet } from './CharacterSheet.tsx';
 import { BookType, useOnline } from '../ui/creation.tsx';
 import { kindredAndTitle, nameKindredTitle, PlayerHead } from './player/PlayerHead.tsx';
 import { PlayerVitals } from './player/PlayerVitals.tsx';
@@ -328,6 +330,15 @@ export function PlayerScreen({
   );
   // An undo from the log (open over this screen) shows the saved hit points again.
   const logVersion = useLogVersion();
+  // The lines the character carries, for their items' powers (RC-10, #988): the store's, else read here. A one-off still
+  // waiting for the GM gives none.
+  const [ownHeld, setOwnHeld] = useState<HeldItem[]>([]);
+  const [linesFailed, setLinesFailed] = useState(false);
+  const held = useMemo(
+    (): HeldItem[] =>
+      storeLines === undefined ? ownHeld : (storeLines ?? []).flatMap((l) => (l.actorId === character.id && l.approval !== 'pending' ? [{ name: l.name, details: l.details }] : [])),
+    [storeLines, ownHeld, character.id],
+  );
   // On a landscape tablet the Pack tab uses the right-hand column too (Add item opens there).
   const [packSide, setPackSide] = useState<HTMLElement | null>(null);
   // The party stash's own screen on the Pack tab (K11, pk-4): the bar names it and its way back returns to the pack. Held
@@ -413,7 +424,7 @@ export function PlayerScreen({
       current = false;
     };
   }, [db, character.id, logVersion, playVersion, readAgain, onStore]);
-  const failed = !opened && (settingRead === 'failed' || playFailed);
+  const failed = !opened && (settingRead === 'failed' || playFailed || linesFailed);
   const opening = !opened && !failed && (settingRead === 'reading' || play === null || sheetPhase === 'opening' || !packRead);
   // Opened once every read is in: kept from then on (set while rendering, React's way to adjust state to what changed).
   if (!opened && !failed && !opening) setOpened(true);
@@ -425,20 +436,41 @@ export function PlayerScreen({
     forgetCampaignSetting(campaign.id);
     setSettingRead('reading');
     setPlayFailed(false);
+    setLinesFailed(false);
     setPackRead(false);
     setSheetPhase('opening');
     setReadAgain((n) => n + 1);
     if (onStore) storeRetry();
     if (onTab) tabRetry();
   };
+  // Off the store, one read of the lines gives both (review fixes B, nit 2). A failed read says so (cs-22): before the
+  // screen opens, as the other reads' error with Try again; once open, in a toast, keeping what was read before. Whether
+  // it has opened is read at the answer, through a ref (delta review 1, nit 1): the first read starts before it opens.
+  const openedNow = useRef(opened);
+  useEffect(() => {
+    openedNow.current = opened;
+  }, [opened]);
   useEffect(() => {
     if (onStore) return;
     let current = true;
-    void loadCarriedItemIds(db, character.id).then((found) => current && setCarried(found));
+    const failedRead = () => {
+      if (!current) return;
+      setLinesFailed(true);
+      if (openedNow.current) toastMove({ text: carriesUnreadWords(character.name), error: true });
+    };
+    void loadCarriedLines(db, character.id).then((found) => {
+      if (!current) return;
+      if (found === null) return failedRead();
+      setLinesFailed(false);
+      setCarried(found.ids);
+      setOwnHeld(found.held);
+    }, failedRead);
     return () => {
       current = false;
     };
-  }, [db, character.id, logVersion, onStore]);
+    // The name and the toast are read at the answer; a change of either is no reason to read again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db, character.id, logVersion, onStore, readAgain]);
   // The armour and shields worn: AC is worked out from them (ruled 2026-10-29, B9); read again on the way back here.
   const worn = useWornGear(db, campaign.id, character.id, `${logVersion}:${tab}`, setting, storeLines);
   // A rule that sets every weapon's die (of-8): At hand names it after the damage ("d6 · All weapons d6").
@@ -600,7 +632,7 @@ export function PlayerScreen({
 
   const figures = characterFigures(setting, character, fieldDefs);
   // The Magic tab (mp-20, mm-2; dec-8 B): for a character with spells. Should they go (a level lost), Player shows.
-  const magic = !!setting && !!play && hasSpells(figures, play);
+  const magic = !!setting && !!play && hasSpells(figures, play, character.level);
   const current: Tab = tab === 'magic' && !magic ? 'player' : tab;
   // The picked trait-list entries' powers with uses (07 entries[].abilities, G-213; retest 4 T9): Traits rows with dots.
   // The same reading as the full sheet's foot (`powersWithUses`), so the rows the foot leaves out are always here.
@@ -613,6 +645,9 @@ export function PlayerScreen({
         ),
       )
     : [];
+  // The carried items' powers with uses (RC-10, #988; 84-I1): a row with Use and a pin star in Abilities and traits, and
+  // At hand once pinned. Only the holder's lines are read, so only the holder (and the GM) sees them.
+  const itemPowers = itemPowersOf(held, character.level);
   // The pack's names and notation, everyone's skills first (sr-2).
   const skills = skillsOf(figures.filled, figures.klass, figures.notes, setting?.rulesSets ?? [], { race: figures.race, raceRef: character.raceRef, bests: figures.bests });
   // The attack figure in the campaign's AC style (A4, bq3-13), with the sheet's breakdown (sr-8).
@@ -684,7 +719,7 @@ export function PlayerScreen({
     play,
     onChanged: () => playChanged(),
     source: (from: 'class' | 'race') => (from === 'class' ? sourceOf('class', character.classRef) : sourceOf('race', character.raceRef)),
-    more: traitPowers,
+    more: [...traitPowers, ...itemPowers],
   };
 
   // The pins for the hosted sheet (row P3; pg28-3, pg28-7): the pinned names leave the foot's rows' lines, and a pinned
@@ -749,7 +784,7 @@ export function PlayerScreen({
 
   return (
     <SpendSheetHost value={spendSheet.open}>
-    <section className={wide ? (tab === 'scene' ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : 'player player--wide') : 'player'}>
+    <section className={wide ? (tab === 'scene' || current === 'magic' ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : current === 'pack' ? 'player player--wide player--pack' : 'player player--wide') : 'player'}>
       {top}
       {/* The phone's tab bar (and a phone on its side's tab row); a tablet and a PC change tab from the drawer (mpd-1, mpd-2). */}
       {!bar && <SectionNav label="Main" tabs={phone ? phoneTabs(waiting, magic, packNew) : playerTabs(magic, packNew)} current={current} onSelect={select} />}
@@ -856,6 +891,7 @@ export function PlayerScreen({
               weaponBreakdown={weaponParts}
               weaponRolls={weaponRollsOf}
               spells={play && setting ? { setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units } : null}
+              itemPowers={itemPowers}
               onRead={onPackRead}
               stored={storedPack}
               apart={{ inHand: inHandPlace, light: lightPlace }}
@@ -887,9 +923,9 @@ export function PlayerScreen({
         )}
         {drawn.has('magic') && (
           <KeptTab shown={current === 'magic'}>
-            {/* In one column, the find card above the tab's own content (FD1c B). */}
-            {!wide && tabCard}
-            {setting && play && <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} onChanged={() => playChanged()} lightUnits={lightView.units} />}
+            {/* The find card above the tab's own content (FD1c B); the tab takes the whole width (84-A1, RC-6). */}
+            {tabCard}
+            {setting && play && <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} onChanged={() => playChanged()} lightUnits={lightView.units} light={lightView} />}
           </KeptTab>
         )}
         {drawn.has('scene') && (
@@ -952,16 +988,6 @@ export function PlayerScreen({
         </KeptTab>
       )}
       </SheetScope.Provider>
-      {/* The full sheet beside Magic (mockup magic/04, the tablet frame). */}
-      {wide && drawn.has('magic') && (
-        <SheetScope.Provider value>
-          <KeptTab shown={current === 'magic'} className="player__aside">
-            {/* The find card heads the right column (p45-2, FD1b). */}
-            {tabCard}
-            <CharacterSheet db={db} user={user} characterId={character.id} refreshKey={sheetRefresh} onSaved={asideSaved} />
-          </KeptTab>
-        </SheetScope.Provider>
-      )}
       {wide && drawn.has('pack') && <div className="player__aside" hidden={tab !== 'pack'} ref={setPackSide} />}
     </section>
     </SpendSheetHost>

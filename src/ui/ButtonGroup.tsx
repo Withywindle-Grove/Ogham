@@ -2,7 +2,8 @@
 // of action buttons drawn as one group. Its buttons share one height (the tallest), an equal width across the row,
 // and the icon beside the word, never over it. A count or a note in the row ("4 of 4 shown") stands outside the
 // group. When a button's words don't fit its share of the row, the group becomes a list, one button under another in
-// reading order (B19, as the Button row's answers do). The segmented choice (`ButtonRow`) is not a group.
+// reading order (B19, as the Button row's answers do). The segmented choice (`ButtonRow`) is not a group. Its J2
+// variant, the track (pt-38), draws a choice: the buttons on a tinted track, the chosen one raised.
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import './ButtonGroup.css';
 
@@ -69,16 +70,30 @@ function useGroupList(): [RefObject<HTMLDivElement | null>, boolean] {
   return [ref, list];
 }
 
-export function ButtonGroup({ children, note, className }: {
+export function ButtonGroup({ children, note, className, variant, several, rowsOfThree }: {
   /** The buttons, as built (`.button-secondary`, its small size, an icon and a word): the group sets only their layout. */
   children: ReactNode;
   /** A count or a note that stands in the row but outside the group (la-4: "4 of 4 shown"), after it. */
   note?: ReactNode;
   className?: string;
+  /**
+   * `track` is J2 (pt-38; page 85, 85-J): a choice drawn as a tinted track, the chosen button (`aria-pressed="true"`)
+   * raised out of it, its words in the accent. Without it the group keeps la-4's look.
+   */
+  variant?: 'track';
+  /** A track where several can be chosen: each chosen button takes a ✓ after its words (pt-38). */
+  several?: boolean;
+  /**
+   * Variant "Rows of three" (85-B1, 85-B2: an item's Move to and its leaving row): three equal columns, the buttons
+   * running on to the next row, so six places stand as two rows. A word that does not fit its third still turns the
+   * group into the list (B19).
+   */
+  rowsOfThree?: boolean;
 }) {
   const [ref, list] = useGroupList();
+  const track = variant === 'track' ? ` button-group--track${several ? ' button-group--several' : ''}` : '';
   const group = (
-    <div ref={ref} className={`button-group${list ? ' button-group--list' : ''}${className && !note ? ` ${className}` : ''}`}>
+    <div ref={ref} className={`button-group${track}${rowsOfThree ? ' button-group--threes' : ''}${list ? ' button-group--list' : ''}${className && !note ? ` ${className}` : ''}`}>
       {children}
     </div>
   );

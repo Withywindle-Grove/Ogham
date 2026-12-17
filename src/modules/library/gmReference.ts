@@ -218,17 +218,40 @@ function dungeonsPanel(rulesSets: Record<string, unknown>[], nameOf: (id: string
   return entries;
 }
 
-function equipmentPanel(items: PackEntry[], categories: Map<string, { name: string; order: number }>, nameOf: (id: string) => string | undefined, categoryWordOf: (category: string) => string): RefEntry[] {
-  const categoryOf = (item: PackEntry) => (typeof item.data.category === 'string' ? item.data.category : '');
-  const order = [...new Set(items.map(categoryOf))]
+/** The item categories' names and order: every rules set's `itemCategories`, a higher pack's winning (as Add item). */
+export type ItemCategories = Map<string, { name: string; order: number }>;
+
+/**
+ * The stack's item categories (`packs` top of the stack first, as the campaign loads them), read from every rules set:
+ * a higher pack's name and order win. The one reading the Equipment panel and the Equipment lists share.
+ */
+export function itemCategoriesOf(packs: readonly { packId: string }[], entries: readonly (PackEntry & { packId: string })[]): ItemCategories {
+  const categories: ItemCategories = new Map();
+  for (const pack of [...packs].reverse()) {
+    for (const rules of entries.filter((e) => e.packId === pack.packId && e.kind === 'rulesSet')) {
+      for (const category of Array.isArray(rules.data.itemCategories) ? rules.data.itemCategories.filter(isRecord) : []) {
+        const name = words(category.name);
+        if (typeof category.id === 'string' && name) categories.set(category.id, { name, order: typeof category.order === 'number' ? category.order : 999 });
+      }
+    }
+  }
+  return categories;
+}
+
+/**
+ * Items by category: the categories in the setting's order, then by name (one no rules set names after them, its id
+ * tidied; "Other" for none), each with its items A to Z. Categories with no item are left out.
+ */
+export function byItemCategory<T extends Pick<PackEntry, 'name' | 'data'>>(items: readonly T[], categories: ItemCategories): { id: string; name: string; items: T[] }[] {
+  const categoryOf = (item: T) => (typeof item.data.category === 'string' ? item.data.category : '');
+  return [...new Set(items.map(categoryOf))]
     .map((id) => ({ id, name: categories.get(id)?.name ?? tidied(id), order: categories.get(id)?.order ?? 1000 }))
-    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
-  return order.flatMap((category) =>
-    items
-      .filter((item) => categoryOf(item) === category.id)
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .flatMap((item) => wholeEntry(item, nameOf, category.name, categoryWordOf) ?? []),
-  );
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+    .map(({ id, name }) => ({ id, name, items: items.filter((item) => categoryOf(item) === id).sort((a, b) => a.name.localeCompare(b.name)) }));
+}
+
+function equipmentPanel(items: PackEntry[], categories: ItemCategories, nameOf: (id: string) => string | undefined, categoryWordOf: (category: string) => string): RefEntry[] {
+  return byItemCategory(items, categories).flatMap((category) => category.items.flatMap((item) => wholeEntry(item, nameOf, category.name, categoryWordOf) ?? []));
 }
 
 /**
@@ -273,15 +296,7 @@ export function buildReference(packs: readonly ReferencePackInput[], entries: re
   const options = optionWordsOf(entries);
   const nameOf = (id: string) => names.get(id) ?? choiceWords(id, options) ?? undefined;
   // Item categories' names and order come from every rules set (higher packs win), as Add item does.
-  const categories = new Map<string, { name: string; order: number }>();
-  for (const pack of [...packs].reverse()) {
-    for (const rules of entries.filter((e) => e.packId === pack.packId && e.kind === 'rulesSet')) {
-      for (const category of Array.isArray(rules.data.itemCategories) ? rules.data.itemCategories.filter(isRecord) : []) {
-        const name = words(category.name);
-        if (typeof category.id === 'string' && name) categories.set(category.id, { name, order: typeof category.order === 'number' ? category.order : 999 });
-      }
-    }
-  }
+  const categories = itemCategoriesOf(packs, entries);
   // An item's "Category" row (fxl-5): the shared rule over every rules set, lowest in the stack first (the highest wins).
   const allRulesSets = rulesSetsLowestFirst(packs, entries);
   const categoryWordOf = (category: string) => categoryWord(category, allRulesSets);

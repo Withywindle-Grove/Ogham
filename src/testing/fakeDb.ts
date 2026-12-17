@@ -9,7 +9,7 @@ import type { Db } from '../core/supabase.ts';
 import { splitPackPicturePath } from '../core/files.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import type { Choices } from '../modules/library/options.ts';
-import { PATRON_GM_FIELDS, PLAYER_FACING, playerFacingEntry, type EntryKind, type PatchTargets } from '../modules/library/packFile.ts';
+import { gmReferenceForPlayers, panelOpenToPlayers, PATRON_GM_FIELDS, PLAYER_FACING, playerFacingEntry, type EntryKind, type PatchTargets } from '../modules/library/packFile.ts';
 import { choicesReadThrough } from '../modules/library/renamedChoices.ts';
 import { routeWays } from '../modules/library/routes.ts';
 import { stockDefault } from '../modules/requests/shopStock.ts';
@@ -540,12 +540,14 @@ export function createFakeDb(): FakeWorld {
     const forPlayers = (seasons: unknown) =>
       Array.isArray(seasons) ? seasons.map((s) => (s && typeof s === 'object' ? Object.fromEntries(Object.entries(s as Row).filter(([k]) => k !== 'start' && k !== 'encounterSwap')) : s)) : seasons;
     const seasonsLeak = entry.kind === 'rulesSet' && JSON.stringify(forPlayers(data.specialSeasons)) !== JSON.stringify(data.specialSeasons);
+    // A rules set's GM reference is kept apart when a panel in it is the GM's (LR-10, G-247): players get the open ones.
+    const panelsLeak = entry.kind === 'rulesSet' && 'gmReference' in data && JSON.stringify(gmReferenceForPlayers(data.gmReference)) !== JSON.stringify(data.gmReference);
     const playersOverrides = entry.kind === 'rulesSet' ? overridesForPlayers(data, forPlayers) : null;
     const overridesLeak = playersOverrides !== null && JSON.stringify(playersOverrides) !== JSON.stringify(data.byOption);
     const sections =
       entry.kind === 'rulesSet'
         ? Object.entries(data)
-            .filter(([key, value]) => RULES_SET_SECRET_SECTIONS.includes(key) || (key === 'specialSeasons' && seasonsLeak) || (value !== null && typeof value === 'object' && (value as Row).gmOnly === true))
+            .filter(([key, value]) => RULES_SET_SECRET_SECTIONS.includes(key) || (key === 'specialSeasons' && seasonsLeak) || (key === 'gmReference' && panelsLeak) || (value !== null && typeof value === 'object' && (value as Row).gmOnly === true))
             .map(([key]) => key)
             // An optional rule's override that carries a hidden section is kept apart whole; players get it without.
             .concat(overridesLeak ? ['byOption'] : [])
@@ -581,6 +583,9 @@ export function createFakeDb(): FakeWorld {
       if (seasonsLeak && !(Array.isArray(data.gmOnly) && (data.gmOnly as unknown[]).map(String).includes('specialSeasons'))) {
         visible.specialSeasons = forPlayers(data.specialSeasons);
       }
+      // Players keep a rules set's open panels, unless its own gmOnly list names the whole GM reference (LR-10).
+      const panels = panelsLeak ? gmReferenceForPlayers(data.gmReference) : null;
+      if (panels && panels.length > 0 && !(Array.isArray(data.gmOnly) && (data.gmOnly as unknown[]).map(String).includes('gmReference'))) visible.gmReference = panels;
       if (overridesLeak) visible.byOption = playersOverrides;
       entry.data = visible;
       tables.library_entry_secrets = tables.library_entry_secrets.filter((s) => s.id !== entry.id);
@@ -1525,6 +1530,12 @@ export function createFakeDb(): FakeWorld {
     return [...uses(data.uses), ...uses(data.use)].includes('world.rumours') || data.kind === 'rumours';
   };
   const plainText = (value: string): string => plainLinks(value).replace(/\[\[[A-Za-z]+:[^\]\s]*(\]\])?/g, '');
+  // A place's or Area's activity as players get it (#915; fix round of PR 1056, finding 1): an entry keeps only
+  // id, name, group, text, source and chance, so no other key a writer added reaches a player.
+  const PLAYERS_ACTION_KEYS = ['id', 'name', 'group', 'text', 'source', 'chance'];
+  // Null for an entry that is not an object (the read sends none).
+  const playersActionOf = (entry: unknown): Row | null =>
+    entry && typeof entry === 'object' && !Array.isArray(entry) ? Object.fromEntries(Object.entries(entry).filter(([k]) => PLAYERS_ACTION_KEYS.includes(k))) : null;
   const plainDeep = (value: unknown): unknown =>
     typeof value === 'string' ? plainText(value) : Array.isArray(value) ? value.map(plainDeep) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, plainDeep(v)])) : value;
   // A rule's button as `r.value ->> 'button'` gives it, put into words: a string as it is, an object as its JSON text
@@ -2318,6 +2329,25 @@ export function createFakeDb(): FakeWorld {
           };
           known.forEach((q, i) => out.push({ group_number: group, kind: 'known', at: i + 1, place_id: q.id, key: String(q.pack_key ?? ''), name: String(q.players_name || q.name), line: lineOf(q) }));
         }
+        // The place's own activities, then its Area's (#915, …_sl7_915_place_activities_for_players.sql): the nearest
+        // Area above a place that is neither an Area nor a Region; each side only when it is a list with something in it.
+        const version = Number(tables.packs.find((k) => k.id === place.pack_id)?.format_version ?? 1);
+        const chain = fakeChain(place.pack_id, place.pack_entry_id).map((e) => (e.data ?? {}) as Row);
+        const typeOf = (d: Row) => (typeof d.type === 'string' ? placeTypeOf(d.type.trim(), version) : null);
+        // Each list as players may read it (…_sl7_915_place_activities_for_players.sql; review of PR 1056, finding 1;
+        // hard rule 5): only the entries that are objects, each with only the fields the reader reads (one with none
+        // of them is dropped), their link marks made plain (private.plain_link_marks); a list with nothing left is none.
+        const listOf = (d: Row | undefined) => {
+          const kept = (d && Array.isArray(d.playerActions) ? d.playerActions : []).flatMap((a: unknown) => {
+            const entry = playersActionOf(a);
+            return entry && Object.keys(entry).length > 0 ? [plainDeep(entry)] : [];
+          });
+          return kept.length > 0 ? kept : null;
+        };
+        const own = chain[0];
+        const holder = !own || typeOf(own) === 'area' || typeOf(own) === 'region';
+        const activities = { place: listOf(own), area: holder ? null : listOf(chain.slice(1).find((d) => typeOf(d) === 'area')) };
+        if (activities.place || activities.area) out.push({ group_number: group, kind: 'activities', at: 0, place_id: place.id, key: null, name: null, line: JSON.stringify(activities) });
         return out;
       });
       return { data: rows, error: null };
@@ -3636,6 +3666,11 @@ export function createFakeDb(): FakeWorld {
       if (told.some((t) => t.startsWith('power:')) && whole && Array.isArray(whole.properties)) {
         const own = Array.isArray(data.properties) ? (data.properties as unknown[]).map((p) => JSON.stringify(p)) : [];
         data.properties = (whole.properties as unknown[]).filter((p, i) => told.includes(`power:${i}`) || own.includes(JSON.stringify(p)));
+      }
+      // …_rc10a_988_item_abilities_hidden.sql (RC-10a): a told ability with uses is laid on the line, and only that one.
+      if (told.some((t) => t.startsWith('ability:')) && whole && Array.isArray(whole.abilities)) {
+        const own = Array.isArray(data.abilities) ? (data.abilities as unknown[]).map((a) => JSON.stringify(a)) : [];
+        data.abilities = (whole.abilities as unknown[]).filter((a, i) => told.includes(`ability:${i}`) || own.includes(JSON.stringify(a)));
       }
       for (const t of told.filter((x) => x.startsWith('fields.'))) data.fields = { ...((data.fields as Row) ?? {}), [t.slice(7)]: (whole?.fields as Row)[t.slice(7)] };
       if (told.includes('charges')) {
@@ -5427,7 +5462,9 @@ export function createFakeDb(): FakeWorld {
               (gm ||
                 playerFacingEntry(String(e.kind), e.data, e.kind === 'patch' ? patchTargetsIn(tables, e.pack_id, (c) => c === campaign) : undefined) ||
                 // rm-3 (…_dec_12e_rumours_gm_only.sql): never a rumours table, whatever its pack says.
-                (e.kind === 'table' && (e.data as Row | undefined)?.gmOnly === false && !rumoursTable((e.data ?? {}) as Record<string, unknown>))),
+                (e.kind === 'table' && (e.data as Row | undefined)?.gmOnly === false && !rumoursTable((e.data ?? {}) as Record<string, unknown>)) ||
+                // LR-10 (G-247): a GM reference panel not marked "gmOnly": true.
+                (e.kind === 'gmReferencePanel' && panelOpenToPlayers(e.data))),
           )
           // The row's own data, not a copy, as a read of the table gives it here (tests change an entry in place).
           // With whether it is kept, marked removed (#316; spec review, finding 9).
@@ -6533,7 +6570,6 @@ export function createFakeDb(): FakeWorld {
 
 let createdOrder = 0;
 
-/** A rules set's sections players never read (07 GM-only sections; G-45 gmReference): private.overrides_for_players. */
 /**
  * The blanks the database trims an old id and a patch's own ids of (private.replaces_of, private.patch_ids since
  * …_kpg_old_id_blanks.sql): every one JavaScript's .trim() takes, as code points. `fakeDb.blanks.test.ts` checks the list
@@ -6559,11 +6595,15 @@ function replacesOf(tables: FakeWorld['tables'], entry: Row): string[] {
   return Array.isArray(was) ? was.filter((r): r is string => typeof r === 'string').map(trimBlanks).filter((r) => r !== '') : [];
 }
 
-const RULES_SET_SECRET_SECTIONS = ['monsters', 'magicItems', 'procedures', 'gmReference'];
+/**
+ * A rules set's sections players never read (07 GM-only sections): private.overrides_for_players. Its GM reference is
+ * read panel by panel (LR-10, G-247): players get the panels not marked `"gmOnly": true`.
+ */
+const RULES_SET_SECRET_SECTIONS = ['monsters', 'magicItems', 'procedures'];
 
 /**
  * A rules set's optional rules' overrides as players read them (private.overrides_for_players, newest in
- * …_fx2_742_gm_only_list_in_overrides.sql): each override loses the GM-only sections, those marked `"gmOnly": true` in
+ * …_lr10_1054_open_panels.sql): each override loses the GM-only sections and its GM-only panels, those marked `"gmOnly": true` in
  * the rules set or in the override, and those the rules set's own `gmOnly` list names (#742), keeping magicItems.charges
  * and the players' special seasons. Null when the rules set has no overrides.
  */
@@ -6579,7 +6619,10 @@ function overridesForPlayers(data: Row, seasonsForPlayers: (seasons: unknown) =>
   return Object.fromEntries(
     Object.entries(byOption as Row).map(([spec, override]) => {
       if (!override || typeof override !== 'object' || Array.isArray(override)) return [spec, override];
-      const out = Object.fromEntries(Object.entries(override as Row).filter(([key, value]) => !names.includes(key) && !isMarked(value)));
+      const out = Object.fromEntries(Object.entries(override as Row).filter(([key, value]) => key !== 'gmReference' && !names.includes(key) && !isMarked(value)));
+      // An override's GM reference: its open panels, none when the rules set's gmOnly list names it (LR-10).
+      const panels = names.includes('gmReference') ? null : gmReferenceForPlayers((override as Row).gmReference);
+      if (panels && panels.length > 0) out.gmReference = panels;
       const charges = ((override as Row).magicItems as Row | undefined)?.charges;
       if (charges && typeof charges === 'object' && !Array.isArray(charges)) out.magicItems = { charges };
       if (Array.isArray(out.specialSeasons)) out.specialSeasons = seasonsForPlayers(out.specialSeasons);
@@ -7238,7 +7281,9 @@ class Query implements PromiseLike<Result> {
           (usedIn(entry.pack_id, false) && playerFacingEntry(String(entry.kind), entry.data, entry.kind === 'patch' ? patchTargetsIn(this.tables, entry.pack_id, (c) => this.isMember(c)) : undefined)) ||
           // Like the access rule (fs-1, 2026-11-02): a table the pack marks `gmOnly: false` is every member's.
           // Never a rumours table, whatever its pack says (rm-3, …_dec_12e_rumours_gm_only.sql).
-          (usedIn(entry.pack_id, false) && entry.kind === 'table' && (entry.data as Row | undefined)?.gmOnly === false && !rumoursTable((entry.data ?? {}) as Record<string, unknown>)),
+          (usedIn(entry.pack_id, false) && entry.kind === 'table' && (entry.data as Row | undefined)?.gmOnly === false && !rumoursTable((entry.data ?? {}) as Record<string, unknown>)) ||
+          // Like the access rule (LR-10, G-247): a GM reference panel not marked "gmOnly": true is every member's.
+          (usedIn(entry.pack_id, false) && entry.kind === 'gmReferencePanel' && panelOpenToPlayers(entry.data)),
       );
       // Like the access rules: only the pack's owner changes or deletes its entries.
       if (this.patch || this.deleting) rows = rows.filter((entry) => this.tables.packs.some((pack) => pack.id === entry.pack_id && pack.owner_user_id === this.me()));

@@ -131,8 +131,6 @@ async function openWrensPack(): Promise<User> {
   return user;
 }
 
-const actions = () => within(screen.getByRole('group', { name: 'Item actions' }));
-
 describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
   it("a cursed item's sheet is the player's, plus the GM's line and Reveal above Give to; a plain item shows neither", async () => {
     const user = await openWrensPack();
@@ -146,9 +144,8 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     expect(screen.getByRole('region', { name: 'Moon ring' }).querySelector('.gm-line svg')).toBeTruthy();
     // No GM tool on the player's sheet: the hidden group sits behind Reveal.
     expect(sheet.queryByRole('group', { name: 'Hidden from players' })).toBeNull();
-    const rows = actions()
-      .getAllByRole('button')
-      .map((b) => b.textContent);
+    // Give to sits in the leaving fill under the rows (LR-7, #1028).
+    const rows = sheet.getAllByRole('button').map((b) => b.textContent);
     expect(rows.indexOf('Reveal')).toBeGreaterThanOrEqual(0);
     expect(rows.indexOf('Reveal')).toBeLessThan(rows.indexOf('Give to'));
     await user.click(screen.getByRole('button', { name: 'Close' }));
@@ -222,7 +219,8 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     await user.click(await screen.findByRole('button', { name: /^Moon ring/ }));
     const region = screen.getByRole('region', { name: 'Moon ring' });
     const gmLine = region.querySelector('.gm-line') as HTMLElement;
-    const details = region.querySelector('.item-fields') as HTMLElement;
+    // Its figures lead the sheet in the facts line since page 85 (85-B1); a ring with no other field has no field lines.
+    const details = region.querySelector('.item-fields') ?? (region.querySelector('.pack__facts') as HTMLElement);
     expect(gmLine).toBeTruthy();
     expect(details).toBeTruthy();
     expect(details.compareDocumentPosition(gmLine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -289,8 +287,8 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     const user = await openWrensPack();
     await user.click(await screen.findByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'reed');
-    await user.click(screen.getByRole('button', { name: /^Reed wand/ }));
-    await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
+    await user.click(screen.getByRole('button', { name: 'Choose Reed wand' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 Reed wand' }));
     await waitFor(() => expect(world.tables.inventory_lines.filter((l) => l.name === 'Reed wand')).toHaveLength(1));
     expect(world.tables.events.filter((e) => e.type === 'inventory.add').map((e) => e.actor_user_id)).toEqual([gm]);
     await screen.findByRole('button', { name: /^Reed wand/ });
@@ -377,5 +375,27 @@ describe("the GM's line's words (pure)", () => {
     expect(hiddenFigures(magic, () => { throw new Error('not asked'); }, [blade, told])).toEqual([]);
     // No copies given: as before, every hidden part and note.
     expect(hiddenFigures(magic, () => [])).toEqual(['the true figure adds +0', '+2 vs bog lurkers', 'Reed arrows, +3 vs eels']);
+  });
+});
+
+// Purpose (loop 9a, review fixes B on PR 1009; RC-10a): an item's hidden abilities are facts of their own (`ability:N`),
+// so the GM's line says each one once, as a fact, and never again as a hidden "Abilities" field.
+describe("an item's hidden abilities in the GM's line (RC-10a)", () => {
+  it('says the hidden ability once, as a fact, not again as a hidden field', async () => {
+    const ability = { name: 'Bolster courage', note: 'Casts Unmake fear', uses: { count: 1, per: 'day' } };
+    world.tables.library_entries.push({
+      id: 'entry-thornhilt',
+      pack_id: 'pack-fen',
+      kind: 'item',
+      pack_entry_id: 'thornhilt',
+      name: 'Thornhilt blade',
+      data: { id: 'thornhilt', name: 'Thornhilt blade', category: 'gear', abilities: [ability], gmOnly: ['abilities'] },
+    });
+    line('Thornhilt blade', { library_entry_id: 'entry-thornhilt', source_pack_id: 'pack-fen', source_entry_id: 'thornhilt', item_data: { id: 'thornhilt', name: 'Thornhilt blade', category: 'gear' } });
+    const user = await openWrensPack();
+    await user.click(await screen.findByRole('button', { name: /^Thornhilt blade/ }));
+    const words = screen.getByRole('region', { name: 'Thornhilt blade' }).querySelector('.gm-line')?.textContent ?? '';
+    // Once, as its fact: not again as the hidden field's lines ("Casts Unmake fear, Count 1, Per day").
+    expect(words).toBe('Bolster courage: Casts Unmake fear.');
   });
 });

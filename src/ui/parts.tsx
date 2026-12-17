@@ -7,6 +7,7 @@ import './parts.css';
 import { hasStepIcon, Icon, StepIcon, type IconName } from './icons.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { installBusyGuard } from './busyGuard.ts';
+import { Embers, type EmberKind } from './Embers.tsx';
 
 // Every screen imports these parts, so a busy button ignores a second tap everywhere (never disabled, 06).
 installBusyGuard();
@@ -592,9 +593,18 @@ export function PinnedBox({ block = false, children }: { block?: boolean; childr
  * **Pin star** (plan C; dec-13 C8): the pin in the head of a thing's sheet beside ✕, a toggle: empty "Pin to top",
  * filled and washed "Unpin" (`aria-pressed`). An item's, a trait's and a spell's (the Magic tab, pss-6) sheet.
  */
-export function PinStar({ pinned, onToggle }: { pinned: boolean; onToggle: () => void }) {
+export function PinStar({ pinned, onToggle, name, of, className }: {
+  pinned: boolean;
+  onToggle: () => void;
+  /** The thing's name, where several stars share a screen (the Pack tab's rows, LR-6): "Pin Flask of oil". */
+  name?: string;
+  /** The thing's name in the label, where stars stand in a list ("Pin Mend wounds to top"; RC-5). */
+  of?: string;
+  className?: string;
+}) {
+  const label = name ? `${pinned ? 'Unpin' : 'Pin'} ${name}` : of ? (pinned ? `Unpin ${of}` : `Pin ${of} to top`) : pinned ? 'Unpin' : 'Pin to top';
   return (
-    <button type="button" className="close-button pin-star" aria-pressed={pinned} aria-label={pinned ? 'Unpin' : 'Pin to top'} onClick={onToggle}>
+    <button type="button" className={className ? `close-button pin-star ${className}` : 'close-button pin-star'} aria-pressed={pinned} aria-label={label} onClick={onToggle}>
       <Icon name={pinned ? 'star-filled' : 'star'} size={22} />
     </button>
   );
@@ -657,7 +667,13 @@ export function ListRow({
   control,
   label = false,
   icon,
+  start,
 }: {
+  /**
+   * A control before the row's own tap, its own 44 px target (the Magic tab's pin star at a spell row's start; loop 9a,
+   * RC-5; mt-38 finding 5, 84-A1): a sibling of the row's button, never inside it.
+   */
+  start?: ReactNode;
   /**
    * The **Stepper row** variant (Prepare, dec-8 C; mockup magic/06): a control at the right edge in place of the
    * action or chevron (the spell's − N + `Stepper`); a tap on the words still opens the row's sheet. Long words wrap
@@ -753,6 +769,7 @@ export function ListRow({
   if (action && onAction) {
     return (
       <div className="list-row list-row--action">
+        {start}
         {onOpen ? (
           <button type="button" className="list-row__body" aria-label={said} onClick={onOpen}>
             {words}
@@ -777,6 +794,7 @@ export function ListRow({
   if (onOpen) {
     return (
       <div className={`${apart ? 'list-row list-row--apart' : figure ? 'list-row list-row--figure' : 'list-row'}${label ? ' list-row--label' : ''}${icon ? ' list-row--icon' : ''}`}>
+        {start}
         <button type="button" className="list-row__body" aria-label={said} onClick={onOpen}>
           {icon && (
             <span className="list-row__icon" aria-hidden="true">
@@ -1474,6 +1492,65 @@ export function HpBar({
 }
 
 /**
+ * How full each band's block is, 0 to 1 (three places), for the load bar: a band passed is full, the band the load is
+ * in is filled by how far the load is through that band's own span, a band after it is empty. Pure.
+ */
+export function loadBarFills(load: number, limits: readonly number[]): number[] {
+  return limits.map((top, i) => {
+    const from = i === 0 ? 0 : limits[i - 1]!;
+    const fill = top <= from ? (load > from ? 1 : 0) : (load - from) / (top - from);
+    return Math.round(Math.min(1, Math.max(0, fill)) * 1000) / 1000;
+  });
+}
+
+/** The block's shade, 1 (palest) to 4 (reddest): the first band always the palest, the last always the reddest. */
+const loadShade = (i: number, count: number) => (count <= 1 ? 4 : 1 + Math.round((i * 3) / (count - 1)));
+
+/**
+ * The **load bar** (M1, pt-43; page 85, frames 85-M and 85-N, approved 2026-12-10): one block a band, graded from pale
+ * to red as the bands get slower, the load the dark fill inside each (a band passed full, the band the load is in part
+ * filled). Over the most it is full in the warning colour; the words beside it say so, never the colour alone.
+ * `names` (85-A1, the Pack tab's tile): each band's name under its block, the one the load is in in bold. One band is
+ * the **fill bar** (pt-49), `FillBar`. Read on every screen that shows the load (B6): through `LoadSummary`.
+ */
+export function LoadBar({ load, limits, over = false, names }: { load: number; limits: readonly number[]; over?: boolean; names?: readonly string[] }) {
+  if (limits.length === 0) return null;
+  const fills = over ? limits.map(() => 1) : loadBarFills(load, limits);
+  const current = over ? -1 : fills.findIndex((f) => f < 1);
+  const on = current === -1 ? limits.length - 1 : current;
+  const classes = ['load-bar', limits.length === 1 ? 'load-bar--one' : '', over ? 'load-bar--over' : ''].filter(Boolean).join(' ');
+  return (
+    <span className={classes} aria-hidden="true">
+      <span className="load-bar__blocks">
+        {fills.map((fill, i) => (
+          <span key={i} className={`load-bar__block load-bar__block--${loadShade(i, limits.length)}`}>
+            <span className="load-bar__fill" style={{ inlineSize: `${Math.round(fill * 1000) / 10}%` }} />
+          </span>
+        ))}
+      </span>
+      {names && names.length === limits.length && (
+        <span className="load-bar__names">
+          {names.map((name, i) => (
+            <span key={i} className={i === on && !over ? 'load-bar__name load-bar__name--on' : 'load-bar__name'}>
+              {name}
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * The **fill bar** (pt-49; page 85, 85-A1 and 85-B2): the load bar with one band, for how full a container is: one
+ * track graded pale to red, the fill dark; past its most, full in the warning colour. Props: `value` (what it holds
+ * now) and `of` (the most it holds), whole numbers in the load's unit.
+ */
+export function FillBar({ value, of }: { value: number; of: number }) {
+  return <LoadBar load={value} limits={[of]} over={value > of} />;
+}
+
+/**
  * The HP bar's **bonus band** variant (pp-33; page 66, 66-C1 to C6, approved 2026-12-06): bonus hit points on a row of
  * their own under the bar, never joined to it nor counted into its figure. Its words first ("+4 bonus", 06), then its
  * pips in the boon tone, one a point up to `BONUS_PIPS_MOST` and above it one block as long as those, so it never grows
@@ -1803,7 +1880,18 @@ export interface ReadySpellRow {
    * today".
    */
   usesADay?: boolean;
+  /**
+   * A reversible spell's other way (loop 9a, RC-5; 84-B1): its reversed name and when the way is chosen
+   * (`magicTabView`'s `reverse`). Chosen at the cast, the line under the name starts "⇄ or <name>, chosen at the cast".
+   */
+  reverse?: { name: string; at: 'cast' | 'memorise' } | null;
 }
+
+/**
+ * The line a reversible spell shows under its name (84-B1): "⇄ or Open wounds, chosen at the cast" for a spell whose way
+ * is chosen at the cast; none for one chosen when memorised (loop 9b stores that way and says it) or with no reversed name.
+ */
+const otherWayLine = (reverse: ReadySpellRow['reverse']) => (reverse && reverse.at === 'cast' && reverse.name ? `⇄ or ${reverse.name}, chosen at the cast` : '');
 
 /**
  * One spell level on the Magic tab (mm-1, mp-20; mockup magic/04, approved 2026-11-10): the level line ("Level 1, 2 a
@@ -1812,6 +1900,11 @@ export interface ReadySpellRow {
  * hollow), its duration and range under it, and **Cast** while a casting
  * is left. With none left the name is crossed out and the line says "Cast" in words, never colour alone, and the row
  * sinks below the others (06). Anywhere on the row but Cast opens the spell's rules.
+ *
+ * Loop 9a (RC-5; 84-A1, 84-B1, 84-L1, 84-M, approved 2026-12-10): the marks are embers in the caster's colour (`kind`)
+ * in place of the use pips; each row starts with the pin star the caller gives (`star`); a reversible spell chosen at
+ * the cast says its other way before its facts ("⇄ or Open wounds, chosen at the cast, instant, touch"; a comma for the
+ * drawn middle dot, words rule 11).
  */
 export function SpellLevel({
   level,
@@ -1820,9 +1913,15 @@ export function SpellLevel({
   atWill = false,
   fold,
   spells,
+  kind = null,
+  star,
   onOpen,
   onCast,
 }: {
+  /** The caster's kind, the embers' colour (mt-25): arcane blue, divine gold; null the muted ink. */
+  kind?: EmberKind;
+  /** The pin star at a row's start, by the row's key (the built `EntryPinStar`; mt-38 finding 5). None: no star. */
+  star?: (key: string) => ReactNode;
   level: number;
   /** The level's words: the list's own where it names the level (lv-1, pf-22; `levelWord`'s 'title'), else "Level N". */
   title?: string;
@@ -1850,20 +1949,23 @@ export function SpellLevel({
         {ordered.map((spell) => {
           const spent = spell.left <= 0;
           const dots = !spent && (spell.times > 1 || !!spell.usesADay);
-          const said = [spell.name, dots ? `${spell.left} of ${spell.times} left${spell.usesADay ? ' today' : ''}` : '', spent ? 'cast' : spell.line].filter(Boolean).join(', ');
+          const sub = [otherWayLine(spell.reverse), spell.line ?? ''].filter(Boolean).join(', ');
+          const said = [spell.name, dots ? `${spell.left} of ${spell.times} left${spell.usesADay ? ' today' : ''}` : '', spent ? 'cast' : sub].filter(Boolean).join(', ');
+          const start = star?.(spell.key);
           if (spent)
-            return <ListRow key={spell.key} title={<s className="spell-level__cast">{spell.name}</s>} sub="Cast" openLabel={said} onOpen={() => onOpen(spell.key)} chevron={false} />;
+            return <ListRow key={spell.key} start={start} title={<s className="spell-level__cast">{spell.name}</s>} sub="Cast" openLabel={said} onOpen={() => onOpen(spell.key)} chevron={false} />;
           const title = (
             <>
               {spell.name}
-              {dots && <UsePips uses={spell.times} spent={spell.times - spell.left} />}
+              {dots && <Embers left={spell.left} spent={spell.times - spell.left} kind={kind} />}
             </>
           );
           return (
             <ListRow
               key={spell.key}
+              start={start}
               title={title}
-              {...(spell.line ? { sub: spell.line } : {})}
+              {...(sub ? { sub } : {})}
               openLabel={said}
               onOpen={() => onOpen(spell.key)}
               action="Cast"

@@ -95,7 +95,8 @@ export function markerOf(line: InventoryLine, rules: EncumbranceRules): 'magic' 
   return /(^|-)magic(-|$)/.test(line.category) ? 'magic' : null;
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+// A figure with its thousands mark ("4,995 coins", review of PR 1053), as the load line writes it.
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 
 /**
  * What a row shows on the right, in the campaign's mode: weight or slots, or a dash for nothing. A bag that weighs
@@ -216,15 +217,24 @@ export function countWords(line: Pick<InventoryLine, 'name' | 'details'>, n: num
  * inside, in coins or slots. Null when the container doesn't say, or in a mode that doesn't count room.
  */
 export function roomLeft(container: InventoryLine, lines: readonly InventoryLine[], mode: EncumbranceMode): { left: number; of: number } | null {
+  const held = heldIn(container, lines, mode);
+  return held && { left: Math.max(0, held.of - held.held), of: held.of };
+}
+
+/**
+ * What a container holds of its capacity in the campaign's mode, not cut at its most (a container's sheet, 85-B2: "Holds
+ * 520 of 400"): what's inside in coins or slots, and the capacity. Null as `roomLeft`.
+ */
+export function heldIn(container: InventoryLine, lines: readonly InventoryLine[], mode: EncumbranceMode): { held: number; of: number } | null {
   const block = container.details.container as { capacityCoin?: unknown; capacitySlots?: unknown } | undefined;
   const capacity = mode === 'slot' ? block?.capacitySlots : mode === 'coin' ? block?.capacityCoin : undefined;
   if (typeof capacity !== 'number' || !Number.isInteger(capacity) || capacity <= 0) return null;
   const inside = lines.filter((l) => l.containerLineId === container.id && !l.equipped);
-  const used = inside.reduce(
+  const held = inside.reduce(
     (sum, l) => sum + (mode === 'slot' ? (l.slots ?? 0) * Math.ceil(l.qty / Math.max(1, l.stack)) : Math.round(((l.weightCoin ?? 0) * l.qty) / Math.max(1, l.perUnits))),
     0,
   );
-  return { left: Math.max(0, capacity - used), of: capacity };
+  return { held, of: capacity };
 }
 
 /**

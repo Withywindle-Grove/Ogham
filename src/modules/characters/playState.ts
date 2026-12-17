@@ -184,13 +184,13 @@ export interface LimitedAbility {
   /** When the dots come back, in the pack's words ("rest", "day", "adventure"). */
   refill: string;
   note: string;
-  /** 'trait': a trait-list entry's power (07 entries[].abilities, G-213), picked or rolled. */
-  from: 'class' | 'race' | 'trait';
+  /** 'trait': a trait-list entry's power (07 entries[].abilities, G-213); 'item': an item's (RC-10, itemPowers.ts). */
+  from: 'class' | 'race' | 'trait' | 'item';
   /** The one fixed chance it offers (07 `roll`, plf-5); absent without one, or when the pack's can't be read. */
   roll?: AbilityRoll;
 }
 
-function limited(entries: unknown, level: number, from: 'class' | 'race'): LimitedAbility[] {
+export function limited(entries: unknown, level: number, from: 'class' | 'race' | 'item'): LimitedAbility[] {
   return (Array.isArray(entries) ? entries.filter(isRecord) : []).flatMap((a) => {
     const name = text(a.name);
     if (!name || (typeof a.fromLevel === 'number' && a.fromLevel > level)) return [];

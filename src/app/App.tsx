@@ -123,13 +123,14 @@ export function Root({ db }: { db: Db }) {
   // "About this app" (ds-6a), opened from the account's items.
   const [aboutOpen, setAboutOpen] = useState(false);
 
+  // The Rules library row is given apart: the drawer shows it in Elsewhere, the ⋯ first among these (F-037, #1296).
+  const library = userId && libraryReady ? (
+    <MenuItem icon="library" onClick={() => openLibraryRef.current?.()}>
+      Rules library
+    </MenuItem>
+  ) : null;
   const menu = userId ? (
     <>
-      {libraryReady && (
-        <MenuItem icon="library" onClick={() => openLibraryRef.current?.()}>
-          Rules library
-        </MenuItem>
-      )}
       {/* ds-6a: just above Sign out, in every menu that shows the account's items (the ⋯, the drawer's foot, the
           rail's menu); its sheet opens here, outside the menu, so choosing the item can close the menu. */}
       <MenuItem icon="info" onClick={() => setAboutOpen(true)}>
@@ -148,7 +149,7 @@ export function Root({ db }: { db: Db }) {
   return (
     // The GM's reminder card and the like, kept while moving between screens (DG2).
     <StickyProvider>
-    <ShellMenuProvider account={menu}>
+    <ShellMenuProvider account={menu} library={library}>
       <ToastHost>
         {/* The ⋯ menu's Check for a new version, and the notice when one is held back (F55). */}
         <AppUpdateProvider>

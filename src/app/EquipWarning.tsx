@@ -38,7 +38,10 @@ export interface EquipCheck {
  * found also carries its `chosenBase` (the base item) or, before one is chosen, its `baseOptions` (the bases it
  * offers), so allows() checks the class against the base (area 3 re-check, 2026-11-03).
  */
-export const asItem = (line: InventoryLine, context?: EquipContext | null): Value => {
+/** What the equip checks read of a line: a line carried, or one about to be put on (Add item), built without a cast (cs-14). */
+export type EquipLine = Pick<InventoryLine, 'id' | 'name' | 'category' | 'details' | 'sourceEntryId' | 'baseArmourId' | 'equipped'>;
+
+export const asItem = (line: EquipLine, context?: EquipContext | null): Value => {
   const details = line.details as Record<string, Value>;
   // The category the equip check reads (pp-5): the item's own, else the line's copy of it.
   const category = typeof details.category === 'string' ? details.category : (line.category ?? '');
@@ -106,7 +109,7 @@ export async function loadEquipContext(db: Db, userId: string, campaignId: strin
 }
 
 /** The equip checks for putting a line on, given what else the character has. */
-export function equipCheckWith(context: EquipContext | null, line: InventoryLine, lines: readonly InventoryLine[]): EquipCheck {
+export function equipCheckWith(context: EquipContext | null, line: EquipLine, lines: readonly InventoryLine[]): EquipCheck {
   const equipped: Record<string, InventoryLine> = {};
   for (const other of lines) {
     const slot = other.details.slot;
@@ -131,7 +134,7 @@ const hookUsesAllows = (hooks: readonly Record<string, unknown>[], id: string) =
   hooks.some((h) => String(h.id ?? '') === id && typeof h.test === 'string' && /\ballows\s*\(/.test(h.test));
 
 /** Checks putting a line on its character. */
-export async function checkEquip(db: Db, userId: string, campaignId: string, actorId: string, line: InventoryLine, lines: readonly InventoryLine[]): Promise<EquipCheck> {
+export async function checkEquip(db: Db, userId: string, campaignId: string, actorId: string, line: EquipLine, lines: readonly InventoryLine[]): Promise<EquipCheck> {
   return equipCheckWith(await loadEquipContext(db, userId, campaignId, actorId), line, lines);
 }
 

@@ -28,7 +28,7 @@ async function openPrepare(page: Page, list: '999' | 'long', size: (typeof SIZES
   await page.goto(`/layout.html?as=player&magic=1&prepareList=${list}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Magic');
-  await page.getByRole('button', { name: /^Prepare, / }).click();
+  await page.getByRole('button', { name: /^(Memorise|Pray)$/ }).click();
   const prepare = page.getByRole('dialog', { name: 'Prepare' });
   await expect(prepare.getByText(/^For Wren of the Lantern Wardens’ next rest\./)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);

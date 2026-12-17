@@ -1,14 +1,16 @@
 // One command for a push to the MAIN database, with one report to paste back (dungeon turn retro, finding 4: a push
 // brief restated six commands, and the push session left out db:types and the advisors).
 //
-// Usage: npm run db:push:main -- <migration file> [<migration file> ...] [--include-all]
+// Usage: npm run db:push:main -- <migration file> [<migration file> ...] [--include-all] [--accept-overlap=<file>:<later file> ...]
 // Run it on Francis's PC only, typed as `npm run db:push:main -- …` in manual mode: scripts/guard-db-push.mjs blocks
 // it (and `node scripts/db-push-main.mjs`) in any other mode, and without a backup from the last 30 minutes. Francis's
 // approval of that prompt is the push's one yes (his ruling, 12 Dec 2026): the Supabase CLI refuses a hosted push
 // without `--yes` in an agent's shell, so the push runs with `--yes` once the dry run lists exactly the named files.
 // It runs, in order, and stops at the first step that fails:
 //   1. the newest full `npm run db:backup` in backups/ is at most 30 minutes old (the guard's own check);
-//   2. `npm run migrations:pending`: stops on any overlap it reports;
+//   2. `npm run migrations:pending`: stops on an overlap pair that names a pushed file, unless that exact pair (the
+//      pushed file and the later file on main) is named with `--accept-overlap=<file>:<later file>`, after the driver
+//      has read it; every accepted pair is printed in the report;
 //   3. `npm run db:dry-run` (with `-- --include-all` when given): stops unless its list is exactly the named files;
 //   4. `npm run db:push -- [--include-all] --yes`;
 //   5. `npm run db:types`, then `npx supabase db advisors --linked`: each result is reported, a failure is not hidden;
@@ -18,18 +20,20 @@
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { freshBackup, MIGRATION_ARG } from './guard-db-push.mjs';
+import { ACCEPT_ARG, freshBackup, MIGRATION_ARG } from './guard-db-push.mjs';
 import { NO_OVERLAP, NOTHING_PENDING, OVERLAP } from './migrations-pending.mjs';
 
 
-const USAGE = 'Usage: npm run db:push:main -- <migration file> [<migration file> ...] [--include-all]';
+const USAGE = 'Usage: npm run db:push:main -- <migration file> [<migration file> ...] [--include-all] [--accept-overlap=<file>:<later file> ...]';
 
-/** The named migration files (base names) and --include-all, or { error }. */
+/** The named migration files (base names), --include-all and the accepted overlap pairs ("<file>:<later file>"), or { error }. */
 export function parseArgs(argv) {
   const files = [];
+  const accepted = [];
   let includeAll = false;
   for (const arg of argv) {
     if (arg === '--include-all') includeAll = true;
+    else if (ACCEPT_ARG.test(arg)) accepted.push(arg.slice('--accept-overlap='.length));
     else if (arg.startsWith('-')) return { error: `db:push:main takes no option ${arg}. ${USAGE}` };
     else {
       const name = arg.replace(/^.*[\\/]/, '');
@@ -38,7 +42,9 @@ export function parseArgs(argv) {
     }
   }
   if (files.length === 0) return { error: `Name the migrations to push. ${USAGE}` };
-  return { files, includeAll };
+  const stray = accepted.find((pair) => !files.includes(pair.split(':')[0]));
+  if (stray) return { error: `--accept-overlap=${stray} names a file this push does not apply. ${USAGE}` };
+  return { files, includeAll, accepted };
 }
 
 /** The files `npm run db:dry-run` says a push would apply; [] when main is up to date; null when unreadable. */
@@ -149,19 +155,35 @@ export function run(argv, { runner = runCommand, listBackups = backupFiles, now 
   // An overlap stops the push when one of its pairs names a file this push applies, or when no pair can be read. Pairs
   // only in other branches' files (another loop's migration, pushed later by its own driver) are reported, not
   // stopped on: they are not applied by this push (keep pack gaps, 13 Dec 2026: LR-10's pair stopped MAIN push 1).
+  // A pair that names a pushed file goes on only when the driver has read it and named that exact pair with
+  // --accept-overlap (Pack 10a's push 4, 16 Dec 2026); the accepted pairs are printed in the report.
   const otherOverlap = new Set();
+  const acceptedSeen = new Set();
   if (pending.output.includes(OVERLAP)) {
-    const pairs = [...pending.output.matchAll(/^(\S+\.sql) {2}\S+ {2}.+ {2}later on main: \S+\s*$/gm)].map((m) => m[1]);
-    if (pairs.length === 0 || pairs.some((file) => args.files.includes(file))) {
+    const pairs = [...pending.output.matchAll(/^(\S+\.sql) {2}\S+ {2}.+ {2}later on main: (\S+)\s*$/gm)].map((m) => ({ file: m[1], later: m[2] }));
+    const open = pairs.filter(({ file, later }) => args.files.includes(file) && !args.accepted.includes(`${file}:${later}`));
+    // Every pair line must be read: one the pattern misses could hide a pair of a pushed file (review of #1053's push 4).
+    const lines = pending.output.split('\n').filter((line) => line.includes('  later on main: ')).length;
+    if (pairs.length === 0 || pairs.length !== lines || open.length > 0) {
       show('migrations:pending', pending);
       report.push('2. migrations:pending: OVERLAP reported (output above).');
+      const named = [...new Set(open.map(({ file, later }) => `${file}:${later}`))];
+      if (named.length > 0) report.push(`   Pairs not accepted: ${named.join(', ')}.`);
       return finish('Stopped at step 2: read each overlap pair with the driver before any push. Nothing was pushed.');
     }
-    for (const file of pairs) otherOverlap.add(file);
+    for (const { file, later } of pairs) {
+      if (args.files.includes(file)) acceptedSeen.add(`${file}:${later}`);
+      else otherOverlap.add(file);
+    }
   }
+  if (acceptedSeen.size > 0) {
+    report.push(`2. migrations:pending: overlap pairs read and accepted: ${[...acceptedSeen].join(', ')}.`);
+  }
+  const unseen = args.accepted.filter((pair) => !acceptedSeen.has(pair));
+  if (unseen.length > 0) report.push(`   Accepted on the command but not in the report: ${unseen.join(', ')}.`);
   if (otherOverlap.size > 0) {
     report.push(`2. migrations:pending: overlap only in files this push does not apply: ${[...otherOverlap].join(', ')} (their loop's driver reads them before its push).`);
-  } else {
+  } else if (acceptedSeen.size === 0) {
     // Only a known "none" line passes: a reworded report must not read as no overlap.
     if (!pending.output.includes(NO_OVERLAP) && !pending.output.includes(NOTHING_PENDING)) {
       show('migrations:pending', pending);
