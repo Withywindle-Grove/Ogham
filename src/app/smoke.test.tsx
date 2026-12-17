@@ -1570,9 +1570,9 @@ describe('invites', () => {
   //   * with nothing chosen anew the steppers show today's ready set (the lead's answer 4);
   //   * + and − save at once as the choice for the next rest, and never change what is ready today (mp-2);
   //   * + on a full level answers "Level 1 is full" with why, and changes nothing (mp-1; never a disabled button);
-  //   * Same as yesterday is one tap (Pick), with Undo giving back the choice before it (mm-4);
+  //   * Same as yesterday is one tap (Pick), shown by the steppers with no toast (mm-4; page 92 part 2, 92-7);
   //   * the foot says it saves as you go and how many slots are still empty.
-  it('Prepare: a stepper a spell for the next rest, ready today untouched, a full level explains, Same as yesterday with Undo', async () => {
+  it('Prepare: a stepper a spell for the next rest, ready today untouched, a full level explains, Same as yesterday with no toast', async () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
@@ -1628,20 +1628,19 @@ describe('invites', () => {
     await user.click(one.getByRole('button', { name: 'More Thorn dart' }));
     await vi.waitFor(() => expect(world.tables.character_play[0]!.chosen).toEqual([{ spell: 'mire-lamp', level: 1 }, { spell: 'reed-whisper', level: 2 }, { spell: 'thorn-dart', level: 1 }]));
 
-    // Same as yesterday: one tap; Undo gives back the choice before it.
+    // Same as yesterday: one tap; the steppers show the pick, with no toast (page 92 part 2, 92-7); its Undo is the
+    // log's (cantripScreens.test.tsx undoes it from the log).
     expect(prepare.getByText('Same as yesterday')).toBeTruthy();
     await user.click(prepare.getByRole('button', { name: 'Pick the same as yesterday' }));
-    expect(await screen.findByText('Picked Mire lamp, Reed whisper')).toBeTruthy();
     await vi.waitFor(() => expect(world.tables.character_play[0]!.chosen).toEqual([{ spell: 'mire-lamp', level: 1 }, { spell: 'reed-whisper', level: 2 }]));
     expect(await one.findByText('Level 1, 2 a day. 1 chosen')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await vi.waitFor(() => expect(world.tables.character_play[0]!.chosen).toEqual([{ spell: 'mire-lamp', level: 1 }, { spell: 'reed-whisper', level: 2 }, { spell: 'thorn-dart', level: 1 }]));
+    expect(screen.queryByText('Picked Mire lamp, Reed whisper')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(world.tables.events.filter((e) => e.type === 'character.chooseSpells' || e.type === 'character.sameAsYesterday').map((e) => e.type)).toEqual([
       'character.chooseSpells',
       'character.chooseSpells',
       'character.chooseSpells',
       'character.sameAsYesterday',
-      'character.chooseSpells',
     ]);
     // A name opens the spell's rules.
     await user.click(one.getByRole('button', { name: /^Mire lamp/ }));
@@ -3954,8 +3953,9 @@ describe('Campaign → Setting rules', () => {
   }
 
   // B15 (ruled 2026-10-25), rebuilt 2026-11-02 (lr-7): one optional-rules group per source, set-up step 3's rows,
-  // editable in place with Undo.
-  it("Rules for this campaign: a pack's rules are one group with its count line; changed first; locked ones explain; warn ones ask; a change undoes", async () => {
+  // editable in place; a locked rule says why from its control; one rule changed shows in its row with no toast, and a
+  // second tap puts it back (page 92 part 2, 92-6, 92-8).
+  it("Rules for this campaign: a pack's rules are one group with its count line; changed first; locked ones explain; warn ones ask; a second tap undoes", async () => {
     const gm = gmWithLibrary();
     const campaign = world.tables.members.find((m) => m.user_id === gm)!.campaign_id;
     world.tables.campaign_packs.push({ id: 'link-river', campaign_id: campaign, pack_id: 'pack-river', pack_name: 'River Rules', option_choices: { 'lantern-oil': 'off' }, priority: 1 });
@@ -3976,22 +3976,24 @@ describe('Campaign → Setting rules', () => {
     expect(about.getByText('Whether a better armour class is a higher number or a lower one.')).toBeTruthy();
     await user.click(about.getByRole('button', { name: 'Close' }));
     expect(within(rules.getByRole('group', { name: 'Armour class' })).getByText("River Rules, can't change once the campaign starts")).toBeTruthy();
-    // Locked: a tap says why and changes nothing.
+    // Locked: a tap says why from the control (the pop-up from the button) and changes nothing; Escape closes it.
     await user.click(within(rules.getByRole('group', { name: 'Choose Armour class' })).getByRole('button', { name: 'Ascending' }));
-    expect(await screen.findByText("Armour class can't change once the campaign has started.")).toBeTruthy();
-    // Warn: it asks first, then changes with Undo.
+    expect((await screen.findByText("Armour class can't change once the campaign has started.")).closest('.button-tip')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    // Warn: it asks first, then changes.
     await user.click(rules.getByRole('switch', { name: 'Slow healing' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Change Slow healing?' })).getByRole('button', { name: 'Change to Yes' }));
     await waitFor(() => expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'lantern-oil': 'off', 'slow-healing': 'on' }));
     expect(await rules.findByRole('button', { name: 'Optional rules: River Rules, 3 rules, 2 changed' })).toBeTruthy();
-    // Allow: at once, logged, with Undo.
+    // Allow: at once, logged, shown by the switch with no toast; a second tap puts it back.
     await user.click(rules.getByRole('switch', { name: 'Lanterns need oil' }));
     await waitFor(() => expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'lantern-oil': 'on', 'slow-healing': 'on' }));
-    expect(await screen.findByText('Lanterns need oil: Yes')).toBeTruthy();
     expect(world.tables.events.filter((e) => e.type === 'rules.setOptions')).toHaveLength(2);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Lanterns need oil: Yes')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await user.click(rules.getByRole('switch', { name: 'Lanterns need oil' }));
     await waitFor(() => expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'lantern-oil': 'off', 'slow-healing': 'on' }));
-    // The undo is a new logged change, and the count line follows.
+    // The second tap is a new logged change, and the count line follows.
     expect(world.tables.events.filter((e) => e.type === 'rules.setOptions')).toHaveLength(3);
     expect(await rules.findByRole('button', { name: 'Optional rules: River Rules, 3 rules, 2 changed' })).toBeTruthy();
   });
@@ -4085,7 +4087,9 @@ describe('Campaign → Setting rules', () => {
     expect(world.tables.campaign_packs).toEqual([]);
     await user.click(within(screen.getByRole('group', { name: 'Armour class' })).getByRole('button', { name: /Ascending/ }));
     await user.click(screen.getByRole('button', { name: 'Add to this campaign' }));
-    expect(await screen.findByText('River Rules was added to this campaign.')).toBeTruthy();
+    // Its row shows in the list, and the quiet "Saved" under the heading says it, with no toast (page 92 part 2, ⚑ 11).
+    await waitFor(() => expect(document.querySelector('.setting-rules > .quiet-saved')?.textContent).toBe('Saved'));
+    expect(screen.queryByText('River Rules was added to this campaign.')).toBeNull();
     expect(screen.getByText('Version 0.2, 1 class, 1 item, 3 optional rules')).toBeTruthy();
     expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'lantern-oil': 'on', 'slow-healing': 'off', 'ac-style': 'asc' });
 
