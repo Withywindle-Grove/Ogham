@@ -11,7 +11,7 @@
 //      (page M1, frame M1g: his fix of 19 Nov 2026); the notices box says it (row C1).
 //   3b. The full sheet's own page shows the same "+0" (one block, built once).
 //   4. In the top row the Log comes before Messages (P1's order).
-//   5. The Movement card reads the speed with its unit, large, and one line: the speed's name and the fight's figure.
+//   5. The Movement card reads the fight's figure and the speed in two boxes, each with its unit (lsc-5, frame 91-P).
 //   6. The load's line says "coins’ weight", and its card is left-aligned and upright (not italic, not centred).
 //   7. A pinned weapon not in hand shows its two rolls with their die glyphs ("d20 +3", "d4"), not "+20, 1d4".
 //   8. A trait with uses shows a plain ember beside its name; "1 of 1 left" is heard, not shown (lsc-6).
@@ -26,7 +26,7 @@
 //   P4b. The full sheet's own page carries no star on an entry (pins are the Player tab's).
 // The review's nits of 19 Nov 2026 (P1 again):
 //   2a. The Attack tile signs its figure when the rules read the attack as a bonus ("+1"), and a screen reader hears it.
-//   5.  The sample says its speed as P1 does: "120 paces", "Speed, 40 paces in a fight".
+//   5.  The sample says its speed as P1 does, in lsc-5's two boxes: "40" and "120", each "paces".
 //   6a. The tier's name keeps a 44 px wide target, short as it is.
 //   7a, 7b. A pinned weapon's and a pinned trait's star leads its name (P1's "★ Shortbow", "★ Horn charge").
 //   8a. A trait row's ember is the plain kind (lsc-6 replaced the ink pips).
@@ -221,12 +221,13 @@ describe('the Player screen brought to frame P1', () => {
     expect(rows.at(-1)).toBe('Log');
   });
 
-  // Purpose 5. The sample says its speed as P1 does (the review's nit of 19 Nov 2026): "120 paces", named "Speed".
-  it('reads the speed with its unit, large, and one line under it: the speed’s name and the fight’s figure', async () => {
+  // Purpose 5. From lsc-5 (frame 91-P) the card holds two boxes, the fight's figure then the speed, each with "paces"
+  // (speedTile.test.tsx holds the rest); the speed is still named "Speed" to a screen reader.
+  it('reads the speed and the fight’s figure in two boxes, each with its unit', async () => {
     await brannoch();
     const speed = await screen.findByRole('button', { name: /^Speed 120.*: how it's worked out$/ });
-    expect(speed.querySelector('.sheet__card-figure')!.textContent).toBe('120 paces');
-    expect(speed.querySelector('.auth__meta')!.textContent).toBe('Speed, 40 paces in a fight');
+    expect([...speed.querySelectorAll('.sheet__speed-figure')].map((f) => f.textContent)).toEqual(['40', '120']);
+    expect([...speed.querySelectorAll('.sheet__speed-unit')].map((f) => f.textContent)).toEqual(['paces', 'paces']);
   });
 
   // Purpose 6, as the Load tile of 85-N (LR-4) says it: the load of the most, then the next level and where it starts.

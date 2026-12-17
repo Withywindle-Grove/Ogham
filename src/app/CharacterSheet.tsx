@@ -217,6 +217,42 @@ const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The level as the Player screen's level block reads it (dec-13 C3, ps-8). */
+/** One box of the speed card (lsc-5): its words, its figure, and the unit under it ("" for none). */
+export type SpeedBox = { label: string; figure: string; unit: string };
+
+/**
+ * The speed card's boxes (lsc-5; frames 91-P, 91-S2s): "In a fight" (the fight's figure) then "Out of a fight" (the
+ * speed), each shown only when it has a figure. A figure's own unit wins ("35 ft" typed by hand), else the pack's
+ * `unit`; a number is grouped ("9,999"); words ("Can't move") stand alone with no unit.
+ */
+export function speedBoxes(speeds: readonly { key: string; value: string }[], unit: string): SpeedBox[] {
+  const box = (label: string, value: string): SpeedBox => {
+    const number = /^(\d[\d,]*)(?:\s+(.+))?$/.exec(value.trim());
+    return number
+      ? { label, figure: Number(number[1]!.replace(/,/g, '')).toLocaleString('en'), unit: number[2] ?? unit }
+      : { label, figure: value, unit: '' };
+  };
+  const shown = speeds.filter((r) => r.value !== '—');
+  const fight = shown.find((r) => r.key === 'movement.combat');
+  const speed = shown[0] && shown[0] !== fight ? shown[0] : null;
+  return [...(fight ? [box('In a fight', fight.value)] : []), ...(speed ? [box('Out of a fight', speed.value)] : [])];
+}
+
+/** The speed card's boxes, side by side in the scores' white-box look (lsc-5); spans, as they sit in the card's button. */
+export function SpeedBoxes({ boxes }: { boxes: readonly SpeedBox[] }) {
+  return (
+    <span className="sheet__speeds">
+      {boxes.map((b) => (
+        <span key={b.label} className="sheet__speed">
+          <span className="sheet__speed-label">{b.label}</span>
+          <b className="sheet__speed-figure">{b.figure}</b>
+          {b.unit && <span className="sheet__speed-unit">{b.unit}</span>}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export type LevelFigures = {
   /** The class's name as the sheet shows it; '' for none. */
   className: string;
@@ -1431,8 +1467,9 @@ function SheetView({
       title: row.label,
       lines: [
         ...row.lines,
-        // On the Player screen the card says only the fight's figure (dec-13 C10), so the speed's sheet names the rest.
-        ...(row === movement.rows[0] && hosted
+        // The card shows only the fight's figure and the speed (lsc-5), so the speed's sheet names the rest, on the
+        // Player tab and the full sheet alike.
+        ...(row === movement.rows[0]
           ? speeds
               .slice(1)
               .filter((r) => r.key !== "movement.combat")
@@ -2050,7 +2087,7 @@ function SheetView({
   const showLoad = !!load && load.mode !== "none" && !!setting?.encumbrance;
   // With the load, each card has its own heading (fx2-15, B19; frame 72-A1): "Movement" over the speed, the burden's
   // heading (the pack's word, else "Encumbrance") over the load, on the Player tab and the full sheet alike.
-  // A speed card that opens how it's worked out.
+  // A speed card that opens how it's worked out: two boxes, in a fight and out of one (lsc-5; frames 91-P, 91-S2).
   const speedCard = speeds.length > 0 && (
     <button
       type="button"
@@ -2058,29 +2095,7 @@ function SheetView({
       aria-label={`${speeds.map((r) => `${r.label} ${r.value}`).join(", ")}: how it's worked out`}
       onClick={() => setOpen(`movement:${speeds[0]!.key}`)}
     >
-      <b className="sheet__card-figure">
-        {hosted && movement.unit && /^\d+$/.test(speeds[0]!.value)
-          ? `${speeds[0]!.value} ${movement.unit}`
-          : speeds[0]!.value}
-      </b>
-      <span className="auth__meta">
-        {hosted
-          ? // The Player screen (dec-13 C10, frame P1; Francis's fix 5 of 19 Nov 2026): the speed's name, then the
-            // fight's figure, one short line ("Speed, 40 paces in a fight"); the rest is a tap away.
-            [
-              speeds[0]!.label,
-              ...speeds
-                .filter((r) => r.key === "movement.combat")
-                .map(
-                  (r) =>
-                    `${r.value} ${r.label.charAt(0).toLowerCase()}${r.label.slice(1)}`,
-                ),
-            ].join(", ")
-          : [
-              speeds[0]!.label,
-              ...speeds.slice(1).map((r) => `${r.label} ${r.value}`),
-            ].join(", ")}
-      </span>
+      <SpeedBoxes boxes={speedBoxes(speeds, movement.unit)} />
     </button>
   );
   const loadCard = showLoad && (

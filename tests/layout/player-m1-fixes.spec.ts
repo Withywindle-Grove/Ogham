@@ -9,8 +9,8 @@
 //   3. The foot's rows (Abilities, Traits, Notes) are one list: each straight under the last, about 65 px a row on a
 //      tablet (M1a) and a phone (M1f), not about 105.
 //   4. The languages' words are regular, not bold; the full sheet's own page keeps them bold.
-//   5. On a 375 px phone the speed card and the load card sit side by side (M1f), with no sideways scroll, and with 999
-//      bundles of reeds ("Can't move") too.
+//   5. On a 375 px phone the speed card takes the whole row and the load card sits under it (lsc-5, frame 91-P, which
+//      replaces M1f's side by side), with no sideways scroll, and with 999 bundles of reeds ("Can't move") too.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
@@ -137,7 +137,7 @@ for (const scheme of SCHEMES) {
       });
     }
 
-    test(`5. phone: the speed card and the load card side by side (${scheme})`, async ({ page }) => {
+    test(`5. phone: the speed card the whole row, the load card under it (${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
       for (const flag of ['1', 'heavy']) {
         await openPlayer(page, flag);
@@ -146,8 +146,8 @@ for (const scheme of SCHEMES) {
         await expect(cards).toHaveCount(2);
         const speed = (await cards.nth(0).boundingBox())!;
         const load = (await cards.nth(1).boundingBox())!;
-        expect(Math.abs(load.y - speed.y)).toBeLessThanOrEqual(1);
-        expect(load.x).toBeGreaterThanOrEqual(speed.x + speed.width);
+        expect(load.y).toBeGreaterThanOrEqual(speed.y + speed.height - 0.5);
+        expect(Math.abs(load.width - speed.width)).toBeLessThanOrEqual(1);
         expect(load.x + load.width).toBeLessThanOrEqual(375 - 16 + 0.5);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await noSidewaysScroll(page)).toBe(true);
