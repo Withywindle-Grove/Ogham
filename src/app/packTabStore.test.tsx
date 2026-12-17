@@ -169,7 +169,7 @@ describe('the Pack tab and the stash on the campaign store (P5)', () => {
     expect(await screen.findByText('30 herons')).toBeTruthy();
     const sent = reads();
     await gmGives({ crown: 2 });
-    expect(await screen.findByText('2 crowns, 30 herons')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Purse: 2 crowns, 30 herons' })).toBeTruthy();
     expect(sent.rpcs).toContain('pack_for_players');
     expect(sent.tables.filter((t) => STORE_TABLES.includes(t))).toEqual([]);
     // Moss's coin, which Sam may not read, is on no line.
@@ -201,7 +201,8 @@ describe('the Pack tab and the stash on the campaign store (P5)', () => {
     // A change ticks the campaign: the store reads again, and the Pack opens.
     await gmGives({ crown: 1 });
     expect(await screen.findByRole('button', { name: /^Coil of reed rope/ })).toBeTruthy();
-    expect(await screen.findByText(/^1 crowns?, 30 herons$/)).toBeTruthy();
+    // The coin the GM gave may carry its "new" tag (K20b).
+    expect(await screen.findByRole('button', { name: /^Purse: 1 crowns?, 30 herons(, new)?$/ })).toBeTruthy();
   });
 });
 
@@ -252,7 +253,8 @@ describe("a player's open reads the three slices together (SB-4)", () => {
     expect(sent.rpcs.slice(before)).not.toContain('pack_for_players');
     const shownAt = sent.rpcs.length;
     await openTab(user, /^Pack\b/);
-    expect(await screen.findByText('2 crowns, 30 herons')).toBeTruthy();
+    // The coin the GM gave may carry its "new" tag (K20b).
+    expect(await screen.findByRole('button', { name: /^Purse: 2 crowns, 30 herons(, new)?$/ })).toBeTruthy();
     expect(sent.rpcs.slice(shownAt).filter((name) => name === 'pack_for_players')).toHaveLength(1);
   });
 });
@@ -275,7 +277,8 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     }) as never);
     return { release };
   }
-  const stashRow = () => screen.getByRole('button', { name: /^Party stash/ });
+  // The Party stash's tile (LR-6, 85-A1; it was the stash's row): its count and its waiting tag, beside its Stash button.
+  const stashRow = () => screen.getByRole('button', { name: /^Party stash/ }).closest('.tile')!;
 
   // Purpose (#736, ruling C): a move on the player's own Pack reads the Pack's slice and the Scene's slice once each.
   // The Pack reads both again after its change, and the screen that hosts it (the character list) read the Scene's

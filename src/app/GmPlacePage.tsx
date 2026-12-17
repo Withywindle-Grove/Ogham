@@ -80,7 +80,8 @@ import { useHoards } from './HoardSheet.tsx';
 import { usePersonThings } from './PersonSheet.tsx';
 import { AddPiece, NotesFold, PictureFailed, PictureSection, PieceRow, usePieceNames, type DroppedWords } from './PlaceCard.tsx';
 import { BookTextFold, LeadText, PlaceTable, PlaceWatchBox } from './PlaceFacts.tsx';
-import { bookFoldOf, useCardLines } from './placeLinesAtHand.ts';
+import { bookFoldOf } from './bookFold.ts';
+import { useCardLines } from './placeLinesAtHand.ts';
 import { meetablesAt } from './placeMeet.ts';
 import { useMeetAtPlace } from './MeetAtPlace.tsx';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
@@ -539,9 +540,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const cardEntry = reading ? (aheadNow?.entry ?? null) : readEntry;
   const cardEntryRead = reading ? aheadNow !== null : entry?.key === packKey;
   const cardFacts = reading ? (cardEntry ? readPlaceFacts(cardEntry.data) : null) : facts;
-  // "From the book, for the GM" (fx3-10; page 77, 77-H1): on the party's place with pieces, only the rows no piece names;
-  // reading ahead, the read place's book words, as on a place with none.
-  const bookFold = bookFoldOf(!reading && ordered.length > 0, cardFacts?.text ?? null, !reading && cardLines ? cardLines.fold : null);
+  // "From the book, for the GM" (fx3-10; page 77, 77-H1; #1299): on the party's place with pieces, only the book's words
+  // no piece says and the rows no piece names; reading ahead, the read place's book words, as on a place with none.
+  const bookFold = bookFoldOf(reading ? [] : ordered, cardFacts?.text ?? null, !reading && cardLines ? cardLines.fold : null);
   // Knowledge at a place an Update renamed: its entry is read as the chain finds it, so the same sheet opens as anywhere
   // else and the GM can take back what was shared there (#465; ruled A, 2026-12-03; hard rule 5).
   const knowledgeData = cardEntry?.data ?? (cardEntryRead && !reading ? hereEntry?.data : undefined);

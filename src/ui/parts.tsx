@@ -593,10 +593,18 @@ export function PinnedBox({ block = false, children }: { block?: boolean; childr
  * **Pin star** (plan C; dec-13 C8): the pin in the head of a thing's sheet beside ✕, a toggle: empty "Pin to top",
  * filled and washed "Unpin" (`aria-pressed`). An item's, a trait's and a spell's (the Magic tab, pss-6) sheet.
  */
-export function PinStar({ pinned, onToggle, of }: { pinned: boolean; onToggle: () => void; /** The thing's name in the label, where stars stand in a list ("Pin Mend wounds to top"; RC-5). */ of?: string }) {
-  const label = of ? (pinned ? `Unpin ${of}` : `Pin ${of} to top`) : pinned ? 'Unpin' : 'Pin to top';
+export function PinStar({ pinned, onToggle, name, of, className }: {
+  pinned: boolean;
+  onToggle: () => void;
+  /** The thing's name, where several stars share a screen (the Pack tab's rows, LR-6): "Pin Flask of oil". */
+  name?: string;
+  /** The thing's name in the label, where stars stand in a list ("Pin Mend wounds to top"; RC-5). */
+  of?: string;
+  className?: string;
+}) {
+  const label = name ? `${pinned ? 'Unpin' : 'Pin'} ${name}` : of ? (pinned ? `Unpin ${of}` : `Pin ${of} to top`) : pinned ? 'Unpin' : 'Pin to top';
   return (
-    <button type="button" className="close-button pin-star" aria-pressed={pinned} aria-label={label} onClick={onToggle}>
+    <button type="button" className={className ? `close-button pin-star ${className}` : 'close-button pin-star'} aria-pressed={pinned} aria-label={label} onClick={onToggle}>
       <Icon name={pinned ? 'star-filled' : 'star'} size={22} />
     </button>
   );
@@ -1481,6 +1489,65 @@ export function HpBar({
       ))}
     </span>
   );
+}
+
+/**
+ * How full each band's block is, 0 to 1 (three places), for the load bar: a band passed is full, the band the load is
+ * in is filled by how far the load is through that band's own span, a band after it is empty. Pure.
+ */
+export function loadBarFills(load: number, limits: readonly number[]): number[] {
+  return limits.map((top, i) => {
+    const from = i === 0 ? 0 : limits[i - 1]!;
+    const fill = top <= from ? (load > from ? 1 : 0) : (load - from) / (top - from);
+    return Math.round(Math.min(1, Math.max(0, fill)) * 1000) / 1000;
+  });
+}
+
+/** The block's shade, 1 (palest) to 4 (reddest): the first band always the palest, the last always the reddest. */
+const loadShade = (i: number, count: number) => (count <= 1 ? 4 : 1 + Math.round((i * 3) / (count - 1)));
+
+/**
+ * The **load bar** (M1, pt-43; page 85, frames 85-M and 85-N, approved 2026-12-10): one block a band, graded from pale
+ * to red as the bands get slower, the load the dark fill inside each (a band passed full, the band the load is in part
+ * filled). Over the most it is full in the warning colour; the words beside it say so, never the colour alone.
+ * `names` (85-A1, the Pack tab's tile): each band's name under its block, the one the load is in in bold. One band is
+ * the **fill bar** (pt-49), `FillBar`. Read on every screen that shows the load (B6): through `LoadSummary`.
+ */
+export function LoadBar({ load, limits, over = false, names }: { load: number; limits: readonly number[]; over?: boolean; names?: readonly string[] }) {
+  if (limits.length === 0) return null;
+  const fills = over ? limits.map(() => 1) : loadBarFills(load, limits);
+  const current = over ? -1 : fills.findIndex((f) => f < 1);
+  const on = current === -1 ? limits.length - 1 : current;
+  const classes = ['load-bar', limits.length === 1 ? 'load-bar--one' : '', over ? 'load-bar--over' : ''].filter(Boolean).join(' ');
+  return (
+    <span className={classes} aria-hidden="true">
+      <span className="load-bar__blocks">
+        {fills.map((fill, i) => (
+          <span key={i} className={`load-bar__block load-bar__block--${loadShade(i, limits.length)}`}>
+            <span className="load-bar__fill" style={{ inlineSize: `${Math.round(fill * 1000) / 10}%` }} />
+          </span>
+        ))}
+      </span>
+      {names && names.length === limits.length && (
+        <span className="load-bar__names">
+          {names.map((name, i) => (
+            <span key={i} className={i === on && !over ? 'load-bar__name load-bar__name--on' : 'load-bar__name'}>
+              {name}
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * The **fill bar** (pt-49; page 85, 85-A1 and 85-B2): the load bar with one band, for how full a container is: one
+ * track graded pale to red, the fill dark; past its most, full in the warning colour. Props: `value` (what it holds
+ * now) and `of` (the most it holds), whole numbers in the load's unit.
+ */
+export function FillBar({ value, of }: { value: number; of: number }) {
+  return <LoadBar load={value} limits={[of]} over={value > of} />;
 }
 
 /**

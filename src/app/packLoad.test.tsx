@@ -156,7 +156,9 @@ describe("the full sheet's Pack load (sr-9)", () => {
     const { container } = render(<PackLoad state={stateOf([line('Iron pot', { weightCoin: 50 })], coinRules, 'coin')} rules={coinRules} from={[]} tinyCategories={NONE} />);
     expect(screen.getByRole('button', { name: /^Encumbrance: Light, speed 45,/ })).toBeTruthy();
     expect(screen.getByText('50 of 1,300 coins')).toBeTruthy();
-    expect(container.querySelector('.pack__bar')).not.toBeNull();
+    // The load bar (M1, LR-4), with no level names under it off the Pack tab.
+    expect(container.querySelector('.load-bar')).not.toBeNull();
+    expect(container.querySelector('.load-bar__names')).toBeNull();
     expect(container.querySelector('.pack__bands')).toBeNull();
   });
 

@@ -86,12 +86,34 @@ export type PackKind = 'setting' | 'adventure' | 'homebrew';
 export const PLAYER_FACING: readonly EntryKind[] = ['class', 'race', 'item', 'spell', 'spellList', 'condition', 'lightType', 'startingKit', 'option', 'rulesSet', 'xpTable', 'hook', 'traitList', 'fieldTemplate', 'patch', 'patron'];
 
 /**
- * The kinds the database keeps whole from players, by every way of asking (#596 item 23 review): no player read of
- * library_entries, campaign_library or another function returns them; a table only when marked "gmOnly": false, which
- * the reader handles apart. A calendar, a place, a route, a map or an adventure hook reaches players some way, so it is
+ * The kinds the database keeps whole from players when marked "gmOnly": true, by every way of asking (#596 item 23
+ * review): no player read of library_entries, campaign_library or another function returns them then. A table reaches
+ * players only when marked "gmOnly": false, which the reader handles apart; a GM reference panel whenever it is not
+ * marked "gmOnly": true (LR-10, #1054; panelOpenToPlayers). A calendar, a place, a route, a map or an adventure hook reaches players some way, so it is
  * not here. Checked against the migrations on 2026-12-05.
  */
 const GM_WHOLE_KINDS: readonly EntryKind[] = ['gmReferencePanel', 'table', 'statBlock', 'treasureType', 'npc', 'shop'];
+
+/**
+ * Whether a GM reference panel reaches players (07 7c-18; 11 G-247, built by LR-10 #1054; private.panel_open_to_players
+ * in the database): unless it carries `"gmOnly": true`. Read fail-closed: only a panel with no `gmOnly`, or `false`, is
+ * open; any other value (`"true"`, 1) keeps it the GM's (hard rule 5).
+ */
+export function panelOpenToPlayers(panel: unknown): boolean {
+  return isRecordValue(panel) && (panel.gmOnly === undefined || panel.gmOnly === false);
+}
+
+/**
+ * A rules set's `gmReference` as players read it (private.gm_reference_for_players): its open panels in order, each
+ * without a `provenance` (the GM's, F14; a top-level panel's goes to its hidden part on import). Null when it isn't a
+ * list, which keeps it the GM's whole.
+ */
+export function gmReferenceForPlayers(panels: unknown): Record<string, unknown>[] | null {
+  if (!Array.isArray(panels)) return null;
+  return panels
+    .filter((panel): panel is Record<string, unknown> => panelOpenToPlayers(panel))
+    .map((panel) => Object.fromEntries(Object.entries(panel).filter(([key]) => key !== 'provenance')));
+}
 
 /** A patron's fields that never reach a player (hard rule 5; private.hidden_keys in the database): its cult and its lord's stat block. */
 export const PATRON_GM_FIELDS: readonly string[] = ['cult', 'statBlockId'];
@@ -340,8 +362,10 @@ export function readPackJson(fileText: string): ReadResult {
       }
       // The database hides the entry's own (top-level) fields, and one labelled custom field (`"fields.<label>"`, G-70,
       // ruled 2026-11-02): that label alone is kept from players, the rest of `fields` reaches them. Anything else in
-      // gmOnly hides nothing. One exception: a table's `"gmOnly": false` opens it to players (ruled 2026-11-02, fs-1).
-      if (raw.gmOnly !== undefined && !Array.isArray(raw.gmOnly) && !(kind === 'table' && raw.gmOnly === false)) {
+      // gmOnly hides nothing. Two exceptions: a table's `"gmOnly": false` opens it to players (ruled 2026-11-02, fs-1), and
+      // `"gmOnly": true` on a kind kept whole from players (a GM reference panel, 07 7c-18; a table) is the right mark.
+      const wholeMark = raw.gmOnly === true && GM_WHOLE_KINDS.includes(kind);
+      if (raw.gmOnly !== undefined && !Array.isArray(raw.gmOnly) && !(kind === 'table' && raw.gmOnly === false) && !wholeMark) {
         warnings.push(`${key}: "${name}" has gmOnly that isn't a list, so nothing is hidden. Write it like ${kind === 'condition' ? '["name", "notes"]' : '["cursed"]'}.`);
       } else if (kind === 'condition' && Array.isArray(raw.gmOnly)) {
         warnings.push(...secretConditionNotes(key, name, raw));
@@ -368,6 +392,12 @@ export function readPackJson(fileText: string): ReadResult {
           data = Object.fromEntries(Object.entries(raw).filter(([field]) => field !== 'provenance'));
           warnings.push(`${key}: "${name}" is open to players ("gmOnly": false), so its provenance would reach them; it was left out. Put it in the pack's notes or meta.credits instead.`);
         } else if (raw.gmOnly === true && GM_WHOLE_KINDS.includes(kind)) data = raw;
+        // A GM reference panel whose mark is neither true nor false ("true", 1) is the GM's whole, read fail-closed: its
+        // mark stays as written. Swapped for a list that hides the provenance, the split would leave the readable row
+        // with no mark and open the panel (hard rule 5; review finding 1 of PR 1053). A list is not such a mark: at the top
+        // level it hides the fields it names and the panel is open, so it takes `provenance` as any list does, below
+        // (delta review of PR 1053, finding 1).
+        else if (kind === 'gmReferencePanel' && !Array.isArray(raw.gmOnly) && !panelOpenToPlayers(raw)) data = raw;
         else if (!Array.isArray(raw.gmOnly)) data = { ...raw, gmOnly: ['provenance'] };
         else if (!raw.gmOnly.includes('provenance')) data = { ...raw, gmOnly: [...raw.gmOnly, 'provenance'] };
       }

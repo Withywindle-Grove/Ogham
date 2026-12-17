@@ -234,7 +234,7 @@ describe("a player's tabs stay drawn (SB-5)", () => {
     await openTab(user, /^Pack\b/);
     await screen.findByRole('heading', { name: 'Wren’s pack' });
     await user.click(screen.getByRole('button', { name: 'Add item' }));
-    expect(await screen.findByRole('heading', { name: 'Add an item' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Add item' })).toBeTruthy();
     await user.type(screen.getByRole('searchbox', { name: /Search/ }), 'lantern');
     await openTab(user, /^Player\b/);
     await screen.findByRole('region', { name: 'Vitals' });
@@ -242,7 +242,7 @@ describe("a player's tabs stay drawn (SB-5)", () => {
     await settle();
     // The list, as on main: no Add item, drawn or hidden, and nothing it held.
     expect(screen.getByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Add an item', hidden: true })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Add item', hidden: true })).toBeNull();
     expect(screen.queryByDisplayValue('lantern')).toBeNull();
   });
 

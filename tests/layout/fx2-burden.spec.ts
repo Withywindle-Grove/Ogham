@@ -49,7 +49,7 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page)).toEqual([]);
       await movement.screenshot({ path: `test-results/layout-screens/${frame}-burden-tile-${size.name}-${scheme}.png` });
       // A tap on the bar, not the level's name, opens the levels: the whole tile is the button.
-      const bar = (await movement.locator('.pack__bar').boundingBox())!;
+      const bar = (await movement.locator('.load-bar').boundingBox())!;
       await page.mouse.click(bar.x + bar.width / 2, bar.y + bar.height / 2);
       const dialog = page.getByRole('dialog', { name: 'Encumbrance' });
       await expect(dialog).toBeVisible();

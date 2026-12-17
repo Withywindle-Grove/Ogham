@@ -113,7 +113,6 @@ async function openOptionalRules(page: Page) {
 }
 
 /** A fold row on the Pack (plan m5b-players-screens-standard C): its summary, and the details it opens. */
-const foldRow = (page: Page, label: string) => page.locator('details.creation-fold', { has: page.locator('.creation-fold__label', { hasText: label }) });
 
 async function openPack(page: Page, extra = '') {
   await page.goto(`/layout.html?as=player${extra}`);
@@ -163,14 +162,14 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await larger(page);
       await openPack(page);
-      await page.getByRole('button', { name: /Quilted coat/ }).click();
+      await page.getByRole('button', { name: /^Quilted coat/ }).click();
     },
   },
   {
     name: 'pack',
     open: async (page) => {
       await openPack(page);
-      // The Party stash is its own screen (K11, pk-4), opened from its row under the coin line: its things under
+      // The Party stash is its own screen (K11, pk-4), opened from its tile on the Pack (LR-6): its things under
       // "Loose", with no other groups (N18).
       await page.getByRole('button', { name: /^Party stash/ }).click();
       await expect(page.getByRole('heading', { name: 'Loose' })).toBeVisible();
@@ -180,14 +179,15 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The Tiny things section (SC-5-2): folded as it starts, after Carried and before Other; a fold row with its summary
-    // (plan m5b-players-screens-standard C), saying they don't count where true (pl-1).
+    // The Tiny things section (SC-5-2): folded as it starts, after Carried and before Other; its fold head with the
+    // summary under it (LR-6, 85-A1; was a fold row), saying they don't count where true (pl-1).
     name: 'pack-tiny',
     open: async (page) => {
       await openPack(page, '&tiny=1');
-      await expect(foldRow(page, 'Tiny things').locator('.creation-fold__note').first()).toHaveText(/^3 items: /);
-      await expect(foldRow(page, 'Tiny things').locator('.creation-fold__detail')).toHaveText("They don't count");
-      await expect(foldRow(page, 'Tiny things')).not.toHaveAttribute('open', '');
+      const tiny = page.getByRole('region', { name: 'Tiny things' });
+      await expect(tiny.locator('.pack-box__summary')).toHaveText(/^3 items: /);
+      await expect(tiny.locator('.pack-box__meta')).toHaveText("They don't count");
+      await expect(tiny.getByRole('button', { name: 'Tiny things' })).toHaveAttribute('aria-expanded', 'false');
       await expect(page.getByRole('button', { name: /^Eel hooks/ })).toHaveCount(0);
     },
   },
@@ -196,7 +196,7 @@ const SCENES: Scene[] = [
     name: 'pack-tiny-open',
     open: async (page) => {
       await openPack(page, '&tiny=1');
-      await foldRow(page, 'Tiny things').locator('summary').click();
+      await page.getByRole('region', { name: 'Tiny things' }).getByRole('button', { name: 'Tiny things' }).click();
       await expect(page.getByRole('button', { name: /^Lucky pebble from the drowned causeway/ })).toBeVisible();
       await expect(page.getByRole('button', { name: /^Fishbone needle/ })).toBeVisible();
     },
@@ -205,8 +205,9 @@ const SCENES: Scene[] = [
     name: 'pack-item',
     open: async (page) => {
       await openPack(page);
-      await page.getByRole('button', { name: /Quilted coat/ }).click();
-      await expect(page.getByRole('group', { name: 'Item actions' })).toBeVisible();
+      await page.getByRole('button', { name: /^Quilted coat/ }).click();
+      // The coat's sheet (85-B1): it has no Item actions of its own, so the sheet itself is what is waited for.
+      await expect(page.getByRole('region', { name: 'Quilted coat' })).toBeVisible();
     },
   },
   {
@@ -215,9 +216,8 @@ const SCENES: Scene[] = [
       await openPack(page);
       await page.getByRole('button', { name: 'Add item' }).click();
       await page.getByLabel('Search items').fill('eel');
-      await page.getByRole('button', { name: /Eel trap/ }).click();
-      await page.getByRole('button', { name: 'Bought' }).click();
-      await expect(page.getByRole('button', { name: 'Add to Wren of the Lantern Wardens’ pack' })).toBeVisible();
+      await page.getByRole('button', { name: 'Choose Eel trap' }).click();
+      await expect(page.getByRole('button', { name: 'Add 1 Eel trap' })).toBeVisible();
     },
   },
   {
@@ -1645,17 +1645,14 @@ for (const size of SIZES) {
       });
     }
 
-    test(`Add item opens ${wide ? 'beside the pack, in the right-hand column' : 'over the whole screen'}`, async ({ page }) => {
+    // Add item is a sheet over the tab (85-C1, 85-P2; LR-8): the pack stays under it, inside the screen.
+    test('Add item opens as a sheet over the pack', async ({ page }) => {
       await openPack(page);
       await page.getByRole('button', { name: 'Add item' }).click();
-      const adding = await page.getByRole('region', { name: 'Add an item' }).boundingBox();
-      if (wide) {
-        const pack = await page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' }).boundingBox();
-        expect(adding && pack).toBeTruthy();
-        expect(pack!.x + pack!.width).toBeLessThanOrEqual(adding!.x);
-      } else {
-        await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toHaveCount(0);
-      }
+      const adding = (await page.getByRole('dialog', { name: 'Add item' }).boundingBox())!;
+      await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toHaveCount(1);
+      expect(adding.x).toBeGreaterThanOrEqual(0);
+      expect(adding.x + adding.width).toBeLessThanOrEqual(size.width);
     });
     for (const scheme of size.width < 600 ? (['light', 'dark'] as const) : []) {
       test(`the bottom tabs are solid, not see-through (${scheme})`, async ({ page }) => {
@@ -1970,23 +1967,59 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
       expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrolled)).toBeLessThanOrEqual(1);
     });
 
-    // What sticks below the bar sits under it, never behind it (2026-10-23).
-    const barBottom = async (page: Page) => {
-      const bar = (await page.locator('.top-row').boundingBox())!;
-      return bar.y + bar.height;
-    };
     const longer = (page: Page, selector: string) =>
       page.evaluate((sel) => document.querySelector(sel)!.append(Object.assign(document.createElement('div'), { style: 'height: 2000px' })), selector);
 
-    test('Add item’s search stays just below the bar as the list scrolls', async ({ page }) => {
+    // Add item is a pop-up since 10a (85-C1): it stands over the page, so a scroll of the page behind it never moves
+    // its search. The search also stays in view under the pop-up's title while a long list scrolls inside the pop-up
+    // (ruling 12 of sitting C on PR 1053); the next test checks that.
+    test('Add item’s search stays in view in its pop-up while the page behind scrolls (85-C1)', async ({ page }) => {
       await larger(page);
       await openPack(page);
       await page.getByRole('button', { name: 'Add item' }).click();
-      await longer(page, '[aria-label="Add an item"]');
+      const dialog = page.getByRole('dialog', { name: 'Add item' });
+      await expect(dialog).toBeVisible();
+      await longer(page, 'body');
+      const before = (await dialog.getByLabel('Search items').boundingBox())!;
       await page.evaluate(() => window.scrollTo(0, 900));
-      const search = (await page.getByLabel('Search items').boundingBox())!;
-      expect(search.y).toBeGreaterThanOrEqual((await barBottom(page)) - 1);
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      const search = (await dialog.getByLabel('Search items').boundingBox())!;
+      expect(Math.abs(search.y - before.y)).toBeLessThanOrEqual(1);
+      expect(search.y).toBeGreaterThanOrEqual(0);
       expect(search.y + search.height).toBeLessThanOrEqual(size.height);
+    });
+
+    // Purpose (ruling 12 of sitting C on PR 1053; 85-C1): with a result list longer than the pop-up, a scroll inside the
+    // pop-up leaves the search in view, just under the pop-up's title, not under it or scrolled away.
+    test('Add item’s search stays in view under its title while a long list scrolls inside the pop-up (85-C1)', async ({ page }) => {
+      await larger(page);
+      await openPack(page);
+      await page.getByRole('button', { name: 'Add item' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Add item' });
+      await expect(dialog).toBeVisible();
+      // The list made longer than the pop-up: its first row copied forty times.
+      await page.evaluate(() => {
+        const row = document.querySelector('.add-item__table tbody tr')!;
+        for (let n = 0; n < 40; n += 1) row.parentElement!.append(row.cloneNode(true));
+      });
+      const scrolled = await dialog.evaluate((el) => {
+        el.scrollTop = 600;
+        return el.scrollTop;
+      });
+      expect(scrolled).toBeGreaterThan(0);
+      const card = (await dialog.boundingBox())!;
+      const title = (await dialog.getByRole('heading', { name: 'Add item' }).boundingBox())!;
+      const search = (await dialog.getByLabel('Search items').boundingBox())!;
+      // Below the title, inside the card's view, and on top there (the box a tap at its middle reaches).
+      expect(search.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
+      expect(search.y + search.height).toBeLessThanOrEqual(card.y + card.height);
+      expect(
+        await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.add-item__search-row'), { x: search.x + search.width / 2, y: search.y + search.height / 2 }),
+      ).toBe(true);
+      // Just under the title: the search's top within a few px of the head's foot (the row's 4 px band and the gap).
+      const head = (await dialog.locator('.dialog__head').boundingBox())!;
+      expect(search.y - (head.y + head.height)).toBeLessThanOrEqual(24);
+      await page.screenshot({ path: `test-results/layout-screens/85-C1-add-item-search-stuck-${size.name}.png` });
     });
 
     if (size.width >= WIDE) {
@@ -2041,9 +2074,9 @@ test.describe('landscape tablet (1180×820): the Pack', () => {
     // The load is in the right column, past the items' list (no tab column takes room any more, mpd-1, #1168: the
     // columns are 2 to 3 of the whole width, so the right one starts short of half).
     const summary = (await page.locator('.player__aside .pack__summary').boundingBox())!;
-    const coat = (await page.getByRole('button', { name: /Quilted coat/ }).boundingBox())!;
+    const coat = (await page.getByRole('button', { name: /^Quilted coat/ }).boundingBox())!;
     expect(summary.x).toBeGreaterThan(coat.x + coat.width);
-    await page.getByRole('button', { name: /Quilted coat/ }).click();
+    await page.getByRole('button', { name: /^Quilted coat/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Quilted coat' });
     await expect(dialog).toHaveClass(/dialog--sheet/);
     const card = (await dialog.boundingBox())!;

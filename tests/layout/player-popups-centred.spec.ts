@@ -243,7 +243,7 @@ test('outside the tab (the Pack tab) a Sheet is centred and fitted too', async (
   await page.goto('/layout.html?as=player');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Pack');
-  await page.getByRole('button', { name: /Quilted coat/ }).click();
+  await page.getByRole('button', { name: /^Quilted coat/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Quilted coat' });
   await expect(dialog).toHaveClass(/dialog--centred/);
   const b = await expectCentred(dialog, 'an item on the Pack tab');
