@@ -23,6 +23,7 @@ import { groupActions, type PlayerAction } from '../modules/expedition/playerAct
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { DiceWords } from '../ui/dice.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
@@ -128,6 +129,9 @@ export function stepFigure(step: string | null, modeName: string): string {
   return step ? `${step.charAt(0).toUpperCase()}${step.slice(1)}` : modeName;
 }
 
+/** A fact's words after its label: its value, then its line in lower case after a comma. */
+const lineWords = (f: Fact): string => `${f.value}${f.sub ? `, ${f.sub.charAt(0).toLowerCase()}${f.sub.slice(1)}` : ''}`;
+
 /** The facts for the players' page; null where the Scene draws no players' page, or before the time is read. */
 export const PlayersSceneFactsContext = createContext<PlayersSceneFactsView | null>(null);
 
@@ -164,8 +168,9 @@ export function PlayersSceneFacts({ view, rest = null, turn = null }: { view: Pl
           {turn}
           {lines.map((f) => (
             <button key={f.id} type="button" className="players-facts__line" aria-label={factName(f)} onClick={() => onOpen(f.id)}>
-              <span className="players-facts__line-label">{f.label}:</span> {f.value}
-              {f.sub ? `, ${f.sub.charAt(0).toLowerCase()}${f.sub.slice(1)}` : ''}
+              <span className="players-facts__line-label">{f.label}:</span>{' '}
+              {/* #1133 B, S2 (Francis, 2026-12-17): the encounter check's chance with its die's glyph, "⬡ 1 in 6". */}
+              {f.id === 'check' ? <DiceWords>{lineWords(f)}</DiceWords> : lineWords(f)}
             </button>
           ))}
           {restDue && (

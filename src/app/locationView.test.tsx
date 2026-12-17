@@ -124,7 +124,8 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
     expect(await screen.findByRole('button', { name: 'Picture: open it' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Show players the picture' }).getAttribute('aria-pressed')).toBe('false');
     expect(screen.queryByRole('button', { name: 'Change picture' })).toBeNull();
-    expect(screen.getByText('0 of 1 shown')).toBeTruthy();
+    // No count at the foot (#1133 B, G3).
+    expect(screen.queryByText(/of \d+ shown/)).toBeNull();
 
     await user.click(undo);
     await waitFor(() => expect(pictureOf()).toBeUndefined());

@@ -2,14 +2,14 @@
 // (`layout.html?gmTurn=tile`, `sheet`, `ready`, `setfor`, `messy`; src/testing/layoutHarness.tsx). An invented party of
 // six, places and actions; nothing is sent (Set and Next turn close the pop-ups here only). Not in the gallery: the
 // gallery's pictures are unchanged.
-//   tile    82-1: the Player Actions tile, "5 of 6 ready ›" and "Orrin is choosing.", beside Waiting for you
+//   tile    82-1: the Player Actions tile, its "5 of 6 ready ›" button filling it (#1133 B, G7), beside Waiting for you
 //   sheet   82-11 (right): "5 of 6 ready", Orrin choosing with "Set for Orrin", chances with die glyphs and no roll
 //   ready   82-11 (left): "Everyone is ready"
 //   setfor  Set for Orrin open over the sheet (a card, the pop-up opened from inside a sheet)
 //   messy   long names, a long place, Something else's long words, turn 999, three still choosing
 import { useState, type ReactNode } from 'react';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
-import { choosingLine, gmTurnRows, liveTurnLines, readyTitle, turnChoices, turnReadiness, type TurnCharacter } from '../modules/expedition/turnActions.ts';
+import { gmTurnRows, liveTurnLines, readyTitle, turnChoices, turnReadiness, type TurnCharacter } from '../modules/expedition/turnActions.ts';
 import { Tile, TileGrid } from '../ui/TileGrid.tsx';
 import { GM_TURN_WORDS, GmTurnSheet, GmTurnTileView, SetForCard } from '../app/GmPlayerActions.tsx';
 
@@ -73,7 +73,7 @@ export function GmTurnLayoutPage({ state }: { state: string }) {
   if (state === 'ready') return behind(<Sheet characters={SIX} lines={ALL} step="turn 14" />);
   if (state === 'messy') return behind(<Sheet characters={MESSY} lines={MESSY_LINES} step="turn 999" />);
   const count = turnReadiness(LINES, SIX, 1);
-  return <TilePage title={readyTitle(count)} line={choosingLine(count.choosing)} />;
+  return <TilePage title={readyTitle(count)} line={null} />;
 }
 
 function TilePage({ title, line }: { title: string; line: string | null }) {
