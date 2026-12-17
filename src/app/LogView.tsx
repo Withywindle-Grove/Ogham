@@ -461,7 +461,7 @@ function LogLine({
               <ButtonGroup>
                 <StackedButton icon="quill-ink" label="Add a note" beside aria-label={`Add a note to: ${line}`} onClick={() => setMode('annotate')} />
                 {note && mayEdit(note) && <StackedButton icon="stabbed-note" label="Edit note" beside aria-label={`Edit note: ${note.text}`} onClick={() => setMode(note)} />}
-                {canUndo && !undone && <StackedButton icon="anticlockwise-rotation" label="Undo" beside aria-label={`Undo: ${line}`} onClick={() => void (busy ? undefined : onUndo())} />}
+                {canUndo && !undone && <StackedButton icon="anticlockwise-rotation" label="Undo" beside aria-label={`Undo: ${line}`} busy={busy} onClick={() => void (busy ? undefined : onUndo())} />}
               </ButtonGroup>
             </>
           )}

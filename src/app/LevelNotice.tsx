@@ -7,7 +7,8 @@
 //   LevelPopUp: the notice's book pop-up. Ready (75-C2): one line and Level up. Held (75-C1): a row a need, ticked or
 //     empty, with Rules › where the gate has words, the rule's own words and page, Got it; in downtime with the training
 //     still to plan, Plan training (75-C3). Given (75-G4): the GM's reason in italics, the XP line, Level up.
-// Level up opens the level-up preview (LU11, #833; `LevelUpPreview`), one level after another. Plan training opens the
+// Level up opens the level-up preview (LU11, #833; `LevelUpPreview`) for the next level; its Confirm closes back here,
+// and the notice reads the gate again for the level after, if one waits (review of #1049, Important 1). Plan training opens the
 // training sheet (LU10, #832; 75-D1 to D3) in the pop-up's place; ✕ there comes back. While a training runs (LU10;
 // 75-D5) the notice says the week, and its pop-up the weeks as segments. A training the GM answered Not yet is read as
 // none, so Plan training is offered again. Pop-ups opened from inside keep their own form.
@@ -15,6 +16,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
+import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { levelGateOf } from '../modules/characters/levelGate.ts';
 import { loadLevelFacts, type LevelFacts } from '../modules/characters/levelUpData.ts';
 import { loadClosedAsks, loadMentorPlace } from '../modules/characters/trainingData.ts';
@@ -50,7 +52,8 @@ function xpLevelsOf(table: unknown): { level: number; xp: number }[] | null {
 /**
  * The level notice and the pop-up its one tap opens, or none: while the character isn't ready, the facts are unread or
  * couldn't be read, or `active` is false (the Player tab isn't showing). `readKey` changes when they should be read
- * again (the log moved, Try again).
+ * again (a line about levels, trainings, mentors, requests or the campaign's time, `useLevelVersion`; Try again), and
+ * so does the character's level.
  */
 export function useLevelNotice({
   db,
@@ -61,6 +64,7 @@ export function useLevelNotice({
   weekSeconds,
   active,
   readKey,
+  fieldDefs,
 }: {
   db: Db;
   /** Who asks, for Plan training's sheet (LU10); absent: Plan training says why it can't open. */
@@ -72,6 +76,8 @@ export function useLevelNotice({
   weekSeconds: number | null;
   active: boolean;
   readKey: unknown;
+  /** The campaign's sheet fields, for the level's trait-list pick (#1352); left out, the pick stays off the sheet. */
+  fieldDefs?: readonly FieldDefinition[];
 }): { notice: Notice | null; popUp: ReactNode } {
   const xpLevels = useMemo(() => xpLevelsOf(xpTable), [xpTable]);
   const nextXp = xpLevels?.find((r) => r.level === character.level + 1)?.xp ?? null;
@@ -97,7 +103,7 @@ export function useLevelNotice({
     return () => {
       current = false;
     };
-  }, [db, character.campaignId, character.id, enough, readKey]);
+  }, [db, character.campaignId, character.id, character.level, enough, readKey]);
   const view = useMemo(() => {
     if (!enough || !facts || !setting) return null;
     const read = levelGateOf({
@@ -127,7 +133,7 @@ export function useLevelNotice({
         setting={setting}
         character={levelUpCharacter}
         levels={levels.length > 0 ? levels : [character.level + 1]}
-        {...(user ? { taking: { db, user, who: { id: character.id, campaignId: character.campaignId, ownerUserId: character.ownerUserId ?? null } } } : {})}
+        {...(user ? { taking: { db, user, who: { id: character.id, campaignId: character.campaignId, ownerUserId: character.ownerUserId ?? null }, ...(fieldDefs ? { fieldDefs } : {}) } } : {})}
         onClose={() => setLevelling(false)}
       />
     ) : null;

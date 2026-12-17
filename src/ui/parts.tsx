@@ -2205,6 +2205,7 @@ export function StackedButton({
   pressed,
   wide = false,
   beside = false,
+  busy,
 }: {
   /**
    * An icon from the set, or one of the app's line icons where an approved frame draws one (Hide all's closed eye, B3);
@@ -2237,10 +2238,12 @@ export function StackedButton({
    * pull request changes); it goes, with its callers' `beside`, once that pull request is merged.
    */
   beside?: boolean;
+  /** Its request is on its way (`aria-busy`): a tap meanwhile does nothing, as the caller guards (LogView's Undo). */
+  busy?: boolean;
 }) {
   const classes = [variant === 'primary' ? 'button-primary' : 'button-secondary', 'stacked-button', wide && 'stacked-button--wide', beside && 'stacked-button--beside', className].filter(Boolean).join(' ');
   return (
-    <button type={submit ? 'submit' : 'button'} className={classes} aria-label={ariaLabel} aria-haspopup={hasPopup} aria-pressed={pressed} onClick={onClick}>
+    <button type={submit ? 'submit' : 'button'} className={classes} aria-label={ariaLabel} aria-haspopup={hasPopup} aria-pressed={pressed} aria-busy={busy} onClick={onClick}>
       <Icon name={icon ?? GENERIC_MARK} size={24} />
       <span>{label}</span>
     </button>

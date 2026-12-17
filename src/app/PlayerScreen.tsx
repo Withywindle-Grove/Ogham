@@ -14,7 +14,7 @@ import { SectionNav } from '../ui/SectionNav.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { CompanyPage } from './CompanyPage.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { LogSheet, useLogVersion, usePartyXpVersion } from './campaignLog.tsx';
+import { LogSheet, useLevelVersion, useLogVersion, usePartyXpVersion } from './campaignLog.tsx';
 import { useMedia, usePhone, useWide } from './useWide.ts';
 import { useCutEdges } from './useCutEdges.ts';
 import { phoneTabs, playerTabs, type PlayerTab } from './navTabs.ts';
@@ -500,7 +500,9 @@ export function PlayerScreen({
   // Ready to level (LU9, #831; 75-C1 to C3, G4): the notice and its pop-up, read only while the XP is there.
   // The class's XP table, as the sheet reads it (the figures are worked out again only when the setting or the character changes).
   const levelXpTable = useMemo(() => characterFigures(setting, character, fieldDefs).explaining.xpTable, [setting, character, fieldDefs]);
-  const level = useLevelNotice({ db, user, character, setting, xpTable: levelXpTable, weekSeconds: lightView.units.week ?? null, active: tab === 'player', readKey: `${logVersion}:${readAgain}` });
+  // Read again after a line about levels, trainings, requests or time, not every log move (review of #1049, nit 3).
+  const levelVersion = useLevelVersion();
+  const level = useLevelNotice({ db, user, character, setting, xpTable: levelXpTable, weekSeconds: lightView.units.week ?? null, active: tab === 'player', readKey: `${levelVersion}:${readAgain}`, fieldDefs });
   const noLight = useNoLight({ db, campaignId: character.campaignId, characterId: character.id, setting: tab === 'scene' ? null : setting, light: lightView, refresh: onStore ? 0 : logVersion, stored: storedDark });
 
   // The character's statuses (M5 step 9): symbols beside the name, each with its details; + Status for its player.
@@ -509,7 +511,7 @@ export function PlayerScreen({
   // pp-17: and an effect "Which ward ends?" ended, for the wearer's player (the GM, who chose it, has the choice's toast).
   useStatusEndToast(db, statuses.book, character, { replaced: !isGm(user, campaign.id) });
   // Party XP given out (LU4, story 32): the player's quiet "+77 XP", on any tab; not on the GM's view of a character.
-  useXpGivenToast(db, isGm(user, campaign.id) ? null : character.id);
+  useXpGivenToast(isGm(user, campaign.id) ? null : character.id);
   // The derived casting status (B25) joins the Statuses row as a ring (plan m5b-creation-retest-3 F).
   // On the Player and Magic tabs its sheet is the store's too (P4): until that read is in, it waits. On the Scene and
   // the Pack it is the screen's character (from the store's host, P3d), which carries what the check reads (P3f).

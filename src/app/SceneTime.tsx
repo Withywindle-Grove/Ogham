@@ -2976,7 +2976,7 @@ export function SceneTime({
       </Dialog>
     </SheetScope.Provider>
   );
-  // Give XP or a level… (LU6, #829; 75-G1, G2, P5, P6): the GM's XP to characters at once, or into party XP.
+  // Give XP or a level (LU6, #829; 75-G1, G2, P5, P6): the GM's XP to characters at once, or into party XP.
   const giveXpDialog = asking === 'giveXp' && gm && (
     <SheetScope.Provider value>
       <GiveXp

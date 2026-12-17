@@ -9,12 +9,14 @@
 //   3. A refusal keeps the sheet open and says the database's reason.
 //   4. A level undone opens again with its earlier picks (lu-31): the roll as typed and the knack chosen.
 //   5. A player is refused on another player's character.
+//   6. A trait-list pick goes into the sheet field that keeps its list, after what it holds; Undo takes it off (#1352).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { confirmLevel } from '../modules/characters/levelUpData.ts';
+import type { FieldDefinition } from '../modules/characters/fields.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
@@ -83,11 +85,14 @@ function world({ refuse = null as string | null } = {}) {
   return { fake, db, user, gm, who, hero, camp, gmId, otherId };
 }
 
-function open(w: ReturnType<typeof world>) {
+/** The campaign's sheet field that keeps the Fen knack list (a list field fed by it). */
+const KNACK_FIELD: FieldDefinition = { id: 'f-knack', campaignId: 'c', key: 'knack', label: 'Knacks', type: 'list', choices: [], group: 'Traits', order: 1, showOnCard: false, hidden: false, fill: null, required: false, from: 'fen-knack' };
+
+function open(w: ReturnType<typeof world>, { fieldDefs, character = wren }: { fieldDefs?: FieldDefinition[]; character?: LevelUpCharacter } = {}) {
   const onClose = vi.fn();
   render(
     <ToastHost>
-      <LevelUpPreview setting={setting} character={wren} levels={[4]} taking={{ db: w.db, user: w.user, who: w.who }} onClose={onClose} />
+      <LevelUpPreview setting={setting} character={character} levels={[4]} taking={{ db: w.db, user: w.user, who: w.who, ...(fieldDefs ? { fieldDefs } : {}) }} onClose={onClose} />
     </ToastHost>,
   );
   return { onClose };
@@ -168,6 +173,34 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
     expect(within(sheet).getByRole('textbox', { name: 'Hit points rolled' })).toHaveProperty('value', '2');
     expect(within(sheet).getByRole('button', { name: 'Fen knack: Eel grip, change' })).toBeTruthy();
     expect(within(sheet).getByText('Ready')).toBeTruthy();
+  });
+
+  // Purpose (#1352): the knack picked at level 4 goes on the sheet, after the one picked at creation, as a list picked
+  // more than once keeps them; the toast's Undo takes it off again, leaving the creation pick.
+  it('writes a trait-list pick into its sheet field, and Undo takes it off', async () => {
+    const w = world();
+    Object.assign(w.hero, { fields: { knack: 'eel-grip' } });
+    const user = userEvent.setup();
+    const { onClose } = open(w, { fieldDefs: [KNACK_FIELD], character: { ...wren, fields: { knack: 'eel-grip' } } });
+    const sheet = await makeEverything(user);
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(w.hero.fields).toEqual({ knack: 'eel-grip; reed-step' });
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(w.hero.level).toBe(3));
+    expect(w.hero.fields).toEqual({ knack: 'eel-grip' });
+  });
+
+  // Purpose (#1352): with no field keeping the list, the pick stays on the record alone and the sheet's fields are as
+  // they were.
+  it('leaves the sheet alone where no field keeps the list', async () => {
+    const w = world();
+    const user = userEvent.setup();
+    const { onClose } = open(w, { fieldDefs: [] });
+    const sheet = await makeEverything(user);
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(w.hero.fields ?? {}).toEqual({});
   });
 
   // Purpose (hard rule 3; a player refused on another's character): can() refuses before anything is sent.

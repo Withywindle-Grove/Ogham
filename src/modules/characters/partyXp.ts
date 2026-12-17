@@ -288,9 +288,18 @@ export const giveXp = defineCommand({
   },
 });
 
-/** Every line of a campaign's party XP, oldest first (every member reads them, lu-1); null when they can't be read. */
+/**
+ * A campaign's party XP lines not yet shared out, oldest first (every member reads them, lu-1), and its treasure lines
+ * shared out before, which `countedTreasure` needs so a treasure is never counted twice; null when they can't be read.
+ * One request, bounded to what the readers use, not every line the campaign ever had (review of #1049, nit 4).
+ */
 export async function loadPartyXpLines(db: Db, campaignId: string): Promise<PartyXpLine[] | null> {
-  const { data, error } = await db.from('party_xp_lines').select('*, party_xp_counts(line_id, units)').eq('campaign_id', campaignId).order('created_at');
+  const { data, error } = await db
+    .from('party_xp_lines')
+    .select('*, party_xp_counts(line_id, units)')
+    .eq('campaign_id', campaignId)
+    .or(`shared_in.is.null,from_kind.eq.${TREASURE_FROM}`)
+    .order('created_at');
   if (error) return null;
   return (data ?? []).filter(isRecord).map(toPartyXpLine);
 }
@@ -327,13 +336,6 @@ export async function loadLastShare(db: Db, actorId: string): Promise<XpShare | 
   const { data, error } = await db.from('xp_shares').select('*').eq('actor_id', actorId).eq('undone', false).order('created_at', { ascending: false }).limit(1);
   if (error) return 'unread';
   const row = (data ?? [])[0];
-  return isRecord(row) ? toXpShare(row) : null;
-}
-
-/** A character's newest share-out record made after `since` (the player's "+N XP", LU4); null with none or unread. */
-export async function loadNewestShare(db: Db, actorId: string, since: string): Promise<XpShare | null> {
-  const { data, error } = await db.from('xp_shares').select('*').eq('actor_id', actorId).gt('created_at', since).order('created_at', { ascending: false }).limit(1);
-  const row = error ? undefined : (data ?? [])[0];
   return isRecord(row) ? toXpShare(row) : null;
 }
 

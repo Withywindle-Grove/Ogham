@@ -4408,7 +4408,7 @@ export function createFakeDb(): FakeWorld {
     // Like public.confirm_level (LU7, LU7b; level.confirm, lu-25, lu-26; LU12b, #834): the owner or the GM takes the next
     // level of one class: the level, the hit points, the spells learned, the expertise and the record, in one request;
     // an allowed training for that level is marked done. The garb item is #1329's.
-    confirm_level: ({ campaign, actor, class_at, to_level, hp_gain, hp_roll, picks, training }, tag) => {
+    confirm_level: ({ campaign, actor, class_at, to_level, hp_gain, hp_roll, figures, picks, training }, tag) => {
       const made = madeBy('level_ups', tag);
       if (made) return copy(tables.level_ups.find((l) => l.id === made.target_id));
       const hero = tables.actors.find((a) => a.id === actor && a.campaign_id === campaign);
@@ -4431,6 +4431,9 @@ export function createFakeDb(): FakeWorld {
       if (typeof hero.hp_current === 'number') hero.hp_current = hero.hp_current + gain;
       if (learned.length > 0) hero.spell_book = [...(Array.isArray(hero.spell_book) ? hero.spell_book : []), ...learned];
       if (kept.expertise && typeof kept.expertise === 'object') hero.expertise = kept.expertise;
+      // The figures the level writes (a trait-list pick's field, #1352) merge into the character's fields, as there.
+      const written = figures && typeof figures === 'object' && !Array.isArray(figures) ? (figures as Row) : {};
+      if (Object.keys(written).length > 0) hero.fields = { ...(hero.fields && typeof hero.fields === 'object' ? (hero.fields as Row) : {}), ...written };
       log('actors', before, structuredClone(hero), tag);
       const row: Row = {
         id: newId('level-up'), campaign_id: campaign, actor_id: actor, class_index: at, level: to_level, hp_roll: hp_roll ?? null, hp_gain: gain, picks: kept,
@@ -7335,6 +7338,18 @@ class Query implements PromiseLike<Result> {
   }
   neq(column: string, value: unknown) {
     this.filters.push((row) => row[column] !== value);
+    return this;
+  }
+  /** As PostgREST's `or`, for the forms the app sends: `column.is.null` and `column.eq.value`, comma-separated. */
+  or(filters: string) {
+    const tests = filters.split(',').map((part) => {
+      const [column, op, ...rest] = part.split('.');
+      const value = rest.join('.');
+      if (op === 'is' && value === 'null') return (row: Row) => (row[column!] ?? null) === null;
+      if (op === 'eq') return (row: Row) => String(row[column!]) === value;
+      throw new Error(`The stand-in's or() doesn't know "${part}".`);
+    });
+    this.filters.push((row) => tests.some((test) => test(row)));
     return this;
   }
   in(column: string, values: unknown[]) {

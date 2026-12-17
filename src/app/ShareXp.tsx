@@ -3,11 +3,11 @@
 //   ShareXpRow: on the GM's Expedition ended card, once In a safe place? is Yes (or No where the setting puts no place
 //     gate on it), "Share party XP, 255" with its sources in words under it; none at 0. Its tap opens the sheet.
 //   ShareXpSheet: a whole-screen sheet (the Full screen Dialog, as Prepare is built). Left: "Party XP by source" as a
-//     book table, "+ XP from the GM…", Who shares as the marching order's party circles in their toggle variant, each
+//     book table, "XP from the GM", Who shares as the marching order's party circles in their toggle variant, each
 //     saying its share in words. Right: "The split" as a book table (Who, Share, Bonus, Gets) and the sum line under it.
 //     The foot: what is given out in words, and the one accent, "Give out 259 XP": one request, one log line, a toast
 //     with Undo. With nothing waiting it says what fills it (75-M2). One column on a phone, the foot kept (75-P1).
-//   XpFromGm: "+ XP from the GM…"'s pop-up: How much and Why, a line into party XP (xp.addToParty, the GM's source).
+//   XpFromGm: "XP from the GM"'s pop-up: How much and Why, a line into party XP (xp.addToParty, the GM's source).
 //   LU5 (#828; 75-B3, 75-M1): a tap anywhere on a row of the split opens where-from (WhereFromPopUp); the one-level cap
 //     by the campaign's session (B3, loadSessionXp), "Capped, N lost" under the name and Keep beside the figure, which
 //     overrules it for this share-out and is written into the record (parts.capKept) and the log line.
@@ -16,7 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Command } from '../core/commands.ts';
 import type { ChangeTarget } from '../core/undo.ts';
 import type { Db } from '../core/supabase.ts';
-import { addToPartyXp, loadNewestShare, loadPartyXpLines, SHARE_WHEN_MAX, shareOutPartyXp, type PartyXpLine } from '../modules/characters/partyXp.ts';
+import { addToPartyXp, loadPartyXpLines, SHARE_WHEN_MAX, shareOutPartyXp, type PartyXpLine } from '../modules/characters/partyXp.ts';
 import { partyXpOf, standingLine, type PartyXpView } from '../modules/characters/partyXpRead.ts';
 import { sharesOf, splitOf } from '../modules/characters/split.ts';
 import { levelGatesOf, xpRulesOf, xpSourcesOf } from '../modules/library/levelUpRules.ts';
@@ -24,7 +24,7 @@ import { optionSpecOn } from '../modules/library/optionGate.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { usePartyXpVersion } from './campaignLog.tsx';
+import { useHeardShares, usePartyXpVersion } from './campaignLog.tsx';
 import { SharePartyXp, XpFromGm } from './SharePartyXp.tsx';
 import { loadSharePeople, offersShare, sourcesInWords, type ShareFolk } from './shareXp.ts';
 
@@ -223,26 +223,21 @@ export function trainingLosesXp(setting: CampaignSetting | null): boolean {
 }
 
 /**
- * The player's quiet "+77 XP" (LU4, story 32; 05, Award XP): after a log line about party XP (a share-out marks its
- * lines), the newest share-out record of the player's character made since the screen opened, once; a toast with no
- * Undo (the GM's to take back). `actorId` null (the GM's view of a character): nothing read. No read until a party XP
- * line comes, so opening a tab or a tap there reads nothing more.
+ * The player's quiet "+77 XP" (LU4, story 32; 05, Award XP): each share-out record of the player's character that a
+ * log line brings while the screen is open, once; a toast with no Undo (the GM's to take back). The record comes in the
+ * line itself (`useHeardShares`), so nothing is read and no device clock is compared with the server's (review of
+ * #1049, nit 9). `actorId` null (the GM's view of a character): nothing.
  */
-export function useXpGivenToast(db: Db, actorId: string | null): void {
-  const version = usePartyXpVersion();
+export function useXpGivenToast(actorId: string | null): void {
+  const heard = useHeardShares();
   const show = useToast();
-  const [since] = useState(() => new Date().toISOString());
   const shown = useRef(new Set<string>());
   useEffect(() => {
-    if (!actorId || version === 0) return;
-    let current = true;
-    void loadNewestShare(db, actorId, since).then((newest) => {
-      if (!current || !newest || newest.undone || shown.current.has(newest.id)) return;
-      shown.current.add(newest.id);
-      show({ text: `+${figure(newest.given)} XP` });
-    });
-    return () => {
-      current = false;
-    };
-  }, [db, actorId, version, since, show]);
+    if (!actorId) return;
+    for (const share of heard) {
+      if (share.actorId !== actorId || shown.current.has(share.id)) continue;
+      shown.current.add(share.id);
+      show({ text: `+${figure(share.given)} XP` });
+    }
+  }, [actorId, heard, show]);
 }

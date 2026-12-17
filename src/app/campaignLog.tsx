@@ -9,7 +9,7 @@
 // kept copy of them.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
-import { watchLog, watchRows } from '../core/events.ts';
+import { watchLog, watchRows, type LoggedChange } from '../core/events.ts';
 import { isOwnRequest, onOwnWrite } from '../core/ownWrites.ts';
 import type { Db } from '../core/supabase.ts';
 import { Icon } from '../ui/icons.tsx';
@@ -36,14 +36,43 @@ const SETTLE = 400;
 // counted at a settlement, an Undo of one. The Player tab reads them again only then (`usePartyXpVersion`), not on
 // every log line, so a tap there stays within its read target (scripts/perf-count.mjs).
 const PARTY_XP_TABLES = new Set(['party_xp_lines']);
+// The rows the level notice's gate reads (LU9; review of #1049, nit 3): a character's given levels, trainings and level
+// records, the mentors, the requests a training is asked in, and the campaign's mode and clock (an expedition or a
+// session starting or ending moves the mode). The notice reads again only after one of these (`useLevelVersion`).
+const LEVEL_TABLES = new Set(['given_levels', 'trainings', 'level_ups', 'mentors', 'requests', 'campaigns', 'campaign_clocks', 'expeditions', 'sessions']);
 
-type CampaignLogValue = { db: Db; user: CurrentUser; campaignId: string; version: number; xpVersion: number; changed: () => void };
+/** A share-out record of a character, as its log line brought it (LU4, story 32): the player's "+N XP". */
+export interface HeardShare {
+  id: string;
+  actorId: string;
+  given: number;
+}
+
+/** A new xp_shares row in a log line (an insert holds the whole row), or null. */
+function heardShareOf(event: LoggedChange | undefined): HeardShare | null {
+  const row = event?.targetTable === 'xp_shares' && !event.before ? event.after : null;
+  if (!row || typeof row.id !== 'string' || typeof row.actor_id !== 'string' || typeof row.given !== 'number' || row.undone === true) return null;
+  return { id: row.id, actorId: row.actor_id, given: row.given };
+}
+
+type CampaignLogValue = {
+  db: Db;
+  user: CurrentUser;
+  campaignId: string;
+  version: number;
+  xpVersion: number;
+  levelVersion: number;
+  heardShares: readonly HeardShare[];
+  changed: () => void;
+};
 
 const Context = createContext<CampaignLogValue | null>(null);
 
 export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: CurrentUser; campaignId: string; children: ReactNode }) {
   const [version, setVersion] = useState(0);
   const [xpVersion, setXpVersion] = useState(0);
+  const [levelVersion, setLevelVersion] = useState(0);
+  const [heardShares, setHeardShares] = useState<readonly HeardShare[]>([]);
   const userId = user.id;
   // The GM reads every item of the campaign's packs: a find changes nothing in the GM's rules.
   const player = user.roles[campaignId] !== 'gm';
@@ -52,6 +81,11 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     let xpTimer: ReturnType<typeof setTimeout> | null = null;
+    let levelTimer: ReturnType<typeof setTimeout> | null = null;
+    const bumpLevel = () => {
+      if (levelTimer) clearTimeout(levelTimer);
+      levelTimer = setTimeout(() => setLevelVersion((v) => v + 1), SETTLE);
+    };
     const bump = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => setVersion((v) => v + 1), SETTLE);
@@ -67,6 +101,9 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
         if (rules) forgetCampaignSetting(campaignId);
         else if (player && mayMakeItemKnown(event)) void checkKnownItems(db, userId, campaignId, event?.requestId).then((forgot) => forgot && bump());
         if (event?.targetTable && PARTY_XP_TABLES.has(event.targetTable)) bumpXp();
+        if (event?.targetTable && LEVEL_TABLES.has(event.targetTable)) bumpLevel();
+        const share = heardShareOf(event);
+        if (share) setHeardShares((heard) => [...heard.slice(-19), share]);
         // A line of this device's own command: the screens reload for the command's answer (below), so not for it.
         // A change to the setting rules still reloads: the kept copy was forgotten only now.
         if (!rules && isOwnRequest(event?.requestId)) return;
@@ -96,6 +133,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       void checkCampaignSetting(db, userId, campaignId).then((forgot) => forgot && setVersion((v) => v + 1));
       setVersion((v) => v + 1);
       setXpVersion((v) => v + 1);
+      setLevelVersion((v) => v + 1);
     };
     document.addEventListener('visibilitychange', back);
     window.addEventListener('focus', back);
@@ -105,12 +143,16 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       stopOwn();
       if (timer) clearTimeout(timer);
       if (xpTimer) clearTimeout(xpTimer);
+      if (levelTimer) clearTimeout(levelTimer);
       document.removeEventListener('visibilitychange', back);
       window.removeEventListener('focus', back);
       window.removeEventListener('online', back);
     };
   }, [db, userId, campaignId, player]);
-  const value = useMemo(() => ({ db, user, campaignId, version, xpVersion, changed }), [db, user, campaignId, version, xpVersion, changed]);
+  const value = useMemo(
+    () => ({ db, user, campaignId, version, xpVersion, levelVersion, heardShares, changed }),
+    [db, user, campaignId, version, xpVersion, levelVersion, heardShares, changed],
+  );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
@@ -126,6 +168,23 @@ export function useLogVersion(): number {
 export function usePartyXpVersion(): number {
   return useContext(Context)?.xpVersion ?? 0;
 }
+
+/**
+ * Goes up by one after a log line about levels, trainings, mentors, requests or the campaign's time (from any device),
+ * or on coming back to the page: when the level notice reads its gate's facts again (review of #1049, nit 3).
+ */
+export function useLevelVersion(): number {
+  return useContext(Context)?.levelVersion ?? 0;
+}
+
+/**
+ * The share-out records this screen has heard of since it opened, newest last (at most 20): each a log line's own row,
+ * with the server's figures, so no clock is compared (LU4, story 32; review of #1049, nit 9).
+ */
+export function useHeardShares(): readonly HeardShare[] {
+  return useContext(Context)?.heardShares ?? NO_SHARES;
+}
+const NO_SHARES: readonly HeardShare[] = [];
 
 /** Who is signed in, inside a campaign's screens (null outside them): what the kept setting rules are keyed by. */
 export function useLogUserId(): string | null {
