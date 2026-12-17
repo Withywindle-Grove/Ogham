@@ -10,8 +10,9 @@
 //   after it (its place per width, beside the name or under it, is a layout check: tests/layout/light-tap.spec.ts).
 //   Burnt out, Refill and Light another are one button group (la-4, #1121), each icon left of its word.
 //   Refill is a stacked button with the jug (ic-3); its count of refills is in the light's line.
-//   When the clock burns the light out, the burnout toast says so with "Light another" (no Undo), which lights the
-//   next one; with none left, the words alone ("Burnt out. No rushlights left") and no button, the ring a picture.
+//   When the clock burns the light out, no toast says so (the player's "!" holds it, notices-for-the-gm); At hand's
+//   "Light another" lights the next one; with none left, the words alone ("Burnt out. No rushlights left") and no
+//   button, the ring a picture.
 //   A burnt-out lamp: the ring struck through, a picture; Refill uses one flask; Light another lights the next.
 //   A burnt-out lamp stays empty when another light is lit in between: switching back offers only Refill and light.
 //   Light another with exactly one light to light lights it at once, no pick.
@@ -287,7 +288,9 @@ describe('the light in At hand (page 35)', () => {
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-oil')?.qty).toBe(1);
   });
 
-  it('burnt out by the clock: the toast offers Light another (no Undo), which lights the next; then none are left, the words alone', async () => {
+  it("burnt out by the clock: no toast (the player's \"!\" holds it); At hand's Light another lights the next; then none are left, the words alone", async () => {
+    // Purpose: notices-for-the-gm, the player's "!": a light burning out shows no toast any more; At hand says Burnt out
+    // with Light another, which lights the next; with none left, the words alone and no button.
     const t = table();
     t.carry('line-rush', 'Rushlights', 2, { item_data: { lightTypeId: 'rushlight' } });
     const { reread } = show(t);
@@ -296,24 +299,27 @@ describe('the light in At hand (page 35)', () => {
     await screen.findByRole('button', { name: 'Put out Rushlight' });
     await gmMoves(t, 6);
     reread();
-    const host = await toastOf('Rushlight burnt out');
-    expect(within(host).queryByRole('button', { name: 'Undo' })).toBeNull();
+    const block = screen.getByRole('region', { name: 'At hand' });
+    expect(await within(block).findByText('Burnt out')).toBeTruthy();
+    expect(screen.queryByText('Rushlight burnt out')).toBeNull();
     // One of the stack was used up.
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')?.qty).toBe(1);
-    await user.click(within(host).getByRole('button', { name: 'Light another' }));
+    await user.click(within(block).getByRole('button', { name: 'Light another' }));
     expect(await screen.findByRole('button', { name: 'Put out Rushlight' })).toBeTruthy();
     await gmMoves(t, 6);
     reread();
-    expect(await screen.findAllByText('Rushlight burnt out, No rushlights left')).not.toHaveLength(0);
+    expect(await within(block).findByText('Burnt out. No rushlights left')).toBeTruthy();
+    expect(screen.queryByText('Rushlight burnt out, No rushlights left')).toBeNull();
     expect(world.tables.inventory_lines.some((l) => l.id === 'line-rush')).toBe(false);
     // The block: the ring struck through, a picture, the words alone and no button.
-    const block = screen.getByRole('region', { name: 'At hand' });
     expect(within(block).getByRole('img', { name: 'Rushlight, burnt out' })).toBeTruthy();
     expect(within(block).getByText('Burnt out. No rushlights left')).toBeTruthy();
     expect(within(block).queryByRole('button')).toBeNull();
   });
 
-  it("a spell's light (MG6) run out by the clock: \"<Spell> ended\" with Light another; At hand says Ended, nothing used up", async () => {
+  it("a spell's light (MG6) run out by the clock: no toast; At hand says Ended with Light another, nothing used up", async () => {
+    // Purpose: notices-for-the-gm, the player's "!": a spell's light ending shows no toast; At hand says Ended, and its
+    // Light another lights a rushlight from the pack.
     const t = table();
     t.carry('line-rush', 'Rushlights', 2, { item_data: { lightTypeId: 'rushlight' } });
     // Wren cast Spark of the Fen (as cast_spell lights it): its light, with no item line, for 6 turns.
@@ -325,13 +331,12 @@ describe('the light in At hand (page 35)', () => {
     await screen.findByRole('button', { name: 'Put out Spark of the Fen' });
     await gmMoves(t, 6);
     reread();
-    const host = await toastOf('Spark of the Fen ended');
-    expect(within(host).queryByRole('button', { name: 'Undo' })).toBeNull();
     const block = screen.getByRole('region', { name: 'At hand' });
-    expect(within(block).getByRole('img', { name: 'Spark of the Fen, ended' })).toBeTruthy();
+    expect(await within(block).findByRole('img', { name: 'Spark of the Fen, ended' })).toBeTruthy();
     expect(within(block).getByText('Ended')).toBeTruthy();
+    expect(screen.queryByText('Spark of the Fen ended')).toBeNull();
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')?.qty).toBe(2);
-    await user.click(within(host).getByRole('button', { name: 'Light another' }));
+    await user.click(within(block).getByRole('button', { name: 'Light another' }));
     expect(await screen.findByRole('button', { name: 'Put out Rushlight' })).toBeTruthy();
   });
 

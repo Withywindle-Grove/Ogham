@@ -5,8 +5,9 @@
 // Refill at the lit row's end: at its right on a phone, under the name in the Player tab's narrow tile (Keep lit went,
 // #1132; PlayerTiles.css). Burnt out: the ring struck through, the words ("Burnt out. 3
 // refills left"), Refill and Light another as one button group (la-4, #1121) when each can act, or the words alone when nothing's left.
-// useCharacterLight is mounted for the whole Player screen, so the burnout toast ("Torch burnt out · Light another",
-// no Undo: undoing the turn from the log brings it back) reaches the player on any tab.
+// useCharacterLight is mounted for the whole Player screen, so the player's "!" reads the light on any tab; a light
+// burning out shows no toast (notices-for-the-gm, "The player's \"!\""): the "!" holds it while it goes out this turn or
+// next, and "No light" once the group is in the dark.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
@@ -103,7 +104,7 @@ export interface CharacterLightView {
 
 /**
  * The character's light, its pack's light items, and the clock, read again whenever the log moves (another device,
- * the GM's Next turn). When it burns out between two reads, the burnout toast shows with its one action.
+ * the GM's Next turn). A light burning out shows no toast (notices-for-the-gm, the player's "!").
  */
 export function useCharacterLight({
   db,
@@ -111,7 +112,6 @@ export function useCharacterLight({
   carrier,
   setting,
   refresh,
-  quiet = false,
   stored,
 }: {
   db: Db;
@@ -120,8 +120,6 @@ export function useCharacterLight({
   setting: CampaignSetting | null;
   /** Changes when something may have changed (the log's live updates). */
   refresh: number;
-  /** No burnout toast (the character overview: the Player screen already shows it to whoever carries the light). */
-  quiet?: boolean;
   /** From the campaign store (perf P3b): its reads are not made here; null until the store's first read. */
   stored?: StoredLight | null;
 }): CharacterLightView {
@@ -262,32 +260,6 @@ export function useCharacterLight({
     if (done) show({ text: `Refilled and lit ${done.value.name}${left > 1 ? `, ${left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill', done.on)() });
     return !!done;
   }
-
-  // The burnout toast (D29): when the light went out since the last read (on this device), on any tab. Its action
-  // runs what the screen has by then (the latest copy of the light).
-  const latest = useRef({ lightAnother, refill });
-  useEffect(() => {
-    latest.current = { lightAnother, refill };
-  });
-  const seen = useRef<CharacterLight | null>(null);
-  useEffect(() => {
-    if (!row) return;
-    const before = seen.current;
-    seen.current = row;
-    if (quiet || !before || before.litAt === null || row.litAt !== null || row.outAt === null || before.outAt === row.outAt) return;
-    const words = burnoutWords(row, options, fuel);
-    show({
-      text: words.text,
-      action:
-        words.action === 'light'
-          ? { label: words.actionLabel!, run: () => void latest.current.lightAnother() }
-          : words.action === 'refill'
-            ? { label: words.actionLabel!, run: () => void latest.current.refill() }
-            : undefined,
-    });
-    // Only a change of the light itself shows the toast.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [row]);
 
   return {
     light,
