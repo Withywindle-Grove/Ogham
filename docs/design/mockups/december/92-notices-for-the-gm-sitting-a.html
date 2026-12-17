@@ -591,6 +591,78 @@
 <p><b>Phone:</b> 92-P3 and 92-P4 pass the 375 px check by eye (toast within the margins, 44 px targets, the long name wraps). APPROVED by Claude, 17 Dec, after ⚑ 8-12.</p>
 <p><b>Building it</b> (after the ruling): one ticket a screen family, each sorting its calls by the table. Not a visible change for the toast’s look. Docs 06 “Toasts with Undo” and the voice guide’s Toast row change with the ruling.</p></div>
 
+<style>
+  /* Part 3 (17 Dec): 92-P5, the phone's top row (nfg-b3, #1336). Plain icons, as the phone's top row is built: no rounded groups (they would take 28 px from the title). */
+  .prow { display:flex; align-items:center; gap:var(--space-1); border-bottom:var(--line-hair) solid var(--rule); padding-bottom:var(--space-2); margin-bottom:var(--space-3); }
+  .prow .tt { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:left; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); padding-left:var(--space-1); }
+  .prow .more { font-size:var(--text-24); letter-spacing:0.05em; }
+  .scr.ph5.pcrop { min-height:0; padding-top:var(--space-3); }
+  .scr.side { width:667px; min-height:0; padding:var(--space-3) var(--gutter); }
+  .bigh { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-30); line-height:var(--line-heading); margin:0 0 var(--space-3); }
+  .stub { background:var(--surface); border-radius:var(--radius-card); padding:var(--space-3); margin-bottom:var(--space-2); }
+  .stub b { font-family:var(--font-heading); font-size:var(--text-20); display:block; }
+  .drw { width:300px; background:var(--sheet); border-right:var(--line-hair) solid var(--rule); padding:var(--space-3); box-sizing:border-box; }
+  .drw .dh { display:flex; align-items:center; gap:var(--space-2); font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); margin-bottom:var(--space-2); }
+  .drw .dh span:first-child { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .drw .dg { font-size:var(--text-14); text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); margin:var(--space-3) 0 var(--space-1); }
+  .drw .di { display:flex; align-items:center; gap:var(--space-3); min-height:48px; padding:0 var(--space-2); color:var(--ink); }
+  .drw .di svg { color:var(--accent); }
+  .drw .di.new { background:var(--selected); box-shadow:inset 0 0 0 var(--line-selected) var(--selected-edge); border-radius:var(--radius); }
+</style>
+<div class="note" id="phone-row"><p><b>Part 3 · the phone’s top row (92-P5; nfg-b3, ticket #1336).</b> The GM’s phone has no Menu bar. Francis ruled (sitting B, 17 Dec, “yes to all”) that Notices and the “!” go into the phone’s top row, in the Menu bar’s order. The player’s phone gets the “!” the same way. Phone frames are Claude’s to approve, after the audit below.</p>
+<ul>
+<li><b>Order, left to right:</b> ≡ · Notices · the title (cut with “…”) · “!” · ✉ · ⋯ (the Scene’s own options; on other tabs there is no ⋯, as built). This is the Menu bar’s order (92-1): ≡ and Notices at the left, “!” and ✉ at the right.</li>
+<li><b>Reference leaves the phone’s top row</b> and becomes the first row of the drawer’s As the GM, as on a tablet (mpd-2). Without this, six icons leave the title about 50 px at 375 px. With it, the title keeps about 100 px, and the big heading under the row still names the campaign in full.</li>
+<li><b>No rounded groups on the phone.</b> The phone’s row is built as plain icons; the Menu bar’s groups would take 28 px more from the title.</li>
+<li>The “!” is the same part as on a tablet: a grey hollow ring when nothing is urgent, solid red with its glow when something is. Notices is lit with its count when slow items wait, plain when none do.</li>
+<li>A tap opens each pop-up as the whole screen (92-P1, 92-P2, 92-P4). A phone on its side (667 × 375) uses the same row; the title gets the extra width.</li>
+</ul></div>
+
+<h2>92-P5 · The phone, 375: the GM’s top row with Notices and “!”; the player’s with “!” (Claude’s to approve)</h2>
+<div class="row" data-frame="92-P5">
+<figure style="margin:0"><figcaption class="cap">GM, Scene, light: 3 slow items, 1 urgent, 2 unread</figcaption>
+<div class="scr light lin ph5 pcrop"><div class="prow"><span class="mb" aria-label="Menu" data-ai="menu"></span><span class="mb nt lit" role="button" aria-label="Notices: 3 waiting" data-ai="trumpet-flag"><span class="badge">3</span></span><span class="tt">The Ash Barrows of the Drowned Chapel</span><span class="mb urg on" role="button" aria-label="Urgent: 1 waiting">!</span><span class="mb" aria-label="Messages: 2 unread" data-ai="messages"><span class="badge">2</span></span><span class="mb more" role="button" aria-label="Scene options">⋯</span></div>
+<p class="bigh">The Ash Barrows of the Drowned Chapel</p>
+<div class="stub"><span class="nk">Dungeon · turn 14</span><b>Ground floor</b></div>
+<div class="stub"><span class="nk">Player Actions</span><b>Search · Listen · Force a door</b></div></div></figure>
+<figure style="margin:0"><figcaption class="cap">GM, Players, dark: nothing waits, nothing urgent</figcaption>
+<div class="scr dark lin ph5 pcrop"><div class="prow"><span class="mb" aria-label="Menu" data-ai="menu"></span><span class="mb nt" role="button" aria-label="Notices: nothing waiting" data-ai="trumpet-flag"></span><span class="tt">Fenmoor</span><span class="mb urg" role="button" aria-label="Urgent: nothing waiting">!</span><span class="mb" aria-label="Messages" data-ai="messages"></span></div>
+<p class="bigh">Fenmoor</p>
+<div class="stub"><span class="nk">Players</span><b>Wenna Rook</b></div>
+<div class="stub"><span class="nk">Players</span><b>Odo Marsh</b></div></div></figure>
+<figure style="margin:0"><figcaption class="cap">Player, Player tab, light: 999 coins, a long name, 2 urgent</figcaption>
+<div class="scr light lin ph5 pcrop"><div class="prow"><span class="mb" aria-label="Menu" data-ai="menu"></span><span class="tt">Mirabel Ashcombe-Fairweather</span><span class="mb urg on" role="button" aria-label="Urgent: 2 waiting">!</span><span class="mb" aria-label="Messages" data-ai="messages"></span><span class="mb more" role="button" aria-label="Character options">⋯</span></div>
+<div class="stub"><span class="nk">Purse</span><b>999 coins</b></div>
+<div class="stub"><span class="nk">Your light</span><b>Torch · goes out next turn</b></div></div></figure>
+</div>
+<p class="cap">The player’s phone has no Notices button: their Notices stay on the Player tab as built. Only the “!” is new, before ✉. The title is cut with “…” and read whole by a screen reader.</p>
+
+<h2>92-P5s · A phone on its side, 667 × 375: the same row (Claude’s to approve)</h2>
+<div class="row" data-frame="92-P5s">
+<div class="scr light lin side"><div class="prow"><span class="mb" aria-label="Menu" data-ai="menu"></span><span class="mb nt lit" role="button" aria-label="Notices: 3 waiting" data-ai="trumpet-flag"><span class="badge">3</span></span><span class="tt">The Ash Barrows of the Drowned Chapel</span><span class="mb urg on" role="button" aria-label="Urgent: 1 waiting">!</span><span class="mb" aria-label="Messages: 2 unread" data-ai="messages"><span class="badge">2</span></span><span class="mb more" role="button" aria-label="Scene options">⋯</span></div>
+<div class="stub"><span class="nk">Dungeon · turn 14</span><b>Ground floor</b></div></div>
+</div>
+
+<h2>92-P5r · The phone’s drawer: Reference is the first row of As the GM (Claude’s to approve)</h2>
+<div class="row" data-frame="92-P5r">
+<div class="scr light lin ph5 pcrop" style="padding:0;display:flex;min-height:420px"><div class="drw"><div class="dh"><span>The Ash Barrows of the Drowned Chapel</span><span class="mb" aria-label="Rules for this campaign" data-ai="gear"></span><span class="x" aria-label="Close">✕</span></div>
+<div class="dg">This campaign</div><div class="di" data-ai="company">Company</div>
+<div class="dg">As the GM</div><div class="di new" data-ai="reference">Reference</div><div class="di" data-ai="sheet">Handouts</div>
+<div class="dg">Elsewhere</div><div class="di" data-ai="banners">Your campaigns</div><div class="di" data-ai="library">Rules library</div></div><div class="veil2" style="position:static;flex:1;border-radius:0"></div></div>
+</div>
+<p class="cap">Marked in the Selected wash only to show what moved; in the app it is an ordinary row. The other rows are as built; Handouts only once it exists.</p>
+
+<div class="note"><p><b>Audit</b> (Claude, to impeccable audit’s headings, 17 Dec):</p>
+<ol>
+<li>Targets: every icon 44 × 44 px, 4 px apart. At 375 px: 5 icons and 4 gaps take 236 px of 343 px (the Scene); the title keeps 103 px, or 151 px with no ⋯. Pass.</li>
+<li>Overflow: the long campaign name and the long character name cut with “…”; the big heading below shows the campaign in full. 999 and a badge of 99+ fit the 20 px badge’s growth (it grows left, over the icon, not the title). Pass.</li>
+<li>Contrast: the grey ring uses --control on --page (the Menu bar’s, approved 14:55 UTC); the red “!” uses --danger with --popup or --page text, as 92-5d. Not colour alone: the “!” is the glyph in both states, and the name says “nothing waiting” or the count. Pass.</li>
+<li>The red glow (16 px) reaches the neighbours ✉ and the title. It is the ruled look (⚑ 6); on a phone it may touch the title’s last letters. Accepted.</li>
+<li>States: off Scene the counts stay and a tap goes to Scene with the pop-up open (nfg-b4). While what waits is read, Notices shows no count (as built). Offline: the “Catching up…” pill takes the title’s place on a phone, as built (pst-12).</li>
+<li>Hallmark: one accent (the badges), one alarm colour (the “!”); nothing added.</li>
+</ol>
+<p><b>Phone:</b> 92-P5, 92-P5s and 92-P5r pass the 375 px check. APPROVED by Claude, 17 Dec 2026, 17:20 UTC.</p></div>
+
 <script src="icons/app-icons.js"></script>
 <script>document.querySelectorAll('[data-ai]').forEach((e) => e.insertAdjacentHTML('afterbegin', AI(e.dataset.ai, e.classList.contains('mb') ? 24 : 20)));</script>
 </body></html>
