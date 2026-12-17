@@ -400,15 +400,21 @@ describe('Leave the dungeon', () => {
     expect(lines()).toHaveLength(1);
     expect(world.tables.expeditions[0]!.safe_paths).toBe(true);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Leave the dungeon$/ })).toBeNull());
-    // Once per expedition (sq-2): the door opened again and Use safe paths tapped again writes no second line.
+    // The toast's Undo (the strip has its own Undo too), tapped while the toast stands (any tap elsewhere closes it,
+    // page 92 part 2, ⚑ 9).
+    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.expeditions[0]!.safe_paths).toBe(false));
+    // Used again after the Undo: a line of its own.
+    await user.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
+    await user.click(within(await screen.findByRole('dialog', { name: /Leave the dungeon$/ })).getByRole('button', { name: 'Use safe paths' }));
+    await waitFor(() => expect(world.tables.expeditions[0]!.safe_paths).toBe(true));
+    expect(lines()).toHaveLength(2);
+    // Once per expedition (sq-2): the door opened again and Use safe paths tapped again writes no further line.
     await user.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
     const again = within(await screen.findByRole('dialog', { name: /Leave the dungeon$/ }));
     await user.click(again.getByRole('button', { name: 'Use safe paths' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Leave the dungeon$/ })).toBeNull());
-    expect(lines()).toHaveLength(1);
-    // The toast's Undo (the strip has its own Undo too), taken from the toast the first use showed.
-    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(world.tables.expeditions[0]!.safe_paths).toBe(false));
+    expect(lines()).toHaveLength(2);
   });
 
   // Purpose: with no escape roll to ask for, End expedition ends at once (no Leave dialog in the way).

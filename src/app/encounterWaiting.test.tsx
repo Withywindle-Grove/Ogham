@@ -21,7 +21,7 @@ import { BookDetailPopUp } from './BookDetail.tsx';
 import type { EncounterCard, MetCard } from '../modules/expedition/encounterPlay.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { typePlace } from '../testing/pickPlace.ts';
-import { openWaiting } from '../testing/openWaiting.ts';
+import { notWaiting } from '../testing/openWaiting.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
 import { openDepart, startExpedition } from '../testing/depart.ts';
@@ -479,12 +479,13 @@ describe('Encounter waiting (M5b step 2)', () => {
     await screen.findByRole('heading', { name: 'Creeping, turn 3' });
     await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Hit, Wandering things' }));
     await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Wandering things, Hit' })).getByRole('button', { name: 'Close' }));
-    // S8b: the hit itself is open first in "Waiting for you"; the encounter it queued is opened from its row.
-    await openWaiting(user, 'An encounter: Wandering things');
-    await waitFor(() => expect(waitingCards()).toHaveLength(1));
+    // The hit's toast stands over its pop-up; its Undo is tapped while it stands (any tap elsewhere closes it, page 92
+    // part 2, ⚑ 9), and the encounter it queued is no longer in "Waiting for you".
     await user.click(await toastUndo(/^Wandering things: a hit/));
-    await waitFor(() => expect(waitingCards()).toHaveLength(0));
+    const hit = screen.queryByRole('dialog', { name: 'Wandering things, Hit' });
+    if (hit) await user.click(within(hit).getByRole('button', { name: 'Close' }));
+    expect(await notWaiting(user, 'An encounter: Wandering things')).toBe(true);
+    expect(waitingCards()).toHaveLength(0);
   });
 
   it('a player never receives a waiting encounter', async () => {

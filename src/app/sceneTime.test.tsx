@@ -761,17 +761,23 @@ it("after End expedition the GM's reminder stays on the card, and End's toast Un
   await waitFor(() => expect(clock().seconds).toBe(1200));
   const due = () => within(screen.getByRole('region', { name: 'Due' }));
   expect(await due().findByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
-  await user.click(screen.getByRole('button', { name: 'Time options' }));
-  await user.click(screen.getByRole('button', { name: 'End expedition' }));
-  const summary = await screen.findByText('Expedition ended');
-  await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Done' }));
-  expect(await due().findByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+  const end = async () => {
+    await user.click(screen.getByRole('button', { name: 'Time options' }));
+    await user.click(screen.getByRole('button', { name: 'End expedition' }));
+    return screen.findByText('Expedition ended');
+  };
+  await end();
   // S19 (T11): End expedition has its own toast now, which takes the second turn's ("Turn 3.") place, so that turn's
-  // undo is no longer one tap away after the end (the town step's toast undo is the test above). End's toast Undo
-  // brings the expedition back with the clock where it was.
+  // undo is no longer one tap away after the end (the town step's toast undo is the test above). End's toast Undo,
+  // tapped while the toast stands (any tap elsewhere closes it, page 92 part 2, ⚑ 9), brings the expedition back with
+  // the clock where it was.
   await user.click(await toastUndo('Expedition ended. Took 20 minutes.'));
   await waitFor(() => expect(world.tables.expeditions.at(-1)!.ended_at).toBeNull());
   expect(clock().seconds).toBe(1200);
+  // Ended again: the reminder stays on the card once the summary closes.
+  const summary = await end();
+  await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Done' }));
+  expect(await due().findByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
 });
 
 // Purpose: after End expedition the card says nothing about the expedition's last turn: no "<title>, nothing due"

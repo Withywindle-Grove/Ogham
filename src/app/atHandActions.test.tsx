@@ -318,7 +318,9 @@ describe('At hand weapon actions (ah-1 … ah-4)', () => {
     expect([...marks!.found]).toEqual([]);
   });
 
-  it('a spent stack disengages the mode: the toast and the line say so, Attack explains and opens the quiver; Undo brings it back', async () => {
+  // The toast's Undo is tapped while the toast stands: any tap elsewhere closes it (page 92 part 2, ⚑ 9). The stack is
+  // then spent again to see Attack explain.
+  it('a spent stack disengages the mode: the toast and the line say so, its Undo brings it back; spent again, Attack explains and opens the quiver', async () => {
     fenWorld([bow({ mode_id: 'bone' }), arrows('Reed arrows', 'reed-arrows', 18), arrows('Bone-tipped arrows', 'bone-arrows', 1)]);
     const user = await openPack();
     await user.click(atHand().getByRole('button', { name: 'Attack with Reed bow' }));
@@ -330,6 +332,14 @@ describe('At hand weapon actions (ah-1 … ah-4)', () => {
     expect(new Set(uses.map((e) => e.request_id)).size).toBe(1);
     expect(await screen.findByText('Fired the last Bone-tipped arrows. Quiver: nothing chosen')).toBeTruthy();
     await waitFor(() => expect(row(/^Reed bow/).textContent).toContain('Quiver: nothing chosen'));
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(line('Bone-tipped arrows')).toMatchObject({ qty: 1 }));
+    await waitFor(() => expect(line('Reed bow')).toMatchObject({ mode_id: 'bone' }));
+    await waitFor(() => expect(row(/^Reed bow/).textContent).toContain('Quiver: Bone-tipped arrows'));
+    // Spent again.
+    await user.click(atHand().getByRole('button', { name: 'Attack with Reed bow' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Reed bow' })).getByRole('button', { name: 'Fire one, 0 left after' }));
+    await waitFor(() => expect(row(/^Reed bow/).textContent).toContain('Quiver: nothing chosen'));
     // Never a disabled button: Attack stays tappable and says why.
     const attack = atHand().getByRole('button', { name: 'Attack with Reed bow' });
     expect(attack.hasAttribute('disabled')).toBe(false);
@@ -338,11 +348,6 @@ describe('At hand weapon actions (ah-1 … ah-4)', () => {
     expect(blocked.getByText('Bone-tipped arrows used up. Choose what the Reed bow fires next.')).toBeTruthy();
     await user.click(blocked.getByRole('button', { name: 'Quiver' }));
     expect(await screen.findByRole('dialog', { name: 'Quiver' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Close' }));
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(line('Bone-tipped arrows')).toMatchObject({ qty: 1 }));
-    await waitFor(() => expect(line('Reed bow')).toMatchObject({ mode_id: 'bone' }));
-    await waitFor(() => expect(row(/^Reed bow/).textContent).toContain('Quiver: Bone-tipped arrows'));
   });
 
   it('a fresh bow fires the plain arrows it carries; spending the last keeps that mode, blocked; Undo makes it fresh again', async () => {

@@ -210,8 +210,11 @@ for (const scheme of ['light', 'dark'] as const) {
     await popup.getByRole('button', { name: 'Tell That it’s cursed' }).click();
     const toast = page.locator('.toast-host .toast');
     await expect(toast).toContainText('the Bronze ring is cursed');
-    await popup.getByRole('button', { name: 'Close' }).click();
-    await sheet.getByRole('button', { name: 'Edit what players see' }).click();
+    // From the keyboard, so the toast is still up: a tap elsewhere closes it (page 92 part 2, ⚑ 9).
+    await popup.getByRole('button', { name: 'Close' }).focus();
+    await page.keyboard.press('Enter');
+    await sheet.getByRole('button', { name: 'Edit what players see' }).focus();
+    await page.keyboard.press('Enter');
     const form = page.getByRole('dialog', { name: 'What players see' });
     await expect(form).toBeVisible();
     await expect(toast).toBeVisible();

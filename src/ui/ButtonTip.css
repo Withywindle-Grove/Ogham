@@ -1,0 +1,73 @@
+/* The pop-up from the button (page 92 part 2, ⚑ 10; frames 92-8, 92-P3): the pop-up's card (its back, hair edge,
+   shadow and the card corner, as the toast's dress, la-6), the reason in bold, a muted second line, and a pointer at
+   the tapped button's middle (`--button-tip-point`, from its left edge). Above the dimmed page and any open pop-up, and
+   above the toast. It takes no tap of its own: the next tap anywhere closes it (ButtonTip.tsx). */
+.button-tip {
+  position: fixed;
+  z-index: 50;
+  box-sizing: border-box;
+  inline-size: var(--button-tip-width);
+  max-inline-size: calc(100% - 2 * var(--gutter));
+  min-block-size: var(--tap);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-hair) solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--popup);
+  color: var(--ink);
+  box-shadow: var(--shadow-popup);
+}
+
+/* The gallery's still specimen: in the page's flow, above its button. */
+.button-tip--preview {
+  position: relative;
+  z-index: auto;
+  margin-block-end: var(--space-3);
+}
+
+/* The pointer: a turned square in the card's back and edge, at the side that faces the button. */
+.button-tip::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc(var(--button-tip-point, var(--space-6)) - var(--space-2));
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+  box-sizing: border-box;
+  background: var(--popup);
+  transform: rotate(45deg);
+}
+
+.button-tip[data-side='above']::after {
+  inset-block-end: calc(var(--space-2) * -1);
+  border-inline-end: var(--line-hair) solid var(--rule);
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.button-tip[data-side='below']::after {
+  inset-block-start: calc(var(--space-2) * -1);
+  border-inline-start: var(--line-hair) solid var(--rule);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.button-tip__words {
+  margin: 0;
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+}
+
+.button-tip__title {
+  display: block;
+  font-weight: var(--weight-bold);
+}
+
+.button-tip__why {
+  display: block;
+  font-size: var(--text-14);
+  color: var(--muted);
+}
+
+/* On a phone (under 700 px, the sheet's own line) it takes the width between the margins (92-P3). */
+@media (max-width: 699px) {
+  .button-tip {
+    inline-size: calc(100% - 2 * var(--gutter));
+  }
+}

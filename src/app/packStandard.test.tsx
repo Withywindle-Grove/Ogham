@@ -227,26 +227,31 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(await screen.findByRole('dialog', { name: 'Glow wand' })).toBeTruthy();
   });
 
+  // The toast's Undo is tapped while the toast stands (any tap elsewhere closes it, page 92 part 2, ⚑ 9); the rope is
+  // then pinned again to see Unpin pressed in its pop-up.
   it('the star toggles pinned; the line then starts with the filled star, heard as "pinned"; the toast’s Undo unpins', async () => {
     fenWorld([{ name: 'Coil of rope' }]);
     const user = await openPack();
-    await user.click(screen.getByRole('button', { name: /^Coil of rope/ }));
-    const star = within(await screen.findByRole('dialog', { name: 'Coil of rope' })).getByRole('button', { name: 'Pin to top' });
-    expect(star.getAttribute('aria-pressed')).toBe('false');
-    await user.click(star);
-    await waitFor(() => expect(line('Coil of rope')).toMatchObject({ pinned: true }));
+    const pin = async () => {
+      await user.click(screen.getByRole('button', { name: /^Coil of rope/ }));
+      const star = within(await screen.findByRole('dialog', { name: 'Coil of rope' })).getByRole('button', { name: 'Pin to top' });
+      expect(star.getAttribute('aria-pressed')).toBe('false');
+      await user.click(star);
+      await waitFor(() => expect(line('Coil of rope')).toMatchObject({ pinned: true }));
+    };
+    await pin();
     expect(await screen.findByText('Coil of rope pinned to the top')).toBeTruthy();
     const row = await screen.findByRole('button', { name: /^Coil of rope 10 coins pinned/ });
     // The star leads the line under the name, before anything else in it.
     expect(row.querySelector('.pack__sub')!.firstElementChild!.className).toBe('pinned-mark');
-    await user.click(row);
-    const unpin = within(await screen.findByRole('dialog', { name: 'Coil of rope' })).getByRole('button', { name: 'Unpin' });
-    expect(unpin.getAttribute('aria-pressed')).toBe('true');
-    await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(line('Coil of rope')).toMatchObject({ pinned: false }));
     expect(await screen.findByRole('button', { name: /^Coil of rope/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Coil of rope 10 coins pinned/ })).toBeNull();
+    await pin();
+    await user.click(await screen.findByRole('button', { name: /^Coil of rope 10 coins pinned/ }));
+    const unpin = within(await screen.findByRole('dialog', { name: 'Coil of rope' })).getByRole('button', { name: 'Unpin' });
+    expect(unpin.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('Drop removes the item at once, no confirm, and the toast’s Undo brings it back', async () => {

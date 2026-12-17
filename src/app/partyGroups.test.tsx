@@ -98,13 +98,17 @@ describe('party groups on Scene', () => {
     expect(groupOf(t.bree)).toBe(2);
     expect(groupOf(t.ash)).toBe(1);
     expect(world.tables.events.some((e) => e.type === 'party.chooseGroup')).toBe(true);
+    // The toast's Undo, tapped while the toast stands (any tap elsewhere closes it, page 92 part 2, ⚑ 9); then the
+    // split again.
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(groupOf(t.wren)).toBe(1));
+    expect(groupOf(t.bree)).toBe(1);
+    await user.click(within(wrens).getByRole('button', { name: 'New group' }));
+    await waitFor(() => expect(groupOf(t.wren)).toBe(2));
     await user.click(within(dialog).getByRole('button', { name: 'Done' }));
     // Sam's marching order now shows their own group only.
     expect(await screen.findByRole('heading', { name: 'Marching order: Group 2' })).toBeTruthy();
     await waitFor(() => expect(rowsShown()).toEqual([['Bree the Lantern Bearer'], ['Wren']]));
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(groupOf(t.wren)).toBe(1));
-    expect(groupOf(t.bree)).toBe(1);
   });
 
   it("the GM switches which group is in focus and sees only that group's order; Join up brings them together", async () => {

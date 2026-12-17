@@ -346,16 +346,24 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     expect(await screen.findByText('Taken back from Wren: Warden’s lantern.')).toBeTruthy();
     expect(world.tables.inventory_lines.some((l) => l.name === 'Warden’s lantern' && !l.undone)).toBe(false);
     await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, Iron key.'));
-    // Her sheet follows: the lantern is a row of hers again, and no line says it was sent before.
+    // Undo on the toast, tapped while it stands (any tap elsewhere closes it, page 92 part 2, ⚑ 9), sends it to Wren
+    // again, as it was.
+    await user.click(screen.getByRole('button', { name: /Undo/ }));
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Iron key. Warden’s lantern sent to Wren.'));
+    for (let open = screen.queryAllByRole('dialog').at(-1); open; open = screen.queryAllByRole('dialog').at(-1)) {
+      await user.click(within(open).getByRole('button', { name: 'Close' }));
+    }
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    await user.click(await within(await herSheet()).findByRole('button', { name: BEFORE }));
+    // Taken back again: her sheet follows, the lantern a row of hers again, and no line says it was sent before.
+    const twice = await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' });
+    await user.click(within(twice).getByText('Take it back'));
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, Iron key.'));
     await user.click(within(screen.getByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' })).getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
     const again = await herSheet();
     expect(within(again).getByText('Warden’s lantern', { exact: true })).toBeTruthy();
     expect(within(again).queryByText(BEFORE)).toBeNull();
-    // Undo on the toast sends it to Wren again, as it was.
-    await user.click(screen.getByRole('button', { name: /Undo/ }));
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Iron key. Warden’s lantern sent to Wren.'));
-    expect(await within(await herSheet()).findByText(BEFORE)).toBeTruthy();
   });
 
   // Purpose: a Take it back the log refuses (Wren's lantern has changed since) gives the error toast with its reason, and
@@ -541,12 +549,18 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries nothing now.'));
     expect(world.tables.inventory_lines.filter((l) => ['Warden’s lantern', 'Iron key'].includes(l.name as string))).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /give its things/ })).toBeNull();
-    await user.click(herWords());
-    expect(within(await shedSheet()).queryByRole('button', { name: 'Send all' })).toBeNull();
-    await user.click(within(await shedSheet()).getByRole('button', { name: 'Close' }));
+    // Undo on the toast, tapped while it stands (any tap elsewhere closes it, page 92 part 2, ⚑ 9), puts it back.
     await user.click(screen.getByRole('button', { name: /Undo/ }));
     await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, Iron key.'));
     expect(world.tables.inventory_lines.filter((l) => ['Warden’s lantern', 'Iron key'].includes(l.name as string) && !l.removed_at)).toHaveLength(0);
+    // Sent all again: her sheet then has no Send all.
+    await user.click(herWords());
+    await user.click(within(await shedSheet()).getByRole('button', { name: 'Send all' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: Send' })).getByRole('button', { name: 'To a character' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries nothing now.'));
+    await user.click(herWords());
+    expect(within(await shedSheet()).queryByRole('button', { name: 'Send all' })).toBeNull();
   });
 
   // Purpose (fx3-12, elb-8): Send all to the party stash takes her coin with her things, in the one send; a lump goes

@@ -5,7 +5,7 @@
 //   into the pack as bought. A Sell offer the player declines changes nothing. A lodging pick logs its cost. A town
 //   activity reaches the GM with its rule. The overnight card arrives once per morning with last night's lodging.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
-import { findTab, openTab } from '../testing/playerTabs.ts';
+import { barMenu, findTab, openTab } from '../testing/playerTabs.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -914,7 +914,17 @@ describe("Buy it's toast (TC13 piece C)", () => {
     const user = await sceneOf(sam);
     await user.click(within(await screen.findByRole('article', { name: "The GM's answer" })).getByRole('button', { name: 'Buy it' }));
     await waitFor(() => expect(toastWords()).toBe('Wren bought Coil of rope. Its cost, 1 heron, is not spent yet.'));
-    await openTab(user, 'Pack');
+    // To the Pack tab from the keyboard, the toast still up: a tap elsewhere would close it (page 92 part 2, ⚑ 9).
+    const keys = async (button: HTMLElement) => {
+      button.focus();
+      await user.keyboard('{Enter}');
+    };
+    const menu = barMenu();
+    if (menu) {
+      await keys(menu);
+      const drawer = screen.getAllByRole('dialog').at(-1)!;
+      await keys(await within(await within(drawer).findByRole('region', { name: 'Sections' })).findByRole('button', { name: /^Pack/ }));
+    } else await keys(await findTab(user, 'Pack'));
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     expect(screen.queryByRole('article', { name: "The GM's answer" })).toBeNull();
     await user.click(within(await shownToast()).getByRole('button', { name: 'Spend 1 heron' }));

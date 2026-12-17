@@ -1121,16 +1121,23 @@ export function ValueReturn({ at, className, children }: { at: number; /** The v
   );
 }
 
-/** How long a toast lasts, app-wide (tr-2, 2026-11-25; was 6, mm-6). Keep `--toast-time` in tokens.css the same. */
-export const TOAST_SECONDS = 5;
+/**
+ * How long a toast lasts, app-wide (page 92 part 2, ⚑ 8, 2026-12-17; was 5, tr-2; was 6, mm-6). Keep `--toast-time` in
+ * tokens.css the same.
+ */
+export const TOAST_SECONDS = 3;
 
 /**
- * An error toast's seconds (tr-8 capped by tr-15): its ordinary time, and one second more when its words take more than
- * two lines, never more. Every other toast keeps its time whatever its length. `lines` is read once, when it appears (tr-16).
+ * An error toast's seconds (tr-15, page 92 part 2, ⚑ 8): its ordinary time, and twice that when its words take more
+ * than two lines (3 and 6), never more. Every other toast keeps its time whatever its length. `lines` is read once,
+ * when it appears (tr-16). A caller's own time (the gallery's still specimens, 600) doubles the same way.
  */
 export function toastSeconds({ lines, error, seconds = TOAST_SECONDS }: { lines: number; error: boolean; seconds?: number }): number {
-  return error && lines > 2 ? seconds + 1 : seconds;
+  return error && lines > 2 ? seconds * 2 : seconds;
 }
+
+/** How far a press on the toast moves, any way, before it is a swipe that closes it: one tap's width (`--tap`). */
+const SWIPE_PX = 44;
 
 /** How many lines the toast's words take as laid out now: their height over their line height (0 where nothing is laid out). */
 function linesOf(words: HTMLElement): number {
@@ -1144,10 +1151,11 @@ type Hold = 'pointer' | 'finger' | 'focus';
 
 /**
  * The toast (one at a time, above the tab bar; la-6, 79-8 T1): a light card, a mark in a small disc, what happened in
- * bold and a muted line under it, Undo or the toast's action as a small button, and a draining bar. It lasts 5 seconds
+ * bold and a muted line under it, Undo or the toast's action as a small button, and a draining bar. It lasts 3 seconds
  * (an error over two lines 6, never more) and holds while a mouse pointer is over it, a finger is down on its body, or
- * focus is inside it, going on with the time left (tr-2, tr-15, tr-22). No close ✕ (tr-8). Under reduced motion the
- * bar holds still and fades over the toast's time (tr-10).
+ * focus is inside it, going on with the time left (page 92 part 2, ⚑ 8; tr-15, tr-22). Any tap elsewhere, or a swipe
+ * on it, closes it at once (⚑ 9); the tap elsewhere still does what it does. No close ✕ (tr-8). Under reduced motion
+ * the bar holds still and fades over the toast's time (tr-10).
  */
 export function Toast({
   text,
@@ -1177,6 +1185,17 @@ export function Toast({
   error?: boolean;
 }) {
   const words = useRef<HTMLSpanElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const pressedAt = useRef<{ x: number; y: number } | null>(null);
+  // Any tap elsewhere closes it (page 92 part 2, ⚑ 9); the tap is not taken from the page.
+  useEffect(() => {
+    const press = (e: PointerEvent) => {
+      if (e.target instanceof Node && card.current?.contains(e.target)) return;
+      onDone();
+    };
+    document.addEventListener('pointerdown', press, true);
+    return () => document.removeEventListener('pointerdown', press, true);
+  }, [onDone]);
   // The seconds are fixed when the toast appears (tr-16): the lines are counted once, before the timer starts.
   const [time, setTime] = useState<number | null>(null);
   const [holds, setHolds] = useState<ReadonlySet<Hold>>(() => new Set());
@@ -1213,6 +1232,7 @@ export function Toast({
   const button = 'button-secondary button-secondary--small toast__undo';
   return (
     <div
+      ref={card}
       className={`toast${error ? ' toast--error' : ''}${held ? ' toast--held' : ''}`}
       role={error ? 'alert' : 'status'}
       style={style}
@@ -1222,9 +1242,26 @@ export function Toast({
         hold('finger', false);
       }}
       // A finger on the toast's body holds it (tr-15); on Undo or the action it is that button's own press (tr-22).
-      onPointerDown={(e) => e.pointerType !== 'mouse' && !onButton(e.target) && hold('finger', true)}
-      onPointerUp={() => hold('finger', false)}
-      onPointerCancel={() => hold('finger', false)}
+      onPointerDown={(e) => {
+        pressedAt.current = onButton(e.target) ? null : { x: e.clientX, y: e.clientY };
+        if (e.pointerType !== 'mouse' && !onButton(e.target)) hold('finger', true);
+      }}
+      // A swipe on it (a press moved a tap's width or more, any way) closes it (page 92 part 2, ⚑ 9).
+      onPointerMove={(e) => {
+        const from = pressedAt.current;
+        if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) >= SWIPE_PX) {
+          pressedAt.current = null;
+          onDone();
+        }
+      }}
+      onPointerUp={() => {
+        pressedAt.current = null;
+        hold('finger', false);
+      }}
+      onPointerCancel={() => {
+        pressedAt.current = null;
+        hold('finger', false);
+      }}
       onFocus={() => hold('focus', true)}
       onBlur={(e) => {
         if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) hold('focus', false);

@@ -437,7 +437,12 @@ describe('guided creation walks the same steps forward and back (fix-adjust-scor
     expect(heading()).toBe('Kindred');
     await onToReview(user, 'Stone kin');
     await changeReturns(user, '4. a changed kindred');
-    // 5. Its Undo: the toast's Undo, then on to the review wherever it lands.
+    // 5. Its Undo: Back to Kindred and a changed kindred again, its toast's Undo tapped while the toast stands (any tap
+    // elsewhere closes it, page 92 part 2, ⚑ 9), then on to the review wherever it lands.
+    for (let n = 0; n < 8 && heading() !== 'Kindred'; n++) await back(user);
+    expect(heading()).toBe('Kindred');
+    await user.click(screen.getByRole('checkbox', { name: 'Pick Bog folk' }));
+    await settle();
     const undo = screen.queryAllByRole('button', { name: 'Undo' }).at(-1);
     expect(undo).toBeTruthy();
     await user.click(undo!);
