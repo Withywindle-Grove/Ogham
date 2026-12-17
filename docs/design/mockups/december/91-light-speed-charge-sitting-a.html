@@ -28,6 +28,37 @@
 </head>
 <body>
 <h1>Page 91: the light tile, the speed tile, and one mark for "charged"</h1>
+<h2>Round 3: embers on the full sheet's rows and on an item's charges (drawn 2026-12-17, not approved)</h2>
+<div class="note">
+  <p><b>Asked</b> (Francis, 2026-12-17 18:29 UTC): "yes embers, remove the 'x of y' words" on the full sheet's Abilities and Traits rows and on an item's charges ("Portions: 2 of 3 left"). The question came from #1324 (LSC-6), ⚑ 1 and ⚑ 2 of its pull request text.</p>
+  <p><b>What changes.</b> A trait's or ability's uses on the full sheet: plain embers 8 px after the name, as on the Player tab (91-E1). The figure at the right keeps its other words ("drawback", "at level 4", "+5%"); "2 of 3 left" and "1 use a day" go. An item's charges: the row's line "2 of 3 portions" becomes the embers; the item's pop-up keeps its label ("Portions") and shows the embers beside it. Every item is plain green (lsc-6 ⚑3).</p>
+  <p><b>The rules for a count.</b> A full count of 5 or less: one ember a charge left, one cold ring a charge used. Past five: one ember "×N" and one ring "×N" (91-F5: "×999"). No full count in the pack: embers only, no rings (91-F5, Salve tin). None left, full count known: all rings. None left, no full count: the word "Spent". A hidden count stays words: "Portions: ?" (91-F3, Rum flask). "Portions not set" stays words. The GM's view of a hidden count (not drawn): embers, then "(hidden)".</p>
+  <p><b>Heard.</b> A screen reader keeps the words: "Second wind, 2 of 3 left"; "Rum bottle, 2 of 3 portions". The embers are hidden from it (as built in #1324).</p>
+  <p><b>How drawn.</b> The built app (#1324's branch, embers built) with the marks put in by a script; the real <code>Embers</code> classes and tokens.</p>
+</div>
+<div class="frame half" data-frame="91-F1"><p class="cap">91-F1 · light · 1180 · the full sheet's Traits: Second wind, 2 left, 1 used</p><img src="png/91-F1-1180-light.png" alt="Traits pop-up with two green embers and one ring after Second wind"></div>
+<div class="frame half" data-frame="91-F1d"><p class="cap">91-F1d · dark · 1180</p><img src="png/91-F1-1180-dark.png" alt="The same, dark"></div>
+<div class="frame half" data-frame="91-F2"><p class="cap">91-F2 · light · 1180 · Abilities: an ember beside "drawback"; not gained yet keeps "at level 4"</p><img src="png/91-F2-1180-light.png" alt="Abilities pop-up with one ember after Oath of light"></div>
+<div class="frame half" data-frame="91-F2d"><p class="cap">91-F2d · dark · 1180</p><img src="png/91-F2-1180-dark.png" alt="The same, dark"></div>
+<div class="frame half" data-frame="91-F3"><p class="cap">91-F3 · light · 1180 · At hand: a wand 3 of 5, a bottle 2 of 3, a hidden count kept as words</p><img src="png/91-F3-1180-light.png" alt="At hand rows with embers under Glow wand and Rum bottle"></div>
+<div class="frame half" data-frame="91-F3d"><p class="cap">91-F3d · dark · 1180</p><img src="png/91-F3-1180-dark.png" alt="The same, dark"></div>
+<div class="frame half" data-frame="91-F4"><p class="cap">91-F4 · light · 1180 · the item's pop-up: "Portions" and its embers</p><img src="png/91-F4-1180-light.png" alt="Rum bottle pop-up with Portions and two embers and a ring"></div>
+<div class="frame half" data-frame="91-F4d"><p class="cap">91-F4d · dark · 1180</p><img src="png/91-F4-1180-dark.png" alt="The same, dark"></div>
+<div class="frame half" data-frame="91-F5"><p class="cap">91-F5 · light · 1180 · messy: a long name at 999 of 999, no full count (1 left), 2 of 4</p><img src="png/91-F5-1180-light.png" alt="Messy counts: ember times 999, one ember, two embers and two rings"></div>
+<div class="frame half" data-frame="91-F5d"><p class="cap">91-F5d · dark · 1180</p><img src="png/91-F5-1180-dark.png" alt="The same, dark"></div>
+<div class="frame" data-frame="91-FP"><p class="cap">91-FP · phone · 375 · light: the full sheet page, At hand, the item's sheet</p><img style="width:375px" src="png/91-FP1-375-light.png" alt="Full sheet on a phone"><img style="width:375px" src="png/91-FP2-375-light.png" alt="At hand on a phone"><img style="width:375px" src="png/91-FP3-375-light.png" alt="Item sheet on a phone"></div>
+<div class="frame" data-frame="91-FPd"><p class="cap">91-FPd · phone · 375 · dark</p><img style="width:375px" src="png/91-FP1-375-dark.png" alt="Full sheet on a phone, dark"><img style="width:375px" src="png/91-FP2-375-dark.png" alt="At hand on a phone, dark"><img style="width:375px" src="png/91-FP3-375-dark.png" alt="Item sheet on a phone, dark"></div>
+<h3 style="color:#fff">Round 3 critique (impeccable critique) and phone audit</h3>
+<table>
+  <tr><th>#</th><th>Finding</th><th>Proposed</th></tr>
+  <tr><td>R3-1</td><td>An item row loses its unit word ("portions", "charges"). Two items with different units look the same on the row.</td><td>⚑ A: embers alone, as drawn (the pop-up and Use still name the unit). B: embers then the unit word, "●●○ portions".</td></tr>
+  <tr><td>R3-2</td><td>A row with embers and a figure ("drawback") puts marks at both ends of the row. The eye still reads the name first.</td><td>Accepted, as drawn.</td></tr>
+  <tr><td>R3-3</td><td>A count past five reads "×999" with one ember: the full count is not shown.</td><td>Accepted: the same rule as spells (84-M). The pop-up's heard words keep it.</td></tr>
+  <tr><td>R3-4</td><td>Colour is not alone: lit and used differ by shape (solid core, dashed ring), so greyscale still works.</td><td>None.</td></tr>
+  <tr><td>R3-5 (phone audit)</td><td>At 375 the marks fit beside the longest test name and under it on item rows; no sideways scroll; the row stays the 44 px target; the item's sheet is the app's bottom sheet.</td><td>Phone layout approved by Claude, on the condition that R3-1 is answered.</td></tr>
+</table>
+<p class="cap">Not checked: Larger text; 1024 and 820; the GM's hidden count (words only above); a spent item (all rings) has no picture.</p>
+
 <h2>Round 2: Francis's picks (2026-12-17), drawn together</h2>
 <div class="note">
   <p><b>Rulings lsc-1 to lsc-7</b> (<code>docs/design/rulings/light-speed-charge-a-2026-12-17.md</code>): L2 without its Lit and refills lines, the ring glowing when lit, no verb under it; a tap on the ring opens a pop-up that puts out or lights, naming a refill or a spell; no buttons on a burnt-out tile; S2 for speed; the green ember; the status rings lined up at the top. Round 1's options are below, for the record.</p>
