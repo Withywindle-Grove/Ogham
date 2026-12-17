@@ -905,12 +905,14 @@ describe('invites', () => {
     await waitFor(() => expect(coin()).toBe('10 rolled, 3 gp spent: 7 gp left'));
     expect(screen.getByRole('checkbox', { name: "Pick Warden's kit" }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('status', { name: 'Step status' }).textContent).toBe('1 kit, nothing bought');
-    // The shop: 7 gp 5 sp is more than what's left, so Add answers (never greyed) and nothing is bought.
+    // The shop: 7 gp 5 sp is more than what's left, so Buy answers in a pop-up, not a toast (never greyed; page 92
+    // part 2, 92-T), and nothing is bought.
     await user.click(screen.getByRole('button', { name: 'Open The shop' }));
     expect(screen.getByRole('heading', { name: 'Shop' })).toBeTruthy();
     await user.type(screen.getByLabelText('Search items'), 'eel');
     await user.click(screen.getByRole('button', { name: 'Buy Eel spear, 7 gp 5 sp' }));
-    expect((await screen.findAllByText('5 sp short.')).length).toBeGreaterThan(0);
+    const short = await screen.findByRole('dialog', { name: '5 sp short.' });
+    await user.click(within(short).getByRole('button', { name: /Close/ }));
     await waitFor(() => expect(shopLeft()).toBe('7 gp to spend'));
     await user.click(screen.getByRole('button', { name: 'Done shopping' }));
     // Lowering the money below what's spent: Next explains.
