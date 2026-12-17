@@ -40,6 +40,28 @@ describe('judgeTip', () => {
     expect(judgeTip([], { prOpen: false }).verdict).toBe('none');
   });
 
+  // The layout shards that ran on the tip are judged (retro of speed at the table, finding 2: a real red shard sat 29 h):
+  // one red shard makes the tip red, one still running makes it running, the summary `layout` job stays unwatched.
+  it('judges the layout shards that ran, and never the summary layout job', () => {
+    const base = [done(1, 'check', 'success'), done(2, 'database', 'success'), done(3, 'layout', 'failure')];
+    expect(judgeTip([...base, done(4, 'layout shard 1/12', 'success'), done(5, 'layout shard 2/12', 'failure')]).verdict).toBe('red');
+    const running = { id: 6, name: 'layout shard 3/12', status: 'in_progress', conclusion: null };
+    expect(judgeTip([...base, done(4, 'layout shard 1/12', 'success'), running]).verdict).toBe('running');
+    expect(judgeTip([...base, done(4, 'layout shard 1/12', 'success'), done(5, 'layout shard 2/12', 'skipped')]).verdict).toBe('green');
+  });
+
+  // On a draft no shard ran: that is normal, not "not started", whether or not a pull request is open.
+  it('does not wait for layout shards that never started', () => {
+    const runs = [done(1, 'check', 'success'), done(2, 'database', 'success'), done(3, 'layout', 'failure')];
+    expect(judgeTip(runs, { prOpen: true }).verdict).toBe('green');
+  });
+
+  // A re-run of a shard replaces its older run: the newest decides.
+  it('reads the newest run of a shard', () => {
+    const ok = [done(1, 'check', 'success'), done(2, 'database', 'success')];
+    expect(judgeTip([...ok, done(3, 'layout shard 4/12', 'failure'), done(9, 'layout shard 4/12', 'success')]).verdict).toBe('green');
+  });
+
   // A job of the same name from another app (not GitHub Actions) is not the CI job.
   it('ignores runs from other apps', () => {
     const runs = [done(1, 'check', 'success'), done(2, 'database', 'success'), { ...done(9, 'database', 'failure'), app: { slug: 'other-app' } }];
@@ -83,6 +105,23 @@ describe('the tip:green command', () => {
     rmSync(root, { recursive: true, force: true });
 
     expect(setUp({ pr_open: true, check_runs: [] }).code()).toBe(2);
+  });
+
+  // A branch that changes src/ with no full layout run started by hand gets a warning, and its exit code stays as the
+  // checks say (retro of the Scene loop, finding 1); one run by hand, or no change to src/, gives no warning.
+  it('warns when a branch that changes src/ has no full layout run, without changing the exit code', () => {
+    const green = [done(1, 'check', 'success'), done(2, 'database', 'success')];
+    const none = setUp({ check_runs: green, changes_src: true, layout_full_runs: 0 });
+    expect(none.code()).toBe(0);
+    expect(none.lines.join('\n')).toContain('no full layout run on some-branch yet');
+    rmSync(root, { recursive: true, force: true });
+    const ran = setUp({ check_runs: green, changes_src: true, layout_full_runs: 1 });
+    ran.code();
+    expect(ran.lines.join('\n')).not.toContain('no full layout run');
+    rmSync(root, { recursive: true, force: true });
+    const docs = setUp({ check_runs: green, changes_src: false, layout_full_runs: 0 });
+    docs.code();
+    expect(docs.lines.join('\n')).not.toContain('no full layout run');
   });
 
   // A branch not on GitHub has nothing to read; a GitHub that cannot be read stops with 3, never a guess.

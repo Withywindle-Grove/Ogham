@@ -16,6 +16,10 @@
 //     GM's encounter card (Reveal, Again, Done; and Revealed), Make camp's sheet, the picture pop-up's foot, the
 //     reminder card's answers, the purse's accent that wraps, Move on's Cancel and the hoard's sheet (I3);
 //   * Start downtime · Not yet, as the list, are each the row's width (nit 1).
+// The second review of #1130 (fix round 2) adds, in plain words:
+//   * widened from a phone to a tablet, Start downtime · Not yet stand side by side again (nit 4);
+//   * at the Larger text, at 1180 and 1024 px, the GM's encounter card's answers (Reveal or Revealed, Again, Done)
+//     keep each word and icon whole, on one row where they fit, else as the button group's list (nit 1).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { departStart } from './depart.ts';
@@ -223,6 +227,14 @@ for (const scheme of ['light', 'dark'] as const) {
             return host.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
           });
           expect(Math.abs(a.width - row)).toBeLessThanOrEqual(1);
+          // Nit 4 of the second review: the list is not kept once there is room again. Widened to a tablet's width,
+          // the same group, at the same Larger text, stands back side by side.
+          await page.setViewportSize({ width: 1180, height: 820 });
+          await expect(group).not.toHaveClass(/button-group--list/);
+          await group.scrollIntoViewIfNeeded();
+          const [wa, wb] = [(await start.boundingBox())!, (await notYet.boundingBox())!];
+          expect(Math.abs(wa.y - wb.y), 'Start downtime and Not yet on one row once widened').toBeLessThanOrEqual(0.5);
+          expect(wb.x).toBeGreaterThan(wa.x + wa.width);
         } else {
           await expect(group).not.toHaveClass(/button-group--list/);
           expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(0.5);
@@ -271,7 +283,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await expectIconLeft(card, 1);
         // The whole row (Again and Done are plain buttons with their icons, not stacked ones): one row, each word whole
         // and at the right of its icon.
-        const row = await card.locator('.stacked-group > button').evaluateAll((els) =>
+        const row = await card.locator('.waiting-encounter__answers > button').evaluateAll((els) =>
           els.map((el) => {
             const icon = el.querySelector('svg')?.getBoundingClientRect();
             // The word's own text, in a span or straight in the button.
@@ -422,4 +434,55 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await layoutProblems(page)).toEqual([]);
     });
   }
+}
+
+// Purpose (the second review of #1130, nit 1): at the Larger text on a landscape tablet (1180) and a portrait one
+// (1024), the GM's encounter card's answers, before and after a reveal (Reveal, then Revealed, with Again and Done),
+// each keep their word whole beside a whole icon, nothing squeezed or cut and nothing sideways: on one row where the
+// three fit a third of the card each, else as the button group's list, each the group's width. The text size scales
+// only the text tokens, never the rem, so the group's own measure, not a width in the stylesheet, makes the list.
+for (const width of [1180, 1024] as const) {
+  test(`the GM’s encounter card at the Larger text (${width} px)`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
+    await page.setViewportSize({ width, height: 820 });
+    await page.goto('/layout.html?as=gm&placePage=spot&session=running&encounter=after');
+    await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+    const card = page.locator('.waiting-encounter');
+    const group = card.locator('.waiting-encounter__answers');
+    const answers = () =>
+      group.locator('> button').evaluateAll((els) =>
+        els.map((el) => {
+          const icon = el.querySelector('svg')?.getBoundingClientRect();
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
+          const text = walker.nextNode();
+          const range = document.createRange();
+          if (text) range.selectNodeContents(text);
+          const word = range.getBoundingClientRect();
+          const box = el.getBoundingClientRect();
+          const whole = el.scrollWidth <= el.clientWidth + 0.5 && word.right <= box.right + 0.5;
+          return { words: el.textContent, top: Math.round(box.top), width: Math.round(box.width), whole, left: !icon || icon.right <= word.left + 0.5, iconWhole: !icon || icon.width >= 16 };
+        }),
+      );
+    for (const [shown, words] of [['reveal', ['Reveal', 'Again', 'Done']], ['revealed', ['Revealed', 'Again', 'Done']]] as const) {
+      if (shown === 'revealed') {
+        await card.getByRole('button', { name: 'Reveal' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Show players' }).click();
+        await expect(card.getByRole('button', { name: /^Revealed/ })).toBeVisible();
+      }
+      await settle(page);
+      await card.screenshot({ path: shotPath(`encounter-${shown}-larger`, width, 'light') });
+      const row = await answers();
+      expect(row.map((b) => b.words)).toEqual([...words]);
+      for (const b of row) expect(b, `"${b.words}" whole, its icon whole and at the left`).toMatchObject({ whole: true, left: true, iconWhole: true });
+      if (await group.evaluate((el) => el.classList.contains('button-group--list'))) {
+        const full = Math.round((await group.boundingBox())!.width);
+        for (const [i, b] of row.entries()) {
+          expect(Math.abs(b.width - full), `"${b.words}" the group's width`).toBeLessThanOrEqual(1);
+          if (i > 0) expect(b.top).toBeGreaterThan(row[i - 1]!.top);
+        }
+      } else expect(new Set(row.map((b) => b.top)).size, `${words.join(', ')} on one row`).toBe(1);
+      await noSideways(page);
+      expect(await layoutProblems(page)).toEqual([]);
+    }
+  });
 }

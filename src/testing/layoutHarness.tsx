@@ -2874,6 +2874,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     world.tables.inventory_lines.push({ id: 'line-names-rush', campaign_id: campaign, actor_id: ids[0], location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
     await world.db.rpc('light_light' as never, { actor: ids[0], line: 'line-names-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
   }
+  // &hurt=none (LA-T8 #903; review of #1280, Important 6): Wren at her most hit points, so nobody in the party is hurt
+  // and the GM's party tile has no line.
+  if (new URLSearchParams(window.location.search).get('hurt') === 'none') {
+    Object.assign(world.tables.actors.find((a) => a.id === wren)!, { hp_current: 14, hp_max: 14 });
+  }
   // &split=1 (P8; page 18, PL6): Ash goes off to a group of their own, so Sam's Wren is in the party's group alone and
   // the player's order reads "Your group. Ash is elsewhere."
   if (new URLSearchParams(window.location.search).get('split') === '1') {
@@ -2894,8 +2899,25 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // date line keeps the sun's light left (in a dungeon it is hidden and Light is the only light fact).
   const outdoors = new URLSearchParams(window.location.search).get('outdoors') === '1';
   const daylightRules = world.tables.library_entries.find((e) => e.id === 'entry-fen-daylight');
+  // &travel=1 with &outdoors=1 (review of #1280, round 2, Important 6): the walk has a travel budget, so the GM's Scene
+  // is the wilderness day's view, its place page in one column beside the day's controls.
+  const travelDay = new URLSearchParams(window.location.search).get('travel') === '1';
+  // &walkCheck=1 with &outdoors=1 (the same review): the walk has a check of its own, so with &check=none the GM's place
+  // page's Checks here holds the setting's line only, no switch: a static tile.
+  const walkCheck = new URLSearchParams(window.location.search).get('walkCheck') === '1';
   if (outdoors && daylightRules)
-    (daylightRules.data as Record<string, unknown>).exploration = { modes: [{ id: 'fen-walk', name: 'Walking the fen', step: { value: 1, unit: 'day' }, procedure: [], checks: [] }] };
+    (daylightRules.data as Record<string, unknown>).exploration = {
+      modes: [
+        {
+          id: 'fen-walk',
+          name: 'Walking the fen',
+          step: { value: 1, unit: 'day' },
+          procedure: [],
+          checks: walkCheck ? [{ id: 'fen-wander', name: 'Wandering things', every: { value: 1, unit: 'day' }, chance: { die: 'd6', on: [1] } }] : [],
+          ...(travelDay ? { movement: { kind: 'budget', name: 'Travel points', unit: 'points' } } : {}),
+        },
+      ],
+    };
   // &weather=due (B12, p2p-20; the review of #1048): outdoors, the setting has a weather rule and today's weather is not
   // rolled yet, so the Weather fact is due ("To roll") and the folded band shows its one line.
   if (outdoors && daylightRules && new URLSearchParams(window.location.search).get('weather') === 'due')
@@ -3608,6 +3630,12 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //                  `window.harnessReads` to `hold` (never answers: catching up), `none` or `refuse` and wakes the page
 //                  (a `focus` event): the store reads again at once. Only with the flag (`&reads=live` for none at first).
 //                  `window.harnessRelease()` lets the reads held so far answer as the database (page 80, DC2).
+//   &net=hold      EVERY database call (each rpc and each read of a table) waits, from the first, until
+//                  `window.harnessRelease()`; then all answer as the database, and so does every call after. `&net=live`:
+//                  none held at first; a check sets `window.harnessNet` to `hold` later. A check that claims "no network"
+//                  uses this, not `&reads=hold`, which holds only the three store reads and lets everything else answer
+//                  at once (retro of device copy two, finding 1: 80-A1 passed while the real open waited for the
+//                  setting rules).
 //   &gone=<id>     that inventory line is not in the world (DC2, #886; page 80-A3): taken back since this device's copy
 //                  was made. A check loads the page once without it, so the copy holds it, then again with it.
 //   &taps=…        the taps shown at once (page 71, perf P7b; DC4, DC7): their writes (hit points' update of `actors`,
@@ -3657,6 +3685,32 @@ function tapsAnswered(db: typeof world.db, first: string) {
   };
 }
 
+/** `&net=hold` (above): every rpc and every read of a table waits while `window.harnessNet` is `hold`. */
+function netHeld(db: typeof world.db, first: string) {
+  const w = window as unknown as { harnessNet?: string; harnessRelease?: () => void };
+  w.harnessNet = first === 'live' ? undefined : first;
+  const held: (() => void)[] = [];
+  const before = w.harnessRelease;
+  w.harnessRelease = () => {
+    w.harnessNet = undefined;
+    before?.();
+    for (const answer of held.splice(0)) answer();
+  };
+  const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
+  (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
+    w.harnessNet === 'hold' ? new Promise((done) => held.push(() => done(rpc(name, args)))) : rpc(name, args);
+  type Query = { then: (done?: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => PromiseLike<unknown> };
+  const from = db.from.bind(db) as unknown as (table: string) => Query;
+  (db as unknown as { from: unknown }).from = (table: string) => {
+    const query = from(table);
+    const answer = query.then.bind(query);
+    // The builder returns itself from each step, so its `then` is the one awaited (as actorsFail relies on).
+    query.then = (done, fail) =>
+      w.harnessNet === 'hold' ? new Promise((resume) => held.push(() => resume(undefined))).then(() => answer(done, fail)) : answer(done, fail);
+    return query;
+  };
+}
+
 /** `&actors=live` (above): reads of `actors` fail while `window.harnessActors` is `fail`, from the moment it is set. */
 function actorsFail(db: typeof world.db) {
   const w = window as unknown as { harnessActors?: string };
@@ -3697,6 +3751,7 @@ function harnessDb(db: typeof world.db): typeof world.db {
       return rpc(name, args);
     };
   }
+  if (params.get('net')) netHeld(db, params.get('net')!);
   if (params.get('taps')) tapsAnswered(db, params.get('taps')!);
   if (params.get('actors') === 'live') actorsFail(db);
   if (send !== 'refuse' && send !== 'offline' && !slow) return db;

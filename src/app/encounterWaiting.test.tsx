@@ -153,7 +153,7 @@ describe('Encounter waiting (M5b step 2)', () => {
     // The answers on one row, with their icons. The row names a creature, so Start encounter stands over them with the
     // page's one accent while no answer stands, and Done is plain (EN4, enc-18; fl-2: on the place page Move on and
     // Next turn go plain while a card waits).
-    const answers = [...document.querySelectorAll('.waiting-encounter .stacked-group > button')];
+    const answers = [...document.querySelectorAll('.waiting-encounter .waiting-encounter__answers > button')];
     expect(answers.map((b) => b.textContent)).toEqual(['Reveal', 'Done']);
     expect(card.getByRole('button', { name: 'Done' }).querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
     expect(card.getByRole('button', { name: 'Done' }).className).toBe('button-secondary waiting-encounter__done');
@@ -170,7 +170,7 @@ describe('Encounter waiting (M5b step 2)', () => {
 
   describe('Reveal to players (sf-4; page 44, EN6, EN1 C, EN7 C)', () => {
     const card = () => within(screen.getByRole('region', { name: /^Encounter waiting, Wandering things/ }));
-    const answers = () => [...document.querySelectorAll('.waiting-encounter .stacked-group > button')].map((b) => b.textContent);
+    const answers = () => [...document.querySelectorAll('.waiting-encounter .waiting-encounter__answers > button')].map((b) => b.textContent);
     async function openReveal(user: ReturnType<typeof userEvent.setup>) {
       await user.click(card().getByRole('button', { name: 'Reveal' }));
       return within(await screen.findByRole('dialog', { name: 'An encounter: Reveal to players' }));
@@ -529,9 +529,11 @@ describe('the Encounter waiting card (fl-2)', () => {
     expect(screen.getByRole('button', { name: 'Done' }).className).toBe('button-secondary waiting-encounter__done');
   });
 
-  /** A card's results as "<step>: <result>", and its buttons' row, in order. */
+  /** A card's results as "<step>: <result>", and its buttons' row, in order: the waiting card's answers (a button
+   *  group) or the met card's Again and Done (a stacked group). */
   const resultsOf = () => [...document.querySelectorAll('.waiting-encounter__results dt')].map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`);
-  const rowOf = () => [...document.querySelectorAll('.waiting-encounter .stacked-group > button')].map((b) => b.textContent);
+  const rowOf = () =>
+    [...document.querySelectorAll('.waiting-encounter .waiting-encounter__answers > button, .waiting-encounter .stacked-group > button')].map((b) => b.textContent);
 
   // Purpose (es-2; 78-4, sitting B): once an answer stands, a hit's card lists the results, one a line beside each
   // step's plain name, and its buttons' row reads Reveal, Again, Done; Again has no mark and opens the next run, Done

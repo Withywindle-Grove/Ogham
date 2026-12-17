@@ -10,7 +10,8 @@
 // on a line that names no `layout-screens/` picture: a built picture keeps its test's name, so the review can find the
 // test that drew it (retro of the kindred abilities line, finding 4). And a line under a "Screens affected" heading
 // (printed by `npm run screens:affected`) that names no picture and does not say "no visible change": a shared part
-// reached screens nobody took a picture of (retro of encounter loop B, finding 2).
+// reached screens nobody took a picture of (retro of encounter loop B, finding 2). And a line under a "Departures"
+// heading that names a frame id no ⚑ or Open flags line names (retro of the Scene loop, finding 3).
 //
 // Usage: npm run pr-text:scan -- <file>
 // The list is the private-names scan's own (scripts/check-names.mjs): GRIMOIRE_NAMES, else the denylist file.
@@ -21,6 +22,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { findDenylist, findNames, parseDenylist } from './check-names.mjs';
 import { ANNOUNCE_LINE } from './ci-redraws.mjs';
+import { frameIds, isMarkedFrame, loadPages } from './frame-ids.mjs';
 import { SECTION as SCREENS_SECTION } from './screens-affected.mjs';
 
 /** What counts as a local path: a Linux home or temp folder, a Windows drive path, a Windows user folder. */
@@ -53,6 +55,7 @@ export const ADVICE = {
   'unfiled ticket': 'file the issue and write its number first: "[ticket] #<n>: …" (.claude/agents/builder.md, Status report)',
   'built picture name': 'post the picture under its layout-screens name (layout-screens/<the name the test gave it>.png)',
   'screen without picture': 'name the picture (layout-screens/<name>.png) or write "no visible change" (npm run screens:affected)',
+  'departure without flag': 'a departure from a frame is a ⚑ for Francis: add an Open flags (or ⚑) line naming the same frame id',
 };
 
 /**
@@ -87,7 +90,7 @@ export const isFooterLine = (line) => FOOTER.test(line);
 
 /**
  * Finds the paperwork errors of a text. Returns { line, kind } entries, kind "no picture", "second gallery line",
- * "second footer", "untagged Not done", "built picture name" or "screen without picture".
+ * "second footer", "untagged Not done", "built picture name", "screen without picture" or "departure without flag".
  */
 export function findPaperworkErrors(text) {
   const hits = [];
@@ -109,7 +112,38 @@ export function findPaperworkErrors(text) {
     if (FOOTER.test(line) && ++footers > 1) hits.push({ line: index + 1, kind: 'second footer' });
     if (BUILT_PICTURE.test(line) && !LAYOUT_SCREENS_PICTURE.test(line)) hits.push({ line: index + 1, kind: 'built picture name' });
   });
-  return hits;
+  return [...hits, ...findUnflaggedDepartures(text)].sort((a, b) => a.line - b.line);
+}
+
+/**
+ * The lines under a "Departures" heading that name a frame id (`81-1`, `84-H1`) which no flag line names: a line with
+ * ⚑, or one under an "Open flags" or "⚑" heading. A departure from an approved frame is Francis's to rule, and one
+ * written only as a note counted as unlisted in review (retro of the Scene loop, finding 3: three rounds to settle).
+ * Returns { line, kind: "departure without flag" } entries.
+ */
+export function findUnflaggedDepartures(text, isFrame = markedOnItsPage()) {
+  const departures = [];
+  const flagged = new Set();
+  let section = '';
+  text.split(/\r?\n/).forEach((line, index) => {
+    if (/^\s*>/.test(line)) return;
+    if (HEADING.test(line)) {
+      section = /⚑|\bopen flags\b/i.test(line) ? 'flags' : /\bdepartures?\b/i.test(line) ? 'departures' : '';
+      return;
+    }
+    // Only ids their page marks count, so a time or line range that reads as an id is not a departure (review of PR
+    // 1295, finding 7).
+    const ids = frameIds(line).map(({ id }) => id).filter(isFrame);
+    if (section === 'flags' || line.includes('⚑')) for (const id of ids) flagged.add(id);
+    else if (section === 'departures' && ids.length > 0) departures.push({ line: index + 1, ids });
+  });
+  return departures.filter(({ ids }) => ids.some((id) => !flagged.has(id))).map(({ line }) => ({ line, kind: 'departure without flag' }));
+}
+
+/** Whether an id is a frame its mockup page marks; the pages are read once, on first use. */
+function markedOnItsPage() {
+  let pages;
+  return (id) => isMarkedFrame(id, (pages ??= loadPages()));
 }
 
 /** A Not done bullet tagged [ticket] whose number comes first: "[ticket] #1125: …" or "[ticket] #1125 …". */

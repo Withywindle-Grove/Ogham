@@ -77,7 +77,7 @@ for (const size of [
         await expect(card(page).getByRole('button', { name: 'Done' })).not.toHaveClass(/button-primary/);
         const s = await box(page, '.waiting-encounter .stacked-button--wide');
         const picked = await box(page, '.waiting-encounter .waiting-encounter__picked');
-        const group = await box(page, '.waiting-encounter > .stacked-group');
+        const group = await box(page, '.waiting-encounter > .waiting-encounter__answers');
         expect(s.height).toBeGreaterThanOrEqual(44);
         expect(s.top).toBeGreaterThanOrEqual(picked.bottom + 8);
         expect(group.top).toBeGreaterThanOrEqual(s.bottom + 8);
@@ -103,18 +103,22 @@ for (const size of [
       // buttons' row between Reveal and Done, every button 44 px and on one line; Done has the accent; no Message. On a
       // phone the three stand one under another, Reveal first, each the card's width (#1130: with each icon at the left
       // of its word, "Revealed" no longer fits a third of a phone's card).
-      test('after: the results one a line, Again beside Done, Done the accent', async ({ page }) => {
+      test('after: the results one a line, Again between Reveal and Done (one under another on a phone, each the card’s width), Done the accent', async ({ page }) => {
         await openScene(page, 'after');
         await expect.poll(() => results(page)).toEqual(FULL);
         await expect(card(page).getByRole('button', { name: 'Start encounter' })).toHaveCount(0);
         await expect(card(page).getByRole('button', { name: /Message/ })).toHaveCount(0);
         await expect(card(page).getByRole('button', { name: 'Done' })).toHaveClass(/button-primary/);
         const row = await card(page)
-          .locator('.stacked-group > button')
+          .locator('.waiting-encounter__answers > button')
           .evaluateAll((els) => els.map((el) => ({ words: el.textContent, top: Math.round(el.getBoundingClientRect().top), height: Math.round(el.getBoundingClientRect().height) })));
         expect(row.map((b) => b.words)).toEqual(['Reveal', 'Again', 'Done']);
         if (size.width === 375) {
           for (const [i, b] of row.entries()) if (i > 0) expect(b.top).toBeGreaterThanOrEqual(row[i - 1]!.top + row[i - 1]!.height);
+          // Each the card's width: the group's, which spans the card inside its padding.
+          const group = await box(page, '.waiting-encounter > .waiting-encounter__answers');
+          const widths = await card(page).locator('.waiting-encounter__answers > button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)));
+          for (const w of widths) expect(Math.abs(w - group.width)).toBeLessThanOrEqual(1);
         } else expect(new Set(row.map((b) => b.top)).size).toBe(1);
         for (const b of row) expect(b.height).toBeGreaterThanOrEqual(44);
         // Done is a plain button, its tick beside the word on one line, as tall as Again (78-4, 78-P4; sitting C fix 2).
