@@ -137,6 +137,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `light.refill` | simple | Player A: a player can refill their own character's lamp from its pack | Player B: a player can't refill someone else's lamp<br>Outsider: an outsider can't refill a lamp |
 | `map.hide` | simple | GM: the GM can hide a reveal again | Player B: a player can't hide a reveal |
 | `map.reveal` | simple | GM: the GM can reveal a room to the players | Player A: a player can't reveal part of the map<br>Outsider: an outsider can't reveal part of the map |
+| `map.sendView` | none | GM: the GM can send players a level's copy of its map | Player A: a player can't send players a level's copy of its map |
 | `map.setView` | verbose | GM: the GM can send players a level's fogged view | Player A: a player can't change a level's fogged view |
 | `marching.deletePreset` | verbose | Player A: a player can delete a saved order | Player B: a player can't delete a saved order when players can't reorder it |
 | `marching.lock` | simple | GM: the GM can lock the marching order | Player A: a player can't lock the marching order |

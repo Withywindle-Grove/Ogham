@@ -8,8 +8,9 @@
 //   * A stop in a numbered room makes that room the group's place (`place.set`, P-3); in a corridor the level stays.
 //   * The toast says the move with Undo, which takes back the place first, then the move (its cleared squares with it:
 //     the database's union of live moves). The log's Undo of each line does the same, one line at a time.
-// Seams: `tools` after Key (#959's Reveal), `footSlot` (#959's Players' view), `onDropElsewhere` (#960: a drop on
-// another level, or held to place the party anywhere, extends `drop`).
+// Seams: `tools` after Key, `footSlot` in the foot, `walk` (#960: a drop on another level, or held to place the party
+// anywhere). #959 fills the first two from DungeonMapReveal.tsx: Reveal (82-4) and the Players' view switch (82-2 P),
+// and sends the players' copy of each level whose explored or revealed squares changed (sb-1).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
@@ -49,6 +50,8 @@ import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
+import { PlayersViewSwitch, RevealTool, usePlayersCopies, usePlayersView, useLiveReveals, type CopyMaker } from './DungeonMapReveal.tsx';
+import { REVEAL_WORDS } from '../modules/expedition/playersMap.ts';
 
 /** Everything the map reads, read again after each change and with the log. */
 interface MapRead {
@@ -97,6 +100,7 @@ export function DungeonMap({
   footSlot,
   onClose,
   onChanged,
+  makeCopy,
 }: {
   db: Db;
   user: CurrentUser;
@@ -118,6 +122,8 @@ export function DungeonMap({
   onClose: () => void;
   /** A move was made or undone: the page reads its place again. */
   onChanged?: () => void;
+  /** How the players' copy is made (#959, sb-1): the device's canvas, unless a test gives its own. */
+  makeCopy?: CopyMaker;
 }) {
   const show = useToast();
   const logVersion = useLogVersion();
@@ -165,6 +171,13 @@ export function DungeonMap({
       live = false;
     };
   }, [db, campaignId, assetId, linkRound]);
+
+  // #959: the live reveals (Reveal's rows, the players' copy), the Players' view (never stored) and the copy sent.
+  const reads = `${round}:${logVersion}`;
+  const reveals = useLiveReveals(db, campaignId, reads);
+  const [playersView, setPlayersView] = useState(false);
+  const seen = usePlayersView(db, grid?.id ?? null, group, playersView, reads);
+  usePlayersCopies({ db, user, campaignId, levels: loaded?.levels.levels ?? null, moves: loaded?.moves ?? null, reveals, make: makeCopy, onTied: again });
 
   // The grid read once a level: the path's walls and the sight's (closed doors too).
   const shapes = useMemo(() => (grid ? { open: openGrid(grid), sight: sightGrid(grid) } : null), [grid]);
@@ -267,17 +280,31 @@ export function DungeonMap({
           setWalked(null);
         }}
         tools={
-          keyRows.length > 0 || tools ? (
+          keyRows.length > 0 || tools || (grid && reveals) ? (
             <>
               {keyRows.length > 0 && <KeyButton onOpen={() => setKeyOpen(true)} />}
               {tools}
+              {grid && reveals && (
+                <RevealTool db={db} user={user} campaignId={campaignId} levels={loaded.levels.levels} index={index} reveals={reveals} keyOf={keyOf} onChanged={() => (again(), logChanged())} />
+              )}
             </>
           ) : undefined
         }
         source={{ src: linked?.src ?? null, alt: `${level.name}, the map`, failed: !!linked && !linked.src }}
         emptyWords={grid ? undefined : BIG_MAP_WORDS.noGrid}
         grid={
-          grid
+          grid && seen
+            ? {
+                width: grid.width,
+                height: grid.height,
+                pixels: grid.pixels,
+                doors: seen.doors,
+                unfound: new Set<number>(),
+                rooms: [],
+                dim: dimRuns(grid.width, grid.height, seen.squares, { whole: seen.whole, squares: [] }),
+                fog: 'dark',
+              }
+            : grid
             ? {
                 width: grid.width,
                 height: grid.height,
@@ -289,16 +316,24 @@ export function DungeonMap({
               }
             : null
         }
-        markers={markers}
+        markers={seen ? seen.markers : markers}
         group={group}
-        path={walked && own && sameSquare(walked[walked.length - 1] ?? [-1, -1], own.at) ? walked : null}
-        pathTo={pathTo}
-        onDrop={(g, to) => void walk(g, to)}
-        onTap={(to) => void walk(group, to)}
-        foot={grid ? footLine(feet, figure ? figure.distance : null, unit) : null}
-        notes={notes}
-        footSlot={footSlot}
-        legendSecret={unfound.size > 0}
+        path={!seen && walked && own && sameSquare(walked[walked.length - 1] ?? [-1, -1], own.at) ? walked : null}
+        pathTo={seen ? undefined : pathTo}
+        onDrop={seen ? undefined : (g, to) => void walk(g, to)}
+        onTap={seen ? undefined : (to) => void walk(group, to)}
+        foot={seen ? { words: REVEAL_WORDS.playersViewLine, past: false } : grid ? footLine(feet, figure ? figure.distance : null, unit) : null}
+        notes={seen ? [] : notes}
+        footSlot={
+          grid || footSlot ? (
+            <>
+              {grid && <PlayersViewSwitch on={playersView} onChange={setPlayersView} />}
+              {footSlot}
+            </>
+          ) : undefined
+        }
+        legendSecret={!seen && unfound.size > 0}
+        legend={!seen}
         onClose={onClose}
         onRetry={() => {
           if (assetId) forgetFileLinks(assetPath(campaignId, assetId));

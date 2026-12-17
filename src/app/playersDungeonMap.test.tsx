@@ -1,0 +1,95 @@
+// @vitest-environment jsdom
+// The players' map in a dungeon (dungeon-maps DM6; sb-1; frame 82-6 of december/82, redrawn and approved 17 Dec 2026;
+// #959), on the stand-in database. Every map and person is invented ("The Gull Tower"). In plain words:
+//   * the card shows the players' copy of the level the party stands on, never the original;
+//   * opened, the map shows the level buttons for the levels the party visited or was shown, the copy, the fog dark,
+//     the party's marker (nothing to drag), no room number, no secret door, no legend, and where the party is.
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { forgetFileLinks } from '../core/files.ts';
+import type { Db } from '../core/supabase.ts';
+import { sendLevelView, setLevelView } from '../modules/expedition/dungeonMaps.ts';
+import { loadPlayersDungeons } from '../modules/expedition/playersMap.ts';
+import { createFakeDb } from '../testing/fakeDb.ts';
+import { createAppRegistry } from './commandRegistry.ts';
+import { PlayersDungeonCard } from './PlayersDungeonMap.tsx';
+
+vi.mock('./services.ts', async () => {
+  const { createAppRegistry } = await import('./commandRegistry.ts');
+  return { db: null, missingSettings: [], registry: createAppRegistry() };
+});
+
+const restore: (() => void)[] = [];
+beforeAll(() => {
+  for (const [key, value] of [['naturalWidth', 1000], ['naturalHeight', 600]] as const) {
+    const before = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, key);
+    Object.defineProperty(HTMLImageElement.prototype, key, { configurable: true, get: () => value });
+    restore.push(() => (before ? Object.defineProperty(HTMLImageElement.prototype, key, before) : undefined));
+  }
+});
+afterAll(() => restore.forEach((undo) => undo()));
+afterEach(cleanup);
+
+async function world() {
+  forgetFileLinks();
+  const w = createFakeDb();
+  const gm = w.addPerson('priya@gull.example', 'Priya');
+  const player = w.addPerson('wenna@gull.example', 'Wenna');
+  const campaign = w.addCampaign('The Gull Coast', gm);
+  w.addMember(campaign, player, 'player');
+  w.tables.actors.push({ id: 'wenna', campaign_id: campaign, kind: 'pc', owner_type: 'user', owner_user_id: player, name: 'Wenna', approval: 'approved', status: 'active' });
+  for (const [id, name, added] of [['ground', 'Ground floor', '01'], ['cellar', 'Cellar', '02']] as const) {
+    w.tables.places.push({ id: `p-${id}`, campaign_id: campaign, name, description: '', pack_id: null, pack_entry_id: null, map_asset_id: `asset-${id}`, version: 1, undone: false });
+    w.tables.assets.push({ id: `asset-${id}`, campaign_id: campaign, kind: 'map', name, visibility: 'gm' });
+    w.tables.level_grids.push({ id: `grid-${id}`, campaign_id: campaign, place_id: `p-${id}`, asset_id: `asset-${id}`, width: 10, height: 6, feet: 5, pixels: 100, walls: [], doors: [{ line: [[2, 0], [3, 0]], squares: [[2, 0], [2, 1]], closed: true, secret: true }, { line: [[4, 1], [5, 1]], squares: [[4, 0], [4, 1]], closed: true }], view_asset_id: null, replaced: false, undone: false, version: 1, created_at: `2026-12-17T${added}:00:00.000Z` });
+  }
+  w.tables.grid_moves.push({ id: 'move-1', campaign_id: campaign, group_number: 1, grid_id: 'grid-ground', kind: 'step', path: [[3, 0], [4, 0]], at_col: 4, at_row: 0, feet: 10, clock_seconds: 0, explored: [[2, 0], [3, 0], [4, 0]], undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
+  w.tables.grid_reveals.push({ id: 'reveal-1', campaign_id: campaign, grid_id: 'grid-cellar', label: null, squares: null, hidden: false, undone: false, version: 1 });
+  w.signInAs(gm);
+  const user = { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser;
+  const db = w.db as unknown as Db;
+  for (const [id, name] of [['ground', 'Ground floor'], ['cellar', 'Cellar']] as const) {
+    await w.db.storage.from('campaign-files').upload(`${campaign}/asset-${id}`, new Blob(['the map'], { type: 'image/png' }));
+    const sent = await runCommand(createAppRegistry(), db, user, sendLevelView, { campaignId: campaign, gridId: `grid-${id}`, viewAssetId: null, name, image: new Blob(['a copy'], { type: 'image/png' }) });
+    if (!sent.ok) throw new Error(sent.message);
+    await runCommand(createAppRegistry(), db, user, setLevelView, { campaignId: campaign, gridId: `grid-${id}`, assetId: sent.value });
+  }
+  w.signInAs(player);
+  const dungeon = (await loadPlayersDungeons(db, campaign))!.get(1)!;
+  const copyOf = (id: string) => String(w.tables.level_grids.find((g) => g.id === `grid-${id}`)!.view_asset_id);
+  return { db, campaign, dungeon, copyOf };
+}
+
+describe("the players' map (82-6, stories 28-32)", () => {
+  it('shows the copy on the card and, opened, only what players see', async () => {
+    // Purpose: the card and the map load the players' copy, never the original; the levels are those the party knows;
+    // the fog is dark, the closed door they see is drawn, the secret one is not; no number, no legend; the foot says
+    // where the party is; the marker can't be dragged.
+    const { db, campaign, dungeon, copyOf } = await world();
+    render(<PlayersDungeonCard db={db} campaignId={campaign} dungeon={dungeon} label="The map" who="The party" where="Corridor east of the gate hall" />);
+    const card = await screen.findByRole('button', { name: 'Ground floor, the map: show the map whole' });
+    const cardImg = card.querySelector('img')!;
+    expect(cardImg.getAttribute('src')).toContain(copyOf('ground'));
+    expect(cardImg.getAttribute('src')).not.toContain('asset-ground');
+    act(() => {
+      fireEvent.load(cardImg);
+    });
+    await userEvent.click(card);
+    const map = await screen.findByRole('dialog', { name: /Ground floor/ });
+    const img = within(map).getByAltText('Ground floor, the map');
+    expect(img.getAttribute('src')).toContain(copyOf('ground'));
+    act(() => {
+      fireEvent.load(img);
+    });
+    expect(within(map).getAllByRole('button', { name: /Ground floor|Cellar/ }).map((b) => b.textContent)).toEqual(['Ground floor', 'Cellar']);
+    expect(map.querySelector('.big-map__dim--dark')).not.toBeNull();
+    expect(map.querySelectorAll('.big-map__door')).toHaveLength(1);
+    expect(map.querySelector('.big-map__door--secret')).toBeNull();
+    expect(map.querySelector('.big-map__room')).toBeNull();
+    expect(map.querySelector('.big-map__legend')).toBeNull();
+    expect(within(map).getByText('The party: Corridor east of the gate hall')).toBeTruthy();
+    expect(within(map).getByRole('img', { name: 'The party’s marker' })).toBeTruthy();
+  });
+});

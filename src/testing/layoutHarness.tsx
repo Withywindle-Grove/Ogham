@@ -32,6 +32,7 @@
 //   ?gmTurn=tile|sheet|ready|setfor|messy  the GM's Player Actions tile and sheet (DT2, #948; frames 82-1, 82-11), placed by #952 (src/gallery/GmTurnSpecimens.tsx)
 //   ?hiddenHere=list|shown|messy|none|button  the GM's Hidden here (DT3, #949; frame 82-3), placed by #952 (src/gallery/HiddenHereSpecimens.tsx)
 //   ?playerTurn=tile|ready|sheet|messy|icons  the players' Player Actions as parts (DT2, #947; frames 82-3, 82-13 C) (src/gallery/PlayerTurnSpecimens.tsx)
+//   ?playersMap=plain|long  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
 //   ?bigMap=plain|past|split|long|large|nogrid  the GM's big map on a dungeon level (#957, #958; frames 82-2, 82-2 W,
 //               82-2 D, 82-2 K, 82-12), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
 //   ?turnTile=plain|familiar|nospeed|messy  the GM's turn tile alone (DT1, #946; frames 82-1, 82-12), placed by #952 (src/gallery/TurnTileSpecimens.tsx)
@@ -3866,7 +3867,21 @@ const gmTurn = new URLSearchParams(window.location.search).get('gmTurn');
 const hiddenHere = new URLSearchParams(window.location.search).get('hiddenHere');
 const trap = new URLSearchParams(window.location.search).get('trap');
 const bigMap = new URLSearchParams(window.location.search).get('bigMap');
-if (bigMap) {
+const playersMap = new URLSearchParams(window.location.search).get('playersMap');
+if (playersMap) {
+  // The players' map in a dungeon (#959; frame 82-6): its card on an empty page, the party's copy of the ground floor
+  // (src/testing/bigMapLayout.tsx); the spec taps it to open the map.
+  const { openPlayersMap } = await import('./bigMapLayout.tsx');
+  const card = await openPlayersMap(world, gm, campaign, playersMap, harnessDb(world.db));
+  createRoot(root).render(
+    <StrictMode>
+      <main className="players-dungeon-layout">
+        <h1>The Gull Tower</h1>
+        {card}
+      </main>
+    </StrictMode>,
+  );
+} else if (bigMap) {
   // The GM's big map on a dungeon level (#957, #958; frames 82-2, 82-2 W, 82-2 D, 82-2 K, 82-12): the app's DungeonMap
   // opened at once on the invented Gull Tower (src/testing/bigMapLayout.tsx).
   const { openBigMap } = await import('./bigMapLayout.tsx');

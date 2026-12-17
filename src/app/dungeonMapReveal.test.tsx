@@ -1,0 +1,246 @@
+// @vitest-environment jsdom
+// Reveal, the Players' view and the players' copy on the GM's big map (dungeon-maps DM6; sb-1; user stories 28-32,
+// 35-37; frames 82-2 P and 82-4 of december/82, redrawn and approved 17 Dec 2026; #959), on the stand-in database.
+// Every map, place and person is invented ("The Gull Tower"). jsdom measures nothing: the frame and the picture are
+// 1,000 by 600, so a square is 100 px. In plain words:
+//   * Reveal lists the rooms by number, the whole level and another level; ticking a room and tapping Reveal shows it
+//     to players (map.reveal with the room's squares); the toast names it with Undo, and Undo from the toast and from
+//     the log leave the same state;
+//   * a shown row says so, and Hide again hides it (map.hide), with Undo;
+//   * with nothing ticked, Reveal and Hide again say why and write nothing (never a dead button);
+//   * Players' view draws the level as players see it: the squares they don't see dark, no secret door, no room
+//     number, nothing to drag, its own foot line; it is never stored, and a reopened map has it off;
+//   * after a short wait the GM's device sends the players' copy once (a `mapView` asset tied to the grid), and after
+//     a move sends it again in the same asset, with the newly explored squares clear.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { FILES_BUCKET } from '../core/files.ts';
+import type { Db } from '../core/supabase.ts';
+import { findLatestChange, undoChange } from '../core/undo.ts';
+import type { Square } from '../modules/expedition/dungeonMaps.ts';
+import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { ToastHost } from '../ui/ToastHost.tsx';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+import { DungeonMap } from './DungeonMap.tsx';
+import type { CopyMaker } from './DungeonMapReveal.tsx';
+import { registry } from './services.ts';
+
+vi.mock('./services.ts', async () => {
+  const { createAppRegistry } = await import('./commandRegistry.ts');
+  return { db: null, missingSettings: [], registry: createAppRegistry() };
+});
+
+const restore: (() => void)[] = [];
+function fake<T extends object>(proto: T, key: string, get: (this: HTMLElement) => number) {
+  const before = Object.getOwnPropertyDescriptor(proto, key);
+  Object.defineProperty(proto, key, { configurable: true, get });
+  restore.push(() => (before ? Object.defineProperty(proto, key, before) : delete (proto as Record<string, unknown>)[key]));
+}
+beforeAll(() => {
+  fake(HTMLElement.prototype, 'clientWidth', function () {
+    return this.classList.contains('map-picture') ? 1000 : 0;
+  });
+  fake(HTMLElement.prototype, 'clientHeight', function () {
+    return this.classList.contains('map-picture') ? 600 : 0;
+  });
+  fake(HTMLImageElement.prototype, 'naturalWidth', () => 1000);
+  fake(HTMLImageElement.prototype, 'naturalHeight', () => 600);
+});
+afterAll(() => restore.forEach((undo) => undo()));
+
+let world: FakeWorld;
+let gmId: string;
+let campaign: string;
+const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } }) as CurrentUser;
+const db = () => world.db as unknown as Db;
+
+/** The ground floor: 10 by 6 squares of 5 ft, room 1 the top-left 4 by 4, a secret door on a wall east of it. */
+const WALLS = [0, 1, 2, 3].map((y) => ({ line: [[5, y], [5, y + 1]], squares: [[4, y], [5, y]] }));
+const SECRET_DOOR = { line: [[5, 3], [5, 4]], squares: [[4, 3], [5, 3]], closed: true, secret: true };
+const ROOM_1: Square[] = [];
+for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) ROOM_1.push([x, y]);
+
+beforeEach(async () => {
+  forgetCampaignSetting();
+  localStorage.clear();
+  world = createFakeDb();
+  gmId = world.addPerson('priya@gull.example', 'Priya');
+  campaign = world.addCampaign('The Gull Coast', gmId);
+  world.tables.packs.push({ id: 'pack-gull', owner_user_id: gmId, campaign_id: null, name: 'The Gull Tower', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
+  world.tables.campaign_packs.push({ id: 'link-gull', campaign_id: campaign, pack_id: 'pack-gull', pack_name: 'The Gull Tower', option_choices: {}, overrides: {}, priority: 1 });
+  const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+    world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-gull', kind, pack_entry_id: id, name, removed: false, data: { id, name, ...data } });
+  entry('location', 'gt', 'The Gull Tower', { type: 'area' });
+  entry('location', 'gt-cellar', 'Cellar', { type: 'floor', parentId: 'gt', vtt: { file: 'maps/gull-cellar.uvtt' } });
+  entry('location', 'gt-ground', 'Ground floor', { type: 'floor', parentId: 'gt', vtt: { file: 'maps/gull-ground.uvtt', squareFeet: 5, rooms: [{ key: '1', squares: [[0, 0, 4, 4]] }] } });
+  entry('location', 'gt-1', '1. Gate hall', { type: 'room', parentId: 'gt-ground', key: '1' });
+  for (const [id, name] of [['ground', 'Ground floor'], ['cellar', 'Cellar']] as const) {
+    world.tables.places.push({ id: `p-${id}`, campaign_id: campaign, name, description: '', pack_id: 'pack-gull', pack_entry_id: `gt-${id}`, map_asset_id: `asset-${id}`, version: 1, undone: false });
+    world.tables.assets.push({ id: `asset-${id}`, campaign_id: campaign, kind: 'map', name, visibility: 'gm' });
+    world.tables.level_grids.push({ id: `grid-${id}`, campaign_id: campaign, place_id: `p-${id}`, asset_id: `asset-${id}`, width: 10, height: 6, feet: 5, pixels: 100, walls: WALLS, doors: [SECRET_DOOR], view_asset_id: null, replaced: false, undone: false, version: 1 });
+  }
+  world.tables.expeditions.push({ id: 'trip', campaign_id: campaign, session_id: null, mode: 'delve', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: gmId, undone: false, version: 1 });
+  world.signInAs(gmId);
+  await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-ground`, new Blob(['a map'], { type: 'image/png' }));
+  // The party stands in the corridor east of the wall.
+  world.tables.grid_moves.push({ id: 'move-start', campaign_id: campaign, group_number: 1, grid_id: 'grid-ground', kind: 'place', path: [[7, 1]], at_col: 7, at_row: 1, feet: 0, clock_seconds: 0, explored: [[7, 1]], undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
+});
+afterEach(cleanup);
+
+/** No copy is made unless a test says how. */
+const noCopy: CopyMaker = async () => null;
+
+function open(make: CopyMaker = noCopy) {
+  return render(
+    <ToastHost>
+      <DungeonMap
+        db={db()}
+        user={gm()}
+        campaignId={campaign}
+        place={{ pack: { packId: 'pack-gull', entryId: 'gt-ground' } }}
+        group={1}
+        perStep={{ formula: 'speed', familiarFormula: null, unit: 'ft' }}
+        members={[{ id: 'wenna', name: 'Wenna', speed: 100 }]}
+        turnAt={0}
+        keyOf={(id) => (id === 'gt-ground' ? [{ number: '1', name: 'Gate hall' }] : [])}
+        onClose={() => undefined}
+        makeCopy={make}
+      />
+    </ToastHost>,
+  );
+}
+
+async function loaded() {
+  const img = await screen.findByAltText('Ground floor, the map');
+  act(() => {
+    fireEvent.load(img);
+  });
+  return document.querySelector('.big-map__frame') as HTMLElement;
+}
+
+const liveReveals = () => world.tables.grid_reveals.filter((r) => !r.undone && !r.hidden);
+
+/** Opens Reveal and gives back the pop-up. */
+async function openReveal() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Reveal' }));
+  return screen.findByRole('dialog', { name: /Reveal to the players/ });
+}
+
+describe('Reveal (82-4, stories 35-37)', () => {
+  it('lists the rooms by number, the whole level and another level', async () => {
+    // Purpose: the pop-up offers room 1 by its number and name, the whole ground floor (a found map) and the cellar.
+    open();
+    await loaded();
+    const popup = await openReveal();
+    const names = within(popup).getAllByRole('checkbox').map((box) => box.closest('label')?.textContent);
+    expect(names).toEqual(['1. Gate hall', 'The whole Ground floora found map', 'Cellaranother level']);
+  });
+
+  it('shows a ticked room to players, and Undo from the toast and from the log leave the same state', async () => {
+    // Purpose: Reveal sends map.reveal with the room's squares; the toast names the room with Undo; Undo from the
+    // toast hides it again, and Undo of the log's line does the same.
+    open();
+    await loaded();
+    let popup = await openReveal();
+    await userEvent.click(within(popup).getByRole('checkbox', { name: /Gate hall/ }));
+    await userEvent.click(within(popup).getByRole('button', { name: 'Reveal 1 room' }));
+    await screen.findByText('Shown to the players: 1');
+    expect(liveReveals().map((r) => [r.label, (r.squares as Square[]).length])).toEqual([['1. Gate hall', 16]]);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(liveReveals()).toEqual([]));
+    const afterToast = world.tables.grid_reveals.map((r) => [r.undone, r.hidden]);
+
+    popup = await openReveal();
+    await userEvent.click(within(popup).getByRole('checkbox', { name: /Gate hall/ }));
+    await userEvent.click(within(popup).getByRole('button', { name: 'Reveal 1 room' }));
+    await screen.findAllByText('Shown to the players: 1');
+    const found = await findLatestChange(db(), campaign, 'map.reveal', gmId, null);
+    expect(found.kind).toBe('found');
+    if (found.kind !== 'found') return;
+    expect((await runCommand(registry, db(), gm(), undoChange, { campaignId: campaign, eventId: found.eventId, authorUserId: gmId })).ok).toBe(true);
+    expect(liveReveals()).toEqual([]);
+    expect(world.tables.grid_reveals.slice(-1).map((r) => [r.undone, r.hidden])).toEqual(afterToast);
+  });
+
+  it('says a shown row is shown, and Hide again hides it with Undo', async () => {
+    // Purpose: a whole-level reveal makes its row "shown"; Hide again sends map.hide; the toast's Undo shows it again.
+    world.tables.grid_reveals.push({ id: 'reveal-whole', campaign_id: campaign, grid_id: 'grid-ground', label: 'The whole Ground floor', squares: null, hidden: false, undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
+    open();
+    await loaded();
+    const popup = await openReveal();
+    const row = within(popup).getByRole('checkbox', { name: /The whole Ground floor/ });
+    expect(row.closest('label')?.textContent).toContain('a found map, shown');
+    await userEvent.click(row);
+    await userEvent.click(within(popup).getByRole('button', { name: 'Hide again' }));
+    await screen.findByText('Hidden from the players again: Ground floor');
+    expect(world.tables.grid_reveals.find((r) => r.id === 'reveal-whole')?.hidden).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.grid_reveals.find((r) => r.id === 'reveal-whole')?.hidden).toBe(false));
+  });
+
+  it('says why when nothing is ticked, and writes nothing', async () => {
+    // Purpose: neither button is a dead button: each says what to tick, and nothing is sent.
+    open();
+    await loaded();
+    const popup = await openReveal();
+    await userEvent.click(within(popup).getByRole('button', { name: 'Reveal' }));
+    expect(within(popup).getByRole('status').textContent).toBe('Tick a room or a level that players don’t see yet.');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Hide again' }));
+    expect(within(popup).getByRole('status').textContent).toBe('Tick something shown to hide it again.');
+    expect(world.tables.grid_reveals).toEqual([]);
+  });
+});
+
+describe("Players' view (82-2 P, story 34)", () => {
+  it('draws the level as players see it, and is never stored', async () => {
+    // Purpose: on, the squares players don't see are dark, the secret door, the room number and the legend go, the
+    // marker can't be dragged and the foot says how to see the rest; nothing is written; a reopened map has it off.
+    const written = () => JSON.stringify([world.tables.events, world.tables.level_grids, world.tables.grid_moves, world.tables.grid_reveals, world.tables.assets]);
+    const before = written();
+    const view = open();
+    await loaded();
+    expect(document.querySelector('.big-map__door--secret')).not.toBeNull();
+    await userEvent.click(screen.getByRole('switch', { name: 'Players’ view' }));
+    await screen.findByText('Players’ view: switch it off to see the key and the S');
+    expect(document.querySelector('.big-map__dim--dark')).not.toBeNull();
+    expect(document.querySelector('.big-map__door--secret')).toBeNull();
+    expect(document.querySelector('.big-map__room')).toBeNull();
+    expect(screen.getByRole('img', { name: 'The party’s marker' })).toBeTruthy();
+    expect(document.querySelector('.big-map__legend')).toBeNull();
+    expect(written()).toBe(before);
+    view.unmount();
+    open();
+    await loaded();
+    expect((await screen.findByRole('switch', { name: 'Players’ view' })).getAttribute('aria-checked')).toBe('false');
+  });
+});
+
+describe("the players' copy (sb-1, story 31)", () => {
+  it('is sent once after a short wait, tied to the grid, and again after a move in the same asset', async () => {
+    // Purpose: the GM's device makes the copy with the squares players see clear, sends it as a `mapView` asset shown
+    // to all and ties it to the grid; after a move it sends a new copy of the same asset with the new squares clear.
+    const made: { grid: string; cleared: Square[] | 'whole' }[] = [];
+    const make: CopyMaker = async (grid, cleared) => {
+      made.push({ grid: grid.id, cleared });
+      return new Blob(['a copy'], { type: 'image/png' });
+    };
+    open(make);
+    const frame = await loaded();
+    await waitFor(() => expect(world.tables.level_grids.find((g) => g.id === 'grid-ground')?.view_asset_id).toBeTruthy(), { timeout: 4000 });
+    const copyId = world.tables.level_grids.find((g) => g.id === 'grid-ground')!.view_asset_id;
+    expect(world.tables.assets.filter((a) => a.kind === 'mapView').map((a) => [a.id, a.visibility, a.name])).toEqual([[copyId, 'all', 'Ground floor']]);
+    expect(made).toEqual([{ grid: 'grid-ground', cleared: [[7, 1]] }]);
+    // The cellar: nobody explored it and nothing is revealed, so no copy is made.
+    expect(world.tables.level_grids.find((g) => g.id === 'grid-cellar')?.view_asset_id).toBeNull();
+
+    const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
+    fireEvent.pointerDown(marker, { pointerId: 1, button: 0, clientX: 750, clientY: 150 });
+    fireEvent.pointerMove(frame, { pointerId: 1, clientX: 850, clientY: 150 });
+    fireEvent.pointerUp(frame, { pointerId: 1, clientX: 850, clientY: 150 });
+    await waitFor(() => expect(made).toHaveLength(2), { timeout: 4000 });
+    expect(made[1]!.cleared).toEqual(expect.arrayContaining([[7, 1], [8, 1]]));
+    expect(world.tables.assets.filter((a) => a.kind === 'mapView')).toHaveLength(1);
+  });
+});
