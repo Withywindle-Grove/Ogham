@@ -7,7 +7,9 @@
 // - Inside a git hook (GIT_DIR and GIT_INDEX_FILE exported), it still reads the repository at cwd, not the hook's.
 // - A pending migration older than main's newest is reported with each object it shares with a later migration on main.
 // - Two pending migrations on different branches that touch the same function are reported as a pair, with their
-//   branches; two files that one branch holds both are not, and grants alone make no pair (keep pack gaps retro, 2).
+//   branches; a file written on top of another is not, two files one branch holds only by a later merge still are,
+//   and grants alone make no pair (keep pack gaps retro, 2; review of PR 1277, Important 1).
+// - With --touches <object>, the pending files that touch that object are listed, before the new migration exists.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -245,6 +247,36 @@ describe('the shared report', () => {
     ]);
     // The grants-only migration makes no pair: every new function has grants.
     expect(pairs.join('\n')).not.toContain('speed_grants');
+  });
+
+  // Review of PR 1277, Important 1: before a migration brief the new file is not written, so `--touches <object>` lists
+  // the pending files that touch the object the new one will replace (with no schema, public is meant).
+  it('lists with --touches each pending file that touches one object, before the new migration exists', () => {
+    const lines = [];
+    expect(run(['--touches', 'private.lantern_library'], { cwd: shared, log: (l) => lines.push(l) })).toBe(0);
+    expect(lines.slice(1)).toEqual([
+      '  20261110000000_keep_secrets.sql (keep-fix, keep-loop): function private.lantern_library',
+      '  20261111000000_speed_library.sql (speed-loop): function private.lantern_library',
+      '  20261112000000_keep_fix.sql (keep-fix): function private.lantern_library',
+    ]);
+    const none = [];
+    expect(run(['--touches', 'lantern_library'], { cwd: shared, log: (l) => none.push(l) })).toBe(0);
+    expect(none).toEqual(['Touches lantern_library: none. No pending migration on a remote branch touches it.']);
+  });
+
+  // Review of PR 1277, Important 1: two files that met only by a merge, after both were written, are still a pair when
+  // one branch now holds both; a file written on top of another (keep_fix on keep_secrets) is not. Runs last: it adds
+  // a branch.
+  it('still pairs two files that one branch holds only by a later merge', () => {
+    inShared('checkout', '-q', '-b', 'joined', 'speed-loop');
+    inShared('merge', '-q', '--no-edit', 'keep-loop');
+    inShared('update-ref', 'refs/remotes/origin/joined', 'HEAD');
+    inShared('checkout', '-q', 'main');
+    const lines = [];
+    expect(run([], { cwd: shared, log: (l) => lines.push(l) })).toBe(0);
+    const pairs = lines.slice(lines.indexOf(SHARED) + 2).join('\n');
+    expect(pairs).toContain('20261110000000_keep_secrets.sql (joined, keep-fix, keep-loop) and 20261111000000_speed_library.sql (joined, speed-loop)');
+    expect(pairs).not.toMatch(/keep_secrets\.sql \([^)]*\) and 20261112000000_keep_fix/);
   });
 });
 

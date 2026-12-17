@@ -2,8 +2,10 @@
 // - A one-argument btrim call is flagged with its line; a two-argument call, a call in a comment and another schema's
 //   btrim are not.
 // - Commas inside a nested call or inside quoted text (with '' and E'\'' in it) do not count as arguments.
-// - A "-- btrim-ok: <reason>" line allows the next one flagged call on or after its line, and only one; one with no
-//   reason allows nothing and is a problem itself.
+// - A "-- btrim-ok: <reason>" marker allows one flagged call: on its own line, or on the first line of code after its
+//   comment lines, and not further down; CRLF line ends keep it; one with no reason allows nothing and is a problem
+//   itself.
+// - A `--` or `/*` inside quoted text is text, and a `/*` inside a `--` comment opens nothing.
 // - The problem names private.stock_trim.
 // - It checks a new migration and refuses it (exit 1), but not one on main; with no origin/main it passes with a note.
 import { execFileSync } from 'node:child_process';
@@ -61,6 +63,30 @@ describe('the problems and the marker', () => {
 
   it('a marker below the call does not allow it', () => {
     expect(fileProblems(FILE, 'select btrim(a);\n-- btrim-ok: too late\n')).toHaveLength(1);
+  });
+
+  // Review of PR 1277, nit 3: a marker reaches only its own line, or the first line of code after its comment lines; a
+  // marker left at the top of a file does not pardon a call further down.
+  it('a marker reaches only its own line or the next line of code', () => {
+    expect(fileProblems(FILE, 'select btrim(a); -- btrim-ok: codes hold no tabs\n')).toEqual([]);
+    expect(fileProblems(FILE, '-- btrim-ok: codes hold no tabs\n-- (a second comment line)\n\nselect btrim(a);\n')).toEqual([]);
+    const far = '-- btrim-ok: codes hold no tabs\nselect 1;\nselect btrim(a);\n';
+    expect(fileProblems(FILE, far)).toHaveLength(1);
+    expect(fileProblems(FILE, far)[0]).toContain(':3:');
+  });
+
+  // Review of PR 1277, nit 2: a file with CRLF line ends keeps its marker.
+  it('reads a marker on a CRLF line', () => {
+    expect(fileProblems(FILE, '-- btrim-ok: codes hold no tabs\r\nselect btrim(a);\r\n')).toEqual([]);
+  });
+});
+
+// Review of PR 1277, nit 1: comments are read in one pass that knows quoted text.
+describe('comments and quoted text', () => {
+  it('reads a call after a `--` inside quotes, and a call after a `--` comment that holds `/*`', () => {
+    expect(oneArgumentCalls("select ' -- ' || btrim(a);\n")).toEqual([1]);
+    expect(oneArgumentCalls("select btrim(a || '--');\n")).toEqual([1]);
+    expect(oneArgumentCalls('-- Types: image/* only\nselect btrim(a);\n-- */\n')).toEqual([2]);
   });
 });
 

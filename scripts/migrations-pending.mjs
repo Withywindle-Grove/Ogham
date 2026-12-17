@@ -143,10 +143,31 @@ export function overlaps(pending, { cwd = process.cwd() } = {}) {
 /** The kinds the shared report reads: grants are left out, as every new function has them. */
 const SHARED_KINDS = /^(function|table|view|trigger|policy) /;
 
+/** The commit that added `file` on `ref`, or null. */
+function addedIn(ref, file, cwd) {
+  try {
+    return git(['log', '--diff-filter=A', '--format=%H', '-1', ref, '--', `${MIGRATIONS}${file}`], cwd).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether commit `a` is an ancestor of commit `b` (or the same). */
+function isAncestor(a, b, cwd) {
+  try {
+    git(['merge-base', '--is-ancestor', a, b], cwd);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * The shared report: each object that two different pending migration files both touch, where no one branch holds
- * both files (one branch's files are one line of work, in its own order). Returns [{ object, first, second }] sorted
- * by object, each side { file, branches } with the older file first.
+ * The shared report: each object that two different pending migration files both touch, unless the later file was
+ * written on top of the earlier one (the commit that added it has the commit that added the earlier one as an
+ * ancestor: one line of work, in its own order). Two files that met only by a merge after both were written are
+ * reported, even when one branch now holds both (review of PR 1277, Important 1). Returns [{ object, first, second }]
+ * sorted by object, each side { file, branches } with the older file first.
  */
 export function sharedObjects(pending, { cwd = process.cwd() } = {}) {
   const files = new Map();
@@ -168,7 +189,7 @@ export function sharedObjects(pending, { cwd = process.cwd() } = {}) {
     for (let i = 0; i < sorted.length; i++) {
       for (let j = i + 1; j < sorted.length; j++) {
         const [first, second] = [sorted[i], sorted[j]];
-        if (first.branches.some((branch) => second.branches.includes(branch))) continue;
+        if (writtenOnTop(first, second, cwd)) continue;
         found.push({ object, first, second });
       }
     }
@@ -176,19 +197,58 @@ export function sharedObjects(pending, { cwd = process.cwd() } = {}) {
   return found;
 }
 
-/** Reads the arguments: an optional --before <value>. Returns { before } or { error }. */
+/** Whether `second` was written on top of `first`: on some branch holding both, its commit descends from first's. */
+function writtenOnTop(first, second, cwd) {
+  for (const branch of second.branches) {
+    if (!first.branches.includes(branch)) continue;
+    const ref = `refs/remotes/origin/${branch}`;
+    const earlier = addedIn(ref, first.file, cwd);
+    const later = addedIn(ref, second.file, cwd);
+    if (earlier && later && isAncestor(earlier, later, cwd)) return true;
+  }
+  return false;
+}
+
+/**
+ * The pending migration files that touch `object` (a name such as `private.campaign_library`, with or without its
+ * kind; no schema means public): [{ file, branches, touched }]. The driver runs it before a migration brief, for each
+ * object the new migration will replace, when the new file is not written yet (review of PR 1277, Important 1).
+ */
+export function touching(pending, object, { cwd = process.cwd() } = {}) {
+  const want = object.toLowerCase().replace(/"/g, '');
+  const name = want.replace(/^(?:function|table|view|trigger|policy) /, '');
+  const full = name.includes('.') || name.includes(' on ') ? name : `public.${name}`;
+  const files = new Map();
+  for (const { file, branch } of pending) {
+    if (!files.has(file)) files.set(file, { file, branches: [] });
+    files.get(file).branches.push(branch);
+  }
+  const found = [];
+  for (const entry of files.values()) {
+    const touched = objectsTouched(sqlOn(`refs/remotes/origin/${entry.branches[0]}`, entry.file, cwd)).filter(
+      (one) => one === want || one.replace(/^(?:function|table|view|trigger|policy) /, '') === full,
+    );
+    if (touched.length > 0) found.push({ ...entry, touched });
+  }
+  return found;
+}
+
+const USAGE = 'Usage: npm run migrations:pending [-- --before <timestamp or migration file name>] [-- --touches <object>]';
+
+/** Reads the arguments: an optional --before <value>, or --touches <object>. Returns { before, touches } or { error }. */
 export function parseArgs(argv) {
   if (argv.length === 0) return {};
   if (argv[0] === '--before' && argv.length === 2 && timestampOf(argv[1])) return { before: argv[1] };
-  return { error: 'Usage: npm run migrations:pending [-- --before <timestamp or migration file name>]' };
+  if (argv[0] === '--touches' && argv.length === 2 && argv[1].trim()) return { touches: argv[1].trim() };
+  return { error: USAGE };
 }
 
 /** The report's lines that scripts/db-push-main.mjs reads: an overlap stops a push; only a "none" line lets it on. */
 export const OVERLAP = "Overlap: a pending migration older than main's newest touches what a later migration on main touches.";
 export const NO_OVERLAP = "Overlap: none. No pending migration older than main's newest touches what a later migration on main touches.";
 export const NOTHING_PENDING = 'No migration on a remote branch that origin/main lacks';
-export const SHARED = 'Shared: two pending migrations on different branches touch the same object; the later push runs over the earlier one.';
-export const NO_SHARED = 'Shared: none. No two pending migrations on different branches touch the same object.';
+export const SHARED = 'Shared: two pending migrations, neither written on top of the other, touch the same object; a later function or view replaces the earlier one.';
+export const NO_SHARED = 'Shared: none. No two pending migrations, neither written on top of the other, touch the same object.';
 
 /** Runs the command; returns the exit code. */
 export function run(argv, { cwd = process.cwd(), log = console.log, error = console.error } = {}) {
@@ -200,6 +260,16 @@ export function run(argv, { cwd = process.cwd(), log = console.log, error = cons
   const pending = pendingMigrations({ cwd, before: args.before });
   if (pending.length === 0) {
     log(NOTHING_PENDING + (args.before ? ` before ${timestampOf(args.before)}.` : '.'));
+    return 0;
+  }
+  if (args.touches) {
+    const found = touching(pending, args.touches, { cwd });
+    if (found.length === 0) {
+      log(`Touches ${args.touches}: none. No pending migration on a remote branch touches it.`);
+      return 0;
+    }
+    log(`Touches ${args.touches}: these pending migrations touch it; the brief names each, and the new migration starts from the newest.`);
+    for (const { file, branches, touched } of found) log(`  ${file} (${branches.join(', ')}): ${touched.join(', ')}`);
     return 0;
   }
   for (const { file, branch } of pending) log(`${file}  ${branch}`);

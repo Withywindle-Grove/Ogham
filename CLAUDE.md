@@ -147,3 +147,4 @@ One line each, added when a review flags the same mistake twice (`REVIEW.md`, Fe
 - Rules tried in order each need a test where a rule and the next one give different answers, or the order is untested (flagged twice: #1249).
 - When an assertion's expected words change, change the test's name, its Purpose line and its comments in the same edit (flagged twice: #1261).
 - A pop-up opened from inside a sheet keeps its own form: wrap it in `SheetScope.Provider value={false}`, and add a layout check (flagged twice: #864, #877).
+- SQL that compares ids or names with app input trims with `private.stock_trim`; the check refuses only one-argument `btrim`, so no trim at all, `trim(x)`, `ltrim(x)` and `rtrim(x)` pass it (flagged twice: #481, #1062).
