@@ -12,9 +12,12 @@
 // are the later tickets' (LU9 to LU12). A command with a toast's Undo declares the row it wrote (`wrote`: level.give,
 // training.ask, training.allow, training.notYet), with its case in src/testing/answeredRows/; the rest add it with
 // their toast.
-import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
+import { levelNotReady, picksWithGarb, type LevelConfirm } from './levelConfirm.ts';
+
+export type { LevelConfirm, LevelLeft } from './levelConfirm.ts';
 
 /** The state of a training: asked (waiting for the GM, or answered Not yet), allowed (its weeks running), done. */
 export type TrainingState = 'asked' | 'allowed' | 'done';
@@ -358,29 +361,15 @@ export const hideMentor = defineCommand({
   run: (db, _user, input) => firstRow(db.rpc('hide_mentor', { mentor: input.mentor.id, seen_version: input.mentor.version }), toMentor),
 });
 
-/** What level.confirm takes: the level as the preview worked it out. */
-export interface LevelConfirm {
-  character: LevellingCharacter;
-  classIndex: number;
-  level: number;
-  hpGain: number;
-  /** The roll as entered; none for a set gain. */
-  hpRoll?: number;
-  /** The figures the level changes, by field key (never a score). */
-  figures?: Record<string, unknown>;
-  /** The picks, kept on the record; `spells`, `cantrips`, `traitSpells` and `expertise` also go on the character (04, LU7b). */
-  picks?: Record<string, unknown>;
-  /** The training done for this level, if any. */
-  trainingId?: string;
-}
-
-/** level.confirm (lu-25, lu-26): the owner (or the GM) takes the level, in one request with one Undo. */
+/** level.confirm (lu-25, lu-26, lu-27): the owner (or the GM) takes the level, its garb with it, in one request with one Undo. */
 export const confirmLevel = defineCommand({
   name: 'level.confirm',
   target: (input: LevelConfirm) => ({ campaignId: input.character.campaignId, ownerUserId: input.character.ownerUserId }),
   allowed: gmOrOwner,
-  run: (db, _user, input) =>
-    firstRow(
+  run: (db, _user, input): Promise<CommandResult<LevelUpRecord>> => {
+    const notReady = levelNotReady(input.left);
+    if (notReady) return Promise.resolve(failed(notReady));
+    return firstRow(
       db.rpc('confirm_level', {
         campaign: input.character.campaignId,
         actor: input.character.id,
@@ -389,11 +378,12 @@ export const confirmLevel = defineCommand({
         hp_gain: input.hpGain,
         ...(input.hpRoll !== undefined ? { hp_roll: input.hpRoll } : {}),
         figures: (input.figures ?? {}) as Json,
-        picks: (input.picks ?? {}) as Json,
+        picks: picksWithGarb(input),
         ...(input.trainingId ? { training: input.trainingId } : {}),
       }),
       toLevelUpRecord,
-    ),
+    );
+  },
 });
 
 export const LEVEL_UP_DATA_COMMANDS = [giveLevel, askTraining, allowTraining, notYetTraining, markMentor, unmarkMentor, showMentor, hideMentor, confirmLevel] as const;

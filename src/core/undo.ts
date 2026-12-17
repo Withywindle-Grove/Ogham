@@ -114,7 +114,9 @@ export const UNDOABLE_MAKINGS: readonly string[] = [
   // each undone; 20261211050000 lists them too).
   'xp.addToParty', 'xp.give', 'xp.shareOut',
   // LU7 (#830): a given level, a training asked (and its request), a mentor marked or shown that was not on the list, and
-  // a level's record (Undo marks each undone; 20261211200000 lists them too).
+  // a level's record (Undo marks each undone; 20261211200000 lists them too). A level's garb lines (LU12a, #1329;
+  // deletion exception 5) are removed by its Undo while untouched (private.undo_body's level.confirm branch,
+  // 20261217160000), and refuse it once used.
   'level.give', 'training.ask', 'mentor.mark', 'mentor.show', 'level.confirm',
 ];
 
