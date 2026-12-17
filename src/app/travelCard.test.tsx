@@ -14,6 +14,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { mireRules } from '../modules/expedition/fixtures.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
+import { StepIcon } from '../ui/icons.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { startExpedition } from '../testing/depart.ts';
 
@@ -537,11 +538,24 @@ describe('The travel card (M5b step 1)', () => {
     carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
     const user = await openScene(gm, true);
     await startTrip(user);
-    await user.click(await screen.findByRole('button', { name: 'Mark lost' }));
+    // The GM's day actions are one button group, in order, Move with the footprints, the app's mark for this act on the
+    // move-on screen (la-4; 79-4 G2; #1121); one size of words for the whole group.
+    const markLost = await screen.findByRole('button', { name: 'Mark lost' });
+    const day = markLost.closest('.button-group')!;
+    expect([...day.children].map((b) => b.textContent)).toEqual(['Move', 'Spend the day looking', 'Set by hand', 'Mark lost']);
+    const footprints = render(<StepIcon name="travel" size={20} />).container.querySelector('svg')!;
+    expect(day.children[0]!.querySelector('svg')?.innerHTML).toBe(footprints.innerHTML);
+    for (const b of day.children) expect(b.className).toBe('button-secondary button-secondary--small');
+    await user.click(markLost);
     const lostCard = within(await screen.findByRole('group', { name: 'Lost' }));
     await screen.findByText('The party is lost');
     expect(world.tables.group_lost).toHaveLength(1);
     expect(lostCard.getByRole('button', { name: 'Found the way' })).toBeTruthy();
+    // Found the way and Still lost are one button group (#1121).
+    const answers = lostCard.getByRole('button', { name: 'Found the way' }).closest('.button-group')!;
+    expect([...answers.children].map((b) => b.textContent)).toEqual(['Found the way', 'Still lost']);
+    // Once lost, Mark lost leaves the day's group: three stay together.
+    await waitFor(() => expect([...day.children].map((b) => b.textContent)).toEqual(['Move', 'Spend the day looking', 'Set by hand']));
 
     await user.click(lostCard.getByRole('button', { name: 'Still lost' }));
     await waitFor(() => expect(world.tables.group_lost[0]).toMatchObject({ attempts: 1, found_day: null }));
