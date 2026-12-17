@@ -97,10 +97,9 @@ describe('the training request in Waiting for you (75-D4)', () => {
     expect(allowed.ok).toBe(true);
     expect(herons(w)).toBe(240);
     render(<LogView db={w.db} user={w.gm} campaignId={w.camp} />);
-    // The log's words for these lines are LU12's: until then each says "You changed something." The newest, first, is
-    // the Allow's (the coin's own line is written just before it).
-    const lines = await screen.findAllByRole('button', { name: /You changed something/ });
-    await user.click(lines[0]!);
+    // The Allow's own line (#1353): "You allowed a training." (its line holds only what changed; the coin's own line is
+    // written before it).
+    await user.click(await screen.findByRole('button', { name: /You allowed a training\./ }));
     await user.click(await screen.findByRole('button', { name: /^Undo: / }));
     await vi.waitFor(() => expect(herons(w)).toBe(840));
     expect(w.fake.tables.trainings[0]!.state).toBe('asked');

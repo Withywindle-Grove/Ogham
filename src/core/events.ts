@@ -749,6 +749,8 @@ export type LogSentence = (entry: LogEntry, words: LogWords) => string | null;
 /** Where describeEntry finds a kind's sentence: the registry, passed in by the caller (core imports no module). */
 export interface LogSentences {
   sentenceOf(kind: string): LogSentence | undefined;
+  /** The commands' own sentences for an Undo's line (`describeUndo`), each null where the line isn't theirs. */
+  undoSentences?(): readonly LogSentence[];
 }
 
 /**
@@ -1038,6 +1040,11 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       return to === 'the stash' ? `${giver} put ${coinAmount()} in the stash` : `${giver} gave ${to} ${coinAmount()}`;
     }
     case 'event.undo': {
+      // A command's own words for an Undo of its change (describeUndo; review of #1049, nit 7), before core's cases.
+      for (const sentence of sentences?.undoSentences?.() ?? []) {
+        const said = sentence(entry, { names, who, by, gm, named });
+        if (typeof said === 'string') return said;
+      }
       // A move between linked places undone (Move on; ruled by the lead, 2026-11-11): the line says the party is back,
       // and where. The GM's copy has the move's record in it; a player's has the clock's part alone, and names a place
       // only when it has been shown to their group (public.party_moves).
@@ -1091,11 +1098,6 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       // put on, whichever change leads.
       const putOn = main.targetTable === 'character_statuses' ? entry.events.find((e) => e.targetTable === 'character_statuses' && e.after?.undone === true) : undefined;
       if (putOn) return by(`undid putting on ${statusName(putOn)}`);
-      // A level taken, undone (LU12b, #834; 75-F2): the record is marked undone; the line says where the character is back.
-      const levelBack = entry.events.find((e) => e.targetTable === 'level_ups' && e.after?.undone === true)?.after;
-      if (levelBack && typeof levelBack.level === 'number') {
-        return by(`undid a level: ${named(names.characters, levelBack.actor_id, 'a character')} is back at level ${levelBack.level - 1}`);
-      }
       if (main.targetTable !== 'actors') {
         const what =
           main.targetTable === 'campaigns'

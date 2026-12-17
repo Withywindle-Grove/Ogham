@@ -9,7 +9,7 @@
 import type { Expertise } from '../modules/characters/expertise.ts';
 import type { LevelUpPreview } from '../modules/characters/levelUpPreview.ts';
 import type { LevelConfirm, LevellingCharacter, LevelUpRecord } from '../modules/characters/levelUpData.ts';
-import type { TraitPick } from '../modules/characters/traitLists.ts';
+import { traitPicksOf as fieldPicksOf, traitValues, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
 import { hpFromRoll } from '../modules/characters/whoTheyAre.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -36,8 +36,9 @@ export function levelGains(preview: LevelUpPreview, made: readonly (string | nul
 
 /**
  * What `level.confirm` takes (lu-26): the next level of the first class, its hit points, and the picks as made, with
- * the gains in words. The figures stay `{}`: the sheet works its figures out from the level (`characterFigures`), so
- * none is written into the character's own fields, where it would stand as an edit of the player's.
+ * the gains in words. The sheet works its figures out from the level (`characterFigures`), so none is written into the
+ * character's own fields, where it would stand as an edit of the player's; the one thing written there is a trait-list
+ * pick, into the sheet field that keeps the list (`traitFields`, #1352), which the level's Undo puts back.
  */
 export function levelConfirmOf({
   who,
@@ -45,6 +46,7 @@ export function levelConfirmOf({
   picks,
   gains,
   trainingId,
+  figures = {},
 }: {
   who: LevellingCharacter;
   preview: LevelUpPreview;
@@ -52,6 +54,8 @@ export function levelConfirmOf({
   /** The level's gains in words (`levelGains`), for the log line. */
   gains: readonly string[];
   trainingId: string | null;
+  /** The sheet fields the level's trait-list picks are written into (`traitFields`); left out, none. */
+  figures?: Record<string, string>;
 }): LevelConfirm {
   const hp = hpGainOf(preview, picks);
   const kept: Record<string, unknown> = {
@@ -68,10 +72,26 @@ export function levelConfirmOf({
     level: preview.to,
     hpGain: hp.gain,
     ...(hp.roll !== null ? { hpRoll: hp.roll } : {}),
-    figures: {},
+    figures: { ...figures },
     picks: kept,
     ...(trainingId ? { trainingId } : {}),
   };
+}
+
+/**
+ * The sheet fields a level's trait-list picks go into (#1352): for each list picked whose sheet field the campaign has
+ * (`traitSteps`), the field's value with the new picks after those it holds, as a list rolled more than once keeps
+ * them (pf-16, "; "). A list no field keeps writes nothing (the pick stays on the record, the toast and the log).
+ */
+export function traitFields(steps: readonly TraitStep[], fields: unknown, traits: Readonly<Record<string, readonly TraitPick[]>>): Record<string, string> {
+  const held = isRecord(fields) ? fields : {};
+  const out: Record<string, string> = {};
+  for (const [listId, picks] of Object.entries(traits)) {
+    const step = steps.find((s) => s.id === listId);
+    if (!step || picks.length === 0) continue;
+    out[step.field.key] = traitValues(step, [...fieldPicksOf(step, held[step.field.key]), ...picks]);
+  }
+  return out;
 }
 
 /** A trait pick as the record kept it: an entry's id, or a typed name and note. */

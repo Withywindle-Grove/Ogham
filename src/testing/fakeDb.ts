@@ -7386,6 +7386,18 @@ class Query implements PromiseLike<Result> {
     this.filters.push((row) => row[column] !== value);
     return this;
   }
+  /** As PostgREST's `or`, for the forms the app sends: `column.is.null` and `column.eq.value`, comma-separated. */
+  or(filters: string) {
+    const tests = filters.split(',').map((part) => {
+      const [column, op, ...rest] = part.split('.');
+      const value = rest.join('.');
+      if (op === 'is' && value === 'null') return (row: Row) => (row[column!] ?? null) === null;
+      if (op === 'eq') return (row: Row) => String(row[column!]) === value;
+      throw new Error(`The stand-in's or() doesn't know "${part}".`);
+    });
+    this.filters.push((row) => tests.some((test) => test(row)));
+    return this;
+  }
   in(column: string, values: unknown[]) {
     this.filters.push((row) => values.includes(row[column]));
     return this;

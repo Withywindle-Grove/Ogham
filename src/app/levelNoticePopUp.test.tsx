@@ -7,6 +7,8 @@
 //      the pop-up, the training rule's words and page, and Got it; in downtime, Plan training, which
 //      opens the training sheet for the character's own player (LU10) and says why it can't for anyone else.
 //   4. A level the GM gave: "Level 4", the GM's reason, and Level up.
+//   5. Two levels waiting, the second behind training: Confirm takes the first and closes back to the notice, which
+//      holds the second at its gate (review of #1049, Important 1).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +16,7 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
+import { ToastHost } from '../ui/ToastHost.tsx';
 import { useLevelNotice } from './LevelNotice.tsx';
 
 afterEach(cleanup);
@@ -47,7 +50,7 @@ function world({ xp, mode = 'adventure', given }: { xp: number; mode?: 'adventur
   if (given) fake.tables.given_levels.push({ id: 'g1', campaign_id: camp, actor_id: wren, class_index: 0, level: 4, reason: given, undone: false, version: 1 });
   fake.signInAs(playerId);
   const from = vi.spyOn(fake.db as unknown as { from: (t: string) => unknown }, 'from');
-  return { db: fake.db as unknown as Db, camp, wren, from, playerId, character: { id: wren, campaignId: camp, name: 'Wren', level: 3, xp, classRef: 'lantern-warden', hpMax: 22 } };
+  return { db: fake.db as unknown as Db, tables: fake.tables, camp, wren, from, playerId, character: { id: wren, campaignId: camp, name: 'Wren', level: 3, xp, classRef: 'lantern-warden', hpMax: 22 } };
 }
 
 function Harness({
@@ -165,5 +168,51 @@ describe('the level notice (75-C1 to C3, G4)', () => {
     expect(within(pop).getByText('At the keep’s door.')).toBeTruthy();
     expect(within(pop).getByText('Your XP rises to 6,400, the start of level 4. No training needed for this one.')).toBeTruthy();
     await waitFor(() => expect(within(pop).getByRole('button', { name: 'Level up' }).className).toContain('button-primary'));
+  });
+
+  // Purpose (review of #1049, Important 1; #833, #834): with two levels waiting, Confirm takes the first and closes back
+  // to the notice; once the character has reloaded at level 4, level 5 waits on its own training, and no preview opens
+  // past its gate.
+  it('takes one level, then holds the next at its training gate', async () => {
+    const training = [{ kind: 'requirement', id: 'training', name: 'Training', note: 'No warden rises a level untrained.', source: 'p. 44', weeks: { set: 3 }, alone: { weeksTimes: 2, costTimes: 1 } }];
+    const w = world({ xp: 9000 });
+    const user = userEvent.setup();
+    const asPlayer = { id: w.playerId, roles: { [w.camp]: 'player' as const } };
+    const table = { levels: [...TABLE.levels, { level: 5, xp: 8800 }] };
+    const hero = w.tables.actors.find((a) => a.id === w.wren)!;
+    Object.assign(hero, { level: 3, classes: [{ ref: 'lantern-warden', level: 3, xp: 9000 }], hp_max: 22, hp_current: 22 });
+    // Level 4's training ran its three weeks; level 5 has none yet.
+    w.tables.trainings.push({ id: 'tr-4', campaign_id: w.camp, actor_id: w.wren, level: 4, mentor_id: null, mentor_name: null, weeks: 3, cost: {}, started_clock: 0, state: 'allowed', request_id: null, undone: false, version: 1 });
+    const clock = w.tables.campaign_clocks.find((c) => c.campaign_id === w.camp);
+    if (clock) clock.seconds = 70;
+    else w.tables.campaign_clocks.push({ id: 'clock-1', campaign_id: w.camp, seconds: 70, version: 1 });
+    function Two({ level }: { level: number }) {
+      const { notice, popUp } = useLevelNotice({ db: w.db, user: asPlayer, character: { ...w.character, level, xp: 9000, ownerUserId: w.playerId }, setting: settingWith(training), xpTable: table, weekSeconds: 7, active: true, readKey: 0 });
+      return (
+        <ToastHost>
+          {notice?.quick && (
+            <button type="button" onClick={notice.quick.run}>
+              {`${String(notice.title)}, ${notice.quick.words}`}
+            </button>
+          )}
+          {popUp}
+        </ToastHost>
+      );
+    }
+    const { rerender } = render(<Two level={3} />);
+    await user.click(await screen.findByRole('button', { name: 'Ready for level 4, Level up' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Ready for level 4' })).getByRole('button', { name: 'Level up' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Wren reaches level 4' });
+    await user.click(within(sheet).getByRole('button', { name: 'Raise Hit points rolled' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Wren reaches level 4' })).toBeNull());
+    expect(hero.level).toBe(4);
+    expect(w.tables.trainings[0]!.state).toBe('done');
+    expect(screen.queryByRole('dialog', { name: /reaches level 5/ })).toBeNull();
+    // The character reloads at level 4: the notice reads level 5's gate, held by its training.
+    rerender(<Two level={4} />);
+    await user.click(await screen.findByRole('button', { name: 'Level 5 waits, Training' }));
+    const pop = screen.getByRole('dialog', { name: 'Level 5 waits' });
+    expect(within(pop).queryByRole('button', { name: 'Level up' })).toBeNull();
   });
 });

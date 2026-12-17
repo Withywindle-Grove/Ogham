@@ -18,6 +18,7 @@ import type { Db } from '../../core/supabase.ts';
 import { levelNotReady, picksWithGarb, type LevelConfirm } from './levelConfirm.ts';
 
 export type { LevelConfirm, LevelLeft } from './levelConfirm.ts';
+import { allowTrainingWords, askTrainingWords, confirmLevelUndoWords, confirmLevelWords, giveLevelWords, MENTOR_WORDS, notYetTrainingWords } from './levelLogWords.ts';
 
 /** The state of a training: asked (waiting for the GM, or answered Not yet), allowed (its weeks running), done. */
 export type TrainingState = 'asked' | 'allowed' | 'done';
@@ -207,10 +208,7 @@ export interface LevellingCharacter {
  */
 export const giveLevel = defineCommand({
   name: 'level.give',
-  describe: (entry, { names, by, named }) => {
-    const given = entry.events.find((e) => e.targetTable === 'given_levels' && e.after && !e.before)?.after;
-    return given ? by(`gave ${named(names.characters, given.actor_id, 'a character')} level ${String(given.level)}`) : by('gave a level');
-  },
+  describe: giveLevelWords,
   target: (input: { character: LevellingCharacter; classIndex: number; level: number; reason: string; gains: number[] }) => ({ campaignId: input.character.campaignId }),
   allowed: gmOnly,
   fiat: () => true,
@@ -280,7 +278,7 @@ export interface TrainingAsk {
 
 /** training.ask (lu-17): the owner asks the GM to train their character for a level. */
 export const askTraining = defineCommand({
-  name: 'training.ask',
+  name: 'training.ask', describe: askTrainingWords, // #1353
   target: (input: TrainingAsk) => ({ campaignId: input.character.campaignId, ownerUserId: input.character.ownerUserId }),
   allowed: ownerOnly,
   run: (db, _user, input) =>
@@ -302,7 +300,7 @@ export const askTraining = defineCommand({
 
 /** training.allow (lu-17): the GM allows it; the cost leaves the purse and the weeks start. */
 export const allowTraining = defineCommand({
-  name: 'training.allow',
+  name: 'training.allow', describe: allowTrainingWords, // #1353
   target: (input: { training: Pick<Training, 'id' | 'campaignId' | 'version'> }) => ({ campaignId: input.training.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => firstRow(db.rpc('allow_training', { training: input.training.id, seen_version: input.training.version }), toTraining),
@@ -311,7 +309,7 @@ export const allowTraining = defineCommand({
 
 /** training.notYet (lu-17): the GM says Not yet; the request is answered No. Returns the request's id. */
 export const notYetTraining = defineCommand({
-  name: 'training.notYet',
+  name: 'training.notYet', describe: notYetTrainingWords, // #1353
   target: (input: { training: Pick<Training, 'id' | 'campaignId' | 'version'>; note?: string }) => ({ campaignId: input.training.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) =>
@@ -331,7 +329,7 @@ const mentorJson = (person: MentorPerson, words: MentorWords): Json => ({
 
 /** mentor.mark (lu-19): the GM marks a person a mentor, with the classes they train and their level. */
 export const markMentor = defineCommand({
-  name: 'mentor.mark',
+  name: 'mentor.mark', describe: MENTOR_WORDS.mark, // #1353
   target: (input: { campaignId: string; person: MentorPerson; words: MentorWords }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => firstRow(db.rpc('mark_mentor', { campaign: input.campaignId, mentor: mentorJson(input.person, input.words) }), toMentor),
@@ -339,7 +337,7 @@ export const markMentor = defineCommand({
 
 /** mentor.unmark: the GM takes the mark off (a person the GM marked is hidden from players too). */
 export const unmarkMentor = defineCommand({
-  name: 'mentor.unmark',
+  name: 'mentor.unmark', describe: MENTOR_WORDS.unmark, // #1353
   target: (input: { mentor: Pick<Mentor, 'id' | 'campaignId' | 'version'> }) => ({ campaignId: input.mentor.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => firstRow(db.rpc('unmark_mentor', { mentor: input.mentor.id, seen_version: input.mentor.version }), toMentor),
@@ -347,7 +345,7 @@ export const unmarkMentor = defineCommand({
 
 /** mentor.show (lu-16): the GM shows a mentor (a pack's, or one marked) to players, with where to find them. */
 export const showMentor = defineCommand({
-  name: 'mentor.show',
+  name: 'mentor.show', describe: MENTOR_WORDS.show, // #1353
   target: (input: { campaignId: string; person: MentorPerson; words: MentorWords }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => firstRow(db.rpc('show_mentor', { campaign: input.campaignId, mentor: mentorJson(input.person, input.words) }), toMentor),
@@ -355,7 +353,7 @@ export const showMentor = defineCommand({
 
 /** mentor.hide: the GM hides a mentor from players again. */
 export const hideMentor = defineCommand({
-  name: 'mentor.hide',
+  name: 'mentor.hide', describe: MENTOR_WORDS.hide, // #1353
   target: (input: { mentor: Pick<Mentor, 'id' | 'campaignId' | 'version'> }) => ({ campaignId: input.mentor.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => firstRow(db.rpc('hide_mentor', { mentor: input.mentor.id, seen_version: input.mentor.version }), toMentor),
@@ -364,7 +362,7 @@ export const hideMentor = defineCommand({
 /** level.confirm (lu-25, lu-26, lu-27): the owner (or the GM) takes the level, its garb with it, in one request with one Undo. */
 export const confirmLevel = defineCommand({
   name: 'level.confirm',
-  describe: (entry, { names, named }) => { const t = entry.events.find((e) => e.targetTable === 'level_ups' && e.after && !e.before)?.after; return t && typeof t.level === 'number' ? `${named(names.characters, t.actor_id, 'A character')} reached level ${t.level}${typeof t.mentor_name === 'string' && t.mentor_name ? `, trained with ${t.mentor_name}` : ''}.` : null; }, wrote: (_input, taken: LevelUpRecord) => ({ table: 'level_ups', id: taken.id }), // LU12b, #834; lu-26, 75-F1, 75-F2
+  describe: confirmLevelWords, describeUndo: confirmLevelUndoWords, wrote: (_input, taken: LevelUpRecord) => ({ table: 'level_ups', id: taken.id }), // LU12b, #834; lu-26, 75-F1, 75-F2; review of #1049, nit 7
   target: (input: LevelConfirm) => ({ campaignId: input.character.campaignId, ownerUserId: input.character.ownerUserId }),
   allowed: gmOrOwner,
   run: (db, _user, input): Promise<CommandResult<LevelUpRecord>> => {
