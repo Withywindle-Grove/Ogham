@@ -90,8 +90,8 @@ async function toWho(user: User, { grt = '9', race = 'Bog folk', klass = 'Lanter
   await screen.findByRole('heading', { name: /^Scores/ });
   await typeIn(user, 'Grit', grt);
   await next(user);
+  // The pick moves on to Class (ct-1); a Next there would only say "Pick a class first." from the button.
   await pick(user, race);
-  await next(user);
   await pick(user, klass);
   await next(user);
   if (heading() === 'Adjust scores') await next(user);

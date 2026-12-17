@@ -387,7 +387,9 @@ describe('guided creation walks the same steps forward and back (fix-adjust-scor
       for (let n = 0; n < 24 && !onReview(); n++) {
         const here = heading();
         if (here === 'Kindred') await user.click(screen.getByRole('checkbox', { name: `Pick ${kindred}` }));
-        else if (here === 'Class' && screen.queryByRole('checkbox', { name: 'Pick Lantern Warden' })) await user.click(screen.getByRole('checkbox', { name: 'Pick Lantern Warden' }));
+        // Only an unpicked warden is tapped: a tap on Picked ✓ takes it off, and Next then says "Pick a class first."
+        // from the button, whose pop-up takes the walk's next tap (92-8).
+        else if (here === 'Class' && screen.queryByRole('checkbox', { name: 'Pick Lantern Warden' })?.getAttribute('aria-checked') === 'false') await user.click(screen.getByRole('checkbox', { name: 'Pick Lantern Warden' }));
         else if (here === 'Who they are' && !(screen.getByLabelText('Name') as HTMLInputElement).value) await user.type(screen.getByLabelText('Name'), 'Tam');
         await settle();
         if (heading() === here && !onReview()) await user.click(screen.queryByRole('button', { name: 'Decide later' }) ?? screen.getByRole('button', { name: 'Next' }));
@@ -520,7 +522,9 @@ describe('guided creation walks the same steps forward and back (fix-adjust-scor
       for (let n = 0; n < 24 && !until(); n++) {
         const here = heading();
         if (here === 'Kindred') await user.click(screen.getByRole('checkbox', { name: `Pick ${kindred}` }));
-        else if (here === 'Class' && screen.queryByRole('checkbox', { name: `Pick ${klass}` })) await user.click(screen.getByRole('checkbox', { name: `Pick ${klass}` }));
+        // Only an unpicked class is tapped: a tap on Picked ✓ takes it off, and Next then says "Pick a class first." from
+        // the button, whose pop-up takes the walk's next tap (92-8).
+        else if (here === 'Class' && screen.queryByRole('checkbox', { name: `Pick ${klass}` })?.getAttribute('aria-checked') === 'false') await user.click(screen.getByRole('checkbox', { name: `Pick ${klass}` }));
         else if (here === 'Who they are' && !(screen.getByLabelText('Name') as HTMLInputElement).value) await user.type(screen.getByLabelText('Name'), 'Tam');
         await settle();
         if (heading() === here && !until()) await user.click(screen.queryByRole('button', { name: 'Decide later' }) ?? screen.getByRole('button', { name: 'Next' }));
