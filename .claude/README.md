@@ -40,7 +40,7 @@ Claude may change the roles, models and batching below under Technical ownership
 | `tester`, `docs-sync`, `pack-tools` | Sonnet | Tests, fixtures, docs sync, `09` lines, pack scripts (by the pack creation skill, `.claude/skills/pack-creation/`), changelog, the inventory's Code column |
 | `scout` | Haiku | Searches, "where is X", log reading |
 
-Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI, moving pictures, look-ups, small fixes. Building and hard fixes keep the stronger model.
+Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI, moving pictures, look-ups, small fixes, boards and status pages, filing tickets, retro tooling with no app logic. Building and hard fixes keep the stronger model. A cloud session does not read the models in `settings.json`: whoever starts it names the model. A review session runs on Sonnet and starts the Fable `reviewer` inside it (tu-4: an Opus host cost as much as the Fable review it held).
 
 ## Review before a merge
 
@@ -61,16 +61,16 @@ Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI,
 
 **In the Projects coordinator** (from 2026-12-07, version d of `.claude/project-instructions.md`)
 - The coordinator is the driver of every new loop: it opens one cloud thread per ticket and merges finished ticket branches into the loop's integration branch.
-- A loop's build thread asks the coordinator for one thread per ticket (its brief and branch named), and builds no ticket in its own session (retro of fixes loop 3, finding 3: builders run as subagents of the build thread were stopped 11 times by session restarts).
-- Before it starts a loop's builds, the coordinator runs `npm run loops:overlap -- --branch <integration branch>` and holds a ticket on a file another open loop changes (retro of the device copy loop, finding 4).
-- When a loop's checklist shows a CI run in flight for more than an hour, the coordinator asks its thread (second retro of the device copy loop, finding 1b: a loop waited 20 hours for sitting C, unseen).
+- A loop's build thread asks the coordinator for one thread per ticket (its brief and branch named), and builds no ticket in its own session.
+- Before it starts a loop's builds, the coordinator runs `npm run loops:overlap -- --branch <integration branch>` and holds a ticket on a file another open loop changes.
+- When a loop's checklist shows a CI run in flight for more than an hour, the coordinator asks its thread.
 - No cap on threads at once unless Francis sets one. Only tickets that share no file, and whose blockers are merged, run at once (to limit rework).
 - The memory and one-slot rules below are for the PC only: each cloud thread has its own container and its own slot.
 - Fixes loop 2 and the performance loop finish in the old driver session.
 
 **On Francis's PC**
 - At most four local sessions at once: the driver, two builders on the same screen (rows that share no file), one reviewer on demand. Cloud builders are outside the four.
-- **Home One** (the PC session, a Projects thread with Remote Control) takes only the work that needs the PC: a ticket that writes a migration, through its own builder subagent from the driver's brief; the TEST and MAIN databases; WebKit layout runs. It reports in its thread. The review, code-only fix rounds, the `ready` label and sitting C stay in cloud threads (retro of encounter loop B, finding 1). Its prompt: `.claude/briefs/home-one.md`.
+- **Home One** (the PC session, a Projects thread with Remote Control) takes only the work that needs the PC: a ticket that writes a migration, through its own builder subagent from the driver's brief; the TEST and MAIN databases; WebKit layout runs. It reports in its thread, and answers a loop thread that briefed it with `message_thread` (`.claude/agents/driver.md`, Start). The review, code-only fix rounds, the `ready` label and sitting C stay in cloud threads. Its prompt: `.claude/briefs/home-one.md`.
   - Home One posts its builder's `pr-text.md` as a comment on the ticket, and sends the driver only the comment's link and the Output. The driver fetches the comment through REST.
   - Anything posted to GitHub holds no local path and no user name: Ogham is public, and the private-names scan stopped #241 on one.
 - A push to the main database: `.claude/agents/driver.md`, Database.
@@ -174,11 +174,17 @@ Used on drawings (mockup pages) and as reports on built screens; never handed to
 
 ## Short conversations
 
-- **A fresh driver each morning, and when its conversation passes about 250,000 tokens.** At the limit the driver writes its handoff and hands over on its own, without asking.
+The retro citations of this file's rules: `.claude/agents/driver-history.md`.
+
+Every reply re-reads the whole conversation, so a session's cost is its length times its replies (token review of 16 Dec 2026, grimoire-notes `scratch/token-usage/report-2026-12-16.md`: sessions past 250,000 tokens held half the spend).
+
+- **The limit is 150,000 tokens** (tu-1). The hook `scripts/context-warn.mjs` warns any session past it; in the cloud, `.claude/cloud/setup.sh` (v2) installs it.
+- **A fresh driver each morning, and at the limit.** At the limit the driver writes its handoff and hands over on its own, without asking.
+- **One session per loop stage** (tu-2): design sitting, spec and tickets, building and merging, review and fix round, sitting C, retro. A session that runs a stage (a project thread, for example) writes its handover to the loop's STATUS file (grimoire-notes `scratch/<loop>/STATUS.md`) at the stage's end and stops; the next stage starts fresh from that file. Past the limit it hands over at its next stop, even mid-stage.
+- **Few wakes** (tu-3): a session that waits on Francis or on another loop ends its turn and drops its pull request watch until the blocker clears. The coordinator wakes it with one message when the blocker clears. A session waiting on its own CI run lets the pull request watch, or one `send_later`, wake it at the run's end, and never polls (`.claude/agents/driver.md`, Start).
 - **The handoff artifact** is one file the driver writes itself and overwrites each time: `handover-driver.md` in the project's memory folder. A driver starts from it, never from history, and never resumes yesterday's conversation.
 - **The fresh context may come from `/clear`** in the same session, after the handoff is pushed with every running worker's ID, row, brief and branch. `/clear` keeps the session's trust card, pull request subscriptions, workers and container; a new session has none of them. Home Two may `/clear` likewise, restarting from the prompt the driver gives Francis.
-- **A worker started from a brief** (builder, reviewer, tester, docs-sync, pack worker, cloud seats included) finishes its task past the limit. It does not stop, hand over or start a fresh session for it.
-- The hook `scripts/context-warn.mjs` warns any session past the limit. Only the driver, or another session Francis talks to directly, hands over.
+- **A worker started from a brief** (builder, reviewer, tester, docs-sync, pack worker) finishes its task past the limit. It does not stop, hand over or start a fresh session for it.
 
 ## Budget rules
 
@@ -204,23 +210,23 @@ During a gate, Claude Code collects Francis's feedback without acting on it unti
 
 When each check runs (by day, on a merge, at night) is in `CLAUDE.md`, Checks, and `docs/testing.md`, The GitHub check. The push rule is under Workers.
 
-- **The layout job runs only on a pull request labelled `ready`.** The driver adds the label after the local review and its fixes, so the layout checks run once per spec at its end (once per batch for plan work; a loop that moves screens also gets one run by hand mid-loop, `.claude/agents/driver.md`). After adding it, re-run the labelled run, not the push run. Once it is on, every push runs layout: leave it on, except where `docs/testing.md` (Announced redraws) asks for a fresh labelled run. Taking it off and putting it back starts a second full layout run and a second paid review on the same commit (retro of the creation entry format loop, finding 3). Before adding it, check the gallery line (`docs/testing.md`, Announced redraws). Docs-only pull requests never get the label.
-- **No updating for its own sake.** A pull request merely behind `main` is not updated (except an integration branch that lacks a tooling change: `.claude/agents/driver.md`, Start workers, `tooling:behind`); one that conflicts merges `main` in (`CLAUDE.md`, Things Claude gets wrong). When that merge stops on conflicts in `docs/05-features.md` or `docs/06-screens-and-design.md`, run `npm run docs:merge`: it keeps both sides' rows, line by line, and stages the file; when it refuses, it names the row both sides changed, which is merged by hand (retro of the creation loop, finding 4).
+- **The layout job runs only on a pull request labelled `ready`.** The driver adds the label after the local review and its fixes, so the layout checks run once per spec at its end (once per batch for plan work; a loop that moves screens also gets one run by hand mid-loop, `.claude/agents/driver.md`). After adding it, re-run the labelled run, not the push run. Once it is on, every push runs layout: leave it on, except where `docs/testing.md` (Announced redraws) asks for a fresh labelled run. Taking it off and putting it back starts a second full layout run and a second paid review on the same commit. Before adding it, check the gallery line (`docs/testing.md`, Announced redraws). Docs-only pull requests never get the label.
+- **No updating for its own sake.** A pull request merely behind `main` is not updated (except an integration branch that lacks a tooling change: `.claude/agents/driver.md`, Start workers, `tooling:behind`); one that conflicts merges `main` in (`CLAUDE.md`, Things Claude gets wrong). When that merge stops on conflicts in `docs/05-features.md` or `docs/06-screens-and-design.md`, run `npm run docs:merge`: it keeps both sides' rows, line by line, and stages the file; when it refuses, it names the row both sides changed, which is merged by hand.
 - **Main's pictures sooner than the night run:** `gh workflow run check.yml --ref main`.
 - **Re-run only a machine fault.** A real failure goes to a fresh worker.
 - **Trial:** a local layout run before the push, to catch unannounced picture changes without a CI round (local renders differ slightly: a filter, not the final pictures).
 - **Dependabot's pull requests** get the `ready` label by hand, from the driver, when they are ready to merge.
 - **Design batches its docs:** one docs pull request per sitting of rulings.
-- **New `09` lines wait in `docs/09-new/`** (retro loop 7b, adventure-format): a pull request never adds lines at the end of `docs/09-decisions-log.md`, so a merge to `main` no longer makes every other open pull request conflict. The driver has a `docs-sync` pull request run `npm run docs:fold` at each docs-sync, or once 10 or more files wait, and merges it quickly: it is the one pull request that touches the log's end. Only that branch folds or restamps (`scripts/fold-09.mjs`).
+- **New `09` lines wait in `docs/09-new/`**: a pull request never adds lines at the end of `docs/09-decisions-log.md`, so a merge to `main` no longer makes every other open pull request conflict. The driver has a `docs-sync` pull request run `npm run docs:fold` at each docs-sync, or once 10 or more files wait, and merges it quickly: it is the one pull request that touches the log's end. Only that branch folds or restamps (`scripts/fold-09.mjs`).
 - **Small reviewed fixes may merge as one merge batch** (cq-2, `docs/design/rulings/process-ci-queue-2026-11-13.md`): each keeps its own local review first; a batch branch from `main` merges them in order, with one check and one merge commit; a real fault drops the culprit's merge and re-runs the batch once. A large piece travels alone. A merge batch is not a row batch.
 
 ## Fix branches: tests first
 
-On a branch named `fix-…`, the first commit adds the failing test marked `it.fails` / `test.fails` (the check passes because it fails); the fix commit removes `.fails` and changes nothing else in that test, which must now pass. The history proves the test failed first; nothing is bypassed. The test guard hook (`scripts/guard-tests.mjs`, `docs/testing.md`) allows only those two edits to test files on a fix branch and says how when it blocks one. The commit hook (`scripts/guard-fix-commit.mjs`) refuses, on a fix branch, a commit that adds a test without `.fails` and also changes a file under `src/` outside the tests: the test and its fix in one commit (retro of the reader faults loop, finding 3). A ticket that fixes a fault is built on a `fix-<n>-…` branch, which its brief names (`.claude/agents/driver.md`, Brief every worker).
+On a branch named `fix-…`, the first commit adds the failing test marked `it.fails` / `test.fails` (the check passes because it fails); the fix commit removes `.fails` and changes nothing else in that test, which must now pass. The history proves the test failed first; nothing is bypassed. The test guard hook (`scripts/guard-tests.mjs`, `docs/testing.md`) allows only those two edits to test files on a fix branch and says how when it blocks one. The commit hook (`scripts/guard-fix-commit.mjs`) refuses, on a fix branch, a commit that adds a test without `.fails` and also changes a file under `src/` outside the tests: the test and its fix in one commit. A ticket that fixes a fault is built on a `fix-<n>-…` branch, which its brief names (`.claude/agents/driver.md`, Brief every worker).
 
-**Test files change only through the Edit or Write tool** (the tools the test guard watches), never by a shell command (`sed`, a heredoc, a script). Write makes a new test file; that is not a breach (retro of encounter loop B, finding 7: #801 and #802 logged a breach for it).
+**Test files change only through the Edit or Write tool** (the tools the test guard watches), never by a shell command (`sed`, a heredoc, a script). Write makes a new test file; that is not a breach.
 
-A test-only correction, where the test is wrong and the app is right, goes on a branch NOT named `fix-` (e.g. `tests-chrome-borders`): its pull request states the cause in one sentence, and the local review confirms no file under `src/` changed (Francis, "A", 2026-11-28; `docs/09-decisions-log.md`).
+A test-only correction, where the test is wrong and the app is right, goes on a branch NOT named `fix-`, which the driver names (e.g. `tests-chrome-borders`): its pull request states the cause in one sentence, and the local review confirms no file under `src/` changed (Francis, "A", 2026-11-28; `docs/09-decisions-log.md`).
 
 ## Measuring
 

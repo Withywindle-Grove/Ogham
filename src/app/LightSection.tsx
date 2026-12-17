@@ -479,7 +479,7 @@ export function LightInAtHand({
             none: no item to light again (68-F1). */}
         {!fromSpell && (
           <div className="light-block__keep">
-            <KeepLit on={light.keepLit} onChange={(on) => void view.keepLit(on)} before={refills && <StackedButton icon="jug" label="Refill" onClick={() => void view.refill()} />} />
+            <KeepLit on={light.keepLit} onChange={(on) => void view.keepLit(on)} before={refills && <StackedButton icon="jug" label="Refill" beside onClick={() => void view.refill()} />} />
           </div>
         )}
       </div>
@@ -506,7 +506,7 @@ export function LightInAtHand({
         still="unlit"
       />
     ) : block.kind === 'several' ? (
-      <StatusRingTap verb="Light…" label="Light: choose which" opensPick onTap={() => setPicking(true)} name={block.name} {...flame} fraction={null} still="unlit" />
+      <StatusRingTap verb="Light" label="Light: choose which" opensPick onTap={() => setPicking(true)} name={block.name} {...flame} fraction={null} still="unlit" />
     ) : (
       // Burnt out, or nothing to light: a picture, not a tap (no verb under it, lt-5).
       // Read aloud "Storm lantern, burnt out", "Spark of the Fen, ended", "Reed lamp, not lit", or (nothing to light

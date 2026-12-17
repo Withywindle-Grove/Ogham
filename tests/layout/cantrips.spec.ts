@@ -13,6 +13,7 @@
 // Each frame is saved to layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -25,7 +26,7 @@ async function magicTab(page: Page, glimmers: string, scheme: 'light' | 'dark') 
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   await page.goto(`/layout.html?as=player&magic=1&glimmers=${glimmers}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('button', { name: 'Magic', exact: true }).click();
+  await openTab(page, 'Magic');
   await expect(page.getByRole('heading', { name: 'Spells', exact: true })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -85,7 +86,8 @@ for (const scheme of ['light', 'dark'] as const) {
           // Headed as a level is, with its uses a day (sitting C, M4), never "at will".
           const group = page.getByRole('region', { name: 'Glimmers, 3 a day' });
           await expect(group.getByRole('button', { name: /^Reed whistle, 2 of 3 left today/ })).toBeVisible();
-          await expect(group.locator('.use-pips')).toHaveCount(3);
+          // Embers in place of the use pips since RC-5 (#983, mt-23): one set a glimmer with uses a day.
+          await expect(group.locator('.embers')).toHaveCount(3);
           await group.getByRole('button', { name: 'Cast Spark of the Fen' }).click();
           await expect(page.getByText('Spark of the Fen cast')).toBeVisible();
           await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
@@ -98,7 +100,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
         test(`4. Prepare: the glimmer group first, fits (${size.name}, ${scheme})`, async ({ page }) => {
           await magicTab(page, 'prepared', scheme);
-          await page.getByRole('button', { name: /^Prepare, / }).click();
+          await page.getByRole('button', { name: /^(Memorise|Pray)$/ }).click();
           const prepare = page.getByRole('dialog', { name: 'Prepare' });
           await expect(prepare.locator('.spell-level__title').first()).toHaveText('Glimmers, 3 a day. 3 chosen');
           await fits(page, size.width, '.dialog--full');
@@ -145,7 +147,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
       test(`4. prepared with none in the book: Prepare says so (68-D3, ${scheme})`, async ({ page }) => {
         await magicTab(page, 'prepared-none', scheme);
-        await page.getByRole('button', { name: /^Prepare, / }).click();
+        await page.getByRole('button', { name: /^(Memorise|Pray)$/ }).click();
         const prepare = page.getByRole('dialog', { name: 'Prepare' });
         await expect(prepare.getByText('No glimmers to choose: none in your book.')).toBeVisible();
         await fits(page, 375, '.dialog--full');

@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+// The GM's turn tile in a dungeon mode (DT1 of docs/specs/dungeon-turn.md; #946, the screen half; frames 82-1 and 82-12
+// of december/82, approved 2026-12-10). Invented campaign, people and rates (hard rule 2), on the stand-in database.
+// What it checks, in plain words:
+//   * the tile reads "Dungeon, turn 14" (a comma for the drawn middle dot, words rule 11) over "100 ft a turn", the
+//     slowest member's speed through the pack's formula;
+//   * the Familiar ground switch marks the turn at once, with the familiar rate, a toast and Undo; it is logged, and Undo
+//     takes the mark back; switched off, the ordinary rate returns;
+//   * a turn marked familiar on another device reads as marked, and a new turn reads the mark again;
+//   * with no member's speed, the tile says what is missing and how to fix it; a formula in words shows as written;
+//     0 ft and 999 ft show as they are;
+//   * with no familiar formula in the pack there is no switch;
+//   * the players' turn tile is unchanged: the mode over its count, no distance.
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CurrentUser } from '../core/commands.ts';
+import type { Db } from '../core/supabase.ts';
+import type { PerStepMovement } from '../modules/expedition/modes.ts';
+import type { Traveller } from '../modules/expedition/travel.ts';
+import { loadTurnFamiliar } from '../modules/expedition/turnFamiliar.ts';
+import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { ToastHost } from '../ui/ToastHost.tsx';
+import { GmTurnTile } from './GmTurnTile.tsx';
+import { PlayersSceneFacts } from './PlayersScenePage.tsx';
+
+vi.mock('./services.ts', async () => {
+  const { createAppRegistry } = await import('./commandRegistry.ts');
+  return { db: null, missingSettings: [], registry: createAppRegistry() };
+});
+
+let world: FakeWorld;
+let gmId: string;
+let campaign: string;
+const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } }) as CurrentUser;
+const db = () => world.db as unknown as Db;
+/** The tile's figure as drawn (the toast's line may say the same). */
+const figure = () => document.querySelector('.gm-turn .tile__figure')?.textContent ?? null;
+
+const RATE: PerStepMovement = { formula: 'speed', familiarFormula: 'speed * 2', unit: 'ft' };
+const PARTY: Traveller[] = [
+  { id: 'wenna', name: 'Wenna', speed: 120 },
+  { id: 'orrin', name: 'Orrin', speed: 100 },
+  { id: 'pell', name: 'Pell', speed: null },
+];
+
+beforeEach(() => {
+  world = createFakeDb();
+  gmId = world.addPerson('priya@lantern.example', 'Priya');
+  campaign = world.addCampaign('The Gull Tower', gmId);
+  world.signInAs(gmId);
+});
+afterEach(cleanup);
+
+function tile(props: { perStep?: PerStepMovement; members?: Traveller[]; step?: string; turnAt?: number } = {}) {
+  const draw = (p: typeof props) => (
+    <ToastHost>
+      <GmTurnTile db={db()} user={gm()} campaignId={campaign} group={1} modeName="Dungeon" step={p.step ?? 'turn 14'} perStep={p.perStep ?? RATE} members={p.members ?? PARTY} turnAt={p.turnAt ?? 1400} />
+    </ToastHost>
+  );
+  const view = render(draw(props));
+  return { ...view, again: (next: typeof props) => view.rerender(draw({ ...props, ...next })) };
+}
+
+describe("the GM's turn tile (DT1; 82-1)", () => {
+  // Purpose: the GM reads the turn and how far the party goes in it, from the slowest member with a speed.
+  it('reads "Dungeon, turn 14" over "100 ft a turn"', async () => {
+    tile();
+    expect(screen.getByText('Dungeon, turn 14')).toBeTruthy();
+    expect(figure()).toBe('100 ft a turn');
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Familiar ground' }).getAttribute('aria-checked')).toBe('false'));
+  });
+
+  // Purpose: the switch marks this turn familiar at once, with the familiar rate, logged, and its Undo takes it back.
+  it('the switch marks the turn familiar, with a toast and Undo', async () => {
+    tile();
+    const toggle = await screen.findByRole('switch', { name: 'Familiar ground' });
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+    await userEvent.click(toggle);
+    expect(figure()).toBe('200 ft a turn');
+    expect(await screen.findByText('Familiar ground this turn')).toBeTruthy();
+    expect(await loadTurnFamiliar(db(), campaign, 1)).toBe(true);
+    expect(world.tables.events.filter((e) => e.type === 'turn.setFamiliar')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(figure()).toBe('100 ft a turn'));
+    expect(screen.getByRole('switch', { name: 'Familiar ground' }).getAttribute('aria-checked')).toBe('false');
+    expect(await loadTurnFamiliar(db(), campaign, 1)).toBe(false);
+  });
+
+  // Purpose: a turn already marked reads as marked; switching it off brings back the ordinary rate.
+  it('reads a mark made elsewhere, and switching off clears it', async () => {
+    await db().rpc('set_turn_familiar', { campaign, party_group: 1, familiar: true });
+    tile();
+    await waitFor(() => expect(figure()).toBe('200 ft a turn'));
+    await userEvent.click(screen.getByRole('switch', { name: 'Familiar ground' }));
+    expect(figure()).toBe('100 ft a turn');
+    expect(await screen.findByText('Familiar ground off')).toBeTruthy();
+    expect(await loadTurnFamiliar(db(), campaign, 1)).toBe(false);
+  });
+
+  // Purpose: Next turn clears the mark, and the tile reads it again when the turn moves on.
+  it('reads the mark again on a new turn', async () => {
+    await db().rpc('set_turn_familiar', { campaign, party_group: 1, familiar: true });
+    const view = tile();
+    await waitFor(() => expect(figure()).toBe('200 ft a turn'));
+    for (const row of world.tables.turn_states) row.closed = true;
+    view.again({ step: 'turn 15', turnAt: 1500 });
+    expect(screen.getByText('Dungeon, turn 15')).toBeTruthy();
+    await waitFor(() => expect(figure()).toBe('100 ft a turn'));
+    expect(screen.getByRole('switch', { name: 'Familiar ground' }).getAttribute('aria-checked')).toBe('false');
+  });
+
+  // Purpose: with no member's speed, the GM sees what the app cannot count and what to do about it.
+  it('says what is missing when no one has a speed', () => {
+    tile({ members: [{ id: 'pell', name: 'Pell', speed: null }] });
+    expect(screen.getByText('Dungeon, turn 14')).toBeTruthy();
+    expect(screen.getByText('No speed for anyone in the group. Set a speed on a character.')).toBeTruthy();
+    expect(screen.queryByText(/a turn$/)).toBeNull();
+  });
+
+  // Purpose: a pack that writes its rate in words is shown as written, never turned into a number.
+  it('shows a formula written in words as written', () => {
+    tile({ perStep: { formula: 'as far as the torch throws its light', familiarFormula: null, unit: 'ft' } });
+    expect(screen.getByText('as far as the torch throws its light')).toBeTruthy();
+  });
+
+  // Purpose: messy rates: 0 ft and 999 ft show as they are, never cut.
+  it('shows 0 ft and 999 ft as they are', () => {
+    const view = tile({ members: [{ id: 'still', name: 'Still', speed: 0 }] });
+    expect(figure()).toBe('0 ft a turn');
+    view.again({ members: [{ id: 'swift', name: 'Swift', speed: 999 }] });
+    expect(figure()).toBe('999 ft a turn');
+  });
+
+  // Purpose: a pack with no familiar rate has nothing for the switch to change, so there is no switch.
+  it('has no switch when the pack gives no familiar formula', () => {
+    tile({ perStep: { formula: 'speed', familiarFormula: null, unit: 'ft' } });
+    expect(figure()).toBe('100 ft a turn');
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+});
+
+describe("the players' turn tile (unchanged)", () => {
+  // Purpose: the distance is the GM's line only; the players' tile keeps the mode over its count.
+  it('shows the mode over its count and no distance', () => {
+    render(<PlayersSceneFacts view={{ time: { label: 'Dungeon', figure: 'Turn 14' }, facts: [], onOpen: () => undefined, claim: () => undefined }} />);
+    expect(screen.getByText('Dungeon')).toBeTruthy();
+    expect(screen.getByText('Turn 14')).toBeTruthy();
+    expect(screen.queryByText(/a turn/)).toBeNull();
+  });
+});

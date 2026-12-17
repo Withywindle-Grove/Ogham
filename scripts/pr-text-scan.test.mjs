@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { findLocalPaths, findPaperworkErrors, scanText } from './pr-text-scan.mjs';
+import { findLocalPaths, findPaperworkErrors, findUnfiledTickets, scanText } from './pr-text-scan.mjs';
 
 const SCRIPT = resolve(fileURLToPath(new URL('.', import.meta.url)), 'pr-text-scan.mjs');
 
@@ -254,5 +254,30 @@ describe('the pull request text scan', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('the [ticket] items under Not done (retro of the clock-step loop, finding 5)', () => {
+  // A [ticket] item names its filed issue first; one that only mentions another issue later is not filed.
+  it('finds the [ticket] items with no number first, bold or plain', () => {
+    const text = [
+      '### 4. Not done, fragile or a workaround',
+      '- [ticket] The trigger test, owed once #944 is on main.',
+      '- [ticket] #1130: the trigger test.',
+      '- **[ticket]** #1131 the other half.',
+      '- **[ticket]** The third.',
+      '> - [ticket] quoted from the ticket.',
+      '- [note] Nothing to file.',
+    ].join('\n');
+    expect(findUnfiledTickets(text)).toEqual([
+      { line: 2, kind: 'unfiled ticket' },
+      { line: 5, kind: 'unfiled ticket' },
+    ]);
+  });
+
+  // Only the Not done section counts: a heading ends it.
+  it('reads nothing outside Not done', () => {
+    const text = '### 4. Not done\n- [ticket] #12: filed.\n### 5. ⚑ for Francis\n- [ticket] outside the section.\n';
+    expect(findUnfiledTickets(text)).toEqual([]);
   });
 });

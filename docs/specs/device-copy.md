@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread). No interview: everything below was ruled at sitting A (dc-1 to dc-5) or is technical (Claude's). Test seams agreed by Francis on 2026-12-09 ("Yes, the three seams"; Further Notes, "Seams"). Tickets #884, #886, #887, #889, #891, #892, #894, #895 made 2026-12-09 from `/to-tickets` (Francis, "File them"). Sitting B approved 2026-12-09 18:13 UTC ("Approve and merge").
+status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread). No interview: everything below was ruled at sitting A (dc-1 to dc-5) or is technical (Claude's). Test seams agreed by Francis on 2026-12-09 ("Yes, the three seams"; Further Notes, "Seams"). Tickets #884, #886, #887, #889, #891, #892, #894, #895 made 2026-12-09 from `/to-tickets` (Francis, "File them"). Sitting B approved 2026-12-09 18:13 UTC ("Approve and merge"). DC2 #886 built and merged 2026-12-13 as cadaa2ae (PR #1210); departures: see "Built, with departures" at the foot; its 0.3 s open moved to #1264.
 loop: device copy and every tap at once (the speed loop of 9 Dec 2026; one spec)
 parent: #875
 rulings: docs/design/rulings/device-copy-a-2026-12-09.md (dc-1 to dc-5); 09 lines in docs/09-new/claude-project-thread-z454sg.md. Earlier rulings read with them: pa-1 to pa-4 and pa-9 (docs/design/rulings/performance-architecture-2026-12-06.md); pst-1 to pst-14 (docs/design/rulings/perf-states-a-2026-12-06.md)
@@ -142,7 +142,7 @@ The table's taps, each predicted in its command once (hard rule 3, pa-4), mapped
 ### Speed targets and checks (the performance retro's rule)
 | Target | Path | Check |
 |---|---|---|
-| Open after the first under 0.3 s | IndexedDB read of the slices, then the tab's draw (about 0.25 s measured); no network | A timed step in the kit: reload, open the campaign, time to the Player tab's content |
+| Open after the first under 0.3 s | IndexedDB read of the slices, then the tab's draw (about 0.25 s measured); no network. Not met by DC2: 0.90 s, see the foot; #1264 | A timed step in the kit: reload, open the campaign, time to the Player tab's content |
 | Each listed tap under 0.1 s | The prediction (0.05 s measured for a give) | A timed step per group of taps |
 | Next day under 0.1 s | The GM clock slice's prediction | A timed step: the GM's tap to the new heading |
 | Start-up to the last campaign under 1 s | App from cache 0.46 s plus the open; needs the speed batch's item 8 | A timed step: cold start to the Player tab |
@@ -173,3 +173,23 @@ Each screen ticket adds its line to `scripts/perf-count.mjs` and its timed step 
 - **Hard rule 5's new exception** (dc-1) goes into `docs/09-decisions-log.md`, Standing rulings, at the docs-sync fold: "the device copy shows what this person was last sent, until the first refresh".
 - **Critique findings** of page 80: 1 is "A tap before the first refresh" above; 3 is the rule that only values the tap sets are predicted (light and rations wait for the database).
 - **Order (for `/to-tickets`).** The copy port and its Dexie store first; then straight into the last campaign, and the GM clock slice with Next day, at once; then the tap groups, as many at once as share no file. Builds start after fixes loop 2 is on `main` (project instructions).
+
+## Built, with departures
+
+DC2 (#886): PR #1210, merged to `main` 2026-12-13 as cadaa2ae. No migration. Sitting C: Francis approved the five tablet frames and the departures in rows 1 and 2 (13 Dec); the other rows are the builder's own, listed in PR #1210's text. Model of the build: Claude Opus 5.5, medium.
+
+| Spec line | Built as | Where |
+|---|---|---|
+| dc-1: "the database refuses it" (a tap held before the first answer, made wrong by the fresh value) | A versioned tap is refused by the database as the spec says. Any tap shown at once that sends no version (for example hit points, a use marked, a spend, a give, a camp entry, a rest, a message read, the GM's clock, a spell cast, an ability used) is checked on the device: it is sent after the first refresh only if no value it changes moved since the copy; otherwise it goes back with the stale error toast. A − or + burst begun on the copy goes back if the figure, or the bonus it took, moved. A spend made on the copy goes back when that coin moved, though a spend is relative (the check does not tell a relative tap from an absolute one). Rows of a list are matched by their id; any other list whose length changed counts as moved as a whole. Ruled by Francis, 12 Dec, ⚑ 1 of #886: "Send it back if it changed" | `src/core/commandQueue.ts`, `src/core/storeCopy.ts` (`movedUnder`), `src/app/hpBurstCopy.ts`, `src/app/HpInPlace.tsx` |
+| dc-1: "sent only after that slice's first answer" | A tap whose first read gets no answer, or none within the tap's 10 s limit, is not sent: it goes back with "Not saved: the server didn't answer." (pst-9). The spec named no case for this | `src/core/commandQueue.ts` |
+| dc-1: the copy keeps "the answer's value" | The players' Scene and Player tab hold functions, which IndexedDB cannot keep. Their read functions also return the database's answer (`kept`) and make the value again from it (`fromKept`). The answer is what the database sent this person, so hard rule 5 holds. Any other slice is kept as its value | `src/modules/expedition/sceneForPlayers.ts`, `src/app/playerTabForPlayers.ts` |
+| dc-1: the catching-up signal "runs as built (after 1 s)" | Where a read is already out when the copy arrives, the second counts from when the copy shows, not from the read's start | `src/core/campaignStore.ts` |
+| dc-1: "the most recent `CAMPAIGNS_KEPT` campaigns are kept" | Counted by the copy's own save times, not the pack cache's open times. One owner and one queue of storage work are shared with the pack cache (`deviceCopy` in `packCache.ts`) | `src/app/packCache.ts`, `src/app/storeCopyDexie.ts` |
+| dc-1: content from the copy is shown, then replaced | `CampaignStore.fromBefore` says no for content from the copy: without it the Player tab waited on "Opening…" when its screen was shown twice in its first moment | `src/core/campaignStore.ts` |
+| Page 80's messy data | Not drawn: P1 shows the harness's 11 hit points, not 0; P2 shows its coin and names, not 999 herons and a 46-letter name. The checks hold each frame's state, not its data. The pill at 375 px and the Pack's long names and 999 stay held by their own specs | `tests/layout/deviceCopy.spec.ts` |
+
+**Files outside the brief's list:** `src/core/storeTicks.ts` and `src/core/tapVersions.ts` (the tick listening and a tap's seen version, moved unchanged to keep `campaignStore.ts` and `commandQueue.ts` under 400 lines, cs-10), `src/testing/layoutHarness.tsx` (`&gone=<line id>`, `window.harnessRelease()`), `docs/02-architecture.md`, `docs/06-screens-and-design.md` (Code column), `docs/testing.md` (the kit's eleven steps). The 09 lines are in `docs/09-new/dc2-886-open-from-device.md`.
+
+**The 0.3 s open is not met.** Home Two's WebKit run (13 Dec) timed kit step 11 (open from the copy, Player tab content) at 0.90 s. The Player tab still waits for the setting rules from the network (`PlayerScreen.tsx`, `loadCampaignSetting` in `src/app/campaignSetting.ts`). The speed target "Open after the first under 0.3 s" (story 41, Speed targets) moved to #1264 (DC9: the setting rules from the device copy at open). Francis, 13 Dec: DC2 merges now; DC9 follows as its own ticket.
+
+**Review.** Local review of #1210 (reviewer agent, Fable, high), four passes, no Important finding in the last. The tablet A3a/A3b layout checks were fixed after the menu put-away moved the tablet tabs into the drawer (PR 1182).

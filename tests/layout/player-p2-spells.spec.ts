@@ -11,7 +11,7 @@
 // Each run saves a picture of At hand (`spells-<size>-<scheme>.png`, the built screen beside frame M4g).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { layoutProblems } from './checks.ts';
+import { allOf, layoutProblems } from './checks.ts';
 
 const SIZES = [
   { name: 'phone', width: 375, height: 812 },
@@ -52,9 +52,9 @@ async function checkBlocks(page: Page, atHand: ReturnType<Page['getByRole']>) {
   await expect(blocks.first().locator('.weapon-in-hand__roll')).toHaveText(['d6 +2 turns', '30 paces range']);
 
   // 4. 44 px targets, everything inside its block, no sideways scroll, no layout problems.
-  for (const block of await blocks.all()) {
+  for (const block of await allOf(blocks, { atLeast: 1 })) {
     const outer = (await block.boundingBox())!;
-    for (const inner of await block.locator('button, .weapon-in-hand__roll').all()) {
+    for (const inner of await allOf(block.locator('button, .weapon-in-hand__roll'), { atLeast: 1 })) {
       const box = (await inner.boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(outer.x - 0.5);
       expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5);

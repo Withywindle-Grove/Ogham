@@ -6,7 +6,7 @@
 //     at 375 and 1180 px, in light and dark. Each test saves its picture.
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 for (const [width, height] of [[375, 812], [1180, 820]] as const) {
   for (const scheme of ['light', 'dark'] as const) {
@@ -30,7 +30,7 @@ for (const [width, height] of [[375, 812], [1180, 820]] as const) {
         // The Shingle Beach starts folded (sf-2, ⚑ 10): unfolded, its own order too.
         await picker.getByRole('button', { name: 'Show The Shingle Beach' }).click();
         await expect(picker.getByRole('region', { name: 'The Shingle Beach' }).locator('.depart-pick__row')).toHaveText(['The Landing', '1. The Sea Stack']);
-        for (const row of await picker.getByRole('region').getByRole('button').all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        for (const row of await allOf(picker.getByRole('region').getByRole('button'), { atLeast: 1 })) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await page.screenshot({ path: `test-results/layout-screens/scene-quick-lists-depart-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

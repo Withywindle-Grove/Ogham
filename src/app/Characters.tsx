@@ -1856,9 +1856,9 @@ function CreateCharacterSteps({
         if (garbFailed) toast({ text: GARB_SWAP_FAILED, error: true });
         return;
       }
-      // A patron changed (pt-10) says what it changed, as its pick did on Who they are (pt-7); garb that couldn't
-      // follow it says so first, in the same toast, an error toast (gs-5a; the toast part holds no line break, so two
-      // sentences). A try of the garb again (the patron unchanged, the swap run) names the patron, never "Scores
+      // A patron changed (pt-10) says what it changed, as its pick did on Who they are (pt-7). Garb that couldn't
+      // follow it is the ruled error alone (tr-20, tr-23: under the word limit, tr-19); the patron line is not joined
+      // on, since the screen shows the patron and the leaning. A try of the garb again (the patron unchanged, the swap run) names the patron, never "Scores
       // saved.", which nothing here saved (#727 review).
       const retried = !patronChanged && !!garbSwap && (garbFailed || (garbSwap.ok && garbSwap.creation !== null));
       const said = byPatron?.patron
@@ -1875,7 +1875,7 @@ function CreateCharacterSteps({
               ? 'Patron put off: it stays on your To finish list.'
               : 'Patron taken off.'
             : 'Scores saved.';
-      toast(garbFailed ? { text: `${GARB_SWAP_FAILED} ${said}`, error: true } : { text: said });
+      toast(garbFailed ? { text: GARB_SWAP_FAILED, error: true } : { text: said });
       setReviewVersion((v) => v + 1);
       return;
     }
@@ -2674,8 +2674,9 @@ export function PlayerCampaign({
         </MenuItem>
       )}
       {active && withCompanies && active.approval === 'approved' && (
+        // "Party", not "Company", in the menu (mpd-5; Francis's standing rule, 11 Dec 2026).
         <MenuItem icon="company" onClick={() => go('company')}>
-          Company
+          Party
         </MenuItem>
       )}
       <MenuItem icon="scales" onClick={() => go('rules')}>
@@ -2684,7 +2685,7 @@ export function PlayerCampaign({
     </>
   );
   const wrap = (screen: ReactNode) => (
-    <CampaignMenuProvider items={campaignItems} characters={yourCharacters} characterRows={characterRows}>
+    <CampaignMenuProvider items={campaignItems} characters={yourCharacters} characterRows={characterRows} rules={() => go('rules')}>
       {screen}
     </CampaignMenuProvider>
   );

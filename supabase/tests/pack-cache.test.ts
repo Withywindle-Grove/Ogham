@@ -174,12 +174,14 @@ describe('condition 2: each change bumps the right stamp', () => {
     expect(await contentRev(fenRulesId)).toBe(settingBefore);
   });
 
-  it('a known item added or removed bumps the seen stamp (and no content stamp)', async () => {
+  // ST2 (#1199, spd-6): a known item added moves the known-items stamp, not the seen stamp; one removed (a find
+  // undone) still bumps the seen stamp.
+  it('a known item added moves no seen stamp; one removed bumps it (and neither moves a content stamp)', async () => {
     const content = await contentRev(fenRulesId);
     const before = await seenRev();
     must(await world.admin.from('known_items').insert({ campaign_id: world.campaignId, item_id: 'eel-charm' }).select('item_id'));
     const added = await seenRev();
-    expect(added).toBeGreaterThan(before);
+    expect(added).toBe(before);
     await world.admin.from('known_items').delete().eq('campaign_id', world.campaignId).eq('item_id', 'eel-charm');
     expect(await seenRev()).toBeGreaterThan(added);
     expect(await contentRev(fenRulesId)).toBe(content);
@@ -244,15 +246,17 @@ describe('a change that opens or closes things across packs bumps every stamp it
 
   // Purpose: a player's copy of a pack in campaign B can hold what campaign A opened (item_readable reads every
   // campaign the player shares the pack with), so a reveal, its removal, an option change and a detach in A each bump
-  // B's seen stamp when A and B share a pack. Before this fix only A's stamp moved.
-  it('a reveal, an option or a detach in one campaign bumps the seen stamp of another campaign sharing the pack', async () => {
+  // B's seen stamp when A and B share a pack. Before this fix only A's stamp moved. ST2 (#1199, spd-6): a reveal no
+  // longer bumps any seen stamp (the rules read reads A's known items for A alone, and sends them by the known-items
+  // stamp); its removal still does.
+  it('a reveal taken back, an option or a detach in one campaign bumps the seen stamp of another campaign sharing the pack', async () => {
     const otherSeen = async () => (await loadSeenRev(asDb(world.gm), world.otherCampaignId)) ?? -1;
     expect(await as(world.gm, attachPack, { campaignId: world.campaignId, packId: fenRulesId })).toMatchObject({ ok: true });
     expect(await as(world.gm, attachPack, { campaignId: world.otherCampaignId, packId: fenRulesId })).toMatchObject({ ok: true });
     const before = await otherSeen();
     must(await world.admin.from('known_items').insert({ campaign_id: world.campaignId, item_id: 'eel-charm' }).select('item_id'));
     const revealed = await otherSeen();
-    expect(revealed).toBeGreaterThan(before);
+    expect(revealed).toBe(before);
     await world.admin.from('known_items').delete().eq('campaign_id', world.campaignId).eq('item_id', 'eel-charm');
     const unrevealed = await otherSeen();
     expect(unrevealed).toBeGreaterThan(revealed);

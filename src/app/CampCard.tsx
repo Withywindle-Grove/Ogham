@@ -24,6 +24,7 @@ import { cookPortions, foodChoices, type FoodLine } from '../modules/expedition/
 import { leftWords } from '../modules/expedition/lightPlay.ts';
 import { foodKindOf } from '../modules/expedition/wildPack.ts';
 import { loadInventory, moveItem, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Chip, Note, SkeletonRows, Stepper, SyncTag, ValueReturn } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -32,7 +33,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
 import './CampCard.css';
 import { possessive } from '../core/nameWords.ts';
-import { useSeesAsGm } from './playerView.ts';
+import { useViewer } from './playerView.ts';
 
 export interface CampMember {
   id: string;
@@ -91,9 +92,9 @@ const kindWord = (kind: string | null) => (kind ? ` (${kind})` : '');
 
 export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, members, now, hour, forcedMarch = false, onChanged, atOnce = false, player }: CampCardProps) {
   const show = useToast();
-  // What the GM sees, but not in his view as a player, which shows the player's card exactly (pg32-3, #1071).
-  const gm = useSeesAsGm(user, campaign.id);
-  const me = player ?? user.id;
+  // Who is looking (ap5-10): what the GM sees, but not in his view as a player, which shows the player's card exactly
+  // (pg32-3, #1071); "mine" is that player's, else the user's.
+  const { seesAsGm: gm, readsAs: me } = useViewer(user, campaign.id, player);
   const [lines, setLines] = useState<InventoryLine[] | null | 'error'>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [busy, setBusy] = useState(false);
@@ -211,13 +212,16 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
         return talk ? (
           <p className="camp__state">{`${nameOf(talk.actorId)} led it, ${talk.outcome === 'worked' ? 'it worked' : 'it didn’t work'}`}</p>
         ) : (
-          <div className="camp__buttons">
-            <button type="button" className="button-secondary" onClick={() => void talkNow('worked')}>
-              It worked
-            </button>
-            <button type="button" className="button-secondary" onClick={() => void talkNow('failed')}>
-              It didn’t work
-            </button>
+          <div className="camp__buttons camp__talk">
+            {/* A button group (la-4; 79-4 G2; #1121): one height, equal widths, filling the step's row. */}
+            <ButtonGroup>
+              <button type="button" className="button-secondary" onClick={() => void talkNow('worked')}>
+                It worked
+              </button>
+              <button type="button" className="button-secondary" onClick={() => void talkNow('failed')}>
+                It didn’t work
+              </button>
+            </ButtonGroup>
           </div>
         );
       case 'eat': {

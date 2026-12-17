@@ -12,6 +12,7 @@ import { FALLBACK_MODES, pointToPoint, readExploration, type Mode } from '../mod
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
 import { EncounterLoop } from './EncounterCardRun.tsx';
 import { RunAskProvider, useAskRun } from './runAsk.tsx';
 
@@ -98,6 +99,7 @@ describe('A run asked for over a new card', () => {
 describe("The Distance sheet's unit from the Area, at Point to point (EB3)", () => {
   // An invented setting: a turn-by-turn way in feet and a day-by-day way in yards, and one encounter step, the distance.
   const rules = {
+    id: 'moor-rules',
     encounterSequence: [{ id: 'how-far', kind: 'distance', name: 'How far' }],
     exploration: {
       modes: [
@@ -106,7 +108,7 @@ describe("The Distance sheet's unit from the Area, at Point to point (EB3)", () 
       ],
     },
   };
-  const setting = { packs: [], all: [], rulesSets: [rules] } as unknown as CampaignSetting;
+  const setting = settingOfEntries([entryOf('rulesSet', rules)]);
   const modes = readExploration([rules]).modes;
   const onTrip: MetCard = { ...CARD, encounter: { ...CARD.encounter, expeditionId: 'trip-1' } };
   const inArea = (mode: string) => [

@@ -23,7 +23,10 @@ import { entryByRef } from '../modules/library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** A swap that didn't finish (gs-5, gs-5a): said first, then the patron's line, in one error toast. */
+/**
+ * A swap that didn't finish: the ruled words alone, an error toast (tr-20, tr-23; replaces gs-5a's patron line after
+ * it). The apostrophes are straight, as the app's other strings write them (the ruling prints curly ones).
+ */
 export const GARB_SWAP_FAILED = "Couldn't swap your patron's garb. Check your connection and try again.";
 
 /**

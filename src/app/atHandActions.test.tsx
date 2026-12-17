@@ -19,6 +19,7 @@
 //   The Attack sheet names what the attack inflicts (applies.conditionId) with the condition's brief effect, and says
 //   nothing when there's none (Design on #569).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -123,7 +124,7 @@ async function openPack() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+  await openTab(user, 'Pack');
   await screen.findByRole('heading', { name: 'Wren’s pack' });
   return user;
 }
@@ -133,6 +134,27 @@ const row = (name: RegExp) => atHand().getByRole('button', { name });
 const line = (name: string) => world.tables.inventory_lines.find((l) => l.name === name);
 
 describe('At hand weapon actions (ah-1 … ah-4)', () => {
+
+  it('a weapon both melee and missile with no pack grip gets Grip (Held, Thrown); a stack of darts and a lone grip get none and keep their lines', async () => {
+    // #1174 (Francis 2026-12-11): the app's Grip only where the row can carry its button (Attack or Wield). A stack's
+    // action is Use, and a lone pack grip has no button (ah-4), so neither is split by kind (review of #1176, Important 1).
+    const BOTH = { slot: 'hand', weaponTags: ['Melee', 'Missile'], weapon: { damage: '1d6', qualities: ['Melee', 'Missile'] } };
+    const LONE = { ...BOTH, weapon: { ...BOTH.weapon, modes: { button: 'grip', list: [{ id: 'one', name: 'One hand' }] } } };
+    fenWorld([
+      { name: 'Fen javelin', extra: { equipped: true, item_data: BOTH } },
+      { name: 'Reed darts', extra: { qty: 6, stack: 10, item_data: BOTH } },
+      { name: 'Eel hook', extra: { item_data: LONE } },
+    ]);
+    const user = await openPack();
+    expect(atHand().getByRole('button', { name: 'Grip of Fen javelin' })).toBeTruthy();
+    expect(row(/^Fen javelin/).textContent).toContain('Grip: Held');
+    expect(atHand().queryByRole('button', { name: 'Grip of Reed darts' })).toBeNull();
+    expect(row(/^Reed darts/).textContent).not.toContain('Grip');
+    expect(atHand().queryByRole('button', { name: 'Grip of Eel hook' })).toBeNull();
+    await user.click(atHand().getByRole('button', { name: 'Grip of Fen javelin' }));
+    const grip = within(await screen.findByRole('dialog', { name: 'Grip' }));
+    expect(grip.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Pick Held', 'Pick Thrown']);
+  });
   it('Wield puts a pinned weapon in hand, logged, with Undo; the row then shows Attack', async () => {
     fenWorld([{ name: 'Hand axe', extra: { item_data: { slot: 'hand', weapon: { damage: '1d6' } } } }]);
     const user = await openPack();

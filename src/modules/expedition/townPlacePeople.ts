@@ -67,6 +67,6 @@ export function keepersOf(rows: readonly { packEntryId: string; name: string; da
 
 /** A pack's place's people, for its sheet: null when they couldn't be read (the box says so; the rest of the sheet opens). */
 export async function loadTownPlacePeople(db: Db, packId: string, placeEntryId: string): Promise<Keeper[] | null> {
-  const rows = rowsOf(await readEntries(db, { packIds: [packId], kinds: ['npc'] }));
+  const rows = rowsOf(await readEntries(db, { packIds: [packId], kinds: ['npc'], hidden: true }));
   return rows && keepersOf(rows, placeEntryId);
 }

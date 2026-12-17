@@ -11,16 +11,16 @@
 //   The player's sell request carries no suggested price: read with the player's copy of the setting (the face, no
 //     value) there is none; the GM's copy suggests one.
 import { cleanup, render, screen, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
 import { tellItem } from '../modules/inventory/inventory.ts';
 import type { Request } from '../modules/requests/requests.ts';
-import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { settingOfEntries } from '../testing/settingFixture.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { registry } from './services.ts';
 import { tradeViewOf } from './townTrade.ts';
 
@@ -79,7 +79,7 @@ async function sheetAsSam(name: RegExp) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+  await openTab(user, 'Pack');
   await user.click(await screen.findByRole('button', { name: name }));
   return screen.getByRole('dialog');
 }
@@ -90,7 +90,7 @@ async function sheetAsGm(name: RegExp) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await user.click(await screen.findByRole('button', { name: 'Inventory' }));
   await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Wren' }));
   await user.click(await screen.findByRole('button', { name: name }));
@@ -119,7 +119,7 @@ describe('the value of an unidentified ring on its sheet (pp-3, pp-29)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'Open Wren’s pack' }));
     await screen.findByRole('note');
     await user.click(await screen.findByRole('button', { name: /^Tin ring/ }));
@@ -154,12 +154,10 @@ describe('the value of an unidentified ring on its sheet (pp-3, pp-29)', () => {
 describe('the player’s sell request carries no suggested price (pp-3)', () => {
   const sell = { id: 'req-1', kind: 'sell', prompt: { serviceId: 'pelt-buyer', shop: 'The Pelt Buyer', itemId: 'heron-ring', item: 'Tin ring', qty: 1, lineId: 'line-ring' } } as unknown as Request;
   const setting = (data: Record<string, unknown>) =>
-    ({
-      rulesSets: [{ id: 'mere-rules', name: 'Mere rules', settlement: { salePrice: { default: 50 } }, currency: [{ key: 'herons', label: 'herons', valueInBase: 1 }] }],
-      items: [{ packId: 'pack-mere', packEntryId: 'heron-ring', kind: 'item', name: 'Tin ring', data } as unknown as ResolvedEntry],
-      all: [],
-      packs: [],
-    }) as unknown as Pick<CampaignSetting, 'rulesSets' | 'items' | 'all' | 'packs'>;
+    settingOfEntries([
+      { kind: 'rulesSet', packEntryId: 'mere-rules', data: { id: 'mere-rules', name: 'Mere rules', settlement: { salePrice: { default: 50 } }, currency: [{ key: 'herons', label: 'herons', valueInBase: 1 }] } },
+      { kind: 'item', packEntryId: 'heron-ring', name: 'Tin ring', data },
+    ]);
 
   it('read with the player’s copy (the face, no value) there is none; the GM’s copy suggests one', () => {
     expect(tradeViewOf(sell, setting({ id: 'heron-ring', category: 'ring' }))?.suggested ?? null).toBeNull();

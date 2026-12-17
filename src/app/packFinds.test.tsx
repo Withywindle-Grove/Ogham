@@ -11,7 +11,7 @@
 //   6. A new thing she puts in a container keeps its tag there (p45-11).
 //   7. A stack a find joined carries the tag, and loses it at Got it (p45-22).
 //   8. The GM's Undo before Got it: the row goes, the card stays with the quiet line, and "Got it" clears it (p45-25).
-//   9. Coin the GM gives puts the tag on the coin line.
+//   9. Coin the GM gives puts the tag on the Purse tile (LR-6; it was the coin line).
 //  10. Hidden means hidden: another player's Pack, and the GM's own view of her Pack, draw no card and no tag.
 // K21b, coin on the card (FD4, FD4b, FD5b, FD5c; PK3, PK5):
 //  11. Coin alone heads the card "New in your coin": the amount on its line, and no "In your coin." beside it.
@@ -34,7 +34,12 @@
 // The local review of #819 (nit 2):
 //  19. "Got it" empties the card even when a new read landed while the mark was being written: the emptying applies
 //      to the read in hand when it runs, not the one shown at the tap.
+// Speed batch SB-6a (#885, docs/09-new/sb-6a-log-reads.md):
+//  20. After the campaign store's answer, what is new is one round trip: the inventory's and clock's lines, the
+//      character's purse lines and the campaign's settings are all asked for before any of them answers, and the
+//      read gives the same as when each answers at once.
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { findTab, openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
@@ -42,7 +47,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { addItem, moveItem } from '../modules/inventory/inventory.ts';
 import { giveFind, sendOf, undoFind } from '../modules/expedition/findSend.ts';
 import type { HoardRow } from '../modules/expedition/hoard.ts';
-import { loadFindsRead } from '../modules/characters/findsSeen.ts';
+import { findsStoredOf, loadFindsRead } from '../modules/characters/findsSeen.ts';
 import { readPackFinds, usePackFinds } from './packFinds.ts';
 import { addCoin } from '../modules/inventory/purse.ts';
 import { Root } from './App.tsx';
@@ -141,7 +146,7 @@ async function openPack(): Promise<User> {
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
   // The tab's name carries the count once it is read ("Pack, 1 new", K19b).
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Pack\b/ }));
+  await openTab(user, /^Pack\b/);
   expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
   return user;
 }
@@ -160,7 +165,7 @@ describe('New on the Pack tab (K20b)', () => {
     await waitFor(() => expect(card()).toBeTruthy());
     expect(within(card() as HTMLElement).getByText('Moon opal')).toBeTruthy();
     expect(tags().map((t) => t.closest('.pack__name')?.textContent)).toEqual(['Moon opal New', 'Bronze ring New']);
-    expect(rowNames('Carried')).toEqual(['Moon opal', 'Bronze ring', 'Coil of reed rope', 'River pearls', 'Sack']);
+    expect(rowNames('Carried loose')).toEqual(['Moon opal', 'Bronze ring', 'Coil of reed rope', 'River pearls']);
   });
 
   it('"Got it" clears the card and every tag, writes the mark once, and raises no toast', async () => {
@@ -175,7 +180,7 @@ describe('New on the Pack tab (K20b)', () => {
     expect(tags()).toEqual([]);
     expect(marks()).toHaveLength(1);
     expect(document.querySelector('.toast')).toBeNull();
-    expect(rowNames('Carried')).toEqual(['Bronze ring', 'Coil of reed rope', 'River pearls', 'Sack']);
+    expect(rowNames('Carried loose')).toEqual(['Bronze ring', 'Coil of reed rope', 'River pearls']);
   });
 
   it('opening a new thing’s sheet clears nothing', async () => {
@@ -232,7 +237,7 @@ describe('New on the Pack tab (K20b)', () => {
     });
     await openPack();
     await waitFor(() => expect(tags()).toHaveLength(1));
-    expect(rowNames('In the Sack')).toEqual(['Bronze ring']);
+    expect(rowNames('Sack')).toEqual(['Bronze ring']);
   });
 
   it('a stack a find joined carries the tag, and loses it at Got it', async () => {
@@ -265,21 +270,21 @@ describe('New on the Pack tab (K20b)', () => {
     world.signInAs(sam);
     expect(await screen.findByText('Your GM took back the Bronze ring.')).toBeTruthy();
     expect(tags()).toEqual([]);
-    expect(rowNames('Carried')).toEqual(['Coil of reed rope', 'River pearls', 'Sack']);
+    expect(rowNames('Carried loose')).toEqual(['Coil of reed rope', 'River pearls']);
     await user.click(screen.getByRole('button', { name: /^Got it/ }));
     await waitFor(() => expect(card()).toBeNull());
   });
 
-  it('coin the GM gives puts the tag on the coin line', async () => {
+  it('coin the GM gives puts the tag on the Purse tile (LR-6; it was the coin line)', async () => {
     await findsWorld();
     world.signInAs(gm);
     const given = await runCommand(registry, world.db, asGm(), addCoin, { to: wrenCarrier(), coins: { heron: 40 } });
     expect(given.ok).toBe(true);
     world.signInAs(sam);
     await openPack();
-    const coin = await screen.findByRole('button', { name: /^Coin: / });
-    await waitFor(() => expect(coin.querySelector('.pack__new')).toBeTruthy());
-    expect(coin.getAttribute('aria-label')).toBe('Coin: 40 herons, new');
+    const coin = await screen.findByRole('button', { name: /^Purse: / });
+    await waitFor(() => expect(coin.closest('.tile')!.querySelector('.pack__new')).toBeTruthy());
+    expect(coin.getAttribute('aria-label')).toBe('Purse: 40 herons, new');
   });
 
   it('another player’s Pack and the GM draw no card and no tag', async () => {
@@ -290,7 +295,7 @@ describe('New on the Pack tab (K20b)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'Open Wren’s pack' }));
     expect(await screen.findByRole('region', { name: 'Wren’s pack' })).toBeTruthy();
     await screen.findByRole('button', { name: /^Bronze ring/ });
@@ -302,7 +307,7 @@ describe('New on the Pack tab (K20b)', () => {
     const tessUser = userEvent.setup();
     render(<Root db={world.db} />);
     await tessUser.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await tessUser.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(tessUser, 'Pack');
     expect(await screen.findByRole('heading', { name: 'Moss’ pack' })).toBeTruthy();
     expect(card()).toBeNull();
     expect(tags()).toEqual([]);
@@ -511,7 +516,7 @@ describe('The local review of #158', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    const packTab = within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Pack\b/ });
+    const packTab = await findTab(user, /^Pack\b/);
     // Only what the Pack asks for: the Player screen's count (K19b) reads its mark from the campaign store (perf P3b),
     // whose one read is already in, so it asks for no mark of its own meanwhile.
     holding = true;
@@ -547,5 +552,41 @@ describe('The local review of #819', () => {
     expect(result.current[0]?.entries).toHaveLength(1);
     act(() => seenAtTap());
     expect(result.current[0]?.entries).toEqual([]);
+  });
+});
+
+describe('Speed batch SB-6a (#885)', () => {
+  // Purpose 20: after the store's answer, the reads of what is new go together, in one round trip.
+  it('asks for the lines, the purse lines and the settings before any of them answers, with the same result', async () => {
+    await findsWorld();
+    await send('Bronze ring');
+    world.signInAs(gm);
+    expect((await runCommand(registry, world.db, asGm(), addCoin, { to: wrenCarrier(), coins: { heron: 40 } })).ok).toBe(true);
+    world.signInAs(sam);
+    const asSam = { id: sam, roles: { [campaign]: 'player' as const } };
+    // The store half, as the players' Scene answer gives it (perf P3b): the character, its mark, the people, its purse.
+    const stored = {
+      shared: { finds: (id: string) => findsStoredOf(id, { actors: world.tables.actors, findsSeen: world.tables.finds_seen, members: world.tables.members as { user_id: unknown; base_role: unknown }[], purses: world.tables.purses }) },
+      now: 0,
+    };
+    const atOnce = await readPackFinds(world.db, asSam, campaign, wren, stored);
+    expect(atOnce?.read.events.length).toBeGreaterThan(0);
+    // Every request waits for the release: a read that needed another's answer would not be asked for meanwhile.
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    const asked: string[] = [];
+    const from = world.db.from.bind(world.db);
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      asked.push(table);
+      const query = from(table as never) as unknown as PromiseLike<unknown> & { then: PromiseLike<unknown>['then'] };
+      const then = query.then.bind(query);
+      query.then = ((done: never, fail: never) => held.then(() => then(done, fail))) as never;
+      return query;
+    }) as never);
+    const reading = readPackFinds(world.db, asSam, campaign, wren, stored);
+    await new Promise((done) => setTimeout(done, 0));
+    expect(asked.sort()).toEqual(['campaigns', 'events', 'events']);
+    release();
+    expect(await reading).toEqual(atOnce);
   });
 });

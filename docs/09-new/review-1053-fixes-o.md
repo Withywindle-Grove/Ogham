@@ -1,0 +1,1 @@
+- 2026-12-16 — [ui] The packs sheet sets each pack's name in the folio's heading face, bold, at 20 px, and its count in the folio's body face at 14 px, muted, not the book's faces — 85-G3 draws them so, and ruling 13 of sitting C is "match the frame" (delta review of PR 1053 at dc4eac59, finding 1)

@@ -1,7 +1,7 @@
 // An item category's word (k22-3, ⚑ 4; fxl-5, ⚑ 11 A; fixes loop FX3, #657): the one function the Player screen's
 // Pack and the details reader's callers read. Invented content only.
 import { describe, expect, it } from 'vitest';
-import { categoryWord, tidiedCategory } from './categoryWord.ts';
+import { categoryName, categoryWord, tidiedCategory } from './categoryWord.ts';
 
 const lower = { itemCategories: [{ id: 'weapon', name: 'Weapons', singular: 'Weapon' }, { id: 'magic-misc', name: 'Wondrous items' }, { id: 'reed-craft', name: '  ' }] };
 const upper = { itemCategories: [{ id: 'magic-misc', name: 'Curios', singular: 'Curio' }, 'not a category', { id: 'lamp', singular: '' }] };
@@ -36,5 +36,18 @@ describe('the word for one thing of a category', () => {
     expect(tidiedCategory('magic-misc')).toBe('Magic misc');
     expect(tidiedCategory('fen_lore-books')).toBe('Fen lore books');
     expect(tidiedCategory('')).toBe('');
+  });
+});
+
+describe('the category’s own name, for a thing’s Type (ruling 8 of sitting C on PR 1053; 85-B1)', () => {
+  // Purpose: the item sheet's Type reads the pack's name for the category ("Weapons", not "Weapon"), the highest rules
+  // set that names it winning; a category no set names (or names blank) has no name, so the sheet keeps its kind word.
+  it('reads the name, the highest set winning, and none where no set names it', () => {
+    expect(categoryName('weapon', [lower])).toBe('Weapons');
+    expect(categoryName('magic-misc', [lower, upper])).toBe('Curios');
+    expect(categoryName('magic-misc', [upper, lower])).toBe('Wondrous items');
+    expect(categoryName('reed-craft', [lower])).toBeUndefined();
+    expect(categoryName('lamp', [upper])).toBeUndefined();
+    expect(categoryName('', [lower])).toBeUndefined();
   });
 });

@@ -10,6 +10,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { Root } from './App.tsx';
 import { weaponSkillsWhy } from './WeaponSkillsStep.tsx';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -267,7 +268,7 @@ describe('the weapon skills step in creation', () => {
     render(<Root db={world.db} />);
     await toWeaponStep(user);
     await user.click(row('Reed spear'));
-    await user.click(screen.getByRole('button', { name: /Other…/ }));
+    await user.click(screen.getByRole('button', { name: /^Other/ }));
     await user.type(screen.getByLabelText("A weapon the list doesn't have"), 'Eel hook');
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(row('Eel hook').getAttribute('aria-checked')).toBe('true');
@@ -437,7 +438,7 @@ describe('weapon skills on the sheet', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     const card = within(await screen.findByRole('group', { name: 'Needs your special approval: Bog sling' }));
     expect(card.getByText('Bog sling: Any other weapon is used at -2 to hit.')).toBeTruthy();
     expect(await card.findByText('If you allow it: usable at −2 to hit.')).toBeTruthy();
@@ -458,7 +459,7 @@ describe('weapon skills on the sheet', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     const card = within(await screen.findByRole('group', { name: 'Needs your special approval: Bog sling' }));
     expect(card.getByText('Bog sling, to specialise in: Any other weapon is used at -2 to hit.')).toBeTruthy();
     expect(await card.findByText('If you allow it: usable at −2 to hit.')).toBeTruthy();

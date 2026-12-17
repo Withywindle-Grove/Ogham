@@ -10,7 +10,8 @@
 // the row has it is the pop-up's case, checked on the stand-in database (`src/app/locationView.test.tsx`).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 const LINE = 'The picture couldn’t load.';
 
@@ -20,11 +21,10 @@ async function refuseFiles(page: Page) {
 }
 
 async function expectTaps(scope: Locator) {
-  for (const box of await Promise.all((await scope.getByRole('button').all()).map((b) => b.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
+  for (const box of await Promise.all((await allOf(scope.getByRole('button'), { atLeast: 1 })).map((b) => b.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
 }
 
 async function openGmSpot(page: Page, larger = false) {
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await refuseFiles(page);
   await page.goto('/layout.html?as=gm&placePage=spot&session=running&picture=1');
@@ -36,7 +36,7 @@ async function openPlayersSpot(page: Page, ways: '1' | 'messy') {
   await refuseFiles(page);
   await page.goto(`/layout.html?as=player&placePage=spot&session=running&ways=${ways}&picture=1&shared=2`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
 }
 

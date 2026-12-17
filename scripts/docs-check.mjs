@@ -8,6 +8,7 @@
 //   5. Every row of the modelling-gaps register (docs/11) has a valid status and kind, and no G-id is used twice.
 //   6. The decisions log (docs/09) is as the last fold left it, and each file of new lines waiting in docs/09-new/ is
 //      well-formed (scripts/fold-09.mjs; retro of loop 7b, adventure-format).
+//   7. No coding-standards id (cs-N, docs/12) is defined by two rule rows (retro of the log words trial, finding 3).
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, posix, relative, resolve } from 'node:path';
@@ -72,6 +73,22 @@ export function gapRowProblems(markdown) {
     if (!GAP_STATUSES.includes(status)) problems.push(`${cells[0]}: the status "${status}" isn't one of ${GAP_STATUSES.join(', ')}`);
   }
   return problems;
+}
+
+/**
+ * Problems with the coding standards' rule rows: a cs id defined twice. A rule row starts `| cs-N | **`; a row of the
+ * checks table that cites an id (`| … | cs-10 | On …`) defines nothing. Two branches can each take the next free id,
+ * and git merges both rows with no conflict.
+ */
+export function codingStandardProblems(markdown) {
+  const counts = new Map();
+  for (const line of markdown.split(/\r?\n/)) {
+    const id = /^\|\s*(cs-\d+)\s*\|\s*\*\*/.exec(line)?.[1];
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return [...counts]
+    .filter(([, n]) => n > 1)
+    .map(([id, n]) => `${id} is defined by ${n} rule rows: if two branches took the same new id, renumber the later one`);
 }
 
 /** The mockup index's rows: { image, status } for each row that links a picture. */
@@ -168,12 +185,16 @@ function main() {
   for (const file of waitingFiles(NEW_DIR)) for (const problem of newFileProblems(file.name, file.text, logged)) say(`${NEW_DIR}/${file.name}`, problem);
   problems.push(...strayEntries(NEW_DIR));
 
+  // 7. Coding-standards ids.
+  const standards = 'docs/12-coding-standards.md';
+  if (existsSync(standards)) for (const problem of codingStandardProblems(readFileSync(standards, 'utf8'))) say(standards, problem);
+
   if (problems.length) {
     console.error(`The docs check found ${problems.length} problem(s). Fix the file named at the start of each line:\n`);
     for (const problem of problems) console.error(`- ${problem}`);
     return 1;
   }
-  console.log('Docs check passed: links, ruling headers, mockup index, inventory paths, the gaps register and the decisions log.');
+  console.log('Docs check passed: links, ruling headers, mockup index, inventory paths, the gaps register, the coding-standards ids and the decisions log.');
   return 0;
 }
 

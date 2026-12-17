@@ -1,13 +1,13 @@
 // db:dry-run, the main project's dry run as its own script (scripts/db-dry-run.mjs).
 // Purposes:
 //   1. The command it runs is always a dry run against the linked project, and never anything else.
-//   2. Any argument is refused, so extra flags can never turn the dry run into a push.
+//   2. Any argument but exactly `--include-all` is refused, so extra flags can never turn the dry run into a push.
 //   3. Output without the CLI's "DRY RUN" line is not trusted.
 //   4. The migration files the dry run lists are read back in order.
 //   5. "Up to date" is reported only when the CLI says so; output with neither files nor that line stops the script.
 //   6. When the CLI fails, its whole stderr and stdout are shown, so the real error is never cut off.
 import { describe, expect, it } from 'vitest';
-import { DRY_RUN_COMMAND, failureMessage, isDryRunOutput, migrationsListed, readDryRun, refuseArguments } from './db-dry-run-lib.mjs';
+import { DRY_RUN_COMMAND, dryRunCommand, failureMessage, isDryRunOutput, migrationsListed, readDryRun, refuseArguments } from './db-dry-run-lib.mjs';
 
 // The shape `supabase db push --dry-run` prints (CLI 2.x), with invented file names.
 const OUTPUT = [
@@ -25,10 +25,15 @@ describe('db:dry-run', () => {
     expect(DRY_RUN_COMMAND).toBe('npx supabase db push --linked --dry-run');
   });
 
-  it('refuses any argument, and accepts none', () => {
+  it('refuses any argument but exactly --include-all', () => {
     expect(refuseArguments([])).toBeNull();
     expect(refuseArguments(['--dry-run=false'])).toMatch(/takes no arguments/);
-    expect(refuseArguments(['--include-all'])).toMatch(/takes no arguments/);
+    // Exactly --include-all is let through (review of #1220: CLI 3.4.0 refuses a plain dry run on an out-of-order
+    // file), and adds only that word to the fixed command.
+    expect(refuseArguments(['--include-all'])).toBeNull();
+    expect(refuseArguments(['--include-all', '--dry-run=false'])).toMatch(/takes no arguments but --include-all/);
+    expect(dryRunCommand(['--include-all'])).toBe('npx supabase db push --linked --dry-run --include-all');
+    expect(dryRunCommand([])).toBe(DRY_RUN_COMMAND);
   });
 
   it('trusts only output that says DRY RUN', () => {

@@ -14,6 +14,7 @@
 // Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 type Scheme = 'light' | 'dark';
@@ -55,7 +56,7 @@ async function openPatron(page: Page) {
 async function magicTab(page: Page, width: number, height: number, scheme: Scheme) {
   await open(page, '/layout.html?as=player&magic=1', width, height, scheme);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('button', { name: 'Magic', exact: true }).click();
+  await openTab(page, 'Magic');
 }
 
 /** A spell's row on the Magic tab (its button's name starts with the spell's), and its entry. */
