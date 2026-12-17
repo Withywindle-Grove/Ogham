@@ -6,7 +6,8 @@
 // #1132; PlayerTiles.css). Burnt out: the ring struck through, the words ("Burnt out. 3
 // refills left"), Refill and Light another as one button group (la-4, #1121) when each can act, or the words alone when nothing's left.
 // useCharacterLight is mounted for the whole Player screen, so the burnout toast ("Torch burnt out · Light another",
-// no Undo: undoing the turn from the log brings it back) reaches the player on any tab.
+// no Undo: undoing the turn from the log brings it back) reaches the player on any tab; its Light another opens the
+// ring's pop-up (lsc-b1), which shows over any tab.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
@@ -33,7 +34,6 @@ import {
   loadLight,
   optionName,
   refillLight,
-  refillsWords,
   secondsLeft,
   unitOf,
   type CharacterLight,
@@ -48,9 +48,9 @@ import { litWords } from '../modules/expedition/darkness.ts';
 import type { FactLine, LightRuleLine } from '../modules/expedition/sceneTop.ts';
 import { LinkedNote, type LinkDetails } from './LinkedNote.tsx';
 import { FactSheet } from './SceneBand.tsx';
-import { StackedButton, WarningSign } from '../ui/parts.tsx';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
-import { StatusRingMark, StatusRingTap } from '../ui/StatusRing.tsx';
+import { ListRow, RowList, StackedButton, WarningSign } from '../ui/parts.tsx';
+import { LightRing } from '../ui/StatusRing.tsx';
+import { Icon, StatusIcon } from '../ui/icons.tsx';
 import './LightSection.css';
 import { ringFraction } from '../modules/expedition/statusLook.ts';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -99,6 +99,12 @@ export interface CharacterLightView {
   /** Refill and light a holder that burnt out earlier (not the current light). */
   refillAndLight: (option: LightOption) => Promise<boolean>;
   reload: () => void;
+  /**
+   * The ring's pop-up asked for from outside the tile (lsc-b1: the burnout toast's "Light another"): `asked` counts the
+   * asks; `place` is called by each drawn light tile and gives back its leave. With no tile drawn, the toast lights
+   * the next light as before. Left out (the gallery, the GM's overview): nothing asks.
+   */
+  ring?: { asked: number; place: () => () => void };
 }
 
 /**
@@ -133,6 +139,9 @@ export function useCharacterLight({
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
   const [version, setVersion] = useState(0);
   const busy = useRef(false);
+  // The ring's pop-up, asked for by the burnout toast (lsc-b1), and how many light tiles are drawn to show it.
+  const [ringAsked, setRingAsked] = useState(0);
+  const ringPlaces = useRef(0);
   const onStore = stored !== undefined;
   const light = onStore ? (stored ? (stored.lights.find((l) => l.actorId === carrier.id) ?? null) : undefined) : ownLight;
   const now = onStore ? (stored?.now ?? 0) : ownNow;
@@ -280,7 +289,7 @@ export function useCharacterLight({
       text: words.text,
       action:
         words.action === 'light'
-          ? { label: words.actionLabel!, run: () => void latest.current.lightAnother() }
+          ? { label: words.actionLabel!, run: () => (ringPlaces.current > 0 ? setRingAsked((n) => n + 1) : void latest.current.lightAnother()) }
           : words.action === 'refill'
             ? { label: words.actionLabel!, run: () => void latest.current.refill() }
             : undefined,
@@ -312,6 +321,15 @@ export function useCharacterLight({
     reload: () => {
       setVersion((v) => v + 1);
       stored?.retry();
+    },
+    ring: {
+      asked: ringAsked,
+      place: () => {
+        ringPlaces.current += 1;
+        return () => {
+          ringPlaces.current -= 1;
+        };
+      },
     },
   };
 }
@@ -361,29 +379,83 @@ export interface LightUse {
 }
 
 /**
- * At hand's light (lt-1 to lt-6; page 35, frames 35A to 35F; dec-13 C9): the light's own row among At hand's rows, with
- * no heading, lit or not. The ring leads it: lit, a tap over "Put out"; one light to light, a tap over "Light"; several,
- * "Light…" opening the pick; burnt out, struck through and still, with Refill and Light another under it when each can
- * act. Its name opens the item's sheet (`onOpenItem`). Lit, a holder with refills has Refill at its row's end (#1132:
- * Keep lit went): at its right on a phone, under the name in the Player tab's narrow tile (`PlayerTiles.css`).
- * A light a cast lit (the magic loop, MG6; SB-9; page 68, frames 68-F1 to 68-F3), with no item line: the same block,
- * its name opening the spell's entry (`onOpenSpell`), no Refill, and "Ended" in place of "Burnt out".
+ * The time left as the ring shows it (lsc-1; 91-L2b): the figure and its unit ("4", "turns"; "1", "turn"), from the
+ * light's own words ("4 turns left"); a light with no end, no figure and "burns on".
+ */
+function ringTime(left: number | null, unit: { name: string; seconds: number } | null): { figure: string | null; word: string } {
+  const words = leftWords(left, unit);
+  const parts = /^(\d+) (.+) left$/.exec(words);
+  return parts ? { figure: parts[1]!, word: parts[2]! } : { figure: null, word: words };
+}
+
+/** The name a way to light goes by in the ring's pop-up ("Storm lantern", "Rushlight"): the light's, else the line's. */
+const wayName = (option: LightOption) => (option.type.name || option.line.name).trim();
+
+/**
+ * One way to light, as the ring's pop-up offers it (lsc-3; 91-R2 to 91-R4): the light it lights, whether it uses one
+ * refill and how many are left then, and what a tap runs.
+ */
+interface LightWay {
+  key: string;
+  name: string;
+  refill: { left: number } | null;
+  run: () => Promise<unknown>;
+}
+
+/**
+ * The ways to light a light that isn't lit (lsc-3), in the order the pop-up lists them: a burnt-out holder's own
+ * refill first (91-R4), then each light that can be lit as it is (the pick's `lightable`), then each holder that burnt
+ * out earlier and can be refilled (the pick's `refills`). None with nothing to light (91-R6).
+ */
+function waysOf(view: CharacterLightView, block: LightBlock): LightWay[] {
+  const light = (o: LightOption): LightWay => ({ key: o.line.id, name: wayName(o), refill: null, run: () => view.lightIt(o) });
+  const refillFirst = (o: LightOption): LightWay => ({ key: o.line.id, name: wayName(o), refill: { left: fuelLeft(view.lines, o.type.fuel) }, run: () => view.refillAndLight(o) });
+  if (block.kind === 'one') return [block.refillFirst ? refillFirst(block.option) : light(block.option)];
+  if (block.kind === 'several') return [...block.lightable.map(light), ...block.refills.map(refillFirst)];
+  if (block.kind !== 'burnt') return [];
+  const own: LightWay[] = block.refill ? [{ key: 'own-refill', name: block.name, refill: { left: view.fuel.left }, run: () => view.refill() }] : [];
+  const ways = [...own, ...block.lightable.map(light), ...block.refills.map(refillFirst)];
+  // Two lines of one light ("Torch" twice) are told apart by their lines' names.
+  const twice = new Set(ways.map((w) => w.name).filter((n, i, all) => all.indexOf(n) !== i));
+  return ways.map((w) => {
+    const option = [...block.lightable, ...block.refills].find((o) => o.line.id === w.key);
+    return twice.has(w.name) && option ? { ...w, name: optionName(option) } : w;
+  });
+}
+
+/**
+ * At hand's light, the Player tab's light tile (lsc-1 to lsc-4, lsc-8; page 91, frames 91-P and 91-L2b): the 96 px
+ * ring with the time left inside it, the light's name beside it, both centred in the tile's height, and a warning line
+ * only for the last turn ("▲ Last turn") and a burnt-out light ("▲ Burnt out"; a spell's light, "▲ Ended"). No other
+ * line and no button but the ring and the name: Refill and Use a charge are in the light's own pop-up (the name,
+ * `onOpenItem`; 91-R5), lighting another in the ring's. The ring glows while lit. A tap on it opens its pop-up
+ * (`LightRingSheet`; 91-R1 to 91-R4, 91-R6). A light a cast lit (MG6; page 68) opens its spell's entry from its name.
  */
 export function LightInAtHand({
   view,
   onOpenItem = null,
-  use = null,
   onOpenSpell = null,
 }: {
   view: CharacterLightView;
   onOpenItem?: (() => void) | null;
+  /** The lit light's item's Use a charge: no longer drawn on the tile (lsc-3: it is in the light's own pop-up, 91-R5). */
   use?: LightUse | null;
   /** Opens the entry of the spell whose cast lit the light (MG6). */
   onOpenSpell?: (() => void) | null;
 }) {
-  const [picking, setPicking] = useState(false);
+  const [open, setOpen] = useState(false);
   const block = blockOf(view);
-  const { light, now, fuel } = view;
+  const { light, now } = view;
+  // This tile can show the ring's pop-up for the burnout toast (lsc-b1); each ask from it opens it.
+  const ring = view.ring;
+  const place = ring?.place;
+  useEffect(() => place?.(), [place]);
+  const asked = ring?.asked ?? 0;
+  const seenAsk = useRef(asked);
+  useEffect(() => {
+    if (asked > seenAsk.current) setOpen(true);
+    seenAsk.current = asked;
+  }, [asked]);
   // Couldn't be read (⚑ 6, ruled B 2026-11-22; page 37, frame 37C): the words and Try again in the light's place, no
   // heading; with nothing else at hand it alone makes At hand.
   if (light === 'error') {
@@ -398,108 +470,124 @@ export function LightInAtHand({
       </div>
     );
   }
-  if (!block) return null;
+  if (!block || (block.kind === 'lit' && !light)) return null;
   // The light a cast lit, lit or ended (68-F1, 68-F2): its name opens the spell's entry, not an item's sheet.
   const fromSpell = !!light && isCastLight(light) && (block.kind === 'lit' || block.kind === 'burnt');
   const opener = fromSpell ? onOpenSpell : onOpenItem;
-  const name = (text: string) =>
-    opener ? (
-      // The light's own item row is left out, so its name opens the item's sheet (frame P1; dec-13 C9).
-      <button type="button" className="light-block__name light-block__name--open" aria-haspopup="dialog" onClick={opener}>
-        {text}
-      </button>
-    ) : (
-      <p className="light-block__name">{text}</p>
-    );
-  const row = (ring: ReactNode, title: string, words: ReactNode, low = false, end: ReactNode = null) => (
-    <div className="light-block__row">
-      {ring}
-      <div className="light-block__body">
-        {name(title)}
-        <p className={low ? 'light-block__words light-block__words--low' : 'light-block__words'}>{words}</p>
-      </div>
-      {end}
-    </div>
-  );
-  const flame = { icon: 'flame', tone: 'light' } as const;
+  const lit = block.kind === 'lit' && !!light;
+  const ways = lit ? [] : waysOf(view, block);
 
+  // What the ring shows and is named (lsc-1, lsc-3).
+  let title: string;
+  let time: { figure: string | null; word: string };
+  let fraction: number | null = null;
+  let endless = false;
+  let warning: string | null = null;
   if (block.kind === 'lit' && light) {
-    const low = lightState(light, now) === 'low';
     const left = secondsLeft(light, now);
-    const words = leftWords(left, view.unitOf(light.typeId));
-    const refills = !!light.fuelItem && fuel.left > 0;
-    const refillButton = <StackedButton icon="jug" label="Refill" beside className="light-block__refill" onClick={() => void view.refill()} />;
-    return (
-      <div className="light-block light-block--at-hand">
-        {row(
-          // The ring is the tap (lt-1, lt-2): put out at once, with Undo (lt-3).
-          <StatusRingTap verb="Put out" label={`Put out ${light.name}`} onTap={() => void view.douse()} name={light.name} {...flame} fraction={ringFraction(left, light.fullSeconds ?? light.burnSeconds)} endless={left === null} />,
-          light.name,
-          <>
-            {/* Running low: the warning shape with the words, so it's never colour alone. */}
-            {low && <WarningSign size={16} />}
-            {low && <span className="visually-hidden">Running low. </span>}
-            {`Lit, ${words}${refills ? `. ${refillsWords(fuel.left)}` : ''}${use ? `. ${use.words}` : ''}`}
-          </>,
-          low,
-          // At the row's end (frame 47-3; under the name in the Player tab's narrow tile, PlayerTiles.css): the item's own
-          // Use a charge; a holder's Refill, its icon left of its word (#1132; a spell's light has no fuel, so no Refill).
-          // Both: Use over Refill, so the name keeps its room.
-          use && refills ? (
-            <div className="light-block__ends">
-              {use.button}
-              {refillButton}
-            </div>
-          ) : (use?.button ?? (refills ? refillButton : null)),
-        )}
-      </div>
-    );
+    const unit = view.unitOf(light.typeId);
+    title = light.name;
+    time = ringTime(left, unit);
+    fraction = ringFraction(left, light.fullSeconds ?? light.burnSeconds);
+    endless = left === null;
+    // Only the last turn warns (lsc-1): the figure 1 in the light's unit.
+    if (lightState(light, now) === 'low' && time.figure === '1' && unit) warning = `Last ${time.word}`;
+  } else if (block.kind === 'burnt') {
+    title = block.name;
+    time = { figure: '0', word: `${light ? (view.unitOf(light.typeId)?.name ?? 'turn') : 'turn'}s` };
+    warning = fromSpell ? 'Ended' : 'Burnt out';
+  } else if (block.kind === 'one') {
+    title = block.name;
+    const kept = block.option.line.fuelLeftSeconds ?? (light && light.lineId === block.option.line.id && light.litAt === null ? light.leftSeconds : null);
+    time = block.refillFirst ? { figure: '0', word: `${block.option.unit?.name ?? 'turn'}s` } : ringTime(kept ?? block.option.type.seconds, block.option.unit);
+  } else {
+    // Several, or nothing to light: no one light's time to show, the flame alone.
+    title = block.kind === 'lit' ? '' : block.name;
+    time = { figure: null, word: '' };
   }
-  if (block.kind === 'lit') return null;
-
-  // Light (journey 5): the one light at once; a pick when there's more than one (`lightAct`, as the Scene's Light
-  // pop-up does it, PL8).
-  const act = lightAct(block);
-  const lightOne = () => {
-    if (act?.kind === 'pick') setPicking(true);
-    else if (act) void runLightAct(view, act.option, act.refillFirst);
-  };
-  const ring =
-    block.kind === 'one' ? (
-      <StatusRingTap
-        verb="Light"
-        label={`Light ${block.option.type.name || block.option.line.name}`}
-        onTap={() => void (block.refillFirst ? view.refillAndLight(block.option) : view.lightIt(block.option))}
-        name={block.name}
-        {...flame}
-        fraction={null}
-        still="unlit"
-      />
-    ) : block.kind === 'several' ? (
-      <StatusRingTap verb="Light" label="Light: choose which" opensPick onTap={() => setPicking(true)} name={block.name} {...flame} fraction={null} still="unlit" />
-    ) : (
-      // Burnt out, or nothing to light: a picture, not a tap (no verb under it, lt-5).
-      // Read aloud "Storm lantern, burnt out", "Spark of the Fen, ended", "Reed lamp, not lit", or (nothing to light
-      // among several) "No light lit".
-      <span className="light-block__still" role="img" aria-label={block.kind === 'burnt' ? `${block.name}, ${fromSpell ? 'ended' : 'burnt out'}` : block.lineId ? `${block.name}, not lit` : block.name}>
-        <StatusRingMark name={block.name} {...flame} fraction={null} still={block.kind === 'burnt' ? 'out' : 'unlit'} />
-      </span>
-    );
+  const label = lit ? `Put out ${title}` : block.kind === 'several' ? 'Light: choose which' : `Light ${block.kind === 'one' ? wayName(block.option) : title}`;
+  const name = opener ? (
+    // The light's own item row is left out, so its name opens the item's sheet (frame P1; dec-13 C9).
+    <button type="button" className="light-block__name light-block__name--open" aria-haspopup="dialog" onClick={opener}>
+      {title}
+    </button>
+  ) : (
+    <p className="light-block__name">{title}</p>
+  );
+  // The figure inside the ring is a picture: its words are read with the name.
+  const said = time.figure !== null ? `${time.figure} ${time.word} left` : time.word;
 
   return (
-    <div className="light-block light-block--at-hand">
-      {row(ring, block.name, block.words)}
-      {block.kind === 'burnt' && (block.refill || block.another) && (
-        <div className="light-block__acts">
-          {/* One button group (la-4, #1121): one height, equal widths, each icon left of its word. */}
-          <ButtonGroup>
-            {block.refill && <StackedButton icon="jug" label="Refill" beside onClick={() => void view.refill()} />}
-            {block.another && <StackedButton icon="torch" label="Light another" beside aria-haspopup={act?.kind === 'pick' ? 'dialog' : undefined} onClick={lightOne} />}
-          </ButtonGroup>
+    <div className="light-block light-block--at-hand light-block--tile">
+      <div className="light-block__row">
+        <LightRing label={label} onTap={() => setOpen(true)} lit={lit} fraction={fraction} endless={endless} figure={time.figure} word={time.word} />
+        <div className="light-block__body">
+          {name}
+          {said && <span className="visually-hidden">{said}</span>}
+          {warning && (
+            <p className="light-block__words light-block__words--low">
+              <WarningSign size={16} />
+              {warning}
+            </p>
+          )}
         </div>
-      )}
-      {picking && act?.kind === 'pick' && <LightPick view={view} act={act} onClose={() => setPicking(false)} />}
+      </div>
+      {open && <LightRingSheet view={view} lit={lit ? title : null} name={title} ended={fromSpell} ways={ways} onClose={() => setOpen(false)} />}
     </div>
+  );
+}
+
+/**
+ * The ring's pop-up (lsc-3; page 91, frames 91-R1 to 91-R4 and 91-R6; 91-RP on a phone, the bottom sheet): the app's
+ * centred pop-up with its rows. Lit: "Put out ‹light›?", one row Put out. One way: "Light ‹light›?", one row Light;
+ * a way that takes a refill says so, "It uses one refill (3 left)." and the row "Light (uses one refill)". Several:
+ * "Light which?", a row each ("Light Storm lantern (uses one refill)", "Light Rushlight"). None: "‹light› is burnt
+ * out", "No refills, and nothing else to light.", no row. A row closes the pop-up and acts at once, its toast with
+ * Undo. (The "Cast ‹spell›" row is LSC-4's, #1326.)
+ */
+function LightRingSheet({ view, lit, name, ended, ways, onClose }: { view: CharacterLightView; lit: string | null; name: string; ended: boolean; ways: readonly LightWay[]; onClose: () => void }) {
+  const act = (run: () => Promise<unknown>) => () => {
+    onClose();
+    void run();
+  };
+  const flame = <StatusIcon name="flame" size={24} />;
+  const jug = <Icon name="jug" size={24} />;
+  if (lit !== null) {
+    return (
+      <Dialog label={`Put out ${lit}?`} onClose={onClose}>
+        <RowList label="Light actions">
+          <ListRow icon={flame} title="Put out" chevron={false} onOpen={act(() => view.douse())} />
+        </RowList>
+      </Dialog>
+    );
+  }
+  if (ways.length === 0) {
+    // A spell's light ends rather than burns out (MG6, SB-9): its own words.
+    return (
+      <Dialog label={ended ? `${name} ended` : name === 'No light lit' ? 'Nothing to light' : `${name} is burnt out`} onClose={onClose}>
+        <p className="light-ring-sheet__line">{ended ? 'Nothing else to light.' : 'No refills, and nothing else to light.'}</p>
+      </Dialog>
+    );
+  }
+  if (ways.length === 1) {
+    const [way] = ways as [LightWay];
+    return (
+      <Dialog label={`Light ${way.name}?`} onClose={onClose}>
+        {way.refill && <p className="light-ring-sheet__line">{`It uses one refill (${way.refill.left} left).`}</p>}
+        <RowList label="Light actions">
+          <ListRow icon={way.refill ? jug : flame} title={way.refill ? 'Light (uses one refill)' : 'Light'} chevron={false} onOpen={act(way.run)} />
+        </RowList>
+      </Dialog>
+    );
+  }
+  return (
+    <Dialog label="Light which?" onClose={onClose}>
+      <RowList label="Ways to light">
+        {ways.map((way) => (
+          <ListRow key={way.key} icon={way.refill ? jug : flame} title={`Light ${way.name}${way.refill ? ' (uses one refill)' : ''}`} chevron={false} onOpen={act(way.run)} />
+        ))}
+      </RowList>
+    </Dialog>
   );
 }
 
@@ -535,22 +623,6 @@ function LightChoices({ view, act, onChoose, focusFirst = false }: { view: Chara
         </li>
       ))}
     </ul>
-  );
-}
-
-/** At hand's pick "Which light?", a pop-up of its own: a tap closes it and lights the light tapped. */
-function LightPick({ view, act, onClose }: { view: CharacterLightView; act: Extract<LightAct, { kind: 'pick' }>; onClose: () => void }) {
-  return (
-    <Dialog label="Which light?" onClose={onClose}>
-      <LightChoices
-        view={view}
-        act={act}
-        onChoose={(option, refillFirst) => {
-          onClose();
-          void runLightAct(view, option, refillFirst);
-        }}
-      />
-    </Dialog>
   );
 }
 

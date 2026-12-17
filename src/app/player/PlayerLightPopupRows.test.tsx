@@ -9,7 +9,7 @@
 //   A tap on Use a charge closes the pop-up, uses one charge and gives a toast with Undo, as the tile's Use did.
 //   With only charges (no oil), only Use a charge shows; with neither, the pop-up is as built (Give to, Drop).
 //   The rows' counts are words: no embers in the pop-up.
-//   The tile's own Refill and Use stay for now (LSC-3, #1325, removes them).
+//   The tile has no Refill or Use of its own (LSC-3, #1325, removed them): these rows are their one place.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -125,13 +125,13 @@ describe('the light’s own pop-up: Refill and Use a charge first (LSC-2, 91-R5)
     expect(quickRows(dialog)).toEqual(['Give to', 'Drop']);
   });
 
-  it('gives the rows’ counts in words, with no embers, and keeps the tile’s own Refill and Use for now', async () => {
+  it('gives the rows’ counts in words, with no embers, and the tile has no Refill or Use of its own (LSC-3, #1325)', async () => {
     const { user } = await brannoch('lituse');
     const dialog = await openPopup(user);
     expect(dialog.querySelector('.embers')).toBeNull();
     expect(dialog.querySelector('.embers__ember')).toBeNull();
-    // The tile keeps its buttons until LSC-3 (#1325).
-    expect(tile().getByRole('button', { name: 'Refill' })).toBeTruthy();
-    expect(tile().getByRole('button', { name: 'Use a charge of Storm lantern' })).toBeTruthy();
+    // The tile's own buttons went with LSC-3 (lsc-3, lsc-4): these rows are their one place.
+    expect(tile().queryByRole('button', { name: 'Refill' })).toBeNull();
+    expect(tile().queryByRole('button', { name: 'Use a charge of Storm lantern' })).toBeNull();
   });
 });

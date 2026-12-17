@@ -131,7 +131,9 @@ describe('the weapon in hand (dec-13 C14)', () => {
   // Purpose: a light not lit sits in its tile, under the weapon in hand, with no Light section (lt-4, page 35; la-5).
   it('keeps an unlit light in its tile, under the weapon in hand', async () => {
     const { user } = await brannoch();
+    // Put out from the ring's pop-up (lsc-3, 91-R1).
     await user.click(await within(await lightTile()).findByRole('button', { name: 'Put out Storm lantern' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Put out Storm lantern?' })).getByRole('button', { name: 'Put out' }));
     const ring = await within(await lightTile()).findByRole('button', { name: 'Light Storm lantern' });
     const block = screen.getByRole('region', { name: 'Weapon in hand' });
     expect(order(block)).toBeLessThan(order(ring));

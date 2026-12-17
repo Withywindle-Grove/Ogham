@@ -142,15 +142,16 @@ for (const size of [
     });
 
     test('5. Light a torch (player): 1–2 taps, 0 screen changes', async ({ page }) => {
-      // Light (→ pick if more than one light; M5 step 7). Wren carries one light, rushlights, so it's one tap: the
-      // light's ring over "Light", in the light's tile (lt-2, lt-4; page 35; 79-11, la-5).
+      // Light (M5 step 7; lsc-3, page 91, 91-R2): Wren carries one light, rushlights, so it's two taps: the light
+      // tile's ring, then the pop-up's Light row (the pop-up is no screen change).
       await playerScreen(page);
       const journey = new Journey(page);
       await journey.start();
       const tile = page.locator('.player-tiles__light');
       await journey.tap(tile.getByRole('button', { name: /^Light / }));
-      // Once lit, the light stays in its tile with no Light heading, its line there.
-      await expect(tile.locator('.light-block--at-hand').getByText('Lit, 6 turns left')).toBeVisible();
+      await journey.tap(page.getByRole('dialog').getByRole('button', { name: 'Light', exact: true }));
+      // Once lit, the light stays in its tile with no Light heading, its 6 turns inside the ring.
+      await expect(tile.locator('.light-ring__figure')).toHaveText('6');
       await expect(page.getByText('Lit a rushlight.')).toBeVisible();
       journey.expectWithin({ taps: 2, screens: 0 });
     });

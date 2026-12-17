@@ -5,11 +5,11 @@
 // Purposes:
 //   Cast on a glimmer that brings light lights Wren's light with it: the toast "Spark of the Fen cast" with Undo, and
 //   At hand's light block shows the spell's light, lit for the light type's 6 turns (its own duration is words), its
-//   ring "Put out Spark of the Fen", its name opening the spell's entry, and no Keep lit row. The rushlight lit before
-//   is put out with its time kept.
+//   ring "Put out Spark of the Fen" with its 6 turns inside it, its name opening the spell's entry, and no Keep lit
+//   row. The rushlight lit before is put out with its time kept.
 //   The cast's Undo puts the spell's light out and relights the rushlight as it was.
-//   When the light has run out, At hand says "Ended" under the spell's name, the still ring read "Spark of the Fen,
-//   ended", with Light another where the pack holds a light.
+//   When the light has run out, the tile says "Ended" under the spell's name, with no Light another on it (lsc-4); its
+//   ring "Light Spark of the Fen" opens the pop-up that lights the rushlight (lsc-3).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -121,8 +121,10 @@ describe('a cast that starts a light (68-F1)', () => {
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')!.fuel_left_seconds).toBe(4 * TURN);
 
     await toTab(user, 'Player');
-    expect(await screen.findByRole('button', { name: 'Put out Spark of the Fen' })).toBeTruthy();
-    expect(screen.getByText('Lit, 6 turns left')).toBeTruthy();
+    const ring = await screen.findByRole('button', { name: 'Put out Spark of the Fen' });
+    // The light ring holds its 6 turns (lsc-1).
+    expect(ring.querySelector('.light-ring__figure')!.textContent).toBe('6');
+    expect(ring.querySelector('.light-ring__word')!.textContent).toBe('turns');
     expect(screen.queryByRole('switch', { name: 'Keep lit' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Spark of the Fen' }));
     const sheet = await screen.findByRole('dialog', { name: 'Spark of the Fen' });
@@ -206,13 +208,17 @@ describe("the cast's Undos", () => {
 });
 
 describe('the light ended (68-F2)', () => {
-  it('says "Ended" under the spell name, the still ring read as ended, with Light another', async () => {
+  it('says "Ended" under the spell name; its ring opens the pop-up that lights the rushlight (lsc-3)', async () => {
     const { me } = wrenWithASpark({ line_id: null, spell_id: 'spark-of-the-fen', type_id: 'fen-glow', name: 'Spark of the Fen', lit_at: null, burn_seconds: 6 * TURN, consumed: false, out_at: 2 * TURN });
-    await open(me, 'Player');
-    expect(await screen.findByRole('img', { name: 'Spark of the Fen, ended' })).toBeTruthy();
+    const user = await open(me, 'Player');
+    const ring = await screen.findByRole('button', { name: 'Light Spark of the Fen' });
     expect(screen.getByText('Ended')).toBeTruthy();
     expect(screen.queryByText(/Burnt out/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Light another' })).toBeTruthy();
+    // No Light another on the tile (lsc-4): the ring's pop-up does its work.
+    expect(screen.queryByRole('button', { name: 'Light another' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Spark of the Fen' })).toBeTruthy();
+    await user.click(ring);
+    const dialog = await screen.findByRole('dialog', { name: 'Light Rushlight?' });
+    expect(within(dialog).getByRole('button', { name: 'Light' })).toBeTruthy();
   });
 });
