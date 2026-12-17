@@ -18,19 +18,20 @@ const magic = (book: string[], slots = [3, 2]) => magicOf({ klass, race: null, l
 describe('MagicBlock', () => {
   afterEach(cleanup);
 
-  it('shows the spells a day as pips per level, not numbers; a screen reader hears the list "Spells a day", then "Level 1, 3 a day"', () => {
+  it('shows the spells a day as embers per level (lsc-6), not numbers; a screen reader hears the list "Spells a day", then "Level 1, 3 a day"', () => {
     render(<MagicBlock magic={magic([])} onOpen={() => {}} />);
     const levels = screen.getAllByRole('listitem').filter((li) => li.closest('.magic__levels'));
     expect(screen.getByRole('list', { name: 'Spells a day' })).toBeTruthy();
-    expect(levels.map((li) => li.textContent)).toEqual(['Level 1 ●●●, 3 a day', 'Level 2 ●●, 2 a day']);
-    // The pips are hidden from a screen reader; the words say the same.
-    for (const li of levels) expect(li.querySelector('.use-pips')!.getAttribute('aria-hidden')).toBe('true');
+    expect(levels.map((li) => li.textContent)).toEqual(['Level 1, 3 a day', 'Level 2, 2 a day']);
+    expect(levels.map((li) => li.querySelectorAll('.embers__ember').length)).toEqual([3, 2]);
+    // The embers are hidden from a screen reader; the words say the same.
+    for (const li of levels) expect(li.querySelector('.embers')!.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('leaves a spell level with no slots out ("never 1, 0, 0")', () => {
     render(<MagicBlock magic={magic([], [3, 2, 2, 0, 1, 1])} onOpen={() => {}} />);
     const levels = screen.getAllByRole('listitem').filter((li) => li.closest('.magic__levels'));
-    expect(levels.map((li) => li.textContent!.split(' ')[1])).toEqual(['1', '2', '3', '5', '6']);
+    expect(levels.map((li) => li.textContent!.split(/[ ,]/)[1])).toEqual(['1', '2', '3', '5', '6']);
   });
 
   it('shows a tab per kind of magic, the first pressed; a tap on another shows its spells, and a row opens its spell', () => {

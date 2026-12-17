@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { itemPowerLine, itemPowersOf } from './itemPowers.ts';
+import { itemPowerLeft, itemPowersOf } from './itemPowers.ts';
 import { limitedAbilities, powersWithUses, preparedByLevel, preparedProblem, readPlay, shownAbove, slotsOf, spellLine, spellListOf, traitsWithUsesOf } from './playState.ts';
 
 // Invented content only (hard rule 2).
@@ -152,11 +152,11 @@ describe("an item's powers with uses (RC-10, #988; 07 items[].abilities {name, n
     expect(itemPowersOf([], 1)).toEqual([]);
   });
 
-  it('says what is left on the At hand line: today for a day’s uses, when they come back otherwise', () => {
-    // A comma where 84-I1 draws a middle dot (words rule 11, no middle dot).
-    expect(itemPowerLine({ note: 'Casts Unmake fear', uses: 1, refill: 'day' }, 0)).toBe('Casts Unmake fear, 1 of 1 left today');
-    expect(itemPowerLine({ note: 'Casts Unmake fear', uses: 1, refill: 'day' }, 1)).toBe('Casts Unmake fear, None of 1 left today');
-    expect(itemPowerLine({ note: '', uses: 3, refill: 'rest' }, 1)).toBe('2 of 3 left, back each rest');
-    expect(itemPowerLine({ note: '', uses: 2, refill: '' }, 0)).toBe('2 of 2 left');
+  // Purpose: the words a screen reader hears after the At hand line's note, since the line shows embers (lsc-6).
+  it('says what is left of a pinned power: today for a day’s uses, when they come back otherwise', () => {
+    expect(itemPowerLeft({ uses: 1, refill: 'day' }, 0)).toBe('1 of 1 left today');
+    expect(itemPowerLeft({ uses: 1, refill: 'day' }, 1)).toBe('None of 1 left today');
+    expect(itemPowerLeft({ uses: 3, refill: 'rest' }, 1)).toBe('2 of 3 left, back each rest');
+    expect(itemPowerLeft({ uses: 2, refill: '' }, 0)).toBe('2 of 2 left');
   });
 });

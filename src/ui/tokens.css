@@ -75,7 +75,7 @@
   --neutral-5: #8a8886;
   --neutral-6: #5c5b58;
   --neutral-7: #191714;
-  /* embers (loop 9a, RC-5; mt-23, mt-25; 84-M): a casting left glows in the caster chip's colour, its core on the
+  /* embers (loop 9a, RC-5; mt-23, mt-25; 84-M): a use left glows in its kind's colour (plain verdigris for all but arcane and divine, lsc-6), its core on the
      glow's pale heart and middle. Divine's core is the lit-light glow's 3:1 gold (st-10), a shade under 84-M's drawn one */
   --ember-arcane: #3a78c2;
   --ember-arcane-heart: #e6f1ff;
@@ -83,6 +83,9 @@
   --ember-divine: #b97f1c;
   --ember-divine-heart: #fff1c9;
   --ember-divine-glow: #e6ba66;
+  --ember-plain: #2f7a5a;
+  --ember-plain-heart: #e2f4ea;
+  --ember-plain-glow: #8fcfae;
 
   /* Spacing scale: space-1…space-8 = 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64. No other values. */
   --space-1: 4px;
@@ -294,6 +297,9 @@
     --ember-divine: #e0a445;
     --ember-divine-heart: #fff1c9;
     --ember-divine-glow: #e6ba66;
+    --ember-plain: #62c296;
+    --ember-plain-heart: #e2f4ea;
+    --ember-plain-glow: #8fcfae;
   }
 }
 
@@ -375,4 +381,7 @@
   --ember-divine: #e0a445;
   --ember-divine-heart: #fff1c9;
   --ember-divine-glow: #e6ba66;
+  --ember-plain: #62c296;
+  --ember-plain-heart: #e2f4ea;
+  --ember-plain-glow: #8fcfae;
 }

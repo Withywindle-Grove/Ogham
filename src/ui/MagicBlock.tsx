@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTabState } from './tabShown.ts';
 import { tabLabel, type Magic, type MagicRow } from '../modules/characters/magic.ts';
 import { EntryList } from './creation.tsx';
-import { ButtonRow, UsePips } from './parts.tsx';
+import { ButtonRow } from './parts.tsx';
+import { Embers, type EmberKind } from './Embers.tsx';
 import './MagicBlock.css';
 
 /** How many rows a tab shows before it folds (the mockup's note: "long lists fold after 8"). */
@@ -12,12 +13,12 @@ const TAB_ROWS = 2;
 
 /**
  * The full sheet's Magic section (sr-4; mockup sheet/01 "4 · Magic · A"), inside the sheet's own section and heading:
- * the spells a day as pips per level (the trait chips' use pips, never a second pip component), then a tab per kind
+ * the spells a day as embers per level (the uses mark, lsc-6, in the caster's kind: `kind`, plain when left out), then a tab per kind
  * of magic the character has ("Spell book: 4", "Prepared: 1", "Glamours: 2") as a button row, its spells one row
  * each, each opening its entry; tabs that would take more than two rows use the small size. A tab longer than eight
  * folds, "N more" (a small button) opening it in place. Reading only: Cast and Prepare stay in M7.
  */
-export function MagicBlock({ magic, onOpen }: { magic: Magic; onOpen: (row: MagicRow) => void }) {
+export function MagicBlock({ magic, onOpen, kind = null }: { magic: Magic; onOpen: (row: MagicRow) => void; kind?: EmberKind }) {
   // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
   const [tabId, setTabId] = useTabState(magic.tabs[0]?.id ?? '');
   const [unfolded, setUnfolded] = useTabState<ReadonlySet<string>>(() => new Set());
@@ -51,12 +52,12 @@ export function MagicBlock({ magic, onOpen }: { magic: Magic; onOpen: (row: Magi
           <span className="magic__per-day-label" aria-hidden="true">
             Spells a day
           </span>
-          {/* A screen reader hears the list "Spells a day", then each level as "Level 1, 3 a day" (the pips are hidden). */}
+          {/* A screen reader hears the list "Spells a day", then each level as "Level 1, 3 a day" (the embers are hidden). */}
           <ul className="magic__levels" aria-label="Spells a day">
             {magic.perDay.map((p) => (
               <li key={p.level} className="magic__level">
                 {p.title}
-                <UsePips uses={p.count} spent={0} />
+                <Embers left={p.count} spent={0} kind={kind} />
                 <span className="visually-hidden">, {p.count} a day</span>
               </li>
             ))}

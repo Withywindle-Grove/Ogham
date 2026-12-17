@@ -65,7 +65,7 @@ export function SpellBookSheet({
   return (
     <>
       <Dialog label="Spell book" onClose={onClose} wide>
-        {book && book.tabs.length > 0 ? <MagicBlock magic={book} onOpen={(row) => setOpen({ id: row.choice.id, choice: row.choice })} /> : <p>No spells in your book yet.</p>}
+        {book && book.tabs.length > 0 ? <MagicBlock magic={book} kind={facts.kind} onOpen={(row) => setOpen({ id: row.choice.id, choice: row.choice })} /> : <p>No spells in your book yet.</p>}
       </Dialog>
       {open && (
         <SpellSheet

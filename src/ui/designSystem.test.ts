@@ -116,10 +116,10 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       expect(contrast(c[m![1]!]!, c.selected!)).toBeGreaterThanOrEqual(4.5);
     });
 
-    // Purpose (RC-5; 84-M): an ember's core is a graphic that says a casting is left, so each kind's core reaches 3:1
-    // on every surface a spell row, a tile or a pinned block sits on.
+    // Purpose (RC-5; 84-M; lsc-6): an ember's core is a graphic that says a use is left, so each kind's core, the plain
+    // verdigris included, reaches 3:1 on every surface a row, a chip, a tile or a pinned block sits on.
     it(`${theme}: each ember's core is at least 3:1 on page, surface, sheet and pop-up`, () => {
-      const short = ['ember-arcane', 'ember-divine'].flatMap((ember) =>
+      const short = ['ember-arcane', 'ember-divine', 'ember-plain'].flatMap((ember) =>
         ['page', 'surface', 'sheet', 'popup'].filter((bg) => contrast(c[ember]!, c[bg]!) < 3).map((bg) => `${ember} on ${bg}: ${contrast(c[ember]!, c[bg]!).toFixed(2)}`),
       );
       expect(short).toEqual([]);

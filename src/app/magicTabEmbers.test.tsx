@@ -7,7 +7,7 @@
 //      the star is filled and pressed.
 //   3. A reversible spell whose way is chosen at the cast says its other way on the line under its name.
 //   4. A pinned spell's block At hand shows the same embers as its row.
-//   5. A class with no casting kind keeps the embers in the muted ink.
+//   5. A class with no casting kind draws the embers in the plain verdigris (lsc-6: all but arcane and divine).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -107,10 +107,10 @@ describe('embers on the Magic tab’s rows (RC-5; 84-M)', () => {
     await waitFor(() => expect(marks(rows.getByRole('button', { name: /^Mend wounds, 1 of 2 left/ }))).toEqual(['ember', 'ring']));
   });
 
-  it('keeps the embers in the muted ink for a class with no casting kind', async () => {
+  it('draws the embers in the plain verdigris for a class with no casting kind (lsc-6)', async () => {
     await aldo({ castingType: null });
     const mend = (await level()).getByRole('button', { name: /^Mend wounds, 2 of 2 left/ });
-    expect(mend.querySelector('.embers--none')).not.toBeNull();
+    expect(mend.querySelector('.embers--plain')).not.toBeNull();
   });
 
   it('says a reversible spell’s other way under its name', async () => {

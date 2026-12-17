@@ -1,5 +1,5 @@
 // A carried item's spell-like powers with uses (loop 9a, RC-10 #988; sitting B, B2; 07 `items[].abilities`): read as a
-// class's abilities are, and the words of a pinned one's line At hand (84-I1).
+// class's abilities are, and the words a screen reader hears on a pinned one's line At hand (84-I1; lsc-6).
 import { limited, type LimitedAbility } from './playState.ts';
 
 /**
@@ -23,12 +23,12 @@ export function itemPowersOf(items: readonly { name: string; details: Record<str
 }
 
 /**
- * A pinned item power's line At hand (84-I1, "Casts Unmake fear, 1 of 1 left today"; a comma for its middle dot, words rule 11): its note, then what is left,
- * "today" for a day's uses, else when they come back, as the trait row says it. Pure.
+ * What is left of a pinned item power, in words, after its note on its line At hand (84-I1; a comma for its middle
+ * dot, words rule 11): "1 of 1 left today" for a day's uses, else when they come back ("2 of 3 left, back each rest"),
+ * as the trait row's name says it. Since lsc-6 the line shows embers and a screen reader alone hears these. Pure.
  */
-export function itemPowerLine(power: Pick<LimitedAbility, 'note' | 'uses' | 'refill'>, spent: number): string {
+export function itemPowerLeft(power: Pick<LimitedAbility, 'uses' | 'refill'>, spent: number): string {
   const left = power.uses - Math.min(power.uses, spent);
   const per = power.refill.trim();
-  const count = `${left === 0 ? 'None' : left} of ${power.uses} left${per.toLowerCase() === 'day' ? ' today' : per ? `, back each ${per}` : ''}`;
-  return power.note ? `${power.note}, ${count}` : count;
+  return `${left === 0 ? 'None' : left} of ${power.uses} left${per.toLowerCase() === 'day' ? ' today' : per ? `, back each ${per}` : ''}`;
 }

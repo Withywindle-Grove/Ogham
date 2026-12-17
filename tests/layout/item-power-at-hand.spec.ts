@@ -4,7 +4,8 @@
 // pinned, carries the Thornhilt blade, whose power casts Unmake fear once a day, pinned after them. With itemPower=long
 // the block's title is 72 letters. At 1180 and 375 px, light and dark. Purposes, each a plain sentence:
 //   1. The pinned power shows At hand after Turn the undead, as 84-I1 draws it: its title "<item>: <power>", the line
-//      "Casts Unmake fear, 1 of 1 left today" (a comma for its middle dot, words rule 11), and Use at the right, a 44 px target inside the block.
+//      "Casts Unmake fear" with a plain ember (lsc-6; "1 of 1 left today" heard, not shown), and Use at the right, a 44 px
+//      target inside the block.
 //   2. A 72-letter title stays inside its block; nothing spills sideways, and the layout and accessibility checks find
 //      nothing.
 // Each run saves the frame's picture (`layout-screens/84-I1-item-power-at-hand-<size>-<scheme>.png`).
@@ -37,7 +38,17 @@ for (const size of SIZES) {
         await open(page, scheme);
         const block = page.getByRole('list', { name: 'Pinned item powers' });
         await expect(block).toContainText(POWER);
-        await expect(block).toContainText('Casts Unmake fear, 1 of 1 left today');
+        // The note on screen and a plain ember for its use left; the count's words for a screen reader alone (lsc-6).
+        const line = block.locator('.pack__sub');
+        await expect(line).toContainText('Casts Unmake fear, 1 of 1 left today');
+        // On screen, the note alone: the text without its words for a screen reader (`.visually-hidden`).
+        const shown = await line.evaluate((node) => {
+          const copy = node.cloneNode(true) as Element;
+          copy.querySelectorAll('.visually-hidden').forEach((h) => h.remove());
+          return (copy.textContent ?? '').trim();
+        });
+        expect(shown).toBe('Casts Unmake fear');
+        await expect(line.locator('.embers--plain .embers__ember')).toBeVisible();
         const turning = (await page.getByRole('list', { name: 'Pinned turning' }).boundingBox())!;
         const b = (await block.boundingBox())!;
         expect(turning.y + turning.height, 'Turn the undead comes first').toBeLessThanOrEqual(b.y + 0.5);

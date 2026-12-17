@@ -411,7 +411,10 @@ describe("the Player screen on the standard (A, B)", () => {
     render(<Root db={world.db} />);
     await openPlayer(user);
     const traits = within(screen.getAllByRole("region", { name: "Abilities and traits" })[0]!);
-    expect(traits.getByText("1 of 1 left, back each day")).toBeTruthy();
+    // What is left is heard in the row's name; the row shows embers (lsc-6).
+    expect(
+      traits.getByRole("button", { name: "Steady flame, 1 of 1 left, back each day" }),
+    ).toBeTruthy();
     await user.click(traits.getByRole("button", { name: "Use Steady flame" }));
     expect(
       await screen.findByText("Used Steady flame, 0 of 1 left"),
@@ -423,7 +426,7 @@ describe("the Player screen on the standard (A, B)", () => {
       ).toMatchObject({ "Steady flame": 1 }),
     );
     expect(
-      await traits.findByText("None of 1 left, back each day"),
+      await traits.findByRole("button", { name: "Steady flame, None of 1 left, back each day" }),
     ).toBeTruthy();
     // None left: still tappable, and it says why (never a disabled button).
     const use = traits.getByRole("button", { name: "Use Steady flame" });
@@ -990,7 +993,9 @@ describe('pins reach traits (dec-13 C8, pin-2; row P3, euf-3, page 28)', () => {
     await waitFor(() => expect(block()).not.toBeNull());
     const row = within(block() as HTMLElement).getByRole('button', { name: /^Steady flame, pinned/ });
     expect(row.querySelector('.list-row__title .pinned-mark')).not.toBeNull();
-    expect(row.querySelector('.list-row__sub')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('● 1 of 1 left, back each day');
+    // Its uses as one plain ember beside the name, the words in its name alone (lsc-6).
+    expect(row.getAttribute('aria-label')).toBe('Steady flame, pinned, 1 of 1 left, back each day');
+    expect(row.querySelectorAll('.list-row__title .embers--plain .embers__ember')).toHaveLength(1);
     expect(region('At hand')).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Use Steady flame' })).toHaveLength(1);
     // Undo in the toast unpins it: a row again, no block.

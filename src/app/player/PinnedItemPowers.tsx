@@ -2,14 +2,15 @@
 // page 84, frame 84-I1, approved 2026-12-10): a carried item's power with uses (07 `items[].abilities`), pinned as a
 // trait is (a `trait` pin keyed by "<item>: <power>"), shows At hand after the pinned spells and Turn the undead, as the
 // Weapon in hand block's ability variant (`PinnedActionBlock`): the star and "Thornhilt blade: Bolster courage", the
-// line "Casts Unmake fear, 1 of 1 left today" (a comma for the middle dot, words rule 11), and Use. Use spends one through the built `character.useAbility`, with
+// line "Casts Unmake fear" with its uses as plain embers (lsc-6; "1 of 1 left today" heard, not shown), and Use. Use spends one through the built `character.useAbility`, with
 // Undo in the toast; with none left it stays a button and says why in a pop-up (hard rule 10).
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
-import { itemPowerLine } from '../../modules/characters/itemPowers.ts';
+import { itemPowerLeft } from '../../modules/characters/itemPowers.ts';
 import { livePins, useAbility, type CharacterPlay, type LimitedAbility } from '../../modules/characters/playState.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
+import { Embers } from '../../ui/Embers.tsx';
 import { useToast } from '../../ui/ToastHost.tsx';
 import { registry } from '../services.ts';
 import { PinnedActionBlock } from './PinnedTurn.tsx';
@@ -67,7 +68,23 @@ export function PinnedItemPowers({
     <>
       <ul className="pack__rows pinned-spells" aria-label="Pinned item powers">
         {powers.map((p) => (
-          <PinnedActionBlock key={p.name} name={p.name} line={itemPowerLine(p, spentOf(p))} icon="pointing" action="Use" onAction={() => void use(p)} onOpen={null} />
+          <PinnedActionBlock
+            key={p.name}
+            name={p.name}
+            // Its note, then its uses as plain embers (lsc-6; 91-E2: an item stores no kind of magic, so every item is
+            // plain); "1 of 1 left today" for a screen reader alone (`itemPowerLeft`).
+            line={
+              <>
+                {p.note}
+                <Embers left={p.uses - spentOf(p)} spent={spentOf(p)} kind="plain" />
+                <span className="visually-hidden">{`${p.note ? ', ' : ''}${itemPowerLeft(p, spentOf(p))}`}</span>
+              </>
+            }
+            icon="pointing"
+            action="Use"
+            onAction={() => void use(p)}
+            onOpen={null}
+          />
         ))}
       </ul>
       {blocked.sheet}

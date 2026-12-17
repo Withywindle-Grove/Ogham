@@ -248,9 +248,10 @@ describe('an ability gated by its option, on the screens (plf-11)', () => {
     await openPlayerTab();
     await screen.findByRole('region', { name: 'Abilities and traits' });
     await waitFor(() => expect(boxNames()).toEqual(['Old lamp rite', 'Steady flame', 'Lamp lore', 'Heron lamp']));
-    const rite = document.querySelectorAll('.pinned-box')[0]!;
-    expect(rite.textContent).toContain('1 of 2 left');
-    expect(document.querySelectorAll('.pinned-box')[3]!.textContent).toContain('None of 1 left');
+    // What is left is heard in each block's name (lsc-6: the row shows embers, not the words).
+    const heard = (i: number) => document.querySelectorAll('.pinned-box')[i]!.querySelector('.list-row__body')!.getAttribute('aria-label');
+    expect(heard(0)).toContain('1 of 2 left');
+    expect(heard(3)).toContain('None of 1 left');
     const play = world.tables.character_play.find((p) => p.actor_id === wren)!;
     expect(play.uses_spent).toEqual({ 'Old lamp rite': 1, 'Heron lamp': 1 });
   });

@@ -2,8 +2,8 @@
 // The embers (loop 9a, RC-5 #983; spec magic-tab-read-and-cast, Solution: Embers; frames 84-L1 and 84-M, approved
 // 2026-12-10, mt-23, mt-25). Invented counts only. Purposes, each a plain sentence:
 //   1. A casting left is a glowing ember and a spent one a cold ring, the left ones first, as many of each as there are.
-//   2. The ember takes the caster's kind: arcane (blue), divine (gold), or none (the muted ink); a spent ring is the same
-//      for every kind.
+//   2. The ember takes its kind: arcane (blue), divine (gold), or plain (verdigris green; lsc-6) for everything else,
+//      a caster with no kind included; a spent ring is the same for every kind.
 //   3. The marks are hidden from a screen reader: the row's or tile's own words say what is left.
 //   4. Past five castings, one ember and one ring carry the counts ("×98", "×1"), so 999 never spills a row.
 //   5. The tile's embers are the large size; a row's are the small one.
@@ -21,12 +21,17 @@ describe('the embers (mt-23, mt-25)', () => {
     expect(marks(container)).toEqual(['ember', 'ember', 'ring']);
   });
 
-  it('colours the embers by the kind of caster, and never the spent rings', () => {
-    for (const kind of ['arcane', 'divine', null] as const) {
+  it('colours the embers by their kind, arcane, divine or plain, and never the spent rings', () => {
+    for (const kind of ['arcane', 'divine', 'plain'] as const) {
       const { container, unmount } = render(<Embers left={1} spent={1} kind={kind} />);
-      expect(container.querySelector('.embers')!.classList.contains(`embers--${kind ?? 'none'}`)).toBe(true);
+      expect(container.querySelector('.embers')!.classList.contains(`embers--${kind}`)).toBe(true);
       unmount();
     }
+  });
+
+  it('draws a caster with no kind in the plain colour (lsc-6)', () => {
+    const { container } = render(<Embers left={1} spent={0} kind={null} />);
+    expect(container.querySelector('.embers')!.classList.contains('embers--plain')).toBe(true);
   });
 
   it('is hidden from a screen reader', () => {

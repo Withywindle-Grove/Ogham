@@ -207,15 +207,18 @@ describe('PlayerTraits, the right column’s list (row P3, page 28)', () => {
     expect(about.textContent).toContain('A tap opens it, as before.');
   });
 
-  // Purpose P3-7: past ten uses a block draws no pips, the words alone counting; ten draws ten.
-  it('draws no pips in a block past ten uses', () => {
+  // Purpose P3-7 (lsc-6, superseding pg28-8's ten pips): past five uses a block draws one ember "×999", no words; five
+  // draws five embers; each block's name still says what is left.
+  it('draws one ember and its count in a block past five uses, five one by one, the words in its name alone', () => {
     const many = { name: 'Lantern tally', uses: 999, refill: 'day', note: '' };
-    const ten = { name: 'Horn charge', uses: 10, refill: 'day', note: '' };
-    traits(figuresOf([many, ten]), playOf([{ kind: 'trait', key: 'Lantern tally' }, { kind: 'trait', key: 'Horn charge' }]));
+    const five = { name: 'Horn charge', uses: 5, refill: 'day', note: '' };
+    traits(figuresOf([many, five]), playOf([{ kind: 'trait', key: 'Lantern tally' }, { kind: 'trait', key: 'Horn charge' }]));
     const [first, second] = [...document.querySelectorAll('.pinned-box')];
-    expect(first!.querySelector('.use-pips')).toBeNull();
-    expect(first!.textContent).toContain('999 of 999 left');
-    expect(second!.querySelector('.use-pips')!.textContent!.trim()).toBe('●'.repeat(10));
+    expect(first!.querySelectorAll('.embers__ember')).toHaveLength(1);
+    expect(first!.querySelector('.embers')!.textContent).toBe('×999');
+    expect(first!.textContent).not.toContain('of 999 left');
+    expect(screen.getByRole('button', { name: 'Lantern tally, pinned, 999 of 999 left, back each day' })).toBeTruthy();
+    expect(second!.querySelectorAll('.embers__ember')).toHaveLength(5);
   });
 
   // Purpose P3-8: a pinned one moves by keyboard too, with its hidden slider's arrow keys.

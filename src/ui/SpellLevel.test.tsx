@@ -84,11 +84,11 @@ describe('the Magic tab: one spell level (mm-1)', () => {
     expect(hush.textContent).toContain('×1');
   });
 
-  // Purpose: the embers glow in the caster chip's colour (84-M): arcane blue, divine gold; with no kind, the muted ink.
-  it('colours the embers by the kind of caster', () => {
+  // Purpose: the embers glow in the caster chip's colour (84-M): arcane blue, divine gold; with no kind, the plain verdigris (lsc-6).
+  it('colours the embers by the kind of caster, plain for a caster with no kind (lsc-6)', () => {
     for (const kind of ['arcane', 'divine', null] as const) {
       const { unmount } = render(<SpellLevel level={1} slots={2} kind={kind} spells={[row('m', 'Mire lamp', 2, 2)]} onOpen={vi.fn()} onCast={vi.fn()} />);
-      expect(document.querySelector(`.embers--${kind ?? 'none'}`)).not.toBeNull();
+      expect(document.querySelector(`.embers--${kind ?? 'plain'}`)).not.toBeNull();
       unmount();
     }
   });

@@ -1,5 +1,5 @@
-/* Embers (loop 9a, RC-5; mt-23, mt-25; frames 84-L1 and 84-M): a glowing ember a casting left, in the caster chip's
-   colour, its glow from a pale heart out to nothing; a cold dashed ring in the muted colour a casting spent. A spell
+/* Embers (loop 9a, RC-5; mt-23, mt-25; frames 84-L1 and 84-M): a glowing ember a use left, in its kind's colour
+   (arcane, divine, or plain verdigris; lsc-6), its glow from a pale heart out to nothing; a cold dashed ring in the muted colour a casting spent. A spell
    row's embers are 22 px, the In memory today tile's 32 px (84-A1's `.lrow .emb` and `.emb`). Colours: tokens only
    (hard rule 7), the `--ember-*` group at the end of the colour tokens. */
 .embers {
@@ -24,6 +24,12 @@
   --ember-core: var(--ember-arcane);
   --ember-heart: var(--ember-arcane-heart);
   --ember-glow: var(--ember-arcane-glow);
+}
+
+.embers--plain {
+  --ember-core: var(--ember-plain);
+  --ember-heart: var(--ember-plain-heart);
+  --ember-glow: var(--ember-plain-glow);
 }
 
 .embers--divine {

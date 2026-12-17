@@ -199,6 +199,7 @@ import {
 import { spellHeadings } from "../modules/characters/firstSpells.ts";
 import { spellBookOf } from "../modules/characters/spellBook.ts";
 import { MagicBlock } from "../ui/MagicBlock.tsx";
+import { castingKindOf } from "../modules/characters/magicTabView.ts";
 import { kindredOfCharacter } from "./KindredTables.tsx";
 import { detailLines, detailsOf } from "../modules/characters/kindredTables.ts";
 import { stepTitle } from "../modules/characters/creationGuide.ts";
@@ -2551,7 +2552,7 @@ function SheetView({
       summary={magicSummary(magicTabs)}
       {...(hosted ? { row: true } : {})}
     >
-      <MagicBlock magic={magic} onOpen={(row) => setEntry(spellEntry(row))} />
+      <MagicBlock magic={magic} kind={castingKindOf(figures.klass)} onOpen={(row) => setEntry(spellEntry(row))} />
     </SheetSection>
   );
   const detailsBlock = (

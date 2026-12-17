@@ -159,6 +159,11 @@
   flex-direction: column;
 }
 
+/* A pinned item power's embers after its note (lsc-6; 91-E2), 8 px from it. */
+.pinned-spells .pack__sub > .embers {
+  margin-inline-start: var(--space-2);
+}
+
 /* The items under the pinned spells take no rule of their own (M4g draws none between the block and the row). */
 .pinned-spells ~ .pack__group {
   border-top: none;

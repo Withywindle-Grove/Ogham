@@ -31,7 +31,8 @@ export function RollFigure({ roll }: { roll: AbilityRoll }) {
 
 /**
  * A row's second line with the figure at its end (finding 4, frame 53-1; pfb-2): the Pinned block's, and the plain row
- * with Use's, "N of M left, back each <refill>" at the left, wrapping, and the figure at the right, whole, in ink.
+ * with Use's, its words (if any) at the left, wrapping, and the figure at the right, whole, in ink. A row with uses
+ * passes none: its uses are embers beside its name (lsc-6).
  */
 export function RollSubLine({ roll, children }: { roll: AbilityRoll; children: ReactNode }) {
   return (

@@ -9,7 +9,8 @@ import { AbilityRollLine, RollSubLine, rollRowValue } from '../../ui/AbilityRoll
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
 import { Icon } from '../../ui/icons.tsx';
-import { ListRow, PinnedBox, PinnedName, PinStar, RowList, SourceLine, UseDots, UsePips } from '../../ui/parts.tsx';
+import { ListRow, PinnedBox, PinnedName, PinStar, RowList, SourceLine, UseDots } from '../../ui/parts.tsx';
+import { Embers } from '../../ui/Embers.tsx';
 import { moved, SortableList } from '../../ui/SortableList.tsx';
 import { useToast } from '../../ui/ToastHost.tsx';
 import type { PinnableRow } from '../CharacterSheet.tsx';
@@ -213,24 +214,25 @@ export function PlayerTraits({
     onChanged();
   }
 
-  // A trait with uses as a row (unpinned) or inside its block (pinned): the same name, line, Use and sheet.
+  // A trait with uses as a row (unpinned) or inside its block (pinned): the same name, embers, Use and sheet.
   const traitRow = ({ a, key }: { a: LimitedAbility; key: string }, pinned: boolean) => {
-    const left = a.uses - spentOf(a);
-    const sub = `${left === 0 ? 'None' : left} of ${a.uses} left${a.refill ? `, back each ${a.refill}` : ''}`;
-    const usesLine = (
-      <>
-        <UsePips uses={a.uses} spent={spentOf(a)} ink block={pinned} /> {sub}
-      </>
-    );
+    const spent = spentOf(a);
+    const left = a.uses - spent;
+    const words = `${left === 0 ? 'None' : left} of ${a.uses} left${a.refill ? `, back each ${a.refill}` : ''}`;
     return (
       <ListRow
         key={key}
-        title={pinned ? <PinnedName>{a.name}</PinnedName> : a.name}
-        // The pips before "1 of 1 left" (frame P1; Francis's fix 8 of 19 Nov 2026): the uses left filled, the spent ones
-        // rings, in ink as P1 draws them (the ink pips), hidden from screen readers, which hear the words. In a block,
-        // each pip up to ten and none past (pg28-8).
-        // A roll (plf-8): its figure at the end of this second line, pinned or not (finding 4, pfb-2).
-        sub={a.roll ? <RollSubLine roll={a.roll}>{usesLine}</RollSubLine> : usesLine}
+        // The uses as plain embers beside the name (lsc-6; frames 91-E1, 91-E2), the words gone from the row and kept in
+        // its name for a screen reader ("Steady flame, 1 of 1 left, back each day"); past five, one ember "×N".
+        title={
+          <>
+            {pinned ? <PinnedName>{a.name}</PinnedName> : a.name}
+            <Embers left={left} spent={spent} kind="plain" />
+          </>
+        }
+        openLabel={saidWithRoll(a.name, a.roll, [pinned ? 'pinned' : '', words])}
+        // A roll (plf-8): its figure at the end of the second line, pinned or not (finding 4, pfb-2).
+        {...(a.roll ? { sub: <RollSubLine roll={a.roll}>{null}</RollSubLine> } : {})}
         onOpen={() => setOpen(key)}
         action="Use"
         // The stacked button with the pointing hand (dec-13 C6; sb-2, ic-3).

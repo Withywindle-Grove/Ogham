@@ -13,8 +13,9 @@
 //       figure, then "Roll d6: 2 or lower succeeds." (or "d100 … 35 or lower", "5 or higher"); none for Marsh sight;
 //       no "Roll" words outside a Roll row; nothing in it rolls a die.
 //   R5. On the Player tab a pinned row with a roll shows the figure before its chevron, heard after the name.
-//   R6. A pinned block's figure sits at the end of its second line, after the uses; unpinned, the plain row with Use
-//       has it in the same place (pfb-2); the block's own pop-up carries the Roll line after the ability's words.
+//   R6. A pinned block's figure sits at the end of its second line, its uses as embers beside its name (lsc-6);
+//       unpinned, the plain row with Use has it in the same place (pfb-2); the block's own pop-up carries the Roll line
+//       after the ability's words.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -258,7 +259,9 @@ describe('the roll on the Player tab’s pinned rows and blocks (53-1; plf-8, pf
     const block = (await within(list).findByRole('button', { name: 'Use Lantern oath' })).closest('.pinned-box--block') as HTMLElement;
     const sub = block.querySelector('.list-row__sub')!;
     expect(sub.querySelector('.list-row__value')?.textContent).toBe('35%');
-    expect(sub.textContent?.replace(/\s+/g, ' ').trim()).toBe('●●○ 2 of 3 left, back each day35%');
+    // Since lsc-6 the uses are embers beside the name (two left, one spent); the second line holds the figure alone.
+    expect(sub.textContent?.trim()).toBe('35%');
+    expect([...block.querySelectorAll('.list-row__title .embers__ember, .list-row__title .embers__spent')].map((m) => m.className)).toEqual(['embers__ember', 'embers__ember', 'embers__spent']);
     await user.click(within(block).getByRole('button', { name: /^Lantern oath/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Lantern oath' });
     const words = within(sheet).getByText('A Lantern Warden reads old weir-marks.');
@@ -277,6 +280,8 @@ describe('the roll on the Player tab’s pinned rows and blocks (53-1; plf-8, pf
     expect(row.closest('.pinned-box')).toBeNull();
     const sub = row.querySelector('.list-row__sub')!;
     expect(sub.querySelector('.list-row__value')?.textContent).toBe('35%');
-    expect(sub.textContent?.trim().endsWith('back each day35%')).toBe(true);
+    // Since lsc-6 the uses are embers beside the name; the second line holds the figure alone.
+    expect(sub.textContent?.trim()).toBe('35%');
+    expect(row.querySelector('.list-row__title .embers')).not.toBeNull();
   });
 });

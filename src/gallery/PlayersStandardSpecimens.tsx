@@ -12,6 +12,7 @@ import { BreakdownSheet } from '../ui/BreakdownSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { MenuItem, MenuItems } from '../ui/MoreMenu.tsx';
 import { ListRow, RowList, SaveRow } from '../ui/parts.tsx';
+import { Embers } from '../ui/Embers.tsx';
 import { HpBox } from '../ui/HpBox.tsx';
 import { hpLine } from '../modules/characters/hp.ts';
 import { hpSegments } from '../modules/characters/play.ts';
@@ -139,12 +140,24 @@ export function PlayersStandardSpecimens({ Specimen }: { Specimen: SpecimenPart 
           ))}
         </div>
       </Specimen>
-      <Specimen name="List rows: Traits with Use (one left, none left), Skills with their values and a chevron, a long name">
+      <Specimen name="List rows: Traits with Use, their uses as embers beside the name (one left, none left, 999 spent; lsc-6), Skills with their values and a chevron, a long name">
         <div className="gallery__col">
           <RowList>
-            <ListRow title="Steady flame" sub="1 of 1 left, back each day" onOpen={none} action="Use" actionLabel="Use Steady flame" onAction={none} />
-            <ListRow title="Ember ward" sub="None of 2 left, back each day" onOpen={none} action="Use" actionLabel="Use Ember ward" onAction={none} />
-            <ListRow title="The long patient listening of the reed-cutters at the edge of the drowned bells" sub="0 of 999 left" onOpen={none} action="Use" actionLabel="Use the long patient listening" onAction={none} />
+            <ListRow title={<>Steady flame<Embers left={1} spent={0} kind="plain" /></>} openLabel="Steady flame, 1 of 1 left, back each day" onOpen={none} action="Use" actionLabel="Use Steady flame" onAction={none} />
+            <ListRow title={<>Ember ward<Embers left={0} spent={2} kind="plain" /></>} openLabel="Ember ward, None of 2 left, back each day" onOpen={none} action="Use" actionLabel="Use Ember ward" onAction={none} />
+            <ListRow
+              title={
+                <>
+                  The long patient listening of the reed-cutters at the edge of the drowned bells
+                  <Embers left={0} spent={999} kind="plain" />
+                </>
+              }
+              openLabel="The long patient listening of the reed-cutters at the edge of the drowned bells, None of 999 left"
+              onOpen={none}
+              action="Use"
+              actionLabel="Use the long patient listening"
+              onAction={none}
+            />
           </RowList>
           <RowList>
             <ListRow title="Hark" value="6+" onOpen={none} />

@@ -14,7 +14,8 @@
 //   5. The Movement card reads the speed with its unit, large, and one line: the speed's name and the fight's figure.
 //   6. The load's line says "coins’ weight", and its card is left-aligned and upright (not italic, not centred).
 //   7. A pinned weapon not in hand shows its two rolls with their die glyphs ("d20 +3", "d4"), not "+20, 1d4".
-//   8. A trait with uses shows its pips before "1 of 1 left".
+//   8. A trait with uses shows its plain embers beside its name and no "1 of 1 left" words; a screen reader still hears
+//      them in the row's name (lsc-6, frame 91-E1, superseding Francis's fix 8 of 19 Nov 2026).
 //   9. On a landscape tablet the full sheet's foot never names a trait with uses (it is in the list above).
 // Row P3 (page 28, approved 2026-11-20; pg28-3, ⚑ 26):
 //   P3a. A pinned ability without uses leaves its foot row's line; the row still opens every one, the pinned one marked
@@ -29,7 +30,6 @@
 //   5.  The sample says its speed as P1 does: "120 paces", "Speed, 40 paces in a fight".
 //   6a. The tier's name keeps a 44 px wide target, short as it is.
 //   7a, 7b. A pinned weapon's and a pinned trait's star leads its name (P1's "★ Shortbow", "★ Horn charge").
-//   8a. A trait row's pips are drawn in ink, as P1 draws them.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { openSections } from '../../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -71,7 +71,6 @@ const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { read
 const playerCss = fs.readFileSync('./src/app/PlayerScreen.css', 'utf8');
 const packCss = fs.readFileSync('./src/app/PackScreen.css', 'utf8');
 const tilesCss = fs.readFileSync('./src/app/player/PlayerTiles.css', 'utf8');
-const partsCss = fs.readFileSync('./src/ui/parts.css', 'utf8');
 
 /** A landscape tablet: the media queries for 1024 px and up match (two columns, the full sheet's foot beside). */
 function landscape() {
@@ -268,8 +267,8 @@ describe('the Player screen brought to frame P1', () => {
     expect(knife.querySelector('.pack__sub .pinned-mark')).toBeNull();
   });
 
-  // Purpose 7b: a pinned trait has its star before its name too (P1's "★ Horn charge"), and its pips in ink; since row
-  // P3 it is a block in the right column's list, not At hand.
+  // Purpose 7b: a pinned trait has its star before its name too (P1's "★ Horn charge"), and its embers; since row P3 it
+  // is a block in the right column's list, not At hand.
   it('puts a pinned trait’s star before its name', async () => {
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     const sam = world.addPerson('sam@lantern.example', 'Sam');
@@ -283,28 +282,18 @@ describe('the Player screen brought to frame P1', () => {
     const row = await within(list).findByRole('button', { name: /^Steady flame, pinned/ });
     expect(row.querySelector('.list-row__title')!.firstElementChild?.classList.contains('pinned-mark')).toBe(true);
     expect(row.querySelector('.list-row__sub .pinned-mark')).toBeNull();
-    expect(row.querySelector('.use-pips--ink')).not.toBeNull();
+    expect(row.querySelector('.list-row__title .embers--plain')).not.toBeNull();
   });
 
   // Purpose 8.
-  it('shows the pips before a trait’s "1 of 1 left"', async () => {
+  it('shows a trait’s uses as plain embers beside its name, the words in its name for a screen reader alone', async () => {
     await brannoch();
-    const row = await screen.findByRole('button', { name: /^Steady flame/ });
-    const sub = row.querySelector('.list-row__sub') ?? row;
-    const pips = sub.querySelector('.use-pips');
-    expect(pips?.textContent?.trim()).toBe('●');
-    expect(sub.textContent?.replace(/\s+/g, ' ').trim()).toBe('● 1 of 1 left, back each day');
-  });
-
-  // Purpose 8a: the Traits rows' pips are drawn in ink, as P1 draws them (the ink pips, a named variant of the use pips);
-  // the trait chips keep theirs in the accent colour.
-  it('draws a trait row’s pips in ink', async () => {
-    await brannoch();
-    const row = await screen.findByRole('button', { name: /^Steady flame/ });
-    expect(row.querySelector('.use-pips.use-pips--ink')).not.toBeNull();
-    const ink = ruleOf(partsCss, '.use-pips--ink');
-    expect(ink).toMatch(/color:\s*var\(--ink\)/);
-    expect(ruleOf(partsCss, '.use-pips--ink .use-pips__spent')).toMatch(/color:\s*var\(--ink\)/);
+    const row = await screen.findByRole('button', { name: 'Steady flame, 1 of 1 left, back each day' });
+    const embers = row.querySelector('.list-row__title .embers')!;
+    expect(embers.classList.contains('embers--plain')).toBe(true);
+    expect(embers.querySelectorAll('.embers__ember')).toHaveLength(1);
+    expect(row.textContent).not.toContain('left');
+    expect(row.querySelector('.list-row__sub')).toBeNull();
   });
 
   // Purpose 9.

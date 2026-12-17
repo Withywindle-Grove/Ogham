@@ -3,7 +3,7 @@
 //   1. On a tablet held sideways ≡ opens the drawer, whose Sections show the three tabs in words, "Player", "Scene",
 //      "Pack" (the Menu bar, mpd-2, #1168; the folded menu of mn-1 is retired).
 //   2. The tiles' labels are plain case (no small capitals), and the hit points box keeps its small-capitals label.
-//   3. The pinned knife's rolls with their die glyphs, the trait's pips and the Movement card fit a 375 px phone with no
+//   3. The pinned knife's rolls with their die glyphs, the trait's embers (lsc-6) and the Movement card fit a 375 px phone with no
 //      sideways scroll and nothing under 14 px, in light and dark.
 // The two fixes of the same approval (`dec-13-p1-fixes`):
 //   4. Every row's name on the Player screen is in the book's bold (the bold token's weight), as P1 draws "Shortbow",
@@ -156,12 +156,12 @@ test('the full sheet’s own page draws the same experience bar as the Player sc
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`the P1 fixes at 375 px (${scheme})`, () => {
     test.use({ colorScheme: scheme });
-    test(`rolls with glyphs, pips and the Movement card fit a phone (${scheme})`, async ({ page }) => {
+    test(`rolls with glyphs, embers and the Movement card fit a phone (${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
       await openPlayer(page);
       const knife = page.getByRole('region', { name: 'At hand' }).getByRole('button', { name: /^Eel knife/ });
       await expect(knife.locator('.roll-figures__roll')).toHaveText(['d20 +3', 'd4']);
-      await expect(page.locator('.use-pips').first()).toBeVisible();
+      await expect(page.locator('.list-row__title .embers').first()).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     });
