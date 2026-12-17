@@ -27,7 +27,8 @@ import type { StatBlockShown } from '../modules/library/statBlockLayout.ts';
 import { creatureLines, CreatureRows } from './EncounterCreatures.tsx';
 import { TableRollPopUp, type TableTap } from './EncounterTables.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { Chip, StackedButton, StackedGroup } from '../ui/parts.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Chip, StackedButton } from '../ui/parts.tsx';
 import { CardReturn, type CardTaps } from './EncounterCardReturn.tsx';
 import { shownWatch, watchChipWords } from './encounterWatch.ts';
 import { RevealToPlayers } from './RevealToPlayers.tsx';
@@ -56,8 +57,7 @@ export interface EncounterCardLoop {
   results: readonly EncounterResult[] | null;
   onStart: () => void;
   onAgain: () => void;
-  /** What Done asks (LU13, lu-34; 86-A2): the foes' XP, once an answer stands and a foe on the card has XP in the pack;
-   * null or absent, Done closes the card as built (lu-36). */
+  /** What Done asks (LU13, lu-34; 86-A2): the foes' XP; null or absent, Done closes the card as built (lu-36). */
   foes?: FoesXpAsk | null;
 }
 
@@ -111,7 +111,6 @@ export interface EncounterWaitingProps {
 }
 
 const CardsUnread = () => <p className="scene-card__note">Couldn't load the waiting encounters. They'll show when the connection is back.</p>;
-
 /**
  * The encounter's one card, whole (sf-4; page 44, EN1 B and D, EN4 C): "An encounter"; the row's words; its count and
  * note; each creature a detail row (sf-6a); the picked line with "Change…"; then "Reveal…", "Again" once an answer
@@ -205,7 +204,9 @@ function EncounterOneCard({
           <span>{`Players see: “${shown}”`}</span>
         </p>
       )}
-      <StackedGroup>
+      {/* The answers as a button group (#1130, its second review): one row while each word fits its share beside its
+          icon, the list, one under another, where one doesn't (a phone's card; the Larger text on a portrait tablet). */}
+      <ButtonGroup className="waiting-encounter__answers">
         {/* After "Show players" no button has moved (EN1 C): "Reveal…" is the pressed "Revealed", and a tap takes the
             reveal back. */}
         {shown !== null && onTakeBack ? (
@@ -215,7 +216,7 @@ function EncounterOneCard({
         )}
         {loop?.results && <AgainButton loop={loop} />}
         <EncounterDoneButton primary={accent && !starting} onDone={onDone} />
-      </StackedGroup>
+      </ButtonGroup>
       {asking && watches.length > 0 && (
         <Dialog label="Who is awake?" onClose={() => setAsking(false)}>
           <div role="group" aria-label="Which watch?">

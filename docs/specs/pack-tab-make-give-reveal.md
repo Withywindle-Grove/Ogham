@@ -12,6 +12,8 @@ migrations: one (Home One): Divide as one database step, and a told fact hidden 
 
 # Spec: the Pack tab, make, give, reveal and divide (loop 10b)
 
+**App-wide rules (`redraw-17-dec`).** Page 85 is redrawn to the app-wide rules (PR 1315, "not yet approved" on the page); Francis approves the redrawn tablet frames before a screen ticket of this loop is briefed, and the redrawn frames win over this spec's older words. The rules: a button's icon stands at the left of its word (D1, 09 `la-1130-icon-left`); two or more buttons in a row are one button group, one height and one width, each with an icon from the app's set (D2, D3; 09 `la-1121a-groups`); no "…" in a button's words (06, Words and voice, rule 20: the words below follow it); "Party", never "Company" (rule 19); a rule's how-to or source line goes behind ⓘ, a count the player can make goes, book text, key mechanics and plain facts stay (D6, Francis's #1133 B picks). For this loop: the Pack's foot is Make an item · Add item, one group (the phone: Make · Add item; Add item's icon sack). The GM's made-thing sheet's Edit, Send back and Approve are one group with icons. "Your GM sees it first. Until then it waits under Made by you and counts in nothing." goes behind ⓘ, and so does an item's source line (85-B1). The encounter card's answers are a group that stacks under 352 px (09 `la-1130-icon-left`); the scene's reveal reads the same `RevealPopup`. Waiting for you moves to the Notices button (#1297, page 92, `redraw-17-dec`: built before this loop's screens): where this spec says the GM answers in Waiting for you, the card lands in Notices; the frames move there once Francis answers page 92.
+
 Today a player makes a thing the packs do not have from Add item's "Not listed? Make a one-off item" (`src/app/AddItem.tsx`); it waits for the GM, who approves it, edits it first, or declines it on the GM console (`src/app/WaitingForYou.tsx`; `inventory.approve`, `inventory.decline`, `src/modules/inventory/inventory.ts`). A waiting one-off counts in nothing (`carrierLines`, `src/modules/inventory/packView.ts`). The GM tells a hidden fact of an item through the Reveal pop-up (K22, `src/app/RevealPopup.tsx`; `inventory.tell`). The Party stash is its own screen with Take (`src/app/StashScreen.tsx`); nothing divides it. The purse is its own sheet (`src/app/PurseSheet.tsx`). This loop draws making as its own sheet, gives the GM one sheet to approve, edit or send back, hides the magic spark until the GM shows it, puts the GM's reveal on eye toggles, and divides the stash in one change.
 
 Every example is invented (hard rule 2): Wenna Rook, Tamsin, Orrin and Pell (Down); a bone whistle, a plain silver ring that is truly the Ring of the still pool, a silver candlestick, a green glass vial, a mill bell; 412 gold and 30 silver in the stash.
@@ -22,22 +24,22 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 
 ## Solution
 
-**Make an item** (pt-10, pt-23, pt-48 ⚑ 5; 85-D1). From the Pack tab's foot (**Make an item…**, spec 10a) and from Add item's "Not here? Make an item…". A sheet, a plain ✕:
+**Make an item** (pt-10, pt-23, pt-48 ⚑ 5; 85-D1). From the Pack tab's foot (**Make an item**, spec 10a) and from Add item's "Not here? Make an item". A sheet, a plain ✕:
 
-- Name; **Type** as a button group (J2) with each type's icon; **Weight in coins** as a stepper, or **small**; **How many**; **Value** (optional; shown on the item's sheet, counted in no total until the money loop, B2); **What it is** (the words); **Copy from an item in the lists…** (fills the form from an item of the Equipment lists, spec 10a, for the player to change).
+- Name; **Type** as a button group (J2) with each type's icon; **Weight in coins** as a stepper, or **small**; **How many**; **Value** (optional; shown on the item's sheet, counted in no total until the money loop, B2); **What it is** (the words); **Copy from an item in the lists** (fills the form from an item of the Equipment lists, spec 10a, for the player to change).
 - A weapon, armour or container shows its own few fields when its type is picked (damage; armour class; how much it holds).
 - The foot: where it goes ("Put in: Belt pouch", the same place button as Add item's, spec 10a) and **Send to the GM** (the accent). The GM's own goes in at once, into the campaign's homebrew as built.
 - A Notice at the top: "Your GM sees it first. Until then it waits under "Made by you" and counts in nothing." A waiting thing counts in no load, no list and no total (⚑ 5, ruled: as built).
 
-**The GM's sheet for a made thing** (pt-10; 85-D2). From the GM's Waiting for you and from the player's pack: the name, "Made by Wenna Rook, today. Waiting for you.", the facts line, the words, and three buttons: **Edit…** (the same form), **Send back…** (an optional word; it removes the thing, with Undo, B1), **Approve** (the accent; it goes where the player chose). Undo on each.
+**The GM's sheet for a made thing** (pt-10; 85-D2). From the GM's Waiting for you and from the player's pack: the name, "Made by Wenna Rook, today. Waiting for you.", the facts line, the words, and three buttons: **Edit** (the same form), **Send back** (an optional word; it removes the thing, with Undo, B1), **Approve** (the accent; it goes where the player chose). Undo on each.
 
 **Made by you** (spec 10a's tile) lists what waits. A thing sent back is gone; its player sees the GM's word once in a toast (B1).
 
-**Give** (the built Give to…, `inventory.move` and `inventory.giveAway`) keeps its sheet and takes the leaving fill (K1 Rose, spec 10a). Its list of who can take: the party's characters and the Party stash, as built. Retainers, followers and pack animals come later (Francis's goal 7).
+**Give** (the built Give to, `inventory.move` and `inventory.giveAway`) keeps its sheet and takes the leaving fill (K1 Rose, spec 10a). Its list of who can take: the party's characters and the Party stash, as built. Retainers, followers and pack animals come later (Francis's goal 7).
 
 **A hidden magic item** (pt-25; 85-F1, 85-F1b). Before the GM shows it is magic, its holder sees it as any plain thing: its seeming name and words, no spark, no "not yet known". Once the GM shows it is magic, the spark (the blue crystal) stays on it for good, on its row, its sheet and every list it is in. When the GM also shows its true name and words, the sheet shows them with "Magic" in the facts line.
 
-**The GM's reveal** (pt-30; 85-F2). The GM's sheet of a hidden item: its seeming name with the spark (the GM always sees it), whose it is and where, then one row a hidden fact, each with the eye toggle (ds-2: an open eye is shown to players, a closed eye with lashes is hidden): **It is magic** ("Players see the spark"), **Truly: Ring of the still pool** (its true words under it), then any other hidden fact the built list holds (its bonus, a curse, charges, each power, a hidden field). A tap opens or shuts that eye at once, with Undo in the toast. **Edit…** stays.
+**The GM's reveal** (pt-30; 85-F2). The GM's sheet of a hidden item: its seeming name with the spark (the GM always sees it), whose it is and where, then one row a hidden fact, each with the eye toggle (ds-2: an open eye is shown to players, a closed eye with lashes is hidden): **It is magic** ("Players see the spark"), **Truly: Ring of the still pool** (its true words under it), then any other hidden fact the built list holds (its bonus, a curse, charges, each power, a hidden field). A tap opens or shuts that eye at once, with Undo in the toast. **Edit** stays.
 
 **Divide the stash** (pt-1, pt-38, pt-46, pt-48 ⚑ 6; 85-E1). From the Party stash's screen, a sheet:
 
@@ -47,7 +49,7 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 - **Divide** (the accent, the split icon): all of it in one change, with one Undo in the toast ("Divided: 103 gold and 7 silver each, 3 things given. Undo").
 - Full Split Loot, the party fund, shares by the charter, treasure XP: the money loop (pt-1).
 
-**The purse** keeps its built sheet (`PurseSheet`: Spend…, Give to…; the GM's Give coin…, Take coin…). This loop adds no purse screen; Divide puts each share in each purse through the built purse commands.
+**The purse** keeps its built sheet (`PurseSheet`: Spend, Give to; the GM's Give coin, Take coin). This loop adds no purse screen; Divide puts each share in each purse through the built purse commands.
 
 ## User Stories
 
@@ -113,7 +115,7 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 ### The readers (pure; seam A; none: data and logic only)
 
 - **The make form's fields** by type: one pure reader of what a type asks (a weapon's damage, armour's armour class, a container's capacity), from the setting's `itemCategories` and the built item shapes (07, items), and the form's check (a name; whole numbers, hard rule 8).
-- **Copy from…**: a pure reader that turns an item of the lists (spec 10a's reader) into the form's values.
+- **Copy from**: a pure reader that turns an item of the lists (spec 10a's reader) into the form's values.
 - **The spark** (`markerOf`, `src/modules/inventory/packView.ts`): today it reads the item's category. It becomes: a magic item shows the spark to a player only when the line's `revealedFields` holds the `magic` fact, or when the item was never hidden; to the GM always. Its readers: `ItemRow` (`src/app/ItemRow.tsx`), the item's sheet, the Equipment lists' rows, At hand's blocks (`PackScreen`'s At hand only view), the stash's rows (`StashScreen`). Each is listed in the ticket.
 - **The reveal rows**: the built `factsOf` and `hiddenFacts` (`src/app/RevealPopup.tsx`, `src/modules/inventory/hiddenFacts.ts`) give the rows; this loop adds each row's state (shown or hidden) from `revealedFields`.
 - **The division**: one pure function from the stash's coin and things, who shares and each thing's person to the shares (each coin divided by the number who share, rounded down; the rest stays) and the moves. Its words: "103 gold and 7 silver each", "2 silver left over stays in the stash". No coin is changed into another (pt-1).
@@ -134,7 +136,7 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 - **The GM's made-thing sheet** is new; the GM console's Waiting for you (`WaitingForYou`) opens it.
 - **The item's sheet** (`src/app/ItemSheet.tsx`) shows the spark by the new rule; the GM's view of a hidden item becomes 85-F2's eye rows in place of the Reveal pop-up's buttons (`RevealPopup`'s readers: the item's sheet, the hoard sheet (`src/app/HoardSheet.tsx`), the scene's reveal (`RevealToPlayers`)); each reader is listed in the ticket, and the ones page 85 does not draw keep the pop-up.
 - **The divide sheet** is new, from `StashScreen`.
-- **Words** follow the voice guide (06): "Make an item", "Type", "Weight in coins", "small", "How many", "Value (optional)", "What it is", "Copy from an item in the lists…", "Send to the GM", "Made by … today. Waiting for you.", "Edit…", "Send back…", "Approve", "It is magic", "Players see the spark", "Truly: …", "Divide the stash", "Who shares", "Coin", "Things", "each", "left over stays in the stash", "Divide". The pack's words stay the pack's.
+- **Words** follow the voice guide (06): "Make an item", "Type", "Weight in coins", "small", "How many", "Value (optional)", "What it is", "Copy from an item in the lists", "Send to the GM", "Made by … today. Waiting for you.", "Edit", "Send back", "Approve", "It is magic", "Players see the spark", "Truly: …", "Divide the stash", "Who shares", "Coin", "Things", "each", "left over stays in the stash", "Divide". The pack's words stay the pack's.
 
 ### Not changed
 
@@ -143,7 +145,7 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 ## Testing Decisions
 
 - A good test reads what a person sees (words, roles, order, measured boxes in a real browser), never how a part is built inside. Each test's purpose is written first as a plain sentence. Invented packs only (hard rule 2).
-- **Seam A, the pure readers** (Vitest, in `src/modules/inventory/`): the form's fields by type and its checks; Copy from…; the spark for a hidden item before and after `magic` is told, a never-hidden magic item, the GM; the reveal rows' states; the division with 4 sharers, a Down one, a left one, a remainder, no coin, one thing to each, all to the stash. Prior art: `hiddenFacts.test.ts`, `itemTruths.test.ts`, `coinWords.test.ts`.
+- **Seam A, the pure readers** (Vitest, in `src/modules/inventory/`): the form's fields by type and its checks; Copy from; the spark for a hidden item before and after `magic` is told, a never-hidden magic item, the GM; the reveal rows' states; the division with 4 sharers, a Down one, a left one, a remainder, no coin, one thing to each, all to the stash. Prior art: `hiddenFacts.test.ts`, `itemTruths.test.ts`, `coinWords.test.ts`.
 - **Seam B, the drawn screens** (Testing Library): the make sheet from both doors, the type's fields, Send to the GM, the waiting tile; the GM's sheet's Edit, Send back with a word, Approve and Undo; the spark on the row and sheet before and after; the eye rows, a tap each way and Undo; Divide's groups, table, defaults and one Undo. Prior art: `src/app/k22Reveal.test.tsx`, `revealedCard.test.tsx`, `waitingPanel.test.tsx`, `stashToast.test.tsx`, `packCoin.test.tsx`.
 - **Seam C, the layout suite** (real browser, WebKit): 85-D1, 85-D2, 85-E1, 85-F1, 85-F1b, 85-F2 at 1180 and 375 px, light and dark, with a 45-letter name, ten sharers, 999 things; 44 px targets. Prior art: the pack layout specs under `tests/layout/` (`k29-pack-rows.spec.ts`, `packCoin.spec.ts`).
 - **Seam D, the database** (Home One, `npm run test:db`): Divide moves all or nothing and its Undo puts all back; a stranger cannot divide; hiding a told fact takes it from the player's copy (hard rule 5); a sent-back one-off's word reaches only its owner and the GM. Prior art: the K22 tell tests, `supabase/tests/m3-health.test.ts` (logged commands).

@@ -285,7 +285,7 @@ export function StashScreen({
                 </span>
                 {/* Your own line keeps Undo while it can be undone (PK9b): by the log's own rule (`mayUndo`), a give or a
                     take may, a Put in may not; the database still says when the thing has moved on since. The turned-back
-                    arrow above the word (ic-2; ⚑ 4, ruled 24 Nov). */}
+                    arrow at the left of the word (#1130; ic-2; ⚑ 4, ruled 24 Nov). */}
                 {move.userId === user.id && move.undoable && (
                   <StackedButton icon="anticlockwise-rotation" label="Undo" className="stash__undo" aria-label={`Undo: ${words}`} onClick={() => void undo(move)} />
                 )}

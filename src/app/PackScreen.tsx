@@ -1128,7 +1128,7 @@ function PackTab({
       if (!done.ok) return setProblem(done.message);
       onChanged?.();
       const said = takeToast(taker.name, line, qty, loadOf(taker, fresh ?? loaded));
-      // Undo with the turned-back arrow above the word (⚑ 6, ruled 24 Nov).
+      // Undo with the turned-back arrow at the left of the word (#1130; ⚑ 6, ruled 24 Nov).
       show({ text: said.text, ...(said.warning ? { warning: said.warning } : {}), onUndo: undoTake(answeredRow(done)) });
     };
     /**

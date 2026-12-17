@@ -31,8 +31,8 @@ function repo() {
   for (const hook of ['pre-commit', 'pre-merge-commit', 'commit-msg']) chmodSync(join(dir, '.githooks', hook), 0o755);
   cpSync(here('./checked-tree.mjs'), join(dir, 'scripts', 'checked-tree.mjs'));
   for (const name of ['check-names.mjs', 'guard-fix-commit.mjs']) writeFileSync(join(dir, 'scripts', name), '');
-  // The two migration checks run on a skipped merge too: they note that they ran.
-  for (const name of ['migration-stamp-order.mjs', 'migration-realtime-writes.mjs'])
+  // The three migration checks run on a skipped merge too: they note that they ran.
+  for (const name of ['migration-stamp-order.mjs', 'migration-realtime-writes.mjs', 'migration-btrim.mjs'])
     writeFileSync(join(dir, 'scripts', name), "import { appendFileSync } from 'node:fs';\nappendFileSync(process.env.CHECK_LOG, 'migrations\\n');\n");
   // The repeat's stand-in notes its arguments, so a test can tell the changed-tests run from the related run.
   writeFileSync(join(dir, 'scripts', 'test-repeat.mjs'), "import { appendFileSync } from 'node:fs';\nappendFileSync(process.env.CHECK_LOG, `repeat ${process.argv.slice(2).join(' ')}\\n`);\n");
@@ -91,7 +91,7 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     expect(checks()).toBe(1);
     expect(repeats()).toBe(1);
     expect(repeatArgs()).toBe('--staged');
-    expect(migrationChecks()).toBe(2);
+    expect(migrationChecks()).toBe(3);
     expect(trailer('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
   });
 

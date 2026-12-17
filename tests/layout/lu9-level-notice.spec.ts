@@ -62,11 +62,14 @@ for (const size of SIZES) {
       await expect(pop.getByRole('listitem')).toHaveCount(3);
       await expect(pop.getByRole('listitem').nth(0).getByRole('img', { name: 'Done' })).toBeVisible();
       await expect(pop.getByRole('listitem').nth(1).getByRole('img', { name: 'Still needed' })).toBeVisible();
+      // The gate pop-up's own Rules buttons, not a tab: the open-tab rule's name match is a false positive here.
+      // eslint-disable-next-line tome/layout-open-tab
       for (const rules of await allOf(pop.getByRole('button', { name: /^Rules for/ }), { atLeast: 1 })) expect((await rules.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await expect(pop.getByRole('button', { name: 'Got it' })).toBeVisible();
       expect(await pop.locator('.button-primary').count()).toBe(0);
       await checked(page, `75-C1-gate-${shot(size.width)}-${scheme}`);
       // Rules › opens the rule over the pop-up, in its own form.
+      // eslint-disable-next-line tome/layout-open-tab
       await pop.getByRole('button', { name: 'Rules for training' }).click();
       await expect(page.getByRole('dialog', { name: 'Training' })).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);

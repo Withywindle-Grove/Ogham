@@ -1924,8 +1924,8 @@ describe('invites', () => {
   //   * its whole description shows as the pack sets it out: the paragraph, the bold lead-in, every item of the list;
   //   * its page is the last line, and Cast stays at its foot;
   //   * the tab's own content (Prepare, the spells) is in the book's faces, and so is Prepare's own screen (dec-8 C);
-  //   * Prepare shows the spell book before its word with its chevron; Cast at the foot is the magic palm above its
-  //     word, and a spent spell's "Got it" the tick above its word (ic-2).
+  //   * Prepare shows the spell book before its word with its chevron; Cast at the foot is the magic palm before its
+  //     word, and a spent spell's "Got it" the tick before its word (ic-2; at the left since #1130).
   it('the Magic tab: the opened spell reads in the book’s format, its whole description set out as the pack gives it', async () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
@@ -1978,7 +1978,7 @@ describe('invites', () => {
     expect(spell.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['It sheds no heat.', 'It drifts with the caster.']);
     // The page last, and Cast at the foot.
     expect(spell.getByText('From your setting’s rules: Fen rules p. 7.')).toBeTruthy();
-    // Cast at the foot is the magic palm above its word (ic-2); once spent, the way out is the tick above "Got it".
+    // Cast at the foot is the magic palm before its word (ic-2); once spent, the way out is the tick before "Got it".
     const footCast = spell.getByRole('button', { name: 'Cast Bog lantern' });
     expect(footCast.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['magic-palm'].d);
     expect(footCast.querySelector('span')!.textContent).toBe('Cast');

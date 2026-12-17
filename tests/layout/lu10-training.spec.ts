@@ -9,6 +9,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 type Scheme = 'light' | 'dark';
 
@@ -131,7 +132,7 @@ for (const size of SIZES) {
       await expect(mentors).toContainText('Dame Orrin');
       await mentors.scrollIntoViewIfNeeded();
       await checked(page, `75-D4-gm-mentors-${shot(size.width)}-${scheme}`);
-      await page.getByRole('button', { name: /^Players/ }).click();
+      await openTab(page, 'Players');
       const ask = page.getByText(/asks to train for level 4/).first();
       await expect(ask).toBeVisible();
       await expect(page.getByRole('button', { name: 'Allow' }).first()).toBeVisible();

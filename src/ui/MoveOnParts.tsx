@@ -138,7 +138,7 @@ export function DestinationRow({
         <div className="destination-row__proposed">
           <p>{proposal.by === 'you' ? 'Proposed by you: waiting for your GM.' : `Proposed by ${proposal.by}.`}</p>
           {'onCancel' in proposal && (
-            // ic-1 (P12): the icon above the word, the app's cross in a circle as "Take it off" has it.
+            // ic-1 (P12): the icon at the left of the word (#1130), the app's cross in a circle as "Take it off" has it.
             <StackedButton icon="cancel" label="Cancel" onClick={proposal.onCancel} />
           )}
         </div>

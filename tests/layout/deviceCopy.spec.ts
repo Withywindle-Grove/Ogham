@@ -10,10 +10,13 @@
 //      silently (no toast, no word), once the reads answer.
 //   4. Each at 1,180 × 820 and 375, light and dark: nothing runs past the screen, no target under 44 px, nothing too
 //      small (layoutProblems), and no serious accessibility problem.
+//   5. With every database call held (&net=hold), the Player tab and the Pack still show from the copy within 0.3 s
+//      (retro of device copy two, finding 1; `.fails` until #1264).
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -57,16 +60,20 @@ async function reopen(page: Page, flags = '') {
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
 }
 
-/**
- * Opens the Pack tab: from the Menu bar's drawer (≡ Menu, then Sections) where the bar draws the tabs (menu put-away,
- * on main since PR 1182), else from the tab column ("Main").
- */
+/** As `reopen`, with every database call held (`&net=hold`), the setting rules included. */
+async function reopenNetHeld(page: Page, flags = '') {
+  // The campaign list is itself a database read, so the hold starts once it shows (`&net=live`, then `harnessNet`).
+  await page.goto(`/layout.html?as=player&net=live${flags}`);
+  const campaign = page.getByRole('button', { name: /The Drowned Marches/ });
+  await campaign.waitFor();
+  await page.evaluate(() => void ((window as unknown as { harnessNet?: string }).harnessNet = 'hold'));
+  await campaign.click();
+}
+
+/** Opens the Pack tab the way this width offers it (`openTab`, tests/layout/playerTabs.ts; retro of device copy two, finding 3). */
 async function openPack(page: Page) {
   await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
-  const column = page.getByRole('navigation', { name: 'Main' });
-  if ((await column.count()) > 0) return column.getByRole('button', { name: /^Pack/ }).click();
-  await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('region', { name: 'Sections' }).getByRole('button', { name: /^Pack/ }).click();
+  await openTab(page, 'Pack');
 }
 
 /** The reads held so far answer as the database, and so does every read from now on: the first refresh is in. */
@@ -89,6 +96,19 @@ for (const size of SIZES) {
   const tablet = size.name === 'tablet';
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`${size.name}, ${scheme}`, () => {
+      // Purpose 5 (retro of device copy two, finding 1). `.fails` until #1264 (DC9): with every database call held
+      // (`&net=hold`) the open still waits for the setting rules (`loadCampaignSetting`), so the Player tab does not
+      // show from the copy. When #1264 lands this passes, `.fails` reports it, and the fix removes `.fails` alone. The
+      // checks below keep `&reads=hold`, so the shipped DC2 behaviour and its pictures stay checked meanwhile (review
+      // of PR 1295, finding 4).
+      test.fails(`${tablet ? 'A1' : 'P1'}: with every database call held, the Player tab and the Pack at once from the copy`, async ({ page }) => {
+        await seen(page, size.width, size.height, scheme);
+        await reopenNetHeld(page);
+        await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible({ timeout: 300 });
+        await openPack(page);
+        await expect(page.getByRole('button', { name: /^Chalk/ })).toBeVisible({ timeout: 300 });
+      });
+
       test(`${tablet ? 'A1, A2, A2t' : 'P1, P1t'}: the Player tab at once from the copy, then catching up`, async ({ page }) => {
         await seen(page, size.width, size.height, scheme);
         await reopen(page);
