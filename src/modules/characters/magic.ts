@@ -8,6 +8,7 @@ import type { PreparedSpell } from './playState.ts';
 import { levelNameOf, levelWord } from './levelNames.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { knownListId } from '../library/minorCaster.ts';
+import { castingKindOf, type CastingKind } from './magicTabView.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
@@ -42,6 +43,11 @@ export interface Magic {
   /** Spells a day by spell level, only the levels with any (level 1 first); `title` is the level's words (lv-1). */
   perDay: { level: number; count: number; title: string }[];
   tabs: MagicTab[];
+  /**
+   * The class's casting kind (mt-2, `castingKindOf`): the spells a day's embers take its blue or gold, plain green with
+   * none (lsc-6; Francis, 2026-12-17: "gold for divine and blue for arcane"). Absent: plain.
+   */
+  kind?: CastingKind | null;
 }
 
 /** The ids a `firstSpells` block gives outright. */
@@ -161,7 +167,7 @@ export function magicOf(input: {
     tabs.push({ id, title: list.name, rows: sorted(group?.rows ?? []), empty: `No ${list.name.toLowerCase()} yet.` });
   }
   if (byList.has('other')) tabs.push({ id: 'other', title: 'Other magic', rows: sorted(byList.get('other')!.rows), empty: '' });
-  return { perDay, tabs };
+  return { perDay, tabs, kind: castingKindOf(klass?.data) };
 }
 
 /** A tab's label: "Spell book: 4" (Prepared counts a spell prepared twice as 2; no middle dot, plan m5b-players-screens-standard D). */

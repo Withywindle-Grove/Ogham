@@ -83,6 +83,10 @@
   --ember-divine: #b97f1c;
   --ember-divine-heart: #fff1c9;
   --ember-divine-glow: #e6ba66;
+  /* the plain ember (lsc-6; 91-E2 colour A): verdigris green, every count of uses that is neither arcane nor divine */
+  --ember-plain: #2f7a5a;
+  --ember-plain-heart: #e2f4ea;
+  --ember-plain-glow: #8fcfae;
 
   /* Spacing scale: space-1…space-8 = 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64. No other values. */
   --space-1: 4px;
@@ -296,6 +300,9 @@
     --ember-divine: #e0a445;
     --ember-divine-heart: #fff1c9;
     --ember-divine-glow: #e6ba66;
+    --ember-plain: #62c296;
+    --ember-plain-heart: #e2f4ea;
+    --ember-plain-glow: #8fcfae;
   }
 }
 
@@ -377,4 +384,7 @@
   --ember-divine: #e0a445;
   --ember-divine-heart: #fff1c9;
   --ember-divine-glow: #e6ba66;
+  --ember-plain: #62c296;
+  --ember-plain-heart: #e2f4ea;
+  --ember-plain-glow: #8fcfae;
 }
