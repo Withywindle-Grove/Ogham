@@ -14,6 +14,7 @@ import { readEntries, rowsOf } from '../library/entryRead.ts';
 import type { GridDoor, GridWall, Square } from './dungeonMaps.ts';
 import type { TurnFeet } from './gridFeet.ts';
 import { levelOf, type LevelPlace } from './levelFile.ts';
+import { readRoute } from '../library/routes.ts';
 import { doorOfRoute, inRoom, readDoorPoint, readLevelMap, type LevelRoom } from './levelMap.ts';
 import type { SquarePoint } from './vttReader.ts';
 import { loadWayReveals } from './wayStates.ts';
@@ -53,6 +54,15 @@ export interface BigMapLevel {
   found: SquarePoint[];
 }
 
+/** A way between two levels (07 `fromSquare`, `toSquare`; DM2, DM7): a square on each level's map, by the levels' indexes. */
+export interface LevelWay {
+  routeId: string;
+  from: { level: number; square: Square };
+  to: { level: number; square: Square };
+  /** Only from `from` to `to` (07 `oneWay`). */
+  oneWay: boolean;
+}
+
 /** The dungeon around a place: its levels in the pack's order and the one the place is on. */
 export interface BigMapLevels {
   packId: string;
@@ -61,6 +71,8 @@ export interface BigMapLevels {
   levels: BigMapLevel[];
   /** The index of the level the place is on. */
   at: number;
+  /** The ways between two of these levels (stairs, a ladder, a shaft, a rope), each with its square on both maps. */
+  ways: LevelWay[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -140,7 +152,43 @@ export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack
     return { entryId: p.id, name: p.name, placeId, grid: placeId ? (gridOf.get(placeId) ?? null) : null, rooms, found };
   });
   const area = level.parentId ? byId.get(level.parentId) : undefined;
-  return { packId, dungeon: area?.name ?? '', levels, at: Math.max(0, siblings.findIndex((p) => p.id === level.id)) };
+  const indexOf = new Map(siblings.map((p, i) => [p.id, i]));
+  const ways = routes.flatMap((row): LevelWay[] => {
+    const route = readRoute(row.packEntryId, row.data);
+    if (!route?.fromSquare || !route.toSquare) return [];
+    const from = indexOf.get(levelOf(route.from, byId) ?? '');
+    const to = indexOf.get(levelOf(route.to, byId) ?? '');
+    if (from === undefined || to === undefined || from === to) return [];
+    return [{ routeId: route.id, from: { level: from, square: [route.fromSquare.x, route.fromSquare.y] }, to: { level: to, square: [route.toSquare.x, route.toSquare.y] }, oneWay: route.oneWay }];
+  });
+  return { packId, dungeon: area?.name ?? '', levels, at: Math.max(0, siblings.findIndex((p) => p.id === level.id)), ways };
+}
+
+/** A way to take from a square (DM7; 82-5): the far level, the square there, and whether it goes up or down. */
+export interface WayFromSquare {
+  routeId: string;
+  level: number;
+  square: Square;
+  direction: 'up' | 'down';
+}
+
+/**
+ * The ways a marker on `square` of level `index` may take (DM7): each way with that square at one end (a one-way way
+ * only from its start), to the square at its other end. Up or down by the pack's order of the levels, lowest first, as
+ * page 82 draws it (Cellar, Ground floor, Upper hall, Roof): a later level is above; nothing assumes below ground.
+ * One a far level and square. Pure.
+ */
+export function waysAt(ways: readonly LevelWay[], index: number, square: Square): WayFromSquare[] {
+  const same = (a: Square, b: Square) => a[0] === b[0] && a[1] === b[1];
+  const seen = new Set<string>();
+  return ways.flatMap((way): WayFromSquare[] => {
+    const far = way.from.level === index && same(way.from.square, square) ? way.to : !way.oneWay && way.to.level === index && same(way.to.square, square) ? way.from : null;
+    if (!far) return [];
+    const key = `${far.level}:${far.square[0]},${far.square[1]}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ routeId: way.routeId, level: far.level, square: far.square, direction: far.level > index ? 'up' : 'down' }];
+  });
 }
 
 // The moves -----------------------------------------------------------------------------------------------------------
@@ -300,8 +348,8 @@ export const BIG_MAP_WORDS = {
   movedOnly: (spent: number, unit: string) => `Moved ${spent} ${unit} this turn`,
   /** 82-12: no light. */
   noLight: 'No light: the party sees only its own squares',
-  /** No marker of this group on this level yet (#960 sets one down). */
-  noMarker: 'The party has no marker on this level yet.',
+  /** No marker of this group on this level yet: a tap on a square sets it down there (#960, party.place). */
+  noMarker: 'The party has no marker on this level yet. Tap a square to put it there.',
   /** A level that keeps no grid yet. */
   noGrid: 'This level has no map file yet. Add it on the level’s place page.',
   /** The toast after a move (an effect out of view, `redraw-17-dec`). */
@@ -310,6 +358,18 @@ export const BIG_MAP_WORDS = {
   noPath: 'No open way there on this map.',
   /** Too far for one move. */
   tooLong: 'That is too far for one move. Move in two steps.',
+  /** Take the stairs? (DM7; 82-5): the pop-up and its buttons. */
+  stairsTitle: 'Take the stairs?',
+  way: (direction: 'up' | 'down', level: string) => (direction === 'up' ? `Up to ${level}` : `Down to ${level}`),
+  /** A level with no map file has no square to stand on: the button stays and says so. */
+  wayNoGrid: (level: string) => `${level} has no map file yet. Add it on the level’s place page, then take the way.`,
+  /** The toast after a way between levels (82-5): who, and where they stand now. */
+  tookWay: (who: string, direction: 'up' | 'down', where: string) => `${who} went ${direction} to ${where}`,
+  /** The toast after the GM put a group anywhere (82-9): where, then what did not happen. */
+  placed: (who: string, where: string) => `${who} is in ${where}`,
+  placedDetail: 'Put there by the GM. No time passed; nothing was checked.',
+  /** The ways list from the big map (Move on's sheet: Somewhere else, the ways, Leave). */
+  waysOn: 'Move on',
   /** The legend (DM9). */
   legendDim: 'Players don’t see',
   legendSecret: 'Secret, not found',

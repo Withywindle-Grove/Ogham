@@ -6,11 +6,13 @@
 //     dims nothing;
 //   * a secret door stays unfound until a shown way names it;
 //   * a stop inside a room's outline is that room; outside, a corridor;
+//   * a square on a way between levels offers each far level, up or down by the pack's order (lowest first), a one-way
+//     way only from its start;
 //   * the foot line's words within, past and with no distance; the turn tile's "<left> of <distance> ft left";
 //   * a step on a 40 by 30 level (its path, its fog and the dim) runs within a tap's budget.
 import { describe, expect, it } from 'vitest';
 import type { GridWall, Square } from './dungeonMaps.ts';
-import { dimRuns, exploredOn, footLine, leftFigure, markersOf, readGridRow, revealedOf, roomAt, roomMiddle, unfoundSecrets, type GridMoveRow } from './bigMap.ts';
+import { dimRuns, exploredOn, footLine, leftFigure, markersOf, readGridRow, revealedOf, roomAt, roomMiddle, unfoundSecrets, waysAt, type GridMoveRow, type LevelWay } from './bigMap.ts';
 import { fogCleared, sightGrid } from './gridFog.ts';
 import { openGrid, shortestPath } from './gridPath.ts';
 
@@ -90,6 +92,43 @@ describe('secret doors and rooms', () => {
     expect(grid).toMatchObject({ id: 'g1', width: 10, feet: 5, doors: [{ closed: false }] });
     expect(grid?.doors[0]?.secret).toBeUndefined();
     expect(readGridRow(null)).toBeNull();
+  });
+});
+
+describe('ways between levels (DM7; 82-5, stories 40-42)', () => {
+  // Invented: levels in the pack's order, lowest first: 0 Cellar, 1 Ground floor, 2 Upper hall. Two ways meet on the
+  // ground floor's square [9, 2]: stairs up and stairs down; a rope from the upper hall down a shaft, one way only.
+  const ways: LevelWay[] = [
+    { routeId: 'gt-stairs-up', from: { level: 1, square: [9, 2] }, to: { level: 2, square: [1, 1] }, oneWay: false },
+    { routeId: 'gt-stairs-down', from: { level: 0, square: [4, 4] }, to: { level: 1, square: [9, 2] }, oneWay: false },
+    { routeId: 'gt-rope', from: { level: 2, square: [6, 6] }, to: { level: 0, square: [2, 2] }, oneWay: true },
+  ];
+
+  // Purpose: a square with two ways offers both, each to the square at its other end, up or down by the pack's order.
+  it('offers each way from the square, up or down by the levels’ order', () => {
+    expect(waysAt(ways, 1, [9, 2])).toEqual([
+      { routeId: 'gt-stairs-up', level: 2, square: [1, 1], direction: 'up' },
+      { routeId: 'gt-stairs-down', level: 0, square: [4, 4], direction: 'down' },
+    ]);
+  });
+
+  // Purpose: the direction comes from the order alone, never from a guess that a dungeon goes down: from the cellar
+  // (first) every way goes up.
+  it('reads up from the first level, whatever the levels are called', () => {
+    expect(waysAt(ways, 0, [4, 4]).map((w) => w.direction)).toEqual(['up']);
+  });
+
+  // Purpose: a one-way way is offered only from its start; any other square offers nothing.
+  it('offers a one-way way only from its start, and nothing off a way', () => {
+    expect(waysAt(ways, 2, [6, 6])).toEqual([{ routeId: 'gt-rope', level: 0, square: [2, 2], direction: 'down' }]);
+    expect(waysAt(ways, 0, [2, 2])).toEqual([]);
+    expect(waysAt(ways, 1, [9, 3])).toEqual([]);
+  });
+
+  // Purpose: two ways to the same square of the same far level give one button.
+  it('gives one button a far square', () => {
+    const twice: LevelWay[] = [...ways, { routeId: 'gt-ladder', from: { level: 1, square: [9, 2] }, to: { level: 2, square: [1, 1] }, oneWay: false }];
+    expect(waysAt(twice, 1, [9, 2]).map((w) => w.routeId)).toEqual(['gt-stairs-up', 'gt-stairs-down']);
   });
 });
 

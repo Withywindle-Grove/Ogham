@@ -10,6 +10,9 @@
 //   long   a long dungeon name, a long level name and six levels, so the head's buttons wrap
 //   large  a 40 by 30 grid
 //   nogrid a level with no map file yet
+//   ways   82-5, 82-9 (#960): stairs in room 4 (square 21, 8) up to the upper hall and down to the cellar, both of
+//          which keep a grid here; the party in the corridor (the spec drags it onto the stairs, or holds it to put it
+//          anywhere, or taps the cellar where it has no marker). `long` has the stairs too, up to a long-named level.
 // The players' map (`?playersMap=plain|long`, #959, frame 82-6): the same tower with the players' copy of the ground
 // floor and of the cellar (revealed whole), as the party's group sees it; the spec taps the card to open it. Reveal
 // (82-4) and the Players' view (82-2 P) open from the big map's head and foot (the spec taps them).
@@ -18,7 +21,7 @@ import { FILES_BUCKET } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import type { FakeWorld } from './fakeDb.ts';
 
-export const BIG_MAP_STATES = ['plain', 'past', 'split', 'long', 'large', 'nogrid'] as const;
+export const BIG_MAP_STATES = ['plain', 'past', 'split', 'long', 'large', 'nogrid', 'ways'] as const;
 export type BigMapState = (typeof BIG_MAP_STATES)[number];
 
 /** Squares a picture's side, in pixels (the spec draws the picture at this size). */
@@ -53,6 +56,17 @@ async function seedGullTower(world: FakeWorld, gm: string, campaign: string, sta
   for (const [id, name] of long ? [['gt-upper', 'Upper hall'], ['gt-gallery', 'The Gallery of the Drowned Wardens'], ['gt-belfry', 'Belfry'], ['gt-roof', 'Roof']] : [['gt-upper', 'Upper hall'], ['gt-roof', 'Roof']])
     entry('location', id!, name!, { type: 'floor', parentId: 'gt', vtt: { file: `maps/${id}.uvtt` } }); // words: names
   entry('route', 'gt-cistern-door', 'gt-cistern-door', { type: 'secret', hidden: true, from: 'gt-1', to: 'gt-5', door: { x: 4, y: 6 } });
+  // The stairs in room 4 (#960; 82-5): up and down, each with its square on both maps.
+  const turn = { value: 1, unit: 'turn' };
+  entry('route', 'gt-stairs-up', 'gt-stairs-up', { type: 'stairs', from: 'gt-4', to: long ? 'gt-gallery' : 'gt-upper', fromSquare: { x: 21, y: 8 }, toSquare: { x: 3, y: 3 }, travel: turn });
+  entry('route', 'gt-stairs-down', 'gt-stairs-down', { type: 'stairs', from: 'gt-cellar', to: 'gt-4', fromSquare: { x: 3, y: 3 }, toSquare: { x: 21, y: 8 }, travel: turn });
+  if (state === 'ways')
+    for (const [level, name] of [['cellar', 'Cellar'], ['upper', 'Upper hall']] as const) {
+      world.tables.places.push({ id: `p-gull-${level}`, campaign_id: campaign, name, description: '', pack_id: 'pack-gull', pack_entry_id: `gt-${level}`, map_asset_id: `asset-gull-${level}`, version: 1, undone: false });
+      world.tables.assets.push({ id: `asset-gull-${level}`, campaign_id: campaign, kind: 'map', name, visibility: 'gm' });
+      world.tables.level_grids.push({ id: `grid-gull-${level}`, campaign_id: campaign, place_id: `p-gull-${level}`, asset_id: `asset-gull-${level}`, width, height, feet: 5, pixels: BIG_MAP_PIXELS, walls: [], doors: [], replaced: false, undone: false, version: 1 });
+      await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-gull-${level}`, new Blob([`the ${level}`]));
+    }
   world.tables.places.push({ id: 'p-gull-ground', campaign_id: campaign, name: ground, description: '', pack_id: 'pack-gull', pack_entry_id: 'gt-ground', map_asset_id: 'asset-gull-ground', version: 1, undone: false });
   world.tables.assets.push({ id: 'asset-gull-ground', campaign_id: campaign, kind: 'map', name: ground, visibility: 'gm' });
   // Walls round room 1's east side (the corridor's door in its middle) and between rooms 1 and 5 (the secret door).
@@ -109,6 +123,8 @@ export async function openBigMap(world: FakeWorld, gm: string, campaign: string,
       turnAt: 0,
       keyOf,
       onClose: () => undefined,
+      // Move on's ways list (#960): the place page opens it; here the button only stands in the head.
+      onWays: () => undefined,
       // The layout page sends no players' copy (its canvas would need the served picture's file).
       makeCopy: async () => null,
     }),

@@ -76,6 +76,7 @@ import { KnowledgeSheet, useKnowledgeSharing, type KnowledgeFrom } from './Knowl
 import { knowledgeParts, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { MoveOnWiring } from './MoveOn.tsx';
 import { DungeonMap, useBigMapHere } from './DungeonMap.tsx';
+import { markAtRoom } from './DungeonMapWays.tsx';
 import { CallerAsks } from './CallerAsks.tsx';
 import { useHoards } from './HoardSheet.tsx';
 import { usePersonThings } from './PersonSheet.tsx';
@@ -1137,7 +1138,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
             onClose={() => setMoveOpen(false)}
           />
         ))}
-      {bigOpen && bigHere && dungeon && place && (
+      {/* Kept open once opened: a move to another level changes the place, and bigHere reads again (#960). */}
+      {bigOpen && dungeon && place && (
         <DungeonMap
           db={db}
           user={user}
@@ -1150,6 +1152,10 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           keyOf={keyOf}
           onClose={() => setBigOpen(false)}
           onChanged={changed}
+          onWays={() => {
+            setBigOpen(false);
+            setMoveOpen(true);
+          }}
         />
       )}
       {/* A trap on entering (DT5, #951): the GM's card for this visit, once Move on and Where now? have closed. */}
@@ -1164,7 +1170,11 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           allowUnnamed
           onPick={(picked) => {
             setElsewhere(false);
-            void actions.move(picked);
+            // On a dungeon level with a grid, the marker stands at the room's number (#960; 82-9).
+            void actions.move(picked, (p) => {
+              const pack = p.kind === 'pack' ? { packId: p.place.packId, entryId: p.place.entryId } : p.kind === 'place' ? p.place.pack : null;
+              return pack ? markAtRoom(db, user, campaign.id, group, pack) : Promise.resolve(null);
+            });
           }}
           onClose={() => setElsewhere(false)}
         />

@@ -159,6 +159,11 @@
   outline: var(--line-selected) solid var(--outline);
 }
 
+/* Held still, then dragged: put down anywhere, no path (82-9). */
+.big-map__marker--placing {
+  outline-style: dashed;
+}
+
 .big-map__marker-number {
   position: absolute;
   inset-block-start: calc(-1 * var(--space-2));
