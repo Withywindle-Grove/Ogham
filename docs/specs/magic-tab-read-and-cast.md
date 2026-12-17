@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the first of four, mt-1; no interview: everything below was ruled at sitting A, mt-1 to mt-38, and drawn on page 84). Parts checked against the code on the branch's base. The test seams and sitting B are ruled (Further Notes)
+status: built, merged to `main` 2026-12-16 as 5dfba6f6 (PR #1009; sitting C held 16 Dec). Departures: see "Built, with departures" at the foot. Written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the first of four, mt-1; no interview: everything below was ruled at sitting A, mt-1 to mt-38, and drawn on page 84). Parts checked against the code on the branch's base. The test seams and sitting B are ruled (Further Notes)
 loop: the Magic tab, loop 9a of four (mt-1): read and cast. Then 9b memorise and pray (the patron's standing and disfavour with it), 9c spell books, 9d spell effects
 parent: #975
 rulings: docs/design/rulings/magic-tab-a-2026-12-10.md (mt-1 to mt-38; the proposals mt-2 to mt-10 stand as ruled with page 84's approval, mt-27). 09 lines in docs/09-new/claude-project-thread-8yvzx5.md. Read with them: la-10 (the Magic tab's bento, 79-9 D), la-1 to la-6 (the button fill, groups, the toast), la-12 (a die glyph before every roll), mm-1, mm-12, mp-6, mp-20 (the built tab, rows, sheet and one-tap cast), psb-4 to psb-6 (pinned spells), mg-2, mg-10 (cantrips), MG6 (a spell that brings light), a5-1, a5-3 (reversible by list; the magic chapter as reference), mp-11 to mp-13 (turning as data), pt-3, pt-4 (the patron's entry)
@@ -213,3 +213,63 @@ At the table, a caster's player cannot see at a glance how much magic is left to
 **Order** (for `/to-tickets`): the readers first (the view model, turning, the chapter, the spell table), then embers and `SpellLevel`, then the tab, then the sheets, then At hand. The Magic tab's bento uses the look of the app loop's tile parts, so it waits for that loop on `main`.
 
 **Fragile.** `SpellLevel` and `PinnedSpells` are read on two tabs: their pictures move together. The ticket that changes them lists every moved picture.
+
+## Built, with departures
+
+PR #1009 (tickets #979 to #988; review fix rounds A to D). One migration, `20261213090000_rc10a_988_item_abilities_hidden.sql` (RC-10a: an item's abilities kept hidden on an unidentified item). Sitting C, 16 Dec 2026: every flag ruled; the "after the 20th" items are tickets #1286 to #1294.
+
+| Spec line | Built as | Where |
+|---|---|---|
+| RC-1: the view model sits "beside `magicTabLevels` in `magicView.ts`" | Its own file: `magicView.ts` was at the 400-line limit (cs-10) | `src/modules/characters/magicTabView.ts:153` |
+| RC-1: the Casting tile's save | The first save whose key, name or short word says "spell"; none if none does. Sitting C: keep; a pack field after the 20th (#1290) | `src/modules/characters/magicTabView.ts:105` |
+| RC-2: `hasSpells` is read by `PlayerScreen` only | `GmCampaign`'s Players row reads it too (tfg-2), with the character's level | `src/app/GmCampaign.tsx:254` |
+| RC-2: the turning die is read | From the table's own `die`, else the one die its words name; no field. Sitting C: a pack field after the 20th (#1291) | `src/modules/characters/turning.ts:91` |
+| RC-3: other packs' rules "under their own names" (84-G1 draws one "Your other packs" group) | Each other pack is its own group | `src/app/MagicRulesSheet.tsx:50` |
+| RC-3: sub-headings in a section (84-G1) | Every heading is a section; the data has one heading level. Sitting C: nested after the 20th (#1292) | `src/modules/characters/magicChapter.ts:53` |
+| RC-3: the phone (84-G1 draws the tablet only) | Under 700 px the contents come first and a section opens over them with "‹ Back". Claude's to approve; sitting C named no change | `src/app/MagicRulesSheet.tsx:79` |
+| RC-4: filters "the list, the level, the pack" as button groups | The pack is a pick ("All packs ▾") beside a "Find a spell" field; a filter with one choice is not drawn | `src/app/SpellLists.tsx:121` |
+| RC-4: each row has "two marks" | One mark: in memory (with its count) wins over in your book | `src/app/SpellLists.tsx:40` |
+| RC-4: each row has the level | One table a level; the level is in the caption ("Arcane spells, level 1") | `src/app/SpellLists.tsx:46` |
+| RC-5: the divine ember (84-M1 draws #c9872a) | #b97f1c in light, for 3:1 on the page; dark keeps #e0a445 | `src/ui/tokens.css:83` |
+| RC-5: a reversible spell's other way on its row (84-B1 draws a middle dot) | Joined by a comma (words rule 11). A spell chosen when memorised shows no line until 9b stores the way | `src/ui/parts.tsx:1894` |
+| RC-5: embers on pinned spells (84-I1 draws none) | The pinned block At hand shows embers, as the spec says | `src/app/player/PinnedSpells.tsx:89` |
+| RC-6: "the full sheet beside" the tab; the head in the bar (mt-2) | The tab takes the whole width on a tablet and PC. The chip and the class line are a row at the top of the tab, at the left; the name is not repeated (84-Q1 to 84-Q4; Francis, 13 Dec). Sitting C: approved | `src/app/PlayerScreen.tsx:787`, `src/app/MagicTiles.tsx:227` |
+| RC-6: "Memorise…", "Pray…", "Spellbook…" | "Memorise", "Pray", "Spellbook", each with its icon left of its word (Francis, 11 Dec). Spell lists uses `scroll-quill`: `secret-book` is not in the app's set | `src/app/MagicTiles.tsx:135`, `src/app/MagicTiles.tsx:211` |
+| RC-6: Next rest's value; Spell book's value | "3 spells" when the next rest differs from today; while the first spells are open, "Ready at once. N slots empty". Spell book shows the count ("7 spells"), not a book's name | `src/app/MagicTiles.tsx:31`, `src/app/MagicTab.tsx:54`, `src/app/MagicTiles.tsx:143` |
+| RC-6: Casting's value "the caster's save against spells" | "Save 13": the save's name is the pack's. With no save and no castingNeeds the tile is not drawn | `src/app/MagicTiles.tsx:35` |
+| RC-6: In memory today with nothing ready | Reads "None" (the column says "Nothing ready") | `src/app/MagicTiles.tsx:114` |
+| RC-6: tile values "at 24 px" (mt-13) | 24 px is a named variant of the Tile grid, not its 30 px. Under 600 px the half-width values are 20 px (84-P1, 84-Q4; review fix B; Claude approved at sitting C) | `src/app/MagicTab.css:46`, `src/app/MagicTab.css:50` |
+| RC-6: the head's space | The head sits 8 px under the bar and the bento 16 px under it (84-Q1 to 84-Q4), by negative token margins (review fix B) | `src/app/MagicTab.css:160` |
+| RC-6: two columns | From 900 px; a tablet held upright gets one column | `src/app/MagicTab.css:28` |
+| RC-6/RC-2: a turner with no spells | Only Turn the undead and the rule buttons | `src/app/MagicTab.tsx:193` |
+| RC-6: Running now reads the lit light | "Nothing running" otherwise; the time is the light's words ("3 turns left"), not "Concentrating. 3 turns left"; widened by 9d | `src/app/MagicTiles.tsx:169` |
+| RC-7: the sheet's facts line (84-F1 draws dots) | Joined by commas. "Save" shows the spell's save keys as the pack writes them | `src/app/SpellSheet.tsx:60`, `src/app/SpellSheet.tsx:121` |
+| RC-7: a reversed form with "its words" | Its name, range and duration only; no words field. Sitting C: optional `reversed.text`, after the 20th (#1293) | `src/modules/characters/magicTabView.ts:136` |
+| RC-7: two buttons "the spell's name and its reversed name" | "Cast <name>" and "Cast <reversed name>", the Button row's answers variant | `src/app/SpellSheet.tsx:87` |
+| RC-7: the Notice says "Once cast, it leaves your memory" | Left out for an always-ready spell (a cantrip group; mg-2, mg-10) | `src/app/SpellSheet.tsx:82` |
+| RC-8: the patron's entry as 84-N4 (one line for Followers and Holy symbol, garb last, "From Homebrew: ..., p. 3") | `patronEntry`'s order and words, each heading on its own line; the source reads "From your setting’s rules: Fen Rules." | `src/app/PatronEntrySheet.tsx:19` |
+| RC-8: the Serves tile (84-B1 draws no chevron) | A tap tile with the chevron (mt-14) | `src/app/MagicTiles.tsx:152` |
+| RC-9: "The app never rolls in R1" (2026-10-18) | Turn rolls the die on the device, the one roll the app makes | `src/app/turnWords.ts:50` |
+| RC-9: targets "2 HD: 5+ · 3 HD: 9+" and the toast | Commas for dots (words rule 11); the toast names an automatic result with the pack's word and says "turns nothing" when none is met | `src/app/turnWords.ts:24` |
+| RC-9: Turn with a matrix | With no matrix the value is "By a roll"; with no target at the level, "None at your level" | `src/app/turnWords.ts:15` |
+| RC-9: Turn with no die or no use | Opens a pop-up that says why; spends nothing (hard rule 10) | `src/app/turnUndead.tsx:83` |
+| RC-9: the chevron at the tile's top right (84-B1) | At the right of the tap area, left of Turn: two buttons side by side | `src/app/MagicTiles.tsx:188` |
+| RC-9: a turning table reaches a player | Only where the pack marks it `"gmOnly": false`; else "By a roll". Sitting C: through the pack, no code | `src/app/turnWords.ts:15` |
+| RC-9: a pinned Turn At hand | Also stays in Abilities and traits, so it shows twice. Sitting C: show once, after the 20th (#1288) | `src/app/player/PinnedTurn.tsx:2` |
+| RC-10: an item's power At hand (B2) | Pinned from its row in Abilities and traits (where every ability with uses is pinned), keyed "<item>: <power>"; it shows in both places, with Use | `src/app/player/PinnedItemPowers.tsx:19` |
+| RC-10: a pin's key | A key past 80 letters is refused ("That name is too long to pin."). Sitting C: `pack:check` warns, after the 20th (#1289) | `src/modules/characters/pins.ts:33` |
+| RC-10: a power told before its item's name | Its key changes when the name is told; the old pin is ignored. Sitting C: leave it | `src/app/player/PinnedItemPowers.tsx:19` |
+| Fix A: Spell lists as 84-H1 draws it | Title in ink, captions centred, the pick a small button. The list and level groups are the joined round switch (no part draws 84-H1's square groups); the sheet is the 720 px Wide card (84-H1 draws about 1000 px). Sitting C: ship as built; match 84-H1 after the 20th (#1286) | `src/app/SpellLists.tsx:109`, `src/app/SpellLists.tsx:96` |
+| Fix A: a spell opened from Spell lists | Says the caster's kind after its level on the caster's own list only; no pack list carries a kind. Sitting C: ship as built; pack lists name their kind after the 20th (#1287) | `src/app/SpellLists.tsx:209` |
+| Fix B: one read of what a character carries | `loadCarriedLines` gives the ids and the held lines in one read; a failed read shows the error line before the screen opens, a toast after. No mockup draws it. Sitting C: keep as built | `src/modules/characters/restLoad.ts:85`, `src/app/PlayerScreen.tsx:461` |
+| Fix B: the GM's line for a hidden ability | `FACT_KEYS` gains `abilities`: the line names each ability once | `src/app/ItemSheet.tsx:130` |
+| Fix C: the title of Spell lists and Magic rules | A Dialog variant, Large title: ink, sentence case, 24 px | `src/ui/Dialog.tsx:270` |
+
+**Review and sitting C.** Review of 13 Dec (4 Important, 13 nits) and three delta reviews (to `0ee8ee56`) found no leak on hard rule 5. Fix D drops the gallery's wrap of Spell lists in book type (the app does not wrap it; no row, no code line). Sitting C approved the Magic tab as built (84-A1, 84-B1) and the phone figures at 20 px (Claude, 84-P1, 84-Q4); the rule buttons' place after the 20th (#1294).
+
+**Owed.**
+- 9b: the pack's rest-time field and the Next rest tile's time; the button words "Memorise" and "Pray" (`magic-tab-memorise-and-pray.md`, "Owed from 9a's sitting C").
+- 9c and 9d: the book's name on the Spell book tile (9c); Running now for every duration and concentration (9d).
+- Francis: the main push of the RC-10a migration, and the merge word.
+
+Decisions: `docs/09-decisions-log.md`, 2026-12-10 to 2026-12-13, tag `[ui]` (files `magic-tab-read-and-cast-rc1` to `rc10`, `magic-9a-review-fixes`, `magic-head-under-menu-bar`).

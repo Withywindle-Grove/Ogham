@@ -22,11 +22,11 @@ A player memorising spells reads the rule from the book: when spells come back, 
 
 ## Solution
 
-**Memorise** (arcane; mt-5, mt-18, mt-38; 84-C1). Next rest's **Memorise…** opens a sheet. At its top, a Notice (the full box, mt-38 finding 1) with the rule: when the spells are ready ("after your next rest: a full night's sleep with no break, then 1 hour of study", the time only from the pack) and "Only spells in the book you have with you." Then each level of the book at hand: "Travelling book · Level 1", its spells a day and how many are chosen, and a row a spell with its facts and a stepper (− count +). A spell can be chosen more than once unless the class says `duplicates: false`. A reversible spell under `reverseAt: "memorise"` has a two-way choice on its row (its name, its reversed name). The foot: "Rules: Memorising spells ›", **Same as today** and **Memorise**, one height (56 px, mt-18).
+**Memorise** (arcane; mt-5, mt-18, mt-38; 84-C1). Next rest's **Memorise** opens a sheet. At its top, a Notice (the full box, mt-38 finding 1) with the rule: when the spells are ready ("after your next rest: a full night's sleep with no break, then 1 hour of study", the time only from the pack) and "Only spells in the book you have with you." Then each level of the book at hand: "Travelling book · Level 1", its spells a day and how many are chosen, and a row a spell with its facts and a stepper (− count +). A spell can be chosen more than once unless the class says `duplicates: false`. A reversible spell under `reverseAt: "memorise"` has a two-way choice on its row (its name, its reversed name). The foot: "Rules: Memorising spells ›", **Same as today** and **Memorise**, one height (56 px, mt-18).
 
 **The book not at hand** (84-C2). When no book is with the caster (lost, captured, or left at home; the book's state comes with loop 9c, and until then the single book is always at hand), the sheet says why in a warning Notice and what stays: "You keep the spells already in memory until you cast them." Its foot: "Rules: Lost spell books ›" and **Spellbook…**. Never a disabled button.
 
-**Pray** (divine; mt-5; 84-D1). Next rest's **Pray…** opens a sheet: the rule ("Ready after your next rest: 1 hour of prayer. Any spell of your list, up to your level's count."), then each level of the class's list (with the patron's swaps, as built in `prepareSource`), a row a spell with its stepper. A reversible spell says "⇄ reversible, chosen at the cast" and has no switch. The foot: "Rules: Divine magic ›", **Same as today** and **Pray**.
+**Pray** (divine; mt-5; 84-D1). Next rest's **Pray** opens a sheet: the rule ("Ready after your next rest: 1 hour of prayer. Any spell of your list, up to your level's count."), then each level of the class's list (with the patron's swaps, as built in `prepareSource`), a row a spell with its stepper. A reversible spell says "⇄ reversible, chosen at the cast" and has no switch. The foot: "Rules: Divine magic ›", **Same as today** and **Pray**.
 
 **Disfavour in Pray** (mt-28, mt-34; 84-D2). While the patron is displeased, the sheet opens with the standing: the frowning mask, "The Lantern Saint is displeased", when the GM set it, the reason in quotes where written, and what the penalty does. A level reduced to fewer spells a day counts its new number. A level reduced to none reads "Level 2 · withheld": its spells are greyed, each says "withheld by the Lantern Saint", and a tap on ⓘ says why. "Rules: Deity disfavour ›" at the foot.
 
@@ -42,7 +42,7 @@ A player memorising spells reads the rule from the book: when spells come back, 
 ## User Stories
 
 **Memorise**
-1. As an arcane caster's player, I want Memorise… to open a sheet named Memorise, so that it uses my class's word.
+1. As an arcane caster's player, I want Memorise to open a sheet named Memorise, so that it uses my class's word.
 2. As an arcane caster's player, I want the setting's rule for memorising at the top, so that I know when my spells come back and how long it takes.
 3. As an arcane caster's player, I want the rest's time only where the pack gives it, so that the app never invents a number.
 4. As an arcane caster's player, I want only the spells of the book I have with me offered, so that the app follows the rule.
@@ -63,12 +63,12 @@ A player memorising spells reads the rule from the book: when spells come back, 
 **The book not at hand**
 18. As an arcane caster's player whose book is lost or captured, I want Memorise to say my book is not with me and why, so that I am not confused by an empty list.
 19. As an arcane caster's player, I want to read that I keep the spells already in memory until I cast them, so that I know what I still have.
-20. As an arcane caster's player, I want Spellbook… in that sheet, so that I can see my books and their state.
+20. As an arcane caster's player, I want Spellbook in that sheet, so that I can see my books and their state.
 21. As an arcane caster's player with a second book at home, I want the sheet to say which book is where, so that I know what to fetch.
 22. As an arcane caster's player, I want "Rules: Lost spell books ›" there, so that I can read what the setting says.
 
 **Pray**
-23. As a divine caster's player, I want Pray… to open a sheet named Pray, so that it uses my class's word.
+23. As a divine caster's player, I want Pray to open a sheet named Pray, so that it uses my class's word.
 24. As a divine caster's player, I want the rule for praying at the top, so that I know it takes prayer, not a book.
 25. As a divine caster's player, I want every spell of my list up to my level's count, with my patron's swaps, so that I choose from what my patron grants.
 26. As a divine caster's player, I want a reversible spell to say it is chosen at the cast, so that I do not look for a switch.
@@ -169,5 +169,10 @@ A player memorising spells reads the rule from the book: when spells come back, 
 - **B1, −X to rolls.** Lean: shown in words (the pop-up, Pray, and the Player tab's Notices) and not yet applied to the rolls the app makes; applying it waits for a roll-modifier seam.
 - **B2, who sees the standing.** Lean: the GM and the owner only (hard rule 5), as written above.
 - **B3, the masks' art.** Lean: the builder draws both masks in the icon set's style and shows them to Francis as a picture before the ticket closes.
+
+**Owed from 9a's sitting C** (Francis, 16 Dec 2026; `magic-tab-read-and-cast.md`, "Built, with departures"):
+
+- **The rest time is a pack field.** 9a's Next rest tile shows the recovery in words and no time, because the pack has no field for it (`src/app/MagicTiles.tsx:21`, `RECOVER_WORDS`; `src/modules/characters/magicTabView.ts:157`, `recover` read from `spellcasting.recover`). This loop adds an optional rest-time field to `spellcasting` (07), the Memorise and Pray sheets' rule line reads it, and the Next rest tile shows the time beside the recovery words. With no field, no time is shown (the app never invents one). The pack checker and 07 gain the field in the same ticket.
+- **The buttons say "Memorise" and "Pray", with no "…".** Next rest's button already reads so (`src/app/MagicTiles.tsx:135`, `label={tile.button === 'pray' ? 'Pray' : 'Memorise'}`), by Francis's app-wide rule of 11 Dec 2026. This spec's words follow it; the sheets keep their names, Memorise and Pray.
 
 **Order** (for `/to-tickets`): the migration and the standing's commands first (Home One); the readers; Memorise and Pray; the patron pop-ups and masks; the rest.
