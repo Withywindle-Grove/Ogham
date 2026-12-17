@@ -22,5 +22,7 @@ Tome is a rules-agnostic React + TypeScript + Supabase PWA for tracking a tablet
 ## The policy
 Read `REVIEW.md` at the repo root first: it defines the three passes (Bugs · Rules · Compliance), what Important means, the nit cap, what to skip and the output format. The hard rules themselves are in `CLAUDE.md`; the diff should match its ticket (a GitHub issue) and the spec the ticket names (`docs/specs/<name>.md`), or, for work begun from a plan, `docs/plans/<step>.md`; the departures are listed in the pull request's own text. You do not load `CLAUDE.md` by yourself: read its Hard rules section. The judgement rules are in `docs/12-coding-standards.md`.
 
+- **A secret read: the whole arm.** When the diff touches a players' read or a secret filter, read the whole function arm it changes, not only the changed lines, and list every path by which the secret can reach a player in this one review (`REVIEW.md`, Rules pass, Secret reads). A delta review does the same: an open path older than the delta is still Important (retro of the keep pack gaps loop, finding 1b).
+
 ## Output
 As `REVIEW.md` says: most serious first, each finding tagged with its pass and Important or nit; what you couldn't check; the tally line `Important: N · nits: N` last.

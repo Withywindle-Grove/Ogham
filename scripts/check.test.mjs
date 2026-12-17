@@ -37,6 +37,7 @@ describe('the full check', () => {
       'node scripts/check-function-lineage.mjs',
       'node scripts/migration-stamp-order.mjs',
       'node scripts/migration-realtime-writes.mjs',
+      'node scripts/migration-btrim.mjs',
     ]);
     // The second step: the unit tests.
     const runner = readFileSync(fileURLToPath(new URL('./check.mjs', import.meta.url)), 'utf8');
