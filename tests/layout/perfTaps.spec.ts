@@ -9,7 +9,8 @@
 //   4. A4: a spend refused because the purse holds less by then: the coin back with the fade, "Someone changed this
 //      first. It's 8 herons now." The error toast stands just above Add item, never over it (#807).
 //   5. B1, P2: a put-in and a spend both waiting: after a second the dashed "waiting" tag after the stash's count and
-//      after the coin (pst-2; none beside hit points, P7b ⚑ 2); the toast is the newest tap's.
+//      after the coin (pst-2; none beside hit points, P7b ⚑ 2); the spend has no toast, the coin line shows it (page 92
+//      part 2, 92-7; #1338).
 //   6. D4: no answer: at 10 s the hit points go back, with the fade, and "Not saved: the server didn't answer." (pst-9).
 //   7. The fade is drawn with motion on (its first moment held for the picture) and not at all with reduced motion.
 //   8. Each frame at its size, light and dark: nothing runs past the screen, no target under 44 px, nothing too small
@@ -162,7 +163,7 @@ for (const scheme of ['light', 'dark'] as const) {
       ['B1-two-taps-waiting-tablet', TABLET, '&coin=1&stash=1', 'Herons'],
       ['P2-two-taps-waiting-375', PHONE, '&coin=messy&stash=1', 'Heron marks'],
     ] as const) {
-      test(`${frame.slice(0, 2)}: a put-in and a spend waiting, each value's tag after a second`, async ({ page }) => {
+      test(`${frame.slice(0, 2)}: a put-in and a spend waiting, each value's tag after a second, no toast for the spend`, async ({ page }) => {
         await open(page, size, scheme, flags);
         await toPack(page);
         await tapsFromNow(page, 'hold');
@@ -175,7 +176,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(page.locator('.sync-tag--waiting')).toHaveCount(2, { timeout: 3000 });
         await expect(page.locator('.pack-tiles__stash .sync-tag--waiting')).toBeVisible();
         await expect(page.locator('.pack-tiles__purse .sync-tag--waiting')).toBeVisible();
-        await expect(page.getByRole('status').filter({ hasText: /spent 4/ })).toBeVisible();
+        await expect(page.getByRole('status').filter({ hasText: /spent 4/ })).toHaveCount(0);
         await checked(page, `71-${frame}-${scheme}`);
       });
     }

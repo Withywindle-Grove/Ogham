@@ -440,8 +440,10 @@ export function ItemSheet(props: ItemSheetProps) {
       return on.write();
     }, true);
     if (!done) return;
-    // Every put-on has Undo in its toast (LR-7): what it put away (sc-4), else that it's worn or in hand; then whether it
-    // stops casting (B25). Undo is the log's Undo of the put-on, which brings back what was put away.
+    // A toast with Undo only when the put-on changes something out of sight (page 92 part 2, 92-9): what it put away
+    // (sc-4), and whether it stops casting (B25, the warning); its Undo is the log's Undo of the put-on, which brings
+    // back what was put away. Worn or in hand alone is a result the row shows: no toast, the log keeps its Undo (92-7).
+    if (plan.putAway.length === 0 && !check.stopsCasting) return;
     const said = plan.putAway.length > 0 ? plan.words : `${shownName(line.name)} ${isWornSlot(slot) ? 'worn' : 'in hand'}`;
     toast({ text: [said, check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoLeaving(anyway ? equipAnyway.name : equipItem.name, on.row()) });
   }
@@ -452,17 +454,13 @@ export function ItemSheet(props: ItemSheetProps) {
     if (check.blocked.length === 0 && check.warnings.length === 0) return putOn(false, check);
     setWarned(check);
   }
-  /** Pin or unpin (plan C): the star beside ✕; the sheet closes and a toast says so, with Undo. */
+  /**
+   * Pin or unpin (plan C): the star beside ✕; the sheet closes. An on/off control, so no toast (page 92 part 2, 92-6):
+   * the row's star shows it, and the log keeps its Undo.
+   */
   function togglePin() {
     if (busy) return;
-    const pinned = !line.pinned;
-    void run(() => runCommand(registry, db, user, pinItem, { line: ref, pinned }), true).then((done) => {
-      if (!done) return;
-      toast({
-        text: pinned ? `${line.name} pinned to the top` : `${line.name} unpinned`,
-        onUndo: () => void run(() => runCommand(registry, db, user, pinItem, { line: { id: line.id, carrier }, pinned: !pinned })),
-      });
-    });
+    void run(() => runCommand(registry, db, user, pinItem, { line: ref, pinned: !line.pinned }), true);
   }
   /** Use a charge (today's action, reached from the sheet on the Pack; At hand's row carries it too): a toast with Undo. */
   const spendCharge = useSpendCharge({ db, user, campaign, line, carrier, busy, run, offReason, onNote, gmHere });
@@ -478,17 +476,17 @@ export function ItemSheet(props: ItemSheetProps) {
   const counted = charged && may && (line.chargesHidden || line.chargesLeft !== null);
   const places = may && !waiting ? moveToPlaces(line, lines, mode, { carrier, stash, rules }) : [];
   /**
-   * A tap on a Move to place (pt-8): the place it is in does nothing; one that cannot take it says why in a pop-up (hard
-   * rule 10); any other moves all of it there at once, with Undo in the toast (the built commands: put-on, move, give).
+   * A tap on a Move to place (pt-8): the place it is in does nothing; one that cannot take it says why in the pop-up from
+   * the tapped button (hard rule 10; page 92 part 2, 92-8); any other moves all of it there at once, with Undo in the toast (the built commands: put-on, move, give).
    */
-  function moveTo(place: MovePlace) {
+  function moveTo(place: MovePlace, button: Element) {
     if (busy || place.current) return;
-    if (place.kind === 'equip') return blockedEquip ? blocked.explain(blockedEquip, '') : void putOnOrOff();
+    if (place.kind === 'equip') return blockedEquip ? blocked.explain(blockedEquip, '', button) : void putOnOrOff();
     if (place.kind === 'loose') return onMove(line.qty, { kind: 'carried' }, 'put');
     if (place.kind === 'stash') return onMove(line.qty, { kind: 'give', to: place.to }, 'give');
     const there = withTheStart(place.line.name);
-    if (place.why === 'full') return blocked.explain(`${there} is full`, 'Make room in it, or choose another place.');
-    if (place.why === 'kind') return blocked.explain(`${there} can’t take ${shownName(line.name)}`, 'It holds only its own kind of thing.');
+    if (place.why === 'full') return blocked.explain(`${there} is full`, 'Make room in it, or choose another place.', button);
+    if (place.why === 'kind') return blocked.explain(`${there} can’t take ${shownName(line.name)}`, 'It holds only its own kind of thing.', button);
     return onMove(line.qty, { kind: 'container', containerId: place.line.id, name: place.line.name }, 'put');
   }
   const moveSheet = moving && <MoveSheet action={moving} line={line} lines={lines} recipients={recipients} mode={mode} busy={busy} onClose={() => setMoving(null)} onConfirm={onMove} />;
@@ -800,7 +798,7 @@ export function ItemSheet(props: ItemSheetProps) {
                       type="button"
                       className="button-quiet"
                       aria-label={`One fewer ${line.name}`}
-                      onClick={() => (held ? undefined : line.qty <= 1 ? toast({ text: `One is the fewest. To be rid of it, Drop it.` }) : void tapRun(() => runCommand(registry, db, user, setItemQty, { line: ref, qty: line.qty - 1 })))}
+                      onClick={(event) => (held ? undefined : line.qty <= 1 ? blocked.explain('One is the fewest.', 'To be rid of it, Drop it.', event.currentTarget) : void tapRun(() => runCommand(registry, db, user, setItemQty, { line: ref, qty: line.qty - 1 })))}
                     >
                       −
                     </button>
@@ -854,7 +852,7 @@ export function ItemSheet(props: ItemSheetProps) {
                       className="button-secondary button-secondary--small"
                       aria-pressed={place.current}
                       aria-busy={busy}
-                      onClick={() => moveTo(place)}
+                      onClick={(event) => moveTo(place, event.currentTarget)}
                     >
                       <Icon name={PLACE_ICON[place.kind === 'equip' ? place.words : place.kind]} size={24} />
                       {placeWords(place)}
