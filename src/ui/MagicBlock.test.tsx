@@ -30,6 +30,19 @@ describe('MagicBlock', () => {
     for (const li of levels) expect(li.querySelector('.embers')!.getAttribute('aria-hidden')).toBe('true');
   });
 
+  // Purpose (lsc-6; Francis, 2026-12-17): the spells a day's embers take the caster's kind, gold for divine and blue for
+  // arcane, from the class's casting kind; a class with none is plain green.
+  it('draws the spells a day in the caster’s colour: divine gold, arcane blue, else plain', () => {
+    for (const [castingType, kind] of [['divine', 'divine'], ['arcane', 'arcane'], [undefined, 'plain']] as const) {
+      const caster: SpellEntry = { ...klass, data: { spellcasting: { ...(klass.data.spellcasting as object), ...(castingType ? { castingType } : {}) } } };
+      const { unmount } = render(<MagicBlock magic={magicOf({ klass: caster, race: null, level: 3, book: [], prepared: [], slots: [3, 2], spells: all, lists })!} onOpen={() => {}} />);
+      const embers = [...document.querySelectorAll('.magic__levels .embers')];
+      expect(embers).toHaveLength(2);
+      for (const e of embers) expect(e.classList.contains(`embers--${kind}`)).toBe(true);
+      unmount();
+    }
+  });
+
   it('leaves a spell level with no slots out ("never 1, 0, 0")', () => {
     render(<MagicBlock magic={magic([], [3, 2, 2, 0, 1, 1])} onOpen={() => {}} />);
     const levels = screen.getAllByRole('listitem').filter((li) => li.closest('.magic__levels'));

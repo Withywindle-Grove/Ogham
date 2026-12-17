@@ -6,7 +6,8 @@
 //      the words "1 of 1 left, back each day" leave the row and are heard in the row's name.
 //   2. A pinned item power's line shows its note and a plain ember, its count heard only.
 //   3. Nothing spills sideways, and the layout and accessibility checks find nothing.
-//   4. The full sheet's Magic section draws its spells a day as plain embers (lsc-6), and no trait chip keeps a pip.
+//   4. The full sheet's Magic section draws its spells a day as embers in the caster's colour, gold for a divine one
+//      (lsc-6; Francis, 2026-12-17), and no trait chip keeps a pip.
 // Each run saves the pictures beside 91-E1 and 91-E2 (`layout-screens/91-E1-embers-plain-<size>-<scheme>.png`,
 // `layout-screens/91-E2-embers-plain-item-<size>-<scheme>.png`) and the full sheet's
 // (`layout-screens/91-E-full-sheet-embers-plain-<size>-<scheme>.png`; no frame draws it).
@@ -23,6 +24,8 @@ const SIZES = [
 
 /** The plain ember's core, light and dark (lsc-6). */
 const CORE = { light: 'rgb(47, 122, 90)', dark: 'rgb(98, 194, 150)' } as const;
+/** The divine ember's core, light and dark (`--ember-divine`). */
+const DIVINE = { light: 'rgb(185, 127, 28)', dark: 'rgb(224, 164, 69)' } as const;
 
 async function dark(page: Page, scheme: 'light' | 'dark') {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
@@ -89,7 +92,7 @@ for (const size of SIZES) {
 
       // The full sheet's own page opens from the menu on a phone only (a landscape tablet has no such row); one code
       // draws it on both.
-      test(`4, 3. the full sheet's spells a day and trait chips draw plain embers (${size.name}, ${scheme})`, async ({ page }) => {
+      test(`4, 3. the full sheet's spells a day take the caster's colour, and no chip keeps a pip (${size.name}, ${scheme})`, async ({ page }) => {
         test.skip(size.name !== '375', 'the full sheet’s own page opens from the menu on a phone');
         await dark(page, scheme);
         await page.goto('/layout.html?as=player&magic=1&embers=divine&magicTab=1&turning=1&itemPower=1');
@@ -98,9 +101,12 @@ for (const size of SIZES) {
         await openFullSheetFromMenu(page);
         const levels = page.getByRole('list', { name: 'Spells a day' });
         await expect(levels).toBeVisible();
-        await expect(levels.locator('.embers--plain .embers__ember').first()).toBeVisible();
+        // Wren is a divine caster: gold embers, never the plain green (Francis, 2026-12-17).
+        await expect(levels.locator('.embers--divine .embers__ember').first()).toBeVisible();
+        await expect(levels.locator('.embers--plain')).toHaveCount(0);
         await expect(levels.locator('.use-pips')).toHaveCount(0);
-        expect(await coreColour(page, '.magic__levels')).toBe(CORE[scheme]);
+        const gold = await page.evaluate(() => getComputedStyle(document.querySelector('.magic__levels .embers__ember')!, '::after').backgroundColor);
+        expect(gold).toBe(DIVINE[scheme]);
         await expect(page.locator('.chip--trait .use-pips')).toHaveCount(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
         expect(await layoutProblems(page)).toEqual([]);
