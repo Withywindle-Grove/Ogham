@@ -62,7 +62,7 @@ it("the GM's Encounter check offers the night-only check at the night stop and t
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Started session 1');
   await startExpedition(user);
-  await screen.findByRole('heading', { name: /^The Mustering Field, day 1/ });
+  await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   // S2/S3 (page 16, T6b): Make camp and Encounter check are icon buttons in the band's Quick actions, not in ⋯.
   const quick = async (name: string) => within(await screen.findByRole('group', { name: 'Quick actions' })).getByRole('button', { name });
   const dueCard = async () => {

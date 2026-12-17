@@ -178,7 +178,7 @@ export const group: PredictionGroup = {
   'purse.spend': {
     slices: (change) => [{ screen: PACK_SLICE, apply: spendOnPack(spend(change)) }],
     undo: (change, was) => spendBack(spend(change), was),
-    // The purse's row is read at the Undo (purseRowOf): PurseSheet finds the tap by its coin's key instead.
+    // The purse's row comes with the tap's answer (FX3-15, `answeredOf`): PurseSheet finds the tap by its coin's key instead.
     row: () => null,
   },
 };

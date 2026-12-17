@@ -2,10 +2,10 @@
 // wreck (`layout.html?as=gm&placePage=wreck&sf8=1`, or `&sf8=sent`; src/testing/layoutHarness.tsx), in a real browser at
 // 1024 px and 375 px, light and dark. Test pictures only: each test saves its screen under
 // test-results/layout-screens/sf8-*.png, to be set beside the approved frame. Purposes, in plain words:
-//   A. The Bronze ring's Give… (fxl-1; page 67, 67-2 A: where its arrow stood) and eye are each 44 px or more and 8 px
+//   A. The Bronze ring's Give (fxl-1; page 67, 67-2 A: where its arrow stood) and eye are each 44 px or more and 8 px
 //      apart.
-//   B. A tap on the Bronze ring's Give… (one thing) opens its sheet: its words, "To a character", "To the party stash", the edit row.
-//   C. A tap on the Crate's Give… (a count) opens its sheet with "Send all" at the foot's right, under the edit row.
+//   B. A tap on the Bronze ring's Give (one thing) opens its sheet: its words, "To a character", "To the party stash", the edit row.
+//   C. A tap on the Crate's Give (a count) opens its sheet with "Send all" at the foot's right, under the edit row.
 //   D. Once the ring is sent, its arrow is back and its sheet says where it went and in which turn, with "Take it back".
 //   E. At 375 px, after "Take it back", the toast stands above the sheet: it covers neither "To a character" nor "To the
 //      party stash" (Home One's audit of #120, finding 1; the sheet asks for it, `data-toast-above`).
@@ -23,7 +23,6 @@ const SIZES = [
 
 async function openCard(page: Page, scheme: 'light' | 'dark', sf8: '1' | 'sent') {
   await page.emulateMedia({ colorScheme: scheme });
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto(`/layout.html?as=gm&placePage=wreck&session=running&sf8=${sf8}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
@@ -33,7 +32,7 @@ async function openCard(page: Page, scheme: 'light' | 'dark', sf8: '1' | 'sent')
 
 const ring = (page: Page) => page.locator('.place-page__piece').filter({ hasText: 'Bronze ring.' });
 const crate = (page: Page) => page.locator('.place-page__piece').filter({ hasText: 'Crate.' });
-/** The ring's Give… while it is unsent, and its arrow once sent (fxl-1). */
+/** The ring's Give while it is unsent, and its arrow once sent (fxl-1). */
 const GIVE = 'Bronze ring: give its things';
 const SENT = 'Bronze ring: sent. Open it';
 
@@ -48,8 +47,8 @@ for (const size of SIZES) {
     test.describe(`sf-8 (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height } });
 
-      // Purpose: A, Give… and the eye are two targets of 44 px or more, 8 px apart (fxl-1, Give… in the arrow's place).
-      test('A: Give… and the eye are 44 px and 8 px apart', async ({ page }) => {
+      // Purpose: A, Give and the eye are two targets of 44 px or more, 8 px apart (fxl-1, Give in the arrow's place).
+      test('A: Give and the eye are 44 px and 8 px apart', async ({ page }) => {
         await openCard(page, scheme, '1');
         const arrow = (await ring(page).getByRole('button', { name: GIVE }).boundingBox())!;
         const eye = (await ring(page).getByRole('button', { name: 'Show players' }).boundingBox())!;

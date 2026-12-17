@@ -54,7 +54,7 @@ export type PackLocationReads = Map<string, Promise<PackLocations | null>>;
 export function readPackLocations(db: Db, packId: string, reads: PackLocationReads): Promise<PackLocations | null> {
   const reading =
     reads.get(packId) ??
-    readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['replaces'] , order: 'id' })
+    readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['replaces'], order: 'id', hidden: true })
       .then(rowsOf)
       .then((rows) => (rows ? locationsOf(rows.map((row) => ({ pack_entry_id: row.packEntryId, replaces: row.data.replaces }))) : null));
   reads.set(packId, reading);

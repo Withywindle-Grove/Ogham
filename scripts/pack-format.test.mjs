@@ -55,6 +55,22 @@ describe('the pack format checks (M7 parts)', () => {
     expect(notes.some((n) => /Bad levels.*byLevel should be a list/.test(n))).toBe(true);
   });
 
+  // Purpose: a class's `spellcasting.castingNeeds` (sitting B, B3; loop 9a, RC-7) is read: words pass with no note and
+  // are counted; anything that isn't words is a note, since the spell's sheet would leave the "To cast" Notice out.
+  it('reads spellcasting.castingNeeds: words pass and are counted, anything else is a note', () => {
+    const pack = { classes: [
+      { id: 'k', name: 'K', spellcasting: { castingNeeds: 'Speak and move your hands freely.' } },
+      { id: 'm', name: 'M', spellcasting: { castingNeeds: ['speak'] } },
+      { id: 'n', name: 'N', spellcasting: { castingNeeds: '  ' } },
+    ] };
+    const notes = formatNotes(pack);
+    expect(notes.filter((n) => /castingNeeds/.test(n))).toEqual([
+      'classes: "m": spellcasting.castingNeeds should be words (what casting needs, in the pack\'s words); the spell\'s sheet leaves its "To cast" Notice out.',
+      'classes: "n": spellcasting.castingNeeds should be words (what casting needs, in the pack\'s words); the spell\'s sheet leaves its "To cast" Notice out.',
+    ]);
+    expect(formatCounts(pack)['classes with spellcasting.castingNeeds']).toBe(1);
+  });
+
   it('checks spellcasting.recover, creation steps and the levelling setting', () => {
     const pack = {
       classes: [{ id: 'k', name: 'K', spellcasting: { recover: 'nap' } }],
@@ -207,5 +223,26 @@ describe('an option that extends another (of-1)', () => {
       'spellLists: "list-bad" levelNames should be a map from a level to { one, many } (pf-22); the app reads nothing from it.',
     ]);
     expect(formatNotes(file)).toContain(levelNamesNotes(file)[0]);
+  });
+});
+
+// Invented content only (hard rule 2).
+describe("an item's powers with uses (loop 9a, RC-10 #988; 07 items[].abilities {name, note, uses})", () => {
+  // Purpose: a well-written item ability raises nothing; a broken one is named, as a class ability's uses are.
+  it('reads an item’s abilities as a class’s: a name, and uses with a count and a per', () => {
+    const good = { items: [{ id: 'thornhilt-blade', name: 'Thornhilt blade', abilities: [{ name: 'Bolster courage', note: 'Casts Unmake fear', uses: { count: 1, per: 'day' } }] }] };
+    expect(formatNotes(good).filter((n) => n.includes('Thornhilt'))).toEqual([]);
+    const bad = {
+      items: [
+        { id: 'horn-07', name: 'Bone horn', abilities: [{ note: 'No name', uses: { count: 1, per: 'day' } }, { name: 'Hum' }, { name: 'Call the geese', uses: { count: 1 } }] },
+        { id: 'reed-pipe', name: 'Reed pipe', abilities: 'Sing' },
+      ],
+    };
+    expect(formatNotes(bad).filter((n) => n.startsWith('items: "horn-07"') || n.startsWith('items: "reed-pipe"'))).toEqual([
+      'items: "horn-07": abilities[0] needs a name; the app shows none without one.',
+      'items: "horn-07", ability "Hum": has no uses; an item\'s ability is a power with uses (07), so the app shows it nowhere.',
+      'items: "horn-07", ability "Call the geese": uses has no per; the uses would never come back. Write per: day, rest, fight, week, turn, year, ever.',
+      'items: "reed-pipe": abilities should be a list like [{ "name": "…", "note": "…", "uses": { "count": 1, "per": "day" } }].',
+    ]);
   });
 });

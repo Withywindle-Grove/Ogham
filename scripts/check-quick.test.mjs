@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { argChars, changedPaths, chunkPaths, pathChars, coveringDbTests, defaultBase, directTests, notRun, pickFiles, testBudget, verdict, widelyImported } from './check-quick.mjs';
+import { argChars, changedPaths, chunkPaths, pathChars, coveringDbTests, directTests, notRun, pickFiles, testBudget, verdict, widelyImported } from './check-quick.mjs';
 import { withoutGitVariables } from './git-test-env.mjs';
 
 describe('the quick check keeps its tests within a budget', () => {
@@ -20,34 +20,7 @@ describe('the quick check keeps its tests within a budget', () => {
   });
 });
 
-describe('the quick check compares a ticket branch with its integration branch', () => {
-  // A ticket or fix branch (`<spec-name>-<suffix>`) compares with the integration branch it was cut from, so it checks
-  // its own files, not every other ticket's too (retro of the player-pack loop, finding 6).
-  const remotes = ['origin/main', 'origin/bog-loop', 'origin/bog-loop-664-lantern', 'origin/mire'];
-
-  it('takes the longest origin/<prefix> of the branch name that exists', () => {
-    expect(defaultBase('bog-loop-664-lantern', remotes)).toBe('origin/bog-loop');
-    expect(defaultBase('bog-loop-review-fixes', remotes)).toBe('origin/bog-loop');
-    expect(defaultBase('bog-loop-664-lantern-two', remotes)).toBe('origin/bog-loop-664-lantern');
-  });
-
-  // A spec branch whose name starts with another spec's name (`bog-loop-2` beside `bog-loop`) was cut from main, so it
-  // shares no work with that branch that main lacks: it compares with origin/main (review of #710, finding 10).
-  it('skips a prefix branch the current branch was not cut from', () => {
-    const cutFrom = (name) => name === 'origin/bog-loop-664-lantern';
-    expect(defaultBase('bog-loop-2', remotes, () => false)).toBe('origin/main');
-    expect(defaultBase('bog-loop-664-lantern-two', remotes, cutFrom)).toBe('origin/bog-loop-664-lantern');
-    expect(defaultBase('bog-loop-664-lantern-two', remotes, (name) => name === 'origin/bog-loop')).toBe('origin/bog-loop');
-  });
-
-  // Any other branch, the integration branch itself, and a detached HEAD compare with origin/main.
-  it('takes origin/main otherwise', () => {
-    expect(defaultBase('bog-loop', remotes)).toBe('origin/main');
-    expect(defaultBase('main-fix-lantern', remotes)).toBe('origin/main');
-    expect(defaultBase('reed-gate', remotes)).toBe('origin/main');
-    expect(defaultBase('HEAD', remotes)).toBe('origin/main');
-  });
-});
+// Which base the quick check compares with: scripts/diff-base.test.mjs (menu put-away retro, change 9).
 
 describe('the quick check keeps each command line short enough for Windows', () => {
   // Windows refuses a command line over about 8,000 characters ("The command line is too long").

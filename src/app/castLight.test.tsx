@@ -11,6 +11,7 @@
 //   When the light has run out, At hand says "Ended" under the spell's name, the still ring read "Spark of the Fen,
 //   ended", with Light another where the pack holds a light.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -105,7 +106,7 @@ async function open(person: string, tab: 'Player' | 'Magic') {
 }
 
 async function toTab(user: ReturnType<typeof userEvent.setup>, tab: 'Player' | 'Magic') {
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: tab }));
+  await openTab(user, tab);
 }
 
 const light = () => world.tables.character_lights.find((l) => l.id === 'light-wren')!;

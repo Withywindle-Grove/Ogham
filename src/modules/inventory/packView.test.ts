@@ -166,6 +166,13 @@ describe('a row', () => {
     expect(amountText(line('Rope', { weightCoin: 10 }), 'none', rules)).toBe('');
   });
 
+  // Purpose: a weight of a thousand or more carries its thousands mark, as the load line writes figures (review of PR
+  // 1053: "4995 coins" on 999 rations read as one long number).
+  it('writes a weight of a thousand or more with its thousands mark', () => {
+    expect(amountText(line('Rations', { weightCoin: 5, qty: 999, stack: 999 }), 'coin', rules)).toBe('4,995 coins');
+    expect(amountText(line('Rations', { slots: 1, stack: 1, qty: 1200 }), 'slot', rules)).toBe('1,200 slots');
+  });
+
   // Purpose: a bag that weighs by fill (eq-5) shows what it weighs of its full weight and how full it is
   // ("Bag, 300 of 600, half full"); equal weights show as a fixed weight.
   it('shows a bag by fill as "300 of 600, half full"', () => {

@@ -1,0 +1,20 @@
+// The gear mark (spec pack-tab-lists-and-rules, B1, ruled 2026-12-10; 07 "The gear mark"): one optional field, `rulesFor`,
+// on any rule text a pack carries (a chapter's group, a rules part, a GM reference panel, or one entry of a panel), naming
+// it as gear's rules: what Equipment rules sets out. The one home of its values; the pack reader (readParts, readGroups)
+// and the pack checker (scripts/pack-reference.mjs, scripts/pack-additions.mjs) read it here. Pure.
+
+/** The values the mark knows. */
+export const RULES_FOR = ['gear'] as const;
+export type RulesFor = (typeof RULES_FOR)[number];
+
+/** A mark as read: its value, or null (none, or one the app doesn't know, then with a note saying so). */
+export function readRulesFor(raw: unknown): { value: RulesFor | null; note: string | null } {
+  if (raw === undefined) return { value: null, note: null };
+  const known = RULES_FOR.find((v) => v === raw);
+  if (known) return { value: known, note: null };
+  return { value: null, note: `rulesFor ${JSON.stringify(raw)} isn't a mark the app knows; the one mark is "${RULES_FOR.join('", "')}". It is read as no mark.` };
+}
+
+/** Whether a piece of a pack (its data as written) carries the gear mark. */
+export const isGearRule = (data: unknown): boolean =>
+  typeof data === 'object' && data !== null && readRulesFor((data as Record<string, unknown>).rulesFor).value === 'gear';

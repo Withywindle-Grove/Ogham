@@ -27,6 +27,7 @@ for (const exports of Object.values(modules))
     }
 
 const LOOKUPS = ['undoLatest', 'findLatestChange', 'latestChange'];
+const ROW_AT: Record<string, number> = { undoLatest: 5, findLatestChange: 4, latestChange: 4 };
 
 /** The commands a file names beside an answered row: "<path>:<line> <command name>", from those `commandsOf` finds. */
 export function namedBesideRow(path: string, text: string, commandsOf: (node: ts.Expression) => AnyCommand[]): { at: string; command: AnyCommand }[] {
@@ -37,8 +38,9 @@ export function namedBesideRow(path: string, text: string, commandsOf: (node: ts
   const visit = (node: ts.Node) => {
     if (ts.isCallExpression(node)) {
       const lookup = ts.isIdentifier(node.expression) && LOOKUPS.includes(node.expression.text);
-      const last = node.arguments[node.arguments.length - 1];
-      const besideRow = lookup ? last !== undefined && last.kind !== ts.SyntaxKind.NullKeyword : node.arguments.some(isAnswered);
+      // The look-up's row where it takes it (#1064): `undoLatest`'s 6th argument, the others' 5th, not the last one.
+      const on = lookup ? node.arguments[ROW_AT[(node.expression as ts.Identifier).text]!] : undefined;
+      const besideRow = lookup ? on !== undefined && on.kind !== ts.SyntaxKind.NullKeyword : node.arguments.some(isAnswered);
       if (besideRow)
         for (const arg of node.arguments)
           for (const command of commandsOf(arg)) found.push({ at: `${path}:${file.getLineAndCharacterOfPosition(arg.getStart(file)).line + 1}`, command });
@@ -84,5 +86,14 @@ describe('a command undone on its answered row declares that row (FX3 review, ni
       "undoNewest('test.other', answeredRow(result));",
     ].join('\n');
     expect(namedBesideRow('/src/app/Example.tsx', text, of).map((n) => n.at)).toEqual(['/src/app/Example.tsx:1', '/src/app/Example.tsx:2', '/src/app/Example.tsx:3']);
+  });
+
+  // Purpose (#1064): a look-up's row is read where it takes it, so the Undo shown at once passed after it neither
+  // hides an answered row nor makes a look-up on any row (null) count.
+  it('reads the row argument of a look-up, not the last one', () => {
+    const marked = { name: 'test.mark', run: async () => ({ ok: true, value: null }), allowed: () => true, target: () => null } as unknown as AnyCommand;
+    const of = (arg: ts.Expression) => (ts.isStringLiteral(arg) && arg.text === 'test.mark' ? [marked] : []);
+    const text = ["undoLatest(registry, db, user, id, 'test.mark', on, undefined, null);", "undoLatest(registry, db, user, id, 'test.mark', null, undefined, shown);"].join('\n');
+    expect(namedBesideRow('/src/app/Example.tsx', text, of).map((n) => n.at)).toEqual(['/src/app/Example.tsx:1']);
   });
 });

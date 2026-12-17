@@ -2,7 +2,10 @@
 // target, and `npm run db:push`, with one exception (Francis, 4 Dec 2026): in manual mode (Claude Code's `default`
 // permission mode, where Francis approves each command at a prompt), `npm run db:push` typed on its own goes through
 // when a full backup of the main project (`npm run db:backup`) started in the last 30 minutes is in `backups/`.
-// `npm run db:push:test` and `npm run db:dry-run` start the CLI from node, so they go through. It reads words, not text:
+// `npm run db:push:test` and `npm run db:dry-run` start the CLI from node, so they go through. `npm run db:push:main`
+// (scripts/db-push-main.mjs) also starts the push from node, where this hook can't see it, so it counts as a push: the
+// same mode and backup rules, typed on its own with migration file names, `--include-all` and `--accept-overlap=<file>:<file>` only (dungeon
+// turn retro, finding 4; Pack 10a's push 4, 16 Dec 2026). It reads words, not text:
 // a search or a commit message with "db push" inside quotes is one word, and is no push. It stops a mistake; it is not a lock.
 // Claude Code passes the tool call as JSON on stdin (its `permission_mode` and `cwd` included); exit code 2 blocks it and
 // shows the message on stderr.
@@ -23,8 +26,9 @@ export const wrongMode = (mode) =>
 
 /** The block message for a push in manual mode that is not `npm run db:push` on its own. */
 export const NOT_ALONE =
-  'Blocked: the push to main is typed on its own as `npm run db:push` (or `npm run db:push -- --include-all`), so ' +
-  'Francis sees exactly what he approves: no raw `supabase db push`, no other arguments, nothing before or after it.';
+  'Blocked: the push to main is typed on its own as `npm run db:push:main -- <migration file> ... [--include-all] [--accept-overlap=<file>:<later file> ...]` ' +
+  '(or `npm run db:push`, `npm run db:push -- --include-all`), so Francis sees exactly what he approves: no raw ' +
+  '`supabase db push`, no other arguments, nothing before or after it.';
 
 /** The block message for a push in manual mode without a recent backup. */
 export const NO_BACKUP =
@@ -119,6 +123,16 @@ function program(word) {
     .toLowerCase();
 }
 
+/** Words that run the command after them, such as `env` or `npx` (a stop on a mistake, not a full list). */
+const WRAPPER = /^(?:env|time|nohup|command|exec|npx|sudo|nice|timeout)$/;
+
+/** True when the command's program, after any `NAME=value` and wrappers (with their options), runs JavaScript. */
+function runner(words) {
+  let i = 0;
+  while (i < words.length && (/^\w+=/.test(words[i]) || WRAPPER.test(program(words[i])) || words[i].startsWith('-') || /^\d+[smh]?$/.test(words[i]))) i++;
+  return /^(?:node|bun|deno|tsx)$/.test(program(words[i] ?? ''));
+}
+
 /** True when the line would run a database push. */
 export function pushes(text) {
   return commands(text).some((words) => {
@@ -126,18 +140,38 @@ export function pushes(text) {
     const cli = names.indexOf('supabase');
     const db = cli < 0 ? -1 : words.indexOf('db', cli + 1);
     if (db > 0 && words.includes('push', db + 1)) return true;
-    if (words.includes('db:push') && names.some((name) => /^(?:npm|pnpm|yarn|node)$/.test(name))) return true;
+    // The script itself, run by node (or bun, deno, tsx), is a push too, with a `NAME=value` or one of the wrappers
+    // below in front (reviews of #1220). `node --check` is blocked too, a false block accepted. A command that only
+    // reads, lints or searches the file is not a push. The script itself also refuses to run unless npm started it as
+    // `db:push:main`, which this guard sees anywhere in a line, so a launcher not listed here can't push either.
+    if (runner(words) && names.includes('db-push-main')) return true;
+    if ((words.includes('db:push') || words.includes('db:push:main')) && names.some((name) => /^(?:npm|pnpm|yarn|node)$/.test(name))) return true;
     return names.some((name) => SHELL.test(name)) && words.some((word) => /\s/.test(word) && pushes(word));
   });
 }
 
-/** True when the line is `npm run db:push` alone, with no arguments but `-- --include-all`. */
+/** A migration file named to `db:push:main`, with or without its folder. */
+export const MIGRATION_ARG = /^(?:supabase[\\/]migrations[\\/])?\d+_[\w-]+\.sql$/;
+
+/**
+ * An overlap pair the driver has read and accepts, named to `db:push:main`: `--accept-overlap=<pushed file>:<later file
+ * on main>` (Pack 10a's push 4, 16 Dec 2026: its pairs were expected and read, and the script had no way to say so).
+ */
+export const ACCEPT_ARG = /^--accept-overlap=\d+_[\w-]+\.sql:\d+_[\w-]+\.sql$/;
+
+/**
+ * True when the line is `npm run db:push` alone, with no arguments but `-- --include-all`, or `npm run db:push:main`
+ * alone with `--`, one migration file or more, `--include-all` and `--accept-overlap=<file>:<file>` only.
+ */
 function scriptPushAlone(text) {
   const found = commands(text);
   if (found.length !== 1) return false;
   const [npm, run, script, ...rest] = found[0];
-  if (!/^npm(?:\.cmd)?$/i.test(npm ?? '') || run !== 'run' || script !== 'db:push') return false;
-  return rest.length === 0 || (rest.length === 2 && rest[0] === '--' && rest[1] === '--include-all');
+  if (!/^npm(?:\.cmd)?$/i.test(npm ?? '') || run !== 'run') return false;
+  if (script === 'db:push') return rest.length === 0 || (rest.length === 2 && rest[0] === '--' && rest[1] === '--include-all');
+  if (script !== 'db:push:main' || rest[0] !== '--') return false;
+  const args = rest.slice(1);
+  return args.some((a) => MIGRATION_ARG.test(a)) && args.every((a) => a === '--include-all' || MIGRATION_ARG.test(a) || ACCEPT_ARG.test(a));
 }
 
 /**

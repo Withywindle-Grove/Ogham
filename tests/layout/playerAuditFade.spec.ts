@@ -23,7 +23,8 @@ const FADE = 16;
 async function open(page: Page) {
   await page.goto('/layout.html?as=player&p1=1');
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await expect(page.locator('.player__pane--play > .player__opened')).not.toHaveAttribute('hidden');
+  // In the shown Player tab (each tab stays drawn in its own box with no box of its own: SB-5).
+  await expect(page.locator('.player__pane--play > .player__tab > .player__opened')).not.toHaveAttribute('hidden');
   await page.evaluate(() => document.fonts.ready);
   return page.locator('.player__pane--play');
 }
@@ -117,7 +118,8 @@ test.describe('the left column, sideways', () => {
     const hit = await column.evaluate((el, fade) => {
       const foot = el.getBoundingClientRect().bottom;
       if (foot > innerHeight) return { found: false, landsOnIt: false, inFade: false };
-      const button = [...el.querySelectorAll('button')].find((b) => b.getBoundingClientRect().top > foot + 40);
+      // A button wholly below the foot (the tiles of 79-11 leave about 60 px of this column below it at 820 px high).
+      const button = [...el.querySelectorAll('button')].find((b) => b.getBoundingClientRect().top > foot);
       if (!button) return { found: false, landsOnIt: false, inFade: false };
       const box = button.getBoundingClientRect();
       el.scrollTop += box.top + box.height / 2 - (foot - fade / 2);

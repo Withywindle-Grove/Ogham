@@ -15,6 +15,7 @@
 //   An item's entry (a shop row's, Add item's) draws its notes' links the same way, over what the reader's setting
 //   holds: the GM's read, which holds the creature, opens it; the screen decides nothing.
 import { cleanup, render, screen, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -91,7 +92,7 @@ async function reedOnTheMagicTab() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Magic' }));
+  await openTab(user, 'Magic');
   const level = within(await screen.findByRole('region', { name: 'Level 1, 2 a day' }));
   await user.click(await level.findByRole('button', { name: /^Marsh light, / }));
   return within(await screen.findByRole('dialog', { name: 'Marsh light' }));
@@ -185,7 +186,7 @@ async function openPack() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+  await openTab(user, 'Pack');
   await screen.findByRole('heading', { name: 'Wren’s pack' });
   return user;
 }

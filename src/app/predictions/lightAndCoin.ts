@@ -137,7 +137,7 @@ const lightTap = {
   row: (change: StoreChange) => (change.versioned === undefined ? null : { table: 'character_lights', id: change.versioned }),
 };
 
-/** A give or a take: on the Pack. The purse's row is read at the Undo (purseRowOf): PurseSheet finds the tap by its coin's key. */
+/** A give or a take: on the Pack. The purse's row comes with the tap's answer (FX3-15): PurseSheet finds the tap by its coin's key. */
 const coinTap = {
   slices: (change: StoreChange) => [{ screen: PACK_SLICE, apply: coinMoveOnPack(coin(change)) }],
   undo: (change: StoreChange, was: ReadonlyMap<string, unknown>) => coinMoveBack(coin(change), was),

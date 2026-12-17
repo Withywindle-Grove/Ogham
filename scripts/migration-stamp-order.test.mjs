@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
+import { APPLIED_EXCEPTIONS } from './migration-applied-exceptions.mjs';
 import { run } from './migration-stamp-order.mjs';
 
 const env = withoutGitVariables(process.env, {
@@ -104,6 +105,22 @@ describe('the problems it prints', () => {
     asRemote('bog-lurker');
     git('checkout', '-q', 'mossy-tower');
     expect(stampProblems({ cwd: repo })).toEqual([]);
+  });
+
+  // Purpose: a migration named on the ruled list (applied to the test project before its branch was pushed) passes,
+  // and only that one: another old file beside it is still refused.
+  it('lets through a migration on the ruled list, and only that one', () => {
+    write('20261110000000_mossy_tower.sql', '20261111000000_mossy_tower_two.sql');
+    const lines = [];
+    const code = run({ cwd: repo, log: () => {}, error: (line) => lines.push(line), exceptions: new Map([['20261110000000', 'ruled']]) });
+    expect(code).toBe(1);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/20261111000000_mossy_tower_two\.sql/);
+  });
+
+  it('names the three KG-2 migrations Francis let through on 2026-12-11', () => {
+    expect([...APPLIED_EXCEPTIONS.keys()]).toEqual(['20261211080000', '20261211090000', '20261211100000']);
+    for (const reason of APPLIED_EXCEPTIONS.values()) expect(reason).toMatch(/Francis, card 2026-12-11/);
   });
 
   it('a file removed from the working tree is not checked', () => {

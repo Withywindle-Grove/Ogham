@@ -19,10 +19,14 @@
 //   - A tap of two requests (the GM's main advance: the clock, then the evening's camps; review B1 of the device copy
 //     loop) says when its first has landed (RunMeta.landed): the limit then cancels nothing, and a later failure reads
 //     its slices again. What it needs before its send (Command.ready: Next day's travel days) is read before its limit.
-import { campaignStore, type CampaignStore } from './campaignStore.ts';
+//   - A tap on a slice still showing the device copy (DC2, #886; dc-1) is sent after its first answer, within its limit,
+//     its version from that answer (storeCopy.ts, freshBeforeTap); no answer to that read: it goes back unanswered.
+import { campaignStore } from './campaignStore.ts';
 import type { HeldPrediction, StorePrediction } from './storeHeld.ts';
+import { freshBeforeTap, movedUnder } from './storeCopy.ts';
+import { versionAtSend, versionsAtSend, type LastAnswer } from './tapVersions.ts';
 import { keepTap, showUndoOn, takeShownUndo } from './tapUndo.ts';
-import type { CommandResult } from './commands.ts';
+import { stale, type CommandResult } from './commands.ts';
 import type { Db } from './supabase.ts';
 
 /** A command's change to the store, declared by its module: neutral, the app maps it onto the slices. */
@@ -43,7 +47,7 @@ export interface StoreMapping {
   /** Each slice the change shows on, and the change made on its value. */
   slices(change: StoreChange): { screen: string; apply: StorePrediction }[];
   /** Where a versioned change's row's version is read: the slice, and the version in its value (undefined: not there). */
-  version(change: StoreChange): { screen: string; read: (value: unknown) => number | undefined } | null;
+  version(change: StoreChange): { screen: string; read: (value: unknown) => number | undefined; versions?: (value: unknown) => Record<string, number> } | null;
   /** The Undo of a tap shown at once, on each slice, from each slice's value before the tap (`was`); null: it waits. */
   undo?(change: StoreChange, was: ReadonlyMap<string, unknown>): { screen: string; apply: StorePrediction }[] | null;
   /** The row the tap changes, as the log keeps it: a toast's Undo on that row finds the tap by it. */
@@ -75,9 +79,10 @@ export interface QueuedCommand<O> {
   change: StoreChange | null;
   /**
    * Sends the command: cancelled with `signal`; with `version`, the seen version taken at send time; `landed`, which
-   * its run calls once its first request has changed the database (RunMeta.landed).
+   * its run calls once its first request has changed the database (RunMeta.landed); with `versions`, the other rows'
+   * versions taken at send time from the same read (RunMeta.seenVersions; a Wield's put-away, #1064).
    */
-  send: (signal: AbortSignal | undefined, version: number | undefined, landed?: () => void) => Promise<CommandResult<O>>;
+  send: (signal: AbortSignal | undefined, version: number | undefined, landed?: () => void, versions?: Record<string, number>) => Promise<CommandResult<O>>;
   /** What the tap must have before its send (Command.ready): waited for in its turn, before its limit starts. */
   ready?: Promise<unknown> | null;
   /** The row and version an answer carries (a versioned command's). */
@@ -102,7 +107,7 @@ class CommandQueue {
    * The latest tap of the queue that changed, or may have changed, the database (agreed, or no answer): its store, the
    * reads it had sent by then, and the row and version it answered. A refusal changed nothing and leaves it.
    */
-  last: { store: CampaignStore; mark: number; version: { key: string; version: number } | null } | null = null;
+  last: LastAnswer | null = null;
   private waiting = new Map<string, number[]>();
   private went = new Map<string, WentBack>();
   private listeners = new Set<() => void>();
@@ -232,9 +237,17 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
   let held: { screen: string; held: HeldPrediction }[];
   let stopWaiting: () => void;
   let wentBack: () => void;
+  // An unversioned tap made on the copy (none for an Undo shown at once): its changes, each slice's copy at the tap, and
+  // the wait for their first answers, started at the tap, so a tap queued or sent late is still checked (review of 12 Dec).
+  let mine: ReturnType<StoreMapping['slices']> = [];
+  const copy = new Map<string, unknown>();
+  const early = new AbortController();
+  let onCopy: ReturnType<typeof freshBeforeTap> = null;
   if (undo) ({ held, stopWaiting, wentBack } = undo);
   else {
     const slices = slicesOf(map, change);
+    if (change.versioned === undefined) for (const { screen } of slices) if (store.showsCopy(screen)) copy.set(screen, store.copyShown(screen));
+    if (copy.size > 0) [mine, onCopy] = [slices, freshBeforeTap(store, [...copy.keys()], early.signal)];
     const was = new Map(slices.flatMap(({ screen }) => (store.snapshot(screen).status === 'read' ? [[screen, store.snapshot(screen).value] as const] : [])));
     held = slices.map(({ screen, apply }) => ({ screen, held: store.predict(screen, apply) }));
     stopWaiting = queue.wait(change.values);
@@ -251,12 +264,28 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
       timer = setTimeout(() => resolve('no answer'), TAP_LIMIT);
     });
     try {
+      // A slice still showing the device copy is read first (dc-1); with none, nothing waits.
+      const where = change.versioned === undefined ? null : map.version(change);
+      const waits = onCopy ?? freshBeforeTap(store, [...held.map(({ screen }) => screen), ...(where ? [where.screen] : [])], controller.signal);
+      const fresh = waits ? await Promise.race([waits, deadline]) : null;
+      const freshValue = fresh instanceof Map && where && fresh.has(where.screen) ? { value: fresh.get(where.screen) } : null;
+      // An unversioned tap made on the copy whose values changed since is not sent: it goes back (⚑ 1 of #886, pst-1).
+      if (fresh instanceof Map && !where && movedUnder(mine, copy, fresh)) {
+        for (const { held: h } of held) h.drop();
+        wentBack();
+        const result = stale<O>();
+        queue.wentBack(change.values, { reason: 'refused', silent: false, message: result.ok ? '' : result.message });
+        stopWaiting();
+        return result;
+      }
       // Into an empty queue with nothing to wait for, the tap is sent now, in the tap's own moment.
-      const wanted = versionAtSend(queue, job, change, map, controller.signal);
+      const wanted = fresh === 'no answer' ? 'no answer' : freshValue && where ? where.read(freshValue.value) : versionAtSend(queue, job, change, map, controller.signal);
       const version = wanted instanceof Promise ? await Promise.race([wanted, deadline]) : wanted;
+      // The other rows' versions it sends (a Wield's put-away, #1064), from the read its own row's waited for.
+      const versions = version === 'no answer' ? undefined : freshValue && where?.versions ? where.versions(freshValue.value) : versionsAtSend(queue, job, change, map);
       // The reads sent before the tap went out: a read sent after this, before the answer, was sent while it was out.
       const outFrom = store.readsSent();
-      const sent = version === 'no answer' ? null : job.send(controller.signal, version, () => (landed = true));
+      const sent = version === 'no answer' ? null : job.send(controller.signal, version, () => (landed = true), versions);
       const result = sent === null ? 'no answer' : await Promise.race([sent, deadline.then<CommandResult<O> | 'no answer'>((none) => (landed ? sent : none))]);
       if (result === 'no answer') {
         controller.abort();
@@ -298,6 +327,7 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
       return result;
     } finally {
       clearTimeout(timer);
+      early.abort();
     }
   });
 }
@@ -316,43 +346,6 @@ async function takenAway(
   if (result.reason !== 'not-allowed' || held.length === 0) return false;
   const reads = await Promise.race([Promise.all(held.map(({ screen }) => store.afterRead(screen, { ask: true }))), deadline]);
   return reads !== 'no answer' && reads.some((read) => read?.answer === 'refused');
-}
-
-/**
- * The seen version a versioned tap sends, taken at send time; undefined: the tap's own (its screen's copy). The command
- * sends the newer of this and its copy's: on a device with no slice of the version, this stays the last answer's. After a
- * command of the queue answered, and before a read sent after that answer has answered: the answer's version when it is
- * of the same row, else the version in the first read sent after it. Undefined when that read has no such row.
- */
-function versionAtSend<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreChange, map: StoreMapping, signal: AbortSignal): number | undefined | Promise<number | undefined> {
-  const where = change.versioned === undefined ? null : map.version(change);
-  const last = queue.last;
-  const store = campaignStore(job.db, job.userId, change.campaignId);
-  // A store cleared and made again since (sign-out, sign-in) counts its reads afresh: its marks are not the last's.
-  if (!where || !last || last.store !== store) return undefined;
-  if (store.answeredSeq(where.screen) > last.mark) return undefined;
-  if (last.version !== null && last.version.key === change.versioned) return last.version.version;
-  return versionReadAfter(store, where, last.mark, signal);
-}
-
-/** The version in the first read of `where` sent after `mark` that answers; undefined if refused, cleared or cancelled. */
-async function versionReadAfter(
-  store: ReturnType<typeof campaignStore>,
-  where: { screen: string; read: (value: unknown) => number | undefined },
-  mark: number,
-  signal: AbortSignal,
-): Promise<number | undefined> {
-  let after = mark;
-  for (;;) {
-    const read = await store.afterRead(where.screen, { after, signal });
-    if (read === null || read.answer === 'refused') return undefined;
-    // No answer: the next read sent.
-    if (read.answer === null) {
-      after = read.seq;
-      continue;
-    }
-    return where.read(read.answer.value);
-  }
 }
 
 /**

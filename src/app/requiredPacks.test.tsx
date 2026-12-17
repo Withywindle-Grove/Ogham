@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -44,7 +45,7 @@ async function openRules() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(await screen.findByRole('button', { name: 'Rules' }));
+  await openTab(user, 'Rules');
   return user;
 }
 
@@ -95,8 +96,8 @@ describe('Campaign → Setting rules: a pack that needs one not attached (rq-1)'
     expect(screen.queryByRole('button', { name: /^Attach / })).toBeNull();
   });
 
-  // Purpose: several Attach buttons sit in the page's action row (the token gap between them, wrapping on a phone).
-  it('puts several Attach buttons in the action row', async () => {
+  // Purpose: several Attach buttons sit in the page's action row as one button group (la-4; page 79, 79-4 G2).
+  it('puts several Attach buttons in the action row, as one group', async () => {
     setUp(true);
     world.tables.packs.push({ id: 'pack-fen', owner_user_id: world.tables.packs[0]!.owner_user_id, campaign_id: null, name: 'Fen Rules', version: '0.2', kind: 'setting', format_version: 2, source: '', notes: '', extra_meta: { id: 'fen-rules' }, updated_at: '2026-10-18T12:00:00Z' });
     const conv = world.tables.packs.find((p) => p.id === 'pack-conv')!;
@@ -105,7 +106,8 @@ describe('Campaign → Setting rules: a pack that needs one not attached (rq-1)'
     const fen = await screen.findByRole('button', { name: 'Attach Fen Rules' });
     const moss = screen.getByRole('button', { name: 'Attach Moss Rules' });
     expect(fen.parentElement).toBe(moss.parentElement);
-    expect(fen.parentElement!.className).toBe('setting-rules__actions');
+    expect(fen.parentElement!.className).toBe('button-group');
+    expect(fen.parentElement!.parentElement!.className).toBe('setting-rules__actions');
   });
 
   // Purpose: it hides nothing: the conversion's row is still there with its counts.

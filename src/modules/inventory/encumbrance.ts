@@ -439,8 +439,7 @@ export function toLoadLine(line: {
  * tracking, a tier with no movement, text with no number, or over the max): the budget then asks the GM.
  */
 export function speedOf(load: CarriedLoad): number | null {
-  const movement = load.mode === 'armour' ? load.movement : load.mode === 'none' || load.over ? null : (load.tier?.movement ?? null);
-  const found = movement?.match(/\d+/);
+  const found = loadMovement(load)?.match(/\d+/);
   return found ? Number(found[0]) : null;
 }
 
@@ -528,7 +527,19 @@ export function loadSpeed(load: CarriedLoad): { speed: number | null; why: strin
  * garbled unit. The Player screen's Movement card says the speed with it (dec-13 C10, frame P1).
  */
 export function speedUnitOf(load: CarriedLoad): string {
-  const movement = load.mode === 'armour' ? load.movement : load.mode === 'none' || load.over ? null : (load.tier?.movement ?? null);
+  return movementUnit(loadMovement(load));
+}
+
+/**
+ * The load's movement text as the pack writes it: the tier's `movement` in coin and slot modes, the armour row's in
+ * armour mode; null with no tracking, over the max, or a tier with none. `speedOf` and `speedUnitOf` read it.
+ */
+export function loadMovement(load: CarriedLoad): string | null {
+  return load.mode === 'armour' ? load.movement : load.mode === 'none' || load.over ? null : (load.tier?.movement ?? null);
+}
+
+/** `speedUnitOf`'s rule on any movement text: the one short word right after its first number, else empty. */
+export function movementUnit(movement: string | null): string {
   const found = movement?.match(/^\D*\d+\s*(\p{L}{1,12})\s*(?:$|[/(),;.])/u);
   return found?.[1] ?? '';
 }

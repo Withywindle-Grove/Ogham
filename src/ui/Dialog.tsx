@@ -7,6 +7,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseButton } from './parts.tsx';
+import { useTabShown } from './tabShown.ts';
 import './Dialog.css';
 import './bookFaces.css';
 
@@ -257,6 +258,7 @@ export function Dialog({
   drawer = false,
   table = false,
   headAction,
+  titleIcon,
   bookHeading = false,
   picture = false,
   over,
@@ -265,6 +267,7 @@ export function Dialog({
   reading = false,
   readingAction,
   plainTitle = false,
+  largeTitle = false,
   backTo,
   onLeave,
 }: {
@@ -302,6 +305,11 @@ export function Dialog({
   table?: boolean;
   /** A button beside ✕ in the head (the drawer's gear, for the GM). */
   headAction?: ReactNode;
+  /**
+   * Variant "Title icon" (85-B2; ruling 14 of sitting C on PR 1053): an icon before the title's words, hidden from a
+   * screen reader (the title's words name the pop-up); a container's sheet on the Pack tab shows its bag.
+   */
+  titleIcon?: ReactNode;
   /** The title as a book's heading (dec-10 S3, cs-4): an entry in the book format, inside creation's book type. */
   bookHeading?: boolean;
   /**
@@ -341,6 +349,12 @@ export function Dialog({
    */
   plainTitle?: boolean;
   /**
+   * Variant "Large title" (page 84, frames 84-G1 and 84-H1, approved 2026-12-10; delta review 1 of PR 1009, Important 2):
+   * the title in ink and sentence case at 24 px (`--text-24`), never the book's red heading. A sheet of the Magic tab
+   * you read across (Magic rules, Spell lists).
+   */
+  largeTitle?: boolean;
+  /**
    * Variant **step back** (06, Close; enc-22; page 65, frames 65-4 to 65-6, 65-12 B to D): a pop-up that is one step of
    * a run carries a quiet "‹ Back" at its head's left, spoken "Back to <step>": it goes back a step inside the run
    * (`onBack`) and never closes it. Only with `onBack`; the ✕ keeps its place and its 44 px.
@@ -370,7 +384,7 @@ export function Dialog({
   // The book's pop-ups (tfb-1): the red heading on a card (never the navigation drawer or a full screen's bar), and
   // "Got it" at the foot of one to read (tfb-2).
   const bookPopUp = (useContext(BookPopUpScope) || reading) && !full && !drawer;
-  const titled = (bookHeading || bookPopUp) && !plainTitle;
+  const titled = (bookHeading || bookPopUp) && !plainTitle && !largeTitle;
   const bookCard = bookPopUp ? ' dialog--book' : '';
   // Who opened it, read once as it opens (before focus moves into it), for focus to go back to as it closes.
   const [openers] = useState(() => (preview || typeof document === 'undefined' ? [] : openersNow()));
@@ -425,12 +439,20 @@ export function Dialog({
     };
   }, [preview, openers]);
 
+  // A tab change hides the tab it was opened on (SB-5: the tabs stay drawn): it leaves, as Escape and a tap outside do
+  // (`away`: its onLeave, else onClose), as it went when the tab was unmounted; never through a ✕ that is not "leave"
+  // (a run's ✕ skips a step; the review of PR 906, finding 3). Outside a kept tab the tab is always shown.
+  const tabShown = useTabShown();
+  useEffect(() => {
+    if (!tabShown && !preview) (leave.current ?? close.current)();
+  }, [tabShown, preview]);
+
   // The "preview" variant (the component gallery): the open card in place, without the dimmed page or the focus trap.
   if (preview) {
     return (
       <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
         <div className={`dialog__head${head ? ' dialog__head--figure' : ''}`}>
-          <Title label={label} over={over} bookHeading={titled} plain={plainTitle} />
+          <Title label={label} over={over} bookHeading={titled} plain={plainTitle} icon={titleIcon} large={largeTitle} />
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={onClose} />}
@@ -532,7 +554,7 @@ export function Dialog({
               </button>
             )
           )}
-          <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} />
+          <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} large={largeTitle} />
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={() => close.current()} />}
@@ -561,8 +583,13 @@ export function GotItFoot({ onClose, action }: { onClose: () => void; /** A plai
 }
 
 /** The head's title; with `over`, the small line over it (the picture pop-up's place name), read as one heading. */
-function Title({ label, over, bookHeading, plain = false }: { label: string; over?: ReactNode; bookHeading: boolean; plain?: boolean }) {
-  const title = <h2 className={`dialog__title${bookHeading ? ' book-heading' : ''}${plain ? ' dialog__title--plain' : ''}`}>{label}</h2>;
+function Title({ label, over, bookHeading, plain = false, icon, large = false }: { label: string; over?: ReactNode; bookHeading: boolean; plain?: boolean; icon?: ReactNode; large?: boolean }) {
+  const title = (
+    <h2 className={`dialog__title${bookHeading ? ' book-heading' : ''}${plain ? ' dialog__title--plain' : ''}${icon ? ' dialog__title--icon' : ''}${large ? ' dialog__title--large' : ''}`}>
+      {icon}
+      {label}
+    </h2>
+  );
   if (!over) return title;
   return (
     <div className="dialog__titles">

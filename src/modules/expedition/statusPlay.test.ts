@@ -126,9 +126,9 @@ describe('the + Status pop-up (B6)', () => {
     expect(statusEffect({ conditionId: 'gone', note: null }, all)).toBeNull();
   });
 
-  it('the durations sit on one row: 1 turn and 1 hour when the campaign has them, Until rest, Until removed, Other…', () => {
-    expect(durationChoices(units).map((d) => d.label)).toEqual(['1 turn', '1 hour', 'Until rest', 'Until removed', 'Other…']);
-    expect(durationChoices({ minute: 60, hour: 3600, day: 86400 }).map((d) => d.label)).toEqual(['1 hour', 'Until rest', 'Until removed', 'Other…']);
+  it('the durations sit on one row: 1 turn and 1 hour when the campaign has them, Until rest, Until removed, Other', () => {
+    expect(durationChoices(units).map((d) => d.label)).toEqual(['1 turn', '1 hour', 'Until rest', 'Until removed', 'Other']);
+    expect(durationChoices({ minute: 60, hour: 3600, day: 86400 }).map((d) => d.label)).toEqual(['1 hour', 'Until rest', 'Until removed', 'Other']);
     expect(durationChoices(units).some((d) => d.label === 'None')).toBe(false);
   });
 
@@ -164,6 +164,8 @@ describe('what a status shows', () => {
     expect(statusLabel(s, forPlayer)).toBe('Glowing, active');
     const secrets = new Map<string, StatusSecret>([['s1', { id: 's1', endsAt: 2 * TURN, totalSeconds: 2 * TURN, unit: 'turn' }]]);
     expect(statusTime(s, secrets, 0, units, 'gm').words).toBe('2 turns left, hidden from players');
+    // Asked to leave the mark out (the GM's secret-parts row says it another way), the time left alone.
+    expect(statusTime(s, secrets, 0, units, 'gm', { hiddenNote: false }).words).toBe('2 turns left');
     // On the hour track: hidden (the GM's alone) when secret; a player's device has no time for it at all.
     expect(statusEffects([s], secrets, () => 'Wren')).toEqual([{ id: 's1', name: 'Glowing on Wren', endsAt: 2 * TURN, caster: null, hidden: true }]);
     expect(statusEffects([s], new Map(), () => 'Wren')).toEqual([]);

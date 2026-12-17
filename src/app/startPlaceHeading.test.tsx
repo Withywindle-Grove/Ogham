@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-// The band's heading at Start (st-1, st-2; DG1): the GM names where the expedition starts in the Depart sheet, so the
-// heading reads that place from the first frame the expedition shows. It never shows the mode's name first and then
-// jumps to the place when the start place is read back (the fault behind townSwitches.test.tsx's intermittent hang:
-// its tests waited for that passing frame, which a quicker read could skip). Invented rules only.
+// The band's heading at Start (st-1, st-2; DG1; la-15): the band's heading names the mode and the count, never the
+// place (the place card names it). So from the first frame the expedition shows, the heading reads the mode's name,
+// and no frame ever puts the picked place in it, not even after the start place is read back (an older heading
+// jumped from the mode's name to the place: the fault behind townSwitches.test.tsx's intermittent hang). Invented rules only.
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,8 @@ import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { ANY_PLACE, departModes, startExpedition } from '../testing/depart.ts';
+import { ANY_PLACE, departModes, openDepart, startExpedition } from '../testing/depart.ts';
+import { pickListedPlace } from '../testing/pickPlace.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -54,8 +55,8 @@ function table() {
 }
 
 describe('the band heading at Start', () => {
-  // Purpose: the heading names the place the GM picked from the first frame the new expedition shows, never the mode's name in between.
-  it('reads the picked place at once, never the mode name first', async () => {
+  // Purpose (la-15): the heading reads the mode's name and count once the expedition starts, and never names the place the GM picked.
+  it('reads the mode name, never the picked place', async () => {
     const { gm } = table();
     world.signInAs(gm);
     const user = userEvent.setup();
@@ -72,11 +73,42 @@ describe('the band heading at Start', () => {
     watch.observe(document.body, { subtree: true, childList: true, characterData: true });
     try {
       await startExpedition(user);
-      await screen.findByRole('heading', { name: new RegExp(`${ANY_PLACE}, day 1`) });
+      await screen.findByRole('heading', { name: /^In the quay, day 1/ });
       note();
     } finally {
       watch.disconnect();
     }
-    expect([...seen].filter((t) => /In the quay, day 1/.test(t))).toEqual([]);
+    expect([...seen].filter((t) => t.includes(ANY_PLACE) && /day 1/.test(t))).toEqual([]);
+  });
+
+  // Purpose (#1064, review nit 6; la-15): a place picked from the list, not typed, never names the heading either.
+  it('reads the mode name for a place picked from Recently visited, never the place', async () => {
+    const { gm } = table();
+    const campaign = String(world.tables.campaigns.at(-1)!.id);
+    world.tables.expeditions.push({ id: 'old-trip', campaign_id: campaign, session_id: null, mode: 'quay', started_at: 0, ended_at: 3600, who_went: [], summary: null, started_by: gm, undone: false, version: 2 });
+    world.tables.places.push({ id: 'moth', campaign_id: campaign, name: 'The Moth Gallery', description: '', version: 1, undone: false });
+    world.tables.place_notes.push({ id: 'moth', campaign_id: campaign, traps: '', puzzles: '', encounters: '', treasure: '', doors: '', version: 1 });
+    world.tables.group_places.push({ id: 'old-visit', campaign_id: campaign, expedition_id: 'old-trip', group_number: 1, place_id: 'moth', shown: false, moved_on: false, undone: false, created_at: '2026-11-01T12:00:00Z' });
+    world.signInAs(gm);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
+    await screen.findByText('Session 1.');
+    await user.click((await departModes(user)).getByRole('button', { name: 'In the quay' }));
+    await pickListedPlace(user, /The Moth Gallery/, /^Where\?:/, await openDepart(user));
+    const seen = new Set<string>();
+    const note = () => document.querySelectorAll('h1, h2, h3').forEach((h) => seen.add(h.textContent ?? ''));
+    const watch = new MutationObserver(note);
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    try {
+      await startExpedition(user);
+      await screen.findByRole('heading', { name: /^In the quay, day 1/ });
+      note();
+    } finally {
+      watch.disconnect();
+    }
+    expect([...seen].filter((t) => /The Moth Gallery/.test(t) && /day 1/.test(t))).toEqual([]);
   });
 });
