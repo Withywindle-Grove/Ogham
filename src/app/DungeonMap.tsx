@@ -8,9 +8,10 @@
 //   * A stop in a numbered room makes that room the group's place (`place.set`, P-3); in a corridor the level stays.
 //   * The toast says the move with Undo, which takes back the place first, then the move (its cleared squares with it:
 //     the database's union of live moves). The log's Undo of each line does the same, one line at a time.
-// Seams: `tools` after Key, `footSlot` in the foot, `walk` (#960: a drop on another level, or held to place the party
-// anywhere). #959 fills the first two from DungeonMapReveal.tsx: Reveal (82-4) and the Players' view switch (82-2 P),
-// and sends the players' copy of each level whose explored or revealed squares changed (sb-1).
+// Seams: `tools` after Key, `footSlot` in the foot. #959 fills them from DungeonMapReveal.tsx: Reveal (82-4) and the
+// Players' view switch (82-2 P), and sends the players' copy of each level whose explored or revealed squares changed
+// (sb-1). #960: Take the stairs? (82-5) and putting a group anywhere (82-9) are DungeonMapWays.tsx's; Move on in the
+// head (`onWays`) opens the ways list (Somewhere else, the ways on, Leave).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
@@ -22,67 +23,32 @@ import {
   exploredOn,
   footLine,
   loadBigMapLevels,
-  loadGridMoves,
   loadRevealed,
   markersOf,
   roomAt,
   roomMiddle,
   unfoundSecrets,
-  type BigMapLevels,
-  type GridMoveRow,
   type Revealed,
 } from '../modules/expedition/bigMap.ts';
 import { stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
 import { turnFeet } from '../modules/expedition/gridFeet.ts';
 import { fogCleared, sightGrid, sightRadius } from '../modules/expedition/gridFog.ts';
 import { openGrid, shortestPath } from '../modules/expedition/gridPath.ts';
-import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
-import { loadPartyLights } from '../modules/expedition/lightPlay.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
 import { loadReadablePlaceEntry, setPlace } from '../modules/expedition/placePlay.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import { turnDistance } from '../modules/expedition/turnDistance.ts';
-import { loadTurnFamiliar } from '../modules/expedition/turnFamiliar.ts';
 import { BigMap, BigMapKey, KeyButton } from '../ui/DungeonMapParts.tsx';
+import { StepIcon } from '../ui/icons.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
-import { loadCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { PlayersViewSwitch, RevealTool, usePlayersCopies, usePlayersView, useLiveReveals, type CopyMaker } from './DungeonMapReveal.tsx';
 import { REVEAL_WORDS } from '../modules/expedition/playersMap.ts';
-
-/** Everything the map reads, read again after each change and with the log. */
-interface MapRead {
-  levels: BigMapLevels;
-  moves: GridMoveRow[];
-  familiar: boolean;
-  /** The radius text of each lit light the group carries. */
-  radii: (string | null)[];
-}
-
-/** Reads the dungeon's levels, the moves, the turn's familiar mark and the group's lights; null when any failed. */
-async function loadMapRead(db: Db, userId: string, campaignId: string, place: { pack?: { packId: string; entryId: string } | null }, group: number): Promise<MapRead | 'none' | null> {
-  const [levels, moves, familiar, lights, members, setting] = await Promise.all([
-    loadBigMapLevels(db, campaignId, place),
-    loadGridMoves(db, campaignId),
-    loadTurnFamiliar(db, campaignId, group),
-    loadPartyLights(db, campaignId),
-    loadGroupMembers(db, campaignId),
-    loadCampaignSetting(db, userId, campaignId),
-  ]);
-  if (levels === 'none') return 'none';
-  if (!levels || !moves) return null;
-  const types = new Map((setting?.all ?? []).filter((e) => e.kind === 'lightType').map((e) => [e.packEntryId, e.data]));
-  const radii = (lights ?? [])
-    .filter((l) => (members?.get(l.id) ?? 1) === group)
-    .map((l) => {
-      const radius = l.typeId ? types.get(l.typeId)?.radius : undefined;
-      return typeof radius === 'string' || typeof radius === 'number' ? String(radius) : null;
-    });
-  return { levels, moves, familiar: familiar === true, radii };
-}
+import { useLevelWays } from './DungeonMapWays.tsx';
+import { loadMapRead, type MapRead } from './dungeonMapRead.ts';
 
 const sameSquare = (a: Square, b: Square) => a[0] === b[0] && a[1] === b[1];
 
@@ -100,6 +66,7 @@ export function DungeonMap({
   footSlot,
   onClose,
   onChanged,
+  onWays,
   makeCopy,
 }: {
   db: Db;
@@ -122,6 +89,8 @@ export function DungeonMap({
   onClose: () => void;
   /** A move was made or undone: the page reads its place again. */
   onChanged?: () => void;
+  /** Move on's ways list (Somewhere else, the ways on, Leave): the big map's Move on button opens it. */
+  onWays?: () => void;
   /** How the players' copy is made (#959, sb-1): the device's canvas, unless a test gives its own. */
   makeCopy?: CopyMaker;
 }) {
@@ -193,6 +162,27 @@ export function DungeonMap({
       onClose();
     } else if (read === 'none') onClose();
   }, [read, show, onClose]);
+  // #960: Take the stairs? and putting a group anywhere (DungeonMapWays.tsx).
+  const ways = useLevelWays({
+    db,
+    user,
+    campaignId,
+    group,
+    levels: loaded?.levels ?? null,
+    moves: loaded?.moves ?? [],
+    radii: loaded?.radii ?? [],
+    index,
+    keyOf,
+    busyRef: busy,
+    arrived: (at) => {
+      setWalked(null);
+      setPicked(at);
+      again();
+      logChanged();
+      onChanged?.();
+    },
+    undo: (steps) => void undoMove(steps),
+  });
   if (!loaded || !level) return null;
 
   const moves = loaded.moves;
@@ -249,6 +239,7 @@ export function DungeonMap({
       text: BIG_MAP_WORDS.stepped(squares.length * grid.feet, unit, moved?.ok && entry ? entry.name : null),
       onUndo: () => void undoMove(steps),
     });
+    ways.offer(g, index, to);
   }
 
   /** The toast's Undo: the place first, then the move (its cleared squares go with it). */
@@ -280,8 +271,14 @@ export function DungeonMap({
           setWalked(null);
         }}
         tools={
-          keyRows.length > 0 || tools || (grid && reveals) ? (
+          keyRows.length > 0 || tools || (grid && reveals) || onWays ? (
             <>
+              {onWays && (
+                <button type="button" className="button-secondary big-map__tool" onClick={onWays}>
+                  <StepIcon name="travel" size={20} />
+                  {BIG_MAP_WORDS.waysOn}
+                </button>
+              )}
               {keyRows.length > 0 && <KeyButton onOpen={() => setKeyOpen(true)} />}
               {tools}
               {grid && reveals && (
@@ -321,7 +318,9 @@ export function DungeonMap({
         path={!seen && walked && own && sameSquare(walked[walked.length - 1] ?? [-1, -1], own.at) ? walked : null}
         pathTo={seen ? undefined : pathTo}
         onDrop={seen ? undefined : (g, to) => void walk(g, to)}
-        onTap={seen ? undefined : (to) => void walk(group, to)}
+        onPlace={seen ? undefined : (g, to) => void ways.putDown(g, to)}
+        onTap={seen ? undefined : (to) => void (own ? walk(group, to) : ways.putDown(group, to))}
+        tapAnyZoom={!own}
         foot={seen ? { words: REVEAL_WORDS.playersViewLine, past: false } : grid ? footLine(feet, figure ? figure.distance : null, unit) : null}
         notes={seen ? [] : notes}
         footSlot={
@@ -341,6 +340,7 @@ export function DungeonMap({
         }}
       />
       {keyOpen && <BigMapKey level={level.name} rows={keyRows} onClose={() => setKeyOpen(false)} />}
+      {ways.sheets}
     </>
   );
 }

@@ -8,9 +8,11 @@
 //     pixels, the grid, the dim over squares players don't see, the doors (an unfound secret door dashed with "S" in the
 //     warning colour), the rooms' numbers, the last move's path; the groups' markers at a tap's size (one a group,
 //     numbered from the second, 82-12).
-//   * Touch: drag a marker and it walks the shortest open path to where it is let go (`onDrop`); drag elsewhere to move
-//     the map; when zoomed in, a tap on a square walks the page's group there (`onTap`). The wheel zooms about the
-//     pointer. While a marker is dragged, the path it would walk shows (`pathTo`).
+//   * Touch: drag a marker and it walks the shortest open path to where it is let go (`onDrop`); hold it still first
+//     (HOLD_MS) and it is put down where it is let go, no path (`onPlace`, 82-9); drag elsewhere to move the map; when
+//     zoomed in (or at any zoom with `tapAnyZoom`), a tap on a square goes to `onTap`. The wheel zooms about the
+//     pointer. While a marker is dragged, the path it would walk shows (`pathTo`); while held, none.
+//   * Take the stairs? (82-5, `TakeStairs`): a way between levels, one button a far level, up or down.
 //   * The foot: the foot line (a warning past the turn's distance, never a block), the legend, the caller's `footSlot`
 //     (#959's Players' view switch stands there), then zoom and Fit.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
@@ -18,10 +20,10 @@ import type { GridDoor, Square } from '../modules/expedition/dungeonMaps.ts';
 import type { DimRun } from '../modules/expedition/bigMap.ts';
 import { doorMiddle } from '../modules/expedition/bigMap.ts';
 import { TAP_MAX_DISTANCE, wheelFactor, type Point } from '../modules/expedition/mapView.ts';
-import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import { Dialog } from './Dialog.tsx';
-import { Icon, StepIcon } from './icons.tsx';
-import { FAILED_NOTE, MapKey, MapWait, MapZoom, useLoad, useMapView, type MapSource } from './MapParts.tsx';
+import { LevelButtons } from './DungeonMapHead.tsx';
+import { StepIcon } from './icons.tsx';
+import { FAILED_NOTE, MapWait, MapZoom, useLoad, useMapView, type MapSource } from './MapParts.tsx';
 import { WarningLine } from './parts.tsx';
 import './MapParts.css';
 import './DungeonMapParts.css';
@@ -55,42 +57,11 @@ export function squareAt(point: Point, view: { scale: number; x: number; y: numb
   return x >= 0 && y >= 0 && x < width && y < height ? [x, y] : null;
 }
 
+/** How long a marker is held still before a drag puts it down anywhere (82-9) rather than walking a path. */
+export const HOLD_MS = 500;
+
 /** The marker's spoken name: the party's, or a group's when the party is split. */
 export const markerName = (group: number) => (group === 1 ? 'The party’s marker' : `Group ${group}’s marker`);
-
-/** The levels as buttons: the one shown pressed; a long name wraps its button, never cut (82-12). */
-export function LevelButtons({ levels, onLevel }: { levels: readonly { name: string; current: boolean }[]; onLevel: (index: number) => void }) {
-  return (
-    <div className="big-map__levels" role="group" aria-label="Levels">
-      {levels.map((level, i) => (
-        <button key={`${i}:${level.name}`} type="button" className="button-secondary big-map__level" aria-pressed={level.current} onClick={() => onLevel(i)}>
-          {level.name}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** Key (82-2 K): the map's key as a pop-up of its own, the level's name over "Key". */
-export function BigMapKey({ level, rows, onClose }: { level: string; rows: readonly MapKeyRow[]; onClose: () => void }) {
-  return (
-    <Dialog label="Key" over={level} onClose={onClose}>
-      <div className="big-map__key">
-        <MapKey rows={rows} />
-      </div>
-    </Dialog>
-  );
-}
-
-/** The Key button (82-2): the key icon at the left of its word. */
-export function KeyButton({ onOpen }: { onOpen: () => void }) {
-  return (
-    <button type="button" className="button-secondary big-map__tool" onClick={onOpen}>
-      <Icon name="key" size={20} />
-      Key
-    </button>
-  );
-}
 
 export function BigMap({
   dungeon,
@@ -106,7 +77,9 @@ export function BigMap({
   path,
   pathTo,
   onDrop,
+  onPlace,
   onTap,
+  tapAnyZoom = false,
   foot,
   notes = [],
   footSlot,
@@ -136,7 +109,11 @@ export function BigMap({
   /** The path a marker would walk to a square (null: none), drawn while it is dragged. */
   pathTo?: (group: number, to: Square) => readonly Square[] | null;
   onDrop?: (group: number, to: Square) => void;
+  /** A marker held still, then dragged and let go: put down there, no path (82-9). */
+  onPlace?: (group: number, to: Square) => void;
   onTap?: (to: Square) => void;
+  /** A tap goes to `onTap` at any zoom, fitted too (the page's group has no marker on this level to drag). */
+  tapAnyZoom?: boolean;
   /** The foot line (DM4): its words, and whether it is past the turn's distance (a warning). */
   foot: { words: string; past: boolean } | null;
   /** Quiet lines under it (82-12's no light; no marker yet). */
@@ -183,8 +160,25 @@ export function BigMap({
   }, [preview, shown]);
 
   // A gesture: a marker's drag (its group, where it would go), or the map's (where it started, whether it moved).
-  const gesture = useRef<{ kind: 'marker'; group: number; pointer: number } | { kind: 'map'; start: Point; from: typeof map.view; moved: boolean; pointer: number } | null>(null);
-  const [dragging, setDragging] = useState<{ group: number; to: Square | null } | null>(null);
+  // A marker's gesture walks once it moves before HOLD_MS; held still that long, it puts the marker down (82-9).
+  const gesture = useRef<
+    | { kind: 'marker'; group: number; pointer: number; start: Point; at: number; walking: boolean; held: boolean }
+    | { kind: 'map'; start: Point; from: typeof map.view; moved: boolean; pointer: number }
+    | null
+  >(null);
+  const [dragging, setDragging] = useState<{ group: number; to: Square | null; held: boolean } | null>(null);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopHold = () => {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+  };
+  useEffect(() => stopHold, []);
+  /** Held long enough, not walking yet: the gesture puts the marker down. */
+  const holdNow = (g: { kind: 'marker'; at: number; walking: boolean; held: boolean }) => {
+    if (!onPlace || g.walking || g.held || performance.now() - g.at < HOLD_MS) return false;
+    g.held = true;
+    return true;
+  };
   const local = (event: { clientX: number; clientY: number }): Point => {
     const box = frameRef.current?.getBoundingClientRect();
     return { x: event.clientX - (box?.left ?? 0), y: event.clientY - (box?.top ?? 0) };
@@ -195,10 +189,16 @@ export function BigMap({
     if (shown !== 'ready' || gesture.current || (event.pointerType === 'mouse' && event.button !== 0)) return;
     const marker = (event.target as HTMLElement).closest?.('[data-group]');
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    if (marker && onDrop && grid) {
+    if (marker && (onDrop || onPlace) && grid) {
       const markerGroup = Number(marker.getAttribute('data-group'));
-      gesture.current = { kind: 'marker', group: markerGroup, pointer: event.pointerId };
-      setDragging({ group: markerGroup, to: null });
+      const g = { kind: 'marker' as const, group: markerGroup, pointer: event.pointerId, start: local(event), at: performance.now(), walking: !onPlace, held: false };
+      gesture.current = g;
+      setDragging({ group: markerGroup, to: null, held: false });
+      stopHold();
+      if (onPlace)
+        holdTimer.current = setTimeout(() => {
+          if (gesture.current === g && holdNow(g)) setDragging((was) => (was ? { ...was, held: true } : was));
+        }, HOLD_MS);
       return;
     }
     gesture.current = { kind: 'map', start: local(event), from: latest.current.view, moved: false, pointer: event.pointerId };
@@ -208,8 +208,15 @@ export function BigMap({
     if (!g || g.pointer !== event.pointerId) return;
     const at = local(event);
     if (g.kind === 'marker') {
+      if (!g.held && !g.walking) {
+        if (holdNow(g)) setDragging((was) => (was ? { ...was, held: true } : was));
+        else if (Math.hypot(at.x - g.start.x, at.y - g.start.y) > TAP_MAX_DISTANCE) {
+          g.walking = true;
+          stopHold();
+        }
+      }
       const to = squareOf(at);
-      setDragging((was) => (was && (was.to?.[0] !== to?.[0] || was.to?.[1] !== to?.[1]) ? { group: g.group, to } : was));
+      setDragging((was) => (was && (was.to?.[0] !== to?.[0] || was.to?.[1] !== to?.[1] || was.held !== g.held) ? { group: g.group, to, held: g.held } : was));
       return;
     }
     const dx = at.x - g.start.x;
@@ -224,12 +231,14 @@ export function BigMap({
     gesture.current = null;
     const cancelled = event.type === 'pointercancel';
     if (g.kind === 'marker') {
+      stopHold();
       setDragging(null);
       const to = squareOf(local(event));
-      if (!cancelled && to) onDrop?.(g.group, to);
+      holdNow(g);
+      if (!cancelled && to) (g.held ? onPlace : onDrop)?.(g.group, to);
       return;
     }
-    if (cancelled || g.moved || latest.current.fitted) return;
+    if (cancelled || g.moved || (latest.current.fitted && !tapAnyZoom)) return;
     const to = squareOf(local(event));
     if (to) onTap?.(to);
   };
@@ -237,7 +246,7 @@ export function BigMap({
   const { view, picture } = map;
   const placed: CSSProperties = picture.width > 0 ? { width: picture.width, height: picture.height, transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` } : {};
   const px = grid?.pixels ?? 1;
-  const shownPath = dragging ? (dragging.to && pathTo ? pathTo(dragging.group, dragging.to) : null) : path;
+  const shownPath = dragging ? (dragging.to && pathTo && !dragging.held ? pathTo(dragging.group, dragging.to) : null) : path;
   const centre = (s: Square): Point => ({ x: (s[0] + 0.5) * px, y: (s[1] + 0.5) * px });
   const screen = (s: Square): Point => ({ x: view.x + (s[0] + 0.5) * px * view.scale, y: view.y + (s[1] + 0.5) * px * view.scale });
 
@@ -328,7 +337,7 @@ export function BigMap({
                         data-group={m.group}
                         role="img"
                         aria-label={onDrop ? `${markerName(m.group)}: drag it to move` : markerName(m.group)}
-                        className={`big-map__marker${m.group === group ? ' big-map__marker--own' : ''}${dragging?.group === m.group ? ' big-map__marker--held' : ''}`}
+                        className={`big-map__marker${m.group === group ? ' big-map__marker--own' : ''}${dragging?.group === m.group ? ' big-map__marker--held' : ''}${dragging?.group === m.group && dragging.held ? ' big-map__marker--placing' : ''}`}
                         style={{ insetInlineStart: at.x, insetBlockStart: at.y }}
                       >
                         <StepIcon name="travel" size={20} />
@@ -376,3 +385,5 @@ export function BigMap({
     </Dialog>
   );
 }
+
+export { BigMapKey, KeyButton, LevelButtons, TakeStairs } from './DungeonMapHead.tsx';

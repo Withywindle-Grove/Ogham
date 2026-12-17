@@ -155,7 +155,7 @@ export function usePlaceActions({
    * Where now? (place.set): a typed name, unnamed, a place the campaign has, or a pack's place (made or found in the
    * same request: one line, one Undo). A tap on a place up the trail moves at once (ruled A, 2026-11-06).
    */
-  async function move(picked: PickedPlace) {
+  async function move(picked: PickedPlace, then?: (picked: PickedPlace) => Promise<{ name: string; target: ChangeTarget | null } | null>) {
     if (busy) return;
     if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) return show({ text: `A place's name is at most ${PLACE_NAME_MAX} characters.`, error: true });
     setEditing(null);
@@ -176,9 +176,23 @@ export function usePlaceActions({
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
+    // What the caller does after the move (#960: the marker set down at the room's number on a dungeon level), taken back
+    // first by the same Undo.
+    const after = then ? await then(picked) : null;
+    if (after) onChanged();
     const where = picked.kind === 'other' ? picked.name.trim() : picked.kind === 'place' ? placeWords(picked.place, packPlaces) : picked.kind === 'pack' ? wordsFor(packPlaces ?? [picked.place], picked.place) : 'somewhere unnamed';
     const again = shownAgainWords(result.value.backShown);
-    show({ text: `${groupLabel ? `${groupLabel} is at ${where}` : `The party is at ${where}`}${again}`, onUndo: () => void undoNewest(setPlace.name, result.target ?? null) });
+    show({
+      text: `${groupLabel ? `${groupLabel} is at ${where}` : `The party is at ${where}`}${again}`,
+      onUndo: () =>
+        void (async () => {
+          if (after) {
+            const notUndone = whyNotUndone(after.target ? await undoLatest(registry, db, user, campaign.id, after.name, after.target) : { kind: 'nothing' });
+            if (notUndone) return show({ text: notUndone, error: true });
+          }
+          await undoNewest(setPlace.name, result.target ?? null);
+        })(),
+    });
   }
 
   async function save(changes: { description?: string; playersName?: string; notes?: Partial<Record<NoteHeading, string>> }) {
