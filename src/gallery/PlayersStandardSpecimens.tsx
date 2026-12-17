@@ -10,6 +10,7 @@ import type { CharacterLight, LightOption } from '../modules/expedition/lightPla
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { BreakdownSheet } from '../ui/BreakdownSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
+import { Embers } from '../ui/Embers.tsx';
 import { MenuItem, MenuItems } from '../ui/MoreMenu.tsx';
 import { ListRow, RowList, SaveRow } from '../ui/parts.tsx';
 import { HpBox } from '../ui/HpBox.tsx';
@@ -142,9 +143,16 @@ export function PlayersStandardSpecimens({ Specimen }: { Specimen: SpecimenPart 
       <Specimen name="List rows: Traits with Use (one left, none left), Skills with their values and a chevron, a long name">
         <div className="gallery__col">
           <RowList>
-            <ListRow title="Steady flame" sub="1 of 1 left, back each day" onOpen={none} action="Use" actionLabel="Use Steady flame" onAction={none} />
-            <ListRow title="Ember ward" sub="None of 2 left, back each day" onOpen={none} action="Use" actionLabel="Use Ember ward" onAction={none} />
-            <ListRow title="The long patient listening of the reed-cutters at the edge of the drowned bells" sub="0 of 999 left" onOpen={none} action="Use" actionLabel="Use the long patient listening" onAction={none} />
+            {/* A trait's uses as plain embers beside its name, the words heard only (lsc-6; 91-E1, 91-E2 colour A). */}
+            <ListRow title={<>Steady flame<Embers left={1} spent={0} kind="plain" said=", 1 of 1 left, back each day" /></>} onOpen={none} action="Use" actionLabel="Use Steady flame" onAction={none} />
+            <ListRow title={<>Ember ward<Embers left={0} spent={2} kind="plain" said=", None of 2 left, back each day" /></>} onOpen={none} action="Use" actionLabel="Use Ember ward" onAction={none} />
+            <ListRow
+              title={<>The long patient listening of the reed-cutters at the edge of the drowned bells<Embers left={0} spent={999} kind="plain" said=", None of 999 left" /></>}
+              onOpen={none}
+              action="Use"
+              actionLabel="Use the long patient listening"
+              onAction={none}
+            />
           </RowList>
           <RowList>
             <ListRow title="Hark" value="6+" onOpen={none} />

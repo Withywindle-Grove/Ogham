@@ -5,7 +5,8 @@
 // and a Bone horn not yet known for what it is. Purposes:
 //   1. The holder's Abilities and traits list the blade's power, named "<item>: <power>", with Use; its sheet pins it.
 //   2. Pinned, the power shows At hand as the Weapon in hand block's ability variant: the name, the line "Casts Unmake
-//      fear, 1 of 1 left today" (a comma for 84-I1's middle dot, words rule 11) and Use. Use spends one through `character.useAbility`; the toast's Undo gives it back.
+//      fear" with its uses as plain embers (lsc-6), heard "Casts Unmake fear, 1 of 1 left today" (a comma for 84-I1's
+//      middle dot, words rule 11), and Use. Use spends one through `character.useAbility`; the toast's Undo gives it back.
 //   3. With none left, Use stays a button, spends nothing and says why in a pop-up (hard rule 10).
 //   4. An unidentified item shows no power until the GM tells one; once told, its holder sees that one alone.
 //   5. The rest's read counts a carried item's power, so its uses come back by `uses.per` as a class ability's.
@@ -105,16 +106,23 @@ describe("an item's power in Abilities and traits (RC-10; B2)", () => {
 });
 
 describe("an item's power pinned At hand (RC-10; 84-I1)", () => {
-  it('shows the name, "Casts Unmake fear, 1 of 1 left today" and Use; Use spends one, and Undo gives it back', async () => {
+  it('shows the name, "Casts Unmake fear" with a plain ember (heard "…, 1 of 1 left today") and Use; Use spends one, and Undo gives it back', async () => {
     const user = (await wrenWith({ pins: [{ kind: 'trait', key: POWER }] }))!;
-    const block = within(await screen.findByRole('list', { name: 'Pinned item powers' }));
+    const list = await screen.findByRole('list', { name: 'Pinned item powers' });
+    const block = within(list);
+    const line = () => list.querySelector('.pack__sub')!;
+    const marks = () => [...line().querySelectorAll('.embers--plain .embers__ember, .embers--plain .embers__spent')].map((m) => (m.classList.contains('embers__ember') ? 'ember' : 'ring'));
     expect(block.getByText(POWER)).toBeTruthy();
-    expect(block.getByText('Casts Unmake fear, 1 of 1 left today')).toBeTruthy();
+    // lsc-6: the count is embers on screen; its words are heard only, right after the note.
+    expect(line().textContent).toBe('Casts Unmake fear, 1 of 1 left today ');
+    expect(line().querySelector('.visually-hidden')!.textContent).toBe(', 1 of 1 left today');
+    expect(marks()).toEqual(['ember']);
     await user.click(block.getByRole('button', { name: `Use ${POWER}` }));
     expect(await screen.findByText(`Used ${POWER}, 0 of 1 left`)).toBeTruthy();
     await waitFor(() => expect(world.tables.character_play[0]!.uses_spent).toEqual({ [POWER]: 1 }));
     expect(world.tables.events.filter((e) => e.type === 'character.useAbility')).toHaveLength(1);
-    expect(await block.findByText('Casts Unmake fear, None of 1 left today')).toBeTruthy();
+    await waitFor(() => expect(line().textContent).toBe('Casts Unmake fear, None of 1 left today '));
+    expect(marks()).toEqual(['ring']);
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(world.tables.character_play[0]!.uses_spent).toEqual({}));
   });

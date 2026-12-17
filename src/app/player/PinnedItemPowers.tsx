@@ -2,14 +2,15 @@
 // page 84, frame 84-I1, approved 2026-12-10): a carried item's power with uses (07 `items[].abilities`), pinned as a
 // trait is (a `trait` pin keyed by "<item>: <power>"), shows At hand after the pinned spells and Turn the undead, as the
 // Weapon in hand block's ability variant (`PinnedActionBlock`): the star and "Thornhilt blade: Bolster courage", the
-// line "Casts Unmake fear, 1 of 1 left today" (a comma for the middle dot, words rule 11), and Use. Use spends one through the built `character.useAbility`, with
-// Undo in the toast; with none left it stays a button and says why in a pop-up (hard rule 10).
+// line "Casts Unmake fear" and its uses as plain embers (lsc-6; heard "…, 1 of 1 left today"), and Use. Use spends one
+// through the built `character.useAbility`, with Undo in the toast; with none left it stays a button and says why in a pop-up (hard rule 10).
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
-import { itemPowerLine } from '../../modules/characters/itemPowers.ts';
+import { itemPowerUsesWords } from '../../modules/characters/itemPowers.ts';
 import { livePins, useAbility, type CharacterPlay, type LimitedAbility } from '../../modules/characters/playState.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
+import { Embers } from '../../ui/Embers.tsx';
 import { useToast } from '../../ui/ToastHost.tsx';
 import { registry } from '../services.ts';
 import { PinnedActionBlock } from './PinnedTurn.tsx';
@@ -63,11 +64,25 @@ export function PinnedItemPowers({
     if (await mark(p, spent + 1)) toast({ text: `Used ${p.name}, ${p.uses - spent - 1} of ${p.uses} left`, onUndo: () => void mark(p, spent) });
   }
 
+  /**
+   * The block's line (84-I1; lsc-6): its note, then its uses as plain embers (no item stores a kind, so every item is
+   * plain); a screen reader hears "Casts Unmake fear, 1 of 1 left today" (`itemPowerUsesWords` after the note).
+   */
+  const line = (p: LimitedAbility) => (
+    <>
+      {p.note}
+      {/* The words heard right after the note, with no space before their comma; the embers after a space. */}
+      <span className="visually-hidden">{`${p.note ? ', ' : ''}${itemPowerUsesWords(p, spentOf(p))}`}</span>
+      {p.note && ' '}
+      <Embers left={p.uses - spentOf(p)} spent={spentOf(p)} kind="plain" />
+    </>
+  );
+
   return (
     <>
       <ul className="pack__rows pinned-spells" aria-label="Pinned item powers">
         {powers.map((p) => (
-          <PinnedActionBlock key={p.name} name={p.name} line={itemPowerLine(p, spentOf(p))} icon="pointing" action="Use" onAction={() => void use(p)} onOpen={null} />
+          <PinnedActionBlock key={p.name} name={p.name} line={line(p)} icon="pointing" action="Use" onAction={() => void use(p)} onOpen={null} />
         ))}
       </ul>
       {blocked.sheet}
