@@ -4,7 +4,7 @@
 // Purposes:
 //   Every stacked button in At hand (Quiver and Wield on the bow, Grip and Wield on the long-named axe, Wield on the
 //   knife, Use on the wand, Use on the pinned trait) is a 44 px target at least, 88 px wide at least, all one size, its
-//   word on one line under its icon, the last at its row's right edge, 8 px between a pair; nothing reaches past At hand
+//   word on one line beside its icon, the icon at the left (#1130), the last at its row's right edge, 8 px between a pair; nothing reaches past At hand
 //   and the page never scrolls sideways; at 1180 and 375 px, in light and dark.
 //   The axe's long name wraps rather than being cut (beside its two buttons on a tablet; on a phone the buttons sit
 //   under it, dec-14 row 6, tests/layout/playerAuditRows.spec.ts).
@@ -63,7 +63,7 @@ for (const scheme of ['light', 'dark'] as const) {
               outerLeft: outer.left,
               outerRight: outer.right,
               oneLine: word.getBoundingClientRect().height <= lineHeight * 1.5,
-              iconAbove: icon.getBoundingClientRect().bottom <= word.getBoundingClientRect().top + 1,
+              iconLeft: icon.getBoundingClientRect().right <= word.getBoundingClientRect().left + 0.5,
               iconColour: getComputedStyle(icon).fill === 'currentcolor' || getComputedStyle(icon).color === getComputedStyle(b).color,
             };
           });
@@ -76,7 +76,7 @@ for (const scheme of ['light', 'dark'] as const) {
           // Every button one size (sb-2).
           expect(Math.abs(f.width - width), f.name).toBeLessThanOrEqual(1);
           expect(f.oneLine, f.name).toBe(true);
-          expect(f.iconAbove, f.name).toBe(true);
+          expect(f.iconLeft, f.name).toBe(true);
           expect(f.iconColour, f.name).toBe(true);
           expect(f.left, f.name).toBeGreaterThanOrEqual(f.outerLeft - 0.5);
           expect(f.right, f.name).toBeLessThanOrEqual(f.outerRight + 0.5);

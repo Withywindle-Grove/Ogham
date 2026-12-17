@@ -52,7 +52,7 @@ describe('the stock row (cs-21)', () => {
 
   it('draws Buy as the shared stacked button, exactly as before', () => {
     // Purpose: lifting Buy's shape into the shared part changes nothing in the shop: Buy is still the secondary
-    // button, the two coins above the word, its row's own class kept, named for the thing and its price.
+    // button, the two coins at the left of the word (#1130), its row's own class kept, named for the thing and its price.
     render(
       <ul>
         <StockRow name="Waxed coat" line="Keeps the wet out." price="10 silver" onOpen={() => {}} onBuy={() => {}} />
@@ -68,8 +68,8 @@ describe('the stock row (cs-21)', () => {
 });
 
 describe('the stacked button (stk-1, st-6)', () => {
-  it('draws its icon from the set above its word, and does what it says', async () => {
-    // Purpose: the part is an icon from the set above its word, never the icon alone; the word is its name, and a tap runs it.
+  it('draws its icon from the set with its word, and does what it says', async () => {
+    // Purpose: the part is an icon from the set before its word (at its left, #1130), never the icon alone; the word is its name, and a tap runs it.
     const user = userEvent.setup();
     const onClick = vi.fn();
     render(<StackedButton icon="camping-tent" label="Make camp" onClick={onClick} />);
@@ -109,9 +109,10 @@ describe('the stacked button (stk-1, st-6)', () => {
     expect(buy.classList.contains('stock-row__buy')).toBe(true);
   });
 
-  it('is 44 px high and 88 px wide at least, its word centred on one line however long, with no widest (stk-2)', () => {
-    // Purpose: the part's own style holds a 44 px tap high and two taps (88 px) wide, 8 px at its sides, the 14 px word
-    // centred and never wrapped, and no cap on its width, so a long word widens the button; from tokens only.
+  it('is 44 px high and 88 px wide at least, its icon at the left of its word, on one line however long, with no widest (stk-2, #1130)', () => {
+    // Purpose: the part's own style holds a 44 px tap high and two taps (88 px) wide, 8 px at its sides, the icon at the
+    // left of the 14 px word with 8 px between (#1130), the word centred and never wrapped, and no cap on its width, so a
+    // long word widens the button; from tokens only.
     // (stk-2 replaces stk-1's two lines under a cap of two and a half taps, which this test asserted before.)
     const css = fs.readFileSync('./src/ui/parts.css', 'utf8');
     const rule = /\.stacked-button \{([^}]*)\}/.exec(css)?.[1] ?? '';
@@ -120,7 +121,8 @@ describe('the stacked button (stk-1, st-6)', () => {
     expect(rule).toContain('padding: var(--space-1) var(--space-2);');
     expect(rule).toContain('font-size: var(--text-14);');
     expect(rule).toContain('text-align: center;');
-    expect(rule).toContain('flex-direction: column;');
+    expect(rule).toContain('flex-direction: row;');
+    expect(rule).toContain('gap: var(--space-2);');
     expect(rule).toContain('white-space: nowrap;');
     expect(rule).not.toMatch(/max-inline-size|max-width|overflow-wrap|word-break/);
     expect(rule).not.toMatch(/\d+px/);

@@ -73,8 +73,8 @@ describe("A night's rest (the GM's rest prompt)", () => {
     expect(some).toHaveBeenCalledTimes(2);
   });
 
-  // Purpose (ic-1, ap-4; pq-1): Apply rest is the shared stacked button, primary, the set's night-sleep icon above its
-  // word, never the icon alone; and the sheet, the piece's own surface, is in the book's scope.
+  // Purpose (ic-1, ap-4; pq-1): Apply rest is the shared stacked button, primary, the set's night-sleep icon at the left
+  // of its word (#1130), never the icon alone; and the sheet, the piece's own surface, is in the book's scope.
   it("Apply rest is a primary stacked button with night-sleep; the sheet is in the book's scope", () => {
     render(<NightRestSheet rows={ROWS} names={NAMES} onApply={() => {}} onClose={() => {}} />);
     const sheet = screen.getByRole('dialog', { name: "A night's rest" });

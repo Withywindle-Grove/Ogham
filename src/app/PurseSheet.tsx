@@ -242,7 +242,7 @@ export function PurseSheet({
     const type = page === 'add' ? addCoin.name : page === 'remove' ? removeCoin.name : page === 'take' ? takeCoin.name : page === 'spend' ? spendCoin.name : giveCoin.name;
     onClose();
     onChanged();
-    // The stash's Take: Undo with the turned-back arrow above the word, as a thing's take (⚑ 6, ruled 24 Nov).
+    // The stash's Take: Undo with the turned-back arrow at the left of the word (#1130), as a thing's take (⚑ 6, ruled 24 Nov).
     show({ text: words, onUndo: () => void undo(type, done.target) });
   }
 
@@ -376,7 +376,7 @@ export function PurseSheet({
         />
       ) : null}
       <div className="dialog__actions purse-sheet__foot">
-        {/* Stacked (ic-1, stk-1): the icon over the words, which keep the amount on one line (the lead, 2026-11-14). */}
+        {/* Stacked (ic-1, stk-1): the icon at the left of the words (#1130), which keep the amount on one line (the lead, 2026-11-14). */}
         <StackedButton
           variant="primary"
           icon={page === 'spend' ? 'two-coins' : page === 'remove' || page === 'take' ? 'grab' : page === 'add' ? 'receive-money' : !chosen?.locationId ? 'open-palm' : 'open-chest'}

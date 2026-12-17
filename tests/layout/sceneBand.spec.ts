@@ -389,8 +389,9 @@ for (const size of [
     test.describe(`the band's words (${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      // Purpose (sf-18): from 1180 px each of the band's marks has its word under it ("Camp", "Encounter", "Leave"), the
-      // marks at one width, and the place's name with its turn stays on one line beside them; at 1179 px and on a phone
+      // Purpose (sf-18; #1130, the icon at the left of the word everywhere): from 1180 px each of the band's marks has its
+      // word at its right ("Camp", "Encounter", "Leave"), level with it, the band's one height (52 px), the marks at one
+      // width, and the place's name with its turn stays on one line beside them; at 1179 px and on a phone
       // the marks stand alone, 52 px squares. Nothing scrolls sideways, and axe finds no serious problem.
       test('the marks and their words', async ({ page }) => {
         await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=4&daylight=1&marks=all');
@@ -407,7 +408,7 @@ for (const size of [
             return {
               name: el.getAttribute('aria-label')!,
               word: shown ? word.textContent : null,
-              under: shown ? word.getBoundingClientRect().top >= icon.bottom - 1 : null,
+              beside: shown ? word.getBoundingClientRect().left >= icon.right - 0.5 && Math.abs((icon.top + icon.bottom) / 2 - (word.getBoundingClientRect().top + word.getBoundingClientRect().bottom) / 2) < 4 : null,
               oneLine: shown ? Math.round(word.getBoundingClientRect().height / parseFloat(getComputedStyle(word).lineHeight)) === 1 : null,
               width: Math.round(box.width),
               height: Math.round(box.height),
@@ -417,7 +418,7 @@ for (const size of [
         expect(marks.map((m) => m.name)).toEqual(Object.keys(MARK_WORDS));
         for (const mark of marks) {
           if (size.words) {
-            expect(mark).toMatchObject({ word: MARK_WORDS[mark.name], under: true, oneLine: true });
+            expect(mark).toMatchObject({ word: MARK_WORDS[mark.name], beside: true, oneLine: true, height: BAND_CONTROL });
             expect(mark.width).toBe(marks[0]!.width);
             expect(mark.width).toBeGreaterThanOrEqual(88);
           } else expect(mark).toMatchObject({ word: null, width: 52, height: 52 });

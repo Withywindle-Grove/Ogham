@@ -934,7 +934,7 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their approved pictures (stk-1, st-6: the shared stacked button); new pictures. */}
-      <Section id="stacked-button" title="The stacked button: the icon above its word, secondary and primary">
+      <Section id="stacked-button" title="The stacked button: the icon at the left of its word, secondary and primary">
         <StackedButtonSpecimens Specimen={Specimen} />
       </Section>
 

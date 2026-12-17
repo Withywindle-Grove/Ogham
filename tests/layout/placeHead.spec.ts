@@ -209,14 +209,14 @@ for (const size of [
       expect(Math.abs(hide.x + hide.width - (f.x + f.width))).toBeLessThanOrEqual(1);
       expect(count.x + count.width).toBeLessThanOrEqual(hide.x);
       if (size.name === 'tablet') expect(Math.abs(add.y + add.height / 2 - (hide.y + hide.height / 2))).toBeLessThanOrEqual(1);
-      // "+ Piece" and "Hide all" are the stacked button, an icon above the word (LA1, LA4; Francis 2026-11-19: "Yes, as
-      // the frame"), the two at one height; "+ Picture" (no picture yet), a word button, takes that height beside them.
+      // "+ Piece" and "Hide all" are the stacked button, an icon at the left of the word since #1130 (LA1, LA4), the
+      // two at one height; "+ Picture" (no picture yet), a word button, takes that height beside them.
       for (const name of ['+ Piece', 'Hide all']) {
         const button = foot.getByRole('button', { name });
         await expect(button).toHaveClass(/stacked-button/);
         const [icon, word] = await Promise.all([button.locator('svg').boundingBox(), button.locator('span').boundingBox()]);
         if (!icon || !word) throw new Error('not drawn');
-        expect(icon.y + icon.height).toBeLessThanOrEqual(word.y + 1);
+        expect(icon.x + icon.width).toBeLessThanOrEqual(word.x + 0.5);
       }
       expect(Math.abs(add.height - hide.height)).toBeLessThanOrEqual(1);
       const picture = await foot.getByRole('button', { name: '+ Picture' }).boundingBox();
