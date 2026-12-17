@@ -50,16 +50,23 @@ describe("the Foes' XP pop-up (86-A2, A4)", () => {
   const dialog = () => within(screen.getByRole('dialog', { name: 'Foes’ XP' }));
 
   // Purpose: the card's fixed count fills How many, the row's XP and the accent's sum follow it, and the pack's words
-  // and their page stand under the table (86-A2).
-  it('opens at a fixed count with the pack’s words and page, Add the one accent', () => {
+  // stand under the table, their page behind ⓘ (86-A2; D6 of the 17 Dec redraw, #1330); No XP · Add is one button
+  // group, each with its icon at the left of its word (la-4; #1330).
+  it('opens at a fixed count with the pack’s words, their page behind ⓘ, Add the one accent in a group', () => {
     pop(ask([lurkers]));
     expect((dialog().getByRole('textbox', { name: 'How many Bog lurker' }) as HTMLInputElement).value).toBe('2');
     expect(dialog().getByText('35 each')).toBeTruthy();
     expect(dialog().getByText('Beaten or got past? Their XP goes to party XP, given out back in safety.')).toBeTruthy();
     expect(dialog().getByText(NOTE).className).toContain('foes-xp__rule');
-    expect(dialog().getByText(/From your setting: Fen Almanac, p\. 31/)).toBeTruthy();
-    expect(dialog().getByRole('button', { name: 'Add 70 XP' }).className).toBe('button-primary');
+    expect(dialog().queryByText(/From your setting/)).toBeNull();
+    expect(dialog().getByRole('button', { name: 'From your setting: Fen Almanac, p. 31' }).className).toBe('info-button');
+    const add = dialog().getByRole('button', { name: 'Add 70 XP' });
+    expect(add.className).toBe('button-primary');
     expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
+    const noXp = dialog().getByRole('button', { name: 'No XP' });
+    expect(noXp.parentElement).toBe(add.parentElement);
+    expect(add.parentElement!.className).toContain('button-group');
+    for (const b of [noXp, add]) expect(b.firstElementChild!.tagName.toLowerCase()).toBe('svg');
     // No dice: no average line.
     expect(screen.queryByText(/Average of/)).toBeNull();
   });
@@ -104,9 +111,10 @@ describe("the Foes' XP pop-up (86-A2, A4)", () => {
     expect(calls.add).toHaveBeenCalledWith(80, 'Bog lurker ×2, Reed wight');
   });
 
-  // Purpose (86-A4): a foe with no XP in the pack is listed, counting 0, with the quiet line on giving it by hand; a
-  // 45-letter name and 999 of a seven-digit sum read whole; with no pack words, neither the words nor a source line.
-  it('lists a foe with no XP, a long name and a seven-digit sum', () => {
+  // Purpose (86-A4; D6, #1330): a foe with no XP in the pack is listed, counting 0, with the line on giving it by hand
+  // behind ⓘ (it names the menu item as it reads, with no "…"); a 45-letter name and 999 of a seven-digit sum read
+  // whole; with no pack words, neither the words nor a source line.
+  it('lists a foe with no XP, its how-to behind ⓘ, a long name and a seven-digit sum', async () => {
     const long = 'Bartholomew Reedwater-Finch of the Lower Fens';
     pop(ask([{ ...lurkers, dice: '1d4' }, { id: 'finch', name: long, each: 1250, count: 999, dice: null }, { id: 'sedge', name: 'Mother Sedge', each: null, count: 1, dice: null }], null, null));
     expect(dialog().getByText(long)).toBeTruthy();
@@ -114,9 +122,12 @@ describe("the Foes' XP pop-up (86-A2, A4)", () => {
     expect(dialog().getByText('1,248,750')).toBeTruthy();
     expect(dialog().getByText('No XP in the pack')).toBeTruthy();
     expect(dialog().queryByRole('textbox', { name: 'How many Mother Sedge' })).toBeNull();
-    expect(dialog().getByText(/A foe with no XP in the pack counts nothing here/)).toBeTruthy();
-    expect(dialog().getByRole('button', { name: 'Add 1,248,820 XP' })).toBeTruthy();
-    expect(screen.queryByText(/From your setting/)).toBeNull();
+    expect(dialog().queryByText(/counts nothing here/)).toBeNull();
+    const how = 'A foe with no XP in the pack counts nothing here. Give its XP by hand from the console’s ⋯, Give XP or a level.';
+    await userEvent.setup().click(dialog().getByRole('button', { name: how }));
+    expect(within(screen.getByRole('dialog', { name: 'A foe with no XP' })).getByText(how)).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Add 1,248,820 XP' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /From your setting/ })).toBeNull();
   });
 
   // Purpose: a How many that isn't a whole number is said in the pop-up, and nothing is added.

@@ -18,6 +18,7 @@ import { loadShownMentors } from '../modules/characters/trainingData.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { toRequest } from '../modules/requests/requests.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
+import { ICON_SET } from '../ui/iconSet.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { GmMentors } from './GmMentors.tsx';
 import { LogView } from './LogView.tsx';
@@ -57,6 +58,19 @@ function Card({ w }: { w: ReturnType<typeof world> }) {
 }
 
 describe('the training request in Waiting for you (75-D4)', () => {
+  // Purpose (75-D4 as redrawn 17 Dec; la-4; #1330): Not yet · Allow are one button group, Not yet with the cancel icon
+  // and Allow, the one accent, with the check-mark, each icon at the left of its word.
+  it('draws Not yet · Allow as one group with their icons', () => {
+    render(<Card w={world()} />);
+    const notYet = screen.getByRole('button', { name: 'Not yet' });
+    const allow = screen.getByRole('button', { name: 'Allow' });
+    expect(notYet.parentElement).toBe(allow.parentElement);
+    expect(allow.parentElement!.className).toContain('button-group');
+    expect(allow.className).toBe('button-primary');
+    expect(notYet.firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.cancel.d);
+    expect(allow.firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
+  });
+
   // Purpose (story 49; lu-17; Francis, 11 Dec): the card's words; Allow takes the cost, and the toast's one Undo
   // puts the training, the request and the coin all back.
   it('allows: the cost leaves the purse, and one Undo returns it all', async () => {
@@ -116,7 +130,7 @@ describe('the GM’s Mentors list (75-D4)', () => {
   } as unknown as CampaignSetting;
 
   // Purpose (stories 50 to 52; hard rule 5): the pack's mentor and a person the GM marked, each with where they come
-  // from; Show players shows one to players, Shown hides it again.
+  // from; Show players shows one to players, Shown hides it again; "Mark a person as a mentor" has no "…" (#1330).
   it('lists the packs’ mentors and those marked, and shows or hides each', async () => {
     const w = world();
     w.fake.tables.mentors.push({ id: 'm9', campaign_id: w.camp, actor_id: 'someone', pack_id: null, entry_id: null, from_pack: false, marked: true, shown: true, name: 'Brother Fenn', classes: 'any', level: 5, trains_to: null, place: 'The Mill House', undone: false, version: 1 });
@@ -139,7 +153,8 @@ describe('the GM’s Mentors list (75-D4)', () => {
     w.fake.signInAs(w.gmId);
     await user.click(within(list).getByRole('button', { name: /^Shown: Brother Fenn/ }));
     await waitFor(() => expect(within(list).getByRole('button', { name: 'Show players: Brother Fenn' })).toBeTruthy());
-    await user.click(within(list).getByRole('button', { name: 'Mark a person as a mentor…' }));
+    // Its words with no "…" (06, words rule 20; #1330).
+    await user.click(within(list).getByRole('button', { name: 'Mark a person as a mentor' }));
     expect(await screen.findByText('Mark a person as a mentor', { selector: 'h2, h3, [role=dialog] *' })).toBeTruthy();
   });
 });

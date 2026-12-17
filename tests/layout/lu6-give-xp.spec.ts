@@ -1,5 +1,5 @@
 // LU6 (#829; the level-up loop; frames 75-G1, 75-G2, 75-P5 and 75-P6 of
-// docs/design/mockups/december/75-level-up-loop-sitting-a.html, approved 2026-12-08): "Give XP or a level…" under the
+// docs/design/mockups/december/75-level-up-loop-sitting-a.html, approved 2026-12-08): "Give XP or a level" under the
 // GM console's ⋯ (Time options), its pop-up with XP · A level, To, How much each and Why, and Give to with Party XP and
 // the party's circles (`layout.html?as=gm&givexp=1`, src/testing/layoutHarness.tsx). Tablet 1180 × 820, the PC
 // 1440 × 900 and a phone 375 × 812, light and dark; `givexp=messy`: long names and 99,999 XP.
@@ -22,7 +22,7 @@ async function openGive(page: Page, width: number, height: number, scheme: Schem
   await page.goto(`/layout.html?as=gm&givexp=${flag}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).first().click();
   await page.getByRole('button', { name: 'Time options' }).click();
-  await page.getByRole('button', { name: 'Give XP or a level…' }).click();
+  await page.getByRole('button', { name: 'Give XP or a level' }).click();
   const pop = page.getByRole('dialog', { name: 'Give XP or a level' });
   await expect(pop).toBeVisible();
   await expect(pop.getByText(/^Wren.*, Odo, Sister Hale/)).toBeVisible();
@@ -39,7 +39,8 @@ for (const size of SIZES) {
     test(`Give XP or a level (${size.name} ${size.width}, ${scheme})`, async ({ page }) => {
       const pop = await openGive(page, size.width, size.height, scheme);
       await pop.getByLabel('How much each').fill('150');
-      await pop.getByLabel('Why').fill('At the keep’s door');
+      // The field by its exact name: the ⓘ beside it is named by its line, which says "why" too (#1330).
+      await pop.getByLabel('Why', { exact: true }).fill('At the keep’s door');
       const give = pop.getByRole('button', { name: 'Give 150 XP to 3' });
       await expect(give).toBeVisible();
       expect(await page.locator('.dialog .button-primary').count()).toBe(1);
@@ -100,7 +101,7 @@ for (const size of SIZES) {
 test('Give XP gives at once with an Undo toast (tablet)', async ({ page }) => {
   const pop = await openGive(page, 1180, 820, 'light');
   await pop.getByLabel('How much each').fill('150');
-  await pop.getByLabel('Why').fill('At the keep’s door');
+  await pop.getByLabel('Why', { exact: true }).fill('At the keep’s door');
   await pop.getByRole('button', { name: 'Give 150 XP to 3' }).click();
   await expect(pop).toBeHidden();
   await expect(page.getByText('Gave 150 XP each to 3')).toBeVisible();

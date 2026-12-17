@@ -42,29 +42,32 @@ function setup() {
   return { run, undo, onClose, user: userEvent.setup() };
 }
 
-describe('Give XP or a level… (75-G1, G2)', () => {
-  // Purpose (stories 72, 73; 75-G1): everything the frame draws, the party's characters already chosen.
-  it('draws XP · A level, To, How much each, Why and the one accent', async () => {
+describe('Give XP or a level (75-G1, G2)', () => {
+  // Purpose (stories 72, 73; 75-G1): everything the frame draws, the party's characters already chosen; the line on
+  // what happens is behind ⓘ, as its name (page 75's redraw, D6; #1330).
+  it('draws XP · A level, To, How much each, Why, what happens behind ⓘ and the one accent', async () => {
     const { user } = setup();
     const pop = screen.getByRole('dialog', { name: 'Give XP or a level' });
     expect(within(pop).getByRole('button', { name: 'XP' })).toBeTruthy();
     expect(within(pop).getByRole('button', { name: 'A level' })).toBeTruthy();
     expect(await within(pop).findByText('Wren, Odo, Sister Hale')).toBeTruthy();
     await user.type(within(pop).getByLabelText('How much each'), '150');
-    expect(within(pop).getByText('Taken at once, with no wait for safety. The log says why.')).toBeTruthy();
+    expect(within(pop).queryByText('Taken at once, with no wait for safety. The log says why.')).toBeNull();
+    expect(within(pop).getByRole('button', { name: 'Taken at once, with no wait for safety. The log says why.' }).className).toBe('info-button');
     expect(within(pop).getByRole('button', { name: 'Give 150 XP to 3' }).className).toContain('button-primary');
     expect(pop.querySelectorAll('.button-primary')).toHaveLength(1);
   });
 
-  // Purpose (75-G3, LU9): A level takes no amount; its line says the XP rises to the level's start, and the accent
-  // names how many get a level.
-  it('draws A level: no amount, its line, and "Give a level to 3"', async () => {
+  // Purpose (75-G3, LU9): A level takes no amount; its line, behind ⓘ (#1330), says the XP rises to the level's start,
+  // and the accent names how many get a level.
+  it('draws A level: no amount, its line behind ⓘ, and "Give a level to 3"', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: 'A level' }));
     const pop = screen.getByRole('dialog', { name: 'Give XP or a level' });
     expect(await within(pop).findByText('Wren, Odo, Sister Hale')).toBeTruthy();
     expect(within(pop).queryByLabelText('How much each')).toBeNull();
-    expect(within(pop).getByText('Each can level up at once, with no gate. XP below the level’s start rises to it.')).toBeTruthy();
+    await user.click(within(pop).getByRole('button', { name: 'Each can level up at once, with no gate. XP below the level’s start rises to it.' }));
+    expect(within(screen.getByRole('dialog', { name: 'What happens' })).getByText('Each can level up at once, with no gate. XP below the level’s start rises to it.')).toBeTruthy();
     expect(within(pop).getByRole('button', { name: 'Give a level to 3' }).className).toContain('button-primary');
     expect(pop.querySelectorAll('.button-primary')).toHaveLength(1);
   });

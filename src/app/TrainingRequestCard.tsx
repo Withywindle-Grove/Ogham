@@ -14,6 +14,8 @@ import { undoAllowedTraining } from '../modules/characters/trainingUndo.ts';
 import { answeredRow, undoAnswered } from './undoWords.ts';
 import { coinLine, type Denomination } from '../modules/inventory/coinWords.ts';
 import type { Request } from '../modules/requests/requests.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { useErrorToast, useToast } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
 import './Portrait.css';
@@ -122,14 +124,17 @@ export function TrainingRequestCard({
         <span className="training__mentor-name">{trainingTitle(who, asked)}</span>
         {asked && <span className="training__sub">{trainingLine(who, asked, coins)}</span>}
       </span>
-      <span className="training__answers" role="group" aria-label={trainingTitle(who, asked)}>
+      {/* One button group, icon left of each word (la-4, 09 la-1130-icon-left; page 75's redraw, 75-D4; #1330). */}
+      <ButtonGroup className="training__answers">
         <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void answer(false)}>
+          <Icon name="cancel" size={20} />
           Not yet
         </button>
         <button type="button" className="button-primary" aria-busy={busy} onClick={() => void answer(true)}>
+          <Icon name="check-mark" size={20} />
           Allow
         </button>
-      </span>
+      </ButtonGroup>
     </li>
   );
 }

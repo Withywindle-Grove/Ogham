@@ -19,13 +19,17 @@ import { AverageStepper, useAverageField } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { ButtonRow, SourceLine } from '../ui/parts.tsx';
+import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
+import { ButtonRow } from '../ui/parts.tsx';
 import './Portrait.css';
 import './TrainingSheet.css';
 
 const figure = (n: number) => n.toLocaleString('en');
 
 /** What the sheet needs about the character, the pack's rule and what the GM has shown. */
+
+/** Who trains's how-to, behind ⓘ (page 75's redraw, D6; #1330). */
+export const WHO_TRAINS_HOW = 'Alone: the weeks come next. With a mentor: pick one the GM has shown you.';
 export interface TrainingPlan {
   rule: RequirementGate;
   /** The level trained for. */
@@ -133,19 +137,21 @@ export function TrainingSheet({
       <div className="training">
         {rule.note && <p className="reading training__quote">{rule.note}</p>}
         <div className="training__who">
-          <p className="label">{`Who trains ${name}`}</p>
+          <p className="label training__label">
+            {`Who trains ${name}`}
+            <InfoWords title={`Who trains ${name}`} words={WHO_TRAINS_HOW} />
+          </p>
           <ButtonRow
             label={`Who trains ${name}`}
             grid
             options={[
-              { value: 'alone', label: 'Alone' },
-              { value: 'mentor', label: 'With a mentor' },
+              { value: 'alone', label: 'Alone', icon: 'walk' },
+              { value: 'mentor', label: 'With a mentor', icon: 'three-friends' },
             ]}
             value={who}
             onChange={(v) => choose(v)}
           />
         </div>
-        {who === null && <p className="training__hint">Alone: the weeks come next. With a mentor: pick one the GM has shown you.</p>}
         {who === 'mentor' && (
           <button type="button" className="training__mentor" aria-label={mentor ? `Mentor: ${mentor.name}. Change` : 'Pick a mentor'} onClick={() => setPicking(true)}>
             {mentor ? (
@@ -213,7 +219,7 @@ export function TrainingSheet({
             </p>
           </>
         )}
-        {plan.source && <SourceLine>From your setting: {plan.source}</SourceLine>}
+        {plan.source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${plan.source}`} end />}
         {missing && (
           <p className="reading training__missing" role="alert">
             {missing}
@@ -247,7 +253,7 @@ export function TrainingSheet({
         {rules && rule.note && (
           <Dialog label={rule.name || 'Training'} bookHeading onClose={() => setRules(false)} reading>
             <p className="reading training__quote">{rule.note}</p>
-            {plan.source && <SourceLine>From your setting: {plan.source}</SourceLine>}
+            {plan.source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${plan.source}`} end />}
           </Dialog>
         )}
       </SheetScope.Provider>

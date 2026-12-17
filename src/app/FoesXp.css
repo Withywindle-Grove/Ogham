@@ -11,14 +11,9 @@
   flex-direction: column;
 }
 
-.foes-xp__each,
-.foes-xp__quiet {
+.foes-xp__each {
   color: var(--muted);
   font-size: var(--text-14);
-}
-
-.foes-xp__quiet {
-  margin: 0;
 }
 
 .foes-xp__rule {
@@ -58,6 +53,6 @@
 
 /* No XP at the start, Add N XP at the end, on one row (86-A2; 86-P1 on a phone). */
 .dialog__actions.foes-xp__foot {
-  justify-content: space-between;
-  flex-wrap: nowrap;
+  /* The foot is one button group (#1330): it fills the row. */
+  display: block;
 }

@@ -73,18 +73,20 @@ for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     const at = `${size.name} ${size.width}, ${scheme}`;
 
-    // Purpose (75-D1 to D3, P3): Plan training opens the training sheet: the rule's words, Alone and With a mentor, a
-    // hint; With a mentor opens the mentors pop-up in its own form over the sheet (the long name wraps, the other-class
+    // Purpose (75-D1 to D3, P3, as redrawn 17 Dec, #1330): Plan training opens the training sheet: the rule's words,
+    // Alone and With a mentor with their icons, the hint behind ⓘ as its name; With a mentor opens the mentors pop-up in its own form over the sheet (the long name wraps, the other-class
     // mentor named under it); picking Dame Orrin brings back the sheet with her, the weeks (1d4's average), the cost
     // in words, the purse and Ask the GM. Every button 44 px; nothing overflows at 375.
     test(`the training sheet and its mentors (${at})`, async ({ page }) => {
       await opened(page, size.width, size.height, scheme, 'as=player&p1=1&levelUp=downtime&training=plan');
       const sheet = await trainingSheet(page);
-      await expect(sheet.getByRole('button', { name: 'With a mentor' })).toBeVisible();
-      await expect(sheet).toContainText('Alone: the weeks come next.');
+      await expect(sheet.getByRole('button', { name: 'With a mentor', exact: true })).toBeVisible();
+      await expect(sheet).not.toContainText('Alone: the weeks come next.');
+      await expect(sheet.getByRole('button', { name: 'Alone: the weeks come next. With a mentor: pick one the GM has shown you.' })).toBeVisible();
+      for (const name of ['Alone', 'With a mentor']) await expect(sheet.getByRole('button', { name, exact: true }).locator('svg')).toHaveCount(1);
       await checked(page, `75-D1-training-${shot(size.width)}-${scheme}`);
 
-      await sheet.getByRole('button', { name: 'With a mentor' }).click();
+      await sheet.getByRole('button', { name: 'With a mentor', exact: true }).click();
       const mentors = page.getByRole('dialog', { name: 'Mentors' });
       await expect(mentors).toBeVisible();
       await expect(mentors).toContainText('Bartholomew Reedwater-Finch of the Lower Fens');
@@ -107,7 +109,7 @@ for (const size of SIZES) {
     test(`the training sheet with the cost short (${at})`, async ({ page }) => {
       await opened(page, size.width, size.height, scheme, 'as=player&p1=1&levelUp=downtime&training=short');
       const sheet = await trainingSheet(page);
-      await sheet.getByRole('button', { name: 'Alone' }).click();
+      await sheet.getByRole('button', { name: 'Alone', exact: true }).click();
       await expect(sheet).toContainText('short');
       await checked(page, `75-P4-training-short-${shot(size.width)}-${scheme}`);
     });

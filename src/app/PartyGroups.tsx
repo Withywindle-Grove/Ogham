@@ -75,6 +75,8 @@ import { PlayersAreaCard, PlayersLocationCard, usePlayersPlaceCards } from './Pl
 import { usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
 import './PartyGroups.css';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
@@ -689,12 +691,21 @@ export function PartyGroups({
     <>
       {marchers.length > 0 && (
         <div className="groups__actions">
-          {/* "Split party" with the parting arrows (ic-4, S17); split, the same button reads "Change groups". */}
-          <StackedButton icon="split-arrows" label={split ? 'Change groups' : 'Split party'} onClick={() => setSplitting(true)} />
-          {split && pairs.length > 0 && (
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => (pairs.length === 1 ? void join(pairs[0]!.from, pairs[0]!.into) : setJoining(true))}>
-              Join up
-            </button>
+          {/* "Split party" with the parting arrows (ic-4, S17); split, the same button reads "Change groups". With Join up
+              beside it, the two are one button group, each with its icon (la-4, #1121 held for the level-up loop; #1330). */}
+          {split && pairs.length > 0 ? (
+            <ButtonGroup>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => setSplitting(true)}>
+                <Icon name="split-arrows" size={20} />
+                Change groups
+              </button>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => (pairs.length === 1 ? void join(pairs[0]!.from, pairs[0]!.into) : setJoining(true))}>
+                <Icon name="campfire" size={20} />
+                Join up
+              </button>
+            </ButtonGroup>
+          ) : (
+            <StackedButton icon="split-arrows" label={split ? 'Change groups' : 'Split party'} onClick={() => setSplitting(true)} />
           )}
         </div>
       )}

@@ -101,8 +101,9 @@ describe('the level notice (75-C1 to C3, G4)', () => {
     expect(screen.getByRole('button', { name: 'Ready for level 4, Level up' })).toBeTruthy();
   });
 
-  // Purpose (stories 36, 37; 75-C1): the needs ticked or not, Rules › opens the rule, the training's words, Got it.
-  it('lists what Level 4 waits on, with Rules ›, and ends on Got it in an adventure', async () => {
+  // Purpose (stories 36, 37; 75-C1): the needs ticked or not, Rules › opens the rule, the training's words, Got it;
+  // the source lines behind ⓘ, as its name (page 75's redraw, D6; #1330).
+  it('lists what Level 4 waits on, with Rules ›, the sources behind ⓘ, and ends on Got it in an adventure', async () => {
     const w = world({ xp: 6457 });
     const user = userEvent.setup();
     render(<Harness db={w.db} character={w.character} setting={settingWith(GATES)} />);
@@ -115,13 +116,15 @@ describe('the level notice (75-C1 to C3, G4)', () => {
       ['Still needed', 'Training, alone or with a mentor3 weeks'],
     ]);
     expect(within(pop).getByText('No warden rises a level untrained.')).toBeTruthy();
-    expect(within(pop).getByText('From your setting: Fen Almanac, p. 44')).toBeTruthy();
+    expect(within(pop).queryByText('From your setting: Fen Almanac, p. 44')).toBeNull();
+    expect(within(pop).getByRole('button', { name: 'From your setting: Fen Almanac, p. 44' }).className).toBe('info-button');
     expect(within(pop).getByRole('button', { name: 'Got it' })).toBeTruthy();
     expect(pop.querySelectorAll('.button-primary')).toHaveLength(0);
     await user.click(within(pop).getByRole('button', { name: 'Rules for downtime' }));
     const rules = screen.getByRole('dialog', { name: 'Downtime' });
     expect(within(rules).getByText('Wardens rise only between journeys.')).toBeTruthy();
-    expect(within(rules).getByText('From your setting: Fen Almanac, p. 40')).toBeTruthy();
+    await user.click(within(rules).getByRole('button', { name: 'From your setting: Fen Almanac, p. 40' }));
+    expect(within(screen.getByRole('dialog', { name: 'Where this rule comes from' })).getByText('From your setting: Fen Almanac, p. 40')).toBeTruthy();
   });
 
   // Purpose (story 38; 75-C3; LU10): in downtime, downtime is ticked and the accent is Plan training, which opens the

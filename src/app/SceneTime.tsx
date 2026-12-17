@@ -2357,7 +2357,7 @@ export function SceneTime({
         )}
         {/* The GM's exception (lu-28, LU6; page 75, 75-G1): rare, so last and out of the way. */}
         <MenuItem icon="crown" onClick={() => setAsking('giveXp')}>
-          Give XP or a level…
+          Give XP or a level
         </MenuItem>
       </MenuItems>
     </MoreMenu>
