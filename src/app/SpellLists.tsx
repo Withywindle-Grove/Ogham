@@ -15,7 +15,7 @@ import type { Db } from '../core/supabase.ts';
 import { spellChoice } from '../modules/characters/firstSpells.ts';
 import { levelNameOf, levelWord } from '../modules/characters/levelNames.ts';
 import type { CharacterPlay } from '../modules/characters/playState.ts';
-import { spellBookOf } from '../modules/characters/spellBook.ts';
+import { spellsKnown } from '../modules/characters/spellBook.ts';
 import { characterListId } from '../modules/characters/spellListPick.ts';
 import { filterSpellTable, spellTable, spellTableChoices, type SpellTable, type SpellTableFilter, type SpellTableRow } from '../modules/characters/spellTable.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -198,7 +198,7 @@ export function SpellLists({
     lists,
     spells,
     packs: setting.packs.map((p) => ({ packId: p.packId, name: p.shortName || p.name })),
-    book: spellBookOf(character.spellBook),
+    book: spellsKnown(character.spellBook),
     inMemory,
     atLevel: character.level,
   });

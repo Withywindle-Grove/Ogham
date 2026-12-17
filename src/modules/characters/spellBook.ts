@@ -45,5 +45,54 @@ export const setSpellBook = defineCommand({
   },
 });
 
-/** The book as the database holds it, as a list of ids (anything else reads as empty). */
-export const spellBookOf = (value: unknown): string[] => (Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []);
+/** Where a book is (spec magic-tab-spell-books, The data): with the caster, at home, lost or captured. */
+export type SpellBookState = 'with' | 'home' | 'lost' | 'captured';
+
+/** One of a caster's books, as the readers give it. */
+export interface SpellBookVolume {
+  id: string;
+  name: string;
+  state: SpellBookState;
+  /** Where it is kept, in the player's words ("at the tower in Saltmere"); null when none is written. */
+  where: string | null;
+  /** The spell ids in the book, in the order stored. */
+  spells: string[];
+}
+
+const BOOK_STATES: readonly SpellBookState[] = ['with', 'home', 'lost', 'captured'];
+/** The id and name the old flat list reads as: the one book the migration (SB-2) makes of it. */
+const OLD_BOOK_ID = 'spell-book';
+const OLD_BOOK_NAME = 'Spell book';
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const spellIds = (value: unknown): string[] => (Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []);
+const unique = (ids: readonly string[]) => [...new Set(ids)];
+
+/**
+ * The caster's books, from either stored shape (SB-1, expand; spec magic-tab-spell-books, Every reader of the spell
+ * book). The old shape, a flat list of spell ids, reads as one book, "Spell book", with the caster, as the migration
+ * makes it; an empty list reads as no book. The new shape, a list of books, reads each book that has a spells list: a
+ * missing id or name reads as its place in the list and "Spell book", and a state the app doesn't know reads as with
+ * the caster (a spell is never hidden by a value the app can't read). Anything else reads as no book. Pure.
+ */
+export function booksOf(value: unknown): SpellBookVolume[] {
+  if (!Array.isArray(value)) return [];
+  if (!value.some(isRecord)) {
+    const spells = spellIds(value);
+    return spells.length > 0 ? [{ id: OLD_BOOK_ID, name: OLD_BOOK_NAME, state: 'with', where: null, spells }] : [];
+  }
+  return value.flatMap((book, n): SpellBookVolume[] => {
+    if (!isRecord(book) || !Array.isArray(book.spells)) return [];
+    const id = typeof book.id === 'string' && book.id.trim() ? book.id : `book-${n + 1}`;
+    const name = typeof book.name === 'string' && book.name.trim() ? book.name : OLD_BOOK_NAME;
+    const state = BOOK_STATES.find((s) => s === book.state) ?? 'with';
+    const where = typeof book.where === 'string' && book.where.trim() ? book.where : null;
+    return [{ id, name, state, where, spells: spellIds(book.spells) }];
+  });
+}
+
+/** Every spell of every book in any state, each once, in book order: the marks, counts and "used by" read these. Pure. */
+export const spellsKnown = (value: unknown): string[] => unique(booksOf(value).flatMap((book) => book.spells));
+
+/** The spells of the books with the caster, each once: what Memorise offers (a book at home, lost or captured is not at hand). Pure. */
+export const spellsAtHand = (value: unknown): string[] => unique(booksOf(value).filter((book) => book.state === 'with').flatMap((book) => book.spells));
