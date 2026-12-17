@@ -230,11 +230,20 @@ export interface PlayersDungeon {
  * Null when it couldn't be read. With `group` the GM reads as that group (Players' view).
  */
 export async function loadPlayersDungeons(db: Db, campaignId: string, group?: number): Promise<Map<number, PlayersDungeon> | null> {
+  return (await readPlayersDungeons(db, campaignId, group))?.dungeons ?? null;
+}
+
+/**
+ * `loadPlayersDungeons`, and whether the reader knows any level at all (`knows`, with a copy or not): while they know
+ * none, a change of the campaign can't change what their Scene draws unless their groups' places change (fix-959-db-red).
+ */
+export async function readPlayersDungeons(db: Db, campaignId: string, group?: number): Promise<{ dungeons: Map<number, PlayersDungeon>; knows: boolean } | null> {
   const known = await loadLevelsForPlayers(db, campaignId, group);
   if (!known) return null;
+  const knows = known.length > 0;
   const reads = await Promise.all(known.map((k) => loadLevelForPlayers(db, k.gridId, group)));
   const withCopy = reads.filter((r): r is PlayersLevel & { viewAssetId: string } => !!r && r.viewAssetId !== null);
-  if (withCopy.length === 0) return new Map();
+  if (withCopy.length === 0) return { dungeons: new Map(), knows };
   const names = await db.from('assets').select('id, name').in('id', withCopy.map((r) => r.viewAssetId));
   if (names.error) return null;
   const nameOf = new Map((names.data ?? []).map((a) => [String(a.id), String(a.name)]));
@@ -243,7 +252,7 @@ export async function loadPlayersDungeons(db: Db, campaignId: string, group?: nu
   levels.forEach((l, i) => {
     for (const m of l.level.markers) out.set(m.group, { levels, at: i });
   });
-  return out;
+  return { dungeons: out, knows };
 }
 
 /** A level's read as a key: a new key when what players see of it changes (the copy is fetched again). Pure. */
