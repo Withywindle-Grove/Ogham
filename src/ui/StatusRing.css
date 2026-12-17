@@ -8,6 +8,13 @@
   min-inline-size: 0;
 }
 
+/* lsc-7 (frame 91-P): in the row every ring starts at the row's top and its name hangs under it, so a one-line name
+   and a two-line name leave the rings level. Set on the row's own children, so a reader's align-items (the Player
+   head centres its row) cannot stagger them; "+N" levels with them, as on a phone (64-C1). */
+.status-ring-row > :is(.status-ring, .status-ring-more) {
+  align-self: flex-start;
+}
+
 .status-ring {
   display: flex;
   flex-direction: column;
