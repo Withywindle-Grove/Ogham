@@ -315,7 +315,9 @@ export function PartyGroups({
   const playersMaps = usePlayersMaps(db, campaign.id, !gm && !mapsUnread, storeUser);
   // The players' map in a dungeon (#959, 82-6): a group whose marker stands on a level with a players' copy sees it in
   // the map's place.
-  const dungeons = usePlayersDungeons(db, campaign.id, !gm && !mapsUnread);
+  // Read again with a change of the groups' places only while the reader knows no level (fix-959-db-red).
+  const placesKey = loaded && loaded !== 'error' ? [...loaded.scene.values()].map((p) => `${p.group}:${p.placeId ?? p.name}`).join('|') : null;
+  const dungeons = usePlayersDungeons(db, campaign.id, !gm && !mapsUnread, placesKey);
 
   // On the store the page reads again with each answer of the store (a change of any of its reads ticks), not with the
   // log; until its first answer, nothing (`withStore` says loading, or the error).

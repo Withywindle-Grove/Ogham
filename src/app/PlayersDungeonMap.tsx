@@ -7,47 +7,68 @@
 //     they see (never a secret door), their own markers; no key, no room number, no legend; nothing moves (the
 //     caller's path is #961); its foot says where the group is.
 // Hard rule 5: players read only the copy (a `mapView` asset shown to every member); the original stays the GM's. The
-// read comes again with the log and with the campaign's ticks (a move or a reveal ticks it), and the copy's link is
-// made again when what they see changes, and once more a little later, after the GM's device has sent the new copy.
-import { useEffect, useState } from 'react';
+// read comes again with the campaign's ticks (a move or a reveal ticks it; their log lines are the GM's alone) while the
+// reader knows a level, and with a change of their groups' places while they know none (fix-959-db-red: a tap that
+// touches no dungeon reads nothing, and no tap reads twice); the copy's link is made again when what they see changes,
+// and once more a little later, after the GM's device has sent the new copy.
+import { useEffect, useRef, useState } from 'react';
 import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
 import { listenToCampaign } from '../core/storeTicks.ts';
 import type { Db } from '../core/supabase.ts';
 import { dimRuns } from '../modules/expedition/bigMap.ts';
-import { loadPlayersDungeons, playersReadKey, REVEAL_WORDS, type PlayersDungeon } from '../modules/expedition/playersMap.ts';
+import { playersReadKey, readPlayersDungeons, REVEAL_WORDS, type PlayersDungeon } from '../modules/expedition/playersMap.ts';
 import { BigMap } from '../ui/DungeonMapParts.tsx';
 import { MapCard, type MapSource } from '../ui/MapParts.tsx';
 import { useTabShown } from '../ui/tabShown.ts';
-import { useLogVersion } from './campaignLog.tsx';
 import { COPY_WAIT_MS } from './DungeonMapReveal.tsx';
 
 /** How long after a change the copy's link is made again: the GM's short wait, and time to send it. */
 export const COPY_AGAIN_MS = COPY_WAIT_MS + 3000;
 
 /**
- * Each of the reader's groups' dungeon (by group number), read while `on`: again with the log, the campaign's ticks
- * and the device coming back. Null until read; a failed read keeps the last good one.
+ * Each of the reader's groups' dungeon (by group number), read while `on`: once as it starts, again with the campaign's
+ * ticks while the reader knows a level, again with a change of `placesKey` (their groups' places; null: not read yet)
+ * while they know none, and again with the device coming back. Null until read; a failed read keeps the last good one.
  */
-export function usePlayersDungeons(db: Db, campaignId: string, on: boolean): ReadonlyMap<number, PlayersDungeon> | null {
+export function usePlayersDungeons(db: Db, campaignId: string, on: boolean, placesKey: string | null = null): ReadonlyMap<number, PlayersDungeon> | null {
   // In a tab kept drawn while another shows (SB-5), it reads nothing and keeps what it read; it reads again as the tab
   // shows.
   const shown = useTabShown();
   const reading = on && shown;
-  const logVersion = useLogVersion();
   const [tick, setTick] = useState(0);
   const [read, setRead] = useState<ReadonlyMap<number, PlayersDungeon> | null>(null);
+  // Whether the last read found a level the reader knows (with a copy or not).
+  const knows = useRef(false);
   useEffect(() => {
     if (!reading) return;
-    return listenToCampaign(db, campaignId, () => setTick((n) => n + 1), () => setTick((n) => n + 1));
+    return listenToCampaign(
+      db,
+      campaignId,
+      () => knows.current && setTick((n) => n + 1),
+      () => setTick((n) => n + 1),
+    );
   }, [db, campaignId, reading]);
+  // Entering a level's place (Move on, its visit shown) is how a reader comes to know a level they didn't: the only
+  // change read while they know none. While they know one, the tick that comes with the change reads instead.
+  const lastPlaces = useRef(placesKey);
+  useEffect(() => {
+    if (placesKey === null) return;
+    const before = lastPlaces.current;
+    lastPlaces.current = placesKey;
+    if (before !== null && before !== placesKey && !knows.current) setTick((n) => n + 1);
+  }, [placesKey]);
   useEffect(() => {
     if (!reading) return;
     let live = true;
-    void loadPlayersDungeons(db, campaignId).then((found) => live && found && setRead(found));
+    void readPlayersDungeons(db, campaignId).then((found) => {
+      if (!live || !found) return;
+      knows.current = found.knows;
+      setRead(found.dungeons);
+    });
     return () => {
       live = false;
     };
-  }, [db, campaignId, reading, logVersion, tick]);
+  }, [db, campaignId, reading, tick]);
   return on ? read : null;
 }
 

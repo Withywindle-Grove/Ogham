@@ -81,7 +81,7 @@ async function sessionStarts({ w, gm, player, campaign }: ReturnType<typeof worl
 
 describe("the players' map reads its levels only when they can change (fix-959-db-red)", () => {
   // Purpose 1.
-  it.fails('reads no levels on a change that touches no dungeon while the player knows none', async () => {
+  it('reads no levels on a change that touches no dungeon while the player knows none', async () => {
     const made = world();
     await openAsPlayer(made);
     const reads = countLevelReads(made.w);
