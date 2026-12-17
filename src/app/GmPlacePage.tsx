@@ -771,7 +771,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     <span className="place-page__foot-end">
       {/* The stacked button (LA1, LA4; Francis 2026-11-19: "Yes, as the frame"), its closed eye at the left of its word
           since #1130. */}
-      {shownTotal > 0 && <StackedButton icon="eye-shut" label="Hide all" onClick={() => (between ? notYet() : void actions.hideAll())} />}
+      <StackedButton icon="eye-shut" label="Hide all" onClick={() => (between ? notYet() : void actions.hideAll())} />
     </span>
   );
   // No "Pieces" heading (p2p-10): the list stands under Checks here, the picture first, then the pieces in the book's

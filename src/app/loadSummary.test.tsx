@@ -203,7 +203,8 @@ describe('the load bar, variant "speed said once" (the Player screen)', () => {
   });
 
   // Purpose (#1133 B, K1; Francis, 2026-12-17: "behind i"): small gear's weight is not under the bar; the tier's tap
-  // opens the levels, which say it, on the Pack and on the Player tab's Load tile alike.
+  // opens the levels in place (no levels pop-up passed), which say it; the Load tile's short line never says it. The
+  // levels' pop-up the app's hosts open says it too (burdenPopUp.test.tsx).
   it('puts "Small gear counts as 40" in the levels the tier opens, not under the bar', async () => {
     const misc = { ...coinRules, coin: { ...coinRules.coin!, miscGearCoin: 40 } } as EncumbranceRules;
     const pack = render(<LoadSummary load={coin(173)} rules={misc} from={[]} />);

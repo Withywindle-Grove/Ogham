@@ -59,12 +59,6 @@
   min-width: 0;
 }
 
-.place-page__count {
-  margin-inline-start: auto;
-  color: var(--muted);
-  font-size: var(--text-14);
-}
-
 .place-page__hint {
   margin: 0;
   color: var(--muted);
@@ -214,6 +208,13 @@
   flex-wrap: nowrap;
 }
 
+/* The rule's icon buttons and Move on stand the same height (Francis, 2026-12-17, picture comment on #1133 B):
+   a plain button's own `align-self: flex-start` (buttons.css) would leave the icon button shorter. */
+.place-page__head-actions > *,
+.place-page__head-actions .place-rule-buttons > * {
+  align-self: stretch;
+}
+
 /* ap-16 (page 16, T12 A): a card too narrow for the actions beside the name's floor puts them on a line of their own
    under the name and its line, at the right (ft-1); the name and its line take the card's whole width. */
 .place-page__title-row--under {
@@ -238,6 +239,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--space-2);
+}
+
+/* Every button of a row the same height, the tallest's (Francis, 2026-12-17: Knowledge, Area Rules and a two-line
+   Start encounter); buttons.css's `align-self: flex-start` would keep each at its own height. */
+.place-page__pair > * {
+  align-self: stretch;
 }
 
 /* The map's button on a phone (S13, frames 4a and 4b): the card's width (outside a dungeon, after the card; 79-10 P-place). */
@@ -517,8 +524,7 @@
   gap: var(--space-2);
 }
 
-/* "+ Picture" (a word button; not in LA1, which has a picture) takes the height of "+ Piece", the stacked button beside
-   it: one height in a row (ruled 2026-11-18). */
+/* Piece and Picture, one height in a row (ruled 2026-11-18; both stacked buttons with their icons since #1133 B, I1). */
 .place-page__adds > .button-secondary {
   align-self: stretch;
 }

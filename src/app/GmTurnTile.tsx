@@ -29,8 +29,8 @@ export const TURN_TILE_WORDS = {
   off: 'Familiar ground off',
   setSpeed: 'Set a speed on a character.',
   notRead: "The familiar mark didn't load.",
-  /** The ⓘ's words (#1133 B, G10): the pack has no rule text for it, so the app says what the switch does. */
-  about: (figure: string | null) => `When the party knows the way, the pack's faster pace applies to this turn${figure ? `: ${figure}` : ''}. Next turn clears it.`,
+  /** The ⓘ's words (#1133 B, G10): the pack has no rule text for it, so the app says what the switch does ("pack" never on screen, voice rule 3). */
+  about: (figure: string | null) => `When the party knows the way, it moves at the faster pace this turn${figure ? `: ${figure}` : ''}. Next turn clears it.`,
 } as const;
 
 /** "Dungeon, turn 14": a comma for the drawn middle dot (words rule 11); the mode's name alone where it has no count. */

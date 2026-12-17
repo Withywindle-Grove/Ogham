@@ -79,7 +79,7 @@ describe("the GM's turn tile (DT1; 82-1)", () => {
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
     await userEvent.click(screen.getByRole('button', { name: 'About Familiar ground' }));
     const about = await screen.findByRole('dialog', { name: 'Familiar ground' });
-    expect(about.querySelector('p')?.textContent).toBe("When the party knows the way, the pack's faster pace applies to this turn: 200 ft a turn. Next turn clears it.");
+    expect(about.querySelector('p')?.textContent).toBe('When the party knows the way, it moves at the faster pace this turn: 200 ft a turn. Next turn clears it.');
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     expect(world.tables.events.filter((e) => e.type === 'turn.setFamiliar')).toHaveLength(0);
   });

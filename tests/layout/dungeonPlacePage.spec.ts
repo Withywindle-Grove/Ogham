@@ -63,6 +63,18 @@ for (const size of SIZES) {
         await expect(book).toContainText('The corridor runs east from the gate hall.');
         const order = [check, turn, card.getByRole('button', { name: 'Knowledge' }), card.getByRole('button', { name: 'Hidden here' }), book];
         for (let i = 1; i < order.length; i++) expect((await box(order[i]!)).y).toBeGreaterThan((await box(order[i - 1]!)).y - 1);
+        // Each row's buttons stand one height, the tallest's (Francis, 2026-12-17, on #1133 B's pictures): Knowledge,
+        // Area Rules and a two-line Start encounter; the rule's icon button and Move on in the head.
+        const threeHeights = await card.locator('.place-page__pair--three > button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
+        expect(threeHeights.length).toBe(3);
+        if (size.width >= 600) expect(new Set(threeHeights).size, `Knowledge, Area Rules, Start encounter: ${threeHeights}`).toBe(1);
+        else expect(threeHeights[0]).toBe(threeHeights[1]);
+        const headHeights = await page.locator('.place-page__head-actions button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
+        // A phone has Move on in its bar above the tabs, not in the head.
+        if (size.width >= 600) {
+          expect(headHeights.length).toBeGreaterThanOrEqual(2);
+          expect(new Set(headHeights).size, `the head's buttons: ${headHeights}`).toBe(1);
+        }
         // The check and the turn side by side on a tablet; each across on a phone.
         if (size.width >= 600) expect(Math.abs((await box(check)).y - (await box(turn)).y)).toBeLessThan(2);
         const row = page.getByRole('group', { name: 'This turn' });

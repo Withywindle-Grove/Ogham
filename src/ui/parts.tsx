@@ -1921,7 +1921,8 @@ export function SpellLevel({
 }: {
   /**
    * The heading for a screen reader only (variant **heading hidden**; #1133 B, M5; Francis, 2026-12-17: the Magic tab's
-   * "In memory today" tile already shows each level and its count, top left).
+   * "In memory today" tile already shows each level and its count, top left). An at-will group keeps its heading in
+   * sight: that tile leaves it out.
    */
   titleHidden?: boolean;
   /** The caster's kind, the embers' colour (mt-25): arcane blue, divine gold; null the muted ink. */
@@ -1950,7 +1951,8 @@ export function SpellLevel({
   const heading = atWill ? `${title}, at will` : slots > 0 ? `${title}, ${slots} a day` : title;
   return (
     <section className="spell-level" aria-label={heading}>
-      <h3 className={titleHidden ? 'visually-hidden' : 'spell-level__title'}>{heading}</h3>
+      {/* An at-will group keeps its heading in sight: "In memory today" leaves it out (#1133 B, M5 review). */}
+      <h3 className={titleHidden && !atWill ? 'visually-hidden' : 'spell-level__title'}>{heading}</h3>
       <RowList>
         {ordered.map((spell) => {
           const spent = spell.left <= 0;

@@ -1,9 +1,9 @@
 // Places in town and Things to do on the GM's place card (loop 5b piece F, TC2; spec docs/specs/town-rest.md "Piece
 // F"; page 19 TW1b approved ap-8, TW12 ap-12, TW1d ap-21), in a real browser on the layout page's invented river town
 // (`?gmTown=under&townPlaces=N`, `&leftovers=1`). What it checks, in plain words:
-//   * eight places: the rows in the map key's order, each with its line and its eye; "Closed today." on the fifth; the
-//     count; Things to do under them, a note folding open under its row; one accent;
-//   * leftovers: "Still shown from before" under the town's own rows, the count covering them, Hide all beside it;
+//   * eight places: the rows in the map key's order, each with its line and its eye; "Closed today." on the fifth; no
+//     "N of M shown" count (#1133 B, G3); Things to do under them, a note folding open under its row; one accent;
+//   * leftovers: "Still shown from before" under the town's own rows, their eyes open, Hide all in the heading;
 //   * none, one, eight, nine and forty places: eight rows then "Show all N", three on a phone, a find field at forty;
 //   * at 375 px and 1024 px, light and dark: nothing scrolls sideways, every tap is 44 px, a long name wraps on its row
 //     with its eye in place, the place's pop-up keeps its own form, and axe finds no serious problem.
@@ -21,6 +21,8 @@ async function openTown(page: Page, extra: string) {
 
 const places = (page: Page) => page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
 const rows = (page: Page) => places(page).locator('.list-row');
+/** The eyes that are open: what the players see (the heading's count went in #1133 B, G3). */
+const openEyes = (page: Page) => places(page).getByRole('switch', { name: /^Shown to players:/, checked: true });
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/gm-town-places-${name}.png`, fullPage: true });
 
 for (const size of [
@@ -32,11 +34,13 @@ for (const size of [
     test.describe(`places in town on the GM's card (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      // Purpose (TW1b): the rows in the key's order with their lines and eyes, "Closed today.", the count, Things to do
+      // Purpose (TW1b): the rows in the key's order with their lines and eyes, "Closed today.", no count, Things to do
       // under them with a note folding open; a long name wraps beside its eye; the page passes the checks.
       test('eight places, Things to do, and a long name', async ({ page }) => {
         await openTown(page, '&townPlaces=8');
-        await expect(places(page).getByText('0 of 8 shown')).toBeVisible();
+        await expect(rows(page).first()).toBeVisible();
+        await expect(places(page).getByText(/ of \d+ shown/)).toHaveCount(0);
+        await expect(openEyes(page)).toHaveCount(0);
         await expect(places(page).getByRole('button', { name: 'Hide all places in town' })).toHaveCount(0);
         const first = rows(page).first();
         await expect(first).toContainText('1. The Lantern Chapel');
@@ -61,20 +65,21 @@ for (const size of [
         await shot(page, `eight-${size.width}-${scheme}`);
       });
 
-      // Purpose (TW1d): leftovers stand under their label with their eyes open; the count covers them; Hide all hides
+      // Purpose (TW1d): leftovers stand under their label with their eyes open (no count since #1133 B, G3); Hide all hides
       // them and the label goes; the eye's toast offers Undo.
       test('still shown from before, and Hide all', async ({ page }) => {
         await openTown(page, '&townPlaces=5&leftovers=1');
         const before = places(page).getByRole('group', { name: 'Still shown from before' });
         await expect(before.getByText('The Tinker’s Stall')).toBeVisible();
-        await expect(places(page).getByText('2 of 7 shown')).toBeVisible();
+        await expect(openEyes(page)).toHaveCount(2);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '.place-page')).toEqual([]);
         await shot(page, `leftovers-${size.width}-${scheme}`);
         await places(page).getByRole('button', { name: 'Hide all places in town' }).click();
         await expect(page.getByText('Hidden from players: 2 places')).toBeVisible();
         await expect(before).toHaveCount(0);
-        await expect(places(page).getByText('0 of 5 shown')).toBeVisible();
+        await expect(openEyes(page)).toHaveCount(0);
+        await expect(places(page).getByRole('button', { name: 'Hide all places in town' })).toHaveCount(0);
       });
 
       // Purpose (TW12): nine places show eight (three on a phone) and "Show all 9"; forty bring the find field.
@@ -102,7 +107,7 @@ for (const size of [
         expect(await layoutProblems(page)).toEqual([]);
         await openTown(page, '&townPlaces=1');
         await expect(rows(page)).toHaveCount(1);
-        await expect(places(page).getByText('0 of 1 shown')).toBeVisible();
+        await expect(openEyes(page)).toHaveCount(0);
         await places(page).getByRole('button', { name: 'Open 1. The Lantern Chapel' }).click();
         // The wide sheet since piece G (TC3): the town over the place; Open today is its switch.
         const sheet = page.getByRole('dialog', { name: 'Reedmouth: 1. The Lantern Chapel' });

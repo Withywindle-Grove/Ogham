@@ -22,7 +22,7 @@ async function openPack(page: Page) {
 
 type Box = { x: number; y: number; width: number; height: number };
 
-/** Add item, any count left (none since #1133 B, K5) and the foot, in the page's own frame (scroll added), and where the foot sits in the list. */
+/** Add item, Make an item (where offered) and the foot, in the page's own frame (scroll added), and where the foot sits in the list. */
 async function footOf(page: Page) {
   const foot = page.locator('.pack__foot');
   await expect(foot.getByRole('button', { name: 'Add item' })).toBeVisible();
@@ -32,14 +32,14 @@ async function footOf(page: Page) {
       return { x: r.x, y: r.y + window.scrollY, width: r.width, height: r.height };
     };
     const add = el.querySelector('.pack__add')!;
-    const count = el.querySelector('.auth__meta');
+    const make = el.querySelector('.pack__make');
     const list = el.closest('.pack__list')!;
     // Nothing drawn in the list after the foot (a pop-up's portal or a hidden part takes no room).
     const after = [...list.children].slice([...list.children].indexOf(el) + 1).filter((c) => (c as HTMLElement).offsetHeight > 0);
     return {
       foot: box(el),
       add: box(add),
-      count: count ? box(count) : null,
+      make: make ? box(make) : null,
       list: box(list),
       positions: [getComputedStyle(el).position, getComputedStyle(add).position],
       last: after.length === 0,
@@ -47,11 +47,16 @@ async function footOf(page: Page) {
   });
 }
 
-/** Add item where PackFoot puts it: in the foot, at its right, its own width, in the flow; no count (#1133 B, K5). */
+/**
+ * Add item where PackFoot puts it: in the foot, at its right, its own width, in the flow; no count (#1133 B, K5), so
+ * Make an item, where offered, stands just before it on the same line (8 px), not in the middle of the foot.
+ */
 function inPlace(f: Awaited<ReturnType<typeof footOf>>) {
   expect(f.positions).toEqual(['static', 'static']);
   expect(f.last).toBe(true);
-  expect(f.count).toBeNull();
+  if (f.make && Math.abs(f.make.y - f.add.y) < f.add.height) {
+    expect(Math.round(f.add.x - (f.make.x + f.make.width))).toBe(8);
+  }
   // At the list's end.
   expect(Math.abs(f.foot.y + f.foot.height - (f.list.y + f.list.height))).toBeLessThanOrEqual(1);
   // Inside the foot, at its right edge.

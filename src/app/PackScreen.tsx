@@ -1382,7 +1382,7 @@ function PackTab({
         </Dialog>
       )}
 
-      {/* The foot (85-A1): the count, Make an item (the built one-off until loop 10b), then Add item, the accent. */}
+      {/* The foot (85-A1): Make an item (the built one-off until loop 10b), then Add item, the accent. */}
       <PackFoot onAdd={mayChangeCarrier(user, main) ? () => openAdding(main) : null} onMake={mayChangeCarrier(user, main) ? () => openAdding(main, true) : null} />
       </div>
       {addItem}
