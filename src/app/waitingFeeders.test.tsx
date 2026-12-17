@@ -331,9 +331,13 @@ describe('the feeders of Waiting for you (S8b)', () => {
     scene(t);
     const user = userEvent.setup();
     await nextTurn(user, 2);
-    await user.click(await panel().findByRole('button', { name: 'Roll, Encounters in the harbour' }));
+    // From the keyboard: a tap elsewhere would close the move's toast (page 92 part 2, ⚑ 9), and its Undo is the way
+    // the move is undone with the table open.
+    (await panel().findByRole('button', { name: 'Roll, Encounters in the harbour' })).focus();
+    await user.keyboard('{Enter}');
     expect(await screen.findByText('Roll d20, then tap the row.')).toBeTruthy();
-    await user.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!);
+    (await screen.findAllByRole('button', { name: 'Undo', hidden: true })).at(-1)!.focus();
+    await user.keyboard('{Enter}');
     await screen.findByRole('heading', { name: /turn 1$/ });
     await waitFor(() => expect(screen.queryByText('Roll d20, then tap the row.')).toBeNull());
     await nextTurn(user, 2);

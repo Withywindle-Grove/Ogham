@@ -139,12 +139,16 @@ describe('the town switches (sw-1 … sw-4)', () => {
     const undo = await toastUndo('Out and about today: On. Active tonight: Off.');
     expect(strip().getByText('Out and about today')).toBeTruthy();
     expect(strip().queryByText(/Active tonight/)).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    expect(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'Active tonight: Off' })).toBeTruthy();
     expect(row()).toMatchObject({ out_day: true, active_night: false });
-    await user.keyboard('{Escape}');
+    // The toast's Undo, tapped while it stands (any tap elsewhere closes it, page 92 part 2, ⚑ 9).
     await user.click(undo);
     await waitFor(() => expect(row()).toMatchObject({ out_day: false, active_night: true }));
+    // Lit again: ⋯ says the other half is off at once.
+    await menuItem(user, 'Out and about today: Off');
+    await waitFor(() => expect(row()).toMatchObject({ out_day: true, active_night: false }));
+    await user.click(screen.getByRole('button', { name: 'Time options' }));
+    expect(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'Active tonight: Off' })).toBeTruthy();
+    await user.keyboard('{Escape}');
   });
 
   it('off, the onlyWhen checks stay off the card; on, they come due; the always check comes due either way', async () => {

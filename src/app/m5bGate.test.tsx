@@ -271,13 +271,8 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   await screen.findByRole('heading', { name: /^Fen trek, day 2/ });
   await waitFor(() => expect(live(world.tables.camps)[0]!.applied_at).not.toBeNull());
   expect(clock()).toBe(DAY);
-  // S8b: each line of the card is its own item of "Waiting for you": Prowlers is none of them (what "N more" holds
-  // included), and the camp's line is opened to be read.
-  expect(await notWaiting(user, /^Prowlers( ×\d+)?$/)).toBe(true);
-  dueNow = await openDue(user, 'Camp, fire out, 1 bundle used');
-  expect(dueNow.getByText('Camp, fire out, 1 bundle used')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /^(Miss|Hit), Prowlers$/ })).toBeNull();
-  // The strip has no Undo of its own (st-1): the last day's toast carries it.
+  // The strip has no Undo of its own (st-1): the last day's toast carries it, tapped while the toast stands (any tap
+  // elsewhere closes it, page 92 part 2, ⚑ 9).
   await user.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!);
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(live(world.tables.camps)[0]!.applied_at).toBeNull());
@@ -285,8 +280,13 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   await user.click(await screen.findByRole('button', { name: 'Next day' }));
   await screen.findByRole('heading', { name: /^Fen trek, day 2/ });
   await waitFor(() => expect(live(world.tables.camps)[0]!.applied_at).not.toBeNull());
-  // S8b: Prowlers is not among what waits ("N more" included); the line is opened in "Waiting for you" to be answered.
+  // S8b: each line of the card is its own item of "Waiting for you": Prowlers is none of them (what "N more" holds
+  // included), and the camp's line is opened to be read.
   expect(await notWaiting(user, /^Prowlers( ×\d+)?$/)).toBe(true);
+  dueNow = await openDue(user, 'Camp, fire out, 1 bundle used');
+  expect(dueNow.getByText('Camp, fire out, 1 bundle used')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^(Miss|Hit), Prowlers$/ })).toBeNull();
+  // The line Going astray is opened in "Waiting for you" to be answered.
   dueNow = await openDue(user, 'Going astray');
   expect(screen.queryByRole('button', { name: /^(Miss|Hit), Prowlers$/ })).toBeNull();
   await user.click(dueNow.getByRole('button', { name: 'Miss, Going astray' }));

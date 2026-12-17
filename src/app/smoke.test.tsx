@@ -3213,12 +3213,18 @@ describe('the Player screen', () => {
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
 
-    await changeHp(user, 5, true);
-    await vi.waitFor(() => expect(hpOf(wren)).toBe(2));
+    // Each burst sends on its own timer here, with no tap on the number after it: a tap elsewhere would close the
+    // burst's toast (page 92 part 2, ⚑ 9).
+    const burst = async (amount: number, heal = false) => {
+      const square = await screen.findByRole('button', { name: heal ? 'Heal 1' : 'Take 1 damage' });
+      for (let i = 0; i < amount; i++) await user.click(square);
+    };
+    await burst(5, true);
+    await vi.waitFor(() => expect(hpOf(wren)).toBe(2), { timeout: 5000 });
     expect(await screen.findByText('Healed 1, 2 of 2, at the most')).toBeTruthy();
 
-    await changeHp(user, 3);
-    await vi.waitFor(() => expect(hpOf(wren)).toBe(0));
+    await burst(3);
+    await vi.waitFor(() => expect(hpOf(wren)).toBe(0), { timeout: 5000 });
     expect(await screen.findByRole('button', { name: 'Hit points 0 of 2. Type a value' })).toBeTruthy();
     expect(await screen.findByText('Took 2 damage, 0 of 2, the lowest it goes')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
@@ -5320,15 +5326,17 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(await screen.findByText('Plate worn. Plate stops divine casting')).toBeTruthy();
     // The Pack row says so, muted (words batch 1).
     expect(await screen.findByText(/Stops divine casting/)).toBeTruthy();
-    // The status, on the Player screen: its words with the symbol, and why on tap.
+    // Undo from the toast, tapped while it stands (any tap elsewhere closes it, page 92 part 2, ⚑ 9), takes it off.
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ equipped: false }));
+    // Worn again: the status, on the Player screen, its words with the symbol, and why on tap.
+    await user.click(screen.getByRole('button', { name: /^Plate/ }));
+    await user.click(screen.getByRole('button', { name: 'Worn' }));
+    await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ equipped: true }));
     await openTab(user, 'Player');
     await user.click(await screen.findByRole('button', { name: /Can't kindle/ }));
     expect(within(await screen.findByRole('dialog', { name: "Can't kindle" })).getByText('Plate stops divine casting.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Got it' }));
-    // Undo from the toast takes it off, and the status goes with it.
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ equipped: false }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: /Can't kindle/ })).toBeNull());
   });
 
   // The places an added thing can go (spec pack-tab-lists-and-rules, The readers): At hand, Carried loose, Worn only for

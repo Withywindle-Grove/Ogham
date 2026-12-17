@@ -121,19 +121,19 @@ describe('statuses on characters', () => {
     // Kept in the campaign's homebrew as a condition.
     const kept = world.tables.library_entries.find((e) => e.kind === 'condition' && e.pack_entry_id === 'muddy-boots');
     expect(kept?.data).toMatchObject({ name: 'Muddy boots', notes: 'Squelches with every step.', stacks: true });
-    expect(await within(card).findByText('Squelches with every step.')).toBeTruthy();
-    expect(within(card).getByText('Lasts until removed.')).toBeTruthy();
-    // Offered next time, with its effect, like a pack condition.
+    // The toast's Undo, tapped while it stands (any tap elsewhere closes it, page 92 part 2, ⚑ 9), takes it off.
+    await user.click(await toastUndo('Added Muddy boots to Wren'));
+    await waitFor(() => expect(statusesOn(t.wren)).toEqual([]));
+    // Offered next time, with its effect, like a pack condition; added again from the list.
     await user.click(within(card).getByRole('button', { name: 'Add a status to Wren' }));
     add = await screen.findByRole('dialog', { name: 'Add a status to Wren' });
     await user.type(within(add).getByRole('searchbox'), 'muddy');
-    expect(await within(add).findByRole('button', { name: 'Add Muddy boots' })).toBeTruthy();
-    await user.click(within(add).getByRole('button', { name: 'Cancel' }));
+    await user.click(await within(add).findByRole('button', { name: 'Add Muddy boots' }));
+    await waitFor(() => expect(statusesOn(t.wren).map((s) => s.name)).toEqual(['Muddy boots']));
+    expect(await within(card).findByText('Squelches with every step.')).toBeTruthy();
+    expect(within(card).getByText('Lasts until removed.')).toBeTruthy();
     await user.click(within(card).getByRole('button', { name: 'Close' }));
     expect(await screen.findByRole('button', { name: 'Wren, Muddy boots. Details' })).toBeTruthy();
-    await user.click(await toastUndo('Added Muddy boots to Wren'));
-    await waitFor(() => expect(statusesOn(t.wren)).toEqual([]));
-    expect(await screen.findByRole('button', { name: 'Wren. Details' })).toBeTruthy();
   });
 
   it("a custom status can't take a name the setting has: it says to add it from the list", async () => {
