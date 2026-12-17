@@ -1,0 +1,1 @@
+- 2026-12-17 — [expedition] dm-t-1: traps are not drawn on the GM's big map for now: the pack gives a trap no square (a room's `hazards[]` only, gap G-301), and the GM meets a trap on the room's card as today; a `squares` field on a hazard, and the keep pack's data for it, come after 20 Dec (#957, ⚑1 of DM-G) — Francis, card, 17 Dec 2026, 18:58 UTC: "Leave traps off for now".
