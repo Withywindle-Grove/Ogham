@@ -781,7 +781,9 @@ describe('the fix-branch test guard: other branches', () => {
 describe('the fix-branch test guard: the tests of deleted code', () => {
   const TEST_PATH = '/repo/src/modules/expedition/travel.test.ts';
   const GONE = '/repo/src/modules/expedition/TravelPopUp.tsx';
-  const exists = (path) => path !== GONE && !path.startsWith(GONE.replace(/\.tsx$/, ''));
+  // The guard resolves paths, so on Windows `/repo/x` reaches the fakes as `C:\repo\x`: compare in POSIX form.
+  const posix = (path) => path.replace(/^[A-Za-z]:/, '').split('\\').join('/');
+  const exists = (path) => posix(path) !== GONE && !posix(path).startsWith(GONE.replace(/\.tsx$/, ''));
   const BEFORE = [
     "import { describe, expect, it } from 'vitest';",
     "import { wayTapWords } from './TravelPopUp';",
@@ -840,7 +842,7 @@ describe('the fix-branch test guard: the tests of deleted code', () => {
   // still there is not read as a test of deleted code (review of PR 1295, finding 1).
   it('reads `./x.html?raw` as the file x.html', () => {
     const raw = "import { it, expect } from 'vitest';\nimport page from './page.html?raw';\nit('has a title', () => expect(page).toContain('<title>'));\n";
-    const here = (path) => path === '/repo/src/modules/expedition/page.html';
+    const here = (path) => posix(path) === '/repo/src/modules/expedition/page.html';
     expect(isDeadTestFile(raw, TEST_PATH, here)).toBe(false);
     expect(isDeadTestFile(raw, TEST_PATH, () => false)).toBe(true);
   });
