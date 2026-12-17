@@ -15,6 +15,7 @@ import { routeWays } from '../modules/library/routes.ts';
 import { stockDefault } from '../modules/requests/shopStock.ts';
 import { hiddenFacts } from '../modules/inventory/hiddenFacts.ts';
 import { placeTypeOf } from '../modules/expedition/placeTree.ts';
+import { foeStateWord } from '../modules/expedition/encounterFoes.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 
@@ -95,6 +96,7 @@ export interface FakeWorld {
     | 'way_reveals'
     | 'door_states'
     | 'encounter_answers'
+    | 'encounter_foes'
     | 'character_lights'
     | 'weather_rolls'
     | 'marching_orders'
@@ -243,6 +245,8 @@ export function createFakeDb(): FakeWorld {
     door_states: [],
     // An encounter's answers (the encounter loop, EN2): one record a step answered in a run, the GM's alone.
     encounter_answers: [],
+    // The foes on a waiting card (MT-2): one row a foe, the GM's alone; players read the shown ones' words only.
+    encounter_foes: [],
     // Lights (M5 step 7): one row per character, made by the database with it (here, when first read).
     character_lights: [],
     // Today's weather (M5b).
@@ -472,6 +476,8 @@ export function createFakeDb(): FakeWorld {
             table === 'turn_states' ||
             table === 'way_reveals' ||
             table === 'door_states' ||
+            // Like the database (MT-2): a foe's line, its hit points included, is the GM's alone.
+            table === 'encounter_foes' ||
             // Like the database (EN2, enc-21): the reaction's line is the GM's alone; surprise, distance and initiative are everyone's.
             (table === 'encounter_answers' && row.kind === 'reaction') ||
             // Like the database (M5b step 1): Lost lines are the GM's (players read the state itself). So is a change
@@ -819,7 +825,7 @@ export function createFakeDb(): FakeWorld {
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = UNDOABLE_MAKINGS.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'encounter_answers', 'encounter_foes', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -1197,6 +1203,7 @@ export function createFakeDb(): FakeWorld {
       | 'turn_states'
       | 'way_reveals'
       | 'door_states'
+      | 'encounter_foes'
       | 'character_lights'
       | 'inventory_lines'
       | 'marching_orders'
@@ -4224,6 +4231,86 @@ export function createFakeDb(): FakeWorld {
       tables.door_states.push(row);
       log('door_states', null, structuredClone(row), tag);
       return copy(row);
+    },
+    // Like public.pick_encounter_kind (MT-2): the GM picks one of a row's kinds for the row now picked on the card.
+    pick_encounter_kind: ({ encounter, stat_block, row_key, pack, seen_version }, tag) => {
+      const card = tables.waiting_encounters.find((w) => w.id === encounter);
+      if (!card || !isGmOf(card.campaign_id)) return refused("You don't have permission to do that.");
+      if (repeated(tag, card.id)) return copy(card);
+      if (card.undone) return raised('That encounter was undone.');
+      if (card.state === 'dismissed') return raised('That encounter was dismissed.');
+      const block = typeof stat_block === 'string' ? stat_block.trim() : '';
+      const row = typeof row_key === 'string' ? row_key.trim() : '';
+      if (!block || block.length > 200 || !row || row.length > 300) return raised("Pick one of the row's kinds.");
+      if (card.kind_stat_block === block && (card.kind_pack ?? null) === (pack ?? null) && card.kind_row === row) return raised('That kind is picked already.');
+      if (isStale(card, seen_version)) return staleResult;
+      changeRow('waiting_encounters', card, { kind_stat_block: block, kind_pack: pack ?? null, kind_row: row }, tag);
+      return copy(card);
+    },
+    // Like public.add_encounter_foes (MT-2): foes of one kind added to a card, numbered on from the highest of the kind
+    // there (an undone foe's included), each at its maximum (null: "Set max"), its eye shut.
+    add_encounter_foes: ({ encounter, stat_block, kind_name, maxima, pack }, tag) => {
+      const card = tables.waiting_encounters.find((w) => w.id === encounter);
+      if (!card || !isGmOf(card.campaign_id)) return refused("You don't have permission to do that.");
+      if (tag?.requestId) {
+        const made = tables.events.filter((e) => e.request_id === tag.requestId && e.target_table === 'encounter_foes' && e.actor_user_id === me()).map((e) => e.target_id);
+        if (made.length > 0) return { data: tables.encounter_foes.filter((f) => made.includes(f.id)).map((f) => ({ ...f })), error: null };
+      }
+      if (card.undone) return raised('That encounter was undone.');
+      if (card.state === 'dismissed') return raised('That encounter was dismissed.');
+      const block = typeof stat_block === 'string' ? stat_block.trim() : '';
+      const named = typeof kind_name === 'string' ? kind_name.trim() : '';
+      if (!block || block.length > 200 || !named || named.length > 200) return raised('Pick the kind to add first.');
+      if (!Array.isArray(maxima) || maxima.length === 0) return raised('Add at least one.');
+      if (maxima.length > 100) return raised("That's more than 100 to add at once.");
+      if (!maxima.every((m) => m === null || (Number.isInteger(m) && Number(m) >= 0 && Number(m) <= 100000))) return raised('Hit points are a whole number, 0 or more.');
+      let highest = tables.encounter_foes.filter((f) => f.encounter_id === card.id && f.stat_block_id === block).reduce((most, f) => Math.max(most, Number(f.number)), 0);
+      const added: Row[] = [];
+      for (const most of maxima as (number | null)[]) {
+        highest += 1;
+        const row: Row = {
+          id: newId('foe'), campaign_id: card.campaign_id, encounter_id: card.id, stat_block_id: block, pack_id: pack ?? null, kind_name: named, number: highest,
+          hp_max: most, hp: most, shown: false, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        };
+        tables.encounter_foes.push(row);
+        log('encounter_foes', null, structuredClone(row), tag);
+        added.push({ ...row });
+      }
+      return { data: added, error: null };
+    },
+    // Like public.set_foe_hp (MT-2): a foe's current hit points or its maximum (setting a maximum fills empty current ones).
+    set_foe_hp: ({ foe, part, value, seen_version }, tag) => {
+      const standing = tables.encounter_foes.find((f) => f.id === foe);
+      if (!standing || !isGmOf(standing.campaign_id)) return refused("You don't have permission to do that.");
+      if (repeated(tag, standing.id)) return copy(standing);
+      if (standing.undone) return raised('That foe was undone.');
+      if (part !== 'current' && part !== 'max') return raised('Say which hit points to set.');
+      if (!Number.isInteger(value) || Number(value) < 0 || Number(value) > 100000) return raised('Hit points are a whole number, 0 or more.');
+      if (part === 'current' && standing.hp === value) return raised("That's its hit points already.");
+      if (part === 'max' && standing.hp_max === value) return raised("That's its maximum already.");
+      if (isStale(standing, seen_version)) return staleResult;
+      changeRow('encounter_foes', standing, part === 'current' ? { hp: value } : { hp_max: value, ...(standing.hp === null ? { hp: value } : {}) }, tag);
+      return copy(standing);
+    },
+    // Like public.show_foe (MT-2): a foe's eye, open or shut.
+    show_foe: ({ foe, shown }, tag) => {
+      const standing = tables.encounter_foes.find((f) => f.id === foe);
+      if (!standing || !isGmOf(standing.campaign_id)) return refused("You don't have permission to do that.");
+      if (repeated(tag, standing.id)) return copy(standing);
+      if (standing.undone) return raised('That foe was undone.');
+      if (typeof shown !== 'boolean') return raised('Say whether to show it.');
+      if (standing.shown === shown) return raised(shown ? 'The players see it already.' : "It's hidden already.");
+      changeRow('encounter_foes', standing, { shown }, tag);
+      return copy(standing);
+    },
+    // Like public.foes_for_players (MT-2): the campaign's shown foes, each with its word (foeStateWord), never hit points.
+    foes_for_players: ({ campaign }) => {
+      if (!isMemberOf(campaign)) return { data: [], error: null };
+      const rows = tables.encounter_foes
+        .filter((f) => f.campaign_id === campaign && f.shown === true && !f.undone && tables.waiting_encounters.some((w) => w.id === f.encounter_id && !w.undone))
+        .sort((a, b) => String(a.kind_name).localeCompare(String(b.kind_name)) || String(a.stat_block_id).localeCompare(String(b.stat_block_id)) || Number(a.number) - Number(b.number))
+        .map((f) => ({ id: f.id, stat_block_id: f.stat_block_id, kind_name: f.kind_name, number: f.number, word: foeStateWord(f.hp as number | null, f.hp_max as number | null) }));
+      return { data: rows, error: null };
     },
     // Like the database (G-225, EN2's public.dismiss_check): a due check dismissed, by its shown name, the GM's alone.
     dismiss_check: ({ campaign, check_key, name }, tag) => {
@@ -7363,7 +7450,7 @@ class Query implements PromiseLike<Result> {
         return this.tables.group_places.some((g) => g.place_id === row.id && g.shown === true && !g.undone && !g.moved_on && groups.includes(Number(g.group_number)));
       });
     }
-    if (this.table === 'status_secrets' || this.table === 'status_hidden_parts' || this.table === 'travel_group_secrets' || this.table === 'expedition_places' || this.table === 'table_pins' || this.table === 'table_reads' || this.table === 'waiting_encounters' || this.table === 'check_dismissals' || this.table === 'way_states' || this.table === 'encounter_answers' || this.table === 'place_moves' || this.table === 'turn_states' || this.table === 'way_reveals' || this.table === 'door_states') rows = rows.filter((row) => this.isGm(row.campaign_id));
+    if (this.table === 'status_secrets' || this.table === 'status_hidden_parts' || this.table === 'travel_group_secrets' || this.table === 'expedition_places' || this.table === 'table_pins' || this.table === 'table_reads' || this.table === 'waiting_encounters' || this.table === 'check_dismissals' || this.table === 'way_states' || this.table === 'encounter_answers' || this.table === 'place_moves' || this.table === 'turn_states' || this.table === 'way_reveals' || this.table === 'door_states' || this.table === 'encounter_foes') rows = rows.filter((row) => this.isGm(row.campaign_id));
     // Like the access rules (M5b step 1): the GM reads all travel and Lost rows; a player their own group's travel, and
     // its Lost only while the campaign's Getting lost is Open.
     if (this.table === 'travel_groups' || this.table === 'group_lost') {
@@ -7722,7 +7809,7 @@ const LOGGED = [
   'inventory_lines', 'inventory_line_secrets', 'carrier_loads', 'character_layouts', 'character_play', 'campaign_clocks', 'sessions', 'expeditions',
   'reminders', 'check_results', 'character_lights', 'marching_orders', 'party_group_members', 'weather_rolls', 'character_statuses', 'status_secrets', 'status_hidden_parts', 'character_rests',
   'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
-  'turn_actions', 'turn_states', 'way_reveals', 'door_states',
+  'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'encounter_foes',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock',
 ] as const;

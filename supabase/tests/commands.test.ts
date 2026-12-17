@@ -12,6 +12,7 @@ import { toClock, toExpedition, toSession } from '../../src/modules/expedition/p
 import { toCheckResult, toCheckReveal, toReminder } from '../../src/modules/expedition/reminderPlay.ts';
 import { toTablePin } from '../../src/modules/expedition/tablePins.ts';
 import { toWaitingEncounter } from '../../src/modules/expedition/encounterPlay.ts';
+import { toEncounterFoe } from '../../src/modules/expedition/encounterFoes.ts';
 import { forceMarch, toGroupLost, toTravelGroup } from '../../src/modules/expedition/travelPlay.ts';
 import { toWeatherRoll } from '../../src/modules/expedition/weatherPlay.ts';
 import { toMarchingOrder } from '../../src/modules/expedition/marchingPlay.ts';
@@ -157,6 +158,12 @@ beforeAll(async () => {
     async freshWaitingEncounter(campaignId) {
       const hit = await this.freshCheckResult(campaignId);
       return toWaitingEncounter(must(await world.admin.from('waiting_encounters').insert({ campaign_id: campaignId, check_result_id: hit.id }).select().single()));
+    },
+    async freshFoe(campaignId) {
+      const encounter = await this.freshWaitingEncounter(campaignId);
+      return toEncounterFoe(
+        must(await world.admin.from('encounter_foes').insert({ campaign_id: campaignId, encounter_id: encounter.id, stat_block_id: 'mudling', kind_name: 'Mudling', number: 1, hp_max: 8, hp: 8 }).select().single()),
+      );
     },
     async freshTravel(group = 1) {
       const expedition = await this.freshExpedition(world.campaignId);

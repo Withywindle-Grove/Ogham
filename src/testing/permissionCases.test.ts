@@ -238,6 +238,7 @@ const world: CaseWorld = {
   freshTableCampaign: async () => 'campaign-fresh',
   freshTablePin: async (id) => ({ id: 'pin-fresh', campaignId: id, tableId: 'bog-things', pinnedAt: '2026-11-01T19:00:00Z', version: 1 }),
   freshWaitingEncounter: async (id) => ({ id: 'waiting-fresh', campaignId: id, expeditionId: null, checkResultId: 'check-fresh', watch: null, state: 'waiting', createdAt: '2026-11-03T19:00:00Z', version: 1 }),
+  freshFoe: async (id) => ({ id: 'foe-fresh', campaignId: id, encounterId: 'waiting-fresh', statBlockId: 'mudling', packId: null, kindName: 'Mudling', number: 1, hpMax: 8, hp: 8, shown: false, undone: false, version: 1 }),
   freshTravel: async () => ({ id: 'travel-fresh', campaignId: 'campaign-1', expeditionId: 'expedition-1', group: 1, day: 0, pace: 'foot', gmPerDay: null, terrainId: null, routeId: null, total: 8, spent: 0, forced: 0, pending: null, version: 1 }),
   freshMarch: async (by) => ({ campaignId, eventId: 'event-march', authorUserId: users[by].id }),
   freshActivityRun: async () => 'run-fresh',

@@ -47,6 +47,11 @@ export interface WaitingEncounter {
   state: 'waiting' | 'started' | 'dismissed';
   createdAt: string;
   version: number;
+  /**
+   * The GM's picked kind (MT-2, encounter.pickKind): one of a row's kinds, for the row named (`row`, rowKeyOf). Shown
+   * only while that row is still the card's (pickedKindOf, encounterFoes.ts). Null (or left out) before a pick.
+   */
+  kind?: { statBlockId: string; packId: string | null; row: string } | null;
 }
 
 /** A waiting card with the hit it came from. */
@@ -81,6 +86,10 @@ export function toWaitingEncounter(row: Record<string, unknown>): WaitingEncount
     state: row.state === 'started' ? 'started' : row.state === 'dismissed' ? 'dismissed' : 'waiting',
     createdAt: String(row.created_at ?? ''),
     version: typeof row.version === 'number' ? row.version : 1,
+    kind:
+      typeof row.kind_stat_block === 'string' && typeof row.kind_row === 'string'
+        ? { statBlockId: row.kind_stat_block, packId: typeof row.kind_pack === 'string' ? row.kind_pack : null, row: row.kind_row }
+        : null,
   };
 }
 

@@ -71,12 +71,16 @@ Every change goes through one of these commands, which checks `can(user, command
 | `door.setState` | simple | GM: the GM can set a door's state | Player B: a player can't set a door's state |
 | `downtime.end` | simple | GM: the GM can end downtime | Player B: a player can't end downtime |
 | `downtime.start` | simple | GM: the GM can start downtime | Player A: a player can't start downtime |
+| `encounter.addFoes` | verbose | GM: the GM can add foes on a waiting card | Player B: a player can't add foes on a waiting card<br>Outsider: an outsider can't add foes on a waiting card |
 | `encounter.dismiss` | simple | GM: the GM can dismiss a waiting encounter | Player A: a player can't dismiss a waiting encounter |
 | `encounter.distance` | simple | GM: the GM can answer how far apart | Player B: a player can't answer how far apart<br>Outsider: an outsider can't answer how far apart |
+| `encounter.foeHp` | verbose | GM: the GM can set a foe's hit points | Player A: a player can't set a foe's hit points<br>Outsider: an outsider can't set a foe's hit points |
 | `encounter.initiative` | simple | GM: the GM can answer who won initiative | Player A: a player can't answer who won initiative<br>Outsider: an outsider can't answer who won initiative |
 | `encounter.meet` | verbose | GM: the GM can make a waiting encounter at a place | Player A: a player can't make a waiting encounter at a place<br>Outsider: an outsider can't make a waiting encounter at a place |
+| `encounter.pickKind` | verbose | GM: the GM can pick a kind for the row on a waiting card | Player A: a player can't pick a kind on a waiting card<br>Outsider: an outsider can't pick a kind on a waiting card |
 | `encounter.queue` | verbose | GM: the GM can queue a hit as an encounter waiting | Player A: a player can't queue an encounter |
 | `encounter.reaction` | simple | GM: the GM can log the reaction | Player B: a player can't log the reaction<br>Outsider: an outsider can't log the reaction |
+| `encounter.showFoe` | verbose | GM: the GM can show a foe to the players | Player B: a player can't show a foe<br>Outsider: an outsider can't show a foe |
 | `encounter.start` | simple | GM: the GM can start a waiting encounter | Player B: a player can't start a waiting encounter |
 | `encounter.surprise` | simple | GM: the GM can answer who was surprised | Player A: a player can't answer who was surprised<br>Outsider: an outsider can't answer who was surprised |
 | `encounter.watch` | verbose | GM: the GM can say which watch was awake | Player A: a player can't say which watch was awake |

@@ -59,6 +59,8 @@ export const COPY_TABLES = [
   'check_results',
   'waiting_encounters',
   'encounter_answers',
+  // The foes on a waiting card (MT-2): they go with their card.
+  'encounter_foes',
   'check_dismissals',
   'way_states',
   'way_reveals',

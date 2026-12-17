@@ -110,6 +110,8 @@ export const UNDOABLE_MAKINGS: readonly string[] = [
   // The dungeon turn (DT-A, #944): a Player Action, the turn's familiar mark, a hidden way's reveal and a door's first
   // change each make a row (Undo marks it undone; a later change to the same row is put back).
   'turnAction.set', 'turn.setFamiliar', 'way.reveal', 'door.setState',
+  // Monsters at the table (MT-2, #578): the foes added on a waiting encounter's card (Undo marks them undone).
+  'encounter.addFoes',
 ];
 
 /**

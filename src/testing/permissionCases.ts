@@ -90,6 +90,7 @@ import { douseLight, keepLightLit, lightLight, refillLight, type LightOption } f
 import { pinTable, readTableByHand, unpinTable, type TablePin } from '../modules/expedition/tablePins.ts';
 import { dismissEncounter, meetEncounter, queueEncounter, setEncounterWatch, startEncounter, type WaitingEncounter } from '../modules/expedition/encounterPlay.ts';
 import { answerDistance, answerInitiative, answerReaction, answerSurprise, dismissCheck } from '../modules/expedition/encounterSteps.ts';
+import { addEncounterFoes, pickEncounterKind, setFoeHp, showFoe, type EncounterFoe } from '../modules/expedition/encounterFoes.ts';
 import { applyActivity, undoActivity } from '../modules/expedition/activityPlay.ts';
 import { addCampFuel, applyCamps, campSleep, campTalk, cookAtCamp, eatAtCamp, openCamp, setCampWatches } from '../modules/expedition/campPlay.ts';
 import { enterLostRoll, forceMarch, resolveLost, setLost, setTravelBudget, spendTravelDay, startTravelDay, travelMove, type GroupLost, type TravelGroup } from '../modules/expedition/travelPlay.ts';
@@ -253,6 +254,8 @@ export interface CaseWorld {
   freshTablePin(campaignId: string): Promise<TablePin>;
   /** A hit in the campaign queued as an Encounter waiting card, still waiting (M5b step 2). */
   freshWaitingEncounter(campaignId: string): Promise<WaitingEncounter>;
+  /** A Mudling (8 of 8 hit points, its eye shut) added on a fresh waiting card in the campaign (MT-2). */
+  freshFoe(campaignId: string): Promise<EncounterFoe>;
   /** The party's travel row (M5b step 1) in a fresh expedition under way in the campaign: day 0, 8 points, nothing spent. */
   freshTravel(group?: number): Promise<TravelGroup>;
   /**
@@ -1012,6 +1015,31 @@ export const permissionCases: PermissionCase[] = [
   }, true),
   rule("a player can't log the reaction", 'playerB', answerReaction, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', result: 'Neutral' }), false),
   rule("an outsider can't log the reaction", 'outsider', answerReaction, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', result: 'Neutral' }), false),
+  // Monsters at the table (MT-2, #578; 03: the picked kind and the foes on a card are the GM's alone).
+  rule('the GM can pick a kind for the row on a waiting card', 'gm', pickEncounterKind, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    return { campaignId, encounter: await w.freshWaitingEncounter(campaignId), statBlockId: 'reed-drake-grown', packId: null, row: 'bog-things#1-6' };
+  }, true),
+  rule("a player can't pick a kind on a waiting card", 'playerA', pickEncounterKind, async (w) => ({ campaignId: w.campaignId, encounter: await w.freshWaitingEncounter(w.campaignId), statBlockId: 'reed-drake-grown', packId: null, row: 'bog-things#1-6' }), false),
+  rule("an outsider can't pick a kind on a waiting card", 'outsider', pickEncounterKind, async (w) => ({ campaignId: w.campaignId, encounter: await w.freshWaitingEncounter(w.campaignId), statBlockId: 'reed-drake-grown', packId: null, row: 'bog-things#1-6' }), false),
+  rule('the GM can add foes on a waiting card', 'gm', addEncounterFoes, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    return { campaignId, encounterId: (await w.freshWaitingEncounter(campaignId)).id, statBlockId: 'mudling', packId: null, kindName: 'Mudling', maxima: [5, null] };
+  }, true),
+  rule("a player can't add foes on a waiting card", 'playerB', addEncounterFoes, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, statBlockId: 'mudling', packId: null, kindName: 'Mudling', maxima: [5] }), false),
+  rule("an outsider can't add foes on a waiting card", 'outsider', addEncounterFoes, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, statBlockId: 'mudling', packId: null, kindName: 'Mudling', maxima: [5] }), false),
+  rule("the GM can set a foe's hit points", 'gm', setFoeHp, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    return { campaignId, foe: await w.freshFoe(campaignId), part: 'current' as const, value: 3 };
+  }, true),
+  rule("a player can't set a foe's hit points", 'playerA', setFoeHp, async (w) => ({ campaignId: w.campaignId, foe: await w.freshFoe(w.campaignId), part: 'current' as const, value: 3 }), false),
+  rule("an outsider can't set a foe's hit points", 'outsider', setFoeHp, async (w) => ({ campaignId: w.campaignId, foe: await w.freshFoe(w.campaignId), part: 'max' as const, value: 3 }), false),
+  rule('the GM can show a foe to the players', 'gm', showFoe, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    return { campaignId, foe: await w.freshFoe(campaignId), shown: true };
+  }, true),
+  rule("a player can't show a foe", 'playerB', showFoe, async (w) => ({ campaignId: w.campaignId, foe: await w.freshFoe(w.campaignId), shown: true }), false),
+  rule("an outsider can't show a foe", 'outsider', showFoe, async (w) => ({ campaignId: w.campaignId, foe: await w.freshFoe(w.campaignId), shown: true }), false),
   rule('the GM can dismiss a due encounter check', 'gm', dismissCheck, async (w) => ({ campaignId: await w.freshCampaign(false), checkKey: 'check:mode:wander', name: 'Encounters in the harbour' }), true),
   rule("a player can't dismiss a due encounter check", 'playerA', dismissCheck, (w) => ({ campaignId: w.campaignId, checkKey: 'check:mode:wander', name: 'Encounters in the harbour' }), false),
   rule("an outsider can't dismiss a due encounter check", 'outsider', dismissCheck, (w) => ({ campaignId: w.campaignId, checkKey: 'check:mode:wander', name: 'Encounters in the harbour' }), false),

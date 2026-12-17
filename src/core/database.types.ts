@@ -1783,6 +1783,82 @@ export type Database = {
           },
         ]
       }
+      encounter_foes: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          encounter_id: string
+          hp: number | null
+          hp_max: number | null
+          id: string
+          kind_name: string
+          number: number
+          pack_id: string | null
+          shown: boolean
+          stat_block_id: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          encounter_id: string
+          hp?: number | null
+          hp_max?: number | null
+          id?: string
+          kind_name: string
+          number: number
+          pack_id?: string | null
+          shown?: boolean
+          stat_block_id: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          encounter_id?: string
+          hp?: number | null
+          hp_max?: number | null
+          id?: string
+          kind_name?: string
+          number?: number
+          pack_id?: string | null
+          shown?: boolean
+          stat_block_id?: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "encounter_foes_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "encounter_foes_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "encounter_foes_encounter_id_fkey"
+            columns: ["encounter_id"]
+            isOneToOne: false
+            referencedRelation: "waiting_encounters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       events: {
         Row: {
           actor_user_id: string | null
@@ -5180,6 +5256,9 @@ export type Database = {
           expedition_id: string | null
           group_number: number | null
           id: string
+          kind_pack: string | null
+          kind_row: string | null
+          kind_stat_block: string | null
           pieces: Json | null
           place_id: string | null
           started_at: string | null
@@ -5198,6 +5277,9 @@ export type Database = {
           expedition_id?: string | null
           group_number?: number | null
           id?: string
+          kind_pack?: string | null
+          kind_row?: string | null
+          kind_stat_block?: string | null
           pieces?: Json | null
           place_id?: string | null
           started_at?: string | null
@@ -5224,6 +5306,9 @@ export type Database = {
           updated_at?: string
           version?: number
           watch?: string | null
+          kind_pack?: string | null
+          kind_row?: string | null
+          kind_stat_block?: string | null
         }
         Relationships: [
           {
@@ -5468,6 +5553,124 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_encounter_foes: {
+        Args: { encounter: string; kind_name: string; maxima: Json; pack?: string; stat_block: string }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          encounter_id: string
+          hp: number | null
+          hp_max: number | null
+          id: string
+          kind_name: string
+          number: number
+          pack_id: string | null
+          shown: boolean
+          stat_block_id: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "encounter_foes"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      foes_for_players: {
+        Args: { campaign: string }
+        Returns: {
+          id: string
+          kind_name: string
+          number: number
+          stat_block_id: string
+          word: string
+        }[]
+      }
+      pick_encounter_kind: {
+        Args: { encounter: string; pack?: string; row_key: string; seen_version?: number; stat_block: string }
+        Returns: {
+          campaign_id: string
+          check_result_id: string | null
+          created_at: string
+          created_by: string | null
+          dismissed_at: string | null
+          expedition_id: string | null
+          group_number: number | null
+          id: string
+          kind_pack: string | null
+          kind_row: string | null
+          kind_stat_block: string | null
+          pieces: Json | null
+          place_id: string | null
+          started_at: string | null
+          state: string
+          undone: boolean
+          updated_at: string
+          version: number
+          watch: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "waiting_encounters"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_foe_hp: {
+        Args: { foe: string; part: string; seen_version?: number; value: number }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          encounter_id: string
+          hp: number | null
+          hp_max: number | null
+          id: string
+          kind_name: string
+          number: number
+          pack_id: string | null
+          shown: boolean
+          stat_block_id: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "encounter_foes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      show_foe: {
+        Args: { foe: string; shown: boolean }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          encounter_id: string
+          hp: number | null
+          hp_max: number | null
+          id: string
+          kind_name: string
+          number: number
+          pack_id: string | null
+          shown: boolean
+          stat_block_id: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "encounter_foes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       add_camp_fuel: {
         Args: {
           actor: string

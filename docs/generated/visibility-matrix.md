@@ -33,6 +33,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `company_invitations` | campaign members read | — | — | — |
 | `door_states` | the GM reads | — | an undo by the GM | — |
 | `encounter_answers` | the GM reads | — | an undo by the GM | — |
+| `encounter_foes` | the GM reads | — | an undo by the GM | — |
 | `events` | read what you may see | — | — | — |
 | `expedition_places` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `expeditions` | members read | the GM starts one | the GM changes one | — |
