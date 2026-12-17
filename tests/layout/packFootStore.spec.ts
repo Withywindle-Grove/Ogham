@@ -54,7 +54,9 @@ async function footOf(page: Page) {
 function inPlace(f: Awaited<ReturnType<typeof footOf>>) {
   expect(f.positions).toEqual(['static', 'static']);
   expect(f.last).toBe(true);
-  if (f.make && Math.abs(f.make.y - f.add.y) < f.add.height) {
+  if (f.make) {
+    // On one line: their boxes overlap top to bottom (the stacked button keeps its own top, buttons.css).
+    expect(f.make.y < f.add.y + f.add.height && f.add.y < f.make.y + f.make.height, 'Make on Add item’s line').toBe(true);
     expect(Math.round(f.add.x - (f.make.x + f.make.width))).toBe(8);
   }
   // At the list's end.
@@ -76,6 +78,8 @@ test.describe('phone', () => {
     await openPack(page);
     await expect(page.locator('.pack__name', { hasText: 'Bronze ring' }).first()).toBeVisible();
     const before = await footOf(page);
+    // The player can make an item here, so Make stands in the foot and inPlace checks it beside Add item.
+    expect(before.make).not.toBeNull();
     inPlace(before);
     await page.evaluate(() => (window as unknown as { __findArrives: (n: string) => Promise<void> }).__findArrives('Moon opals'));
     await expect(page.locator('.pack__name', { hasText: 'Moon opals' }).first()).toBeVisible();

@@ -32,8 +32,9 @@
   }
 }
 
-/* The levels' headings are for a screen reader only (#1133 B, M5): the first level's rows start at the column's top,
-   level with the bento's first tile (mt-13), and a level stands 12 px under the one before it. */
+/* The levels' headings are for a screen reader only (#1133 B, M5; an at-will group's stays in sight): the first level's
+   rows start at the column's top, level with the bento's first tile (mt-13), unless an at-will heading comes first;
+   a level stands 12 px under the one before it. */
 .magic-tab__spells > .spell-level + .spell-level {
   margin-top: var(--space-3);
 }

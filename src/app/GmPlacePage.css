@@ -200,7 +200,6 @@
 .place-page__head-actions {
   display: flex;
   flex: none;
-  align-items: flex-start;
   gap: var(--space-2);
 }
 
@@ -210,8 +209,10 @@
 
 /* The rule's icon buttons and Move on stand the same height (Francis, 2026-12-17, picture comment on #1133 B):
    a plain button's own `align-self: flex-start` (buttons.css) would leave the icon button shorter. */
-.place-page__head-actions > *,
-.place-page__head-actions .place-rule-buttons > * {
+.place-page__head-actions > .button-primary,
+.place-page__head-actions > .button-secondary,
+.place-page__head-actions > .place-rule-buttons,
+.place-page__head-actions .place-rule-buttons > .button-secondary {
   align-self: stretch;
 }
 
@@ -243,7 +244,7 @@
 
 /* Every button of a row the same height, the tallest's (Francis, 2026-12-17: Knowledge, Area Rules and a two-line
    Start encounter); buttons.css's `align-self: flex-start` would keep each at its own height. */
-.place-page__pair > * {
+.place-page__pair > .button-secondary {
   align-self: stretch;
 }
 
@@ -330,7 +331,7 @@
   text-underline-offset: var(--space-1);
 }
 
-/* The pieces' foot (p2p-10; LA1): "+ Piece" and "+ Picture" at the left, the count and Hide all at the right; the
+/* The pieces' foot (p2p-10; LA1): Piece and Picture at the left, Hide all at the right (no count, #1133 B, G3); the
    form, while open, takes the whole line above them. */
 .place-page__foot {
   display: flex;

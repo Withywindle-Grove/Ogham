@@ -27,7 +27,7 @@
 //   "Checks here" (the place's own check with its toggle and the pack's own sentence, the setting's as plain lines);
 //   the pieces with no heading: the picture first, then the description once, its words naming other pieces bold and
 //   underlined, then each further piece led by its own word, no kind word, each with the bare eye; the form in place;
-//   at the foot "+ Piece" and "+ Picture", the count and Hide all; "Notes" fully folded, the source line inside.
+//   at the foot Piece and Picture, then Hide all (no "+" and no count since #1133 B, I1 and G3); "Notes" fully folded, the source line inside.
 //   the right column: "Waiting for you" (one part with Players: SceneTime's encounter cards, then what players ask),
 //   "Spots here" at a place that holds spots (plain rows, no eye and no count: frame 8), the place's Tables, the marching
 //   order.
@@ -801,8 +801,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           ))}
         </ul>
       )}
-      {/* The foot: "+ Piece" and "+ Picture" at the left (the form in their place while open), the count and Hide all
-          at the right; the form takes the whole line, so they stay in view under it. */}
+      {/* The foot: Piece and Picture at the left (the form in their place while open), Hide all at the right (no
+          count, #1133 B, G3); the form takes the whole line, so they stay in view under it. */}
       <div className="place-page__foot">
         {editing ? (
           <AddPiece

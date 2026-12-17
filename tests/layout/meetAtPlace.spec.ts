@@ -3,8 +3,8 @@
 // `&carries=1` puts Mother Sedge there (one person to meet); `&details=1` the Ferryman ×3, the Mud crab ×4, an Eel and
 // Old Harl (four). What it checks, in plain words:
 //   * its row (77-A1): Start encounter on a full row of its own above the foot, the horn beside its word on one line,
-//     plain; the foot keeps "+ Piece", "+ Picture", the count and Hide all; on a phone "+ Piece" and "+ Picture" share
-//     a line and the count with Hide all stand on the next (the phone audit's P1);
+//     plain; the foot keeps Piece, Picture and Hide all (no "+" and no count since #1133 B, I1 and G3); on a phone
+//     Piece and Picture share a line, Hide all on it or the next (the phone audit's P1);
 //   * one person: the tap opens the run's first sheet over the new "An encounter" card, which reads "At 2. The Wreck."
 //     with her Detail row, and has no Change and no Reveal (65-7 C);
 //   * after a run (encounter steps, ES3: es-2; page 78, 78-4, 78-P4, approved 2026-12-09): the card made at a place
@@ -45,7 +45,7 @@ for (const size of [
       // Purpose (fx3-4; 77-A1): Start encounter takes a full row of its own above the foot, the horn beside its word
       // on one line, plain; the foot keeps its parts (no count since #1133 B, G3); on a phone Piece and Picture
       // share a line, Hide all on it or the next (P1; without the "+" since #1133 B, I1, it may fit).
-      test('its own row above the foot, the foot unchanged', async ({ page }) => {
+      test('its own row above the foot, the foot keeps its parts', async ({ page }) => {
         await openWreck(page, 'carries');
         await expect(start(page)).toBeVisible();
         await expect(start(page)).not.toHaveClass(/button-primary/);

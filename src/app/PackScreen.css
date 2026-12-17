@@ -733,7 +733,7 @@
   inline-size: var(--tap);
 }
 
-/* The foot: the count, then Add item, the screen's one accent button. */
+/* The foot: Make an item, then Add item, the screen's one accent button, at the right (the Party stash: its count, then Put in). */
 .pack__foot {
   display: flex;
   flex-wrap: wrap;
@@ -1563,7 +1563,7 @@
 
 /* The foot's buttons stand together at the right, Make an item then Add item (85-A1): only the first takes the free
    space before it (#1133 B, K5: the count that stood at the left is gone). */
-.pack__foot > :first-child {
+.pack__foot > :is(.pack__make, .pack__add):first-child {
   margin-inline-start: auto;
 }
 
