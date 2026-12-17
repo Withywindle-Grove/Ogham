@@ -9,6 +9,8 @@ import { useContext, useId, type ReactNode } from 'react';
 import { BookPopUpScope, Dialog } from '../ui/Dialog.tsx';
 import { RollCard } from '../ui/dice.tsx';
 import { PickRow } from '../ui/creation.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { ListRow } from '../ui/parts.tsx';
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { shownName } from '../modules/inventory/packView.ts';
 import {
@@ -154,6 +156,67 @@ export function lightFactsOf(view: CharacterLightView | null, lineId: string): A
   const facts: AtHandFact[] = [{ label: 'Light', value: `Lit, ${leftWords(secondsLeft(light, view.now), view.unitOf(light.typeId))}` }];
   if (light.fuelItem && view.fuel.left > 0) facts.push({ label: 'Refills', value: `${view.fuel.left} left` });
   return facts;
+}
+
+/** A burning light's Refill in its own pop-up (lsc-3, 91-R5): how many refills are left, and the tile's refill. */
+export interface LightRefill {
+  left: number;
+  run: () => void;
+}
+
+/**
+ * A burning light's acts for its own pop-up (lsc-3; page 91, frame 91-R5): null for a line that isn't the light burning;
+ * else its Refill where the holder has refills (as the tile's Refill: lit, a holder with fuel, some left), or null.
+ */
+export function lightActsOf(view: CharacterLightView | null, lineId: string): { refill: LightRefill | null } | null {
+  const light = view?.light;
+  if (!view || !light || light === 'error' || light.lineId !== lineId) return null;
+  const state = lightState(light, view.now);
+  if (state !== 'lit' && state !== 'low') return null;
+  return { refill: light.fuelItem && view.fuel.left > 0 ? { left: view.fuel.left, run: () => void view.refill() } : null };
+}
+
+/**
+ * The light's own pop-up's first rows (lsc-3, answered as drawn; page 91, frames 91-R5 and 91-RP's R5), above Give to and
+ * Drop: "Refill (3 left)" where the holder has refills, then "Use a charge (2 left)" where the lit light's item has Use.
+ * The counts are words (no embers here). Each row closes the pop-up and acts as the tile's button did, with its toast.
+ */
+export function LightPopupRows({
+  refill,
+  use,
+  onClose,
+}: {
+  refill: LightRefill | null;
+  /** The item's Use a charge: its words ("Use a charge"), the count left when the holder sees it, and the spend. */
+  use: { words: string; left: number | null; run: () => void } | null;
+  onClose: () => void;
+}) {
+  return (
+    <>
+      {refill && (
+        <ListRow
+          icon={<Icon name="jug" size={24} />}
+          title={`Refill (${refill.left} left)`}
+          chevron={false}
+          onOpen={() => {
+            onClose();
+            refill.run();
+          }}
+        />
+      )}
+      {use && (
+        <ListRow
+          icon={<Icon name="pointing" size={24} />}
+          title={use.left === null ? use.words : `${use.words} (${use.left} left)`}
+          chevron={false}
+          onOpen={() => {
+            onClose();
+            use.run();
+          }}
+        />
+      )}
+    </>
+  );
 }
 
 /**
