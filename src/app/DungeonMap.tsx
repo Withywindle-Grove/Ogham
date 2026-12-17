@@ -1,0 +1,333 @@
+// The GM's big map, wired (dungeon-maps DM4, DM5, DM9; #957 and #958, the screen halves; frames 82-2, 82-2 W, 82-2 D,
+// 82-2 K, 82-12 of december/82, redrawn and approved 17 Dec 2026). Opened by the dungeon place page's map tile and, in
+// a dungeon mode on a level with a grid, by Move on (DM4). It reads the dungeon's levels and their grids, the moves
+// and reveals, the turn's distance and the group's lights (bigMap.ts), and draws `BigMap` (src/ui/DungeonMapParts.tsx).
+//   * A marker dragged, or a square tapped when zoomed in, walks the shortest open path (gridPath.ts): `party.step`
+//     with the squares it clears (`fogCleared`, gridFog.ts: as far as the group's brightest light reaches, a room whole
+//     on entering, with no light only the path). Past the turn's distance the foot warns; nothing is blocked.
+//   * A stop in a numbered room makes that room the group's place (`place.set`, P-3); in a corridor the level stays.
+//   * The toast says the move with Undo, which takes back the place first, then the move (its cleared squares with it:
+//     the database's union of live moves). The log's Undo of each line does the same, one line at a time.
+// Seams: `tools` after Key (#959's Reveal), `footSlot` (#959's Players' view), `onDropElsewhere` (#960: a drop on
+// another level, or held to place the party anywhere, extends `drop`).
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
+import type { Db } from '../core/supabase.ts';
+import { undoLatest, type ChangeTarget } from '../core/undo.ts';
+import {
+  BIG_MAP_WORDS,
+  dimRuns,
+  exploredOn,
+  footLine,
+  loadBigMapLevels,
+  loadGridMoves,
+  loadRevealed,
+  markersOf,
+  roomAt,
+  roomMiddle,
+  unfoundSecrets,
+  type BigMapLevels,
+  type GridMoveRow,
+  type Revealed,
+} from '../modules/expedition/bigMap.ts';
+import { stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
+import { turnFeet } from '../modules/expedition/gridFeet.ts';
+import { fogCleared, sightGrid, sightRadius } from '../modules/expedition/gridFog.ts';
+import { openGrid, shortestPath } from '../modules/expedition/gridPath.ts';
+import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
+import { loadPartyLights } from '../modules/expedition/lightPlay.ts';
+import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
+import type { PerStepMovement } from '../modules/expedition/modes.ts';
+import { loadReadablePlaceEntry, setPlace } from '../modules/expedition/placePlay.ts';
+import type { Traveller } from '../modules/expedition/travel.ts';
+import { turnDistance } from '../modules/expedition/turnDistance.ts';
+import { loadTurnFamiliar } from '../modules/expedition/turnFamiliar.ts';
+import { BigMap, BigMapKey, KeyButton } from '../ui/DungeonMapParts.tsx';
+import { useToast } from '../ui/ToastHost.tsx';
+import { useLogChanged, useLogVersion } from './campaignLog.tsx';
+import { loadCampaignSetting } from './campaignSetting.ts';
+import { registry } from './services.ts';
+import { whyNotUndone } from './undoWords.ts';
+
+/** Everything the map reads, read again after each change and with the log. */
+interface MapRead {
+  levels: BigMapLevels;
+  moves: GridMoveRow[];
+  familiar: boolean;
+  /** The radius text of each lit light the group carries. */
+  radii: (string | null)[];
+}
+
+/** Reads the dungeon's levels, the moves, the turn's familiar mark and the group's lights; null when any failed. */
+async function loadMapRead(db: Db, userId: string, campaignId: string, place: { pack?: { packId: string; entryId: string } | null }, group: number): Promise<MapRead | 'none' | null> {
+  const [levels, moves, familiar, lights, members, setting] = await Promise.all([
+    loadBigMapLevels(db, campaignId, place),
+    loadGridMoves(db, campaignId),
+    loadTurnFamiliar(db, campaignId, group),
+    loadPartyLights(db, campaignId),
+    loadGroupMembers(db, campaignId),
+    loadCampaignSetting(db, userId, campaignId),
+  ]);
+  if (levels === 'none') return 'none';
+  if (!levels || !moves) return null;
+  const types = new Map((setting?.all ?? []).filter((e) => e.kind === 'lightType').map((e) => [e.packEntryId, e.data]));
+  const radii = (lights ?? [])
+    .filter((l) => (members?.get(l.id) ?? 1) === group)
+    .map((l) => {
+      const radius = l.typeId ? types.get(l.typeId)?.radius : undefined;
+      return typeof radius === 'string' || typeof radius === 'number' ? String(radius) : null;
+    });
+  return { levels, moves, familiar: familiar === true, radii };
+}
+
+const sameSquare = (a: Square, b: Square) => a[0] === b[0] && a[1] === b[1];
+
+export function DungeonMap({
+  db,
+  user,
+  campaignId,
+  place,
+  group,
+  perStep,
+  members,
+  turnAt,
+  keyOf,
+  tools,
+  footSlot,
+  onClose,
+  onChanged,
+}: {
+  db: Db;
+  user: CurrentUser;
+  campaignId: string;
+  /** The group's place (a level, or a room on one). */
+  place: { pack?: { packId: string; entryId: string } | null };
+  group: number;
+  /** The mode's per-turn movement and the group's members: the turn's distance (DT1). */
+  perStep: PerStepMovement | null;
+  members: readonly Traveller[];
+  /** The clock's seconds: the turn whose feet count. */
+  turnAt: number;
+  /** A level's key, by its pack entry id (mapKeyOf). */
+  keyOf: (entryId: string) => readonly MapKeyRow[];
+  /** After Key in the head: #959's Reveal. */
+  tools?: ReactNode;
+  /** In the foot: #959's Players' view switch. */
+  footSlot?: ReactNode;
+  onClose: () => void;
+  /** A move was made or undone: the page reads its place again. */
+  onChanged?: () => void;
+}) {
+  const show = useToast();
+  const logVersion = useLogVersion();
+  const logChanged = useLogChanged();
+  const [round, setRound] = useState(0);
+  const again = useCallback(() => setRound((n) => n + 1), []);
+  const [read, setRead] = useState<MapRead | 'none' | null | undefined>(undefined);
+  const packKey = `${place.pack?.packId ?? ''}:${place.pack?.entryId ?? ''}`;
+  useEffect(() => {
+    let live = true;
+    void loadMapRead(db, user.id, campaignId, place, group).then((found) => live && setRead(found));
+    return () => {
+      live = false;
+    };
+    // The key names the place; the round and the log read it again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
+  }, [db, user.id, campaignId, packKey, group, round, logVersion]);
+
+  // The level shown: the place's, until a level button picks another.
+  const [picked, setPicked] = useState<number | null>(null);
+  const loaded = read && read !== 'none' ? read : null;
+  const index = picked ?? loaded?.levels.at ?? 0;
+  const level = loaded?.levels.levels[index] ?? null;
+  const grid = level?.grid ?? null;
+
+  // The level's reveals and its picture's link.
+  const [revealed, setRevealed] = useState<{ gridId: string; value: Revealed | null } | null>(null);
+  useEffect(() => {
+    if (!grid) return;
+    let live = true;
+    void loadRevealed(db, grid.id).then((value) => live && setRevealed({ gridId: grid.id, value }));
+    return () => {
+      live = false;
+    };
+  }, [db, grid, round, logVersion]);
+  const [link, setLink] = useState<{ assetId: string; src: string | null } | null>(null);
+  const [linkRound, setLinkRound] = useState(0);
+  const assetId = grid?.assetId ?? null;
+  useEffect(() => {
+    if (!assetId) return;
+    let live = true;
+    const path = assetPath(campaignId, assetId);
+    void fileLinks(db, [path]).then((links) => live && setLink({ assetId, src: links.get(path) ?? null }));
+    return () => {
+      live = false;
+    };
+  }, [db, campaignId, assetId, linkRound]);
+
+  // The grid read once a level: the path's walls and the sight's (closed doors too).
+  const shapes = useMemo(() => (grid ? { open: openGrid(grid), sight: sightGrid(grid) } : null), [grid]);
+  const busy = useRef(false);
+  const [keyOpen, setKeyOpen] = useState(false);
+  // The squares of this device's last walk, start first: drawn as the path walked (82-2), until another move.
+  const [walked, setWalked] = useState<Square[] | null>(null);
+
+  // The read failed, or the place is on no level: say so and close (the tile and Move on fall back to what is built).
+  useEffect(() => {
+    if (read === null) {
+      show({ text: "Couldn't load the dungeon's map. Check your connection and try again.", error: true });
+      onClose();
+    } else if (read === 'none') onClose();
+  }, [read, show, onClose]);
+  if (!loaded || !level) return null;
+
+  const moves = loaded.moves;
+  const markers = grid ? markersOf(moves).filter((m) => m.gridId === grid.id) : [];
+  const distance = turnDistance(perStep, members, loaded.familiar);
+  const figure = distance?.kind === 'figure' ? distance : null;
+  const unit = figure?.unit ?? 'ft';
+  const feet = turnFeet(moves, group, turnAt, figure ? figure.distance : null);
+  const radius = grid ? sightRadius(loaded.radii, grid.feet) : null;
+  const reveal = revealed?.gridId === grid?.id ? revealed?.value : null;
+  const explored = grid ? exploredOn(moves, grid.id) : [];
+  const unfound = grid ? unfoundSecrets(grid.doors, level.found) : new Set<number>();
+  const own = markers.find((m) => m.group === group) ?? null;
+  // The last live step of a marker on this level, drawn as its path.
+  const notes = [...(grid && !own ? [BIG_MAP_WORDS.noMarker] : []), ...(grid && radius === null ? [BIG_MAP_WORDS.noLight] : [])];
+
+  const pathTo = (g: number, to: Square): Square[] | null => {
+    const from = markers.find((m) => m.group === g)?.at;
+    if (!from || !shapes) return null;
+    const found = shortestPath(shapes.open, from, to);
+    return found.kind === 'path' ? [from, ...found.squares] : null;
+  };
+
+  /** The marker of group `g` walks to `to`: the path, its fog, party.step, and a room's place. */
+  async function walk(g: number, to: Square) {
+    if (!grid || !shapes || busy.current || !loaded || !level) return;
+    const from = markers.find((m) => m.group === g)?.at;
+    if (!from || sameSquare(from, to)) return;
+    const found = shortestPath(shapes.open, from, to);
+    if (found.kind === 'none') return show({ text: found.why === 'long' ? BIG_MAP_WORDS.tooLong : BIG_MAP_WORDS.noPath, error: true });
+    const squares = found.squares;
+    const explored = fogCleared({ sight: shapes.sight, rooms: level.rooms, path: [from, ...squares], radius, explored: exploredOn(moves, grid.id, g) });
+    busy.current = true;
+    const stepped = await runCommand(registry, db, user, stepParty, { campaignId, group: g, gridId: grid.id, path: squares, explored });
+    if (!stepped.ok) {
+      busy.current = false;
+      return show({ text: stepped.message, error: true });
+    }
+    // A stop in a numbered room makes it the group's place (P-3); a corridor keeps the level.
+    const room = roomAt(level.rooms, to);
+    const entry = room?.entryId && loaded.levels.packId ? await loadReadablePlaceEntry(db, loaded.levels.packId, room.entryId) : null;
+    const moved = entry ? await runCommand(registry, db, user, setPlace, { campaignId, group: g, name: '', packEntry: entry }) : null;
+    busy.current = false;
+    setWalked(g === group ? [from, ...squares] : null);
+    again();
+    logChanged();
+    onChanged?.();
+    const steps: { name: string; target: ChangeTarget | null }[] = [
+      ...(moved?.ok ? [{ name: setPlace.name, target: moved.target ?? null }] : []),
+      { name: stepParty.name, target: stepped.target ?? null },
+    ];
+    if (moved && !moved.ok) show({ text: moved.message, error: true });
+    show({
+      text: BIG_MAP_WORDS.stepped(squares.length * grid.feet, unit, moved?.ok && entry ? entry.name : null),
+      onUndo: () => void undoMove(steps),
+    });
+  }
+
+  /** The toast's Undo: the place first, then the move (its cleared squares go with it). */
+  async function undoMove(steps: readonly { name: string; target: ChangeTarget | null }[]) {
+    setWalked(null);
+    for (const step of steps) {
+      const undone = await undoLatest(registry, db, user, campaignId, step.name, step.target);
+      const why = whyNotUndone(undone);
+      if (why) {
+        show({ text: why, error: true });
+        break;
+      }
+    }
+    again();
+    logChanged();
+    onChanged?.();
+  }
+
+  const linked = link && link.assetId === assetId ? link : null;
+  const keyRows = keyOf(level.entryId);
+  return (
+    <>
+      <BigMap
+        dungeon={loaded.levels.dungeon}
+        level={level.name}
+        levels={loaded.levels.levels.map((l, i) => ({ name: l.name, current: i === index }))}
+        onLevel={(i) => {
+          setPicked(i);
+          setWalked(null);
+        }}
+        tools={
+          keyRows.length > 0 || tools ? (
+            <>
+              {keyRows.length > 0 && <KeyButton onOpen={() => setKeyOpen(true)} />}
+              {tools}
+            </>
+          ) : undefined
+        }
+        source={{ src: linked?.src ?? null, alt: `${level.name}, the map`, failed: !!linked && !linked.src }}
+        emptyWords={grid ? undefined : BIG_MAP_WORDS.noGrid}
+        grid={
+          grid
+            ? {
+                width: grid.width,
+                height: grid.height,
+                pixels: grid.pixels,
+                doors: grid.doors,
+                unfound,
+                rooms: level.rooms.map((r) => ({ key: r.key, at: roomMiddle(r) })),
+                dim: dimRuns(grid.width, grid.height, explored, reveal ?? { whole: false, squares: [] }),
+              }
+            : null
+        }
+        markers={markers}
+        group={group}
+        path={walked && own && sameSquare(walked[walked.length - 1] ?? [-1, -1], own.at) ? walked : null}
+        pathTo={pathTo}
+        onDrop={(g, to) => void walk(g, to)}
+        onTap={(to) => void walk(group, to)}
+        foot={grid ? footLine(feet, figure ? figure.distance : null, unit) : null}
+        notes={notes}
+        footSlot={footSlot}
+        legendSecret={unfound.size > 0}
+        onClose={onClose}
+        onRetry={() => {
+          if (assetId) forgetFileLinks(assetPath(campaignId, assetId));
+          setLinkRound((n) => n + 1);
+        }}
+      />
+      {keyOpen && <BigMapKey level={level.name} rows={keyRows} onClose={() => setKeyOpen(false)} />}
+    </>
+  );
+}
+
+/**
+ * Whether the big map opens here (DM4): the place is on a dungeon level that keeps a grid. Read only while `on` (a
+ * dungeon mode, the party's own place), again with the log. False until read, and when it can't be read: the map tile
+ * and Move on then stay as built.
+ */
+export function useBigMapHere(db: Db, campaignId: string, place: { pack?: { packId: string; entryId: string } | null } | null, on: boolean): boolean {
+  const logVersion = useLogVersion();
+  const packKey = place?.pack ? `${place.pack.packId}:${place.pack.entryId}` : '';
+  const [here, setHere] = useState<{ key: string; grid: boolean } | null>(null);
+  useEffect(() => {
+    if (!on || !place?.pack) return;
+    let live = true;
+    void loadBigMapLevels(db, campaignId, place).then((found) => live && setHere({ key: packKey, grid: !!found && found !== 'none' && !!found.levels[found.at]?.grid }));
+    return () => {
+      live = false;
+    };
+    // The key names the place.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
+  }, [db, campaignId, packKey, on, logVersion]);
+  return on && here?.key === packKey && here.grid;
+}

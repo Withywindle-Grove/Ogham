@@ -191,7 +191,7 @@ export interface LevelPlace {
 }
 
 /** The level a place is on: the nearest place up its parent chain, itself first, with a `vtt` block (07 §3). */
-function levelOf(id: string, byId: ReadonlyMap<string, LevelPlace>): string | null {
+export function levelOf(id: string, byId: ReadonlyMap<string, LevelPlace>): string | null {
   const seen = new Set<string>();
   for (let at = byId.get(id); at && !seen.has(at.id); at = at.parentId ? byId.get(at.parentId) : undefined) {
     seen.add(at.id);

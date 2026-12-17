@@ -188,11 +188,14 @@ export function PlaceMapPart({
   nameOf,
   keyOf,
   phone = false,
+  onOpen,
 }: {
   db: Db;
   user: CurrentUser;
   campaignId: string;
   place: Pick<Place, 'id' | 'name' | 'version' | 'pack'>;
+  /** Opens the GM's big map in place of the pop-up (dungeon-maps DM4, #957): a level with a grid. The card only opens it. */
+  onOpen?: () => void;
   upTrail?: UpTrail;
   /** The name of a pack place by its entry id (the place whose map a spot shows). */
   nameOf?: (entryId: string) => string | null;
@@ -364,11 +367,11 @@ export function PlaceMapPart({
   return (
     <>
       {phone ? (
-        <button type="button" className="button-secondary place-map__open" onClick={() => setOpen(true)}>
+        <button type="button" className="button-secondary place-map__open" onClick={onOpen ?? (() => setOpen(true))}>
           The map
         </button>
       ) : (
-        <MapCard source={source} title={state.title} tools={eyeButton} onOpen={() => setOpen(true)} onRetry={retry} />
+        <MapCard source={source} title={state.title} tools={eyeButton} onOpen={onOpen ?? (() => setOpen(true))} onRetry={retry} />
       )}
       {open && <MapPopup source={source} place={whose} headTools={eyeButton} mapKey={mapKey} onClose={() => setOpen(false)} onRetry={retry} />}
       {addLevelFile(state.title, state.from ? null : state.assetId)}

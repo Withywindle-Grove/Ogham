@@ -1,0 +1,106 @@
+// The GM's big map on a dungeon level for the layout checks (`?bigMap=…`, tests/layout/bigMap.spec.ts; #957 and #958,
+// frames 82-2, 82-2 W, 82-2 D, 82-2 K, 82-12 of december/82, redrawn 17 Dec 2026). The app's own DungeonMap, opened at
+// once over an empty page, on the layout page's stand-in database: the GM's place page opens it from Move on or the
+// small map (tests/layout/dungeonPlacePage.spec.ts and src/app/dungeonMap.test.tsx check that wiring). Every map,
+// place and name is invented: "The Gull Tower". The picture is served by the spec (a drawn grid of the same size).
+//   plain  82-2: a 24 by 16 ground floor, five rooms, the party in the corridor after a 40 ft move (60 of 100 ft left),
+//          an unfound secret door between rooms 1 and 5, closed and open doors
+//   past   82-2 W: 120 ft moved this turn, 20 ft past it
+//   split  82-12: two groups on the level, the second's marker numbered
+//   long   a long dungeon name, a long level name and six levels, so the head's buttons wrap
+//   large  a 40 by 30 grid
+//   nogrid a level with no map file yet
+import type { CurrentUser } from '../core/commands.ts';
+import { FILES_BUCKET } from '../core/files.ts';
+import type { Db } from '../core/supabase.ts';
+import type { FakeWorld } from './fakeDb.ts';
+
+export const BIG_MAP_STATES = ['plain', 'past', 'split', 'long', 'large', 'nogrid'] as const;
+export type BigMapState = (typeof BIG_MAP_STATES)[number];
+
+/** Squares a picture's side, in pixels (the spec draws the picture at this size). */
+export const BIG_MAP_PIXELS = 50;
+
+/** A grid's size for a state. */
+export const bigMapSize = (state: string) => (state === 'large' ? { width: 40, height: 30 } : { width: 24, height: 16 });
+
+const wall = (x1: number, y1: number, x2: number, y2: number, inside: [number, number], outside: [number, number]) => ({ line: [[x1, y1], [x2, y2]], squares: [inside, outside] });
+
+/** Seeds the Gull Tower into the layout page's world and opens the big map on it. */
+export async function openBigMap(world: FakeWorld, gm: string, campaign: string, state: string, db: Db) {
+  const { createElement } = await import('react');
+  const { DungeonMap } = await import('../app/DungeonMap.tsx');
+  const { ToastHost } = await import('../ui/ToastHost.tsx');
+  const long = state === 'long';
+  const { width, height } = bigMapSize(state);
+  const dungeon = long ? 'The Drowned Gull Tower of the Lantern Wardens' : 'The Gull Tower'; // words: names
+  const ground = long ? 'The Ground Floor and the Flooded Cistern Beneath It' : 'Ground floor'; // words: names
+  world.tables.packs.push({ id: 'pack-gull', owner_user_id: gm, campaign_id: null, name: 'The Gull Tower', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
+  world.tables.campaign_packs.push({ id: 'link-gull', campaign_id: campaign, pack_id: 'pack-gull', pack_name: 'The Gull Tower', option_choices: {}, overrides: {}, priority: 9 });
+  const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+    world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-gull', kind, pack_entry_id: id, name, removed: false, data: { id, name, ...data } });
+  const rooms = [
+    { key: '1', name: 'Gate hall', squares: [[2, 6, 8, 12]] },
+    { key: '2', name: 'Store', squares: [[14, 2, 20, 8]] },
+    { key: '3', name: 'Well room', squares: [[14, 10, 20, 16]] },
+    { key: '4', name: 'Stair', squares: [[20, 6, 23, 12]] },
+    { key: '5', name: 'Cistern', squares: [[2, 2, 7, 6]] },
+  ];
+  entry('location', 'gt', dungeon, { type: 'area' });
+  entry('location', 'gt-cellar', 'Cellar', { type: 'floor', parentId: 'gt', vtt: { file: 'maps/gull-cellar.uvtt' } });
+  entry('location', 'gt-ground', ground, { type: 'floor', parentId: 'gt', vtt: { file: 'maps/gull-ground.uvtt', squareFeet: 5, rooms: rooms.map(({ key, squares }) => ({ key, squares })) } });
+  for (const room of rooms) entry('location', `gt-${room.key}`, `${room.key}. ${room.name}`, { type: 'room', parentId: 'gt-ground', key: room.key });
+  for (const [id, name] of long ? [['gt-upper', 'Upper hall'], ['gt-gallery', 'The Gallery of the Drowned Wardens'], ['gt-belfry', 'Belfry'], ['gt-roof', 'Roof']] : [['gt-upper', 'Upper hall'], ['gt-roof', 'Roof']])
+    entry('location', id!, name!, { type: 'floor', parentId: 'gt', vtt: { file: `maps/${id}.uvtt` } }); // words: names
+  entry('route', 'gt-cistern-door', 'gt-cistern-door', { type: 'secret', hidden: true, from: 'gt-1', to: 'gt-5', door: { x: 4, y: 6 } });
+  world.tables.places.push({ id: 'p-gull-ground', campaign_id: campaign, name: ground, description: '', pack_id: 'pack-gull', pack_entry_id: 'gt-ground', map_asset_id: 'asset-gull-ground', version: 1, undone: false });
+  world.tables.assets.push({ id: 'asset-gull-ground', campaign_id: campaign, kind: 'map', name: ground, visibility: 'gm' });
+  // Walls round room 1's east side (the corridor's door in its middle) and between rooms 1 and 5 (the secret door).
+  const walls = [
+    ...[6, 7, 9, 10, 11].map((y) => wall(8, y, 8, y + 1, [7, y], [8, y])),
+    ...[2, 3, 5, 6].map((x) => wall(x, 6, x + 1, 6, [x, 6], [x, 5])),
+  ];
+  const doors = [
+    { line: [[4, 6], [5, 6]], squares: [[4, 6], [4, 5]], closed: true, secret: true },
+    { line: [[8, 8], [8, 9]], squares: [[7, 8], [8, 8]], closed: false },
+    { line: [[15, 8], [16, 8]], squares: [[15, 8], [15, 7]], closed: true },
+    { line: [[16, 10], [17, 10]], squares: [[16, 10], [16, 9]], closed: true },
+  ];
+  world.tables.level_grids.push({ id: 'grid-gull-ground', campaign_id: campaign, place_id: 'p-gull-ground', asset_id: 'asset-gull-ground', width, height, feet: 5, pixels: BIG_MAP_PIXELS, walls, doors, replaced: false, undone: false, version: 1 });
+  world.tables.expeditions.push({ id: 'expedition-gull', campaign_id: campaign, session_id: null, mode: 'dungeon', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: gm, undone: false, version: 1 });
+  world.signInAs(gm);
+  await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-gull-ground`, new Blob(['the ground floor']));
+  // The party came in by room 1 and stands in the corridor: a 40 ft move (or 120 ft for `past`) this turn.
+  const move = (id: string, group: number, kind: 'place' | 'step', path: [number, number][], feet: number, at: string) =>
+    world.tables.grid_moves.push({ id, campaign_id: campaign, group_number: group, grid_id: 'grid-gull-ground', kind, path, at_col: path.at(-1)![0], at_row: path.at(-1)![1], feet, clock_seconds: 0, explored: path, undone: false, version: 1, created_at: at });
+  const room1: [number, number][] = [];
+  for (let x = 2; x < 8; x++) for (let y = 6; y < 12; y++) room1.push([x, y]);
+  move('gull-in', 1, 'place', [[5, 9]], 0, '2026-12-17T10:00:00.000Z');
+  world.tables.grid_moves.at(-1)!.explored = room1;
+  const walked: [number, number][] = state === 'past'
+    ? [[6, 8], [7, 8], [8, 8], [9, 8], [10, 8], [11, 8], [12, 8], [13, 8], [14, 8], [14, 9], [14, 10], [15, 11], [16, 12], [17, 12], [18, 12], [18, 13], [18, 14], [17, 14], [16, 14], [15, 14], [15, 13], [15, 12], [15, 11], [14, 11]]
+    : [[6, 8], [7, 8], [8, 8], [9, 8], [10, 8], [11, 8], [12, 8], [12, 9]];
+  move('gull-walk', 1, 'step', walked, walked.length * 5, '2026-12-17T10:01:00.000Z');
+  if (state === 'split') move('gull-second', 2, 'place', [[17, 4]], 0, '2026-12-17T10:02:00.000Z');
+  const user = { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser;
+  const keyOf = (id: string) => (id === 'gt-ground' ? rooms.map((r) => ({ number: r.key, name: r.name })) : []);
+  return createElement(
+    ToastHost,
+    null,
+    createElement(DungeonMap, {
+      db,
+      user,
+      campaignId: campaign,
+      place: { pack: { packId: 'pack-gull', entryId: state === 'nogrid' ? 'gt-cellar' : 'gt-ground' } },
+      group: 1,
+      perStep: { formula: 'speed', familiarFormula: null, unit: 'ft' },
+      members: [
+        { id: 'gull-wenna', name: 'Wenna', speed: 100 },
+        { id: 'gull-tam', name: 'Tam', speed: 100 },
+      ],
+      turnAt: 0,
+      keyOf,
+      onClose: () => undefined,
+    }),
+  );
+}

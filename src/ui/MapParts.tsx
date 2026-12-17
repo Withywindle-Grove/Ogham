@@ -55,7 +55,7 @@ type Load = 'loading' | 'ready' | 'failed';
  * One map's view: the picture's and the frame's sizes as they're measured, and the view (Fit's until zoomed; Fit
  * again when zoomed back out to it). Fit follows the frame when it changes size; a zoomed view is kept and clamped.
  */
-function useMapView(options: FitOptions) {
+export function useMapView(options: FitOptions) {
   const [picture, setPicture] = useState<Size>(NO_SIZE);
   const [frame, setFrame] = useState<Size>(NO_SIZE);
   // null: fitted. Otherwise the view as last zoomed or moved.
@@ -84,10 +84,10 @@ function useMapView(options: FitOptions) {
     moveBy: (dx: number, dy: number, from: View = view) => keep(pan(from, dx, dy, picture, frame)),
   };
 }
-type MapViewState = ReturnType<typeof useMapView>;
+export type MapViewState = ReturnType<typeof useMapView>;
 
 /** The two magnifiers (mc-43): zoom out, then zoom in, square 44 px buttons with their icons. */
-function Magnifiers({ map }: { map: MapViewState }) {
+export function Magnifiers({ map }: { map: MapViewState }) {
   return (
     <>
       <button type="button" className="button-secondary map-tool" aria-label="Zoom out" onClick={() => map.zoomOut()}>
@@ -310,7 +310,7 @@ function MapPicture({
 }
 
 /** The loading and failed frames (mockup december/01, frames 5 and 6), in place of the picture. */
-function MapWait({ load, onRetry, failedNote }: { load: 'loading' | 'failed'; onRetry: () => void; failedNote: string }) {
+export function MapWait({ load, onRetry, failedNote }: { load: 'loading' | 'failed'; onRetry: () => void; failedNote: string }) {
   if (load === 'loading')
     return (
       <div className="map-wait" role="status" aria-busy="true">
@@ -332,7 +332,7 @@ function MapWait({ load, onRetry, failedNote }: { load: 'loading' | 'failed'; on
 }
 
 /** The picture's load: loading until the picture has come (or the caller has none yet), ready, or failed. */
-function useLoad(source: MapSource, onRetry?: () => void) {
+export function useLoad(source: MapSource, onRetry?: () => void) {
   const [load, setLoad] = useState<Load>('loading');
   const [attempt, setAttempt] = useState(0);
   // A new address starts loading again (set while drawing, so the old address's state never shows for the new one).
@@ -350,7 +350,7 @@ function useLoad(source: MapSource, onRetry?: () => void) {
   return { load, shown, setLoad, attempt, retry };
 }
 
-const FAILED_NOTE = 'Everything else about the place still works: the locations are in the list.';
+export const FAILED_NOTE = 'Everything else about the place still works: the locations are in the list.';
 
 /**
  * The map card (mc-44, mc-44a; mockup december/01 frames 14 and 14c): the picture alone, fitted to the card's width
@@ -528,18 +528,25 @@ export function MapPopup({
       {shown === 'ready' && (
         <div className="map-popup__foot">
           <span className="map-popup__say">{say}</span>
-          <div className="map-popup__zoom" role="group" aria-label="Zoom">
-            <span className="map-popup__percent" aria-live="polite">
-              {zoomPercent(map.view)}
-            </span>
-            <Magnifiers map={map} />
-            <button type="button" className="button-secondary button-secondary--small" aria-pressed={map.fitted} onClick={map.toFit}>
-              Fit
-            </button>
-          </div>
+          <MapZoom map={map} />
         </div>
       )}
     </Dialog>
+  );
+}
+
+/** The pop-up's zoom (mc-43a): the figure, zoom out, zoom in, then Fit (pressed when fitted). The big map's foot too. */
+export function MapZoom({ map }: { map: MapViewState }) {
+  return (
+    <div className="map-popup__zoom" role="group" aria-label="Zoom">
+      <span className="map-popup__percent" aria-live="polite">
+        {zoomPercent(map.view)}
+      </span>
+      <Magnifiers map={map} />
+      <button type="button" className="button-secondary button-secondary--small" aria-pressed={map.fitted} onClick={map.toFit}>
+        Fit
+      </button>
+    </div>
   );
 }
 
@@ -547,7 +554,7 @@ export function MapPopup({
  * The map's key (FX3-6, fx3-6; frame 77-C1): "Key", then one row a place, its number and the app's full stop, then its
  * name. Words only: nothing in it is tapped. It takes the keyboard's focus to scroll; the arrows then leave the map be.
  */
-function MapKey({ rows }: { rows: readonly MapKeyRow[] }) {
+export function MapKey({ rows }: { rows: readonly MapKeyRow[] }) {
   const heading = useId();
   return (
     // Focusable, so the keyboard can scroll a long key (axe's scrollable-region-focusable): beside the map it scrolls
