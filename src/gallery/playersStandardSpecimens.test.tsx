@@ -46,25 +46,26 @@ describe('the gallery’s light in At hand', () => {
   });
 
   // Purpose (lt-1, lt-6; frames 35A to 35D): the ring tap leads the light's row, then the light's name and its line, and
-  // nothing at the row's right (no lit toggle); under a lit light, Keep lit's row (its name, ⓘ, its toggle).
-  it("puts the ring tap at the left of each light row, the name and line beside it, no toggle on the row, Keep lit's row under a lit one", () => {
+  // no toggle anywhere (no lit toggle; Keep lit went, #1132); a lit holder with refills ends its row with Refill, and a
+  // lit light has nothing under its row.
+  it('puts the ring tap at the left of each light row, the name and line beside it, no toggle, Refill at a lit holder\'s right', () => {
     render(<PlayersStandardSpecimens Specimen={Specimen} />);
     const rows = document.querySelectorAll('.light-block__row');
     expect(rows.length).toBe(6);
+    expect(document.querySelector('.light-block__keep')).toBeNull();
     for (const row of rows) {
       const [ring, body, ...rest] = [...row.children];
       expect(ring!.classList.contains('status-ring-tap') || ring!.classList.contains('light-block__still')).toBe(true);
       expect(body!.classList.contains('light-block__body')).toBe(true);
-      expect(rest).toHaveLength(0);
       const [name, words] = [...body!.children];
       expect(name!.classList.contains('light-block__name')).toBe(true);
       expect(words!.classList.contains('light-block__words')).toBe(true);
       expect(within(row as HTMLElement).queryByRole('switch')).toBeNull();
-      if (ring!.getAttribute('aria-label')?.startsWith('Put out')) {
-        const keep = row.nextElementSibling as HTMLElement;
-        expect(keep.classList.contains('light-block__keep')).toBe(true);
-        expect(within(keep).getByRole('switch', { name: 'Keep lit' })).toBeTruthy();
-      } else expect(row.parentElement!.querySelector('.light-block__keep')).toBeNull();
+      const lit = ring!.getAttribute('aria-label')?.startsWith('Put out');
+      if (lit) expect(row.nextElementSibling).toBeNull();
+      // Only the lit storm lantern (3 refills) carries anything at its right: Refill.
+      if (lit && /refills left/.test(words!.textContent ?? '')) expect(rest.map((b) => b.textContent)).toEqual(['Refill']);
+      else expect(rest).toHaveLength(0);
     }
     expect(screen.getByText('Lit, burns on')).toBeTruthy();
   });
