@@ -75,6 +75,7 @@ import { TableListItem } from './EncounterTables.tsx';
 import { KnowledgeSheet, useKnowledgeSharing, type KnowledgeFrom } from './KnowledgeSheet.tsx';
 import { knowledgeParts, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { MoveOnWiring } from './MoveOn.tsx';
+import { DungeonMap, useBigMapHere } from './DungeonMap.tsx';
 import { CallerAsks } from './CallerAsks.tsx';
 import { useHoards } from './HoardSheet.tsx';
 import { usePersonThings } from './PersonSheet.tsx';
@@ -539,6 +540,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // In a dungeon a room's one creature is named on the button (DT6: "Start encounter: <name>").
   const inDungeon = dungeon !== null && !between;
   const meeting = useMeetAtPlace({ db, user, campaignId: campaign.id, placeId: place?.id ?? null, group: groupLabel ? group : null, placeName: name, meetables, ...(inDungeon ? { label: meetWords(meetables) } : {}) });
+  // The big map (dungeon-maps DM4, #957): on a level that keeps a grid, the map tile and Move on open it.
+  const bigHere = useBigMapHere(db, campaign.id, place, inDungeon && !!row && !!expeditionId);
+  const [bigOpen, setBigOpen] = useState(false);
 
   // The card's own place while reading ahead (B2): its name, its entry, its facts and its source line. The party's
   // stand as they are for the top, the right column and the line that says where the party is.
@@ -564,7 +568,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // Move on carries the footprints, the app's `travel` mark, as every approved frame draws it (⚑ 2, ruled 2026-11-18:
   // "Yes, footprints"); Set place, from nowhere, keeps it too.
   const moveOn = (
-    <button type="button" className={`${moveOnAccent ? 'button-primary' : 'button-secondary'} place-page__move`} onClick={() => (between ? blocked.explain(NOT_UNDER_WAY.title, NOT_UNDER_WAY.why) : setMoveOpen(true))}>
+    <button type="button" className={`${moveOnAccent ? 'button-primary' : 'button-secondary'} place-page__move`} onClick={() => (between ? blocked.explain(NOT_UNDER_WAY.title, NOT_UNDER_WAY.why) : bigHere ? setBigOpen(true) : setMoveOpen(true))}>
       <StepIcon name="travel" size={20} />
       {place ? 'Move on' : 'Set place'}
     </button>
@@ -598,7 +602,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // in the right column under "Waiting for you" at a spot, and a button in the card on a phone or in one column. It
   // waits for the pack's places, so a spot finds the map of the place it is in.
   const mapPart = place && (!place.pack || packPlaces) && (
-    <PlaceMapPart key={place.id} db={db} user={user} campaignId={campaign.id} place={place} upTrail={upTrail} nameOf={nameOf} keyOf={keyOf} phone={phone} />
+    <PlaceMapPart key={place.id} db={db} user={user} campaignId={campaign.id} place={place} upTrail={upTrail} nameOf={nameOf} keyOf={keyOf} phone={phone} {...(bigHere ? { onOpen: () => setBigOpen(true) } : {})} />
   );
   const mapInCard = !single && spots.length > 0;
 
@@ -1134,6 +1138,21 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
             onClose={() => setMoveOpen(false)}
           />
         ))}
+      {bigOpen && bigHere && dungeon && place && (
+        <DungeonMap
+          db={db}
+          user={user}
+          campaignId={campaign.id}
+          place={place}
+          group={group}
+          perStep={dungeon.perStep}
+          members={dungeon.members}
+          turnAt={dungeon.turnAt}
+          keyOf={keyOf}
+          onClose={() => setBigOpen(false)}
+          onChanged={changed}
+        />
+      )}
       {/* A trap on entering (DT5, #951): the GM's card for this visit, once Move on and Where now? have closed. */}
       {expeditionId && row && !moveOpen && !elsewhere && <GmTrapCard db={db} user={user} campaignId={campaign.id} row={row} groupLabel={groupLabel} onChanged={changed} />}
       {elsewhere && (

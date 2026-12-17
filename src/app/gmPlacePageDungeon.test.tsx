@@ -138,7 +138,8 @@ describe('the GM’s place page in a dungeon', () => {
     // la-12: the die's glyph stands before the roll.
     expect(checkTile.querySelector('.dice-words__roll svg, .dice-words__roll [role="img"]')).not.toBeNull();
     const turn = within(card()).getByText('Dungeon, turn 14');
-    expect(within(card()).getByText('120 ft a turn')).toBeTruthy();
+    // The turn's feet left (#957): nothing moved yet this turn, so all 120 of them.
+    expect(await within(card()).findByText('120 of 120 ft left')).toBeTruthy();
     const knowledge = within(card()).getByRole('button', { name: 'Knowledge' });
     const hidden = within(card()).getByRole('button', { name: 'Hidden here' });
     const book = within(card()).getByText('From the book').closest<HTMLElement>('.tile')!;

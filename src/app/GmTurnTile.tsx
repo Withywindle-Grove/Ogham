@@ -3,14 +3,18 @@
 // through the pack's `perStep` formula (turnDistance.ts), and the "Familiar ground" switch, which marks this turn
 // familiar (`turn.setFamiliar`, logged, with Undo) so the pack's familiar formula applies; the clock moving on clears the
 // mark in the database, and the tile reads it again when the turn changes (`turnAt`). The `dungeon-maps` spec changes
-// the figure to "<left> of <distance> left". Only the GM's: the players' turn tile is unchanged (DT1).
+// the figure to "<left> of <distance> ft left" (DM4, #957; 82-1, 82-12): the group's feet walked this turn on the big
+// map (`turnFeet`), read again with the log; while they can't be read, "100 ft a turn" as before. Only the GM's: the
+// players' turn tile is unchanged (DT1).
 // The mark is not live (`turn_states` is in no realtime publication): another GM device reads it on its next read.
 // The GM's place page in a dungeon (#952, DT6) places it, beside the encounter check.
 import { useEffect, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
+import { leftFigure, loadGridMoves } from '../modules/expedition/bigMap.ts';
 import { setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
+import { turnFeet } from '../modules/expedition/gridFeet.ts';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import { TURN_DISTANCE_WORDS, turnDistance, type TurnDistance } from '../modules/expedition/turnDistance.ts';
@@ -18,6 +22,7 @@ import { loadTurnFamiliar } from '../modules/expedition/turnFamiliar.ts';
 import { Switch } from '../ui/parts.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
 import './GmTurnTile.css';
@@ -56,6 +61,7 @@ export function TurnTileView({
   members,
   familiar,
   onFamiliar,
+  spent = null,
   cols = 2,
 }: {
   label: string;
@@ -63,10 +69,13 @@ export function TurnTileView({
   members: readonly Traveller[];
   familiar: boolean | null;
   onFamiliar: (on: boolean) => void;
+  /** The group's feet walked this turn on the big map; null: not read, the turn's distance alone. */
+  spent?: number | null;
   cols?: 1 | 2 | 3 | 4;
 }) {
   const distance = turnDistance(perStep, members, familiar === true);
-  const figure = distanceFigure(distance);
+  const figure =
+    distance?.kind === 'figure' && spent !== null ? leftFigure(spent, distance.distance, distance.unit) : distanceFigure(distance);
   const words = distanceWords(distance);
   return (
     <Tile cols={cols} phone="full" label={label} figure={figure ?? undefined} line={words ?? undefined} className="gm-turn">
@@ -121,6 +130,17 @@ export function GmTurnTile({
     };
   }, [db, campaignId, group, turnAt, version]);
 
+  // The group’s feet this turn on the big map (DM4), read again with the log and the turn.
+  const logVersion = useLogVersion();
+  const [spent, setSpent] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadGridMoves(db, campaignId).then((moves) => live && setSpent(moves ? turnFeet(moves, group, turnAt, null).spent : null));
+    return () => {
+      live = false;
+    };
+  }, [db, campaignId, group, turnAt, logVersion]);
+
   const ordinaryOrFamiliar = (on: boolean) => distanceFigure(turnDistance(perStep, members, on));
   const toggle = async (on: boolean) => {
     if (busy.current) return show({ text: 'Still saving…' });
@@ -153,6 +173,7 @@ export function GmTurnTile({
       members={members}
       familiar={familiar === undefined ? false : familiar}
       onFamiliar={(on) => void toggle(on)}
+      spent={spent}
       {...(cols ? { cols } : {})}
     />
   );
