@@ -1,11 +1,12 @@
 // #1169 (T3 of the menu put-away, rulings mpd-1, mpd-2, mpd-3, mpd-5, mpd-7; frames 89-D5 and 89-D6 of
 // docs/design/mockups/december/png/, approved 2026-12-11): the GM's Menu bar and drawer, at a tablet held upright and
 // sideways and a PC, light and dark. Purposes, each a plain sentence:
-//   1. The bar holds ≡ then Notices on the left, the campaign's name in the middle, Messages alone on the right; no menu
+//   1. The bar holds ≡ then Notices on the left, the campaign's name in the middle, the "!" and Messages on the right; no menu
 //      column, no tab row, no Log, Reference or ⋯ in the bar, and no heading row under it.
 //   2. ≡ opens the drawer: Sections first (Scene marked, Players with what waits in its words, Rules, Log), Reference
 //      first under As the GM, then Parties; a Sections row changes the section and closes the drawer.
-//   3. Notices says in its name how much waits for the GM, and a tap opens Players.
+//   3. Notices says in its name how much waits for the GM, and a tap opens its pop-up, "Notices", in the middle
+//      (notices-for-the-gm, #1333; frame 92-2), the GM staying on Scene.
 //   4. The campaign's name in the bar is the tap that renames it: a 60-character name saved there shows in the bar,
 //      cut with "…", and nothing runs off the page.
 //   5. A retired campaign shows its Retired mark after Notices; its pop-up holds the banner's words and Bring back, and
@@ -125,7 +126,7 @@ for (const size of SIZES) {
         }
       });
 
-      test('3. Notices names what waits and opens Players', async ({ page }) => {
+      test('3. Notices names what waits and opens its pop-up', async ({ page }) => {
         await open(page);
         const notices = bar(page).getByRole('button', { name: /^Notices/ });
         await expect(notices).toHaveAccessibleName(/^Notices(, \d+ waiting)?$/);
@@ -133,7 +134,8 @@ for (const size of SIZES) {
         expect(box.width).toBeGreaterThanOrEqual(43.5);
         expect(box.height).toBeGreaterThanOrEqual(43.5);
         await notices.click();
-        await expect(page.getByRole('heading', { name: 'Players and characters' })).toBeVisible();
+        await expect(page.getByRole('dialog', { name: /^(Notices|Nothing waits for you\.)$/ })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Players and characters' })).toHaveCount(0);
       });
     });
   }
