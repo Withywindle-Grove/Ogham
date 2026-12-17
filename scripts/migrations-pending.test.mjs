@@ -250,18 +250,42 @@ describe('the shared report', () => {
   });
 
   // Review of PR 1277, Important 1: before a migration brief the new file is not written, so `--touches <object>` lists
-  // the pending files that touch the object the new one will replace (with no schema, public is meant).
+  // the pending files that touch the object the new one will replace. With no schema any schema matches, and a
+  // signature is dropped (review of PR 1277, delta Important 1).
   it('lists with --touches each pending file that touches one object, before the new migration exists', () => {
-    const lines = [];
-    expect(run(['--touches', 'private.lantern_library'], { cwd: shared, log: (l) => lines.push(l) })).toBe(0);
-    expect(lines.slice(1)).toEqual([
+    const want = [
       '  20261110000000_keep_secrets.sql (keep-fix, keep-loop): function private.lantern_library',
       '  20261111000000_speed_library.sql (speed-loop): function private.lantern_library',
       '  20261112000000_keep_fix.sql (keep-fix): function private.lantern_library',
-    ]);
+    ];
+    for (const object of ['private.lantern_library', 'lantern_library', 'function private.lantern_library(int)']) {
+      const lines = [];
+      expect(run(['--touches', object], { cwd: shared, log: (l) => lines.push(l) })).toBe(0);
+      expect(lines.slice(1), object).toEqual(want);
+    }
     const none = [];
-    expect(run(['--touches', 'lantern_library'], { cwd: shared, log: (l) => none.push(l) })).toBe(0);
-    expect(none).toEqual(['Touches lantern_library: none. No pending migration on a remote branch touches it.']);
+    expect(run(['--touches', 'public.lantern_library'], { cwd: shared, log: (l) => none.push(l) })).toBe(0);
+    expect(none).toEqual(['Touches public.lantern_library: none. No pending migration on a remote branch touches it.']);
+  });
+
+  // Review of PR 1277, delta Important 1: a trigger or a policy is named `<name> on <table>`, with or without the
+  // table's schema and the kind word; a policy is row-level security, so a false "none" there is the worst miss.
+  it('lists with --touches a trigger and a policy named with or without the schema', () => {
+    inShared('checkout', '-q', '-b', 'rls-loop', 'main');
+    write(
+      '20261113000000_rls.sql',
+      'create policy "Players read" on public.places for select using (true);\ncreate trigger log_change after insert on places for each row execute function private.log_change();\n',
+    );
+    inShared('update-ref', 'refs/remotes/origin/rls-loop', 'HEAD');
+    inShared('checkout', '-q', 'main');
+    for (const object of ['Players read on public.places', 'Players read on places', 'policy players read on places', 'trigger log_change on places', 'log_change on public.places']) {
+      const lines = [];
+      expect(run(['--touches', object], { cwd: shared, log: (l) => lines.push(l) })).toBe(0);
+      expect(lines.slice(1).join('\n'), object).toContain('20261113000000_rls.sql (rls-loop)');
+    }
+    const none = [];
+    run(['--touches', 'log_change on private.places'], { cwd: shared, log: (l) => none.push(l) });
+    expect(none[0]).toContain(': none.');
   });
 
   // Review of PR 1277, Important 1: two files that met only by a merge, after both were written, are still a pair when

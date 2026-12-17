@@ -3,15 +3,18 @@
 // list lets the driver plan the push order before sitting B.
 //
 // Usage: git fetch origin, then npm run migrations:pending [-- --before <timestamp or migration file name>]
+//        npm run migrations:pending -- --touches <object>   the pending files that touch one object (see touching)
 // It fetches nothing itself: it reads the remote branches as the last fetch left them (refs/remotes/origin).
 // Prints one line per migration file and branch, oldest first: "<file>  <branch>". Then the overlap report (retro of
 // the performance loop, finding 4a): a pending migration stamped older than main's newest is applied out of order by
 // `db:push -- --include-all`; for each, every function, table, view or trigger it creates, replaces or alters that a
 // later-stamped migration on main also touches. An empty report means the out-of-order push changes no later work.
 // Then the shared report (retro of the keep pack gaps loop, finding 2): each function, table, view, trigger or policy
-// that two different pending migrations both create, replace, alter or drop, when no one branch holds both files.
+// that two different pending migrations both create, replace, alter or drop, unless the later file was written on top of
+// the earlier one (its commit descends from the earlier one's).
 // Speed batch SB-3 replaced a function from main's copy after keep pack gaps' KG-2 had changed it on another branch;
-// loops:overlap compares files, so it missed it. The driver reads this before a migration brief. It never fails.
+// loops:overlap compares files, so it missed it. The driver reads this after a builder's first push and before the TEST
+// and MAIN pushes, and runs --touches before a migration brief. It never fails.
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { withoutGitVariables } from './git-test-env.mjs';
@@ -209,15 +212,31 @@ function writtenOnTop(first, second, cwd) {
   return false;
 }
 
+/** Whether a dotted name matches a wanted one: the same name, and the same schema when the wanted one names one. */
+const sameName = (have, want) => (want.includes('.') ? have === want : have.replace(/^[^.]+\./, '') === want);
+
 /**
- * The pending migration files that touch `object` (a name such as `private.campaign_library`, with or without its
- * kind; no schema means public): [{ file, branches, touched }]. The driver runs it before a migration brief, for each
- * object the new migration will replace, when the new file is not written yet (review of PR 1277, Important 1).
+ * The pending migration files that touch `object`: a function, table or view (`private.campaign_library`, a signature
+ * such as `(uuid)` dropped), or a trigger or policy as `<name> on <table>`; a kind word in front is optional. With no
+ * schema, any schema matches, since over-listing costs nothing here (review of PR 1277, delta Important 1). Returns
+ * [{ file, branches, touched }]. The driver runs it before a migration brief, for each object the new migration will
+ * replace, when the new file is not written yet (review of PR 1277, Important 1).
  */
 export function touching(pending, object, { cwd = process.cwd() } = {}) {
-  const want = object.toLowerCase().replace(/"/g, '');
-  const name = want.replace(/^(?:function|table|view|trigger|policy) /, '');
-  const full = name.includes('.') || name.includes(' on ') ? name : `public.${name}`;
+  const want = object
+    .toLowerCase()
+    .replace(/"/g, '')
+    .replace(/\([^)]*\)\s*$/, '')
+    .replace(/^(?:function|table|view|trigger|policy)\s+/, '')
+    .trim();
+  const on = /^(.+?) on (.+)$/.exec(want);
+  const matches = (touched) => {
+    const kindless = touched.replace(/^(?:function|table|view|trigger|policy) /, '');
+    if (touched.startsWith('grants on ')) return false;
+    const other = /^(.+?) on (.+)$/.exec(kindless);
+    if (on) return Boolean(other) && other[1] === on[1] && sameName(other[2], on[2]);
+    return !other && sameName(kindless, want);
+  };
   const files = new Map();
   for (const { file, branch } of pending) {
     if (!files.has(file)) files.set(file, { file, branches: [] });
@@ -225,15 +244,13 @@ export function touching(pending, object, { cwd = process.cwd() } = {}) {
   }
   const found = [];
   for (const entry of files.values()) {
-    const touched = objectsTouched(sqlOn(`refs/remotes/origin/${entry.branches[0]}`, entry.file, cwd)).filter(
-      (one) => one === want || one.replace(/^(?:function|table|view|trigger|policy) /, '') === full,
-    );
+    const touched = objectsTouched(sqlOn(`refs/remotes/origin/${entry.branches[0]}`, entry.file, cwd)).filter(matches);
     if (touched.length > 0) found.push({ ...entry, touched });
   }
   return found;
 }
 
-const USAGE = 'Usage: npm run migrations:pending [-- --before <timestamp or migration file name>] [-- --touches <object>]';
+const USAGE = 'Usage: npm run migrations:pending [-- --before <timestamp or migration file name>] [-- --touches <function, table or view, or "<trigger or policy> on <table>">]';
 
 /** Reads the arguments: an optional --before <value>, or --touches <object>. Returns { before, touches } or { error }. */
 export function parseArgs(argv) {

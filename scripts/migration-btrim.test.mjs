@@ -88,6 +88,14 @@ describe('comments and quoted text', () => {
     expect(oneArgumentCalls("select btrim(a || '--');\n")).toEqual([1]);
     expect(oneArgumentCalls('-- Types: image/* only\nselect btrim(a);\n-- */\n')).toEqual([2]);
   });
+
+  // Review of PR 1277, delta nit 5: nested block comments, a `--` inside a quoted name, and an E'' string with an
+  // escaped quote each keep the reading in step.
+  it('reads nested block comments, quoted names and E strings', () => {
+    expect(oneArgumentCalls('/* outer /* inner */ btrim(x) */\nselect btrim(a);\n')).toEqual([2]);
+    expect(oneArgumentCalls('select "a--b", btrim(a);\n')).toEqual([1]);
+    expect(oneArgumentCalls("select E'it\\'s -- ', btrim(a);\n")).toEqual([1]);
+  });
 });
 
 describe('which migrations it checks', () => {
