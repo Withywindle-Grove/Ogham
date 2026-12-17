@@ -32,7 +32,7 @@ import {
 import { chainOf, placeCheckOf, type ChainEntry } from '../modules/expedition/placeRules.ts';
 import { keyedName } from '../modules/expedition/placeTree.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { AreaRows, CallerAskCard, DestinationRow, MoveOnSheet, ProposalSheet, ProposalsWaiting, WayLine, WhereTo, type GmDestination, type RowProposal, type WayMove } from '../ui/MoveOnParts.tsx';
+import { AreaRows, CallerAskCard, DestinationRow, MoveOnSheet, ProposalSheet, ProposalsWaiting, WhereTo, type GmDestination, type RowProposal, type WayMove } from '../ui/MoveOnParts.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { EndExpeditionRow, RefreshFailedRow } from '../ui/WhereToParts.tsx';
 import { playersDestinationsOf, WHERE_TO_WORDS, type PlayersDestination } from '../modules/expedition/playersWays.ts';
@@ -158,7 +158,7 @@ function PlayersRows({ proposal, rows }: { proposal?: { spot: string; way: strin
       <AreaRows rows={rows} level={4}>
         {(d) => {
           const standing: RowProposal | null = mine && mine.spot === d.id ? (mine.by === 'you' ? { wayKey: mine.way, by: 'you', onCancel: () => setMine(null) } : { wayKey: mine.way, by: mine.by }) : null;
-          return <DestinationRow key={d.id} number={d.number} name={d.name} sub={d.wayLine ? <WayLine>{d.wayLine}</WayLine> : undefined} ways={d.ways} onWay={(key) => setMine({ spot: d.id, way: key, by: 'you' })} proposal={standing} />;
+          return <DestinationRow key={d.id} number={d.number} name={d.name} ways={d.ways} onWay={(key) => setMine({ spot: d.id, way: key, by: 'you' })} proposal={standing} />;
         }}
       </AreaRows>
     </WhereTo>
@@ -192,7 +192,7 @@ const PLAYERS_ONE_AREA = playersDestinationsOf(
   1,
 );
 /** One explored spot as a player's row, under no heading. */
-const asPlayers = (spot: Spot): PlayersDestination => ({ id: spot.id, name: spot.name, number: spot.number, explored: true, wayLine: null, area: null, ways: choices(spot) });
+const asPlayers = (spot: Spot): PlayersDestination => ({ id: spot.id, name: spot.name, number: spot.number, explored: true, area: null, ways: choices(spot) });
 
 export function MoveOnSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
   return (

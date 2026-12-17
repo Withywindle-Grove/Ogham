@@ -291,7 +291,19 @@
   inline-size: 100%;
 }
 
-/* The check's line in bold, the pack's sentence under it in running text (LA1). */
+/* The switch and its ⓘ on one row (#1133 B, G1): the switch takes the width, the ⓘ at its right. */
+.place-page__check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.place-page__check-row .switch {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* The check's line in bold; the pack's sentence opens from the ⓘ (LA1; #1133 B, G1). */
 .place-page__check .switch__name {
   font-weight: var(--weight-book-name);
 }

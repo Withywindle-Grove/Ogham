@@ -32,9 +32,10 @@
   }
 }
 
-/* The spells' first level heading starts at the column's top, level with the bento's first tile (mt-13). */
-.magic-tab__spells > .spell-level:first-of-type .spell-level__title {
-  margin-top: 0;
+/* The levels' headings are for a screen reader only (#1133 B, M5): the first level's rows start at the column's top,
+   level with the bento's first tile (mt-13), and a level stands 12 px under the one before it. */
+.magic-tab__spells > .spell-level + .spell-level {
+  margin-top: var(--space-3);
 }
 
 /* The tile grid's Magic variant (mt-13): each value in the heading type at 24 px; tiles fill the gaps a tall tile
@@ -101,6 +102,18 @@
   font: inherit;
   text-align: start;
   cursor: pointer;
+}
+
+/* Next rest's label with its ⓘ at the right (#1133 B, M1), the ⓘ's 44 px reach kept out of the label's height. */
+.magic-tile__label-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.magic-tile__label-info .info-button {
+  margin-block: calc(var(--space-3) * -1);
 }
 
 .magic-tile__head {

@@ -12,7 +12,7 @@ import type { Turning } from '../modules/characters/turning.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Embers, type EmberKind } from '../ui/Embers.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { StackedButton } from '../ui/parts.tsx';
+import { InfoButton, StackedButton } from '../ui/parts.tsx';
 import { Tile, TileGrid } from '../ui/TileGrid.tsx';
 import { TurnTargets } from './turnUndead.tsx';
 import { reachWords } from './turnWords.ts';
@@ -126,9 +126,19 @@ export function MagicTiles({
               </Tile>
             );
           case 'nextRest': {
-            const line = restLine ?? (tile.recover ? RECOVER_WORDS[tile.recover] : null);
+            // The recovery rule ("After a full night's sleep, then study") is behind the ⓘ, which opens Magic rules
+            // (#1133 B, M1; Francis, 2026-12-17: "behind i (full rules)"); fsr-9's state line stays on the tile.
+            const line = restLine;
+            const label = tile.recover ? (
+              <span className="magic-tile__label-info">
+                Next rest
+                <InfoButton label={`Next rest: ${RECOVER_WORDS[tile.recover]}`} onOpen={onRules} />
+              </span>
+            ) : (
+              'Next rest'
+            );
             return (
-              <Tile key="rest" cols={2} label="Next rest" figure={nextRestWords(tile)} {...(line ? { line } : {})}>
+              <Tile key="rest" cols={2} label={label} figure={nextRestWords(tile)} {...(line ? { line } : {})}>
                 {onRest && (
                   // No "…" in a button's words (Francis, 11 Dec 2026): "Memorise", "Pray".
                   <span className="magic-tile__actions">
@@ -155,11 +165,14 @@ export function MagicTiles({
             );
           case 'casting': {
             const figure = castingWords(tile.save);
-            if (!figure && !tile.needs) return null;
+            // With no save to show, the tile stays only as the tap to the casting rules where the pack names its needs.
+            if (!figure && !(tile.needs && onCasting)) return null;
             return onCasting ? (
-              <TapTile key="casting" cols={2} label="Casting" figure={figure ?? ''} line={tile.needs} onOpen={onCasting} />
+              // No casting needs line (#1133 B, M2; Francis, 2026-12-17: "remove"): the tile opens Magic rules at Casting, and
+              // each spell's sheet says "To cast: …".
+              <TapTile key="casting" cols={2} label="Casting" figure={figure ?? ''} onOpen={onCasting} />
             ) : (
-              <Tile key="casting" cols={2} label="Casting" {...(figure ? { figure } : {})} {...(tile.needs ? { line: tile.needs } : {})} />
+              <Tile key="casting" cols={2} label="Casting" {...(figure ? { figure } : {})} />
             );
           }
           case 'runningNow':

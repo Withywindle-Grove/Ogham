@@ -202,6 +202,21 @@ describe('the load bar, variant "speed said once" (the Player screen)', () => {
     expect(screen.getByText('Bowed: up to 1,200 coins, Crawling')).toBeTruthy();
   });
 
+  // Purpose (#1133 B, K1; Francis, 2026-12-17: "behind i"): small gear's weight is not under the bar; the tier's tap
+  // opens the levels, which say it, on the Pack and on the Player tab's Load tile alike.
+  it('puts "Small gear counts as 40" in the levels the tier opens, not under the bar', async () => {
+    const misc = { ...coinRules, coin: { ...coinRules.coin!, miscGearCoin: 40 } } as EncumbranceRules;
+    const pack = render(<LoadSummary load={coin(173)} rules={misc} from={[]} />);
+    expect(screen.queryByText(/Small gear/)).toBeNull();
+    expect(screen.getByText('173 of 1,200 coins')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Unhurried, speed 125' }));
+    expect(screen.getByText('Small gear counts as 40 coins’ weight.')).toBeTruthy();
+    pack.unmount();
+    render(<LoadSummary load={coin(173)} rules={misc} from={[]} speedOnce />);
+    expect(screen.getByText('173 of 1,200, Bowed at 450')).toBeTruthy();
+    expect(screen.queryByText(/Small gear/)).toBeNull();
+  });
+
   // Purpose: with no speed card (the Pack, the GM's overview), over the most still says the pack's words beside the sign.
   it('keeps the words over the most without "speed said once"', () => {
     const { container } = render(<LoadSummary load={coin(1250)} rules={coinRules} from={[]} />);

@@ -312,6 +312,8 @@
 .pack__add {
   flex: 0 1 auto;
   width: auto;
+  /* At the foot's right, alone or after Make an item (#1133 B, K5: the count that stood at the left is gone). */
+  margin-inline-start: auto;
 }
 
 .add-item__picked {

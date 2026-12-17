@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 // The GM's place page in a dungeon (DT6 of docs/specs/dungeon-turn.md; #952; frame 82-1, approved 2026-12-10), on the
 // stand-in database. Invented places, creatures and words only (hard rule 2). In plain words:
-//   * the card holds, in 82-1's order, the encounter check (how often, the next turn, the chance with its die's glyph)
-//     beside the turn tile, then Knowledge and Rules, Hidden here, then "From the book" with "Read aloud.", the room's
-//     words and its source line; the room's words come before any other of the card's words;
+//   * the card holds, in 82-1's order, the encounter check (how often, and the chance alone with its die's glyph;
+//     #1133 B, G6) beside the turn tile, then Knowledge and Rules, Hidden here, then "From the book" with "Read aloud."
+//     and the room's words, its source line behind the ⓘ (#1133 B, G9); the room's words come before any other of the
+//     card's words;
 //   * "From the book" shows only where the place has read-aloud words;
 //   * a room's one creature is named on its button, "Start encounter: Bog lurker ×3";
 //   * the right column holds Player Actions beside Waiting for you; its sheet's Next turn runs the band's own Next turn,
@@ -94,7 +95,6 @@ const DUNGEON: DungeonTurnParts = {
   members: [{ id: 'wenna', name: 'Wenna', speed: 120 }],
   party: [],
   actions: [],
-  nextCheck: () => 'turn 15',
   stepAt: () => 'turn 12',
   nameOf: () => null,
   placeName: () => null,
@@ -134,7 +134,9 @@ describe('the GM’s place page in a dungeon', () => {
     const check = await within(card()).findByText('Every 2 turns');
     const checkTile = check.closest<HTMLElement>('.tile')!;
     expect(within(checkTile).getByText('Encounter check')).toBeTruthy();
-    expect(checkTile.textContent).toContain('Next on turn 15, 1 on d6');
+    // #1133 B, G6: only the chance, "x in y", no next turn.
+    expect(checkTile.textContent).toContain('1 in 6');
+    expect(checkTile.textContent).not.toContain('Next on');
     // la-12: the die's glyph stands before the roll.
     expect(checkTile.querySelector('.dice-words__roll svg, .dice-words__roll [role="img"]')).not.toBeNull();
     const turn = within(card()).getByText('Dungeon, turn 14');
@@ -144,7 +146,11 @@ describe('the GM’s place page in a dungeon', () => {
     const book = within(card()).getByText('From the book').closest<HTMLElement>('.tile')!;
     expect(within(book).getByText('Read aloud.')).toBeTruthy();
     expect(book.textContent).toContain(ROOM_WORDS);
-    expect(book.textContent).toContain('p. 14');
+    // #1133 B, G9: the source line opens from the ⓘ beside "From the book", not on the tile.
+    expect(book.textContent).not.toContain('p. 14');
+    await userEvent.click(within(book).getByRole('button', { name: 'About From the book' }));
+    expect((await screen.findByRole('dialog', { name: 'From the book' })).textContent).toContain('p. 14');
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'From the book' })).getByRole('button', { name: /close/i }));
     // In order down the card.
     const order = [check, turn, knowledge, hidden, book];
     for (let i = 1; i < order.length; i++) expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

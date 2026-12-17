@@ -65,7 +65,8 @@ for (const scheme of ['light', 'dark'] as const) {
           await magicTab(page, 'always', scheme);
           const group = page.getByRole('region', { name: 'Glimmers, at will' });
           await expect(group.getByRole('button', { name: 'Cast Spark of the Fen' })).toBeVisible();
-          const titles = await page.locator('.spell-level__title').allTextContents();
+          // The Magic tab hides each level's heading from sight (#1133 B, M5); it stays for a screen reader.
+          const titles = await page.locator('section.spell-level > h3').allTextContents();
           expect(titles[0]).toBe('Glimmers, at will');
           await oneCastSize(page);
           await fits(page, size.width);
@@ -139,7 +140,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
       test(`0. at will with none in the book shows no group (68-D2, ${scheme})`, async ({ page }) => {
         await magicTab(page, 'none', scheme);
-        await expect(page.locator('.spell-level__title').first()).toHaveText(/^Level 1/);
+        await expect(page.locator('section.spell-level > h3').first()).toHaveText(/^Level 1/);
         await expect(page.getByRole('region', { name: /^Glimmers/ })).toHaveCount(0);
         await fits(page, 375);
         await screenshot(page, `68-D2-none-375-${scheme}`);

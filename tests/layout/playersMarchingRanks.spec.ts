@@ -125,16 +125,15 @@ for (const size of [
   }
 }
 
-// Purpose: the GM's own card is unchanged: its ranks run top to bottom, between "↑ Front" and "Rear".
+// Purpose: the GM's own card now looks like the players' (#1133 B, G4): its ranks run left to right, front at the left.
 test.describe("the GM's marching order (1180, light)", () => {
   test.use({ viewport: { width: 1180, height: 820 }, colorScheme: 'light', reducedMotion: 'reduce' });
-  test('ranks top to bottom', async ({ page }) => {
+  test('ranks left to right', async ({ page }) => {
     await page.goto('/layout.html?as=gm&placePage=spots&session=running&party=six');
     await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
     await expect(page.getByRole('list', { name: 'Marching order, front to back' })).toBeVisible();
-    await expect(page.locator('section.marching--across')).toHaveCount(0);
-    await expect(page.locator('section.marching p.marching__way')).toHaveCount(2);
+    await expect(page.locator('section.marching--across')).toHaveCount(1);
     const boxes = await Promise.all((await ranks(page).all()).map(async (r) => (await r.boundingBox())!));
-    for (let i = 1; i < boxes.length; i += 1) expect(boxes[i]!.y).toBeGreaterThan(boxes[i - 1]!.y);
+    for (let i = 1; i < boxes.length; i += 1) expect(boxes[i]!.x).toBeGreaterThan(boxes[i - 1]!.x);
   });
 });
