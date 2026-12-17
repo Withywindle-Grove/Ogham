@@ -5,7 +5,9 @@
 // touch and pen keep the hold. Each row also has an invisible
 // adjustable control (role "slider") that screen readers move with their own up and down gestures (VoiceOver:
 // swipe up or down) and keyboards with the arrow keys. Used by Arrange this screen, the Setting rules order and
-// the character fields.
+// the character fields. The across variant (`across`; the players' marching order as ranks left to right, la-13,
+// 79-12): the rows sit side by side and may wrap, so the drag reads the finger's x as well as its y, the row lands at
+// the place whose middle is nearest the lifted row's, and the others hold still until it lands.
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 
 // How long a hold lifts a row (ms), and how far a finger may wander before the hold becomes a scroll (px).
@@ -32,7 +34,14 @@ export function SortableList<T extends { key: string; label: string }>({
   onBlocked,
   tallRows = false,
   landingBox = false,
+  across = false,
 }: {
+  /**
+   * The across variant (the players' marching order, la-13; 79-12): rows laid out left to right, wrapping. A drag reads
+   * x and y; the lifted row lands at the place whose middle is nearest its own; the others hold still. The hidden
+   * slider says it is horizontal; its arrow keys are as ever (left and up go earlier).
+   */
+  across?: boolean;
   /**
    * The **landing box** variant (the Player tab's pinned abilities and traits; page 28, frame M4e, approved 2026-11-20):
    * while a row is lifted a dashed box shows where it will land, and the rows making room move by the row and the gap
@@ -57,11 +66,15 @@ export function SortableList<T extends { key: string; label: string }>({
   const list = useRef<HTMLUListElement>(null);
   // The row being dragged, where it would land, how far the finger has moved, and the rows' places when it began.
   const [dragging, setDragging] = useState<{ from: number; over: number; by: number; height: number; tops: number[]; heights: number[]; gap: number } | null>(null);
-  const start = useRef<{ y: number; middles: number[]; heights: number[] } | null>(null);
+  const start = useRef<{ y: number; middles: number[]; heights: number[]; xs: number[] } | null>(null);
+  // The across variant: how far the finger has moved sideways since the lift.
+  const [byX, setByX] = useState(0);
   // A hold in progress: where it began and its timer; and whether the last pointer-up ended a drag (its click is eaten).
   // A mouse's hold also keeps its row and pointer, to lift the row as soon as the mouse moves.
   const holding = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout>; index: number; mouse: boolean; target: Element; pointerId: number } | null>(null);
   const dragged = useRef(false);
+  // The across variant: the finger's x when the row was lifted.
+  const startX = useRef(0);
   // Once a row is lifted, a finger's movement drags it instead of scrolling the page (touch screens).
   const lifted = dragging !== null;
   useEffect(() => {
@@ -74,8 +87,24 @@ export function SortableList<T extends { key: string; label: string }>({
   const rowsNow = () => [...(list.current?.querySelectorAll(':scope > li.sortable__row') ?? [])].map((row) => row.getBoundingClientRect());
 
   // Where the dragged row would land: the first row whose middle is below the dragged row's middle.
-  const landing = (from: number, by: number): number => {
+  const landing = (from: number, by: number, bx = 0): number => {
     const middles = start.current?.middles ?? [];
+    if (across) {
+      // The place whose middle is nearest the lifted row's middle, in x and y.
+      const xs = start.current?.xs ?? [];
+      const x = (xs[from] ?? 0) + bx;
+      const y = (middles[from] ?? 0) + by;
+      let best = from;
+      let near = Infinity;
+      middles.forEach((m, i) => {
+        const d = Math.hypot((xs[i] ?? 0) - x, m - y);
+        if (d < near) {
+          near = d;
+          best = i;
+        }
+      });
+      return best;
+    }
     const middle = (middles[from] ?? 0) + by;
     const below = middles.findIndex((m, i) => i !== from && m > middle);
     const index = below === -1 ? middles.length - 1 : below > from ? below - 1 : below;
@@ -104,14 +133,16 @@ export function SortableList<T extends { key: string; label: string }>({
   }
 
   /** Lifts the row pressed at `y`; `by` is how far the pointer has already moved (a mouse lifts it while moving). */
-  function lift(target: Element, pointerId: number, index: number, y: number, by = 0) {
+  function lift(target: Element, pointerId: number, index: number, y: number, by = 0, x = 0, bx = 0) {
     (target as HTMLElement).setPointerCapture?.(pointerId);
     const rects = rowsNow();
-    start.current = { y, middles: rects.map((r) => r.top + r.height / 2), heights: rects.map((r) => r.height) };
+    start.current = { y, middles: rects.map((r) => r.top + r.height / 2), heights: rects.map((r) => r.height), xs: rects.map((r) => r.left + r.width / 2) };
+    startX.current = x;
+    setByX(bx);
     // The landing box's places, from the list's own top, and the gap between rows (the landing variant).
     const top = list.current?.getBoundingClientRect().top ?? 0;
     const gap = rects.length > 1 ? Math.max(0, rects[1]!.top - rects[0]!.bottom) : 0;
-    setDragging({ from: index, over: landing(index, by), by, height: rects[index]?.height ?? 0, tops: rects.map((r) => r.top - top), heights: rects.map((r) => r.height), gap });
+    setDragging({ from: index, over: landing(index, by, bx), by, height: rects[index]?.height ?? 0, tops: rects.map((r) => r.top - top), heights: rects.map((r) => r.height), gap });
   }
 
   function down(event: PointerEvent, index: number) {
@@ -134,7 +165,7 @@ export function SortableList<T extends { key: string; label: string }>({
         // The hold is over: a mouse moving after it must not explain (or lift) a second time.
         holding.current = null;
         if (blocked) onBlocked?.();
-        else lift(target, pointerId, index, clientY);
+        else lift(target, pointerId, index, clientY, 0, clientX);
       }, HOLD),
     };
   }
@@ -159,18 +190,20 @@ export function SortableList<T extends { key: string; label: string }>({
       cancelHold();
       if (hold.mouse) {
         if (blocked) onBlocked?.();
-        else lift(hold.target, hold.pointerId, hold.index, hold.y, event.clientY - hold.y);
+        else lift(hold.target, hold.pointerId, hold.index, hold.y, event.clientY - hold.y, hold.x, across ? event.clientX - hold.x : 0);
       }
       return;
     }
     const by = event.clientY - start.current.y;
-    setDragging({ ...dragging, by, over: landing(dragging.from, by) });
+    const bx = across ? event.clientX - startX.current : 0;
+    setByX(bx);
+    setDragging({ ...dragging, by, over: landing(dragging.from, by, bx) });
   }
 
   function up(event: PointerEvent) {
     cancelHold();
     if (!dragging || !start.current) return;
-    const to = landing(dragging.from, event.clientY - start.current.y);
+    const to = landing(dragging.from, event.clientY - start.current.y, across ? event.clientX - startX.current : 0);
     start.current = null;
     setDragging(null);
     dragged.current = true;
@@ -191,7 +224,9 @@ export function SortableList<T extends { key: string; label: string }>({
     const { from, over, by, height, gap } = dragging;
     const step = height + (landingBox ? gap : 0);
     // The lifted row keeps the finger's movement for itself (touch screens: no pan or scroll takes it over).
-    if (index === from) return { transform: `translateY(${by}px)`, touchAction: 'none' };
+    if (index === from) return { transform: across ? `translate(${byX}px, ${by}px)` : `translateY(${by}px)`, touchAction: 'none' };
+    // Across, the others hold still until the lifted row lands.
+    if (across) return undefined;
     if (from < over && index > from && index <= over) return { transform: `translateY(${-step}px)` };
     if (from > over && index >= over && index < from) return { transform: `translateY(${step}px)` };
     return undefined;
@@ -207,7 +242,7 @@ export function SortableList<T extends { key: string; label: string }>({
   const box = landingBox ? landingPlace() : null;
 
   return (
-    <ul ref={list} className={landingBox ? 'sortable sortable--landing' : 'sortable'} aria-label={label}>
+    <ul ref={list} className={`sortable${landingBox ? ' sortable--landing' : ''}${across ? ' sortable--across' : ''}`} aria-label={label}>
       {items.map((item, index) => (
         <li
           key={item.key}
@@ -229,7 +264,7 @@ export function SortableList<T extends { key: string; label: string }>({
             role="slider"
             tabIndex={0}
             aria-label={`Move ${item.label}`}
-            aria-orientation="vertical"
+            aria-orientation={across ? 'horizontal' : 'vertical'}
             aria-valuemin={1}
             aria-valuemax={items.length}
             aria-valuenow={index + 1}

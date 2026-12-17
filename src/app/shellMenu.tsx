@@ -2,15 +2,19 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { DeviceMenuSection, MenuItem, MenuItems } from '../ui/MoreMenu.tsx';
+import type { NavTab } from '../ui/SectionNav.tsx';
 import { AppVersionSection } from './AppUpdate.tsx';
 import './shellMenu.css';
 
 // What every ⋯ menu ends with (2026-10-23, the single top row): inside a campaign, the campaign's own items (one ⋯
 // menu everywhere in a campaign, ruled 2026-10-28, N17); then This device; then the account items Root fills in
-// once someone is signed in (Rules library, Sign out); and at the foot, the version on this device with Check for a
-// new version (F55, au-1). Each screen's own options go above, before a divider.
-// The phone's drawer (final drafts A11, slice E) shows the same items, grouped (`ShellDrawer`, below): build once.
+// once someone is signed in (Rules library, About this app, Sign out); and at the foot, the version on this device with
+// Check for a new version (F55, au-1). Each screen's own options go above, before a divider.
+// The drawer (final drafts A11, slice E) shows the same items, grouped (`ShellDrawer`, below): build once. The Rules
+// library row is given apart (`LibraryItem`): first of the account's items in the ⋯, in Elsewhere in the drawer (F-037).
 const AccountItems = createContext<ReactNode>(null);
+/** The Rules library row, kept apart from the account's other items: the drawer shows it in Elsewhere (F-037, #1296). */
+const LibraryItem = createContext<ReactNode>(null);
 const CampaignItems = createContext<CampaignMenu | null>(null);
 const Person = createContext<string | null>(null);
 
@@ -25,10 +29,23 @@ type CampaignMenu = {
   gm?: ReactNode;
   /** The GM's campaign settings (Rules for this campaign): the gear at the drawer's top (Design on #549). A player has none. */
   settings?: () => void;
+  /**
+   * A player's Setting rules screen (the ⋯'s own item), for the players' Scene's Campaign Rules (sl-12, SC6). Absent
+   * where no player's menu stands (the GM's, and the GM's view as a player).
+   */
+  rules?: () => void;
 };
 
-export function ShellMenuProvider({ account, children }: { account: ReactNode; children: ReactNode }) {
-  return <AccountItems.Provider value={account}>{children}</AccountItems.Provider>;
+/**
+ * The account's items (About this app, Sign out) and `library`, the Rules library row. The ⋯ shows the library first
+ * among the account's items; the drawer shows it in Elsewhere, under Your campaigns, and not in the foot (F-037, #1296).
+ */
+export function ShellMenuProvider({ account, library = null, children }: { account: ReactNode; library?: ReactNode; children: ReactNode }) {
+  return (
+    <AccountItems.Provider value={account}>
+      <LibraryItem.Provider value={library}>{children}</LibraryItem.Provider>
+    </AccountItems.Provider>
+  );
 }
 
 /** Who is signed in, by their table name: the drawer's foot (slice E). */
@@ -41,13 +58,19 @@ export function PersonProvider({ name, children }: { name: string; children: Rea
  * player's Full character sheet, Company, Setting rules), `characters` the way to Your characters, `gm` the GM's
  * (Companies). `characterRows` show in the phone's drawer only.
  */
-export function CampaignMenuProvider({ items, characters, characterRows, gm, settings, children }: CampaignMenu & { children: ReactNode }) {
-  return <CampaignItems.Provider value={{ items, characters, characterRows, gm, settings }}>{children}</CampaignItems.Provider>;
+export function CampaignMenuProvider({ items, characters, characterRows, gm, settings, rules, children }: CampaignMenu & { children: ReactNode }) {
+  return <CampaignItems.Provider value={{ items, characters, characterRows, gm, settings, rules }}>{children}</CampaignItems.Provider>;
+}
+
+/** The way to a player's Setting rules screen, as the ⋯'s item goes there; null where the menu has none (sl-12). */
+export function useCampaignRules(): (() => void) | null {
+  return useContext(CampaignItems)?.rules ?? null;
 }
 
 /** The campaign's items (inside a campaign), the This device section (theme, text size) and the account section, for inside a MoreMenu. */
 export function ShellMenuItems() {
   const account = useContext(AccountItems);
+  const library = useContext(LibraryItem);
   const campaign = useContext(CampaignItems);
   const any = campaign && (campaign.characters || campaign.items || campaign.gm);
   return (
@@ -60,17 +83,25 @@ export function ShellMenuItems() {
         </MenuItems>
       )}
       <DeviceMenuSection />
-      {account && <MenuItems>{account}</MenuItems>}
+      {(library || account) && (
+        <MenuItems>
+          {library}
+          {account}
+        </MenuItems>
+      )}
       <AppVersionSection />
     </>
   );
 }
 
-/** One of the drawer's groups: a small heading over its rows. Left out when it has nothing in it. */
-function DrawerGroup({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * One of the drawer's groups: a small heading over its rows. Left out when it has nothing in it. `sections` marks the
+ * screen's own tabs, whose open row is bold (PR 1182 review, finding 4), whatever the heading's words.
+ */
+function DrawerGroup({ title, sections = false, children }: { title: string; sections?: boolean; children: ReactNode }) {
   if (!children) return null;
   return (
-    <section className="nav-drawer__group" aria-label={title}>
+    <section className={sections ? 'nav-drawer__group nav-drawer__group--sections' : 'nav-drawer__group'} aria-label={title}>
       <p className="nav-drawer__heading">{title}</p>
       <MenuItems>{children}</MenuItems>
     </section>
@@ -78,15 +109,63 @@ function DrawerGroup({ title, children }: { title: string; children: ReactNode }
 }
 
 /**
+ * A Sections row's words (mpd-2): the tab's name, with what waits on it kept in words, as the tablet's tab said it:
+ * "Players, 1 waiting" (a count and its word), "Pack, 2 new" (a badge and its label, "99+" past 99).
+ */
+export function sectionWords(tab: NavTab<string>): string {
+  if (tab.count && tab.countWord) return `${tab.name}, ${tab.count} ${tab.countWord}`;
+  if (tab.badge) return `${tab.name}, ${tab.badge > 99 ? '99+' : tab.badge}${tab.badgeLabel ? ` ${tab.badgeLabel}` : ''}`;
+  return tab.name;
+}
+
+/**
+ * The drawer's Sections rows on a tablet and a PC (mpd-2; frames 89-D2, 89-D6): the screen's tabs, icon and words, the
+ * open one in the Selected wash with its edge (`aria-current="page"`, the MenuItem's own). Given to `ShellDrawer` as
+ * `sections`; changing tab is ≡, then the tab.
+ */
+export function DrawerSections<T extends string>({ tabs, current, onSelect }: { tabs: NavTab<T>[]; current: T; onSelect: (id: T) => void }) {
+  return (
+    <>
+      {tabs.map((tab) => (
+        <MenuItem key={tab.id} icon={tab.icon} current={tab.id === current} onClick={() => onSelect(tab.id)}>
+          {sectionWords(tab)}
+        </MenuItem>
+      ))}
+    </>
+  );
+}
+
+/**
  * The phone's drawer (final drafts A11, slice E; mockup creation/17), opened by ≡ at the top left of a campaign's
  * screen: the campaign's name (with the GM's gear, which opens Rules for this campaign; Design on #549), then **This campaign**, **Your characters**, **As the GM** (the GM's items) and
- * **Elsewhere** (Your campaigns), each left out when empty; the person at the foot, whose row unfolds This device and
- * the account's items (Rules library, Sign out). Every item is the ⋯'s own (`CampaignMenuProvider`,
+ * **Elsewhere** (Your campaigns, then Rules library: F-037, #1296), each left out when empty; the person at the foot,
+ * whose row unfolds This device and the account's items (About this app, Sign out). Every item is the ⋯'s own (`CampaignMenuProvider`,
  * `ShellMenuProvider`), never a copy. Choosing an item closes it; a switch (theme, text size) or the foot's fold
- * doesn't.
+ * doesn't. On a tablet and a PC (the Menu bar, mpd-2) it opens from ≡ too, and takes a first group, **Sections**:
+ * `sections` (`DrawerSections`), then **Log** (`onLog`); and `reference`, the GM's Reference, first in As the GM.
  */
-export function ShellDrawer({ title, onYourCampaigns, onClose, preview = false }: { title: string; onYourCampaigns: () => void; onClose: () => void; preview?: boolean }) {
+export function ShellDrawer({
+  title,
+  onYourCampaigns,
+  onClose,
+  preview = false,
+  sections,
+  onLog,
+  reference,
+}: {
+  title: string;
+  onYourCampaigns: () => void;
+  onClose: () => void;
+  preview?: boolean;
+  /** The screen's tabs (`DrawerSections`): the Sections group's first rows (mpd-2). */
+  sections?: ReactNode;
+  /** The Sections group's Log row, after the tabs: opens the log sheet (mpd-2). */
+  onLog?: () => void;
+  /** The GM's Reference row, first in As the GM (mpd-2). */
+  reference?: ReactNode;
+}) {
   const account = useContext(AccountItems);
+  const library = useContext(LibraryItem);
   const campaign = useContext(CampaignItems);
   const person = useContext(Person);
   const [footOpen, setFootOpen] = useState(false);
@@ -110,6 +189,22 @@ export function ShellDrawer({ title, onYourCampaigns, onClose, preview = false }
       {campaign.characters}
     </>
   ) : null;
+  const gm = reference || campaign?.gm ? (
+    <>
+      {reference}
+      {campaign?.gm}
+    </>
+  ) : null;
+  const sectionRows = sections || onLog ? (
+    <>
+      {sections}
+      {onLog && (
+        <MenuItem icon="open-book" onClick={onLog}>
+          Log
+        </MenuItem>
+      )}
+    </>
+  ) : null;
   return (
     <Dialog label={title} onClose={onClose} drawer preview={preview} headAction={gear}>
       <nav
@@ -120,13 +215,17 @@ export function ShellDrawer({ title, onYourCampaigns, onClose, preview = false }
           if (chosen && !chosen.hasAttribute('aria-pressed') && !chosen.hasAttribute('aria-expanded')) onClose();
         }}
       >
+        <DrawerGroup title="Sections" sections>
+          {sectionRows}
+        </DrawerGroup>
         <DrawerGroup title="This campaign">{campaign?.items}</DrawerGroup>
         <DrawerGroup title="Your characters">{characters}</DrawerGroup>
-        <DrawerGroup title="As the GM">{campaign?.gm}</DrawerGroup>
+        <DrawerGroup title="As the GM">{gm}</DrawerGroup>
         <DrawerGroup title="Elsewhere">
           <MenuItem icon="banners" onClick={onYourCampaigns}>
             Your campaigns
           </MenuItem>
+          {library}
         </DrawerGroup>
         <div className="nav-drawer__foot">
           <button type="button" className="more-menu__item nav-drawer__person" aria-expanded={footOpen} onClick={() => setFootOpen((open) => !open)}>

@@ -20,7 +20,7 @@ import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
 import { placeFromPack } from '../../src/modules/expedition/placeFromPack.ts';
-import { loadGroupPlaces, loadPackPlaceEntry, type GroupPlace } from '../../src/modules/expedition/placePlay.ts';
+import { loadGroupPlaces, loadReadablePlaceEntry, type GroupPlace } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import type { TownPlace } from '../../src/modules/expedition/town.ts';
 import { showTownPart, undoTownPart } from '../../src/modules/expedition/townPartShow.ts';
@@ -130,7 +130,7 @@ describe('piece I: a place made from its pack, then shown by the sheet’s eye (
   // Purpose: why the sheet shows the row first. A place made from the pack whose key the town's list does not hold yet
   // is refused by show_town_place_piece, and nothing reaches a player.
   it('refuses a part of a place the town’s list does not hold yet', async () => {
-    const loft = await loadPackPlaceEntry(asDb(world.gm), packId, 'net-loft');
+    const loft = await loadReadablePlaceEntry(asDb(world.gm), packId, 'net-loft');
     const made = await ok(as(world.gm, placeFromPack, { campaignId, entry: loft! }));
     const piece = must(await world.admin.from('place_pieces').select('id').eq('place_id', made.id).eq('kind', 'description').single()).id as string;
     const done = await as(world.gm, showTownPiece, { campaignId, visitId: (await visitNow()).id, pieceId: piece });
@@ -159,7 +159,7 @@ describe('piece I: a place made from its pack, then shown by the sheet’s eye (
 
   // Purpose (tr-1): a place two levels down, made from its pack, is refused by the same eye, whatever the list holds.
   it('refuses a part of a place two levels down', async () => {
-    const crypt = await loadPackPlaceEntry(asDb(world.gm), packId, 'chapel-crypt');
+    const crypt = await loadReadablePlaceEntry(asDb(world.gm), packId, 'chapel-crypt');
     const made = await ok(as(world.gm, placeFromPack, { campaignId, entry: crypt! }));
     const piece = must(await world.admin.from('place_pieces').select('id').eq('place_id', made.id).eq('kind', 'description').single()).id as string;
     const done = await as(world.gm, showTownPiece, { campaignId, visitId: (await visitNow()).id, pieceId: piece });

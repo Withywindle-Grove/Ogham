@@ -7,7 +7,7 @@
 // shows as ("Wet · lighting a campfire is hard", "Mired · −2 travel points").
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import type { WeatherTag } from './modes.ts';
+import type { WeatherIcon, WeatherTag } from './modes.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const num = (value: unknown, fallback = 0) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
@@ -72,12 +72,14 @@ export async function loadWeatherDie(db: Db, campaignId: string, tableId: string
 export async function loadWeatherPeople(db: Db, campaignId: string): Promise<Map<string, { name: string; gm: boolean }>> {
   const { data, error } = await db.from('members').select('user_id, base_role, profiles!members_user_id_fkey(display_name)').eq('campaign_id', campaignId);
   if (error || !data) return new Map();
-  return new Map(
-    (data as { user_id: string; base_role: string | null; profiles: { display_name: string | null } | null }[]).map((m) => [
-      m.user_id,
-      { name: m.profiles?.display_name?.trim() || 'Someone', gm: m.base_role === 'gm' },
-    ]),
+  return weatherPeopleOf(
+    (data as { user_id: string; base_role: string | null; profiles: { display_name: string | null } | null }[]).map((m) => ({ user_id: m.user_id, base_role: m.base_role, display_name: m.profiles?.display_name ?? null })),
   );
+}
+
+/** The members, with their names, by user id (`loadWeatherPeople`'s turn; the GM's Scene's slice, ST3c). Pure. */
+export function weatherPeopleOf(rows: readonly { user_id: unknown; base_role: unknown; display_name: unknown }[]): Map<string, { name: string; gm: boolean }> {
+  return new Map(rows.map((m) => [String(m.user_id), { name: (typeof m.display_name === 'string' ? m.display_name.trim() : '') || 'Someone', gm: m.base_role === 'gm' }]));
 }
 
 /**
@@ -101,6 +103,18 @@ export function weatherTagParts(tags: readonly string[], known: Readonly<Record<
     if (tag?.budget) words.push(`${tag.budget > 0 ? '+' : '−'}${Math.abs(tag.budget)} ${budgetName ?? 'to the travel budget'}`);
     return { label: tag?.name ?? tidy(id), words };
   });
+}
+
+/**
+ * The icon for today's weather (DT2: the weather tile shows it before the state's name): the first of today's tags, in
+ * the row's order, whose pack entry names one; null when none does (the tile shows the built cloud).
+ */
+export function weatherIconOf(tags: readonly string[], known: Readonly<Record<string, WeatherTag>>): WeatherIcon | null {
+  for (const id of tags) {
+    const icon = known[id]?.icon;
+    if (icon) return icon;
+  }
+  return null;
 }
 
 function tidy(id: string): string {

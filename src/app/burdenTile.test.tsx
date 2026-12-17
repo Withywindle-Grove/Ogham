@@ -9,6 +9,7 @@
 //   3. Messy: 999 coins past the level of 800 reads "Overloaded".
 //   4. The Pack tab and the full sheet read the same words, and the full sheet has the heading beside Movement (B19).
 import { cleanup, render, screen, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -88,9 +89,9 @@ describe('the burden tile (FX2-5)', () => {
   // Purpose 4, the Pack tab.
   it('reads the same words on the Pack tab', async () => {
     const { user } = await playerTab('burdennames');
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
-    // The Pack says the speed too, so its tile reads the level and its speed, under the same heading.
-    const tile = await screen.findByRole('button', { name: /^Encumbrance: Burdened, speed 60, 412 of 800 coins’ weight\. Open the levels$/ });
+    await openTab(user, 'Pack');
+    // The Pack's Load and movement tile (LR-6, 85-A1) reads the same level and figures; its pop-up keeps the heading.
+    const tile = await screen.findByRole('button', { name: /^Load and movement: Burdened, (.+, )?412 of 800 coins’ weight(, .+)?\. Open the levels$/ });
     await user.click(tile);
     const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
     expect(within(dialog).getByText('Level names')).toBeTruthy();

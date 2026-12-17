@@ -11,8 +11,8 @@
 // `timed`: timed statuses (pp-16; layoutTimedStatuses.ts); `saves*`, `acbylevel`, `traits`: bonuses, AC by level, picked
 // traits counted (pp-24, pp-8, pp-14; layoutSaveBonuses.ts); `wards`: pp-17's cap (layoutCapWards.ts). All invented (hard rule 2). Made first; lit by light_light.
 import type { FakeWorld } from './fakeDb.ts';
-import { addTimedStatuses, TIMED_CONDITIONS } from './layoutTimedStatuses.ts';
-import { addWards, WARD_ABILITY, WARD_CONDITIONS } from './layoutCapWards.ts';
+import { WARD_ABILITY } from './layoutCapWards.ts';
+import { addHeadStatuses, headConditions } from './layoutHeadStatuses.ts';
 import { ROLL_CLASS_ABILITIES, ROLL_KINDRED_ABILITIES, ROLL_PLAY } from './layoutP1Rolls.ts';
 import { AC_BY_LEVEL_HEAD, addTraitPicks, isBonusHpHead, isStarHead, PICKED_LONG_HEAD, starPins, TRAIT_COUNTS_HEAD, TRAITS_HEAD, withAcByLevel, withSaveBonuses, withTraitBonuses } from './layoutSaveBonuses.ts';
 import { addBurden } from './layoutP1Burden.ts';
@@ -27,8 +27,8 @@ const TURN = 600;
  * heading alone, no rule line); `classless`, no class, so the head's line is the GM's card line; `heavy`, 999 bundles
  * of reeds in the pack, over the most (movement and load, dec-13 C10); `modes`, a bow with its quiver, a long-named
  * axe with its grip and a wand with charges pinned to At hand (the stacked buttons, dec-13 C6); `weapon`, the spear in
- * hand swapped for a long-named hooked spear, melee and missile, with a Grip (two buttons and three roll lines: the
- * weapon in hand's messy data, dec-13 C14); `bare`, nothing at hand (no weapon in hand, nothing pinned, no light
+ * hand swapped for a long-named hooked spear, melee and missile, with a Grip (two buttons; its One hand shows the melee
+ * line alone and the app adds Thrown, #1174: the weapon in hand's messy data, dec-13 C14); `bare`, nothing at hand (no weapon in hand, nothing pinned, no light
  * carried), 0 hit points, a long level title and a score change waiting for the GM; `packless`, no pack at all and no light, 999 of 999 hit points (the
  * screen's states, dec-13 C11); `skills`, rules with a roll for skills (`rolls.skill`, so the Skills heading carries its
  * line, tfs-2) and five more skills beside Hark: a long-named one rolled the target or higher ("6+ on d6", tfs-3), one
@@ -85,7 +85,7 @@ export const P1_LONG_COUNTED = 'Black-water physic of the drowned abbey’s infi
 export const P1_LONG_KINDRED = 'Bog folk of the Seven Drowned Lanterns below the Old Water Gates';
 /** The heads the page can ask for (`?p1=`), one each above. */
 export const P1_HEADS = [
-  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', // spread, spreadmessy: layoutP1Spread.ts (FX2-11a)
+  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'secret', 'secretmessy', // spread, spreadmessy: layoutP1Spread.ts (FX2-11a); secret, secretmessy: a secret condition's status (KG-4, layoutSecretStatus.ts)
 ] as const;
 export type P1Head = (typeof P1_HEADS)[number];
 
@@ -206,7 +206,7 @@ export async function addP1Character(
     { id: 'heartened', name: 'Heartened by the long beacon song', icon: 'star', tone: 'boon', notes: 'A song keeps the dark at bay.' },
     { id: 'soaked', name: 'Soaked', icon: 'snowflake', tone: 'harm', notes: 'Wet through.' },
     { id: 'watchful', name: 'Watchful', icon: 'eye-half', tone: 'neutral', notes: 'Hard to surprise.' },
-    ...(head === 'timed' ? TIMED_CONDITIONS : head === 'wards' ? WARD_CONDITIONS : []),
+    ...headConditions(head),
   ];
   for (const c of conditions) entry('pack-p1-lantern', 'condition', c);
   // For `spells` (Player sitting piece 2; frame M4g): the Warden's spells, invented, and the slots filled at level up.
@@ -295,9 +295,9 @@ export async function addP1Character(
     });
   line('line-p1-coat', 'Waxed coat', { category: 'armour', weight_coin: 150, equipped: head !== AC_BY_LEVEL_HEAD && head !== TRAITS_HEAD, item_data: item('waxed-coat'), source_pack_id: 'pack-p1-fen', source_entry_id: 'waxed-coat' });
   if (head === AC_BY_LEVEL_HEAD) line('line-p1-shield', 'Reed shield', { category: 'armour', weight_coin: 50, equipped: true, item_data: { slot: 'shield', armour: { acBonus: 1 } } });
-  if (head === 'weapon') {
-    // The weapon in hand's messy data (dec-13 C14): a long name, two kinds (two to-hit lines), a grip (two buttons).
-    const hooked = { weapon: { damage: '2d4', qualities: ['Melee', 'Missile'], modes: { button: 'grip', list: [{ id: 'one-hand', name: 'One hand' }, { id: 'two-hands', name: 'Two hands', damage: '1d10' }] } } };
+  if (head === 'weapon' || head === 'heldthrown') {
+    // The weapon in hand's messy data (dec-13 C14): a long name, two kinds, a grip (One hand: melee; Thrown); `heldthrown` no pack grip (Held, Thrown; #1174).
+    const hooked = { weapon: { damage: '2d4', qualities: ['Melee', 'Missile'], ...(head === 'weapon' ? { modes: { button: 'grip', list: [{ id: 'one-hand', name: 'One hand' }, { id: 'two-hands', name: 'Two hands', damage: '1d10' }] } } : {}) } };
     line('line-p1-spear', 'Hooked eel-spear of the Seven Drowned Cairns', { category: 'weapon', weight_coin: 40, equipped: true, item_data: hooked });
   } else line('line-p1-spear', 'Reed spear', { category: 'weapon', weight_coin: 30, equipped: head !== 'bare', item_data: item('reed-spear'), source_pack_id: 'pack-p1-fen', source_entry_id: 'reed-spear' });
   line('line-p1-knife', 'Eel knife', { category: 'weapon', weight_coin: 10, pinned: head !== 'bare', equipped: head === 'arms', item_data: item('eel-knife'), source_pack_id: 'pack-p1-fen', source_entry_id: 'eel-knife' });
@@ -381,7 +381,7 @@ export async function addP1Character(
       started_at: 0, ends_at: null, total_seconds: null, unit: null, secret: false, ended_at: null, end_reason: null, undone: false, version: 1,
       created_at: `2026-11-15T09:10:0${world.tables.character_statuses.length % 10}Z`, ...extra,
     });
-  if (head === 'timed' || head === 'wards') return (head === 'timed' ? addTimedStatuses(status) : addWards(world, campaign, brannoch, status), brannoch);
+  if (addHeadStatuses(head, world, campaign, brannoch, status)) return brannoch;
   status('status-p1-blessed', 'lantern-blessed', 'Lantern-blessed', {});
   status('status-p1-chilled', 'chilled', 'Chilled', { ends_at: 5 * TURN, total_seconds: 6 * TURN, unit: 'turn' });
   if (head !== 'two') {

@@ -5,7 +5,17 @@
 // - Code words (no space, no capital) and short names are left out, so the list stays about what a person sees.
 // - A spec is listed only for a removed name no source file still holds, with the names it holds.
 import { describe, expect, it } from 'vitest';
-import { affectedSpecs, namesOn, tokensFromDiff } from './layout-affected.mjs';
+import { affectedSpecs, namesOn, speedScripts, tokensFromDiff } from './layout-affected.mjs';
+
+describe('speedScripts', () => {
+  // perf-run.mjs and the bench scripts find screens by their words too, so they are read beside the layout specs;
+  // their tests, type files and other scripts are not.
+  it('keeps perf-run.mjs and bench*.mjs, not their tests or other scripts', () => {
+    expect(
+      speedScripts(['perf-run.mjs', 'perf-run.test.mjs', 'bench.mjs', 'bench-run.mjs', 'bench-run.test.mjs', 'bench-steps.d.mts', 'frames.mjs']),
+    ).toEqual(['bench-run.mjs', 'bench.mjs', 'perf-run.mjs']);
+  });
+});
 
 const diff = [
   'diff --git a/src/ui/Lantern.tsx b/src/ui/Lantern.tsx',

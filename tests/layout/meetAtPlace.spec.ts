@@ -6,9 +6,9 @@
 //     plain; the foot keeps "+ Piece", "+ Picture", the count and Hide all; on a phone "+ Piece" and "+ Picture" share
 //     a line and the count with Hide all stand on the next (the phone audit's P1);
 //   * one person: the tap opens the run's first sheet over the new "An encounter" card, which reads "At 2. The Wreck."
-//     with her Detail row, and has no Change… and no Reveal… (65-7 C);
+//     with her Detail row, and has no Change and no Reveal (65-7 C);
 //   * after a run (encounter steps, ES3: es-2; page 78, 78-4, 78-P4, approved 2026-12-09): the card made at a place
-//     holds the results one a line, then Again and Done (the accent) on one row, no Reveal… and no Message…;
+//     holds the results one a line, then Again and Done (the accent) on one row, no Reveal and no Message;
 //   * four: "Who do they meet?" first, each by its name and count, then "All of them" (65-2);
 //   * nothing scrolls sideways, every tap is 44 px and 8 px apart, and axe finds no serious problem, at 1180 × 820, the
 //     PC (1440) and 375, light and dark.
@@ -17,7 +17,6 @@ import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openWreck(page: Page, people: 'carries' | 'details') {
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto(`/layout.html?as=gm&placePage=wreck&${people}=1&session=running`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
@@ -88,7 +87,7 @@ for (const size of [
       });
 
       // Purpose (65-2, 65-7 C): one person: the tap opens the first sheet over the new card, "At 2. The Wreck." with
-      // her Detail row and no Change… or Reveal…; the run ended, the card stands in "Waiting for you".
+      // her Detail row and no Change or Reveal; the run ended, the card stands in "Waiting for you".
       test('one person: the card and the first sheet', async ({ page }) => {
         await openWreck(page, 'carries');
         await start(page).click();
@@ -101,8 +100,8 @@ for (const size of [
         await expect(card).toHaveCount(1);
         await expect(card.getByText('At 2. The Wreck.')).toBeVisible();
         await expect(card.getByText(/Mother Sedge/)).toBeVisible();
-        await expect(card.getByRole('button', { name: /Change…/ })).toHaveCount(0);
-        await expect(card.getByRole('button', { name: 'Reveal…' })).toHaveCount(0);
+        await expect(card.getByRole('button', { name: /Change/ })).toHaveCount(0);
+        await expect(card.getByRole('button', { name: 'Reveal' })).toHaveCount(0);
         await expect(card.getByRole('button', { name: 'Start encounter' })).toBeVisible();
         await card.scrollIntoViewIfNeeded();
         await page.screenshot({ path: `test-results/layout-screens/place-encounter-card-${size.width}-${scheme}.png` });
@@ -112,7 +111,7 @@ for (const size of [
 
       // Purpose (es-2; 78-4, 78-P4): after a run on the card made at a place, its results stand one a line where Start
       // encounter stood, the names in one column at the left and the results at the right, inside the card; the
-      // buttons' row is Again then Done, on one line, 44 px each, Done the accent; no Reveal… and no Message…. The run
+      // buttons' row is Again then Done, on one line, 44 px each, Done the accent; no Reveal and no Message. The run
       // is answered through its sheets as the GM would (a distance typed, as this setting gives no average).
       test('one person: after a run, the results, Again and Done', async ({ page }) => {
         await openWreck(page, 'carries');
@@ -131,7 +130,7 @@ for (const size of [
           .toEqual(['Surprise: Party surprised', 'Distance: 30 feet', 'Initiative: Party first']);
         await expect(card.getByText('At 2. The Wreck.')).toBeVisible();
         await expect(card.getByRole('button', { name: 'Start encounter' })).toHaveCount(0);
-        await expect(card.getByRole('button', { name: /Reveal…|Message/ })).toHaveCount(0);
+        await expect(card.getByRole('button', { name: /Reveal|Message/ })).toHaveCount(0);
         await expect(card.getByRole('button', { name: 'Done' })).toHaveClass(/button-primary/);
         const row = await card
           .locator('.stacked-group > button')

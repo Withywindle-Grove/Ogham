@@ -12,6 +12,7 @@
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -26,7 +27,7 @@ async function openSheet(page: Page, scheme: 'light' | 'dark', name: string): Pr
   await page.emulateMedia({ colorScheme: scheme });
   await page.goto('/layout.html?as=player&fx3=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
   await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
   const sheet = page.getByRole('region', { name });
@@ -46,17 +47,24 @@ for (const size of SIZES) {
       // Purpose: 67-7 B and 67-12 D, the Reed cutter's lines with no ids; FX2-8's "Weapon Reed cutter" and its Weight.
       test('no Part, no Replaces; the fields in words', async ({ page }) => {
         const sheet = await openSheet(page, scheme, 'Reed cutter');
-        expect(await rowsOf(sheet)).toEqual(['Weapon Reed cutter', 'Weight 30 coins']);
-        await expect(sheet).not.toContainText(/Part|Replaces|Slot|Category|rz-arms-and-armour|rz-reed-hook|reed-hook-2/);
+        // Since page 85 (85-B1; review of PR 1053, finding 3) the Weight leads the sheet in its facts line, not the lines.
+        expect(await rowsOf(sheet)).toEqual(['Weapon Reed cutter']);
+        await expect(sheet.locator('.pack__facts')).toContainText('Weight 30 coins');
+        // "Part" as a word: Move to's "Party stash" (LR-7) is not the pack's Part row.
+        await expect(sheet).not.toContainText(/\bPart\b|Replaces|Slot|Category|rz-arms-and-armour|rz-reed-hook|reed-hook-2/);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/fx3-${size.frame === '67-7' ? '67-7B' : size.frame}-${size.width}-${scheme}.png`, fullPage: true });
       });
 
-      // Purpose: 67-7 C, a long name and a two-word category, "Wondrous item", inside the sheet.
+      // Purpose: 67-7 C, a long name and a two-word category, "Wondrous items", inside the sheet.
       test('a long name and a two-word category stay inside the sheet', async ({ page }) => {
         const sheet = await openSheet(page, scheme, BELL);
-        expect(await rowsOf(sheet)).toEqual(['Gear Wondrous item', 'Weight 0 coins']);
+        // Since page 85 (85-B1): the setting's name for the category stands as the facts line's Type (ruling 8 of
+        // sitting C on PR 1053), with the Weight, not as a Gear line.
+        expect(await rowsOf(sheet)).toEqual([]);
+        await expect(sheet.locator('.pack__facts')).toContainText('Weight 0 coins');
+        await expect(sheet.locator('.pack__facts')).toContainText('Type Wondrous items');
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/fx3-${size.frame === '67-7' ? '67-7C' : `${size.frame}-messy`}-${size.width}-${scheme}.png`, fullPage: true });

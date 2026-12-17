@@ -31,6 +31,7 @@ Ruled 2026-11-27 (lp-9, `design/rulings/process-loop-2026-11-27.md`). The source
 | cs-10 | **A new source file stays under 400 lines; a function does one thing at one level.** A file that passes 400 is a prompt to find the second module in it, not to cut it in two at a line | An agent reads a file whole. Two screens here are over 3,000 lines, about 30,000 tokens for one read |
 | cs-11 | **Dependencies point one way:** `app` and `ui` use `modules` and `core`; `modules` use `core` through the registry; `core` uses none of them (hard rules 3 and 6) | The checks cover part of this; the rest is judgement until they cover all |
 | cs-39 | **A view reads a kind of data through the reader that already exists for it;** search for it before writing one | A second reader drifts from the first: the magic loop's review findings 2 and 4 (#670) were views that wrote their own, and the fixes loop's FX1 says never a second reader (retro of the magic loop, 6 Dec) |
+| cs-42 | **A new command writes its log sentence in its own module** (`describe` on the command), never a new case in core's `describeEntry`; an older case moves when the second log-words spec moves its module; a case already written on a branch open at the merge may stay, with its row in `src/testing/logRecordTable*.ts` | Core's one switch is shared by every loop in flight, and a case there makes core read a module's rows (hard rule 6; spec log-words-trial, LW2) |
 
 ## Types
 
@@ -69,6 +70,8 @@ Ruled 2026-11-27 (lp-9, `design/rulings/process-loop-2026-11-27.md`). The source
 | cs-25 | **An effect is for a system outside React** (a subscription, the network, a timer). Not for a value derived from props or state, and not to pass data between components | Derived state in an effect renders twice and goes out of step |
 | cs-26 | **No `eslint-disable` of a hooks rule** without a comment that says why the rule is wrong here | 34 exist today; each is a possible stale value |
 | cs-27 | **A screen composes the listed components** (`06`, Components) and never rebuilds one | The project's own rule; said here so the reviewer cites one id |
+| cs-41 | **A screen part touched for any reason reads the viewer value** (`useViewer`, `src/app/playerView.ts`: sees as GM, acts as, reads as, the store's user) instead of its own GM check or `player ?? user.id`; in the GM's view a part passes the host's `player` in until the view's context carries the id (ap5-10; no sweep) | Each part working out who is looking on its own got the GM's view as a player wrong (#1071) |
+| cs-45 | **A part inside `KeptTab` that portals a control out of itself** (a pop-up, a drawer, a bar slot) **states, in a comment at the portal, how the control answers while the tab is hidden** (a `Dialog` already answers: it closes as the tab hides). Without that it is Important: a dead control breaks behaviour at the table (`REVIEW.md`) | A hidden tab keeps frozen props (#883, the speed batch's SB-5; `src/app/player/KeptTab.tsx`), so a portalled control went dead (Notices, PR 1182; menu put-away retro, finding 2) |
 
 ## Database
 
@@ -89,6 +92,8 @@ Ruled 2026-11-27 (lp-9, `design/rulings/process-loop-2026-11-27.md`). The source
 | cs-35 | **A test file asks for a browser environment only if it draws something.** Logic is tested as logic | The browser stand-in costs 200 to 500 ms for each file that loads it |
 | cs-36 | **A stand-in is checked against the real thing.** A change to the fake database (`src/testing/fakeDb.ts`) names the migration or database test it mirrors. **One rule, one case table:** when one rule is carried by more than one copy (the app, SQL, the fake, a script such as the pack checker), one table of cases drives every copy's tests, with padded, mixed-case, inherited-key (`constructor`) and out-of-range inputs among them, where they apply | A fake that drifts makes green tests mean nothing. In loop 7b the place-type words lived in four copies, and three of the review's five code nits were those copies disagreeing (retro loop 7b, change 3) |
 | cs-37 | **A layout harness fixture holds the data, not the words.** The harness draws it with the same function the app uses. A typed final string in a fixture is a finding | A typed string draws what the app never shows: loop 5a's pictures showed a shop number no shop has |
+| cs-43 | **A layout test measures against a floor above 0** (the drawn size), and **waits for the count before it reads geometry** (`toHaveCount` or `expect.poll`, then the boxes) | A size of 0 passed an icon that was not drawn (`buttonGroup.spec.ts`), and a count read once, before the third tile came, raced in WebKit (`sceneQuickTop.spec.ts`; retro of the look of the app loop, finding 4) |
+| cs-44 | **A layout check that every configured engine skips is a manual check:** write it as a manual check in the pull request's own text (`docs/testing.md`, How this list grows), not as a test | A test that runs in no engine is green and checks nothing (`toastDress.spec.ts`; retro of the look of the app loop, finding 4) |
 
 ## Automated checks
 

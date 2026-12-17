@@ -118,7 +118,7 @@ import {
   type MarchingTarget,
 } from '../modules/expedition/marchingPlay.ts';
 import type { Rows } from '../core/marchingRows.ts';
-import { addStatus, chooseRest, pushOn, removeStatus, setStatusTime, stepStatus, type CharacterStatus, type NewStatus } from '../modules/expedition/statusPlay.ts';
+import { addStatus, chooseRest, hideStatusPart, pushOn, removeStatus, setStatusTime, showStatusPart, stepStatus, type CharacterStatus, type NewStatus } from '../modules/expedition/statusPlay.ts';
 import { answerRest, callRest } from '../modules/expedition/restFlow.ts';
 import { addPiece, backAtPlace, editPiece, editPlace, hideAllPieces, hidePiece, removePiece, setPlace, showPiece, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import { addPlacePicture, setPlacePicture } from '../modules/expedition/placePicture.ts';
@@ -128,6 +128,7 @@ import { setCheckInForce, setRuleEye } from '../modules/expedition/placeRules.ts
 import { setKnowledgeShare } from '../modules/expedition/placeKnowledge.ts';
 import { setPlaceSafety } from '../modules/expedition/placeSafety.ts';
 import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
+import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
 import { readMessages, sendMessages } from '../modules/messages/messages.ts';
@@ -212,6 +213,11 @@ export interface CaseWorld {
   freshTownCampaign(): Promise<string>;
   /** A new campaign the GM runs with Players A and B in it, its clock not moved (nothing else done in it). */
   freshPlayersCampaign(): Promise<string>;
+  /**
+   * A fresh players' campaign (sl-1, #909) with one approved character each: Player A's (`caller`) is the campaign's
+   * caller, Player B's (`other`) is not.
+   */
+  freshCaller(): Promise<{ caller: CharacterRef; other: CharacterRef }>;
   /** A note this person just wrote. */
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
@@ -294,9 +300,11 @@ export interface CaseWorld {
   party(state: 'together' | 'split'): Promise<number>;
   /**
    * A new status on that character (M5 step 9), as the GM put it there: typed ("Muddy boots"), or (`levels`) the
-   * invented Dazed → Reeling → Out cold at its first level; with `timed`, a typed one with 3 turns left (of 3).
+   * invented Dazed → Reeling → Out cold at its first level; with `timed`, a typed one with 3 turns left (of 3); with
+   * `secretName` (KG-2), one from the invented secret condition "Fen lure", which players see as "Restless", its name
+   * still hidden or already shown.
    */
-  freshStatus(on: 'wren' | 'ash', levels?: boolean, timed?: boolean): Promise<CharacterStatus>;
+  freshStatus(on: 'wren' | 'ash', levels?: boolean, timed?: boolean, secretName?: 'hidden' | 'shown'): Promise<CharacterStatus>;
   /**
    * Where the party is (M5 step 11): a fresh expedition under way in the campaign (any other ended first), the party
    * at the invented "Moth Gallery", hidden from players or (`shown`) shown. Gives back the party's row with its place
@@ -318,6 +326,15 @@ export interface CaseWorld {
   freshPackPlace(): Promise<PackPlaceEntry>;
   /** A route of a pack attached to the campaign that waits for the GM to open it (EB8, `onlyAfter`), not opened yet. */
   freshClosedWay(): Promise<{ packId: string; route: string }>;
+  /** A `hidden` route of a pack attached to the campaign (DT3, way.reveal), never revealed. */
+  freshHiddenWay(): Promise<{ packId: string; route: string }>;
+  /** A route of `type` "door" of a pack attached to the campaign (DT4, door.setState), its state never set. */
+  freshDoor(): Promise<{ packId: string; route: string }>;
+  /**
+   * That character's live Player Action for the turn (DT2): a fresh expedition under way (as freshPlace) and a line the
+   * GM set for the character. Gives back the character.
+   */
+  freshTurnAction(on: 'wren' | 'ash'): Promise<CharacterRef>;
   /** A fresh campaign with no expedition under way and one typed place in it (to start an expedition at by id). */
   freshIdlePlace(): Promise<{ campaignId: string; placeId: string }>;
   /**
@@ -1272,6 +1289,13 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can change a status's time left", 'gm', setStatusTime, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, true), secondsLeft: 1200 }), true),
   rule("a player can't change the time left of their own character's status", 'playerA', setStatusTime, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, true), secondsLeft: 1200 }), false),
   rule("an outsider can't change a status's time left", 'outsider', setStatusTime, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, true), secondsLeft: 1200 }), false),
+  // A secret condition's parts (KG-2, P-6): showing one to the party, or hiding it again, is the GM's alone.
+  rule("the GM can show a secret status's name to the party", 'gm', showStatusPart, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'hidden'), part: 'name' as const }), true),
+  rule("a player can't show their own character's secret status", 'playerA', showStatusPart, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'hidden'), part: 'name' as const }), false),
+  rule("an outsider can't show a secret status", 'outsider', showStatusPart, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'hidden'), part: 'name' as const }), false),
+  rule("the GM can hide a shown part of a secret status again", 'gm', hideStatusPart, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'shown'), part: 'name' as const }), true),
+  rule("a player can't hide a part of their own character's secret status", 'playerA', hideStatusPart, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'shown'), part: 'name' as const }), false),
+  rule("an outsider can't hide a part of a secret status", 'outsider', hideStatusPart, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'shown'), part: 'name' as const }), false),
   // Rest this turn (DG5; 03: the player for their own characters, the GM for anyone; the GM's Next turn applies it).
   rule('a player can choose Rest this turn for their own character', 'playerA', chooseRest, async (w) => {
     await w.freshExpedition(w.campaignId);
@@ -1285,7 +1309,8 @@ export const permissionCases: PermissionCase[] = [
     await w.freshExpedition(w.campaignId);
     return { target: { campaignId: w.campaignId, characters: [w.wren, w.ash] }, resting: true };
   }, true),
-  rule('the GM can push on, marking the rest condition', 'gm', pushOn, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren, w.ash], secret: false }, status: weary }), true),
+  // A condition the campaign's setting rules hold (one they don't goes on by name alone, Francis 12 Dec).
+  rule('the GM can push on, marking the rest condition', 'gm', pushOn, async (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren, w.ash], secret: false }, status: { ...weary, condition: { ...weary.condition!, id: await w.freshHomebrewEntry() } } }), true),
   rule("a player can't push on for the party", 'playerA', pushOn, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: false }, status: weary }), false),
   // The shared rest flow (M5b g6, B5): a player answers for their own characters; the GM for anyone (a tap flips a
   // row; Everyone rests / No one rests). The Rest button calls a rest for the caller's own character's group.
@@ -1343,6 +1368,24 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can open a way that waits for an event', 'gm', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), true),
   rule("a player can't open a way", 'playerA', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), false),
   rule("an outsider can't open a way", 'outsider', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), false),
+  // The dungeon turn (DT-A, #944; docs/specs/dungeon-turn.md, Seam 2). A Player Action: the character's player, or the
+  // GM for any character (Set for); never another player, never an outsider (sb-2: every player reads every line, and
+  // writes only their own).
+  rule('a player can choose their own character’s action for the turn', 'playerA', setTurnAction, async (w) => (await w.freshPlace(true), { character: w.wren, actionId: 'search', actionName: 'Search' }), true),
+  rule('the GM can set any character’s action for the turn', 'gm', setTurnAction, async (w) => (await w.freshPlace(true), { character: w.ash, actionId: 'listen', actionName: 'Listen' }), true),
+  rule("a player can't choose another player's character's action", 'playerB', setTurnAction, async (w) => (await w.freshPlace(true), { character: w.wren, actionId: 'other', actionName: 'Something else', words: 'Steal the lamp' }), false),
+  rule("an outsider can't choose a character's action", 'outsider', setTurnAction, async (w) => (await w.freshPlace(true), { character: w.wren, actionId: 'talk', actionName: 'Talk and plan' }), false),
+  rule('a player can clear their own character’s action', 'playerA', clearTurnAction, async (w) => ({ character: await w.freshTurnAction('wren') }), true),
+  rule('the GM can clear any character’s action', 'gm', clearTurnAction, async (w) => ({ character: await w.freshTurnAction('ash') }), true),
+  rule("a player can't clear another player's character's action", 'playerB', clearTurnAction, async (w) => ({ character: await w.freshTurnAction('wren') }), false),
+  // The turn's familiar mark (DT1), a hidden way's reveal (DT3) and a door's state (DT4): the GM's alone.
+  rule('the GM can mark the turn as familiar ground', 'gm', setTurnFamiliar, async (w) => ({ campaignId: (await w.freshMovePlace()).campaignId, group: 1, familiar: true }), true),
+  rule("a player can't mark the turn as familiar ground", 'playerA', setTurnFamiliar, async (w) => ({ campaignId: w.campaignId, group: 1, familiar: true }), false),
+  rule('the GM can show players a hidden way', 'gm', revealWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshHiddenWay()), label: '11. The Bolt Hole', shown: true }), true),
+  rule("a player can't show a hidden way", 'playerA', revealWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshHiddenWay()), label: '11. The Bolt Hole', shown: true }), false),
+  rule("an outsider can't show a hidden way", 'outsider', revealWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshHiddenWay()), label: '11. The Bolt Hole', shown: true }), false),
+  rule("the GM can set a door's state", 'gm', setDoorState, async (w) => ({ campaignId: w.campaignId, ...(await w.freshDoor()), state: 'open' as const, label: 'The strongroom door' }), true),
+  rule("a player can't set a door's state", 'playerB', setDoorState, async (w) => ({ campaignId: w.campaignId, ...(await w.freshDoor()), state: 'spiked' as const, label: 'The strongroom door' }), false),
   // Coming back (M5b g2b, gp-5): the shows a return visit brings back are the GM's, like every place command.
   rule('the GM can bring back what was shown on the last visit', 'gm', backAtPlace, async (w) => ({ campaignId: w.campaignId, row: await w.freshReturnVisit() }), true),
   rule("a player can't bring back a visit's shows", 'playerB', backAtPlace, async (w) => ({ campaignId: w.campaignId, row: await w.freshReturnVisit() }), false),
@@ -1553,6 +1596,23 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't send a request for another player's character", 'playerB', sendRequest, (w) => ({ character: w.wren, kind: 'describe' as const, text: 'Sneaky words.' }), false),
   rule("the GM can't send a request (no character of theirs asks)", 'gm', sendRequest, (w) => ({ character: w.wren, kind: 'describe' as const, text: 'Sneaky words.' }), false),
   rule("an outsider can't send a request", 'outsider', sendRequest, (w) => ({ character: w.wren, kind: 'describe' as const, text: 'Sneaky words.' }), false),
+  // The caller's ask (sl-1, #909): only the caller's own player asks the GM to move on.
+  rule("the caller's player can ask the GM to move on", 'playerA', sendRequest, async (w) => {
+    const { caller } = await w.freshCaller();
+    return { character: caller, kind: 'moveOn' as const, text: '3. Unexplored', prompt: { to: 'route-mill', place: '3. Unexplored', way: 'route-mill:boat', word: 'Rowing', time: '2 turns', by: 'boat' }, callerId: caller.id };
+  }, true),
+  rule("a player whose character isn't the caller can't ask the GM to move on", 'playerB', sendRequest, async (w) => {
+    const { caller, other } = await w.freshCaller();
+    return { character: other, kind: 'moveOn' as const, text: '3. Unexplored', callerId: caller.id };
+  }, false),
+  rule("another player can't send the caller's ask for the caller's player", 'playerB', sendRequest, async (w) => {
+    const { caller } = await w.freshCaller();
+    return { character: caller, kind: 'moveOn' as const, text: '3. Unexplored', callerId: caller.id };
+  }, false),
+  rule("the GM can't ask to move on (the caller's player asks)", 'gm', sendRequest, async (w) => {
+    const { caller } = await w.freshCaller();
+    return { character: caller, kind: 'moveOn' as const, text: '3. Unexplored', callerId: caller.id };
+  }, false),
   rule('a requester can cancel their request while it waits', 'playerA', withdrawRequest, async (w) => ({ request: await w.freshRequest() }), true),
   rule("another player can't cancel someone else's request", 'playerB', withdrawRequest, async (w) => ({ request: await w.freshRequest() }), false),
   rule("the GM can't cancel a player's request", 'gm', withdrawRequest, async (w) => ({ request: await w.freshRequest() }), false),

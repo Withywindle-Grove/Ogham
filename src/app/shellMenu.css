@@ -16,6 +16,11 @@
   padding-block-end: var(--space-2);
 }
 
+/* The open tab's row in Sections reads bold (mpd-2; frames 89-D2, 89-D6); the other groups' current rows do not. */
+.nav-drawer__group--sections .more-menu__item--current {
+  font-weight: var(--weight-bold);
+}
+
 .nav-drawer__heading {
   padding: var(--space-3) var(--space-2) var(--space-1);
   color: var(--muted);

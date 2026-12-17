@@ -21,7 +21,8 @@ async function openPlayer(page: Page, head: string, larger = false) {
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await page.goto(`/layout.html?as=player&p1=${head}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  const atHand = page.getByRole('region', { name: 'At hand' });
+  // The light's own tile, beside the level (79-11, la-5); `atHand` is that tile here.
+  const atHand = page.locator('.player-tiles__light');
   await expect(atHand.locator('.light-block--at-hand')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return { atHand, light: atHand.locator('.light-block--at-hand') };

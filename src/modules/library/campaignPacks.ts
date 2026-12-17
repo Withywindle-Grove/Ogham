@@ -12,7 +12,7 @@ import type { SupplementPart } from './supplementParts.ts';
 import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
-import { readEntries, rowsOf, withHiddenParts } from './entryRead.ts';
+import { readEntries, rowsOf, withHiddenParts, withSentHiddenParts } from './entryRead.ts';
 import { encumbranceModeOf, ruleGroupPicksOf, withRuleGroupPick, type EncumbranceMode } from '../../core/campaignSettings.ts';
 import { defaultChoices, readOptions, type Choices } from './options.ts';
 import type { EntryKind, PackEntry, PackKind } from './packFile.ts';
@@ -95,8 +95,11 @@ const asChoices = (value: unknown): Choices => asStrings(value);
 async function loadExceptions(db: Db, campaignId: string): Promise<Map<string, Record<string, string>> | null> {
   const { data, error } = await db.rpc('campaign_exceptions', { campaign: campaignId });
   if (error || !data) return null;
-  return new Map(data.map((row) => [row.id, asStrings(row.overrides)]));
+  return exceptionsOf(data);
 }
+
+/** The exceptions as `campaign_exceptions` sends them, by link. */
+const exceptionsOf = (rows: readonly { id: string; overrides: Json }[]) => new Map(rows.map((row) => [row.id, asStrings(row.overrides)]));
 
 /** A pack's own `meta.id` (kept with its other meta), as `{ metaId }`, or nothing without one (sn-1b). */
 const metaIdOf = (meta: unknown): { metaId?: string } => {
@@ -127,6 +130,21 @@ export async function loadCampaignPacks(db: Db, campaignId: string): Promise<Cam
     loadExceptions(db, campaignId),
   ]);
   if (error || !secrets) return null;
+  return packsOf(data, secrets);
+}
+
+/** A link of the campaign to a pack, with its pack, as the read of `campaign_packs` above embeds it (and `campaign_rules` sends it). */
+type PackLinkRow = {
+  id: string;
+  campaign_id: string;
+  pack_id: string;
+  option_choices: Json;
+  priority: number;
+  packs: { name: string; version: string; kind: string; campaign_id: string | null; extra_meta: Json; content_rev: number; format_version: number } | null;
+};
+
+/** The setting rules from their links and the GM's exceptions, top of the stack first: the one shape both reads give. */
+function packsOf(data: readonly PackLinkRow[], secrets: ReadonlyMap<string, Record<string, string>>): CampaignPack[] {
   return stackOrder(
     data.map((row) => ({
       id: row.id,
@@ -155,13 +173,23 @@ export async function loadCampaignPacks(db: Db, campaignId: string): Promise<Cam
 
 /**
  * The campaign's seen stamp (`campaign_rules_revs.seen_rev`, perf fix 2b): bumped by the database when what a member
- * may read changes without any pack changing (an item revealed, a pack attached, detached, moved or its options
- * changed, an exception changed). A campaign with no row yet is at 0. Null when it couldn't be read.
+ * may read changes without any pack changing (an item no longer known, a pack attached, detached, moved or its
+ * options changed, an exception changed; an item made known moves the known-items stamp instead, ST2 #1199). A
+ * campaign with no row yet is at 0. Null when it couldn't be read.
  */
 export async function loadSeenRev(db: Db, campaignId: string): Promise<number | null> {
-  const { data, error } = await db.from('campaign_rules_revs').select('seen_rev').eq('campaign_id', campaignId).maybeSingle();
+  return (await loadRulesStamps(db, campaignId))?.seenRev ?? null;
+}
+
+/**
+ * The campaign's two stamps in one read: the seen stamp (`loadSeenRev`) and the known-items stamp
+ * (`campaign_rules_revs.known_rev`; ST2, #1199), which moves when the party first holds an item and the seen stamp no
+ * longer does. A campaign with no row yet is at 0 for both. Null when it couldn't be read.
+ */
+export async function loadRulesStamps(db: Db, campaignId: string): Promise<{ seenRev: number; knownRev: number } | null> {
+  const { data, error } = await db.from('campaign_rules_revs').select('seen_rev, known_rev').eq('campaign_id', campaignId).maybeSingle();
   if (error) return null;
-  return data?.seen_rev ?? 0;
+  return { seenRev: data?.seen_rev ?? 0, knownRev: data?.known_rev ?? 0 };
 }
 
 /** How many entries one request for the campaign's library asks for (the database sends at most 1,000). */
@@ -211,6 +239,8 @@ export async function loadCampaignEntries(
   packIds?: readonly string[],
   /** The wait before another try of a page; the tests wait no time. */
   wait: (ms: number) => Promise<void> = sleep,
+  /** true when the reader plays in this campaign (#969): a player holds no hidden part, so none is asked for. */
+  asPlayer = false,
 ): Promise<CampaignEntry[] | null> {
   let ids = packIds ? [...packIds] : null;
   if (!ids) {
@@ -239,12 +269,21 @@ export async function loadCampaignEntries(
     if (page.data.length < LIBRARY_PAGE) break;
     after = page.data[page.data.length - 1]!.id;
   }
-  // The GM gets items' hidden fields back; players never receive them. Which entries are kept, marked removed (#316),
-  // comes with each row (spec review, finding 9): a plain read of the entries hides an item that starts unidentified
-  // from a player, whose face campaign_library sends, so its mark came from there or not at all.
-  const whole = await withHiddenParts(db, data.map((row) => ({ ...row, packId: row.pack_id, data: (row.data ?? {}) as Record<string, unknown> })));
+  // The GM gets items' hidden fields back; players never receive them, and a player's device doesn't ask (#969). Which
+  // entries are kept, marked removed (#316), comes with each row (spec review, finding 9): a plain read of the entries
+  // hides an item that starts unidentified from a player, whose face campaign_library sends, so its mark came from there
+  // or not at all.
+  const whole = await withHiddenParts(db, libraryRowsOf(data), { asPlayer });
   if (!whole) return null;
-  return whole.map((row) => ({
+  return entriesOf(whole);
+}
+
+/** The rows `campaign_library` sends, with their data as an object, ready for their hidden parts. */
+const libraryRowsOf = (rows: readonly LibraryRow[]) => rows.map((row) => ({ ...row, packId: row.pack_id, data: (row.data ?? {}) as Record<string, unknown> }));
+
+/** The entries from `campaign_library`'s rows with their hidden parts laid over: the one shape both reads give. */
+function entriesOf(rows: readonly (Omit<LibraryRow, 'data'> & { data: Record<string, unknown> })[]): CampaignEntry[] {
+  return rows.map((row) => ({
     entryId: row.id,
     packId: row.pack_id,
     kind: row.kind as EntryKind,
@@ -253,6 +292,106 @@ export async function loadCampaignEntries(
     data: row.data,
     ...(row.removed === true ? { removed: true as const } : {}),
   }));
+}
+
+/** A pack the device holds a copy of, with the stamps the copy was stored under (SB-2, #880). */
+export interface HeldPack {
+  packId: string;
+  contentRev: number;
+  seenRev: number;
+  /** The known-items stamp the copy was patched up to (ST2, #1199); a copy without one holds 0. */
+  knownRev?: number;
+}
+
+/** The setting rules from their one read (`campaign_rules`; SB-2, #880). */
+export interface CampaignRules {
+  /** The setting rules attached to the campaign, top of the stack first, as `loadCampaignPacks` gives them. */
+  packs: CampaignPack[];
+  /** The campaign's seen stamp the answer was read under, as `loadSeenRev` gives it. */
+  seenRev: number;
+  /** The packs whose entries this answer carries: every pack but those the device holds under the same stamps. */
+  sent: string[];
+  /** The entries of the packs sent, as `loadCampaignEntries` gives them for those packs. */
+  entries: CampaignEntry[];
+  /** The campaign's known-items stamp the answer was read under (ST2, #1199). */
+  knownRev: number;
+  /**
+   * From the packs not sent: the items made known since the held copies' known-items stamp, and the patches naming
+   * one, as `entries` gives entries (ST2, #1199). Each replaces the held copy's entry with the same row id.
+   */
+  known: CampaignEntry[];
+  /** The calendar rows the database lets this person see, as `loadCalendarRows` gives them. */
+  calendarRows: CalendarRow[];
+}
+
+/** The answer of `campaign_rules`, as the database sends it: one key per read of the chain it replaces. */
+interface RulesAnswer {
+  links: PackLinkRow[];
+  exceptions: { id: string; overrides: Json }[];
+  seen_rev: number;
+  sent: string[];
+  entries: LibraryRow[];
+  secrets: { id: string; data: Record<string, unknown> }[];
+  calendars: CalendarRow[];
+  /** ST2, #1199 (…_st2_1199_known_items_read.sql). */
+  known_rev: number;
+  known: LibraryRow[];
+}
+
+/**
+ * The campaign's setting rules in one read (SB-2, #880; spec speed-batch): the packs with their stamps and the GM's
+ * exceptions, the seen stamp, the entries (with the hidden parts this person may read) of every pack the device does not
+ * hold under the same stamps, and the calendar rows, in place of the chain of `loadCampaignPacks` and `loadSeenRev`,
+ * then `loadCampaignEntries`, then `loadCalendarRows`. The database function sends what that chain sent, under the
+ * reader's own rights (hard rule 5). A read the database (or a server in front of it) gave up on is asked for again as
+ * a page of the library was (`worthAnotherTry`); one that got no answer, or was aborted, is not. `unreached` when no answer came from the
+ * database (offline: the request never reached it, as a failed stamp read was), null when the database refused or gave
+ * up on it (as a failed library page was), or when it was aborted.
+ */
+export async function loadCampaignRules(
+  db: Db,
+  campaignId: string,
+  held: readonly HeldPack[],
+  signal?: AbortSignal,
+  /** The wait before another try; the tests wait no time. */
+  wait: (ms: number) => Promise<void> = sleep,
+): Promise<CampaignRules | 'unreached' | null> {
+  const args = {
+    campaign: campaignId,
+    held: held.map((h) => ({ pack: h.packId, content_rev: h.contentRev, seen_rev: h.seenRev })),
+    // The held copies' known-items stamp (ST2, #1199): what was made known since is sent to patch them. With no copy
+    // held, every pack is sent whole and nothing is asked.
+    ...(held.length > 0 ? { known: Math.min(...held.map((h) => h.knownRev ?? 0)) } : {}),
+  };
+  const ask = () => {
+    const call = db.rpc('campaign_rules', args);
+    return signal ? call.abortSignal(signal) : call;
+  };
+  // No code and no status: the request never got an answer (offline). Not asked again: the stored copy serves at once,
+  // as it did when the stamp reads failed (they had no second try).
+  const unreached = (answer: { error: unknown; status?: number }) => codeOf(answer.error) === '' && !answer.status;
+  let answer: { data: Json | null; error: unknown; status?: number } = await ask();
+  for (let tried = 1; answer.error && !signal?.aborted && !unreached(answer) && tried < triesFor(answer.error) && worthAnotherTry(answer.error, answer.status); tried += 1) {
+    const ms = LIBRARY_WAITS[Math.min(tried - 1, LIBRARY_WAITS.length - 1)]!;
+    await wait(ms + Math.floor(Math.random() * ms));
+    if (signal?.aborted) break;
+    answer = await ask();
+  }
+  if (signal?.aborted) return null;
+  if (answer.error) return unreached(answer) ? 'unreached' : null;
+  if (!answer.data) return null;
+  // The function's own answer (supabase/migrations/…_sb2_880_campaign_rules.sql): its keys are always there.
+  const rules = answer.data as unknown as RulesAnswer;
+  const secrets = new Map(rules.secrets.map((s) => [s.id, s.data]));
+  return {
+    packs: packsOf(rules.links, exceptionsOf(rules.exceptions)),
+    seenRev: rules.seen_rev,
+    sent: rules.sent,
+    entries: entriesOf(withSentHiddenParts(libraryRowsOf(rules.entries), secrets)),
+    knownRev: rules.known_rev,
+    known: entriesOf(withSentHiddenParts(libraryRowsOf(rules.known), secrets)),
+    calendarRows: rules.calendars,
+  };
 }
 
 /**
@@ -352,7 +491,7 @@ async function loadRuleSources(db: Db, campaignId: string): Promise<RuleSource[]
   const links = await db.from('campaign_packs').select('id, pack_id, priority, pack_name, option_choices, packs(kind, extra_meta, format_version)').eq('campaign_id', campaignId);
   if (links.error) return null;
   const ids = links.data.map((row) => row.pack_id);
-  const options = rowsOf(await readEntries(db, { packIds: ids, kinds: ['option'] }));
+  const options = rowsOf(await readEntries(db, { packIds: ids, kinds: ['option'], hidden: true }));
   if (!options) return null;
   const packs = links.data.map((row): RuleSourcePack => {
     const meta = row.packs?.extra_meta;
@@ -422,6 +561,7 @@ export const attachPack = defineCommand({
     let choices = input.optionChoices;
     if (!choices) {
       // An option kept, marked removed (#316), is no longer the pack's: a campaign attaching it now never gets its choice.
+      // The defaults are read from the readable part (#965): a campaign starts at what players may read.
       const options = rowsOf(await readEntries(db, { packIds: [input.packId], kinds: ['option'], removed: false }));
       if (!options) return failed("Couldn't read the optional rules. Try again.");
       choices = defaultChoices(readOptions(options.map((o) => ({ kind: 'option' as const, packEntryId: o.packEntryId, name: o.name, data: o.data }))));

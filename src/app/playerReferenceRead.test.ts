@@ -25,7 +25,8 @@ const WEATHER = 'The fog hides the reavers';
 const OVERRIDE_WEATHER = 'At high tide the fog brings the reavers ashore';
 const SECRETS = [PANEL, OVERRIDE_PANEL, OMEN, OVERRIDE_OMEN, LORE, OVERRIDE_LORE, WEATHER, OVERRIDE_WEATHER];
 
-const panel = (text: string) => [{ id: 'saints', title: "Saints' days", entries: [{ heading: 'Feast of the Heron', text }] }];
+// Each panel here is marked GM-only: since LR-10 (#1054, G-247) an unmarked one reaches players (openPanels.test.tsx).
+const panel = (text: string) => [{ id: 'saints', title: "Saints' days", gmOnly: true, entries: [{ heading: 'Feast of the Heron', text }] }];
 
 const pack = JSON.stringify({
   format: 'tabletop-pack',
@@ -52,7 +53,7 @@ const pack = JSON.stringify({
       },
     },
   ],
-  gmReference: [{ id: 'harbour', title: 'The harbour', entries: [{ heading: 'Smugglers', text: PANEL }] }],
+  gmReference: [{ id: 'harbour', title: 'The harbour', gmOnly: true, entries: [{ heading: 'Smugglers', text: PANEL }] }],
 });
 
 let world: FakeWorld;

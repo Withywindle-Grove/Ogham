@@ -21,7 +21,7 @@
 //   * the page and the pop-ups it opens are drawn in the book's faces, and the faces' scope is not creation's (it changes
 //     no part's behaviour);
 //   * waiting proposals: one names who and where with the way and "An obstacle."; several are numbered under "N ways
-//     proposed"; one "Answer…" button.
+//     proposed"; one "Answer" button.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useContext, useState } from 'react';
@@ -345,6 +345,20 @@ describe('the GM’s place page', () => {
     expect(picture.closest('.place-page__adds')).toBe(add.closest('.place-page__adds'));
   });
 
+  // Purpose (la-4; 79-4 G2; #1121): the + Piece form's Cancel (the cross) and Add are one button group at the form's
+  // foot, in that order.
+  it("the + Piece form's Cancel and Add are one button group", async () => {
+    const { trip, row } = await at('jetty');
+    page(trip, row);
+    await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` });
+    await userEvent.click(within(document.querySelector('.place-page__foot') as HTMLElement).getByRole('button', { name: '+ Piece' }));
+    const cancel = await screen.findByRole('button', { name: 'Cancel' });
+    const group = cancel.closest('.button-group')!;
+    expect(group.parentElement?.className).toBe('place-page__form-end');
+    expect([...group.children].map((b) => b.textContent)).toEqual(['Cancel', 'Add']);
+    expect(cancel.querySelector('svg path')!.getAttribute('d')).toBe(ICON_SET['cancel'].d);
+  });
+
   // Purpose (p2p-10: "as the first piece"): a description the GM added after other pieces still stands first.
   it('a description added after other pieces still stands first', async () => {
     const { trip, row } = await at('jetty');
@@ -609,15 +623,15 @@ describe('the book’s text for the GM (gt-1; page 15, home B)', () => {
     expect(screen.queryByRole('region', { name: 'From the book, for the GM' })).toBeNull();
   });
 
-  // Purpose (fx3-10; page 77, 77-H1): on the jetty, whose pieces say the book's words and which leaves no stat line or
-  // item for the fold, the fold is not drawn, its words not repeated.
-  it('a place with pieces and no row left has no fold', async () => {
+  // Purpose (fx3-10; page 77, 77-H1; #1299): on the jetty, whose pieces do not say the book's words and which leaves no
+  // stat line or item for the fold, the fold is still drawn with those words, folded to their first line, so none is lost.
+  it('a place with pieces and no row left keeps the book words no piece says', async () => {
     const { trip, row } = await at('jetty');
     page(trip, row);
     await within(await screen.findByRole('region', { name: 'Tables' })).findByText('What the tide left');
     await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` });
-    expect(screen.queryByRole('button', { name: /From the book, for the GM/ })).toBeNull();
-    expect(screen.queryByText(/The ferrymen moor here/)).toBeNull();
+    const fold = screen.getByRole('button', { name: /From the book, for the GM/ });
+    expect(within(fold).getByText(/The ferrymen moor here/)).toBeTruthy();
   });
 
   // Purpose: a place whose book gives no such text has no row at all (a part with nothing behind it is absent).
@@ -767,15 +781,15 @@ describe('the book’s faces (po-3)', () => {
 });
 
 describe('proposals that wait (page 12)', () => {
-  it('one names who and where, the way, and An obstacle; several are numbered; one Answer… button', async () => {
+  it('one names who and where, the way, and An obstacle; several are numbered; one Answer button', async () => {
     const user = userEvent.setup();
     const answer = vi.fn();
     const { rerender } = render(<ProposalsWaiting accent proposals={[{ id: 'a', who: 'Wren', to: 'the sea cave', way: 'Rowing, 2 turns', obstacle: true }]} onAnswer={answer} />);
     expect(screen.getByRole('heading', { name: 'Wren proposes: to the sea cave' })).toBeTruthy();
     expect(screen.getByText('An obstacle.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Answer…' }));
+    await user.click(screen.getByRole('button', { name: 'Answer' }));
     expect(answer).toHaveBeenCalledOnce();
-    expect(screen.getByRole('button', { name: 'Answer…' }).className).toContain('button-primary');
+    expect(screen.getByRole('button', { name: 'Answer' }).className).toContain('button-primary');
     rerender(
       <ProposalsWaiting
         proposals={[
@@ -788,8 +802,8 @@ describe('proposals that wait (page 12)', () => {
     );
     expect(screen.getByRole('heading', { name: '3 ways proposed' })).toBeTruthy();
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
-    expect(screen.getAllByRole('button', { name: 'Answer…' })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Answer…' }).className).toContain('button-secondary');
+    expect(screen.getAllByRole('button', { name: 'Answer' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Answer' }).className).toContain('button-secondary');
   });
 
   it('none waiting: nothing at all', () => {

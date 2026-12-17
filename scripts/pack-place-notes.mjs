@@ -4,6 +4,8 @@
 //    it writes a `playerView.name` that is not "Arrival";
 //  - one being written twice (07, a place's `contents`): a person a place's `playerView.people` names and one of its
 //    `contents` entries, both using one stat block and carrying the same words.
+//  - a place's own activities (spec scene-loop, SC4, ticket #912; sl-8, sb-2): its `playerActions` not a list, an entry
+//    that is not an activity, or one with no `name`, no `text` or an `id` another of the same place's has.
 // Notes only: nothing blocks an import, and the exit code stays.
 // Areas are read through the app's one reading (src/modules/expedition/areas.ts), as scripts/pack-areas.mjs does.
 //
@@ -92,6 +94,42 @@ export function beingTwiceNotes(file) {
         }
       });
     }
+  }
+  return notes;
+}
+
+/**
+ * The notes on a place's own activities (SC4; sl-8, sb-2; 07, A place's own activities): on any place, an Area's
+ * included, a `playerActions` that is not a list; an entry that is not an object; and an activity with no `name` (it is
+ * left out), no `text` (nothing to open) or an `id` another activity of the same place has. A rule in blocks is checked
+ * by the rule text check (pack-rule-text.mjs), as the common actions' is. Never throws.
+ */
+export function placeActionNotes(file) {
+  if (!isObject(file) || !Array.isArray(file.locations)) return [];
+  const notes = [];
+  for (const place of file.locations.filter(isObject)) {
+    if (place.playerActions === undefined) continue;
+    const where = `locations: "${label(place)}"`;
+    if (!Array.isArray(place.playerActions)) {
+      notes.push(`${where}: playerActions should be a list of activities, each { id, name, group?, text, source? } (07, A place's own activities).`);
+      continue;
+    }
+    const seen = new Set();
+    place.playerActions.forEach((action, at) => {
+      const which = `${where}: playerActions[${at}]`;
+      if (!isObject(action)) {
+        notes.push(`${which} isn't an activity: write { id, name, group?, text, source? }.`);
+        return;
+      }
+      if (!isText(action.name)) notes.push(`${which} has no name, so players never see it.`);
+      const text = action.text;
+      if (!(isText(text) || isObject(text))) notes.push(`${which} has no text, so it has no words to open.`);
+      if (isText(action.id)) {
+        const id = action.id.trim();
+        if (seen.has(id)) notes.push(`${which}: the id "${id}" is another activity's of this place; give each its own.`);
+        seen.add(id);
+      }
+    });
   }
   return notes;
 }
