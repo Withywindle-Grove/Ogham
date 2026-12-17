@@ -1,0 +1,86 @@
+// Confirm's input and words (the level-up loop, LU12b, #834; Seam 1 and 2; lu-25, lu-26, lu-31; frames 75-F1, 75-F2).
+// Invented names only (hard rule 2). In plain words:
+//   1. A rolled level sends the roll as typed and the hit points it works out to, the picks as made with the gains in
+//      words, the next level of the first class, no figures, and the allowed training.
+//   2. A set gain sends the gain with no roll; a class with no hit die sends none; no training sends none.
+//   3. An undone level's record reopens the preview with its picks (lu-31): the roll as typed, each trait pick, the
+//      spells; a record with nothing kept opens on the average, as a fresh level does.
+//   4. The toast says the level, the hit points and the gains in order; with nothing to add, the level alone.
+import { describe, expect, it } from 'vitest';
+import type { LevelUpPreview } from '../modules/characters/levelUpPreview.ts';
+import { hpChangeWords, levelConfirmOf, levelGains, levelToastWords, picksOfRecord, type LevelUpPicks } from './levelUpConfirm.ts';
+
+const who = { id: 'wren', campaignId: 'camp', ownerUserId: 'player' };
+const rollRule = { dice: 'd6', modifier: null } as unknown as Extract<LevelUpPreview['hp'], { kind: 'roll' }>['rule'];
+
+const preview = (hp: LevelUpPreview['hp']): LevelUpPreview => ({
+  from: 3,
+  to: 4,
+  hp,
+  changes: [],
+  abilities: [
+    { key: 'a', name: 'Beacon call', tag: 'New', from: 'class', sub: '', note: '', uses: null, change: null },
+    { key: 'b', name: 'Hark', tag: 'Changed', from: 'class', sub: '', note: '', uses: null, change: '5+ on d6' },
+  ],
+  choices: [{ kind: 'trait', key: 'trait:fen-knack', listId: 'fen-knack', name: 'Fen knack', count: 1, sub: '' }],
+  source: null,
+});
+
+const picks: LevelUpPicks = { hp: { text: ' 3 ', touched: true }, traits: { 'fen-knack': [{ entryId: 'reed-step' }] }, spells: ['mire-lamp'], cantrips: [], expertise: null };
+
+describe('level.confirm input (lu-26)', () => {
+  // Purpose: a rolled level sends everything in one request, as the record keeps it.
+  it('sends the roll, the hit points, the picks with their words and the training', () => {
+    const rolled = preview({ kind: 'roll', rule: rollRule, average: 4, before: 22 });
+    const gains = levelGains(rolled, ['Fen knack: Reed-step']);
+    expect(gains).toEqual(['Beacon call', 'Fen knack: Reed-step']);
+    expect(levelConfirmOf({ who, preview: rolled, picks, gains, trainingId: 't1' })).toEqual({
+      character: who,
+      classIndex: 0,
+      level: 4,
+      hpGain: 3,
+      hpRoll: 3,
+      figures: {},
+      picks: { hp: '3', traits: { 'fen-knack': [{ entryId: 'reed-step' }] }, spells: ['mire-lamp'], cantrips: [], words: ['Beacon call', 'Fen knack: Reed-step'] },
+      trainingId: 't1',
+    });
+  });
+
+  // Purpose: a set gain has no roll, and a class with no hit die gains none here (the GM gives them).
+  it('sends a set gain with no roll, and none for a class with no die', () => {
+    const set = levelConfirmOf({ who, preview: preview({ kind: 'set', gain: 2, fromLevel: 10, before: 40, after: 42 }), picks, gains: [], trainingId: null });
+    expect(set.hpGain).toBe(2);
+    expect(set).not.toHaveProperty('hpRoll');
+    expect(set).not.toHaveProperty('trainingId');
+    expect(set.picks).not.toHaveProperty('hp');
+    expect(levelConfirmOf({ who, preview: preview({ kind: 'none' }), picks, gains: [], trainingId: null }).hpGain).toBe(0);
+  });
+});
+
+describe('an undone level reopens with its picks (lu-31)', () => {
+  // Purpose: the record's picks come back as the sheet keeps them, so the player redoes the level quickly.
+  it('reads the roll, the trait picks and the spells back', () => {
+    const rolled = preview({ kind: 'roll', rule: rollRule, average: 4, before: 22 });
+    const record = { picks: { hp: '3', traits: { 'fen-knack': [{ entryId: 'reed-step' }, { other: 'Mud sense', note: 'GM said yes' }, 7] }, spells: ['mire-lamp', 9], cantrips: [], words: ['Beacon call'] } };
+    expect(picksOfRecord(record, rolled)).toEqual({
+      hp: { text: '3', touched: true },
+      traits: { 'fen-knack': [{ entryId: 'reed-step' }, { other: 'Mud sense', note: 'GM said yes' }] },
+      spells: ['mire-lamp'],
+      cantrips: [],
+      expertise: null,
+    });
+  });
+
+  // Purpose: a record that kept nothing opens as a fresh level does, on the average.
+  it('opens on the average when the record kept no roll', () => {
+    expect(picksOfRecord({ picks: {} }, preview({ kind: 'roll', rule: rollRule, average: 4, before: 22 })).hp).toEqual({ text: '4', touched: false });
+  });
+});
+
+describe("the toast's words (75-F1)", () => {
+  // Purpose: the toast names the level, then the hit points and the gains, as frame 75-F1 writes it.
+  it('names the level, the hit points and the gains', () => {
+    expect(levelToastWords('Wren', 4, hpChangeWords(22, 3), ['Beacon call', 'Reed-step'])).toBe('Wren reached level 4. Hit points 22 → 25, Beacon call, Reed-step.');
+    expect(levelToastWords('Wren', 4, hpChangeWords(null, 3), [])).toBe('Wren reached level 4.');
+  });
+});

@@ -1,0 +1,118 @@
+// Confirm on the level-up preview (the level-up loop, LU12b, #834; spec docs/specs/level-up-loop.md, "The commands",
+// `level.confirm` and Undo; rulings lu-25, lu-26, lu-31, lu-32; page 75, frames 75-F1 and 75-F2, approved 2026-12-08,
+// redrawn 2026-12-17):
+//   levelConfirmOf: what `level.confirm` takes, from the preview and the picks made on it. The picks go on the level-up
+//     record as made (so Undo reopens the preview with them) with the gains in words for the log line (`words`).
+//   picksOfRecord: the picks an undone record kept, as the preview opens with them again (lu-31).
+//   levelToastWords: the toast's words after Confirm (75-F1).
+// The reads the preview makes as it opens are `loadLevelTaking` (src/modules/characters/levelTaking.ts).
+import type { Expertise } from '../modules/characters/expertise.ts';
+import type { LevelUpPreview } from '../modules/characters/levelUpPreview.ts';
+import type { LevelConfirm, LevellingCharacter, LevelUpRecord } from '../modules/characters/levelUpData.ts';
+import type { TraitPick } from '../modules/characters/traitLists.ts';
+import { hpFromRoll } from '../modules/characters/whoTheyAre.ts';
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
+
+/** The hit points the level brings: the roll worked out, a set gain, or none (the GM gives them: 0 here). */
+export function hpGainOf(preview: LevelUpPreview, picks: LevelUpPicks): { gain: number; roll: number | null } {
+  if (preview.hp.kind === 'set') return { gain: preview.hp.gain, roll: null };
+  if (preview.hp.kind === 'none') return { gain: 0, roll: null };
+  const gain = hpFromRoll(picks.hp.text, preview.hp.rule);
+  const roll = /^\s*\d+\s*$/.test(picks.hp.text) ? Number(picks.hp.text.trim()) : null;
+  return { gain: gain ?? 0, roll };
+}
+
+/** "Hit points 22 → 25", or null when the character's hit points aren't known. */
+export function hpChangeWords(before: number | null, gain: number): string | null {
+  return before === null ? null : `Hit points ${before} → ${before + gain}`;
+}
+
+/** What the level brought, in words, in the preview's order: the new abilities, then each choice as made. */
+export function levelGains(preview: LevelUpPreview, made: readonly (string | null)[]): string[] {
+  return [...preview.abilities.filter((a) => a.tag === 'New').map((a) => a.name), ...made.filter((m): m is string => m !== null)];
+}
+
+/**
+ * What `level.confirm` takes (lu-26): the next level of the first class, its hit points, and the picks as made, with
+ * the gains in words. The figures stay `{}`: the sheet works its figures out from the level (`characterFigures`), so
+ * none is written into the character's own fields, where it would stand as an edit of the player's.
+ */
+export function levelConfirmOf({
+  who,
+  preview,
+  picks,
+  gains,
+  trainingId,
+}: {
+  who: LevellingCharacter;
+  preview: LevelUpPreview;
+  picks: LevelUpPicks;
+  /** The level's gains in words (`levelGains`), for the log line. */
+  gains: readonly string[];
+  trainingId: string | null;
+}): LevelConfirm {
+  const hp = hpGainOf(preview, picks);
+  const kept: Record<string, unknown> = {
+    ...(preview.hp.kind === 'roll' ? { hp: picks.hp.text.trim() } : {}),
+    traits: picks.traits,
+    spells: [...picks.spells],
+    cantrips: [...picks.cantrips],
+    ...(picks.expertise ? { expertise: picks.expertise } : {}),
+    words: [...gains],
+  };
+  return {
+    character: who,
+    classIndex: 0,
+    level: preview.to,
+    hpGain: hp.gain,
+    ...(hp.roll !== null ? { hpRoll: hp.roll } : {}),
+    figures: {},
+    picks: kept,
+    ...(trainingId ? { trainingId } : {}),
+  };
+}
+
+/** A trait pick as the record kept it: an entry's id, or a typed name and note. */
+function traitPicksOf(value: unknown): TraitPick[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((p): TraitPick[] => {
+    if (!isRecord(p)) return [];
+    if (typeof p.entryId === 'string') return [{ entryId: p.entryId }];
+    return typeof p.other === 'string' ? [{ other: p.other, note: typeof p.note === 'string' ? p.note : '' }] : [];
+  });
+}
+
+/** The picks an undone level's record kept, as the preview opens with them again (lu-31). */
+export function picksOfRecord(record: Pick<LevelUpRecord, 'picks'>, preview: LevelUpPreview): LevelUpPicks {
+  const picks = record.picks;
+  const traits = isRecord(picks.traits) ? Object.fromEntries(Object.entries(picks.traits).map(([id, list]) => [id, traitPicksOf(list)])) : {};
+  const hpText = typeof picks.hp === 'string' ? picks.hp : null;
+  return {
+    hp: preview.hp.kind === 'roll' ? (hpText ? { text: hpText, touched: true } : { text: String(preview.hp.average), touched: false }) : { text: '', touched: false },
+    traits,
+    spells: strings(picks.spells),
+    cantrips: strings(picks.cantrips),
+    expertise: isRecord(picks.expertise) ? (picks.expertise as unknown as Expertise) : null,
+  };
+}
+
+/** The toast after Confirm (75-F1): "Wren reached level 4. Hit points 22 → 25, Beacon call, Reed-step." */
+export function levelToastWords(name: string, level: number, hpChange: string | null, gains: readonly string[]): string {
+  const after = [hpChange, ...gains].filter((w): w is string => !!w);
+  return after.length > 0 ? `${name} reached level ${level}. ${after.join(', ')}.` : `${name} reached level ${level}.`;
+}
+
+/** The picks made on the sheet: what Confirm hands on (`levelConfirmOf` sends them with `level.confirm`). */
+export interface LevelUpPicks {
+  /** The hit point roll as typed, and whether the player touched it (the average left as it was is not a roll yet). */
+  hp: { text: string; touched: boolean };
+  /** Each trait list's picks, by list id. */
+  traits: Record<string, TraitPick[]>;
+  /** The spells learned at this level, and the new cantrips. */
+  spells: string[];
+  cantrips: string[];
+  /** The expertise points, all of them (the saved ones with the new); null until spent. */
+  expertise: Expertise | null;
+}

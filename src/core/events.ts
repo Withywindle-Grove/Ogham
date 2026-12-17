@@ -1091,6 +1091,11 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       // put on, whichever change leads.
       const putOn = main.targetTable === 'character_statuses' ? entry.events.find((e) => e.targetTable === 'character_statuses' && e.after?.undone === true) : undefined;
       if (putOn) return by(`undid putting on ${statusName(putOn)}`);
+      // A level taken, undone (LU12b, #834; 75-F2): the record is marked undone; the line says where the character is back.
+      const levelBack = entry.events.find((e) => e.targetTable === 'level_ups' && e.after?.undone === true)?.after;
+      if (levelBack && typeof levelBack.level === 'number') {
+        return by(`undid a level: ${named(names.characters, levelBack.actor_id, 'a character')} is back at level ${levelBack.level - 1}`);
+      }
       if (main.targetTable !== 'actors') {
         const what =
           main.targetTable === 'campaigns'

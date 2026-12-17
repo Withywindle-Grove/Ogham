@@ -17,21 +17,11 @@ import { expertiseSetup, useExpertisePicker, type ExpertiseSetup } from './Exper
 import { characterFigures } from './fromSetting.ts';
 import { useFirstSpellsPicker } from './firstSpellsPicker.tsx';
 import { classListOf, patronInSetting } from './patronGarb.ts';
+import type { LevelUpPicks } from './levelUpConfirm.ts';
 import { useTraitListPicker } from './traitListPicker.tsx';
 import { campaignChoices } from './weaponSetup.ts';
 
-/** The picks made on the sheet: what Confirm hands on (LU12 writes them with `level.confirm`). */
-export interface LevelUpPicks {
-  /** The hit point roll as typed, and whether the player touched it (the average left as it was is not a roll yet). */
-  hp: { text: string; touched: boolean };
-  /** Each trait list's picks, by list id. */
-  traits: Record<string, TraitPick[]>;
-  /** The spells learned at this level, and the new cantrips. */
-  spells: string[];
-  cantrips: string[];
-  /** The expertise points, all of them (the saved ones with the new); null until spent. */
-  expertise: Expertise | null;
-}
+export type { LevelUpPicks } from './levelUpConfirm.ts';
 
 /** The data creation's pickers read for this level's choices (LU8). */
 export interface LevelUpPickers {

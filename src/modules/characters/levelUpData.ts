@@ -377,6 +377,7 @@ export interface LevelConfirm {
 /** level.confirm (lu-25, lu-26): the owner (or the GM) takes the level, in one request with one Undo. */
 export const confirmLevel = defineCommand({
   name: 'level.confirm',
+  describe: (entry, { names, named }) => { const t = entry.events.find((e) => e.targetTable === 'level_ups' && e.after && !e.before)?.after; return t && typeof t.level === 'number' ? `${named(names.characters, t.actor_id, 'A character')} reached level ${t.level}${typeof t.mentor_name === 'string' && t.mentor_name ? `, trained with ${t.mentor_name}` : ''}.` : null; }, wrote: (_input, taken: LevelUpRecord) => ({ table: 'level_ups', id: taken.id }), // LU12b, #834; lu-26, 75-F1, 75-F2
   target: (input: LevelConfirm) => ({ campaignId: input.character.campaignId, ownerUserId: input.character.ownerUserId }),
   allowed: gmOrOwner,
   run: (db, _user, input) =>

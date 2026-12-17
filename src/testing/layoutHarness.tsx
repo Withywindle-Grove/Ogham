@@ -2367,6 +2367,19 @@ if (p1Page && p1Head) {
       },
     });
   }
+  // &levelUp=logged (LU12b, #834; page 75, 75-F2): the log holds Wren's level 4, taken by Sam with Dame Orrin's
+  // training, and the GM's Undo of it on top. Invented names and figures.
+  if (levelUpFlag === 'logged') {
+    const actor = world.tables.actors.find((a) => a.id === p1Id)!;
+    const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+    const record = { id: 'p1-level-4', campaign_id: actor.campaign_id, actor_id: p1Id, class_index: 0, level: 4, hp_roll: 3, hp_gain: 3, mentor_id: 'm-orrin', mentor_name: 'Dame Orrin', training_id: 'p1-training-4', undone: false, picks: { hp: '3', words: ['Beacon call', 'Fen knack: Reed-step'] } };
+    const line = (seq: number, type: string, by: string, table: string, id: string, before: unknown, after: unknown, request: string, reverts: string | null, minutesAgo: number) =>
+      world.tables.events.push({ id: `event-${seq}`, seq, campaign_id: actor.campaign_id, type, level: 'simple', actor_user_id: by, target_table: table, target_id: id, before, after, fiat: false, reason: null, reverts_event_id: reverts, audience: 'all', owner_user_id: null, reveal_at: 'now', request_id: request, created_at: at(minutesAgo) });
+    line(9001, 'level.confirm', sam, 'actors', p1Id, { id: p1Id, level: 3, hp_max: 22 }, { id: p1Id, level: 4, hp_max: 25 }, 'request-level-4', null, 30);
+    line(9002, 'level.confirm', sam, 'level_ups', record.id, null, record, 'request-level-4', null, 30);
+    line(9003, 'event.undo', gm, 'level_ups', record.id, record, { ...record, undone: true }, 'request-level-4-undo', 'event-9002', 5);
+    line(9004, 'event.undo', gm, 'actors', p1Id, { id: p1Id, level: 4, hp_max: 25 }, { id: p1Id, level: 3, hp_max: 22 }, 'request-level-4-undo', 'event-9001', 5);
+  }
   // &training=plan|short|running|gm (LU10, #832; page 75, 75-D1 to D5, P3, P4), with &levelUp=downtime: the training is
   // rolled (1d4 weeks), costs 50 herons a week times the level, and may be done alone (twice the weeks); three mentors
   // shown, one with a long name and one who trains another class; 840 herons in the purse. `short`: 210 herons, so the
