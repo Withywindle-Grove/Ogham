@@ -182,7 +182,8 @@ describe('the Party XP row (LU3, 75-A1, A2)', () => {
   });
 
   // Purpose (75-A2, lu-3, lu-6): the tap opens the book pop-up: its words, one row a source that holds XP with what fed
-  // it, the sum "All" in bold, the treasure not counted yet, the pack's words and page, and Got it closes it.
+  // it, the sum "All" in bold, the treasure not counted yet, the pack's words, its page behind ⓘ as the ⓘ's name (#1330
+  // D6), and Got it closes it.
   it('opens the sources as a book pop-up, and Got it closes it', () => {
     block({ partyXp: party([xpLine({}), xpLine({ what: 'Reed hag', amount: 5 }), xpLine({ source: 'exploration', amount: 20, what: 'The hidden shrine' })], ['Silver chalice']) });
     fireEvent.click(screen.getByRole('button', { name: 'Party XP 60: open the sources' }));
@@ -201,7 +202,8 @@ describe('the Party XP row (LU3, 75-A1, A2)', () => {
     expect(table.querySelector('.book-table__marked')?.textContent).toBe('All60');
     expect(within(pop).getByText('Not counted yet: Silver chalice. Treasure counts once, when it reaches a settlement.')).toBeTruthy();
     expect(within(pop).getByText(/^Experience is won by those who come home alive/).className).toContain('party-xp__rule');
-    expect(within(pop).getByText(/Fen Almanac, p\. 31/)).toBeTruthy();
+    expect(within(pop).queryByText(/Fen Almanac, p\. 31/)).toBeNull();
+    expect(within(pop).getByRole('button', { name: 'From your setting: Fen Almanac, p. 31' }).className).toBe('info-button');
     fireEvent.click(within(pop).getByRole('button', { name: 'Got it' }));
     expect(screen.queryByRole('dialog', { name: 'Party XP' })).toBeNull();
   });
@@ -215,6 +217,7 @@ describe('the Party XP row (LU3, 75-A1, A2)', () => {
     expect(within(pop).getAllByText('99,999')).toHaveLength(2);
     expect(within(pop).queryByText(/^Not counted yet/)).toBeNull();
     expect(pop.querySelector('.party-xp__rule')).toBeNull();
+    expect(within(pop).queryByRole('button', { name: /^From your setting/ })).toBeNull();
   });
 });
 

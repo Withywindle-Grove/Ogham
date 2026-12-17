@@ -21,7 +21,6 @@ import { confirmLevel, type LevellingCharacter } from '../modules/characters/lev
 import { diceRange } from '../modules/characters/creationRules.ts';
 import { previewFootWords, type LevelUpPreview as Preview, type PreviewAbility, type PreviewChoice } from '../modules/characters/levelUpPreview.ts';
 import { classEntry } from '../modules/characters/listEntries.ts';
-import { traitPickName } from '../modules/characters/traitLists.ts';
 import { hpAskLine, hpAverageLine, hpFromRoll, hpWorkedLine } from '../modules/characters/whoTheyAre.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { packAndPage } from '../modules/library/sourceTitles.ts';
@@ -32,7 +31,8 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { AVERAGE_LINE, AverageStepper, BookTable, EntryPanel } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
-import { ListRow, RowList, SourceLine, UsePips } from '../ui/parts.tsx';
+import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
+import { ListRow, RowList, UsePips } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { loadLevelTaking, NO_TAKING, type LevelTaking } from '../modules/characters/levelTaking.ts';
 import { hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelToastWords, picksOfRecord, traitFields } from './levelUpConfirm.ts';
@@ -40,6 +40,7 @@ import { campaignChoices } from './weaponSetup.ts';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { ChoicePicker, levelUpFor, type LevelUpCharacter, type LevelUpPickers, type LevelUpPicks } from './levelUpPickers.tsx';
+import { madeSub, madeWords, ReadAbility } from './levelUpPreviewParts.tsx';
 import './LevelUpPreview.css';
 
 export type { LevelUpCharacter, LevelUpPicks, LevelUpPickers } from './levelUpPickers.tsx';
@@ -54,18 +55,6 @@ const NO_LEVEL_PICKS = (preview: Preview): LevelUpPicks => ({
   cantrips: [],
   expertise: null,
 });
-
-/** Whether a choice is made, and its words once it is ("Fen knack: Reed-step"). */
-function madeWords(choice: PreviewChoice, picks: LevelUpPicks, pickers: LevelUpPickers, names: (id: string) => string): string | null {
-  if (choice.kind === 'trait') {
-    const list = pickers.traitList(choice.listId);
-    const chosen = picks.traits[choice.listId] ?? [];
-    return list && chosen.length >= choice.count ? `${choice.name}: ${chosen.map((p) => traitPickName(list, p)).join(', ')}` : null;
-  }
-  if (choice.kind === 'spell') return picks.spells.length >= choice.count ? `${choice.name}: ${picks.spells.map(names).join(', ')}` : null;
-  if (choice.kind === 'known') return picks.cantrips.length >= choice.count ? `${choice.name}: ${picks.cantrips.map(names).join(', ')}` : null;
-  return picks.expertise ? `${choice.name}: ${choice.count === 1 ? '1 point' : `${choice.count} points`} spent` : null;
-}
 
 /** The sheet for one level (75-E1 to E3, P2). `preview` (the gallery's): drawn in place. */
 export function LevelUpSheet({
@@ -163,7 +152,7 @@ export function LevelUpSheet({
         ) : (
           <p className="reading">{`No figure on your sheet changes at level ${to}.`}</p>
         )}
-        {source && <SourceLine>From your setting: {source}</SourceLine>}
+        {source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${source}`} end />}
       </section>
     </div>
   );
@@ -213,7 +202,7 @@ export function LevelUpSheet({
         {preview.choices.length > 0 ? (
           <RowList>
             {preview.choices.map((c, i) => (
-              <ListRow key={c.key} title={made[i] ?? c.name} sub={made[i] ? undefined : c.sub} value={made[i] ? 'Change' : 'Choose'} onOpen={() => setPicking(c)} openLabel={`${made[i] ?? c.name}, ${made[i] ? 'change' : 'choose'}`} />
+              <ListRow key={c.key} title={made[i] ?? c.name} sub={made[i] ? madeSub(c, picks, pickers) : c.sub} value={made[i] ? 'Change' : 'Choose'} onOpen={() => setPicking(c)} openLabel={`${made[i] ?? c.name}, ${made[i] ? 'change' : 'choose'}`} />
             ))}
           </RowList>
         ) : (
@@ -266,19 +255,6 @@ export function LevelUpSheet({
           />
         )}
       </SheetScope.Provider>
-    </Dialog>
-  );
-}
-
-/** Read on an ability (75-E1): its words, its uses, its source; a garb tier's words and that it goes into the pack. */
-function ReadAbility({ ability, source, onClose }: { ability: PreviewAbility; source: string | null; onClose: () => void }) {
-  return (
-    <Dialog label={ability.name} bookHeading reading onClose={onClose}>
-      {ability.from === 'garb' ? <p className="reading">{ability.sub}.</p> : null}
-      {ability.note ? <p className="reading">{ability.note}</p> : <p className="reading level-up__quiet">Your setting doesn't describe this ability.</p>}
-      {ability.change && <p className="reading">{`From this level: ${ability.change}.`}</p>}
-      {ability.uses && <p className="reading">{`${ability.uses.count === 1 ? '1 use' : `${ability.uses.count} uses`}${ability.uses.per ? `, back each ${ability.uses.per}.` : '. Your GM says when they come back.'}`}</p>}
-      {source && <SourceLine>From your setting: {source}</SourceLine>}
     </Dialog>
   );
 }

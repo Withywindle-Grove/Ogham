@@ -40,6 +40,8 @@ async function openSheet(page: Page, width: number, height: number, scheme: Sche
   await card.getByRole('button', { name: `Share party XP, ${total}` }).click();
   const sheet = page.getByRole('dialog', { name: 'Share party XP' });
   await expect(sheet).toBeVisible();
+  // The "Expedition ended" toast goes before a picture is taken: it covers the sheet's foot (review of #1049, nit 11).
+  await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
   return sheet;
 }
 
@@ -92,6 +94,20 @@ for (const size of SIZES) {
       await expect(pop.getByRole('button', { name: /^Add/ })).toBeVisible();
       await expect(page.locator('.share-xp__foot').getByRole('button', { name: /^Add/ })).toHaveCount(0);
       await page.screenshot({ path: `test-results/layout-screens/75-M2-xp-from-gm-${size.width}-${scheme}.png` });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+    });
+
+    // Purpose (75-M2, the frame's own state; review of #1049, nit 14): with every waiting line taken out while the
+    // sheet is open, it says "Nothing waiting…" and what fills it, keeps XP from the GM, has no accent, and fits.
+    test(`the Share party XP sheet with nothing waiting (${size.name} ${size.width}, ${scheme})`, async ({ page }) => {
+      const sheet = await openSheet(page, size.width, size.height, scheme);
+      expect(await page.evaluate(() => (window as unknown as { __partyXpTakenOut: () => Promise<string> }).__partyXpTakenOut())).toBe('ok');
+      await expect(sheet.getByText(/^Nothing waiting\. XP from foes, finds and treasure gathers here/)).toBeVisible();
+      await expect(sheet.getByRole('button', { name: 'XP from the GM' })).toBeVisible();
+      expect(await sheet.locator('.button-primary').count()).toBe(0);
+      await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
+      await page.screenshot({ path: `test-results/layout-screens/75-M2-nothing-waiting-${size.width}-${scheme}.png` });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
     });

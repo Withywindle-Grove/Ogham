@@ -119,6 +119,17 @@ describe('the Share party XP sheet (75-B2, M2, P1)', () => {
     expect(within(sheet).getByRole('button', { name: 'Give out 259 XP' }).className).toContain('button-primary');
   });
 
+  // Purpose (75-B2, M1; review of #1049, nit 1): the foot says the pot's own figure as party XP, not the shares' sum,
+  // when rounding makes that one more: 255 between two full shares is 128 each, 256 shared, and the foot still says 255.
+  it('says the pot’s figure in the foot when the shares round past it', () => {
+    render(<Sheet people={[person('Wren'), person('Odo')]} />);
+    const sheet = screen.getByRole('dialog', { name: 'Share party XP' });
+    const split = within(sheet).getByRole('region', { name: 'The split' });
+    expect(within(split).getAllByRole('row').at(-1)?.textContent).toBe('All256256');
+    expect(within(sheet).getByText('255 party XP')).toBeTruthy();
+    expect(within(sheet).queryByText(/^256 party XP/)).toBeNull();
+  });
+
   // Purpose (story 84): a screen reader hears each circle's name, its share, and whether it is chosen.
   it('names each circle with its share, pressed when chosen', () => {
     render(<Sheet />);

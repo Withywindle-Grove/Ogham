@@ -3551,6 +3551,22 @@ if (shareFlag === '1' || shareFlag === 'messy' || shareFlag === 'training') {
     });
   }
 }
+// &share=1 (review of #1049, nit 14; frame 75-M2): `window.__partyXpTakenOut()` takes every waiting line out of party XP
+// as the GM, as another device of the GM's would while the sheet is open, so the open sheet comes to "Nothing waiting".
+if (shareFlag === '1') {
+  const { runCommand } = await import('../core/commands.ts');
+  const { createAppRegistry } = await import('../app/commandRegistry.ts');
+  const { removePartyXpLine } = await import('../modules/characters/partyXp.ts');
+  const registry = createAppRegistry();
+  const asGm = { id: gm, roles: { [campaign]: 'gm' as const } };
+  (window as unknown as { __partyXpTakenOut: () => Promise<string> }).__partyXpTakenOut = async () => {
+    for (const line of world.tables.party_xp_lines.filter((l) => l.campaign_id === campaign && !l.removed && !l.shared_in)) {
+      const done = await runCommand(registry, world.db, asGm, removePartyXpLine, { campaignId: campaign, lineId: String(line.id) });
+      if (!done.ok) return done.message;
+    }
+    return 'ok';
+  };
+}
 // &share=capped (LU5, #828; frame 75-M1): a big share-out under the one-level limit. 28,000 party XP (6,000 from foes,
 // 22,000 from treasure); the setting caps a share-out at one level (Fen XP: `maxOneLevelPerSession`) and the Lantern
 // Warden has an XP table; Wren, a level 3 warden with 6,380 XP, is capped; Odo and a 45-letter character take full

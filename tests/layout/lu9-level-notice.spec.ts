@@ -18,7 +18,13 @@ const SIZES = [
 
 const shot = (width: number) => (width === 375 ? '375' : String(width));
 
-/** Opens the Player tab with the level notice, then its pop-up: from the box when it is the one notice, else from the sheet. */
+/** Where the notices open: the box on a phone, the bar's Notices on a tablet and a PC (as buttonGroup1121a.spec.ts, mpd-3). */
+const noticesOpener = (page: Page) => page.locator('.notices-box, .top-row--menu-bar .notices-button').first();
+
+/**
+ * Opens the Player tab with the level notice, then its pop-up: on a phone from the box when it is the one notice;
+ * else (more notices, or the bar's Notices on a tablet and a PC) from the Notices sheet.
+ */
 async function openNotice(page: Page, width: number, height: number, scheme: Scheme, flag: string, words: string, action: string, popTitle: string) {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   await page.setViewportSize({ width, height });
@@ -26,17 +32,20 @@ async function openNotice(page: Page, width: number, height: number, scheme: Sch
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(page.locator('.player-level')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  const box = page.locator('.notices-box');
-  await expect(box).toBeVisible();
-  // The notice comes once its facts are read: the box then names it, or counts it among others.
-  await expect(box).toContainText(new RegExp(`${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|\\d+ notices`));
-  if (((await box.textContent()) ?? '').includes(action)) {
-    await expect(box).toContainText(words);
+  const opener = noticesOpener(page);
+  await expect(opener).toBeVisible();
+  const isBox = await opener.evaluate((el) => el.classList.contains('notices-box'));
+  // The notice comes once its facts are read: the box then names it, or counts it among others; the bar counts it.
+  if (isBox) await expect(opener).toContainText(new RegExp(`${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|\\d+ notices`));
+  else await expect(opener).toHaveAttribute('aria-label', /^Notices, \d+ /);
+  if (isBox && ((await opener.textContent()) ?? '').includes(action)) {
+    await expect(opener).toContainText(words);
     await page.screenshot({ path: `test-results/layout-screens/75-${popTitle.split(' ')[0]}-box-${flag}-${shot(width)}-${scheme}.png` });
-    await box.click();
+    await opener.click();
   } else {
-    await box.click();
+    await opener.click();
     const sheet = page.getByRole('dialog', { name: 'Notices' });
+    await expect(sheet).toBeVisible();
     for (let i = 0; i < 10 && !(await sheet.getByText(words, { exact: true }).isVisible()); i++) await sheet.getByRole('button', { name: 'Next' }).click();
     await sheet.getByRole('button', { name: action, exact: true }).click();
   }
