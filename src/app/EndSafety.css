@@ -15,8 +15,13 @@
 }
 
 /* Start downtime · Not yet (#1130): one button group at its words' width at the row's right, as the stacked group was;
-   where it can't fit the row (a phone at the Larger text) it becomes the group's list (la-4). */
+   where it can't fit the row (a phone at the Larger text) it becomes the group's list (la-4), the row's whole width,
+   each button the row's width, so a wider row (a phone turned) brings the pair back side by side. */
 .button-group.staying-a-while__group {
   inline-size: auto;
   margin-inline-start: auto;
+}
+
+.button-group--list.staying-a-while__group {
+  inline-size: 100%;
 }

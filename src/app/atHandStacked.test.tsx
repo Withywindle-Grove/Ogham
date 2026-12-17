@@ -106,7 +106,7 @@ describe('At hand’s stacked buttons on the Player screen (dec-13 C6, first hal
     const use = atHand().getByRole('button', { name: 'Use a charge of Heron wand' });
     const drink = atHand().getByRole('button', { name: 'Drink Moss draught' });
     for (const b of [wield, quiver, use, drink]) expect(b.classList.contains('stacked-button')).toBe(true);
-    // The word under the icon, as frame P1 draws: "Use", not "Use a charge".
+    // The word beside the icon (#1130), the short word frame P1 draws: "Use", not "Use a charge".
     expect([wield, quiver, use, drink].map((b) => b.textContent)).toEqual(['Wield', 'Quiver', 'Use', 'Drink']);
     drawsIcon(wield, 'sword-hilt');
     drawsIcon(quiver, 'quiver');

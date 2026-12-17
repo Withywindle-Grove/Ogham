@@ -6,7 +6,9 @@
 //     (`time.lights`, the hour track's). Lit at the slice's clock now; put out with its time left at the clock now (as
 //     the light's own line shows it). What the database works out beside it (Keep lit turned off for a new kind of
 //     light, a holder's fuel kept on its line, the fuel item a refill uses up) shows with the read that follows. A
-//     light tap is versioned by the light row, read from the Scene's slice, as a move is by its line.
+//     light tap is versioned by the light row, read from the Scene's slice, as a move is by its line. No screen offers
+//     `light.keepLit` now (#1132; it stays for a tap queued before), and nothing here shows a light lit again at
+//     burnout: no light relights itself.
 //   - A give or a take (`purse.give`, `purse.take`): the coin out of one purse and into the other, in the Pack tab's
 //     slice (`purses` for a character, `stashCoins` for a stash), the giver never below 0. A purse the slice does not
 //     hold (another living character's: the read rule sends none) is left alone.

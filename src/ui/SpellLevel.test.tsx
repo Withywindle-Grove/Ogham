@@ -124,7 +124,7 @@ describe('the Magic tab: one spell level (mm-1)', () => {
 });
 
 // The Magic tab's buttons as icons with their word (ic-1, ic-2, mm-11). Invented spells. In plain words:
-//   * Cast on a ready spell's row is the shared stacked button: the magic palm above the word, named for the spell;
+//   * Cast on a ready spell's row is the shared stacked button: the magic palm at the left of the word (#1130), named for the spell;
 //   * a row with an action but no icon (Use, Fire) is drawn exactly as before: the small word button, no icon;
 //   * an opened entry's own act (Cast) and its way out ("Got it") take an icon at the left of their word when given one, and
 //     stay the plain word buttons without.

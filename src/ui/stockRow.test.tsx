@@ -52,7 +52,7 @@ describe('the stock row (cs-21)', () => {
 
   it('draws Buy as the shared stacked button, exactly as before', () => {
     // Purpose: lifting Buy's shape into the shared part changes nothing in the shop: Buy is still the secondary
-    // button, the two coins above the word, its row's own class kept, named for the thing and its price.
+    // button, the two coins at the left of the word (#1130), its row's own class kept, named for the thing and its price.
     render(
       <ul>
         <StockRow name="Waxed coat" line="Keeps the wet out." price="10 silver" onOpen={() => {}} onBuy={() => {}} />

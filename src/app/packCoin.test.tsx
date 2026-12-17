@@ -206,7 +206,7 @@ describe('the coin’s sheet (K10)', () => {
     expect(within(sheet()).getByText('Wren has 30.')).toBeTruthy();
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '2');
     await user.type(within(sheet()).getByRole('textbox', { name: 'What for' }), 'a room at the Eel and Lantern');
-    // Stacked: the set's coin icon over the words (ic-1; the lead, 2026-11-14).
+    // Stacked: the set's coin icon at the left of the words (#1130; ic-1; the lead, 2026-11-14).
     const spend = within(sheet()).getByRole('button', { name: 'Spend 2 herons' });
     expect(spend.classList.contains('stacked-button')).toBe(true);
     expect(spend.querySelector('svg')).toBeTruthy();

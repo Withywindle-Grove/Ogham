@@ -100,7 +100,9 @@ for (const size of [
 
       // Purpose (es-2; 78-4, 78-P4): after a run the results stand where Start encounter stood, one a line, the names in
       // one column at the left and the results in ink in one column at the right, inside the card; Again sits on the
-      // buttons' row between Reveal and Done, every button 44 px and on one line; Done has the accent; no Message.
+      // buttons' row between Reveal and Done, every button 44 px and on one line; Done has the accent; no Message. On a
+      // phone the three stand one under another, Reveal first, each the card's width (#1130: with each icon at the left
+      // of its word, "Revealed" no longer fits a third of a phone's card).
       test('after: the results one a line, Again beside Done, Done the accent', async ({ page }) => {
         await openScene(page, 'after');
         await expect.poll(() => results(page)).toEqual(FULL);
@@ -111,7 +113,9 @@ for (const size of [
           .locator('.stacked-group > button')
           .evaluateAll((els) => els.map((el) => ({ words: el.textContent, top: Math.round(el.getBoundingClientRect().top), height: Math.round(el.getBoundingClientRect().height) })));
         expect(row.map((b) => b.words)).toEqual(['Reveal', 'Again', 'Done']);
-        expect(new Set(row.map((b) => b.top)).size).toBe(1);
+        if (size.width === 375) {
+          for (const [i, b] of row.entries()) if (i > 0) expect(b.top).toBeGreaterThanOrEqual(row[i - 1]!.top + row[i - 1]!.height);
+        } else expect(new Set(row.map((b) => b.top)).size).toBe(1);
         for (const b of row) expect(b.height).toBeGreaterThanOrEqual(44);
         // Done is a plain button, its tick beside the word on one line, as tall as Again (78-4, 78-P4; sitting C fix 2).
         const done = await card(page).getByRole('button', { name: 'Done' }).evaluate((el) => {

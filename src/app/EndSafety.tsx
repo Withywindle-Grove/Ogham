@@ -7,7 +7,9 @@
 //     expedition still ends at once (after any leave-the-dungeon rolls), so nothing is asked first. Kept with the
 //     expedition's end (expedition.safePlace, Verbose); Undo of End forgets it.
 //   StayingAWhile (M5b step 6b, dt-9): after Yes, "Staying a while?" with Start downtime (the calendar) · Not yet (the
-//     cross) as stacked buttons, one width (no accent, dt-2); under the question where they don't fit beside it. After
+//     cross) as one button group (la-4; #1130), each icon at the left of its word, at their words' width at the row's
+//     right (no accent, dt-2); under the question where they don't fit beside it, and the group's list, the row's
+//     width, where the pair can't fit side by side (a phone at the Larger text). After
 //     No, nothing here; the band's ⋯ Start downtime stays offered in town either way.
 // The GM's alone (the card is the GM's).
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';

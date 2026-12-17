@@ -100,7 +100,7 @@ for (const size of SIZES) {
       else expect(line.x).toBeGreaterThanOrEqual(list.x + list.width);
     });
 
-    // Purpose (the lead, 2026-11-14): the accent is a stacked button, its icon over words that keep the amount on one
+    // Purpose (the lead, 2026-11-14): the accent is a stacked button, its icon at the left of words (#1130) that keep the amount on one
     // line, and at least 88 px wide.
     test('the accent "Spend 2 herons" keeps its words on one line beside its icon, at least 88 px wide', async ({ page }) => {
       await openPack(page);
@@ -113,11 +113,14 @@ for (const size of SIZES) {
       const words = await button.locator('span').evaluate((el) => {
         const range = document.createRange();
         range.selectNodeContents(el);
-        return { lines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size, top: el.getBoundingClientRect().top };
+        const r = el.getBoundingClientRect();
+        return { lines: new Set([...range.getClientRects()].map((c) => Math.round(c.top))).size, left: r.left, mid: (r.top + r.bottom) / 2 };
       });
       expect(box.width).toBeGreaterThanOrEqual(88);
       expect(words.lines).toBe(1);
-      expect(icon.y + icon.height).toBeLessThanOrEqual(words.top + 1);
+      // The icon at the left of the words, level with them (#1130).
+      expect(icon.x + icon.width).toBeLessThanOrEqual(words.left + 1);
+      expect(Math.abs(icon.y + icon.height / 2 - words.mid)).toBeLessThan(4);
     });
 
     test('five long coin names wrap inside the tile, its Purse button inside it and on the screen', async ({ page }) => {

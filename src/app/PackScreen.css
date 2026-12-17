@@ -350,8 +350,9 @@
 
 /* A row's own action as the stacked button (dec-13 C6; sb-2: every one one size): with the icon at the left of the word
    (#1130) the words' widths show, so each takes two and a half taps, room for the longest word ("Put out", "Quiver"),
-   and the column of them stays even. */
-.pack__use.stacked-button {
+   and the column of them stays even. At hand's own rows only (`.pack__item`, the weapon in hand's block too): the lit
+   light's Use (`LitLightUse`) stands on the light's own tile, beside its ring, and keeps the part's 88 px. */
+.pack__item .pack__use.stacked-button {
   min-inline-size: calc(var(--tap) * 2.5);
 }
 

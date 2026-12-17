@@ -31,11 +31,25 @@
   display: block;
 }
 
-/* Three stacked buttons of 88 px and their two gaps: narrower than that, one under another, each the card's width. */
+/* Its buttons one under another, each the card's width and one height (the accent's Done is taller on its own): in a
+   card narrower than 280 px (three stacked buttons of 88 px and their two gaps), and, with three buttons, in one
+   narrower than 22rem. Since the icon stands at the left of its word (#1130), the widest of three, "Revealed" beside
+   its eye, needs about 110 px, so three need about 346 px (22rem, which grows with Larger text): a phone's card
+   stacks three (the review of #1130, nit 5: in a third of it the eye was squeezed to a dot) and keeps two side by
+   side. */
 @container encounter-card (max-width: 280px) {
   .waiting-encounter > .stacked-group {
     display: grid;
     grid-auto-flow: row;
+    grid-auto-rows: 1fr;
+  }
+}
+
+@container encounter-card (max-width: 22rem) {
+  .waiting-encounter > .stacked-group:has(> :nth-child(3)) {
+    display: grid;
+    grid-auto-flow: row;
+    grid-auto-rows: 1fr;
   }
 }
 
