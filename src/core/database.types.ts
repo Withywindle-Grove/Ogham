@@ -3479,6 +3479,63 @@ export type Database = {
           },
         ]
       }
+      patron_standings: {
+        Row: {
+          actor_id: string
+          atone: string | null
+          campaign_id: string
+          created_at: string
+          favoured: boolean
+          other: string | null
+          rolls: number | null
+          since: number | null
+          spells_a_day: Json
+          updated_at: string
+          why: string | null
+        }
+        Insert: {
+          actor_id: string
+          atone?: string | null
+          campaign_id: string
+          created_at?: string
+          favoured?: boolean
+          other?: string | null
+          rolls?: number | null
+          since?: number | null
+          spells_a_day?: Json
+          updated_at?: string
+          why?: string | null
+        }
+        Update: {
+          actor_id?: string
+          atone?: string | null
+          campaign_id?: string
+          created_at?: string
+          favoured?: boolean
+          other?: string | null
+          rolls?: number | null
+          since?: number | null
+          spells_a_day?: Json
+          updated_at?: string
+          why?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patron_standings_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: true
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patron_standings_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       piece_shows: {
         Row: {
           campaign_id: string
@@ -6184,6 +6241,7 @@ export type Database = {
           change: number
           light_name?: string
           light_type?: string
+          reversed?: boolean
           spell: string
           spell_level: number
           uses_per_day?: number
@@ -8406,6 +8464,36 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "marching_orders"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_patron_standing: {
+        Args: {
+          actor: string
+          atone?: string
+          favoured: boolean
+          other?: string
+          rolls?: number
+          spells_a_day?: Json
+          why?: string
+        }
+        Returns: {
+          actor_id: string
+          atone: string | null
+          campaign_id: string
+          created_at: string
+          favoured: boolean
+          other: string | null
+          rolls: number | null
+          since: number | null
+          spells_a_day: Json
+          updated_at: string
+          why: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "patron_standings"
           isOneToOne: true
           isSetofReturn: false
         }

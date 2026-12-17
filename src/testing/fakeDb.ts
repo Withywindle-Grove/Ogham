@@ -64,6 +64,7 @@ export interface FakeWorld {
     | 'rolls'
     | 'character_layouts'
     | 'character_play'
+    | 'patron_standings'
     | 'company_invitations'
     | 'campaign_clocks'
     | 'sessions'
@@ -190,6 +191,8 @@ export function createFakeDb(): FakeWorld {
     rolls: [],
     character_layouts: [],
     character_play: [],
+    // MP-1 (#989; …_mp1_989_patron_standing.sql): a character's standing with its patron, the GM's to set.
+    patron_standings: [],
     company_invitations: [],
     // The clock, sessions and expeditions (M5 step 5).
     campaign_clocks: [],
@@ -428,6 +431,11 @@ export function createFakeDb(): FakeWorld {
           ? markOwner(row)
             ? 'owner'
             : 'gm'
+        : // Like the database (MP-1): a patron standing's lines are its character's player's and the GM's.
+          table === 'patron_standings'
+          ? markOwner(row)
+            ? 'owner'
+            : 'gm'
         : // Like the database (December step 6a): a purse's lines are its player's (the GM reads every line), a party's
           // or the GM's own character's the GM's alone; the stash's coin lines everyone's.
           table === 'purses'
@@ -513,7 +521,7 @@ export function createFakeDb(): FakeWorld {
       audience,
       owner_user_id:
         audience === 'owner'
-          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? row.player_user_id)) ?? null)
+          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'patron_standings' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? row.player_user_id)) ?? null)
           : null,
       // Like the database (fm-1): a group's line keeps its group and who was in it then; a note's copies its entry's.
       group_number: groupLine ? Number(row.group_number) : null,
@@ -1183,6 +1191,7 @@ export function createFakeDb(): FakeWorld {
   const changeRow = (
     table:
       | 'campaign_clocks'
+      | 'patron_standings'
       | 'sessions'
       | 'expeditions'
       | 'campaigns'
@@ -3439,6 +3448,36 @@ export function createFakeDb(): FakeWorld {
       const timed = secret ?? (row.ends_at !== null ? row : undefined);
       if (!timed) return plain('That status has no timer.');
       changeRow(secret ? 'status_secrets' : 'character_statuses', timed, { ends_at: now + left, total_seconds: Math.max(Number(timed.total_seconds ?? left), left) }, tag);
+      return copy(row);
+    },
+    // MP-1, as public.set_patron_standing (…_mp1_989_patron_standing.sql): the GM sets a character's whole standing; a
+    // missing row is made favoured with nothing on a line of its own, so the change is an update and undoes.
+    set_patron_standing: (args, tag) => {
+      const actor = tables.actors.find((a) => a.id === args.actor);
+      if (!actor || !isGmOf(actor.campaign_id)) return refused("You don't have permission to do that.");
+      if (typeof args.favoured !== 'boolean') return plain('Favoured or not?');
+      const words = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
+      let row = tables.patron_standings.find((s) => s.actor_id === actor.id);
+      if (row && repeated(tag, actor.id)) return copy(row);
+      if (!row) {
+        row = { actor_id: actor.id, campaign_id: actor.campaign_id, favoured: true, since: null, rolls: null, spells_a_day: [], other: null, why: null, atone: null };
+        tables.patron_standings.push(row);
+        log('patron_standings', null, structuredClone(row), tag ? { ...tag, requestId: newId('request'), type: 'patron_standings.insert' } : tag);
+      }
+      changeRow(
+        'patron_standings',
+        row,
+        {
+          favoured: args.favoured,
+          since: row.favoured !== args.favoured ? clockNow(actor.campaign_id) : row.since,
+          rolls: typeof args.rolls === 'number' ? args.rolls : null,
+          spells_a_day: Array.isArray(args.spells_a_day) ? args.spells_a_day : [],
+          other: words(args.other),
+          why: words(args.why),
+          atone: words(args.atone),
+        },
+        tag,
+      );
       return copy(row);
     },
     // KG-5, as private.set_status_part (…_kg2_968_secret_statuses.sql): the GM shows or hides one secret part.
@@ -7694,7 +7733,7 @@ const LOGGED = [
   'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
   'turn_actions', 'turn_states', 'way_reveals', 'door_states',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'place_moves', 'purses',
-  'finds_seen', 'calls_seen', 'shop_stock',
+  'finds_seen', 'calls_seen', 'shop_stock', 'patron_standings',
 ] as const;
 
 /**
