@@ -578,3 +578,15 @@ describe('a spell list naming an old id at creation', () => {
     expect(classSpellList('reed-witch', 'witch-list', unknown, spells.slice(0, 1)).get(1)).toEqual(['bog-song']);
   });
 });
+
+// #905 (arch2-7): a spell list renamed since the class named it is found by the class's old id.
+describe('a class naming its spell list by an old id', () => {
+  const spells = [{ packEntryId: 'glimmer', name: 'Glimmer', data: { id: 'glimmer' } }];
+  const lists = [{ packEntryId: 'witch-list', name: 'Witch spells', data: { replaces: ['old-witch-list'], levels: [{ level: 1, spells: ['glimmer'] }] } }];
+
+  // Purpose: the list's spells are read through the old id, as through the new one.
+  it('reads the renamed list', () => {
+    expect(classSpellList('reed-witch', 'old-witch-list', lists, spells).get(1)).toEqual(['glimmer']);
+    expect(classSpellList('reed-witch', 'witch-list', lists, spells).get(1)).toEqual(['glimmer']);
+  });
+});

@@ -4,6 +4,7 @@
 // ("d6 · All weapons d6"). The rules browser and the GM reference keep the book's die (X3). Pure.
 import { byOptionKeyOn, specParts } from '../library/optionGate.ts';
 import { inWeaponCategory } from '../inventory/equipWarnings.ts';
+import { entryByRef } from '../library/stack.ts';
 
 export interface DamageRule {
   /** The die every weapon reads ("d6"). */
@@ -50,7 +51,8 @@ function choiceNames(key: string, entries: readonly EntryLike[], choices: Readon
   const names = specParts(key)
     .filter((part) => part.choice && choices[part.option] === part.choice)
     .map((part) => {
-      const option = entries.find((e) => e.kind === 'option' && e.packEntryId === part.option);
+      // An option the key names by an old id (arch2-7; KG-8).
+      const option = entryByRef(entries, 'option', part.option);
       const choice = (Array.isArray(option?.data.choices) ? option.data.choices : []).find((c: unknown) => isRecord(c) && c.id === part.choice);
       return (isRecord(choice) ? words(choice.name) : null) ?? option?.name ?? part.option;
     });

@@ -45,6 +45,7 @@ import { Icon, StepIcon, type IconName } from '../ui/icons.tsx';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { isSetIconName } from '../ui/iconSet.ts';
 import { StackedButton } from '../ui/parts.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import type { WaitingKind, WaitingMark, WaitingRow } from '../modules/expedition/waitingModel.ts';
 import { CardHost, SceneWaitingProvider, useHasWaitingProvider, useWaitingPanel, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { possessive } from '../core/nameWords.ts';
@@ -54,13 +55,18 @@ import { entryByRef } from '../modules/library/stack.ts';
  * What waits for the GM in this list, by kind (for the Players tab's name and glow): one-offs to approve, worn
  * armour's bases to pick, and requests to answer.
  */
-export async function countWaiting(db: Db, campaignId: string): Promise<{ oneOffs: number; bases: number; requests: number }> {
+export async function countWaiting(db: Db, campaignId: string): Promise<{ oneOffs: number; bases: number; requests: number; asks: number; read: boolean }> {
   const [found, requests] = await Promise.all([loadInventory(db, campaignId), loadRequests(db, campaignId, { waiting: true })]);
   const lines = found?.lines ?? [];
   return {
     oneOffs: lines.filter((l) => l.approval === 'pending').length,
     bases: lines.filter((l) => l.approval !== 'pending' && waitingForBase(l)).length,
-    requests: requests?.length ?? 0,
+    // The caller's ask is answered on Scene, beside the time strip (CallerAsks.tsx; sl-1, #911).
+    requests: (requests ?? []).filter((r) => r.kind !== 'moveOn').length,
+    // The asks left out above still wait on the GM: Notices never says "Nothing waits for you." while one does.
+    asks: (requests ?? []).filter((r) => r.kind === 'moveOn').length,
+    // Whether both reads landed: a failed one counts 0, which is unknown, not "nothing waits" (#1257, review of PR 1262).
+    read: found !== null && requests !== null,
   };
 }
 
@@ -153,7 +159,8 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
   }, [db, user.id, campaign.id, logVersion]);
 
   const loadWaitingRequests = useCallback(async () => {
-    const list = (await loadRequests(db, campaign.id, { waiting: true })) ?? [];
+    // The caller's ask is its own item, on Scene beside the time strip (CallerAsks.tsx; sl-1, #911), never a request card.
+    const list = ((await loadRequests(db, campaign.id, { waiting: true })) ?? []).filter((r) => r.kind !== 'moveOn');
     const ids = [...new Set(list.flatMap((r) => [r.actorId, ...(r.kind === 'secretActivity' ? (readSecretActivityPrompt(r.prompt)?.actorIds ?? []) : [])]).filter((id): id is string => id !== null))];
     const [names, setting] = await Promise.all([loadRequestNames(db, ids), list.length ? loadCampaignSetting(db, user.id, campaign.id) : Promise.resolve(null)]);
     // The doom table a failed escape roll opens: from the pack's rule, on the GM's side (never in the request).
@@ -257,22 +264,26 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
                 />
                 Also add to the campaign homebrew
               </label>
-              <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void decide(line, carrier, true)}>
-                Approve
-              </button>
-              {editing?.id !== line.id && (
-                <button
-                  type="button"
-                  className="button-secondary button-secondary--small"
-                  aria-busy={busy}
-                  onClick={() => setEditing({ id: line.id, name: line.name, weight: line.weightCoin === null ? '' : String(line.weightCoin), slots: line.slots === null ? '' : String(line.slots) })}
-                >
-                  Edit first
+              {/* Approve, Edit first and Decline: one group, one size (la-4; page 79, 79-4 G2), the checkbox above it. */}
+              <ButtonGroup>
+                <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => void decide(line, carrier, true)}>
+                  Approve
                 </button>
-              )}
-              <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => void decide(line, carrier, false)}>
-                Decline
-              </button>
+                {editing?.id !== line.id && (
+                  <button
+                    type="button"
+                    className="button-secondary button-secondary--small"
+                    aria-busy={busy}
+                    onClick={() => setEditing({ id: line.id, name: line.name, weight: line.weightCoin === null ? '' : String(line.weightCoin), slots: line.slots === null ? '' : String(line.slots) })}
+                  >
+                    <Icon name="edit" size={20} />
+                    Edit first
+                  </button>
+                )}
+                <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => void decide(line, carrier, false)}>
+                  Decline
+                </button>
+              </ButtonGroup>
             </div>
             {editing?.id === line.id && (
               <div className="pack__sheet" role="group" aria-label={`Edit ${line.name}`}>

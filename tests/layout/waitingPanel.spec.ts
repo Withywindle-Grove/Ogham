@@ -5,8 +5,8 @@
 //     "1 of 6";
 //   * a row's title stays on one line, cut short with an ellipsis rather than wrapping or running past the row;
 //   * the open encounter's Done is the page's one accent; Move on is plain;
-//   * the encounter's one card (sf-4; page 44, EN1 B, EN4 C): its three answers on one row, each at least 88 px wide,
-//     at 375 px too (a card too narrow for that, the 680 px right column, stands them one under another); "Change…" opens the table's pop-up (a sheet from the foot on a phone, centred elsewhere) with the
+//   * the encounter's one card (sf-4; page 44, EN1 B, EN4 C): its answers on one row, each at least 88 px wide,
+//     at 375 px too (a card too narrow for that, the 680 px right column, stands them one under another); "Change" opens the table's pop-up (a sheet from the foot on a phone, centred elsewhere) with the
 //     picked row ticked, no accent in it, and no layout or contrast problem;
 //   * nothing waiting: "Nothing waits." (on a tablet, at a spot and at a place that holds spots; a phone leaves the
 //     empty panel out);
@@ -17,8 +17,6 @@ import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page, waiting: 0 | 2 | 4 | 6) {
-  // mn-1: the campaign menu folded to its rail, as the stored choice says (as placeHead.spec.ts).
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto(`/layout.html?as=gm&placePage=spot&session=running${waiting ? `&waiting=${waiting}` : ''}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
@@ -91,9 +89,9 @@ for (const size of [
       });
 
       // Purpose (S8b; T2, T8b; sf-4, EN1 B and EN4 C): a mix of kinds: an encounter whole, as its one card ("An
-      // encounter", its words, the picked line with Change…, then Reveal…, Message… and Done on one row, each at least
-      // 88 px wide, Done the one accent; no Start), then the check the band's Encounter check put on the card as a row
-      // with its Hit; no card outside the panel. Change… opens the table's pop-up with the row ticked.
+      // encounter", its words, the picked line with Change, then Reveal and Done on one row (no Message, es-2), each
+      // at least 88 px wide, Done the one accent; no Start), then the check the band's Encounter check put on the card as a row
+      // with its Hit; no card outside the panel. Change opens the table's pop-up with the row ticked.
       test('a mix of kinds (T2)', async ({ page }) => {
         await openScene(page, 2);
         await page.getByRole('group', { name: 'Quick actions' }).getByRole('button', { name: 'Encounter check' }).click();
@@ -107,11 +105,12 @@ for (const size of [
         await expect(open.getByRole('button', { name: 'View' })).toHaveCount(0);
         await expect(accents(page)).toHaveCount(1);
         await expect(page.locator('section[aria-label="Due"]')).toHaveCount(0);
-        // The three answers on one row, each at least the stacked button's 88 px, wherever the card has the room (a phone
-        // too); in a narrower card (the right column at 680 px) one under another, each the card's width.
-        const answers = await open.locator('.stacked-group > .stacked-button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), width: r.width })));
+        // The two answers (Reveal and Done; no Message, es-2) on one row, each at least the stacked button's 88 px,
+        // wherever the card has the room (a phone too); in a narrower card (the right column at 680 px) one under
+        // another, each the card's width.
+        const answers = await open.locator('.stacked-group > button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), width: r.width })));
         const cardWidth = (await open.boundingBox())!.width;
-        expect(answers.length).toBe(3);
+        expect(answers.length).toBe(2);
         for (const a of answers) expect(a.width).toBeGreaterThanOrEqual(88);
         if (cardWidth >= 280) expect(answers.map((a) => a.top)).toEqual(Array(answers.length).fill(answers[0]!.top));
         else for (const a of answers) expect(Math.abs(a.width - cardWidth)).toBeLessThanOrEqual(1);
@@ -120,9 +119,9 @@ for (const size of [
         await box.screenshot({ path: `test-results/layout-screens/waiting-encounter-card-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
-        // Change… opens the table's pop-up, the row picked before ticked: a sheet from the foot on a phone, centred
+        // Change opens the table's pop-up, the row picked before ticked: a sheet from the foot on a phone, centred
         // elsewhere, with no accent of its own.
-        await open.getByRole('button', { name: /^Change…/ }).click();
+        await open.getByRole('button', { name: /^Change/ }).click();
         const pop = page.getByRole('dialog', { name: 'On the water' });
         await expect(pop).toBeVisible();
         await expect(pop.getByRole('radio', { name: /Bog lurkers/ })).toHaveAttribute('aria-checked', 'true');
@@ -135,9 +134,9 @@ for (const size of [
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
       });
 
-      // Purpose (sf-4; page 44, EN6 A, F; EN1 C): "Reveal…" opens "Reveal to players", a sheet from the foot on a phone
+      // Purpose (sf-4; page 44, EN6 A, F; EN1 C): "Reveal" opens "Reveal to players", a sheet from the foot on a phone
       // and centred elsewhere, its "Show players" the screen's one accent while it is open (Done drawn plain), with no
-      // layout or contrast problem; after "Show players" the three answers keep their places ("Reveal…" now the pressed
+      // layout or contrast problem; after "Show players" the answers keep their places ("Reveal" now the pressed
       // "Revealed", each still at least 88 px, on one row where the card has the room) and the line quoting the words
       // fits the card.
       test('reveal to players, then Revealed', async ({ page }) => {
@@ -145,7 +144,7 @@ for (const size of [
         const open = panel(page).getByRole('region', { name: /^Encounter waiting, / });
         const places = () => open.locator('.stacked-group > .stacked-button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ left: Math.round(r.left), width: Math.round(r.width) })));
         const before = await places();
-        await open.getByRole('button', { name: 'Reveal…' }).click();
+        await open.getByRole('button', { name: 'Reveal' }).click();
         const pop = page.getByRole('dialog', { name: 'An encounter: Reveal to players' });
         await expect(pop).toBeVisible();
         await expect(accents(page)).toHaveCount(1);
@@ -153,7 +152,7 @@ for (const size of [
         // The card's Done is drawn plain behind it, once its colour has faded over (the buttons' transition).
         await expect(open.getByRole('button', { name: 'Done' })).toHaveClass(/button-secondary/);
         const fill = (name: string) => open.getByRole('button', { name }).evaluate((el) => getComputedStyle(el).backgroundColor);
-        await expect.poll(async () => (await fill('Done')) === (await fill('Message…'))).toBe(true);
+        await expect.poll(async () => (await fill('Done')) === (await fill('Reveal'))).toBe(true);
         const where = () => pop.boundingBox().then((b) => (size.name === 'phone' ? Math.abs(b!.y + b!.height - size.height) : Math.abs(b!.x + b!.width / 2 - size.width / 2)));
         await expect.poll(where).toBeLessThanOrEqual(2);
         if (scheme === 'light') await page.screenshot({ path: `test-results/layout-screens/sf4-reveal-popup-${size.width}.png` });
@@ -187,7 +186,6 @@ for (const size of [
       // Purpose (the approval's fix 5, 2026-11-18): at a place that holds spots, the plain Scene, nothing waiting still
       // reads "Nothing waits." on a tablet, first in the right column above Locations; a phone leaves it out (T8a).
       test('nothing waits, at a place with spots', async ({ page }) => {
-        await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
         await page.goto('/layout.html?as=gm&placePage=spots&session=running&daylight=1');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         await expect(page.getByRole('region', { name: 'Locations' })).toBeVisible();

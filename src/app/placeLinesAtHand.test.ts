@@ -12,10 +12,15 @@
 //   7. An item's row (fxl-7): its weapon's Damage and Range, through the reader its sheet uses, the first mode's where
 //      the block has none (SB-6), then `description`, else `notes`; a range set out in bands is one figure, its bands'
 //      far ends and its unit (FX1 ⚑ 1, ruled 2026-12-06).
-//   8. Count alone's rule (fxl-6): a piece whose words are only the thing's name, capitals and one closing stop aside.
+//   8. An item's row says its bonus first (fx3-9; 77-G1): a bonus, a hidden bonus (cursed, or starting unidentified), none, "+999".
+//   9. The book fold (fx3-10; 77-H1; #1299): on a place with pieces it keeps the book's words no piece says and the rows
+//      no piece names, folded to their names ("Eel, Old Harl"), else to the first words left; with neither, no fold; a
+//      place with no pieces keeps the book's words. The rule's own cases are in bookFold.test.ts.
 import { describe, expect, it } from 'vitest';
 import type { Piece } from '../modules/expedition/placePlay.ts';
-import { cardLinesAtHand, itemRowParts, linkDetail, linkDetailsOf, onlyTheName, type AtHandRead } from './placeLinesAtHand.ts';
+import { itemFields } from '../modules/library/itemFields.ts';
+import { bookFoldOf, foldNamesLine } from './bookFold.ts';
+import { cardLinesAtHand, itemRowParts, linkDetail, linkDetailsOf, type AtHandRead } from './placeLinesAtHand.ts';
 
 const PACK = 'pack-reed';
 const entry = (kind: string, id: string, name: string, data: Record<string, unknown> = {}) => ({ packId: PACK, kind, packEntryId: id, name, data: { id, name, ...data } });
@@ -93,7 +98,6 @@ describe('3, 4. where each line stands on the Wreck', () => {
     const harlRow = atHand.fold.statLines[1]!;
     expect(harlRow.form === 'short' && harlRow.words).toBe('Same stat line as the Ferryman.');
     expect(atHand.fold.items.map((r) => r.form !== 'missing' && r.name)).toEqual(['Bronze ring']);
-    expect(atHand.onPieces).toBe(true);
   });
 
   // Purpose: Old Harl's row says who he is and carries the block he uses; a thing's row carries its rule.
@@ -149,13 +153,13 @@ describe('5. the edges', () => {
   it('reads nothing more on a hand-made place', () => {
     const typed = [piece('person', 'Wolves at the treeline.', { statLine: 'wolves ×3' })];
     const atHand = cardLinesAtHand(typed, null, read);
-    expect(atHand).toEqual({ pieces: [[]], fold: { statLines: [], items: [] }, onPieces: false });
+    expect(atHand).toEqual({ pieces: [[]], fold: { statLines: [], items: [] } });
   });
 
   // Purpose: a place whose pieces name no line and whose pack names none has an empty fold and no quiet line.
   it('gives an empty fold when nothing is named', () => {
     const atHand = cardLinesAtHand([piece('description', 'Mud.')], { ...wreck, entryId: 'nowhere', data: {} }, read);
-    expect(atHand).toEqual({ pieces: [[]], fold: { statLines: [], items: [] }, onPieces: false });
+    expect(atHand).toEqual({ pieces: [[]], fold: { statLines: [], items: [] } });
   });
 });
 
@@ -169,6 +173,16 @@ describe('6. the entry a link names (pw-5, the Link in text)', () => {
     const old = linkDetail(mark('npc', 'reed-old-harl'), PACK, read);
     expect([old?.name, old?.kind, old?.uses?.name]).toEqual(['Old Harl', 'a ferryman', 'Ferryman']);
     expect(linkDetail(mark('item', 'reed-lamp-oil'), PACK, read)?.rule).toBe('One flask fills a lantern once.');
+  });
+
+  // Purpose (#905, arch2-7): a link, and a character's block, naming an entry by an id it had before (its `replaces`)
+  // read the renamed entry.
+  it('reads a renamed entry by its old id', () => {
+    const eel2 = entry('statBlock', 'reed-eel-2', 'Eel', { fields: { Level: '2' }, replaces: ['reed-eel'] });
+    const ferry2 = entry('statBlock', 'reed-ferry-hand', 'Ferryman', { fields: { Level: '1' }, replaces: ['reed-ferryman'] });
+    const renamed: AtHandRead = { packs: read.packs, entries: [eel2, ferry2, harl] };
+    expect(linkDetail(mark('statBlock', 'reed-eel'), PACK, renamed)?.name).toBe('Eel');
+    expect(linkDetail(mark('npc', 'reed-old-harl'), PACK, renamed)?.uses?.name).toBe('Ferryman');
   });
 
   // Purpose: a link that names its pack is read there, and only there.
@@ -260,6 +274,19 @@ describe("7. an item's row reads its figures, then its words (fxl-7, SB-6)", () 
     for (const weapon of [noUnit, backwards]) expect(itemRowParts(weapon).figures).toEqual([{ label: 'Damage', value: '1d8' }]);
   });
 
+  // Purpose: on the place card, an item that starts unidentified (its own `startsUnidentified`, or a minus bonus, a
+  // curse) reads no bonus on its row; a plain magic one reads it.
+  it("hides the card row's bonus of an item that starts unidentified", () => {
+    const figuresOf = (data: Record<string, unknown>) => {
+      const ring = entry('item', 'reed-ring', 'Reed ring', data);
+      const row = cardLinesAtHand([piece('treasure', 'A ring.', { value: 'Item: reed-ring' })], null, { ...read, entries: [...read.entries, ring] }).pieces[0]![0]!;
+      return row.form === 'missing' ? null : row.detail.figures;
+    };
+    expect(figuresOf({ armour: { base: 1, magicBonus: 1 } })).toEqual([{ label: 'Bonus', value: '+1' }]);
+    expect(figuresOf({ armour: { base: 1, magicBonus: 1 }, startsUnidentified: true })).toEqual([]);
+    expect(figuresOf({ armour: { base: 1, magicBonus: -1 } })).toEqual([]);
+  });
+
   // Purpose: the place card's row is built the same way from the pack's item.
   it("builds the card's item row with its figures", () => {
     const fire = entry('item', 'reed-marsh-fire', 'Flask of marsh-fire', { weapon: { damage: '1d8' }, notes: 'Burns for two rounds.' });
@@ -269,13 +296,36 @@ describe("7. an item's row reads its figures, then its words (fxl-7, SB-6)", () 
   });
 });
 
-describe('8. a piece that is only the thing\'s name (fxl-6)', () => {
-  // Purpose: "Lamp oil.", "lamp oil" and "Lamp oil" are the item "Lamp oil"; any other word is not; nothing is nothing.
-  it('matches the name whatever its capitals and closing stop', () => {
-    for (const words of ['Lamp oil.', 'lamp oil', 'Lamp oil', '  Lamp oil.  ']) expect(onlyTheName(words, 'Lamp oil')).toBe(true);
-    expect(onlyTheName('Lamp oil, in a wicker hamper.', 'Lamp oil')).toBe(false);
-    expect(onlyTheName('Lamp oil..', 'Lamp oil')).toBe(false);
-    expect(onlyTheName('', '')).toBe(false);
+describe("8. an item's row says its bonus first, by the sheet's own rule (fx3-9; 77-G1)", () => {
+  const blade = (extra: Record<string, unknown> = {}, bonus: unknown = 1) => ({ weapon: { damage: '1d8', range: '10 / 30 / 50 ft', magicBonus: bonus }, ...extra });
+
+  // Purpose: a magic weapon's row reads "Bonus +1" before Damage and Range, the word and figure its sheet uses.
+  it('reads the bonus before Damage and Range', () => {
+    expect(itemRowParts(blade()).figures).toEqual([
+      { label: 'Bonus', value: '+1' },
+      { label: 'Damage', value: '1d8' },
+      { label: 'Range', value: '10 / 30 / 50 ft' },
+    ]);
+    // The sheet reads the same word and figure for the same item.
+    expect(itemFields({ name: 'Reed cutter', data: blade() }).lines).toContainEqual({ label: 'Bonus', value: '+1' });
+  });
+
+  // Purpose: a cursed or unidentified item's bonus stays hidden on the row, as on its sheet until told.
+  it('hides the bonus of a cursed or unidentified item', () => {
+    expect(itemRowParts(blade({ cursed: true })).figures.map((f) => f.label)).toEqual(['Damage', 'Range']);
+    expect(itemRowParts(blade(), undefined, true).figures.map((f) => f.label)).toEqual(['Damage', 'Range']);
+    expect(itemFields({ name: 'Reed cutter', data: blade({ cursed: true }) }).lines.map((l) => l.label)).not.toContain('Bonus');
+  });
+
+  // Purpose: no bonus, a bonus of 0 or one that is not a whole number reads no Bonus figure.
+  it('reads no bonus where there is none', () => {
+    for (const bonus of [null, 0, 1.5, '+1']) expect(itemRowParts(blade({}, bonus)).figures.map((f) => f.label)).toEqual(['Damage', 'Range']);
+  });
+
+  // Purpose: "+999" reads whole, signed as the sheet signs it; an armour block's bonus reads alone.
+  it("reads +999, and an armour block's bonus", () => {
+    expect(itemRowParts(blade({}, 999)).figures[0]).toEqual({ label: 'Bonus', value: '+999' });
+    expect(itemRowParts({ armour: { base: 14, magicBonus: 2 }, description: 'Reed mail.' })).toEqual({ figures: [{ label: 'Bonus', value: '+2' }], rule: 'Reed mail.' });
   });
 });
 
@@ -370,5 +420,85 @@ describe('9. an entry of the setting named from a place (EB5)', () => {
     const atHand = cardLinesAtHand([hold('a creature')], place, millRead);
     expect(atHand.pieces[0]!.map((r) => r.form)).toEqual(['full']);
     expect(atHand.fold.statLines.find((r) => r.form !== 'missing' && r.name === 'Mother Sedge')?.form).toBe('short');
+  });
+});
+
+describe('9. the book fold (fx3-10; page 77, 77-H1; #1299)', () => {
+  const text = { blocks: [{ kind: 'p' as const, lead: '', text: 'A cog on her side on the bar.' }], firstLine: 'A cog on her side on the bar.' };
+  const { fold } = cardLinesAtHand(wreckPieces, wreck, read);
+  // The Wreck's pieces say the book's one paragraph (spaces and case aside).
+  const said = [{ text: 'A cog on  her side on the BAR.' }, { lead: 'Hull', text: 'Split open below the waterline.' }];
+  // The book as the keep sets out a person: her paragraph, a sub-heading, then a list of her lines.
+  const harlBook = {
+    blocks: [
+      { kind: 'p' as const, lead: 'Figure', text: 'Old Harl, mending a net.' },
+      { kind: 'h' as const, text: 'What she says' },
+      { kind: 'list' as const, items: ['Wants: The eel dead.', 'Fears: The bar at low tide.'] },
+      { kind: 'h' as const, text: 'Below' },
+      { kind: 'p' as const, lead: 'Hull', text: 'Split open below the waterline.' },
+      { kind: 'source' as const, text: 'p. 4' },
+    ],
+    firstLine: 'Old Harl, mending a net.',
+  };
+
+  // Purpose: on the Wreck, whose pieces say all the book's words, the fold keeps the Eel, Old Harl and the Bronze ring,
+  // not the words, and folded it names them in the order drawn.
+  it('keeps only the rows no piece names when the pieces say every word, folded to their names', () => {
+    const book = bookFoldOf(said, text, fold);
+    expect(book?.words).toBeNull();
+    expect(book?.statLines.map((r) => r.form !== 'missing' && r.name)).toEqual(['Eel', 'Old Harl']);
+    expect(book?.items.map((r) => r.form !== 'missing' && r.name)).toEqual(['Bronze ring']);
+    expect(book?.folded).toBe('Eel, Old Harl, Bronze ring');
+  });
+
+  // Purpose: on a place with pieces, the book's lines no piece says stay in the fold (a person's "Wants" and "Fears",
+  // #1299), with the sub-heading over them; a said paragraph, a heading over nothing kept, go; the source stays at the end.
+  it('keeps the book lines no piece says, with their heading and the source', () => {
+    const book = bookFoldOf([{ text: 'Old Harl, mending a net.' }, { lead: 'Hull', text: 'Split open below the waterline.' }], harlBook, fold);
+    expect(book?.words?.blocks).toEqual([
+      { kind: 'h', text: 'What she says' },
+      { kind: 'list', items: ['Wants: The eel dead.', 'Fears: The bar at low tide.'] },
+      { kind: 'source', text: 'p. 4' },
+    ]);
+    expect(book?.folded).toBe('Eel, Old Harl, Bronze ring');
+  });
+
+  // Purpose: a list keeps only its lines no piece says; a piece with the lead-in "Wants" says "Wants: …" as the book
+  // writes it (the piece's lead-in and words joined by a colon).
+  it('drops a list line a piece says', () => {
+    const book = bookFoldOf([{ lead: 'Wants', text: 'The eel dead.' }], harlBook, null);
+    const list = book?.words?.blocks.find((b) => b.kind === 'list');
+    expect(list).toEqual({ kind: 'list', items: ['Fears: The bar at low tide.'] });
+  });
+
+  // Purpose: with book words left and no rows, the folded line is the first of the words left, not the book's first line.
+  it('folds to the first words left when no row is left', () => {
+    const book = bookFoldOf([{ text: 'Old Harl, mending a net.' }], harlBook, null);
+    expect(book?.statLines).toEqual([]);
+    expect(book?.folded).toBe('Wants: The eel dead.');
+  });
+
+  // Purpose: on a place with pieces that say every word and no row left for the fold, no fold is drawn.
+  it('draws no fold when every word is said and no row is left', () => {
+    expect(bookFoldOf(said, text, { statLines: [], items: [] })).toBeNull();
+    expect(bookFoldOf(said, text, null)).toBeNull();
+    expect(bookFoldOf(said, null, null)).toBeNull();
+  });
+
+  // Purpose: a place with no pieces keeps the book's words, folded to their first line, and any rows after them.
+  it('keeps the book words on a place with no pieces', () => {
+    expect(bookFoldOf([], text, null)).toEqual({ words: text, statLines: [], items: [], folded: 'A cog on her side on the bar.' });
+    const book = bookFoldOf([], text, fold);
+    expect(book?.words).toBe(text);
+    expect(book?.folded).toBe('A cog on her side on the bar.');
+    expect(book?.statLines).toHaveLength(2);
+    expect(bookFoldOf([], null, { statLines: [], items: [] })).toBeNull();
+  });
+
+  // Purpose: a row the packs lack has no name to give, so the names line leaves it out and never shows an id.
+  it('leaves a row with no name out of the names line', () => {
+    const named = fold.statLines;
+    expect(foldNamesLine([{ form: 'missing', kind: 'statBlock', count: '2', words: 'Not in your packs: a creature' }, ...named])).toBe('Eel, Old Harl');
+    expect(foldNamesLine([])).toBe('');
   });
 });

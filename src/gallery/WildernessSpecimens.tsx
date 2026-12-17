@@ -95,7 +95,6 @@ export function WildernessSpecimens({ Specimen }: { Specimen: (props: { name: st
               return next;
             })
           }
-          onMessage={() => undefined}
           watchChoices={(c) => (c.encounter.id === 'night' ? ['1st watch, Reed of the Long Sedge Causeway and the Nine Drowned Steps', '2nd watch, Moss, Wick'] : null)} // words: names
           accent
           // The encounter loop (EN4; 65-1): the lurkers' card names a creature, so it has Start encounter, the accent.

@@ -12,6 +12,7 @@ import { FALLBACK_MODES, pointToPoint, readExploration, type Mode } from '../mod
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
 import { EncounterLoop } from './EncounterCardRun.tsx';
 import { RunAskProvider, useAskRun } from './runAsk.tsx';
 
@@ -91,13 +92,14 @@ describe('A run asked for over a new card', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByRole('dialog')).toBeNull();
     rerender(page([SEDGE]));
-    expect(await screen.findByRole('dialog', { name: /^An encounter, 1 of \d+: Surprise$/ })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: /^Encounter, stage 1 of \d+: Surprise$/ })).toBeTruthy();
   });
 });
 
 describe("The Distance sheet's unit from the Area, at Point to point (EB3)", () => {
   // An invented setting: a turn-by-turn way in feet and a day-by-day way in yards, and one encounter step, the distance.
   const rules = {
+    id: 'moor-rules',
     encounterSequence: [{ id: 'how-far', kind: 'distance', name: 'How far' }],
     exploration: {
       modes: [
@@ -106,7 +108,7 @@ describe("The Distance sheet's unit from the Area, at Point to point (EB3)", () 
       ],
     },
   };
-  const setting = { packs: [], all: [], rulesSets: [rules] } as unknown as CampaignSetting;
+  const setting = settingOfEntries([entryOf('rulesSet', rules)]);
   const modes = readExploration([rules]).modes;
   const onTrip: MetCard = { ...CARD, encounter: { ...CARD.encounter, expeditionId: 'trip-1' } };
   const inArea = (mode: string) => [
@@ -127,7 +129,7 @@ describe("The Distance sheet's unit from the Area, at Point to point (EB3)", () 
   it('reads feet in a dungeon Area', async () => {
     where.chain = inArea('dungeon');
     open();
-    const sheet = await screen.findByRole('dialog', { name: 'An encounter, 1 of 1: How far' });
+    const sheet = await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 1: How far' });
     expect((within(sheet).getByRole('textbox', { name: 'Distance in feet' }) as HTMLInputElement).value).toBe('45');
     expect(within(sheet).queryByRole('radio')).toBeNull();
     expect(within(sheet).queryByRole('switch')).toBeNull();
@@ -137,7 +139,7 @@ describe("The Distance sheet's unit from the Area, at Point to point (EB3)", () 
   it('reads yards in any other Area', async () => {
     where.chain = inArea('pointToPoint');
     open();
-    const sheet = await screen.findByRole('dialog', { name: 'An encounter, 1 of 1: How far' });
+    const sheet = await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 1: How far' });
     expect((within(sheet).getByRole('textbox', { name: 'Distance in yards' }) as HTMLInputElement).value).toBe('70');
   });
 
@@ -145,7 +147,7 @@ describe("The Distance sheet's unit from the Area, at Point to point (EB3)", () 
   it("keeps a setting's own mode as built", async () => {
     where.chain = inArea('pointToPoint');
     open(modes[0]);
-    const sheet = await screen.findByRole('dialog', { name: 'An encounter, 1 of 1: How far' });
+    const sheet = await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 1: How far' });
     expect(within(sheet).getByRole('textbox', { name: 'Distance in feet' })).toBeTruthy();
   });
 });

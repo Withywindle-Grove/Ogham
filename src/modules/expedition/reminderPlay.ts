@@ -6,13 +6,16 @@
 // Each command is an intent with a request id; a change names the copy it was made from, so two devices can't
 // overwrite each other (supabase/migrations/…_m5_reminders.sql). A made reminder or result undoes by being marked
 // undone, never removed (hard rule 4).
-import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { ModifierLine } from './checks.ts';
 import type { Amount } from './clock.ts';
 import type { Chance } from './modes.ts';
 import { storedChance, type ReminderSpec } from './reminders.ts';
+import { TRAP_KEY } from './traps.ts';
+import { reminderKey, remindersKey, type ReminderAddChange, type ReminderEditChange } from './reminderTaps.ts';
+import { hitKey, revealKey, shownWordsKey, type HitRevealChange, type HitRollChange, type ShowWordsChange, type TakeBackChange } from './encounterTaps.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const num = (value: unknown, fallback = 0) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
@@ -164,16 +167,6 @@ export async function loadRevealedWords(db: Db, campaignId: string): Promise<Rev
   return error ? null : (data ?? []).map((row) => ({ id: row.id, words: row.words, shownAt: row.shown_at }));
 }
 
-/** Every item line that recharges on a timer (the GM reads them all): its id, name and its own `recharge`. */
-export async function loadRecharging(db: Db, campaignId: string): Promise<{ lineId: string; name: string; recharge: unknown; line: Record<string, unknown> }[]> {
-  const { data, error } = await db.from('inventory_lines').select('*').eq('campaign_id', campaignId);
-  if (error) return [];
-  return ((data ?? []) as Record<string, unknown>[]).flatMap((row) => {
-    const item = isRecord(row.item_data) ? row.item_data : {};
-    return isRecord(item.recharge) ? [{ lineId: String(row.id), name: String(row.name ?? ''), recharge: item.recharge, line: row }] : [];
-  });
-}
-
 // Commands ---------------------------------------------------------------------------------------------------------
 
 type CampaignTarget = { campaignId: string };
@@ -197,11 +190,16 @@ export interface ReminderFields {
   note: string | null;
 }
 
+/** A reminder's own row (FX3-15, #849): what Make and a change of a reminder write (`add_reminder`, `edit_reminder`). */
+const onReminder = (id: string): ChangeTarget => ({ table: 'reminders', id });
+
 /** A new reminder (any time, even mid-session): it starts counting from the clock's time now. */
 export const addReminder = defineCommand({
   name: 'reminder.add',
   target: (input: { campaignId: string; fields: ReminderFields }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, made: Reminder) => onReminder(made.id),
+  change: (input) => ({ campaignId: input.campaignId, kind: 'reminder.add', values: [remindersKey(input.campaignId)], payload: { fields: input.fields } satisfies ReminderAddChange }),
   run: (db, _user, input) =>
     rpcRow(
       db.rpc('add_reminder', {
@@ -225,6 +223,11 @@ export const editReminder = defineCommand({
   name: 'reminder.edit',
   target: (input: { campaignId: string; reminder: Reminder; changes: Partial<ReminderFields> & { active?: boolean } }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => onReminder(input.reminder.id),
+  change: (input) => {
+    const payload: ReminderEditChange = { reminderId: input.reminder.id, changes: input.changes };
+    return { campaignId: input.campaignId, kind: 'reminder.edit', values: [reminderKey(input.reminder.id)], payload };
+  },
   run: (db, _user, input) => {
     const c = input.changes;
     const changes: Record<string, unknown> = {};
@@ -270,9 +273,20 @@ const recordWith = (db: Db, input: { campaignId: string; record: CheckRecord }) 
     toCheckResult,
   );
 
+/** The row a check's commands answer (FX3-15, #940): its result, whose Undo a toast offers. */
+const onResult = (id: string): ChangeTarget => ({ table: 'check_results', id });
+
 /** Hit or Miss, logged at once; players see it only when the campaign next goes into Downtime. */
 export const recordCheck = defineCommand({
   name: 'check.record',
+  wrote: (_input, result: CheckResult) => onResult(result.id),
+  // Its log line (cs-42; moved from core's describeEntry, review of #973 nit 1): the check's name and Hit or Miss; a
+  // trap's answer on entering (DT5, #951), keyed TRAP_KEY, is said as the card says it.
+  describe: (entry, { by }) => {
+    const made = entry.events.find((e) => e.targetTable === 'check_results' && e.before === null)?.after ?? entry.main.after ?? {};
+    if (String(made.check_key ?? '').startsWith(TRAP_KEY)) return by(`recorded ${String(made.name ?? 'a trap')}: ${made.outcome === 'hit' ? 'sprung' : 'not sprung'}`);
+    return by(`recorded ${String(made.name ?? 'a check')}: ${made.outcome === 'hit' ? 'a hit' : 'a miss'}`);
+  },
   target: (input: { campaignId: string; record: CheckRecord }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => recordWith(db, input),
@@ -284,6 +298,7 @@ export const recordCheck = defineCommand({
  */
 export const recordCheckAgain = defineCommand({
   name: 'check.again',
+  wrote: (_input, result: CheckResult) => onResult(result.id),
   log: 'verbose',
   target: (input: { campaignId: string; record: CheckRecord }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -296,6 +311,7 @@ export const recordCheckAgain = defineCommand({
  */
 export const recordCheckNow = defineCommand({
   name: 'check.now',
+  wrote: (_input, result: CheckResult) => onResult(result.id),
   target: (input: { campaignId: string; record: CheckRecord }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => recordWith(db, input),
@@ -304,8 +320,13 @@ export const recordCheckNow = defineCommand({
 /** After a hit: the table rolled, what the dice showed and the row it read (the app never rolls). */
 export const setCheckRoll = defineCommand({
   name: 'check.setRoll',
+  wrote: (input) => onResult(input.result.id),
   target: (input: { campaignId: string; result: CheckResult; tableId: string; roll: string; rowText: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  change: (input) => {
+    const payload: HitRollChange = { resultId: input.result.id, tableId: input.tableId, roll: input.roll, rowText: input.rowText };
+    return { campaignId: input.campaignId, kind: 'check.setRoll', values: [hitKey(input.result.id)], payload };
+  },
   run: (db, _user, input) =>
     rpcRow(
       db.rpc('set_check_roll', { result: input.result.id, table_id: input.tableId, roll: input.roll, row_text: input.rowText, seen_version: input.result.version }),
@@ -316,8 +337,10 @@ export const setCheckRoll = defineCommand({
 /** The GM shows one secret result to the players now (ruled 2026-10-29); logged, and undo hides it again. */
 export const revealCheck = defineCommand({
   name: 'check.reveal',
+  wrote: (input) => onResult(input.result.id),
   target: (input: { campaignId: string; result: CheckResult }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  change: (input) => ({ campaignId: input.campaignId, kind: 'check.reveal', values: [hitKey(input.result.id)], payload: { resultId: input.result.id } satisfies HitRevealChange }),
   run: (db, _user, input) => rpcRow(db.rpc('reveal_check', { result: input.result.id, seen_version: input.result.version }), toCheckResult),
 });
 
@@ -329,6 +352,10 @@ export const showCheckWords = defineCommand({
   name: 'check.showWords',
   target: (input: { campaignId: string; resultId: string; words: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  change: (input) => {
+    const payload: ShowWordsChange = { resultId: input.resultId, words: input.words };
+    return { campaignId: input.campaignId, kind: 'check.showWords', values: [shownWordsKey(input.resultId)], payload };
+  },
   run: (db, _user, input) => rpcRow(db.rpc('show_check_words', { result: input.resultId, words: input.words }), toCheckReveal),
 });
 
@@ -337,6 +364,10 @@ export const takeBackCheckWords = defineCommand({
   name: 'check.takeBackWords',
   target: (input: { campaignId: string; revealId: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  change: (input) => {
+    const payload: TakeBackChange = { revealId: input.revealId };
+    return { campaignId: input.campaignId, kind: 'check.takeBackWords', values: [revealKey(input.revealId)], payload };
+  },
   run: (db, _user, input) => rpcRow(db.rpc('take_back_check_words', { reveal: input.revealId }), toCheckReveal),
 });
 

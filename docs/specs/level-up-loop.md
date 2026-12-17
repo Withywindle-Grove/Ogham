@@ -3,7 +3,7 @@ status: written 2026-12-08 from Francis's `/to-spec` (no interview; everything r
 loop: level-up-loop (one spec, two ticket groups: Francis, 8 Dec, "One loop, two ticket groups")
 rulings: docs/design/rulings/level-up-loop-a-2026-12-08.md (lu-1 to lu-32); the walk, docs/design/notes/level-up-dry-run-notes.md; 09 lines in docs/09-new/claude-project-thread-c2mhv5.md (the sitting's, dice entry A, and this spec's own choices). Read with them: E36 (Who shares), E43 (Learn a spell), E44 (fixed HP gains), mg-3 and mg-11 (cantrips at level-up, page 68), pt-6 and pt-8 (garb is given free), cs-13 (starting XP), pp-23 (the Experience bonus), ar-1 as superseded by Francis's ruling of 8 Dec 19:50 UTC (no going back to arrival after leaving)
 intents: docs/intents/level-up-loop-2026-12-08.md
-mockups: december/75-level-up-loop-sitting-a.html (page 75), approved 2026-12-08: the tablet frames 75-A1 to M2 and RA to RC by Francis ("huge improvement. dice roll A", then "approved", pass 2); the phone frames 75-P1 to P6 by Claude after the impeccable audit. The PC does not differ. The readers and the pack format have no frame: none, data and logic only
+mockups: december/75-level-up-loop-sitting-a.html (page 75), approved 2026-12-08: the tablet frames 75-A1 to M2 and RA to RC by Francis ("huge improvement. dice roll A", then "approved", pass 2); the phone frames 75-P1 to P6 by Claude after the impeccable audit. The PC does not differ. The readers and the pack format have no frame: none, data and logic only; and december/86-foes-xp-and-last-share-out.html (page 86), approved 2026-12-11: the tablet frames 86-A1 to A4 and C1 to C4 by Francis ("Approved", option A; 86-B1 was option B, not chosen), the phone frames 86-P1 to P3 by Claude after the audit (LU13; rulings `docs/design/rulings/level-up-foes-xp-2026-12-11.md`, lu-33 to lu-37)
 when: written now; **no ticket thread starts until loops 4 to 7 of Francis's order of 8 Dec are merged to `main`** (creation entry format and encounter B; fixes loop 3; then the button-look sitting and the Pack Creator job; the encounter steps loop; the scene loop). Before the first ticket thread, the driver checks this spec's "as built" lines against `main` then (Further Notes, F1)
 order: group 1, the XP award (LU1 to LU6), then group 2, the level up (LU7 to LU12); see Further Notes, "The tickets". LU1, LU2 and LU8 first. **Migrations:** LU2 and LU7 each add one; they run on Home One, never in a cloud thread
 estimate: 18 / 24 / 34 builder turns, low / likely / high, before review rounds, for the 10 tickets of the first draft; sitting B's cut into 12 adds the prefactor LU8 (about 1 to 2 turns more) and moves work without adding any
@@ -33,7 +33,7 @@ Every example is invented (hard rule 2): Wren, a Bog folk Lantern Warden; Odo, a
 
 **Party XP** (lu-1 to lu-7, lu-9; 75-A1, 75-A2). The XP the party earns waits in one shared pot, **party XP**, until it is shared out. Players and the GM both see it: a row under the character's own XP on the Player tab, "Party XP · 55", "Shared by the party. Given out back in safety". A tap opens a book pop-up with one row per source as the pack lists them (foes, treasure, the GM, and any the pack adds), what fed each, the sum, a line naming treasure carried but not yet counted, the pack's own words and page.
 
-**What feeds it.** Foes beaten or got past add their XP when the fight or encounter ends. Treasure counts only when it reaches a settlement, once per treasure, and only the kinds the setting counts (non-magical; magical too where an optional rule says so). The GM can add XP to it at any time. A source a pack adds (exploration, a shrine's blessing) is a bucket of its own.
+**What feeds it.** Foes beaten or got past add their XP when the GM closes the encounter's card: Done asks how many of each and whether they pay, from the pack's words (lu-33 to lu-36; 86-A2). Treasure counts only when it reaches a settlement, once per treasure, and only the kinds the setting counts (non-magical; magical too where an optional rule says so). The GM can add XP to it at any time. A source a pack adds (exploration, a shrine's blessing) is a bucket of its own.
 
 **Back in safety and Share party XP** (lu-8, lu-10 to lu-12; 75-B1 to B3, M1, M2). When the party is back in a safe place, the GM's Back in safety card offers "Share party XP · 255". The GM opens a whole-screen sheet: the sources as a book table; **Who shares** as the marching order's person circles, each saying its share (full, half for a retainer, none for a hireling, and why); the split as a book table (each person's share, bonus and what they get); the sum under it; one accent, "Give out 259 XP". A tap on a person's row shows where their XP comes from. A share that would take a character past the setting's one-level limit is capped, "Capped · 1,781 lost", with Keep for a house rule.
 
@@ -55,8 +55,8 @@ Party XP
 3. As a player, I want to tap it and see each source and what fed it, so that I know where it came from (lu-6, 75-A2).
 4. As a player, I want treasure we carry but have not brought to a settlement named as not counted yet, so that I do not wonder where it went (lu-3, 75-A2).
 5. As a player, I want the pack's own words on how XP is won, with the book's page, so that I can check the rule (75-A2).
-6. As a GM, I want foes' XP added to party XP when a fight or encounter ends, so that I never add it by hand (lu-2).
-7. As a GM, I want foes the party got past without a fight to count when the encounter's ending says so, so that the pack's rule holds (lu-2, 05).
+6. As a GM, I want foes' XP added to party XP when I close an encounter's card, so that I never add it by hand (lu-33, lu-34; 86-A2).
+7. As a GM, I want the pack's words on which endings pay beside No XP and Add N XP, so that I apply my setting's rule in one tap (lu-34; 86-A2).
 8. As a GM, I want treasure's XP counted when the party brings it to a settlement, so that the rule "XP when brought to safety" holds (lu-3).
 9. As a GM, I want each treasure counted once, so that leaving and coming back does not count it twice (lu-3).
 10. As a GM, I want only the treasure my setting counts to count (non-magical, unless an optional rule says magical too), so that the app follows my setting (lu-7).
@@ -80,6 +80,7 @@ The share-out
 26. As a GM, I want shares rounded as my pack says (halves up when it says nothing), so that I do not round by hand (05).
 27. As a GM, I want each character's bonus named and added (the prime score's, a kindred's, a trait's), so that I do not work out percentages (lu-10, pp-23).
 28. As a GM and as a player, I want to tap a person's row to see where their XP comes from, so that every number explains itself (lu-10, 75-B3).
+28a. As a player, I want a "Last share-out" row under Party XP that opens where my last share came from, so that I can check it after the GM gives it out (lu-37; 86-C1, C3).
 29. As a GM, I want the one-level-per-session limit applied when my pack has it, with "Capped · N lost" and Keep, so that the rule holds and I can still overrule it (lu-12, 75-M1).
 30. As a GM, I want the foot to say the total and the button "Give out 259 XP", so that I know what one tap does (75-B2).
 31. As a GM, I want the share-out to be one step with Undo, so that a wrong split is easy to put back (hard rule 10).
@@ -199,7 +200,7 @@ The database changes are additions only: no column dropped or renamed, no data d
 
 ### The commands (seam 2; each logged, each undoable)
 
-- Required: `xp.addToParty` (the system at an encounter's or fight's end: foes; at a settlement: treasure; the GM: any source), `xp.editPartyLine` and `xp.removePartyLine` (the GM, before sharing).
+- Required: `xp.addToParty` (the GM at an encounter card's close, Add N XP: foes, lu-35; at a settlement: treasure; the GM: any source), `xp.editPartyLine` and `xp.removePartyLine` (the GM, before sharing).
 - Required: `xp.shareOut` (the GM): writes every character's XP and the share-out record, marks the lines shared, in one request, one log line, one Undo.
 - Required: `xp.give` (the GM): to characters, taken at once; or into party XP (lu-29). With a reason.
 - Required: `level.give` (the GM): a level now, with a reason; raises XP to the level's start when below (lu-30).
@@ -224,6 +225,8 @@ The database changes are additions only: no column dropped or renamed, no data d
 - Required, LU10: **training** (75-D1 to D4): the training sheet in stages; the mentors pop-up; the weeks with dice entry A; the cost line, and when it is above the purse, "Wren has 210 herons: 390 short", Ask the GM still tappable (critique finding 4, ruled for the build); the GM's request card in Waiting for you; the GM's Mentors list with Show players and "Mark a person as a mentor…".
 - Required, LU11: **the preview** (75-E1 to E3): the whole-screen sheet; **dice entry A**: `RollRow` (`src/ui/dice.tsx`) then `AverageStepper` (`src/ui/creation.tsx`), opening on the average and saying so, as creation's hit points (Francis, 8 Dec, "dice roll A"); What changes as a book table; Abilities and traits as the Player tab's rows (`bAbilities` on page 72, `PlayerTraits.tsx`) with a New or Changed tag and Read; Choices as List rows opening creation's pickers; the foot. The same stepper for the training weeks.
 - Required, LU12: **after Confirm and Undo** (75-F1, F2): the toast with Undo (`useToast`, `src/ui/ToastHost.tsx`); the log line and the GM's Undo (`LogView`, `src/app/LogView.tsx`).
+- Required, LU13: **Foes' XP at an encounter card's close** (86-A1 to A4, P1; lu-33 to lu-36): Done on either encounter card (`EncounterDoneButton`, `src/app/EncounterMetCard.tsx`; `EncounterWaiting.tsx`), once the run has an answer and a foe on the card has XP (`foesXpOf`), opens a pop-up: the foes' book table (Foe, How many, XP; How many an `AverageStepper` at the card's count, a dice count at its average with its quiet line), the pack's words and source line, No XP and the accent Add N XP. Add runs `encounter.dismiss` then `xp.addToParty` (two requests, no migration); its toast's Undo takes the line out. Otherwise Done closes as built.
+- Required, LU13: **Last share-out** (86-C1 to C4, P2, P3; lu-37): a List row under the Party XP row in `PlayerLevelBlock`, "Last share-out, +N", its day and place under it, opening `WhereFromPopUp` (LU5) for the character's latest share-out record not undone; no row before the first share-out; shown while Party XP is 0.
 
 ### Creation's pickers outside the step shell (LU8; none: nothing visible changes)
 
@@ -273,6 +276,7 @@ Seams approved by Francis at sitting B (9 Dec 2026, "as proposed"). No new kind 
 | LU10 | #832 | Training and mentors | LU9 | 75-D1 to D5, P3, P4 |
 | LU11 | #833 | The level-up preview | LU1, LU8, LU9 | 75-E1, E2, E3, RA, P2 |
 | LU12 | #834 | Confirm, Undo, and the docs | LU10, LU11 | 75-F1, F2 |
+| LU13 | #1090 | Foes' XP at an encounter card's close, and Last share-out (added 11 Dec, lu-33 to lu-37) | LU3, LU5 | 86-A1 to A4, C1 to C4, P1 to P3 |
 
 Frames 75-RB, RB2 and RC are the dice entries not chosen (Francis chose A): no ticket. At once: LU1, LU2 and LU8 first (no shared files; LU2 on Home One); then LU3; then LU4; then LU5 and LU6 together. LU7 can run on Home One any time after LU2.
 

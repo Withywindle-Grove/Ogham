@@ -183,7 +183,7 @@ describe('B15: a hoard as one piece, a magic item’s truth as a piece', () => {
 
   it('2. the eye shows the piece and names the item wherever it is held', async () => {
     const named = await ok(as(world.gm, showItemTruth, { campaignId: world.campaignId, row: visit, piece: { id: magicPieceId }, lines: [lanternLine] }));
-    expect(named).toBe(1);
+    expect(named.named).toBe(1);
     for (const player of [world.playerA, world.playerB]) {
       const scene = JSON.stringify(must(await player.db.rpc('scene_pieces', { campaign: world.campaignId })));
       expect(scene).toContain(NAME);
@@ -389,7 +389,7 @@ describe('B15: a revealed name is for everyone (Francis, 2026-11-21: "Once it\'s
     const [stashCompass] = await linesNamed(null, 'A brass compass');
     expect(wrenCompass).toBeDefined();
     expect(stashCompass).toBeDefined();
-    expect(await ok(as(world.gm, showItemTruth, { campaignId: world.campaignId, row: second, piece: { id: compass.id }, lines: [wrenCompass!, stashCompass!] }))).toBe(2);
+    expect((await ok(as(world.gm, showItemTruth, { campaignId: world.campaignId, row: second, piece: { id: compass.id }, lines: [wrenCompass!, stashCompass!] }))).named).toBe(2);
     for (const player of [world.playerA, world.playerB]) {
       const read = (await truthsOf(player)).map((t) => [t.line_id, t.name, t.body]);
       expect(read).toContainEqual([wrenCompass, COMPASS, COMPASS_TRUTH]);
@@ -455,7 +455,7 @@ describe('B15: a revealed name is for everyone (Francis, 2026-11-21: "Once it\'s
     const gmPieces = JSON.stringify(must(await world.gm.db.from('place_pieces').select('lead, body').eq('id', spyglass.id)));
     expect(gmPieces).toContain(SPYGLASS);
 
-    expect(await ok(as(world.gm, showItemTruth, { campaignId: world.campaignId, row: first, piece: { id: spyglass.id }, lines: [wrenSpyglass!, stashSpyglass!] }))).toBe(2);
+    expect((await ok(as(world.gm, showItemTruth, { campaignId: world.campaignId, row: first, piece: { id: spyglass.id }, lines: [wrenSpyglass!, stashSpyglass!] }))).named).toBe(2);
     for (const player of [world.playerA, world.playerB]) {
       const read = (await truthsOf(player)).map((t) => [t.line_id, t.name]);
       expect(read).toContainEqual([wrenSpyglass, SPYGLASS]);

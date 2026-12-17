@@ -50,6 +50,7 @@ export const ADVICE = {
   'second gallery line': `keep one "${ANNOUNCE_LINE}" line, with every picture on it; the CI reads one`,
   'second footer': 'keep one "Generated with" footer, at the end; a pasted text brings its own',
   'untagged Not done': 'start the bullet with [note], [ticket], [⚑] or [fix] (.claude/agents/builder.md, Status report)',
+  'unfiled ticket': 'file the issue and write its number first: "[ticket] #<n>: …" (.claude/agents/builder.md, Status report)',
   'built picture name': 'post the picture under its layout-screens name (layout-screens/<the name the test gave it>.png)',
   'screen without picture': 'name the picture (layout-screens/<name>.png) or write "no visible change" (npm run screens:affected)',
 };
@@ -107,6 +108,30 @@ export function findPaperworkErrors(text) {
     }
     if (FOOTER.test(line) && ++footers > 1) hits.push({ line: index + 1, kind: 'second footer' });
     if (BUILT_PICTURE.test(line) && !LAYOUT_SCREENS_PICTURE.test(line)) hits.push({ line: index + 1, kind: 'built picture name' });
+  });
+  return hits;
+}
+
+/** A Not done bullet tagged [ticket] whose number comes first: "[ticket] #1125: …" or "[ticket] #1125 …". */
+const FILED_TICKET = /^(?:\*\*)?\[ticket\](?:\*\*)?\s*#\d+\b/i;
+const TICKET_TAG = /^(?:\*\*)?\[ticket\]/i;
+
+/**
+ * The [ticket] bullets under "Not done" that name no filed issue first, as { line, kind: "unfiled ticket" }. A builder
+ * writes "[ticket]" and the driver files it (.claude/agents/builder.md, Status report); pr-text:post with --append
+ * checks the ticket's text with this, so the spec's pull request never holds an unfiled one (retro of the clock-step
+ * loop, finding 5: CSP-3's owed test reached review with no issue).
+ */
+export function findUnfiledTickets(text) {
+  const hits = [];
+  let notDone = false;
+  text.split(/\r?\n/).forEach((line, index) => {
+    if (/^\s*>/.test(line)) return;
+    if (HEADING.test(line)) notDone = /\bnot done\b/i.test(line);
+    else if (notDone && BULLET.test(line)) {
+      const item = BULLET.exec(line)[1];
+      if (TICKET_TAG.test(item) && !FILED_TICKET.test(item)) hits.push({ line: index + 1, kind: 'unfiled ticket' });
+    }
   });
   return hits;
 }

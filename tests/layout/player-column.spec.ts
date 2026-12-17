@@ -1,6 +1,5 @@
-// The Player screen's left column with the menu open on an iPad in landscape (the third creation test, ct3-7): the
-// column (vitals, at hand, saves) shrinks to make room for the open menu, and nothing in it is cut off or runs
-// under the full sheet beside it.
+// The Player screen's left column on an iPad in landscape (the third creation test, ct3-7; since #1168 no menu column
+// beside it, mpd-1): nothing in the column (vitals, at hand, saves) is cut off or runs under the full sheet beside it.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 
@@ -34,19 +33,17 @@ async function cutOff(page: Page): Promise<string[]> {
 }
 
 for (const size of LANDSCAPE) for (const text of ['standard', 'larger'] as const) {
-  test(`the play column fits beside the open menu (${size.name}, ${size.width}×${size.height}, ${text} text)`, async ({ page }) => {
+  test(`the play column fits (${size.name}, ${size.width}×${size.height}, ${text} text)`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
-    // The menu open (the divider handle's state is kept on the device; folded is the default since mn-1), at the
-    // device's text size.
+    // At the device's text size. No menu column any more (mpd-1, #1168): the tabs are in the Menu bar's drawer.
     await page.addInitScript((larger) => {
-      localStorage.setItem('grimoire.navCollapsed', 'no');
       if (larger) localStorage.setItem('grimoire.textSize', 'larger');
     }, text === 'larger');
     await page.goto('/layout.html?as=player');
     await campaignRow(page).click();
     await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens' }).first()).toBeVisible();
     await expect(page.locator('.player--wide > .player__pane')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Fold the menu' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Fold the menu' })).toHaveCount(0);
     // The stand-in character has no class figures, so the column gets a fighter's as the screen draws them (the
     // real parts' classes): AC and attack tiles with their captions, six saves with a magic resistance, three skills.
     await page.evaluate(() => {
@@ -64,9 +61,6 @@ for (const size of LANDSCAPE) for (const text of ['standard', 'larger'] as const
       pane?.appendChild(probe);
     });
     await page.screenshot({ path: `test-results/layout-screens/player-column-${size.name}-${text}.png`, fullPage: true });
-    expect(await cutOff(page)).toEqual([]);
-    // And with the menu folded the column has room too.
-    await page.getByRole('button', { name: 'Fold the menu' }).click();
     expect(await cutOff(page)).toEqual([]);
   });
 }

@@ -12,11 +12,11 @@
 //     both, for everyone (the log's live updates reload it).
 // The entrant's Undo is in the toast (6 seconds); after that only the GM changes it (the sheet, logged as a correction).
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
+import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import { calendarStartOf, dateOnClock, monthsOf, startIndex } from '../modules/expedition/clock.ts';
 import { FALLBACK_MODES, modeById, readExploration, type Mode } from '../modules/expedition/modes.ts';
 import { campaignUnits, loadScene, type SceneState } from '../modules/expedition/play.ts';
@@ -95,10 +95,14 @@ export function useWeather(db: Db, user: CurrentUser, campaignId: string, versio
   return { view, reload: () => setOwn((n) => n + 1) };
 }
 
-/** What the campaign store holds for the weather (perf P3a): the scene and the expedition's weather, each step's. */
+/**
+ * What the campaign store holds for the weather (perf P3a): the scene and the expedition's weather, each step's. The
+ * GM's Scene's slice (ST3c, #1203) gives the people who enter it too.
+ */
 export interface WeatherStored {
   scene: SceneState;
   weather: readonly WeatherRoll[];
+  people?: ReadonlyMap<string, { name: string; gm: boolean }>;
 }
 
 async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm: boolean, stored?: WeatherStored): Promise<WeatherView> {
@@ -122,7 +126,7 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
     if (weather === undefined) return { kind: 'error' };
     const base = { campaignId, expeditionId: expedition.id, now, rolledBy, weather, lines: [] as string[], parts: [] as { label: string; words: string[] }[], die: null as string | null, enteredBy: null as string | null, enteredByGm: false, changedBy: null as string | null };
     if (weather) {
-      const people = await loadWeatherPeople(db, campaignId);
+      const people = stored?.people ?? (await loadWeatherPeople(db, campaignId));
       return {
         ...base,
         kind: 'in',
@@ -155,9 +159,9 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
   const show = useToast();
   const busy = useRef(false);
 
-  async function undo(campaignId: string, type: string) {
-    // Any row (#711): the day's weather is one thing for the whole campaign, so the newest change of it is this one.
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, type, null));
+  async function undo(campaignId: string, type: string, on: ChangeTarget | null) {
+    // On the weather roll the command answered (#711, FX3-15): this day's weather, not another's.
+    const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaignId, type, row), on));
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   }
@@ -180,7 +184,7 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
       show({ text: result.message, error: true });
       return false;
     }
-    show({ text: `Today's weather: ${result.value.result}`, onUndo: () => void undo(view.campaignId, enterWeather.name) });
+    show({ text: `Today's weather: ${result.value.result}`, onUndo: () => void undo(view.campaignId, enterWeather.name, answeredRow(result)) });
     return true;
   }
 
@@ -194,7 +198,7 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
       show({ text: result.message, error: true });
       return false;
     }
-    show({ text: `Changed today's weather to ${result.value.result}`, onUndo: () => void undo(view.campaignId, correctWeather.name) });
+    show({ text: `Changed today's weather to ${result.value.result}`, onUndo: () => void undo(view.campaignId, correctWeather.name, answeredRow(result)) });
     return true;
   }
 

@@ -16,6 +16,7 @@ import { readPlaceFacts, type PlaceFacts, type PlaceSection } from './placeFacts
 import type { ChainEntry, PlayersRule } from './placeRules.ts';
 import { isArea, keyedName } from './placeTree.ts';
 import { readsAs } from './placePlay.ts';
+import { placeOwnActions, type PlayerAction } from './playerActions.ts';
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
@@ -65,6 +66,7 @@ export const setKnowledgeShare = defineCommand({
   name: 'placeKnowledge.eye',
   target: (input: { campaignId: string; group: number; packId: string; entryId: string; sectionAt: number; share: boolean }) => ({ campaignId: input.campaignId }),
   allowed: (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId),
+  wrote: (_input, shareId: string | null) => (shareId ? { table: 'knowledge_shares', id: shareId } : null),
   run: async (db, _user, input): Promise<CommandResult<string | null>> => {
     const { data, error } = await db.rpc('set_knowledge_share', { campaign: input.campaignId, group_no: input.group, pack: input.packId, entry_id: input.entryId, section_at: input.sectionAt, share: input.share });
     const row = data as { id?: unknown } | null;
@@ -183,6 +185,11 @@ export interface PlayersPlaceCard {
   area: string | null;
   /** The other places of its Area the group was shown, by number, each with its first shown piece (ppf-4). */
   known: KnownPlace[];
+  /**
+   * The place's own activities, then its Area's (SC4, SC5; sl-8, sb-2), in the pack's order: the `activities` row the
+   * database sends only for a place shown to the group (#915). Empty when it sends none.
+   */
+  activities: PlayerAction[];
 }
 
 /** A place's name with its number, "1. The Jetty" (p2p-3), by the place page's own rule. */
@@ -195,7 +202,7 @@ export function readPlaceCards(rows: readonly Record<string, unknown>[]): Map<nu
   for (const r of sorted) {
     if (r.kind !== 'here') continue;
     const group = Number(r.group_number);
-    out.set(group, { group, here: { placeId: text(r.place_id), key: text(r.key), name: text(r.name) }, trail: [], area: null, known: [] });
+    out.set(group, { group, here: { placeId: text(r.place_id), key: text(r.key), name: text(r.name) }, trail: [], area: null, known: [], activities: [] });
   }
   for (const r of sorted) {
     const card = out.get(Number(r.group_number));
@@ -203,8 +210,26 @@ export function readPlaceCards(rows: readonly Record<string, unknown>[]): Map<nu
     if (r.kind === 'trail' && text(r.name)) card.trail.push(text(r.name));
     if (r.kind === 'area' && text(r.name)) card.area = text(r.name);
     if (r.kind === 'known' && text(r.place_id)) card.known.push({ placeId: text(r.place_id), key: text(r.key), name: text(r.name), line: text(r.line) });
+    if (r.kind === 'activities') card.activities = readActivitiesLine(r.line);
   }
   return out;
+}
+
+/**
+ * The `activities` row's line (#915): a JSON text `{"place": [...] | null, "area": [...] | null}`, the place's entry's
+ * `playerActions` and its Area's as the pack writes them, shaped by `placeOwnActions`. Words that are not that JSON read
+ * as none.
+ */
+function readActivitiesLine(line: unknown): PlayerAction[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text(line));
+  } catch {
+    return [];
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return [];
+  const { place, area } = parsed as Record<string, unknown>;
+  return placeOwnActions({ playerActions: place }, { playerActions: area });
 }
 
 /** A player's cards; null when they can't be read (the screen keeps its last good read). */

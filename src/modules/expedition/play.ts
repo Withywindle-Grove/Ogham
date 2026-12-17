@@ -6,7 +6,7 @@
 // its end keeps how long it took; a full rest gives back the ability uses that come back on a rest or a day.
 // Each command is an intent with a request id, and names the copy it was made from, so two devices can't
 // overwrite each other (supabase/migrations/…_m5_clock.sql). Every one undoes from the log.
-import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
 import { makePlaceInRequest, type PackPlaceEntry } from './placeFromPack.ts';
 import { DEFAULT_TIME } from '../../core/campaignSettings.ts';
 import { taggedDb } from '../../core/eventTags.ts';
@@ -14,12 +14,13 @@ import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from '../characters/commands.ts';
 import type { BonusHpColumns } from '../characters/hp.ts';
-import { limitedAbilities } from '../characters/playState.ts';
+import { limitedAbilities, type LimitedAbility } from '../characters/playState.ts';
 import { clockShown, isPartOfDay, partOfDay, readClock, timeExtraOf, timeUnits, turnsPerHourOf, unitName, type Amount, type TimeUnits } from './clock.ts';
 import type { Chance, Mode } from './modes.ts';
 import { backAtPlace } from './placePlay.ts';
 import type { Advance as ProcedureAdvance, Summary as ProcedureSummaryOf } from './procedure.ts';
 import type { TurnClock } from './placeKnowledge.ts';
+import { campaignRow, resetInStep } from './townPlay.ts';
 
 /** What one advance (or several summed up) brought: the engine's result. */
 export type ProcedureSummary = ProcedureAdvance | ProcedureSummaryOf;
@@ -157,6 +158,22 @@ export async function loadScene(db: Db, campaignId: string): Promise<SceneState 
   ]);
   if (clock.error || session.error || expedition.error || campaign.error || latest.error || lastTrip.error) return null;
   return readScene({ clock: clock.data, session: session.data, expedition: expedition.data, campaign: campaign.data, latest: latest.data?.[0] ?? null, lastTrip: lastTrip.data?.[0] ?? null });
+}
+
+/** The GM's clock on the campaign store (DC4, #887): the campaign's clock row as the GM reads it; null: none yet. */
+export interface GmClock {
+  clock: Clock | null;
+}
+
+/**
+ * The GM's clock slice's read (DC4, #887; docs/specs/device-copy.md, Next day and Next turn): the clock row, under the
+ * reader's own rights. One request, with no tick: its answer counts as tick 0, so every tick reads it again and none is
+ * skipped (a one-row read; a tick read apart from the row could cover a change the row was read before).
+ */
+export async function readGmClock(db: Db, campaignId: string): Promise<{ value: GmClock; tick: number } | null> {
+  const { data, error } = await db.from('campaign_clocks').select('*').eq('campaign_id', campaignId).maybeSingle();
+  if (error) return null;
+  return { value: { clock: isRecord(data) ? toClock(data) : null }, tick: 0 };
 }
 
 /**
@@ -401,7 +418,11 @@ export async function loadWhoWent(db: Db, ids: readonly string[]): Promise<WentC
     .select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, classes, race_ref, hp_current, hp_max, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at')
     .in('id', [...ids]);
   if (error) return null;
-  const rows = (data ?? []) as Record<string, unknown>[];
+  return whoWentOf(ids, (data ?? []) as Record<string, unknown>[]);
+}
+
+/** The characters who went, in the snapshot's order, from their rows (those not among them are left out). Pure. */
+export function whoWentOf(ids: readonly string[], rows: readonly Record<string, unknown>[]): WentCharacter[] {
   return ids.flatMap((id) => {
     const r = rows.find((row) => row.id === id);
     return r ? [wentCharacterOf(r)] : [];
@@ -433,6 +454,13 @@ export function wentCharacterOf(r: Record<string, unknown>): WentCharacter {
 type CampaignTarget = { campaignId: string };
 const gmOnly = (user: CurrentUser, target: CampaignTarget) => isGm(user, target.campaignId);
 
+// The row each command's change is on, for its toast's Undo (FX3-15, #937): a session or an expedition its own row, a
+// move of the clock the campaign's clock, and Start time and downtime's start and end the campaign's own row (its
+// settings, its mode). Each is the row the database's log trigger names (target_table, target_id).
+const sessionRow = (session: { id: string }): ChangeTarget => ({ table: 'sessions', id: session.id });
+const expeditionRow = (expedition: { id: string }): ChangeTarget => ({ table: 'expeditions', id: expedition.id });
+const clockRow = (clock: { id: string }): ChangeTarget => ({ table: 'campaign_clocks', id: clock.id });
+
 async function rpcRow<T>(call: PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>, read: (row: Record<string, unknown>) => T): Promise<CommandResult<T>> {
   const { data, error } = await call;
   if (error) return fromError(error);
@@ -461,6 +489,7 @@ export const startSession = defineCommand({
   name: 'session.start',
   target: (input: { campaignId: string }) => input,
   allowed: gmOnly,
+  wrote: (_input, session: Session) => sessionRow(session),
   run: (db, _user, input) => rpcRow(db.rpc('start_session', { campaign: input.campaignId }), toSession),
 });
 
@@ -469,6 +498,7 @@ export const endSession = defineCommand({
   name: 'session.end',
   target: (input: { campaignId: string; session: Session }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, session: Session) => sessionRow(session),
   run: (db, _user, input) => rpcRow(db.rpc('end_session', { session: input.session.id, seen_version: input.session.version }), toSession),
 });
 
@@ -481,6 +511,7 @@ export const setSessionNumber = defineCommand({
   name: 'session.setNumber',
   target: (input: { campaignId: string; number: number }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, session: Session) => sessionRow(session),
   run: (db, _user, input) => rpcRow(db.rpc('set_session_number', { campaign: input.campaignId, new_number: input.number }), toSession),
 });
 
@@ -518,6 +549,7 @@ export const startExpedition = defineCommand({
   name: 'expedition.start',
   target: (input: { campaignId: string; mode: string; place?: string | null; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, started: Started) => expeditionRow(started),
   run: async (db, user, input): Promise<CommandResult<Started>> => {
     const place = input.place?.trim() ?? '';
     // A place picked from a pack (pull request 2): made (or found) in this same request, one line and one Undo.
@@ -564,6 +596,7 @@ export const endExpedition = defineCommand({
   name: 'expedition.end',
   target: (input: { campaignId: string; expedition: Expedition }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, ended: Expedition) => expeditionRow(ended),
   run: (db, _user, input) => rpcRow(db.rpc('end_expedition', { expedition: input.expedition.id, seen_version: input.expedition.version }), toExpedition),
 });
 
@@ -583,6 +616,7 @@ export const leaveBySafePaths = defineCommand({
   name: 'expedition.safePaths',
   target: (input: { campaignId: string; expedition: Expedition }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, expedition: Expedition) => expeditionRow(expedition),
   run: (db, _user, input) => rpcRow(db.rpc('use_safe_paths', { expedition: input.expedition.id }), toExpedition),
 });
 
@@ -596,6 +630,7 @@ export const changeMethod = defineCommand({
   name: 'expedition.method',
   target: (input: { campaignId: string; expedition: Pick<Expedition, 'id'>; mode: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, expedition: Expedition) => expeditionRow(expedition),
   run: (db, _user, input) => rpcRow(db.rpc('change_expedition_method', { expedition: input.expedition.id, mode_id: input.mode }), toExpedition),
 });
 
@@ -627,24 +662,56 @@ export interface TravelDayStart {
   pace: 'foot' | 'riding' | 'cart';
   gmPerDay: number | null;
 }
-type Advance = { campaignId: string; clock: Clock; seconds: number; rest?: Json | null; camps?: string[]; days?: TravelDayStart[] };
-const advance = async (db: Db, input: Advance) => {
+// `days` may still be reading when the command is made (DC4, #887): the GM's Next day shows its new time at the tap,
+// and the request waits for the travel days at its send, so the move and its days stay one request and one Undo.
+// `resetTown` (CS2, ap5-2; #1070): the step plan says the move reaches the morning with a town switch on (sw-3); both
+// switches turn off in the same request, after the clock has moved, so the move's one Undo puts them back too.
+type Advance = { campaignId: string; clock: Clock; seconds: number; rest?: Json | null; camps?: string[]; days?: TravelDayStart[] | Promise<TravelDayStart[]>; resetTown?: boolean };
+const advance = async (db: Db, input: Advance, meta?: RunMeta) => {
+  // Read before the send on Next day (Command.ready below): here at once.
+  const days = await input.days;
   const moved = await rpcRow(
-    db.rpc('advance_clock', { campaign: input.campaignId, by_seconds: input.seconds, seen_version: input.clock.version, ...(input.rest ? { rest: input.rest } : {}), ...(input.days?.length ? { days: input.days as unknown as Json } : {}) }),
+    db.rpc('advance_clock', { campaign: input.campaignId, by_seconds: input.seconds, seen_version: input.clock.version, ...(input.rest ? { rest: input.rest } : {}), ...(days?.length ? { days: days as unknown as Json } : {}) }),
     toClock,
   );
-  if (!moved.ok || !input.camps?.length) return moved;
-  const { error } = await db.rpc('apply_camps', { campaign: input.campaignId, camps: input.camps });
-  return error ? fromError(error) : moved;
+  if (!moved.ok || (!input.camps?.length && !input.resetTown)) return moved;
+  // The clock has moved (review B1): from here the tap's limit cancels nothing, and a failure of the camps or the
+  // reset is "may have changed" (the clock is read again), not a refusal.
+  meta?.landed?.();
+  if (input.camps?.length) {
+    const { error } = await db.rpc('apply_camps', { campaign: input.campaignId, camps: input.camps });
+    if (error) return fromError(error);
+  }
+  const reset = input.resetTown ? await resetInStep(db, input.campaignId, meta) : null;
+  return reset ? fromError(reset) : moved;
 };
 
-/** The mode's main advance (Next turn, or the mode's step), and its long press +N: the clock moves on. */
+/** The key the campaign's clock is known by while a tap on it waits or goes back (DC4, #887). */
+export const clockKey = (campaignId: string): string => `clock:${campaignId}`;
+
+/** The change the mode's main advance declares (DC4, #887): the new time, the device's own sum of the step. */
+export interface AdvanceChange {
+  to: number;
+}
+
+/**
+ * The mode's main advance (Next turn, or the mode's step), and its long press +N: the clock moves on. Shown at once
+ * (dc-3, DC4 #887): its change is the new time, the clock this device has plus the step it sends.
+ */
 export const advanceTime = defineCommand({
   name: 'time.advance',
   log: 'verbose',
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
-  run: (db, _user, input) => advance(db, input),
+  change: (input) => {
+    if (!Number.isInteger(input.seconds) || input.seconds < 1) return null;
+    const payload: AdvanceChange = { to: input.clock.seconds + input.seconds };
+    return { campaignId: input.campaignId, kind: 'time.advance', values: [clockKey(input.campaignId)], payload };
+  },
+  // Next day's travel days are read while the new time shows: the send waits for them, outside its limit (review B1).
+  ready: (input) => (input.days instanceof Promise ? input.days : null),
+  wrote: (_input, clock: Clock) => clockRow(clock),
+  run: (db, _user, input, meta) => advance(db, input, meta),
 });
 
 /**
@@ -655,7 +722,8 @@ export const nextPartOfDay = defineCommand({
   name: 'time.partOfDay',
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
-  run: (db, _user, input) => advance(db, input),
+  wrote: (_input, clock: Clock) => clockRow(clock),
+  run: (db, _user, input, meta) => advance(db, input, meta),
 });
 
 /**
@@ -667,6 +735,7 @@ export const startDowntime = defineCommand({
   name: 'downtime.start',
   target: (input: { campaignId: string; refills: Record<string, string[]> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => campaignRow(input),
   run: async (db, _user, input): Promise<CommandResult<'downtime'>> => {
     const { error } = await db.rpc('start_downtime', { campaign: input.campaignId, refills: input.refills as unknown as Json });
     return error ? fromError(error) : ok('downtime');
@@ -678,6 +747,7 @@ export const endDowntime = defineCommand({
   name: 'downtime.end',
   target: (input: { campaignId: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => campaignRow(input),
   run: async (db, _user, input): Promise<CommandResult<'adventure'>> => {
     const { error } = await db.rpc('end_downtime', { campaign: input.campaignId });
     return error ? fromError(error) : ok('adventure');
@@ -689,7 +759,8 @@ export const advanceTimeBy = defineCommand({
   name: 'time.advanceBy',
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
-  run: (db, _user, input) => advance(db, input),
+  wrote: (_input, clock: Clock) => clockRow(clock),
+  run: (db, _user, input, meta) => advance(db, input, meta),
 });
 
 /** Downtime's +1 day, +1 week or a later day (D32: only the GM moves game time; real time isn't counted). */
@@ -697,7 +768,8 @@ export const passDowntime = defineCommand({
   name: 'time.downtime',
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
-  run: (db, _user, input) => advance(db, input),
+  wrote: (_input, clock: Clock) => clockRow(clock),
+  run: (db, _user, input, meta) => advance(db, input, meta),
 });
 
 /** Set time… (genuine corrections only): the clock jumps, and nothing in the procedure runs. */
@@ -705,6 +777,7 @@ export const setTime = defineCommand({
   name: 'time.set',
   target: (input: { campaignId: string; clock: Clock; to: number }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, clock: Clock) => clockRow(clock),
   run: (db, _user, input) => rpcRow(db.rpc('set_clock', { campaign: input.campaignId, to_seconds: input.to, seen_version: input.clock.version }), toClock),
 });
 
@@ -766,7 +839,7 @@ export async function loadStartClock(db: Db, campaignId: string, units: TimeUnit
   return moved === null ? null : { clock, moved };
 }
 
-export const CLOCK_HAS_MOVED = "The clock has moved since the adventure began, so the start time only shows now. Change the time with Advance by… → To a time.";
+export const CLOCK_HAS_MOVED = "The clock has moved since the adventure began, so the start time only shows now. Change the time with Advance by → To a time.";
 
 /**
  * Start time (B13, ruled 2026-11-01): saves the first day's start time into the campaign's settings and, while the
@@ -779,6 +852,8 @@ export const setStartTime = defineCommand({
     campaignId: input.campaignId,
   }),
   allowed: gmOnly,
+  // The settings always change; the clock only while it stands at another time on Day 1.
+  wrote: (input) => campaignRow(input),
   run: async (db, _user, input): Promise<CommandResult<Clock>> => {
     const to = startSeconds(input.start, input.units);
     if (to === null) return { ok: false, reason: 'failed', message: `The start time is a time of day, from 00:00 to ${two(Math.floor(input.units.day! / input.units.hour!) - 1)}:${two(Math.floor(input.units.hour! / 60) - 1)}.` };
@@ -903,13 +978,15 @@ export interface Rester {
   level: number;
   klass: Record<string, unknown> | null;
   race: Record<string, unknown> | null;
+  /** The powers of the items they carry (`itemPowersOf`; RC-10, #988), whose uses come back as a class ability's. */
+  items?: readonly LimitedAbility[];
 }
 
 /** For each character, the abilities whose uses come back on a rest or a day (D23); characters with none are left out. */
 export function restRefills(characters: readonly Rester[]): Record<string, string[]> {
   const refills: Record<string, string[]> = {};
   for (const c of characters) {
-    const names = limitedAbilities(c.klass, c.race, c.level)
+    const names = [...limitedAbilities(c.klass, c.race, c.level), ...(c.items ?? [])]
       .filter((a) => /^(rest|day)$/i.test(a.refill.trim()))
       .map((a) => a.name);
     if (names.length > 0) refills[c.id] = [...new Set(names)];

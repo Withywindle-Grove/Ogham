@@ -3,6 +3,7 @@
 # OGHAM_CHECK_SLOTS of them at once (default 1). Logs each run's slot, start, end and seconds to /tmp/ogham-check-times.log.
 # Usage: scripts/check-slot.sh git commit -m "..."   or   scripts/check-slot.sh git merge --no-ff <branch>
 #        or   scripts/check-slot.sh npm run check
+#        or   scripts/check-slot.sh git merge --no-ff --fixes-red <fix branch>   (the one merge allowed onto a red tip)
 # A docs-only commit skips the slot (the docs fast lane, below).
 # Why one: four at once on four cores made tests time out; two at once (Francis's trial, 24 Nov) still timed out the
 # Scene UI tests, so back to one (docs/09-decisions-log.md, [process], 24 Nov). OGHAM_CHECK_SLOTS=2 allows a second.
@@ -60,6 +61,48 @@ if [ "$1" = "git" ] && { [ "$2" = "commit" ] || [ "$2" = "merge" ]; }; then
     echo "Turn them on with: npm run hooks:install"
     exit 1
   fi
+fi
+
+# A merge waits for a green tip (retro of fixes loop 3, finding 2): the branch merged into must have its pushed tip's
+# `check` and `database` green on CI (scripts/tip-green.mjs), or 6 merges land on a red tip unread. The one merge
+# allowed onto a red or running tip is the fix for it: `git merge --no-ff --fixes-red <fix branch>` (the flag is taken
+# out before git runs; the branch stays). Refused before the lock, with an end line, so a waiting builder sees it.
+if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
+  fixes_red=
+  args=()
+  next_is_fix=
+  for a in "$@"; do
+    if [ -n "$next_is_fix" ]; then fixes_red=$a; next_is_fix=; args+=("$a"); continue; fi
+    if [ "$a" = "--fixes-red" ]; then next_is_fix=1; continue; fi
+    args+=("$a")
+  done
+  set -- "${args[@]}"
+  case " $* " in
+  *" --abort "* | *" --continue "* | *" --quit "*) ;;
+  *)
+    into=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD)
+    tip_out=$(node "$(dirname "$0")/tip-green.mjs" "$into" 2>&1)
+    tip_rc=$?
+    echo "$tip_out"
+    if [ "$tip_rc" != 0 ]; then
+      if [ -n "$fixes_red" ] && { [ "$tip_rc" = 1 ] || [ "$tip_rc" = 2 ]; }; then
+        echo "check-slot: $into is not green, and --fixes-red names $fixes_red as its fix: merging it."
+      else
+        mkdir -p "$OUTD"
+        out=$OUTD/$(basename "$PWD")-$(date -u +%H%M%S).log
+        {
+          echo "$tip_out"
+          echo "check-slot: stopped: this merge goes onto a tip of $into that is not green (tip-green exit $tip_rc)."
+          echo "Only the fix of a red tip merges onto it: scripts/check-slot.sh git merge --no-ff --fixes-red <fix branch>."
+        } >"$out" 2>/dev/null
+        tail -n 2 "$out"
+        now=$(date -u +%T)
+        printf '%s\n%s\n' "$now end tip rc=1 secs=0 $PWD" "$now out tip $out" >>"$LOG"
+        exit 1
+      fi
+    fi
+    ;;
+  esac
 fi
 
 run() { # $1 = the slot; runs the rest, keeps its output, logs it, exits with its code

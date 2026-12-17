@@ -4,8 +4,8 @@
 //   Purpose:
 //   1. A caster's row shows View sheet, Pack, Magic, Scene and ⋯ in that order; a character without a Magic tab shows
 //      no Magic.
-//   2. ⋯ holds Edit, Give to a player… and Remove…, and the row has no other Edit; Edit opens the sheet's form, as the
-//      player's Edit does (⚑ 44), and Remove… opens today's panel.
+//   2. ⋯ holds Edit, Give to a player and Remove, and the row has no other Edit; Edit opens the sheet's form, as the
+//      player's Edit does (⚑ 44), and Remove opens today's panel.
 //   3. An archived character keeps today's row; a waiting or sent-back one keeps today's row, and View sheet opens the
 //      full sheet (d5-22, ⚑ 43).
 //   4. The GM's own character has the same row; its view's band reads "Your view of Ash", with no logged line.
@@ -29,6 +29,7 @@
 //  15. In the GM's view of a player's Scene the "Recently" log lines are left out (⚑ 52, ruled 2026-11-24); the view of
 //      the GM's own character keeps them, as his own Scene does.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { currentTab, openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -124,7 +125,7 @@ async function openPlayers(): Promise<User> {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   // The Magic door waits for the setting and the prepared spells.
   await screen.findByRole('button', { name: "Open Wren’s magic" });
   return user;
@@ -140,12 +141,12 @@ describe('the Players row (C15a; M3a, M3b)', () => {
     expect(screen.getByRole('button', { name: 'Invite a player' }).className).toContain('button-primary');
   });
 
-  it('⋯ holds Edit, Give to a player… and Remove…, and the row has no other Edit; Edit opens the form', async () => {
+  it('⋯ holds Edit, Give to a player and Remove, and the row has no other Edit; Edit opens the form', async () => {
     const user = await openPlayers();
     expect(within(rowOf('Wren')).queryByRole('button', { name: /Edit/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'More for Wren' }));
     const menu = document.querySelector('.more-menu__panel') as HTMLElement;
-    expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['Edit', 'Give to a player…', 'Remove…']);
+    expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['Edit', 'Give to a player', 'Remove']);
     await user.click(within(menu).getByRole('button', { name: 'Edit' }));
     // The same Edit screen the player's Edit opens (⚑ 44): the sheet's form, its way back to Players.
     await screen.findByRole('form', { name: 'Edit Wren' });
@@ -153,15 +154,15 @@ describe('the Players row (C15a; M3a, M3b)', () => {
     await screen.findByRole('button', { name: 'More for Wren' });
   });
 
-  it('Remove… from ⋯ opens today’s panel; Cancel puts it away; Remove archives', async () => {
+  it('Remove from ⋯ opens today’s panel; Cancel puts it away; Remove archives', async () => {
     const user = await openPlayers();
     await user.click(screen.getByRole('button', { name: 'More for Tam' }));
-    await user.click(screen.getByRole('button', { name: 'Remove…' }));
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
     const panel = await screen.findByRole('group', { name: 'Remove Tam' });
     await user.click(within(panel).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('group', { name: 'Remove Tam' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'More for Tam' }));
-    await user.click(screen.getByRole('button', { name: 'Remove…' }));
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
     await user.click(within(await screen.findByRole('group', { name: 'Remove Tam' })).getByRole('button', { name: 'Remove' }));
     await screen.findByText(/Tam was removed from The Reed Marches/);
     expect(actor(tam).status).toBe('archived');
@@ -170,7 +171,7 @@ describe('the Players row (C15a; M3a, M3b)', () => {
   it('a character removed from ⋯ and then restored comes back without its Remove panel open', async () => {
     const user = await openPlayers();
     await user.click(screen.getByRole('button', { name: 'More for Tam' }));
-    await user.click(screen.getByRole('button', { name: 'Remove…' }));
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
     await user.click(within(await screen.findByRole('group', { name: 'Remove Tam' })).getByRole('button', { name: 'Remove' }));
     const archived = (await screen.findByRole('heading', { name: 'Archived characters' })).parentElement as HTMLElement;
     await user.click(within(archived).getByRole('button', { name: /Restore/ }));
@@ -185,12 +186,12 @@ describe('the Players row (C15a; M3a, M3b)', () => {
     world.addCharacter(campaign, 'Moss', { ownerId: sam, approval: 'rejected' });
     const user = await openPlayers();
     const archived = (await screen.findByRole('heading', { name: 'Archived characters' })).parentElement as HTMLElement;
-    expect(within(archived).getAllByRole('button').map((b) => b.textContent)).toEqual(['Restore', 'Delete permanently…']);
+    expect(within(archived).getAllByRole('button').map((b) => b.textContent)).toEqual(['Restore', 'Delete permanently']);
     expect(screen.queryByRole('button', { name: "View Hollis’ sheet" })).toBeNull();
     const approval = screen.getByRole('heading', { name: 'Waiting for approval' }).parentElement as HTMLElement;
     expect(within(approval).getByText('New character waiting: Hollis')).toBeTruthy();
     expect(within(rowOf('Moss')).getByText('Moss (sent back)')).toBeTruthy();
-    expect(buttonsOf(rowOf('Moss'))).toEqual(['View sheet', 'Delete…']);
+    expect(buttonsOf(rowOf('Moss'))).toEqual(['View sheet', 'Delete']);
     await user.click(screen.getByRole('button', { name: "View Moss’ sheet" }));
     // The full sheet's page, not the view: no band.
     await screen.findByRole('button', { name: 'Back to Players' });
@@ -227,11 +228,10 @@ describe('the view (C15b; M3c, M3d, M3j, M3k)', () => {
     await screen.findByRole('region', { name: 'Vitals' });
     expect(band().getAttribute('aria-label')).toBe('Sam’s view of Wren. What you do here is logged as yours.');
     expect(band().textContent).toBe('Sam’s view of WrenWhat you do here is logged as yours.');
-    const nav = within(screen.getByRole('navigation', { name: 'Main' }));
-    expect(nav.getByRole('button', { name: 'Player' }).getAttribute('aria-current')).toBe('page');
+    expect(await currentTab(user)).toBe('Player');
     // The way back on every tab.
     for (const tab of ['Pack', 'Magic', 'Scene', 'Player']) {
-      await user.click(nav.getByRole('button', { name: tab }));
+      await openTab(user, tab);
       expect(screen.getByRole('button', { name: '‹ Players' })).toBeTruthy();
       expect(band().getAttribute('aria-label')).toMatch(/^Sam’s view of Wren\./);
     }
@@ -244,8 +244,7 @@ describe('the view (C15b; M3c, M3d, M3j, M3k)', () => {
       ["Open Wren’s scene", 'Scene'],
     ] as const) {
       await user.click(await screen.findByRole('button', { name: door }));
-      const opened = within(await screen.findByRole('navigation', { name: 'Main' }));
-      await waitFor(() => expect(opened.getByRole('button', { name: tab }).getAttribute('aria-current')).toBe('page'));
+      expect(await currentTab(user)).toBe(tab);
       expect(band().getAttribute('aria-label')).toMatch(/^Sam’s view of Wren\./);
       await user.click(screen.getByRole('button', { name: '‹ Players' }));
     }
@@ -320,7 +319,7 @@ describe('the view (C15b; M3c, M3d, M3j, M3k)', () => {
   it("opening the view changes neither the GM's own section to come back to nor a player's tab", async () => {
     const user = await openPlayers();
     await user.click(screen.getByRole('button', { name: "Open Wren’s pack" }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Magic' }));
+    await openTab(user, 'Magic');
     keepPlaceForReload();
     expect(JSON.parse(sessionStorage.getItem('grimoire.placeOnReload') ?? 'null')).toMatchObject({ tab: 'players' });
   });
@@ -348,7 +347,8 @@ describe('keyboard focus in the view (audit fix 3)', () => {
   it("a door on the Players row puts focus on the view's heading, the character's name", async () => {
     const user = await openPlayers();
     await user.click(screen.getByRole('button', { name: "Open Wren’s pack" }));
-    await waitFor(() => expect(document.activeElement?.textContent).toBe('Wren’s pack'));
+    // A tablet's Menu bar reads the character's name on every tab (mpd-1).
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Wren'));
     expect(document.activeElement?.classList.contains('top-row__title')).toBe(true);
     await user.click(screen.getByRole('button', { name: '‹ Players' }));
     await user.click(await screen.findByRole('button', { name: "View Wren’s sheet" }));
@@ -377,8 +377,7 @@ describe("the view's Scene (⚑ 52)", () => {
     expect(await screen.findByRole('region', { name: 'Recently' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: '‹ Players' }));
     await user.click(await screen.findByRole('button', { name: "Open Wren’s scene" }));
-    const nav = within(await screen.findByRole('navigation', { name: 'Main' }));
-    await waitFor(() => expect(nav.getByRole('button', { name: 'Scene' }).getAttribute('aria-current')).toBe('page'));
+    expect(await currentTab(user)).toBe('Scene');
     await waitFor(() => expect(band().getAttribute('aria-label')).toMatch(/^Sam’s view of Wren\./));
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('region', { name: 'Recently' })).toBeNull();

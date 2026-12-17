@@ -43,8 +43,9 @@ for (const scheme of SCHEMES) {
         await expect(tier).toHaveText('');
         await expect(tier).toHaveAccessibleName(/^Encumbrance: Can't move, /);
         await expect(tier.locator('.warning-sign')).toBeVisible();
-        await expect(movement.locator('.pack__bar')).toBeVisible();
-        await expect(movement.getByText('1,259 of 1,200 coins’ weight')).toBeVisible();
+        // The load bar (M1, LR-4), full in the warning colour, and the Load tile's line (85-N) with no next level over the most.
+        await expect(movement.locator('.load-bar--over')).toBeVisible();
+        await expect(movement.getByText('1,259 of 1,200', { exact: true })).toBeVisible();
 
         const box = (await tier.boundingBox())!;
         expect(box.height).toBeGreaterThanOrEqual(44);

@@ -184,13 +184,13 @@ export interface LimitedAbility {
   /** When the dots come back, in the pack's words ("rest", "day", "adventure"). */
   refill: string;
   note: string;
-  /** 'trait': a trait-list entry's power (07 entries[].abilities, G-213), picked or rolled. */
-  from: 'class' | 'race' | 'trait';
+  /** 'trait': a trait-list entry's power (07 entries[].abilities, G-213); 'item': an item's (RC-10, itemPowers.ts). */
+  from: 'class' | 'race' | 'trait' | 'item';
   /** The one fixed chance it offers (07 `roll`, plf-5); absent without one, or when the pack's can't be read. */
   roll?: AbilityRoll;
 }
 
-function limited(entries: unknown, level: number, from: 'class' | 'race'): LimitedAbility[] {
+export function limited(entries: unknown, level: number, from: 'class' | 'race' | 'item'): LimitedAbility[] {
   return (Array.isArray(entries) ? entries.filter(isRecord) : []).flatMap((a) => {
     const name = text(a.name);
     if (!name || (typeof a.fromLevel === 'number' && a.fromLevel > level)) return [];
@@ -284,15 +284,31 @@ export const prepareSpells = defineCommand({
   },
 });
 
+/** The key a character's play row (its casts and spent uses) is known by while a tap on it waits or goes back (DC5, #889). */
+export const playKey = (characterId: string): string => `play:${characterId}`;
+
+/** A use marked shown at once (DC5, #889): the character, the ability, and the uses spent it now holds. */
+export interface AbilityChange {
+  characterId: string;
+  ability: string;
+  spent: number;
+}
+
 /**
  * Mark a limited use spent, or give one back (the detailed log, like each HP tick). The database changes only this
- * ability's count (use_ability), so two taps at once on different devices don't overwrite each other.
+ * ability's count (use_ability), so two taps at once on different devices don't overwrite each other. Shown at once
+ * (DC5, #889): its change is the ability's new count of uses spent.
  */
 export const useAbility = defineCommand({
   name: 'character.useAbility',
   log: 'verbose',
   target: (input: { character: Target; ability: string; spent: number; of: number }) => input.character,
   allowed: (user, character) => mayChange(user, character),
+  change: (input) => {
+    if (!Number.isInteger(input.spent) || input.spent < 0 || input.spent > input.of) return null;
+    const payload: AbilityChange = { characterId: input.character.id, ability: input.ability, spent: input.spent };
+    return { campaignId: input.character.campaignId, kind: 'character.useAbility', values: [playKey(input.character.id)], payload };
+  },
   run: async (db, _user, input): Promise<CommandResult<Record<string, number>>> => {
     if (!Number.isInteger(input.spent) || input.spent < 0 || input.spent > input.of) return failed(`${input.ability} has ${input.of === 1 ? '1 use' : `${input.of} uses`}.`);
     const { data, error } = await db.rpc('use_ability', { actor: input.character.id, ability: input.ability, spent: input.spent });

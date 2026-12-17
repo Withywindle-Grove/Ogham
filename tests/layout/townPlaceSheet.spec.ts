@@ -1,9 +1,10 @@
-// A place in town opened in the wide sheet (loop 5b piece G, TC3; spec docs/specs/town-rest.md "Piece G"; page 19 TW2,
+// A place in town opened in its sheet (loop 5b piece G, TC3; spec docs/specs/town-rest.md "Piece G"; page 19 TW2,
 // TW2 at 375, TW3, approved ap-8), in a real browser on the layout page's invented river town
 // (`?gmTown=under&townPlaces=8`, `&placePicture=1|fail`). What it checks, in plain words:
 //   * the heading drawn once, the town's name over it; the description and the parts; Open today; Inside;
 //   * two columns from 960 px only with a picture at the left; one column on an upright tablet and a phone;
-//   * at 1,024 px the sheet's edge clears the folded rail; on a phone it is the whole screen;
+//   * from 700 px the sheet is the centred card, at most 720 px wide (FX3-3, #813; fx3-7, 77-E1); on a phone it rises
+//     from the foot, the screen's width;
 //   * open, Escape, open another, Escape, open a third: each opens, and focus goes back to its row;
 //   * no description, twenty parts and a long title; a place inside a place, with the way back;
 //   * the picture opened from the sheet keeps its own form (a centred card, not placed beside its button);
@@ -24,7 +25,7 @@ async function openTown(page: Page, extra = '') {
 
 const places = (page: Page) => page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
 const sheet = (page: Page) => page.getByRole('dialog');
-// The screen as it is, not the full page: the sheet stands over the whole height and scrolls in itself. (A full-page
+// The screen as it is, not the full page: the sheet scrolls in itself. (A full-page
 // picture, which stretches the page for a moment, now and then left the sheet closed in a parallel run; not explained.)
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/town-place-sheet-${name}.png` });
 
@@ -49,8 +50,8 @@ for (const size of [
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
       // Purpose (TW2): the heading once with the town over it, the picture then the words (beside each other from
-      // 960 px), Open today and Inside; the sheet's edge clears the folded rail at 1,024 px and is the whole screen
-      // under it; the page passes the checks.
+      // 960 px), Open today and Inside; from 700 px the sheet is the centred card, at most 720 px wide, never the Side
+      // panel at the right (FX3-3, #813); on a phone it rises from the foot; the page passes the checks.
       test('the chapel with its picture, its parts and what is inside', async ({ page }) => {
         await openTown(page, '&placePicture=1');
         await openRow(page, '1. The Lantern Chapel');
@@ -64,11 +65,13 @@ for (const size of [
         if (size.width >= 960) expect(picture!.x + picture!.width).toBeLessThanOrEqual(words!.x);
         else expect(picture!.y + picture!.height).toBeLessThanOrEqual(words!.y);
         const box = (await sheet(page).boundingBox())!;
-        if (size.width >= 1024) {
-          // The folded rail's edge: its sections and the divider's line.
-          const rail = await page.locator('.gm__side').boundingBox();
-          expect(box.x).toBeGreaterThanOrEqual(rail!.x + rail!.width - 1);
-        } else expect(box.width).toBe(size.width);
+        if (size.width >= 700) {
+          expect(Math.abs(box.x + box.width / 2 - size.width / 2), 'centred').toBeLessThanOrEqual(1);
+          expect(box.width).toBeLessThanOrEqual(720);
+        } else {
+          expect(box.width).toBe(size.width);
+          expect(Math.abs(box.y + box.height - size.height), 'from the foot').toBeLessThanOrEqual(1);
+        }
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
         await shot(page, `chapel-${size.name}-${scheme}`);

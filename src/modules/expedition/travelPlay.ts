@@ -15,7 +15,7 @@
 // applied at once; whoever marched, or the GM, can undo), travel.spendDay, travel.lost.set, travel.lost.roll,
 // travel.lost.resolve. The first five write the group's own log lines (fm-1: read by the players in that group when
 // the line was written, and the GM); Lost's lines stay the GM's.
-import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { makePlaceInRequest, type PackPlaceEntry } from './placeFromPack.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { Pace, Pending, TravelDay } from './travel.ts';
@@ -166,6 +166,10 @@ async function travelRow(db: Db, call: PromiseLike<{ data: unknown; error: { cod
   return ok(toTravelGroup(row, isRecord(secret.data) ? secret.data : null));
 }
 
+/** The row a travel command wrote (FX3-15, #939): the group's travel day, or its Lost mark (each logged on change). */
+const onDay = (row: { id: string }): ChangeTarget => ({ table: 'travel_groups', id: row.id });
+const onLost = (lost: { id: string }): ChangeTarget => ({ table: 'group_lost', id: lost.id });
+
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 
 /** Who a group's travel is for: the campaign, the group, and whether one of the user's own characters is in it. */
@@ -220,6 +224,7 @@ export const travelMove = defineCommand({
       }),
     );
   },
+  wrote: (_input, row) => onDay(row),
 });
 
 /** The budget card's number (S3): the pace, the GM's own number, or a recount after the weather. */
@@ -233,6 +238,7 @@ export const setTravelBudget = defineCommand({
       db,
       db.rpc('set_travel_budget', { campaign: input.campaignId, group_no: input.row.group, total: input.total, pace: input.pace, gm_per_day: input.gmPerDay ?? undefined, seen_version: input.row.version }),
     ),
+  wrote: (_input, row) => onDay(row),
 });
 
 /** Force march (D4): the players' choice, applied at once; `added` is what the pack gives today (travel.ts forceMarch). */
@@ -243,6 +249,7 @@ export const forceMarch = defineCommand({
   allowed: mayActForGroup,
   run: (db, _user, input) =>
     travelRow(db, db.rpc('force_march', { campaign: input.target.campaignId, group_no: input.row.group, added: input.added, seen_version: input.row.version })),
+  wrote: (_input, row) => onDay(row),
 });
 
 /** Spend the day looking (D8): what's left today is used up. */
@@ -252,6 +259,7 @@ export const spendTravelDay = defineCommand({
   target: (input: { campaignId: string; row: TravelGroup }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => travelRow(db, db.rpc('spend_travel_day', { campaign: input.campaignId, group_no: input.row.group, seen_version: input.row.version })),
+  wrote: (_input, row) => onDay(row),
 });
 
 /** Lost (D7): the group is lost from today (the lost check's hit, or by hand). */
@@ -261,6 +269,7 @@ export const setLost = defineCommand({
   target: (input: { campaignId: string; group: number; day: number; note?: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => rpcRow(db.rpc('set_lost', { campaign: input.campaignId, group_no: input.group, day: input.day, note: input.note ?? '' }), toGroupLost),
+  wrote: (_input, lost) => onLost(lost),
 });
 
 /** The recovery roll's target: the group's, plus the campaign's Getting lost (the app's copy; the database refuses it while Secret). */
@@ -287,6 +296,7 @@ export const resolveLost = defineCommand({
   target: (input: { campaignId: string; lost: GroupLost; outcome: 'found' | 'still'; day: number }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => rpcRow(db.rpc('resolve_lost', { lost: input.lost.id, outcome: input.outcome, day: input.day, seen_version: input.lost.version }), toGroupLost),
+  wrote: (_input, lost) => onLost(lost),
 });
 
 export const TRAVEL_COMMANDS = [startTravelDay, travelMove, setTravelBudget, forceMarch, spendTravelDay, setLost, enterLostRoll, resolveLost] as const;

@@ -11,16 +11,22 @@ import type { LogEvent } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
 import { rowKey } from './findSend.ts';
 import type { HoardRow } from './hoard.ts';
+import { pieceShowOf } from './placePlay.ts';
 
-/** place.showItemTruth: show the magic item's piece to the group's visit, and name the item on these lines. */
+/**
+ * place.showItemTruth: show the magic item's piece to the group's visit, and name the item on these lines. Answers how
+ * many lines it named, and the piece's show row on the visit (FX3-15, #938; #711: its toast's Undo is on it, so Undo on
+ * one item's toast leaves another item's show), read just after; null when it couldn't be read.
+ */
 export const showItemTruth = defineCommand({
   name: 'place.showItemTruth',
   target: (input: { campaignId: string; row: { id: string }; piece: { id: string }; lines: readonly string[] }) => ({ campaignId: input.campaignId }),
   allowed: (user, target: { campaignId: string }) => isMember(user, target.campaignId) && isGm(user, target.campaignId),
-  run: async (db, _user, input): Promise<CommandResult<number>> => {
+  wrote: (_input, shown: { named: number; row: string | null }) => (shown.row ? { table: 'piece_shows', id: shown.row } : null),
+  run: async (db, _user, input): Promise<CommandResult<{ named: number; row: string | null }>> => {
     const { data, error } = await db.rpc('show_item_truth', { visit: input.row.id, piece: input.piece.id, lines: [...input.lines] });
     if (error) return fromError(error);
-    return ok(typeof data === 'number' ? data : 0);
+    return ok({ named: typeof data === 'number' ? data : 0, row: await pieceShowOf(db, input.row.id, input.piece.id) });
   },
 });
 

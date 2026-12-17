@@ -9,6 +9,9 @@
 // Piece Q (#228; dgc-5, dgc-6, dgc-14, sb4-11 to sb4-13): each "Sent before" line is a row that opens that thing's sheet,
 // "Sent to Wren at 4. The Customs Shed, turn 3.", with Take it back wherever she is now; Take it back's toast has Undo
 // (the built send again); the names keep the pack's capitals; her words name her, not "she".
+// FX3-11 (#869; fx3-12, fx3-14; page 77, 77-I2): her sheet's Send all, the one accent, opens the built Send step (To a
+// character, To the party stash) with every row she can still give, coin included (elb-8); one send, one Undo. This
+// replaces page 50's finding 1 ("no Send all"). Her piece keeps its arrow throughout.
 // EB4 (#801; sdq-1, sitting B): her coin is a row sent as coin by the built send, and leaves her list once sent; a
 // priced lump is a thing by its words and stays as sent. The drawn sheet and line are in `PersonSheetView.tsx`.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -23,7 +26,11 @@ import {
   carriesAnything,
   carriesUnreadWords,
   carriesWords,
+  heldAllSentWords,
   heldCoinSentWords,
+  heldGivable,
+  heldSendAllWords,
+  heldSendOf,
   heldSentWords,
   heldStates,
   heldTakenBackWords,
@@ -49,7 +56,7 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { FoundThingSheet, sentPieceWords, WhichCharacter } from './HoardSheet.tsx';
+import { FoundThingSheet, SendSheet, sentPieceWords, WhichCharacter } from './HoardSheet.tsx';
 import { registry } from './services.ts';
 import { CarriesLine, PersonSheetView } from './PersonSheetView.tsx';
 import './PersonSheet.css';
@@ -64,14 +71,15 @@ const sentence = (note: string | null): string | null => (note ? `${capitalised(
 
 /**
  * Her sheet open at a step; `focus`, as her sheet opens again after coin's row left her list (page 74, finding 11): the
- * row that followed it, or 'edit' for "Edit the piece's words".
+ * row that followed it, or 'edit' for "Edit the piece's words". `all`: the Send step of Send all (fx3-12), and "Send to"
+ * reached from it.
  */
-type Open = { piece: Piece; step: 'person' | 'thing' | 'who'; key: string | null; focus?: string | null } | null;
+type Open = { piece: Piece; step: 'person' | 'thing' | 'who' | 'send'; key: string | null; focus?: string | null; all?: boolean } | null;
 
 /**
  * Her things on the GM's place page (page 50). `placePack`: the place's own pack, searched first for her; `keyOf` the
  * map key of a pack's place (for "Sent before: …, at 4. The Customs Shed."). On a phone the sheets rise from the foot;
- * on a tablet they stand at the right, as the find sheet does.
+ * on a tablet and the PC they are the centred card, as the find sheet is (fx3-7).
  */
 export function usePersonThings({
   db,
@@ -81,7 +89,6 @@ export function usePersonThings({
   pieces,
   placePack,
   placeName,
-  phone = false,
   turns = null,
   keyOf,
   onEdit,
@@ -94,7 +101,6 @@ export function usePersonThings({
   pieces: readonly Piece[];
   placePack: string | null;
   placeName: string;
-  phone?: boolean;
   turns?: TurnClock | null;
   keyOf: (packId: string, entryId: string) => string | null;
   onEdit: (piece: Piece) => void;
@@ -187,6 +193,7 @@ export function usePersonThings({
     setTick((t) => t + 1);
     onChanged();
   };
+  const close = () => setOpen(null);
   /** Her things and where each went; null while her entry or the log is still being read (no line flashes "held"). */
   const statesOf = (piece: Piece): HeldState[] | null => {
     const id = personIdOf(piece);
@@ -218,30 +225,40 @@ export function usePersonThings({
     const next = thing.left ? thing.key : (rows[rows.findIndex((s) => s.key === thing.key) + 1]?.key ?? 'edit');
     setOpen({ piece: open.piece, step: 'person', key: null, focus: coin ? next : null });
     refresh();
-    const eventId = result.value.eventId;
+    toastUndo(result.value.eventId, coin ? heldCoinSentWords(thing, to, nameOf) : heldSentWords(thing, to, nameOf));
+  }
+
+  /**
+   * Send all (fx3-12; 77-I2): every row she can still give in one send, coin included (elb-8), so one Undo takes it all
+   * back. Her sheet then closes, as a find sheet does once nothing is left, and focus goes back to her piece.
+   */
+  async function sendAll(to: string | null, things: readonly HeldState[]) {
+    if (!placeId || busy || things.length === 0) return;
+    setBusy(true);
+    const result = await runCommand(registry, db, user, giveFind, { campaignId: campaign.id, to, placeId, ...heldSendOf(things) });
+    setBusy(false);
+    if (!result.ok) return show({ text: result.message, error: true });
+    close();
+    refresh();
+    toastUndo(result.value.eventId, heldAllSentWords(things, to, nameOf));
+  }
+
+  /** A send's toast, with Undo: the send's own Undo, at once; refused, the error toast with the reason. */
+  const toastUndo = (eventId: string, text: string) =>
     show({
-      text: coin ? heldCoinSentWords(thing, to, nameOf) : heldSentWords(thing, to, nameOf),
+      text,
       onUndo: () =>
         void runCommand(registry, db, user, undoFind, { campaignId: campaign.id, eventId }).then((undone) => {
           refresh();
           if (!undone.ok) show({ text: undone.message, error: true });
         }),
     });
-  }
 
   /**
    * One thing a send, no coin; its row is her held key alone (piece E), never a hoard row. Her coin (EB4) is the same send
    * with its coins and no thing; a priced lump is a thing by its words, its worth never sent (sitting B).
    */
-  const sendOne = (to: string | null, at: string, thing: HeldState) =>
-    runCommand(registry, db, user, giveFind, {
-      campaignId: campaign.id,
-      to,
-      placeId: at,
-      things: thing.treasure === 'coin' ? [] : [thing.libraryEntryId ? { libraryEntryId: thing.libraryEntryId, qty: thing.qty } : { name: thing.name, qty: thing.qty }],
-      coins: thing.treasure === 'coin' ? { ...thing.coins } : {},
-      rows: [thing.key],
-    });
+  const sendOne = (to: string | null, at: string, thing: HeldState) => runCommand(registry, db, user, giveFind, { campaignId: campaign.id, to, placeId: at, ...heldSendOf([thing]) });
 
   /**
    * Take it back (TR1), here or from a "Sent before" line wherever she is now (dgc-5): the send's Undo, at once, with a
@@ -275,10 +292,16 @@ export function usePersonThings({
   /** Where a sent thing went, on its own sheet: "Sent to Wren, turn 3." from here; from another place, that place too (sb4-13). */
   const wentWords = (went: HeldSend): string =>
     went.placeId === placeId ? sentPieceWords(went.to, nameOf, sentStep(went.seq)) : sentThereWords(went.to, nameOf, placeNameOf(went.placeId), sentStep(went.seq));
-  const close = () => setOpen(null);
+  // What Send all sends: every row here she can still give (fx3-12).
+  const givable = here.filter(heldGivable);
+  const characters = (setting?.carriers ?? []).filter((c) => c.actorId !== null);
   const sheets =
     open && states ? (
-      open.step === 'person' || !thing ? (
+      open.all && open.step === 'send' ? (
+        <SendSheet back={personName} words={heldSendAllWords(givable)} onBack={() => setOpen({ piece: open.piece, step: 'person', key: null })} onCharacter={() => setOpen({ ...open, step: 'who' })} onStash={() => void sendAll(null, givable)} onClose={close} />
+      ) : open.all && open.step === 'who' ? (
+        <WhichCharacter characters={characters} onBack={() => setOpen({ ...open, step: 'send' })} onPick={(id) => void sendAll(id, givable)} onClose={close} />
+      ) : open.step === 'person' || !thing ? (
         <PersonSheetView
           name={personName}
           over={placeName || undefined}
@@ -289,8 +312,8 @@ export function usePersonThings({
           nameOf={nameOf}
           coins={setting?.coins ?? []}
           focus={open.focus ?? null}
-          side={!phone}
           onThing={(s) => setOpen({ ...open, step: 'thing', key: s.key })}
+          onSendAll={givable.length > 0 ? () => setOpen({ piece: open.piece, step: 'send', key: null, all: true }) : null}
           onEdit={() => {
             setOpen(null);
             onEdit(open.piece);
@@ -301,7 +324,6 @@ export function usePersonThings({
         <FoundThingSheet
           hoard={{ name: heldThingWords(thing), words: sentence(thing.note), rows: [] }}
           over={personName}
-          side={!phone}
           went={thing.sent ? wentWords(thing.sent) : null}
           cannotSend={cannotSendCoin(thing) ? CANNOT_SEND_COIN_WORDS : undefined}
           onCharacter={() => setOpen({ ...open, step: 'who' })}
@@ -310,7 +332,7 @@ export function usePersonThings({
           onClose={close}
         />
       ) : (
-        <WhichCharacter side={!phone} characters={(setting?.carriers ?? []).filter((c) => c.actorId !== null)} onBack={() => setOpen({ ...open, step: 'thing' })} onPick={(id) => void send(id, thing)} onClose={close} />
+        <WhichCharacter characters={characters} onBack={() => setOpen({ ...open, step: 'thing' })} onPick={(id) => void send(id, thing)} onClose={close} />
       )
     ) : null;
 

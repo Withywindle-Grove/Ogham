@@ -66,7 +66,7 @@ function allowed(path, label, opening) {
   if (path.endsWith('EncounterWaiting.tsx') && label === '{card.hit.rowText}') return 'goes somewhere (06-03)';
   // "+ Map from the pack / or choose a file…" after a failed fetch of the pack's picture (Francis, 2026-11-25, B14's
   // re-audit, "I take your recommendations"): the quiet second way, read as the end of the button's sentence.
-  if (path.endsWith('MapParts.tsx') && label === 'or choose a file…') return "the retry's sentence, its second way (2026-11-25)";
+  if (path.endsWith('MapParts.tsx') && label === 'or choose a file') return "the retry's sentence, its second way (2026-11-25)";
   // An entry's name in the Player tab's Details (plf-10; page 53, frame 53-3 B, approved 2026-11-29): the quiet link
   // inside its sentence, opening its entry: going somewhere.
   if (path.endsWith('PlayerDetails.tsx') && label === '{entry.name}') return "an entry's name, opening its entry (plf-10)";

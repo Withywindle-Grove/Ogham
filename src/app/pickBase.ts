@@ -55,7 +55,8 @@ export async function pickBaseArmour(
     baseArmourId: baseId,
     takeOff: cameOff !== null,
   });
-  return result.ok ? { ok: true, value: { cameOff } } : result;
+  // The row the command answered (FX3-15, #849) goes on with it, for the toast's Undo.
+  return result.ok ? { ok: true, value: { cameOff }, target: result.target ?? null } : result;
 }
 
 /** The line as it is now (the Player screen keeps only what AC needs), or null when it's gone or can't be read. */

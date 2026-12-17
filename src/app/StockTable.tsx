@@ -10,7 +10,7 @@ import { useEffect, useId, useState } from 'react';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
+import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { readClock } from '../modules/expedition/clock.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
@@ -31,7 +31,7 @@ import { Lines } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
 import { useOneAtATime } from './useOneAtATime.ts';
 import { StockChance } from './TownRequestCards.tsx';
-import { whyNotUndone } from './undoWords.ts';
+import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import './StockTable.css';
 import { entryByRef } from '../modules/library/stack.ts';
 
@@ -121,9 +121,9 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
   // One change at a time: a second flip before the first lands is ignored.
   const once = useOneAtATime();
   const again = () => setVersion((n) => n + 1);
-  /** Undoes this person's newest change of a kind on one stock row (#711): this thing at this shop, not another's. */
-  const undoNewest = async (type: string, stockId: string) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, type, { table: 'shop_stock', id: stockId }));
+  /** Undoes this person's newest change of a kind on the stock row its command answered (#711, FX3-15): this thing at this shop. */
+  const undoNewest = async (type: string, on: ChangeTarget | null) => {
+    const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaignId, type, row), on));
     again();
     if (notUndone) show({ text: notUndone, error: true });
   };
@@ -154,20 +154,18 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
       const done = await runCommand(registry, db, user, setStock, { campaignId, serviceId: shop.stockKey, itemId: row.itemId, day, answer });
       if (!done.ok) return show({ text: done.message, error: true });
       again();
-      show({ text: `${row.name}: ${answer === 'in' ? 'in stock today' : 'not in stock today'}`, onUndo: () => void undoNewest(setStock.name, done.value.id) });
+      show({ text: `${row.name}: ${answer === 'in' ? 'in stock today' : 'not in stock today'}`, onUndo: () => void undoNewest(setStock.name, answeredRow(done)) });
     });
 
   const reset = () =>
     void once(async () => {
       const itemIds = resetIds(rows);
-      // One of this shop's stock rows the reset puts back on "?" (#711): Undo takes back this shop's reset, not another's.
-      // Only a row not on "?" yet: reset_shop_stock leaves the others as they are, so they get no event (review of #784).
-      const resetRow = read.lines.find((l) => l.answer !== 'undecided' && itemIds.includes(l.itemId))?.id ?? '';
       if (itemIds.length === 0) return show({ text: 'Nothing here has a chance to roll, so nothing goes back on “?”.' });
       const done = await runCommand(registry, db, user, resetStock, { campaignId, serviceId: shop.stockKey, day, itemIds });
       if (!done.ok) return show({ text: done.message, error: true });
       again();
-      show({ text: `Stock reset: ${itemIds.length} ${itemIds.length === 1 ? 'thing' : 'things'} back on “?”`, onUndo: () => void undoNewest(resetStock.name, resetRow) });
+      // The row the reset answered it put back on "?" (#711, FX3-15): Undo takes back this shop's reset, not another's.
+      show({ text: `Stock reset: ${itemIds.length} ${itemIds.length === 1 ? 'thing' : 'things'} back on “?”`, onUndo: () => void undoNewest(resetStock.name, answeredRow(done)) });
     });
 
   const cells = (row: StockRow) => {

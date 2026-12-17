@@ -78,30 +78,6 @@ describe('the pop-up', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  // Purpose (plan dec-9 piece B; review of #797): the Side variant closes as every pop-up does (Escape, a tap on the
-  // dimmed page, never a tap inside), focus starts on its first control, and its content sits in its own scrolling body.
-  it('side: Escape and a tap outside close it, focus starts on its first control, its content in its own body', () => {
-    const onClose = vi.fn();
-    render(
-      <Dialog label="About this app" onClose={onClose} side>
-        <button type="button">Licence</button>
-        <p>Inside the panel</p>
-      </Dialog>,
-    );
-    const card = screen.getByRole('dialog', { name: 'About this app' });
-    expect(card.classList.contains('dialog--side')).toBe(true);
-    expect(document.querySelector('.dialog__backdrop--side')).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Licence' }));
-    expect(screen.getByText('Inside the panel').closest('.dialog__side-body')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Close' }).closest('.dialog__side-body')).toBeNull();
-    fireEvent.pointerDown(screen.getByText('Inside the panel'));
-    expect(onClose).not.toHaveBeenCalled();
-    fireEvent.pointerDown(document.querySelector('.dialog__backdrop')!);
-    expect(onClose).toHaveBeenCalledTimes(1);
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(onClose).toHaveBeenCalledTimes(2);
-  });
-
   // Opening a pop-up with a text field doesn't put the cursor in it (A4): the card itself takes focus.
   it('opening on a text field puts focus on the card, not the field', () => {
     render(

@@ -1,5 +1,11 @@
-/* "About this app" (ds-6a; pictures december/08-01 to 08-03): on Dialog's Side variant. The quiet version line, the
-   Credits heading in small capitals and its line stay put; the rows scroll under them in `.about__scroll`. */
+/* "About this app" (ds-6a; pictures december/08-01 to 08-03): on Dialog's Sheet, the centred card from 700 px and the
+   sheet from the foot on a phone (fx3-7, #813). The quiet version line, the Credits heading in small capitals and its
+   line stay put; the rows scroll under them in `.about__scroll`. */
+/* The gallery's specimen (`preview`) keeps the height the sheet had there, so its rows scroll as they do on a screen. */
+.dialog--preview:has(> .about) {
+  height: 560px;
+}
+
 .about {
   display: flex;
   flex: 1;

@@ -9,6 +9,7 @@
 //   4. The GM's Undo of a send raises none on the player's screen (sb4-3).
 //   5. The GM's screen raises none: the GM's view of a character as the player.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { findTab, openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
@@ -80,8 +81,8 @@ async function openAs(who: string) {
 }
 
 const lampOil = [{ name: 'Lamp oil', qty: 8 }];
-const nav = () => screen.findByRole('navigation', { name: 'Main' });
-const tab = async (name: RegExp) => within(await nav()).getByRole('button', { name });
+/** The Player tab, opened. */
+const opened = () => screen.findByRole('region', { name: 'Vitals' });
 const toastSays = (text: string) => screen.findByText(text, { selector: '.toast__text, .toast__text *' });
 /** Long enough for the log's reload (400 ms after the burst) and its reads to have come back, had there been a toast. */
 const settle = () => new Promise((r) => setTimeout(r, 700));
@@ -89,22 +90,23 @@ const settle = () => new Promise((r) => setTimeout(r, 700));
 describe('The party stash’s toast (K18e)', () => {
   it('a GM’s send to the stash raises one toast on the Player tab, with no Undo, no card, no count and no tag', async () => {
     await stashWorld();
-    await openAs(sam);
-    await tab(/^Player/);
+    const user = await openAs(sam);
+    await opened();
     await settle();
     await send(lampOil);
     const toast = (await toastSays(LAMP_OIL)).closest('.toast')!;
     expect(document.querySelectorAll('.toast')).toHaveLength(1);
     expect(within(toast as HTMLElement).queryByRole('button')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'New in your pack' })).toBeNull();
-    expect((await tab(/^Pack/)).getAttribute('aria-label')).toBeNull();
+    // No count: the drawer's Pack row says its name alone (a tablet, mpd-2).
+    expect((await findTab(user, /^Pack/)).textContent).toBe('Pack');
     expect(document.querySelector('.pack__new')).toBeNull();
   });
 
   it('raises the toast on the Pack tab too', async () => {
     await stashWorld();
     const user = await openAs(sam);
-    await user.click(await tab(/^Pack/));
+    await openTab(user, /^Pack/);
     await settle();
     await send(lampOil);
     expect(await toastSays(LAMP_OIL)).toBeTruthy();
@@ -120,7 +122,7 @@ describe('The party stash’s toast (K18e)', () => {
     cleanup();
     await send([{ name: 'Bronze ring', qty: 1 }]);
     await openAs(sam);
-    await tab(/^Player/);
+    await opened();
     await settle();
     expect(document.querySelector('.toast')).toBeNull();
   });
@@ -171,7 +173,7 @@ describe('The party stash’s toast (K18e)', () => {
     await stashWorld();
     const sent = await send(lampOil);
     await openAs(sam);
-    await tab(/^Player/);
+    await opened();
     await settle();
     world.signInAs(gm);
     const undone = await runCommand(registry, world.db, asGm(), undoFind, { campaignId: campaign, eventId: sent });
@@ -194,7 +196,7 @@ describe('The party stash’s toast (K18e)', () => {
   it('the GM’s view of a character as the player raises none', async () => {
     await stashWorld();
     const user = await openAs(gm);
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'View Wren’s sheet' }));
     await screen.findByRole('heading', { name: /Wren/ });
     await settle();

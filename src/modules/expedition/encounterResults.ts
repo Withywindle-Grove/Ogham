@@ -1,12 +1,15 @@
-// The results line on the GM's "An encounter" card, and which run comes next (the encounter loop, EN4:
-// docs/specs/encounter-loop.md, "EN4. The card" and EN2's "Runs and the results line"; SB-1; page 65, 65-7, 65-11 B).
-//   * The line reads the newest run that has a standing (not undone) answer, whole, in the steps' order: the old run's
-//     line stays until the new run's first answer, then the new run's replaces it whole (a step skipped in the new run
-//     is left out even if the old run answered it). With no answer standing in any run there is no line.
-//   * The words are the app's: "Lurkers surprised" / "Party surprised" / "Both surprised" / "No surprise"; "40 ft";
-//     "Party first" / "Lurkers first" / "Tie"; the reaction row's result. "feet" and "yards" shorten to "ft" and "yd";
-//     any other unit as the pack wrote it. A comma between them (Francis, "A", at EN3a's ⚑: words rule 11, no middle dot).
+// The results on the GM's "An encounter" card, and which run comes next (the encounter loop, EN4: docs/specs/encounter-loop.md,
+// "EN4. The card" and EN2's "Runs and the results line"; SB-1; as a list since encounter steps, ES3: es-2, page 78, 78-4,
+// 78-5 C and D).
+//   * The list reads the newest run that has a standing (not undone) answer, whole, in the steps' order: the old run's
+//     list stays until the new run's first answer, then the new run's replaces it whole (a step skipped in the new run
+//     is left out even if the old run answered it). With no answer standing in any run there is no list.
+//   * One result a line: the step's plain name, the app's (Surprise, Distance, Initiative, Reaction; the same on every
+//     setting), and the result in the app's words: "Lurkers surprised" / "Party surprised" / "Both surprised" /
+//     "No surprise"; "40 feet", the unit in full as the pack wrote it; "Party first" / "Lurkers first" / "Tie"; the
+//     reaction row's result.
 //   * Again starts the next run: one past every run that has an answer, undone or not.
+// The closing toast and the log keep their own one-line words (`closingWords`, `encounterAnswerLine`): not read here.
 // The GM's alone (the answers' records are the GM's to read). Pure but for the one read.
 import type { Db } from '../../core/supabase.ts';
 import { toEncounterAnswer, type EncounterAnswer, type EncounterStepKind } from './encounterSteps.ts';
@@ -14,15 +17,21 @@ import { toEncounterAnswer, type EncounterAnswer, type EncounterStepKind } from 
 /** The steps' order when the caller gives none: the four sheets as the app knows them. */
 const PLAIN_ORDER: readonly EncounterStepKind[] = ['surprise', 'distance', 'initiative', 'reaction'];
 
-/** A distance's unit on the results line: "ft" and "yd" for feet and yards, any other as written. */
-export const shortUnit = (unit: string): string => (unit === 'feet' ? 'ft' : unit === 'yards' ? 'yd' : unit);
+/** A step's plain name on the card (es-2; critique finding 3): the app's, the same on every setting. */
+const STEP_NAME: Record<EncounterStepKind, string> = { surprise: 'Surprise', distance: 'Distance', initiative: 'Initiative', reaction: 'Reaction' };
+
+/** One line of the card's results: the step's plain name and its result. */
+export interface EncounterResult {
+  step: string;
+  words: string;
+}
 
 function answerWords(a: EncounterAnswer): string | null {
   switch (a.kind) {
     case 'surprise':
       return a.answer === 'party' ? 'Party surprised' : a.answer === 'others' ? `${a.otherName} surprised` : a.answer === 'both' ? 'Both surprised' : a.answer === 'neither' ? 'No surprise' : null;
     case 'distance':
-      return a.distance === null ? null : `${a.distance} ${shortUnit(a.unit ?? '')}`.trim();
+      return a.distance === null ? null : `${a.distance} ${a.unit ?? ''}`.trim();
     case 'initiative':
       return a.answer === 'party' ? 'Party first' : a.answer === 'others' ? `${a.otherName} first` : a.answer === 'tie' ? 'Tie' : null;
     case 'reaction':
@@ -31,10 +40,10 @@ function answerWords(a: EncounterAnswer): string | null {
 }
 
 /**
- * The card's results line (65-7): the newest run with a standing answer, its answers in the steps' order (`order`, the
- * sequence's kinds; the four plain kinds where not given), joined by commas. Null when no answer stands.
+ * The card's results (78-4): the newest run with a standing answer, its answers in the steps' order (`order`, the
+ * sequence's kinds; the four plain kinds where not given), one a line with its step's name. Null when no answer stands.
  */
-export function resultsLine(answers: readonly EncounterAnswer[], order: readonly EncounterStepKind[] = PLAIN_ORDER): string | null {
+export function resultsList(answers: readonly EncounterAnswer[], order: readonly EncounterStepKind[] = PLAIN_ORDER): EncounterResult[] | null {
   const standing = answers.filter((a) => !a.undone);
   if (standing.length === 0) return null;
   const run = Math.max(...standing.map((a) => a.run));
@@ -42,11 +51,14 @@ export function resultsLine(answers: readonly EncounterAnswer[], order: readonly
     const at = order.indexOf(kind);
     return at >= 0 ? at : order.length + PLAIN_ORDER.indexOf(kind);
   };
-  const words = standing
+  const list = standing
     .filter((a) => a.run === run)
     .sort((x, y) => place(x.kind) - place(y.kind))
-    .flatMap((a) => answerWords(a) ?? []);
-  return words.length > 0 ? words.join(', ') : null;
+    .flatMap((a) => {
+      const words = answerWords(a);
+      return words ? [{ step: STEP_NAME[a.kind], words }] : [];
+    });
+  return list.length > 0 ? list : null;
 }
 
 /** The run a Start encounter or an Again opens (SB-1): one past every run with an answer, undone or not; 1 with none. */

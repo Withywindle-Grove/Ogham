@@ -16,6 +16,7 @@
 //   out; with uses a day the row has that many dots, read "2 of 3 left today", Cast hollows one, the last use crosses
 //   the row out, Undo fills the dot again, and the caster's rest fills them all (SB-4).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
@@ -116,7 +117,7 @@ async function toTheMagicTab(person: string) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Magic' }));
+  await openTab(user, 'Magic');
   await screen.findByRole('heading', { name: 'Spells' });
   return user;
 }
@@ -126,7 +127,8 @@ const spellsSection = () => screen.getByRole('heading', { name: 'Spells' }).clos
 const levelHeadings = () => within(spellsSection()).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
 
 async function openPrepare(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: /^Prepare/ }));
+  // Next rest's button opens Prepare (RC-6: it takes the Prepare row's place; "Memorise" or "Pray").
+  await user.click(screen.getByRole('button', { name: /^(Memorise|Pray)$/ }));
   return within(await screen.findByRole('dialog', { name: 'Prepare' }));
 }
 
@@ -266,7 +268,7 @@ describe('casting an always-ready glimmer (68-A4; MG3)', () => {
   // day counted ("Ready, 2 of 2 left", never "Not ready today"); its Cast spends one, and with none left says why.
   it('a pinned glimmer At hand: ready with its uses a day; Cast spends one', async () => {
     const { user } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Reed whistle'], usesPerDay: 2, pins: [{ kind: 'spell', key: 'reed-whistle' }] });
-    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Player' }));
+    await openTab(user, 'Player');
     const atHand = await screen.findByRole('region', { name: 'At hand' });
     const block = () => within(atHand).getByRole('button', { name: /^Reed whistle/ }).closest('li')!;
     await waitFor(() => expect(block().textContent).toContain('Ready, 2 of 2 left'));
@@ -284,7 +286,7 @@ describe('casting an always-ready glimmer (68-A4; MG3)', () => {
   // (never "Ready, 1 of 1 left"), and its Cast still casts.
   it('a pinned glimmer with no uses a day reads "At will" At hand, no count', async () => {
     const { user } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Reed whistle'], pins: [{ kind: 'spell', key: 'reed-whistle' }] });
-    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Player' }));
+    await openTab(user, 'Player');
     const atHand = await screen.findByRole('region', { name: 'At hand' });
     const block = () => within(atHand).getByRole('button', { name: /^Reed whistle/ }).closest('li')!;
     await waitFor(() => expect(block().textContent).toContain('At will'));

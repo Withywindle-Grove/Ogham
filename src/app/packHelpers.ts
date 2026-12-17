@@ -6,7 +6,7 @@ import type { TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { countWords, shownName, stackable } from '../modules/inventory/packView.ts';
 
 /** "1 item" or "N items" (counts read as words, never after a middle dot; plan m5b-players-screens-standard A2). */
-export const itemCount = (n: number) => (n === 1 ? '1 item' : `${n} items`);
+export const itemCount = (n: number) => (n === 1 ? '1 item' : `${n.toLocaleString('en')} items`);
 
 /** Up to this many things, a fold row's summary names them; past it, "…" follows the third. */
 const NAMED_IN_SUMMARY = 3;
@@ -29,6 +29,18 @@ export function foldSummary(lines: readonly InventoryLine[]): string {
  * because it was made from an old copy (reason "stale") reloads the pack too, so the latest shows.
  */
 export type Run = <T>(write: () => Promise<{ ok: true; value: T } | { ok: false; message: string; reason?: string }>, close?: boolean) => Promise<boolean>;
+
+/**
+ * A tap on the player's own Pack on the campaign store (`atOnce`; review S3 of the device copy loop, story 30): sent at
+ * once, never held by a tap still waiting (as Give to… is); once it has answered, `run` takes its result, so the pack is
+ * read again or the refusal's line shows, as before. Off the store, `run` as before (it holds while busy).
+ */
+export async function runAtOnce<T>(atOnce: boolean, run: Run, write: () => Promise<{ ok: true; value: T } | { ok: false; message: string; reason?: string }>, close = false): Promise<boolean> {
+  if (!atOnce) return run(write, close);
+  const done = await write();
+  void run(async () => done, close);
+  return done.ok;
+}
 
 /**
  * The tier label, or the over-max words, of a load ("" when there's nothing to say). Armour mode says its move; where a

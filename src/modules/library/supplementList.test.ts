@@ -172,10 +172,12 @@ describe('the words around a supplement', () => {
   it('says what it was written for', () => {
     const fen = { refId: 'fen-rules', name: 'Fen Rules, Advanced' };
     const moss = { refId: 'moss-rules', name: 'Moss Rules' };
-    expect(writtenForWords('fen-rules', [fen])).toBe('Written for Fen Rules, Advanced');
-    expect(writtenForWords('fen-rules', [moss], [fen, moss])).toBe('Written for Fen Rules, Advanced; some rules may not fit.');
-    expect(writtenForWords('fen-rules', [moss])).toBe('Written for fen-rules; some rules may not fit.');
-    expect(writtenForWords(undefined, [fen])).toBe('');
+    // The attached packs as one value (ap4-3) finds the pack `prefers` names.
+    const attached = (...links: (typeof fen)[]) => ({ find: (id: string) => links.find((l) => l.refId === id) });
+    expect(writtenForWords('fen-rules', attached(fen))).toBe('Written for Fen Rules, Advanced');
+    expect(writtenForWords('fen-rules', attached(moss), [fen, moss])).toBe('Written for Fen Rules, Advanced; some rules may not fit.');
+    expect(writtenForWords('fen-rules', attached(moss))).toBe('Written for fen-rules; some rules may not fit.');
+    expect(writtenForWords(undefined, attached(fen))).toBe('');
     expect(storedPrefers({ prefers: ' fen-rules ' })).toBe('fen-rules');
     expect(storedPrefers({})).toBeUndefined();
   });

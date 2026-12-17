@@ -1,10 +1,9 @@
-// An Area's fields, the Area a place sits in, and the free trip into an arrival place (lb-19; ar-1, ar-1d to ar-1g;
-// spec adventure-format, B1, ticket #372). Every pack, place and route is invented.
+// An Area's fields, the Area a place sits in, and a landing place left (lb-19; fx3-1; spec adventure-format, B1,
+// ticket #372). Every pack, place and route is invented.
 import { describe, expect, it } from 'vitest';
 import { playerFacingEntry } from '../library/packFile.ts';
 import { readPackFile } from '../library/packMarkdown.ts';
-import { readBarrier, readRoute } from '../library/routes.ts';
-import { areaOf, areaPlacesOf, arrivalTrip, methodOfArea, readArea } from './areas.ts';
+import { areaOf, areaPlacesOf, leftLanding, methodOfArea, readArea } from './areas.ts';
 import { FALLBACK_MODES, POINT_TO_POINT_ID, readMode, type Mode } from './modes.ts';
 import { composePackPlace } from './placeFromPack.ts';
 import { contentsHpOf, settingEntryOf, settingRefOf, type SettingEntry } from './settingEntries.ts';
@@ -228,46 +227,25 @@ describe("the importer keeps an Area's fields, for the GM alone", () => {
   });
 });
 
-describe('arrivalTrip: the free trip into an arrival place (ar-1)', () => {
-  // The Area "Mirefen", arrival "0. The Landing", and the Area "Saltmarsh Reach", which has no arrival place.
-  const places = areaPlacesOf(
-    [
-      { id: 'mf', name: 'Mirefen', type: 'area', mode: 'pointToPoint', arrivalId: 'mf-landing' },
-      { id: 'mf-landing', name: 'The Landing', key: '0', type: 'location', parentId: 'mf' },
-      { id: 'mf-causeway', name: 'The Reed Causeway', key: '1', type: 'location', parentId: 'mf' },
-      { id: 'mf-chapel', name: 'The Drowned Chapel', key: '4', type: 'location', parentId: 'mf' },
-      { id: 'sr', name: 'Saltmarsh Reach', type: 'area', mode: 'pointToPoint' },
-      { id: 'sr-stair', name: 'The Ferry Stair', type: 'location', parentId: 'sr' },
-      { id: 'sr-shed', name: 'The Net Shed', type: 'location', parentId: 'sr' },
-    ],
-    4,
-  );
-  const route = (id: string, data: Record<string, unknown>) => readRoute(id, { travel: { value: 2, unit: 'turn' }, ...data })!;
-  const trip = (id: string, data: Record<string, unknown>) => arrivalTrip(route(id, data), readBarrier(data.barrier, 'gm'), places);
+describe('leftLanding: no way back to a landing place (fx3-1)', () => {
+  // The Area "Mirefen" lands the party at "mf-landing"; "Saltmarsh Reach" has no arrival place.
+  const mirefen = readArea({ type: 'area', arrivalId: 'mf-landing' }, 4)!.arrivalId;
+  const saltmarsh = readArea({ type: 'area' }, 4)!.arrivalId;
 
-  // Purpose: from "4. The Drowned Chapel" back to The Landing, the route's own time is free.
-  it('is free into the arrival place from a Location of its Area', () => {
-    expect(trip('chapel-landing', { from: 'mf-chapel', to: 'mf-landing' })).toEqual({ free: true, extraTurns: 0 });
+  // Purpose: once the party has stood at The Landing and moved on, it is a landing place left, and not offered again.
+  it('is true for the arrival place the party has left', () => {
+    expect(leftLanding('mf-landing', mirefen, new Set(['mf-landing', 'mf-causeway']))).toBe(true);
   });
 
-  // Purpose: leaving The Landing for "1. The Reed Causeway" costs the way's own time.
-  it('is not free out of the arrival place', () => {
-    expect(trip('landing-causeway', { from: 'mf-landing', to: 'mf-causeway' })).toEqual({ free: false, extraTurns: 0 });
+  // Purpose: before the party first reaches The Landing, it is offered as it was; a left place that is not the arrival place is too.
+  it('is false before the party has left the arrival place, and for any other place left', () => {
+    expect(leftLanding('mf-landing', mirefen, new Set())).toBe(false);
+    expect(leftLanding('mf-causeway', mirefen, new Set(['mf-causeway']))).toBe(false);
   });
 
-  // Purpose: from "The Ferry Stair", in the Area "Saltmarsh Reach", into The Landing is free too (ar-1d).
-  it('is free into the arrival place from another Area', () => {
-    expect(trip('stair-landing', { from: 'sr-stair', to: 'mf-landing' })).toEqual({ free: true, extraTurns: 0 });
-  });
-
-  // Purpose: a route into The Landing with an obstacle of 1 extra turn is free, and its 1 extra turn still counts (ar-1e).
-  it("keeps an obstacle's extra turns", () => {
-    expect(trip('chapel-landing-weir', { from: 'mf-chapel', to: 'mf-landing', barrier: { name: 'the weir', extraTurns: 1, note: 'Wade it.' } })).toEqual({ free: true, extraTurns: 1 });
-  });
-
-  // Purpose: a route into a Location of an Area with no arrivalId is not free.
-  it('is not free into an Area with no arrival place', () => {
-    expect(trip('stair-shed', { from: 'sr-stair', to: 'sr-shed' })).toEqual({ free: false, extraTurns: 0 });
-    expect(trip('nowhere', { from: 'sr-stair', to: 'gone' })).toEqual({ free: false, extraTurns: 0 });
+  // Purpose: in an Area whose pack names no arrival place, a place the party has left is offered as it was.
+  it('is false in an Area with no arrival place', () => {
+    expect(leftLanding('sr-stair', saltmarsh, new Set(['sr-stair']))).toBe(false);
+    expect(leftLanding('sr-stair', null, new Set(['sr-stair']))).toBe(false);
   });
 });

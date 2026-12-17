@@ -11,7 +11,8 @@ import { useEffect, useRef, useState } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
-import { findLatestChange, undoChange } from '../core/undo.ts';
+import { findLatestChange, undoChange, type ChangeTarget } from '../core/undo.ts';
+import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import type { PackMap } from '../modules/library/packMaps.ts';
 import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, loadPlayersMaps, setPlaceMap, shareEventOf, shareMap, type PlaceMapState, type PlayersMap, type UpTrail } from '../modules/expedition/placeMap.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
@@ -87,13 +88,14 @@ export function AddPlaceMap({
   // A tap on "+ Map from the pack" whose fetch failed: as the tie's failure, "or choose a file…" shows (2026-11-25).
   const [failedHere, setFailedHere] = useState(false);
 
-  const undo = async (assetId: string): Promise<void> => {
-    const found = await findLatestChange(db, campaignId, setPlaceMap.name, user.id, { table: 'places', id: place.id });
-    const eventId = found.kind === 'found' ? found.eventId : null;
+  // The tie's Undo: the change on the row the tie answered (FX3-15, #938), the place's.
+  const undo = async (assetId: string, on: ChangeTarget | null): Promise<void> => {
+    const found = on ? await findLatestChange(db, campaignId, setPlaceMap.name, user.id, on) : null;
+    const eventId = found?.kind === 'found' ? found.eventId : null;
     const outcome = await undoAddedMap(db, user, campaignId, assetId, eventId, user.id);
     onChanged();
     // "Try again." carries its Undo, so trying again is one tap (#958's re-review).
-    if (outcome) show({ text: outcome.text, error: outcome.error, ...(outcome.retry ? { onUndo: () => void undo(assetId) } : {}) });
+    if (outcome) show({ text: outcome.text, error: outcome.error, ...(outcome.retry ? { onUndo: () => void undo(assetId, on) } : {}) });
   };
 
   // `file`: the one picked by hand, or (B14) the pack's own picture, fetched from where the pack keeps it.
@@ -127,7 +129,7 @@ export function AddPlaceMap({
     setSending(false);
     onChanged();
     if (!tied.ok) return show({ text: tied.message, error: true });
-    show({ text: mapAddedWords(place.name), onUndo: () => void undo(added.value) });
+    show({ text: mapAddedWords(place.name), onUndo: () => void undo(added.value, tied.target ?? null) });
   }
 
   return (
@@ -172,6 +174,7 @@ export const mapEyeWords = (shown: boolean, title: string) => `${shown ? 'Shown 
  *     opens whole, ruling (c)), a tap opening the pop-up with the eye beside the ✕; on a phone (`phone`) a button
  *     "The map" in its place, opening the same pop-up.
  * `upTrail` lets a spot show the map of the place it is in; `nameOf` names that place over the pop-up's title.
+ * `keyOf` gives the key of the map of a pack place, by its entry id (FX3-6, fx3-6): the pop-up lists it beside the map.
  */
 export function PlaceMapPart({
   db,
@@ -180,6 +183,7 @@ export function PlaceMapPart({
   place,
   upTrail,
   nameOf,
+  keyOf,
   phone = false,
 }: {
   db: Db;
@@ -189,6 +193,8 @@ export function PlaceMapPart({
   upTrail?: UpTrail;
   /** The name of a pack place by its entry id (the place whose map a spot shows). */
   nameOf?: (entryId: string) => string | null;
+  /** The key of the map that belongs to a pack place, by its entry id (the GM's map key, FX3-6). */
+  keyOf?: (entryId: string) => readonly MapKeyRow[];
   phone?: boolean;
 }) {
   const show = useToast();
@@ -326,6 +332,9 @@ export function PlaceMapPart({
       </button>
     ) : null;
   const whose = (state.from && nameOf?.(state.from)) || place.name;
+  // The map's own place: the one a spot's map came from, or this place; a place made by hand has no key.
+  const mapOwner = state.from ?? place.pack?.entryId;
+  const mapKey = mapOwner ? keyOf?.(mapOwner) : undefined;
 
   return (
     <>
@@ -336,7 +345,7 @@ export function PlaceMapPart({
       ) : (
         <MapCard source={source} title={state.title} tools={eyeButton} onOpen={() => setOpen(true)} onRetry={retry} />
       )}
-      {open && <MapPopup source={source} place={whose} headTools={eyeButton} onClose={() => setOpen(false)} onRetry={retry} />}
+      {open && <MapPopup source={source} place={whose} headTools={eyeButton} mapKey={mapKey} onClose={() => setOpen(false)} onRetry={retry} />}
     </>
   );
 }

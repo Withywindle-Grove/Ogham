@@ -1,14 +1,15 @@
 // A place in town opened (loop 5b piece G, TC3; spec docs/specs/town-rest.md "Piece G"; page 19 TW2, TW2 at 375, TW3,
-// approved 2026-11-14, ap-8). A tap on a row of Places in town opens the place in the Sheet's variant "Side, wide":
-// beside the folded rail from 1,024 px, the whole screen under it. The book's heading once: the town's name over the
+// approved 2026-11-14, ap-8). A tap on a row of Places in town opens the place in the Sheet's Wide card: centred
+// at 720 px from 700 px, from the foot on a phone (the Side, wide panel until fx3-7, #813). The book's heading once: the town's name over the
 // place's numbered name and its kind. Two columns from 960 px when there is something at the left (the picture; piece H
 // adds the keeper's box under it); else one. At the right the description and each part, parted by the dotted rule, then
 // "Open today" as the switch (`town.openPlace`, at once, with Undo; the parent's) and "Inside" for a place one level in,
 // opening the same sheet with the way back to its parent. A setting's service or lodging opens the same sheet with what
 // it does and its note. ✕, Escape and a tap outside close it, and focus goes back to the row (the shared Dialog). The
-// eyes are piece I's (below). A shop's stock (piece J, `StockTable`) stands under the words, before Open today. The place's
-// people (piece H, `PlacePeople`) stand in the left column under the picture, last on a phone; the words wait for them,
-// so the columns are settled once, and a failed read of the people says so while the rest opens.
+// eyes are piece I's (below). A shop's stock (piece J, `StockTable`) stands under the words, before Open today; in two
+// columns the three stand under both (FX3-3). The place's people (piece H, `PlacePeople`) stand in the left column under
+// the picture, last on a phone; the words wait for them, so the columns are settled once, and a failed read of the
+// people says so while the rest opens.
 // The eyes (piece I, TC5; tri-2 to tri-4): on a pack's place one level under the town, an eye on the description, each
 // part and the picture's row, in the line's slot at its end (the built Eye toggle); a tap is the parent's (`onFlip`),
 // at once with a toast and Undo, and the words and eyes are read again on the parent's `version` (the old ones stay until then).
@@ -183,79 +184,95 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
     body.current?.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
   }, [path.length]);
 
-  return (
-    <Dialog side="wide" bookHeading label={title} over={townName} onClose={onClose} onBack={back} onEscape={back}>
-      {/* A pop-up opened from the sheet (the picture opened large) keeps its own form. */}
-      <SheetScope.Provider value={false}>
-        <div ref={body} className={`town-sheet${picture || withPeople ? ' town-sheet--two' : ''}`}>
-          {picture && (
-            <div className="town-sheet__left">
-              <div className="town-sheet__picture">
-                <PlacePicture db={db} campaignId={campaignId} assetId={picture} name={title} />
-                {words && words !== 'failed' && words.picturePieceId && eyeOf({ id: words.picturePieceId, kind: 'picture', text: '', index: -1 })}
-              </div>
-            </div>
-          )}
-          <div className="town-sheet__right">
-            {words === null ? (
-              <SkeletonRows rows={3} label={`Reading ${title}`} />
-            ) : words === 'failed' ? (
-              <div className="town-sheet__failed" role="alert">
-                <p className="place-page__hint">{`Couldn't read the words of ${title}. Check your connection and try again.`}</p>
-                <button type="button" className="button-secondary button-secondary--small" onClick={() => setTries((n) => n + 1)}>
-                  Try again
-                </button>
-              </div>
-            ) : service ? (
-              <ul className="town-sheet__parts">
-                {doesOf(service) && <li className="town-sheet__part">{doesOf(service)}</li>}
-                {inn && <li className="town-sheet__part">{`At ${inn}`}</li>}
-                {service.note && <li className="town-sheet__part">{service.note}</li>}
-              </ul>
-            ) : words.pieces.length === 0 && !gmLine ? (
-              <p className="place-page__hint town-sheet__none">The pack gives no description or parts for this place.</p>
-            ) : (
-              <ul className="town-sheet__parts">
-                {gmLine && (
-                  <li className="town-sheet__part town-sheet__part--eye">
-                    <span className="town-sheet__words">{gmLine}</span>
-                    <span className="town-sheet__gm-eye" role="img" aria-label={GM_ONLY_LABEL}>
-                      <Icon name="eye-off" size={28} />
-                    </span>
-                  </li>
-                )}
-                {words.pieces.map((piece, index) => (
-                  <li key={piece.id} className={`town-sheet__part${eyes ? ' town-sheet__part--eye' : ''}`}>
-                    <span className="town-sheet__words">
-                      {piece.lead && <strong className="town-sheet__lead">{`${leadWords(piece.lead)} `}</strong>}
-                      {piece.text}
-                    </span>
-                    {eyeOf({ id: piece.id, kind: piece.kind, text: piece.text, ...(piece.lead ? { lead: piece.lead } : {}), index })}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {here.kind === 'town' && stock}
-            {here.kind === 'town' && (
-              <div className="town-sheet__open">
-                <Switch label="Open today" on={open} onChange={onOpenToday} />
-              </div>
-            )}
-            {inside.length > 0 && (
-              <div className="town-sheet__inside" role="group" aria-label="Inside">
-                <h3 className="label">Inside</h3>
-                <RowList dotted>
-                  {inside.map((p) => (
-                    <ListRow key={p.entryId} title={keyedName(p.key, p.name)} openLabel={`Open ${keyedName(p.key, p.name)}`} onOpen={() => onInside(p)} />
-                  ))}
-                </RowList>
-              </div>
-            )}
-          </div>
-          {withPeople && <PlacePeople people={people} placeName={title} onTryAgain={() => setTries((n) => n + 1)} />}
+  // A shop's stock, Open today and Inside: under the words, or, beside a picture or people from 960 px, under both
+  // columns, so the stock table keeps TW3's one row in the 720 px card (fx3-7, FX3-3).
+  const shopStock = here.kind === 'town' ? stock : null;
+  const after = (
+    <>
+      {here.kind === 'town' && (
+        <div className="town-sheet__open">
+          <Switch label="Open today" on={open} onChange={onOpenToday} />
         </div>
-        {blocked.sheet}
-      </SheetScope.Provider>
-    </Dialog>
+      )}
+      {inside.length > 0 && (
+        <div className="town-sheet__inside" role="group" aria-label="Inside">
+          <h3 className="label">Inside</h3>
+          <RowList dotted>
+            {inside.map((p) => (
+              <ListRow key={p.entryId} title={keyedName(p.key, p.name)} openLabel={`Open ${keyedName(p.key, p.name)}`} onOpen={() => onInside(p)} />
+            ))}
+          </RowList>
+        </div>
+      )}
+    </>
+  );
+
+  return (
+    <SheetScope.Provider value>
+      <Dialog wide bookHeading label={title} over={townName} onClose={onClose} onBack={back} onEscape={back}>
+        {/* A pop-up opened from the sheet (the picture opened large) keeps its own form. */}
+        <SheetScope.Provider value={false}>
+          <div ref={body} className={`town-sheet${picture || withPeople ? ' town-sheet--two' : ''}`}>
+            {picture && (
+              <div className="town-sheet__left">
+                <div className="town-sheet__picture">
+                  <PlacePicture db={db} campaignId={campaignId} assetId={picture} name={title} />
+                  {words && words !== 'failed' && words.picturePieceId && eyeOf({ id: words.picturePieceId, kind: 'picture', text: '', index: -1 })}
+                </div>
+              </div>
+            )}
+            <div className="town-sheet__right">
+              {words === null ? (
+                <SkeletonRows rows={3} label={`Reading ${title}`} />
+              ) : words === 'failed' ? (
+                <div className="town-sheet__failed" role="alert">
+                  <p className="place-page__hint">{`Couldn't read the words of ${title}. Check your connection and try again.`}</p>
+                  <button type="button" className="button-secondary button-secondary--small" onClick={() => setTries((n) => n + 1)}>
+                    Try again
+                  </button>
+                </div>
+              ) : service ? (
+                <ul className="town-sheet__parts">
+                  {doesOf(service) && <li className="town-sheet__part">{doesOf(service)}</li>}
+                  {inn && <li className="town-sheet__part">{`At ${inn}`}</li>}
+                  {service.note && <li className="town-sheet__part">{service.note}</li>}
+                </ul>
+              ) : words.pieces.length === 0 && !gmLine ? (
+                <p className="place-page__hint town-sheet__none">The pack gives no description or parts for this place.</p>
+              ) : (
+                <ul className="town-sheet__parts">
+                  {gmLine && (
+                    <li className="town-sheet__part town-sheet__part--eye">
+                      <span className="town-sheet__words">{gmLine}</span>
+                      <span className="town-sheet__gm-eye" role="img" aria-label={GM_ONLY_LABEL}>
+                        <Icon name="eye-off" size={28} />
+                      </span>
+                    </li>
+                  )}
+                  {words.pieces.map((piece, index) => (
+                    <li key={piece.id} className={`town-sheet__part${eyes ? ' town-sheet__part--eye' : ''}`}>
+                      <span className="town-sheet__words">
+                        {piece.lead && <strong className="town-sheet__lead">{`${leadWords(piece.lead)} `}</strong>}
+                        {piece.text}
+                      </span>
+                      {eyeOf({ id: piece.id, kind: piece.kind, text: piece.text, ...(piece.lead ? { lead: piece.lead } : {}), index })}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!shopStock && after}
+            </div>
+            {shopStock && (
+              <div className="town-sheet__foot">
+                {shopStock}
+                {after}
+              </div>
+            )}
+            {withPeople && <PlacePeople people={people} placeName={title} onTryAgain={() => setTries((n) => n + 1)} />}
+          </div>
+          {blocked.sheet}
+        </SheetScope.Provider>
+      </Dialog>
+    </SheetScope.Provider>
   );
 }

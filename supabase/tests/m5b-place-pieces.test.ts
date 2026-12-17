@@ -186,7 +186,7 @@ describe('Undo and the log (B1)', () => {
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id: b } }));
     await ok(as(world.gm, hidePiece, { campaignId: t.campaignId, row, piece: { id: b } }));
     expect(await texts(world.playerA, t.campaignId)).toEqual(['A drain gurgles underfoot', 'Stairs up, to the north']);
-    expect(await ok(as(world.gm, hideAllPieces, { campaignId: t.campaignId, row }))).toBe(2);
+    expect((await ok(as(world.gm, hideAllPieces, { campaignId: t.campaignId, row }))).count).toBe(2);
     expect(await scene(world.playerA, t.campaignId)).toEqual(new Map());
     await ok(undo(world.gm, t.campaignId, await latestEvent(t.campaignId, 'place.hideAll')));
     expect(await texts(world.playerA, t.campaignId)).toEqual(['A drain gurgles underfoot', 'Stairs up, to the north']);

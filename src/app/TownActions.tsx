@@ -20,7 +20,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
-import { rowOf, whyNotUndone } from './undoWords.ts';
+import { undoAnswered, whyNotUndone } from './undoWords.ts';
 import { readClock, type TimeUnits } from '../modules/expedition/clock.ts';
 import type { Activity } from '../modules/expedition/modes.ts';
 import { inTownOrder, shownInPlay, townPlaceName, townPlacesOf, type TownRules } from '../modules/expedition/town.ts';
@@ -149,13 +149,13 @@ export function TownActions(props: TownActionsProps) {
       return false;
     }
     setOpen(null);
-    show({ text: 'Sent to the GM', onUndo: () => void undoNewest(sendRequest.name, rowOf('requests', done.value)) });
+    show({ text: 'Sent to the GM', onUndo: () => void undoNewest(sendRequest.name, done.target ?? null) });
     return true;
   }
 
-  /** The log's own Undo of this player's newest change of a command on one request (#711); each failure is shown. */
-  async function undoNewest(command: string, on: ChangeTarget) {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, command, on));
+  /** The log's own Undo of this player's newest change of a command on the request it answered (#711, FX3-15); each failure is shown. */
+  async function undoNewest(command: string, on: ChangeTarget | null) {
+    const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, command, row), on));
     if (notUndone) show({ text: notUndone, error: true });
     reread();
   }
@@ -197,7 +197,7 @@ export function TownActions(props: TownActionsProps) {
     reread();
     if (!done.ok) return show({ text: done.message, error: true });
     setOpen(null);
-    show({ text: `Staying at ${name}${rate ? `, ${rate}` : ''}`, onUndo: () => void undoNewest(chooseStay.name, rowOf('requests', done.value)) });
+    show({ text: `Staying at ${name}${rate ? `, ${rate}` : ''}`, onUndo: () => void undoNewest(chooseStay.name, done.target ?? null) });
   }
 
   return (
@@ -206,8 +206,8 @@ export function TownActions(props: TownActionsProps) {
       {/* "In town" as three tiles (l5b-4, 54-7). "Where you stay" and the stay line are off the screen until lodging is
           drawn (finding 10): its pop-up and the command stay as built, opened only by `stayOpen`. */}
       <div className="town-actions__tiles">
-        {shops.length > 0 && <TownTile icon="sack" name="Ask for…" line="Buy something" onOpen={() => playerOnly.blocked('sendRequest') || setOpen('ask')} />}
-        <TownTile icon="sack" name="Sell…" line="An item, to a buyer" onOpen={() => playerOnly.blocked('sendRequest') || setOpen('sell')} />
+        {shops.length > 0 && <TownTile icon="sack" name="Ask for" line="Buy something" onOpen={() => playerOnly.blocked('sendRequest') || setOpen('ask')} />}
+        <TownTile icon="sack" name="Sell" line="An item, to a buyer" onOpen={() => playerOnly.blocked('sendRequest') || setOpen('sell')} />
         <TownTile icon="star" name="Things to do" line={todo.length > 0 ? `${todo.length} here` : ''} onOpen={() => setOpen('todo')} />
       </div>
       {open === 'ask' && <AskFor shops={shops} setting={props.setting} onAsk={askForThing} onClose={() => setOpen(null)} />}
@@ -314,7 +314,7 @@ function AskFor({ shops, setting, onAsk, onClose }: { shops: readonly AskShop[];
           />
         ))}
         {matches.length === 0 && <p className="place-card__hint">{query ? 'Nothing on the list by that name.' : 'The setting lists nothing for sale.'}</p>}
-        <OptionRow name="Something not listed…" summary="Say what you're after; the GM prices it" selected={other !== null} onPick={() => setOther(other ?? find.trim())} />
+        <OptionRow name="Something not listed" summary="Say what you're after; the GM prices it" selected={other !== null} onPick={() => setOther(other ?? find.trim())} />
       </div>
       {other !== null && <SomethingField label="What you're after" value={other} onChange={setOther} />}
       <Problem text={problem} />
@@ -326,7 +326,7 @@ function AskFor({ shops, setting, onAsk, onClose }: { shops: readonly AskShop[];
             if (!chosen) return setProblem('Pick a shop first.');
             if (!chosen.open) return setProblem(`${chosen.name} is closed just now.`);
             const name = other !== null ? other.trim() : picked?.name;
-            if (!name) return setProblem(other !== null ? 'Say what you’re after.' : 'Pick an item, or Something not listed….');
+            if (!name) return setProblem(other !== null ? 'Say what you’re after.' : 'Pick an item, or Something not listed.');
             setProblem(null);
             const price = other === null && picked ? priceText(picked.data.value) : '';
             // The shop by its numbered name where it has a map number, its plain name where not (townPlaceName).
@@ -385,7 +385,7 @@ function SellItem({ db, campaignId, characterId, buyers, onSend, onClose }: { db
         {buyers.map((b) => (
           <OptionRow key={b.key} name={b.name} summary={b.open ? b.service.note : `Closed: ${b.service.note}`} selected={buyer === b.key} onPick={() => setBuyer(b.key)} />
         ))}
-        <OptionRow name="Someone else…" summary="A person you name" selected={buyer === 'person'} onPick={() => setBuyer('person')} />
+        <OptionRow name="Someone else" summary="A person you name" selected={buyer === 'person'} onPick={() => setBuyer('person')} />
       </div>
       {buyer === 'person' && <SomethingField label="Who" value={person} onChange={setPerson} />}
       <Problem text={problem} />
@@ -439,7 +439,7 @@ function WhereYouStay({
         {lodgings.map((l) => (
           <OptionRow key={l.key} name={l.name} summary={[rateOf(l.key) || known.find((k) => k.key === l.key)?.words || '', l.open ? '' : 'Closed'].filter(Boolean).join(', ')} selected={pick === l.key} onPick={() => setPick(l.key)} />
         ))}
-        <OptionRow name="Somewhere else…" summary="A friend, a temple cot, your own hall: the GM says yes" selected={pick === 'elsewhere'} onPick={() => setPick('elsewhere')} />
+        <OptionRow name="Somewhere else" summary="A friend, a temple cot, your own hall: the GM says yes" selected={pick === 'elsewhere'} onPick={() => setPick('elsewhere')} />
       </div>
       {pick === 'elsewhere' && <SomethingField label="Where" value={elsewhere} onChange={setElsewhere} />}
       <p className="place-card__hint">The cost is noted in words for now; purses come later. Change any time.</p>
@@ -487,7 +487,7 @@ function ThingsToDo({ todo, onSend, onClose }: { todo: readonly TodoItem[]; onSe
         {todo.map((t) => (
           <OptionRow key={t.id} name={t.name} summary={t.cost} selected={pick === t.id} onPick={() => setPick(t.id)} />
         ))}
-        <OptionRow name="Something else…" summary="Say what you do; the GM tells you what comes of it" selected={pick === 'other'} onPick={() => setPick('other')} />
+        <OptionRow name="Something else" summary="Say what you do; the GM tells you what comes of it" selected={pick === 'other'} onPick={() => setPick('other')} />
       </div>
       {chosen?.rule && <p className="request__note">{chosen.rule}</p>}
       {pick === 'other' && <SomethingField label="What you do" value={other} onChange={setOther} />}

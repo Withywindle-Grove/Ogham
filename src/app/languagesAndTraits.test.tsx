@@ -138,7 +138,7 @@ describe('Languages on the shell (cr-15)', () => {
     await pick(user, 'Reedspeak');
     expect(hint()).toBe('1 of 1 picked');
     // Other… counts as a pick: the count stops it.
-    await user.click(screen.getByRole('button', { name: /^Other…/ }));
+    await user.click(screen.getByRole('button', { name: /^Other/ }));
     await user.type(screen.getByLabelText('Another language'), 'Heron-call');
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect((await screen.findAllByText('1 of 1 picked: take one off to pick another.')).length).toBeGreaterThan(0);
@@ -283,7 +283,7 @@ describe('a trait list rolled twice (pf-16)', () => {
     // A third tap is refused in a pop-up.
     await pick(user, '3–4: Frog in frost');
     expect(hint()).toBe('Heron at dawn, Frog in frost picked');
-    await user.click(screen.getByRole('button', { name: /^Other…/ }));
+    await user.click(screen.getByRole('button', { name: /^Other/ }));
     await user.type(screen.getByRole('textbox', { name: /^Your own birth omens/ }), 'Owl at noon');
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect((await screen.findAllByText('2 of 2 picked: take one off to pick another.')).length).toBeGreaterThan(0);

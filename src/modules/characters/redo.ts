@@ -138,6 +138,8 @@ export const redoCreation = defineCommand({
   name: 'creation.redo',
   log: 'simple',
   target: (input: RedoInput) => input.character,
+  // The draft's own row (FX3-15, #941); the lines it takes out are part of the same change.
+  wrote: (input) => ({ table: 'actors', id: input.character.id }),
   allowed: (user, character) =>
     // 04: before approval (a draft, waiting, or sent back) the owner; the GM too, while it isn't approved (the refund is a creation's).
     !character.archived && character.approval !== 'approved' && (isGm(user, character.campaignId) || isOwner(user, character)),

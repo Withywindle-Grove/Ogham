@@ -5,10 +5,13 @@ import { MenuItem, MenuItems, MoreMenu, MoreSheet } from '../ui/MoreMenu.tsx';
 import { LogButton, useLogVersion } from './campaignLog.tsx';
 import { ReferenceButton, useReferenceMenuItem } from './GmReference.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
+import { MenuBarStart } from './MenuBarStart.tsx';
+import { MenuBarTitle } from './MenuBarTitle.tsx';
 import { MessagesButton, useMessaging } from './Messages.tsx';
 import { usePlayerView } from './playerView.ts';
 import { Portrait } from './Portrait.tsx';
-import { ShellDrawer, ShellMenuItems } from './shellMenu.tsx';
+import { ShellMenuItems } from './shellMenu.tsx';
+import { DrawerStart } from './DrawerStart.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { OfflinePill } from '../ui/parts.tsx';
 import './TopRow.css';
@@ -27,8 +30,10 @@ export function BelowTopRowProvider({ below, children }: { below: ReactNode; chi
   return <BelowTopRow.Provider value={below}>{children}</BelowTopRow.Provider>;
 }
 
-/** The "Catching up…" pill's sentence, tapped (pst-6). */
-export const CATCHING_UP_SAY = 'Showing the last values read. Fresh ones are on the way.';
+export { DrawerStart };
+
+/** The "Catching up…" pill's sentence, tapped (pst-6, reworded by dc-4). */
+export const CATCHING_UP_SAY = 'Showing what this device saw last time. Fresh values are on the way.';
 
 export function TopRow({
   back,
@@ -42,9 +47,11 @@ export function TopRow({
   logTab = false,
   standard = false,
   named = false,
+  worded = false,
   children,
   catchingUp,
   bare = false,
+  menuBar,
 }: {
   /** Where the back link goes, in words: "Your campaigns", "Players". */
   back?: string;
@@ -83,12 +90,19 @@ export function TopRow({
    * place (the GM's view as the player: page 32, M3c, M3j; pg32-2).
    */
   named?: boolean;
+  /**
+   * With `standard` and `back`: the back link in words, the Pack tab's own part ("‹ Wren’s pack", `.top-row__back`),
+   * at the start on a phone too, in ≡'s place; a long name ends in "…" on screen, and its spoken name is whole,
+   * "Back to Wren’s pack" (the Party stash, fx3-8, frame 77-F1). The ⋯ stays as `drawer` trims it.
+   */
+  worded?: boolean;
   /** The screen's own ⋯ options, shown first. */
   children?: ReactNode;
   /**
    * The campaign store's "Catching up…" pill (pst-3, pst-12; page 71, C1, C2, P3, P3t), shown while `catchingUp` is
    * given: before the icons on a tablet, with its sentence as a pop-up under it while `open`; in the title's place on a
    * phone, where the screen puts the sentence in its page's flow (`CatchingUpSay`).
+   * The GM's top row (not `standard`, ST3a): before the icons at every width, its sentence under it but on a phone.
    */
   catchingUp?: { open: boolean; onToggle: () => void };
   /**
@@ -96,6 +110,22 @@ export function TopRow({
    * title, no Log, Messages or Reference; only ⋯, with the app's menu.
    */
   bare?: boolean;
+  /**
+   * Variant **"Menu bar"** (mpd-1; frames 89-D1, 89-D3, 89-D5): a campaign's top level on a tablet and a PC. On the left
+   * one rounded group, ≡ (the drawer, with `sections` as its first group, then Log; mpd-2), `notices` (the
+   * `NoticesButton`) and `mark` (a retired campaign's, mpd-7); in the middle the title (`title`, else `drawer`), cut
+   * with "…"; on the right Messages alone. No Log, Reference or ⋯ in the bar. The owner gives it off a phone only: the
+   * phone keeps ≡ beside the title and its tab bar.
+   */
+  menuBar?: {
+    sections: ReactNode;
+    notices?: ReactNode;
+    mark?: ReactNode;
+    /** Before the title (mpd-7): the GM's campaign sigil, when it has a picture. */
+    sigil?: ReactNode;
+    /** The title as a tap (mpd-7): the GM's "Rename <campaign> and change its sigil". */
+    titleTap?: { label: string; onOpen: () => void };
+  };
 }) {
   const row = useRef<HTMLDivElement>(null);
   const phone = usePhone();
@@ -115,16 +145,18 @@ export function TopRow({
   // view's heading, the character's name, not to the page (audit fix 3b). Only when nothing holds focus: a tab tapped
   // in the view keeps it.
   const heading = useRef<HTMLSpanElement>(null);
+  const inBar = Boolean(menuBar);
   useEffect(() => {
     if (!named || typeof document === 'undefined') return;
     const at = document.activeElement;
     if (at === null || at === document.body) heading.current?.focus({ preventScroll: true });
-  }, [named]);
+    // Again when the view's row turns into the Menu bar once the screen has opened (a new title element).
+  }, [named, inBar]);
   // Whether the standard bar's title is cut, ending in "…" (dec-14 row 3, ruled 2026-11-24, 2 and 8): a screen whose
   // head can carry the name (the Player tab on a tablet held upright, PlayerScreen.css) then takes it out of the bar,
   // so the name shows once. Measured, not guessed: the span keeps its box while hidden, so the reading stays steady.
   // Not in the GM's view (`named`), whose title takes the focus as the view opens.
-  const shownTitle = standard ? (title ?? (withDrawer ? drawer : undefined)) : undefined;
+  const shownTitle = menuBar ? (title ?? drawer) : standard ? (title ?? (withDrawer ? drawer : undefined)) : undefined;
   const [cut, setCut] = useState(false);
   useEffect(() => {
     const el = heading.current;
@@ -173,6 +205,42 @@ export function TopRow({
   }
 
   const pill = catchingUp && <OfflinePill kind="catching-up" onOpen={catchingUp.onToggle} />;
+  const pillAtEnd = pill && (
+    <span className="top-row__pill">
+      {pill}
+      {catchingUp.open && (
+        <span className="catching-up-say" role="status">
+          {CATCHING_UP_SAY}
+        </span>
+      )}
+    </span>
+  );
+  if (menuBar) {
+    return (
+      <div ref={row} className="top-row top-row--standard top-row--menu-bar">
+        <div className="top-row__lead top-row__lead--menu-bar">
+          <MenuBarStart drawerTitle={drawer ?? shownTitle ?? ''} onYourCampaigns={onBack} {...menuBar} />
+        </div>
+        {shownTitle ? (
+          <MenuBarTitle sigil={menuBar.sigil} tap={menuBar.titleTap}>
+            {/* The GM's view (`named`) puts focus on the title as it opens (audit fix 3), on the Menu bar too. */}
+            <span ref={heading} className={`top-row__title top-row__title--centred${cut ? ' top-row__title--cut' : ''}`} {...(named ? { tabIndex: -1 } : {})}>
+              {shownTitle}
+            </span>
+          </MenuBarTitle>
+        ) : (
+          <span />
+        )}
+        <div className="top-row__end">
+          {pillAtEnd}
+          <span className="top-row__group top-row__group--end">
+            <MessagesButton />
+          </span>
+        </div>
+        {below && <div className="top-row__below">{below}</div>}
+      </div>
+    );
+  }
   if (standard) {
     const own = children ? <MenuItems>{children}</MenuItems> : null;
     const moved = inMore && (messagesRow || reference.item) ? (
@@ -183,8 +251,12 @@ export function TopRow({
     ) : null;
     return (
       <div ref={row} className="top-row top-row--standard">
-        <div className={`top-row__lead${named && !withDrawer && !campaign ? ' top-row__lead--named' : ''}${campaign && !withDrawer ? ' top-row__lead--worded' : ''}`}>
-          {withDrawer ? (
+        <div className={`top-row__lead${named && !withDrawer && !campaign ? ' top-row__lead--named' : ''}${(campaign && !withDrawer) || (worded && back) ? ' top-row__lead--worded' : ''}`}>
+          {worded && back ? (
+            <button type="button" className="button-quiet top-row__back" aria-label={`Back to ${back}`} onClick={onBack}>
+              ‹ {back}
+            </button>
+          ) : withDrawer ? (
             <DrawerStart title={title ?? drawer} drawerTitle={drawer} onYourCampaigns={onBack} bare />
           ) : campaign ? (
             <button type="button" className="button-quiet top-row__back" onClick={onBack}>
@@ -210,16 +282,7 @@ export function TopRow({
           <span />
         )}
         <div className="top-row__end">
-          {!phone && pill && (
-            <span className="top-row__pill">
-              {pill}
-              {catchingUp.open && (
-                <span className="catching-up-say" role="status">
-                  {CATCHING_UP_SAY}
-                </span>
-              )}
-            </span>
-          )}
+          {!phone && pillAtEnd}
           {actions}
           {/* The Log (the open book) before Messages, as frame P1 of december/14 draws the bar (Francis's fix 4, 19 Nov 2026). */}
           {!(phone && logTab) && <LogButton />}
@@ -251,6 +314,18 @@ export function TopRow({
         </button>
       )}
       <div className="top-row__end">
+        {/* The GM's Scene's pill (ST3a, #1200; page 71, pst-3): before the icons, as the standard bar's; its sentence
+            opens under it, on a phone as the page's first line instead (pst-12, GmCampaign.tsx). */}
+        {pill && (
+          <span className="top-row__pill">
+            {pill}
+            {!phone && catchingUp.open && (
+              <span className="catching-up-say" role="status">
+                {CATCHING_UP_SAY}
+              </span>
+            )}
+          </span>
+        )}
         {actions}
         {/* ✉ Messages (M5 gate B3): the GM and players, with the unread count. */}
         <MessagesButton />
@@ -270,31 +345,6 @@ export function TopRow({
         )}
       </div>
       {below && <div className="top-row__below">{below}</div>}
-    </div>
-  );
-}
-
-/**
- * ≡ and the campaign's name, at the top left of a campaign's screen on a phone (final drafts A11, slice E): ≡ opens
- * the drawer (`ShellDrawer`); closing it brings focus back to ≡.
- */
-export function DrawerStart({ title, drawerTitle = title, onYourCampaigns, bare = false }: { title: string; drawerTitle?: string; onYourCampaigns: () => void; bare?: boolean }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="top-row__start">
-      <button type="button" className="top-row__menu" aria-label="Menu" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-        <Icon name="menu" />
-      </button>
-      {/* The standard bar (A1) puts the title in its own centred column instead (`bare`). */}
-      {!bare && <span className="top-row__title">{title}</span>}
-      {open && (
-        <ShellDrawer
-          title={drawerTitle}
-          onYourCampaigns={onYourCampaigns}
-          // Focus goes back to ≡ as it closes, without scrolling: the Dialog's own rule.
-          onClose={() => setOpen(false)}
-        />
-      )}
     </div>
   );
 }

@@ -129,8 +129,8 @@ describe('Move on: the place and the clock in one request', () => {
     expect(lines.filter((line) => line.includes('moved the party'))).toEqual(["You moved the party to The Moth Gallery: Rowing, 3 turns. Ran out with the clock: Wren’s rushlight, Glowing on Wren."]);
   });
 
-  // Purpose: the clock's side effects are Advance by…'s own: the same lights burn out, the same line leaves play and
-  // the same status ends, whether the turns pass by Move on or by Where now? and then Advance by….
+  // Purpose: the clock's side effects are Advance by's own: the same lights burn out, the same line leaves play and
+  // the same status ends, whether the turns pass by Move on or by Where now? and then Advance by.
   it('burns lights down and ends statuses exactly as Advance by the same turns does', async () => {
     const other = await table();
     await runCommand(registry, t.world.db, t.gm, moveOn, rowing(t, 3));
@@ -150,7 +150,7 @@ describe('Move on: the place and the clock in one request', () => {
     expect(own(t)).toEqual(own(other));
   });
 
-  // Purpose: a move of fewer turns than the light has left burns nothing out and ends nothing, as a short Advance by… wouldn't.
+  // Purpose: a move of fewer turns than the light has left burns nothing out and ends nothing, as a short Advance by wouldn't.
   it('a 1-turn move leaves a light with 2 turns left burning and the status on', async () => {
     await runCommand(registry, t.world.db, t.gm, moveOn, rowing(t, 1));
     expect(light(t)).toMatchObject({ lit_at: 0, out_at: null });

@@ -182,12 +182,12 @@
 }
 
 .map-card__frame-wrap > .map-wait,
-.map-popup__body > .map-wait {
+.map-popup__stage > .map-wait {
   position: absolute;
   inset: 0;
 }
 
-.map-popup__body > .map-wait:only-child {
+.map-popup__stage > .map-wait:only-child {
   position: static;
   flex: 1;
   border: var(--line-control) solid var(--control);
@@ -224,15 +224,83 @@
 
 /* The pop-up: the picture fills what the head and the foot leave. */
 .map-popup__body {
-  position: relative;
   display: flex;
   flex: 1;
+  gap: var(--space-4);
   min-block-size: 0;
 }
 
-.map-popup__body > .map-picture {
+/* The picture's stage: the picture, or the loading and failed frames over or in its place. */
+.map-popup__stage {
+  position: relative;
+  display: flex;
   flex: 1;
   min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.map-popup__stage > .map-picture {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* The GM's key (FX3-6, fx3-6; frame 77-C1): a column at the right of the picture, its rows scrolling inside it when
+   they don't fit; words only, 16 px with hair rules. */
+.map-key {
+  flex: none;
+  inline-size: var(--fact-tile);
+  overflow-y: auto;
+  overflow-wrap: break-word;
+}
+
+.map-key__heading {
+  margin: 0 0 var(--space-2);
+  color: var(--accent);
+  font-family: var(--font-heading);
+  font-size: var(--text-20);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
+}
+
+.map-key__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-key__row {
+  padding-block: var(--space-1);
+  border-block-end: var(--line-hair) solid var(--rule);
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+}
+
+.map-key__number {
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A phone (77-C1, 375): the key under the map, scrolling with it; the map takes the top at its fitted size, and the
+   foot's zoom stays pinned under them. */
+@media (max-width: 599px) {
+  .map-popup__body--keyed {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .map-popup__body--keyed > .map-popup__stage {
+    flex: none;
+  }
+
+  .map-popup__body--keyed .map-picture {
+    aspect-ratio: var(--map-shape, 4 / 3);
+    max-block-size: 70dvh;
+  }
+
+  .map-popup__body--keyed > .map-key {
+    inline-size: auto;
+    overflow-y: visible;
+  }
 }
 
 /* The foot: a quiet line at the left, then the figure, the two magnifiers and Fit (mc-43a: the figure left of them). */

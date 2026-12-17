@@ -45,8 +45,10 @@ test('the setting rules are stored on the device, survive a reload, and go on si
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
   // Sign out: every copy goes, and the store belongs to nobody.
-  await page.getByRole('button', { name: 'Character options' }).click();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  // The tablet's Menu bar (#1168): ≡, then the person's row unfolds the account's items.
+  await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
+  await page.locator('.nav-drawer__person').click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page.getByLabel(/email/i)).toBeVisible();
   await expect.poll(() => storeState(page)).toEqual({ packs: 0, owned: false });
 });

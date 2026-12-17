@@ -431,4 +431,14 @@ describe('a table named by id (pp-9)', () => {
     expect(blocksOfRead({ blocks: [{ kind: 'box', title: null, blocks: [{ kind: 'tableRef', tableId: 'mire' }] }] }, tablesOf([]))).toEqual([]);
     expect(blocksOfRead({ blocks: [{ kind: 'box', title: 'Mud', blocks: [{ kind: 'tableRef', tableId: 'mire' }] }] }, tablesOf([]))).toEqual([{ kind: 'box', title: 'Mud', blocks: [] }]);
   });
+
+  // Purpose (#905, arch2-7): a text naming a table by an id it had before (its `replaces`) draws the renamed table, the
+  // home pack's copy first.
+  it('draws a renamed table by its old id', () => {
+    const plain = { die: 'd4', rows: [{ min: 1, max: 4, result: 'Mud' }] };
+    const other = table('deep-mire', 'Other mire', plain, 'zine');
+    const own = table('deep-mire', 'Own mire', { ...plain, replaces: ['mire'] }, 'fen');
+    expect(drawn([other, own], 'fen')[0]).toMatchObject({ title: 'Own mire' });
+    expect(drawn([own])[0]).toMatchObject({ title: 'Own mire' });
+  });
 });

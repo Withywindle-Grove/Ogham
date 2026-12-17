@@ -21,6 +21,7 @@ import { groupActions, readPlayerActions } from '../expedition/playerActions.ts'
 import { sourceWords } from './sourceTitles.ts';
 import { categoryWord, rulesSetsLowestFirst } from './categoryWord.ts';
 import { describeEntry, labelOf, type Line } from './describe.ts';
+import { ENCOUNTER_RULE_PATHS, WORDS_KEYS } from './encounterRules.ts';
 import type { PackEntry, PackKind } from './packFile.ts';
 import { isRuleTextBlocks, readRuleText, ruleTextParagraphs, ruleTextWords } from './ruleText.ts';
 import { pursuitWithoutParts } from './situational.ts';
@@ -72,18 +73,16 @@ export const STANDARD_TITLES: Record<StandardPanel, string> = {
 const COMBAT_SECTIONS: readonly [path: string[], heading: string][] = [
   [['initiative'], 'Initiative'],
   [['surprise'], 'Surprise'],
-  [['procedures', 'encounter'], 'Encounters'],
   // 07 lets a rules set keep its encounter rules at the top level too (reference only); it doesn't say which wins
-  // when both are there, so both show, the procedure first (the area-4 re-check, 2026-11-04).
-  [['encounter'], 'Encounters'],
+  // when both are there, so both show, the procedure first (the area-4 re-check, 2026-11-04). The encounter run's rules
+  // pop-up reads the same paths (encounterRules.ts, ES1).
+  ...ENCOUNTER_RULE_PATHS.map((path): [string[], string] => [[...path], 'Encounters']),
   [['combat'], 'Fighting'],
   [['morale'], 'Morale'],
   [['death'], 'Death and dying'],
   [['pursuit'], 'Pursuit'],
 ];
 
-/** Keys whose words are the entry's own paragraphs, not a labelled line. */
-const WORDS = ['note', 'notes', 'explain', 'text', 'description'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 // Words as the pack gives them; rule text set out in blocks (pf-18a) reads as its plain words. A string is unchanged.
@@ -117,8 +116,8 @@ function sectionEntry(key: string, heading: string, value: unknown, nameOf: (id:
   }
   if (Array.isArray(value)) value = { list: value };
   if (!isRecord(value)) return null;
-  const paragraphs = WORDS.flatMap((k) => paragraphsOf(value[k]));
-  const rest = Object.fromEntries(Object.entries(value).filter(([k]) => !WORDS.includes(k) || words(value[k]) === null));
+  const paragraphs = WORDS_KEYS.flatMap((k) => paragraphsOf(value[k]));
+  const rest = Object.fromEntries(Object.entries(value).filter(([k]) => !WORDS_KEYS.includes(k) || words(value[k]) === null));
   const { lines } = describeEntry({ kind: 'rulesSet', packEntryId: key, name: heading, data: rest }, nameOf, { gm: true });
   if (paragraphs.length === 0 && lines.length === 0) return null;
   return { key, heading, group, paragraphs, lines, tableId: null, source: sourceOf(value.source, nameOf) };
@@ -219,17 +218,40 @@ function dungeonsPanel(rulesSets: Record<string, unknown>[], nameOf: (id: string
   return entries;
 }
 
-function equipmentPanel(items: PackEntry[], categories: Map<string, { name: string; order: number }>, nameOf: (id: string) => string | undefined, categoryWordOf: (category: string) => string): RefEntry[] {
-  const categoryOf = (item: PackEntry) => (typeof item.data.category === 'string' ? item.data.category : '');
-  const order = [...new Set(items.map(categoryOf))]
+/** The item categories' names and order: every rules set's `itemCategories`, a higher pack's winning (as Add item). */
+export type ItemCategories = Map<string, { name: string; order: number }>;
+
+/**
+ * The stack's item categories (`packs` top of the stack first, as the campaign loads them), read from every rules set:
+ * a higher pack's name and order win. The one reading the Equipment panel and the Equipment lists share.
+ */
+export function itemCategoriesOf(packs: readonly { packId: string }[], entries: readonly (PackEntry & { packId: string })[]): ItemCategories {
+  const categories: ItemCategories = new Map();
+  for (const pack of [...packs].reverse()) {
+    for (const rules of entries.filter((e) => e.packId === pack.packId && e.kind === 'rulesSet')) {
+      for (const category of Array.isArray(rules.data.itemCategories) ? rules.data.itemCategories.filter(isRecord) : []) {
+        const name = words(category.name);
+        if (typeof category.id === 'string' && name) categories.set(category.id, { name, order: typeof category.order === 'number' ? category.order : 999 });
+      }
+    }
+  }
+  return categories;
+}
+
+/**
+ * Items by category: the categories in the setting's order, then by name (one no rules set names after them, its id
+ * tidied; "Other" for none), each with its items A to Z. Categories with no item are left out.
+ */
+export function byItemCategory<T extends Pick<PackEntry, 'name' | 'data'>>(items: readonly T[], categories: ItemCategories): { id: string; name: string; items: T[] }[] {
+  const categoryOf = (item: T) => (typeof item.data.category === 'string' ? item.data.category : '');
+  return [...new Set(items.map(categoryOf))]
     .map((id) => ({ id, name: categories.get(id)?.name ?? tidied(id), order: categories.get(id)?.order ?? 1000 }))
-    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
-  return order.flatMap((category) =>
-    items
-      .filter((item) => categoryOf(item) === category.id)
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .flatMap((item) => wholeEntry(item, nameOf, category.name, categoryWordOf) ?? []),
-  );
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+    .map(({ id, name }) => ({ id, name, items: items.filter((item) => categoryOf(item) === id).sort((a, b) => a.name.localeCompare(b.name)) }));
+}
+
+function equipmentPanel(items: PackEntry[], categories: ItemCategories, nameOf: (id: string) => string | undefined, categoryWordOf: (category: string) => string): RefEntry[] {
+  return byItemCategory(items, categories).flatMap((category) => category.items.flatMap((item) => wholeEntry(item, nameOf, category.name, categoryWordOf) ?? []));
 }
 
 /**
@@ -274,15 +296,7 @@ export function buildReference(packs: readonly ReferencePackInput[], entries: re
   const options = optionWordsOf(entries);
   const nameOf = (id: string) => names.get(id) ?? choiceWords(id, options) ?? undefined;
   // Item categories' names and order come from every rules set (higher packs win), as Add item does.
-  const categories = new Map<string, { name: string; order: number }>();
-  for (const pack of [...packs].reverse()) {
-    for (const rules of entries.filter((e) => e.packId === pack.packId && e.kind === 'rulesSet')) {
-      for (const category of Array.isArray(rules.data.itemCategories) ? rules.data.itemCategories.filter(isRecord) : []) {
-        const name = words(category.name);
-        if (typeof category.id === 'string' && name) categories.set(category.id, { name, order: typeof category.order === 'number' ? category.order : 999 });
-      }
-    }
-  }
+  const categories = itemCategoriesOf(packs, entries);
   // An item's "Category" row (fxl-5): the shared rule over every rules set, lowest in the stack first (the highest wins).
   const allRulesSets = rulesSetsLowestFirst(packs, entries);
   const categoryWordOf = (category: string) => categoryWord(category, allRulesSets);

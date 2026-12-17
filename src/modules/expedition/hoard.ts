@@ -13,6 +13,7 @@
 //     gives both rows.
 import { plainLinks } from '../library/linkMarks.ts';
 import { amountWords, type Denomination } from '../inventory/coinWords.ts';
+import { idsInFacts, type GmFacts } from './pieceNames.ts';
 import { chunksOf, hoardWordsOf, magicItemOf } from './placeFromPack.ts';
 import { PLACE_TEXT_MAX } from './placePlay.ts';
 
@@ -47,6 +48,12 @@ export interface ThingRow {
   valuedAs: 'each' | 'lot';
   /** How many the row hands out (B15, p2p-28: a treasure entry's `qty`, b15f-1; a whole number of 1 or more); 1 when not given. */
   qty: number;
+  /**
+   * The single pieces the row sends, when that isn't `qty` (KG-6, P-7; 07 items: "A `qty` counts bundles"): the entry's
+   * `units` (a whole number of 1 or more, which wins over `qty`), else `qty` times the item's `bundle`. Left out when it
+   * is `qty`; read it with `thingPieces`. The row's words keep the pack's `qty` (`thingWords`).
+   */
+  pieces?: number;
   /**
    * What the senses tell of the magic item this thing is (b15f-2: the pack's `magicItem.noticed`), the players' to read
    * once drawn, never mixed with the truth; kept here with the thing as found and drawn nowhere before 5 December. Null
@@ -91,6 +98,9 @@ const words = (value: unknown): string => (typeof value === 'string' ? value.tri
 const whole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
 /** The words a Treasure piece was made from: the entry's text, links read as their words, split as the pieces are. */
+/** No item comes in a bundle: what a caller that knows no bundles passes. */
+const NO_BUNDLES: ReadonlyMap<string, number> = new Map();
+
 const pieceParts = (text: string): string[] => chunksOf(plainLinks(text), PLACE_TEXT_MAX);
 
 /** A thing's worth as the pack gives it: its whole amounts, or null for none. */
@@ -121,22 +131,26 @@ function coinRow(entry: Record<string, unknown>, index: number, text: string, se
   return { kind: 'coin', entry: index, text, amounts, coins, readAs, notCoins };
 }
 
-function thingRow(entry: Record<string, unknown>, index: number, text: string, items: ReadonlySet<string>): ThingRow {
+function thingRow(entry: Record<string, unknown>, index: number, text: string, items: ReadonlySet<string>, bundles: ReadonlyMap<string, number>): ThingRow {
   // An `itemRef` names the setting's item (EB5): "<meta.id>:<id>", found in `items` by those words.
   const id = words(entry.itemId) || words(entry.itemRef);
   const qty = whole(entry.qty) && entry.qty >= 1 ? entry.qty : 1;
   const magic = magicItemOf(entry);
   const row: ThingRow = { kind: 'thing', entry: index, text, itemId: id && items.has(id) ? id : null, worth: worthOf(entry.value), valuedAs: treasureValueOf(entry), qty, magic: magic?.name ?? null, noticed: magic?.noticed || null };
   if (id && !items.has(id)) row.unknownItemId = id;
+  // KG-6 (P-7): `units` are single pieces and win; else `qty` counts whole bundles of the setting's item (a one-off, 1).
+  const units = whole(entry.units) && entry.units >= 1 ? entry.units : null;
+  const pieces = units ?? qty * (row.itemId ? (bundles.get(row.itemId) ?? 1) : 1);
+  if (pieces !== qty) row.pieces = pieces;
   return row;
 }
 
 /** One entry's rows, thing first: a thing (an item, or the words of one with no coins, or a worth beside its coins), then its coin. */
-function rowsOf(entry: Record<string, unknown>, index: number, setting: readonly Denomination[], items: ReadonlySet<string>): HoardRow[] {
+function rowsOf(entry: Record<string, unknown>, index: number, setting: readonly Denomination[], items: ReadonlySet<string>, bundles: ReadonlyMap<string, number>): HoardRow[] {
   const text = plainLinks(words(entry.text));
   const hasCoins = isObject(entry.coins);
   const isThing = !!words(entry.itemId) || !!words(entry.itemRef) || !hasCoins || entry.value !== undefined;
-  return [...(isThing ? [thingRow(entry, index, text, items)] : []), ...(hasCoins ? [coinRow(entry, index, text, setting)] : [])];
+  return [...(isThing ? [thingRow(entry, index, text, items, bundles)] : []), ...(hasCoins ? [coinRow(entry, index, text, setting)] : [])];
 }
 
 /**
@@ -144,9 +158,16 @@ function rowsOf(entry: Record<string, unknown>, index: number, setting: readonly
  * entry (its `treasure` list), `coins` the setting's coins (`denominationsOf`), `items` the item ids the setting has.
  * The piece is found by the words it was made from (`composePackPlace` makes one piece per treasure entry, or several
  * parts of a long one); its hoard is every entry at the place sharing its `hoard` name, or the entry alone. No
- * treasure behind the piece: no rows. Never throws; changes nothing it is given.
+ * treasure behind the piece: no rows. `bundles` is each item's `bundle` over 1, by the same keys as `items` (KG-6). Never
+ * throws; changes nothing it is given.
  */
-export function hoardRows(piece: { kind: string; text: string; lead?: string | null }, place: Record<string, unknown>, coins: readonly Denomination[], items: ReadonlySet<string>): Hoard {
+export function hoardRows(
+  piece: { kind: string; text: string; lead?: string | null },
+  place: Record<string, unknown>,
+  coins: readonly Denomination[],
+  items: ReadonlySet<string>,
+  bundles: ReadonlyMap<string, number> = NO_BUNDLES,
+): Hoard {
   const none: Hoard = { name: null, words: null, rows: [] };
   if (piece.kind !== 'treasure' || !Array.isArray(place.treasure)) return none;
   const entries = place.treasure as unknown[];
@@ -155,7 +176,7 @@ export function hoardRows(piece: { kind: string; text: string; lead?: string | n
   const hoardWords = lead ? hoardWordsOf(place).get(lead) : undefined;
   if (hoardWords !== undefined) {
     const members = entries.flatMap((e, index) => (isObject(e) && words(e.text) !== '' && words(e.hoard) === lead ? [[e, index] as const] : []));
-    return { name: lead, words: hoardWords, rows: members.flatMap(([e, index]) => rowsOf(e, index, coins, items)) };
+    return { name: lead, words: hoardWords, rows: members.flatMap(([e, index]) => rowsOf(e, index, coins, items, bundles)) };
   }
   const said = piece.text.trim();
   const at = entries.findIndex((e) => isObject(e) && words(e.text) !== '' && pieceParts(words(e.text)).includes(said));
@@ -163,7 +184,33 @@ export function hoardRows(piece: { kind: string; text: string; lead?: string | n
   const tapped = entries[at] as Record<string, unknown>;
   const name = words(tapped.hoard) || null;
   const members = entries.flatMap((e, index) => (isObject(e) && words(e.text) !== '' && (index === at || (name !== null && words(e.hoard) === name)) ? [[e, index] as const] : []));
-  return { name, words: null, rows: members.flatMap(([e, index]) => rowsOf(e, index, coins, items)) };
+  return { name, words: null, rows: members.flatMap(([e, index]) => rowsOf(e, index, coins, items, bundles)) };
+}
+
+/**
+ * The thing a piece that names one hands out (FX3-11, fx3-12; page 77, 77-I1: "Lantern of the Drowned" carries Give…):
+ * a magic item's piece (`magicPieceOf`), or a piece whose GM facts name an item ("Item: <id>", `idsInFacts`) that one
+ * of the place's treasure entries is. The hoard is that entry's thing row alone, keyed as the Treasure piece's own row,
+ * so a send from either piece is one send of one row. A Treasure piece (its hoard is `hoardRows`) and a person's piece
+ * hand out nothing here; no such entry: no rows. Never throws; changes nothing it is given.
+ */
+export function thingPieceHoard(
+  piece: { kind: string; lead?: string | null; gm?: GmFacts },
+  place: Record<string, unknown>,
+  coins: readonly Denomination[],
+  items: ReadonlySet<string>,
+  bundles: ReadonlyMap<string, number> = NO_BUNDLES,
+): Hoard {
+  const none: Hoard = { name: null, words: null, rows: [] };
+  if (piece.kind === 'treasure' || piece.kind === 'person' || !Array.isArray(place.treasure)) return none;
+  const entries = place.treasure as unknown[];
+  const magic = magicPieceOf(piece, place);
+  const named = piece.gm ? idsInFacts(piece.gm).find((id) => id.kind === 'item')?.id : undefined;
+  const at = magic ? magic.entry : named ? entries.findIndex((e) => isObject(e) && words(e.text) !== '' && (words(e.itemId) === named || words(e.itemRef) === named)) : -1;
+  const entry = at < 0 ? undefined : entries[at];
+  if (!isObject(entry)) return none;
+  const thing = rowsOf(entry, at, coins, items, bundles).filter((r) => r.kind === 'thing');
+  return { name: magic?.name ?? null, words: null, rows: thing };
 }
 
 /**
@@ -172,9 +219,9 @@ export function hoardRows(piece: { kind: string; text: string; lead?: string | n
  * database keeps it from players). `entry` is the place in the row's own list. No list: no rows. Never throws. Nothing
  * hands a row's treasure out yet (A-2: its screen waits for the designer's page).
  */
-export function rowTreasure(row: unknown, coins: readonly Denomination[], items: ReadonlySet<string>): HoardRow[] {
+export function rowTreasure(row: unknown, coins: readonly Denomination[], items: ReadonlySet<string>, bundles: ReadonlyMap<string, number> = NO_BUNDLES): HoardRow[] {
   if (!isObject(row) || !Array.isArray(row.treasure)) return [];
-  return (row.treasure as unknown[]).flatMap((e, index) => (isObject(e) && words(e.text) !== '' ? rowsOf(e, index, coins, items) : []));
+  return (row.treasure as unknown[]).flatMap((e, index) => (isObject(e) && words(e.text) !== '' ? rowsOf(e, index, coins, items, bundles) : []));
 }
 
 /**
@@ -198,13 +245,16 @@ export function thingWorth(row: Pick<ThingRow, 'worth' | 'valuedAs' | 'qty'>): C
 /** A thing row's words with how many, as the hoard's sheet shows it (page 30, HM2): "Swords ×4"; a single one alone. */
 export const thingWords = (row: Pick<ThingRow, 'text' | 'qty'>): string => (row.qty > 1 ? `${row.text} ×${row.qty}` : row.text);
 
+/** How many single pieces a thing row sends (KG-6, P-7): its `pieces`, else its `qty`. Pure. */
+export const thingPieces = (row: Pick<ThingRow, 'qty' | 'pieces'>): number => row.pieces ?? row.qty;
+
 /**
  * The one thing a Treasure piece hands out (sf-8; page 44, TR1 "One thing"): a hoard of a single thing row, one of it.
- * Null for a count: several rows, a thing with a count over 1, or coin. Pure.
+ * Null for a count: several rows, a thing that sends more than one piece (a bundle too, KG-6), or coin. Pure.
  */
 export function oneThing(hoard: Pick<Hoard, 'rows'>): ThingRow | null {
   const [only, ...more] = hoard.rows;
-  return only && more.length === 0 && only.kind === 'thing' && only.qty === 1 ? only : null;
+  return only && more.length === 0 && only.kind === 'thing' && thingPieces(only) === 1 ? only : null;
 }
 
 /**

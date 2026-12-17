@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 86, foes’ XP when an encounter card closes, and the Last share-out row (level-up loop, LU13). Drawn and approved 2026-12-11.</title>
+<style>
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
+  @font-face { font-family:"EB Garamond"; src:url(fonts/eb-garamond-latin-600-normal.woff2) format("woff2"); font-weight:600; }
+  @font-face { font-family:"Bitter"; src:url(fonts/Bitter-wght.ttf) format("truetype"); font-weight:100 900; }
+  @font-face { font-family:"Alegreya Sans SC"; src:url(fonts/AlegreyaSansSC-Bold.ttf) format("truetype"); font-weight:700; }
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The only sizes that are not
+     tokens are the drawn devices' own screens (--device-*), the drawing's frame. --book-label's dark value is cef-11's
+     rose (ruled 2026-12-06, not built). */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px; --text-30:30px; --text-48:48px; --text-label:var(--text-20);
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --font-book-text:"Bitter", Georgia, serif; --font-book-descriptor:"Alegreya Sans SC", "Atkinson Hyperlegible", sans-serif;
+    --weight-heading:600; --weight-bold:700; --weight-book-name:700; --weight-book-label:400; --weight-book-descriptor:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px; --line-body:1.5; --line-heading:1.2;
+    --radius:4px; --radius-card:8px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px; --tap-hp:56px; --tab-bar:62px; --gutter:var(--space-4);
+    --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --popup-width-max:720px; --text-save-line:12px; /* the one named exception to 14 px (2026-11-25), the save tile's at-times line only */
+    --device-tablet-w:1180px; --device-tablet-h:820px; --device-phone-w:375px; --device-phone-h:812px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --info:#2F5D7C; --info-1:#E2E7E8; --book-label:#B5482C; --book-band:#EFEFEF; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --info:#8DB4D0; --info-1:#212424; --book-label:#E9877C; --book-band:#36312A; --scrim:rgb(0 0 0 / 55%); }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .cap { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-2) var(--space-3); border-radius:var(--radius); margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); box-sizing:border-box; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:wrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:var(--device-tablet-w); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+  .flag { display:inline-block; border:var(--line-control) solid var(--warning); color:var(--warning); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); }
+
+  /* devices */
+  .dev { position:relative; overflow:hidden; box-sizing:border-box; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); }
+  .tab { width:var(--device-tablet-w); height:var(--device-tablet-h); display:grid; grid-template-columns:calc(var(--tap) + var(--space-3) * 2) minmax(0,1fr); }
+  .ph { width:var(--device-phone-w); height:var(--device-phone-h); display:flex; flex-direction:column; }
+  /* a crop of the tablet at its real size, for a part alone */
+  .crop { position:relative; box-sizing:border-box; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); padding:var(--space-4); }
+  .rail { background:var(--surface); border-right:var(--line-hair) solid var(--rule); display:flex; flex-direction:column; align-items:center; gap:var(--space-2); padding-top:var(--space-2); }
+  .rail .ri { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; border-radius:var(--radius); color:var(--muted); }
+  .rail .ri.on { background:var(--selected); box-shadow:inset var(--line-selected) 0 0 var(--selected-edge); color:var(--ink); }
+  .main { position:relative; display:flex; flex-direction:column; min-width:0; }
+  .toprow { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:var(--space-2); min-height:calc(var(--tap) + var(--space-2)); padding:0 var(--space-2) 0 var(--space-4); border-bottom:var(--line-hair) solid var(--rule); }
+  .toprow .back { color:var(--accent); text-decoration:underline; white-space:nowrap; }
+  .toprow .t { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .toprow .r { display:flex; justify-content:flex-end; align-items:center; gap:var(--space-2); }
+  .ico { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; flex:none; }
+  .page { flex:1; padding:var(--space-4) var(--space-5); overflow:hidden; position:relative; }
+  .pbar { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-2); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .pbar .t { text-align:center; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ph .page { padding:var(--space-3) var(--gutter); }
+  .tabbar { display:grid; grid-template-columns:repeat(3,1fr); min-height:var(--tab-bar); border-top:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .tabbar span { display:flex; align-items:center; justify-content:center; font-size:var(--text-14); color:var(--muted); }
+  .tabbar span.on { color:var(--ink); font-weight:var(--weight-bold); box-shadow:inset 0 calc(var(--line-hair) * 3) 0 var(--accent); }
+
+  /* buttons as plain blocks */
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; font-family:var(--font-body); }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .btn.sq { padding:0; width:var(--tap); }
+  .btn.hp { width:var(--tap-hp); height:var(--tap-hp); font-size:var(--text-24); padding:0; }
+  .btn.on { background:var(--selected); border-color:var(--selected-edge); box-shadow:inset 0 0 0 var(--line-hair) var(--selected-edge); }
+
+  /* the Player tab, trimmed */
+  .pl { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-5); }
+  .ph .pl { grid-template-columns:minmax(0,1fr); gap:var(--space-3); }
+  .who { display:flex; gap:var(--space-3); align-items:center; }
+  .av { width:var(--space-8); height:var(--space-8); border-radius:var(--radius-pill); background:var(--surface); border:var(--line-hair) solid var(--rule); flex:none; display:flex; align-items:center; justify-content:center; font-family:var(--font-heading); font-size:var(--text-30); }
+  .nm { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-30); line-height:var(--line-heading); overflow-wrap:anywhere; }
+  .sub { font-size:var(--text-14); color:var(--muted); }
+  .hprow { display:flex; align-items:center; gap:var(--space-3); margin-top:var(--space-3); }
+  .hprow .k { white-space:nowrap; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); }
+  .hprow .v { font-weight:var(--weight-bold); font-size:var(--text-30); line-height:var(--line-heading); flex:1; white-space:nowrap; }
+  .bar { height:var(--space-2); border-radius:var(--radius-pill); background:var(--rule); margin:var(--space-2) 0 var(--space-2); overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--ink); border-radius:var(--radius-pill); }
+  h3.sec { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-label); margin:var(--space-3) 0 var(--space-1); font-variant:all-small-caps; letter-spacing:.04em; }
+  /* Details, tightened (item 1): each line its own 44 px row with no gap between rows, the line under it 14 px */
+  .det { margin:0; }
+  .det .dl { display:grid; grid-template-columns:calc(var(--space-8) * 2) minmax(0,1fr); gap:var(--space-2); align-items:baseline; min-height:var(--tap); padding:var(--space-1) 0; box-sizing:border-box; border-bottom:var(--line-hair) dotted var(--rule); font-family:var(--font-book-text); }
+  .det .dl .lb { color:var(--book-label); }
+  .det .dl .v small { display:block; font-size:var(--text-14); color:var(--muted); font-family:var(--font-body); line-height:var(--line-heading); }
+  .ph .det .dl { grid-template-columns:calc(var(--space-8) + var(--space-6)) minmax(0,1fr); }
+  .lk { color:var(--accent); text-decoration:underline; text-decoration-thickness:var(--line-control); text-underline-offset:var(--space-1); }
+  /* tiles */
+  .tiles { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:var(--space-2); }
+  .tiles.five { grid-template-columns:repeat(5, minmax(0,1fr)); }
+  .ph .tiles { grid-template-columns:repeat(3, minmax(0,1fr)); }
+  .tile { border:var(--line-hair) solid var(--control); border-radius:var(--radius); text-align:center; padding:var(--space-1) var(--space-1) var(--space-2); min-height:var(--space-8); box-sizing:border-box; }
+  .tile .n { font-size:var(--text-14); color:var(--muted); }
+  .tile .v { font-size:var(--text-24); font-weight:var(--weight-bold); line-height:var(--line-heading); }
+  .tile .m { font-size:var(--text-14); color:var(--muted); line-height:var(--line-heading); }
+  .tile .m.new { color:var(--ink); }
+  .two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-3); }
+  .ph .two { grid-template-columns:minmax(0,1fr); }
+  .loadbar { height:var(--space-2); border-radius:var(--radius-pill); background:var(--rule); overflow:hidden; margin:var(--space-1) 0; position:relative; }
+  .loadbar i { display:block; height:100%; background:var(--ink); }
+  .tier { color:var(--accent); text-decoration:underline; font-weight:var(--weight-bold); }
+  /* the notice, as one button (item 20) */
+  .notice { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--warning); border-radius:var(--radius); background:var(--sheet); font-weight:var(--weight-bold); margin-bottom:var(--space-3); box-sizing:border-box; }
+  .notice .w { color:var(--warning); }
+  .notice .a { margin-left:auto; color:var(--ink); }
+
+  /* pop-ups (Dialog; the book format of cef-1 to cef-11) */
+  .scrim { position:absolute; inset:0; background:var(--scrim); z-index:7; }
+  .pop { position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); width:min(calc(100% - var(--space-4) * 2), var(--popup-width-max)); box-sizing:border-box; background:var(--popup); color:var(--ink); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-4) var(--space-5); z-index:8; font-family:var(--font-book-text); }
+  .pop.alone { position:relative; left:auto; top:auto; transform:none; }
+  .ph .pop { top:auto; bottom:0; left:0; right:0; transform:none; width:auto; max-height:90%; overflow:hidden; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; padding:var(--space-3) var(--space-4); }
+  .pop .hd { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:var(--space-2); margin-bottom:var(--space-2); }
+  .pop .hd h2 { margin:0; padding-top:calc((var(--tap) - var(--text-24) * var(--line-heading)) / 2); font-size:var(--text-24); line-height:var(--line-heading); overflow-wrap:anywhere; font-weight:var(--weight-book-name); color:var(--book-label); }
+  .pop .hd .acts { display:flex; gap:var(--space-2); }
+  .pop .x { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; font-size:var(--text-20); }
+  .pop p { margin:0 0 var(--space-2); }
+  .pop .ln { margin:0 0 var(--space-2); }
+  .pop .lb { color:var(--book-label); font-weight:var(--weight-book-label); margin-right:var(--space-1); }
+  .pop .sh { margin:var(--space-3) 0 var(--space-1); font-size:var(--text-20); font-weight:var(--weight-book-name); line-height:var(--line-heading); color:var(--ink); }
+  .dark .pop .sh { color:var(--muted); }
+  .pop ul { margin:0 0 var(--space-2); padding-left:var(--space-4); }
+  .pop li + li { margin-top:var(--space-1); }
+  .pop .src { margin:var(--space-3) 0 0; font-size:var(--text-14); color:var(--muted); font-family:var(--font-body); }
+  .pop .ef { display:flex; justify-content:flex-end; align-items:center; gap:var(--space-2); margin-top:var(--space-3); flex-wrap:wrap; }
+  .pop .ef .grow { margin-right:auto; display:flex; gap:var(--space-2); }
+  .pop .desc { font-style:italic; }
+  .pop .figs { display:flex; flex-wrap:wrap; gap:var(--space-1) var(--space-5); }
+  /* the fitted pop-up (item 11): its head and foot stay, its body scrolls inside, the whole card inside the screen */
+  .pop.fit { display:flex; flex-direction:column; max-height:calc(100% - var(--space-5) * 2); }
+  .pop.fit .body { overflow:hidden; flex:1; min-height:0; position:relative; padding-right:var(--space-3); }
+  .pop.fit .body::after { content:""; position:absolute; top:0; right:0; width:var(--space-1); height:40%; border-radius:var(--radius-pill); background:var(--control); }
+  .pop.fit .ef { border-top:var(--line-hair) solid var(--rule); padding-top:var(--space-2); }
+  /* tabs in a pop-up (item 19): the Segmented control's look, one row */
+  .tabs { display:flex; gap:0; border-bottom:var(--line-hair) solid var(--rule); margin:0 0 var(--space-3); font-family:var(--font-body); }
+  .tabs span { min-height:var(--tap); padding:0 var(--space-4); display:inline-flex; align-items:center; color:var(--muted); }
+  .tabs span.on { color:var(--ink); font-weight:var(--weight-bold); box-shadow:inset 0 calc(var(--line-selected) * -1) 0 var(--accent); }
+  /* a book table (ds-8) */
+  .bk { width:100%; border-collapse:collapse; margin:var(--space-2) 0; font-size:var(--text-14); }
+  .bk caption { padding:var(--space-1) var(--space-3); background:var(--accent); color:var(--on-accent); font-family:var(--font-book-descriptor); font-weight:var(--weight-book-descriptor); letter-spacing:.06em; text-transform:uppercase; text-align:left; }
+  .bk th, .bk td { padding:var(--space-1) var(--space-2); border-bottom:var(--line-hair) solid var(--rule); text-align:left; }
+  .bk tbody tr:nth-child(even) { background:var(--book-band); }
+  /* on a phone a wide book table takes 4 px cell padding, so six columns fit the sheet's 343 px */
+  .ph .bk th, .ph .bk td { padding:var(--space-1); }
+  .bk tr.me td { font-weight:var(--weight-bold); }
+  .dots { display:inline-flex; gap:var(--space-1); vertical-align:middle; }
+  .dots i { width:var(--space-3); height:var(--space-3); border-radius:var(--radius-pill); border:var(--line-control) solid var(--ink); box-sizing:border-box; }
+  .dots i.f { background:var(--ink); }
+
+  /* rows */
+  .row { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); padding:var(--space-1) 0; }
+  .row .w { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .row .w small { display:block; font-size:var(--text-14); color:var(--muted); }
+  .count { display:inline-flex; align-items:center; gap:var(--space-2); }
+  .count b { min-width:var(--space-5); text-align:center; }
+  .over { font-size:var(--text-14); color:var(--muted); text-transform:uppercase; letter-spacing:.06em; display:flex; justify-content:space-between; margin-top:var(--space-3); }
+
+  /* the marching order (item 21): names wrap, a long one a step smaller */
+  .mo { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:var(--space-3); }
+  .ph .mo { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .mc { border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); padding:var(--space-2); display:flex; flex-direction:column; align-items:center; text-align:center; gap:var(--space-1); background:var(--sheet); }
+  .mc .disc { width:var(--space-8); height:var(--space-8); border-radius:var(--radius-pill); background:var(--surface); border:var(--line-control) solid var(--control); display:flex; align-items:center; justify-content:center; font-family:var(--font-heading); font-size:var(--text-24); }
+  .mc .mn { font-weight:var(--weight-bold); font-size:var(--text-20); line-height:var(--line-heading); overflow-wrap:anywhere; hyphens:manual; }
+  .mc .mn.long { font-size:var(--text-16); }
+  .mc .hpl { font-size:var(--text-14); }
+  .mc .bar { width:100%; margin:0; }
+  .mc .lt { font-size:var(--text-14); color:var(--muted); }
+
+  /* the bonus band (pp-33) */
+  .band { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-1) var(--space-2); font-size:var(--text-14); }
+  .band b { color:var(--ink); }
+  .pips { display:inline-flex; gap:var(--space-1); }
+  .pips i { width:var(--space-2); height:var(--space-2); border-radius:var(--radius-pill); background:var(--info); }
+  .band .src { color:var(--muted); }
+
+  /* the end card's rows (EndCard) */
+  .card { border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); background:var(--sheet); padding:var(--space-3) var(--space-4); }
+  .card h4 { margin:0 0 var(--space-2); font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); }
+
+  /* choice buttons (Depart, item 9) */
+  .grid2 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--space-2); }
+  .grid2 .btn { white-space:normal; text-align:center; }
+  .radio { display:grid; grid-template-columns:var(--tap) minmax(0,1fr); align-items:center; min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); }
+  .radio .o { width:var(--space-5); height:var(--space-5); border:var(--line-control) solid var(--control); border-radius:var(--radius-pill); box-sizing:border-box; justify-self:center; }
+  .radio .o.on { border:calc(var(--space-1) + var(--line-control)) solid var(--accent); }
+  .radio small { display:block; font-size:var(--text-14); color:var(--muted); }
+  .field { display:flex; align-items:center; min-height:var(--tap); border:var(--line-control) solid var(--control); border-radius:var(--radius); padding:0 var(--space-3); background:var(--sheet); box-sizing:border-box; }
+  .lbl { font-weight:var(--weight-bold); margin:var(--space-3) 0 var(--space-1); display:block; }
+
+  /* the library (item 10) */
+  .result { border:var(--line-control) solid var(--control); border-radius:var(--radius-card); background:var(--sheet); padding:var(--space-3) var(--space-4); margin-bottom:var(--space-4); }
+  .result .h { display:flex; align-items:center; gap:var(--space-2); font-weight:var(--weight-bold); font-size:var(--text-20); }
+  .tick { color:var(--info); font-weight:var(--weight-bold); }
+  .fold { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); color:var(--ink); }
+  .prog { height:var(--space-1); border-radius:var(--radius-pill); background:var(--rule); overflow:hidden; margin-top:var(--space-2); }
+  .prog i { display:block; height:100%; background:var(--info); }
+
+  /* the toast (as built, ink back) */
+  .toasthost { position:absolute; left:var(--gutter); right:var(--gutter); bottom:var(--space-3); display:flex; justify-content:center; z-index:9; }
+  .ph .toasthost { bottom:calc(var(--tab-bar) + var(--space-3)); }
+  .toast { display:flex; align-items:center; gap:var(--space-3); min-height:calc(var(--tap) + var(--space-4)); max-width:calc(var(--space-8) * 9); padding:var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-radius:var(--radius-sheet); background:var(--ink); color:var(--page); box-shadow:var(--shadow-popup); box-sizing:border-box; }
+  .ph .toast { width:100%; }
+  .toast .undo { display:inline-flex; align-items:center; min-height:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--page); border-radius:var(--radius); font-weight:var(--weight-bold); }
+  .grey { filter:grayscale(1); }
+  .sr { position:absolute; width:var(--line-hair); height:var(--line-hair); overflow:hidden; clip-path:inset(50%); }
+  /* ---- pass 4 (7 Dec): the rulings fx2-15 to fx2-29 and Home Two's findings ---- */
+  /* the save tile's at-times line: the one named exception to "nothing under 14" (ruled 2026-11-25, --text-save-line) */
+  .tile .atl { font-size:var(--text-save-line); color:var(--muted); line-height:var(--line-heading); }
+  .tile .atl b { color:var(--ink); }
+  /* finding 1: the whole Encumbrance tile is the button; the level's name keeps its underline to show it opens */
+  .tile.tap { text-align:left; padding:var(--space-2) var(--space-3); min-height:var(--space-8); }
+  /* finding 3: the notice's place is kept: while the light lasts it holds a quiet line, so nothing under it moves */
+  .lightline { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); padding:0 var(--space-3); border:var(--line-hair) solid var(--rule); border-radius:var(--radius); color:var(--muted); margin-bottom:var(--space-3); box-sizing:border-box; }
+  /* the save's pop-up: one row a part, the number at the right (the Breakdown sheet's working, pp-30) */
+  .wk { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-3); align-items:baseline; min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); padding:var(--space-1) 0; box-sizing:border-box; }
+  .wk b { font-size:var(--text-20); }
+  .wk.total { border-bottom:none; border-top:var(--line-control) solid var(--ink); }
+  /* finding 9: the card's figures pinned to its foot, so a row of cards lines up whatever a name does */
+  .mc .mf { margin-top:auto; width:100%; display:flex; flex-direction:column; align-items:center; gap:var(--space-1); }
+  /* fx2-21: the class info in pages. Tablet and PC: a chevron at each side, outside the words; none past either end */
+  .pager { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); gap:var(--space-2); align-items:center; }
+  .pager .side { width:var(--tap); height:calc(var(--tap) * 2); display:flex; align-items:center; justify-content:center; border:var(--line-control) solid var(--control); border-radius:var(--radius); color:var(--ink); background:var(--sheet); box-sizing:border-box; }
+  .pager .side.none { visibility:hidden; }
+  .pageno { font-size:var(--text-14); color:var(--muted); font-family:var(--font-body); margin-right:auto; }
+  .pop .hb { display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 var(--space-3); margin:0 0 var(--space-2); }
+  .pop .hb .lb { margin:0; }
+  /* the phone (Claude's, fx2-20): the chevrons in the foot, beside the page count, in the thumb's reach */
+  .ph .pager { grid-template-columns:minmax(0,1fr); }
+  .ph .pager .side { display:none; }
+  .pfoot { display:flex; align-items:center; gap:var(--space-2); font-family:var(--font-body); }
+  .pfoot .pageno { margin:0; min-width:calc(var(--space-8) + var(--space-4)); text-align:center; }
+  .bk caption.cont::after { content:" (continued)"; text-transform:none; }
+  /* ---- pass 5 (7 Dec): the whole built screen behind every tablet frame (Francis: "A"), drawn from the built pictures.
+     Only the parts a ruling changes differ; each is named in its caption. ---- */
+  .bd { position:relative; overflow:hidden; box-sizing:border-box; width:var(--device-tablet-w); height:var(--device-tablet-h); background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); font-family:var(--font-book-text); }
+  .bd.tall { height:auto; padding-bottom:var(--space-6); }
+  .foldline { position:absolute; left:0; right:0; top:var(--device-tablet-h); border-top:var(--line-selected) dashed var(--info); z-index:6; }
+  .foldline span { position:absolute; right:var(--space-3); top:calc(var(--space-5) * -1); font-family:var(--font-body); font-size:var(--text-14); color:var(--info); background:var(--page); padding:0 var(--space-2); }
+  .btop { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; min-height:calc(var(--space-8) + var(--space-1)); padding:0 var(--space-5) 0 var(--space-6); }
+  .btop .back { color:var(--accent); text-decoration:underline; font-family:var(--font-body); white-space:nowrap; }
+  .btop .t { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); white-space:nowrap; }
+  .btop .r { display:flex; justify-content:flex-end; gap:var(--space-2); }
+  .bbody { display:grid; grid-template-columns:calc(var(--space-8) + var(--space-7)) minmax(0,1fr); padding-right:var(--space-6); }
+  .brail { position:relative; display:flex; flex-direction:column; align-items:center; gap:var(--space-3); padding:var(--space-4) var(--space-5) 0 var(--space-6); border-right:var(--line-hair) solid var(--rule); align-self:start; height:calc(var(--space-8) * 2 + var(--space-7)); box-sizing:border-box; margin-right:var(--space-6); }
+  .brail .ri { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; border-radius:var(--radius); color:var(--muted); }
+  .brail .ri.on { background:var(--selected); box-shadow:inset 0 0 0 var(--line-control) var(--selected-edge); color:var(--ink); }
+  .brail .tg { position:absolute; right:calc(var(--space-3) * -1); top:var(--space-7); width:var(--space-5); height:var(--tap); border:var(--line-hair) solid var(--control); border-radius:var(--radius-pill); background:var(--surface); display:flex; align-items:center; justify-content:center; font-size:var(--text-14); }
+  .bcols { display:grid; grid-template-columns:minmax(0,46fr) minmax(0,54fr); padding-top:var(--space-4); }
+  .bcols > .l { padding-right:var(--space-6); border-right:var(--line-hair) solid var(--rule); align-self:start; }
+  .bcols > .r { padding-left:var(--space-6); }
+  .bsec { display:flex; justify-content:space-between; align-items:center; gap:var(--space-2); font-family:var(--font-book-text); font-size:var(--text-14); font-weight:var(--weight-bold); letter-spacing:.04em; text-transform:uppercase; color:var(--muted); margin:var(--space-5) 0 var(--space-2); padding-bottom:var(--space-1); border-bottom:calc(var(--line-hair) * 3) double var(--rule); }
+  .bsec .say { text-transform:none; letter-spacing:0; font-weight:400; color:var(--ink); display:inline-flex; gap:var(--space-1); align-items:center; }
+  .bsec.plain { border-bottom:none; }
+  /* the head: the portrait and its four rings */
+  .bwho { display:flex; align-items:center; gap:var(--space-3); }
+  .bav { width:calc(var(--space-8) + var(--space-6)); height:calc(var(--space-8) + var(--space-6)); border-radius:var(--radius-pill); border:var(--line-hair) solid var(--ink); background:var(--surface); display:flex; align-items:center; justify-content:center; font-size:var(--text-24); font-weight:var(--weight-bold); color:var(--accent); flex:none; }
+  .ring { width:var(--space-7); height:var(--space-7); border-radius:var(--radius-pill); box-sizing:border-box; border:var(--space-1) solid var(--rule); display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:var(--text-14); }
+  .ring.a { border-style:dashed; border-color:var(--info); color:var(--info); } .ring.b { border-right-color:var(--danger); border-top-color:var(--danger); color:var(--danger); } .ring.c { border-left-color:var(--info); border-bottom-color:var(--info); color:var(--info); } .ring.d { border-color:var(--ink); color:var(--ink); }
+  /* the hit points box */
+  .bhp { margin-top:var(--space-5); border:var(--line-hair) solid var(--control); border-radius:var(--radius); background:var(--surface); padding:var(--space-3); }
+  .blabel { font-size:var(--text-14); font-weight:var(--weight-bold); letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
+  .bhp .row1 { display:flex; align-items:center; gap:var(--space-2); }
+  .bhp .num { font-family:var(--font-body); font-size:var(--text-48); font-weight:var(--weight-bold); line-height:var(--line-heading); }
+  .bhp .of { color:var(--muted); margin-right:auto; }
+  .segs { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:var(--space-1); margin-top:var(--space-2); }
+  .segs i { height:var(--space-3); border:var(--line-hair) solid var(--ink); border-radius:var(--radius); box-sizing:border-box; }
+  .segs i.f { background:var(--ink); }
+  .segs i.p { background:linear-gradient(90deg, var(--ink) 20%, transparent 20%); }
+  .segs.thin i { height:var(--space-2); border:none; background:var(--rule); }
+  .segs.thin i.f { background:var(--ink); }
+  .bband { display:flex; align-items:center; gap:var(--space-2); margin-top:var(--space-2); font-size:var(--text-14); flex-wrap:wrap; }
+  .bband b { font-family:var(--font-body); font-size:var(--text-16); }
+  .bband .pip { width:var(--space-3); height:var(--space-3); border-radius:var(--radius); background:var(--info); }
+  .bband .src { color:var(--muted); }
+  /* tiles as built */
+  .bt2 { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); margin-top:var(--space-3); }
+  .btile { border:var(--line-hair) solid var(--control); border-radius:var(--radius); background:var(--surface); text-align:center; padding:var(--space-3) var(--space-2); box-sizing:border-box; }
+  .btile .n { color:var(--muted); font-size:var(--text-14); }
+  .btile .v { font-family:var(--font-body); font-size:var(--text-20); font-weight:var(--weight-bold); }
+  .btile .s { color:var(--muted); font-size:var(--text-14); }
+  .btile .at { font-size:var(--text-save-line); color:var(--muted); }
+  .btile .at b { color:var(--ink); }
+  .bgrid3 { display:grid; grid-template-columns:repeat(3, 1fr); gap:var(--space-2); }
+  .bgrid5 { display:grid; grid-template-columns:repeat(5, 1fr); gap:var(--space-2); }
+  .bmove { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-3); }
+  .bmove .btile { text-align:left; padding:var(--space-3); min-height:calc(var(--space-8) + var(--space-7)); }
+  .bmove .ttl { font-size:var(--text-20); font-weight:var(--weight-bold); }
+  .bmove .burden { background:var(--sheet); border-color:var(--rule); }
+  .bmove .burden .ttl { font-weight:var(--weight-book-label); }
+  .bmove .burden.tap { border-color:var(--control); }
+  .bmove .burden.tap .ttl { text-decoration:underline; text-decoration-color:var(--accent); text-underline-offset:var(--space-1); }
+  .bmovehead { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-3); }
+  /* the weapon in hand and At hand */
+  .bweap { margin-top:var(--space-5); border:var(--line-control) solid var(--ink); border-radius:var(--radius); padding:var(--space-3); display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-1) var(--space-2); background:var(--sheet); }
+  .bname { font-size:var(--text-20); font-weight:var(--weight-bold); }
+  .bsub { font-size:var(--text-14); color:var(--muted); }
+  .bline { font-family:var(--font-body); font-size:var(--text-16); }
+  .bline b { font-size:var(--text-20); }
+  .stk { display:inline-flex; flex-direction:column; align-items:center; justify-content:center; min-width:calc(var(--space-8) + var(--space-5)); min-height:calc(var(--tap) + var(--space-2)); padding:var(--space-1) var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); font-weight:var(--weight-bold); font-size:var(--text-14); box-sizing:border-box; gap:0; }
+  .stk.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .brow { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--space-2); min-height:var(--space-8); border-bottom:var(--line-hair) dotted var(--rule); padding:var(--space-2) 0; }
+  .brow.lit { grid-template-columns:auto minmax(0,1fr) auto; }
+  .lring { display:flex; flex-direction:column; align-items:center; font-size:var(--text-14); font-weight:var(--weight-bold); gap:var(--space-1); }
+  .lring i { width:var(--space-7); height:var(--space-7); border-radius:var(--radius-pill); border:var(--space-1) solid var(--warning); border-left-color:var(--rule); box-sizing:border-box; display:flex; align-items:center; justify-content:center; color:var(--warning); font-style:normal; }
+  .bxp { margin-top:var(--space-4); border-top:var(--line-hair) solid var(--rule); padding-top:var(--space-3); }
+  /* Details as built: a red bar at the left, "Label Value. Its line." */
+  .bdet { border-left:var(--line-selected) solid var(--accent); padding-left:var(--space-3); }
+  .bdet p { margin:0 0 var(--space-5); }
+  .bdet.tight p { margin:0 0 var(--space-2); }
+  .bdet .lb { color:var(--book-label); margin-right:var(--space-1); }
+  .bdet .lk2 { color:var(--ink); text-decoration:underline; text-decoration-color:var(--accent); text-underline-offset:var(--space-1); }
+  /* the notices box, as built */
+  .bnote { display:inline-flex; align-items:center; gap:var(--space-3); min-height:calc(var(--space-8)); padding:0 var(--space-4) 0 var(--space-3); border:var(--line-hair) solid var(--control); border-radius:var(--radius); background:var(--sheet); box-sizing:border-box; }
+  .bnote.on { border:var(--line-control) solid var(--ink); font-weight:var(--weight-bold); }
+  .bnote .w { color:var(--warning); font-weight:var(--weight-bold); }
+  .chipb { display:inline-flex; align-items:center; min-height:var(--tap); padding:0 var(--space-3); border:var(--line-hair) solid var(--control); border-radius:var(--radius); margin-right:var(--space-2); }
+  .blist { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; min-height:var(--space-8); border-bottom:var(--line-hair) solid var(--rule); }
+  /* pop-ups on the built screen: rows of actions as built (Give to…, Put in…, Drop) */
+  .pop .act { display:flex; justify-content:space-between; align-items:center; min-height:calc(var(--tap) + var(--space-2)); border-top:var(--line-hair) solid var(--rule); font-family:var(--font-book-text); }
+  .pop .dropb { margin-top:var(--space-3); border:var(--line-hair) solid var(--control); border-radius:var(--radius); padding:var(--space-2) var(--space-3); }
+  .pop .dropb small { display:block; font-size:var(--text-14); color:var(--muted); }
+  .pop .bignum { font-family:var(--font-body); font-size:var(--text-30); font-weight:var(--weight-bold); }
+  .pop .moves { display:flex; align-items:center; gap:var(--space-2); border-top:var(--line-hair) solid var(--rule); padding-top:var(--space-2); margin-top:var(--space-2); }
+  /* the Pack tab, as built */
+  .bpack .grp { font-size:var(--text-14); font-weight:var(--weight-bold); letter-spacing:.04em; text-transform:uppercase; color:var(--muted); border-top:calc(var(--line-hair) * 3) double var(--rule); padding:var(--space-3) 0 var(--space-1); }
+  .bpack .grp span { text-transform:none; letter-spacing:0; font-weight:400; margin-left:var(--space-2); }
+  .bload { text-align:center; }
+  /* the Scene (GM), as built */
+  .gmhead { background:var(--surface); border-radius:var(--radius-card); padding:var(--space-4); }
+  .gmhead .lab { font-size:var(--text-14); font-weight:var(--weight-bold); letter-spacing:.04em; text-transform:uppercase; }
+  .gmhead h2 { margin:0; font-size:var(--text-30); }
+  .gmhead .acts { display:flex; gap:var(--space-2); align-items:center; }
+  .steps5 { display:flex; justify-content:center; gap:var(--space-7); margin:var(--space-4) 0 var(--space-3); border-top:calc(var(--line-hair) * 3) double var(--rule); padding-top:var(--space-4); }
+  .steps5 span { display:flex; flex-direction:column; align-items:center; gap:var(--space-1); font-size:var(--text-14); font-family:var(--font-body); }
+  .steps5 i { width:calc(var(--space-7) + var(--space-2)); height:calc(var(--space-7) + var(--space-2)); border-radius:var(--radius-pill); border:var(--line-hair) solid var(--rule); background:var(--sheet); }
+  .bcard { border:var(--line-hair) solid var(--control); border-radius:var(--radius-card); padding:var(--space-3) var(--space-3); background:var(--sheet); margin-top:var(--space-3); }
+  .seg3 { display:flex; border:var(--line-hair) solid var(--control); border-radius:var(--radius-card); overflow:hidden; }
+  /* the marching order, as built */
+  .mobox { border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); background:var(--sheet); padding:var(--space-4); }
+  .morank { display:grid; grid-template-columns:var(--space-5) minmax(0,1fr); align-items:stretch; background:var(--surface); border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); padding:var(--space-3); margin-top:var(--space-2); }
+  .morank .n { align-self:center; color:var(--muted); font-weight:var(--weight-bold); }
+  .mopeople { display:flex; justify-content:center; gap:var(--space-5); }
+  .mop { width:calc(var(--space-8) * 2 + var(--space-5)); display:flex; flex-direction:column; align-items:center; text-align:center; gap:var(--space-1); }
+  .mop .c { width:calc(var(--space-8) + var(--space-5)); height:calc(var(--space-8) + var(--space-5)); border-radius:var(--radius-pill); border:var(--line-hair) solid var(--control); background:var(--sheet); display:flex; align-items:center; justify-content:center; font-size:var(--text-30); font-weight:var(--weight-bold); flex:none; }
+  .mop .c.lit { border:var(--space-1) solid var(--warning); }
+  .mop .nm2 { font-size:var(--text-20); font-weight:var(--weight-bold); line-height:var(--line-heading); overflow-wrap:anywhere; }
+  .mop .nm2.long { font-size:var(--text-16); }
+  .mop .ft { margin-top:auto; display:flex; flex-direction:column; align-items:center; gap:var(--space-1); }
+  .mop .hp2 { font-family:var(--font-body); }
+  .mop .hp2 b { font-size:var(--text-20); }
+  .mop .pips2 { display:flex; gap:var(--line-control); }
+  .mop .pips2 i { width:var(--space-2); height:var(--space-2); border:var(--line-hair) solid var(--ink); box-sizing:border-box; }
+  .mop .pips2 i.f { background:var(--ink); }
+  /* the library, as built */
+  .blib { width:calc(var(--space-8) * 12 - var(--space-2)); margin:0 auto; font-family:var(--font-heading); }
+  .blib h2 { font-size:var(--text-30); margin:0; font-weight:var(--weight-heading); }
+  .blib .pk { display:grid; grid-template-columns:minmax(0,1fr) auto auto var(--tap); gap:var(--space-2); align-items:center; padding:var(--space-3) 0; }
+  .blib .pk b { font-size:var(--text-20); font-weight:var(--weight-heading); }
+  .blib .pk small { display:block; font-family:var(--font-body); font-size:var(--text-14); color:var(--muted); }
+  .blib .pk.new { background:var(--selected); padding-left:var(--space-2); border-radius:var(--radius); }
+  .blib .result { font-family:var(--font-body); border-color:var(--accent); }
+  /* creation's step, as built */
+  .cstep { padding:var(--space-4) var(--space-6); font-family:var(--font-book-text); }
+  .cstep .bar1 { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); align-items:center; border-bottom:var(--line-hair) solid var(--rule); min-height:calc(var(--space-8) - var(--space-2)); }
+  .cstep .bar1 .t { text-align:center; font-size:var(--text-24); font-weight:var(--weight-bold); }
+  .ccard { border:var(--line-hair) solid var(--rule); border-radius:var(--radius); padding:var(--space-3) var(--space-4); margin-bottom:var(--space-2); background:var(--sheet); }
+  .cside { background:var(--surface); border:var(--line-hair) solid var(--rule); border-radius:var(--radius); padding:var(--space-4); }
+  /* Prepare, as built: a whole-screen sheet */
+  .prep { font-family:var(--font-book-text); }
+  .prep .hdr { display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); border-bottom:var(--line-hair) solid var(--rule); }
+  .prep .hdr b { font-size:var(--text-24); }
+  .prep .body2 { width:calc(var(--space-8) * 16 + var(--space-4)); padding:0 var(--space-4); }
+  .prep .say2 { font-size:var(--text-14); color:var(--muted); padding:var(--space-2) 0; border-bottom:var(--line-hair) solid var(--rule); }
+  .prep .sp { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; min-height:calc(var(--space-8) + var(--space-1)); border-bottom:var(--line-hair) solid var(--rule); }
+  .prep .sp .nm3 { font-size:var(--text-20); }
+  .prep .sp .nm3.on { font-weight:var(--weight-bold); }
+  .prep .sp small { display:block; font-size:var(--text-14); color:var(--muted); }
+  .prep .cnt { display:flex; gap:var(--space-4); align-items:center; font-family:var(--font-body); }
+  .prep .cnt b { font-size:var(--text-24); min-width:var(--space-5); text-align:center; }
+  /* finding 22: on a phone the paged sheet keeps one height, the tallest page's, so its foot stays put */
+  .ph .pop.paged { height:85%; display:flex; flex-direction:column; }
+  .ph .pop.paged .pager { flex:1; align-items:start; }
+  /* page 78: the encounter run's head, words, answers; the card */
+  .pop .ovr { display:flex; align-items:center; gap:var(--space-3); min-height:var(--tap); margin:calc(var(--space-2) * -1) 0 0; }
+  .pop .ovr .bkb { color:var(--accent); text-decoration:underline; text-underline-offset:var(--space-1); min-height:var(--tap); display:inline-flex; align-items:center; white-space:nowrap; }
+  .pop .ovr .ctr { white-space:nowrap; margin-right:auto; font-size:var(--text-14); color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+  .pop .ovr .ctr .lk { display:inline-flex; align-items:center; min-height:var(--tap); }
+  .pop .rt { font-family:var(--font-book-text); }
+  .pop .rt ul { margin:0 0 var(--space-2); }
+  .pop .q { font-weight:var(--weight-bold); margin:var(--space-3) 0 var(--space-2); }
+  .ans { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:var(--space-2); }
+  .ans.three { grid-template-columns:repeat(3, minmax(0,1fr)); }
+  .ans .btn { font-family:var(--font-heading); font-size:var(--text-20); white-space:normal; text-align:center; }
+  .ph .ans { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .ans.list { grid-template-columns:minmax(0,1fr); }
+  .dist { display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap; }
+  .dist .fx { min-width:calc(var(--space-8) * 1.5); min-height:var(--tap); box-sizing:border-box; border:var(--line-control) solid var(--control); border-radius:var(--radius); display:inline-flex; align-items:center; padding:0 var(--space-3); font-size:var(--text-20); background:var(--sheet); }
+  .dist .grow { margin-left:auto; }
+  .quiet { color:var(--muted); font-size:var(--text-14); margin:var(--space-1) 0 0; }
+  .pop .foot { display:flex; justify-content:space-between; align-items:center; gap:var(--space-2); margin-top:var(--space-3); padding-top:var(--space-2); border-top:var(--line-hair) solid var(--rule); }
+  .pager .side { height:var(--tap) !important; border-radius:var(--radius-pill) !important; }
+  .pfoot .btn.sq { border-radius:var(--radius-pill); }
+  .pop2 { z-index:8; }
+  .scrim2 { position:absolute; inset:0; background:var(--scrim); z-index:8; }
+  /* the card */
+  .ecard { border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); background:var(--sheet); padding:var(--space-3) var(--space-4); max-width:calc(var(--space-8) * 8); }
+  .ecard h4 { margin:0; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); }
+  .ecard .at { color:var(--muted); margin:0 0 var(--space-2); font-size:var(--text-14); }
+  .drow { display:grid; grid-template-columns:minmax(0,1fr) var(--tap); align-items:center; min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); padding:var(--space-1) 0; }
+  .drow .nm2 { font-weight:var(--weight-bold); overflow-wrap:anywhere; }
+  .drow .as { color:var(--muted); font-weight:400; }
+  .drow .sl { display:block; font-size:var(--text-14); color:var(--ink); font-family:var(--font-body); }
+  .drow .sl .lb { color:var(--book-label); margin-right:var(--space-1); }
+  .res { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:0 var(--space-4); margin:var(--space-3) 0; }
+  .res dt { color:var(--muted); font-size:var(--text-14); align-self:baseline; padding:var(--space-1) 0; }
+  .res dd { margin:0; padding:var(--space-1) 0; overflow-wrap:anywhere; }
+  .twob { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--space-2); }
+  .twob .btn { min-height:var(--tap-hp); }
+  .area h2 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); }
+  .area p { margin:0 0 var(--space-2); color:var(--muted); }
+  .cols { display:grid; grid-template-columns:minmax(0,1fr) calc(var(--space-8) * 4); gap:var(--space-4); }
+  .mapbox { border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); min-height:calc(var(--space-8) * 5); background:var(--surface); }
+  .pick { outline:var(--line-selected) dashed var(--warning); outline-offset:var(--space-1); }
+  /* page 86 */
+  .stp { display:flex; align-items:center; gap:var(--space-2); flex-wrap:nowrap; }
+  .field.num { justify-content:center; min-width:calc(var(--space-8) + var(--space-2)); font-family:var(--font-body); font-size:var(--text-20); font-weight:var(--weight-bold); }
+  .bk td { vertical-align:middle; }
+  .bk td.n, .bk th.n { text-align:right; }
+  .bk td .bsub { display:block; }
+  .pop .ef.split { justify-content:space-between; }
+  .ph .bk .stp .field.num { min-width:calc(var(--space-7)); }
+  .lvl { font-family:var(--font-body); }
+  .lvl .blist { min-height:var(--space-8); }
+  .ans.list .btn { justify-content:space-between; font-family:var(--font-body); font-size:var(--text-16); padding:0 var(--space-4); min-height:var(--tap-hp); }
+  .ans.list .btn small { font-size:var(--text-14); color:inherit; font-weight:400; }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+// Invented names, words and numbers only (hard rule 2). Wren is a Lantern Warden of the Bog folk; the coin is herons; a
+// weight is in coins; the setting book is "Fen Almanac". No pack's names, words, tables or numbers.
+const LONG = 'Bartholomew Reedwater-Finch of the Lower Fens'; // 45 letters
+const svg = (p, w = 20) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const S = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const IC = {
+  up: svg(`<path d="M6 15l6-6 6 6" ${S}/>`, 24), down: svg(`<path d="M6 9l6 6 6-6" ${S}/>`, 24),
+  star: svg(`<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" fill="currentColor"/>`, 24),
+  more: svg(`<circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/>`, 24),
+  chev: svg(`<path d="M9 6l6 6-6 6" ${S}/>`, 20), chevd: svg(`<path d="M6 9l6 6 6-6" ${S}/>`, 20),
+  left: svg(`<path d="M15 6l-6 6 6 6" ${S}/>`, 24), right: svg(`<path d="M9 6l6 6-6 6" ${S}/>`, 24),
+  warn: svg(`<path d="M12 4l9 16H3z" ${S}/><path d="M12 10v4M12 17v.5" ${S}/>`, 20),
+  flame: svg(`<path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z" ${S}/>`, 20),
+  check: svg(`<path d="M5 12.5l4.5 4.5L19 7.5" ${S}/>`, 20),
+  crown: svg(`<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z" ${S}/>`, 24), fire: svg(`<path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z" ${S}/>`, 24),
+  sack: svg(`<path d="M8 5h8l-2 3c4 2 6 6 6 9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3c0-3 2-7 6-9z" ${S}/>`, 24),
+  menu: svg(`<path d="M4 7h16M4 12h16M4 17h16" ${S}/>`, 24),
+};
+const btn = (w, o = {}) => `<span class="btn${o.pri ? ' pri' : ''}${o.sq ? ' sq' : ''}${o.hp ? ' hp' : ''}${o.on ? ' on' : ''}" role="button"${o.label ? ` aria-label="${o.label}"` : ''}${o.on !== undefined ? ` aria-pressed="${!!o.on}"` : ''}>${w}</span>`;
+const pair = (fn) => `<div class="pair"><div><p>Light</p>${fn('light')}</div><div><p>Dark</p>${fn('dark')}</div></div>`;
+const quad = (a, b) => `<div class="pair"><div><p>Light</p>${a('light')}</div><div><p>Dark</p>${a('dark')}</div><div><p>Light</p>${b('light')}</div><div><p>Dark</p>${b('dark')}</div></div>`;
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+const toast = (w, undo = true) => `<div class="toasthost"><div class="toast" role="status"><span>${w}</span>${undo ? '<span class="undo" role="button">Undo</span>' : ''}</div></div>`;
+const X = '<span class="x" role="button" aria-label="Close">✕</span>';
+
+// ---- shells ----
+const RAIL_P = [['crown', 'Player'], ['fire', 'Scene'], ['sack', 'Pack']];
+const rail = (on, items = RAIL_P) => `<div class="rail">${items.map(([k, l]) => `<span class="ri${l === on ? ' on' : ''}" role="button" aria-label="${l}">${IC[k]}</span>`).join('')}</div>`;
+const topRow = (title, back = '‹ The Reed Marches') => `<div class="toprow"><span><span class="back" role="link">${back}</span></span><span class="t">${title}</span><span class="r"><span class="ico" role="button" aria-label="More">${IC.more}</span></span></div>`;
+const tabDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev tab ${m}" data-shot="${shot}-${m}">${rail(on, o.rail)}<div class="main">${topRow(title, o.back)}<div class="page">${inner}</div>${o.toast || ''}</div>${o.pop ? `<div class="scrim"></div><div class="pop"${o.popStyle ? ` style="${o.popStyle}"` : ''}>${o.pop}</div>` : ''}</div>`;
+const phoneDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev ph ${m}" data-shot="${shot}-${m}"><div class="pbar"><span class="ico" role="button" aria-label="Menu">${IC.menu}</span><span class="t">${title}</span><span class="ico" role="button" aria-label="More">${IC.more}</span></div><div class="page">${inner}</div>${o.toast || ''}${o.noTabs ? '' : `<div class="tabbar">${(o.tabs || ['Player', 'Scene', 'Pack']).map((t) => `<span class="${t === on ? 'on' : ''}">${t}</span>`).join('')}</div>`}${o.pop ? `<div class="scrim"></div><div class="pop${o.popClass ? ' ' + o.popClass : ''}"${o.popStyle ? ` style="${o.popStyle}"` : ''}>${o.pop}</div>` : ''}</div>`;
+const crop = (shot, inner, w) => (m) => `<div class="crop ${m}" data-shot="${shot}-${m}" style="width:${w}">${inner}</div>`;
+const pagedPop = (title, pages, n, foot, o = {}) => `<div class="hd"><h2>${title}</h2>${X}</div>
+  <div class="pager"><span class="side${n === 1 ? ' none' : ''}" role="button" aria-label="Page ${n - 1}">${IC.left}</span><div>${pages[n - 1]}</div><span class="side${n === pages.length ? ' none' : ''}" role="button" aria-label="Page ${n + 1}">${IC.right}</span></div>
+  ${o.src === false ? '' : '<p class="src">From your setting\'s rules: Fen Almanac, pp. 18 to 19.</p>'}
+  <div class="ef">${o.phone ? `<span class="pfoot" style="margin-right:auto"><span style="${n === 1 ? 'visibility:hidden' : ''}">${btn(IC.left, { sq: true, label: 'Previous page' })}</span><span class="pageno">${n} of ${o.of || pages.length}</span><span style="${n === pages.length ? 'visibility:hidden' : ''}">${btn(IC.right, { sq: true, label: 'Next page' })}</span></span>` : `<span class="pageno">Page ${n} of ${pages.length}</span>`}${foot}</div>`;
+
+
+// ---- page 86: foes' XP when an encounter card closes, and the player's Last share-out row (level-up loop, LU13).
+// Invented: the setting "Fen Almanac"; the place "2. The Sunken Mill"; the bog lurkers; Wren the Lantern Warden; the
+// village Brindle. Numbers and rule words invented (hard rule 2).
+const RAIL_GM = [['fire', 'Scene'], ['sack', 'Pack'], ['crown', 'Party']];
+const LONGNAME = 'Bartholomew Reedwater-Finch of the Lower Fens';
+const behind = (card = '') => `<div class="cols area"><div><h2>2. The Sunken Mill</h2><p>The wheel stands still in black water. Reeds move where there is no wind.</p>${card}</div><div class="mapbox" aria-label="Map"></div></div>`;
+const gmTab = (shot, pop, o = {}) => tabDev(shot, 'Scene', '2. The Sunken Mill', o.body || behind(o.card), { rail: RAIL_GM, back: '‹ The Drowned Harbour', pop, popStyle: o.popStyle, toast: o.toast });
+const gmPh = (shot, pop, o = {}) => phoneDev(shot, 'Scene', 'The Sunken Mill', o.body || behind(o.card).replace('class="cols area"', 'class="area"').replace('<div class="mapbox" aria-label="Map"></div>', ''), { pop, popClass: o.popClass, toast: o.toast, tabs: ['Scene', 'Pack', 'Party'] });
+const src = (p) => `<p class="src">From your setting’s rules: Fen Almanac, ${p}.</p>`;
+const quote = (w) => `<p class="desc">${w}</p>`;
+const hd = (t) => `<div class="hd"><h2>${t}</h2>${X}</div>`;
+const bkT = (cap, head, rows, o = {}) => `<table class="bk"><caption>${cap}</caption><thead><tr>${head.map((h, i) => `<th${o.num && o.num.includes(i) ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr${r.me ? ' class="me"' : ''}>${r.c.map((c, i) => `<td${o.num && o.num.includes(i) ? ' class="n"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const row = (...c) => ({ c });
+const meRow = (...c) => ({ c, me: true });
+
+// The card after the run, as built (78-4), the foes a stat block with its XP on the stat line.
+const STAT_L = `<span class="sl"><span class="lb">Level</span>1 <span class="lb">Armour</span>7 <span class="lb">Hit points</span>5 <span class="lb">XP</span>35</span>`;
+const dRow = (name, as, stat = STAT_L) => `<div class="drow" role="button" aria-label="${name}: read it"><span><span class="nm2">${name}</span>${as ? `<span class="as">, ${as}</span>` : ''}${stat}</span><span class="ico">${IC.chev}</span></div>`;
+const RES = [['Surprise', 'No surprise'], ['Distance', '40 feet'], ['Initiative', 'Party first'], ['Reaction', 'Hostile, attacks']];
+const results = (rows = RES) => `<dl class="res" aria-label="The encounter’s results">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+const ecard = (o = {}) => `<section class="ecard"><h4>An encounter</h4><p class="at">At 2. The Sunken Mill.</p>${o.row || dRow('Bog lurker ×2', '')}${results(o.rows)}<div class="twob">${btn('Again')}${btn(`${IC.check}Done`, { pri: true })}</div></section>`;
+
+// The count, entered as dice entry A (page 75, RA): a stepper; a dice count opens at its average with the quiet line.
+const cnt = (n, what, avg) => `<div class="stp">${btn('−', { sq: true, label: `One fewer ${what}` })}<span class="field num" role="textbox" aria-label="How many ${what}">${n}</span>${btn('+', { sq: true, label: `One more ${what}` })}</div>${avg ? `<span class="bsub">${avg}</span>` : ''}`;
+const FOE_WORDS = 'Foes slain, driven off or outwitted are worth their experience. Foes the party flees from are worth nothing.';
+
+// A (recommended): the GM says how many, then No XP or Add N XP. The pack's words say which endings pay.
+const xpPop = (o = {}) => `${hd('Foes’ XP')}
+  <p>${o.lead || 'Beaten or got past? Their XP goes to party XP, given out back in safety.'}</p>
+  ${bkT('Foes’ XP', ['Foe', 'How many', 'XP'], o.rows || [row('Bog lurker<span class="bsub">35 each</span>', cnt(2, 'bog lurkers'), '70')], { num: [2] })}
+  ${o.after || ''}${quote(FOE_WORDS)}${src('p. 31')}
+  <div class="ef split">${btn('No XP')}${btn(`Add ${o.total || 70} XP`, { pri: true })}</div>`;
+
+// B (not recommended): how it ended, as the step's answer rows; the pack says whether getting past pays.
+const endPop = `${hd('How did it end?')}
+  ${bkT('Foes’ XP', ['Foe', 'How many', 'XP'], [row('Bog lurker<span class="bsub">35 each</span>', cnt(2, 'bog lurkers'), '70')], { num: [2] })}
+  <div class="ans list">${btn('Beaten<small>+70 XP to party XP</small>')}${btn('Got past<small>+70 XP to party XP</small>')}${btn('Neither<small>No XP</small>')}</div>
+  ${src('p. 31')}`;
+
+const A1 = gmTab('86-A1-card-after-run-tablet', '', { card: ecard() });
+const A2 = gmTab('86-A2-foes-xp-tablet', xpPop());
+const A3 = gmTab('86-A3-added-toast-tablet', '', { toast: toast('Added 70 XP to party XP.') });
+const MESSY_ROWS = [
+  row('Bog lurker<span class="bsub">35 each</span>', cnt(2, 'bog lurkers', 'Average of 1d4. Set it to how many.'), '70'),
+  row(`${LONGNAME}<span class="bsub">1,250 each</span>`, cnt(999, 'of them'), '1,248,750'),
+  row('Mother Sedge<span class="bsub">No XP in the pack</span>', '', '0'),
+];
+const A4 = crop('86-A4-foes-xp-messy', `<div class="pop alone">${xpPop({ rows: MESSY_ROWS, total: '1,248,820', after: '<p class="bsub">A foe with no XP in the pack counts nothing here. Give its XP by hand from the console’s ⋯, Give XP or a level…</p>' })}</div>`, 'calc(var(--space-8) * 11.25)');
+const B1 = gmTab('86-B1-how-did-it-end-tablet', endPop);
+
+// ---- C. The player's way into where-from: a row under Party XP ----
+const lvl = (o = {}) => `<div class="lvl"><div><span class="bname">Lantern Warden, level 3</span> <span class="bsub">${o.xp || '3,477'} of 6,400 experience</span></div><div class="segs thin" style="grid-auto-columns:auto;grid-template-columns:${o.fill || '54fr 46fr'}"><i class="f"></i><i></i></div>
+  ${o.party === false ? '' : `<div class="blist" role="button" aria-label="Party XP ${o.party || 70}: open the sources"><div><div class="bname" style="font-size:var(--text-16)">Party XP, ${o.party || 70}</div><div class="bsub">Shared by the party. Given out back in safety</div></div>${IC.chev}</div>`}
+  <div class="blist" role="button" aria-label="Last share-out, plus ${o.got || 77}: where it came from"><div><div class="bname" style="font-size:var(--text-16)">Last share-out, +${o.got || 77}</div><div class="bsub">${o.when || 'Day 14, in Brindle'}</div></div>${IC.chev}</div></div>`;
+const whereFrom = `${hd('Wren’s 77 XP')}
+  ${bkT('Wren’s share', ['From', 'XP'], [row('Foes: her share of 35', '10'), row('Exploration: her share of 20', '6'), row('Treasure: her share of 200', '57'), row('Steady hand: +5%', '4'), meRow('Wren gets', '77')], { num: [1] })}
+  ${quote('A warden whose Brawn is 13 or more gains a twentieth more from every share.')}${src('p. 31')}<div class="ef">${btn('Got it')}</div>`;
+const W = 'calc(var(--space-8) * 7)';
+const C1 = crop('86-C1-last-share-out-row-tablet', lvl(), W);
+const C2 = crop('86-C2-only-last-share-out-tablet', lvl({ party: false }), W);
+const C3 = crop('86-C3-where-from-tablet', `<div class="pop alone">${whereFrom}</div>`, 'calc(var(--space-8) * 9)');
+const C4 = crop('86-C4-messy-tablet', lvl({ xp: '99,999', fill: '99fr 1fr', party: '34,965', got: '1,248,820', when: `Day 214, in ${LONGNAME}` }), W);
+
+// ---- P. Phone ----
+const P1 = gmPh('86-P1-foes-xp-375', xpPop());
+const P2 = phoneDev('86-P2-last-share-out-375', 'Player', 'Wren', lvl());
+const P3 = phoneDev('86-P3-where-from-375', 'Player', 'Wren', lvl(), { pop: whereFrom });
+
+const F = '<span class="flag">⚑</span>';
+document.getElementById('out').innerHTML = `
+<h1>Page 86. Foes’ XP when an encounter card closes, and Last share-out (level-up loop, LU13)</h1>
+<div class="note">
+<p><b>Approved 2026-12-11: the tablet by Francis (“Approved”, option A; 86-B1 not chosen), the phone by Claude after the audit.</b></p>
+<p><b>Drawn 2026-12-11 for the level-up loop.</b> Two pieces Francis ruled on cards at 10:42 UTC, with no frame yet. 1: foes’ XP goes into party XP when an encounter card closes (it was to follow the end of a fight or an encounter, and nothing in the app ends either). 2: a player opens “where your XP came from” from a row under Party XP, “Last share-out, +77”. Built parts only: the encounter card (78-4), a pop-up with a book table, dice entry A’s stepper (75-RA), the Party XP row (75-A1, built by LU3) and the where-from pop-up (75-B3, built by LU5).</p>
+<p><b>The rule drawn (A, recommended).</b> When the GM taps <b>Done</b> on an encounter card whose run has an answer and whose foes have XP in the pack, a pop-up asks for their XP: how many of each foe (a fixed count filled in; a dice count at its average), the pack’s own words on which endings pay, and two buttons: <b>No XP</b> (they left, the party fled, they were friends) and <b>Add 70 XP</b> (beaten, or got past where the setting pays for it). The app does not decide how it ended: the GM does, from the pack’s words (the app never decides an outcome). Add puts one line in party XP, “Bog lurker ×2, 70”, with a toast and Undo. A card with no answer yet, or with no foe that has XP, closes as today.</p>
+<p><b>B, drawn for comparison (86-B1):</b> the GM says how it ended, Beaten · Got past · Neither, and the pack says which pay. Same taps. It needs a new pack field for “got past pays” (no pack has one), and it records the ending in the log.</p>
+</div>
+<h1>A. Foes’ XP at Done (recommended)</h1>
+${frame('86-A1', '<b>Tablet: the card after the run, as built</b> (78-4). The foes’ stat line carries their XP. Nothing new on the card.', pair(A1))}
+${frame('86-A2', '<b>Done tapped.</b> “Foes’ XP”: one row a kind of foe on the card, its XP each, how many (the card’s count, − and +), the row’s XP. The pack’s words on which endings pay, and their page. <b>No XP</b> closes the card and adds nothing; <b>Add 70 XP</b>, the accent, adds one line to party XP and closes the card. ✕ keeps the card open.', pair(A2))}
+${frame('86-A3', '<b>Added.</b> The card is gone. The toast: “Added 70 XP to party XP.” with Undo, which takes the line out of party XP (the card’s own log line brings the card back, as built). The log: “added 70 XP to party XP (Bog lurker ×2)”, as LU3 built it. Players see Party XP grow on their Player tab.', pair(A3))}
+${frame('86-A4', '<b>States.</b> A dice count (“Bog lurker, 1d4”) opens at its average, 2, with the quiet line; a 45-letter name; 999 of them; a person with no XP in the pack counts 0 and says so. The total keeps its commas. Not drawn: 0 of a foe (− stops at 0, stays tappable and says why).', pair(A4))}
+<h1>B. How did it end? (for comparison)</h1>
+${frame('86-B1', '<b>B.</b> The same table, then three answer rows as the encounter steps draw them. One tap answers and closes. Got past pays only where the pack says so (a new pack field); where it does not, its row reads “No XP in your setting”.', pair(B1))}
+<h1>C. Last share-out on the Player tab</h1>
+${frame('86-C1', '<b>The level block</b> (the left column, under the experience bar). Under Party XP, a new row: <b>“Last share-out, +77”</b>, with the day and place it was given out. It shows after this character’s first share-out and stays until the next one replaces it. Drawn on the level block only: the Player tab’s head changes in the look of the app loop.', pair(C1))}
+${frame('86-C2', '<b>No party XP waiting.</b> The Party XP row hides at 0, as built; Last share-out stays.', pair(C2))}
+${frame('86-C3', '<b>The row tapped.</b> The where-from pop-up LU5 built (75-B3), for this character’s last share. The GM sees the same row on any character they open.', pair(C3))}
+${frame('86-C4', '<b>Messy data.</b> Five- and seven-digit numbers, a 45-letter place name.', pair(C4))}
+<h1>Phone (375 px; Claude’s to approve)</h1>
+${frame('86-P1', 'Foes’ XP as a sheet from the foot; No XP and Add on one row.', pair(P1))}
+${frame('86-P2', 'The level block’s two rows.', pair(P2))}
+${frame('86-P3', 'Where-from as a sheet from the foot.', pair(P3))}
+
+<h1>Impeccable critique (tablet), the drawer’s, 11 Dec</h1>
+<div class="note">
+<p><b>Heuristics, 33 of 40.</b> Status 4 (the toast and the Party XP row); match 4 (the pack’s words say which endings pay); control 4 (✕, No XP, Undo); consistency 4 (built parts only); error prevention 3 (finding 2); recognition 4; efficiency 3 (finding 1); minimal 4; recovery 3; help 3 (the pack’s words, where the pack has them).</p>
+<ol>
+<li><b>Medium. One more tap on every played encounter</b> (86-A2). Done now opens a pop-up when foes have XP. Lean: worth it, since the GM would otherwise add XP by hand; No XP is one tap.</li>
+<li><b>Medium. A foe’s name reaches the players</b> (86-A3). Party XP is read by every player, so the line “Bog lurker ×2” names the foes. Lean: fine, the party met them; a GM who wants a name kept quiet edits the line’s words before anyone opens it.</li>
+<li><b>Low. A card closed without a run asks nothing</b>. A GM who played the encounter on paper adds the XP from Give XP or a level…. Lean: as drawn, so a dismissed hit never asks.</li>
+<li><b>Low. Partly beaten</b> (some foes fled, the setting pays for neither). The GM sets how many with − and +. No split by ending in A.</li>
+<li><b>Low. Last share-out stays forever</b> (86-C1). Lean: as drawn, one quiet row; it answers “where did my XP come from” at any time.</li>
+</ol>
+<p><b>Phone audit (Claude’s to approve).</b> Checked in Chromium at 375 px: see the self-review below.</p>
+</div>
+<h1>Self-review</h1>
+<table class="sc">
+<tr><th>Check</th><th>What I found</th></tr>
+<tr><td>Contrast (from the tokens)</td><td id="contrast">computed below</td></tr>
+<tr><td>44 px targets, 8 px apart</td><td>− and + 44 px, 8 px apart; No XP and Add 44 px; the rows 64 px; Again and Done 56 px as built.</td></tr>
+<tr><td>375 px</td><td>The table’s How many column holds − field + in 152 px; the XP column stays right-aligned; a 45-letter name wraps.</td></tr>
+<tr><td>Messy data</td><td>86-A4, 86-C4: 999, seven digits, a 45-letter name; 0 (− stops at 0 and says why).</td></tr>
+<tr><td>Every state</td><td>No answer yet: Done closes as today. No foe with XP: Done closes as today. Offline or refused: the pop-up stays with the reason (as built for commands). Loading: none (the card already holds its stat blocks).</td></tr>
+<tr><td>One accent</td><td>Add N XP on the pop-up; Done on the card as built.</td></tr>
+<tr><td>Not drawn</td><td>The PC (no difference); the hit’s card (the same Done, the same pop-up).</td></tr>
+</table>`;
+const hex = (h) => h.match(/[0-9a-f]{2}/gi).map((x) => parseInt(x, 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+const L = (h) => { const [r, g, b2] = hex(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b2; };
+const cr = (a, b2) => { const x = L(a), y = L(b2); return ((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)).toFixed(2); };
+const TK = { light: { page: '#FAFAF7', popup: '#FFFFFF', sheet: '#FFFFFF', ink: '#191714', muted: '#5E574C', label: '#B5482C', warning: '#7A4A00', info: '#2F5D7C', accent: '#6E2A1F', band: '#EFEFEF', control: '#8A8378' }, dark: { page: '#12100D', popup: '#28231D', sheet: '#1E1A16', ink: '#F1EADC', muted: '#B5AA96', label: '#E9877C', warning: '#F2D46B', info: '#8DB4D0', accent: '#C9875A', band: '#36312A', control: '#807564' } };
+document.getElementById('contrast').innerHTML = ['light', 'dark'].map((m) => { const t = TK[m]; return `<b>${m}:</b> ink on the pop-up ${cr(t.ink, t.popup)}:1; muted on the pop-up (a quiet line, a result’s label) ${cr(t.muted, t.popup)}:1; the link on the pop-up ${cr(t.accent, t.popup)}:1; a stat label on the sheet ${cr(t.label, t.sheet)}:1; a button’s edge on the pop-up ${cr(t.control, t.popup)}:1.`; }).join('<br>');
+</script>
+</body>
+</html>

@@ -131,6 +131,44 @@ test.describe('the creation world (?creation=full) and the send and slow flags',
     await walkToReview(page);
   });
 
+  // la-4 (79-4 G2; #1121 part A): the Start over? pop-up's Keep going and Start over are one button group in the foot,
+  // one height and one width, in that order, on a phone and on a tablet.
+  test("the Start over? pop-up's foot is a button group: one height, one width, in order (375 px and 1180 px)", async ({ page }) => {
+    await page.goto('/layout.html?as=new&creation=full');
+    await walkToReview(page);
+    // The walk's last Undo toast gone first, so the picture shows the pop-up alone.
+    await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
+    await page.getByRole('button', { name: 'Start over' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Start over?' });
+    await expect(sheet).toBeVisible();
+    for (const size of [
+      { name: '375', width: 375, height: 812 },
+      { name: '1180', width: 1180, height: 820 },
+    ]) {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.evaluate(() => document.fonts.ready);
+      await expect
+        .poll(() =>
+          sheet.locator('.dialog__actions > .button-group > button').evaluateAll((bs) =>
+            bs.map((b) => {
+              const r = b.getBoundingClientRect();
+              return [b.textContent, Math.round(r.width), Math.round(r.height)];
+            }),
+          ),
+        )
+        .toEqual([
+          ['Keep going', expect.any(Number), expect.any(Number)],
+          ['Start over', expect.any(Number), expect.any(Number)],
+        ]);
+      const boxes = await sheet.locator('.dialog__actions > .button-group > button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().toJSON() as DOMRect));
+      expect(Math.abs(boxes[0]!.width - boxes[1]!.width), `one width (${size.name})`).toBeLessThanOrEqual(1);
+      expect(Math.abs(boxes[0]!.height - boxes[1]!.height), `one height (${size.name})`).toBeLessThanOrEqual(1);
+      expect(boxes[0]!.height, `44 px targets (${size.name})`).toBeGreaterThanOrEqual(44);
+      expect(boxes[0]!.top, `side by side (${size.name})`).toBe(boxes[1]!.top);
+      await sheet.screenshot({ path: `test-results/layout-screens/1121a-start-over-${size.name}-light.png` });
+    }
+  });
+
   for (const [flag, foot, notFoot] of [
     ['refuse', SEND_FAILED, SEND_OFFLINE],
     ['offline', SEND_OFFLINE, SEND_FAILED],

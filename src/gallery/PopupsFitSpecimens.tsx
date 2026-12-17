@@ -1,8 +1,9 @@
 // Pop-ups fit the screen (FX2-7, ticket #748; item 11; frame 72-B3 of december/72, approved 2026-12-07), on the layout
 // page (`layout.html?popupsFit=1`, src/testing/layoutHarness.tsx): a page taller than the screen, its buttons at its foot
 // so the page is scrolled to reach them, each opening one form of the pop-up (Dialog) with words too long for the
-// screen: the card (B3's "Holding your breath"), a short card, Wide, Picture, the drawer, Side, and a sheet (in
-// `SheetScope`) with a card opened from inside it that keeps its own form (`SheetScope.Provider value={false}`).
+// screen: the card (B3's "Holding your breath"), a short card, Wide, Picture, the drawer, a reading card (Got it at its
+// foot; the Side panel until fx3-7, #813), and a sheet (in `SheetScope`) with a card opened from inside it that keeps
+// its own form (`SheetScope.Provider value={false}`).
 // The rules here are invented (hard rule 2). tests/layout/popupsFit.spec.ts walks it.
 import { useState, type ReactNode } from 'react';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
@@ -105,9 +106,9 @@ export function PopupsFitLayoutPage() {
             </Dialog>
           )}
         </Opens>
-        <Opens name="Open the side sheet">
+        <Opens name="Open the reading pop-up">
           {(close) => (
-            <Dialog label="Holding your breath" onClose={close} side reading>
+            <Dialog label="Holding your breath" onClose={close} reading>
               <RuleText blocks={BREATH} />
             </Dialog>
           )}

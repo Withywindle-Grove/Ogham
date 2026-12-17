@@ -4,7 +4,8 @@
 // with read functions the test answers by hand. The commands and slices are invented for the test.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { campaignStore, clearCampaignStores, TICK_SETTLE, type StoreAnswer, type StoreReader } from './campaignStore.ts';
-import { lastWentBack, NO_ANSWER, registerStoreMapping, TAP_LIMIT, waitingSince, whenQueueEmpty, type StoreChange } from './commandQueue.ts';
+import { lastWentBack, NO_ANSWER, registerStoreMapping, showUndo, TAP_LIMIT, waitingSince, whenQueueEmpty, type StoreChange } from './commandQueue.ts';
+import { dropUndo, undoGone } from './tapUndo.ts';
 import { createRegistry, defineCommand, fromError, ok, runCommand, type CommandResult, type CurrentUser } from './commands.ts';
 import { taggedDb } from './eventTags.ts';
 import type { Db } from './supabase.ts';
@@ -119,8 +120,20 @@ const plainUndo = defineCommand({
   },
 });
 
+/** An Undo that runs as a tap of its own when it was shown at once (as `event.undo` does with its input's `shown`). */
+const shownUndo = defineCommand({
+  name: 'test.shownUndo',
+  target: (input: { campaignId: string; shown: StoreChange | null }) => ({ campaignId: input.campaignId }),
+  allowed: () => true,
+  change: (input) => input.shown,
+  run: async (db): Promise<CommandResult<null>> => {
+    const { error } = await call(db, 'undo', {});
+    return error ? fromError(error) : ok(null);
+  },
+});
+
 const registry = createRegistry();
-for (const command of [spend, take, plainUndo]) registry.register(command as never);
+for (const command of [spend, take, plainUndo, shownUndo]) registry.register(command as never);
 
 let unregister: () => void = () => undefined;
 let seen: Db[] = [];
@@ -134,6 +147,8 @@ beforeEach(() => {
           ? [{ screen: 'scene', apply: (value) => value }]
           : [],
     version: (change) => (change.versioned ? { screen: 'scene', read: (value) => (value as Record<string, number>)[change.versioned!] } : null),
+    // A spend's Undo puts the coin back as the slice held it before the spend; a take's waits (no Undo shown).
+    undo: (change, was) => (change.kind === 'test.spend' && was.has('pack') ? [{ screen: 'pack', apply: () => was.get('pack') }] : null),
   });
 });
 afterEach(() => {
@@ -401,6 +416,103 @@ describe('runCommand with a tap shown at once (seam 2)', () => {
     expect(d.read.calls).toHaveLength(3);
     await d.read.answer(2, { value: 15, tick: 2 });
     expect(d.store.snapshot('pack').value).toBe(15);
+    d.stop();
+  });
+});
+
+describe('Undo of a tap shown at once (DC1, #884)', () => {
+  /** A device whose spend of 5 (from 20) the database agreed. */
+  async function spent() {
+    const d = await device('pack', 20);
+    const tap = d.run(spend, { campaignId: CAMPAIGN, coins: 5 });
+    await d.calls[0]!.answer({ data: null, error: null });
+    await tap;
+    return d;
+  }
+
+  it('shows the Undo at once, before any request, and keeps it when the database agrees', async () => {
+    // Purpose: the coin comes back on the Undo's tap; it waits until the Undo is saved, then stays.
+    const d = await spent();
+    const shown = showUndo(d.db, kit.id, CAMPAIGN, 'test.spend', { value: 'coin:kit' });
+    expect(d.store.snapshot('pack').value).toBe(20);
+    expect(d.calls).toHaveLength(1);
+    expect(waitingSince(d.db, CAMPAIGN, 'coin:kit')).not.toBeNull();
+    const done = d.run(shownUndo, { campaignId: CAMPAIGN, shown });
+    expect(d.calls.map((c) => c.name)).toEqual(['spend', 'undo']);
+    await d.calls[1]!.answer({ data: null, error: null });
+    await expect(done).resolves.toEqual(ok(null));
+    expect(d.store.snapshot('pack').value).toBe(20);
+    expect(waitingSince(d.db, CAMPAIGN, 'coin:kit')).toBeNull();
+    expect(lastWentBack(d.db, CAMPAIGN, 'coin:kit')).toBeNull();
+    d.stop();
+  });
+
+  it("puts the tap's value back with the refusal's words when the Undo is refused, and may be undone again", async () => {
+    // Purpose: pst-1: a refused Undo shows the spend again, fades with the error, and a second Undo is shown at once again.
+    const d = await spent();
+    const shown = showUndo(d.db, kit.id, CAMPAIGN, 'test.spend', { value: 'coin:kit' });
+    const done = d.run(shownUndo, { campaignId: CAMPAIGN, shown });
+    await d.calls[1]!.answer({ data: null, error: { code: 'P0001', message: "That's changed since. Undo the later change first." } });
+    await expect(done).resolves.toMatchObject({ ok: false, message: "That's changed since. Undo the later change first." });
+    expect(d.store.snapshot('pack').value).toBe(15);
+    expect(lastWentBack(d.db, CAMPAIGN, 'coin:kit')).toMatchObject({ reason: 'refused', silent: false, message: "That's changed since. Undo the later change first." });
+    expect(showUndo(d.db, kit.id, CAMPAIGN, 'test.spend', { value: 'coin:kit' })).not.toBeNull();
+    expect(d.store.snapshot('pack').value).toBe(20);
+    d.stop();
+  });
+
+  it('gives up on an Undo at ten seconds: cancels it, puts the value back with "Not saved", and reads once', async () => {
+    // Purpose: pst-9 holds for an Undo as for any tap: no answer, the spend shows again and one read follows.
+    const d = await spent();
+    const done = d.run(shownUndo, { campaignId: CAMPAIGN, shown: showUndo(d.db, kit.id, CAMPAIGN, 'test.spend', { value: 'coin:kit' }) });
+    const reads = d.read.calls.length;
+    vi.advanceTimersByTime(TAP_LIMIT);
+    await flush();
+    await expect(done).resolves.toEqual({ ok: false, reason: 'failed', message: NO_ANSWER });
+    expect(d.calls[1]!.signal?.aborted).toBe(true);
+    expect(d.store.snapshot('pack').value).toBe(15);
+    expect(lastWentBack(d.db, CAMPAIGN, 'coin:kit')).toMatchObject({ reason: 'no-answer', message: NO_ANSWER });
+    expect(d.read.calls).toHaveLength(reads + 1);
+    d.stop();
+  });
+
+  it('takes the Undo shown of a tap that is then refused away with it, silently: nothing of it to undo', async () => {
+    // Purpose: an Undo tapped while its tap waits goes when the tap goes back; it never reaches an earlier change.
+    const d = await device('pack', 20);
+    const tap = d.run(spend, { campaignId: CAMPAIGN, coins: 5 });
+    const shown = showUndo(d.db, kit.id, CAMPAIGN, 'test.spend', { value: 'coin:kit' })!;
+    expect(d.store.snapshot('pack').value).toBe(20);
+    await d.calls[0]!.answer({ data: null, error: { code: 'P0001', message: 'Not enough coin.' } });
+    await tap;
+    expect(d.store.snapshot('pack').value).toBe(20);
+    expect(undoGone(shown)).toBe(true);
+    expect(lastWentBack(d.db, CAMPAIGN, 'coin:kit')).toMatchObject({ message: 'Not enough coin.' });
+    expect(showUndo(d.db, kit.id, CAMPAIGN, 'test.spend', { value: 'coin:kit' })).toBeNull();
+    d.stop();
+  });
+
+  it('puts the value back with its words when an Undo shown at once will not run (its event not found)', async () => {
+    // Purpose: an Undo that finds nothing to undo shows the spend again, with the went-back signal in its words.
+    const d = await spent();
+    const shown = showUndo(d.db, kit.id, CAMPAIGN, 'test.spend', { value: 'coin:kit' });
+    expect(d.store.snapshot('pack').value).toBe(20);
+    expect(dropUndo(shown, 'Nothing to undo.')).toBeNull();
+    expect(d.store.snapshot('pack').value).toBe(15);
+    expect(lastWentBack(d.db, CAMPAIGN, 'coin:kit')).toMatchObject({ reason: 'refused', message: 'Nothing to undo.' });
+    d.stop();
+  });
+
+  it('shows nothing at once for a tap whose group shows no Undo, another value, or no tap; that Undo runs as before', async () => {
+    // Purpose: only a predicted tap with an Undo of its own is undone at once; every other Undo goes out as today.
+    const d = await device('pack', 20);
+    expect(showUndo(d.db, kit.id, CAMPAIGN, 'test.spend', { value: 'coin:kit' })).toBeNull();
+    void d.run(take, { campaignId: CAMPAIGN, lineId: 'rope', version: 1 });
+    await d.calls[0]!.answer({ data: { id: 'rope', version: 2 }, error: null });
+    expect(showUndo(d.db, kit.id, CAMPAIGN, 'test.take', { value: 'line:rope' })).toBeNull();
+    expect(showUndo(d.db, kit.id, CAMPAIGN, 'test.spend', { value: 'coin:tam' })).toBeNull();
+    void d.run(plainUndo, { campaignId: CAMPAIGN });
+    expect(d.calls.map((c) => c.name)).toEqual(['take', 'undo']);
+    expect(d.calls[1]!.signal).toBeNull();
     d.stop();
   });
 });

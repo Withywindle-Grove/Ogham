@@ -8,7 +8,7 @@
 // devices can't both spend the last casting; the GM's set goes through set_spells, which refuses anyone else.
 import { defineCommand, failed, fromError, fromWrite, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
-import { preparedProblem, readPlay, type CharacterPlay, type GroupRoom, type PreparedSpell } from './playState.ts';
+import { playKey, preparedProblem, readPlay, type CharacterPlay, type GroupRoom, type PreparedSpell } from './playState.ts';
 
 type Target = { id: string; campaignId: string; ownerUserId: string | null };
 
@@ -197,26 +197,45 @@ function castResult(result: { data: unknown; error: { code?: string; message: st
   return ok(readPlay({ spells_cast: result.data }).spellsCast);
 }
 
+/** A cast or its Undo shown at once (DC5, #889): the character, the casting's key (`castKey`), and one more or one less. */
+export interface CastChange {
+  characterId: string;
+  key: string;
+  by: 1 | -1;
+}
+
+/**
+ * The change a cast (1) or an uncast (-1) shows at once: one casting more or less on today's count. Whether one is
+ * left to cast, and the light a cast starts, are the database's (they show with the read that follows).
+ */
+const castChange = (input: CastInput, by: 1 | -1) => {
+  const payload: CastChange = { characterId: input.character.id, key: castKey(input.level, input.spell), by };
+  return { campaignId: input.character.campaignId, kind: by === 1 ? 'character.castSpell' : 'character.uncastSpell', values: [playKey(input.character.id)], payload };
+};
+
 /**
  * Cast a ready spell (mp-6: one tap, never asks who or where; the simple log, so Undo from the log works, mp-8): one
  * casting of it is spent. The database does the counting with the row locked: of two devices casting the last
- * casting at once, one succeeds and the other is refused with a reason. Gives back today's casts.
+ * casting at once, one succeeds and the other is refused with a reason. Gives back today's casts. Shown at once (DC5,
+ * #889): one casting more.
  */
 export const castSpell = defineCommand({
   name: 'character.castSpell',
   log: 'simple',
   target: (input: CastInput) => input.character,
   allowed: (user, character) => mayChange(user, character),
+  change: (input) => castChange(input, 1),
   run: async (db, _user, input): Promise<CommandResult<Record<string, number>>> =>
     castResult(await db.rpc('cast_spell', castArgs(input, 1)), input.name),
 });
 
-/** Undo a cast (the toast's Undo; the simple log): one casting of that spell comes back. */
+/** Undo a cast (the toast's Undo; the simple log): one casting of that spell comes back. Shown at once (DC5, #889). */
 export const uncastSpell = defineCommand({
   name: 'character.uncastSpell',
   log: 'simple',
   target: (input: CastInput) => input.character,
   allowed: (user, character) => mayChange(user, character),
+  change: (input) => castChange(input, -1),
   run: async (db, _user, input): Promise<CommandResult<Record<string, number>>> =>
     castResult(await db.rpc('cast_spell', castArgs(input, -1)), input.name),
 });

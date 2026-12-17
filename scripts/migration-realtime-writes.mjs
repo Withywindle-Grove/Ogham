@@ -11,11 +11,13 @@
 // "New" is a migration file on disk newer than the newest migration on origin/main and on no remote branch yet: a
 // pushed file may be applied to the test project, and an applied migration is never edited (CLAUDE.md, Database
 // changes). The publication's tables are read from every migration on disk (`alter publication supabase_realtime`).
+// A migration named in migration-applied-exceptions.mjs is let through (Francis's ruling, once).
 // Part of `npm run check` and `npm run check:quick` (docs/testing.md, Backups). It fetches nothing itself. Without
 // origin/main (a fresh CI checkout of a pull request) it passes with a note.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { APPLIED_EXCEPTIONS, isExcepted } from './migration-applied-exceptions.mjs';
 import { compareTimestamps, git, MIGRATIONS, migrationsOn, remoteBranches, timestampOf } from './migrations-pending.mjs';
 
 const MAIN = 'refs/remotes/origin/main';
@@ -143,7 +145,7 @@ function hasRef(ref, cwd) {
 }
 
 /** The problems, one plain line each; null when there is no origin/main to compare with. */
-function problems({ cwd = process.cwd() } = {}) {
+function problems({ cwd = process.cwd(), exceptions = APPLIED_EXCEPTIONS } = {}) {
   if (!hasRef(MAIN, cwd)) return null;
   const folder = join(cwd, MIGRATIONS);
   const onDisk = existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith('.sql')).sort() : [];
@@ -153,13 +155,14 @@ function problems({ cwd = process.cwd() } = {}) {
   const texts = new Map(onDisk.map((file) => [file, readFileSync(join(folder, file), 'utf8')]));
   const tables = realtimeTables([...texts.values()]);
   return onDisk
+    .filter((file) => !isExcepted(file, exceptions))
     .filter((file) => !pushed.has(file) && (!newestOnMain || compareTimestamps(timestampOf(file), newestOnMain) > 0))
     .flatMap((file) => fileProblems(`${MIGRATIONS}${file}`, texts.get(file), tables));
 }
 
 /** Runs the check; returns the exit code. */
-export function run({ cwd = process.cwd(), log = console.log, error = console.error } = {}) {
-  const found = problems({ cwd });
+export function run({ cwd = process.cwd(), log = console.log, error = console.error, exceptions } = {}) {
+  const found = problems({ cwd, exceptions });
   if (found === null) {
     log('Migration writes to realtime tables: no origin/main here (run git fetch origin), so nothing to compare with.');
     return 0;

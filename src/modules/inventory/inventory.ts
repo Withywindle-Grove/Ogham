@@ -22,13 +22,16 @@ import {
   ok,
   requestIdOf,
   stale,
+  type ChangeTarget,
   type CommandResult,
   type CurrentUser,
+  type RunMeta,
 } from '../../core/commands.ts';
 import { encumbranceModeOf, rechargeDefaultOf, type EncumbranceMode } from '../../core/campaignSettings.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { FactId } from './hiddenFacts.ts';
+import { equipPlan } from './wieldHands.ts';
 
 /** Where items are carried: a character, or the Party stash (a location). */
 export interface CarrierRef {
@@ -223,6 +226,9 @@ function mayReceive(user: CurrentUser, from: CarrierRef, to: CarrierRef): boolea
 const carrierColumns = (carrier: CarrierRef) => ({ actor_id: carrier.actorId, location_id: carrier.locationId });
 const isWholeCount = (n: number) => Number.isInteger(n) && n > 0;
 
+/** The line a change is on, for its Undo (FX3-15, #866): its event is on that `inventory_lines` row. */
+export const onLine = (id: string): ChangeTarget => ({ table: 'inventory_lines', id });
+
 /** The version the person's copy showed, sent with a change (nothing when the change doesn't depend on the copy). */
 const seen = (line: { version?: number }) => (line.version !== undefined ? { version: line.version } : {});
 
@@ -302,9 +308,16 @@ export const addItem = defineCommand({
      * removes the line the purchase made.
      */
     join?: boolean;
+    /**
+     * Pinned to At hand as it's added (pt-21; review finding 2 of PR 1053): the pin is part of the add, one write and
+     * one log line, and the thing gets a line of its own (it never joins, and so never pins a stack it joined).
+     */
+    pinned?: boolean;
   }) =>
     input.carrier,
   allowed: mayChangeCarrier,
+  // A thing that joined a same-name stack is logged on the stack: the answer is that line either way.
+  wrote: (_input, line: InventoryLine) => onLine(line.id),
   run: async (db, _user, input, meta): Promise<CommandResult<InventoryLine>> => {
     if (!isWholeCount(input.qty)) return failed('How many must be a whole number, 1 or more.');
     const name = input.item.name.trim();
@@ -313,7 +326,7 @@ export const addItem = defineCommand({
     const lineId = requestIdOf(meta);
     // A stackable thing from the setting rules joins a same-name stack in the same place (Q2, sw-1 to sw-7): the
     // database finds it and raises its count in one step, or changes nothing (public.join_added_line).
-    if (input.join !== false && input.item.libraryEntryId && !input.equipped && !input.chargesHidden && !input.baseArmourId) {
+    if (input.join !== false && !input.pinned && input.item.libraryEntryId && !input.equipped && !input.chargesHidden && !input.baseArmourId) {
       const joined = await joinedLine(
         // A null goes through as SQL null (the stash has no character, a loose thing no container).
         db.rpc('join_added_line', {
@@ -349,6 +362,7 @@ export const addItem = defineCommand({
           qty: input.qty,
           container_line_id: input.containerLineId ?? null,
           equipped: input.equipped ?? false,
+          pinned: input.pinned ?? false,
           charges_hidden: input.chargesHidden ?? false,
           how_got: input.howGot,
           cost: input.howGot === 'bought' ? (input.cost ?? '').trim() : '',
@@ -370,6 +384,7 @@ export const removeItem = defineCommand({
   name: 'inventory.remove',
   target: (input: { line: LineRef; qty: number; of: number }) => input.line.carrier,
   allowed: mayChangeCarrier,
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input, meta): Promise<CommandResult<number>> => {
     if (!isWholeCount(input.qty)) return failed('How many must be a whole number, 1 or more.');
     if (input.qty < input.of) {
@@ -380,6 +395,54 @@ export const removeItem = defineCommand({
     return gone.ok ? ok(0) : gone;
   },
 });
+
+/**
+ * The items' taps shown at once (DC6, #891; docs/specs/device-copy.md, The taps, group "Items"): what each tap sets on
+ * its line, as src/app/predictions/items.ts shows it on the store. Only what the tap itself writes; nothing the database
+ * works out.
+ */
+export interface EquipChange {
+  lineId: string;
+  equipped: boolean;
+  /** The lines a Wield puts away in the same request (fx3-11): shown out of hand with it, and undone with it (#1064). */
+  putAway?: string[];
+}
+export interface AtHandChange {
+  lineId: string;
+  hidden: boolean;
+}
+export interface QtyChange {
+  lineId: string;
+  qty: number;
+}
+/** Give away or use: `qty` of the line's `of` leave play (all of them: the line goes). */
+export interface LeaveChange {
+  lineId: string;
+  qty: number;
+  of: number;
+}
+/** A use (item.use): one leaves play; a weapon's fresh default mode kept on it (`keepModeOf`, ah-3), or null. */
+export interface UseChange extends LeaveChange {
+  keepModeOf: { id: string; modeId: string } | null;
+}
+
+/**
+ * A tap on one line shown at once: its campaign, the line's key (and any other value it changes), and the line's
+ * version sent at send time when the screen's copy named one (a tap queued behind another on the same line).
+ */
+function lineTap<P>(line: LineRef, kind: string, payload: P, also: string[] = []) {
+  return { campaignId: line.carrier.campaignId, kind, values: [lineKey(line.id), ...also], ...(line.version !== undefined ? { versioned: line.id } : {}), payload };
+}
+
+/**
+ * The input with the line's version taken at send time (`meta.seenVersion`), when that is newer than its copy's: a tap
+ * queued behind another on the same line. A change that names no version (an Undo toast's quick reversal) keeps none.
+ */
+function atSend<I extends { line: LineRef }>(given: I, meta?: RunMeta): I {
+  const seenVersion = meta?.seenVersion;
+  if (seenVersion === undefined || given.line.version === undefined || seenVersion <= given.line.version) return given;
+  return { ...given, line: { ...given.line, version: seenVersion } };
+}
 
 /**
  * Use one up (Design on #552, 2026-11-07): Fire, Drink, Eat or Use from At hand counts the item down by one, logged as
@@ -395,7 +458,15 @@ export const useItem = defineCommand({
   log: 'simple',
   target: (input: { line: LineRef; of: number; verb: 'Fire' | 'Drink' | 'Eat' | 'Use'; keepModeOf?: { id: string; modeId: string } }) => input.line.carrier,
   allowed: mayChangeCarrier,
-  run: async (db, _user, input, meta): Promise<CommandResult<number>> => {
+  change: (input) => {
+    if (!isWholeCount(input.of)) return null;
+    const payload: UseChange = { lineId: input.line.id, qty: 1, of: input.of, keepModeOf: input.keepModeOf ?? null };
+    return lineTap(input.line, 'item.use', payload, [...(input.keepModeOf ? [lineKey(input.keepModeOf.id)] : []), ...carrierKeys(input.line.carrier)]);
+  },
+  // The line used from (a mode's stack); a weapon whose mode it keeps is changed in the same request.
+  wrote: (input) => onLine(input.line.id),
+  run: async (db, _user, given, meta): Promise<CommandResult<number>> => {
+    const input = atSend(given, meta);
     if (!isWholeCount(input.of)) return failed('How many must be a whole number, 1 or more.');
     let left: number;
     if (input.of > 1) {
@@ -425,6 +496,7 @@ export const setWeaponMode = defineCommand({
   log: 'simple',
   target: (input: { line: LineRef; modeId: string | null }) => input.line.carrier,
   allowed: (user, carrier) => carrier.actorId !== null && mayChangeCarrier(user, carrier),
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input, meta): Promise<CommandResult<string | null>> => {
     const modeId = input.modeId === null ? null : input.modeId.trim().slice(0, 100) || null;
     const saved = await changeLine<{ mode_id: string | null }>(db, input.line, { mode_id: modeId }, 'mode_id', requestIdOf(meta));
@@ -438,32 +510,89 @@ export const setItemQty = defineCommand({
   log: 'verbose',
   target: (input: { line: LineRef; qty: number }) => input.line.carrier,
   allowed: mayChangeCarrier,
-  run: async (db, _user, input, meta): Promise<CommandResult<number>> => {
+  change: (input) => (isWholeCount(input.qty) ? lineTap<QtyChange>(input.line, 'inventory.setQty', { lineId: input.line.id, qty: input.qty }, carrierKeys(input.line.carrier)) : null),
+  run: async (db, _user, given, meta): Promise<CommandResult<number>> => {
+    const input = atSend(given, meta);
     if (!isWholeCount(input.qty)) return failed('How many must be a whole number, 1 or more.');
     const saved = await changeLine<{ qty: number }>(db, input.line, { qty: input.qty }, 'qty', requestIdOf(meta));
     return saved.ok ? ok(saved.value.qty) : saved;
   },
 });
 
-/** Worn or in hand, or not. */
+/**
+ * What a put-on is given beside its line (LR-12, #1083): the carrier's `lines` as the screen shows them, and `first`, the
+ * ids the equip warning's offer took off before it. The command works out from them what goes out of hand.
+ */
+interface EquipBeside {
+  lines?: readonly InventoryLine[];
+  first?: readonly string[];
+}
+
+/**
+ * The lines a put-on takes out of hand (the equip plan, `equipPlan`; fx3-11, sc-3), each with the version the screen's
+ * copy shows: none for a take-off, or when the screen gave no lines or its lines miss the line itself.
+ */
+function putAwayOf(input: { line: LineRef; equipped?: boolean } & EquipBeside): { id: string; version: number }[] {
+  const own = input.equipped === false ? undefined : input.lines?.find((l) => l.id === input.line.id);
+  if (!own || !input.lines) return [];
+  return equipPlan(own, input.lines, input.first).putAway.map((l) => ({ id: l.id, version: l.version }));
+}
+
+/**
+ * Worn or in hand, or not. Put on with the carrier's `lines`, it works out its own plan (LR-12, `equipPlan`): the lines
+ * taken out of hand in the same request (Wield's, fx3-11), after the line itself, so the log's line names the Wield and
+ * one Undo brings back what was in hand (the database's Undo reverses every line of one request by one person). The
+ * same plan names them in the change, so the prediction shows them out of hand at once and its Undo brings them back
+ * (#1064).
+ */
 export const equipItem = defineCommand({
   name: 'inventory.equip',
-  target: (input: { line: LineRef; equipped: boolean }) => input.line.carrier,
+  target: (input: { line: LineRef; equipped: boolean } & EquipBeside) => input.line.carrier,
   allowed: mayChangeCarrier,
-  run: async (db, _user, input, meta): Promise<CommandResult<boolean>> => {
-    const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: input.equipped, container_line_id: null }, 'equipped', requestIdOf(meta));
-    return saved.ok ? ok(saved.value.equipped) : saved;
+  change: (input) => {
+    const putAway = putAwayOf(input).map((other) => other.id);
+    return lineTap<EquipChange>(input.line, 'inventory.equip', { lineId: input.line.id, equipped: input.equipped, ...(putAway.length > 0 ? { putAway } : {}) }, putAway.map(lineKey));
+  },
+  wrote: (input) => onLine(input.line.id),
+  run: async (db, _user, given, meta): Promise<CommandResult<boolean>> => {
+    const input = atSend(given, meta);
+    const requestId = requestIdOf(meta);
+    const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: input.equipped, container_line_id: null }, 'equipped', requestId);
+    if (!saved.ok) return saved;
+    // The put-away's versions taken at send time too, where newer than its copy's (#1064; `meta.seenVersions`). One with
+    // none taken at send time (a line the slice does not hold) keeps its copy's, as before.
+    const seen = meta?.seenVersions;
+    const putAway = putAwayOf(input).map((other) => (seen && (seen[other.id] ?? 0) > other.version ? { ...other, version: seen[other.id]! } : other));
+    const away = await putAwayAll(db, input.line, putAway, requestId);
+    return away.ok ? ok(saved.value.equipped) : away;
   },
 });
 
-/** Put an item on despite a setting's warning (ruled 2026-10-21): the same change, logged as an override. */
+/** Takes `putAway` out of hand under the put-on's request, after it (fx3-11, sc-3): one Undo brings them back. */
+async function putAwayAll(db: Db, line: LineRef, putAway: readonly { id: string; version?: number }[], requestId: string): Promise<CommandResult<null>> {
+  for (const other of putAway) {
+    if (other.id === line.id) continue;
+    const off = await changeLine<{ equipped: boolean }>(db, other, { equipped: false }, 'equipped', requestId);
+    if (!off.ok) return off;
+  }
+  return ok(null);
+}
+
+/**
+ * Put an item on despite a setting's warning (ruled 2026-10-21): the same change, logged as an override. Its plan as
+ * `inventory.equip`'s, from the same `lines`: the hands rule holds here too (sc-3).
+ */
 export const equipAnyway = defineCommand({
   name: 'inventory.equipAnyway',
-  target: (input: { line: LineRef }) => input.line.carrier,
+  target: (input: { line: LineRef } & EquipBeside) => input.line.carrier,
   allowed: mayChangeCarrier,
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input, meta): Promise<CommandResult<boolean>> => {
-    const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: true, container_line_id: null }, 'equipped', requestIdOf(meta));
-    return saved.ok ? ok(saved.value.equipped) : saved;
+    const requestId = requestIdOf(meta);
+    const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: true, container_line_id: null }, 'equipped', requestId);
+    if (!saved.ok) return saved;
+    const away = await putAwayAll(db, input.line, putAwayOf(input), requestId);
+    return away.ok ? ok(saved.value.equipped) : away;
   },
 });
 
@@ -509,6 +638,9 @@ export const lineKey = (lineId: string): string => `line:${lineId}`;
 /** The key a carrier's things (the Party stash's count) are known by while a move in or out of it waits (perf P7b). */
 export const carrierKey = (carrierId: string): string => `carrier:${carrierId}`;
 
+/** The key of the Party stash a line is in, when it is (its count's waiting tag, perf P7b); none for a character's. */
+const carrierKeys = (carrier: CarrierRef): string[] => (carrier.actorId === null && carrier.locationId !== null ? [carrierKey(carrier.locationId)] : []);
+
 /**
  * Move some or all of a line: into a container, onto another of your carriers, into the Party stash, or to
  * another character (giving). Moving part of a stack splits it: the moved part becomes a new line. Shown at once
@@ -536,37 +668,34 @@ export const moveItem = defineCommand({
     return { campaignId: input.line.carrier.campaignId, kind: 'inventory.move', values: [lineKey(input.line.id), ...carriers.map(carrierKey)], versioned: input.line.id, payload };
   },
   answered: (line: InventoryLine) => ({ key: line.id, version: line.version }),
+  // The line moved from: it changes (or goes) whether the move splits it, joins a stack or takes it whole.
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, given, meta): Promise<CommandResult<InventoryLine>> => {
     // A line's version only grows (one per change), so the newer of the two is sent: the one taken at send time, or the
     // screen's copy when it was read after that (a device with no Scene slice keeps the last answer's; review of #736).
     const version = meta?.seenVersion === undefined ? given.line.version : Math.max(meta.seenVersion, given.line.version ?? meta.seenVersion);
     const input = version === given.line.version ? given : { ...given, line: { ...given.line, version } };
     if (!isWholeCount(input.qty) || input.qty > input.of) return failed(`How many must be a whole number from 1 to ${input.of}.`);
-    // A same-name stack where it lands takes it (Q2, sw-6): part of a stack is counted over, a whole line merged in
-    // and removed, the log keeping its copy (sw-9). Nothing joined: moved as before.
-    const joined = await joinedLine(
-      db.rpc('move_into_stack', {
-        line: input.line.id,
-        how_many: input.qty,
-        to_actor: input.to.actorId as string,
-        to_location: input.to.locationId as string,
-        to_container: (input.containerLineId ?? null) as string,
-        ...(input.line.version !== undefined ? { seen_version: input.line.version } : {}),
-      }),
-      db,
-    );
-    if (joined !== null) return joined;
-    const placed = { ...carrierColumns(input.to), container_line_id: input.containerLineId ?? null, equipped: false };
-    if (input.qty === input.of) {
-      const moved = await changeLine<LineRow>(db, input.line, placed, COLUMNS, requestIdOf(meta));
-      return moved.ok ? ok(toLine(moved.value)) : moved;
-    }
-    // Part of a stack: the rest stays; a copy with the moved count goes (split in one database step on this
-    // carrier, then handed over, so the access rules check the giving like any other move).
-    const made = await splitLine(db, input.line, input.qty);
-    if (!made.ok) return made;
-    const moved = await changeLine<LineRow>(db, { id: made.value }, placed, COLUMNS, requestIdOf(meta));
-    return moved.ok ? ok(toLine(moved.value)) : moved;
+    // One request (SB-6b, public.move_line): a same-name stack where it lands takes it (Q2, sw-6: part of a stack is
+    // counted over, a whole line merged in and removed, the log keeping its copy, sw-9); nothing joined, the whole line
+    // is handed over, or part of a stack is split off on this carrier and that copy handed over, so the access rules
+    // check the giving like any other move. It answers the line as the person sees it.
+    const whole = input.qty === input.of;
+    const { data, error } = await db.rpc('move_line', {
+      line: input.line.id,
+      how_many: input.qty,
+      whole,
+      to_actor: input.to.actorId as string,
+      to_location: input.to.locationId as string,
+      to_container: (input.containerLineId ?? null) as string,
+      ...(input.line.version !== undefined ? { seen_version: input.line.version } : {}),
+    });
+    if (error) return fromError(error);
+    const row = (Array.isArray(data) ? data[0] : data) as unknown as LineRow | null | undefined;
+    if (row) return ok(toLine(row));
+    // Nothing matched: why, as a change to the line says it (changeLine).
+    const why = await noLineWhy(db, input.line.id, requestIdOf(meta));
+    return why.ok ? notAllowed() : why;
   },
 });
 
@@ -579,7 +708,14 @@ export const giveAway = defineCommand({
   name: 'inventory.giveAway',
   target: (input: { line: LineRef; qty: number; of: number; to: string }) => input.line.carrier,
   allowed: mayChangeCarrier,
-  run: async (db, _user, input, meta): Promise<CommandResult<null>> => {
+  change: (input) => {
+    if (!input.to.trim() || !isWholeCount(input.qty) || input.qty > input.of) return null;
+    return lineTap<LeaveChange>(input.line, 'inventory.giveAway', { lineId: input.line.id, qty: input.qty, of: input.of }, carrierKeys(input.line.carrier));
+  },
+  // The line given from: it goes, or its count goes down where part of it goes.
+  wrote: (input) => onLine(input.line.id),
+  run: async (db, _user, given, meta): Promise<CommandResult<null>> => {
+    const input = atSend(given, meta);
     const to = input.to.trim().slice(0, 100);
     if (!to) return failed('Say who or what it goes to.');
     if (!isWholeCount(input.qty) || input.qty > input.of) return failed(`How many must be a whole number from 1 to ${input.of}.`);
@@ -627,6 +763,12 @@ export const declineItem = defineCommand({
   run: async (db, _user, input, meta): Promise<CommandResult<null>> => removeLine(db, input.line, requestIdOf(meta)),
 });
 
+/** What Empty did: how many things moved, and one of them (its row holds the change; null when there were none). */
+export interface Emptied {
+  count: number;
+  row: string | null;
+}
+
 /**
  * Empty a container in one step (ruled 2026-10-24): what's directly inside goes to Carried (on the same carrier),
  * to another carrier, or is dropped. One logged change; only the contents move (a bag inside takes its own along).
@@ -635,21 +777,23 @@ export const emptyContainer = defineCommand({
   name: 'inventory.empty',
   target: (input: { line: LineRef; to: 'carried' | 'drop' | CarrierRef }) => ({ from: input.line.carrier, to: typeof input.to === 'object' ? input.to : input.line.carrier }),
   allowed: (user, target: { from: CarrierRef; to: CarrierRef }) => mayChangeCarrier(user, target.from) && mayReceive(user, target.from, target.to),
-  run: async (db, _user, input): Promise<CommandResult<number>> => {
+  // One of the things that were inside (the container itself does not change); none when it was empty.
+  wrote: (_input, emptied: Emptied) => (emptied.row === null ? null : onLine(emptied.row)),
+  run: async (db, _user, input): Promise<CommandResult<Emptied>> => {
     // What's inside, as this person sees it; if the access rules move fewer, the change wasn't theirs to make.
     const found = await db.from('inventory_lines').select('id').eq('container_line_id', input.line.id);
     if (found.error) return failed(found.error.message);
     const count = found.data.length;
-    if (count === 0) return ok(0);
+    if (count === 0) return ok({ count: 0, row: null });
     const inside = db.from('inventory_lines');
-    const moved = (result: { data: { id: string }[] | null; error: { code?: string; message: string } | null }): CommandResult<number> =>
+    const moved = (result: { data: { id: string }[] | null; error: { code?: string; message: string } | null }): CommandResult<Emptied> =>
       result.error
         ? result.error.code === '42501'
           ? notAllowed()
           : failed(result.error.message)
         : (result.data?.length ?? 0) < count
           ? notAllowed()
-          : ok(result.data?.length ?? 0);
+          : ok({ count: result.data?.length ?? 0, row: result.data?.[0]?.id ?? null });
     const done =
       input.to === 'drop'
         ? moved(await inside.delete().eq('container_line_id', input.line.id).select('id'))
@@ -673,6 +817,7 @@ export const setBaseArmour = defineCommand({
     picked: input.line.baseArmourId !== null,
   }),
   allowed: (user, target: CarrierRef & { picked: boolean }) => isGm(user, target.campaignId) || (!target.picked && mayChangeCarrier(user, target)),
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input, meta): Promise<CommandResult<InventoryLine>> => {
     if (!input.baseArmourId.trim()) return failed('Choose the base armour.');
     const patch = { base_armour_id: input.baseArmourId, ...(input.takeOff ? { equipped: false } : {}) };
@@ -686,6 +831,8 @@ export const pinItem = defineCommand({
   name: 'inventory.pin',
   target: (input: { line: LineRef; pinned: boolean }) => input.line.carrier,
   allowed: (user, carrier) => carrier.actorId !== null && mayChangeCarrier(user, carrier),
+  // The line it pinned, for a toast's Undo (cs-40).
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input, meta): Promise<CommandResult<boolean>> => {
     const saved = await changeLine<{ pinned: boolean }>(db, input.line, { pinned: input.pinned }, 'pinned', requestIdOf(meta));
     return saved.ok ? ok(saved.value.pinned) : saved;
@@ -701,7 +848,9 @@ export const hideFromAtHand = defineCommand({
   log: 'verbose',
   target: (input: { line: LineRef; hidden: boolean }) => input.line.carrier,
   allowed: (user, carrier) => carrier.actorId !== null && mayChangeCarrier(user, carrier),
-  run: async (db, _user, input, meta): Promise<CommandResult<boolean>> => {
+  change: (input) => lineTap<AtHandChange>(input.line, 'inventory.atHand', { lineId: input.line.id, hidden: input.hidden }),
+  run: async (db, _user, given, meta): Promise<CommandResult<boolean>> => {
+    const input = atSend(given, meta);
     const saved = await changeLine<{ at_hand_hidden: boolean }>(db, input.line, { at_hand_hidden: input.hidden }, 'at_hand_hidden', requestIdOf(meta));
     return saved.ok ? ok(saved.value.at_hand_hidden) : saved;
   },
@@ -714,6 +863,8 @@ export const hideFromAtHand = defineCommand({
 function factsOfField(field: string, value: unknown): FactId[] | null {
   if (field === 'bonus' || field === 'cursed' || field === 'name') return [field];
   if (field === 'properties') return Array.isArray(value) && value.length > 0 ? value.map((_, i) => `power:${i}` as const) : null;
+  // An item's abilities with uses (RC-10a, #988): each a fact of its own, as each power is.
+  if (field === 'abilities') return Array.isArray(value) && value.length > 0 ? value.map((_, i) => `ability:${i}` as const) : null;
   if (field === 'fields') {
     const labels = value && typeof value === 'object' && !Array.isArray(value) ? Object.keys(value) : [];
     return labels.length > 0 ? labels.map((label) => `fields.${label}` as const) : null;
@@ -795,6 +946,7 @@ export const tellItem = defineCommand({
   // a hidden count was never set: every fact but that one, review of #50).
   target: (input: { line: LineRef; fact: FactId | 'everything' | FactId[] }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input): Promise<CommandResult<InventoryLine>> => {
     const facts = Array.isArray(input.fact) ? input.fact : [input.fact];
     const { error } = await db.rpc('tell_item', { line: input.line.id, facts, ...seenVersion(input.line) });
@@ -813,6 +965,7 @@ export const editItemLook = defineCommand({
   name: 'inventory.editLook',
   target: (input: { line: LineRef; appearsAs: string; noticed: string }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input): Promise<CommandResult<InventoryLine>> => {
     const { error } = await db.rpc('edit_item_look', {
       line: input.line.id,

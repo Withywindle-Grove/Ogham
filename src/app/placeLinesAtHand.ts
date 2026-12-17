@@ -18,14 +18,14 @@ import { describeEntry, sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock, type Figure, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { rangeOf, weaponModesOf, type WeaponRange } from '../modules/inventory/weaponModes.ts';
 import { categoryWord, rulesSetsLowestFirst } from '../modules/library/categoryWord.ts';
+import { magicBonus } from '../modules/library/itemFields.ts';
+import { entryByRef, ofKindByRef } from '../modules/library/settingInPlay.ts';
+import { startsUnidentified } from '../modules/characters/play.ts';
 import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import type { BookDetail } from './BookDetail.tsx';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
-
-/** The fold's quiet line where pieces carry lines (sf-24). */
-export const ON_THEIR_ROWS = 'The other stat lines and the items are on their own rows.';
 
 /** A pack entry and the pack's own ways of laying it out, as the campaign's setting rules hold them. */
 export interface AtHandRead {
@@ -38,8 +38,8 @@ export interface AtHandPlace {
   entryId: string;
   data: Record<string, unknown>;
 }
-/** Where each line stands (piece A), and whether any piece carries one (the fold's quiet line). */
-export type CardLines = LinesAtHand<BookDetail> & { onPieces: boolean };
+/** Where each line stands (piece A). */
+export type CardLines = LinesAtHand<BookDetail>;
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
@@ -56,16 +56,26 @@ const COUNT = /^\S+ ×(\S+)/;
 export const bandedRangeFigure = (range: WeaponRange): string => `${range.bands.map((b) => b.upTo).join(' / ')} ${range.unit}`;
 
 /**
- * What an item's detail row reads under its name (fxl-7; page 67, frame 67-3 A): its `weapon` block's Damage and Range,
+ * What an item's detail row reads under its name (fxl-7; page 67, frame 67-3 A): its Bonus (fx3-9; page 77, 77-G1; the
+ * sheet's `magicBonus`, from the `weapon` block, else the `armour` block), then its `weapon` block's Damage and Range,
  * labelled and written by the reader the item's own sheet uses (`describeEntry`), then the first words of its
  * `description`, else of its `notes`. A weapon whose figures sit in its modes gives its first mode's (SB-6). A range set
  * out in bands (G-219), which that reader writes only as lines of its own, is one figure by the row's own reader
  * (`bandedRangeFigure`); a range the bands' reader can't trust (`rangeOf`) is no figure on the row. Pure.
  */
-export function itemRowParts(data: Record<string, unknown>, nameOf: (id: string) => string | undefined = () => undefined): { figures: Figure[]; rule: string | null } {
+export function itemRowParts(
+  data: Record<string, unknown>,
+  nameOf: (id: string) => string | undefined = () => undefined,
+  unidentified = false,
+): { figures: Figure[]; rule: string | null } {
   const rule = text(data.description) || text(data.notes) || null;
   const weapon = isObject(data.weapon) ? data.weapon : null;
-  if (!weapon) return { figures: [], rule };
+  // The bonus first (fx3-9; 77-G1), by the sheet's own reader: none on a cursed or unidentified item until told. A pack's
+  // item at a place is told to no one, so `unidentified` (it starts so, `startsUnidentified`) hides it on the row.
+  const block = weapon ?? (isObject(data.armour) ? data.armour : null);
+  const bonus = block ? magicBonus(data, block, { unidentified }) : null;
+  const bonusFigure: Figure[] = bonus ? [{ label: 'Bonus', value: bonus }] : [];
+  if (!weapon) return { figures: bonusFigure, rule };
   // The first mode the modes reader keeps, read from the pack's own words for it.
   const first = weaponModesOf(data)?.list[0];
   const modes = isObject(weapon.modes) ? list(weapon.modes.list) : [];
@@ -78,18 +88,9 @@ export function itemRowParts(data: Record<string, unknown>, nameOf: (id: string)
   const plain = banded ? Object.fromEntries(Object.entries(picked).filter(([key]) => key !== 'range')) : picked;
   const read = describeEntry({ kind: 'item', packEntryId: '', name: '', data: plain }, nameOf).lines.flatMap((l) => (l.value ? [{ label: l.label, value: l.value }] : []));
   // Damage, then Range, as the sheet orders them.
-  const figures = banded ? [...read, { label: 'Range', value: bandedRangeFigure(banded) }] : read;
+  const figures = [...bonusFigure, ...read, ...(banded ? [{ label: 'Range', value: bandedRangeFigure(banded) }] : [])];
   return { figures, rule };
 }
-
-// "Lamp oil." and "lamp oil" read as the one name: trimmed, one closing full stop let go, capitals not counted.
-const bare = (words: string) => words.trim().replace(/\.$/, '').trim().toLocaleLowerCase();
-
-/**
- * Count alone (fxl-6; page 67, 67-3 B): whether a Treasure piece's words are only the thing's own name ("Lamp oil."
- * against the item "Lamp oil"), so the row under it drops the name. Any other word keeps it. Pure.
- */
-export const onlyTheName = (words: string, name: string): boolean => bare(words) !== '' && bare(words) === bare(name);
 
 /**
  * The lines a piece's GM facts name (`idsInFacts`), each with the piece's count for a creature. On a place the GM made
@@ -155,8 +156,11 @@ export function bookReader(read: AtHandRead, first: string | null) {
   const order = read.packs.map((p) => p.packId);
   const packs = first ? [first, ...order.filter((p) => p !== first)] : order;
   const rank = (p: string) => (packs.indexOf(p) < 0 ? packs.length : packs.indexOf(p));
-  const entryOf = (kind: string, id: string) =>
-    read.entries.filter((e) => e.kind === kind && e.packEntryId === id && packs.includes(e.packId)).sort((a, b) => rank(a.packId) - rank(b.packId))[0] ?? null;
+  // The entry the id names now, a renamed one by its old id (arch2-7); then the first pack's copy of it, by `packs`.
+  const entryOf = (kind: string, id: string) => {
+    const now = entryByRef(read.entries, kind, id);
+    return now ? (read.entries.filter((e) => e.kind === kind && e.packEntryId === now.packEntryId && packs.includes(e.packId)).sort((a, b) => rank(a.packId) - rank(b.packId))[0] ?? null) : null;
+  };
   // A ref that names its pack ("statBlock/<meta.id>:<id>", EB5) is found in that pack alone, through EB1's reader.
   const byRef = (ref: string) => {
     const { bare } = hpOfRef(ref);
@@ -167,7 +171,9 @@ export function bookReader(read: AtHandRead, first: string | null) {
     const named = kind === 'statBlock' || kind === 'item' ? refFromWords(kind, id) : null;
     return named ? settingEntryOf(named, read.packs, read.entries, first) : null;
   };
-  const nameOf = (id: string) => read.entries.find((e) => e.packEntryId === id)?.name;
+  // A name by id of any kind (a source's class, a stat block's item), a renamed entry by its old id (arch2-7). Its own
+  // kind word ('any'), so its rename map is never the one `entryByRef` keeps for the same list by each entry's kind.
+  const nameOf = (id: string) => ofKindByRef(read.entries, 'any', id)?.name;
   const packOf = (packId: string) => read.packs.find((p) => p.packId === packId);
   const sourceOf = (e: { packId: string; data: Record<string, unknown> }) => {
     const pack = packOf(e.packId);
@@ -194,7 +200,7 @@ export function bookReader(read: AtHandRead, first: string | null) {
       return { ref, kind, name, line: lineKey(found, hp), detail: { name, shown: blockOf({ ...found, data: withOwnHp(found.data, hp) }), source: sourceOf(found) } };
     }
     if (kind === 'item') {
-      const { figures, rule } = itemRowParts(found.data, nameOf);
+      const { figures, rule } = itemRowParts(found.data, nameOf, startsUnidentified(found.data, rulesSets));
       return { ref, kind, name, line: lineKey(found), detail: { name, figures, rule, shown: layOutStatBlock(found.data, null, nameOf, [], { kind: 'item', categoryWord: categoryOf }), source: sourceOf(found) } };
     }
     // A named character: who they are, then the block they use (07 §5, `statBlockId`, or the setting's by `statBlockRef`,
@@ -256,8 +262,7 @@ export function cardLinesAtHand(pieces: readonly Piece[], place: AtHandPlace | n
   const wanted = [...refs.flat().map((r) => r.ref), ...(place ? placeRefsOf(place, read) : [])];
   const lines = [...new Set(wanted)].flatMap((ref) => lineOf(ref) ?? []);
   // A line the pieces name but no pack has stays off `lines`: piece A then says "Not in your packs" on its piece.
-  const atHand = linesAtHand(refs, lines);
-  return { ...atHand, onPieces: atHand.pieces.some((rows) => rows.length > 0) };
+  return linesAtHand(refs, lines);
 }
 
 /**

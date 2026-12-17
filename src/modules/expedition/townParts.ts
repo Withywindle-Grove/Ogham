@@ -10,7 +10,7 @@
 // Players read what is shown through public.scene_town_pieces and public.scene_town_pictures, and nothing else.
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import { readsAs } from './placePlay.ts';
+import { readsAs, showIdOf } from './placePlay.ts';
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 
@@ -24,23 +24,19 @@ export interface TownPartInput {
 }
 
 /**
- * A town part's show row on a visit (#711): what its eye's toast Undo is on, so Undo on one part leaves another's. Its
- * id is empty when there is none, or it couldn't be read: that Undo then finds nothing.
+ * Show / Hide one part. Its answer is the part's show row on the visit, as public.show_town_place_piece gives it back
+ * (#711: what its eye's toast Undo is on, so Undo on one part leaves another's; FX3-15, #938); null when none came back.
  */
-export async function townPieceShowOf(db: Db, visitId: string, pieceId: string): Promise<{ table: 'town_piece_shows'; id: string }> {
-  const found = await db.from('town_piece_shows').select('id').eq('group_place_id', visitId).eq('piece_id', pieceId).eq('undone', false).limit(1);
-  return { table: 'town_piece_shows', id: (found.error ? null : (found.data as { id: string }[])[0]?.id) ?? '' };
-}
-
 const partShowing = (name: string, show: boolean) =>
   defineCommand({
     name,
     log: 'verbose',
     target: (input: TownPartInput) => ({ campaignId: input.campaignId }),
     allowed: gmOnly,
-    run: async (db, _user, input): Promise<CommandResult<boolean>> => {
-      const { error } = await db.rpc('show_town_place_piece', { visit: input.visitId, piece: input.pieceId, show_it: show });
-      return error ? fromError(error) : ok(show);
+    wrote: (_input, showId: string | null) => (showId ? { table: 'town_piece_shows', id: showId } : null),
+    run: async (db, _user, input): Promise<CommandResult<string | null>> => {
+      const { data, error } = await db.rpc('show_town_place_piece', { visit: input.visitId, piece: input.pieceId, show_it: show });
+      return error ? fromError(error) : ok(showIdOf(data));
     },
   });
 
