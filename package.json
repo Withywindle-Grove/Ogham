@@ -38,6 +38,7 @@
     "loops:overlap": "node scripts/loops-overlap.mjs",
     "frames": "node scripts/frames.mjs",
     "screens:affected": "node scripts/screens-affected.mjs",
+    "testdb:compare": "node scripts/testdb-compare.mjs",
     "gallery:changed": "node scripts/gallery-changed.mjs",
     "db:backup": "node scripts/db-backup.mjs",
     "db:dry-run": "node scripts/db-dry-run.mjs",

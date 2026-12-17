@@ -183,6 +183,30 @@ const tome = {
         };
       },
     },
+    // Retro of device copy two, finding 3: a layout check that clicks a tab by `getByRole('button', { name: 'Pack' })`
+    // fails when another loop moves the tabs into the Menu bar's drawer (80-A3a, after PR 1182). `openTab`
+    // (tests/layout/playerTabs.ts) opens a tab both ways; about 98 layout files use it. A tab word (Player, Scene, Pack,
+    // Magic, Log, Players, Rules) named as a button's whole name or the start of its pattern is reported.
+    'layout-open-tab': {
+      meta: { type: 'problem', schema: [] },
+      create(context) {
+        const TAB = /^\^?(?:Player|Scene|Pack|Magic|Log|Players|Rules)(?:$|[\\/(|,:\s])/;
+        const isTabName = (node) => (node.type === 'Literal' && (typeof node.value === 'string' ? TAB.test(node.value) : node.regex !== undefined && TAB.test(node.regex.pattern)));
+        return {
+          CallExpression(node) {
+            const { callee, arguments: args } = node;
+            if (callee.type !== 'MemberExpression' || callee.computed || callee.property.name !== 'getByRole') return;
+            if (args[0]?.type !== 'Literal' || args[0].value !== 'button' || args[1]?.type !== 'ObjectExpression') return;
+            const name = args[1].properties.find((p) => p.type === 'Property' && !p.computed && p.key.name === 'name');
+            if (!name || !isTabName(name.value)) return;
+            context.report({
+              node,
+              message: 'This clicks a tab by its name, which fails when the tabs sit in the Menu bar\'s drawer. Use `openTab(page, name)` (tests/layout/playerTabs.ts), which opens a tab both ways.',
+            });
+          },
+        };
+      },
+    },
     // cs-10: a source file stays at 400 lines or fewer. Counts as ESLint's own `max-lines` does with every line counted
     // (blank lines and comments too), the empty line after the last newline left out; reported once, at line 401.
     'max-lines': {
@@ -342,6 +366,13 @@ export default defineConfig([
     files: ['tests/layout/**/*.{ts,tsx}'],
     plugins: { tome },
     rules: { 'tome/layout-loop-runs': 'error' },
+  },
+  {
+    // Retro of device copy two, finding 3: a tab is opened with `openTab`, which knows both places it can be.
+    files: ['tests/layout/**/*.{ts,tsx}'],
+    ignores: ['tests/layout/playerTabs.ts'],
+    plugins: { tome },
+    rules: { 'tome/layout-open-tab': 'error' },
   },
   {
     // cs-10 for the repository's scripts too: an agent reads them whole like any source file. Their tests are not

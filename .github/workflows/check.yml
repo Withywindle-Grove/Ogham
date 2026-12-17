@@ -522,9 +522,10 @@ jobs:
         if: matrix.shard == 1
         run: npm run perf:count
       # When the counter stops, it saves one picture per device in test-results/perf-count/ (and prints each page's
-      # address and first lines); kept for a day to read the same day.
+      # address and first lines); a step it could not time leaves untimed-<step>.png and .txt there too (retro of speed
+      # at the table, finding 4). Kept for a day to read the same day; uploaded on a green run too, when a step was left.
       - name: Keep the request counter's pictures
-        if: failure() && matrix.shard == 1
+        if: always() && matrix.shard == 1
         uses: actions/upload-artifact@v7
         with:
           name: perf-count

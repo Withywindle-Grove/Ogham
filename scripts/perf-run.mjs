@@ -293,7 +293,7 @@ async function drive({ devices, quiet }, home, world) {
   shown.push(...(await timeReopens(devices, quiet)));
 
   // The GM's encounter taps (ST4, #1204), timed only (scripts/perf-encounter.mjs).
-  if (world) shown.push(...(await timeGmEncounter(gm, world, quiet)));
+  if (world) shown.push(...(await timeGmEncounter(gm, world, quiet, resolve(STOPPED_DIR))));
   return { openAt, setupAt, turnAt, moveAt, reopenAt, shown };
 }
 
