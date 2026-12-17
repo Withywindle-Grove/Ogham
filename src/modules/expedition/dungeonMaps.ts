@@ -7,8 +7,9 @@
 //     square of any level (no feet, no time). Each move keeps the squares it explored; its Undo removes only those.
 //   * map.reveal / map.hide: the GM reveals a room's outline or a whole level to every player, or hides it again.
 // Each is logged with Undo; nothing is erased (hard rule 4). Players read a level only through levelForPlayers.
-import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
+import { FILES_BUCKET, assetPath } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -86,6 +87,32 @@ export const setLevelView = defineCommand({
     // `asset` null takes the copy off; the generated types name it a string, as every nullable argument.
     const { data, error } = await db.rpc('set_level_view', { grid: input.gridId, asset: input.assetId as string });
     return error ? fromError(error) : rowId(data);
+  },
+});
+
+/**
+ * map.sendView (sb-1, #959): the GM's device sends the players' copy of a level's picture (every square neither
+ * explored nor revealed painted dark). The first time it makes the copy's asset (kind `mapView`, shown to every member,
+ * named by the level: the players' level button); after that it replaces the copy's file in place. Gives back the
+ * copy's asset id; the caller ties a new one to the grid with map.setView (logged, Undo). Not logged itself: the file
+ * is a picture of what the log already holds (the moves and the reveals), sent again after each of them.
+ */
+export const sendLevelView = defineCommand({
+  name: 'map.sendView',
+  log: 'none',
+  target: (input: { campaignId: string; gridId: string; viewAssetId: string | null; name: string; image: Blob }) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  run: async (db, _user, input): Promise<CommandResult<string>> => {
+    let assetId = input.viewAssetId;
+    if (!assetId) {
+      const name = input.name.trim().slice(0, 200) || 'The map';
+      const made = fromWrite(await db.from('assets').insert({ campaign_id: input.campaignId, kind: 'mapView', name, visibility: 'all' }).select('id'));
+      if (!made.ok) return made.reason === 'not-allowed' ? made : failed("Couldn't send the players' map. Try again.");
+      assetId = String(made.value.id);
+    }
+    const upload = await db.storage.from(FILES_BUCKET).upload(assetPath(input.campaignId, assetId), input.image, { upsert: true, contentType: 'image/png' });
+    if (upload.error) return failed("Couldn't send the players' map. Check your connection and try again.");
+    return ok(assetId);
   },
 });
 
@@ -171,7 +198,7 @@ export const hideGridReveal = defineCommand({
 });
 
 /** Registered by the expedition module (index.ts). */
-export const DUNGEON_MAP_COMMANDS = [addLevelGrid, setLevelView, stepParty, placeParty, revealGrid, hideGridReveal] as const;
+export const DUNGEON_MAP_COMMANDS = [addLevelGrid, setLevelView, sendLevelView, stepParty, placeParty, revealGrid, hideGridReveal] as const;
 
 // The players' reads --------------------------------------------------------------------------------------------------
 

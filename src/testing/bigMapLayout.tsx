@@ -10,6 +10,9 @@
 //   long   a long dungeon name, a long level name and six levels, so the head's buttons wrap
 //   large  a 40 by 30 grid
 //   nogrid a level with no map file yet
+// The players' map (`?playersMap=plain|long`, #959, frame 82-6): the same tower with the players' copy of the ground
+// floor and of the cellar (revealed whole), as the party's group sees it; the spec taps the card to open it. Reveal
+// (82-4) and the Players' view (82-2 P) open from the big map's head and foot (the spec taps them).
 import type { CurrentUser } from '../core/commands.ts';
 import { FILES_BUCKET } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
@@ -26,11 +29,8 @@ export const bigMapSize = (state: string) => (state === 'large' ? { width: 40, h
 
 const wall = (x1: number, y1: number, x2: number, y2: number, inside: [number, number], outside: [number, number]) => ({ line: [[x1, y1], [x2, y2]], squares: [inside, outside] });
 
-/** Seeds the Gull Tower into the layout page's world and opens the big map on it. */
-export async function openBigMap(world: FakeWorld, gm: string, campaign: string, state: string, db: Db) {
-  const { createElement } = await import('react');
-  const { DungeonMap } = await import('../app/DungeonMap.tsx');
-  const { ToastHost } = await import('../ui/ToastHost.tsx');
+/** Seeds the Gull Tower into the layout page's world; gives back the key's rows of a level. */
+async function seedGullTower(world: FakeWorld, gm: string, campaign: string, state: string) {
   const long = state === 'long';
   const { width, height } = bigMapSize(state);
   const dungeon = long ? 'The Drowned Gull Tower of the Lantern Wardens' : 'The Gull Tower'; // words: names
@@ -82,8 +82,16 @@ export async function openBigMap(world: FakeWorld, gm: string, campaign: string,
     : [[6, 8], [7, 8], [8, 8], [9, 8], [10, 8], [11, 8], [12, 8], [12, 9]];
   move('gull-walk', 1, 'step', walked, walked.length * 5, '2026-12-17T10:01:00.000Z');
   if (state === 'split') move('gull-second', 2, 'place', [[17, 4]], 0, '2026-12-17T10:02:00.000Z');
+  return { ground, keyOf: (id: string) => (id === 'gt-ground' ? rooms.map((r) => ({ number: r.key, name: r.name })) : []) };
+}
+
+/** Seeds the Gull Tower into the layout page's world and opens the big map on it. */
+export async function openBigMap(world: FakeWorld, gm: string, campaign: string, state: string, db: Db) {
+  const { createElement } = await import('react');
+  const { DungeonMap } = await import('../app/DungeonMap.tsx');
+  const { ToastHost } = await import('../ui/ToastHost.tsx');
+  const { keyOf } = await seedGullTower(world, gm, campaign, state);
   const user = { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser;
-  const keyOf = (id: string) => (id === 'gt-ground' ? rooms.map((r) => ({ number: r.key, name: r.name })) : []);
   return createElement(
     ToastHost,
     null,
@@ -101,6 +109,33 @@ export async function openBigMap(world: FakeWorld, gm: string, campaign: string,
       turnAt: 0,
       keyOf,
       onClose: () => undefined,
+      // The layout page sends no players' copy (its canvas would need the served picture's file).
+      makeCopy: async () => null,
     }),
   );
+}
+
+/** Seeds the tower with the players' copies (82-6) and draws the players' map card as the party's group reads it. */
+export async function openPlayersMap(world: FakeWorld, gm: string, campaign: string, state: string, db: Db) {
+  const { createElement } = await import('react');
+  const { PlayersDungeonCard } = await import('../app/PlayersDungeonMap.tsx');
+  const { loadPlayersDungeons } = await import('../modules/expedition/playersMap.ts');
+  const { ground } = await seedGullTower(world, gm, campaign, state);
+  const { width, height } = bigMapSize(state);
+  // Its map file was added after the cellar's: the players' level buttons come in that order.
+  world.tables.level_grids.find((g) => g.id === 'grid-gull-ground')!.created_at = '2026-12-17T09:30:00.000Z';
+  // The cellar: a level with a grid, revealed whole (a found map).
+  world.tables.places.push({ id: 'p-gull-cellar', campaign_id: campaign, name: 'Cellar', description: '', pack_id: 'pack-gull', pack_entry_id: 'gt-cellar', map_asset_id: 'asset-gull-cellar', version: 1, undone: false });
+  world.tables.assets.push({ id: 'asset-gull-cellar', campaign_id: campaign, kind: 'map', name: 'Cellar', visibility: 'gm' });
+  world.tables.level_grids.push({ id: 'grid-gull-cellar', campaign_id: campaign, place_id: 'p-gull-cellar', asset_id: 'asset-gull-cellar', width, height, feet: 5, pixels: BIG_MAP_PIXELS, walls: [], doors: [], replaced: false, undone: false, version: 1, created_at: '2026-12-17T09:00:00.000Z' });
+  world.tables.grid_reveals.push({ id: 'gull-cellar-shown', campaign_id: campaign, grid_id: 'grid-gull-cellar', label: null, squares: null, hidden: false, undone: false, version: 1 });
+  for (const [level, name] of [['cellar', 'Cellar'], ['ground', ground]] as const) {
+    world.tables.assets.push({ id: `asset-gull-${level}-view`, campaign_id: campaign, kind: 'mapView', name, visibility: 'all' });
+    world.tables.level_grids.find((g) => g.id === `grid-gull-${level}`)!.view_asset_id = `asset-gull-${level}-view`;
+    await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-gull-${level}-view`, new Blob([`the ${level}'s copy`], { type: 'image/png' }));
+  }
+  const dungeon = (await loadPlayersDungeons(db, campaign, 1))?.get(1);
+  if (!dungeon) throw new Error('The players read no dungeon.');
+  const where = state === 'long' ? 'The long corridor east of the gate hall, past the flooded cistern' : 'Corridor east of the gate hall'; // words: names
+  return createElement(PlayersDungeonCard, { db, campaignId: campaign, dungeon, label: 'The map', who: 'The party', where });
 }

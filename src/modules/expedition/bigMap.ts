@@ -30,6 +30,8 @@ export interface LevelGridRow {
   pixels: number;
   walls: GridWall[];
   doors: GridDoor[];
+  /** The players' copy of the picture (sb-1, map.sendView); null until the GM's device has sent one. */
+  viewAssetId: string | null;
 }
 
 /** A room of a level: its outline and the pack's place it is (the room a stop makes the party's place, P-3). */
@@ -80,6 +82,7 @@ export function readGridRow(row: unknown): LevelGridRow | null {
     pixels: num(row.pixels),
     walls: pieces(row.walls).map((w) => ({ line: squaresOf(w.line), squares: squaresOf(w.squares) })),
     doors: pieces(row.doors).map((d) => ({ line: squaresOf(d.line), squares: squaresOf(d.squares), closed: d.closed !== false, ...(d.secret === true ? { secret: true } : {}) })),
+    viewAssetId: typeof row.view_asset_id === 'string' ? row.view_asset_id : null,
   };
 }
 
@@ -116,7 +119,7 @@ export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack
   const placeOf = new Map((made.data ?? []).map((p) => [String(p.pack_entry_id), String(p.id)]));
   const placeIds = [...placeOf.values()];
   const grids = placeIds.length
-    ? await db.from('level_grids').select('id, place_id, asset_id, width, height, feet, pixels, walls, doors').in('place_id', placeIds).eq('replaced', false).eq('undone', false)
+    ? await db.from('level_grids').select('id, place_id, asset_id, width, height, feet, pixels, walls, doors, view_asset_id').in('place_id', placeIds).eq('replaced', false).eq('undone', false)
     : { data: [], error: null };
   if (grids.error) return null;
   const gridOf = new Map((grids.data ?? []).flatMap((row) => {

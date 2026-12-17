@@ -43,6 +43,8 @@ export interface BigMapGrid {
   unfound: ReadonlySet<number>;
   rooms: readonly { key: string; at: { x: number; y: number } | null }[];
   dim: readonly DimRun[];
+  /** How the squares players don't see are drawn: dimmed for the GM (DM5), or dark as players see them (82-2 P, 82-6). */
+  fog?: 'dim' | 'dark';
 }
 
 /** The square under a point of the frame, or null off the grid. Pure. */
@@ -109,6 +111,7 @@ export function BigMap({
   notes = [],
   footSlot,
   legendSecret,
+  legend = true,
   onClose,
   onRetry,
   preview = false,
@@ -142,6 +145,8 @@ export function BigMap({
   footSlot?: ReactNode;
   /** An unfound secret door is on the map: the legend names it. */
   legendSecret?: boolean;
+  /** False: no legend (the players' map, 82-6, which shows only what players see). */
+  legend?: boolean;
   onClose: () => void;
   onRetry?: () => void;
   preview?: boolean;
@@ -237,7 +242,7 @@ export function BigMap({
   const screen = (s: Square): Point => ({ x: view.x + (s[0] + 0.5) * px * view.scale, y: view.y + (s[1] + 0.5) * px * view.scale });
 
   return (
-    <Dialog label={level} over={dungeon} picture preview={preview} onClose={onClose}>
+    <Dialog label={level} over={dungeon || undefined} picture preview={preview} onClose={onClose}>
       <div className="big-map__head">
         <LevelButtons levels={levels} onLevel={onLevel} />
         {tools && <div className="big-map__tools">{tools}</div>}
@@ -281,7 +286,7 @@ export function BigMap({
                           </pattern>
                         </defs>
                         <rect x={0} y={0} width={grid.width * px} height={grid.height * px} fill="url(#big-map-grid)" />
-                        <path className="big-map__dim" d={grid.dim.map((r) => `M${r.x * px} ${r.y * px}h${r.length * px}v${px}h${-r.length * px}z`).join('')} />
+                        <path className={grid.fog === 'dark' ? 'big-map__dim big-map__dim--dark' : 'big-map__dim'} d={grid.dim.map((r) => `M${r.x * px} ${r.y * px}h${r.length * px}v${px}h${-r.length * px}z`).join('')} />
                         {grid.doors.map((door, i) => {
                           const unfound = grid.unfound.has(i);
                           const d = door.line.map(([x, y], k) => `${k ? 'L' : 'M'}${x * px} ${y * px}`).join('');
@@ -322,7 +327,7 @@ export function BigMap({
                         key={m.group}
                         data-group={m.group}
                         role="img"
-                        aria-label={`${markerName(m.group)}: drag it to move`}
+                        aria-label={onDrop ? `${markerName(m.group)}: drag it to move` : markerName(m.group)}
                         className={`big-map__marker${m.group === group ? ' big-map__marker--own' : ''}${dragging?.group === m.group ? ' big-map__marker--held' : ''}`}
                         style={{ insetInlineStart: at.x, insetBlockStart: at.y }}
                       >
@@ -337,7 +342,7 @@ export function BigMap({
           )}
         </div>
       </div>
-      {!emptyWords && shown === 'ready' && grid && (
+      {legend && !emptyWords && shown === 'ready' && grid && (
         <ul className="big-map__legend" aria-label="Legend">
           <li>
             <span className="big-map__legend-dim" aria-hidden="true" />

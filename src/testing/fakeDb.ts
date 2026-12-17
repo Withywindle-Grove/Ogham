@@ -1618,6 +1618,22 @@ export function createFakeDb(): FakeWorld {
   // shortfall owed is paid first and the group arrives (its place moves on) when it's paid in full.
   const inMyGroup = (campaign: unknown, group: number) =>
     tables.actors.some((a) => a.campaign_id === campaign && a.owner_user_id === me() && groupNumberOf(a.id) === group) && isMemberOf(campaign);
+  // Like the DM-C helpers (…_dm_c_955_dungeon_maps.sql): the reader's groups (the GM: group 1, or the one named), a
+  // level a group visited (shown its place, or a live move on it), a level known (visited, or anything revealed).
+  const gridReadersGroups = (campaign: unknown, group: unknown): number[] => {
+    const numbers = [...new Set([1, ...tables.party_group_members.filter((m) => m.campaign_id === campaign).map((m) => Number(m.group_number))])];
+    if (isGmOf(campaign)) return [group == null ? 1 : Number(group)];
+    return numbers.filter((n) => inMyGroup(campaign, n) && (group == null || n === Number(group)));
+  };
+  const liveReveals = (gridId: unknown) => tables.grid_reveals.filter((r) => r.grid_id === gridId && !r.hidden && !r.undone);
+  const gridVisited = (grid: Row, group: unknown) => {
+    const groups = gridReadersGroups(grid.campaign_id, group);
+    return (
+      tables.group_places.some((gp) => gp.campaign_id === grid.campaign_id && gp.place_id === grid.place_id && !gp.undone && groups.includes(Number(gp.group_number)) && visitShown(gp.id)) ||
+      tables.grid_moves.some((m) => m.grid_id === grid.id && !m.undone && groups.includes(Number(m.group_number)))
+    );
+  };
+  const gridKnown = (grid: Row, group: unknown) => !grid.replaced && !grid.undone && isMemberOf(grid.campaign_id) && (liveReveals(grid.id).length > 0 || gridVisited(grid, group));
   // Like private.group_readers (fm-1): the players with an approved, active character of their own in the group now.
   const groupReaders = (campaign: unknown, group: number): string[] => [
     ...new Set(activeIn(campaign).filter((a) => groupNumberOf(a.id) === group && (a.owner_type ?? 'user') === 'user' && typeof a.owner_user_id === 'string').map((a) => String(a.owner_user_id))),
@@ -4204,6 +4220,50 @@ export function createFakeDb(): FakeWorld {
       changeRow('grid_reveals', row, { hidden: true }, tag);
       return copy(row);
     },
+    // Like public.levels_for_players (DM-C): the levels the reader knows (visited by their groups, or with anything
+    // revealed): the grid, its place, visited and revealed. For the GM, as group 1 (or `party_group`) knows them.
+    levels_for_players: ({ campaign, party_group }) => ({
+      data: tables.level_grids
+        .filter((g) => g.campaign_id === campaign && gridKnown(g, party_group))
+        .sort((a, b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')) || String(a.id).localeCompare(String(b.id)))
+        .map((g) => ({ grid_id: g.id, place_id: g.place_id, visited: gridVisited(g, party_group), revealed: liveReveals(g.id).length > 0 })),
+      error: null,
+    }),
+    // Like public.level_for_players (DM-C): a level as players see it, or null when the reader doesn't know it: the
+    // explored (the reader's groups') and revealed squares, the walls and doors touching one (never a secret door),
+    // the reader's groups' markers, and the players' copy of the picture.
+    level_for_players: ({ grid, party_group }) => {
+      const level = tables.level_grids.find((g) => g.id === grid);
+      if (!level || !gridKnown(level, party_group)) return { data: null, error: null };
+      const groups = gridReadersGroups(level.campaign_id, party_group);
+      const reveals = liveReveals(level.id);
+      const whole = reveals.some((r) => r.squares === null);
+      const seen = new Map<string, [number, number]>();
+      const lists = [
+        ...tables.grid_moves.filter((m) => m.grid_id === level.id && !m.undone && groups.includes(Number(m.group_number))).map((m) => m.explored),
+        ...reveals.filter((r) => r.squares !== null).map((r) => r.squares),
+      ];
+      for (const list of lists) for (const s of (list as [number, number][]) ?? []) seen.set(`${s[0]},${s[1]}`, [s[0], s[1]]);
+      const touches = (piece: Row) => whole || ((piece.squares as [number, number][]) ?? []).some((s) => seen.has(`${s[0]},${s[1]}`));
+      const newest = new Map<number, Row>();
+      for (const m of tables.grid_moves.filter((m) => m.campaign_id === level.campaign_id && !m.undone && groups.includes(Number(m.group_number))).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))))
+        newest.set(Number(m.group_number), m);
+      const data = {
+        grid: level.id,
+        place: level.place_id,
+        width: level.width,
+        height: level.height,
+        feet: level.feet,
+        pixels: level.pixels,
+        view: level.view_asset_id ?? null,
+        whole,
+        squares: whole ? [] : [...seen.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]),
+        walls: ((level.walls as Row[]) ?? []).filter(touches).map((w) => ({ line: w.line, squares: w.squares })),
+        doors: ((level.doors as Row[]) ?? []).filter((d) => d.secret !== true && touches(d)).map((d) => ({ line: d.line, squares: d.squares, closed: d.closed ?? true })),
+        markers: [...newest.values()].filter((m) => m.grid_id === level.id).sort((a, b) => Number(a.group_number) - Number(b.group_number)).map((m) => ({ group: m.group_number, col: m.at_col, row: m.at_row })),
+      };
+      return { data, error: null };
+    },
     // Like public.set_turn_action (DT-A, …_dt_a_944_dungeon_turn.sql): a character's action for the turn, by its player
     // or the GM, while its group stands at a place; a new choice closes the live line; the same choice writes nothing.
     set_turn_action: ({ actor, action_id, action_name, words }, tag) => {
@@ -6608,7 +6668,8 @@ export function createFakeDb(): FakeWorld {
                 files.has(path) &&
                 (isGmOf(asset.campaign_id) ||
                   (isMemberOf(asset.campaign_id) &&
-                    (asset.kind !== 'place' ||
+                    // Like private.can_read_file: any other asset by its visibility (#959: a gridded map stays the GM's).
+                    ((asset.kind !== 'place' && asset.visibility !== 'gm' && (asset.visibility !== 'users' || ((asset.visible_to as unknown[] | undefined) ?? []).includes(me()))) ||
                       shownPlacePictures(asset.campaign_id).some((p) => p.assetId === asset.id) ||
                       townPartsFor(asset.campaign_id, null).some((t) => t.piece.kind === 'picture' && t.piece.asset_id === asset.id))));
               return visible
