@@ -5747,7 +5747,9 @@ export function createFakeDb(): FakeWorld {
   }
 
   // Like cast_spell (dec-8 piece A): one casting of a ready spell spent (1) or given back (-1), never more than the
-  // times it is ready nor below 0; the owner of an approved character or the GM (private.may_play).
+  // times it is ready nor below 0; the owner of an approved character or the GM (private.may_play). With `reversed`
+  // (MP-1): only the entries memorised the reversed way count, under "~<level>:<spell>"; the level 0 book path is the
+  // normal way only.
   async function castSpellRpc(args: Row, tag: string | null): Promise<Result> {
     const spell = String(args.spell ?? '');
     const level = Number(args.spell_level);
@@ -5769,14 +5771,15 @@ export function createFakeDb(): FakeWorld {
     const member = !!actor && tables.members.some((m) => m.campaign_id === actor.campaign_id && m.user_id === me());
     if (!actor || (actor.approval ?? 'approved') !== 'approved' || !(isGmOf(actor.campaign_id) || (member && actor.owner_user_id === me()))) return refused("You don't have permission to do that.");
     const found = tables.character_play.find((p) => p.actor_id === actor.id);
-    const ready = Array.isArray(found?.prepared) ? (found.prepared as { spell?: unknown; level?: unknown }[]) : [];
-    let times = ready.filter((p) => p.spell === spell && p.level === level).length;
+    const reversed = args.reversed === true;
+    const ready = Array.isArray(found?.prepared) ? (found.prepared as { spell?: unknown; level?: unknown; reversed?: unknown }[]) : [];
+    let times = ready.filter((p) => p.spell === spell && p.level === level && (p.reversed === true) === reversed).length;
     // A level-0 spell in the book but not ready is an always-ready glimmer (SB-1): counted up to its uses a day, or,
     // with none, up to 999 and never refused (the count is kept so the cast is logged; the screen shows none).
-    const atWill = times === 0 && level === 0 && Array.isArray(actor.spell_book) && (actor.spell_book as unknown[]).includes(spell);
+    const atWill = times === 0 && level === 0 && !reversed && Array.isArray(actor.spell_book) && (actor.spell_book as unknown[]).includes(spell);
     if (atWill) times = uses ?? 999;
     if (times === 0) return { data: null, error: { message: "That spell isn't ready." } };
-    const key = `${level}:${spell}`;
+    const key = `${reversed ? '~' : ''}${level}:${spell}`;
     const spent = { ...((found?.spells_cast as Record<string, number> | undefined) ?? {}) };
     const now = atWill && uses === null ? Math.min(Math.min(spent[key] ?? 0, times) + change, 999) : Math.min(spent[key] ?? 0, times) + change;
     if (now > times) return { data: null, error: { message: 'Every casting of that spell is spent.' } };
@@ -5853,11 +5856,12 @@ export function createFakeDb(): FakeWorld {
       return { data: null, error: { message: 'A count of casts must be a whole number, 0 or more.' } };
     }
     // Casts kept: given, or today's; trimmed to the new ready set.
-    const ready = Array.isArray(args.new_ready) ? (args.new_ready as { spell?: unknown; level?: unknown }[]) : [];
+    const ready = Array.isArray(args.new_ready) ? (args.new_ready as { spell?: unknown; level?: unknown; reversed?: unknown }[]) : [];
     const source = (given ?? tables.character_play.find((p) => p.actor_id === actor.id)?.spells_cast ?? {}) as Record<string, number>;
     const kept = Object.fromEntries(
       Object.entries(source).flatMap(([key, n]) => {
-        const most = Math.min(n, ready.filter((r) => `${String(r.level)}:${String(r.spell)}` === key).length);
+        // Matched by way (MP-1): a "~" key to the entries memorised the reversed way.
+        const most = Math.min(n, ready.filter((r) => `${r.reversed === true ? '~' : ''}${String(r.level)}:${String(r.spell)}` === key).length);
         return most > 0 ? [[key, most]] : [];
       }),
     );

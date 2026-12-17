@@ -3,7 +3,7 @@ import type { CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
 import { firstSpellsOpen } from '../../modules/characters/magicState.ts';
-import { pinnedSpellBlocks, type PinnedSpellBlock } from '../../modules/characters/magicView.ts';
+import { pinnedSpellBlocks, type PinnedSpellBlock } from '../../modules/characters/pinnedSpellBlocks.ts';
 import type { CharacterPlay } from '../../modules/characters/playState.ts';
 import type { TimeUnits } from '../../modules/expedition/clock.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
