@@ -145,7 +145,17 @@ describe('the facts still hidden on an item', () => {
     expect(hiddenFacts(face({ category: 'horn', details: {} }), horn).map((f) => f.id)).toEqual(['magic', 'name', 'ability:0']);
   });
 
-  // Purpose: with its entry gone, only the line's own hidden charges can be told.
+  // Purpose (#1066 fix-forward; the twin of mg1-divide-hide's Hide 4h): with the true name told, the spark shut and one
+  // of two abilities untold, the facts still hidden are the spark, then that ability, in the database's order.
+  it('lists the shut spark, then the untold ability, when both rules apply', () => {
+    const wheel = { name: 'Turn the wheel', uses: { count: 1, per: 'day' } };
+    const hush = { name: 'Hush the race', uses: { count: 2, per: 'day' } };
+    const whistle = { category: 'ring', appearsAs: 'Bone whistle', abilities: [wheel, hush] };
+    const shut = face({ identified: true, details: { abilities: [hush] }, revealedFields: ['name', 'ability:1'] });
+    expect(hiddenFacts(shut, whistle, 'Whistle of the mill race').map((f) => f.id)).toEqual(['magic', 'ability:0']);
+  });
+
+  // Purpose: with its entry gone, only the line’s own hidden charges can be told.
   it('with the entry gone, lists only the line’s hidden charges', () => {
     expect(hiddenFacts({ identified: true, revealedFields: [], details: {}, chargesHidden: true, category: 'wand' }, null).map((f) => f.id)).toEqual(['charges']);
   });
