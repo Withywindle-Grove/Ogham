@@ -452,6 +452,131 @@
 <h2>92-5d · The Menu bar in dark: “!” beside ✉ (tablet, dark)</h2><div class="row" data-frame="92-5d"><div class="scr dark lin"><div class="topb mbar" style="margin-bottom:0"><span class="mgrp"><span class="mb" aria-label="Menu" data-ai="menu"></span><span class="mb nt lit" role="button" aria-label="Notices: 3 waiting" data-ai="trumpet-flag"><span class="badge">3</span></span></span><span class="tt">Ground floor</span><span class="mgrp"><span class="mb urg on" role="button" aria-label="Urgent: 1 waiting">!</span><span class="mb" aria-label="Messages" data-ai="messages"></span></span></div></div></div>
 <h2>92-P1 · The phone, 375: Notices as the whole screen; the slow items; a long name; three buttons stack (Claude’s to approve)</h2><div class="row" data-frame="92-P1"><div class="scr light lin ph5 p91"><div class="popup ctr"><div class="phead"><span class="ptitle" style="flex:1">Notices</span><span class="sub2">3 waiting</span><span class="x" aria-label="Close">✕</span></div><div class="nsec">Players</div><div class="ncard"><div class="nk">Players · Mirabel Ashcombe-Fairweather</div><div class="hpr"><b class="nt1">Made: A very long invented name for a lantern of the drowned chapel</b></div><span class="sub2">Gear · 999 coins</span><div class="bgrp"><span class="btn small" data-ai="quill-ink">Edit</span><span class="btn small" data-ai="anticlockwise-rotation">Send back</span><span class="btn small" data-ai="check-mark">Approve</span></div></div><div class="ncard"><div class="nk">Players · Odo Marsh</div><div class="hpr"><b class="nt1">Muscle 16 → 17</b></div><span class="sub2">Sent today · “Trained all winter.”</span><div class="bgrp"><span class="btn small" data-ai="check-mark">Approve</span><span class="btn small" data-ai="cancel">Refuse</span></div></div><div class="ncard"><div class="nk">Players · Wenna Rook</div><div class="hpr"><b class="nt1">“Who owns the black barge at the weir?”</b></div><span class="sub2">To the harbour reeve · 2. Eel and Lantern, dusk</span><div class="bgrp"><span class="btn small" data-ai="scroll-quill">Answer</span></div></div></div></div></div>
 <h2>92-P2 · The phone, 375: the urgent items as the whole screen; a long foe name (Claude’s to approve)</h2><div class="row" data-frame="92-P2"><div class="scr light lin ph5 p91"><div class="popup ctr"><div class="phead"><span class="ptitle" style="flex:1">Urgent</span><span class="sub2">3 waiting</span><span class="x" aria-label="Close">✕</span></div><div class="ncard"><div class="nk">Scene · encounter</div><div class="hpr"><b class="nt1">3 wardens of the drowned chapel lanterns</b></div><span class="sub2">Room 3 · 40 ft away · the party is not surprised</span><div class="foes"><span>Lantern warden 1 · <b>9</b> hp</span><span>Lantern warden 2 · <b>6</b> hp</span><span>Lantern warden 3 · <b>11</b> hp</span></div><div class="bgrp"><span class="btn small" data-ai="eye">Reveal</span><span class="btn small" data-ai="rolling-dice-cup">Again</span><span class="btn small" data-ai="check-mark">Done</span></div></div><div class="ncard"><div class="nk">Scene · rest</div><div class="hpr"><b class="nt1">Turn 18: the party must rest</b></div><span class="sub2">One turn in six. Not rested since turn 12</span><div class="bgrp"><span class="btn small" data-ai="night-sleep">Rest now</span><span class="btn small" data-ai="cancel">Not yet</span></div></div><div class="ncard"><div class="nk">Scene · light</div><div class="hpr"><b class="nt1">Torch: Orrin’s goes out next turn</b></div><div class="bgrp"><span class="btn small" data-ai="check-mark">Got it</span></div></div></div></div></div>
+<style>
+  /* part 2: toasts, all of them (⚑ 7, 17 Dec) */
+  .scr.tw { width:var(--crop-col-w); position:relative; min-height:320px; }
+  .scr.tw.ph5 { width:var(--device-phone-w); min-height:560px; }
+  .lrow { display:flex; align-items:center; gap:var(--space-3); min-height:var(--tap); padding:var(--space-2) var(--space-2); border-bottom:var(--line-hair) dotted var(--rule); border-radius:var(--radius); }
+  .lrow .w { flex:1; min-width:0; }
+  .lrow .w b { display:block; }
+  .lrow.glow, .lrow.glow b { color:var(--ink); }
+  .lrow.glow { background:var(--selected); box-shadow:inset 0 0 0 var(--line-selected) var(--selected-edge); }
+  .eyeb { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; border-radius:var(--radius); color:var(--muted); flex:none; }
+  .eyeb.on { color:var(--ink); }
+  .okl { font-size:var(--text-14); color:var(--muted); }
+  .tip { position:absolute; box-sizing:border-box; width:280px; background:var(--popup); color:var(--ink); border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); box-shadow:var(--shadow-popup); padding:var(--space-3) var(--space-4); }
+  .tip::after { content:""; position:absolute; left:var(--space-6); bottom:calc(var(--space-2) * -1); width:var(--space-4); height:var(--space-4); background:var(--popup); border-right:var(--line-hair) solid var(--rule); border-bottom:var(--line-hair) solid var(--rule); transform:rotate(45deg); }
+  .tfoot { position:absolute; left:var(--space-4); right:var(--space-4); bottom:var(--space-4); }
+  .tfoot .toast { width:100%; }
+  .tap-hint { position:absolute; width:var(--space-7); height:var(--space-7); border-radius:var(--radius-pill); border:var(--line-selected) dashed var(--info); box-sizing:border-box; }
+  table.sc.tmap { max-width:1180px; }
+  table.sc.tmap td:first-child { font-weight:var(--weight-bold); }
+</style>
+<h1 id="toasts">Part 2 · Toasts, all of them (⚑ 7: “Decide all toasts here”)</h1>
+<div class="note"><p><b>For Francis.</b> You said toasts are distracting, last too long and are too many (F-024, F-025, F-026, F-032). This part proposes one rule for every toast in the app. The table says what each kind of toast becomes. The frames show each case. Five questions (⚑ 8 to 12) are at the end, each with the option I recommend.</p>
+<p><b>The rule, in one line:</b> a toast shows only when a tap has an effect you cannot see, or when the app learns too late that something failed. Everything else says itself in place, and Undo is in the log.</p>
+<ol>
+<li><b>Keeps a toast, with Undo:</b> something leaves your view (a drop, a give that leaves the party, emptying a container, the last of a stack), or a tap changes something elsewhere (“Chainmail stops arcane casting”, “Your class was cleared”).</li>
+<li><b>Keeps a toast, error:</b> a change the server refuses after the tap, when the button is gone or the screen has moved on. The ✕ log line stays, as now.</li>
+<li><b>No toast, on/off controls:</b> an eye, a switch, a toggle. A second tap is the undo (F-026). The row glows once (the reveal glow, spd-4) and its words change.</li>
+<li><b>No toast, result in place:</b> the screen already shows it: “✓ Sent to …” under the row (F-025), the HP figure, the card that goes, the roll in its tile. Undo is in the log.</li>
+<li><b>No toast, confirmations:</b> “Sent to your GM.”, “Campaign saved.”, “Note added.”, “Approved: …”. The card or line on screen shows it. Settings screens: ⚑ 11.</li>
+<li><b>No toast, refusals and help:</b> “Pick one first.”, “Only someone in the camp can cook.”, “Still saving…”, “1d6 rolls 1 to 6.” A small pop-up from the tapped button says it (hr10-1’s pop-up), and the next tap closes it.</li>
+<li><b>No toast, things that wait:</b> a new encounter card, a rest due, a light going out go behind the “!” (⚑ 4-6). “A new version is ready” goes into Notices.</li>
+</ol>
+<p><b>What does not change:</b> one toast at a time; a new one replaces the old one; the hold pauses it; the toast’s look (la-6, 79-8 T1). Hard rule 10 holds: Undo over confirm. Undo still exists for every change; it is in the log, and in the toast only where the change is out of sight.</p>
+</div>
+<h2>92-T · Every toast in the app today, and what it becomes</h2>
+<div class="row"><table class="sc tmap">
+<tr><th>Kind today</th><th>Calls on main</th><th>Examples (the app’s words)</th><th>Becomes</th></tr>
+<tr><td>Undo after a change you still see</td><td rowspan="2">159 with Undo (not split)</td><td>“Shown to the party: Shining Lady.” · “Sent to Dunnel Cantalba: 2,500 gp.” · “Took 3 damage, 5 of 8”</td><td>No toast. The row glows once and shows the change. On/off: tap again. Others: Undo in the log.</td></tr>
+<tr><td>Undo after something leaves your view</td><td>“Dropped 3 torches” · “Gave the rope to Pell” · “Class changed. Your patron was cleared.”</td><td>Toast with Undo (92-9).</td></tr>
+<tr><td>A warning about an effect elsewhere</td><td>2</td><td>“Chainmail stops arcane casting”</td><td>Toast with Undo, the warning mark (92-9).</td></tr>
+<tr><td>Confirmations and information</td><td>about 125</td><td>“Sent to your GM.” · “Campaign saved.” · “Note added.” · “Recovery roll: 4”</td><td>No toast. The screen shows it. Settings: ⚑ 11.</td></tr>
+<tr><td>Refusals the app knows at once</td><td>about 85</td><td>“Pick one first.” · “Only someone in the camp can cook.” · “Still saving…”</td><td>A pop-up from the tapped button, until the next tap (92-8).</td></tr>
+<tr><td>Errors</td><td>about 250 (wrappers over-count)</td><td>“Couldn’t undo that. Check your connection and try again.”</td><td>The answer comes while the button is on screen: the pop-up from the button. Later, or the screen moved: the error toast (92-10).</td></tr>
+<tr><td>A card or action is ready</td><td>2</td><td>“Torch burnt out · Light another” · the encounter run’s closing toast</td><td>Behind the “!” (92-3b, 92-5). No toast.</td></tr>
+<tr><td>App update</td><td>1</td><td>“A new version is ready”</td><td>An item in Notices, with Reload.</td></tr>
+</table></div>
+<p class="cap">Counts: a scan of main on 17 Dec (grimoire-notes, design-reworks-carry/toasts). A call is one place in the code, not one toast a player sees; a wrapper can count twice. The split between “still see” and “leaves your view” is not counted: each call is sorted when it is built.</p>
+
+<h2>92-6 · An on/off control: no toast; the row glows once (F-024, F-026; tablet, light)</h2>
+<div class="row" data-frame="92-6">
+<figure style="margin:0"><figcaption class="cap">Before the tap</figcaption><div class="scr light lin tw" style="min-height:0"><div class="tl">In this room</div>
+<div class="lrow"><span class="w"><b>Hull. Shining Lady.</b><span class="okl">Hidden from the party</span></span><span class="eyeb" role="button" aria-label="Show to the party" data-ai="eye-shut"></span></div>
+<div class="lrow"><span class="w"><b>Rope ladder</b><span class="okl">Shown to the party</span></span><span class="eyeb on" role="button" aria-label="Hide from the party" data-ai="eye"></span></div></div></figure>
+<figure style="margin:0"><figcaption class="cap">After the tap: the eye opens, the words change, the row glows and fades (spd-4). No toast. A second tap hides it again.</figcaption><div class="scr light lin tw" style="min-height:0"><div class="tl">In this room</div>
+<div class="lrow glow"><span class="w"><b>Hull. Shining Lady.</b><span class="okl">Shown to the party</span></span><span class="eyeb on" role="button" aria-label="Hide from the party" data-ai="eye"></span></div>
+<div class="lrow"><span class="w"><b>Rope ladder</b><span class="okl">Shown to the party</span></span><span class="eyeb on" role="button" aria-label="Hide from the party" data-ai="eye"></span></div></div></figure>
+</div>
+
+<h2>92-7 · The result is on screen: no toast (F-025; tablet, light)</h2>
+<div class="row" data-frame="92-7"><div class="scr light lin tw" style="min-height:0"><div class="pgh">4. Two masts</div><div class="tl">Metal</div>
+<div class="lrow glow"><span class="w"><b>2,500 gp</b><span class="okl">✓ Sent to Dunnel Cantalba</span></span></div>
+<div class="lrow"><span class="w"><b>Grenades of an invented fire ×4</b><span class="okl">Not sent yet</span></span><span class="btn small" data-ai="receive-money">Send</span></div>
+<p class="okl" style="margin:var(--space-3) 0 0">No “Sent to …” toast. The ✓ line says it. To take it back: the log’s Undo.</p></div></div>
+
+<h2>92-8 · A refusal: a pop-up from the tapped button, not a toast (hr10-1; tablet, light)</h2>
+<div class="row" data-frame="92-8"><div class="scr light lin tw" style="min-height:260px"><div class="pgh">Camp</div><div class="okl">In the camp: Wenna, Tamsin</div>
+<div class="tip" style="left:var(--space-5);top:72px"><b>Only someone in the camp can cook.</b><br><span class="okl">Odo is on watch outside it.</span></div>
+<div class="bgrp" style="position:absolute;left:var(--space-5);right:var(--space-5);bottom:var(--space-5)"><span class="btn small press" data-ai="campfire">Cook</span><span class="btn small" data-ai="night-sleep">Set watches</span><span class="btn small" data-ai="sleeping-bag">Rest</span></div></div></div>
+<p class="cap">No timer and no bar. It stays until the next tap anywhere. It points at the button that was tapped, so the reason sits where the eye already is.</p>
+
+<h2>92-9 · The toast that stays: something left your view (tablet, light and dark; and the warning)</h2>
+<div class="row" data-frame="92-9">
+<div class="scr light lin tw"><div class="pgh">Pack · Wenna</div>
+<div class="lrow"><span class="w"><b>Rope, 50 ft</b><span class="okl">Backpack · 10</span></span></div>
+<div class="lrow"><span class="w"><b>Rations ×6</b><span class="okl">Backpack · 6</span></span></div>
+<div class="tfoot"><div class="toast tc"><span class="disc" aria-hidden="true">✓</span><span class="w"><span class="t1">Dropped 3 torches</span><span class="t2" style="display:block">Left in the gate hall</span></span><span class="btn small">Undo</span><span class="bar" style="right:45%"></span></div></div></div>
+<div class="scr dark lin tw"><div class="pgh">Pack · Wenna</div>
+<div class="lrow"><span class="w"><b>Rope, 50 ft</b><span class="okl">Backpack · 10</span></span></div>
+<div class="lrow"><span class="w"><b>Rations ×6</b><span class="okl">Backpack · 6</span></span></div>
+<div class="tfoot"><div class="toast tc"><span class="disc" aria-hidden="true">✓</span><span class="w"><span class="t1">Dropped 3 torches</span><span class="t2" style="display:block">Left in the gate hall</span></span><span class="btn small">Undo</span><span class="bar" style="right:45%"></span></div></div></div>
+<div class="scr light lin tw"><div class="pgh">Pack · Orrin</div>
+<div class="lrow glow"><span class="w"><b>Chainmail</b><span class="okl">Worn</span></span></div>
+<div class="lrow"><span class="w"><b>Spellbook</b><span class="okl">Backpack · 1</span></span></div>
+<div class="tfoot"><div class="toast tc"><span class="disc warn" aria-hidden="true">▲</span><span class="w"><span class="t1">Chainmail stops arcane casting</span></span><span class="btn small">Undo</span><span class="bar" style="right:30%"></span></div></div></div>
+</div>
+<p class="cap">The torches are no longer in the list, so the toast is the only sign: it keeps Undo. Its time (⚑ 8) and how it goes early (⚑ 9) are the questions. The worn chainmail is on screen, but the casting it stops is on the Magic tab: a warning toast.</p>
+
+<h2>92-10 · A late error: the server refused after the screen moved on (tablet, light)</h2>
+<div class="row" data-frame="92-10"><div class="scr light lin tw"><div class="pgh">Pack · Wenna</div>
+<div class="lrow glow"><span class="w"><b>Torches ×3</b><span class="okl">Backpack · 3</span></span></div>
+<div class="lrow"><span class="w"><b>Rope, 50 ft</b><span class="okl">Backpack · 10</span></span></div>
+<div class="tfoot"><div class="toast tc"><span class="disc err" aria-hidden="true">✕</span><span class="w"><span class="t1">Couldn’t drop 3 torches.</span><span class="t2" style="display:block">The GM’s copy refused it. They are back in the pack.</span></span><span class="bar" style="right:20%"></span></div></div></div></div>
+<p class="cap">The torches come back and glow. The ✕ line stays in the log, as now. An error that comes while the tapped button is still on screen uses the pop-up of 92-8 instead.</p>
+
+<h2>92-P3 · The phone, 375: the toast and a refusal (Claude’s to approve)</h2>
+<div class="row" data-frame="92-P3">
+<div class="scr light lin tw ph5"><div class="pgh">Pack · Wenna</div>
+<div class="lrow"><span class="w"><b>Rope, 50 ft</b><span class="okl">Backpack · 10</span></span></div>
+<div class="lrow"><span class="w"><b>Rations ×6</b><span class="okl">Backpack · 6</span></span></div>
+<div class="lrow"><span class="w"><b>A very long invented name for a lantern of the drowned chapel</b><span class="okl">Belt · 999</span></span></div>
+<div class="tfoot" style="left:var(--space-3);right:var(--space-3)"><div class="toast tc"><span class="disc" aria-hidden="true">✓</span><span class="w"><span class="t1">Dropped 3 torches</span><span class="t2" style="display:block">Left in the gate hall</span></span><span class="btn small">Undo</span><span class="bar" style="right:45%"></span></div></div></div>
+<div class="scr light lin tw ph5"><div class="pgh">Camp</div><div class="okl">In the camp: Wenna, Tamsin</div>
+<div class="tip" style="left:var(--space-3);top:76px;width:auto;right:var(--space-3)"><b>Only someone in the camp can cook.</b><br><span class="okl">Odo is on watch outside it.</span></div>
+<div class="bgrp" style="position:absolute;left:var(--space-3);right:var(--space-3);top:172px"><span class="btn small press" data-ai="campfire">Cook</span><span class="btn small" data-ai="sleeping-bag">Rest</span></div></div>
+</div>
+
+<div class="note" id="toast-flags"><p><b>⚑ for Francis</b> (each comes as a card; the recommended option first):</p>
+<ol start="8">
+<li><b>⚑ 8 How long a toast stays.</b> 4 seconds (recommended: long enough to reach Undo, a second shorter than now) · 3 seconds · 5 seconds as now. An error stays 4, or 6 when it is over two lines.</li>
+<li><b>⚑ 9 How a toast goes early.</b> Any tap elsewhere, or a swipe on it, closes it (recommended; no ✕ to aim at; fixes F-024) · a ✕ on the toast · both.</li>
+<li><b>⚑ 10 Refusals and “why” answers.</b> A pop-up from the tapped button, until the next tap (recommended; 92-8) · a line under the button that fades after 4 seconds.</li>
+<li><b>⚑ 11 Settings screens’ “Saved”.</b> A quiet “Saved” beside the screen’s heading, no toast (recommended) · nothing at all.</li>
+<li><b>⚑ 12 Players get the “!” too.</b> Yes: a player’s urgent things (a light going out on their character, a roll the GM asks now) go behind their own “!” (recommended; the same rule as the GM) · No: players keep today’s Notices box only.</li>
+</ol>
+<p><b>Critique</b> (Claude, to the impeccable critique’s headings):</p>
+<ol>
+<li>Hierarchy: with toasts rare, the one that shows matters; the drop toast keeps its bold words and Undo. Good.</li>
+<li>Feedback: dropping a toast for on-screen changes needs the row’s glow to be seen. The glow (spd-4) is 450 ms; on a busy tile it may be missed. The words that change (“Shown to the party”) carry it when the glow is missed.</li>
+<li>Undo: Undo for on-screen changes moves to the log, one tap further away. Hard rule 10 holds (no confirm added), but a mistaken send costs two taps more.</li>
+<li>Pop-up from the button (92-8): it can cover the row above the button; it is placed above or below, whichever side has room. On a phone it takes the width between the margins.</li>
+<li>States: not drawn: two toasts in a row (the new replaces the old, as now); a refusal on a button inside a pop-up (the pop-up from it sits over the pop-up).</li>
+</ol>
+<p><b>Phone:</b> 92-P3 is Claude’s to approve after the 375 px check, once ⚑ 8-10 are answered.</p>
+<p><b>Building it</b> (after the ruling): one ticket a screen family, each sorting its calls by the table. Not a visible change for the toast’s look. Docs 06 “Toasts with Undo” and the voice guide’s Toast row change with the ruling.</p></div>
+
 <script src="icons/app-icons.js"></script>
 <script>document.querySelectorAll('[data-ai]').forEach((e) => e.insertAdjacentHTML('afterbegin', AI(e.dataset.ai, e.classList.contains('mb') ? 24 : 20)));</script>
 </body></html>
