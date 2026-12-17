@@ -6,7 +6,8 @@
 //   2. Every Cast is one size, whatever the row (at will or a spell level): the Magic tab's Cast as built (mg-14), at
 //      least 44 px each way.
 //   3. A 44-letter glimmer wraps beside its Cast, which keeps its size and stays on the screen; twelve fold after 8.
-//   4. Prepare fits with its glimmer group first, and its "none in your book" line when the book has none.
+//   4. Memorise (MP-3; Prepare before it) fits with its glimmer group first, and its "none in your book" line when the
+//      book has none.
 //   5. After Cast on an always-ready glimmer (MG3, 68-A4) the toast with Undo shows and the row is not crossed out; with
 //      uses a day the group is headed "Glimmers, 3 a day" (sitting C, M4), every row has its dots ("2 of 3 left today"
 //      to a screen reader) and the page still fits.
@@ -98,13 +99,15 @@ for (const scheme of ['light', 'dark'] as const) {
           await screenshot(page, `68-A4-cast-and-uses-${size.name}-${scheme}`);
         });
 
-        test(`4. Prepare: the glimmer group first, fits (${size.name}, ${scheme})`, async ({ page }) => {
+        // Memorise since MP-3 (#991): Wren memorises, so Next rest opens the Memorise sheet, its glimmer group first.
+        test(`4. Memorise: the glimmer group first, fits (${size.name}, ${scheme})`, async ({ page }) => {
           await magicTab(page, 'prepared', scheme);
           await page.getByRole('button', { name: /^(Memorise|Pray)$/ }).click();
-          const prepare = page.getByRole('dialog', { name: 'Prepare' });
-          await expect(prepare.locator('.spell-level__title').first()).toHaveText('Glimmers, 3 a day. 3 chosen');
-          await fits(page, size.width, '.dialog--full');
-          await screenshot(page, `68-B-prepare-${size.name}-${scheme}`, false);
+          const sheet = page.getByRole('dialog', { name: 'Memorise' });
+          await expect(sheet.locator('.rest-level__title').first()).toHaveText('Glimmers');
+          await expect(sheet.locator('.rest-level__line').first()).toHaveText('3 a day. 3 chosen');
+          await fits(page, size.width, '[role="dialog"]');
+          await screenshot(page, `68-B-memorise-${size.name}-${scheme}`, false);
         });
       });
     }
@@ -145,12 +148,12 @@ for (const scheme of ['light', 'dark'] as const) {
         await screenshot(page, `68-D2-none-375-${scheme}`);
       });
 
-      test(`4. prepared with none in the book: Prepare says so (68-D3, ${scheme})`, async ({ page }) => {
+      test(`4. prepared with none in the book: Memorise says so (68-D3, ${scheme})`, async ({ page }) => {
         await magicTab(page, 'prepared-none', scheme);
         await page.getByRole('button', { name: /^(Memorise|Pray)$/ }).click();
-        const prepare = page.getByRole('dialog', { name: 'Prepare' });
-        await expect(prepare.getByText('No glimmers to choose: none in your book.')).toBeVisible();
-        await fits(page, 375, '.dialog--full');
+        const sheet = page.getByRole('dialog', { name: 'Memorise' });
+        await expect(sheet.getByText('No glimmers to choose: none in your book.')).toBeVisible();
+        await fits(page, 375, '[role="dialog"]');
         await screenshot(page, `68-D3-prepared-none-375-${scheme}`);
       });
     });

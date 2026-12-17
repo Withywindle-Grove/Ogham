@@ -96,11 +96,13 @@ export function PinnedSpells({
     const level = b.ready ? b.castLevel : null;
     if (level === null) return blocked.explain(`Can't cast ${name}`, cantCastWords(b, name, firstSpellsOpen(play)));
     // A reversible spell whose way is chosen at the cast asks which way first, on its sheet (G-250; 84-F1).
-    if (fromBlock && facts.packSpells.has(b.spell) && facts.reverseOf(b.spell)?.at === 'cast') return setOpen(b.spell);
+    // A casting memorised the reversed way casts that way, never asking (MP-3, story 11), as the Magic tab's row does.
+    const memorised = b.ready && b.castReversed === true;
+    if (fromBlock && !memorised && facts.packSpells.has(b.spell) && facts.reverseOf(b.spell)?.at === 'cast') return setOpen(b.spell);
     setOpen(null);
-    const way = reversed ? facts.reversedOf(choiceOf(b)) : null;
+    const way = reversed || memorised ? facts.reversedOf(choiceOf(b)) : null;
     // A glimmer's uses a day go with the cast, as the Magic tab sends them (MG3, SB-5).
-    void castNow(b.spell, level, way ? way.name || `${name}, reversed` : name, b.ready ? (b.usesPerDay ?? null) : null, !!way);
+    void castNow(b.spell, level, way ? way.name || `${name}, reversed` : name, b.ready ? (b.usesPerDay ?? null) : null, reversed && !!way, memorised);
   }
 
   return (

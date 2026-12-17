@@ -1,0 +1,87 @@
+/* The parts Memorise (MP-3) and Pray (MP-4) share (page 84, 84-C1, 84-C2, 84-P2): the rule Notice, a level's head, a
+   spell's stepper row with its two ways, and the foot; at the larger reading size (mt-35). */
+
+/* The rule Notice (mt-38 finding 1): the Notice look, a full box with no side bar, as 84-C1's `.need` draws it. */
+.rest-notice {
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-control) solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  font-size: var(--text-20);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+.rest-notice p {
+  margin: 0;
+}
+
+/* 84-C2: the edge in the warning colour, its first line the sign and the words in that colour. */
+.rest-notice--warning {
+  border-color: var(--warning);
+}
+
+.rest-notice__warning {
+  color: var(--warning);
+}
+
+/* A level's head (84-C1): its title in small capitals over a hair rule, then "3 a day. 3 chosen". */
+.rest-level__title {
+  margin: 0;
+  padding-block-end: var(--space-1);
+  border-block-end: var(--line-hair) solid var(--rule);
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: var(--text-20);
+  font-weight: 400;
+  font-variant: small-caps;
+  letter-spacing: var(--tracking-label);
+  overflow-wrap: anywhere;
+}
+
+.rest-level__line {
+  margin: var(--space-1) 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-20);
+}
+
+/* The level's rows follow its line: the line's rule is the head's, so the list draws none above its first row. */
+.rest-level .row-list {
+  border-block-start: none;
+}
+
+/* A spell with its two ways (84-C1): the switch under its facts, inside the row; the row's rule under both. */
+.rest-step--way {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.rest-step--way > .list-row {
+  border-block-end: none;
+}
+
+.rest-step__way {
+  padding-block-end: var(--space-3);
+}
+
+/* The foot (84-C1): the rule link at the left, the buttons at the right, one height (mt-18). */
+.rest-foot__rules {
+  align-self: center;
+  margin-inline-end: auto;
+  padding-inline: 0;
+  color: var(--muted);
+  font-size: var(--text-16);
+  text-decoration: none;
+}
+
+.rest-foot__button {
+  min-block-size: var(--tap-foot);
+  font-family: var(--font-heading);
+  font-size: var(--text-24);
+}
+
+/* On a phone the link takes its own line over the buttons (84-P2 has none; a setting's chapter brings it back). */
+@media (max-width: 599px) {
+  .rest-foot__rules {
+    flex-basis: 100%;
+  }
+}

@@ -81,6 +81,7 @@ import { CreationLongTablesSpecimens } from './CreationLongTablesSpecimens.tsx';
 import { EndSafetySpecimens } from './EndSafetySpecimens.tsx';
 import { NightRestSpecimens } from './NightRestSpecimens.tsx';
 import { MagicRulesSpecimens } from './MagicRulesSpecimens.tsx';
+import { MemoriseSpecimens } from './MemoriseSpecimens.tsx';
 import { PrepareSpecimens } from './PrepareSpecimens.tsx';
 import { PackLoadSpecimens } from './PackLoadSpecimens.tsx';
 import { PackStandardSpecimens } from './PackStandardSpecimens.tsx';
@@ -1044,6 +1045,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their approved pictures (LR-5, #1026; page 85, 85-J and 85-K). */}
       <Section id="pack-picks" title="The Pack tab's picks: J2, the track; K1 Rose, the leaving fill">
         <PackPicksSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (loop 9b, MP-3 #991; page 84, 84-C2): a button only. */}
+      <Section id="memorise" title="Memorise: an arcane caster's sheet for the next rest">
+        <MemoriseSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (

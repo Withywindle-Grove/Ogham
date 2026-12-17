@@ -1574,7 +1574,9 @@ describe('invites', () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
-      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'arcane' },
+      // A book caster who prays: Pray opens the built Prepare until MP-4 (an arcane caster's Memorise has its own sheet
+      // since MP-3, tested in src/app/memoriseSheet.test.tsx).
+      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'divine' },
       progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [2, 1] }],
     });
     (world.tables.library_entries.find((e) => e.pack_entry_id === 'fill-level')!.data as Record<string, unknown>).target = ['hitDice', 'attack', 'saves', 'spellSlots'];
@@ -1656,7 +1658,9 @@ describe('invites', () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
-      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'arcane' },
+      // A book caster who prays: Pray opens the built Prepare until MP-4 (an arcane caster's Memorise has its own sheet
+      // since MP-3, tested in src/app/memoriseSheet.test.tsx).
+      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'divine' },
       progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [2] }],
     });
     (world.tables.library_entries.find((e) => e.pack_entry_id === 'fill-level')!.data as Record<string, unknown>).target = ['hitDice', 'attack', 'saves', 'spellSlots'];
@@ -1773,7 +1777,9 @@ describe('invites', () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
-      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'arcane' },
+      // A book caster who prays: Pray opens the built Prepare until MP-4 (an arcane caster's Memorise has its own sheet
+      // since MP-3, tested in src/app/memoriseSheet.test.tsx).
+      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'divine' },
       progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [1] }],
     });
     (world.tables.library_entries.find((e) => e.pack_entry_id === 'fill-level')!.data as Record<string, unknown>).target = ['hitDice', 'attack', 'saves', 'spellSlots'];
@@ -1816,7 +1822,9 @@ describe('invites', () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
-      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'arcane' },
+      // A book caster who prays: Pray opens the built Prepare until MP-4 (an arcane caster's Memorise has its own sheet
+      // since MP-3, tested in src/app/memoriseSheet.test.tsx).
+      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'divine' },
       progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [2] }],
     });
     (world.tables.library_entries.find((e) => e.pack_entry_id === 'fill-level')!.data as Record<string, unknown>).target = ['hitDice', 'attack', 'saves', 'spellSlots'];
@@ -1890,7 +1898,9 @@ describe('invites', () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
-      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'arcane' },
+      // A book caster who prays: Pray opens the built Prepare until MP-4 (an arcane caster's Memorise has its own sheet
+      // since MP-3, tested in src/app/memoriseSheet.test.tsx).
+      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'divine' },
       progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [1] }],
     });
     (world.tables.library_entries.find((e) => e.pack_entry_id === 'fill-level')!.data as Record<string, unknown>).target = ['hitDice', 'attack', 'saves', 'spellSlots'];

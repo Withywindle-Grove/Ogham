@@ -684,6 +684,21 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       }
     }
   }
+  // Memorise (loop 9b, MP-3 #991; page 84, 84-C1 and 84-P2), only with ?magic=1&memorise=1: Wren is an arcane caster who
+  // studies after her rest and chooses a reversible spell's way when she memorises; Mire grip turns reversible ("Mire
+  // release") and is ready the reversed way; the long lantern's 78-letter name wraps beside its stepper. With
+  // &memorise=once her class memorises each spell once only (`duplicates: false`). Invented names.
+  const memoriseFlag = new URLSearchParams(window.location.search).get('memorise');
+  if (magicFlag === '1' && (memoriseFlag === '1' || memoriseFlag === 'once')) {
+    Object.assign((world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: Record<string, unknown> }).spellcasting, {
+      castingType: 'arcane',
+      recover: 'restAndStudy',
+      reverseAt: 'memorise',
+      ...(memoriseFlag === 'once' ? { duplicates: false } : {}),
+    });
+    Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-mire-grip')!.data as Record<string, unknown>, { reversible: true, reversedName: 'Mire release' });
+    world.tables.character_play.find((r) => r.actor_id === wren)!.prepared = [{ spell: 'glimmer', level: 1 }, { spell: 'mire-grip', level: 1, reversed: true }, { spell: 'long-lantern', level: 2 }];
+  }
   // Prepare's full list (FX2-12, #753; fx2-14; page 72, 72-C1 and P6), only with ?magic=1&prepareList=…: Wren chooses
   // from the whole class list (no book), each spell its own row. 999: level 1 holds 999 spells, Glimmer chosen twice
   // (bold, first); long: level 1 holds the four as given plus a 70-letter spell, chosen once (bold, wrapping beside its
@@ -691,7 +706,8 @@ if (magicFlag === '1' || magicFlag === 'empty') {
   // Invented names.
   const prepareListFlag = new URLSearchParams(window.location.search).get('prepareList');
   if (magicFlag === '1' && (prepareListFlag === '999' || prepareListFlag === 'long' || prepareListFlag === 'none')) {
-    (world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: Record<string, unknown> }).spellcasting.type = 'divine';
+    // A caster who prays: Pray opens the built Prepare (until MP-4); an arcane caster's Memorise has its own sheet (MP-3).
+    Object.assign((world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: Record<string, unknown> }).spellcasting, { type: 'divine', castingType: 'divine' });
     const lore = world.tables.library_entries.find((e) => e.id === 'entry-lamp-lore')!.data as { levels: { level: number; spells: string[] }[] };
     const one = lore.levels.find((l) => l.level === 1)!;
     const row = world.tables.character_play.find((r) => r.actor_id === wren)!;

@@ -84,7 +84,13 @@ export function magicChapter(packs: readonly ChapterPackInput[], entries: readon
 }
 
 /** The words a heading about each topic starts a word with ("Casting spells", "Turning the restless"). */
-const TOPICS = { casting: /\bcast/i, turning: /\bturn/i } as const;
+const TOPICS = {
+  casting: /\bcast/i,
+  turning: /\bturn/i,
+  // Memorise's foot (MP-3; 84-C1, 84-C2): "Rules: Memorising spells ›" and "Rules: Lost spell books ›".
+  memorising: /\bmemori[sz]/i,
+  lostBooks: /\blost\b.*\bbooks?\b|\bbooks?\b.*\blost\b/i,
+} as const;
 
 /**
  * The section a tile opens the chapter at (84-B1: Casting at casting, Turn the undead at turning): the first heading

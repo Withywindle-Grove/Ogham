@@ -1885,13 +1885,17 @@ export interface ReadySpellRow {
    * (`magicTabView`'s `reverse`). Chosen at the cast, the line under the name starts "⇄ or <name>, chosen at the cast".
    */
   reverse?: { name: string; at: 'cast' | 'memorise' } | null;
+  /** Memorised its reversed way (MP-3, story 10; 84-A1): the reversed name, said "⇄ memorised as Make fear" under the name. */
+  memorisedAs?: string;
 }
 
 /**
- * The line a reversible spell shows under its name (84-B1): "⇄ or Open wounds, chosen at the cast" for a spell whose way
- * is chosen at the cast; none for one chosen when memorised (loop 9b stores that way and says it) or with no reversed name.
+ * The line a reversible spell shows under its name (84-B1, 84-A1): "⇄ memorised as Make fear" for a row memorised the
+ * reversed way (MP-3); "⇄ or Open wounds, chosen at the cast" for a spell whose way is chosen at the cast; none for one
+ * memorised its normal way, or with no reversed name.
  */
-const otherWayLine = (reverse: ReadySpellRow['reverse']) => (reverse && reverse.at === 'cast' && reverse.name ? `⇄ or ${reverse.name}, chosen at the cast` : '');
+const otherWayLine = (spell: Pick<ReadySpellRow, 'reverse' | 'memorisedAs'>) =>
+  spell.memorisedAs ? `⇄ memorised as ${spell.memorisedAs}` : spell.reverse && spell.reverse.at === 'cast' && spell.reverse.name ? `⇄ or ${spell.reverse.name}, chosen at the cast` : '';
 
 /**
  * One spell level on the Magic tab (mm-1, mp-20; mockup magic/04, approved 2026-11-10): the level line ("Level 1, 2 a
@@ -1949,7 +1953,7 @@ export function SpellLevel({
         {ordered.map((spell) => {
           const spent = spell.left <= 0;
           const dots = !spent && (spell.times > 1 || !!spell.usesADay);
-          const sub = [otherWayLine(spell.reverse), spell.line ?? ''].filter(Boolean).join(', ');
+          const sub = [otherWayLine(spell), spell.line ?? ''].filter(Boolean).join(', ');
           const said = [spell.name, dots ? `${spell.left} of ${spell.times} left${spell.usesADay ? ' today' : ''}` : '', spent ? 'cast' : sub].filter(Boolean).join(', ');
           const start = star?.(spell.key);
           if (spent)

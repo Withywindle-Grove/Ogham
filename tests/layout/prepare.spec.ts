@@ -5,7 +5,8 @@
 //   * a very long spell name wraps over more than one line beside its stepper, which stays on the name's row at the
 //     right, never pushed under it or off the screen; the stepper's − and + are each 44 px, 8 px apart at least;
 //   * − on a spell not chosen opens its pop-up (never a disabled button), and the pop-up fits too.
-// The world is layout.html's ?magic=1: Wren keeps a spell book with "The long lantern of the drowned abbey…" at level 2.
+// The world is layout.html's ?magic=1&prepareList=none: Wren prays, choosing from the whole list, with "The long
+// lantern of the drowned abbey…" at level 2.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
@@ -16,7 +17,9 @@ test.use({ viewport: { width: 375, height: 812 } });
 
 async function openPrepare(page: Page, theme: 'light' | 'dark') {
   if (theme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
-  await page.goto('/layout.html?as=player&magic=1');
+  // prepareList=none: Wren prays (Pray opens the built Prepare until MP-4; Memorise has its own sheet since MP-3,
+  // tests/layout/memorise.spec.ts), nothing chosen, the whole list with the long lantern at level 2.
+  await page.goto('/layout.html?as=player&magic=1&prepareList=none');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Magic');
   await page.getByRole('button', { name: /^(Memorise|Pray)$/ }).click();

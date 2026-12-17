@@ -254,10 +254,10 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // Prepare, from the Magic tab.
+    // Prepare, from the Magic tab: Pray's, until MP-4 (prepareList=none, Wren prays; Memorise has its own sheet since MP-3).
     id: 'prepare',
     open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&magic=1', size, scheme);
+      await open(page, '/layout.html?as=player&magic=1&prepareList=none', size, scheme);
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await openTab(page, 'Magic');
       await page.getByRole('button', { name: /^(Memorise|Pray)$/ }).click();

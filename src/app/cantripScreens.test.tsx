@@ -82,7 +82,9 @@ async function wrenOnTheMagicTab({
     world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
   entry('rulesSet', 'fen-rules', 'Fen rules', { abilities: [{ key: 'STR', short: 'Strength', name: 'Strength' }], saveCategories: [{ key: 'R', name: 'Save vs river' }] });
   entry('class', 'lantern-warden', 'Lantern Warden', {
-    spellcasting: { listId: 'warden-list', type: 'book', known: { listLevel: 0, count: 3, ...(memorise === undefined ? {} : { memorise }), ...(usesPerDay === undefined ? {} : { usesPerDay }) } },
+    // Prayed for (`castingType: 'divine'`): Pray opens the built Prepare these tests read, until MP-4; an arcane
+    // caster's Memorise sheet draws the same group (MP-3, src/app/memoriseSheet.test.tsx).
+    spellcasting: { listId: 'warden-list', type: 'book', castingType: 'divine', known: { listLevel: 0, count: 3, ...(memorise === undefined ? {} : { memorise }), ...(usesPerDay === undefined ? {} : { usesPerDay }) } },
     progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [2] }],
   });
   entry('hook', 'fill-level', 'fill-level', { kind: 'fill', when: 'levelUp', from: 'classProgression', target: ['hitDice', 'attack', 'saves', 'spellSlots'] });

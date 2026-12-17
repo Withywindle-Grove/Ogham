@@ -85,7 +85,7 @@ export function MagicTiles({
   /** Next rest's line in place of the recovery words (fsr-9: "Ready at once. 2 slots empty" while the first spells are open); null: the recovery words. */
   restLine: string | null;
   running: Running | null;
-  /** Memorise or Pray: opens the built Prepare screen until loop 9b. Null: no button (no spell slots to fill). */
+  /** Memorise or Pray: Memorise opens its sheet (MP-3), Pray the built Prepare screen until MP-4. Null: no button (no spell slots to fill). */
   onRest: (() => void) | null;
   /** Spellbook: opens the built Spell book tab of the sheet's Magic section until loop 9c. */
   onBook: () => void;

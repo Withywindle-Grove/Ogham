@@ -153,11 +153,21 @@ describe('the Magic tab rebuilt (RC-6; 84-A1, 84-B1, 84-Q1, 84-Q2)', () => {
     expect(within(memory() as HTMLElement).getByText('1 left, 1 cast')).toBeTruthy();
   });
 
-  it('Next rest: "Same as today", the recovery in words, and Memorise opening Prepare', async () => {
+  // Purpose: Next rest's tile says the recovery in words, and an arcane caster's Memorise opens the Memorise sheet
+  // (MP-3, 84-C1), not Prepare.
+  it('Next rest: "Same as today", the recovery in words, and Memorise opening the Memorise sheet', async () => {
     const user = await caster('arcane');
     expect(bento().getByText('Same as today')).toBeTruthy();
     expect(bento().getByText('After a full night’s sleep, then study')).toBeTruthy();
     await user.click(bento().getByRole('button', { name: 'Memorise' }));
+    expect(await screen.findByRole('dialog', { name: 'Memorise' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Prepare' })).toBeNull();
+  });
+
+  // Purpose: a divine caster's Pray still opens the built Prepare until MP-4 builds Pray's sheet.
+  it('Next rest: Pray opening Prepare (until MP-4)', async () => {
+    const user = await caster('divine');
+    await user.click(bento().getByRole('button', { name: 'Pray' }));
     expect(await screen.findByRole('dialog', { name: 'Prepare' })).toBeTruthy();
   });
 

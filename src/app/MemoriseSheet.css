@@ -1,0 +1,24 @@
+/* Memorise (loop 9b, MP-3 #991; page 84, frames 84-C1, 84-C2 and 84-P2); its shared parts are in RestSheetParts.css.
+   Every line at the larger reading size (mt-35): the notes at 20 px, a spell's facts at 16 px. */
+
+.memorise {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* A spell's facts at the body size (mt-35), never the 14 px meta. */
+.memorise .list-row__sub {
+  font-size: var(--text-16);
+}
+
+/* An empty book's note, a level with nothing to choose (as Prepare's), and what stays with no book (84-C2). */
+.rest-sheet__note,
+.rest-sheet__keeps {
+  margin: 0;
+  font-size: var(--text-20);
+}
+
+.rest-sheet__note {
+  color: var(--muted);
+}
