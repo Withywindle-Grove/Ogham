@@ -19,7 +19,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { openWaiting, waitingTitles } from '../testing/openWaiting.ts';
+import { closePopUp, notWaiting, openDue, openWaiting, waitingTitles } from '../testing/openWaiting.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { forgetFileLinks } from '../core/files.ts';
@@ -620,7 +620,7 @@ describe('the time strip (M5 step 5)', () => {
     await user.click(await quick('Make camp'));
     await waitFor(() => expect(live(world.tables.camps)).toHaveLength(1));
     await user.click(await quick('Encounter check'));
-    await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Miss, Prowlers, now' }));
+    await user.click((await openDue(user, /^Prowlers/)).getByRole('button', { name: 'Miss, Prowlers, now' }));
     await waitFor(() => expect(live(world.tables.check_results)).toHaveLength(1));
     const from = world.db.from.bind(world.db) as (table: string) => unknown;
     const reads: string[] = [];
@@ -701,8 +701,9 @@ it("the compact strip's toast Undo takes this advance's line off the card and ke
   await waitFor(() => expect(clock().seconds).toBe(1200));
   await openTab(user, 'Scene');
   await screen.findByRole('heading', { name: 'Creeping, turn 3' });
-  const due = within(screen.getByRole('region', { name: 'Due' }));
-  expect(due.queryByRole('button', { name: 'Hit, Dripping things' })).toBeNull();
+  // Each line is its own item in Notices (notices-for-the-gm): the undone advance's line is not there.
+  expect(await notWaiting(user, 'Dripping things')).toBe(true);
+  const due = await openDue(user, 'Wandering things');
   expect(due.getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
 });
 
@@ -724,14 +725,19 @@ it("the town step's toast Undo puts the clock back and leaves the card's earlier
   await waitFor(() => expect(clock().seconds).toBe(600));
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
   await waitFor(() => expect(clock().seconds).toBe(1200));
-  const due = () => within(screen.getByRole('region', { name: 'Due' }));
-  expect(await due().findByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+  // The line is an item in Notices (notices-for-the-gm), opened, then closed again for the band's buttons.
+  const due = async () => {
+    const card = await openDue(user, 'Wandering things');
+    expect(card.getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+    await closePopUp(user);
+  };
+  await due();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
   const summary = await screen.findByText('Expedition ended');
   await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Done' }));
   // In town, the GM's check from the last advance is still on the card.
-  expect(await due().findByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+  await due();
   // The mode's step moves the clock, with a toast whose Undo puts it back.
   await user.click(await screen.findByRole('button', { name: 'Advance time' }));
   await waitFor(() => expect(clock().seconds).toBe(1800));
@@ -739,7 +745,7 @@ it("the town step's toast Undo puts the clock back and leaves the card's earlier
   const toast = (await screen.findByText('Day 1, Month 1, 00:30', { selector: '.toast__text' })).closest('.toast') as HTMLElement;
   await user.click(within(toast).getByRole('button', { name: 'Undo' }));
   await waitFor(() => expect(clock().seconds).toBe(1200));
-  expect(screen.queryByRole('button', { name: 'Hit, Wandering things' })).not.toBeNull();
+  await due();
 });
 
 // Purpose: End expedition takes no GM line off the card: the expedition's lines leave with it, and the GM's own
@@ -759,8 +765,12 @@ it("after End expedition the GM's reminder stays on the card, and End's toast Un
   await waitFor(() => expect(clock().seconds).toBe(600));
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
   await waitFor(() => expect(clock().seconds).toBe(1200));
-  const due = () => within(screen.getByRole('region', { name: 'Due' }));
-  expect(await due().findByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+  // The line is an item in Notices (notices-for-the-gm), opened, then closed again for the band's buttons.
+  const due = async () => {
+    expect((await openDue(user, 'Wandering things')).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+    await closePopUp(user);
+  };
+  await due();
   const end = async () => {
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'End expedition' }));
@@ -777,7 +787,7 @@ it("after End expedition the GM's reminder stays on the card, and End's toast Un
   // Ended again: the reminder stays on the card once the summary closes.
   const summary = await end();
   await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Done' }));
-  expect(await due().findByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+  await due();
 });
 
 // Purpose: after End expedition the card says nothing about the expedition's last turn: no "<title>, nothing due"
@@ -865,7 +875,9 @@ it("after End expedition and its Undo, the card shows no 'nothing due' line", as
   await waitFor(() => expect(clock().seconds).toBe(600));
   // The second turn brings the wandering check onto the card.
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
-  expect(await screen.findByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+  // The line is an item in Notices (notices-for-the-gm).
+  expect((await openDue(user, 'Wandering things')).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+  await closePopUp(user);
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
   const summary = await screen.findByText('Expedition ended');
@@ -935,7 +947,9 @@ it("after End expedition, a town Next turn, then a new expedition, the Scene sho
   await waitFor(() => expect(clock().seconds).toBe(600));
   // The second turn brings the wandering check onto the card.
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
-  expect(await screen.findByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+  // The line is an item in Notices (notices-for-the-gm).
+  expect((await openDue(user, 'Wandering things')).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+  await closePopUp(user);
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
   const summary = await screen.findByText('Expedition ended');
@@ -969,15 +983,19 @@ it('after End expedition with a GM line on the card, the card heading still read
   await waitFor(() => expect(clock().seconds).toBe(600));
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
   await waitFor(() => expect(clock().seconds).toBe(1200));
-  const due = () => within(screen.getByRole('region', { name: 'Due' }));
-  expect(await due().findByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
-  expect(due().getByRole('heading', { name: 'Due now' })).toBeTruthy();
+  // The line is an item in Notices during the expedition (notices-for-the-gm); after it, where it stands.
+  const due = async () => {
+    const card = await openDue(user, 'Wandering things');
+    expect(card.getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+    expect(card.getByRole('heading', { name: 'Due now' })).toBeTruthy();
+    await closePopUp(user);
+  };
+  await due();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
   const summary = await screen.findByText('Expedition ended');
   await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Done' }));
-  expect(await due().findByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
-  expect(due().getByRole('heading', { name: 'Due now' })).toBeTruthy();
+  await due();
 });
 
 // Purpose: after Undo of End expedition, following a turn that brought nothing, the expedition is back in play and the
@@ -1062,7 +1080,9 @@ it("after End expedition after a turn that brought lines, a new expedition befor
   await waitFor(() => expect(clock().seconds).toBe(600));
   // The second turn brings the wandering check onto the card.
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
-  expect(await screen.findByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+  // The line is an item in Notices (notices-for-the-gm).
+  expect((await openDue(user, 'Wandering things')).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+  await closePopUp(user);
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
   const summary = await screen.findByText('Expedition ended');
@@ -1125,7 +1145,8 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     await waitFor(() => expect(settingsOf(campaign).calendarStart).toEqual({ month: 2, day: 30 }));
     expect(await strip().findByText(/^1 Highsun, summer$/)).toBeTruthy();
     expect(strip().queryByRole('button', { name: /Set the date/ })).toBeNull();
-    // The step ran with the season: the sky roll reads the summer table.
+    // The step ran with the season: the sky roll reads the summer table (its line in Notices, notices-for-the-gm).
+    await openWaiting(user, 'Weather: to roll');
     await user.click(await screen.findByRole('button', { name: 'Enter roll, Weather' }));
     // The Weather sheet (S10) draws the table the roll reads, to tap its row.
     expect(within(await screen.findByRole('dialog', { name: /Weather$/ })).getByRole('group', { name: 'Summer sky' })).toBeTruthy();
@@ -1230,9 +1251,9 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     expect(await screen.findByRole('dialog', { name: 'Which season?' })).toBeTruthy();
   });
 
-  // Purpose (S8b, T2; S10): the weather's roll is an item of "Waiting for you", "Weather: to roll", and its line opens
-  // the Weather sheet.
-  it('puts the weather to roll in Waiting for you as "Weather: to roll", opening the Weather sheet', async () => {
+  // Purpose (S8b, T2; S10; notices-for-the-gm): the weather's roll is an item of Notices, "Weather: to roll", in its
+  // Scene group, and its line opens the Weather sheet.
+  it('puts the weather to roll in Notices as "Weather: to roll", opening the Weather sheet', async () => {
     const { gm, campaign } = table();
     withCalendar(campaign, gm);
     const user = await openGmScene(gm);
@@ -1241,9 +1262,10 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     await screen.findByRole('heading', { name: 'Wading, day 1' });
     await user.click(await strip().findByRole('button', { name: 'Next day' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Which season?' })).getByRole('button', { name: 'Not now' }));
-    await waitFor(() => expect(waitingTitles()).toContain('Weather: to roll'));
     await openWaiting(user, 'Weather: to roll');
-    expect(document.querySelector('.waiting-open')!.getAttribute('data-kind')).toBe('weather');
+    const notices = within(screen.getByRole('dialog', { name: 'Notices' }));
+    expect(waitingTitles()).toContain('Weather: to roll');
+    expect(within(notices.getByRole('region', { name: 'Scene' })).getByText('Scene, weather')).toBeTruthy();
     await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Enter roll, Weather' }));
     expect(await screen.findByRole('dialog', { name: /Weather$/ })).toBeTruthy();
   });
@@ -1258,7 +1280,7 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     await screen.findByRole('heading', { name: 'Wading, day 1' });
     await user.click(await strip().findByRole('button', { name: 'Next day' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Which season?' })).getByRole('button', { name: 'Not now' }));
-    const due = within(await screen.findByRole('region', { name: 'Due' }));
+    const due = await openDue(user, 'Weather: to roll');
     expect(due.getByText('No season yet: pick the weather table.')).toBeTruthy();
     // The weather line opens the Weather sheet (S10): the row the GM taps there is entered as today's weather.
     await user.click(due.getByRole('button', { name: 'Enter roll, Weather' }));

@@ -14,6 +14,7 @@
 //   It shows in the Player tab's notices box and on the Scene, and no longer on the Pack and Magic tabs (d5-20).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
+import { closePopUp, notWaiting, openDue } from '../testing/openWaiting.ts';
 import { pickListedPlace, typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -183,18 +184,20 @@ describe('Encounter check (DG3; Check now until B12)', () => {
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await quickAction(user, 'Encounter check');
-    const due = within(await screen.findByRole('region', { name: 'Due' }));
+    // The card's lines are items of Notices on the place page (notices-for-the-gm), each opened to be read.
+    const due = await waitFor(() => openDue(user, 'Wandering things, now'));
     await user.click(due.getByRole('button', { name: 'Miss, Wandering things, now' }));
-    expect(await screen.findByText('Wandering things, now: a miss')).toBeTruthy();
+    expect(await screen.findByText(/^Wandering things, now: a miss/)).toBeTruthy();
+    await closePopUp(user);
     expect(world.tables.check_results).toMatchObject([{ check_key: 'now:check:mode:wander', outcome: 'miss' }]);
     expect(world.tables.events.find((e) => e.target_table === 'check_results')?.type).toBe('check.now');
     // The regular check still falls due at the end of turn 2.
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     await screen.findByRole('heading', { name: 'Creeping, turn 2' });
-    expect(card()).toBeNull();
+    expect(await notWaiting(user, /^Wandering things/)).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     await screen.findByRole('heading', { name: 'Creeping, turn 3' });
-    expect(within(card()!).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+    expect((await waitFor(() => openDue(user, 'Wandering things'))).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
   });
 
   // Purpose (S7, S18; page 16 draws no pips): the GM's Scene has no hour track, so no check marker on it; the GM's
@@ -207,7 +210,7 @@ describe('Encounter check (DG3; Check now until B12)', () => {
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     expect(screen.queryByRole('list', { name: 'This hour' })).toBeNull();
     await quickAction(user, 'Encounter check');
-    expect(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Hit, Wandering things, now' })).toBeTruthy();
+    expect((await waitFor(() => openDue(user, 'Wandering things, now'))).getByRole('button', { name: 'Hit, Wandering things, now' })).toBeTruthy();
   });
 
   // M5 gate fix (gate item 4): each tap added the check again (×2, ×3), with no toast, so Undo did nothing.
@@ -222,8 +225,8 @@ describe('Encounter check (DG3; Check now until B12)', () => {
     // The second tap from the band too (S7: the hour track's marker went).
     await quickAction(user, 'Encounter check');
     expect(await screen.findByText('The wandering check is already on the card')).toBeTruthy();
-    const due = within(card()!);
-    expect(due.getAllByRole('button', { name: 'Hit, Wandering things, now' })).toHaveLength(1);
+    const due = await openDue(user, 'Wandering things, now');
+    expect(screen.getAllByRole('button', { name: 'Hit, Wandering things, now' })).toHaveLength(1);
     expect(due.queryByText(/×\s*2/)).toBeNull();
   });
 
@@ -276,7 +279,7 @@ describe('the Compact time strip (DG2)', () => {
     await user.click(await compact.findByRole('button', { name: '1 on the card, Scene ›' }));
     // Scene: the whole strip, with the same card.
     expect(await screen.findByRole('heading', { name: 'Creeping, turn 3' })).toBeTruthy();
-    expect(within(card()!).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+    expect((await waitFor(() => openDue(user, 'Wandering things'))).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
     expect(screen.getAllByRole('region', { name: 'Time' })).toHaveLength(1);
   });
 });

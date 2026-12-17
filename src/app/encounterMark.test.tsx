@@ -23,6 +23,7 @@ import { FactsRow } from './SceneBand.tsx';
 import { WaitingPanel } from './WaitingForYou.tsx';
 import { SceneWaitingProvider, useWaitingPanel, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { openTab } from '../testing/playerTabs.ts';
+import { openDue } from '../testing/openWaiting.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -161,7 +162,7 @@ describe('no encounter row on the Scene (⚑ 4)', () => {
     const user = await openScene(gm);
     await startExpedition(user);
     await user.click(await screen.findByRole('button', { name: 'Encounter check' }));
-    const due = within(await screen.findByRole('region', { name: 'Due' }));
+    const due = await openDue(user, 'Wandering things, now');
     await user.click(due.getByRole('button', { name: 'Miss, Wandering things, now' }));
     await waitFor(() => expect(toastTexts().some((t) => t.startsWith('Wandering things, now: a miss'))).toBe(true));
     expect(screen.queryByText('Encounter check, nothing due')).toBeNull();

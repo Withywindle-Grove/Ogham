@@ -296,9 +296,9 @@ describe('Leave the dungeon', () => {
   });
 
   // C5, C6, C7 (M5 gate, ruled 2026-11-01).
-  // Purpose: while a request waits, the GM's console shows "N waiting · Players ›", which opens Waiting for you; a
-  // hireling's line says it leaves with its employer; the GM enters a roll for a player without a device.
-  it('Waiting for you lists the two requests (no "2 waiting, Players ›" line any more); the card names the hireling who shares the result; Enter for Ash enters the roll as the GM', async () => {
+  // Purpose: while a request waits, the GM finds it in Notices on Scene (once "N waiting · Players ›", then Waiting for
+  // you); a hireling's line says it leaves with its employer; the GM enters a roll for a player without a device.
+  it('Notices lists the two requests (no "2 waiting, Players ›" line any more); the card names the hireling who shares the result; Enter for Ash enters the roll as the GM', async () => {
     const t = table();
     withSetting(t.campaign, t.gm);
     const tobb = world.addCharacter(t.campaign, 'Tobb', { ownerId: t.sam });
@@ -312,17 +312,16 @@ describe('Leave the dungeon', () => {
     await screen.findByText(/Asked for 2 escape rolls/);
     // A hireling is never asked (C6): one roll each for Wren and Ash.
     expect(t.requests()).toHaveLength(2);
-    // Purpose (st-1, superseding the "N waiting, Players ›" line): the band has no such line; Waiting for you is
-    // already on Scene and shows both requests.
+    // Purpose (st-1, superseding the "N waiting, Players ›" line; notices-for-the-gm, #1334): the band has no such
+    // line; on Scene the Notices pop-up holds both requests, each drawn whole under its source line.
     expect(strip().queryByRole('button', { name: /waiting, Players ›/ })).toBeNull();
-    const waiting = within(await screen.findByRole('region', { name: 'Waiting for you' }));
-    // S8a: both are listed, one drawn whole and the other a row ("1 of 2"); each is opened to be read.
-    expect(waiting.getByText('1 of 2')).toBeTruthy();
-    await openWaiting(user, 'Wren, escape roll');
-    const wrens = waiting.getByText('Wren, escape roll').closest('li') as HTMLElement;
+    const item = (title: string) => document.querySelector<HTMLElement>(`.waiting-pop__item[data-title="${title}"]`)!;
+    await waitFor(() => openWaiting(user, 'Wren, escape roll'));
+    expect(screen.getByRole('dialog', { name: 'Notices' })).toBeTruthy();
+    const wrens = item('Wren, escape roll');
     expect(within(wrens).getByText('Tobb leaves with Wren and shares this result.')).toBeTruthy();
     await openWaiting(user, 'Ash, escape roll');
-    const ashs = waiting.getByText('Ash, escape roll').closest('li') as HTMLElement;
+    const ashs = item('Ash, escape roll');
     expect(within(ashs).queryByText(/shares this result/)).toBeNull();
     await user.click(within(ashs).getByRole('button', { name: 'Enter for Ash' }));
     const form = within(within(ashs).getByRole('article', { name: "Leave the dungeon: Ash’s escape roll" }));

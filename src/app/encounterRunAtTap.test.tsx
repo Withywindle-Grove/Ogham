@@ -6,10 +6,10 @@
 //      answer is saved once it does.
 //   2. A refused step brings its sheet back, with the error toast in the refusal's words, and nothing is saved.
 //   3. An answer tapped after one that is then refused is never sent.
-//   4. The last step's closing toast, with its Undo, shows at the tap; the run ends once the answer is saved.
-//   5. A refused last step turns the closing toast into the error toast and brings its sheet back; the run does not end.
-//   6. The closing toast's Undo, tapped before the save is answered, undoes the answer once it is saved; the log's Undo
-//      of the same answer leaves the same state.
+//   4. At the last step's tap the sheet goes, with no toast and no Undo (notices-for-the-gm, #1334: Undo is in the
+//      log); the run ends once the answer is saved.
+//   5. A refused last step shows the error toast and brings its sheet back; the run does not end.
+//   6. The log's Undo of the last answer undoes it.
 //   7. Back to a step whose answer is still saving undoes it once it is saved.
 // Invented setting and names only.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -162,13 +162,13 @@ describe('The encounter run moves on at the tap (ST4b)', () => {
     expect(answers()).toEqual([]);
   });
 
-  // Purpose 4: the last step's closing toast and its Undo show at the tap, the sheet gone; the run ends once saved.
-  it('shows the closing toast at the last step’s tap and ends once saved', async () => {
+  // Purpose 4: at the last step's tap the sheet goes with no toast and no Undo; the run ends once saved.
+  it('closes the sheet at the last step’s tap with no toast, and ends once saved', async () => {
     const held = hold();
     const { onEnd, user: tap } = run([INITIATIVE]);
     await tap.click(within(sheet()).getByRole('button', { name: 'Party' }));
-    expect(screen.getByText('The party won initiative.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+    expect(screen.queryByText('The party won initiative.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(onEnd).not.toHaveBeenCalled();
     await held.release();
@@ -176,13 +176,13 @@ describe('The encounter run moves on at the tap (ST4b)', () => {
     expect(answers().map((a) => [a.kind, a.answer])).toEqual([['initiative', 'party']]);
   });
 
-  // Purpose 5: a refused last step turns the closing toast into the error toast and brings its sheet back.
-  it('turns the closing toast into the error toast when the last step is refused', async () => {
+  // Purpose 5: a refused last step shows the error toast and brings its sheet back.
+  it('shows the error toast and brings the sheet back when the last step is refused', async () => {
     const held = hold('That encounter was dismissed.');
     const { onEnd, user: tap } = run([SURPRISE, INITIATIVE]);
     await tap.click(within(sheet()).getByRole('button', { name: 'Close' }));
     await tap.click(within(screen.getByRole('dialog', { name: /stage 2 of 2/ })).getByRole('button', { name: 'Lurkers' }));
-    expect(screen.getByText('The other side won initiative.')).toBeTruthy();
+    expect(screen.queryByText('The other side won initiative.')).toBeNull();
     await held.release();
     expect(await screen.findByText('That encounter was dismissed.')).toBeTruthy();
     expect(screen.getByText('That encounter was dismissed.').parentElement?.textContent).toContain('Problem:');
@@ -206,7 +206,7 @@ describe('The encounter run moves on at the tap (ST4b)', () => {
   });
 });
 
-describe('The closing toast’s Undo at the tap has the log’s effect (ST4b)', () => {
+describe('The last answer’s Undo is in the log (ST4b; notices-for-the-gm)', () => {
   /** What an undone reaction leaves: the answer undone, and one reversing event pointing at its line. */
   const undoneState = () => {
     const line = world.tables.events.find((e) => e.type === 'encounter.reaction')!;
@@ -214,20 +214,8 @@ describe('The closing toast’s Undo at the tap has the log’s effect (ST4b)', 
   };
   const EXPECTED = { answers: [['reaction', 'Wary', true]], reverted: 1 };
 
-  // Purpose 6, the toast's door: Undo tapped before the save is answered undoes the answer once it is saved.
-  it('undoes the answer from the toast tapped before the save', async () => {
-    const held = hold();
-    const { onEnd, user: tap } = run([ACTIONS]);
-    await tap.click(within(sheet()).getByRole('button', { name: /Wary/ }));
-    await tap.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(answers()).toEqual([]);
-    await held.release();
-    await waitFor(() => expect(undoneState()).toEqual(EXPECTED));
-    expect(onEnd).toHaveBeenCalledTimes(1);
-  });
-
-  // Purpose 6, the log's door: the log's Undo of the same answer leaves the same state.
-  it('leaves the same state from the log’s Undo', async () => {
+  // Purpose 6: the log's Undo of the last answer undoes it.
+  it('undoes the last answer from the log’s Undo', async () => {
     const { onEnd, user: tap } = run([ACTIONS]);
     await tap.click(within(sheet()).getByRole('button', { name: /Wary/ }));
     await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));

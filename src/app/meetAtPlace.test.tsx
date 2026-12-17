@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // Start encounter on the GM's place card (EN5: docs/specs/encounter-loop.md, "EN5. The place", Seam 3; page 65, frames
-// 65-2 and 65-7 C), against the stand-in database: the GM's place page beside the Scene's waiting cards, as on the
-// Scene. An invented setting and adventure. In plain words:
+// 65-2 and 65-7 C), against the stand-in database: the GM's place page with the Scene's waiting cards behind Notices
+// and the "!", as on the Scene (notices-for-the-gm, #1334). An invented setting and adventure. In plain words:
 //   * a place with only a treasure, a hazard and a description has no Start encounter;
-//   * one person there: the tap makes the "An encounter" card ("At 3. The Customs Shed.", her Detail row, no Change…
-//     and no Reveal…) and opens its first sheet, her short name on the answers;
+//   * one person there: the tap opens the run's first sheet over the page, her short name on the answers, and makes the
+//     "An encounter" card behind the "!" ("At 3. The Customs Shed.", her Detail row, no Change… and no Reveal…);
 //   * two creatures there: the tap asks "Who do they meet?" first (each by its name and count, then "All of them"),
 //     the pick writing nothing; "All of them" names the other side "The others"; Done closes the card, and nothing
 //     stays on the place.
@@ -22,7 +22,8 @@ import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { GmPlacePage } from './GmPlacePage.tsx';
 import { SceneTime } from './SceneTime.tsx';
-import { SceneWaitingProvider } from './sceneWaiting.tsx';
+import { SceneWaitingProvider, useExpectPanel } from './sceneWaiting.tsx';
+import { GmNoticesDoor, GmUrgentDoor, WaitingPopUps } from './WaitingPopUps.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -78,12 +79,24 @@ function scene(t: Awaited<ReturnType<typeof table>>) {
     const changed = () => void loadGroupPlaces(world.db, t.campaign, t.trip).then((rows) => setNow(rows!.get(1)!));
     return <GmPlacePage db={world.db} user={t.user} campaign={open} expeditionId={t.trip} group={1} groupLabel={null} row={now} checks={[]} recent={[]} onChanged={changed} />;
   }
+  /** The Menu bar's two doors and their pop-ups, the place page's way to what waits (notices-for-the-gm). */
+  function Doors() {
+    useExpectPanel(true);
+    return (
+      <>
+        <GmNoticesDoor players={{ total: 0, read: true, asks: 0 }} onScene toScene={() => undefined} />
+        <GmUrgentDoor onScene toScene={() => undefined} />
+        <WaitingPopUps playersRead />
+      </>
+    );
+  }
   render(
     <ToastHost>
       <CampaignLog db={world.db} user={t.user} campaignId={t.campaign}>
         <SceneWaitingProvider>
           <SceneTime db={world.db} user={t.user} campaign={open} />
           <Place />
+          <Doors />
         </SceneWaitingProvider>
       </CampaignLog>
     </ToastHost>,
@@ -93,7 +106,8 @@ function scene(t: Awaited<ReturnType<typeof table>>) {
 
 const foot = () => document.querySelector<HTMLElement>('.place-page__foot')!;
 const placeCard = () => document.querySelector<HTMLElement>('.place-page__card')!;
-const card = () => screen.getByRole('region', { name: 'Waiting for you' }).querySelector<HTMLElement>('.waiting-encounter')!;
+/** The encounter card in the open Urgent pop-up. */
+const card = () => document.querySelector<HTMLElement>('.waiting-pop .waiting-encounter')!;
 
 describe('Start encounter on the place card', () => {
   // Purpose: the piece-kind rule on the page: a treasure, a hazard and a description are no one to meet, so the foot
@@ -159,9 +173,9 @@ describe('Start encounter on the place card', () => {
     await waitFor(() => expect(within(placeCard()).queryByRole('button', { name: 'Start encounter' })).toBeNull());
   });
 
-  // Purpose: one person there: Start encounter (plain, on its own row above the foot) makes the card in "Waiting for you" with her
-  // Detail row and "At 3. The Customs Shed.", no Change…, no Roll… and no Reveal…, and opens its first sheet, her
-  // short name on the answer.
+  // Purpose: one person there: Start encounter (plain, on its own row above the foot) opens the first sheet over the
+  // page, her short name on the answer, and makes the card behind the "!" with her Detail row and "At 3. The Customs
+  // Shed.", no Change…, no Roll… and no Reveal… (notices-for-the-gm: the run opens over the page).
   it('makes the card and opens the first sheet for one person', async () => {
     const t = await table({ playerView: { text: SHED_WORDS, people: [{ description: 'A tall woman in a salt-stiff coat.', npcId: 'mother-sedge' }] } });
     const tap = scene(t);
@@ -172,6 +186,11 @@ describe('Start encounter on the place card', () => {
     expect(within(sheet).getByRole('button', { name: 'Sedge' })).toBeTruthy();
     expect(world.tables.waiting_encounters).toHaveLength(1);
     expect(world.tables.waiting_encounters[0]!.pieces).toEqual([expect.objectContaining({ npcId: 'mother-sedge' })]);
+    // The Urgent pop-up never opens by itself: the card waits behind the "!".
+    expect(screen.queryByRole('dialog', { name: 'Urgent' })).toBeNull();
+    await tap.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await openWaiting(tap, /^An encounter/);
     const made = within(card());
     expect(made.getByText('At 3. The Customs Shed.')).toBeTruthy();
     expect(made.getByText(/Mother Sedge/)).toBeTruthy();
@@ -273,7 +292,7 @@ describe('Start encounter on the place card', () => {
     if (split.error) throw new Error(split.error.message);
     world.signInAs(t.user.id);
     const tap = scene(t);
-    await waitFor(() => expect(card()).toBeTruthy());
+    await waitFor(() => openWaiting(tap, /^An encounter/), { timeout: 3000 });
     await tap.click(await within(card()).findByRole('button', { name: 'Start encounter' }));
     const sheet = await screen.findByRole('dialog', { name: /1 of 1/ }, { timeout: 3000 });
     expect(await within(sheet).findByText(/Wren \(the caller/)).toBeTruthy();

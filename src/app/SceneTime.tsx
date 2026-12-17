@@ -132,7 +132,7 @@ import {
   type WentCharacter,
 } from '../modules/expedition/play.ts';
 import { linkDetailsOf } from './placeLinesAtHand.ts';
-import { loadPartyLights } from '../modules/expedition/lightPlay.ts';
+import { lightDueIn, lightItemTitle, loadPartyLights, type PartyLight } from '../modules/expedition/lightPlay.ts';
 import { engineStatuses, loadRests, REST_ANSWER_WORDS, restNow, restRuleWords, statusEffects, type CharacterRest } from '../modules/expedition/statusPlay.ts';
 import { answerOf, answerRest, callRest, flipped, forcedRestGroups, pushedOn, restArg, restFlows, type RestFlow } from '../modules/expedition/restFlow.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
@@ -1236,7 +1236,7 @@ export function SceneTime({
 
   /** Fresh lines join the card (a line already there counts up; a note that can't be checked shows once). */
   function addToCard(unsplit: CardLine[], title: string, split = true) {
-    const fresh = split ? perGroup(unsplit, groupNumbers) : unsplit;
+    const fresh = withLightNames(split ? perGroup(unsplit, groupNumbers) : unsplit, lights ?? []);
     setCard((c) => mergeCard(c, fresh.filter((l) => l.decision !== 'info' || !c.some((x) => x.key === l.key))));
     setLastFresh(fresh);
     lastFreshNow.current = fresh;
@@ -1380,14 +1380,12 @@ export function SceneTime({
       setRecorded(new Map());
       setNotes(settings?.hideProcedureNotes === true ? '' : noteLine(result));
       const undo = shownAt !== null ? undoAtOnce : season ? () => void undoClock().then((undid) => (undid ? undoNewest('campaign.update', season.on) : undefined)) : () => void undoClock();
-      // A light that burnt out with the move is not an item of "Waiting for you" (st-1, S8b): the step's toast says it, and
-      // the log keeps its line ("Torch burnt out."). Without the panel (a town) it stays a line on the card, as before.
-      const ended = panelOn && gm && !compact ? fresh.filter((l) => l.key.startsWith('light-out:')).map((l) => `${l.name}.`) : [];
-      const said = (text: string) => [season ? `${season.words}. ${text}` : text, ...ended, ...(travelUnread ? ["The day's travel didn't start: the travel couldn't be read."] : [])].join(' ');
+      // A light that burnt out with the move is an urgent item behind the "!" (notices-for-the-gm, "The light's item"):
+      // the step's toast no longer names it (st-1's words go). Without the pop-ups (a town) it is a line on the card.
+      const said = (text: string) => [season ? `${season.words}. ${text}` : text, ...(travelUnread ? ["The day's travel didn't start: the travel couldn't be read."] : [])].join(' ');
       // sf-3, ⚑ 4 (page 44, PS2 C): no "<title>, nothing due" line stands on the Scene during an expedition, so the
       // step's toast says it, where the step brought nothing and nothing else waits on the card (the line's own rule).
-      const countsHere = (lines: CardLine[]) => (panelOn && gm ? lines.filter((l) => !l.key.startsWith('light-out:')) : lines);
-      const nothingDue = countsHere(fresh).length === 0 && countsHere(card).length === 0;
+      const nothingDue = fresh.length === 0 && card.length === 0;
       const quiet = (text: string) => (nothingDue ? `${text.replace(/\.$/, '')}, nothing due.` : text);
       // The compact strip (DG2) has no card of its own: a toast says what came due, with Undo for the move.
       if (compact) {
@@ -2529,9 +2527,10 @@ export function SceneTime({
   // The GM's band, facts and session states (plan dec-9-the-whole-scene S1, S4, S9; page 16): they replace the strip's
   // head for the GM. Players keep today's head until their top is built (S15).
   // Depart is the accent in town only; downtime has none (page 16, T4 and T5).
-  // "Waiting for you" holds it while its open item has an answer (S8: whatever waits, from every source); without the
-  // panel's provider, while an encounter waits.
-  const owner = accentOwner({ running: sessionNow === 'running', page: accentHeld, waiting: waitingAccent === undefined ? (waiting?.length ?? 0) > 0 : waitingAccent !== null, between: inTown });
+  // What waits never takes it where the place page shows: its items are behind Notices and the "!", and Move on keeps
+  // the accent (notices-for-the-gm, "Move on"; mc-27 as changed). Where the strip draws its own boxes (a town), the open
+  // item holds it while it has an answer (S8); without the provider, while an encounter waits.
+  const owner = accentOwner({ running: sessionNow === 'running', page: accentHeld, waiting: panelOn ? false : waitingAccent === undefined ? (waiting?.length ?? 0) > 0 : waitingAccent !== null, between: inTown });
   // The season in the date line as the old strip and the day's toast word it (lower case; small capitals draw it).
   const seasonWords = date?.season ? seasonName(date.season).toLowerCase() : null;
   // The part of the day in town (T4), where the town's mode steps by it.
@@ -2657,10 +2656,9 @@ export function SceneTime({
       {sessionNow === 'running' && (inTown || inDowntime) && !ended && <DepartButton label={DEPART_LABEL} accent={owner === 'expedition'} onTap={() => !bandHeld && setAsking('depart')} />}
     </>
   );
-  // "Waiting for you" (S8b; st-1, wy-1; page 16, T2, T6b, T8b): where it shows (the GM's place page), the reminder
-  // card's lines, the rest and the hit are its items, and their boxes leave the page; elsewhere (a town) the strip
-  // draws today's boxes. A light that simply burnt out is not an item: the advance's toast says so, and the log keeps
-  // its line (st-1).
+  // What waits (S8b; st-1, wy-1; notices-for-the-gm): where the GM's place page shows, the reminder card's lines, the
+  // rest, the hit and the lights are items behind Notices and the "!", and their boxes leave the page; elsewhere (a
+  // town) the strip draws today's boxes.
   const waitingOn = gm && !compact && panelOn;
   /**
    * A check that is a roll on its table (p2p-19, B9; page 24, WY1b): the GM tapped the rolled row in its card. Today's two
@@ -2730,14 +2728,14 @@ export function SceneTime({
     onRollRow: (line: CardLine, tap: TableTap) => void rollRow(line, tap),
     onDismissCheck: dismissCheck,
   };
-  // With the panel, a burnt-out light is the toast's, not the card's (#859's review): neither "All done" nor the strip's
-  // "nothing due" counts it.
-  const notEnded = (lines: CardLine[]) => (waitingOn ? lines.filter((l) => !l.key.startsWith('light-out:')) : lines);
-  const cardItemsShown = notEnded(cardShown);
+  const cardItemsShown = cardShown;
   const cardClearable = cardItemsShown.some((l) => l.decision !== 'check' && l.decision !== 'recharge');
   const accentOn = (id: string) => owner === 'waiting' && waitingAccent === id;
+  // The lights' lines are the light's items (below), not reminders.
+  const isLightLine = (line: CardLine) => line.key.startsWith('light-low:') || line.key.startsWith('light-out:');
   const lineItems: WaitingSourceItem[] = waitingOn
     ? cardItemsShown
+        .filter((line) => !isLightLine(line))
         .map((line): WaitingSourceItem => {
           const id = `card:${line.key}`;
           const weatherLine = line.key.startsWith('weather:');
@@ -2788,6 +2786,37 @@ export function SceneTime({
             ),
           };
         })
+    : [];
+  // The light's item (notices-for-the-gm, "The light's item"; 92-5, 92-P2): one for each light that goes out this turn or
+  // next (its running-low line, from the turn before it goes out: a pack's earlier warning waits on the card until
+  // then), and one for each light that burnt out with the step. "Got it" clears its line as the reminder card's Done.
+  const lightItems: WaitingSourceItem[] = waitingOn
+    ? cardItemsShown.filter(isLightLine).flatMap((line): WaitingSourceItem[] => {
+        const out = line.key.startsWith('light-out:');
+        const lightId = line.key.slice(line.key.indexOf(':') + 1);
+        const lit = sceneNow.lights.find((r) => r.light.id === lightId);
+        const due = out ? 'out' : lightDueIn(lit?.stepsLeft ?? null);
+        if (due === null) return [];
+        const known = lit?.light ?? line.light;
+        const id = `light:${line.key}`;
+        const title = known ? lightItemTitle(known.who, known.lightName, due, known.spell) : line.name;
+        const gotIt = () => cardActions.onDone(line);
+        return [
+          {
+            id,
+            kind: 'light',
+            title,
+            actions: [{ id: 'done', label: 'Got it', icon: 'check-mark' }],
+            onAction: gotIt,
+            card: (
+              <section className="waiting-rest" aria-label={title}>
+                <h3 className="waiting-rest__title">{title}</h3>
+                <StackedButton icon="check-mark" label="Got it" aria-label={`Got it, ${title}`} variant="secondary" onClick={gotIt} />
+              </section>
+            ),
+          },
+        ];
+      })
     : [];
   const restItems: WaitingSourceItem[] = waitingOn
     ? restViews.map((flow): WaitingSourceItem => {
@@ -3261,9 +3290,8 @@ export function SceneTime({
               step's toast says it. Between expeditions it stays. */}
           {gm && (expedition ? !waitingOn && cardItemsShown.length > 0 : !waitingOn || cardItemsShown.length === 0) && (
             <ReminderCard
-              // "nothing due" only when the last advance brought nothing; a card emptied by the GM just collapses. With the
-              // panel, a burnt-out light (the toast's) counts as nothing here.
-              title={notEnded(card).length === 0 && (notEnded(lastFresh).length > 0 || endedQuiet) ? null : cardTitle}
+              // "nothing due" only when the last advance brought nothing; a card emptied by the GM just collapses.
+              title={card.length === 0 && (lastFresh.length > 0 || endedQuiet) ? null : cardTitle}
               // Once today's weather is in (from anyone's device), its line leaves the card (A8).
               card={cardItemsShown}
               stepSeconds={perStep}
@@ -3274,7 +3302,7 @@ export function SceneTime({
               {...cardActions}
             />
           )}
-          {waitingOn && <WaitingSource sourceKey="strip" items={[...restItems, ...lineItems]} />}
+          {waitingOn && <WaitingSource sourceKey="strip" items={[...restItems, ...lightItems, ...lineItems]} />}
           {restSheetFlow && (
             <Dialog label={`${splitFlows ? `${groupName(restSheetFlow.group)}: ` : ''}Rest is due`} onClose={() => setRestSheet(null)}>
               <RestPanel
@@ -3637,6 +3665,18 @@ function LeaveDialog({
 
 /** A whole number typed with the number pad; null when it isn't one. */
 const wholeOf = (text: string) => (/^\d{1,6}$/.test(text.trim()) ? Number(text.trim()) : null);
+
+/**
+ * A light's lines (running low, burnt out) keep its owner's and its own name apart, read from the lights lit before the
+ * step (a burnt-out light is read no more after it), for the light's item's title (`lightItemTitle`, 92-5).
+ */
+function withLightNames(lines: CardLine[], lights: readonly PartyLight[]): CardLine[] {
+  return lines.map((line) => {
+    if (!line.key.startsWith('light-low:') && !line.key.startsWith('light-out:')) return line;
+    const lit = lights.find((l) => l.id === line.key.slice(line.key.indexOf(':') + 1));
+    return lit ? { ...line, light: { who: lit.who, lightName: lit.lightName, spell: lit.spell } } : line;
+  });
+}
 
 function NumberField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (

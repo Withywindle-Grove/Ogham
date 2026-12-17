@@ -93,22 +93,51 @@ export function lightOfWords(who: string, light: string, spell = false): string 
  * the engine burns them (the hour track, the reminder card, Set time…), with its light type's id (the Light pop-up's
  * rule, pp-15). Null if they couldn't be loaded.
  */
-export async function loadPartyLights(db: Db, campaignId: string): Promise<(Lit & { name: string; typeId: string | null })[] | null> {
+export async function loadPartyLights(db: Db, campaignId: string): Promise<PartyLight[] | null> {
   const [lights, actors] = await Promise.all([loadLights(db, campaignId), db.from('actors').select('id, name').eq('campaign_id', campaignId)]);
   if (!lights || actors.error) return null;
   return readPartyLights(lights, (actors.data ?? []) as { id: string; name: string }[]);
 }
 
 /**
+ * A lit light of the party: named with its character ("Ash's torch"), its light type's id, and the two names apart for
+ * the light's item behind the GM's "!" (`lightItemTitle`): the character's (`who`), the light's as stored
+ * (`lightName`), and whether it is a spell's (`spell`, whose capitals are kept).
+ */
+export type PartyLight = Lit & { name: string; typeId: string | null; who: string; lightName: string; spell: boolean };
+
+/**
  * The lit lights among these, each named with its character from `actors` (the actors the reader sees), with its
  * light type's id. Pure: `loadPartyLights` and the players' Scene on the campaign store (perf P3a) share it.
  */
-export function readPartyLights(lights: readonly CharacterLight[], actors: readonly { id: string; name: string }[]): (Lit & { name: string; typeId: string | null })[] {
+export function readPartyLights(lights: readonly CharacterLight[], actors: readonly { id: string; name: string }[]): PartyLight[] {
   const names = new Map(actors.map((a) => [a.id, a.name]));
   return lights.flatMap((l) => {
     const lit = asLit(l);
-    return lit ? [{ ...lit, name: lightOfWords(names.get(l.actorId) ?? '', l.name, isCastLight(l)), typeId: l.typeId }] : [];
+    const who = names.get(l.actorId) ?? '';
+    const spell = isCastLight(l);
+    return lit ? [{ ...lit, name: lightOfWords(who, l.name, spell), typeId: l.typeId, who, lightName: l.name, spell }] : [];
   });
+}
+
+/**
+ * When a lit light goes out, for its item behind the GM's "!" (notices-for-the-gm, "The light's item"; 92-5), from
+ * its steps left at the clock after the step (`stepsLeft`, rounded up): one step or less, out before this turn ends
+ * ("this"); two, out in the next ("next"); more, or permanent, not yet urgent (null).
+ */
+export function lightDueIn(stepsLeft: number | null): 'this' | 'next' | null {
+  return stepsLeft === 1 ? 'this' : stepsLeft === 2 ? 'next' : null;
+}
+
+/**
+ * The light's item's title (92-5): "‹Light›: ‹owner's› goes out next turn" ("Torch: Orrin’s goes out next turn"),
+ * "… goes out this turn", and for a light that burnt out with the step "… burnt out". The light's name takes a capital
+ * first letter; a spell's keeps its own capitals (as `lightOfWords`).
+ */
+export function lightItemTitle(who: string, light: string, due: 'this' | 'next' | 'out', spell = false): string {
+  const name = light.trim() || 'light';
+  const shown = spell ? name : `${name.charAt(0).toUpperCase()}${name.slice(1).toLowerCase()}`;
+  return `${shown}: ${possessive(who.trim() || 'Someone')} ${due === 'out' ? 'burnt out' : `goes out ${due} turn`}`;
 }
 
 /** One character's light (null when it has none to see), or 'error' if it couldn't be loaded. */
