@@ -127,7 +127,7 @@ const log = () => within(screen.getByRole('region', { name: 'The log' }));
 /** The card's results as "<step>: <result>", one a line (78-4). */
 const results = () => [...card().querySelectorAll('.waiting-encounter__results dt')].map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`);
 /** The card's buttons' row, in order. */
-const buttonsRow = () => [...card().querySelectorAll('.stacked-group > button')].map((b) => b.textContent);
+const buttonsRow = () => [...card().querySelectorAll('.waiting-encounter__answers > button')].map((b) => b.textContent);
 
 async function openLurkers(tap: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('region', { name: 'Waiting for you' });

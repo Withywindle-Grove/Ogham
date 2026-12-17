@@ -765,7 +765,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const footEnd = total > 0 && (
     <span className="place-page__foot-end">
       <span className="place-page__count">{`${groupLabel ? `${groupLabel}: ` : ''}${shownTotal} of ${total} shown`}</span>
-      {/* The stacked button, the closed eye above its word (LA1, LA4; Francis 2026-11-19: "Yes, as the frame"). */}
+      {/* The stacked button (LA1, LA4; Francis 2026-11-19: "Yes, as the frame"), its closed eye at the left of its word
+          since #1130. */}
       {shownTotal > 0 && <StackedButton icon="eye-shut" label="Hide all" onClick={() => (between ? notYet() : void actions.hideAll())} />}
     </span>
   );

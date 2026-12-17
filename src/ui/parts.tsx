@@ -719,7 +719,7 @@ export function ListRow({
   /** What a screen reader hears for the action ("Use Bird friend"). */
   actionLabel?: string;
   /**
-   * The **icon action** variant (ic-2; the Magic tab's Cast): the action is the shared `StackedButton`, this icon above
+   * The **icon action** variant (ic-2; the Magic tab's Cast): the action is the shared `StackedButton`, this icon beside
    * its word, in place of the small word button. Rows without it (Use, Fire) are unchanged.
    */
   actionIcon?: SetIconName;
@@ -2176,12 +2176,12 @@ export function StockRow({ name, line, price, warn, onOpen, onBuy }: { name: str
   );
 }
 
-/** The set's generic mark (the scales; pf-12e, sb-2): a button whose word has no ruled icon yet carries it over its word. */
+/** The set's generic mark (the scales; pf-12e, sb-2): a button whose word has no ruled icon yet carries it beside its word. */
 export const GENERIC_MARK = 'scales' as const;
 
 /**
- * The stacked button (stk-1, st-6, stk-2; the shape of the shop's Buy, cs-21): an icon from the set above its word,
- * never the icon alone, at least a 44 px tap high and 88 px wide; the word in 14 px, centred, always on one line, a long
+ * The stacked button (stk-2; the shape of the shop's Buy, cs-21): an icon from the set at the left of its word (#1130;
+ * the button group's shape, la-4), never the icon alone, at least a 44 px tap high and 88 px wide; the word in 14 px, centred, always on one line, a long
  * one widening the button (no widest). Where several sit together, `StackedGroup` gives them one width. Secondary by default;
  * `primary` is the screen's one accent button. `aria-label` gives a fuller name where the word alone is too short
  * (Buy names the thing and its price); `className` adds a row's own class.
@@ -2201,7 +2201,7 @@ export function StackedButton({
 }: {
   /**
    * An icon from the set, or one of the app's line icons where an approved frame draws one (Hide all's closed eye, B3);
-   * null where none is ruled yet, which draws the generic mark (sb-2, pf-12e) over the word.
+   * null where none is ruled yet, which draws the generic mark (sb-2, pf-12e) beside the word.
    */
   icon: IconName | SetIconName | null;
   label: string;
@@ -2224,10 +2224,10 @@ export function StackedButton({
    */
   wide?: boolean;
   /**
-   * Variant **beside** (Francis, sitting C of the look of the app, 11 Dec 2026; the button group's shape, la-4): one
-   * button with its icon at the left of its word, on one line, still 44 px high and 88 px wide. Built for the Player
-   * tab's Attack, the weapon in hand's mode button (the pair in a StackedGroup) and the light's Refill; the app's other
-   * stacked buttons follow in #1130.
+   * Was the **beside** variant (sitting C of the look of the app, 11 Dec 2026): since #1130 every stacked button draws
+   * its icon at the left of its word, so this changes nothing on screen. It only marks the button with
+   * `.stacked-button--beside`, which the checks of its first callers still read (the light's Refill, in a file an open
+   * pull request changes); it goes, with its callers' `beside`, once that pull request is merged.
    */
   beside?: boolean;
 }) {

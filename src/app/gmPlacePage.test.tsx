@@ -322,7 +322,7 @@ describe('the GM’s place page', () => {
       return found;
     });
     const hide = within(after).getByRole('button', { name: 'Hide all' });
-    // Hide all is the stacked button, the closed eye above its word (LA1, LA4; Francis 2026-11-19: "Yes, as the frame").
+    // Hide all is the stacked button, the closed eye at the left of its word since #1130 (LA1, LA4).
     expect(hide.classList.contains('stacked-button')).toBe(true);
     const shut = render(<Icon name="eye-shut" />);
     expect(hide.querySelector('svg')!.innerHTML).toBe(shut.container.querySelector('svg')!.innerHTML);
@@ -332,7 +332,7 @@ describe('the GM’s place page', () => {
   });
 
   // Purpose (page 23, LA1 and LA4; Francis 2026-11-19: "Yes, as the frame"): "+ Piece" at the foot is the stacked
-  // button, the jigsaw above its word; "+ Picture", while there is no picture, stays a word button beside it.
+  // button, the jigsaw at the left of its word (#1130); "+ Picture", while there is no picture, stays a word button beside it.
   it('"+ Piece" at the foot is the stacked button with the jigsaw', async () => {
     const { trip, row } = await at('jetty');
     page(trip, row);
