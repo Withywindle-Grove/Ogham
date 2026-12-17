@@ -46,6 +46,7 @@ import { loadTravelView, loadTurnTravellers, terrainOf, type TravelView } from '
 import type { Traveller } from '../modules/expedition/travel.ts';
 import { nextCheckStep } from '../modules/expedition/dungeonPage.ts';
 import type { DungeonTurnParts } from './GmPlacePage.tsx';
+import { partyTileOf, turnTileOf, type PlaceTiles } from './gmPlaceTiles.ts';
 import { CampCard } from './CampCard.tsx';
 import { campInfo } from './campView.ts';
 import { campsOn, loadCamps, type CampRow } from '../modules/expedition/campPlay.ts';
@@ -609,6 +610,13 @@ export function PartyGroups({
             placeName: (placeId) => [...places.values()].find((p) => p.place?.id === placeId)?.place?.name ?? null,
           }
         : null;
+    // Outside a dungeon (LA7, #903; 79-9 B): the turn tile (the mode and its count, only turn by turn: none by the day or in town) and the
+    // party tile (this group's characters, who is hurt), from what this screen already reads.
+    const step = !dungeon && expedition && tripMode && units ? stepNowOf(tripMode, expedition, now, units) : null;
+    const tiles: PlaceTiles = {
+      turn: turnTileOf(tripMode, step),
+      party: partyTileOf((groups.find((g) => g.number === n)?.ids ?? []).flatMap((id) => marchers.filter((m) => m.id === id))),
+    };
     return (
       <GmPlacePage
         db={db}
@@ -629,6 +637,7 @@ export function PartyGroups({
         townRules={townRules}
         town={townOf(row)}
         dungeon={dungeon}
+        tiles={tiles}
         onChanged={() => setVersion((v) => v + 1)}
       />
     );
