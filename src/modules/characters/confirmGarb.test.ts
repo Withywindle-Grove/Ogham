@@ -101,6 +101,10 @@ describe('level.confirm with garb (LU12a, #1329)', () => {
     expect(answer).toMatchObject({ kind: 'undone', result: { ok: false, message: 'The garb has been used since. Put it back first.' } });
     expect(sheet(w)).toEqual({ level: 4, hp: 12, garb: [['Reed mantle', 1, 'found']] });
     expect(w.fake.tables.level_ups[0]!.undone).toBe(false);
+    // Taken off again, it has still been used (bu-2b's test, as the database's): the Undo stays refused.
+    const now = w.fake.tables.inventory_lines.find((l) => l.id === line.id)!;
+    expect((await runCommand(registry, w.db, w.player, equipItem, { line: { id: String(now.id), carrier, version: Number(now.version) }, equipped: false })).ok).toBe(true);
+    expect(await undoLatest(registry, w.db, w.player, w.camp, 'level.confirm', null)).toMatchObject({ result: { ok: false, message: 'The garb has been used since. Put it back first.' } });
   });
 
   // Purpose (hard rule 3): an item no patron's garb names is refused, and the level is not taken.
