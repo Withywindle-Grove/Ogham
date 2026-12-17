@@ -31,13 +31,13 @@ import type { ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { PinnedMark, PinnedName, StackedGroup, WarningLine } from '../ui/parts.tsx';
-import { ItemSheet, useItemSheetState } from './ItemSheet.tsx';
+import { ChargeCount, ItemSheet, useItemSheetState } from './ItemSheet.tsx';
 import { ItemAction } from './ItemAction.tsx';
 import { usePlayerView } from './playerView.ts';
 import { useRevealGlow, withRevealGlow } from './revealGlow.ts';
 import { RollFigures, RollLines } from './WeaponInHand.tsx';
 import { registry } from './services.ts';
-import { chargeFact, chargeWords, runAtOnce, type Run } from './packHelpers.ts';
+import { chargeFact, chargeShown, chargeWords, runAtOnce, type Run } from './packHelpers.ts';
 import { AtOnce } from './tapShown.tsx';
 import { NewTag } from './PackParts.tsx';
 import './PackScreen.css';
@@ -233,6 +233,11 @@ export function ItemRow({
   const told = useRevealGlow(isGm(user, campaign.id) ? null : truth ? [truth] : [], line.id).size > 0;
   const charged = chargesOf(line, chargeRules, rechargeDefault);
   const chargeText = !charged ? '' : chargeWords(line, gmHere ? secret : null);
+  // The count on the row (lsc-6 round 3; 91-F3, 91-F5): its embers alone, no unit word (R3-1), last on the line; the
+  // words stay where there are no embers ("Portions: ?"). A screen reader hears `chargeText` in the row's name.
+  const shownCount = !charged ? null : chargeShown(line, gmHere ? secret : null);
+  const chargeMarks = shownCount && !('words' in shownCount) ? shownCount : null;
+  const chargeWordsOnLine = shownCount === null ? chargeText : 'words' in shownCount ? shownCount.words : '';
   const waiting = line.approval === 'pending';
   const state = useItemSheetState(line);
   // Off At hand (pir-1, pir-2; page 76): the stack's weight at the right of the name's line ("small" for small gear, "—"
@@ -251,8 +256,8 @@ export function ItemRow({
   const figures = (inHand || shortRolls) && weaponRolls.length > 0 ? patchLines.join(', ') : (weapon ?? '');
   // Off At hand (pir-1): one quiet line, the state words then the item's description (its `description`, else its
   // `notes`, as the GM's item rows read it, fxl-7), cut at one line on screen only (`.pack__sub--line`).
-  const sub = atHand
-    ? [off ?? '', wornText(line), figures, modeWords, castingNote ?? '', ruleNote ?? '', waiting ? 'Waiting for the GM' : '', marker === 'magic' ? 'Magic' : marker === 'treasure' ? 'Treasure' : '', chargeText]
+  const subWords = atHand
+    ? [off ?? '', wornText(line), figures, modeWords, castingNote ?? '', ruleNote ?? '', waiting ? 'Waiting for the GM' : '', marker === 'magic' ? 'Magic' : marker === 'treasure' ? 'Treasure' : '', chargeWordsOnLine]
         .filter(Boolean)
         .join(', ')
     : packRowLine(
@@ -265,10 +270,22 @@ export function ItemRow({
           waiting ? 'Waiting for the GM' : '',
           wornText(line),
           marker === 'magic' ? 'Magic' : marker === 'treasure' ? 'Treasure' : '',
-          chargeText,
+          chargeWordsOnLine,
         ],
-        itemRowParts(line.details).rule,
+        null,
       );
+  // Off At hand the item's description follows the state words and the count (pir-1), after a full stop.
+  const description = atHand ? '' : (itemRowParts(line.details).rule?.trim() ?? '');
+  const sub: ReactNode =
+    chargeMarks === null ? (
+      [subWords, description].filter(Boolean).join('. ')
+    ) : (
+      <>
+        {subWords}
+        <ChargeCount shown={chargeMarks} said={subWords ? `, ${chargeText}` : chargeText} after={subWords !== ''} />
+        {description && `. ${description}`}
+      </>
+    );
   const ref = { id: line.id, carrier, version: line.version };
   // An At hand row carries its action (Francis, 2026-11-07, on #552): Use a charge (once the count is known), a light's
   // Light or Put out, use one up (Fire, Drink, Eat, Use), or Attack. A row off At hand ends in a chevron instead: its body
@@ -398,7 +415,14 @@ export function ItemRow({
   // with what it does now under it when it has charges (the local review's nit 1); else what the thing does now, its
   // charges and its light (frame M2n), with its own description under it. AtHandFacts draws nothing when there are none.
   const asWeapon = weaponRolls.length > 0 || isWeapon(line);
-  const facts: AtHandFact[] = [...(charged ? [chargeFact(line, gmHere ? secret : null)] : []), ...lightFacts];
+  // The count beside its label, as embers (lsc-6 round 3; 91-F4: "Portions ●●○"); the burning light's own pop-up keeps
+  // its counts in words (91-R5: the light's charges are not this ticket's).
+  const chargeFacts = (): AtHandFact[] => {
+    if (!charged) return [];
+    const fact = chargeFact(line, gmHere ? secret : null);
+    return [lightActs ? fact : { label: fact.label, value: <ChargeCount shown={shownCount} said={fact.value} /> }];
+  };
+  const facts: AtHandFact[] = [...chargeFacts(), ...lightFacts];
   // The burning light's own pop-up (lsc-3, 91-R5): Refill, then the item's Use a charge (as the tile's Use, `LitLightUse`),
   // first, above Give to and Drop. Each closes the pop-up, then acts as the tile's button did.
   const lightUse = lightActs && action ? { words: spendOneWords(chargeUnitOf(line.details)), left: line.chargesHidden ? null : line.chargesLeft, run: () => void spendCharge() } : null;

@@ -6337,7 +6337,8 @@ describe('the Pack tab (M4 step 4)', () => {
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ charges_left: 1 }));
     await user.click(screen.getByRole('button', { name: 'Use a charge' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ charges_left: 0 }));
-    expect(screen.getByRole('button', { name: /Glow wand.*0 left, spent/ })).toBeTruthy();
+    // Its count rolled from dice, so no full count: none left reads the word "Spent" (lsc-6 round 3), seen and heard.
+    expect(screen.getByRole('button', { name: /Glow wand.*Spent/ })).toBeTruthy();
     // Never a disabled button: with none left, the row says why.
     await user.click(screen.getByRole('button', { name: 'Use a charge' }));
     expect(await screen.findByText('Glow wand has no charges left.')).toBeTruthy();

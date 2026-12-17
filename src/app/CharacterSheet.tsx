@@ -54,6 +54,7 @@ import { downAtOf } from "../modules/characters/hp.ts";
 import { LoadSummary } from "./LoadSummary.tsx";
 import { BURDEN_HEADING } from "../modules/inventory/burdenWords.ts";
 import { PrimeXpTable } from "../ui/creation.tsx";
+import { Embers } from "../ui/Embers.tsx";
 import { primeXpBands } from "../modules/characters/creationSteps.ts";
 import { Portrait } from "./Portrait.tsx";
 import { registry } from "./services.ts";
@@ -283,6 +284,8 @@ type FootRow = {
   said: string;
   onOpen?: (() => void) | undefined;
   roll?: AbilityRoll;
+  /** Its uses, as plain embers after the name (lsc-6 round 3; 91-F1, 91-F2): left an ember each, spent a ring each. */
+  uses?: { left: number; spent: number };
 };
 
 /**
@@ -1530,16 +1533,12 @@ function SheetView({
     classTitle: stepTitle(rulesSets, "class", STEP_TITLES.class),
     usesSpent,
   });
-  // A trait row's figure: what's in the chip besides its name (its uses, a drawback, a later level), in words.
+  // A trait row's figure: what's in the chip besides its name and its uses (a drawback, a later level), in words. Its
+  // uses are embers after the name (lsc-6 round 3; 91-F1, 91-F2): "2 of 3 left" and "1 use a day" left the figure.
   const traitFigure = (
     chip: (typeof traitChipGroups)[number]["chips"][number],
   ) => {
-    const left =
-      chip.spent > 0
-        ? `${chip.uses - chip.spent} of ${chip.uses} left`
-        : chip.usesWords;
     return [
-      left,
       chip.drawback ? "drawback" : "",
       // tfw-5 (2026-11-19): the lists say "at level 3"; the chip's spoken name (`chipLabel`) is creation's, unchanged.
       chip.laterLevel !== null ? `at level ${chip.laterLevel}` : "",
@@ -1562,6 +1561,10 @@ function SheetView({
           said: chipLabel(chip, roll),
           onOpen: () => setEntry(traitEntryOf(chip.key)),
           ...(roll ? { roll } : {}),
+          // Gained only: one not reached yet keeps "at level 4" alone (91-F2, Beacon call).
+          ...(chip.uses > 0 && chip.laterLevel === null
+            ? { uses: { left: chip.uses - chip.spent, spent: chip.spent } }
+            : {}),
         };
       });
   // Advancement (sr-5): the experience bar under Level, the prime bonus as an Abilities row, the title by the name.
@@ -2242,7 +2245,8 @@ function SheetView({
   const traitPowerRows = traitPowers.map((p) => {
     const key = `trait-power:${p.list.id}:${p.entry.id}:${p.name}`;
     const spent = p.uses ? Math.min(p.uses.count, usesSpent[p.name] ?? 0) : 0;
-    const figure = p.uses
+    // Its uses in words, heard; on screen they are embers after the name (lsc-6 round 3; 91-F2).
+    const usesSaid = p.uses
       ? spent > 0
         ? `${p.uses.count - spent} of ${p.uses.count} left`
         : usesWords(p.uses.count, p.uses.per)
@@ -2276,10 +2280,11 @@ function SheetView({
     return {
       key,
       name: p.name,
-      figure: p.roll ? "" : figure,
-      said: saidWithRoll(p.name, p.roll, [figure]),
+      figure: "",
+      said: saidWithRoll(p.name, p.roll, [usesSaid]),
       onOpen: () => setEntry(opened),
       ...(p.roll ? { roll: p.roll } : {}),
+      ...(p.uses ? { uses: { left: p.uses.count - spent, spent } } : {}),
     };
   });
   // Abilities (A2): the class's abilities (and those from options), the experience bonus, the secondary skill.
@@ -2413,7 +2418,17 @@ function SheetView({
           key={r.key}
           figure
           {...(pinnedHere.has(r.name) ? { lead: <PinnedMark /> } : {})}
-          title={r.name}
+          title={
+            r.uses ? (
+              // Its uses as plain embers 8 px after the name (lsc-6 round 3; 91-F1, 91-F2), as on the Player tab (91-E1).
+              <span className="sheet-uses-name">
+                {r.name}
+                <Embers left={r.uses.left} spent={r.uses.spent} kind="plain" />
+              </span>
+            ) : (
+              r.name
+            )
+          }
           {...(r.roll ? rollRowValue(r.roll) : { value: r.figure || undefined })}
           openLabel={pinnedHere.has(r.name) ? `${r.said}, pinned` : r.said}
           {...(r.onOpen ? { onOpen: r.onOpen } : {})}

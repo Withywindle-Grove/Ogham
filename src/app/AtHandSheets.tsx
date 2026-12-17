@@ -138,10 +138,13 @@ export function AttackSheet({
   );
 }
 
-/** One fact of a thing At hand: its label and what it is now ("Charges", "3 left"; "Light", "Lit, 4 turns left"). */
+/**
+ * One fact of a thing At hand: its label and what it is now ("Charges", "3 left"; "Light", "Lit, 4 turns left"), in
+ * words or as marks (an item's count as its embers, lsc-6 round 3; 91-F4).
+ */
 export interface AtHandFact {
   label: string;
-  value: string;
+  value: ReactNode;
 }
 
 /**
