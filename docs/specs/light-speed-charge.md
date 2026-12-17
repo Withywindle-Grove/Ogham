@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-17 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 91's approval at 15:00 UTC and its merge to `main`, 1354537). No interview: everything below was ruled at the sitting. Test seams put to Francis on a card (Further Notes, "Seams").
+status: written 2026-12-17 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 91's approval at 15:00 UTC and its merge to `main`, 1354537). No interview: everything below was ruled at the sitting. Test seams agreed by Francis on 2026-12-17 (Further Notes, "Seams").
 loop: the light, speed and charge tiles (from Francis's #1133 B picks P3, P4, P5, P7; one spec)
 parent: #1318
 rulings: docs/design/rulings/light-speed-charge-a-2026-12-17.md (lsc-1 to lsc-8); 09 lines in docs/09-new/project-thread-sidnkd.md. Earlier rulings read with them: #1132's Keep lit goes (kl lines in docs/09-new/keep-lit-goes-1132.md), #1303 (two lines, buttons behind a tap: its tile part is superseded here, its pop-up part is lsc-3's R5), la-4 (a button group), mt-23 and mt-25 (embers), st-10 (the lit-light glow colour), MG6 (a cast lights a light, page 68)
@@ -130,7 +130,7 @@ A row acts at once and closes the pop-up; its toast keeps its Undo.
 
 ## Further Notes
 
-- **Seams** (put to Francis on a card, 2026-12-17): the three above. His answer goes here when given.
+- **Seams** agreed by Francis on a card, 2026-12-17 15:13 UTC ("Yes, the three seams").
 - **⚑ for sitting B:**
   - ⚑ 1: the burnout toast's "Light another" opens the ring's pop-up ("Light which?" or the one way), so the toast and the ring act alike. Keep, or drop the toast's action?
   - ⚑ 2: the Movement card is shared, so the GM's view of a character shows S2 too. Fine, or the Player tab only?
