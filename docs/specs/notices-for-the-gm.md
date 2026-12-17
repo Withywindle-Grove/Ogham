@@ -3,7 +3,7 @@ status: written 2026-12-17 from the `/to-spec` step (Francis typed it for #1297,
 loop: Waiting for you moves to the GM's Notices and the urgent "!" (#1297), with fewer toasts (page 92 part 2; F-024, F-025, F-026, F-032), one spec (folded in by Francis's time savers, 17 Dec 16:43 UTC)
 parent: #1327
 rulings: page 92's answers (⚑ 1 to 7, and Francis's comments of 17 Dec 14:50 and 14:59 UTC), recorded on the page and in `docs/09-new/claude-project-thread-5jay6m.md` (tag `redraw-17-dec`, lines 1, 3, 5 and 7). Read with them: mpd-1 to mpd-3 (the Menu bar and Notices), #1257 ("Nothing waits for you."), sc-1 (a caller's ask), st-1, st-2 and wy-1 (the panel and the accent), mc-27 (Move on's accent), hr10-1 (a tap that can't act explains in a pop-up)
-mockups: december/92-notices-for-the-gm-sitting-a.html, part 1 (92-1, 92-2, 92-3, 92-3b, 92-4, 92-5, 92-5d), tablet frames approved by Francis 2026-12-17 14:55 UTC; the phone frames 92-P1 and 92-P2 approved by Claude after the 375 px check. Part 2 (toasts: 92-T, 92-6 to 92-11, 92-P3, 92-P4), tablet frames approved by Francis 2026-12-17 15:05 UTC, ⚑ 8 to 12 answered 15:02 UTC; its phones approved by Claude. The D11 frames on pages 63, 75, 82, 85, 87 and 88 belong to their own loops and follow this one
+mockups: december/92-notices-for-the-gm-sitting-a.html, part 1 (92-1, 92-2, 92-3, 92-3b, 92-4, 92-5, 92-5d), tablet frames approved by Francis 2026-12-17 14:55 UTC; the phone frames 92-P1 and 92-P2 approved by Claude after the 375 px check. Part 2 (toasts: 92-T, 92-6 to 92-11, 92-P3, 92-P4), tablet frames approved by Francis 2026-12-17 15:05 UTC, ⚑ 8 to 12 answered 15:02 UTC; its phones approved by Claude. Part 3: 92-P5 (the GM's and the player's phone top rows), 92-P5s (a phone on its side) and 92-P5r (the phone's drawer), approved by Claude 2026-12-17 after the audit and the 375 px check. The D11 frames on pages 63, 75, 82, 85, 87 and 88 belong to their own loops and follow this one
 order: first of the loops that land a card in Notices (Francis's card, 17 Dec 12:21 UTC): level-up training, the dungeon caller's path (#961), Pack 10b's made thing (#1033) and the town's messages build after this spec is on `main`. Follows #903 (PR 1280, merged)
 migrations: none
 tickets: (from /to-tickets)
@@ -33,7 +33,7 @@ The GM's place page has a "Waiting for you" panel in its right column (in a dung
 
 **Move on** (92 note; mc-27 changes). On the place page Move on is always the accent, except as built while no session runs (Start or Resume session), while a find sheet or Edit piece is open, and between expeditions. No waiting item takes the accent. Inside the two pop-ups no button is the accent.
 
-**The phone** (92-P1, 92-P2). Each pop-up fills the screen. The GM's phone has no Menu bar, so Notices and "!" go into the phone's top row (Further Notes, sitting B, ⚑ B3).
+**The phone** (92-P1, 92-P2). Each pop-up fills the screen. The GM's phone has no Menu bar, so Notices and "!" go into the phone's top row (Further Notes, sitting B, ⚑ B3). As 92-P5 draws it: ≡, Notices, the title cut with "…", "!", ✉, then ⋯ where the screen has options; plain icons, no rounded groups. Reference leaves the GM's phone top row and becomes the first row of the drawer's As the GM, as on a tablet, so the title keeps about 100 px at 375 px (92-P5r). The player's phone top row takes "!" before ✉; the player has no Notices button there.
 
 ### Part 2: fewer toasts (page 92 part 2; ⚑ 8 to 12; docs/06 "Toasts with Undo")
 
