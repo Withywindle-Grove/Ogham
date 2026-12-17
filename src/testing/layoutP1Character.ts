@@ -37,8 +37,8 @@ const TURN = 600;
  * with an ability without uses and the trait with uses pinned, in that order (row P3; page 28: a row and a block in the
  * right column's list), and a second trait with uses, Beacon call, unpinned (a plain row after the pins, page 38's fix 4). The light's states (plan light-tap, page 35): `unlit`, the lantern put out with 4 turns kept in
  * it (35B); `several`, nothing lit and two lights to light, the lantern and reed torches (35E2, 1); `burnt`, the lantern
- * burnt out with its oil and the torches (Refill and Light another, 35E2, 3); `burntnone`, a reed torch burnt out and no
- * light left in the pack (35E2, 4); `longlight`, the lantern named at length with 999 turns and 999 refills (35D).
+ * burnt out with its oil and the torches (Refill and Light another, 35E2, 3); `burntrefill`, it with its oil only
+ * (Refill alone); `burntnone`, a reed torch burnt out, no light left (35E2, 4); `longlight`, the lantern at length (35D).
  * `arms`, several ready weapons (frame P5b; pib-1, pib-2): three in hand (the spear, the knife and a long-named axe with
  * its Grip: three blocks), bog-ox horns worn and pinned (an At hand row with Attack and Stance) and a heron bow pinned
  * with its quiver (a row with Wield and Quiver).
@@ -50,8 +50,8 @@ const TURN = 600;
  * `details`, Details as frame P3 draws it (pib-3): a long motto, a Background from the kindred's list (the field the
  * others leave out) and a long backstory, so Kindred, Class, the alignment and the Background each carry an entry tap.
  * `detailslong`, the same with the kindred named at 64 characters (page 53, frame 53-3 B at 375 px; plf-10).
- * `lituse`, the lantern pinned with 2 charges, lit: one row, its ring with Use (Player sitting piece 9, frame 47-3);
- * `lituselong`, the same named at length with 999 turns, 999 refills and 999 charges (47-3's messy data).
+ * `lituse`, the lantern pinned with 2 charges, lit: the light's row, its ring with Use and Refill (piece 9, 47-3; #1132);
+ * `lituselong`, the same named at length with 999 turns, 999 refills and 999 charges (47-3's messy data); `lituseonly`, `lituse` with no oil: Use, no Refill (#1132).
  * `units`, counts that name their unit (G-233, page 49 frame 49-1): a Glow wand with no unit (3 of 5 charges), a Rum
  * bottle (2 of 3 portions) and a Rum flask whose count is hidden (Portions: ?), all pinned; `unitsmessy`, 49-1's messy
  * data: a long-named physic at 999 of 999 doses, a Salve tin whose full count is 1 (1 dose left) and a Lamp oil can
@@ -85,7 +85,7 @@ export const P1_LONG_COUNTED = 'Black-water physic of the drowned abbey’s infi
 export const P1_LONG_KINDRED = 'Bog folk of the Seven Drowned Lanterns below the Old Water Gates';
 /** The heads the page can ask for (`?p1=`), one each above. */
 export const P1_HEADS = [
-  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'secret', 'secretmessy', // spread, spreadmessy: layoutP1Spread.ts (FX2-11a); secret, secretmessy: a secret condition's status (KG-4, layoutSecretStatus.ts)
+  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntrefill', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'lituseonly', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'secret', 'secretmessy', // spread, spreadmessy: layoutP1Spread.ts (FX2-11a); secret, secretmessy: a secret condition's status (KG-4, layoutSecretStatus.ts)
 ] as const;
 export type P1Head = (typeof P1_HEADS)[number];
 
@@ -305,10 +305,10 @@ export async function addP1Character(
   const longLight = head === 'longlight' || head === 'lituselong';
   const lanternName = longLight ? P1_LONG_LIGHT : 'Storm lantern';
   // A lit light with charges, pinned to At hand (piece 9, frame 47-3).
-  const charged = head === 'lituse' || head === 'lituselong' ? { pinned: true, item_data: { lightTypeId: 'storm-lantern', charges: { initial: 3 } }, charges_left: head === 'lituse' ? 2 : 999 } : {};
+  const charged = head === 'lituse' || head === 'lituseonly' || head === 'lituselong' ? { pinned: true, item_data: { lightTypeId: 'storm-lantern', charges: { initial: 3 } }, charges_left: head === 'lituselong' ? 999 : 2 } : {};
   // `bare` carries no light: a light not burning now sits in At hand too (lt-4), and bare has nothing at hand.
   if (head !== 'burntnone' && head !== 'bare') line('line-p1-lantern', lanternName, { category: 'light', weight_coin: 40, item_data: { lightTypeId: 'storm-lantern' }, ...charged });
-  line('line-p1-oil', 'Lamp oil', { weight_coin: 10, qty: longLight ? 999 : 3, stack: longLight ? 999 : 10, source_pack_id: 'pack-p1-lantern', source_entry_id: 'lamp-oil' });
+  if (head !== 'lituseonly') line('line-p1-oil', 'Lamp oil', { weight_coin: 10, qty: longLight ? 999 : 3, stack: longLight ? 999 : 10, source_pack_id: 'pack-p1-lantern', source_entry_id: 'lamp-oil' });
   if (torches) line('line-p1-torches', 'Reed torch', { category: 'light', weight_coin: 10, qty: 4, stack: 10, item_data: { lightTypeId: 'reed-torch' } });
   // Treasure carried in armour mode (pss-12): a pouch of pearls, so the load card says "Carrying treasure". Invented.
   if (head === 'armour') line('line-p1-pearls', 'Pouch of river pearls', { category: 'gear', weight_coin: 120, item_data: { treasure: true } });
@@ -365,7 +365,7 @@ export async function addP1Character(
   // The light's states (page 35): put out, with 4 turns kept; or burnt out as the clock would leave it.
   const lightRow = () => world.tables.character_lights.find((l) => l.actor_id === brannoch)!;
   if (head === 'unlit') await world.db.rpc('douse_light' as never, { actor: brannoch } as never);
-  if (head === 'burnt') Object.assign(lightRow(), { lit_at: null, left_seconds: null, out_at: 2 * TURN });
+  if (head === 'burnt' || head === 'burntrefill') Object.assign(lightRow(), { lit_at: null, left_seconds: null, out_at: 2 * TURN });
   // The last reed torch burnt out (its line went with it), as the database leaves a used-up light.
   if (head === 'burntnone') {
     world.tables.character_lights.push({

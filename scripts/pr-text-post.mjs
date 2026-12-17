@@ -6,6 +6,8 @@
 //   `--append "#<n>"` writes, or "## Open flags") that the file does not: then it refuses and posts nothing, since the
 //   post would wipe a ticket's status (retro of encounter loop B, finding 7: a spec's text was blank for a minute at
 //   sitting C). A file that keeps every such heading (the whole body, edited) posts as before.
+// - Plain and --replace: footer lines after the file's first one are dropped before the scan (the harness adds one
+//   after each post, so a body copied back holds two; retro of Magic 9a, finding 3), as --append keeps the body's.
 // - --replace: the file becomes the body, whatever the body holds.
 // - --append <heading>: the current body is fetched, "## <heading>" and the file are added at its end, and every
 //   "Gallery pictures expected to change:" line is joined into one on the first one's place (the CI reads one;
@@ -161,6 +163,31 @@ function splitFooter(text) {
 }
 
 /**
+ * The text with its footer lines after the first one taken out, each with a "---" rule and blank lines just before it
+ * (retro of Magic 9a, finding 3: the harness adds a footer after each post, so a body copied back for the next plain
+ * post holds two, and the scan refuses a second footer). Text with one footer line or none is left as it is.
+ */
+export function collapseFooters(text) {
+  const lines = String(text ?? '').replace(/\r\n/g, '\n').split('\n');
+  const out = [];
+  let seen = false;
+  for (const line of lines) {
+    if (!isFooterLine(line)) {
+      out.push(line);
+      continue;
+    }
+    if (!seen) {
+      seen = true;
+      out.push(line);
+      continue;
+    }
+    while (out.length > 0 && /^\s*(?:-{3,})?\s*$/.test(out[out.length - 1])) out.pop();
+  }
+  const joined = out.join('\n');
+  return seen && /\n$/.test(text) && !joined.endsWith('\n') ? `${joined}\n` : joined;
+}
+
+/**
  * The appended body in two parts: `main`, everything above the body's first footer line with "## <heading>" and the
  * file's text (its own footer dropped) added, the gallery lines joined into one and the file's open flags gathered at
  * the top, which is what gets scanned; and
@@ -294,7 +321,9 @@ export function run(argv, deps = {}) {
   }
   const endpoint = `repos/{owner}/{repo}/issues/${args.number}`;
   try {
-    const text = readFileSync(args.file, 'utf8');
+    const read = readFileSync(args.file, 'utf8');
+    // A plain post or --replace sends the file whole: its repeated footer lines collapse to one first.
+    const text = args.heading === undefined ? collapseFooters(read) : read;
     let body = text;
     let scanned = text;
     let ownText;

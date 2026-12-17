@@ -476,7 +476,7 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The GM's Scene with the marching order, a character's overview open (M5 step 8): HP, light, Keep lit, moves.
+    // The GM's Scene with the marching order, a character's overview open (M5 step 8): HP, light, moves (no Keep lit, #1132).
     name: 'gm-scene-overview',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
@@ -484,6 +484,19 @@ const SCENES: Scene[] = [
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: /^Wren of the Lantern Wardens\b.*\. Details$/ }).click();
       await expect(page.getByRole('dialog', { name: 'Wren of the Lantern Wardens' }).getByRole('button', { name: /^Walk beside|A row of their own/ }).first()).toBeVisible();
+    },
+  },
+  {
+    // The same overview with Wren's rushlight lit (`magic=1&glimmers=light`): the light and its time, no Keep lit (#1132).
+    name: 'gm-scene-overview-lit',
+    open: async (page) => {
+      await page.goto('/layout.html?as=gm&magic=1&glimmers=light');
+      await campaignRow(page).click();
+      await expectTab(page, 'Scene');
+      await page.getByRole('button', { name: /^Wren of the Lantern Wardens\b.*\. Details$/ }).click();
+      const overview = page.getByRole('dialog', { name: 'Wren of the Lantern Wardens' });
+      await expect(overview.getByText(/^Rushlight, /)).toBeVisible();
+      await expect(overview.getByText('Keep lit')).toHaveCount(0);
     },
   },
   {
