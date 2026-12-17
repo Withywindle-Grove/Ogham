@@ -7,10 +7,11 @@
 //   2. The foes: the GM adds them, numbered on from the highest of the kind on the card, an undone foe's number
 //      included; each starts at its maximum (none: "Set max"), its eye shut; hit points are whole numbers, never below
 //      0; a player and an outsider can't read or write them, and can't add, change or show one. An add's Undo marks
-//      its foes undone and erases nothing.
+//      its foes undone and erases nothing. The same request sent again changes nothing.
 //   3. The players' reader: per shown, not undone foe, the kind's name, the number and the word, worked out here by
 //      the same rule as the app's (foeWordCases.ts: every case, the edges at exactly half, 0 and no maximum); never
-//      hit points; a hidden or undone foe is not returned; an outsider reads nothing.
+//      hit points; a hidden or undone foe is not returned, nor one whose card has left the GM's Scene (its hit
+//      undone, Done, dismissed, the card undone); an outsider reads nothing.
 //   4. Hidden means hidden in the log too: the four commands' lines are the GM's alone, and Undo from the log reverses
 //      each (the logged-commands check, m3-health).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -19,7 +20,8 @@ import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
-import { queueEncounter, toWaitingEncounter, type WaitingEncounter } from '../../src/modules/expedition/encounterPlay.ts';
+import { dismissEncounter, queueEncounter, startEncounter, toWaitingEncounter, type WaitingEncounter } from '../../src/modules/expedition/encounterPlay.ts';
+import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { addEncounterFoes, loadEncounterFoes, loadShownFoes, pickEncounterKind, pickedKindOf, rowKeyOf, setFoeHp, showFoe, type EncounterFoe } from '../../src/modules/expedition/encounterFoes.ts';
 import { FOE_WORD_CASES } from '../../src/modules/expedition/foeWordCases.ts';
 import { recordCheck, type CheckResult } from '../../src/modules/expedition/reminderPlay.ts';
@@ -29,8 +31,8 @@ let world: World;
 const registry = createAppRegistry();
 const asDb = (person: Person) => person.db as unknown as Db;
 const userOf = async (person: Person) => (await loadCurrentUser(asDb(person))) as CurrentUser;
-async function as<I, T, O>(person: Person, command: Parameters<typeof runCommand<I, T, O>>[3], input: I) {
-  return runCommand(registry, asDb(person), await userOf(person), command, input);
+async function as<I, T, O>(person: Person, command: Parameters<typeof runCommand<I, T, O>>[3], input: I, requestId?: string) {
+  return runCommand(registry, asDb(person), await userOf(person), command, input, { requestId });
 }
 async function ok<T>(result: Promise<{ ok: true; value: T } | { ok: false; message: string }>): Promise<T> {
   const done = await result;
@@ -74,6 +76,9 @@ beforeAll(async () => {
       ])
       .select(),
   );
+  must(await world.admin.from('actors').insert({ campaign_id: campaignId, kind: 'pc', name: 'Reed the Ferrywarden', owner_type: 'user', owner_user_id: world.playerA.id, approval: 'approved', status: 'active', level: 1 }).select('id'));
+  // The cards wait on the expedition under way, as the GM's Scene reads them.
+  await ok(as(world.gm, startExpedition, { campaignId, mode: 'wilderness', place: 'The Mudflats' }));
 }, 300_000);
 
 afterAll(async () => {
@@ -132,6 +137,20 @@ describe('2. the foes on a card are the GM alone', () => {
     ]);
     // ... and the next add carries on past it.
     expect((await ok(add(world.gm, card, [4, 4]))).map((f) => f.number)).toEqual([4, 5]);
+  });
+
+  it('the same request sent again (its answer lost) changes nothing: the add gives back its foes, the show its foe', async () => {
+    const card = await freshCard();
+    const requestId = crypto.randomUUID();
+    const first = await ok(as(world.gm, addEncounterFoes, { campaignId, encounterId: card.id, statBlockId: 'mudling', packId: null, kindName: 'Mudling', maxima: [4, 4] }, requestId));
+    const again = await ok(as(world.gm, addEncounterFoes, { campaignId, encounterId: card.id, statBlockId: 'mudling', packId: null, kindName: 'Mudling', maxima: [4, 4] }, requestId));
+    expect(again.map((f) => f.id)).toEqual(first.map((f) => f.id));
+    expect((await foesOf(card)).map((f) => f.number)).toEqual([1, 2]);
+    const showing = crypto.randomUUID();
+    const shown = await ok(as(world.gm, showFoe, { campaignId, foe: first[0]!, shown: true }, showing));
+    const shownAgain = await ok(as(world.gm, showFoe, { campaignId, foe: first[0]!, shown: true }, showing));
+    expect([shown.shown, shownAgain.shown, shownAgain.version]).toEqual([true, true, shown.version]);
+    expect(must(await world.admin.from('events').select('id').eq('request_id', showing))).toHaveLength(1);
   });
 
   it("an add's Undo from the log marks every foe of that add undone", async () => {
@@ -230,6 +249,32 @@ describe("3. the players' reader gives each shown foe's word, never its hit poin
     expect(said(await undoNewest('encounter.queue'))).toBe('done');
     expect(await wisps()).toEqual([]);
     expect(must(await world.admin.from('encounter_foes').select('id').eq('encounter_id', extra.id))).toHaveLength(3);
+  });
+
+  it("a shown foe goes from the players when its card leaves the GM's Scene: its hit undone, Done, or dismissed", async () => {
+    const shownGoblins = async () => (await loadShownFoes(asDb(world.playerA), campaignId))!.filter((f) => f.kindName === 'Fen goblin').length;
+    const shownOn = async () => {
+      const card = await freshCard();
+      const [foe] = await ok(add(world.gm, card, [6], 'fen-goblin', 'Fen goblin'));
+      await ok(as(world.gm, showFoe, { campaignId, foe: foe!, shown: true }));
+      return cardRow(card);
+    };
+    // Its hit undone: the GM's card goes with it (encounterCardsOf), and so does the players' foe.
+    await shownOn();
+    expect(await shownGoblins()).toBe(1);
+    expect(said(await undoNewest('check.record'))).toBe('done');
+    expect(await shownGoblins()).toBe(0);
+    // Done (the card started) and Dismiss: no eye left on the GM's Scene to shut, so nothing stays on the players'.
+    const done = await shownOn();
+    expect(await shownGoblins()).toBe(1);
+    await ok(as(world.gm, startEncounter, { campaignId, encounter: done }));
+    expect(await shownGoblins()).toBe(0);
+    const dismissed = await shownOn();
+    expect(await shownGoblins()).toBe(1);
+    await ok(as(world.gm, dismissEncounter, { campaignId, encounter: dismissed }));
+    expect(await shownGoblins()).toBe(0);
+    // Nothing erased: the foes are all still stored, eyes open.
+    expect(must(await world.admin.from('encounter_foes').select('shown').eq('campaign_id', campaignId).eq('stat_block_id', 'fen-goblin')).map((f) => f.shown)).toEqual([true, true, true]);
   });
 
   it('an outsider reads nothing', async () => {

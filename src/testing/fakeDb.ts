@@ -4303,11 +4303,16 @@ export function createFakeDb(): FakeWorld {
       changeRow('encounter_foes', standing, { shown }, tag);
       return copy(standing);
     },
-    // Like public.foes_for_players (MT-2): the campaign's shown foes, each with its word (foeStateWord), never hit points.
+    // Like public.foes_for_players (MT-2): the campaign's shown foes, each with its word (foeStateWord), never hit points;
+    // only those of a card the GM's Scene shows (waiting, not undone, on the expedition under way, its hit not undone).
     foes_for_players: ({ campaign }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
+      const underWay = tables.expeditions.find((x) => x.campaign_id === campaign && x.ended_at === null && !x.undone)?.id;
+      const onGmScene = (w: Row) =>
+        !w.undone && w.state === 'waiting' && underWay !== undefined && w.expedition_id === underWay &&
+        (w.check_result_id == null || tables.check_results.some((h) => h.id === w.check_result_id && !h.undone));
       const rows = tables.encounter_foes
-        .filter((f) => f.campaign_id === campaign && f.shown === true && !f.undone && tables.waiting_encounters.some((w) => w.id === f.encounter_id && !w.undone))
+        .filter((f) => f.campaign_id === campaign && f.shown === true && !f.undone && tables.waiting_encounters.some((w) => w.id === f.encounter_id && onGmScene(w)))
         .sort((a, b) => String(a.kind_name).localeCompare(String(b.kind_name)) || String(a.stat_block_id).localeCompare(String(b.stat_block_id)) || Number(a.number) - Number(b.number))
         .map((f) => ({ id: f.id, stat_block_id: f.stat_block_id, kind_name: f.kind_name, number: f.number, word: foeStateWord(f.hp as number | null, f.hp_max as number | null) }));
       return { data: rows, error: null };
