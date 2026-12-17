@@ -75,6 +75,8 @@ for (const size of SIZES) {
         await expect(checks.getByRole('switch')).toBeVisible();
         await expect(turn).toContainText('Turn 1');
         const knowledge = card.getByRole('button', { name: 'Knowledge' });
+        // The place card's own Rules button, not a tab: the open-tab rule's name match is a false positive here.
+        // eslint-disable-next-line tome/layout-open-tab
         const rules = card.getByRole('button', { name: 'Rules', exact: true });
         const foot = card.locator('.place-page__foot');
         const order = [name, book, checks, knowledge, foot];
