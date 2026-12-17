@@ -47,6 +47,8 @@ export const COPY_TABLES = [
   'place_pieces',
   'place_rule_switches',
   'group_places',
+  // Where each character is (STL3, #1141): after the places, the characters and the expeditions it points at.
+  'character_settlements',
   'piece_shows',
   'town_piece_shows',
   'travel_groups',

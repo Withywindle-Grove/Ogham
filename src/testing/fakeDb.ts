@@ -90,6 +90,7 @@ export interface FakeWorld {
     | 'waiting_encounters'
     | 'check_dismissals'
     | 'way_states'
+    | 'character_settlements'
     | 'turn_actions'
     | 'turn_states'
     | 'way_reveals'
@@ -235,6 +236,8 @@ export function createFakeDb(): FakeWorld {
     check_dismissals: [],
     // A way's state for the campaign (EB8, …_eb8_805_way_states.sql): a lock left open, a way opened; the GM's alone.
     way_states: [],
+    // Where each character is (STL3, …_stl3_1141_settlement_record.sql): the GM reads the rows, every member the view.
+    character_settlements: [],
     // The dungeon turn (DT-A, …_dt_a_944_dungeon_turn.sql): Player Actions (every member's), the turn's familiar mark,
     // a hidden way's reveal and a door's state (the GM's alone).
     turn_actions: [],
@@ -819,7 +822,7 @@ export function createFakeDb(): FakeWorld {
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = UNDOABLE_MAKINGS.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'character_settlements', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -1193,6 +1196,7 @@ export function createFakeDb(): FakeWorld {
       | 'waiting_encounters'
       | 'check_dismissals'
     | 'way_states'
+      | 'character_settlements'
       | 'turn_actions'
       | 'turn_states'
       | 'way_reveals'
@@ -4501,12 +4505,17 @@ export function createFakeDb(): FakeWorld {
       if (!place) return plain("That place isn't in this campaign.");
       return beginExpedition(campaign, mode_id, null, place, tag);
     },
+    // Start with who goes (STL3): those taken go and leave their settlement; the others stay.
+    start_expedition_taking: ({ campaign, mode_id, who, place, place_name }, tag) => {
+      if (!Array.isArray(who) || who.length === 0) return raised('Pick who goes.');
+      return beginExpedition(campaign, mode_id, place ? null : place_name, place ?? null, tag, who as string[]);
+    },
   };
   /** The newest session by its start (the last made, on a tie), as the database orders them. */
   function latestSession(rows: Row[]): Row | undefined {
     return rows.reduce<Row | undefined>((best, r) => (!best || String(r.started_at) >= String(best.started_at) ? r : best), undefined);
   }
-  function beginExpedition(campaign: unknown, mode_id: unknown, place_name: unknown, placeId: unknown, tag: Tag): Result {
+  function beginExpedition(campaign: unknown, mode_id: unknown, place_name: unknown, placeId: unknown, tag: Tag, who: string[] | null = null): Result {
     {
       const made = madeBy('expeditions', tag);
       if (made) return copy(tables.expeditions.find((x) => x.id === made.target_id));
@@ -4524,7 +4533,7 @@ export function createFakeDb(): FakeWorld {
         ended_at: null,
         created_at: new Date().toISOString(),
         who_went: tables.actors
-          .filter((a) => a.campaign_id === campaign && a.kind === 'pc' && a.approval === 'approved' && (a.status ?? 'active') === 'active')
+          .filter((a) => a.campaign_id === campaign && a.kind === 'pc' && a.approval === 'approved' && (a.status ?? 'active') === 'active' && (!who || who.includes(String(a.id))))
           .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
           .map((a) => a.id),
         summary: null,
@@ -4547,6 +4556,10 @@ export function createFakeDb(): FakeWorld {
         putGroupAt(campaign, row.id, 1, known.id, tag);
       }
       setCampaignMode(campaign, 'adventure', tag);
+      // Like the database (STL3): those who went leave their settlement.
+      for (const s of tables.character_settlements) {
+        if (s.campaign_id === campaign && s.left_by === null && !s.undone && (row.who_went as string[]).includes(String(s.actor_id))) changeRow('character_settlements', s, { left_by: 'expedition' }, tag);
+      }
       return copy(row);
     }
   }
@@ -4562,8 +4575,43 @@ export function createFakeDb(): FakeWorld {
       // M5b step 6a (dt-2): the campaign stays in Adventure; Start downtime is its own tap.
       return copy(row);
     },
+    // Like the database (STL3, …_stl3_1141_settlement_record.sql): the clock moves by the transit time, the expedition
+    // ends, each character who went is put into the settlement (a typed name makes the place), and Asynchronous is set.
+    end_expedition_at: ({ expedition, place, place_name, transit_seconds, asynchronous_on, seen_version }, tag) => {
+      const row = tables.expeditions.find((x) => x.id === expedition);
+      if (!row || !isGmOf(row.campaign_id)) return refused("You don't have permission to do that.");
+      if (row.undone) return plain('That expedition was undone.');
+      if (row.ended_at !== null) return repeated(tag, row.id) ? copy(row) : plain('That expedition has already ended.');
+      const named = typeof place_name === 'string' ? place_name.trim() : '';
+      if (!place && !named) return raised('Pick where the party is.');
+      const picked = place ? placeInCampaign(row.campaign_id, place) : undefined;
+      if (place && !picked) return plain("That place isn't in this campaign.");
+      if (!place && named.length > 200) return plain("A place's name is at most 200 characters.");
+      const transit = Number(transit_seconds ?? 0);
+      if (transit < 0) return raised("The transit time can't be below 0.");
+      if (isStale(row, seen_version)) return staleResult;
+      if (transit > 0) {
+        const moved = moveClock(row.campaign_id, null, tag, (s) => s + transit);
+        if (moved.error) return moved;
+      }
+      const now = Math.max(Number(row.started_at), Number(tables.campaign_clocks.find((c) => c.campaign_id === row.campaign_id)?.seconds ?? 0));
+      changeRow('expeditions', row, { ended_at: now, summary: { seconds: now - Number(row.started_at) } }, tag);
+      const there = picked ?? namePlace(row.campaign_id, named, tag);
+      for (const who of (row.who_went as string[]) ?? []) {
+        const live = tables.character_settlements.find((s) => s.actor_id === who && s.left_by === null && !s.undone);
+        if (live?.place_id === there.id) continue;
+        if (live) changeRow('character_settlements', live, { left_by: 'moved' }, tag);
+        const made: Row = { id: newId('settled'), campaign_id: row.campaign_id, actor_id: who, place_id: there.id, spot: null, arrived_seconds: now, expedition_id: row.id, left_by: null, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+        tables.character_settlements.push(made);
+        log('character_settlements', null, structuredClone(made), tag);
+      }
+      const campaignRow = tables.campaigns.find((c) => c.id === row.campaign_id);
+      const on = asynchronous_on === true;
+      if (campaignRow && (campaignRow.asynchronous === true) !== on) changeRow('campaigns', campaignRow, { asynchronous: on }, tag);
+      return copy(row);
+    },
     // Like the database (…_m5b_6a_time_in_town.sql): a full rest for every character in play, then Downtime.
-    start_downtime: ({ campaign, refills }, tag) => {
+    start_downtime:({ campaign, refills }, tag) => {
       const found = tables.campaigns.find((c) => c.id === campaign);
       if (!found || !isGmOf(campaign)) return refused("You don't have permission to do that.");
       if ((found.mode ?? 'downtime') === 'downtime') return repeated(tag, found.id) ? { data: 'downtime', error: null } : plain('Downtime has already started.');
@@ -7722,7 +7770,7 @@ const LOGGED = [
   'inventory_lines', 'inventory_line_secrets', 'carrier_loads', 'character_layouts', 'character_play', 'campaign_clocks', 'sessions', 'expeditions',
   'reminders', 'check_results', 'character_lights', 'marching_orders', 'party_group_members', 'weather_rolls', 'character_statuses', 'status_secrets', 'status_hidden_parts', 'character_rests',
   'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
-  'turn_actions', 'turn_states', 'way_reveals', 'door_states',
+  'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'character_settlements',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock',
 ] as const;
