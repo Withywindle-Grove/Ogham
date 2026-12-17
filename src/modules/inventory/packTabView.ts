@@ -1,13 +1,14 @@
 // The Pack tab as data (spec pack-tab-lists-and-rules, The readers; page 85, frame 85-A1; LR-1, #1022): one pure reader
 // gives the groups in order (At hand, Worn and in hand, Carried loose, each container as its own box, the quiver, Tiny
 // things), each sorted by the chosen head, and the tiles' values. It composes the built readers (`groupPack`,
-// `carrierLoad`, `roomLeft`, `atHandLines`, `isTiny`, `carriedLoad`, `bagFill`) and repeats none of them. No words: the
+// `readCarried`, `roomLeft`, `atHandLines`, `isTiny`, `carriedLoad`, `bagFill`) and repeats none of them. No words: the
 // screens hold them.
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
 import type { ChargeRules } from './charges.ts';
 import { bagFill, carriedLoad, loadMovement, movementUnit, toLoadLine, type BagFill, type CarriedLoad, type EncumbranceRules } from './encumbrance.ts';
 import type { InventoryLine } from './inventory.ts';
-import { atHandLines, carrierLines, carrierLoad, groupPack, heldIn, isContainer, isTiny, roomLeft, shownName } from './packView.ts';
+import { atHandLines, carrierLines, groupPack, heldIn, isContainer, isTiny, roomLeft, shownName } from './packView.ts';
+import { characterLoad, readCarried } from './carriedReading.ts';
 import type { TreasureSwitch } from './treasureSwitch.ts';
 import { drawnLines, modeState, weaponModesOf, type WeaponModes } from './weaponModes.ts';
 
@@ -258,7 +259,7 @@ export function packTabView(input: PackTabInput): PackTabView {
     .sort((a, b) => b.weight - a.weight || byName(a, b))
     .slice(0, 3);
 
-  const load = carrierLoad(own, carrierId, rules, mode, input.treasureSwitch);
+  const { load } = readCarried(characterLoad(rules, mode, carrierId, input.treasureSwitch), own, carrierId);
   const waiting = input.lines.filter((l) => l.actorId === carrierId && l.approval === 'pending').map(rowOf).sort(byName);
   return {
     groups: listed.filter((g) => g.kind === 'box' || g.kind === 'quiver' || g.rows.length > 0),

@@ -20,11 +20,11 @@ import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 import type { Travel } from '../modules/expedition/wildPack.ts';
 import type { GroupOf } from '../core/partyGroups.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
-import { speedOf, type EncumbranceRules } from '../modules/inventory/encumbrance.ts';
+import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
-import { carrierLoad } from '../modules/inventory/packView.ts';
+import { bandedSpeed, speedFromTier } from '../modules/inventory/carriedReading.ts';
 import { ownSpeed } from '../modules/library/fills.ts';
-import { encumbranceModeOf, type EncumbranceMode } from '../core/campaignSettings.ts';
+import { encumbranceModeOf } from '../core/campaignSettings.ts';
 import { loadTownSwitches } from '../modules/expedition/townPlay.ts';
 import { SWITCHES_OFF, type TownSwitches } from '../modules/expedition/townSwitches.ts';
 import type { PartyMember } from '../modules/expedition/partyModifiers.ts';
@@ -60,30 +60,12 @@ export interface TravelView {
 /** The terrain of a mode by id (null when the pack has none of that id). */
 export const terrainOf = (mode: Pick<Mode, 'terrain'>, id: string | null | undefined): Terrain | null => (id ? (mode.terrain.find((t) => t.id === id) ?? null) : null);
 
-/**
- * A traveller's speed from the load line the database keeps for them (carrier_loads.tier): in coin and slot modes the
- * tier's label as the pack wrote it (`rawLabel` when renamed), read as the first whole number in that tier's movement; in armour mode the line is "Move " and the
- * armour row's movement (private.load_tier_words), read as its first whole number, the same number `speedOf` gives
- * for that load (m5b-engine-reconcile §2.6). Null when the campaign tracks no load, the tier has no movement, or the
- * line has no number ("Over the limit"): the budget then asks the GM.
- */
-export function speedFromTier(rules: EncumbranceRules, mode: EncumbranceMode, tier: string | null): number | null {
-  if (tier === null) return null;
-  if (mode === 'armour') {
-    const moved = /^Move\s.*?(\d+)/.exec(tier);
-    return moved ? Number(moved[1]) : null;
-  }
-  const tiers = mode === 'coin' ? rules.coin?.tiers : mode === 'slot' ? rules.slot?.tiers : undefined;
-  // The database's word is the label as the pack wrote it, before `nameLevels` renamed it (#764); a word that matches no
-  // such label is read as the level's name.
-  const level = tiers?.find((t) => (t.rawLabel ?? t.label) === tier) ?? tiers?.find((t) => t.label === tier);
-  const found = level?.movement?.match(/\d+/);
-  return found ? Number(found[0]) : null;
-}
+// A traveller's speed from the database's load line is the inventory reading's rule (EN-4); kept here by name.
+export { speedFromTier };
 
 /**
  * With slot bands (ga-1) the database's tier line doesn't know the two bands, so each speed is worked out here from
- * what the device may read, through the one speed function (`speedOf`): the GM's device reads every pack, a
+ * what the device may read, through the inventory's one reading (`bandedSpeed`): the GM's device reads every pack, a
  * player's only their own characters' (others' packs are hidden), the rest stay unknown. Null: not banded.
  */
 export function bandSpeedsOf(
@@ -96,8 +78,7 @@ export function bandSpeedsOf(
   const speeds = new Map<string, number | null>();
   for (const m of marchers) {
     const readable = !viewer || viewer.gm || m.ownerUserId === viewer.userId;
-    // Slot mode: the GM's Carrying treasure switch counts only in armour mode (eq-3), so none is loaded here.
-    speeds.set(m.id, lines && readable ? speedOf(carrierLoad(lines, m.id, rules, 'slot', null)) : null);
+    speeds.set(m.id, lines && readable ? bandedSpeed(rules, lines, m.id) : null);
   }
   return speeds;
 }
