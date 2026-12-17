@@ -69,8 +69,9 @@ function open({ setting = settingWith(), character = wren(), levels = [4], onCon
 }
 
 describe('the level-up preview (75-E1 to E3)', () => {
-  // Purpose (stories 56, 57, 59 to 61, 66; 75-E1, RA): everything level 4 brings on one sheet, and Confirm says what is left.
-  it('draws E1: the roll on the average, What changes, New and Changed, one choice, the foot', async () => {
+  // Purpose (stories 56, 57, 59 to 61, 66; 75-E1, RA; #1330 D6): everything level 4 brings on one sheet, its source
+  // line behind ⓘ as the ⓘ's name, and Confirm says what is left.
+  it('draws E1: the roll on the average, What changes, the source behind ⓘ, New and Changed, one choice, the foot', async () => {
     const user = userEvent.setup();
     open();
     const sheet = screen.getByRole('dialog', { name: 'Wren reaches level 4' });
@@ -79,7 +80,8 @@ describe('the level-up preview (75-E1 to E3)', () => {
     expect(within(sheet).getByText('Hit points 22 → 25')).toBeTruthy();
     const table = within(sheet).getByRole('table', { name: 'What changes at level 4' });
     expect(within(table).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['Hit dice3d64d6', 'Attack23']);
-    expect(within(sheet).getByText('From your setting: Fen Almanac, p. 20')).toBeTruthy();
+    expect(within(sheet).queryByText(/^From your setting/)).toBeNull();
+    expect(within(sheet).getByRole('button', { name: 'From your setting: Fen Almanac, p. 20' }).className).toBe('info-button');
     expect(within(sheet).getByRole('button', { name: 'Read Beacon call' })).toBeTruthy();
     expect(within(sheet).getByRole('button', { name: 'Read Hark' })).toBeTruthy();
     expect(within(sheet).getByText('6+ on d6 → 5+ on d6')).toBeTruthy();
@@ -90,8 +92,9 @@ describe('the level-up preview (75-E1 to E3)', () => {
     expect(await screen.findByRole('dialog', { name: 'Not ready yet' })).toBeTruthy();
   });
 
-  // Purpose (stories 57, 63, 66; 75-E2): the roll typed and the choice made in creation's picker; the foot says Ready.
-  it('draws E2: the roll typed, the knack picked and kept, Ready, and Confirm comes next', async () => {
+  // Purpose (stories 57, 63, 66; 75-E2): the roll typed and the choice made in creation's picker, the made choice
+  // keeping a description line (the pick's own words); the foot says Ready.
+  it('draws E2: the roll typed, the knack picked and kept with its words, Ready, and Confirm comes next', async () => {
     const user = userEvent.setup();
     open();
     const sheet = screen.getByRole('dialog', { name: 'Wren reaches level 4' });
@@ -103,6 +106,7 @@ describe('the level-up preview (75-E1 to E3)', () => {
     await user.click(within(picker).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog', { name: 'Fen knack' })).toBeNull();
     expect(within(sheet).getByRole('button', { name: 'Fen knack: Reed-step, change' })).toBeTruthy();
+    expect(within(sheet).getByText('Walk the soft fen at full speed.')).toBeTruthy();
     expect(within(sheet).getByText('1 of 1 made')).toBeTruthy();
     expect(within(sheet).getByText('Ready')).toBeTruthy();
     // The pick is kept when the picker opens again.

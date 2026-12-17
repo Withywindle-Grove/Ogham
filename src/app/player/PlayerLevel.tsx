@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { PartyXpPart } from '../../modules/characters/partyXpRead.ts';
 import { BreakdownSheet } from '../../ui/BreakdownSheet.tsx';
+import { InfoWords, RULE_SOURCE_TITLE } from '../../ui/InfoWords.tsx';
 import { BookTable } from '../../ui/creation.tsx';
 import { ListRow, RowList } from '../../ui/parts.tsx';
 import type { LevelFigures } from '../CharacterSheet.tsx';
@@ -32,7 +33,7 @@ export function PartyXpSheet({ part, onClose, preview = false }: { part: PartyXp
   const { view } = part;
   const rows = view.buckets.filter((b) => b.lines.length > 0).map((b) => [b.source.name, b.lines.map((l) => l.what).join(', '), xpNumber(b.sum)]);
   return (
-    <BreakdownSheet title="Party XP" lead="Shared by the party until the GM gives it out, back in a safe place." source={part.source} onClose={onClose} preview={preview}>
+    <BreakdownSheet title="Party XP" lead="Shared by the party until the GM gives it out, back in a safe place." onClose={onClose} preview={preview}>
       <div className="party-xp">
         <BookTable title="Party XP by source" head={['Source', 'What', 'XP']} rows={[...rows, ['All', '', xpNumber(view.total)]]} marked={rows.length} wordsColumn={1} titleStart />
         {view.notCounted.length > 0 && <p className="reading">Not counted yet: {joined(view.notCounted)}. Treasure counts once, when it reaches a settlement.</p>}
@@ -42,6 +43,8 @@ export function PartyXpSheet({ part, onClose, preview = false }: { part: PartyXp
             {words}
           </p>
         ))}
+        {/* The source line behind ⓘ at the foot (75-A2; #1330 D6). */}
+        {part.source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${part.source}`} end />}
       </div>
     </BreakdownSheet>
   );

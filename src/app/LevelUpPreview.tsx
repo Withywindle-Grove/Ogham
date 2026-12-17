@@ -28,7 +28,8 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { AVERAGE_LINE, AverageStepper, BookTable, EntryPanel } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
-import { ListRow, RowList, SourceLine, UsePips } from '../ui/parts.tsx';
+import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
+import { ListRow, RowList, UsePips } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { loadLevelTaking, NO_TAKING, type LevelTaking } from '../modules/characters/levelTaking.ts';
 import { hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelToastWords, picksOfRecord } from './levelUpConfirm.ts';
@@ -60,6 +61,20 @@ function madeWords(choice: PreviewChoice, picks: LevelUpPicks, pickers: LevelUpP
   if (choice.kind === 'spell') return picks.spells.length >= choice.count ? `${choice.name}: ${picks.spells.map(names).join(', ')}` : null;
   if (choice.kind === 'known') return picks.cantrips.length >= choice.count ? `${choice.name}: ${picks.cantrips.map(names).join(', ')}` : null;
   return picks.expertise ? `${choice.name}: ${choice.count === 1 ? '1 point' : `${choice.count} points`} spent` : null;
+}
+
+/**
+ * A made choice's description line (75-E2): one picked entry with words of its own gives them ("Walk the soft fen at
+ * full speed"); else the choice keeps its own line.
+ */
+function madeSub(choice: PreviewChoice, picks: LevelUpPicks, pickers: LevelUpPickers): string | undefined {
+  if (choice.kind === 'trait') {
+    const chosen = picks.traits[choice.listId] ?? [];
+    const only = chosen.length === 1 ? chosen[0] : undefined;
+    const blurb = only && 'entryId' in only ? pickers.traitList(choice.listId)?.entries.find((e) => e.id === only.entryId)?.blurb : undefined;
+    if (blurb) return blurb;
+  }
+  return choice.sub || undefined;
 }
 
 /** The sheet for one level (75-E1 to E3, P2). `preview` (the gallery's): drawn in place. */
@@ -158,7 +173,7 @@ export function LevelUpSheet({
         ) : (
           <p className="reading">{`No figure on your sheet changes at level ${to}.`}</p>
         )}
-        {source && <SourceLine>From your setting: {source}</SourceLine>}
+        {source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${source}`} end />}
       </section>
     </div>
   );
@@ -208,7 +223,7 @@ export function LevelUpSheet({
         {preview.choices.length > 0 ? (
           <RowList>
             {preview.choices.map((c, i) => (
-              <ListRow key={c.key} title={made[i] ?? c.name} sub={made[i] ? undefined : c.sub} value={made[i] ? 'Change' : 'Choose'} onOpen={() => setPicking(c)} openLabel={`${made[i] ?? c.name}, ${made[i] ? 'change' : 'choose'}`} />
+              <ListRow key={c.key} title={made[i] ?? c.name} sub={made[i] ? madeSub(c, picks, pickers) : c.sub} value={made[i] ? 'Change' : 'Choose'} onOpen={() => setPicking(c)} openLabel={`${made[i] ?? c.name}, ${made[i] ? 'change' : 'choose'}`} />
             ))}
           </RowList>
         ) : (
@@ -273,7 +288,7 @@ function ReadAbility({ ability, source, onClose }: { ability: PreviewAbility; so
       {ability.note ? <p className="reading">{ability.note}</p> : <p className="reading level-up__quiet">Your setting doesn't describe this ability.</p>}
       {ability.change && <p className="reading">{`From this level: ${ability.change}.`}</p>}
       {ability.uses && <p className="reading">{`${ability.uses.count === 1 ? '1 use' : `${ability.uses.count} uses`}${ability.uses.per ? `, back each ${ability.uses.per}.` : '. Your GM says when they come back.'}`}</p>}
-      {source && <SourceLine>From your setting: {source}</SourceLine>}
+      {source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${source}`} end />}
     </Dialog>
   );
 }

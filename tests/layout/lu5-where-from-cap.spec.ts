@@ -34,6 +34,8 @@ async function openSheet(page: Page, width: number, height: number, scheme: Sche
   const sheet = page.getByRole('dialog', { name: 'Share party XP' });
   await expect(sheet).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
+  // The "Expedition ended" toast goes before a picture is taken: it covers the sheet's foot (review of #1049, nit 11).
+  await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
   return sheet;
 }
 

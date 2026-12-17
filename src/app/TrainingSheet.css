@@ -18,6 +18,12 @@
   gap: var(--space-1);
 }
 
+/* Alone and With a mentor (la-4; 75-D1, P3): one height and width. The grid's columns give the width; each button
+   stretches to the row's height, where a name that wraps at 375 px makes one taller. */
+.training__who .button-row--grid > button {
+  align-self: stretch;
+}
+
 /* "Who trains <name>" with its ⓘ beside it (page 75's redraw, 75-D1; #1330). */
 .training__label {
   display: flex;
@@ -66,16 +72,27 @@
   font-weight: var(--weight-bold);
 }
 
-/* The cost (75-D3): its working at the left, the sum at the right; a dotted rule under it. */
+/* The cost (75-D3, P3): its working at the left, wrapping there; the sum in bold at the right of the same row, at
+   every width; a dotted rule under it. */
 .training__cost {
   display: flex;
-  flex-wrap: wrap;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
   margin: 0;
   padding-bottom: var(--space-2);
   border-bottom: var(--line-hair) dotted var(--rule);
   font-variant-numeric: tabular-nums;
+}
+
+.training__cost > span {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.training__cost > b {
+  flex: none;
+  white-space: nowrap;
 }
 
 .training__purse {
@@ -115,7 +132,7 @@
 }
 
 .training__request .training__mentor-words {
-  flex: 1 1 12rem;
+  flex: 1 1 calc(var(--space-8) * 3);
 }
 
 /* Not yet · Allow, one button group on its own line under the words (la-4; page 75's redraw, 75-D4; #1330). */

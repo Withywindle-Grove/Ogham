@@ -63,7 +63,7 @@ export function SharePartyXp({
   const sources = view.buckets.filter((b) => b.lines.length > 0).map((b) => [b.source.name, b.lines.map((l) => l.what).join(', '), figure(b.sum)]);
   const initials = circleInitials(Array.isArray(folk) ? folk : []);
   const portraits = new Map((Array.isArray(folk) ? folk : []).map((f) => [f.id, f.portraitAssetId]));
-  const say = nothing ? 'Nothing to give out' : footWords(split);
+  const say = nothing ? 'Nothing to give out' : footWords(view.total, split);
   const left = (
     <div className="share-xp__left">
       {nothing ? (
@@ -180,8 +180,9 @@ export function SharePartyXp({
 }
 
 /** The foot's words: "255 party XP and 4 from bonuses"; with a loss, "28,000 party XP, 400 from bonuses, 1,781 lost". */
-function footWords(split: Split): string {
-  const parts = [`${figure(split.all.share)} party XP`, ...(split.all.bonus !== 0 ? [`${figure(split.all.bonus)} from bonuses`] : []), ...(split.lost > 0 ? [`${figure(split.lost)} lost`] : [])];
+function footWords(pot: number, split: Split): string {
+  // The pot's own figure (75-B2, M1), never the shares' sum: rounding can make that one more or less (review nit 1).
+  const parts = [`${figure(pot)} party XP`, ...(split.all.bonus !== 0 ? [`${figure(split.all.bonus)} from bonuses`] : []), ...(split.lost > 0 ? [`${figure(split.lost)} lost`] : [])];
   return split.lost > 0 ? parts.join(', ') : parts.join(' and ');
 }
 

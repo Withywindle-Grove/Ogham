@@ -29,15 +29,21 @@ async function opened(page: Page, width: number, height: number, scheme: Scheme,
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** The level notice's pop-up, from the Notices box: straight from it when it is the one notice, else from the sheet. */
+/**
+ * The level notice's pop-up: on a phone straight from the Notices box when it is the one notice; else (more notices,
+ * or the bar's Notices on a tablet and a PC, as buttonGroup1121a.spec.ts opens them, mpd-3) from the Notices sheet.
+ */
 async function noticePopUp(page: Page, words: string, action: string, popTitle: string) {
-  const box = page.locator('.notices-box');
-  await expect(box).toBeVisible();
-  await expect(box).toContainText(new RegExp(`${words}|\\d+ notices`));
-  if (((await box.textContent()) ?? '').includes(action)) await box.click();
+  const opener = page.locator('.notices-box, .top-row--menu-bar .notices-button').first();
+  await expect(opener).toBeVisible();
+  const isBox = await opener.evaluate((el) => el.classList.contains('notices-box'));
+  if (isBox) await expect(opener).toContainText(new RegExp(`${words}|\\d+ notices`));
+  else await expect(opener).toHaveAttribute('aria-label', /^Notices, \d+ /);
+  if (isBox && ((await opener.textContent()) ?? '').includes(action)) await opener.click();
   else {
-    await box.click();
+    await opener.click();
     const sheet = page.getByRole('dialog', { name: 'Notices' });
+    await expect(sheet).toBeVisible();
     for (let i = 0; i < 10 && !(await sheet.getByText(words, { exact: true }).isVisible()); i++) await sheet.getByRole('button', { name: 'Next' }).click();
     await sheet.getByRole('button', { name: action, exact: true }).click();
   }
@@ -101,6 +107,16 @@ for (const size of SIZES) {
       await expect(sheet.getByRole('button', { name: 'Mentor: Dame Orrin. Change' })).toBeVisible();
       await expect(sheet).toContainText('herons');
       await expect(sheet.getByRole('button', { name: 'Ask the GM' })).toBeVisible();
+      // la-4 (#1330; 75-P3): Alone and With a mentor one height and width at every size, 375 too.
+      const alone = (await sheet.getByRole('button', { name: 'Alone', exact: true }).boundingBox())!;
+      const withMentor = (await sheet.getByRole('button', { name: 'With a mentor', exact: true }).boundingBox())!;
+      expect(Math.abs(alone.height - withMentor.height)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(alone.width - withMentor.width)).toBeLessThanOrEqual(0.5);
+      // Nit 12 (75-P3): the cost's sum stays at the right of its working's first line, at 375 too.
+      const working = (await sheet.locator('.training__cost > span').boundingBox())!;
+      const sum = (await sheet.locator('.training__cost > b').boundingBox())!;
+      expect(sum.x).toBeGreaterThanOrEqual(working.x + working.width - 0.5);
+      expect(Math.abs(sum.y - working.y)).toBeLessThanOrEqual(8);
       await checked(page, `75-D3-${size.name === 'phone' ? 'P3-' : ''}training-mentor-${shot(size.width)}-${scheme}`);
     });
 

@@ -41,20 +41,36 @@
   gap: var(--space-5);
 }
 
+/* A group's head (75-E1 to E3, RA): a small-capitals muted label in the book's face over the double rule; what it says
+   ("0 of 1 made", "none at this level") at the rule's right end, in the ink, as sentence case. */
 .level-up__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
   margin: 0;
-  font-family: var(--font-heading);
-  font-size: var(--text-24);
-  font-weight: var(--weight-heading);
+  padding-block-end: var(--space-1);
+  border-block-end: var(--divider);
+  color: var(--muted);
+  font-family: var(--font-book-text);
+  font-size: var(--text-14);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-label);
+  line-height: var(--line-body);
+  text-transform: uppercase;
 }
 
-/* "0 of 1 made", "none at this level" beside the Choices heading (75-E1, E3). */
+/* The head's double rule is the list's top edge (75-E1): no second rule under it. */
+.level-up__heading + .row-list {
+  border-block-start: none;
+}
+
 .level-up__say {
-  margin-inline-start: var(--space-2);
-  color: var(--muted);
-  font-family: var(--font-body);
-  font-size: var(--text-14);
-  font-weight: var(--weight-body);
+  color: var(--ink);
+  font-weight: var(--weight-book-text);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .level-up__quiet {
@@ -110,7 +126,7 @@
 }
 
 .level-up__foot-say {
-  flex: 1 1 12rem;
+  flex: 1 1 calc(var(--space-8) * 3);
   color: var(--muted);
   font-size: var(--text-14);
   line-height: var(--line-body);
