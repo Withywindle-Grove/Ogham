@@ -5,7 +5,7 @@
 //   * the GM's band, outdoors: with Next day (T8a) or Resume session (T8c) beside the date, what is left of the light
 //     stands on a line of its own under the date and under the button, one line, at the band's left; icon buttons under it;
 //   * the players' band has no button, so their light stays beside the date (T9d);
-//   * Waiting for you comes before the place (T8b), and Move on is fixed above the tab bar, there still at the foot of
+//   * Waiting for you comes after the place (79-10 P-place, LA7 #903, in place of T8b), and Move on is fixed above the tab bar, there still at the foot of
 //     the page, with nothing of the page left hidden under it;
 //   * at Larger text and with the longest place name the same holds; nothing scrolls sideways, every tap is 44 px, and
 //     axe finds no serious problem, in light and dark. Each test saves its picture.
@@ -120,15 +120,16 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await accessibilityProblems(page)).toEqual([]);
     });
 
-    // Purpose (T8b): Waiting for you comes before the place; Move on is fixed just above the tab bar, still there at the
-    // foot of the page, and the page's last part ends above it, never hidden under it.
-    test('Waiting for you before the place, Move on above the tab bar', async ({ page }) => {
+    // Purpose (79-10 P-place, LA7 #903, in place of T8b): Waiting for you comes after the place, in the tiles under it;
+    // Move on is fixed just above the tab bar, still there at the foot of the page, and the page's last part ends above
+    // it, never hidden under it.
+    test('Waiting for you after the place, Move on above the tab bar', async ({ page }) => {
       await openScene(page, 'gm', 'placePage=spot&session=running&daylight=1&waiting=4');
       const waiting = page.getByRole('region', { name: 'Waiting for you' });
       const place = page.getByRole('region', { name: 'Where the party is' });
       await expect(waiting).toBeVisible();
       const [w, p] = await Promise.all([box(waiting), box(place)]);
-      expect(w.y + w.height).toBeLessThanOrEqual(p.y + 1);
+      expect(w.y).toBeGreaterThanOrEqual(p.y + p.height - 1);
       const bar = page.locator('.place-page__bar');
       const move = bar.getByRole('button', { name: 'Move on' });
       await expect(move).toBeVisible();

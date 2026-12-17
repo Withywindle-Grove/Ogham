@@ -1,9 +1,10 @@
 // The Player screen's light (M5 step 7; docs/05 "Expeditions, time and light", "The Player screen"; docs/06 key
 // journey 5; ruled M5-8, M5-9, D29; lt-1 to lt-9, page 35). The light sits in At hand with no heading, lit or not
 // (`LightInAtHand`): its Status ring is the tap ("Put out"; "Light" for the one light, at once; "Light…" for the pick),
-// its time left in the ring's arc and its line, turning the warning colour with the ▲ shape at its warnAt; Keep lit's
-// row under it while it burns, with a holder's Refill. Burnt out: the ring struck through, the words ("Burnt out. 3
-// refills left"), Refill and Light another when each can act, or the words alone when nothing's left.
+// its time left in the ring's arc and its line, turning the warning colour with the ▲ shape at its warnAt; a holder's
+// Refill at the lit row's end: at its right on a phone, under the name in the Player tab's narrow tile (Keep lit went,
+// #1132; PlayerTiles.css). Burnt out: the ring struck through, the words ("Burnt out. 3
+// refills left"), Refill and Light another as one button group (la-4, #1121) when each can act, or the words alone when nothing's left.
 // useCharacterLight is mounted for the whole Player screen, so the burnout toast ("Torch burnt out · Light another",
 // no Undo: undoing the turn from the log brings it back) reaches the player on any tab.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -21,7 +22,6 @@ import {
   douseLight,
   fuelLeft,
   isCastLight,
-  keepLightLit,
   leftWords,
   lightAct,
   lightBlock,
@@ -48,7 +48,8 @@ import { litWords } from '../modules/expedition/darkness.ts';
 import type { FactLine, LightRuleLine } from '../modules/expedition/sceneTop.ts';
 import { LinkedNote, type LinkDetails } from './LinkedNote.tsx';
 import { FactSheet } from './SceneBand.tsx';
-import { InfoButton, StackedButton, StackedGroup, Switch, WarningSign } from '../ui/parts.tsx';
+import { StackedButton, WarningSign } from '../ui/parts.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { StatusRingMark, StatusRingTap } from '../ui/StatusRing.tsx';
 import './LightSection.css';
 import { ringFraction } from '../modules/expedition/statusLook.ts';
@@ -94,7 +95,6 @@ export interface CharacterLightView {
   lightIt: (option: LightOption) => Promise<boolean>;
   lightAnother: () => Promise<void>;
   douse: () => Promise<void>;
-  keepLit: (on: boolean) => Promise<void>;
   refill: () => Promise<void>;
   /** Refill and light a holder that burnt out earlier (not the current light). */
   refillAndLight: (option: LightOption) => Promise<boolean>;
@@ -309,12 +309,6 @@ export function useCharacterLight({
       const done = await run(douseLight, { character, light: row });
       if (done) show({ text: `Put out ${done.value.name}`, onUndo: () => void undoNewest('light.douse', done.on)() });
     },
-    keepLit: async (on: boolean) => {
-      if (row && atOnceTap(keepLightLit, { character, light: row, keep: on }, { text: `${row.name} ${on ? 'will' : "won't"} be kept lit`, type: 'light.keepLit' })) return;
-      const done = await run(keepLightLit, { character, light: row, keep: on });
-      // Ruled 2026-10-30: "Rushlight will be kept lit".
-      if (done) show({ text: `${done.value.name} ${on ? 'will' : "won't"} be kept lit`, onUndo: () => void undoNewest('light.keepLit', done.on)() });
-    },
     reload: () => {
       setVersion((v) => v + 1);
       stored?.retry();
@@ -337,32 +331,6 @@ function optionWords(option: LightOption): string {
           ? leftWords(kept, option.unit)
           : leftWords(option.type.seconds, option.unit).replace(/ left$/, '');
   return [optionName(option), length, option.radius].filter(Boolean).join(', ');
-}
-
-/**
- * Keep lit (tg-1, replacing B10's pressed button): its name, its ⓘ for the rule (05: relights from the character's own
- * pack; off by default; turns itself off when a different light is lit) and the bare switch, as frame P1 draws it.
- * `before` sits just before the switch (At hand's Refill, lt-6). Under the lit light in At hand, where its row puts the
- * switch at the right edge (LightSection.css); in the character overview as it is (lt-9).
- */
-export function KeepLit({ on, onChange, before = null }: { on: boolean; onChange: (on: boolean) => void; before?: ReactNode }) {
-  const [about, setAbout] = useState(false);
-  return (
-    <span className="keep-lit">
-      <span className="keep-lit__name" aria-hidden="true">
-        Keep lit
-      </span>
-      <InfoButton label="Keep lit" onOpen={() => setAbout(true)} />
-      {before}
-      <Switch bare label="Keep lit" on={on} onChange={onChange} />
-      {about && (
-        <Dialog label="Keep lit" onClose={() => setAbout(false)}>
-          <p>When this light burns out, another one from this character's own pack is lit at once, and that's logged.</p>
-          <p>It's off until you turn it on, and it turns itself off when a different kind of light is lit.</p>
-        </Dialog>
-      )}
-    </span>
-  );
 }
 
 /** What At hand's light block stands for (lightBlock), or null when there's no block (nothing loaded, or no light). */
@@ -396,9 +364,10 @@ export interface LightUse {
  * At hand's light (lt-1 to lt-6; page 35, frames 35A to 35F; dec-13 C9): the light's own row among At hand's rows, with
  * no heading, lit or not. The ring leads it: lit, a tap over "Put out"; one light to light, a tap over "Light"; several,
  * "Light…" opening the pick; burnt out, struck through and still, with Refill and Light another under it when each can
- * act. Its name opens the item's sheet (`onOpenItem`). Lit, Keep lit's row is under it, with a holder's Refill.
+ * act. Its name opens the item's sheet (`onOpenItem`). Lit, a holder with refills has Refill at its row's end (#1132:
+ * Keep lit went): at its right on a phone, under the name in the Player tab's narrow tile (`PlayerTiles.css`).
  * A light a cast lit (the magic loop, MG6; SB-9; page 68, frames 68-F1 to 68-F3), with no item line: the same block,
- * its name opening the spell's entry (`onOpenSpell`), no Keep lit row, and "Ended" in place of "Burnt out".
+ * its name opening the spell's entry (`onOpenSpell`), no Refill, and "Ended" in place of "Burnt out".
  */
 export function LightInAtHand({
   view,
@@ -459,6 +428,7 @@ export function LightInAtHand({
     const left = secondsLeft(light, now);
     const words = leftWords(left, view.unitOf(light.typeId));
     const refills = !!light.fuelItem && fuel.left > 0;
+    const refillButton = <StackedButton icon="jug" label="Refill" beside className="light-block__refill" onClick={() => void view.refill()} />;
     return (
       <div className="light-block light-block--at-hand">
         {row(
@@ -472,15 +442,15 @@ export function LightInAtHand({
             {`Lit, ${words}${refills ? `. ${refillsWords(fuel.left)}` : ''}${use ? `. ${use.words}` : ''}`}
           </>,
           low,
-          // Use, beside the ring at the row's right (frame 47-3): the item's own Use a charge.
-          use?.button ?? null,
-        )}
-        {/* Keep lit's own row (lt-6): its name and ⓘ, a holder's Refill, the switch at the right edge. A spell's light has
-            none: no item to light again (68-F1). */}
-        {!fromSpell && (
-          <div className="light-block__keep">
-            <KeepLit on={light.keepLit} onChange={(on) => void view.keepLit(on)} before={refills && <StackedButton icon="jug" label="Refill" beside onClick={() => void view.refill()} />} />
-          </div>
+          // At the row's end (frame 47-3; under the name in the Player tab's narrow tile, PlayerTiles.css): the item's own
+          // Use a charge; a holder's Refill, its icon left of its word (#1132; a spell's light has no fuel, so no Refill).
+          // Both: Use over Refill, so the name keeps its room.
+          use && refills ? (
+            <div className="light-block__ends">
+              {use.button}
+              {refillButton}
+            </div>
+          ) : (use?.button ?? (refills ? refillButton : null)),
         )}
       </div>
     );
@@ -521,10 +491,11 @@ export function LightInAtHand({
       {row(ring, block.name, block.words)}
       {block.kind === 'burnt' && (block.refill || block.another) && (
         <div className="light-block__acts">
-          <StackedGroup>
-            {block.refill && <StackedButton icon="jug" label="Refill" onClick={() => void view.refill()} />}
-            {block.another && <StackedButton icon="torch" label="Light another" aria-haspopup={act?.kind === 'pick' ? 'dialog' : undefined} onClick={lightOne} />}
-          </StackedGroup>
+          {/* One button group (la-4, #1121): one height, equal widths, each icon left of its word. */}
+          <ButtonGroup>
+            {block.refill && <StackedButton icon="jug" label="Refill" beside onClick={() => void view.refill()} />}
+            {block.another && <StackedButton icon="torch" label="Light another" beside aria-haspopup={act?.kind === 'pick' ? 'dialog' : undefined} onClick={lightOne} />}
+          </ButtonGroup>
         </div>
       )}
       {picking && act?.kind === 'pick' && <LightPick view={view} act={act} onClose={() => setPicking(false)} />}

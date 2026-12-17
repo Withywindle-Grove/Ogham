@@ -7,9 +7,13 @@
 //      here in full, so it cannot grow unseen.
 //   5. With the Reminders sheet there, the run times "Make the reminder" as a tap on the GM's Scene (#1237).
 //   6. A Reminders sheet that cannot be opened leaves the step not timed, saying why, and stops nothing else (#1237).
+//   7. A step left untimed keeps a picture and the page's text for CI to upload; a page that fails does not stop the run.
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TIMED_STEPS } from './perf-count.mjs';
-import { timeEncounterTaps, timeGmReminder, UNTIMED_TAPS } from './perf-encounter.mjs';
+import { saveUntimed, timeEncounterTaps, timeGmReminder, UNTIMED_TAPS } from './perf-encounter.mjs';
 
 /** A stand-in locator: a click that works or fails, a mark that shows or not. */
 function locator({ clicks = true, shows = true } = {}) {
@@ -39,6 +43,28 @@ function stage(broken = []) {
   const quiet = async () => undefined;
   return { page, card, quiet };
 }
+
+describe('a step left untimed keeps its picture and text (retro of speed at the table, finding 4)', () => {
+  // Purpose 7: a step the run could not time leaves a picture and the page's text in the folder CI uploads, so a cloud
+  // thread reads why; a page that cannot be photographed does not stop the run.
+  it('writes the page text and asks for a picture, and never throws', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'untimed-'));
+    try {
+      const shots = [];
+      const page = {
+        url: () => 'http://localhost/gm',
+        locator: () => ({ innerText: async () => 'Waiting for you\nReed eels' }),
+        screenshot: async ({ path }) => void shots.push(path),
+      };
+      await saveUntimed(page, 'encounter-card', join(dir, 'out'));
+      expect(readFileSync(join(dir, 'out', 'untimed-encounter-card.txt'), 'utf8')).toContain('Waiting for you');
+      expect(shots).toEqual([join(dir, 'out', 'untimed-encounter-card.png')]);
+      await expect(saveUntimed({ url: () => { throw new Error('gone'); } }, 'x', dir)).resolves.toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe('the GM’s encounter taps in the run (ST4, #1204)', () => {
   // Purpose 1.

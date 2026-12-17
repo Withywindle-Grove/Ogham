@@ -2,7 +2,7 @@
 // M5-8, M5-9, D29). Each character has one light row (supabase/migrations/…_m5_light.sql): the light they're using
 // now, lit on the campaign clock. Light (journey 5: one tap, or a pick when there's more than one light) and Put out
 // are the player's (or the GM's); the database burns lights down as the clock moves, uses up a burnt-out torch (its
-// stack loses one, the line goes with the last) and, with Keep lit on, lights another from the carrier's own pack.
+// stack loses one, the line goes with the last) and never lights another by itself (Keep lit went, #1132).
 // "Light another" (the burnout toast's action) and Refill (a lantern: one flask, the timer starts again) are Light
 // and Refill again. light.ts beside this is the engine (burning down, warnings); this file is what's stored.
 import { defineCommand, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
@@ -485,7 +485,8 @@ export const douseLight = defineCommand({
   run: (db, _user, input, meta) => lightRow(db.rpc('douse_light', { actor: input.character.id, seen_version: seenOf(input.light, meta) })),
 });
 
-/** Keep lit (per light, off by default): at burnout it's lit again from the carrier's own pack, and logged. */
+/** Keep lit (per light): no screen offers it and nothing reads it since #1132 (the database no longer relights); kept so
+ * an old log line still reads. */
 export const keepLightLit = defineCommand({
   name: 'light.keepLit',
   log: 'verbose',

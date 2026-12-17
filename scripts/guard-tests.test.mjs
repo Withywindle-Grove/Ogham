@@ -1,6 +1,6 @@
 // Tests for the Claude Code hook that keeps tests fixed on fix branches (scripts/guard-tests.mjs; P5, bq-6).
 import { describe, expect, it } from 'vitest';
-import { decide, isTestFile, onlyAddsFailsTests, onlyRemovesFails } from './guard-tests.mjs';
+import { decide, isDeadTestFile, isTestFile, onlyAddsFailsTests, gitDeleted, onlyRemovesDeadTests, onlyRemovesFails } from './guard-tests.mjs';
 import { branchOf, canonicalPath, committedOf, headOf, runGit } from './guard-tests.mjs';
 import { execFileSync } from 'node:child_process';
 import { withoutGitVariables } from './git-test-env.mjs';
@@ -773,5 +773,111 @@ describe('the fix-branch test guard: other branches', () => {
     expect(decide(edit('a', 'b', '/repo/tests/layout/layout.spec.ts'), on('prefix-fix-later'))).toBeNull();
     expect(decide(write(EXISTING), on('bq-6-test-fails-guard'), fileHolds(MARKED))).toBeNull();
     expect(decide(anyEdit, on(null))).toBeNull();
+  });
+});
+
+// Scene loop retro, finding 5: dead code goes with its tests. A fix that deletes a source file may remove the tests
+// that name what it exported, and those import lines; a test of live code still cannot be weakened.
+describe('the fix-branch test guard: the tests of deleted code', () => {
+  const TEST_PATH = '/repo/src/modules/expedition/travel.test.ts';
+  const GONE = '/repo/src/modules/expedition/TravelPopUp.tsx';
+  const exists = (path) => path !== GONE && !path.startsWith(GONE.replace(/\.tsx$/, ''));
+  const BEFORE = [
+    "import { describe, expect, it } from 'vitest';",
+    "import { wayTapWords } from './TravelPopUp';",
+    "import { travelDays } from './travel';",
+    '',
+    "describe('travel', () => {",
+    "  // Purpose: the pop-up's words.",
+    "  it('names the way', () => {",
+    "    expect(wayTapWords('north')).toBe('Go north');",
+    '  });',
+    '',
+    "  it('counts the days', () => {",
+    '    expect(travelDays(12, 6)).toBe(2);',
+    '  });',
+    '});',
+    '',
+  ].join('\n');
+  const AFTER = [
+    "import { describe, expect, it } from 'vitest';",
+    "import { travelDays } from './travel';",
+    '',
+    "describe('travel', () => {",
+    "  it('counts the days', () => {",
+    '    expect(travelDays(12, 6)).toBe(2);',
+    '  });',
+    '});',
+    '',
+  ].join('\n');
+
+  // Purpose: removing the tests of a deleted file, and its import line, goes through, in one edit or in two.
+  it('lets an edit remove the tests and the import of a deleted source', () => {
+    expect(onlyRemovesDeadTests(BEFORE, AFTER, TEST_PATH, exists)).toBe(true);
+    const testsOnly = AFTER.replace("import { describe, expect, it } from 'vitest';", "import { describe, expect, it } from 'vitest';\nimport { wayTapWords } from './TravelPopUp';");
+    expect(onlyRemovesDeadTests(BEFORE, testsOnly, TEST_PATH, exists)).toBe(true);
+    expect(onlyRemovesDeadTests(testsOnly, AFTER, TEST_PATH, exists)).toBe(true);
+  });
+
+  // Purpose: a test of live code removed or changed in the same edit, or the same edit while the source is still
+  // there, is not allowed.
+  it('refuses removing or changing a test of live code, and any removal while the source is there', () => {
+    const liveGone = AFTER.replace(/ {2}it\('counts the days'[\s\S]*?\n {2}\}\);\n/, '');
+    expect(onlyRemovesDeadTests(BEFORE, liveGone, TEST_PATH, exists)).toBe(false);
+    expect(onlyRemovesDeadTests(BEFORE, AFTER.replace('toBe(2)', 'toBe(3)'), TEST_PATH, exists)).toBe(false);
+    expect(onlyRemovesDeadTests(BEFORE, AFTER, TEST_PATH, () => true)).toBe(false);
+  });
+
+  // Purpose: a whole test file may be removed (git rm) only when every test in it names what a gone file exported.
+  it('reads a whole test file as dead only when every test in it tests deleted code', () => {
+    const dead = "import { it, expect } from 'vitest';\nimport { wayTapWords } from './TravelPopUp';\nit('names the way', () => expect(wayTapWords('n')).toBe('Go n'));\n";
+    expect(isDeadTestFile(dead, TEST_PATH, exists)).toBe(true);
+    expect(isDeadTestFile(BEFORE, TEST_PATH, exists)).toBe(false);
+    expect(isDeadTestFile(dead, TEST_PATH, () => true)).toBe(false);
+  });
+
+  // Purpose: an import with a query (`./page.html?raw`) names the file before the `?`, so a test that reads a file
+  // still there is not read as a test of deleted code (review of PR 1295, finding 1).
+  it('reads `./x.html?raw` as the file x.html', () => {
+    const raw = "import { it, expect } from 'vitest';\nimport page from './page.html?raw';\nit('has a title', () => expect(page).toContain('<title>'));\n";
+    const here = (path) => path === '/repo/src/modules/expedition/page.html';
+    expect(isDeadTestFile(raw, TEST_PATH, here)).toBe(false);
+    expect(isDeadTestFile(raw, TEST_PATH, () => false)).toBe(true);
+  });
+
+  // Purpose: new comment lines may not be added, so a live test can't be hidden inside a new `/*` … `*/` pair
+  // (review of PR 1295, finding 2).
+  it('refuses commenting out a live test', () => {
+    const hidden = AFTER.replace("  it('counts the days'", "  /*\n  it('counts the days'").replace('  });\n});', '  });\n  */\n});');
+    expect(onlyRemovesDeadTests(BEFORE, hidden, TEST_PATH, exists)).toBe(false);
+  });
+
+  // Purpose: through the import's candidate paths (`./TravelPopUp` names `TravelPopUp.tsx`), a missing source counts as
+  // gone only when git lists it as deleted; a moved or renamed one keeps its tests, and with no git answer nothing is
+  // gone (review of PR 1295, finding 1 and delta finding 1).
+  it('counts a missing source as gone only when git lists one of its candidate paths as deleted', () => {
+    const gitWith = (deleted) => (cwd, args) => {
+      if (args[0] === 'rev-parse') return '/\n';
+      if (args[0] === 'merge-base') return 'abc123\n';
+      return deleted.join('\n') + '\n';
+    };
+    const dead = "import { it, expect } from 'vitest';\nimport { wayTapWords } from './TravelPopUp';\nit('names the way', () => expect(wayTapWords('n')).toBe('Go n'));\n";
+    const nothingOnDisk = () => false;
+    expect(isDeadTestFile(dead, TEST_PATH, nothingOnDisk, gitDeleted(gitWith(['repo/src/modules/expedition/TravelPopUp.tsx'])))).toBe(true);
+    expect(isDeadTestFile(dead, TEST_PATH, nothingOnDisk, gitDeleted(gitWith(['repo/src/modules/expedition/Other.tsx'])))).toBe(false);
+    expect(isDeadTestFile(dead, TEST_PATH, nothingOnDisk, gitDeleted(() => { throw new Error('no git'); }))).toBe(false);
+  });
+
+  // Purpose: a live test can't be hidden by moving an existing comment end below it, or by gluing `/*` to a dead
+  // import line that then goes (review of PR 1295, delta finding 3).
+  it('refuses hiding a live test by moving a comment end or gluing to a dead import line', () => {
+    const withComment = BEFORE.replace("describe('travel', () => {", "/* a note\n */\ndescribe('travel', () => {");
+    const moved = AFTER.replace("describe('travel', () => {", "/* a note\ndescribe('travel', () => {").replace('  });\n});', '  });\n */\n});');
+    expect(onlyRemovesDeadTests(withComment, moved, TEST_PATH, exists)).toBe(false);
+    const glued = AFTER.replace(
+      "import { travelDays } from './travel';",
+      "import { travelDays } from './travel';\nimport { wayTapWords } from './TravelPopUp';/*",
+    ).replace('  });\n});', '  });\n*/\n});');
+    expect(onlyRemovesDeadTests(BEFORE, glued, TEST_PATH, exists)).toBe(false);
   });
 });

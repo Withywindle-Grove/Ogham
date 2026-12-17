@@ -19,6 +19,9 @@ const SIDEWAYS = { width: 1180, height: 820 };
 /** Sideways, and tall enough that the whole left column fits. */
 const SIDEWAYS_TALL = { width: 1180, height: 2600 };
 const FADE = 16;
+/** Sideways and a little shorter, so the cut column leaves a whole button below its foot (5g): at 820 px high it is cut
+ *  by only about 12 px since Keep lit's row left the light tile (#1132), too little for a button to lie wholly below. */
+const SIDEWAYS_SHORT = { width: 1180, height: 760 };
 
 async function open(page: Page) {
   await page.goto('/layout.html?as=player&p1=1');
@@ -109,6 +112,7 @@ test.describe('the left column, sideways', () => {
   });
 
   test('5g. the fade never catches a tap: a button in the faded foot is what a tap there lands on', async ({ page }) => {
+    await page.setViewportSize(SIDEWAYS_SHORT);
     const column = await open(page);
     await expect.poll(() => fades(page)).toEqual({ above: false, below: true, mask: 'gradient' });
     // The page scrolled so the column stands in its stuck place, its foot on screen (at the page's top its foot sits
@@ -118,7 +122,7 @@ test.describe('the left column, sideways', () => {
     const hit = await column.evaluate((el, fade) => {
       const foot = el.getBoundingClientRect().bottom;
       if (foot > innerHeight) return { found: false, landsOnIt: false, inFade: false };
-      // A button wholly below the foot (the tiles of 79-11 leave about 60 px of this column below it at 820 px high).
+      // A button wholly below the foot (at 760 px high about 70 px of this column lies below it).
       const button = [...el.querySelectorAll('button')].find((b) => b.getBoundingClientRect().top > foot);
       if (!button) return { found: false, landsOnIt: false, inFade: false };
       const box = button.getBoundingClientRect();
