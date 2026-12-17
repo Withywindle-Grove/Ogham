@@ -1,6 +1,6 @@
 // The model of "Waiting for you" (S8, st-1, wy-1; page 16, frames T2, T6b, T8b). Invented items only.
 import { describe, expect, it } from 'vitest';
-import { DRAWN_MOST, openAfterAnswer, waitingItems, waitingView, windowFor, type WaitingInput, type WaitingItem, type WaitingView } from './waitingModel.ts';
+import { DRAWN_MOST, WAITING_ORDER, openAfterAnswer, urgencyOf, waitingItems, waitingSplit, waitingView, windowFor, type WaitingInput, type WaitingItem, type WaitingView } from './waitingModel.ts';
 
 const item = (id: string, title: string, ...labels: string[]): WaitingInput => ({ id, title, actions: labels.map((label) => ({ id: `${id}:${label}`, label })) });
 const encounter = item('encounter:1', 'An encounter waits', 'Start', 'Dismiss', 'Who is awake…');
@@ -170,6 +170,108 @@ describe('nothing waits', () => {
   // Purpose: with nothing waiting the model says so (the panel reads "Nothing waits."): no count, no entries, no accent.
   it('says nothing waits when empty', () => {
     expect(waitingView(waitingItems({}), null)).toEqual({ empty: true, count: null, openId: null, entries: [], accent: null });
-    expect(openAfterAnswer([rest].map((r) => ({ ...r, kind: 'rest' as const })), null, 'rest:1')).toBeNull();
+    expect(openAfterAnswer([rest].map((r) => ({ ...r, kind: 'rest' as const, source: 'Scene, rest' })), null, 'rest:1')).toBeNull();
+  });
+});
+
+// Notices and the urgent "!" (spec docs/specs/notices-for-the-gm.md, "The model" and "Urgent and slow"; ⚑ 4).
+describe('urgent and slow', () => {
+  const light = item('light:1', 'Torch: Ash\'s goes out next turn', 'Got it');
+  const decision = { ...item('effect:1', 'The ward fades: choose who it guards', 'Choose…'), decide: true };
+  const oneOff = { ...item('oneoff:1', 'Approve: a reed whistle', 'Approve'), player: 'Odo Marsh' };
+  const request = { ...item('request:1', 'Ash asks to forage', 'Answer…'), player: 'Ash Fenwick' };
+  const all = () => waitingItems({ ways: [way], playerItems: [oneOff, request], effects: [decision], reminders: [reminder], weather: [weather], lights: [light], rests: [rest], encounters: [encounter], expeditionEnd: [ended] });
+
+  // Purpose: the new light kind sits after the rest and before the weather, in the model's order.
+  it('puts the light after the rest', () => {
+    expect(all().map((i) => i.kind)).toEqual(['expeditionEnd', 'encounter', 'rest', 'light', 'weather', 'reminder', 'decision', 'playerItem', 'playerItem', 'way']);
+  });
+
+  // Purpose (⚑ 4): each kind has one home. An encounter card, a rest due now and a light going out are urgent; every
+  // other kind is slow. One test per kind, so a kind moved by mistake names itself.
+  it.each([
+    ['encounter', 'urgent'],
+    ['rest', 'urgent'],
+    ['light', 'urgent'],
+    ['expeditionEnd', 'slow'],
+    ['weather', 'slow'],
+    ['reminder', 'slow'],
+    ['decision', 'slow'],
+    ['playerItem', 'slow'],
+    ['way', 'slow'],
+  ] as const)('sorts the %s kind as %s', (kind, home) => {
+    expect(urgencyOf(kind)).toBe(home);
+    const split = waitingSplit(all());
+    const inUrgent = split.urgent.items.some((i) => i.kind === kind);
+    const inSlow = split.slow.items.some((i) => i.kind === kind);
+    expect([inUrgent, inSlow]).toEqual(home === 'urgent' ? [true, false] : [false, true]);
+  });
+
+  // Purpose: every kind the model knows has a home (a kind added later without one fails here).
+  it('gives every kind a home', () => {
+    for (const kind of WAITING_ORDER) expect(['urgent', 'slow']).toContain(urgencyOf(kind));
+  });
+
+  // Purpose: each list keeps the model's order and its own count, and the two lists hold every item once.
+  it('keeps the model\'s order and counts in each list', () => {
+    const split = waitingSplit(all());
+    expect(ids(split.urgent.items)).toEqual(['encounter:1', 'rest:1', 'light:1']);
+    expect(split.urgent.count).toBe(3);
+    expect(ids(split.slow.items)).toEqual(['end:1', 'weather:1', 'reminder:1', 'effect:1', 'oneoff:1', 'request:1', 'way:1']);
+    expect(split.slow.count).toBe(7);
+  });
+
+  // Purpose: Notices's groups are Scene first (the end, the weather, a reminder, a decision, a way, in that order),
+  // then Players; a rule tried in order, so a way (after players' items in the model) still goes under Scene.
+  it('groups Notices: Scene first, then Players', () => {
+    const { groups } = waitingSplit(all()).slow;
+    expect(groups.map((g) => g.group)).toEqual(['Scene', 'Players']);
+    expect(ids(groups[0]!.items)).toEqual(['end:1', 'weather:1', 'reminder:1', 'effect:1', 'way:1']);
+    expect(ids(groups[1]!.items)).toEqual(['oneoff:1', 'request:1']);
+  });
+
+  // Purpose: a group with no items has no heading: only players' items give Players alone, and only urgent items give
+  // no group and a slow count of 0.
+  it('leaves out an empty group', () => {
+    expect(waitingSplit(waitingItems({ playerItems: [oneOff] })).slow.groups.map((g) => g.group)).toEqual(['Players']);
+    const urgentOnly = waitingSplit(waitingItems({ encounters: [encounter], lights: [light] }));
+    expect(urgentOnly.slow).toEqual({ items: [], count: 0, groups: [] });
+    expect(urgentOnly.urgent.count).toBe(2);
+  });
+
+  // Purpose: with nothing waiting both lists are empty and both counts 0 (Notices says "Nothing waits for you.", the
+  // "!" is quiet).
+  it('is empty both ways when nothing waits', () => {
+    expect(waitingSplit(waitingItems({}))).toEqual({ urgent: { items: [], count: 0 }, slow: { items: [], count: 0, groups: [] } });
+  });
+
+  // Purpose: each item carries the small line that names where it comes from: "Scene, ‹kind word›" for the Scene's,
+  // "Players, ‹name›" for a player's (the spec draws a middle dot; a comma by words rule 11).
+  it('gives each item its source line, with a comma', () => {
+    const lines = Object.fromEntries(all().map((i) => [i.id, i.source]));
+    expect(lines).toEqual({
+      'end:1': 'Scene, end',
+      'encounter:1': 'Scene, encounter',
+      'rest:1': 'Scene, rest',
+      'light:1': 'Scene, light',
+      'weather:1': 'Scene, weather',
+      'reminder:1': 'Scene, reminder',
+      'effect:1': 'Scene, decision',
+      'oneoff:1': 'Players, Odo Marsh',
+      'request:1': 'Players, Ash Fenwick',
+      'way:1': 'Scene, way',
+    });
+  });
+
+  // Purpose: a player's item with no name from its source still says where it comes from, "Players", never "Players, ".
+  it('says "Players" for a player\'s item with no name', () => {
+    expect(waitingItems({ playerItems: [item('base:1', 'Pick the base for the moss coat', 'Pick…')] })[0]!.source).toBe('Players');
+  });
+
+  // Purpose: a repeated id is renamed as built ("#2") and keeps its source line and its home after the split.
+  it('keeps the renamed repeat in its home, with its line', () => {
+    const split = waitingSplit(waitingItems({ lights: [item('dup', 'Torch: Ash\'s goes out this turn', 'Got it')], reminders: [item('dup', 'The tide turns', 'Done')] }));
+    expect(split.urgent.items.map((i) => [i.id, i.source])).toEqual([['dup', 'Scene, light']]);
+    expect(split.slow.items.map((i) => [i.id, i.source])).toEqual([['dup#2', 'Scene, reminder']]);
   });
 });

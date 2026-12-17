@@ -121,6 +121,7 @@ function sourcesOf(registered: ReadonlyMap<string, Registered[]>): WaitingSource
     expeditionEnd: of('expeditionEnd'),
     encounters: of('encounter'),
     rests: of('rest'),
+    lights: of('light'),
     weather: of('weather'),
     reminders: of('reminder'),
     effects: of('decision').map((i) => ({ ...i, decide: true })),

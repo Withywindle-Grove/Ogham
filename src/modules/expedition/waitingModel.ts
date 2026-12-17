@@ -18,6 +18,8 @@ export const WAITING_ORDER = [
   'expeditionEnd',
   'encounter',
   'rest',
+  // A light that goes out this turn or next, or burnt out with the step (notices-for-the-gm, "The model").
+  'light',
   'weather',
   'reminder',
   // After the reminder (the lead, 2026-11-14): a decision an ended effect leaves (st-1), then players' items (one-offs,
@@ -53,6 +55,8 @@ export interface WaitingInput {
   actions: readonly WaitingAction[];
   /** Its own mark in place of its kind's ('bag': a buy request, TC13 piece B, frame TW8g). */
   mark?: WaitingMark;
+  /** A player's item: the player it comes from, named in its source line ("Players, Odo Marsh"). */
+  player?: string;
 }
 
 /** The marks an item may carry in place of its kind's. */
@@ -69,6 +73,8 @@ export interface WaitingSources {
   expeditionEnd?: readonly WaitingInput[];
   encounters?: readonly WaitingInput[];
   rests?: readonly WaitingInput[];
+  /** Lights in the party that go out this turn or next, or burnt out with the step. */
+  lights?: readonly WaitingInput[];
   weather?: readonly WaitingInput[];
   reminders?: readonly WaitingInput[];
   /** Effects that ended: only those whose pack asks for a decision become items. */
@@ -80,6 +86,27 @@ export interface WaitingSources {
 
 export interface WaitingItem extends WaitingInput {
   kind: WaitingKind;
+  /** The small line above its card that names where it comes from: "Scene, weather", "Players, Odo Marsh"
+   * (the spec draws a middle dot; a comma by words rule 11). */
+  source: string;
+}
+
+/** Each Scene kind's word in its source line (notices-for-the-gm, "The model"). */
+const KIND_WORD: Record<Exclude<WaitingKind, 'playerItem'>, string> = {
+  expeditionEnd: 'end',
+  encounter: 'encounter',
+  rest: 'rest',
+  light: 'light',
+  weather: 'weather',
+  reminder: 'reminder',
+  decision: 'decision',
+  way: 'way',
+};
+
+/** An item's source line: "Players, ‹name›" (or "Players" when its source names no one), else "Scene, ‹kind word›". */
+function sourceLine(kind: WaitingKind, player: string | undefined): string {
+  if (kind === 'playerItem') return player ? `Players, ${player}` : 'Players';
+  return `Scene, ${KIND_WORD[kind]}`;
 }
 
 /**
@@ -87,11 +114,12 @@ export interface WaitingItem extends WaitingInput {
  * An effect that simply ended is not an item (st-1).
  */
 export function waitingItems(sources: WaitingSources): WaitingItem[] {
-  const of = (kind: WaitingKind, list: readonly WaitingInput[] | undefined): WaitingItem[] => (list ?? []).map(({ id, title, words, actions, mark }) => ({ id, title, ...(words !== undefined ? { words } : {}), ...(mark !== undefined ? { mark } : {}), actions, kind }));
+  const of = (kind: WaitingKind, list: readonly WaitingInput[] | undefined): WaitingItem[] => (list ?? []).map(({ id, title, words, actions, mark, player }) => ({ id, title, ...(words !== undefined ? { words } : {}), ...(mark !== undefined ? { mark } : {}), ...(player !== undefined ? { player } : {}), actions, kind, source: sourceLine(kind, player) }));
   const items = [
     ...of('expeditionEnd', sources.expeditionEnd),
     ...of('encounter', sources.encounters),
     ...of('rest', sources.rests),
+    ...of('light', sources.lights),
     ...of('weather', sources.weather),
     ...of('reminder', sources.reminders),
     ...of('decision', (sources.effects ?? []).filter((e) => e.decide)),
@@ -213,4 +241,46 @@ export function openAfterAnswer(before: readonly WaitingItem[], openId: string |
   if (openNow !== answeredId) return openNow;
   const at = before.findIndex((item) => item.id === answeredId);
   return (after[at] ?? after[0]!).id;
+}
+
+/** Where an item waits: behind the urgent "!" or in Notices (⚑ 4 of page 92). */
+export type Urgency = 'urgent' | 'slow';
+
+/** The urgent kinds: a new encounter card, a rest due now, a light that goes out this turn or next. */
+const URGENT: ReadonlySet<WaitingKind> = new Set<WaitingKind>(['encounter', 'rest', 'light']);
+
+/** A kind's home: urgent (behind the "!") or slow (in Notices). */
+export function urgencyOf(kind: WaitingKind): Urgency {
+  return URGENT.has(kind) ? 'urgent' : 'slow';
+}
+
+/** Notices's groups, in the order drawn: the Scene's slow items, then the players'. */
+export type NoticesGroupName = 'Scene' | 'Players';
+
+/** A Notices group: its heading and its items, in the model's order. */
+export interface NoticesGroup {
+  group: NoticesGroupName;
+  items: WaitingItem[];
+}
+
+/** What the "!" and Notices draw: each list in the model's order, its count, and Notices's groups. */
+export interface WaitingSplit {
+  urgent: { items: WaitingItem[]; count: number };
+  /** `groups` holds only groups with items (a group with none has no heading). */
+  slow: { items: WaitingItem[]; count: number; groups: NoticesGroup[] };
+}
+
+/**
+ * Splits everything waiting (from waitingItems) into the urgent "!" and Notices (notices-for-the-gm, "Urgent and
+ * slow"). Each list keeps the model's order; Notices's groups are Scene first, then Players (a player's item is under
+ * Players, every other slow kind under Scene).
+ */
+export function waitingSplit(items: readonly WaitingItem[]): WaitingSplit {
+  const urgent = items.filter((i) => urgencyOf(i.kind) === 'urgent');
+  const slow = items.filter((i) => urgencyOf(i.kind) === 'slow');
+  const groups: NoticesGroup[] = [
+    { group: 'Scene' as const, items: slow.filter((i) => i.kind !== 'playerItem') },
+    { group: 'Players' as const, items: slow.filter((i) => i.kind === 'playerItem') },
+  ].filter((g) => g.items.length > 0);
+  return { urgent: { items: urgent, count: urgent.length }, slow: { items: slow, count: slow.length, groups } };
 }

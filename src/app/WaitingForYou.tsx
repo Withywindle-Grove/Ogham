@@ -389,6 +389,7 @@ const MARK: Record<Exclude<WaitingKind, 'encounter'>, string> = {
   decision: 'note',
   playerItem: 'note',
   way: 'travel',
+  light: 'light',
 };
 
 /** An item's own mark, as the app's icons draw it: a buy request's bag is the Pack's tied sack (TW8g). */
