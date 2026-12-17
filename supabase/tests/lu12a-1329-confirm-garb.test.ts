@@ -1,4 +1,4 @@
-// The level-up loop, LU12a (#1329; supabase/migrations/20261217160000_lu12a_1329_confirm_garb.sql). TEST project only;
+// The level-up loop, LU12a (#1329; supabase/migrations/20261217180000_lu12a_1329_confirm_garb.sql). TEST project only;
 // invented names (Odo, the Heron Mother, a reed mantle, a marsh lamp). In plain words:
 //   1. A level that reaches a garb tier puts the garb in the character's pack, one line each, found (free), in the
 //      level's own request; the record keeps it; the same request sent again gives back the record and no second line.
