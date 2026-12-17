@@ -4,7 +4,7 @@
 //   The lit storm lantern sits in its own tile beside the level, above At hand (79-11, la-5; it replaces P1's place
 //   inside At hand), and the screen has no "Light" heading.
 //   Its line reads "Lit, 4 turns left. 3 refills left"; its name (it opens the lantern's sheet), its ring (the tap,
-//   "Put out"; lt-1), Keep lit's toggle and Refill are 44 px targets
+//   "Put out"; lt-1) and Refill are 44 px targets (no Keep lit, #1132)
 //   at least, and the light's block stays inside its tile's width at 375 px (no sideways scroll).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -37,10 +37,11 @@ for (const size of SIZES) {
     const rest = (await page.getByRole('region', { name: 'At hand' }).boundingBox())!;
     expect(rest.y).toBeGreaterThanOrEqual(tile.y + tile.height - 0.5);
 
-    // 44 px targets (t44-1): the name, the ring, Keep lit's toggle, Refill.
+    // 44 px targets (t44-1): the name, the ring, Refill; no Keep lit (#1132).
+    await expect(light.getByRole('switch')).toHaveCount(0);
     const name = light.getByRole('button', { name: 'Storm lantern', exact: true });
     expect((await name.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    for (const target of [light.getByRole('button', { name: 'Put out Storm lantern' }), light.getByRole('switch', { name: 'Keep lit' }), light.getByRole('button', { name: 'Refill' })]) {
+    for (const target of [light.getByRole('button', { name: 'Put out Storm lantern' }), light.getByRole('button', { name: 'Refill' })]) {
       const box = await target.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
       expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);

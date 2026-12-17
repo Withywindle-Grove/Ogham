@@ -1383,13 +1383,10 @@ export function createFakeDb(): FakeWorld {
     tables.inventory_lines = tables.inventory_lines.filter((l) => l.id !== lineId);
     log('inventory_lines', structuredClone(line), null, tag);
   };
-  const lightLineLeft = (actor: unknown, lineId: unknown, typeId: unknown) =>
-    tables.inventory_lines.find((l) => l.id === lineId && l.actor_id === actor && Number(l.qty) >= 1)?.id ??
-    tables.inventory_lines.find((l) => l.actor_id === actor && (l.approval ?? 'approved') === 'approved' && Number(l.qty) >= 1 && (l.item_data as Row | null)?.lightTypeId === typeId)?.id ??
-    null;
   const fuelLine = (actor: unknown, fuel: unknown) =>
     fuel ? (tables.inventory_lines.find((l) => l.actor_id === actor && (l.approval ?? 'approved') === 'approved' && Number(l.qty) >= 1 && l.source_entry_id === fuel)?.id ?? null) : null;
-  // Like the database: lights whose time ran out burn out with the clock, logged as light.burnOut (Simple), with Keep lit.
+  // Like the database (…_keep_lit_goes_1132.sql): lights whose time ran out burn out with the clock, logged as
+  // light.burnOut (Simple). None is lit again, whatever its stored Keep lit (#1132): someone taps Light.
   const burnLights = (campaign: unknown, to: number, tag: Tag) => {
     withLightRows();
     const burnTag = tag ? { ...tag, type: 'light.burnOut', level: 'simple' } : tag;
@@ -1397,38 +1394,11 @@ export function createFakeDb(): FakeWorld {
       .filter((l) => l.campaign_id === campaign && l.lit_at !== null && l.burn_seconds !== null && Number(l.lit_at) + Number(l.burn_seconds) <= to)
       .sort((a, b) => Number(a.lit_at) + Number(a.burn_seconds) - (Number(b.lit_at) + Number(b.burn_seconds)));
     for (const light of due) {
-      let ends = Number(light.lit_at) + Number(light.burn_seconds);
-      let lineId = light.line_id;
-      let relit = false;
-      for (let round = 0; round < 1000; round += 1) {
-        relit = false;
-        if (light.consumed && lineId) spendOne(lineId, burnTag);
-        if (light.keep_lit && light.full_seconds !== null) {
-          if (light.consumed) {
-            const next = lightLineLeft(light.actor_id, lineId, light.type_id);
-            if (next) {
-              lineId = next;
-              relit = true;
-            }
-          } else if (light.fuel_item && tables.inventory_lines.some((l) => l.id === lineId)) {
-            const fuel = fuelLine(light.actor_id, light.fuel_item);
-            if (fuel) {
-              spendOne(fuel, burnTag);
-              relit = true;
-            }
-          }
-        }
-        if (!relit || ends + Number(light.full_seconds) > to) break;
-        ends += Number(light.full_seconds);
-      }
-      changeRow(
-        'character_lights',
-        light,
-        relit ? { lit_at: ends, burn_seconds: light.full_seconds, line_id: lineId, left_seconds: null, out_at: null } : { lit_at: null, left_seconds: null, out_at: ends },
-        burnTag,
-      );
+      const ends = Number(light.lit_at) + Number(light.burn_seconds);
+      if (light.consumed && light.line_id) spendOne(light.line_id, burnTag);
+      changeRow('character_lights', light, { lit_at: null, left_seconds: null, out_at: ends }, burnTag);
       // Like the database (…_m5_light_refill_sticks.sql): a holder that burnt out needs fuel, marked on its line.
-      const holder = !relit && !light.consumed && light.fuel_item ? tables.inventory_lines.find((l) => l.id === lineId) : undefined;
+      const holder = !light.consumed && light.fuel_item ? tables.inventory_lines.find((l) => l.id === light.line_id) : undefined;
       if (holder && holder.needs_fuel !== true) changeRow('inventory_lines', holder, { needs_fuel: true }, burnTag);
     }
   };

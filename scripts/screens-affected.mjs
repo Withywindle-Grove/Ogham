@@ -4,7 +4,9 @@
 // prints a section a builder pastes into pr-text.md. `npm run pr-text:scan` refuses each of its lines until it names
 // a picture or says "no visible change"; the reviewer's brief takes the same list.
 //
-// Usage: npm run screens:affected [-- <base>]   (base: default the merge base with origin/main; a ticket names its
+// Usage: npm run screens:affected [-- <base>] [--all]   (--all: list every screen; without it, more than FOLD_AT screens
+// reached only through one shared file are one line with their count)
+//   (base: default the merge base with origin/main; a ticket names its
 // integration branch, origin/<spec-name>, so other tickets' screens stay out)
 // A screen is a .tsx file under src/app/ (or a folder in it) whose name ends in Screen, Page, Sheet, Sheets, Tab,
 // Card or Dialog, or a .tsx file the shell (App.tsx, SignedIn.tsx) imports directly: GmCampaign, Characters, TopRow
@@ -110,13 +112,35 @@ export function affectedScreens(changed, files) {
   return [...found.keys()].sort().map((screen) => ({ screen, from: [...found.get(screen)].sort() }));
 }
 
-/** The section to paste into pr-text.md: each line waits for a picture name or "no visible change" in place of "?". */
-export function section(screens) {
+/**
+ * More screens than this, reached only through one shared file, are folded into one line (retro of speed at the table,
+ * finding 5: #1201's text listed 50 screens "through parts.css", about 25k tokens in the spec pull request).
+ */
+export const FOLD_AT = 8;
+
+/**
+ * The section to paste into pr-text.md: each line waits for a picture name or "no visible change" in place of "?".
+ * A shared file that reaches more than FOLD_AT screens, and no other changed file reaches them, is one line with the
+ * count; `all` (the `--all` flag) lists every screen.
+ */
+export function section(screens, { all = false } = {}) {
   const name = (file) => path.posix.basename(file).replace(/\.tsx?$/, '');
-  const lines = screens.map(({ screen, from }) => {
-    const via = from.filter((f) => f !== screen).map(name);
-    return `- ${name(screen)}${via.length > 0 ? ` (through ${via.join(', ')})` : ''}: ?`;
-  });
+  const only = new Map();
+  if (!all) {
+    for (const { screen, from } of screens) {
+      if (from.length === 1 && from[0] !== screen) only.set(from[0], [...(only.get(from[0]) ?? []), screen]);
+    }
+  }
+  const folded = new Set([...only].filter(([, list]) => list.length > FOLD_AT).map(([file]) => file));
+  const lines = screens
+    .filter(({ screen, from }) => !(from.length === 1 && from[0] !== screen && folded.has(from[0])))
+    .map(({ screen, from }) => {
+      const via = from.filter((f) => f !== screen).map(name);
+      return `- ${name(screen)}${via.length > 0 ? ` (through ${via.join(', ')})` : ''}: ?`;
+    });
+  for (const file of [...folded].sort()) {
+    lines.push(`- ${only.get(file).length} screens through ${name(file)} alone (\`npm run screens:affected -- <base> --all\` names them): ?`);
+  }
   return [`### ${SECTION}`, '', ...lines].join('\n');
 }
 
@@ -137,7 +161,9 @@ function sourceFiles(cwd) {
 
 /** Runs the command; returns the exit code. */
 export function run(argv, { cwd = process.cwd(), log = console.log } = {}) {
-  const base = argv[0] ?? git(['merge-base', 'HEAD', 'origin/main'], cwd).trim();
+  const all = argv.includes('--all');
+  const args = argv.filter((a) => a !== '--all');
+  const base = args[0] ?? git(['merge-base', 'HEAD', 'origin/main'], cwd).trim();
   const changed = [
     ...git(['diff', '--name-only', base, '--', 'src/'], cwd).split('\n'),
     ...git(['ls-files', '--others', '--exclude-standard', '--', 'src/'], cwd).split('\n'),
@@ -147,7 +173,7 @@ export function run(argv, { cwd = process.cwd(), log = console.log } = {}) {
     log(`### ${SECTION}\n\nNone: no changed .tsx or .css file under src/app/ or src/ui/ reaches a screen (since ${base}).`);
     return 0;
   }
-  log(section(screens));
+  log(section(screens, { all }));
   log(`\nReplace each "?" with the picture's name (layout-screens/<name>.png) or "no visible change". pr-text:scan refuses a line with neither.`);
   return 0;
 }
