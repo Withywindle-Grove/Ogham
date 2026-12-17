@@ -16,13 +16,14 @@
 --      rows and lines (hard rule 5); written only by the functions below, and an Undo.
 --      public.add_encounter_foes (encounter.addFoes), public.set_foe_hp (encounter.foeHp), public.show_foe
 --      (encounter.showFoe). An add's Undo marks its foes undone (hard rule 4); the others' Undo puts the value back.
---   3. public.foes_for_players: per shown, not undone foe of the caller's campaign on a card the GM's Scene shows
---      (waiting, not undone, on the expedition under way, its hit not undone), the foe's id, its stat block's id, its
+--   3. public.foes_for_players: per shown, not undone foe of the caller's campaign on a card that stands (not undone,
+--      on the expedition under way, its hit not undone; waiting, or after the GM's Done or Dismiss, which keep a shown
+--      foe on the players' Scene, ruled 17 Dec), the foe's id, its stat block's id, its
 --      kind's name, its number and its state word, worked out here from its hit points
 --      (private.foe_state_word; the app's foeStateWord is the same rule, src/modules/expedition/encounterFoes.ts, and
 --      one table of cases pins both, foeWordCases.ts). Never hit points (hard rule 5; mdc-15). A hidden or undone foe
 --      is not returned.
---   4. The four commands' rows in logged_commands (the GM's, Verbose; see the ⚑ in the ticket's status), the add's
+--   4. The four commands' rows in logged_commands (the GM's, Verbose; ruled 17 Dec, though the spec says none is), the add's
 --      making in undoable_makings (src/core/undo.ts keeps the same list) and the foes' table in undoable_tables; the
 --      foes' table has the campaign's tick (perf_723), so a player's Scene reads the reader again when a foe is shown.
 -- What it changes, plainly. Adds one table with its rules, policies and triggers; three columns, one check and one
@@ -442,16 +443,16 @@ revoke execute on function private.foe_state_word(integer, integer) from public,
 grant execute on function private.foe_state_word(integer, integer) to authenticated, service_role;
 
 -- What a member reads of the campaign's foes: per shown, not undone foe, its id, its stat block's id, its kind's name,
--- its number and its word. Never hit points (hard rule 5). Only the foes of a card the GM's Scene shows (as
--- private.gm_scene_part_waiting_encounters and encounterCardsOf read them: waiting, not undone, on the expedition under
--- way, its hit not undone), so no shown foe stays with the players once its card, and with it its eye, has left the
--- GM's Scene (Done, Dismiss, an Undo). Nothing for anyone not in the campaign.
+-- its number and its word. Never hit points (hard rule 5). Only the foes of a card that stands: not undone, on the
+-- expedition under way, its hit not undone. Waiting, started (Done) or dismissed alike: a shown foe stays on the
+-- players' Scene after the GM's Done or Dismiss until the GM shuts its eye (ruled 17 Dec). Nothing for anyone not in
+-- the campaign.
 create function public.foes_for_players(campaign uuid)
 returns table (id uuid, stat_block_id text, kind_name text, number integer, word text)
 language sql stable security definer set search_path = '' as $$
   select f.id, f.stat_block_id, f.kind_name, f.number, private.foe_state_word(f.hp, f.hp_max)
   from public.encounter_foes f
-  join public.waiting_encounters w on w.id = f.encounter_id and not w.undone and w.state = 'waiting'
+  join public.waiting_encounters w on w.id = f.encounter_id and not w.undone
     and w.expedition_id = private.scene_part_open_expedition(foes_for_players.campaign)
   left join public.check_results h on h.id = w.check_result_id
   where f.campaign_id = foes_for_players.campaign and f.shown and not f.undone

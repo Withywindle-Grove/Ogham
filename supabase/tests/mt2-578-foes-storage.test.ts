@@ -10,8 +10,8 @@
 //      its foes undone and erases nothing. The same request sent again changes nothing.
 //   3. The players' reader: per shown, not undone foe, the kind's name, the number and the word, worked out here by
 //      the same rule as the app's (foeWordCases.ts: every case, the edges at exactly half, 0 and no maximum); never
-//      hit points; a hidden or undone foe is not returned, nor one whose card has left the GM's Scene (its hit
-//      undone, Done, dismissed, the card undone); an outsider reads nothing.
+//      hit points; a hidden or undone foe is not returned, nor one whose card or its hit was undone; a shown foe stays
+//      after the GM's Done or Dismiss (ruled 17 Dec) until the GM shuts its eye; an outsider reads nothing.
 //   4. Hidden means hidden in the log too: the four commands' lines are the GM's alone, and Undo from the log reverses
 //      each (the logged-commands check, m3-health).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -251,30 +251,33 @@ describe("3. the players' reader gives each shown foe's word, never its hit poin
     expect(must(await world.admin.from('encounter_foes').select('id').eq('encounter_id', extra.id))).toHaveLength(3);
   });
 
-  it("a shown foe goes from the players when its card leaves the GM's Scene: its hit undone, Done, or dismissed", async () => {
+  it("a shown foe stays with the players after the GM's Done or Dismiss (ruled 17 Dec), and goes when its hit is undone", async () => {
     const shownGoblins = async () => (await loadShownFoes(asDb(world.playerA), campaignId))!.filter((f) => f.kindName === 'Fen goblin').length;
     const shownOn = async () => {
       const card = await freshCard();
       const [foe] = await ok(add(world.gm, card, [6], 'fen-goblin', 'Fen goblin'));
-      await ok(as(world.gm, showFoe, { campaignId, foe: foe!, shown: true }));
-      return cardRow(card);
+      const open = await ok(as(world.gm, showFoe, { campaignId, foe: foe!, shown: true }));
+      return { card: await cardRow(card), foe: open };
     };
     // Its hit undone: the GM's card goes with it (encounterCardsOf), and so does the players' foe.
     await shownOn();
     expect(await shownGoblins()).toBe(1);
     expect(said(await undoNewest('check.record'))).toBe('done');
     expect(await shownGoblins()).toBe(0);
-    // Done (the card started) and Dismiss: no eye left on the GM's Scene to shut, so nothing stays on the players'.
+    // Done (the card started) and Dismiss: the shown foe stays on the players' Scene, its word as before.
     const done = await shownOn();
     expect(await shownGoblins()).toBe(1);
-    await ok(as(world.gm, startEncounter, { campaignId, encounter: done }));
-    expect(await shownGoblins()).toBe(0);
-    const dismissed = await shownOn();
+    await ok(as(world.gm, startEncounter, { campaignId, encounter: done.card }));
     expect(await shownGoblins()).toBe(1);
-    await ok(as(world.gm, dismissEncounter, { campaignId, encounter: dismissed }));
-    expect(await shownGoblins()).toBe(0);
+    const dismissed = await shownOn();
+    expect(await shownGoblins()).toBe(2);
+    await ok(as(world.gm, dismissEncounter, { campaignId, encounter: dismissed.card }));
+    expect(await shownGoblins()).toBe(2);
     // Nothing erased: the foes are all still stored, eyes open.
     expect(must(await world.admin.from('encounter_foes').select('shown').eq('campaign_id', campaignId).eq('stat_block_id', 'fen-goblin')).map((f) => f.shown)).toEqual([true, true, true]);
+    // The GM's eye still shuts after Done (the command; no screen reaches that card yet): it leaves the players.
+    await ok(as(world.gm, showFoe, { campaignId, foe: done.foe, shown: false }));
+    expect(await shownGoblins()).toBe(1);
   });
 
   it('an outsider reads nothing', async () => {
