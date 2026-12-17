@@ -99,7 +99,7 @@ export function DestinationRow({
   /** The spot's number on the map's key ("2"), as the key writes it; none for a place without one. */
   number?: string | null;
   name: string;
-  /** Under the name: the GM's lines (`GmDestinationLines`) or a player's ways (`WayLine`). */
+  /** Under the name: the GM's lines (`GmDestinationLines`); a player's row has none (#1133 B, S1: its way buttons say it). */
   sub?: ReactNode;
   ways: WayChoice[];
   onWay: (key: string) => void;
@@ -218,14 +218,6 @@ export function GmDestinationLines({
 
 /** A row's line drawn without its full stop, as 81-4 draws "Then a roll on Encounters in the fen". */
 const unstopped = (words: string) => words.replace(/\.$/, '');
-
-/**
- * A player's line under a place not explored (sf-9, N3; WT1 B, C): its way in words ("Rowing or swimming."), under
- * "4. Unexplored" or "Unexplored", so the row says no less than it did.
- */
-export function WayLine({ children }: { children: ReactNode }) {
-  return <span className="destination-row__sub">{children}</span>;
-}
 
 /**
  * Rows under their Areas' headings (WT1, ⚑ 8): the rows in the order given, an Area's name (or "Elsewhere") over each

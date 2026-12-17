@@ -18,6 +18,7 @@ import { HIDDEN_HERE_WORDS } from '../modules/expedition/hiddenHere.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import { loadGroupPlaces, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { Icon } from '../ui/icons.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { GmHiddenHere } from './HiddenHere.tsx';
@@ -102,6 +103,18 @@ beforeEach(() => tower());
 afterEach(cleanup);
 
 describe('what is hidden here (82-3)', () => {
+  // Purpose (#1133 B, I2; Francis, 2026-12-17: "eye shut"): the button that opens it is a stacked button with the
+  // closed eye at the left of its word, as Knowledge and Rules beside it.
+  it('opens from a stacked button with the closed eye', async () => {
+    const row = (await loadGroupPlaces(db(), campaign, 'trip'))!.get(1) as GroupPlace;
+    render(<GmHiddenHere db={db()} user={gm()} campaignId={campaign} row={row} setting={SETTING} nameOf={(id) => names.get(id) ?? null} stepAt={stepAt} onChanged={() => {}} />);
+    const open = await screen.findByRole('button', { name: HIDDEN_HERE_WORDS.open });
+    expect(open.classList.contains('stacked-button')).toBe(true);
+    expect(open.textContent).toBe(HIDDEN_HERE_WORDS.open);
+    const shut = render(<Icon name="eye-shut" />);
+    expect(open.querySelector('svg')!.innerHTML).toBe(shut.container.querySelector('svg')!.innerHTML);
+  });
+
   // Purpose (stories 30, 31, 33): the GM sees the hidden way with the Search chance and its die glyph, and the hazards
   // with their chance, each with a bare eye, closed; a plain way from here is not listed.
   it('lists the hidden way and the hazards with chances and closed eyes', async () => {
