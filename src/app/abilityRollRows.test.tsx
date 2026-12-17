@@ -251,17 +251,19 @@ describe('the roll on the Player tab’s pinned rows and blocks (53-1; plf-8, pf
     expect(rollWordsOutsideRollRows(sense)).toEqual([]);
   });
 
-  // Purpose R6: a block's figure at the end of its second line, the uses as embers beside the name (lsc-6); unpinned,
-  // the same; its pop-up's Roll line after the words.
-  it('ends a block’s second line with the figure, its uses embers by the name, as the unpinned row with Use, and puts the Roll line in its pop-up', async () => {
+  // Purpose R6: a block holds one line (lsc-6, 91-E1 option B): the name, its uses as embers, then the figure; no
+  // second line; unpinned, the same; its pop-up's Roll line after the words.
+  it('puts a block’s name, uses embers and figure on one line, as the unpinned row with Use, and puts the Roll line in its pop-up', async () => {
     const { me } = rollWorld(['Lantern oath']);
     const user = await openPlayer(me);
     const list = await screen.findByRole('region', { name: 'Abilities and traits' });
     const block = (await within(list).findByRole('button', { name: 'Use Lantern oath' })).closest('.pinned-box--block') as HTMLElement;
-    const sub = block.querySelector('.list-row__sub')!;
-    expect(sub.querySelector('.list-row__value')?.textContent).toBe('35%');
-    expect(sub.textContent?.replace(/\s+/g, ' ').trim()).toBe('35%');
-    expect(block.querySelectorAll('.list-row__title .embers--plain .embers__ember')).toHaveLength(2);
+    expect(block.querySelector('.list-row__sub')).toBeNull();
+    const line = block.querySelector('.list-row__title > .uses-title')!;
+    expect(line.querySelectorAll(':scope > .embers--plain .embers__ember')).toHaveLength(2);
+    // The figure comes last on the line, after the embers.
+    expect(line.lastElementChild?.classList.contains('list-row__value')).toBe(true);
+    expect(line.lastElementChild?.textContent).toBe('35%');
     // Heard in the one order for an ability's row (pfb-3): the name, the roll, "pinned", then the uses.
     expect(within(block).getByRole('button', { name: 'Lantern oath, 35%, pinned, 2 of 3 left, back each day' })).toBeTruthy();
     await user.click(within(block).getByRole('button', { name: /^Lantern oath/ }));
@@ -273,17 +275,16 @@ describe('the roll on the Player tab’s pinned rows and blocks (53-1; plf-8, pf
     expect(rollWordsOutsideRollRows(sheet)).toEqual([]);
   });
 
-  // Purpose R6 (pfb-2): not pinned, the plain row with Use ends its second line with the figure too.
-  it('ends the unpinned row’s second line with the figure (pfb-2)', async () => {
+  // Purpose R6 (pfb-2): not pinned, the plain row with Use puts the figure on the name's line too (91-E1 option B).
+  it('puts the unpinned row’s figure on its name’s line, after the embers (pfb-2)', async () => {
     const { me } = rollWorld();
     await openPlayer(me);
     const list = await screen.findByRole('region', { name: 'Abilities and traits' });
     const row = (await within(list).findByRole('button', { name: 'Use Lantern oath' })).closest('.list-row') as HTMLElement;
     expect(row.closest('.pinned-box')).toBeNull();
-    const sub = row.querySelector('.list-row__sub')!;
-    expect(sub.querySelector('.list-row__value')?.textContent).toBe('35%');
-    // The uses left the line for embers beside the name (lsc-6): the line holds the figure alone.
-    expect(sub.textContent?.trim()).toBe('35%');
-    expect(row.querySelector('.list-row__title .embers--plain')).not.toBeNull();
+    expect(row.querySelector('.list-row__sub')).toBeNull();
+    const line = row.querySelector('.list-row__title > .uses-title')!;
+    expect(line.querySelector(':scope > .embers--plain')).not.toBeNull();
+    expect(line.lastElementChild?.textContent).toBe('35%');
   });
 });

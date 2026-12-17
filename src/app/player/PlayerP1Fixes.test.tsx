@@ -281,7 +281,8 @@ describe('the Player screen brought to frame P1', () => {
     await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
     const list = await screen.findByRole('region', { name: 'Abilities and traits' });
     const row = await within(list).findByRole('button', { name: /^Steady flame, pinned/ });
-    expect(row.querySelector('.list-row__title')!.firstElementChild?.classList.contains('pinned-mark')).toBe(true);
+    // The title holds one line (91-E1, option B): the star, the name, its embers, then any roll figure.
+    expect(row.querySelector('.list-row__title > .uses-title')!.firstElementChild?.classList.contains('pinned-mark')).toBe(true);
     expect(row.querySelector('.list-row__sub .pinned-mark')).toBeNull();
     expect(row.querySelector('.list-row__title .embers--plain')).not.toBeNull();
   });
@@ -304,7 +305,7 @@ describe('the Player screen brought to frame P1', () => {
     expect(row.querySelector('.embers.embers--plain')).not.toBeNull();
     expect(row.querySelector('.use-pips')).toBeNull();
     // Set off from the name by a further space step (91-E2's gap), on top of the title's own gap.
-    expect(ruleOf(partsCss, '.list-row__title > .embers')).toMatch(/margin-inline-start:\s*var\(--space-1\)/);
+    expect(ruleOf(partsCss, '.uses-title > .embers')).toMatch(/margin-inline-start:\s*var\(--space-1\)/);
   });
 
   // Purpose 9.

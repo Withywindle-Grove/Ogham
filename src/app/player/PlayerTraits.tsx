@@ -5,7 +5,7 @@ import type { Db } from '../../core/supabase.ts';
 import { movePin, pinToAtHand } from '../../modules/characters/pins.ts';
 import { saidWithRoll } from '../../modules/characters/skillOdds.ts';
 import { PIN_LIMIT, PIN_LIMIT_WORDS, pinnedNames, pinnedTraits, traitsWithUsesOf, useAbility, type CharacterPlay, type LimitedAbility, type Pin, type PinKind } from '../../modules/characters/playState.ts';
-import { AbilityRollLine, RollSubLine, rollRowValue } from '../../ui/AbilityRoll.tsx';
+import { AbilityRollLine, RollFigure, rollRowValue } from '../../ui/AbilityRoll.tsx';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
 import { Icon } from '../../ui/icons.tsx';
@@ -227,14 +227,14 @@ export function PlayerTraits({
       <ListRow
         key={key}
         title={
-          <>
+          // The name's line (Francis, 2026-12-17, option B of the roll line): the name, its embers, then a roll's figure
+          // at the right before Use; on a narrow row the embers and figure wrap under the name, together.
+          <span className="uses-title">
             {pinned ? <PinnedName>{a.name}</PinnedName> : a.name}
             {marks}
-          </>
+            {a.roll && <RollFigure roll={a.roll} />}
+          </span>
         }
-        // A roll (plf-8): its figure at the end of the second line, pinned or not (finding 4, pfb-2), the line now
-        // holding the figure alone.
-        {...(a.roll ? { sub: <RollSubLine roll={a.roll}>{null}</RollSubLine> } : {})}
         onOpen={() => setOpen(key)}
         openLabel={saidWithRoll(a.name, a.roll, [...(pinned ? ['pinned'] : []), said])}
         action="Use"

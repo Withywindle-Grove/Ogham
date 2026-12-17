@@ -144,10 +144,10 @@ export function PlayersStandardSpecimens({ Specimen }: { Specimen: SpecimenPart 
         <div className="gallery__col">
           <RowList>
             {/* A trait's uses as plain embers beside its name, the words heard only (lsc-6; 91-E1, 91-E2 colour A). */}
-            <ListRow title={<>Steady flame<Embers left={1} spent={0} kind="plain" said=", 1 of 1 left, back each day" /></>} onOpen={none} action="Use" actionLabel="Use Steady flame" onAction={none} />
-            <ListRow title={<>Ember ward<Embers left={0} spent={2} kind="plain" said=", None of 2 left, back each day" /></>} onOpen={none} action="Use" actionLabel="Use Ember ward" onAction={none} />
+            <ListRow title={<span className="uses-title">Steady flame<Embers left={1} spent={0} kind="plain" said=", 1 of 1 left, back each day" /></span>} onOpen={none} action="Use" actionLabel="Use Steady flame" onAction={none} />
+            <ListRow title={<span className="uses-title">Ember ward<Embers left={0} spent={2} kind="plain" said=", None of 2 left, back each day" /></span>} onOpen={none} action="Use" actionLabel="Use Ember ward" onAction={none} />
             <ListRow
-              title={<>The long patient listening of the reed-cutters at the edge of the drowned bells<Embers left={0} spent={999} kind="plain" said=", None of 999 left" /></>}
+              title={<span className="uses-title">The long patient listening of the reed-cutters at the edge of the drowned bells<Embers left={0} spent={999} kind="plain" said=", None of 999 left" /></span>}
               onOpen={none}
               action="Use"
               actionLabel="Use the long patient listening"

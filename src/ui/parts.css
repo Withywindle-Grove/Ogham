@@ -2189,8 +2189,33 @@ details[open] > summary > .disclosure::before {
 }
 
 /* A trait's uses beside its name (lsc-6; 91-E2): the plain embers 8 px after the name, never squeezed as it wraps. */
-.list-row__title > .embers {
+.uses-title > .embers {
   margin-inline-start: var(--space-1);
+}
+
+/* The name's line of a trait with uses (Francis, 2026-12-17, option B): the name, its embers, then a roll's figure at
+   the right, in ink; where the row is narrow the embers and the figure wrap under the name, together. */
+.list-row__title:has(> .uses-title) {
+  display: flex;
+}
+
+.list-row__text:has(.uses-title) {
+  flex: 1;
+}
+
+.uses-title {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1;
+  align-items: center;
+  column-gap: var(--space-1);
+}
+
+.uses-title > .list-row__value {
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-3);
+  color: var(--ink);
 }
 
 .list-row__sub {

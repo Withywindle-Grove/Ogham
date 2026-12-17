@@ -63,19 +63,23 @@ for (const scheme of ['light', 'dark'] as const) {
         // A figure leaves the name its size: Water sense's name is drawn as Marsh sight's (frame 53-1).
         const nameSize = (name: string) => list(page).getByRole('button', { name }).locator('.list-row__title').evaluate((el) => getComputedStyle(el).fontSize);
         expect(await nameSize('Water sense, 2-in-6, pinned')).toBe(await nameSize('Marsh sight, pinned'));
-        // The block: the figure ends its second line, inside the block; its uses are plain embers beside the name, the
-        // words heard in the name only (lsc-6).
+        // The block holds one line (lsc-6, 91-E1 option B): the name, its uses as plain embers, then the figure, the
+        // words heard in the name only; no second line.
         const block = list(page).locator('.pinned-box--block');
-        const sub = block.locator('.list-row__sub');
-        await expect(sub).toHaveText('35%');
-        await expect(block.locator('.list-row__title .embers--plain .embers__ember')).toHaveCount(2);
+        await expect(block.locator('.list-row__sub')).toHaveCount(0);
+        const line = block.locator('.list-row__title > .uses-title');
+        const embers = line.locator(':scope > .embers--plain');
+        await expect(embers.locator('.embers__ember')).toHaveCount(2);
         await expect(block.getByRole('button', { name: /^Lantern oath, .+, pinned, 2 of 3 left, back each day$/ })).toBeVisible();
-        const figure = sub.locator('.list-row__value');
+        const figure = line.locator(':scope > .list-row__value');
         await expect(figure).toHaveText('35%');
-        const [f, words, box] = [await figure.boundingBox(), await sub.locator('.roll-sub__words').boundingBox(), await block.boundingBox()];
-        expect(f!.x).toBeGreaterThanOrEqual(words!.x + words!.width - 1);
+        const [f, e, box] = [await figure.boundingBox(), await embers.boundingBox(), await block.boundingBox()];
+        // The figure sits after the embers, inside the block; on a wide screen on the same line as the name.
         expect(f!.x + f!.width).toBeLessThanOrEqual(box!.x + box!.width);
-        expect(f!.y).toBeGreaterThan((await block.locator('.list-row__title').boundingBox())!.y);
+        if (size.width >= 768) {
+          expect(f!.x).toBeGreaterThanOrEqual(e!.x + e!.width - 1);
+          expect(Math.abs((f!.y + f!.height / 2) - (e!.y + e!.height / 2))).toBeLessThanOrEqual(4);
+        }
         // 44 px targets, 8 px apart: each pinned box's tap, and the block's Use.
         const boxes = list(page).locator('.pinned-box');
         await expect(boxes).toHaveCount(4);

@@ -21,26 +21,12 @@ export function rollRowValue(roll: AbilityRoll): { value: string; valueLead: Rea
 }
 
 /**
- * The figure alone, where a row's own place doesn't hold it: at the end of a Pinned block's second line, and of the
- * plain row with Use (finding 4, pfb-2), and in the Roll line. Heard as the figure's `said` ("5 or more on d6").
+ * The figure alone, where a row's own place doesn't hold it: on the name's line of a trait with uses, after its embers
+ * (Francis, 2026-12-17, option B; once the end of a second line, pfb-2), and in the Roll line. Heard as the figure's `said` ("5 or more on d6").
  */
 export function RollFigure({ roll }: { roll: AbilityRoll }) {
   const { value, valueLead, valueMarkAt } = rollRowValue(roll);
   return <RowValue figure value={value} lead={valueLead} markAt={valueMarkAt} said={abilityRollFigure(roll).said} />;
-}
-
-/**
- * A row's second line with the figure at its end (finding 4, frame 53-1; pfb-2): the Pinned block's, and the plain row
- * with Use's, its words (if any) at the left, wrapping, and the figure at the right, whole, in ink. A trait's uses left
- * the line for embers beside its name (lsc-6), so `PlayerTraits` passes no words.
- */
-export function RollSubLine({ roll, children }: { roll: AbilityRoll; children: ReactNode }) {
-  return (
-    <span className="roll-sub">
-      <span className="roll-sub__words">{children}</span>
-      <RollFigure roll={roll} />
-    </span>
-  );
 }
 
 /**

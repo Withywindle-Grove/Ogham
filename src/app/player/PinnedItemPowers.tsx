@@ -2,7 +2,7 @@
 // page 84, frame 84-I1, approved 2026-12-10): a carried item's power with uses (07 `items[].abilities`), pinned as a
 // trait is (a `trait` pin keyed by "<item>: <power>"), shows At hand after the pinned spells and Turn the undead, as the
 // Weapon in hand block's ability variant (`PinnedActionBlock`): the star and "Thornhilt blade: Bolster courage", the
-// line "Casts Unmake fear" and its uses as plain embers (lsc-6; heard "…, 1 of 1 left today"), and Use. Use spends one
+// its uses as plain embers beside the name (lsc-6), the line "Casts Unmake fear" (heard "…, 1 of 1 left today"), and Use. Use spends one
 // through the built `character.useAbility`, with Undo in the toast; with none left it stays a button and says why in a pop-up (hard rule 10).
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
@@ -65,15 +65,22 @@ export function PinnedItemPowers({
   }
 
   /**
-   * The block's line (84-I1; lsc-6): its note, then its uses as plain embers (no item stores a kind, so every item is
-   * plain); a screen reader hears "Casts Unmake fear, 1 of 1 left today" (`itemPowerUsesWords` after the note).
+   * The block's line (84-I1; lsc-6): its note; a screen reader then hears "…, 1 of 1 left today"
+   * (`itemPowerUsesWords`), on screen the uses are the plain embers beside the name (`marks`).
    */
   const line = (p: LimitedAbility) => (
     <>
       {p.note}
-      {/* The words heard right after the note, with no space before their comma; the embers after a space. */}
       <span className="visually-hidden">{`${p.note ? ', ' : ''}${itemPowerUsesWords(p, spentOf(p))}`}</span>
-      {p.note && ' '}
+    </>
+  );
+  /**
+   * Its uses as plain embers beside the name, as 91-E2 draws a pack thing's, wrapping with a long name (lsc-6; Francis,
+   * 2026-12-17: "keep it next to the name, even if it carries to the next row"). No item stores a kind: every one is plain.
+   */
+  const marks = (p: LimitedAbility) => (
+    <>
+      {' '}
       <Embers left={p.uses - spentOf(p)} spent={spentOf(p)} kind="plain" />
     </>
   );
@@ -82,7 +89,7 @@ export function PinnedItemPowers({
     <>
       <ul className="pack__rows pinned-spells" aria-label="Pinned item powers">
         {powers.map((p) => (
-          <PinnedActionBlock key={p.name} name={p.name} line={line(p)} icon="pointing" action="Use" onAction={() => void use(p)} onOpen={null} />
+          <PinnedActionBlock key={p.name} name={p.name} line={line(p)} marks={marks(p)} icon="pointing" action="Use" onAction={() => void use(p)} onOpen={null} />
         ))}
       </ul>
       {blocked.sheet}

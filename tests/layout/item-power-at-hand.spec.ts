@@ -38,9 +38,10 @@ for (const size of SIZES) {
         await open(page, scheme);
         const block = page.getByRole('list', { name: 'Pinned item powers' });
         await expect(block).toContainText(POWER);
-        // The line: the note on screen, the count a plain ember (lsc-6), its words heard only.
+        // The line: the note on screen, its count words heard only; the count a plain ember beside the name (lsc-6).
         await expect(block).toContainText('Casts Unmake fear, 1 of 1 left today');
-        await expect(block.locator('.pack__sub .embers--plain .embers__ember')).toHaveCount(1);
+        await expect(block.locator('.pack__name .embers--plain .embers__ember')).toHaveCount(1);
+        await expect(block.locator('.pack__sub .embers')).toHaveCount(0);
         await expect(block.locator('.pack__sub .visually-hidden')).toHaveText(', 1 of 1 left today');
         const turning = (await page.getByRole('list', { name: 'Pinned turning' }).boundingBox())!;
         const b = (await block.boundingBox())!;

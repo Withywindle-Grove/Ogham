@@ -69,7 +69,7 @@ for (const size of SIZES) {
         await page.screenshot({ path: `test-results/layout-screens/91-E1-embers-plain-${size.name}-${scheme}.png` });
       });
 
-      test(`2, 3. a pinned item power's line is its note and a plain ember (${size.name}, ${scheme})`, async ({ page }) => {
+      test(`2, 3. a pinned item power's name carries a plain ember, its line the note (${size.name}, ${scheme})`, async ({ page }) => {
         await dark(page, scheme);
         await page.goto('/layout.html?as=player&magic=1&embers=divine&magicTab=1&turning=1&itemPower=1');
         await page.getByRole('button', { name: /The Drowned Marches/ }).click();
@@ -78,11 +78,17 @@ for (const size of SIZES) {
         const block = page.getByRole('list', { name: 'Pinned item powers' });
         const line = block.locator('.pack__sub');
         await expect(line).toHaveText('Casts Unmake fear, 1 of 1 left today');
-        await expect(line.locator('.embers--plain .embers__ember')).toHaveCount(1);
+        await expect(line.locator('.embers')).toHaveCount(0);
+        // Francis 17 Dec: the ember sits beside the name, even if it wraps.
+        const name = block.locator('.pack__name');
+        const ember = name.locator('.embers--plain');
+        await expect(ember.locator('.embers__ember')).toHaveCount(1);
+        const [n, e] = [(await name.boundingBox())!, (await ember.boundingBox())!];
+        expect(e.y + e.height).toBeLessThanOrEqual(n.y + n.height + 0.5);
         // The words are the screen reader's: drawn one pixel square, off the reading eye.
         const said = (await line.locator('.visually-hidden').boundingBox())!;
         expect(said.width).toBeLessThanOrEqual(1);
-        expect(await coreColour(page, '.pack__sub')).toBe(CORE[scheme]);
+        expect(await coreColour(page, '.pack__name')).toBe(CORE[scheme]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
