@@ -34,7 +34,7 @@ export interface SheetCharacter {
   expertise?: unknown;
   /** The first class's XP ([{classRef, level, xp}]), for the Level tile's caption (sr-1); null when not recorded. */
   xp?: number | null;
-  /** The spell book's ids as saved (`spellBookOf` reads it), for the Magic section (sr-4). */
+  /** The spell book's ids as saved (`spellsKnown` reads it), for the Magic section (sr-4). */
   spellBook?: unknown;
   /** The fields typed by hand over what the setting gives (mv-2: a speed counts as written only when marked here). */
   editedFields?: string[];

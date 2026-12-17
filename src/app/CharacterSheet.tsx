@@ -197,7 +197,7 @@ import {
   type MagicRow,
 } from "../modules/characters/magic.ts";
 import { spellHeadings } from "../modules/characters/firstSpells.ts";
-import { spellBookOf } from "../modules/characters/spellBook.ts";
+import { spellsKnown } from "../modules/characters/spellBook.ts";
 import { MagicBlock } from "../ui/MagicBlock.tsx";
 import { kindredOfCharacter } from "./KindredTables.tsx";
 import { detailLines, detailsOf } from "../modules/characters/kindredTables.ts";
@@ -1356,7 +1356,7 @@ function SheetView({
         klass: classAsCast(classEntryFound, character.creation),
         race: raceAsPlayed(raceEntryFound, classEntryFound),
         level: character.level,
-        book: spellBookOf(character.spellBook),
+        book: spellsKnown(character.spellBook),
         prepared,
         slots: slotsOf(figures.filled),
         spells: setting.all.filter((e) => e.kind === "spell"),

@@ -75,7 +75,7 @@ export function magicOf(input: {
   /** The kindred as the character plays it (a kindred-class's own kindred grants nothing beside it, cs-4). */
   race: SpellEntry | null;
   level: number;
-  /** The spell book's ids (`spellBookOf`). */
+  /** The spell book's ids (`spellsKnown`). */
   book: readonly string[];
   prepared: readonly PreparedSpell[];
   /** Spells a day by level (`slotsOf`): index 0 is level 1. */
