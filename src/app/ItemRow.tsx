@@ -19,7 +19,7 @@ import { drawnLines, hasModeButton, modeLine, modeVerb, MODE_BUTTON_WORDS, type 
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { checkEquip } from './EquipWarning.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { AtHandFacts, AttackSheet, AttackView, ModeSheet, SpentSheet, type AtHandFact } from './AtHandSheets.tsx';
+import { AtHandFacts, AttackSheet, AttackView, LightPopupRows, ModeSheet, SpentSheet, type AtHandFact, type LightRefill } from './AtHandSheets.tsx';
 import { atHandAction, isWeapon, markerOf, packRowLine, rowWeight, shownName, stackable, withThe, wornText, type UseVerb } from '../modules/inventory/packView.ts';
 import { itemRowParts } from './placeLinesAtHand.ts';
 import { usedWords } from '../core/useWords.ts';
@@ -98,6 +98,7 @@ export function ItemRow({
   modeView = null,
   ruleDamage = null,
   lightFacts = [],
+  lightActs = null,
   insideRows,
 }: {
   /** A container's sheet: its things drawn as the Pack tab's rows (LR-7b, #1263; ItemSheet's `insideRows`). */
@@ -107,6 +108,11 @@ export function ItemRow({
    * 4 turns left"; "Refills", "3 left"), from the character's light; empty for anything not burning.
    */
   lightFacts?: readonly AtHandFact[];
+  /**
+   * The Player tab's At hand pop-up of the light burning (lsc-3; page 91, frame 91-R5; `lightActsOf`): its Refill, for
+   * the pop-up's first rows; null for anything not burning.
+   */
+  lightActs?: { refill: LightRefill | null } | null;
   /** At hand, a weapon (ah-1; Design on #569): what its attack inflicts (`applies.conditionId`), for the Attack sheet. */
   inflicts?: readonly InflictedCondition[];
   /** At hand, a weapon (ah-1): the rules that bear on its attack, for the Attack sheet. */
@@ -393,6 +399,10 @@ export function ItemRow({
   // charges and its light (frame M2n), with its own description under it. AtHandFacts draws nothing when there are none.
   const asWeapon = weaponRolls.length > 0 || isWeapon(line);
   const facts: AtHandFact[] = [...(charged ? [chargeFact(line, gmHere ? secret : null)] : []), ...lightFacts];
+  // The burning light's own pop-up (lsc-3, 91-R5): Refill, then the item's Use a charge (as the tile's Use, `LitLightUse`),
+  // first, above Give to and Drop. Each closes the pop-up, then acts as the tile's button did.
+  const lightUse = lightActs && action ? { words: spendOneWords(chargeUnitOf(line.details)), left: line.chargesHidden ? null : line.chargesLeft, run: () => void spendCharge() } : null;
+  const first = lightActs && (lightActs.refill || lightUse) ? <LightPopupRows refill={lightActs.refill} use={lightUse} onClose={() => open && onToggle()} /> : null;
   const popupTop = !popup
     ? null
     : asWeapon
@@ -404,8 +414,9 @@ export function ItemRow({
             </>
           ),
           describe: false,
+          first,
         }
-      : { top: <AtHandFacts facts={facts} />, describe: true };
+      : { top: <AtHandFacts facts={facts} />, describe: true, first };
 
   const itemSheet = open && (
         <ItemSheet

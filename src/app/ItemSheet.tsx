@@ -144,9 +144,10 @@ interface ItemSheetProps {
    * on the Player tab. `top` (a weapon's Attack view, or a thing's facts) stands where the details were; no slot, hands,
    * value or weight, no Attack row, no charges block; `describe` adds the thing's own description and its source under
    * it (a wand, a lantern; not a weapon). Then Give to, Put in, Hide from At hand (not when pinned) and Drop, as rows
-   * with their icons (frame PK8). The Pin star shows on everything At hand (tfh-4).
+   * with their icons (frame PK8). The Pin star shows on everything At hand (tfh-4). `first`: rows before Give to (the
+   * burning light's Refill and Use a charge; lsc-3, 91-R5).
    */
-  atHand?: { top: ReactNode; describe: boolean } | null;
+  atHand?: { top: ReactNode; describe: boolean; first?: ReactNode } | null;
   /** The gallery's picture: the sheet drawn in the page, not over it. */
   preview?: boolean;
   /**
@@ -519,6 +520,7 @@ export function ItemSheet(props: ItemSheetProps) {
           )}
           {may && (
             <RowList label="Item actions">
+              {atHand.first}
               <ListRow icon={<Icon name="open-palm" size={24} />} title="Give to" onOpen={() => (busy ? undefined : setMoving('give'))} />
               {carrier.actorId && movable && <ListRow icon={<Icon name="swap-bag" size={24} />} title="Put in" onOpen={() => (busy ? undefined : setMoving('put'))} />}
               {hideable && (

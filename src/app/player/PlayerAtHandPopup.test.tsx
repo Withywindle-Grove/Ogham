@@ -183,8 +183,9 @@ describe('the Player tab’s At hand pop-up (C2: tfh-1 to tfh-5)', () => {
     expect(dialog.textContent).toMatch(/Light Lit, \d+ turns? left/);
     expect(within(dialog).getByRole('button', { name: 'Pin to top' })).toBeTruthy();
     expect(dialog.textContent).not.toMatch(PACK_FACTS);
-    // Not pinned, and not At hand by itself: nothing to hide it from (and nowhere to put it in).
-    expect(quickRows(dialog)).toEqual(['Give to', 'Drop']);
+    // Not pinned, and not At hand by itself: nothing to hide it from (and nowhere to put it in). Its oil gives it Refill
+    // first (LSC-2, #1322; 91-R5: PlayerLightPopupRows.test.tsx holds its cases).
+    expect(quickRows(dialog)).toEqual(['Refill (3 left)', 'Give to', 'Drop']);
   });
 
   it('leaves the Pack tab’s item sheet as it was', async () => {

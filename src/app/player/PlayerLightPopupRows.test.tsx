@@ -1,0 +1,137 @@
+// @vitest-environment jsdom
+// The light's own pop-up gains Refill and Use a charge (LSC-2, #1322; lsc-3, answered as drawn; page 91, frame 91-R5,
+// approved 2026-12-17). Against the shared P1-like character (Brannoch, the storm lantern lit; `lituse`: the lantern
+// pinned with 2 charges; `lituseonly`: the same with no oil). Invented names only.
+// Purposes:
+//   A holder with refills sees "Refill (3 left)" as the pop-up's first row, above Give to and Drop.
+//   A tap on Refill closes the pop-up, refills the light (logged) and gives a toast with Undo, as the tile's Refill did.
+//   A lit light with charges shows "Use a charge (2 left)" next, after Refill.
+//   A tap on Use a charge closes the pop-up, uses one charge and gives a toast with Undo, as the tile's Use did.
+//   With only charges (no oil), only Use a charge shows; with neither, the pop-up is as built (Give to, Drop).
+//   The rows' counts are words: no embers in the pop-up.
+//   The tile's own Refill and Use stay for now (LSC-3, #1325, removes them).
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
+import { forgetFileLinks } from '../../core/files.ts';
+import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
+import { addP1Character, P1_CAMPAIGN, type P1Head } from '../../testing/layoutP1Character.ts';
+import { Root } from '../App.tsx';
+import { forgetCampaignSetting } from '../campaignSetting.ts';
+
+vi.mock('../services.ts', async () => {
+  const { createAppRegistry } = await import('../commandRegistry.ts');
+  return { db: null, missingSettings: [], registry: createAppRegistry() };
+});
+
+let world: FakeWorld;
+
+beforeEach(() => {
+  world = createFakeDb();
+  forgetFileLinks();
+  forgetCampaignSetting();
+  sessionStorage.clear();
+  localStorage.clear();
+  window.history.replaceState(null, '', '/');
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const fenPack = JSON.parse(fixture) as Record<string, Record<string, unknown>[]>;
+
+async function brannoch(head?: P1Head, before?: () => void) {
+  const gm = world.addPerson('priya@lantern.example', 'Priya');
+  const sam = world.addPerson('sam@lantern.example', 'Sam');
+  await addP1Character(world, { gm, sam, fenPack, ...(head ? { head } : {}) });
+  before?.();
+  world.signInAs(sam);
+  const user = userEvent.setup();
+  render(<Root db={world.db} />);
+  await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
+  await screen.findByRole('region', { name: 'Vitals' });
+  return { user };
+}
+
+/** The light's tile, beside the level (la-5, 79-11). */
+const tile = () => within(document.querySelector<HTMLElement>('.player-tiles__light')!);
+
+/** Opens the light's own pop-up from its name in the tile. */
+async function openPopup(user: ReturnType<typeof userEvent.setup>) {
+  const name = await waitFor(() => tile().getByRole('button', { name: 'Storm lantern' }));
+  await user.click(name);
+  return screen.findByRole('dialog', { name: 'Storm lantern' });
+}
+
+/** The pop-up's quick rows, by their words, in order. */
+const quickRows = (dialog: HTMLElement) => [...dialog.querySelectorAll('.at-hand-popup .list-row--icon .list-row__title')].map((t) => t.textContent);
+
+const lantern = () => world.tables.inventory_lines.find((l) => l.id === 'line-p1-lantern')!;
+
+describe('the light’s own pop-up: Refill and Use a charge first (LSC-2, 91-R5)', () => {
+  it('shows Refill with the refills left first, above Give to and Drop, for a holder with refills', async () => {
+    const { user } = await brannoch();
+    const dialog = await openPopup(user);
+    expect(quickRows(dialog)).toEqual(['Refill (3 left)', 'Give to', 'Drop']);
+    // Its icon, as the other rows have theirs.
+    expect(dialog.querySelectorAll('.list-row--icon .list-row__icon svg')).toHaveLength(3);
+  });
+
+  it('refills from the pop-up: it closes, the light is refilled and logged, and the toast has Undo', async () => {
+    const { user } = await brannoch();
+    const dialog = await openPopup(user);
+    await user.click(within(dialog).getByRole('button', { name: /^Refill \(3 left\)/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Storm lantern' })).toBeNull());
+    expect(await screen.findByText('Refilled Storm lantern, 2 left')).toBeTruthy();
+    await waitFor(() => expect(world.tables.events.some((e) => e.type === 'light.refill')).toBe(true));
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+  });
+
+  it('shows Use a charge with the charges left after Refill, for a lit light with charges', async () => {
+    const { user } = await brannoch('lituse');
+    const dialog = await openPopup(user);
+    expect(quickRows(dialog)).toEqual(['Refill (3 left)', 'Use a charge (2 left)', 'Give to', 'Drop']);
+  });
+
+  it('uses a charge from the pop-up: it closes, one charge goes, and the toast has Undo', async () => {
+    const { user } = await brannoch('lituse');
+    const dialog = await openPopup(user);
+    await user.click(within(dialog).getByRole('button', { name: /^Use a charge \(2 left\)/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Storm lantern' })).toBeNull());
+    await waitFor(() => expect(lantern().charges_left).toBe(1));
+    const undo = await screen.findByRole('button', { name: 'Undo' });
+    await user.click(undo);
+    await waitFor(() => expect(lantern().charges_left).toBe(2));
+  });
+
+  it('shows only Use a charge for a lit light with charges and no refills', async () => {
+    const { user } = await brannoch('lituseonly');
+    const dialog = await openPopup(user);
+    expect(quickRows(dialog)).toEqual(['Use a charge (2 left)', 'Give to', 'Drop']);
+  });
+
+  it('keeps the pop-up as built for a lit light with neither refills nor charges', async () => {
+    const { user } = await brannoch(undefined, () => {
+      world.tables.inventory_lines.splice(
+        world.tables.inventory_lines.findIndex((l) => l.id === 'line-p1-oil'),
+        1,
+      );
+    });
+    const dialog = await openPopup(user);
+    expect(quickRows(dialog)).toEqual(['Give to', 'Drop']);
+  });
+
+  it('gives the rows’ counts in words, with no embers, and keeps the tile’s own Refill and Use for now', async () => {
+    const { user } = await brannoch('lituse');
+    const dialog = await openPopup(user);
+    expect(dialog.querySelector('.embers')).toBeNull();
+    expect(dialog.querySelector('.embers__ember')).toBeNull();
+    // The tile keeps its buttons until LSC-3 (#1325).
+    expect(tile().getByRole('button', { name: 'Refill' })).toBeTruthy();
+    expect(tile().getByRole('button', { name: 'Use a charge of Storm lantern' })).toBeTruthy();
+  });
+});
