@@ -229,27 +229,29 @@ describe("the Update's Undo at the import's card's top (fxl-12, B3)", () => {
     expect(version()).toBe('2');
   });
 
-  // Purpose (67-18 C): Undo tapped undoes the Update by its own Undo: the pack is back at its version, the card closes,
-  // and the toast says so, with no Undo of its own.
-  it('undoes the Update, closes the card and says so', async () => {
+  // Purpose (67-18 C): Undo tapped undoes the Update by its own Undo: the pack is back at its version and the card
+  // closes, with no toast (a confirmation, page 92 part 2) and no Undo of its own.
+  it('undoes the Update and closes the card, with no toast', async () => {
     const user = await updateFrom(['wheel-room', 'grain-loft', 'sluice-gate'], newer());
     await user.click(within(await doneCard('The Sunken Mill was updated.')).getByRole('button', { name: 'Undo' }));
-    await screen.findByText("The Sunken Mill's update was undone.");
-    expect(version()).toBe('1');
+    await waitFor(() => expect(version()).toBe('1'));
+    await waitFor(() => expect(document.querySelector('.import-card')).toBeNull());
+    expect(screen.queryByText("The Sunken Mill's update was undone.")).toBeNull();
     expect(document.querySelector('.import-card')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   // Purpose: two taps on Undo before the first is done undo the Update once: the second says the last change is still
-  // being saved, and never ends in "That's changed since".
-  it('a second tap while the first runs says so, and undoes nothing twice', async () => {
+  // being saved, in a pop-up (centred: the card's Undo gives no button), never a toast, and never ends in "That's
+  // changed since".
+  it('a second tap while the first runs says so in a pop-up, and undoes nothing twice', async () => {
     await updateFrom(['wheel-room', 'grain-loft', 'sluice-gate'], newer());
     const undo = within(await doneCard('The Sunken Mill was updated.')).getByRole('button', { name: 'Undo' });
     fireEvent.click(undo);
     fireEvent.click(undo);
-    expect(screen.getByText('One moment: the last change is still being saved.')).toBeTruthy();
-    await screen.findByText("The Sunken Mill's update was undone.");
-    expect(version()).toBe('1');
+    expect(screen.getByRole('dialog', { name: 'One moment: the last change is still being saved.' })).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
+    await waitFor(() => expect(version()).toBe('1'));
     expect(screen.queryByText("That's changed since. Here's the latest.")).toBeNull();
     expect(world.tables.packs.filter((p) => p.name === 'The Sunken Mill')).toHaveLength(1);
   });
@@ -289,8 +291,6 @@ describe("the Update's Undo at the import's card's top (fxl-12, B3)", () => {
     await waitFor(() => expect(version()).toBe('1'));
   });
 
-  // Purpose (⚑ C-3): an Update from a .zip with a picture missing opens IM1b, "Updated", with the same Undo at its
-  // foot's start, "Add it" kept as the accent; tapped, the Update is undone and the toast says so.
   // Purpose (FX3-3, #813; fx3-7): an imported pack's card opens as the centred card on a tablet and the PC, never the
   // Side panel at the right; it is the Sheet, so on a phone it rises from the foot and its foot asks for the toast above
   // it, as every sheet's does.
@@ -303,7 +303,9 @@ describe("the Update's Undo at the import's card's top (fxl-12, B3)", () => {
     expect(within(panel).getByRole('button', { name: 'Undo' }).parentElement!.getAttribute('data-toast-above')).toBe('');
   });
 
-  it('IM1b after an Update has the same Undo', async () => {
+  // Purpose (⚑ C-3): IM1b after an Update carries the same Undo at its foot's start; tapped, the Update is undone and
+  // the panel closes, with no toast (a confirmation, page 92 part 2).
+  it('IM1b after an Update has the same Undo, no toast after it', async () => {
     const user = await updateFrom(['wheel-room'], await zipOf(['wheel-room', 'grain-loft', 'sluice-gate'], mill(MAPS, { version: '2' })));
     const panel = await screen.findByRole('dialog', { name: 'Updated: The Sunken Mill' });
     expect(within(panel).getByText('1 picture missing: images/cellar.png')).toBeTruthy();
@@ -315,9 +317,9 @@ describe("the Update's Undo at the import's card's top (fxl-12, B3)", () => {
     expect(undo.compareDocumentPosition(within(panel).getByRole('button', { name: 'Add it' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(version()).toBe('2');
     await user.click(undo);
-    await screen.findByText("The Sunken Mill's update was undone.");
-    expect(version()).toBe('1');
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(version()).toBe('1'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByText("The Sunken Mill's update was undone.")).toBeNull();
   });
 
   // Purpose (⚑ C-3): the missing picture added with "Add it" closes IM1b with the built toast; the card keeps the

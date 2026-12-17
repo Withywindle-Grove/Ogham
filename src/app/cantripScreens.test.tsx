@@ -8,7 +8,7 @@
 //   A prepared caster sees "Glimmers, 3 a day" with the chosen glimmers, a cast one crossed out saying "Cast".
 //   Prepare puts a prepared caster's glimmers first, "Glimmers, 3 a day. 2 chosen"; + saves through chooseSpells, the
 //   foot counts the glimmer places still empty, and a full group answers + with "Glimmers are full".
-//   Same as yesterday fills the glimmer group too, and its Undo gives the choice before back.
+//   Same as yesterday fills the glimmer group too, with no toast, and the log's Undo gives the choice before back.
 //   An always-ready caster with no glimmer in the book shows no group; a prepared one says "No glimmers to choose: none
 //   in your book." in Prepare.
 //   Twelve glimmers fold after 8 behind "4 more", which opens the rest in place.
@@ -20,6 +20,7 @@ import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
+import { undoChange } from '../core/undo.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { loadCharacterPlay } from '../modules/characters/playState.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -211,14 +212,20 @@ describe('prepared each day (68-B1 to 68-B4, 68-D3)', () => {
     expect(play().chosen).toHaveLength(3);
   });
 
-  it('Same as yesterday fills the glimmer group, and Undo gives the choice before back', async () => {
+  // Purpose: Same as yesterday fills the glimmer group with no toast (the steppers show it, page 92 part 2, 92-7), and
+  // the log's Undo of its line gives the choice before back.
+  it('Same as yesterday fills the glimmer group with no toast, and the log’s Undo gives the choice before back', async () => {
     const yesterday = [{ spell: 'spark-of-the-fen', level: 0 }, { spell: 'reed-whistle', level: 0 }, { spell: 'mire-lamp', level: 1 }];
-    const { user } = await wrenOnTheMagicTab({ memorise: 3, book: ['Spark of the Fen', 'Reed whistle'], prepared: yesterday });
+    const { user, me, campaign } = await wrenOnTheMagicTab({ memorise: 3, book: ['Spark of the Fen', 'Reed whistle'], prepared: yesterday });
     const prepare = await openPrepare(user);
     await user.click(prepare.getByRole('button', { name: 'Pick the same as yesterday' }));
     await waitFor(() => expect(play().chosen).toEqual(yesterday));
     expect(await prepare.findByText('Glimmers, 3 a day. 2 chosen')).toBeTruthy();
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    const line = world.tables.events.find((e) => e.type === 'character.sameAsYesterday')!;
+    const undone = await runCommand(createAppRegistry(), world.db, { id: me, roles: { [campaign]: 'player' } }, undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: me });
+    expect(undone.ok).toBe(true);
     await waitFor(() => expect(play().chosen).toBeNull());
   });
 
