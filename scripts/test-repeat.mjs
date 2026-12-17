@@ -78,7 +78,7 @@ function changed({ base, staged }, cwd) {
 }
 
 /** Runs the command; returns the exit code. */
-export function run(argv, { cwd = process.cwd(), log = console.log, vitest = runVitest, changed: listChanged = changed } = {}) {
+export function run(argv, { cwd = process.cwd(), log = console.log, vitest = runVitest, changed: listChanged = changed, now = Date.now } = {}) {
   const opts = parseArgs(argv);
   if (opts.error) {
     log(`test:repeat: ${opts.error}.`);
@@ -103,11 +103,18 @@ export function run(argv, { cwd = process.cwd(), log = console.log, vitest = run
   const what = opts.related ? `the tests related to ${files.length} changed file(s)` : testsOnly ? `${files.length} changed test file(s)` : `${files.length} test file(s)`;
   log(`test:repeat: running ${what} ${opts.times} times.`);
   const runs = [];
+  const started = now();
+  let ran = 0;
   for (let i = 1; i <= opts.times; i++) {
-    const { failed, ok } = vitest(files, opts.related, cwd);
+    const at = now();
+    const { failed, ok, testFiles } = vitest(files, opts.related, cwd);
     runs.push(failed);
-    log(`  run ${i}: ${ok ? 'passed' : `FAILED (${failed.length} test(s))`}`);
+    ran = testFiles ?? ran;
+    // The cost of the repeat, so a slow merge shows it (retro of device copy two, finding 5: merges took 3.3 times the
+    // ticket's own check, cause not traced).
+    log(`  run ${i}: ${ok ? 'passed' : `FAILED (${failed.length} test(s))`}${testFiles === undefined ? '' : `, ${testFiles} test file(s)`}, ${Math.round((now() - at) / 1000)} s`);
   }
+  log(`test:repeat: ${ran > 0 ? `${ran} test file(s) per run, ` : ''}${opts.times} runs, ${Math.round((now() - started) / 1000)} s in all.`);
   const lines = tally(runs, opts.times);
   const failedRuns = runs.filter((f) => f.length > 0).length;
   if (failedRuns === 0) {
@@ -126,14 +133,17 @@ function runVitest(files, related, cwd) {
   const args = ['vitest', related ? 'related' : 'run', ...(related ? ['--run'] : []), '--passWithNoTests', '--reporter=dot', '--reporter=json', `--outputFile.json=${out}`, ...files];
   const res = spawnSync('npx', args, { cwd, stdio: ['ignore', 'ignore', 'inherit'], shell: WINDOWS, env: withoutGitVariables(process.env) });
   let failed = [];
+  let testFiles;
   try {
-    failed = failedTests(JSON.parse(readFileSync(out, 'utf8')));
+    const report = JSON.parse(readFileSync(out, 'utf8'));
+    failed = failedTests(report);
+    testFiles = report.testResults?.length;
   } catch {
     failed = res.status === 0 ? [] : [{ file: '(vitest)', test: `ended with code ${res.status} and no report` }];
   }
   rmSync(dir, { recursive: true, force: true });
   if (res.status !== 0 && failed.length === 0) failed = [{ file: '(vitest)', test: `ended with code ${res.status}` }];
-  return { failed, ok: res.status === 0 };
+  return { failed, ok: res.status === 0, testFiles };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

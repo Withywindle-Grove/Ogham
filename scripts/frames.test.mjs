@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { chromiumPath, fileName, parseArgs, pickFrames, run } from './frames.mjs';
+import { chromiumPath, compareStyles, fileName, parseArgs, pickFrames, run, styleReport } from './frames.mjs';
 
 const dirs = [];
 afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -89,5 +89,54 @@ describe('run', () => {
     const save = async () => ((started = true), { saved: [] });
     expect(await run(['/no/such/page.html'], { save, log: () => {} })).toBe(3);
     expect(started).toBe(false);
+  });
+});
+
+// --styles (retro of Magic 9a, finding 1c): a frame's text styles beside the built screen's, so a reviewer reads the
+// differences in face, size and weight instead of finding them by eye.
+describe('the styles comparison', () => {
+  const item = (text, face, size = '16px', weight = '400', loaded = true) => ({ text, face, size, weight, loaded });
+
+  // --styles takes one frame id and the built screen's address; --built without --styles is refused.
+  it('reads --styles, --built and --selector, and refuses them without what they need', () => {
+    expect(parseArgs(['a.html', '84-H1', '--styles', '--built', 'http://localhost:5173/x', '--selector', '.dialog'])).toMatchObject({
+      ids: ['84-H1'],
+      styles: true,
+      built: 'http://localhost:5173/x',
+      selector: '.dialog',
+    });
+    expect(parseArgs(['a.html', '84-H1', '--styles']).error).toBeDefined();
+    expect(parseArgs(['a.html', '--styles', '--built', 'http://x']).error).toBeDefined();
+    expect(parseArgs(['a.html', '84-H1', '--built', 'http://x']).error).toBeDefined();
+  });
+
+  // Texts both sides hold are paired by their words; a pair whose face, size or weight differs is marked, and a
+  // font the browser lacks is said.
+  it('pairs the same words and marks a face, size or weight that differs', () => {
+    const frame = [item('Spell lists', 'Serif One', '24px', '600'), item('All', 'Sans One', '14px', '700'), item('Glimmer', 'Sans One')];
+    const built = [item('Spell  lists', 'Serif One', '24px', '600'), item('All', 'Serif One', '16px', '700', false), item('Glimmer', 'Sans One')];
+    const { pairs } = compareStyles(frame, built);
+    expect(pairs.map((p) => p.differs)).toEqual([false, true, false]);
+    expect(pairs[1]).toMatchObject({ frame: 'Sans One 14px 700', built: 'Serif One (not loaded) 16px 700' });
+  });
+
+  // A style only one side uses is listed with a sample; with none and no differing pair, the report says so.
+  it('lists the styles one side alone uses, and says when nothing differs', () => {
+    const result = compareStyles([item('Lantern Warden', 'Sans One')], [item('Bog lurker', 'Serif One', '20px')]);
+    expect(result.frameOnly).toEqual([{ key: 'Sans One 16px 400', text: 'Lantern Warden' }]);
+    expect(result.builtOnly).toEqual([{ key: 'Serif One 20px 400', text: 'Bog lurker' }]);
+    expect(styleReport('84-H1', result).differs).toBe(true);
+    const same = styleReport('84-H1', compareStyles([item('Glimmer', 'Sans One')], [item('Glimmer', 'Sans One')]));
+    expect(same.differs).toBe(false);
+    expect(same.lines.at(-1)).toBe('No difference in face, size or weight.');
+  });
+
+  // The command prints the report and exits 1 on a difference; the browser part is stood in for.
+  it('prints the report and exits 1 when a style differs', async () => {
+    const { file } = page();
+    const lines = [];
+    const styles = async () => ({ frame: [item('All', 'Sans One')], built: [item('All', 'Serif One')] });
+    expect(await run([file, '78-1', '--styles', '--built', 'http://localhost:5173/layout.html'], { styles, log: (l) => lines.push(l) })).toBe(1);
+    expect(lines.join('\n')).toContain('≠ "All": frame Sans One 16px 400; built Serif One 16px 400');
   });
 });

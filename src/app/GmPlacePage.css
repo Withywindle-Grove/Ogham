@@ -240,7 +240,7 @@
   gap: var(--space-2);
 }
 
-/* The map's button on a phone (S13, frames 4a and 4b): the card's width, under Knowledge and Rules. */
+/* The map's button on a phone (S13, frames 4a and 4b): the card's width (outside a dungeon, after the card; 79-10 P-place). */
 .place-map__open {
   width: 100%;
 }
@@ -614,4 +614,99 @@ body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
    one line as Knowledge and Rules have them; plain, so Move on keeps the card's one accent. */
 .place-page__meet > .button-secondary {
   inline-size: 100%;
+}
+
+/* The page in tiles outside a dungeon (LA7, #903; la-8; 79-9 B, 79-10 C, 79-10 P-place).
+   "From the book, for the GM" across: the fold keeps its own row, without the rules it draws on a card; its heading is
+   the tile's small muted label and its first line the book's words (79-9 B). */
+.place-page__book-tile > .book-text {
+  margin: 0;
+  border-block: none;
+  padding-inline: var(--space-3);
+}
+
+.place-page__book-tile .book-text__heading {
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: normal;
+}
+
+.place-page__book-tile .book-text__first {
+  color: var(--ink);
+  font-size: var(--text-16);
+}
+
+/* The card's tiles (review of #1280, round 2 and round 3): in dark a static tile takes the bar track's ground, since
+   the surface is the card's sheet's near twin there; light keeps the tile's own surface (79-9 B's tint), where the
+   book's brick labels (--book-label, cr-c2) keep their contrast. */
+:root[data-theme='dark'] .place-page__card-tiles > .tile:not(.tile--outlined) {
+  background: var(--bar-track);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .place-page__card-tiles > .tile:not(.tile--outlined) {
+    background: var(--bar-track);
+  }
+}
+
+/* Knowledge and Rules 12 px under the tiles, as 79-9 B draws them, not the card's 16 px: the negative margin takes
+   back the card's own --space-4 gap (`.place-page__card`), so it depends on that gap. The two are not wrapped in one
+   box because the map stands between them in two columns at a place with Locations (`mapInCard`), and there this
+   rule does not apply. */
+.place-page__card-tiles + .place-page__book-actions {
+  margin-block-start: calc(var(--space-3) - var(--space-4));
+}
+
+/* Checks here in its tile: the check's own card loses its box inside the tile. */
+.place-page__checks-tile .place-page__check {
+  padding: 0;
+  border: none;
+}
+
+/* The turn's count at 24 px (79-9 B draws "Turn 14" so), not the tile's 30 px figure. */
+.place-page__turn-tile .tile__figure {
+  font-size: var(--text-24);
+}
+
+/* Knowledge and Rules, then Start encounter 8 px under them (79-9 B). */
+.place-page__book-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* The party's count in bold at body size (79-9 B draws "4 here" so), not the tile's large figure. */
+.place-page__party-tile .tile__figure {
+  font-family: var(--font-body);
+  font-size: var(--text-16);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-body);
+}
+
+/* Waiting for you across while something waits (its built cards need the column); beside the party, two of the four
+   columns (one of the phone's two), while nothing waits (`--beside`, set from what waits in GmPlacePage.tsx). */
+.place-page__side-tiles > .place-page__waiting-cell {
+  grid-column: 1 / -1;
+}
+
+.place-page__side-tiles--beside > .place-page__waiting-cell {
+  display: flex;
+  flex-direction: column;
+  grid-column: span 2;
+}
+
+/* Beside the party, Waiting for you's box takes the row's height, so the two tiles' feet are level (review of #1280,
+   round 2, Important 5). */
+.place-page__side-tiles--beside > .place-page__waiting-cell > * {
+  flex-grow: 1;
+}
+
+@media (max-width: 599px) {
+  .place-page__side-tiles--beside > .place-page__waiting-cell {
+    grid-column: auto;
+  }
+}
+
+.place-page__side-tiles > .place-page__waiting-cell--hidden {
+  display: none;
 }

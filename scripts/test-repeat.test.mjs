@@ -70,6 +70,19 @@ describe('run', () => {
     expect(lines.at(-1)).toContain('all 2 runs passed');
   });
 
+  // Purpose (retro of device copy two, finding 5): each run's line, and a last line before the verdict, say how many test
+  // files vitest ran and how long it took, so a slow merge shows its cost.
+  it('prints the number of test files and the time of each run, and of all of them', () => {
+    const lines = [];
+    let t = 0;
+    const now = () => (t += 4000);
+    const vitest = () => ({ ok: true, failed: [], testFiles: 47 });
+    expect(run(['src/t.test.tsx', '--times', '2'], { vitest, now, log: (l) => lines.push(l) })).toBe(0);
+    expect(lines).toContain('  run 1: passed, 47 test file(s), 4 s');
+    expect(lines).toContain('test:repeat: 47 test file(s) per run, 2 runs, 20 s in all.');
+    expect(lines.at(-1)).toContain('all 2 runs passed');
+  });
+
   // A merge of a checked tree (dungeon turn retro, finding 3: a one-word merge took 28 minutes on the related run)
   // repeats only the test files it changes, as plain files, not `vitest related` on its source files.
   it('repeats only the changed test files with --staged alone', () => {

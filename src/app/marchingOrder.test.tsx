@@ -6,7 +6,7 @@
 //   Two devices move it from the same copy: the late one is told "That's changed since. Here's the latest." and shows
 //   the first device's move: nothing is lost silently.
 //   Tapping a character opens the character overview: HP (per "Show each other's HP"; always your own), the
-//   light with Keep lit for whoever may light it, what's at hand, and the marching moves (walk beside the row ahead, a
+//   light and its time (no Keep lit, #1132), what's at hand, and the marching moves (walk beside the row ahead, a
 //   row of their own).
 //   No lock (B11; p2p-21 and flag 5, ruled 2026-11-18): no lock switch for the GM or a player; in a campaign locked
 //   before the lock went, a player still moves it, logged, with Undo. "Players can reorder marching order" off still
@@ -101,7 +101,7 @@ describe('marching order', () => {
     await waitFor(() => expect(rowsShown()).toEqual([['Wren', 'Ash']]));
   });
 
-  it('the overview: HP per the setting (always your own), Keep lit for your own light only, and the marching moves', async () => {
+  it('the overview: HP per the setting (always your own), no Keep lit, and the marching moves', async () => {
     const t = table();
     world.tables.campaigns.find((c) => c.id === t.campaign)!.settings = { playersSeeHp: false };
     show(t, 'sam');
@@ -124,7 +124,8 @@ describe('marching order', () => {
     await waitFor(() => expect(rowsShown()).toEqual([['Ash'], ['Wren']]));
   });
 
-  it("Keep lit sits in the overview for the light's owner, with Undo", async () => {
+  // Purpose (#1132): Keep lit went from the overview too; the owner sees the lit light and its time, no switch.
+  it("the overview shows the light's owner the lit light and its time, with no Keep lit", async () => {
     const t = table();
     world.tables.inventory_lines.push({ id: 'line-rush', campaign_id: t.campaign, actor_id: t.wren, location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
     world.signInAs(t.sam);
@@ -133,15 +134,10 @@ describe('marching order', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: /^Wren, Rushlight lit/ }));
     const card = await screen.findByRole('dialog', { name: 'Wren' });
-    const keep = within(card).getByRole('switch', { name: 'Keep lit' });
-    expect(keep.getAttribute('aria-checked')).toBe('false');
-    // As it was before page 35 (lt-9): its name, ⓘ and the switch, not At hand's row.
-    const keepLit = keep.closest('.keep-lit')!;
-    expect([...keepLit.children].map((c) => c.getAttribute('aria-label') ?? c.textContent)).toEqual(['Keep lit', 'About Keep lit', 'Keep lit']);
-    expect(keepLit.closest('.light-block__keep')).toBeNull();
-    await user.click(keep);
-    await waitFor(() => expect(world.tables.character_lights.find((l) => l.actor_id === t.wren)?.keep_lit).toBe(true));
-    expect(await screen.findByText('Rushlight will be kept lit')).toBeTruthy();
+    expect(within(card).getByText(/^Rushlight, /)).toBeTruthy();
+    expect(within(card).queryByRole('switch', { name: 'Keep lit' })).toBeNull();
+    expect(within(card).queryByText('Keep lit')).toBeNull();
+    expect(within(card).queryByRole('button', { name: 'About Keep lit' })).toBeNull();
   });
 
   // Purpose (B11, p2p-21): the marching order has no lock switch, for the GM or for a player, and its "about" pop-up
