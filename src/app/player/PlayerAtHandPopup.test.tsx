@@ -8,7 +8,8 @@
 //   icon, Hide from At hand only on a thing not pinned.
 //   A weapon in hand shows the Pin star (it had none before, tfh-4); a tap pins it, logged, and it is filled.
 //   A pinned weapon's pop-up has the filled star and no Hide from At hand: the star is how it leaves.
-//   A lit lantern's pop-up says what it does now (its light left), with the star, and no pack facts.
+//   A lit lantern's pop-up says what it does now (its light left), with the star, and no pack facts; its holder's
+//   Refill leads its rows, above Give to and Drop (lsc-3's R5, 91-R5; the rows' own tests: PlayerLightPopupRows.test.tsx).
 //   On the Pack tab an item's sheet is unchanged: its details, its Attack row, Drop set apart.
 //   A weapon with charges keeps its charges in its pop-up, under its rolls ("Charges 3 left"; the local review's nit 1).
 //   Drop in the pop-up drops a single thing at once, with Undo in the toast (the local review's nit 2).
@@ -174,7 +175,7 @@ describe('the Player tab’s At hand pop-up (C2: tfh-1 to tfh-5)', () => {
     expect(dialog.textContent).not.toMatch(PACK_FACTS);
   });
 
-  it('opens a lit lantern’s pop-up with its light left, the star, and no pack facts', async () => {
+  it('opens a lit lantern’s pop-up with its light left, the star, no pack facts, and Refill first', async () => {
     const { user } = await brannoch();
     // The light's name, in its tile beside the level (la-5, 79-11).
     const light = await waitFor(() => within(document.querySelector<HTMLElement>('.player-tiles__light')!).getByRole('button', { name: 'Storm lantern' }));
@@ -183,8 +184,9 @@ describe('the Player tab’s At hand pop-up (C2: tfh-1 to tfh-5)', () => {
     expect(dialog.textContent).toMatch(/Light Lit, \d+ turns? left/);
     expect(within(dialog).getByRole('button', { name: 'Pin to top' })).toBeTruthy();
     expect(dialog.textContent).not.toMatch(PACK_FACTS);
-    // Not pinned, and not At hand by itself: nothing to hide it from (and nowhere to put it in).
-    expect(quickRows(dialog)).toEqual(['Give to', 'Drop']);
+    // Not pinned, and not At hand by itself: nothing to hide it from (and nowhere to put it in). Its three flasks of oil
+    // give it Refill, first (lsc-3's R5).
+    expect(quickRows(dialog)).toEqual(['Refill (3 left)', 'Give to', 'Drop']);
   });
 
   it('leaves the Pack tab’s item sheet as it was', async () => {

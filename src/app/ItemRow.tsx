@@ -98,6 +98,7 @@ export function ItemRow({
   modeView = null,
   ruleDamage = null,
   lightFacts = [],
+  lightRows = null,
   insideRows,
 }: {
   /** A container's sheet: its things drawn as the Pack tab's rows (LR-7b, #1263; ItemSheet's `insideRows`). */
@@ -107,6 +108,8 @@ export function ItemRow({
    * 4 turns left"; "Refills", "3 left"), from the character's light; empty for anything not burning.
    */
   lightFacts?: readonly AtHandFact[];
+  /** The light burning now's own rows for its pop-up, Refill and Use a charge (lsc-3's R5; ItemSheet's `lightRows`). */
+  lightRows?: { refill: { left: number; run: () => void } | null } | null;
   /** At hand, a weapon (ah-1; Design on #569): what its attack inflicts (`applies.conditionId`), for the Attack sheet. */
   inflicts?: readonly InflictedCondition[];
   /** At hand, a weapon (ah-1): the rules that bear on its attack, for the Attack sheet. */
@@ -441,6 +444,7 @@ export function ItemRow({
           offReason={offReason}
           onNote={onNote}
           atHand={popupTop}
+          lightRows={popupTop ? lightRows : null}
           insideRows={insideRows}
         />
   );

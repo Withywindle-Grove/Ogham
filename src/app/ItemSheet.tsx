@@ -147,6 +147,12 @@ interface ItemSheetProps {
    * with their icons (frame PK8). The Pin star shows on everything At hand (tfh-4).
    */
   atHand?: { top: ReactNode; describe: boolean } | null;
+  /**
+   * With `atHand`, the light burning now (lsc-3's R5; page 91, frame 91-R5): its pop-up's first rows, above Give to and
+   * Drop, where the holder has them: Refill (with how many are left), then Use a charge (with how many are left). Each
+   * acts at once and closes the pop-up; its toast keeps its Undo. Null for anything not the light burning.
+   */
+  lightRows?: { refill: { left: number; run: () => void } | null } | null;
   /** The gallery's picture: the sheet drawn in the page, not over it. */
   preview?: boolean;
   /**
@@ -232,6 +238,7 @@ export function ItemSheet(props: ItemSheetProps) {
     onNote,
     preview = false,
     atHand = null,
+    lightRows = null,
     gmFacts = [],
     categorySingular = '',
     rulesSets = [],
@@ -519,6 +526,31 @@ export function ItemSheet(props: ItemSheetProps) {
           )}
           {may && (
             <RowList label="Item actions">
+              {lightRows?.refill && (
+                <ListRow
+                  icon={<Icon name="jug" size={24} />}
+                  title={`Refill (${lightRows.refill.left} left)`}
+                  chevron={false}
+                  onOpen={() => {
+                    if (busy) return;
+                    onClose();
+                    lightRows.refill?.run();
+                  }}
+                />
+              )}
+              {lightRows && counted && (
+                <ListRow
+                  icon={<Icon name="pointing" size={24} />}
+                  // The count in words, as drawn (no embers here); a count kept hidden says none.
+                  title={line.chargesHidden ? spendOneWords(unit) : `${spendOneWords(unit)} (${line.chargesLeft ?? 0} left)`}
+                  chevron={false}
+                  onOpen={() => {
+                    if (busy) return;
+                    onClose();
+                    spendCharge();
+                  }}
+                />
+              )}
               <ListRow icon={<Icon name="open-palm" size={24} />} title="Give to" onOpen={() => (busy ? undefined : setMoving('give'))} />
               {carrier.actorId && movable && <ListRow icon={<Icon name="swap-bag" size={24} />} title="Put in" onOpen={() => (busy ? undefined : setMoving('put'))} />}
               {hideable && (

@@ -157,6 +157,20 @@ export function lightFactsOf(view: CharacterLightView | null, lineId: string): A
 }
 
 /**
+ * The light's own rows in its pop-up (lsc-3's R5; page 91, frame 91-R5): whether the line is the light burning now (so
+ * its Use a charge shows first), and the holder's Refill with how many are left (null with none), as the tile's Refill
+ * offered it. Null for a line that isn't the light burning. A light put out or burnt out is lit again from the ring's
+ * pop-up (lsc-3), so its name's pop-up has neither row.
+ */
+export function lightRowsOf(view: CharacterLightView | null, lineId: string): { refill: { left: number; run: () => void } | null } | null {
+  const light = view?.light;
+  if (!view || !light || light === 'error' || light.lineId !== lineId) return null;
+  const state = lightState(light, view.now);
+  if (state !== 'lit' && state !== 'low') return null;
+  return { refill: light.fuelItem && view.fuel.left > 0 ? { left: view.fuel.left, run: () => void view.refill() } : null };
+}
+
+/**
  * What a thing At hand does now (tfh-3; page M2, frame M2n): its uses or its light left, each a labelled line, at the
  * top of its short pop-up. Nothing when it has none. No pack facts (slot, value, weight).
  */
