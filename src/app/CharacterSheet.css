@@ -340,9 +340,47 @@
   cursor: pointer;
 }
 
-.sheet__card-figure {
+/* The speed card's two boxes (lsc-5; frames 91-P, 91-S2s): "In a fight" and "Out of a fight" side by side, each its
+   words, its figure and the unit under it, in the scores' white-box look (the sheet's ground, no edge, the small
+   corner); the figures the same size. A long figure ("9,999") wraps inside its box rather than widen it. */
+.sheet__speeds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: var(--space-2);
+  inline-size: 100%;
+}
+
+.sheet__speed {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-inline-size: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+
+.sheet__speed-label,
+.sheet__speed-unit {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.sheet__speed-figure {
   font-family: var(--font-heading);
-  font-size: var(--text-20);
+  font-weight: var(--weight-heading);
+  font-size: var(--text-30);
+  line-height: var(--line-heading);
+  font-variant-numeric: lining-nums tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* On a phone, Movement takes the whole row and the load goes under it (lsc-5; frame 91-P at 375): the two boxes do
+   not fit half a row. More specific than the Player tab's two-across rule (PlayerScreen.css, frame M1f). */
+@media (max-width: 599px) {
+  .player :is(.player__pane--play, .player__right) .sheet__pair:has(.sheet__speeds) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Languages as boxes (A2): 44 px, 8 px apart, each the tap to the pack's text. */

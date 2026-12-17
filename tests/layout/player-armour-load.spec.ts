@@ -1,7 +1,7 @@
 // pss-12 (docs/specs/player-sitting.md, piece 6; ticket #167): armour mode's load card on the Player screen, beside
 // the speed tile (`layout.html?as=player&p1=armour`: the P1 character in a light coat, carrying a pouch of pearls, by
 // invented armour rules in src/testing/layoutP1Character.ts). Purposes:
-//   The speed is said once: its figure on the speed card ("60 paces"), and the load card's top line has no "Move N";
+//   The speed is said once: its figure on the speed card ("Out of a fight", 60, "paces"; lsc-5), and the load card's top line has no "Move N";
 //   it says "Carrying treasure", once, with "Treasure 120 of 1,600 coins’ weight" under it.
 //   The top line stays a 44 px tap that opens the burden's levels in a pop-up.
 //   No text under 14 px, no sideways scroll, no serious accessibility problem, at 375 px and on a tablet, light and dark.
@@ -34,7 +34,8 @@ for (const scheme of SCHEMES) {
         await openPlayer(page);
         const movement = page.getByRole('region', { name: 'Movement' });
 
-        await expect(movement.locator('.sheet__card--tap .sheet__card-figure')).toHaveText('60 paces');
+        // From lsc-5 the speed is the "Out of a fight" box's figure, its unit under it.
+        await expect(movement.locator('.sheet__card--tap .sheet__speed').last()).toHaveText(/^Out of a fight60paces$/);
         const tier = movement.locator('.pack__tier');
         await expect(tier).toHaveText('Carrying treasure');
         await expect(movement.locator('.pack__load')).not.toContainText('Move');
