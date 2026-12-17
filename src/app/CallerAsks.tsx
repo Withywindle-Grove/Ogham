@@ -15,7 +15,7 @@ import { askedPlaceOf, askedWayOf, CALLER_ASK_WORDS, firstNameOf } from '../modu
 import { wayMoveOf } from '../modules/expedition/moveOnRows.ts';
 import { loadMoveOn, moveBlocked, type MoveOnRead } from '../modules/expedition/moveOnWays.ts';
 import { readMoveOnPrompt, type MoveOnPrompt } from '../modules/requests/moveOnAsk.ts';
-import { answerRequest, loadRequestNames, loadRequests, type Request } from '../modules/requests/requests.ts';
+import { answerRequest, loadRequestNames, type Request } from '../modules/requests/requests.ts';
 import { CallerAskCard, ProposalSheet } from '../ui/MoveOnParts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
@@ -24,6 +24,7 @@ import { useSceneMoveCheck, useSceneMoveMethod, useSceneMover } from './sceneMov
 import { useWaitingAccentItem, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
+import { waitingRequestsNow } from './WaitingForYou.tsx';
 
 /** The group's ask as read: the request, its caller's name, its prompt, and the GM's ways from here (null: unread). */
 interface FoundAsk {
@@ -38,7 +39,8 @@ interface FoundAsk {
  * shown), its caller's name and the GM's ways from here. Null when none waits, or the read failed.
  */
 async function loadAsk(db: Db, campaignId: string, expeditionId: string | null, group: number): Promise<FoundAsk | null> {
-  const waiting = await loadRequests(db, campaignId, { waiting: true });
+  // Shared with the players' items and the GM's count reading in this same moment (waitingRequestsNow): one request.
+  const waiting = await waitingRequestsNow(db, campaignId);
   const ask = (waiting ?? []).find((r) => r.kind === 'moveOn' && (r.group ?? 1) === group);
   const prompt = ask ? readMoveOnPrompt(ask.prompt) : null;
   if (!ask || !prompt) return null;
