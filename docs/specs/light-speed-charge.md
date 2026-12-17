@@ -98,11 +98,11 @@ A row acts at once and closes the pop-up; its toast keeps its Undo.
 **The speed tile (lsc-5)**
 - The Movement section of `CharacterSheet` (`src/app/CharacterSheet.tsx`, the speeds card) draws two boxes in the scores' white-box look: "In a fight" and "Out of a fight", each with its figure and "paces" (the pack's unit word). The figures come from the same speeds as built (the round speed and the base speed). The card's tap and its accessible name stay as built.
 - At a phone's width the Movement and Encumbrance pair stacks: Movement the whole row, Encumbrance under it.
-- **Readers of the speeds:** `CharacterSheet`'s Movement card (changes); `PackTabTiles`' load line ("40 ft a round in a fight": kept as built); the gallery's Tile grid specimen (`TileGridSpecimens`: changes with it). The same Movement card shows wherever `CharacterSheet` draws it, so the GM's view of a character changes too (⚑ 2).
+- **Readers of the speeds:** `CharacterSheet`'s Movement card (changes); `PackTabTiles`' load line ("40 ft a round in a fight": kept as built); the gallery's Tile grid specimen (`TileGridSpecimens`: changes with it). The same Movement card shows wherever `CharacterSheet` draws it, so the GM's view of a character changes too (lsc-b2).
 
 **The embers as the uses mark (lsc-6)**
 - `Embers` (`src/ui/Embers.tsx`) gains a plain kind, drawn in new tokens `--ember-plain`, `--ember-plain-heart`, `--ember-plain-glow` (light: core #2f7a5a, heart #e2f4ea, glow #8fcfae; dark: core #62c296, the same heart and glow), named in `docs/06`'s Design tokens. Its "none" kind for uses becomes plain.
-- Readers that move from `UsePips` or words to `Embers`: the trait chips (`parts.tsx`), `PlayerTraits`' rows (abilities and traits), `MagicBlock`'s powers, the pinned item powers and `AbilityRoll`'s line (their "N of M left, back each …" words from `itemPowers.ts`), and the light's charges (`LitLightUse`). `UseDots`, the trait sheet's tap-to-mark dots, draws embers and keeps its taps (⚑ 3). The builder searches for every other printer of a uses count and lists it in `pr-text.md`.
+- Readers that move from `UsePips` or words to `Embers`: the trait chips (`parts.tsx`), `PlayerTraits`' rows (abilities and traits), `MagicBlock`'s powers, the pinned item powers and `AbilityRoll`'s line (their "N of M left, back each …" words from `itemPowers.ts`), and the light's charges (`LitLightUse`). `UseDots`, the trait sheet's tap-to-mark dots, draws embers and keeps its taps (lsc-b3). The builder searches for every other printer of a uses count and lists it in `pr-text.md`.
 - The kind: arcane or divine where the thing's magic is one of those (a caster's spells as built; an item only where the pack names its kind); plain otherwise. No item stores a kind today, so every item is plain until a pack names one (lsc-6, answered as drawn).
 - Each row's accessible name keeps the words ("Steady flame, 1 of 1 left, back each day").
 
@@ -131,9 +131,9 @@ A row acts at once and closes the pop-up; its toast keeps its Undo.
 ## Further Notes
 
 - **Seams** agreed by Francis on a card, 2026-12-17 15:13 UTC ("Yes, the three seams").
-- **⚑ for sitting B:**
-  - ⚑ 1: the burnout toast's "Light another" opens the ring's pop-up ("Light which?" or the one way), so the toast and the ring act alike. Keep, or drop the toast's action?
-  - ⚑ 2: the Movement card is shared, so the GM's view of a character shows S2 too. Fine, or the Player tab only?
-  - ⚑ 3: `UseDots` (tap a dot to mark a use spent, in a trait's sheet) draws embers and keeps its taps. Fine?
+- **Sitting B, answered by Francis 2026-12-17 15:14 UTC ("1. yes 2. yes 3. yes"):**
+  - lsc-b1: the burnout toast's "Light another" opens the ring's pop-up ("Light which?" or the one way), so the toast and the ring act alike.
+  - lsc-b2: the Movement card is shared, so the GM's view of a character shows S2 too.
+  - lsc-b3: `UseDots` (tap a dot to mark a use spent, in a trait's sheet) draws embers and keeps its taps.
 - Hard rule 10: Put out now asks first (Francis ruled it, lsc-3); its toast keeps Undo.
 - #1303 closes with this spec: its tile part is superseded (lsc-1), its pop-up part is lsc-3's R5.
