@@ -14,6 +14,12 @@
 //         (.claude/agents/driver.md, Review and merge), then a `Reviewed: <head sha>` line in its comment.
 // Exit 2: no reviewed commit found in the head's history.
 // Exit 3: it could not read GitHub or git. Nothing goes to sitting C on a guess.
+// The text behind its head (retro of Pack tab 10a, finding 4: fix round A's section was never appended, and sitting C
+// reads the text): this mode and --local-review also fail (exit 1) when a fix merge on the pull request names a fix
+// letter the pull request's text does not. A fix merge is a merge commit whose subject, before any " into ", names
+// the branch `review-<pr>-fixes` or `review-<pr>-fixes-<letter>`; its letters are that branch's (a bare one is A) and
+// those its subject names ("fix E", "fixes C and D", "fixes G to J", "part A"). The text names a letter in the same
+// words ("## Fix round B", "Fixes L, M and N") or by the branch's name. CI's gallery redraws are not fix merges.
 //
 // Usage: npm run review:covers -- --local-review <pull request number>
 // Whether the local review's comment is on the pull request (retro of the encounter steps loop, finding 2: the review
@@ -32,13 +38,14 @@
 // changed after it, as above). Exit 0: skip it. Exit 1 or 2: run it. Exit 3: GitHub not read, so run it.
 // review.yml runs it on the `ready` label of a "Spec:" pull request.
 // OGHAM_REVIEW_COVERS_DATA (for testing only): a JSON file read in place of GitHub, `{ "head": "<sha>", "base":
-// "<ref>", "statuses": ["<sha>", ...], "comments": ["<body>", ...], "body": "<pull request text>" }`; nothing is
-// fetched.
+// "<ref>", "statuses": ["<sha>", ...], "comments": ["<body>", ...], "body": "<pull request text>", "commits":
+// [{ "sha": "<sha>", "message": "<message>", "merge": true }] }`; nothing is fetched.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { withoutGitVariables } from './git-test-env.mjs';
 import { githubRepo } from './tip-green.mjs';
+import { logTextBehind, textBehind } from './review-text-behind.mjs';
 
 /** The marker line of the local review's comment. */
 export const LOCAL_REVIEW_MARK = '<!-- local-review -->';
@@ -188,6 +195,8 @@ function readGitHub(repo, n, cwd, { statuses: withStatuses = true } = {}) {
   if (!withStatuses) return { head, base, statuses: [], comments: comments.json.map((c) => c.body) };
   const commits = ghAll(`repos/${repo}/pulls/${n}/commits`, 3);
   if (commits.error) return { error: commits.error };
+  const body = pr.json.body ?? '';
+  const listed = commits.json.map(asCommit);
   // Newest first; the first commit with a successful `automatic review` is the last one GitHub reviewed.
   const statuses = [];
   for (const c of [...commits.json].reverse()) {
@@ -198,8 +207,11 @@ function readGitHub(repo, n, cwd, { statuses: withStatuses = true } = {}) {
       break;
     }
   }
-  return { head, base, statuses, comments: comments.json.map((c) => c.body) };
+  return { head, base, statuses, comments: comments.json.map((c) => c.body), body, commits: listed };
 }
+
+/** A commit from GitHub's list of a pull request's commits, as fixMerges reads it. */
+const asCommit = (c) => ({ sha: c.sha, message: c.commit?.message ?? '', merge: (c.parents ?? []).length > 1 });
 
 /** The repository on GitHub from the origin (or GITHUB_REPOSITORY in CI), or undefined. */
 function repoOf(cwd, env) {
@@ -216,7 +228,7 @@ function readComments(n, { cwd, env, log }) {
   if (env.OGHAM_REVIEW_COVERS_DATA) {
     const read = JSON.parse(readFileSync(env.OGHAM_REVIEW_COVERS_DATA, 'utf8'));
     if (read.error) return { error: read.error };
-    return { bodies: read.comments ?? [], prText: read.body ?? '' };
+    return { bodies: read.comments ?? [], prText: read.body ?? '', commits: read.commits ?? [] };
   }
   const repo = repoOf(cwd, env);
   if (!repo) {
@@ -227,7 +239,9 @@ function readComments(n, { cwd, env, log }) {
   if (pr.error) return { error: pr.error };
   const res = ghAll(`repos/${repo}/issues/${n}/comments`);
   if (res.error) return { error: res.error };
-  return { bodies: res.json.map((c) => c.body), prText: pr.json.body ?? '' };
+  const commits = ghAll(`repos/${repo}/pulls/${n}/commits`, 3);
+  if (commits.error) return { error: commits.error };
+  return { bodies: res.json.map((c) => c.body), prText: pr.json.body ?? '', commits: commits.json.map(asCommit) };
 }
 
 /** --local-review: is the local review's comment on the pull request, and did the automatic review run? */
@@ -240,7 +254,8 @@ function runLocalReview(n, { cwd, env, log }) {
   }
   const found = localReview(read.bodies, { pictures: true });
   const auto = autoReview(read.bodies, read.prText);
-  if (found.ok && auto !== 'not run') {
+  const behind = textBehind(read.commits, read.prText, n);
+  if (found.ok && auto !== 'not run' && behind.length === 0) {
     const said = { none: 'no automatic review comment yet', ran: 'the automatic review ran', skipped: 'the automatic review was skipped (the local review covers the head)', waived: "the automatic review didn't run, and the text says Francis said go" }[auto];
     log(`review:covers: #${n}: the local review's comment is on the pull request; ${said}.`);
     return 0;
@@ -257,6 +272,7 @@ function runLocalReview(n, { cwd, env, log }) {
     log('for it again with the `review` label, or, on his go without it, add the line');
     log('`Automatic review: not run, Francis said go (<date>)` to the pull request text; then re-run this job.');
   }
+  logTextBehind(n, behind, log);
   return 1;
 }
 
@@ -350,7 +366,8 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
     },
   });
   if (code === 2) log('Neither an `automatic review` status of success nor a `Reviewed: <sha>` line names one. Review the pull request first.');
-  return code;
+  const behind = logTextBehind(n, textBehind(read.commits, read.body, n), log);
+  return behind && code === 0 ? 1 : code;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
