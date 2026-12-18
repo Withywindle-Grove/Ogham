@@ -90,6 +90,7 @@ import { GmTrapCard } from './TrapCard.tsx';
 import { NoEncountersCard, PlaceRuleButtons, PlaceRulesSheet, useStandInCheck } from './PlaceRules.tsx';
 import { usePlaceActions } from './placeActions.ts';
 import { useHoldAccent, useStripIsPaused } from './sceneWaiting.tsx';
+import { EncounterTiles } from './EncounterTiles.tsx';
 import { checkTileWords, meetWords, readAloudOf } from '../modules/expedition/dungeonPage.ts';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
@@ -1001,6 +1002,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     <section className="place-page__card" aria-label={reading ? `Reading ahead: ${cardName}` : `Where ${who} is`}>
       {aheadLine}
       {head}
+      {/* A waiting encounter, its whole card a tile under the title row (F-059, #1362; 92-12, 92-13, 92-P6). */}
+      <EncounterTiles />
       {turnTiles}
       {cardTiles}
       {mapInCard && !reading && mapPart}

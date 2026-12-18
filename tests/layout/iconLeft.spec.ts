@@ -13,12 +13,12 @@
 //   * a burnt-out light's Refill and Light another each lie wholly inside the light's tile, never cut by it (I1);
 //   * the lit light's Use, on the light's own tile, keeps the part's 88 px, while At hand's own rows take 110 px (I2);
 //   * the screens with stacked buttons in a fixed-width place carry the icon left, nothing cut, nothing sideways: the
-//     GM's encounter card (Reveal, Again, Done; and Revealed), Make camp's sheet, the picture pop-up's foot, the
+//     GM's encounter card (Again and Done, before and after a reveal), Make camp's sheet, the picture pop-up's foot, the
 //     reminder card's answers, the purse's accent that wraps, Move on's Cancel and the hoard's sheet (I3);
 //   * Start downtime · Not yet, as the list, are each the row's width (nit 1).
 // The second review of #1130 (fix round 2) adds, in plain words:
 //   * widened from a phone to a tablet, Start downtime · Not yet stand side by side again (nit 4);
-//   * at the Larger text, at 1180 and 1024 px, the GM's encounter card's answers (Reveal or Revealed, Again, Done)
+//   * at the Larger text, at 1180 and 1024 px, the GM's encounter card's answers (Again and Done, before and after a reveal)
 //     keep each word and icon whole, on one row where they fit, else as the button group's list (nit 1).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -272,22 +272,23 @@ for (const scheme of ['light', 'dark'] as const) {
         });
       }
 
-      // Purpose (I3, nit 5): the GM's encounter card, Reveal, Again and Done in one row on a tablet (one under another on
-      // a phone), then Revealed in Reveal's place, each icon whole and left of its word and nothing cut, at 375 px too.
-      test('the GM’s encounter card: Reveal, Again, Done, then Revealed', async ({ page }) => {
+      // Purpose (I3, nit 5; F-059): the GM's encounter card, Again and Done in one row, on a phone too (no Reveal button:
+      // the reveal is the eye beside the title), before and after a reveal, each icon whole and left of its word and
+      // nothing cut, at 375 px too.
+      test('the GM’s encounter card: Again and Done, before and after a reveal', async ({ page }) => {
         // The card waits behind the "!" (notices-for-the-gm, #1334), on a phone in its top row (#1336).
         const card = await openEncounterCard(page);
         await expect(card.getByRole('button', { name: 'Done' })).toBeVisible();
         await settle(page);
         if (size.width === 375) await page.setViewportSize({ width: size.width, height: 1600 });
         await card.screenshot({ path: shotPath('encounter-reveal', size.width, scheme) });
-        await expectIconLeft(card, 1);
-        await card.getByRole('button', { name: 'Reveal' }).click();
+        // No stacked button is left on the card (F-059: the eye took Reveal's place); the row below is measured whole.
+        const eye = card.getByRole('switch', { name: 'An encounter shown to the players' });
+        await eye.click();
         await page.getByRole('dialog', { name: /Reveal to players$/ }).getByRole('button', { name: 'Show players' }).click();
-        await expect(card.getByRole('button', { name: /^Revealed/ })).toBeVisible();
+        await expect(eye).toHaveAttribute('aria-checked', 'true');
         await settle(page);
         await card.screenshot({ path: shotPath('encounter-revealed', size.width, scheme) });
-        await expectIconLeft(card, 1);
         // The whole row (Again and Done are plain buttons with their icons, not stacked ones): one row, each word whole
         // and at the right of its icon.
         const row = await card.locator('.waiting-encounter__answers > button').evaluateAll((els) =>
@@ -303,11 +304,9 @@ for (const scheme of ['light', 'dark'] as const) {
             return { words: el.textContent, top: Math.round(box.top), whole: el.scrollWidth <= el.clientWidth + 0.5 && word.right <= box.right + 0.5, left: !icon || icon.right <= word.left + 0.5, iconWhole: !icon || icon.width >= 16 };
           }),
         );
-        expect(row.map((b) => b.words)).toEqual(['Revealed', 'Again', 'Done']);
-        // One row on a tablet; on a phone one under another (a third of the card is too narrow for "Revealed" beside
-        // its eye, nit 5).
-        if (size.width === 375) expect(new Set(row.map((b) => b.top)).size, 'Revealed, Again and Done one under another').toBe(3);
-        else expect(new Set(row.map((b) => b.top)).size, 'Revealed, Again and Done on one row').toBe(1);
+        expect(row.map((b) => b.words)).toEqual(['Again', 'Done']);
+        // One row (F-059's tiers, 92-12 and 92-P6: Again and Done side by side, on a phone too).
+        expect(new Set(row.map((b) => b.top)).size, 'Again and Done on one row').toBe(1);
         for (const b of row) expect(b, `"${b.words}" whole, its icon whole and at the left`).toMatchObject({ whole: true, left: true, iconWhole: true });
         await noSideways(page);
         expect(await layoutProblems(page)).toEqual([]);
@@ -446,9 +445,9 @@ for (const scheme of ['light', 'dark'] as const) {
 }
 
 // Purpose (the second review of #1130, nit 1): at the Larger text on a landscape tablet (1180) and a portrait one
-// (1024), the GM's encounter card's answers, before and after a reveal (Reveal, then Revealed, with Again and Done),
-// each keep their word whole beside a whole icon, nothing squeezed or cut and nothing sideways: on one row where the
-// three fit a third of the card each, else as the button group's list, each the group's width. The text size scales
+// (1024), the GM's encounter card's answers, before and after a reveal (Again and Done; the reveal is the eye beside
+// the title since F-059), each keep their word whole beside a whole icon, nothing squeezed or cut and nothing sideways:
+// on one row where the two fit half the card each, else as the button group's list, each the group's width. The text size scales
 // only the text tokens, never the rem, so the group's own measure, not a width in the stylesheet, makes the list.
 for (const width of [1180, 1024] as const) {
   test(`the GM’s encounter card at the Larger text (${width} px)`, async ({ page }) => {
@@ -470,11 +469,12 @@ for (const width of [1180, 1024] as const) {
           return { words: el.textContent, top: Math.round(box.top), width: Math.round(box.width), whole, left: !icon || icon.right <= word.left + 0.5, iconWhole: !icon || icon.width >= 16 };
         }),
       );
-    for (const [shown, words] of [['reveal', ['Reveal', 'Again', 'Done']], ['revealed', ['Revealed', 'Again', 'Done']]] as const) {
+    for (const [shown, words] of [['reveal', ['Again', 'Done']], ['revealed', ['Again', 'Done']]] as const) {
       if (shown === 'revealed') {
-        await card.getByRole('button', { name: 'Reveal' }).click();
+        const eye = card.getByRole('switch', { name: 'An encounter shown to the players' });
+        await eye.click();
         await page.getByRole('dialog', { name: /Reveal to players$/ }).getByRole('button', { name: 'Show players' }).click();
-        await expect(card.getByRole('button', { name: /^Revealed/ })).toBeVisible();
+        await expect(eye).toHaveAttribute('aria-checked', 'true');
       }
       await settle(page);
       await card.screenshot({ path: shotPath(`encounter-${shown}-larger`, width, 'light') });
