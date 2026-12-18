@@ -8,9 +8,11 @@
 // The reads the preview makes as it opens are `loadLevelTaking` (src/modules/characters/levelTaking.ts).
 import type { Expertise } from '../modules/characters/expertise.ts';
 import type { LevelUpPreview } from '../modules/characters/levelUpPreview.ts';
+import type { LevelLeft } from '../modules/characters/levelConfirm.ts';
 import type { LevelConfirm, LevellingCharacter, LevelUpRecord } from '../modules/characters/levelUpData.ts';
 import { traitPicksOf as fieldPicksOf, traitValues, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
 import { hpFromRoll } from '../modules/characters/whoTheyAre.ts';
+import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
@@ -35,6 +37,21 @@ export function levelGains(preview: LevelUpPreview, made: readonly (string | nul
 }
 
 /**
+ * The garb the level reaches (lu-27; #1329; review of #1049 delta, Important 1): the library entry id (`entryId`, the id
+ * `copyOf` gives an item line) of each item of the garb tiers the preview shows New, through the setting's items. An
+ * item this device can't find in them is left out (the database takes library entry ids only).
+ */
+export function levelGarbOf(preview: LevelUpPreview, items: readonly ResolvedEntry[]): string[] {
+  return preview.abilities
+    .filter((a) => a.from === 'garb')
+    .flatMap((a) => a.itemIds ?? [])
+    .flatMap((id) => {
+      const entryId = entryByRef(items, 'item', id)?.entryId;
+      return entryId ? [entryId] : [];
+    });
+}
+
+/**
  * What `level.confirm` takes (lu-26): the next level of the first class, its hit points, and the picks as made, with
  * the gains in words. The sheet works its figures out from the level (`characterFigures`), so none is written into the
  * character's own fields, where it would stand as an edit of the player's; the one thing written there is a trait-list
@@ -47,6 +64,8 @@ export function levelConfirmOf({
   gains,
   trainingId,
   figures = {},
+  garb = [],
+  left,
 }: {
   who: LevellingCharacter;
   preview: LevelUpPreview;
@@ -56,6 +75,10 @@ export function levelConfirmOf({
   trainingId: string | null;
   /** The sheet fields the level's trait-list picks are written into (`traitFields`); left out, none. */
   figures?: Record<string, string>;
+  /** The garb's library entry ids (`levelGarbOf`); left out, none. */
+  garb?: readonly string[];
+  /** What the sheet's foot and the gate say is left (lu-25): the command refuses while any is. */
+  left?: LevelLeft;
 }): LevelConfirm {
   const hp = hpGainOf(preview, picks);
   const kept: Record<string, unknown> = {
@@ -75,6 +98,8 @@ export function levelConfirmOf({
     figures: { ...figures },
     picks: kept,
     ...(trainingId ? { trainingId } : {}),
+    ...(garb.length > 0 ? { garb: [...garb] } : {}),
+    ...(left ? { left } : {}),
   };
 }
 

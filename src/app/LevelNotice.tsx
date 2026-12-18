@@ -87,6 +87,10 @@ export function useLevelNotice({
   const [open, setOpen] = useState(false);
   // Level up (LU11): the preview, over the Player tab, until it is closed (the level keeps waiting, lu-25).
   const [levelling, setLevelling] = useState(false);
+  // The level just taken here, until the character reloads at it (review of #1049 delta, nit 4): the notice doesn't
+  // offer it meanwhile. Its toast's Undo lets it go at once.
+  const [taken, setTaken] = useState<number | null>(null);
+  if (taken !== null && character.level >= taken) setTaken(null);
   const levelUpCharacter = useMemo(
     (): LevelUpCharacter => ({ name: character.name, level: character.level, hpMax: character.hpMax ?? null, fields: character.fields ?? {}, creation: character.creation ?? null, classRef: character.classRef ?? null, raceRef: character.raceRef ?? null, expertise: character.expertise, spellBook: character.spellBook ?? [] }),
     [character.name, character.level, character.hpMax, character.fields, character.creation, character.classRef, character.raceRef, character.expertise, character.spellBook],
@@ -104,9 +108,9 @@ export function useLevelNotice({
       current = false;
     };
   }, [db, character.campaignId, character.id, character.level, enough, readKey]);
-  const view = useMemo(() => {
+  const gate = useMemo(() => {
     if (!enough || !facts || !setting) return null;
-    const read = levelGateOf({
+    return levelGateOf({
       level: character.level,
       xp,
       xpLevels,
@@ -119,9 +123,9 @@ export function useLevelNotice({
       now: facts.now,
       weekSeconds,
     });
-    return read ? levelNoticeOf(read, character.name, facts.running) : null;
-  }, [enough, facts, setting, character.level, character.name, xp, xpLevels, weekSeconds]);
-  if (!view) return { notice: null, popUp: null };
+  }, [enough, facts, setting, character.level, xp, xpLevels, weekSeconds]);
+  const view = useMemo(() => (gate ? levelNoticeOf(gate, character.name, facts?.running ?? null) : null), [gate, character.name, facts]);
+  if (!view || !gate || taken === character.level + 1) return { notice: null, popUp: null };
   const levelUp = () => {
     setOpen(false);
     setLevelling(true);
@@ -133,7 +137,7 @@ export function useLevelNotice({
         setting={setting}
         character={levelUpCharacter}
         levels={levels.length > 0 ? levels : [character.level + 1]}
-        {...(user ? { taking: { db, user, who: { id: character.id, campaignId: character.campaignId, ownerUserId: character.ownerUserId ?? null }, ...(fieldDefs ? { fieldDefs } : {}) } } : {})}
+        {...(user ? { taking: { db, user, who: { id: character.id, campaignId: character.campaignId, ownerUserId: character.ownerUserId ?? null }, needsMet: gate.ready, onTaken: setTaken, ...(fieldDefs ? { fieldDefs } : {}) } } : {})}
         onClose={() => setLevelling(false)}
       />
     ) : null;

@@ -63,6 +63,8 @@ type CampaignLogValue = {
   xpVersion: number;
   levelVersion: number;
   heardShares: readonly HeardShare[];
+  /** The share-outs whose "+N XP" this visit has shown (review of #1049 delta, Important 4): once per visit, not per mount. */
+  shownShares: Set<string>;
   changed: () => void;
 };
 
@@ -73,6 +75,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
   const [xpVersion, setXpVersion] = useState(0);
   const [levelVersion, setLevelVersion] = useState(0);
   const [heardShares, setHeardShares] = useState<readonly HeardShare[]>([]);
+  const [shownShares] = useState(() => new Set<string>());
   const userId = user.id;
   // The GM reads every item of the campaign's packs: a find changes nothing in the GM's rules.
   const player = user.roles[campaignId] !== 'gm';
@@ -150,8 +153,8 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     };
   }, [db, userId, campaignId, player]);
   const value = useMemo(
-    () => ({ db, user, campaignId, version, xpVersion, levelVersion, heardShares, changed }),
-    [db, user, campaignId, version, xpVersion, levelVersion, heardShares, changed],
+    () => ({ db, user, campaignId, version, xpVersion, levelVersion, heardShares, shownShares, changed }),
+    [db, user, campaignId, version, xpVersion, levelVersion, heardShares, shownShares, changed],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -185,6 +188,11 @@ export function useHeardShares(): readonly HeardShare[] {
   return useContext(Context)?.heardShares ?? NO_SHARES;
 }
 const NO_SHARES: readonly HeardShare[] = [];
+
+/** The share-outs whose "+N XP" has been shown this visit (kept beside `useHeardShares`); null outside a campaign. */
+export function useShownShares(): Set<string> | null {
+  return useContext(Context)?.shownShares ?? null;
+}
 
 /** Who is signed in, inside a campaign's screens (null outside them): what the kept setting rules are keyed by. */
 export function useLogUserId(): string | null {
