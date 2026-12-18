@@ -4,7 +4,7 @@ import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
 import { movePin, pinToAtHand } from '../../modules/characters/pins.ts';
 import { saidWithRoll } from '../../modules/characters/skillOdds.ts';
-import { PIN_LIMIT, PIN_LIMIT_WORDS, pinnedNames, pinnedTraits, traitsWithUsesOf, useAbility, type CharacterPlay, type LimitedAbility, type Pin, type PinKind } from '../../modules/characters/playState.ts';
+import { noPlayRow, PIN_LIMIT, PIN_LIMIT_WORDS, pinnedNames, pinnedTraits, traitsWithUsesOf, useAbility, type CharacterPlay, type LimitedAbility, type Pin, type PinKind } from '../../modules/characters/playState.ts';
 import { AbilityRollLine, RollFigure, rollRowValue } from '../../ui/AbilityRoll.tsx';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
@@ -19,6 +19,9 @@ import type { characterFigures } from '../fromSetting.ts';
 import { registry } from '../services.ts';
 import { SheetSection } from '../SheetSection.tsx';
 import { useTapGlow } from '../tapGlow.ts';
+
+/** A pin's toast, kept only for a first pin (`noPlayRow`): "Steady flame pinned to the top", "Steady flame unpinned". */
+const pinnedWords = (name: string, pinned: boolean) => (pinned ? `${name} pinned to the top` : `${name} unpinned`);
 
 /** One rules pop-up's ending: who says so. */
 const sourceLine = (source: string | null) => (source ? <SourceLine>From your setting: {source}</SourceLine> : null);
@@ -78,6 +81,7 @@ export function EntryPinStar({
   kind = 'trait',
   pinKey = name,
   pins,
+  noRow = false,
   onChanged,
   named = false,
 }: {
@@ -91,6 +95,8 @@ export function EntryPinStar({
   kind?: PinKind;
   pinKey?: string;
   pins: readonly Pin[];
+  /** The character has no play row yet (`noPlayRow`): a first pin makes it, so it keeps its toast with Undo. */
+  noRow?: boolean;
   onChanged: () => void;
 }) {
   const toast = useToast();
@@ -105,6 +111,8 @@ export function EntryPinStar({
     if (!result.ok) return sayFailed(blocked.explain, toast, result.message, button);
     onChanged();
     glow('star');
+    // A first pin makes the play row: no Undo in the log, so its toast with Undo stays (review of #1337, Important 1).
+    if (noRow) toast({ text: pinnedWords(name, next), onUndo: () => void runCommand(registry, db, user, pinToAtHand, { character, kind, key: pinKey, pinned: !next }).then(onChanged) });
   }
   const glowing = glowClass('', 'star').trim();
   return (
@@ -194,7 +202,10 @@ export function PlayerTraits({
   async function use(a: { name: string; uses: number; refill: string | null }) {
     const spent = spentOf(a);
     if (spent >= a.uses) return blocked.explain(`No uses of ${a.name} left.`, a.refill ? `They come back each ${a.refill}.` : 'Your GM says when they come back.', tappedButton());
-    await mark(a.name, spent + 1, a.uses);
+    // The first Use makes the character's play row, and the log offers no Undo on a line that made a row (`mayUndo`):
+    // that one keeps its toast with Undo, as a first Set AC does (review of #1337, Important 1).
+    const first = noPlayRow(play);
+    if ((await mark(a.name, spent + 1, a.uses)) && first) toast({ text: `Used ${a.name}, ${a.uses - spent - 1} of ${a.uses} left`, onUndo: () => void mark(a.name, spent, a.uses, null) });
   }
 
   /**
@@ -204,11 +215,14 @@ export function PlayerTraits({
    */
   async function pin(name: string, pinned: boolean) {
     const button = tappedButton();
+    const first = noPlayRow(play);
     if (pinned && play.pins.length >= PIN_LIMIT) return blocked.explain(`Can't pin ${name}`, PIN_LIMIT_WORDS, button);
     const result = await runCommand(registry, db, user, pinToAtHand, { character, kind: 'trait', key: name, pinned });
     if (!result.ok) return sayFailed(blocked.explain, toast, result.message, button);
     setOpen(null);
     onChanged();
+    // A first pin makes the play row: no Undo in the log, so its toast with Undo stays (review of #1337, Important 1).
+    if (first) toast({ text: pinnedWords(name, pinned), onUndo: () => void runCommand(registry, db, user, pinToAtHand, { character, kind: 'trait', key: name, pinned: !pinned }).then(onChanged) });
   }
 
   /** A move in the player's order, at once (hold to move, Move up, Move down); a failed save puts the list back. */

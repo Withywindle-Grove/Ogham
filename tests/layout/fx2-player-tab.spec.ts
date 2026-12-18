@@ -4,8 +4,8 @@
 // Purposes, each a plain sentence:
 //   1. 72-A1 and P1 retired by notices-for-the-gm (92-11, 92-P4): "No light" is no longer in the Player tab's box or
 //      head; the "!" holds it, and the phone's box reads "No notices".
-//   2. From the "!": one tap in the Urgent pop-up lights it, with the toast and Undo as built; the pop-up closes and the
-//      "!" goes quiet; the toast's Undo turns it on again.
+//   2. From the "!": one tap in the Urgent pop-up lights it, with no toast (page 92 part 2, 92-7; #1337); the pop-up
+//      closes and the "!" goes quiet. The log's Undo is a unit test's (src/app/startClock.test.tsx).
 //   3. 72-A3b, B15: two notices read "2 notices", at the box's same height, and a tap opens the sheet.
 //   From mpa2 (#1168; mpd-3) on tablet and PC: two notices are the count on the bar's Notices button; the box stays on
 //   the phone.
@@ -40,7 +40,7 @@ const noticesBox = (page: Page) => page.locator('.notices-box');
 for (const size of SIZES) {
   const phone = size.name === 'phone';
   for (const scheme of SCHEMES) {
-    test(`92-11: "No light" is not on the Player tab; one tap in the "!"'s pop-up lights it, and Undo turns the "!" on again (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`92-11: "No light" is not on the Player tab; one tap in the "!"'s pop-up lights it with no toast, and the "!" goes quiet (${size.name}, ${scheme})`, async ({ page }) => {
       await openPage(page, '/layout.html?as=player&torch=1', /The Weary Causeway/, size, scheme);
       const urgent = page.getByRole('button', { name: 'Urgent, 1 waiting' });
       await expect(urgent).toBeVisible();
@@ -54,12 +54,10 @@ for (const size of SIZES) {
       const pop = page.getByRole('dialog', { name: 'Urgent' });
       await pop.getByRole('button', { name: /^Light a .+ \(\d+ left\)$/ }).click();
       await expect(pop).toHaveCount(0);
-      const toast = page.getByRole('status').filter({ hasText: /^Lit / });
-      await expect(toast).toBeVisible();
       await expect(page.getByRole('button', { name: 'Urgent, nothing waiting' })).toBeVisible();
-      // The toast's Undo puts the light out again, and the "!" holds "No light" once more.
-      await toast.getByRole('button', { name: 'Undo' }).click();
-      await expect(page.getByRole('button', { name: 'Urgent, 1 waiting' })).toBeVisible();
+      // No "Lit …" toast since page 92 part 2 (#1337, a light lit: 92-7); its Undo is the log's, which
+      // src/app/startClock.test.tsx takes ("the '!' holds No light once more").
+      await expect(page.getByRole('status').filter({ hasText: /^Lit / })).toHaveCount(0);
     });
 
     test(`72-A3b: two notices read as a count at the same height, and a tap opens the sheet (${size.name}, ${scheme})`, async ({ page }) => {

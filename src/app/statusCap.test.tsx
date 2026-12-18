@@ -10,7 +10,8 @@
 //      a row ends that one and puts the new one on in one request (one log line naming both), and the GM gets one toast
 //      with no Undo.
 //   4. Closing the pop-up (✕ or Escape) changes nothing: the new one does not go on, the running ones stay.
-//   5. A capped condition already on the wearer is stacked or kept as built, never asked (it ends nothing).
+//   5. A capped condition already on the wearer is stacked or kept as built, never asked (it ends nothing); one that
+//      neither stacks nor steps up says so in the pop-up from the tap, and the sheet stays open.
 //   6. The status sheet of a capped effect says "2 of 2 running" and on whom, and its Source names the caster's ability.
 //   7. The wearer's player's screen gets the toast when their ward is ended this way ("Mist ward ended for …"), with
 //      no Undo; a plain removal still gives none.
@@ -22,6 +23,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { addStatus, removeStatus, toCharacterStatus } from '../modules/expedition/statusPlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { tipSays } from '../testing/buttonTip.ts';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER } from '../testing/layoutP1Character.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { Root } from './App.tsx';
@@ -249,21 +251,24 @@ describe('the cap that asks first (pp-17)', () => {
     expect(screen.queryByText(/ended for/)).toBeNull();
   });
 
-  it('a capped condition the wearer already has is never asked, ends nothing and says nothing in a toast', async () => {
-    // Purpose: adding a ward the wearer has already asks nothing and ends no ward; no "has Lamp ward already" toast
-    // (page 92 part 2): the list shows what is on.
+  it('a capped condition the wearer already has is never asked, ends nothing, and says so in the pop-up from the tap', async () => {
+    // Purpose: adding a ward the wearer has already asks nothing and ends no ward; the pop-up from the tapped button
+    // says "has Lamp ward already" and the sheet stays open (⚑ 3 of #1337's review, ruled "as recommended", 18 Dec);
+    // no toast, and nothing is written.
     const t = table();
     ward(t, 'ward-bram', t.bram, 'mist-ward', 2, '2026-12-06T09:00:00Z');
     ward(t, 'ward-cole', t.cole, 'lamp-ward', 5, '2026-12-06T09:10:00Z');
     marching(t);
+    const statusesBefore = world.tables.character_statuses.length;
     const user = userEvent.setup();
     const { add } = await plusStatus(user, COLE);
     await user.click(within(add).getByRole('button', { name: 'Add Lamp ward' }));
     await user.click(await within(add).findByRole('button', { name: /^Ada Fenwright, Lantern wards/ }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: `Add a status to ${COLE}` })).toBeNull());
-    expect(screen.queryByText(`${COLE} has Lamp ward already`)).toBeNull();
+    expect(await tipSays(`${COLE} has Lamp ward already`)).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: `Add a status to ${COLE}` })).toBeTruthy();
     expect(document.querySelector('.toast')).toBeNull();
     expect(screen.queryByRole('dialog', { name: 'Which ward ends?' })).toBeNull();
+    expect(world.tables.character_statuses).toHaveLength(statusesBefore);
     expect(world.tables.character_statuses.filter((s) => s.ended_at !== null)).toHaveLength(0);
   });
 

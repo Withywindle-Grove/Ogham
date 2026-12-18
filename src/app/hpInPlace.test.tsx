@@ -6,10 +6,12 @@
 //   + at the most changes nothing and says so, with no Undo.
 //   − stops at 0 (the figure shows it) and a further tap says so in the pop-up from the button; that pop-up says "Down"
 //   only when the setting's rules set marks 0 as Down.
-//   On another player's character the squares still draw, and a tap opens the blocked Sheet saying who may change it.
+//   During a burst, a further tap that moves nothing still says so in the pop-up from the button.
+//   On another player's character the squares still draw, and a tap on − or the figure says who may change it, in
+//   the pop-up from that button.
 //   Tapping the figure opens the small Sheet to type a value.
 //   Tapping the avatar opens the portrait sheet with the picker (choose a picture, then save it); for someone who
-//   may not change the portrait, the blocked Sheet instead.
+//   may not change the portrait, the pop-up from the button instead.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,7 +23,7 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import { whoMayChange } from './whoMayChange.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
-import { tipSays } from '../testing/buttonTip.ts';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 
 // The pretend browser can't draw pictures, so shrinking a photo hands back a small stand-in file.
 vi.mock('./image.ts', async (original) => {
@@ -106,6 +108,8 @@ describe('hit points in place', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect((await undoNewestFromLog(world, { id: sam, roles: { [campaign]: 'player' } } as CurrentUser, campaign, 'character.setHp')).ok).toBe(true);
     await vi.waitFor(() => expect(hpOf(wren)).toBe(9));
+    // The figure shows it too, once the screen reads the character again (review of #1337, a counted nit).
+    expect(await screen.findByRole('button', { name: 'Hit points 9 of 9. Type a value' })).toBeTruthy();
   });
 
   // Purpose: two taps of − move the figure at once and show no toast or Undo; nothing is sent until two seconds after
@@ -146,6 +150,8 @@ describe('hit points in place', () => {
     expect(screen.queryByText('Took 2 damage, 0 of 9, the lowest it goes')).toBeNull();
     expect(screen.getByRole('button', { name: 'Hit points 0 of 9. Type a value' })).toBeTruthy();
     await vi.waitFor(() => expect(hpOf(wren)).toBe(0), { timeout: 4000 });
+    // The third tap, at 0 during the burst, said so already; its pop-up closes first, so this tap acts.
+    await closeTip(user);
     await damage(user);
     expect((await tipSays('Wren is at the lowest already, 0 of 9')).textContent).not.toContain('Down');
   });
@@ -160,19 +166,43 @@ describe('hit points in place', () => {
     await damage(user);
     expect(screen.queryByText('Took 2 damage, 0 of 9: Down')).toBeNull();
     await vi.waitFor(() => expect(hpOf(wren)).toBe(0), { timeout: 4000 });
+    // The third tap, at 0 during the burst, said so already; its pop-up closes first, so this tap acts.
+    await closeTip(user);
     await damage(user);
     expect(await tipSays('Wren is at the lowest already, 0 of 9: Down')).toBeTruthy();
   });
 
-  // The Player screen shows only the viewer's own characters today, so "not yours" is checked through its words
-  // (whoMayChange, below) and the screen's path through a campaign where nothing may change (retired).
-  it('where the viewer may not change them, the squares still draw and a tap opens the blocked Sheet', async () => {
+  // Purpose: during a burst, a further − at 0 still says so in the pop-up from that button (review of #1337, Important
+  // 3), and the burst is sent as it would have been: one write, to 0.
+  it('a − at 0 during a burst says so in the pop-up from the button, and the burst still goes once', async () => {
+    const { wren } = table({ current: 2, max: 9 });
+    const user = await openPlayer();
+    await damage(user);
+    await damage(user);
+    await damage(user);
+    const tip = await tipSays('Wren is at the lowest already, 0 of 9');
+    expect(tip.closest('[role="status"]')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(hpChanges()).toHaveLength(0);
+    await vi.waitFor(() => expect(hpOf(wren)).toBe(0), { timeout: 4000 });
+    expect(hpChanges()).toHaveLength(1);
+  });
+
+  // Purpose: where the viewer may not change them, the squares still draw, and a tap on − or on the figure says who may
+  // in the pop-up from that button, never the centred sheet (review of #1337, Important 4). The Player screen shows only
+  // the viewer's own characters today, so "not yours" is checked through its words (whoMayChange, below) and the
+  // screen's path through a campaign where nothing may change (retired).
+  it('where the viewer may not change them, the squares still draw and a tap says who may in the pop-up from the button', async () => {
     const { campaign, wren } = table({ current: 5, max: 9 });
     world.tables.campaigns.find((c) => c.id === campaign)!.retired_at = '2026-10-22T09:00:00Z';
     const user = await openPlayer();
     await damage(user);
-    expect(within(await screen.findByRole('dialog', { name: 'Take damage' })).getByText(/retired/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Hit points 5 of 9. Type a value' })).toBeTruthy();
+    expect((await tipSays('Take damage')).closest('[role="status"]')!.textContent).toMatch(/retired/);
+    expect(screen.queryByRole('dialog', { name: 'Take damage' })).toBeNull();
+    await closeTip(user);
+    await user.click(screen.getByRole('button', { name: 'Hit points 5 of 9. Type a value' }));
+    expect((await tipSays('Hit points')).closest('[role="status"]')!.textContent).toMatch(/retired/);
+    expect(screen.queryByRole('dialog', { name: 'Hit points' })).toBeNull();
     expect(hpOf(wren)).toBe(5);
   });
 

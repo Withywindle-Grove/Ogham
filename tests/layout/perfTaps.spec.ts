@@ -3,8 +3,8 @@
 // writes the harness answers late, never, or refused (layout.html?…&taps=…, src/testing/layoutHarness.tsx). Purposes,
 // in plain words:
 //   1. A1: a tap on − shows the hit points at once, in the figure with no toast, before the database answers.
-//   2. A2, P1: hit points refused: the figure goes back, with the fade (pst-8), and the toast turns into the error toast
-//      "You can't change this now.", no Undo, no Try again (pst-1; P7b ⚑ 1, C).
+//   2. A2, P1: hit points refused: the figure goes back, with the fade (pst-8), and the error toast says "You can't
+//      change this now.", no Undo, no Try again (pst-1; P7b ⚑ 1, C; a late error, 92-10).
 //   3. A3: a Take refused because someone changed it first: the thing back in the stash, "Someone changed this first."
 //   4. A4: a spend refused because the purse holds less by then: the coin back with the fade, "Someone changed this
 //      first. It's 8 herons now." The error toast stands just above Add item, never over it (#807).

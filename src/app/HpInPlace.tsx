@@ -8,9 +8,12 @@
 // a point a tap (R1), + never refills them; a burst that took any is sent with what is left (pp-32's one write), the band
 // shows the split, and its Undo is the log's (a reversing event, so the source and the end come back too); a typed figure sets hit points only, and the pop-up says the bonus stays (R2).
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
-import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import type { KeptBonusHp } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
+import { showUndo } from '../core/commandQueue.ts';
+import { dropUndo } from '../core/tapUndo.ts';
+import { findLatestChange, undoEvent } from '../core/undo.ts';
 import { editCharacter, type CharacterRef } from '../modules/characters/commands.ts';
 import { bandSourceWords, bonusWords, burstWordsWithBonus, HP_BURST_MS, hpKey, hpLine, readHpInput, setHp, shownHp, stepWithBonus } from '../modules/characters/hp.ts';
 import { useBonusHpHeld } from './bonusHpHeld.ts';
@@ -19,7 +22,7 @@ import { HP_MAX_FIELD, requestSheetChange } from '../modules/characters/sheetCha
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { HpBox } from '../ui/HpBox.tsx';
-import { useToastSwap } from '../ui/ToastHost.tsx';
+import { useToast, useToastSwap } from '../ui/ToastHost.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { registry } from './services.ts';
 import { STALE_WORDS, useTapState, wentBackSilently, wentBackWords } from './tapShown.tsx';
@@ -69,6 +72,7 @@ export function HpInPlace({
   /** The most hit points were set ("Set max", N24), so the character is read again. */
   onMaxSaved?: () => void;
 }) {
+  const toast = useToast();
   const swap = useToastSwap();
   // A burst refused or unanswered (perf P7b): the figure fades as it goes back (pst-8); no waiting tag here (P7b ⚑ 2).
   const hpTap = useTapState(db, character.campaignId, [hpKey(character.id)]);
@@ -115,8 +119,9 @@ export function HpInPlace({
   const shownRef = useRef(hp);
   // A burst: where it started (hit points and bonus), what its − taps took from each (the split, pp-33), its timer, once
   // sent, whether it went through; `unread`: begun while the bonus's end was unread, it leaves the band alone; `onCopy`:
-  // hpBurstCopy.ts.
-  type Burst = { start: number; startBonus: number; unread: boolean; fromBonus: number; fromHp: number; timer: ReturnType<typeof setTimeout>; sent?: Promise<boolean>; onCopy?: boolean };
+  // hpBurstCopy.ts. A burst that took bonus hit points keeps its toast with Undo (⚑ 1 of #1337's review, ruled "as
+  // recommended", 18 Dec): its write's event, for that Undo, and the toast's id, so a refusal turns it (pst-1).
+  type Burst = { start: number; startBonus: number; unread: boolean; fromBonus: number; fromHp: number; timer: ReturnType<typeof setTimeout>; sent?: Promise<boolean>; target?: ChangeTarget | null; eventId?: string | null; toastId?: number; onCopy?: boolean };
   const burstRef = useRef<Burst | null>(null);
   // Writes on their way (fix-hp-remount-race): while one is, the figure shown is newer than the character passed in.
   const outRef = useRef(0);
@@ -147,9 +152,17 @@ export function HpInPlace({
       // Refused or no answer (pst-1, pst-9): the error toast, a late error (92-10), with no Undo; on something taken
       // away, silently (pst-5).
       if (!wentBackSilently(db, character.campaignId, [hpKey(character.id)], sentAt)) {
-        swap.show({ text: wentBackWords(result), error: true });
+        const refused = { text: wentBackWords(result), error: true };
+        if (burst.toastId === undefined) swap.show(refused);
+        else swap.turn(burst.toastId, refused);
       }
       return false;
+    }
+    // A burst that took bonus hit points: the write's own event, kept for its toast's Undo (FX3-15, #941).
+    burst.target = result.target ?? null;
+    if (tookBonus && burst.target) {
+      const found = await findLatestChange(db, character.campaignId, setHp.name, user.id, burst.target);
+      burst.eventId = found.kind === 'found' ? found.eventId : null;
     }
     onSaved?.();
     return true;
@@ -174,7 +187,7 @@ export function HpInPlace({
     return pending.sent;
   }
   function step(by: 1 | -1) {
-    if (!mayChange) return blocked.explain(by < 0 ? 'Take damage' : 'Heal', whoMayChange(user, character, `${possessive(character.name)} hit points`));
+    if (!mayChange) return blocked.explain(by < 0 ? 'Take damage' : 'Heal', whoMayChange(user, character, `${possessive(character.name)} hit points`), tappedButton());
     const current = shownRef.current;
     if (current === null) return;
     const pending = burstRef.current;
@@ -186,8 +199,9 @@ export function HpInPlace({
     const fromBonus = (pending?.fromBonus ?? 0) + next.fromBonus;
     const fromHp = (pending?.fromHp ?? 0) + next.fromHp;
     const moved = next.hp !== current || next.bonus !== currentBonus;
-    // A tap that moves nothing (at 0, or at the most) says why from the tapped − or + (page 92 part 2, 92-8).
-    if (!moved && !pending) return blocked.explain(burstWordsWithBonus({ name: character.name, start: { hp: start, bonus: startBonus }, now: next, max, downAt, step: by, fromBonus, fromHp }).text, '', tappedButton());
+    // A tap that moves nothing (at 0, or at the most) says why from the tapped − or + (page 92 part 2, 92-8), during a
+    // burst too (review of #1337, Important 3): the burst's timer is left alone, so it is sent as it would have been.
+    if (!moved) return blocked.explain(burstWordsWithBonus({ name: character.name, start: { hp: current, bonus: currentBonus }, now: next, max, downAt, step: by, fromBonus: 0, fromHp: 0 }).text, '', tappedButton());
     if (pending) clearTimeout(pending.timer);
     shownRef.current = next.hp;
     setHpShown(next.hp);
@@ -196,7 +210,39 @@ export function HpInPlace({
     const mine: Burst = { start, startBonus, unread: untaken, fromBonus, fromHp, onCopy, timer: setTimeout(() => void flush(), HP_BURST_MS) };
     burstRef.current = mine;
     // The figure shows the change (page 92 part 2, 92-7: an HP figure is a result the screen shows): no toast. Undo is
-    // the log's, once the burst is sent: one setHp, one line.
+    // the log's, once the burst is sent: one setHp, one line. A burst that took bonus hit points keeps its toast with
+    // Undo (⚑ 1 of #1337's review, ruled 18 Dec): + never refills the bonus, so a mis-tap needs a quick way back.
+    if (fromBonus === 0) return;
+    const words = burstWordsWithBonus({ name: character.name, start: { hp: start, bonus: startBonus }, now: next, max, downAt, step: by, fromBonus, fromHp });
+    mine.toastId = swap.show({ text: words.text, ...(words.split ? { detail: words.split } : {}), onUndo: () => undoBonusBurst(mine) });
+  }
+
+  /**
+   * The Undo of a burst that took bonus hit points: still waiting, it is dropped and nothing is sent; once sent, it is
+   * undone as the log undoes it (its event reversed), so the bonus comes back with what granted it and when it ends.
+   */
+  function undoBonusBurst(mine: Burst) {
+    if (burstRef.current === mine) clearTimeout(mine.timer);
+    const waiting = burstRef.current === mine;
+    if (waiting) burstRef.current = null;
+    shownRef.current = mine.start;
+    setHpShown(mine.start);
+    restoreBonus(mine);
+    if (waiting) return;
+    // On the store, its slices show the Undo at once too (DC1, #884), before the event is looked up.
+    const shown = showUndo(db, user.id, character.campaignId, setHp.name, { value: hpKey(character.id) });
+    void sending(
+      (async () => {
+        if (!(await mine.sent)) return dropUndo(shown, null);
+        const on = mine.target;
+        const eventId = mine.eventId ?? (on ? await findLatestChange(db, character.campaignId, setHp.name, user.id, on).then((f) => (f.kind === 'found' ? f.eventId : null)) : null);
+        return undoEvent(registry, db, user, character.campaignId, eventId ?? null, shown);
+      })(),
+    ).then((result) => {
+      if (!result) return;
+      if (result.ok) onSaved?.();
+      else toast({ text: wentBackWords(result), error: true });
+    });
   }
 
   async function submit(event: FormEvent) {
@@ -236,7 +282,7 @@ export function HpInPlace({
 
   // The figure's tap: a small Sheet to type a value, after sending any burst still waiting.
   const openType = async () => {
-    if (!mayChange) return blocked.explain('Hit points', whoMayChange(user, character, `${possessive(character.name)} hit points`));
+    if (!mayChange) return blocked.explain('Hit points', whoMayChange(user, character, `${possessive(character.name)} hit points`), tappedButton());
     if (busy) return;
     await flush();
     setTyped(shownRef.current === null ? '' : String(shownRef.current));

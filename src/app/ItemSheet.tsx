@@ -891,7 +891,7 @@ export function ItemSheet(props: ItemSheetProps) {
                   Give to
                 </button>
                 {counted && (
-                  <button type="button" className={LEAVING} aria-busy={busy} onClick={spendCharge}>
+                  <button type="button" className={LEAVING} aria-busy={busy} onClick={() => spendCharge()}>
                     <Icon name="round-bottom-flask" size={24} />
                     {spendOneWords(unit)}
                   </button>

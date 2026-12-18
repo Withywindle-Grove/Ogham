@@ -123,7 +123,8 @@ export function BonusHpTake({
   if (!asking || take.kind !== 'roll') {
     const open = () => {
       if (!registry.can(user, grantBonusHp.name, character)) {
-        return blocked.explain('Take bonus hit points', whoMayChange(user, character, `${possessive(character.name)} bonus hit points`, 'take'));
+        // From the tapped Take, not the centred sheet (review of #1337, Important 4).
+        return blocked.explain('Take bonus hit points', whoMayChange(user, character, `${possessive(character.name)} bonus hit points`, 'take'), tappedButton());
       }
       if (take.kind === 'figure') return void takeThem(take.amount);
       onAsk?.();

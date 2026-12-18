@@ -201,7 +201,12 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
     expect(screen.queryByText('Took 5 bonus hit points from Moss hide')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(actor(moth).bonus_hp).toBe(3);
-    expect((await undoNewestFromLog(world, me, campaign, 'character.grantBonusHp')).ok).toBe(true);
+    // The log's own line for Reed's grant, as the person undoes it (review of #1337, nit 5: not the newest-change helper).
+    cleanup();
+    render(<LogView db={world.db} user={me} campaignId={campaign} />);
+    const reedLine = (await screen.findAllByRole('button', { name: /Reed/ })).find((b) => !/^Undo/.test(b.getAttribute('aria-label') ?? b.textContent ?? ''))!;
+    await user.click(reedLine);
+    await user.click(await screen.findByRole('button', { name: /^Undo: .*Reed/ }));
     await vi.waitFor(() => expect(actor(reed).bonus_hp ?? null).toBeNull());
     expect(actor(moth).bonus_hp).toBe(3);
   });
@@ -276,12 +281,13 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
     await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(3));
   });
 
-  // Purpose 9.
-  it('shows the button to someone who may not take them, and its tap says who may', async () => {
+  // Purpose 9: the tap says who may in the pop-up from Take, never the centred sheet (review of #1337, Important 4).
+  it('shows the button to someone who may not take them, and its tap says who may in the pop-up from the button', async () => {
     fenWorld({ retired: true });
     const { user, entry } = await openTrait('Moss hide');
     await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
-    expect(await screen.findByRole('dialog', { name: 'Take bonus hit points' })).toBeTruthy();
+    expect(await tipSays('Take bonus hit points')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Take bonus hit points' })).toBeNull();
     expect(screen.queryByText('Roll 2d4')).toBeNull();
     const sam = { id: 'sam', roles: { ash: 'player' } } as unknown as CurrentUser;
     const bram = { id: 'bram', campaignId: 'ash', ownerType: 'user', ownerUserId: 'tam', approval: 'approved', archived: false, name: 'Bram' } as MyCharacter;
@@ -310,44 +316,52 @@ describe('the hit points box with bonus hit points (pp-33)', () => {
     expect(document.querySelector('.hp-band')).toBeNull();
   });
 
-  // Purpose 6: inside the bonus. Three taps take the bonus first and leave hit points as they are, in one write; the
-  // band and the figure show it, with no toast.
-  it('takes the bonus first: three taps leave hit points as they are, shown in the band with no toast, in one write', async () => {
+  // Purpose 6: inside the bonus. Three taps take the bonus first and leave hit points as they are, in one write; a burst
+  // that took bonus hit points keeps its toast with Undo and the split (⚑ 1 of #1337's review, ruled 18 Dec: + never
+  // refills the bonus, so a mis-tap needs a quick way back).
+  it('takes the bonus first: three taps leave hit points as they are, with the split in a toast with Undo, in one write', async () => {
     const { reed } = fenWorld({ held: HELD_4 });
     const user = await openPlayer();
     await damage(user);
     await damage(user);
     await damage(user);
     expect(figure('9 of 9, and 1 bonus')).toBeTruthy();
-    // The band shows the bonus left; no toast says the damage or its split.
-    expect(screen.queryByText('Took 3 damage, 9 of 9, at the most')).toBeNull();
-    expect(screen.queryByText('3 from bonus HP, 0 from HP')).toBeNull();
+    // Hit points still at their most, so the built words say so; the second line is the split.
+    expect(screen.getByText('Took 3 damage, 9 of 9, at the most')).toBeTruthy();
+    expect(screen.getByText('3 from bonus HP, 0 from HP')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
     expect(screen.getByRole('img', { name: /^1 bonus hit point.* from Moss hide, until you rest$/ })).toBeTruthy();
     await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(1), { timeout: 4000 });
     expect(actor(reed).hp_current).toBe(9);
     expect(setHps()).toHaveLength(1);
   });
 
-  // Purpose 6: crossing into hit points, and the log's Undo. Six taps empty the bonus and cross into hit points, shown by
-  // the figure and no band, with no toast; the log's Undo puts back both, the bonus with its source.
-  it('crosses into hit points once the bonus is gone with no toast, and the log’s Undo puts back both, the bonus with its source', async () => {
+  // Purpose 6: crossing into hit points, and both doors of Undo. Six taps empty the bonus and cross into hit points, with
+  // the toast and its split; the toast's Undo and the log's Undo each put back both, the bonus with its source, and
+  // leave the same state.
+  it('crosses into hit points once the bonus is gone, and the toast’s Undo and the log’s Undo each put back both, the bonus with its source', async () => {
     const { reed, campaign } = fenWorld({ held: HELD_4 });
+    const sam = actor(reed).owner_user_id as string;
+    const backAgain = () => ({ hp: actor(reed).hp_current, bonus: actor(reed).bonus_hp, source: (actor(reed).bonus_hp_source as { name?: string } | null)?.name, untilRest: actor(reed).bonus_hp_until_rest });
     const user = await openPlayer();
     for (let i = 0; i < 6; i += 1) await damage(user);
-    expect(screen.queryByText('Took 6 damage, 7 of 9')).toBeNull();
-    expect(screen.queryByText('4 from bonus HP, 2 from HP')).toBeNull();
+    expect(screen.getByText('Took 6 damage, 7 of 9')).toBeTruthy();
+    expect(screen.getByText('4 from bonus HP, 2 from HP')).toBeTruthy();
     expect(figure('7 of 9')).toBeTruthy();
     expect(document.querySelector('.hp-band')).toBeNull();
     await vi.waitFor(() => expect(actor(reed).hp_current).toBe(7), { timeout: 4000 });
     expect(actor(reed).bonus_hp ?? null).toBeNull();
     expect(setHps()).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
-    const sam = actor(reed).owner_user_id as string;
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(4));
+    const fromToast = backAgain();
+    expect(fromToast).toEqual({ hp: 9, bonus: 4, source: 'Moss hide', untilRest: true });
+    // The log's door, on a second burst like it: the same state.
+    for (let i = 0; i < 6; i += 1) await damage(user);
+    await vi.waitFor(() => expect(actor(reed).hp_current).toBe(7), { timeout: 4000 });
     expect((await undoNewestFromLog(world, { id: sam, roles: { [campaign]: 'player' } }, campaign, 'character.setHp')).ok).toBe(true);
     await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(4));
-    expect(actor(reed).hp_current).toBe(9);
-    expect(actor(reed).bonus_hp_source).toMatchObject({ name: 'Moss hide' });
-    expect(actor(reed).bonus_hp_until_rest).toBe(true);
+    expect(backAgain()).toEqual(fromToast);
   });
 
   // Purpose 7.
@@ -399,8 +413,34 @@ describe('the hit points box with bonus hit points (pp-33)', () => {
     expect(actor(reed).bonus_hp).toBe(4);
   });
 
-  // Finding 4 of #651's review: a burst's Undo puts back this character's change and leaves another character's hit
-  // points (Sam plays two) as they were set before it. With no toast, the Undo is the log's, of the newest change.
+  // Finding 4 of #651's review, the toast's door: a burst's Undo puts back this character's change, even when the same
+  // person changed another character's hit points after it (Sam plays two). The box keeps its write's event when the
+  // look-up after the write works; here that look-up fails, so the Undo looks the change up again, after the other one.
+  it('the toast’s Undo of a burst that took bonus hit points undoes this character’s change, not a later one to another', async () => {
+    const { campaign, reed } = fenWorld({ held: HELD_4 });
+    const sam = actor(reed).owner_user_id as string;
+    const moth = world.addCharacter(campaign, 'Moth', { ownerId: sam, approval: 'approved' });
+    Object.assign(actor(moth), { hp_current: 6, hp_max: 6 });
+    const from = world.db.from.bind(world.db);
+    let logFails = false;
+    const failing: unknown = new Proxy({}, { get: (_t, key) => (key === 'then' ? (done: (r: unknown) => void) => done({ data: null, error: { message: 'Failed to fetch' } }) : () => failing) });
+    // `from` is typed by the database's table names; this stand-in fails the log's reads while asked to.
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'events' && logFails ? failing : from(table as never))) as typeof world.db.from);
+    const user = await openPlayer();
+    logFails = true;
+    await damage(user);
+    await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(3), { timeout: 4000 });
+    await new Promise((done) => setTimeout(done, 50));
+    logFails = false;
+    const me: CurrentUser = { id: sam, roles: { [campaign]: 'player' } };
+    expect(await runCommand(registry, world.db, me, setHp, { character: toCharacterRef(actor(moth) as Parameters<typeof toCharacterRef>[0]), hpCurrent: 2 })).toMatchObject({ ok: true });
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(4));
+    expect(actor(moth).hp_current).toBe(2);
+  });
+
+  // Finding 4 of #651's review, the log's door: a burst's Undo puts back this character's change and leaves another
+  // character's hit points (Sam plays two) as they were set before it.
   it('the log’s Undo of a burst that took bonus hit points undoes this character’s change, and leaves one made to another before it', async () => {
     const { campaign, reed } = fenWorld({ held: HELD_4 });
     const sam = actor(reed).owner_user_id as string;
@@ -411,7 +451,7 @@ describe('the hit points box with bonus hit points (pp-33)', () => {
     const user = await openPlayer();
     await damage(user);
     await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(3), { timeout: 4000 });
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
     expect((await undoNewestFromLog(world, me, campaign, 'character.setHp')).ok).toBe(true);
     await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(4));
     expect(actor(moth).hp_current).toBe(2);

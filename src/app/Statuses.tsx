@@ -523,6 +523,11 @@ export function CharacterStatuses({
           loadLast={(conditionId) => loadLastFigures(db, character.campaignId, conditionId, book.secrets)}
           onClose={() => setAdding(false)}
           onAdd={async (status) => {
+            // A status the character has already, that neither stacks nor steps up, changes nothing: the pop-up from Add
+            // says so and the sheet stays open (⚑ 3 of #1337's review, ruled "as recommended", 18 Dec).
+            const button = tappedButton();
+            const before = mine.find((s) => (status.condition ? s.conditionId === status.condition.id : s.conditionId === null && s.name.toLowerCase() === status.name.trim().toLowerCase()));
+            if (before && !before.stacking && !before.levels) return blocked.explain(`${character.name} has ${status.condition?.name ?? status.name.trim()} already`, '', button);
             // pp-17: at the cap, before anything changes, the caster is asked which running effect ends.
             const ask = capAsk(book.statuses, book.casters, { casterId: status.caster, conditionId: status.condition?.id, wearerId: character.id });
             if (ask) {
@@ -531,7 +536,7 @@ export function CharacterStatuses({
               return;
             }
             // The status shows in the list as the sheet shuts (92-7): no toast; Undo in the log.
-            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, null)) setAdding(false);
+            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, null, button)) setAdding(false);
           }}
           onCustom={async (custom) => {
             // Kept in the campaign's homebrew as a condition (offered next time), then given like one.

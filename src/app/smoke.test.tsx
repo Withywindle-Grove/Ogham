@@ -2331,22 +2331,23 @@ describe('invites', () => {
     expect(await screen.findByText('AC set to 13')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === reed)?.ac_override).toBeNull());
+    // Set again, a typed −2 this time (review of #1337, nit 2: the negative case the old steps had).
     await user.click(await screen.findByRole('button', { name: 'Set AC' }));
-    await user.type(screen.getByLabelText('AC'), '13');
+    await user.type(screen.getByLabelText('AC'), '-2');
     await user.click(screen.getByRole('button', { name: 'Set' }));
-    await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === reed)?.ac_override).toBe(13));
+    await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === reed)?.ac_override).toBe(-2));
 
     // The pop-up says it was set by hand, and Clear brings the worked-out AC back (no toast; the log's Undo puts it back).
-    await user.click(await screen.findByRole('button', { name: "Armour class 13: how it's worked out" }));
+    await user.click(await screen.findByRole('button', { name: "Armour class −2: how it's worked out" }));
     const popup = within(await screen.findByRole('dialog', { name: 'Armour class' }));
-    expect(popup.getByText('Set by hand: 13.')).toBeTruthy();
+    expect(popup.getByText('Set by hand: −2.')).toBeTruthy();
     expect(popup.getByText('Clear it to go back to "—".')).toBeTruthy();
     await user.click(popup.getByRole('button', { name: /^Clear the AC set by hand/ }));
     await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === reed)?.ac_override).toBeNull());
     expect(await screen.findByRole('button', { name: "Armour class not known: how it's worked out" })).toBeTruthy();
     expect(document.querySelector('.toast')).toBeNull();
     expect(await undoNewestFromLog(world, { id: me, roles: { [campaign]: 'player' } }, campaign, 'character.setAc')).toMatchObject({ ok: true });
-    await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === reed)?.ac_override).toBe(13));
+    await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === reed)?.ac_override).toBe(-2));
   });
 
   // Ruled 2026-10-29 (armour.baseArmour: { choose }): until a base is chosen, AC reads "Choose base armour", not
@@ -3244,7 +3245,9 @@ describe('the Player screen', () => {
   // Hit points in place (ruled 2026-11-08, replacing the damage pad on the Player screen): − and + in the box, + stops
   // at the most and − at 0, each burst one change with no toast (the figure shows it; the log's Undo puts it back)
   // (the burst itself: hpInPlace.test.tsx).
-  it('hit points in place: + stops at the most, − stops at 0, each with no toast, the log’s Undo puts it back, and no Damage or heal pop-up', async () => {
+  // Purpose: + stops at the most and − at 0, each saying so from the tapped button (during a burst too), with no toast;
+  // the log's Undo puts the hit points back, and no Damage or heal pop-up opens.
+  it('hit points in place: + stops at the most, − stops at 0, each saying so from the button with no toast, the log’s Undo puts it back, and no Damage or heal pop-up', async () => {
     const { wren, campaign } = playing({ current: 1, max: 2 });
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
@@ -3265,6 +3268,9 @@ describe('the Player screen', () => {
     await closeTip(user);
 
     await burst(3);
+    // The third − is at 0 during the burst: it says so from the button (review of #1337, Important 3); closed here.
+    expect(await tipSays('Wren is at the lowest already, 0 of 2')).toBeTruthy();
+    await closeTip(user);
     await vi.waitFor(() => expect(hpOf(wren)).toBe(0), { timeout: 5000 });
     expect(await screen.findByRole('button', { name: 'Hit points 0 of 2. Type a value' })).toBeTruthy();
     expect(screen.queryByText('Took 2 damage, 0 of 2, the lowest it goes')).toBeNull();
