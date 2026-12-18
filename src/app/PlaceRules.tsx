@@ -48,6 +48,7 @@ import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
 import './PlaceRules.css';
 import { possessive } from '../core/nameWords.ts';
+import { sayFailed } from '../ui/onScreen.ts';
 
 /**
  * One rule opened (mc-49a): its name, the place it belongs to, its words. Nothing on it runs anything. `line` stands in
@@ -233,7 +234,7 @@ export function PlaceRulesSheet({
     const result = await runCommand(registry, db, user, setRuleEye, { campaignId, packId: row.owner.packId, entryId: row.owner.entryId, ruleId: row.rule.id, open: !row.open });
     setBusy(false);
     reread();
-    if (!result.ok) return button.isConnected ? blocked.explain(result.message, '', button) : show({ text: result.message, error: true });
+    if (!result.ok) return sayFailed(blocked.explain, show, result.message, button);
     glow(`${row.owner.entryId}/${row.rule.id}`);
   }
 

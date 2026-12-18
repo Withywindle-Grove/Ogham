@@ -477,6 +477,23 @@ describe('darkness on the player\'s screen (DG7)', () => {
     expect(await within(pop).findByText('Your rushlight goes out this turn')).toBeTruthy();
   });
 
+  // Purpose (review ⚑ 6): the GM's view of a player has no "!", so "No light" stays in the Player tab's Notices box there.
+  it('in the GM’s view of a player with no light, "No light" is in the Notices box, and there is no "!"', async () => {
+    const t = table();
+    await delving(t);
+    await screen.findByRole('button', { name: 'Urgent, 1 waiting' });
+    cleanup();
+    world.signInAs(t.gm);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openTab(user, /^Players/);
+    await user.click(await screen.findByRole('button', { name: 'View Wren’s sheet' }));
+    await waitFor(() => expect(screen.getByRole('note').getAttribute('aria-label')).toMatch(/^Sam’s view of /));
+    expect(await screen.findByRole('button', { name: /^No light/ }, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Urgent/ })).toBeNull();
+  });
+
   // A character with dark sight gets the same reminder, behind the "!", and no grey layer either.
   it('a character with dark sight has "No light" behind the "!" and no grey', async () => {
     const user = await delving(table(), 'marsh-folk');

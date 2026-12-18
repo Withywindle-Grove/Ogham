@@ -22,6 +22,7 @@ import type { Meetable } from './placeMeet.ts';
 import { useAskRun } from './runAsk.tsx';
 import { registry } from './services.ts';
 import './HoardSheet.css';
+import { sayFailed } from '../ui/onScreen.ts';
 
 /** The words of "Who do they meet?"'s last row. */
 export const ALL_OF_THEM = 'All of them';
@@ -63,7 +64,7 @@ export function useMeetAtPlace({
     busy.current = true;
     const result = await runCommand(registry, db, user, meetEncounter, { campaignId, placeId, pieces: picked.map((m) => m.meet), group });
     busy.current = false;
-    if (!result.ok) return button?.isConnected ? blocked.explain(result.message, '', button) : show({ text: result.message, error: true });
+    if (!result.ok) return sayFailed(blocked.explain, show, result.message, button);
     // The card is drawn by the Scene's waiting cards, read again now; the run opens over it once it is there.
     ask(result.value.id);
     changed();

@@ -289,9 +289,9 @@ describe('Gear (cr-14)', () => {
     expect(rations()).toBe(0);
   });
 
-  // Purpose (page 92 part 2, 92-T): Buy answers what can't be afforded in a pop-up, not a toast; Next says how much is
-  // short from the button and stays.
-  it('overspending is explained: Buy answers in a pop-up instead of buying, and Next says how much is short from the button and stays', async () => {
+  // Purpose (page 92 part 2, 92-T, 92-8; review Important 5, #1357): Buy answers what can't be afforded in the pop-up
+  // from its button, not a toast; Next says how much is short from the button and stays.
+  it('overspending is explained: Buy answers in the pop-up from its button instead of buying, and Next says how much is short from the button and stays', async () => {
     fenWorld();
     const user = openApp();
     await toGear(user);
@@ -301,9 +301,11 @@ describe('Gear (cr-14)', () => {
     await user.click(screen.getByRole('button', { name: 'Open The shop' }));
     await user.click(screen.getByRole('button', { name: /Adventuring gear/ }));
     await user.click(screen.getByRole('button', { name: 'Buy Whisper book, 15 gp' }));
-    const short = await screen.findByRole('dialog', { name: '12 gp short.' });
+    expect(await screen.findByText('12 gp short.', { selector: '.button-tip strong' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: '12 gp short.' })).toBeNull();
     expect(document.querySelector('.toast')).toBeNull();
-    await user.click(within(short).getByRole('button', { name: /Close/ }));
+    // The next tap closes it, and does nothing else.
+    await user.click(document.body);
     await waitFor(() => expect(shopLeft()).toBe('3 gp to spend'));
     await user.click(screen.getByRole('button', { name: 'Done shopping' }));
     await typeMoney(user, '20');

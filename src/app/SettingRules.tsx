@@ -2,7 +2,7 @@ import { moved, SortableList } from '../ui/SortableList.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { asOfWords, forgetCampaignSetting, loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { ruleSourcesOf } from '../modules/library/settingInPlay.ts';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import { ruleGroupPicksOf, withRuleGroupPick } from '../core/campaignSettings.ts';
 import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
@@ -41,7 +41,7 @@ import { SettingRulesPack, type LayoutOffer, type Layouts, type PackNeeds } from
 import './SettingRules.css';
 import { useLogVersion } from './campaignLog.tsx';
 import { ErrorToast, NoticeToast, useToast } from '../ui/ToastHost.tsx';
-import { useQuietSaved } from './QuietSaved.tsx';
+import { SavedBeside, useQuietSaved } from './QuietSaved.tsx';
 import { possessive } from '../core/nameWords.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
@@ -57,6 +57,7 @@ export function SettingRules({
   onFieldsChanged,
   onChangeOptions,
   onEditFields,
+  heading,
 }: {
   db: Db;
   user: CurrentUser;
@@ -67,6 +68,9 @@ export function SettingRules({
   onChangeOptions?: () => void;
   /** The homebrew's "Edit character fields": opens Character fields in Rules for this campaign (N20). */
   onEditFields?: () => void;
+  /** The screen's heading: the quiet "Saved" stands beside it (⚑ 11; review Important 8). Without one (a test's bare
+   * screen), "Saved" stands alone at the top. */
+  heading?: ReactNode;
 }) {
   const [attached, setAttached] = useState<CampaignPack[] | null | 'error'>(null);
   // When the device's stored copy served offline (perf fix 2b): when it was saved; null online.
@@ -525,10 +529,8 @@ export function SettingRules({
 
   return (
     <div className="setting-rules">
-      {/* The quiet "Saved", first under the Setting rules heading (⚑ 11); always in the page, heard when it comes. */}
-      <span className="quiet-saved" role="status">
-        {quiet.shown ? 'Saved' : ''}
-      </span>
+      {/* The quiet "Saved" beside the Setting rules heading (⚑ 11); always in the page, heard when it comes. */}
+      <SavedBeside heading={heading} shown={quiet.shown} />
       {followUp}
       {blocked.sheet}
       {/* The result as a toast where the eye is (T1, retest 4), not a line at the top of a long list. */}

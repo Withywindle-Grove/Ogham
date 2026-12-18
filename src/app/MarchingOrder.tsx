@@ -62,7 +62,7 @@ import { InfoButton, SkeletonRows, StackedButton, SyncTag, ValueReturn } from '.
 import { useTapState } from './tapShown.tsx';
 import { SortableList } from '../ui/SortableList.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { useRefusal } from './refusal.tsx';
+import { usePartRefusal } from './refusal.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
@@ -137,7 +137,7 @@ export function MarchingOrder({
   const show = useToast();
   const blocked = useBlockedSheet();
   // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
-  const refusal = useRefusal();
+  const refusal = usePartRefusal();
   const logVersion = useLogVersion();
   const [ownLoaded, setLoaded] = useState<Loaded | null | 'error'>(null);
   const [setting, setSetting] = useState<CampaignSetting | null>(null);

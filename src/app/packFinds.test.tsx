@@ -211,7 +211,9 @@ describe('New on the Pack tab (K20b)', () => {
     await waitFor(() => expect(screen.queryByText(/You’re offline\. Got it waits/)).toBeNull());
   });
 
-  it('a refused tap keeps the card under the error toast', async () => {
+  // Purpose (92-8; review Important 5, #1357): a refused Got it, its button still on screen, says so in the pop-up from
+  // Got it (not the error toast), and the card stays.
+  it('a refused tap keeps the card, and says why in the pop-up from Got it', async () => {
     await findsWorld();
     await send('Bronze ring');
     const rpc = world.db.rpc.bind(world.db);
@@ -219,7 +221,7 @@ describe('New on the Pack tab (K20b)', () => {
       name === 'mark_finds_seen' ? Promise.resolve({ data: null, error: { message: 'network down', code: '' } }) : rpc(name as never, args)) as never);
     const user = await openPack();
     await user.click(await screen.findByRole('button', { name: /^Got it/ }));
-    expect(await screen.findByText('Couldn’t mark these as seen.')).toBeTruthy();
+    expect(await screen.findByText('Couldn’t mark these as seen.', { selector: '.button-tip strong' })).toBeTruthy();
     expect(card()).toBeTruthy();
     expect(tags()).toHaveLength(1);
   });

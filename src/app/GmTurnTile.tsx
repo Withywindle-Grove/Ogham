@@ -18,7 +18,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { InfoButton, Switch } from '../ui/parts.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
 import { registry } from './services.ts';
-import { useRefusal } from './refusal.tsx';
+import { usePartRefusal } from './refusal.tsx';
 import { useTapGlow } from './tapGlow.ts';
 import './GmTurnTile.css';
 
@@ -70,7 +70,7 @@ export function TurnTileView({
   cols?: 1 | 2 | 3 | 4;
   /** The switch's row's class: with the reveal glow once just after a switch (92-6), in place of a toast. */
   familiarClass?: string;
-  /** Hears the tapped switch, for its refusal's pop-up (`useRefusal`). */
+  /** Hears the tapped switch, for its refusal's pop-up (`usePartRefusal`). */
   onClickCapture?: (event: SyntheticEvent) => void;
 }) {
   const [about, setAbout] = useState(false);
@@ -129,7 +129,7 @@ export function GmTurnTile({
 }) {
   // An on/off control (92-6; #1342): no toast, the row glows once and the figure changes; a second tap undoes, and the
   // log keeps the Undo. A refusal or an error back while the switch stands is the pop-up from it (92-8).
-  const refusal = useRefusal();
+  const refusal = usePartRefusal();
   const { glow, glowClass } = useTapGlow();
   // Undefined while reading; null when the read failed.
   const [familiar, setFamiliar] = useState<boolean | null | undefined>(undefined);

@@ -54,7 +54,7 @@ import { callerOf } from './partyCircles.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Chip, SkeletonRows, StackedButton } from '../ui/parts.tsx';
 import { RefreshFailedRow } from '../ui/WhereToParts.tsx';
-import { useRefusal } from './refusal.tsx';
+import { usePartRefusal } from './refusal.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { MarchingOrder } from './MarchingOrder.tsx';
@@ -273,7 +273,7 @@ export function PartyGroups({
   errorLine?: boolean;
 }) {
   // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
-  const refusal = useRefusal();
+  const refusal = usePartRefusal();
   // The band's facts as the players' page's tiles (la-7; 79-12), from the Scene's time part around it.
   const pageFacts = useContext(PlayersSceneFactsContext);
   const logVersion = useLogVersion();

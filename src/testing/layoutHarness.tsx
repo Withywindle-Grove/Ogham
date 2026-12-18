@@ -78,6 +78,7 @@ import { addSetting } from './layoutSetting.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import fullCreationFixture from '../../scripts/fixtures/creation-full.fixture.json?raw';
 import { BuildContext, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
+import { keepAppUpdated } from '../app/appUpdates.ts';
 import { EVENT_HEADER } from '../core/eventTags.ts';
 
 const world = createFakeDb();
@@ -440,6 +441,18 @@ if (new URLSearchParams(window.location.search).get('supplement') === '1') {
       request_id: 'request-kin-off',
       created_at: '2026-12-02T12:00:00Z',
     });
+}
+// "A new version is ready" (#1340, table 92-T; review Important 7), only with ?appUpdate=held: a new version found
+// while a form is at stake is held, so the GM's Notices and the player's Notices box hold its item with Reload. The
+// stand-in form goes once the version is held (held stays until a reload). Never tap Reload here: it would reload.
+if (new URLSearchParams(window.location.search).get('appUpdate') === 'held') {
+  const atStake = document.createElement('form');
+  document.body.append(atStake);
+  keepAppUpdated((options) => {
+    options.onNeedRefresh?.();
+    return async () => undefined;
+  });
+  atStake.remove();
 }
 // An item a player made up, waiting for the GM (#1118, #1121), only with ?madeUp=1: Wren's "Lantern of the drowned
 // ferryman", 3 coins, so the GM's Waiting for you shows its Approve, Edit first and Decline as one group.
@@ -2767,6 +2780,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   if (sessionFlag === 'running' || sessionFlag === 'paused') {
     const session = (await world.db.rpc('start_session' as never, { campaign } as never)) as unknown as { data: { id: string; version: number } | null };
     if (sessionFlag === 'paused' && session.data) await world.db.rpc('end_session' as never, { session: session.data.id, seen_version: session.data.version } as never);
+  }
+  // &lights=low (92-5; review Important 7): Wren's rushlight lit with two turns left, so the GM's "!" holds the light's
+  // item "Rushlight: Wren’s goes out next turn".
+  if (new URLSearchParams(window.location.search).get('lights') === 'low') {
+    await world.db.rpc('light_light' as never, { actor: wren, line: 'line-rushlights', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 1200, warn_seconds: 600, consumed: true, fuel_item: null } as never);
   }
   // &lights=rule (pp-15): Wren's rushlight lit, so the Light pop-up names its type and says its rule.
   if (new URLSearchParams(window.location.search).get('lights') === 'rule') {

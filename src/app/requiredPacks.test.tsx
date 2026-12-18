@@ -59,7 +59,7 @@ describe('Campaign → Setting rules: a pack that needs one not attached (rq-1)'
     const line = await screen.findByText("Fen to Moss conversion needs Moss Rules, which isn't attached to this campaign.");
     expect(line).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Attach Moss Rules' }));
-    await waitFor(() => expect(document.querySelector('.setting-rules > .quiet-saved')?.textContent).toBe('Saved'));
+    await waitFor(() => expect(document.querySelector('.setting-rules .quiet-saved__head .quiet-saved')?.textContent).toBe('Saved'));
     expect(screen.queryByText('Moss Rules was added to this campaign.')).toBeNull();
     expect(world.tables.campaign_packs.some((l) => l.campaign_id === campaignId && l.pack_id === 'pack-moss')).toBe(true);
     expect(world.tables.events.some((e) => e.type === 'rules.attach')).toBe(true);

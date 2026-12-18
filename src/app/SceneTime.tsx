@@ -74,7 +74,7 @@ import {
   type CheckReveal,
   type Reminder,
 } from '../modules/expedition/reminderPlay.ts';
-import { campaignDay, expeditionDay, minuteOfDay, sceneReading } from '../modules/expedition/sceneReading.ts';
+import { campaignDay, expeditionDay, minuteOfDay, sceneReading, stepsLeft } from '../modules/expedition/sceneReading.ts';
 import { readTable, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import { pinTable, readTableByHand, unpinTable, type TablePin } from '../modules/expedition/tablePins.ts';
 import { hitQueuesEncounter, setEncounterWatch, queueEncounter, startEncounter, type EncounterCard, type MetCard, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
@@ -184,7 +184,7 @@ import { keyedName, wordsFor, type PackPlace } from '../modules/expedition/place
 import { RollPrompt } from '../ui/RollPrompt.tsx';
 import { useToast, useToastSwap, type ToastRequest } from '../ui/ToastHost.tsx';
 import { useTapGlow } from './tapGlow.ts';
-import { useRefusal } from './refusal.tsx';
+import { usePartRefusal } from './refusal.tsx';
 import { useTabRef } from '../ui/tabShown.ts';
 import { SessionNumberSheet } from './SessionNumber.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
@@ -322,7 +322,7 @@ export function SceneTime({
   const show = useToast();
   const toasts = useToastSwap();
   // A refusal known at once, or an error back while the tapped button stands: the pop-up from that button (92-8; #1342).
-  const refusal = useRefusal();
+  const refusal = usePartRefusal();
   // The town switches' line glows once when a switch is flipped (92-6): no toast.
   const { glow, glowClass } = useTapGlow();
   // End's toast (6 s, with Undo): taken down when downtime starts, so its Undo can't un-end an expedition mid-downtime.
@@ -462,6 +462,9 @@ export function SceneTime({
   // toast or the log (one Undo), puts its line back on this card. Another device has none, so its card is never rebuilt
   // (SB-2).
   const [dismissedHere, setDismissedHere] = useSticky<Record<string, CardLine>>(sticky('dismissed'), {});
+  // The light items the GM answered with Got it (review Important 1): `light id:lit at:this|next`, so the same light's
+  // next stage, or the light relit, is an item again.
+  const [lightsAnswered, setLightsAnswered] = useSticky<string[]>(sticky('lightsAnswered'), []);
   // A dismissal undone (the toast's Undo or the log's, SB-2): its line comes back on this device's card, once.
   // On the GM's Scene's slice (ST3b, #1202), its undone dismissals; else their own read.
   const undoneOnSlice = gmOnStore ? (gmCard?.undoneDismissals ?? null) : undefined;
@@ -1382,7 +1385,12 @@ export function SceneTime({
       const said = (text: string) => [season ? `${season.words}. ${text}` : text, ...(travelUnread ? ["The day's travel didn't start: the travel couldn't be read."] : [])].join(' ');
       // sf-3, ⚑ 4 (page 44, PS2 C): no "<title>, nothing due" line stands on the Scene during an expedition, so the
       // step's toast says it, where the step brought nothing and nothing else waits on the card (the line's own rule).
-      const nothingDue = fresh.length === 0 && card.length === 0;
+      // With the pop-ups, a light's running-low line is no item (its time left makes the item, review Important 1): it
+      // counts only once the light goes out this turn or next.
+      const withPopUps = gm && !compact && panelOn;
+      const counted = (lines: CardLine[]) => (withPopUps ? lines.filter((l) => !l.key.startsWith('light-low:')) : lines);
+      const lightDue = withPopUps && (lights ?? []).some((l) => lightDueIn(stepsLeft(l, result.to, perStep)) !== null);
+      const nothingDue = counted(fresh).length === 0 && counted(card).length === 0 && !lightDue;
       const quiet = (text: string) => (nothingDue ? `${text.replace(/\.$/, '')}, nothing due.` : text);
       // The compact strip (DG2) has no card of its own: a toast says what came due, with Undo for the move.
       if (compact) {
@@ -2761,35 +2769,40 @@ export function SceneTime({
           };
         })
     : [];
-  // The light's item (notices-for-the-gm, "The light's item"; 92-5, 92-P2): one for each light that goes out this turn or
-  // next (its running-low line, from the turn before it goes out: a pack's earlier warning waits on the card until
-  // then), and one for each light that burnt out with the step. "Got it" clears its line as the reminder card's Done.
+  // The light's item (notices-for-the-gm, "The light's item"; 92-5, 92-P2; review Important 1, ⚑ 1): one for each lit
+  // light that goes out this turn or next, from its time left (as the player's "!" reads it, whatever its pack's
+  // warning), and one for each light that burnt out with the step (its `light-out:` line). "Got it" sets the item aside
+  // until the light's next stage (this turn after next, or relit), and clears the light's running-low line with it.
+  const lightAnswer = (light: PartyLight, due: 'this' | 'next') => `${light.id}:${light.litAt}:${due}`;
   const lightItems: WaitingSourceItem[] = waitingOn
-    ? cardItemsShown.filter(isLightLine).flatMap((line): WaitingSourceItem[] => {
-        const out = line.key.startsWith('light-out:');
-        const lightId = line.key.slice(line.key.indexOf(':') + 1);
-        const lit = sceneNow.lights.find((r) => r.light.id === lightId);
-        const due = out ? 'out' : lightDueIn(lit?.stepsLeft ?? null);
-        if (due === null) return [];
-        const known = lit?.light ?? line.light;
-        const id = `light:${line.key}`;
-        const title = known ? lightItemTitle(known.who, known.lightName, due, known.spell) : line.name;
-        const gotIt = () => cardActions.onDone(line);
-        return [
-          {
-            id,
-            kind: 'light',
-            title,
-            actions: [{ id: 'done', label: 'Got it', icon: 'check-mark' }],
-            onAction: gotIt,
-            card: (
-              <section className="waiting-rest" aria-label={title}>
-                <h3 className="waiting-rest__title">{title}</h3>
-                <StackedButton icon="check-mark" label="Got it" aria-label={`Got it, ${title}`} variant="secondary" onClick={gotIt} />
-              </section>
-            ),
-          },
-        ];
+    ? [
+        ...sceneNow.lights.flatMap(({ light, stepsLeft: left }) => {
+          const due = lightDueIn(left);
+          if (due === null || lightsAnswered.includes(lightAnswer(light, due))) return [];
+          const low = cardItemsShown.find((line) => line.key === `light-low:${light.id}`);
+          return [{ id: `light:${light.id}`, title: lightItemTitle(light.who, light.lightName, due, light.spell), answer: lightAnswer(light, due), prefix: `${light.id}:`, line: low ?? null }];
+        }),
+        ...cardItemsShown
+          .filter((line) => line.key.startsWith('light-out:'))
+          .map((line) => ({ id: `light:${line.key}`, title: line.light ? lightItemTitle(line.light.who, line.light.lightName, 'out', line.light.spell) : line.name, answer: null, prefix: '', line })),
+      ].map(({ id, title, answer, prefix, line }): WaitingSourceItem => {
+        const gotIt = () => {
+          if (answer) setLightsAnswered((seen) => [...seen.filter((key) => !key.startsWith(prefix)), answer]);
+          if (line) setCard((c) => takeOne(c, line.key));
+        };
+        return {
+          id,
+          kind: 'light',
+          title,
+          actions: [{ id: 'done', label: 'Got it', icon: 'check-mark' }],
+          onAction: gotIt,
+          card: (
+            <section className="waiting-rest" aria-label={title}>
+              <h3 className="waiting-rest__title">{title}</h3>
+              <StackedButton icon="check-mark" label="Got it" aria-label={`Got it, ${title}`} variant="secondary" onClick={gotIt} />
+            </section>
+          ),
+        };
       })
     : [];
   const restItems: WaitingSourceItem[] = waitingOn

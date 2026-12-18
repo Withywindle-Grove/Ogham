@@ -12,6 +12,7 @@ import { ActionBar, DestinationList, HowMany, type Destination } from '../ui/par
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { rememberPlace, startingPlace } from './lastPlace.ts';
 import { withTheStart } from '../core/nameWords.ts';
+import { tappedButton } from '../ui/onScreen.ts';
 
 /** Where the item goes. */
 export type Placement =
@@ -140,7 +141,7 @@ export function MoveSheet({
           <p className="auth__meta">{words}</p>
         </div>
       )}
-      {action !== 'drop' && <DestinationList label={action === 'give' ? 'Give to' : 'Move to'} destinations={destinations} selected={picked} onSelect={setPicked} onBlocked={(why) => setWhy(why)} />}
+      {action !== 'drop' && <DestinationList label={action === 'give' ? 'Give to' : 'Move to'} destinations={destinations} selected={picked} onSelect={setPicked} onBlocked={(why) => setWhy(why, tappedButton())} />}
       {chosen?.id === OTHER && (
         <label className="field" htmlFor={`${id}-other`}>
           <span className="label">Who or what gets it</span>

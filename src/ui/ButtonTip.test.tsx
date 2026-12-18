@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useBlockedSheet } from './BlockedSheet.tsx';
 import { ButtonTip, tipPlace } from './ButtonTip.tsx';
+import { tappedButton } from './onScreen.ts';
 
 afterEach(() => {
   cleanup();
@@ -14,7 +15,7 @@ afterEach(() => {
 });
 
 let rested = 0;
-function Camp({ withButton = true, shown = true }: { withButton?: boolean; shown?: boolean }) {
+function Camp({ withButton = true, shown = true }: { withButton?: boolean | 'tapped'; shown?: boolean }) {
   const { sheet, explain } = useBlockedSheet();
   return (
     <>
@@ -22,7 +23,7 @@ function Camp({ withButton = true, shown = true }: { withButton?: boolean; shown
         <button
           type="button"
           aria-disabled="true"
-          onClick={(e) => explain('Only someone in the camp can cook.', 'Odo is on watch outside it.', withButton ? e.currentTarget : undefined)}
+          onClick={(e) => (withButton === 'tapped' ? explain('Only someone in the camp can cook.', 'Odo is on watch outside it.', tappedButton()) : explain('Only someone in the camp can cook.', 'Odo is on watch outside it.', withButton ? e.currentTarget : null))}
         >
           Cook
         </button>
@@ -47,11 +48,20 @@ describe('the pop-up from the button', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  // Purpose: with no button given, explain opens the centred pop-up as before (still used by "Nothing waits for you.").
-  it('opens the centred pop-up when no button is given', async () => {
+  // Purpose: with `null` for the button, explain opens the centred pop-up as before.
+  it('opens the centred pop-up when null is given for the button', async () => {
     render(<Camp withButton={false} />);
     await userEvent.click(screen.getByRole('button', { name: 'Cook' }));
     expect(screen.getByRole('dialog', { name: 'Only someone in the camp can cook.' })).not.toBeNull();
+  });
+
+  // Purpose (review Important 5, #1357): from a part that passes no event, `tappedButton()` finds the control just
+  // tapped and explain says the refusal beside it, not as a centred pop-up.
+  it('says the refusal beside the control `tappedButton()` finds when no event is passed', async () => {
+    render(<Camp withButton="tapped" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Cook' }));
+    expect(screen.getByRole('status').querySelector('strong')!.textContent).toBe('Only someone in the camp can cook.');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   // Purpose: the next tap anywhere closes it, and that tap does not act (Rest is not run).

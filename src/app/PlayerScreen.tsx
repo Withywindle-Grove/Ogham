@@ -38,7 +38,7 @@ import { RetiredBanner } from './Retired.tsx';
 import { TopRow } from './TopRow.tsx';
 import { NoticesButton } from './NoticesButton.tsx';
 import { DrawerSections } from './shellMenu.tsx';
-import type { NoticesInBar } from './player/PlayerNotices.tsx';
+import { noLightNotice, type NoticesInBar } from './player/PlayerNotices.tsx';
 import './PlayerScreen.css';
 import { useCastingStatus, useWornGear } from './EquipWarning.tsx';
 import { useCharacterLight, type StoredLight } from './LightSection.tsx';
@@ -47,7 +47,7 @@ import { PlayerUrgentDoor, playerUrgentItems, stepOf } from './player/PlayerUrge
 import { useWeatherNotice, type HeldRoll } from './WeatherCard.tsx';
 import { useStatusBook, useStatusEndToast } from './Statuses.tsx';
 import { MessageCard, useMessaging } from './Messages.tsx';
-import { PlayerRequests } from './RequestCard.tsx';
+import { AskedRollForm, askedRollTitle, PlayerRequests, rollsAskedNow } from './RequestCard.tsx';
 import { fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
 import type { SheetPins, StoredSheet } from './CharacterSheet.tsx';
 import { BookType, useOnline } from '../ui/creation.tsx';
@@ -494,10 +494,19 @@ export function PlayerScreen({
   // (the weather due), read on every tab. The typed roll is held here, so closing the pop-up keeps it.
   const [urgentRoll, setUrgentRoll] = useState<HeldRoll | null>(null);
   const weatherAsk = useWeatherNotice(db, user, campaign.id, { roll: urgentRoll, onRoll: setUrgentRoll });
+  // The checks the GM sends (review Important 2, ⚑ 2): the escape rolls asked of this player, from the store's requests.
+  const asks = !view && shared
+    ? rollsAskedNow(shared.requests, user.id).map((request) => ({
+        key: request.id,
+        title: askedRollTitle(request),
+        action: <AskedRollForm db={db} user={user} request={request} onSent={storeRetry} />,
+      }))
+    : [];
   const urgentItems = playerUrgentItems({
     view: lightView,
     noLight,
     roll: weatherAsk?.act ? weatherAsk : null,
+    asks,
     step: stepOf(storeTime?.scene ?? null, setting, lightView.units),
   });
   // The player's own screen only: the GM's view of a player keeps the GM's bar words (page 32).
@@ -929,6 +938,8 @@ export function PlayerScreen({
               traits={traitsProps ? (pinnable) => <PlayerTraits {...traitsProps} pinnable={pinnable} /> : undefined}
               pins={sheetPins}
               stored={storedSheet}
+              // The GM's view of a player has no "!": "No light" stays in the box there (review ⚑ 6).
+              notices={view && noLight ? [noLightNotice(noLight)] : []}
             />
           </TabPopUps>
           </div>

@@ -32,6 +32,7 @@ import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
 import { useTurnActions } from './useCampaignStore.ts';
 import './PlayerTurnActions.css';
+import { sayFailed } from '../ui/onScreen.ts';
 
 export const TURN_SHEET_WORDS = {
   title: WHAT_DO_YOU_DO,
@@ -252,7 +253,7 @@ export function PlayerTurnActions({
     const result = await runCommand(registry, db, user, setTurnAction, { character: who.ref, actionId: choice.id, actionName: choice.name, words });
     busy.current = false;
     // The sheet stands while Ready is answered: a refusal is the pop-up from Ready; gone by then, the error toast.
-    if (!result.ok) return button.isConnected ? blocked.explain(result.message, '', button) : show({ text: result.message, error: true });
+    if (!result.ok) return sayFailed(blocked.explain, show, result.message, button);
     // No toast (92-7): the button reads "<action>, ready"; the log keeps the Undo (turnAction.set).
     setOpen(null);
     refresh();

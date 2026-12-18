@@ -49,6 +49,8 @@ import { registry } from './services.ts';
 import type { TravelView } from './travelView.ts';
 import { usePlayersScene } from './useCampaignStore.ts';
 import { terrainOf } from './travelView.ts';
+import { onScreen } from '../ui/onScreen.ts';
+import { sayFailed } from '../ui/onScreen.ts';
 
 export interface ActivityButtonsProps {
   db: Db;
@@ -182,9 +184,9 @@ function ActivitySheet({
   const show = useToast();
   const blocked = useBlockedSheet();
   // A refusal (92-8): the pop-up from the tapped button while it is on the page; with none (a chip), the centred one.
-  const refuse = (words: string, button: Element | null) => (button?.isConnected ? blocked.explain(words, '', button) : blocked.explain(words, ''));
+  const refuse = (words: string, button: Element | null) => (onScreen(button) ? blocked.explain(words, '', button) : blocked.explain(words, ''));
   // A refusal the server sends back: the pop-up from the button that is still on the page, else the error toast (92-10).
-  const failed = (words: string, button: Element | null) => (button?.isConnected ? blocked.explain(words, '', button) : show({ text: words, error: true }));
+  const failed = (words: string, button: Element | null) => (sayFailed(blocked.explain, show, words, button));
   const { activity } = usable;
   const left = Math.max(0, row.total - row.spent);
   // Who may act: the group's characters (the screen's own first); `requires` is checked for the screen's character,

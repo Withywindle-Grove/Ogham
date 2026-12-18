@@ -80,3 +80,24 @@ for (const size of SIZES) {
     });
   }
 }
+
+// Purpose (review nit 2): on a touch screen the tap that closes the pop-up does nothing else, though its click comes
+// after the finger is lifted: a second tap on Cook closes it and does not open it again.
+test.describe('the pop-up from the button, by touch (375 px)', () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+
+  test('the closing tap does nothing else', async ({ page }) => {
+    await page.goto('/gallery.html?theme=light');
+    const cook = page.locator('#button-tip .gallery__specimen').last().getByRole('button', { name: 'Cook' });
+    await cook.scrollIntoViewIfNeeded();
+    const tip = page.locator('body > .button-tip');
+    const at = (await cook.boundingBox())!;
+    await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+    await expect(tip).toBeVisible();
+    await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+    await expect(tip).toHaveCount(0);
+    // Its click, late or not, was taken: the pop-up stays shut.
+    await page.waitForTimeout(800);
+    await expect(tip).toHaveCount(0);
+  });
+});

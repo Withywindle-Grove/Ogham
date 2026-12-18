@@ -42,7 +42,7 @@ import { Icon, StepIcon } from '../ui/icons.tsx';
 import { PlacePickerBody, placeWords, type PickedPlace } from './PlacePicker.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { useRefusal } from './refusal.tsx';
+import { usePartRefusal } from './refusal.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogChanged } from './campaignLog.tsx';
 import { useSendToSceneCard } from './sceneCard.tsx';
@@ -99,7 +99,7 @@ const chanceWords = (prompt: CheckPrompt) => prompt.chanceText ?? (prompt.always
 export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mine, recent, regionalTables, onChanged, activities }: TravelCardProps) {
   const show = useToast();
   // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
-  const refusal = useRefusal();
+  const refusal = usePartRefusal();
   const sendToCard = useSendToSceneCard();
   const logChanged = useLogChanged();
   const [busy, setBusy] = useState(false);

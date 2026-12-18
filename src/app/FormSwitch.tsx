@@ -18,6 +18,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { asItem, loadEquipContext } from './EquipWarning.tsx';
 import { registry } from './services.ts';
 import { possessive } from '../core/nameWords.ts';
+import { onScreen } from '../ui/onScreen.ts';
 
 /** What the switch to a form takes off: each worn or held line the form can't use, with the reason. */
 export async function gearOffIn(db: Db, user: CurrentUser, character: { id: string; campaignId: string }, formId: string): Promise<{ id: string; name: string; version: number; why: string }[]> {
@@ -75,7 +76,7 @@ export function FormSwitch({
       const result = await runCommand(registry, db, user, setForm, { character, form: { id: form.id, name: form.name }, takeOff: off.map((l) => ({ id: l.id, version: l.version })) });
       if (!result.ok) {
         // Refused while the chip is still on screen: from the chip; the sheet gone since, the error toast.
-        if (chip?.isConnected) blocked.explain(result.message, '', chip);
+        if (onScreen(chip)) blocked.explain(result.message, '', chip);
         else toast({ text: result.message, error: true });
         return;
       }

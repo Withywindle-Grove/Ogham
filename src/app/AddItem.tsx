@@ -27,6 +27,7 @@ import { rememberPlace, startingPlace } from './lastPlace.ts';
 import { ItemEntry } from './ItemEntry.tsx';
 import { useLinkDetails } from './LinkedNote.tsx';
 import { bundleOf, copyOf } from './itemCopy.ts';
+import { tappedButton } from '../ui/onScreen.ts';
 
 /** Whether a shop sells it (07, forSale): as the pack says, else everything but the magic categories. */
 export function forSale(entry: { data: Record<string, unknown> }): boolean {
@@ -204,7 +205,7 @@ export function AddItem({
     if (busy) return;
     // A refusal the app knows at once: a pop-up, not a toast (page 92 part 2, 92-T).
     const short = shop.short(entry, 1);
-    if (short) return blocked.explain(short, '');
+    if (short) return blocked.explain(short, '', tappedButton());
     setProblem(null);
     setBusy(true);
     const item = copyOf(entry);
@@ -341,7 +342,7 @@ export function AddItem({
             {bundle > 1 && <span className="auth__meta">, {`${bundle} × ${typeof picked.data.unitName === 'string' ? picked.data.unitName : 'unit'} each`}</span>}
           </p>
           <p className="pack__count">
-            <button type="button" className="button-quiet" aria-label="One fewer" onClick={() => (qty <= 1 ? blocked.explain("Can't go lower", 'One is the fewest you can add.') : count(qty - 1))}>
+            <button type="button" className="button-quiet" aria-label="One fewer" onClick={(event) => (qty <= 1 ? blocked.explain("Can't go lower", 'One is the fewest you can add.', event.currentTarget) : count(qty - 1))}>
               −
             </button>
             <span>{qty}</span>
@@ -363,7 +364,7 @@ export function AddItem({
             destinations={placesFor(slot)}
             selected={place}
             onSelect={setPlace}
-            onBlocked={(why) => blocked.explain(why === 'Full' ? 'That container is full.' : why, '')}
+            onBlocked={(why) => blocked.explain(why === 'Full' ? 'That container is full.' : why, '', tappedButton())}
           />
           {warned && (
             <EquipWarningCard

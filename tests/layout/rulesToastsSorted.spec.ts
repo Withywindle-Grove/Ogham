@@ -42,7 +42,8 @@ for (const size of [
         const choice = (await yes.getAttribute('aria-pressed')) === 'true' ? rule.getByRole('button', { name: 'No' }) : yes;
         await choice.click();
         await expect(choice).toHaveAttribute('aria-pressed', 'true');
-        const saved = page.locator('.quiet-saved__head .quiet-saved');
+        // Rules for this campaign's heading (an h3); Setting rules has its own beside its h2 (⚑ 11).
+        const saved = page.locator('.quiet-saved__head:has(> h3) .quiet-saved');
         await expect(saved).toHaveText('Saved');
         await expect(page.locator('.toast')).toHaveCount(0);
         const m = await saved.evaluate((el) => {
@@ -54,7 +55,7 @@ for (const size of [
         if (size.name === 'tablet') expect(m.sameLine, 'Saved on the heading\'s line').toBe(true);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
-        const head = page.locator('.quiet-saved__head');
+        const head = page.locator('.quiet-saved__head:has(> h3)');
         await head.scrollIntoViewIfNeeded();
         await page.locator('.campaign-rules__screen').screenshot({ path: `test-results/layout-screens/1341-rules-saved-${size.width}-${scheme}.png` });
       });

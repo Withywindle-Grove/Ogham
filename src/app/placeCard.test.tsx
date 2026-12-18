@@ -267,9 +267,9 @@ describe('showing pieces, clicked through (B1)', () => {
     await waitFor(() => expect(shownNow(world)).toEqual([]));
   });
 
-  // Purpose (page 92 part 2, 92-7): Hide all hides every piece with no toast; the log's Undo on its one line shows
-  // exactly what was shown, in the same order.
-  it('Hide all has no toast, and the log’s Undo shows exactly what was shown, in the same order', async () => {
+  // Purpose (review ⚑ 4, kept): Hide all hides every piece and keeps its toast with Undo; the log's Undo on its one
+  // line shows exactly what was shown, in the same order.
+  it('Hide all keeps its toast with Undo, and the log’s Undo shows exactly what was shown, in the same order', async () => {
     const { world, campaign, user } = table();
     render(
       <ToastHost>
@@ -285,8 +285,8 @@ describe('showing pieces, clicked through (B1)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Hide all' }));
     await waitFor(() => expect(shownNow(world)).toEqual([]));
     await waitFor(() => expect(screen.getByText('0 of 3 pieces shown')).toBeTruthy());
-    expect(screen.queryByText('Hidden from the party: 2 pieces')).toBeNull();
-    expect(document.querySelector('.toast')).toBeNull();
+    const toast = (await screen.findByText('Hidden from the party: 2 pieces')).closest('.toast') as HTMLElement;
+    expect(within(toast).getByRole('button', { name: 'Undo' })).toBeTruthy();
     expect(await logUndo(world, campaign, user, (e) => e.type === 'place.hideAll')).toMatchObject({ ok: true });
     await waitFor(() => expect(shownNow(world)).toEqual(['drain', 'stairs']));
   });
@@ -398,9 +398,9 @@ describe('showing pieces, clicked through (B1)', () => {
     expect(screen.getByRole('button', { name: 'Edit piece: An archway to the east' })).toBeTruthy();
   });
 
-  // Purpose (page 92 part 2, 92-7): Where now? back to a place visited before brings back what was shown, with no toast
-  // (the count and the eyes say so).
-  it('Where now? back to a place visited before brings back what was shown, with no toast', async () => {
+  // Purpose (page 92 part 2, 92-7; review ⚑ 5): Where now? back to a place visited before brings back what was shown;
+  // no "The party is at" toast, but "2 pieces shown again" with Undo, as Depart says it (the players' side can't be seen).
+  it('Where now? back to a place visited before brings back what was shown, and says "2 pieces shown again"', async () => {
     const { world, campaign, user } = table();
     render(
       <ToastHost>
@@ -417,7 +417,8 @@ describe('showing pieces, clicked through (B1)', () => {
     await goTo('The Moth Gallery');
     await waitFor(() => expect(screen.getByText('2 of 3 pieces shown')).toBeTruthy());
     expect(screen.queryByText(/The party is at/)).toBeNull();
-    expect(document.querySelector('.toast')).toBeNull();
+    const toast = (await screen.findByText('2 pieces shown again')).closest('.toast') as HTMLElement;
+    expect(within(toast).getByRole('button', { name: 'Undo' })).toBeTruthy();
     // The new visit's shows, in the old order; the old visit's stand as they were (its own record).
     const here = world.tables.group_places.find((g) => !g.moved_on && !g.undone)!;
     expect(here.id).not.toBe('visit');
