@@ -5,11 +5,12 @@ import type { Db } from '../../core/supabase.ts';
 import { movePin, pinToAtHand } from '../../modules/characters/pins.ts';
 import { saidWithRoll } from '../../modules/characters/skillOdds.ts';
 import { PIN_LIMIT, PIN_LIMIT_WORDS, pinnedNames, pinnedTraits, traitsWithUsesOf, useAbility, type CharacterPlay, type LimitedAbility, type Pin, type PinKind } from '../../modules/characters/playState.ts';
-import { AbilityRollLine, RollSubLine, rollRowValue } from '../../ui/AbilityRoll.tsx';
+import { AbilityRollLine, RollFigure, rollRowValue } from '../../ui/AbilityRoll.tsx';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
 import { Icon } from '../../ui/icons.tsx';
-import { ListRow, PinnedBox, PinnedName, PinStar, RowList, SourceLine, UseDots, UsePips } from '../../ui/parts.tsx';
+import { Embers } from '../../ui/Embers.tsx';
+import { ListRow, PinnedBox, PinnedName, PinStar, RowList, SourceLine, UseDots } from '../../ui/parts.tsx';
 import { moved, SortableList } from '../../ui/SortableList.tsx';
 import { useToast } from '../../ui/ToastHost.tsx';
 import type { PinnableRow } from '../CharacterSheet.tsx';
@@ -216,22 +217,26 @@ export function PlayerTraits({
   // A trait with uses as a row (unpinned) or inside its block (pinned): the same name, line, Use and sheet.
   const traitRow = ({ a, key }: { a: LimitedAbility; key: string }, pinned: boolean) => {
     const left = a.uses - spentOf(a);
-    const sub = `${left === 0 ? 'None' : left} of ${a.uses} left${a.refill ? `, back each ${a.refill}` : ''}`;
-    const usesLine = (
-      <>
-        <UsePips uses={a.uses} spent={spentOf(a)} ink block={pinned} /> {sub}
-      </>
-    );
+    const said = `${left === 0 ? 'None' : left} of ${a.uses} left${a.refill ? `, back each ${a.refill}` : ''}`;
+    // Its uses as plain embers beside its name (lsc-6; 91-E1, 91-E2 colour A): an ember a use left, a cold ring a use
+    // spent, past five one of each "×N". The words "1 of 1 left, back each day" leave the row; a screen reader still
+    // hears them in the row's name, in the one order for an ability's row (`saidWithRoll`): its name, its roll, then
+    // "pinned" and the uses. Named outright: a browser reads the title's parts as blocks ("Steady flame , pinned").
+    const marks = <Embers left={left} spent={spentOf(a)} kind="plain" />;
     return (
       <ListRow
         key={key}
-        title={pinned ? <PinnedName>{a.name}</PinnedName> : a.name}
-        // The pips before "1 of 1 left" (frame P1; Francis's fix 8 of 19 Nov 2026): the uses left filled, the spent ones
-        // rings, in ink as P1 draws them (the ink pips), hidden from screen readers, which hear the words. In a block,
-        // each pip up to ten and none past (pg28-8).
-        // A roll (plf-8): its figure at the end of this second line, pinned or not (finding 4, pfb-2).
-        sub={a.roll ? <RollSubLine roll={a.roll}>{usesLine}</RollSubLine> : usesLine}
+        title={
+          // The name's line (Francis, 2026-12-17, option B of the roll line): the name, its embers, then a roll's figure
+          // at the right before Use; on a narrow row the embers and figure wrap under the name, together.
+          <span className="uses-title">
+            {pinned ? <PinnedName>{a.name}</PinnedName> : a.name}
+            {marks}
+            {a.roll && <RollFigure roll={a.roll} />}
+          </span>
+        }
         onOpen={() => setOpen(key)}
+        openLabel={saidWithRoll(a.name, a.roll, [...(pinned ? ['pinned'] : []), said])}
         action="Use"
         // The stacked button with the pointing hand (dec-13 C6; sb-2, ic-3).
         actionIcon="pointing"

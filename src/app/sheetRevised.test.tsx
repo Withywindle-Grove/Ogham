@@ -777,8 +777,8 @@ describe("Edit", () => {
     const attack = tile.querySelector(".stat-tile__value")!.textContent!;
     expect(attack).toMatch(/^\d+$/);
     const sheet = document.body.textContent!;
-    // The figures the sheet shows: its Movement, save, title and skill rows.
-    for (const shown of ["Movement30", "Save mire12", "Lamplighter", "Hark"]) expect(sheet).toContain(shown);
+    // The figures the sheet shows: its Movement (from lsc-5 the speed in the "Out of a fight" box), save, title and skill rows.
+    for (const shown of ["Out of a fight30", "Save mire12", "Lamplighter", "Hark"]) expect(sheet).toContain(shown);
     cleanup();
     await openSheetAsGm(gm);
     const form = within(await screen.findByRole("form", { name: "Edit Wren" }));
@@ -930,7 +930,8 @@ describe("Edit", () => {
     const { me } = fenWorld();
     const user = await openSheet(me);
     const attack = [...document.querySelectorAll(".sheet__vitals .stat-tile")][1]!.querySelector(".stat-tile__value")!.textContent!;
-    const movement = within(screen.getByRole("region", { name: "Movement" })).getByText(/^\d+$/).textContent!;
+    // From lsc-5 the speed is the "Out of a fight" box's figure (the fight's figure has its own box before it).
+    const movement = [...screen.getByRole("region", { name: "Movement" }).querySelectorAll(".sheet__speed-figure")].at(-1)!.textContent!;
     const save = within(screen.getByRole("region", { name: "Saves" })).getByText(/^\d+$/).textContent!;
     const title = document.querySelector(".sheet__identity")!.textContent!.split(",")[0]!;
     await user.click(within(footOf()).getByRole("button", { name: "Edit" }));

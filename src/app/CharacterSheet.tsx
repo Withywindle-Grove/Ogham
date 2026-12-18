@@ -52,6 +52,7 @@ import { downAtOf } from "../modules/characters/hp.ts";
 import { LoadSummary } from "./LoadSummary.tsx";
 import { BURDEN_HEADING } from "../modules/inventory/burdenWords.ts";
 import { PrimeXpTable } from "../ui/creation.tsx";
+import { Embers } from "../ui/Embers.tsx";
 import { primeXpBands } from "../modules/characters/creationSteps.ts";
 import { Portrait } from "./Portrait.tsx";
 import { registry } from "./services.ts";
@@ -182,11 +183,8 @@ import { tappedButton, useRefusal } from "../ui/refusal.tsx";
 import {
   limitedAbilities,
   loadCharacterPlay,
-  powersWithUses,
   setAc,
-  shownAbove,
   slotsOf,
-  traitsWithUsesOf,
   type PreparedSpell,
 } from "../modules/characters/playState.ts";
 import {
@@ -214,6 +212,48 @@ const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The level as the Player screen's level block reads it (dec-13 C3, ps-8). */
+/** One box of the speed card (lsc-5): its words, its figure, and the unit under it ("" for none). */
+export type SpeedBox = { label: string; figure: string; unit: string };
+
+/**
+ * The speed card's boxes (lsc-5; frames 91-P, 91-S2s): "In a fight" (the fight's figure) then "Out of a fight" (the
+ * speed), each shown only when it has a figure. A figure's own unit wins ("35 ft" typed by hand), else the pack's
+ * `unit`; a number is grouped ("9,999"); words ("Can't move") stand alone with no unit.
+ */
+export function speedBoxes(speeds: readonly { key: string; value: string }[], unit: string): SpeedBox[] {
+  const box = (label: string, value: string): SpeedBox => {
+    const number = /^(\d[\d,]*)(?:\s+(.+))?$/.exec(value.trim());
+    return number
+      ? { label, figure: Number(number[1]!.replace(/,/g, '')).toLocaleString('en'), unit: number[2] ?? unit }
+      : { label, figure: value, unit: '' };
+  };
+  const shown = speeds.filter((r) => r.value !== '—');
+  const fight = shown.find((r) => r.key === 'movement.combat');
+  const speed = shown[0] && shown[0] !== fight ? shown[0] : null;
+  return [...(fight ? [box('In a fight', fight.value)] : []), ...(speed ? [box('Out of a fight', speed.value)] : [])];
+}
+
+/** A figure of five characters or more ("9,999"): the card's figures may shrink to stay whole in a narrow box. */
+export const LONG_SPEED_FIGURE = 5;
+
+/** The speed card's boxes, side by side in the scores' white-box look (lsc-5); spans, as they sit in the card's button.
+ * With a long figure the card takes `sheet__speeds--long`, so a box too narrow for it shrinks both figures alike
+ * rather than break the number (review of PR 1349, finding 4). */
+export function SpeedBoxes({ boxes }: { boxes: readonly SpeedBox[] }) {
+  const long = boxes.some((b) => /\d/.test(b.figure) && b.figure.length >= LONG_SPEED_FIGURE);
+  return (
+    <span className={long ? "sheet__speeds sheet__speeds--long" : "sheet__speeds"}>
+      {boxes.map((b) => (
+        <span key={b.label} className="sheet__speed">
+          <span className="sheet__speed-label">{b.label}</span>
+          <b className="sheet__speed-figure">{b.figure}</b>
+          {b.unit && <span className="sheet__speed-unit">{b.unit}</span>}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export type LevelFigures = {
   /** The class's name as the sheet shows it; '' for none. */
   className: string;
@@ -281,6 +321,8 @@ type FootRow = {
   said: string;
   onOpen?: (() => void) | undefined;
   roll?: AbilityRoll;
+  /** Its uses, as plain embers after the name (lsc-6 round 3; 91-F1, 91-F2): left an ember each, spent a ring each. */
+  uses?: { left: number; spent: number };
 };
 
 /**
@@ -1416,8 +1458,9 @@ function SheetView({
       title: row.label,
       lines: [
         ...row.lines,
-        // On the Player screen the card says only the fight's figure (dec-13 C10), so the speed's sheet names the rest.
-        ...(row === movement.rows[0] && hosted
+        // The card shows only the fight's figure and the speed (lsc-5), so the speed's sheet names the rest, on the
+        // Player tab and the full sheet alike.
+        ...(row === movement.rows[0]
           ? speeds
               .slice(1)
               .filter((r) => r.key !== "movement.combat")
@@ -1518,16 +1561,12 @@ function SheetView({
     classTitle: stepTitle(rulesSets, "class", STEP_TITLES.class),
     usesSpent,
   });
-  // A trait row's figure: what's in the chip besides its name (its uses, a drawback, a later level), in words.
+  // A trait row's figure: what's in the chip besides its name and its uses (a drawback, a later level), in words. Its
+  // uses are embers after the name (lsc-6 round 3; 91-F1, 91-F2): "2 of 3 left" and "1 use a day" left the figure.
   const traitFigure = (
     chip: (typeof traitChipGroups)[number]["chips"][number],
   ) => {
-    const left =
-      chip.spent > 0
-        ? `${chip.uses - chip.spent} of ${chip.uses} left`
-        : chip.usesWords;
     return [
-      left,
       chip.drawback ? "drawback" : "",
       // tfw-5 (2026-11-19): the lists say "at level 3"; the chip's spoken name (`chipLabel`) is creation's, unchanged.
       chip.laterLevel !== null ? `at level ${chip.laterLevel}` : "",
@@ -1550,6 +1589,10 @@ function SheetView({
           said: chipLabel(chip, roll),
           onOpen: () => setEntry(traitEntryOf(chip.key)),
           ...(roll ? { roll } : {}),
+          // Gained only: one not reached yet keeps "at level 4" alone (91-F2, Beacon call).
+          ...(chip.uses > 0 && chip.laterLevel === null
+            ? { uses: { left: chip.uses - chip.spent, spent: chip.spent } }
+            : {}),
         };
       });
   // Advancement (sr-5): the experience bar under Level, the prime bonus as an Abilities row, the title by the name.
@@ -2035,7 +2078,7 @@ function SheetView({
   const showLoad = !!load && load.mode !== "none" && !!setting?.encumbrance;
   // With the load, each card has its own heading (fx2-15, B19; frame 72-A1): "Movement" over the speed, the burden's
   // heading (the pack's word, else "Encumbrance") over the load, on the Player tab and the full sheet alike.
-  // A speed card that opens how it's worked out.
+  // A speed card that opens how it's worked out: two boxes, in a fight and out of one (lsc-5; frames 91-P, 91-S2).
   const speedCard = speeds.length > 0 && (
     <button
       type="button"
@@ -2043,29 +2086,7 @@ function SheetView({
       aria-label={`${speeds.map((r) => `${r.label} ${r.value}`).join(", ")}: how it's worked out`}
       onClick={() => setOpen(`movement:${speeds[0]!.key}`)}
     >
-      <b className="sheet__card-figure">
-        {hosted && movement.unit && /^\d+$/.test(speeds[0]!.value)
-          ? `${speeds[0]!.value} ${movement.unit}`
-          : speeds[0]!.value}
-      </b>
-      <span className="auth__meta">
-        {hosted
-          ? // The Player screen (dec-13 C10, frame P1; Francis's fix 5 of 19 Nov 2026): the speed's name, then the
-            // fight's figure, one short line ("Speed, 40 paces in a fight"); the rest is a tap away.
-            [
-              speeds[0]!.label,
-              ...speeds
-                .filter((r) => r.key === "movement.combat")
-                .map(
-                  (r) =>
-                    `${r.value} ${r.label.charAt(0).toLowerCase()}${r.label.slice(1)}`,
-                ),
-            ].join(", ")
-          : [
-              speeds[0]!.label,
-              ...speeds.slice(1).map((r) => `${r.label} ${r.value}`),
-            ].join(", ")}
-      </span>
+      <SpeedBoxes boxes={speedBoxes(speeds, movement.unit)} />
     </button>
   );
   const loadCard = showLoad && (
@@ -2230,7 +2251,8 @@ function SheetView({
   const traitPowerRows = traitPowers.map((p) => {
     const key = `trait-power:${p.list.id}:${p.entry.id}:${p.name}`;
     const spent = p.uses ? Math.min(p.uses.count, usesSpent[p.name] ?? 0) : 0;
-    const figure = p.uses
+    // Its uses in words, heard; on screen they are embers after the name (lsc-6 round 3; 91-F2).
+    const usesSaid = p.uses
       ? spent > 0
         ? `${p.uses.count - spent} of ${p.uses.count} left`
         : usesWords(p.uses.count, p.uses.per)
@@ -2264,10 +2286,11 @@ function SheetView({
     return {
       key,
       name: p.name,
-      figure: p.roll ? "" : figure,
-      said: saidWithRoll(p.name, p.roll, [figure]),
+      figure: "",
+      said: saidWithRoll(p.name, p.roll, [usesSaid]),
       onOpen: () => setEntry(opened),
       ...(p.roll ? { roll: p.roll } : {}),
+      ...(p.uses ? { uses: { left: p.uses.count - spent, spent } } : {}),
     };
   });
   // Abilities (A2): the class's abilities (and those from options), the experience bonus, the secondary skill.
@@ -2300,34 +2323,6 @@ function SheetView({
         ]
       : []),
   ];
-  // On the Player screen a trait with uses has its own row in the Traits section, with Use (dec-13 C12, frame P1); the
-  // foot's rows leave it out, so each thing shows once (Francis's fix 9 of 19 Nov 2026: Steady flame was listed twice).
-  // Only a row whose name is in the list the Traits rows are drawn from (`traitsWithUsesOf`, the automatic review's
-  // nit), so a trait with uses never vanishes from both.
-  const withUses = shownAbove(
-    [
-      ...traitChipGroups
-        .flatMap((g) => g.chips)
-        .map((chip) => ({
-          key: `trait:${chip.key}`,
-          name: chip.name,
-          uses: chip.uses,
-        })),
-      ...traitPowers.map((p) => ({
-        key: `trait-power:${p.list.id}:${p.entry.id}:${p.name}`,
-        name: p.name,
-        uses: p.uses?.count ?? 0,
-      })),
-    ],
-    traitsWithUsesOf(
-      figures.klass,
-      figures.race,
-      character.level,
-      powersWithUses(traitPowers),
-    ),
-  );
-  const onFoot = <R extends { key: string }>(rows: R[]) =>
-    hosted ? rows.filter((r) => !withUses.has(r.key)) : rows;
   const alignmentValue = alignmentField ? shown(alignmentField.key) : "—";
   const alignmentEntry =
     alignmentField && entryCtx && alignmentValue !== "—"
@@ -2401,7 +2396,17 @@ function SheetView({
           key={r.key}
           figure
           {...(pinnedHere.has(r.name) ? { lead: <PinnedMark /> } : {})}
-          title={r.name}
+          title={
+            r.uses ? (
+              // Its uses as plain embers 8 px after the name (lsc-6 round 3; 91-F1, 91-F2), as on the Player tab (91-E1).
+              <span className="sheet-uses-name">
+                {r.name}
+                <Embers left={r.uses.left} spent={r.uses.spent} kind="plain" />
+              </span>
+            ) : (
+              r.name
+            )
+          }
           {...(r.roll ? rollRowValue(r.roll) : { value: r.figure || undefined })}
           openLabel={pinnedHere.has(r.name) ? `${r.said}, pinned` : r.said}
           {...(r.onOpen ? { onOpen: r.onOpen } : {})}
@@ -2409,8 +2414,11 @@ function SheetView({
       ))}
     </RowList>
   );
-  const abilityFoot = onFoot(abilityRows);
-  const traitsFoot = onFoot(traitsRows);
+  // On the Player tab a row with uses is in both places: its own row above with Use (dec-13 C12, frame P1), and the
+  // foot's row with its embers, as frames 91-F1 and 91-F2 draw it (Francis, 18 Dec 2026, review of PR 1349; it ends
+  // fix 9 of 19 Nov 2026's "each thing shows once" for these rows).
+  const abilityFoot = abilityRows;
+  const traitsFoot = traitsRows;
   const abilitiesBlock = abilityFoot.length > 0 && (
     <SheetSection
       key="abilities"
