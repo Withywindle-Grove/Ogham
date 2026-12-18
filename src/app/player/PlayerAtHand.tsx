@@ -6,6 +6,7 @@ import type { WeaponBreakdown, WeaponLine, WeaponRolls } from '../CarrierItems.t
 import { LightInAtHand, litLineOf, type CharacterLightView } from '../LightSection.tsx';
 import { PackScreen, type StoredPack } from '../PackScreen.tsx';
 import { LightSpellSheet, PinnedSpells, pinnedSpellsOf, type PinnedSpellsInput } from './PinnedSpells.tsx';
+import { LightWithCasts } from './LightCasts.tsx';
 import { PinnedTurn, pinnedTurningOf } from './PinnedTurn.tsx';
 import { PinnedItemPowers, pinnedItemPowersOf } from './PinnedItemPowers.tsx';
 import type { LimitedAbility } from '../../modules/characters/playState.ts';
@@ -17,7 +18,8 @@ import type { LimitedAbility } from '../../modules/characters/playState.ts';
  * out, in the one place (frame P1: weapon, then At hand's bow, lantern, wand). The light's own item row is then left
  * out, so it shows once; the light's name opens its item's sheet. A light that couldn't be loaded says so, with Try
  * again, in the same place (⚑ 6, B; page 37, 37C). The pinned spells' blocks come first inside At hand (Player sitting
- * piece 2; frame M4g, pg28-2), then a pinned Turn the undead (RC-9; 84-I1), then the pinned item powers (RC-10).  A light a cast lit (MG6; 68-F1) opens its spell's entry from its name instead.
+ * piece 2; frame M4g, pg28-2), then a pinned Turn the undead (RC-9; 84-I1), then the pinned item powers (RC-10).  A light a cast lit (MG6; 68-F1) opens its spell's entry from its name instead. A light spell ready now is one more
+ * way to light in the ring's pop-up, "Cast ‹spell›" (#1326; `LightWithCasts`).
  */
 export function PlayerAtHand({
   db,
@@ -78,7 +80,21 @@ export function PlayerAtHand({
         carrierId={carrierId}
         view="atHand"
         light={light}
-        litLight={block ? { lineId: block.lineId, lit: block.lit, rows: (onOpenItem, use) => <LightInAtHand view={light} onOpenItem={onOpenItem} use={use} onOpenSpell={openSpell} /> } : null}
+        litLight={
+          block
+            ? {
+                lineId: block.lineId,
+                lit: block.lit,
+                // A caster's tile offers its light spells as ways to light (#1326).
+                rows: (onOpenItem, use) =>
+                  spells ? (
+                    <LightWithCasts db={db} user={user} spells={spells} view={light} onOpenItem={onOpenItem} onOpenSpell={openSpell} />
+                  ) : (
+                    <LightInAtHand view={light} onOpenItem={onOpenItem} use={use} onOpenSpell={openSpell} />
+                  ),
+              }
+            : null
+        }
         onChanged={onChanged}
         weaponLine={weaponLine}
         weaponBreakdown={weaponBreakdown}

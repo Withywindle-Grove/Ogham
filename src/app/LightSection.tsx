@@ -399,6 +399,18 @@ interface LightWay {
   key: string;
   name: string;
   refill: { left: number } | null;
+  /** A spell cast, not a light lit (lsc-3, #1326): its row reads "Cast ‹spell›". */
+  cast?: true;
+  run: () => Promise<unknown>;
+}
+
+/**
+ * A spell the character can cast now that makes light (MG6's cast light), as the ring's pop-up offers it (lsc-3,
+ * #1326; 91-R4): its name and the cast, run as the Magic tab runs it (`useCast`), with its toast and Undo.
+ */
+export interface LightCast {
+  key: string;
+  name: string;
   run: () => Promise<unknown>;
 }
 
@@ -435,8 +447,11 @@ export function LightInAtHand({
   view,
   onOpenItem = null,
   onOpenSpell = null,
+  casts = [],
 }: {
   view: CharacterLightView;
+  /** The light spells the character can cast now (#1326): each one more way to light, "Cast ‹spell›", after the lights. */
+  casts?: readonly LightCast[];
   onOpenItem?: (() => void) | null;
   /** The lit light's item's Use a charge: no longer drawn on the tile (lsc-3: it is in the light's own pop-up, 91-R5). */
   use?: LightUse | null;
@@ -475,7 +490,7 @@ export function LightInAtHand({
   const fromSpell = !!light && isCastLight(light) && (block.kind === 'lit' || block.kind === 'burnt');
   const opener = fromSpell ? onOpenSpell : onOpenItem;
   const lit = block.kind === 'lit' && !!light;
-  const ways = lit ? [] : waysOf(view, block);
+  const ways = lit ? [] : [...waysOf(view, block), ...casts.map((c): LightWay => ({ key: `cast:${c.key}`, name: c.name, refill: null, cast: true, run: c.run }))];
 
   // What the ring shows and is named (lsc-1, lsc-3).
   let title: string;
@@ -543,7 +558,9 @@ export function LightInAtHand({
  * a way that takes a refill says so, "It uses one refill (3 left)." and the row "Light (uses one refill)". Several:
  * "Light which?", a row each ("Light Storm lantern (uses one refill)", "Light Rushlight"). None: "‹light› is burnt
  * out", "No refills, and nothing else to light.", no row. A row closes the pop-up and acts at once, its toast with
- * Undo. (The "Cast ‹spell›" row is LSC-4's, #1326.)
+ * Undo. A light spell the character can cast now is one more way, after the lights: "Cast ‹spell›" (#1326; 91-R4),
+ * cast as the Magic tab casts it. With a spell the only way, still "Light which?" with its one Cast row: so "No refills,
+ * and nothing else to light." never shows while a light spell is ready (a departure, docs/09-new/lsc-1326-cast-light.md).
  */
 function LightRingSheet({ view, lit, name, ended, ways, onClose }: { view: CharacterLightView; lit: string | null; name: string; ended: boolean; ways: readonly LightWay[]; onClose: () => void }) {
   const act = (run: () => Promise<unknown>) => () => {
@@ -552,6 +569,7 @@ function LightRingSheet({ view, lit, name, ended, ways, onClose }: { view: Chara
   };
   const flame = <StatusIcon name="flame" size={24} />;
   const jug = <Icon name="jug" size={24} />;
+  const palm = <Icon name="magic-palm" size={24} />;
   if (lit !== null) {
     return (
       <Dialog label={`Put out ${lit}?`} onClose={onClose}>
@@ -569,7 +587,7 @@ function LightRingSheet({ view, lit, name, ended, ways, onClose }: { view: Chara
       </Dialog>
     );
   }
-  if (ways.length === 1) {
+  if (ways.length === 1 && !ways[0]!.cast) {
     const [way] = ways as [LightWay];
     return (
       <Dialog label={`Light ${way.name}?`} onClose={onClose}>
@@ -584,7 +602,13 @@ function LightRingSheet({ view, lit, name, ended, ways, onClose }: { view: Chara
     <Dialog label="Light which?" onClose={onClose}>
       <RowList label="Ways to light">
         {ways.map((way) => (
-          <ListRow key={way.key} icon={way.refill ? jug : flame} title={`Light ${way.name}${way.refill ? ' (uses one refill)' : ''}`} chevron={false} onOpen={act(way.run)} />
+          <ListRow
+            key={way.key}
+            icon={way.cast ? palm : way.refill ? jug : flame}
+            title={way.cast ? `Cast ${way.name}` : `Light ${way.name}${way.refill ? ' (uses one refill)' : ''}`}
+            chevron={false}
+            onOpen={act(way.run)}
+          />
         ))}
       </RowList>
     </Dialog>
