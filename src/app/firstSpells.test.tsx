@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
 import { NO_PICKS, firstSpellsPlan, type FirstSpellsPicks } from '../modules/characters/firstSpells.ts';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { Root } from './App.tsx';
@@ -100,8 +101,8 @@ async function pastWho(user: User, klass: string) {
   await user.click(await screen.findByRole('button', { name: /^Guided/ }));
   await screen.findByRole('heading', { name: /^Scores/ });
   await next(user);
+  // The pick moves on to Class (ct-1); a Next there would only say "Pick a class first." from the button.
   await pick(user, 'Bog folk');
-  await next(user);
   await pick(user, klass);
   await next(user);
   if (heading() === 'Adjust scores') await next(user);
@@ -130,14 +131,17 @@ describe('First spells (cr-13)', () => {
     expect(table('First whispers').getAllByRole('radio')).toHaveLength(4);
     expect(hint()).toBe('2 spells, 1 roll and 2 level 0 spells to go');
     await next(user);
-    expect((await screen.findAllByText('2 spells, 1 roll and 2 level 0 spells to go, or Decide later')).length).toBeGreaterThan(0);
+    // Said from Next (92-8); its pop-up takes the next tap, so each one is closed before the walk goes on.
+    expect(await tipSays('2 spells, 1 roll and 2 level 0 spells to go, or Decide later')).toBeTruthy();
     expect(heading()).toBe('First spells');
+    await closeTip(user);
 
     await pick(user, 'Reed whisper');
     await pick(user, 'Mire grip');
     // A third pick past the count is explained.
     await pick(user, 'Damp wick');
-    expect((await screen.findAllByText('2 of 2 picked: take one off to pick another.')).length).toBeGreaterThan(0);
+    expect(await tipSays('2 of 2 picked: take one off to pick another.')).toBeTruthy();
+    await closeTip(user);
     await pick(user, 'Frog chorus');
     await pick(user, 'Knot charm');
     expect(hint()).toBe('Roll d4 at the table, then tap what it shows');
@@ -240,8 +244,8 @@ describe('First spells (cr-13)', () => {
     await user.click(await screen.findByRole('button', { name: /^Guided/ }));
     await screen.findByRole('heading', { name: /^Scores/ });
     await next(user);
+    // The pick moves on to Class (ct-1); a Next there would only say "Pick a class first." from the button.
     await pick(user, 'Bog folk');
-    await next(user);
     await pick(user, 'Marsh Chaplain');
     await next(user);
     if (heading() === 'Adjust scores') await next(user);
@@ -352,7 +356,8 @@ describe('First spells: the roll, with the table readable (cr-13; mockup creatio
     // The given spell's row is a duplicate: it says so, and a tap answers.
     expect(roll.getByRole('radio', { name: /^4 Glimmer/ }).textContent).toContain('Already yours: roll again');
     await user.click(roll.getByRole('radio', { name: /^4 Glimmer/ }));
-    expect((await screen.findAllByText('Already yours: roll again.')).length).toBeGreaterThan(0);
+    expect(await tipSays('Already yours: roll again.')).toBeTruthy();
+    await closeTip(user);
     await pick(user, 'Reed whisper');
     await pick(user, 'Mire grip');
     await pick(user, 'Frog chorus');

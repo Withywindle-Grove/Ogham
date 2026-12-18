@@ -7,6 +7,7 @@ import { openLog, openMenuItem, openSections, openTab } from '../testing/playerT
 import { findCampaignTitle, findRenameTap } from '../testing/gmBar.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, FAKE_EMAIL_CODE, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetFileLinks } from '../core/files.ts';
@@ -756,11 +757,13 @@ describe('invites', () => {
     await user.click(await screen.findByRole('button', { name: 'Create your character' }));
     await user.click(await screen.findByRole('button', { name: /^Guided/ }));
     await user.click(await screen.findByRole('button', { name: 'Next' }));
-    // Rewritten for m5b-0c: the words are "<label> is missing" / "<label> must be 3–18", in the hint and as a toast.
-    expect((await screen.findAllByText('Strength is missing')).length).toBeGreaterThan(0);
+    // Rewritten for m5b-0c: the words are "<label> is missing" / "<label> must be 3–18", in the hint and in the pop-up
+    // from Next (92-8), which takes the next tap: closed before typing.
+    expect(await tipSays('Strength is missing')).toBeTruthy();
+    await closeTip(user);
     await user.type(screen.getByRole('textbox', { name: 'Strength' }), '25');
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect((await screen.findAllByText('Strength must be 3–18')).length).toBeGreaterThan(0);
+    expect(await tipSays('Strength must be 3–18')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Scores' })).toBeTruthy();
   });
 
