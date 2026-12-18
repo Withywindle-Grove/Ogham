@@ -6,6 +6,7 @@ import { urgentItems, type UrgentItem } from '../../core/urgent.ts';
 import { Icon } from '../../ui/icons.tsx';
 import { WarningSign } from '../../ui/parts.tsx';
 import type { NoLightView } from '../Darkness.tsx';
+import { useAppUpdateNotice } from '../AppUpdate.tsx';
 import { usePlayerView } from '../playerView.ts';
 import { useWeatherNotice, type HeldRoll } from '../WeatherCard.tsx';
 import { NoticesSheet, type Notice } from './NoticesSheet.tsx';
@@ -187,7 +188,10 @@ export function PlayerNotices({
   const inView = usePlayerView() !== null;
   const weather = asked && (inView || !asked.act) ? asked : null;
   const urgent = useUrgentNotices(characterId, campaignId);
-  const all = orderNotices([...notices, ...(weather ? [weather] : []), ...sheetNotices, ...urgent]);
+  // "A new version is ready" with Reload (notices-for-the-gm, table 92-T: no toast); the GM's view of a player leaves it
+  // to the GM's own Notices.
+  const app = useAppUpdateNotice();
+  const all = orderNotices([...notices, ...(weather ? [weather] : []), ...sheetNotices, ...urgent, ...(app && !inView ? [app] : [])]);
   const box = noticesBoxOf(all);
   const onCount = bar?.onCount;
   useEffect(() => {

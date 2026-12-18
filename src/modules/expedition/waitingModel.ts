@@ -27,6 +27,8 @@ export const WAITING_ORDER = [
   'decision',
   'playerItem',
   'way',
+  // "A new version is ready" (notices-for-the-gm, "Toasts (part 2)"): slow, last; its source line "Scene, app".
+  'app',
 ] as const;
 export type WaitingKind = (typeof WAITING_ORDER)[number];
 
@@ -82,6 +84,8 @@ export interface WaitingSources {
   /** Players' one-offs to approve, worn armour's bases to pick, requests to answer. */
   playerItems?: readonly WaitingInput[];
   ways?: readonly WaitingInput[];
+  /** A new version of the app held back, with Reload (no toast since notices-for-the-gm). */
+  apps?: readonly WaitingInput[];
 }
 
 export interface WaitingItem extends WaitingInput {
@@ -101,6 +105,7 @@ const KIND_WORD: Record<Exclude<WaitingKind, 'playerItem'>, string> = {
   reminder: 'reminder',
   decision: 'decision',
   way: 'way',
+  app: 'app',
 };
 
 /** An item's source line: "Players, ‹name›" (or "Players" when its source names no one), else "Scene, ‹kind word›". */
@@ -125,6 +130,7 @@ export function waitingItems(sources: WaitingSources): WaitingItem[] {
     ...of('decision', (sources.effects ?? []).filter((e) => e.decide)),
     ...of('playerItem', sources.playerItems),
     ...of('way', sources.ways),
+    ...of('app', sources.apps),
   ];
   // A stable sort keeps each kind's own order.
   items.sort((a, b) => PLACE_OF[a.kind] - PLACE_OF[b.kind]);

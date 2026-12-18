@@ -15,7 +15,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from 'react-dom';
 import { RunAskProvider } from './runAsk.tsx';
 import { openAfterAnswer, waitingItems, waitingView, type WaitingAction, type WaitingItem, type WaitingKind, type WaitingMark, type WaitingView } from '../modules/expedition/waitingModel.ts';
-import { APPROVAL_KEY, keysWhere, NO_STUB, sourcesOf, usePopUpSide, type PopUpItem, type Registered, type SceneStub, type WaitingPopUp } from './waitingPopUpState.ts';
+import { APP_KEY, APPROVAL_KEY, keysWhere, NO_STUB, sourcesOf, usePopUpSide, type PopUpItem, type Registered, type SceneStub, type WaitingPopUp } from './waitingPopUpState.ts';
 
 export type { PopUpItem, SceneStub, WaitingPopUp } from './waitingPopUpState.ts';
 export { accentOwner, type AccentOwner } from './waitingAccent.ts';
@@ -104,7 +104,7 @@ export function SceneWaitingProvider({ children, sceneOpen = true, stub: givenSt
   const [ownStub, setOwnStub] = useState<SceneStub>(NO_STUB);
 
   // The panel's items: everything registered but the Players tab's Waiting for approval (never on the place page).
-  const items = useMemo(() => waitingItems(sourcesOf(keysWhere(registered, (key) => key !== APPROVAL_KEY))), [registered]);
+  const items = useMemo(() => waitingItems(sourcesOf(keysWhere(registered, (key) => key !== APPROVAL_KEY && key !== APP_KEY))), [registered]);
   const { all, settled, popupIds } = usePopUpSide({ registered, sceneOpen, panelOn: host !== null || expected, hostNow, expectedNow, stub: givenStub ?? ownStub, setStub: onStub ?? setOwnStub, popup });
   // wy-1: the open one answered (gone from the list), the next opens; another answered, the open one stays. Before
   // the paint, so the first never shows open for a moment in between.

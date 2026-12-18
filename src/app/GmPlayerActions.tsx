@@ -14,13 +14,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { clearTurnAction, setTurnAction } from '../modules/expedition/dungeonTurn.ts';
+import { setTurnAction } from '../modules/expedition/dungeonTurn.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import { gmTurnRows, lineFor, NO_ROLL, readyTitle, turnChoices, turnReadiness, type GmTurnRow, type TurnChoice } from '../modules/expedition/turnActions.ts';
 import { DiceWords } from '../ui/dice.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { useLogChanged } from './campaignLog.tsx';
 import { sheetCounter, TurnActionsSheet, useTurnLines, type TurnActor } from './PlayerTurnActions.tsx';
 import { registry } from './services.ts';
@@ -31,7 +31,6 @@ export const GM_TURN_WORDS = {
   tile: 'Player Actions', // words: names
   setFor: (name: string) => `Set for ${name}`,
   set: 'Set',
-  setToast: (name: string, action: string) => `Set for ${name}: ${action}`,
   nextTurn: 'Next turn',
   reading: "Reading the turn's choices…",
   notRead: "Couldn't read this turn's choices. Check your connection.",
@@ -136,7 +135,7 @@ export function GmPlayerActions({
   onNextTurn: () => void;
   cols?: 1 | 2 | 3 | 4;
 }) {
-  const show = useToast();
+  const { tip, refuse, failed: refused } = useRefusal();
   const logChanged = useLogChanged();
   const { lines, failed, refresh } = useTurnLines(db, storeUser, campaignId);
   const [open, setOpen] = useState(false);
@@ -164,24 +163,18 @@ export function GmPlayerActions({
   const line = lines === null ? (failed ? GM_TURN_WORDS.notRead : GM_TURN_WORDS.reading) : count.total === 0 ? GM_TURN_WORDS.nobody : null;
   const actor = party.find((a) => a.id === setFor) ?? null;
 
+  // Table 92-T: "Still saving…" and a refusal back from the server are the pop-up from the tapped button; the line set
+  // shows in its row, so no toast (a result the screen shows; Undo in the log, turnAction.set).
   async function set(who: TurnActor, choice: TurnChoice, words: string | null) {
-    if (busy.current) return show({ text: 'Still saving…' });
+    const button = tappedButton();
+    if (busy.current) return refuse('Still saving…', button);
     busy.current = true;
     const result = await runCommand(registry, db, user, setTurnAction, { character: who.ref, actionId: choice.id, actionName: choice.name, words });
     busy.current = false;
-    if (!result.ok) return show({ text: result.message, error: true });
+    if (!result.ok) return refused(result.message, button);
     setSetFor(null);
     refresh();
     logChanged();
-    show({
-      text: GM_TURN_WORDS.setToast(who.name, choice.name),
-      onUndo: () =>
-        void runCommand(registry, db, user, clearTurnAction, { character: who.ref }).then((cleared) => {
-          refresh();
-          logChanged();
-          if (!cleared.ok) show({ text: cleared.message, error: true });
-        }),
-    });
   }
 
   return (
@@ -200,6 +193,7 @@ export function GmPlayerActions({
           onClose={() => setOpen(false)}
         />
       )}
+      {tip}
       {open && actor && <SetForCard actor={actor} step={step} choices={choices} first={lineFor(now, actor)?.actionId ?? null} onSet={(choice, words) => void set(actor, choice, words)} onClose={() => setSetFor(null)} />}
     </>
   );

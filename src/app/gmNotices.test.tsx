@@ -16,6 +16,8 @@
 //   8. No accent inside the pop-ups: a card that holds the page's accent while closed draws its button plain in one.
 //   9. One card in one place: while Notices is open its card is in the pop-up, not in the Players tab's place; closed,
 //      it is back.
+//  10. "A new version is ready" (#1340) is a slow item: it counts in Notices, last under Scene ("Scene, app"), with no
+//      toast, and still counts off Scene.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useState } from 'react';
@@ -23,6 +25,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { WaitingKind } from '../modules/expedition/waitingModel.ts';
 import { CardHost, SceneWaitingProvider, useExpectPanel, useWaitingAccentItem, useWaitingSource, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { GmNoticesDoor, GmUrgentDoor, noticesAnswer, WaitingPopUps } from './WaitingPopUps.tsx';
+import { APP_KEY } from './waitingPopUpState.ts';
 
 afterEach(cleanup);
 
@@ -226,4 +229,42 @@ describe('Notices and the urgent "!"', () => {
     await user.click(popUp.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(within(tab).getByRole('button', { name: 'Answer Muscle 16 to 17' })).toBeTruthy());
   });
+
+  // Purpose (#1340, table 92-T): "A new version is ready" is a slow item in Notices, not a toast: it counts in Notices,
+  // sits last in the Scene group as "Scene, app", and stays counted off Scene (it is read on every tab).
+  it('10. a new version held is an item in Notices: counted, last under Scene, with no toast', async () => {
+    const user = userEvent.setup();
+    render(
+      <SceneWaitingProvider sceneOpen playersFed>
+        <SceneSide things={[weather]} answer={() => undefined} />
+        <AppSide />
+        <GmNoticesDoor players={{ total: 0, read: true, asks: 0 }} onScene toScene={() => undefined} />
+        <GmUrgentDoor onScene toScene={() => undefined} />
+        <WaitingPopUps playersRead />
+      </SceneWaitingProvider>,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Notices, 2 waiting' }));
+    const scene = within(within(await screen.findByRole('dialog', { name: 'Notices' })).getByRole('region', { name: 'Scene' }));
+    expect(scene.getAllByText(/^Scene, /).map((line) => line.textContent)).toEqual(['Scene, weather', 'Scene, app']);
+    expect(scene.getByRole('button', { name: 'Answer A new version is ready' })).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Urgent, nothing waiting' })).toBeTruthy();
+  });
+
+  it('10b. off Scene, the new version still counts in Notices', async () => {
+    render(
+      <SceneWaitingProvider sceneOpen={false} playersFed>
+        <AppSide />
+        <GmNoticesDoor players={{ total: 0, read: true, asks: 0 }} onScene={false} toScene={() => undefined} />
+        <WaitingPopUps playersRead />
+      </SceneWaitingProvider>,
+    );
+    expect(await screen.findByRole('button', { name: 'Notices, 1 waiting' })).toBeTruthy();
+  });
 });
+
+/** "A new version is ready", registered as the GM's campaign screen registers it (AppUpdateWaiting, read on every tab). */
+function AppSide() {
+  const app: Thing = { id: 'app:new-version', kind: 'app', title: 'A new version is ready' };
+  return <>{useWaitingSource(APP_KEY, source([app], () => undefined), { inPlace: false })}</>;
+}

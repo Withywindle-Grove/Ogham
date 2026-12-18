@@ -204,7 +204,7 @@ export const closeSentence: LogSentence = (_entry, { by }) => by('read a message
 /**
  * Send (message.send): to one or more characters (the GM), or to the GM as one of the player's own characters; a
  * message to several lands in each one's thread. The picture, if any, is uploaded next to each message made; if that
- * fails the send is taken back and the person told. Undo (6 s) marks the messages undone.
+ * fails the send is taken back and the person told. The log's Undo marks the messages undone.
  */
 export const sendMessages = defineCommand({
   name: 'message.send',

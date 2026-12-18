@@ -14,6 +14,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -183,8 +184,8 @@ describe('Who they are: hit points (cr-12)', () => {
   });
 
   // Purpose: hit points are an average stepper (final drafts A5, C): + from the average steps on from it, steps within
-  // the die, and at its end says the range instead of going on.
-  it('steps the roll within the die and says the range at its end', async () => {
+  // the die, and at its end says the range in the pop-up from the tapped button (table 92-T) instead of going on.
+  it('steps the roll within the die and says the range at its end in the pop-up from the button', async () => {
     fenWorld({ hp: true });
     const user = openApp();
     await toWho(user);
@@ -195,10 +196,13 @@ describe('Who they are: hit points (cr-12)', () => {
     await typeIn(user, 'Hit points', '1');
     await user.click(screen.getByRole('button', { name: 'Lower Hit points' }));
     expect(box()).toBe('1');
-    expect(await screen.findByText('1d8 gives 1–8.')).toBeTruthy();
+    expect(await tipSays('1d8 gives 1–8.')).toBeTruthy();
+    await closeTip(user);
     await typeIn(user, 'Hit points', '8');
     await user.click(screen.getByRole('button', { name: 'Raise Hit points' }));
     expect(box()).toBe('8');
+    expect(await tipSays('1d8 gives 1–8.')).toBeTruthy();
+    await closeTip(user);
     await user.click(screen.getByRole('button', { name: 'Lower Hit points' }));
     expect(box()).toBe('7');
     expect(screen.getByText('7 rolled: 7 hit points')).toBeTruthy();

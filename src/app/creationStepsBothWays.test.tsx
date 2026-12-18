@@ -576,7 +576,8 @@ describe('guided creation walks the same steps forward and back (fix-adjust-scor
     await user.click(within(changed as HTMLElement).getByRole('button', { name: 'Undo' }));
     await settle();
     await settle();
-    expect(toastOf(/Put back as it was/)).toBeTruthy();
+    // The undo itself says nothing (table 92-T: the review it returns to shows it).
+    expect(toastOf(/Put back as it was/)).toBeUndefined();
     await changeReturns(user, '8. Undo while the walk back is still going');
     // 9. A changed kindred with nothing after it.
     const user9 = await start('The Still Pool', bare);
