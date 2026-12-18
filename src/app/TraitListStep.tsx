@@ -40,7 +40,7 @@ import { CreationStep, EntryPanel, OtherRow, PickGroup, PickRow, RolledNumber, T
 import { LinkInText } from '../ui/LinkInText.tsx';
 import { tablesOf } from '../modules/expedition/placeRules.ts';
 import { dieOf, RollRow } from '../ui/dice.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
+import { useRefusal } from '../ui/refusal.tsx';
 
 export function TraitListStep({
   list,
@@ -92,7 +92,8 @@ export function TraitListStep({
    */
   tables?: Parameters<typeof tablesOf>[0];
 }) {
-  const toast = useToast();
+  // A refusal says why from the tapped button, until the next tap (page 92 part 2, 92-8), not in a toast.
+  const { tip, refuse } = useRefusal();
   const [picks, setLocal] = useState<TraitPick[]>([...chosen]);
   const pickedIds = (all: readonly TraitPick[]) => all.flatMap((p) => ('entryId' in p ? [p.entryId] : []));
   const [rolled, setRolledLocal] = useState<RolledSpell | null>(rolledBefore && pickedIds(chosen).includes(rolledBefore.entryId) ? rolledBefore : null);
@@ -116,7 +117,7 @@ export function TraitListStep({
   const [busy, setBusy] = useState(false);
   const tap = (entryId: string) => {
     const out = tapTraitPick(list, picks, entryId);
-    if ('problem' in out) return toast({ text: out.problem });
+    if ('problem' in out) return refuse(out.problem);
     setPicks(out.picks);
   };
   const pickedEntry = rollEntryOf(picks);
@@ -141,8 +142,8 @@ export function TraitListStep({
     if (busy) return;
     // Next stays tappable and says what's missing (cr-2): one pick, or how many are left (pf-16).
     const missing = traitPicksProblem(list, picks, !!onLater);
-    if (missing) return toast({ text: missing });
-    if (rollDue) return toast({ text: rollDue });
+    if (missing) return refuse(missing);
+    if (rollDue) return refuse(rollDue);
     setBusy(true);
     await onSave(picks, rollToSave);
     setBusy(false);
@@ -364,13 +365,14 @@ export function TraitListStep({
           max={60}
           onAdd={(name, note) => {
             const out = addTraitOther(list, picks, name, note);
-            if ('problem' in out) return toast({ text: out.problem });
+            if ('problem' in out) return refuse(out.problem);
             setPicks(out.picks);
           }}
-          onEmpty={() => toast({ text: 'Type a name first, then tap Add.' })}
+          onEmpty={() => refuse('Type a name first, then tap Add.')}
         />
       </div>
       {panel}
+      {tip}
     </CreationStep>
   );
 }

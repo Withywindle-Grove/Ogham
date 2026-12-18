@@ -21,6 +21,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -92,8 +93,8 @@ async function toGear(user: User) {
   await user.click(await screen.findByRole('button', { name: /^Guided/ }));
   await screen.findByRole('heading', { name: /^Scores/ });
   await next(user);
+  // The pick moves on to Class (ct-1); a Next there would only say "Pick a class first." from the button.
   await pick(user, 'Bog folk');
-  await next(user);
   await pick(user, 'Lantern Warden');
   await next(user);
   if (heading() === 'Adjust scores') await next(user);
@@ -289,8 +290,8 @@ describe('Gear (cr-14)', () => {
   });
 
   // Purpose (page 92 part 2, 92-T): Buy answers what can't be afforded in a pop-up, not a toast; Next says how much is
-  // short and stays.
-  it('overspending is explained: Buy answers in a pop-up instead of buying, and Next says how much is short and stays', async () => {
+  // short from the button and stays.
+  it('overspending is explained: Buy answers in a pop-up instead of buying, and Next says how much is short from the button and stays', async () => {
     fenWorld();
     const user = openApp();
     await toGear(user);
@@ -317,9 +318,10 @@ describe('Gear (cr-14)', () => {
     expect(hint()).toBe('2 gp over: take something off, or raise your coin');
     expect(screen.getByRole('status', { name: 'Step status' }).querySelector('.warning-sign')).not.toBeNull();
     await next(user);
-    expect((await screen.findAllByText('2 gp short: put something back, or Decide later.')).length).toBeGreaterThan(0);
+    expect(await tipSays('2 gp short: put something back, or Decide later.')).toBeTruthy();
     expect(heading()).toBe('Gear');
-    // Putting the kit back fixes it.
+    // Putting the kit back fixes it (the pop-up closed first: its closing tap does nothing else).
+    await closeTip(user);
     await pick(user, "Warden's kit");
     await waitFor(() => expect(coin()).toBe('20 rolled'));
     await next(user);
@@ -389,8 +391,8 @@ describe('Gear (cr-14)', () => {
   });
 
   // Purpose: a step on the coin counts as rolling it (cw-11): the step is the roll's "× 10", the record says rolled, and
-  // the roll is recorded; at 0 the − explains instead of going below.
-  it('a step on the coin moves it by the roll’s × 10 and makes it rolled; at 0 the − explains', async () => {
+  // the roll is recorded; at 0 the − explains in the pop-up from the button (92-8) instead of going below.
+  it('a step on the coin moves it by the roll’s × 10 and makes it rolled; at 0 the − explains from the button', async () => {
     fenWorld();
     const user = openApp();
     await toGear(user);
@@ -398,8 +400,9 @@ describe('Gear (cr-14)', () => {
     expect((screen.getByRole('textbox', { name: 'Starting coin' }) as HTMLInputElement).value).toBe('110');
     await typeMoney(user, '0');
     await user.click(screen.getByRole('button', { name: 'Lower Starting coin' }));
-    expect((await screen.findAllByText('Starting coin can’t go below 0.')).length).toBeGreaterThan(0);
+    expect(await tipSays('Starting coin can’t go below 0.')).toBeTruthy();
     expect((screen.getByRole('textbox', { name: 'Starting coin' }) as HTMLInputElement).value).toBe('0');
+    await closeTip(user);
     await user.click(screen.getByRole('button', { name: 'Raise Starting coin' }));
     await next(user);
     await screen.findAllByRole('button', { name: 'Send to the GM' });
