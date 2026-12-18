@@ -175,6 +175,30 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(existsSync(join(repo, 'check-ran'))).toBe(true);
   });
 
+  // The word after --fixes-red must be a ref git knows (retro of light, speed and charge, finding 2: `--fixes-red -m`
+  // took -m as the fix): a fake ref, an option, an empty word or nothing after it is refused with the usage line, and
+  // nothing merges; the log gets an `end args` line and an `out args` line naming the file with the message (review of
+  // PR 1396, nit 5: an empty word skipped the refusal).
+  it.each([
+    ['a fake ref', ['--fixes-red', 'no-such-branch']],
+    ['an option', ['--fixes-red', '-m', 'merge side', 'side']],
+    ['an empty word', ['side', '--fixes-red', '']],
+    ['nothing', ['side', '--fixes-red']],
+  ])('refuses --fixes-red followed by %s, with the usage line', (_, extra) => {
+    const { git, run, runs, repo, log } = withTip('failure');
+    const start = git('rev-parse', 'HEAD');
+    const refused = run('git', 'merge', '--no-ff', '-q', ...extra);
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(refused.stdout).toContain('--fixes-red must be followed by the fix branch');
+    expect(refused.stdout).toContain('Usage: scripts/check-slot.sh git merge --no-ff [-m "<message>"] --fixes-red <fix branch>');
+    expect(git('rev-parse', 'HEAD')).toBe(start);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(false);
+    expect(log()).toMatch(/ end args rc=1 secs=0 /);
+    const out = /^\S+ out args (\S+)$/m.exec(log())?.[1];
+    expect(out && readFileSync(out, 'utf8')).toContain('--fixes-red must be followed by the fix branch');
+  });
+
   // A green tip lets the merge through as before.
   it('merges onto a green tip', () => {
     const { run, runs } = withTip('success');

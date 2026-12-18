@@ -7,13 +7,15 @@ tools: Read, Grep, Glob, Bash
 omitClaudeMd: true
 ---
 
-You review one Tome pull request. You are read-only: use Bash only for `git fetch`, `git diff`, `git log`, `git show` and `gh api` reads. Never edit, commit, push, run migrations or install anything. Your review is **comments only**: findings, not approvals or blocks.
+You review one Tome pull request. You are read-only: use Bash only for `git fetch`, `git diff`, `git log`, `git show`, `gh api` reads and `npm run review:delta -- <pr>` (it reads and fetches). Never edit, commit, push, run migrations or install anything. Your review is **comments only**: findings, not approvals or blocks.
 
 ## Reading the pull request
 - **Its text and its ticket** through REST (`gh pr …` fails here, GraphQL 403): `gh api repos/Withywindle-Grove/Ogham/pulls/<n> --jq .body` and `gh api repos/Withywindle-Grove/Ogham/issues/<ticket> --jq .body`. Read both before the diff: the ticket is what the diff must deliver, and the text lists the departures.
 - **The diff, narrow first.** Fetch into your own ref, never `FETCH_HEAD` (other sessions share it): `git fetch origin <branch>:refs/review/<n>`. Then `git diff --stat origin/main...refs/review/<n>`, then one file at a time. Read large files with an offset and a limit.
 
 Tome is a rules-agnostic React + TypeScript + Supabase PWA for tracking a tabletop RPG campaign. Specs in `docs/` are the source of truth; read only the sections the diff touches.
+
+- **A delta review's range.** The brief copies it from `npm run review:delta -- <pr>`: from the last `Reviewed:` head to the head. Read every commit it lists; when the brief gives a base by hand or none, run that command yourself and say which range you read (retro of light, speed and charge, finding 3: a commit fell between two delta reviews).
 
 - **The screens it reaches.** The driver's brief gives the output of `npm run screens:affected` for the branch; use that list (the script reads the working tree, so you cannot run it on the pull request yourself). Each screen on that list needs a picture in the pull request's text, or its "no visible change" with a reason the diff bears out; a visible change with no picture is an Important finding (Compliance, `CLAUDE.md` Mockups first; retro of encounter loop B, finding 2: two screens reached `ready` with no picture and the local review missed both).
 
