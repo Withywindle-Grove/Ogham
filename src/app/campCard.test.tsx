@@ -238,9 +238,10 @@ describe('the camp card at night (M5b step 4, part 2)', () => {
 });
 
 describe("a good rest's heal refused (P7b ⚑4, Francis: A)", () => {
-  // Purpose: a heal the database refuses (no row matched: the access rules) says ruling 1's sentence in the error toast,
-  // once the answer is in, not the command's own words.
-  it("says the refusal in ruling 1's sentence", async () => {
+  // Purpose: a heal the database refuses (no row matched: the access rules) says ruling 1's sentence, once the answer
+  // is in, not the command's own words; Heal is still on screen, so it is the pop-up from that button, not an error
+  // toast (92-T, an error back while the button stands; #1342).
+  it("says the refusal in ruling 1's sentence, in the pop-up from Heal", async () => {
     const refusing = () => {
       const chain = table();
       chain.update = () => chain;
@@ -249,7 +250,13 @@ describe("a good rest's heal refused (P7b ⚑4, Francis: A)", () => {
     };
     showNight([entry('sleep', { actorId: 'reed', outcome: 'good' })], gmUser, false, refusing);
     await userEvent.click(screen.getByRole('button', { name: 'Heal 1' }));
-    expect((await screen.findByRole('alert')).textContent).toBe("Problem: You can't change this now.");
+    const tip = await waitFor(() => {
+      const found = document.querySelector('.button-tip');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(tip.textContent).toContain("You can't change this now.");
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 

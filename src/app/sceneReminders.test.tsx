@@ -142,7 +142,9 @@ describe('the reminder card (M5 step 6)', () => {
     expect(world.tables.check_results.map((r) => r.outcome)).toEqual(['miss', 'miss', 'miss']);
   });
 
-  it('the GM makes a reminder in a few taps; it comes due with Done', async () => {
+  // Purpose: the GM makes a reminder in a few taps, shown on the Reminders sheet with no toast (#1342); it comes due
+  // with Done.
+  it('the GM makes a reminder in a few taps, with no toast; it comes due with Done', async () => {
     const { gm } = table();
     const user = await openScene(gm, true);
     // S2/S3 (page 16, T6b): "+ Reminder" lives in the Reminders dialog opened from ⋯, not under the band.
@@ -155,7 +157,8 @@ describe('the reminder card (M5 step 6)', () => {
     await user.type(dialog.getByLabelText('What to remember'), 'Eat a ration');
     await user.click(dialog.getByRole('button', { name: 'days' }));
     await user.click(dialog.getByRole('button', { name: 'Make the reminder' }));
-    expect(await screen.findByText('Made the reminder Eat a ration')).toBeTruthy();
+    await waitFor(() => expect(world.tables.reminders).toHaveLength(1));
+    expect(screen.queryByText('Made the reminder Eat a ration')).toBeNull();
     expect(world.tables.reminders[0]).toMatchObject({ label: 'Eat a ration', kind: 'reminder', every_value: 1, every_unit: 'day', is_public: false });
     // S10 (T6): one row per reminder in the Reminders sheet, saying when it next falls due; it opens the reminder's sheet.
     expect(screen.getByRole('button', { name: /^Eat a ration: Every day\. Next in \d+ days?\. GM only\.$/ })).toBeTruthy();
