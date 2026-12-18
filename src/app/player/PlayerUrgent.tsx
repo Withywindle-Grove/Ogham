@@ -117,6 +117,7 @@ function LightAnotherButton({ view, light }: { view: CharacterLightView; light: 
       <StackedButton
         icon="torch"
         label={PLAYER_URGENT_WORDS.lightAnother}
+        wide
         onClick={() => {
           if (next.kind === 'same') return blocked.explain(PLAYER_URGENT_WORDS.stillLit(light.name), PLAYER_URGENT_WORDS.stillLitWhy, place.current?.querySelector('button'));
           void view.lightIt(next.option);
@@ -154,7 +155,7 @@ export function playerUrgentItems({ view, noLight, roll, asks = [], step }: { vi
       source: PLAYER_URGENT_WORDS.yourLight,
       title: PLAYER_URGENT_WORDS.noLight,
       sub: noLight.option ? null : PLAYER_URGENT_WORDS.nothingToLight,
-      action: noLight.option && noLight.words ? <StackedButton icon="torch" label={noLight.words} onClick={noLight.lightIt} /> : null,
+      action: noLight.option && noLight.words ? <StackedButton icon="torch" label={noLight.words} onClick={noLight.lightIt} wide /> : null,
     });
   }
   if (roll) items.push({ key: 'roll', source: PLAYER_URGENT_WORDS.gmAsks, title: roll.title, action: roll.action });

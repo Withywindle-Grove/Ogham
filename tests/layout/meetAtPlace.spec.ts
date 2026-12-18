@@ -136,6 +136,8 @@ for (const size of [
         await distance.getByRole('button', { name: 'Next' }).click();
         await page.getByRole('dialog', { name: /Initiative/ }).getByRole('group', { name: 'Who won?' }).getByRole('button', { name: 'Party' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
+        // 92-3b after a whole run (review of c6ad5cef, nit 3): the run's end, the "!" on, the card in its tile.
+        await page.screenshot({ path: `test-results/layout-screens/92-3b-after-run-${size.width}-${scheme}.png` });
         await page.getByRole('button', { name: 'Urgent, 1 waiting' }).click();
         const card = page.getByRole('dialog', { name: 'Urgent' }).locator('.waiting-encounter');
         await expect(card).toHaveCount(1);

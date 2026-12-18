@@ -497,6 +497,7 @@ function CookSheet({ mine, carried, cooking, loading, onClose, onCook }: {
   const food = cook ? carried(cook.id) : [];
   const count = food.reduce((sum, l) => sum + (used[l.id] ?? 0), 0);
   const made = cookPortions(cooking, count);
+  const nothingToCook = `Nothing to cook in ${cook ? possessive(cook.name) : 'your'} pack.`;
   return (
     <Dialog label="Cook" onClose={onClose}>
       {blocked.sheet}
@@ -517,7 +518,7 @@ function CookSheet({ mine, carried, cooking, loading, onClose, onCook }: {
         {loading ? (
           <SkeletonRows rows={2} label="Loading the packs" />
         ) : food.length === 0 ? (
-          <p className="camp__note">{`Nothing to cook in ${cook ? possessive(cook.name) : 'your'} pack.`}</p>
+          <p className="camp__note">{nothingToCook}</p>
         ) : (
           food.map((l) => (
             <div key={l.id} className="camp__row">
@@ -540,6 +541,8 @@ function CookSheet({ mine, carried, cooking, loading, onClose, onCook }: {
           onClick={(event) => {
             const button = event.currentTarget;
             if (!cook) return blocked.explain(ONLY_IN_CAMP_COOKS, '', button);
+            // With an empty pack the reason is the pack, not the pick (review of c6ad5cef, nit 2; 92-8).
+            if (food.length === 0) return blocked.explain(nothingToCook, '', button);
             if (count === 0) return blocked.explain('Pick what to cook first.', '', button);
             const portions = made.roll ? Number(rolled) : (made.portions ?? 0);
             if (!Number.isInteger(portions) || portions < 0 || (made.roll && !rolled.trim())) return blocked.explain('Enter the roll as a whole number.', '', button);

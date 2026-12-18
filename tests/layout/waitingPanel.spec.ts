@@ -98,8 +98,8 @@ for (const size of [
 
       // Purpose (S8b; sf-4, EN1 B and EN4 C; #1334): a mix of kinds: the band's Encounter check waits in Notices with
       // its Hit, not on the page; an encounter in the "!" is whole, as its one card ("An encounter" with its eye, the
-      // picked line with Change, then Done alone (no Message, es-2; no Reveal button, F-059), at least 88 px wide, the
-      // card's accent with no run to start; no Start). Change opens the table's pop-up, centred, with the row ticked and
+      // picked line with Change, then Done alone (no Message, es-2; no Reveal button, F-059), at least 88 px wide, no
+      // accent in the pop-up with no run to start (review of c6ad5cef, P3); no Start). Change opens the table's pop-up, centred, with the row ticked and
       // no accent of its own.
       test('a mix of kinds (T2)', async ({ page }) => {
         await openScene(page, 2);
@@ -113,7 +113,7 @@ for (const size of [
         const pop = await openUrgent(page, 2);
         const open = pop.getByRole('region', { name: /^Encounter waiting, / }).first();
         await expect(open.getByRole('heading', { name: 'An encounter' })).toBeVisible();
-        await expect(open.getByRole('button', { name: 'Done' })).toHaveClass(/button-primary/);
+        await expect(open.getByRole('button', { name: 'Done' })).not.toHaveClass(/button-primary/);
         await expect(open.getByRole('switch', { name: 'An encounter shown to the players' })).toBeVisible();
         await expect(open.getByRole('button', { name: 'Start' })).toHaveCount(0);
         await expect(open.getByRole('button', { name: 'View' })).toHaveCount(0);

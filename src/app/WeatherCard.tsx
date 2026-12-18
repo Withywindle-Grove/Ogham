@@ -215,6 +215,7 @@ export function RollForm({
   onEnter,
   stacked = false,
   inNotice = false,
+  inUrgent = false,
   typed: heldTyped,
   onTyped,
 }: {
@@ -227,6 +228,11 @@ export function RollForm({
   onTyped?: ((typed: string) => void) | undefined;
   /** In the notices sheet (row C1): the notice's line says what to roll, so the box keeps the words as its name alone, and Enter roll is the sheet's one accent. */
   inNotice?: boolean;
+  /**
+   * In the player's Urgent pop-up (92-11, 92-P4; review of c6ad5cef, P1): the box, then Enter roll as one plain button
+   * with the dice, the card's whole width. No accent inside the pop-up.
+   */
+  inUrgent?: boolean;
 }) {
   const id = useId();
   const [ownTyped, setOwnTyped] = useState('');
@@ -246,16 +252,18 @@ export function RollForm({
       {stacked ? (
         // The Weather sheet's (T6): a plain line with the die, "Roll d8.", over the box; the box keeps its full name.
         <RollRow die={die ? dieOf(die) : null}>{die ? `Roll ${die}.` : 'Roll the dice.'}</RollRow>
-      ) : inNotice ? null : (
+      ) : inNotice || inUrgent ? null : (
         <label className="label" htmlFor={id}>
           {label}
         </label>
       )}
       <div className="weather__entry">
-        <input id={id} aria-label={stacked || inNotice ? label : undefined} className="field__input field__input--short" type="text" inputMode="numeric" autoComplete="off" maxLength={9} value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <input id={id} aria-label={stacked || inNotice || inUrgent ? label : undefined} className="field__input field__input--short" type="text" inputMode="numeric" autoComplete="off" maxLength={9} value={typed} onChange={(e) => setTyped(e.target.value)} />
         {stacked ? (
           // The Weather sheet's (T6): the stacked Enter with its tick, the sheet's one accent.
           <StackedButton icon="confirmed" label="Enter" variant="primary" submit />
+        ) : inUrgent ? (
+          <StackedButton icon="rolling-dices" label="Enter roll" submit wide />
         ) : (
           <button type="submit" className={inNotice ? 'button-primary' : 'button-secondary'}>
             Enter roll
@@ -397,6 +405,8 @@ export function useWeatherNotice(
   campaignId: string,
   /** Held above the box (row C1), so a turned tablet keeps a half-typed roll; one typed for an earlier weather is dropped. */
   held?: { roll: HeldRoll | null; onRoll: (roll: HeldRoll) => void },
+  /** For the player's Urgent pop-up (92-11): Enter roll plain and card-wide, with the dice; else the notices box's. */
+  { urgent = false }: { urgent?: boolean } = {},
 ): { key: string; title: ReactNode; said?: string; action?: ReactNode; act?: boolean } | null {
   const onStore = !isGm(user, campaignId);
   const fromStore = usePlayersScene(db, onStore ? user.id : null, campaignId);
@@ -429,7 +439,8 @@ export function useWeatherNotice(
     action: (
       <RollForm
         label={label}
-        inNotice
+        inNotice={!urgent}
+        inUrgent={urgent}
         onEnter={(roll) => enter(view, view.now.tableId!, roll, true)}
         typed={held ? (held.roll?.due === due ? held.roll.text : '') : undefined}
         onTyped={held ? (text) => held.onRoll({ due, text }) : undefined}

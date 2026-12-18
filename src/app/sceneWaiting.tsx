@@ -20,6 +20,7 @@ import { APP_KEY, APPROVAL_KEY, keysWhere, NO_STUB, sourcesOf, usePopUpSide, typ
 export type { PopUpItem, SceneStub, WaitingPopUp } from './waitingPopUpState.ts';
 export { accentOwner, type AccentOwner } from './waitingAccent.ts';
 import { moveCards, noteFocus } from './waitingCardMoves.ts';
+import { InPopUpContext } from './inPopUp.ts';
 
 /** One thing a source has waiting: the model's input, its kind, its whole card, and what its answers do. */
 export interface WaitingSourceItem {
@@ -251,7 +252,8 @@ export function useWaitingSource(key: string, items: readonly WaitingSourceItem[
     <>
       {items.map((i) => {
         const container = shared.containerOf(i.id);
-        return container ? createPortal(i.card, container, i.id) : null;
+        // The card knows when it stands in a pop-up (P3: an encounter's Done alone is no accent there).
+        return container ? createPortal(<InPopUpContext.Provider value={shared.popupIds.has(i.id)}>{i.card}</InPopUpContext.Provider>, container, i.id) : null;
       })}
       {inPlace && !shared.host && !shared.expected && <StripHost ids={items.map((i) => i.id)} containerOf={shared.containerOf} popupIds={shared.popupIds} />}
     </>

@@ -493,7 +493,7 @@ export function PlayerScreen({
   // The player's "!" (92-11, 92-P4): their light going out this turn or next, No light, the roll the GM asks for now
   // (the weather due), read on every tab. The typed roll is held here, so closing the pop-up keeps it.
   const [urgentRoll, setUrgentRoll] = useState<HeldRoll | null>(null);
-  const weatherAsk = useWeatherNotice(db, user, campaign.id, { roll: urgentRoll, onRoll: setUrgentRoll });
+  const weatherAsk = useWeatherNotice(db, user, campaign.id, { roll: urgentRoll, onRoll: setUrgentRoll }, { urgent: true });
   // The checks the GM sends (review Important 2, ⚑ 2): the escape rolls asked of this player, from the store's requests.
   const asks = !view && shared
     ? rollsAskedNow(shared.requests, user.id).map((request) => ({
