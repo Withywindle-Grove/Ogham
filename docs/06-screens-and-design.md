@@ -253,7 +253,7 @@ Replaces the old tap-budget table; its single actions fold into these journeys. 
 |---|---|---|---|---|---|
 | 1 | Start a session | GM | 1 | 0 | Start session on the GM console (ruled 2026-10-29, D20: no "Time since last session?" question; the GM moves time in Downtime) |
 | 2 | Turn, nothing due | GM | 1 | 0 | Next turn |
-| 3 | Turn, a check due | GM | 3 | 0 | Next turn → outcome on the reminder card (→ optional modifier) |
+| 3 | Turn, a check due | GM | 4 | 0 | Next turn → Notices → outcome on the reminder card (→ optional modifier) (nfg-1334-1: the check waits in Notices) |
 | 4 | Take damage | Player | 1 a point | 0 | On the Player screen (and the full sheet's left column) the HP box's − is one tap per point, applied at once, taps within two seconds folded into one change with one Undo (ruled 2026-11-08, mockup players/04 C); the GM's views keep the damage pad: HP → stepper from the last amount → "Take N damage", 2 taps when the last amount repeats, about 3–5 otherwise (M6-3, ruled 2026-10-26) |
 | 5 | Light a torch | Player | 1–2 | 0 | The light's ring over "Light" in At hand (→ "Light…" and the pick if more than one light; lt-2, lt-4) |
 | 6 | Give an item (single / stack) | Player | 4 / 5 | 1 | Item → Give → (how many) → person → "Give N to …" |
@@ -262,7 +262,7 @@ Replaces the old tap-budget table; its single actions fold into these journeys. 
 | 9 | Show a picture (M8b, with Handouts; D26) | GM | 2 | 0 | Send → Send |
 | 10 | End the expedition with a full rest | GM | 3 | 0 | ⋯ → End expedition (summary with Undo, no confirm) → Full rest (ruled 2026-10-29, D22; escape rolls only when a dungeon-exit rule is on) |
 
-**Combined GM turn** (re-budgeted 2026-10-30 after Act… left turn modes; answers after #170): Next turn (1) + the check's Hit or Miss (1) + on a hit the table pick and row (2): **2 taps on a miss, 4 on a hit**, never leaving Explore. Journey 7 stays day modes only.
+**Combined GM turn** (re-budgeted 2026-10-30 after Act… left turn modes; answers after #170): Next turn (1) + Notices (1, nfg-1334-1) + the check's Hit or Miss (1) + on a hit the table pick and row (2): **3 taps on a miss, 5 on a hit**, never leaving Explore. Journey 7 stays day modes only.
 
 **M6 journeys** (M6-12; pending tests that switch on when the fight screens land):
 

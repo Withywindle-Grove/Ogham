@@ -60,8 +60,8 @@ const campaignRow = (page: Page) => page.getByRole('button', { name: /The Drowne
 
 /**
  * The tap that opens Notices from the Menu bar, where a due check waits since the place page lost "Waiting for you"
- * (notices-for-the-gm, #1334; neither pop-up opens by itself). It adds one tap to journey 3 and the Combined GM turn:
- * ⚑ asked of Francis 17 Dec (raise each budget by one, recommended), for sitting C. The phone's Notices comes with
+ * (notices-for-the-gm, #1334; neither pop-up opens by itself). It adds one tap to journey 3 (4) and the Combined GM
+ * turn (3 on a miss, 5 on a hit), as Francis ruled (nfg-1334-1; docs/06, Key journeys). The phone's Notices comes with
  * #1336, so these two journeys run on the tablet until then.
  */
 const NOTICES_TAP = 1;
@@ -128,7 +128,7 @@ for (const size of [
 
     // The phone's Notices comes with #1336 (see NOTICES_TAP).
     if (size.width >= 600)
-    test('3. Turn, a check due (GM): 3 taps and Notices, 0 screen changes', async ({ page }) => {
+    test('3. Turn, a check due (GM): 4 taps with Notices, 0 screen changes', async ({ page }) => {
       // Next turn → Notices → a modifier → outcome on the reminder card (M5 step 6; ruled 2026-10-29: the ±1 chips sit
       // on the check's line, one tap). The harness's GM reminder is a check every 2 turns, so the second turn brings it.
       await gmScene(page, true);
@@ -281,7 +281,7 @@ for (const size of [
 
     // The phone's Notices comes with #1336 (see NOTICES_TAP).
     if (size.width >= 600)
-    test('Combined GM turn: 2 taps on a miss, 4 on a hit, each with Notices', async ({ page }) => {
+    test('Combined GM turn: 3 taps on a miss, 5 on a hit, each with Notices', async ({ page }) => {
       // Re-budgeted 2026-10-30 (06, Key journeys): Next turn (1) + the check's Hit or Miss (1) + on a hit the
       // table pick and row (2), on the Explore screen, never leaving it. No activity: Act… left turn modes (DG12).
       // M5b step 2: the hit queues its Encounter waiting card by itself (no extra tap). With ?tables=1 the harness's
