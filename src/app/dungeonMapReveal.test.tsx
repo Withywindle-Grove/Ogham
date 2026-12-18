@@ -244,7 +244,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     expect(world.tables.assets.filter((a) => a.kind === 'mapView')).toHaveLength(1);
   });
 
-  it.fails('sends nothing new when a move is taken back inside the wait', async () => {
+  it('sends nothing new when a move is taken back inside the wait', async () => {
     // Purpose (review of PR 972, finding 1): drag by mistake, tap Undo before the copy goes: the waiting copy with the
     // undone squares is dropped.
     const made: string[] = [];
@@ -262,7 +262,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     expect(made).toHaveLength(1);
   });
 
-  it.fails('sends no copy when a reveal is taken back inside the wait', async () => {
+  it('sends no copy when a reveal is taken back inside the wait', async () => {
     // Purpose (finding 1): Reveal the cellar, Undo at once: no copy of the cellar is made, so its picture never leaves
     // the GM.
     const made: string[] = [];
@@ -280,7 +280,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     expect(world.tables.level_grids.find((g) => g.id === 'grid-cellar')?.view_asset_id).toBeNull();
   });
 
-  it.fails('sends an all-dark copy at once when a revealed level is hidden again', async () => {
+  it('sends an all-dark copy at once when a revealed level is hidden again', async () => {
     // Purpose (finding 1): once the cellar's copy exists, Hide again sends a copy with nothing clear, without the wait.
     const made: { grid: string; cleared: Square[] | 'whole' }[] = [];
     const make: CopyMaker = async (grid, cleared) => (made.push({ grid: grid.id, cleared }), new Blob(['a copy'], { type: 'image/png' }));
@@ -300,7 +300,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     expect(ofCellar()[1]).toEqual({ grid: 'grid-cellar', cleared: [] });
   });
 
-  it.fails('sends once at once on open when a copy exists', async () => {
+  it('sends once at once on open when a copy exists', async () => {
     // Purpose (finding 1): another device may have sent a copy since; on open this device sends its own without the
     // wait, whatever key it kept from before.
     world.tables.assets.push({ id: 'asset-view', campaign_id: campaign, kind: 'mapView', name: 'Level 1', visibility: 'all' });
@@ -313,7 +313,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     await waitFor(() => expect(made).toEqual([{ grid: 'grid-ground', cleared: [[7, 1]] }]), { timeout: 1000 });
   });
 
-  it.fails('tries a failed send again and tells the GM', async () => {
+  it('tries a failed send again and tells the GM', async () => {
     // Purpose (finding 1): a copy that could not be made is not dropped: the map says so, and a later try sends it.
     const made: string[] = [];
     let tries = 0;

@@ -165,6 +165,9 @@ export interface LevelFileGrid {
   doors: GridDoor[];
 }
 
+/** The words for a file whose grid doesn't start at the picture's corner (review of PR 972, finding 4b). */
+export const GRID_OFF_CORNER = 'That map file’s grid doesn’t start at the picture’s corner, so the players’ copy can’t follow it. Nothing was added.';
+
 /**
  * The grid to keep beside the map's copy. `mapSize`: the longest side the copy is made smaller to (MAP_SIZE), so the
  * picture's pixels a square are scaled with it, to a whole number (rule 8).
@@ -172,6 +175,8 @@ export interface LevelFileGrid {
 export function levelFileGrid(read: MapRead, secrets: readonly SquarePoint[], mapSize: number): LevelFileGrid | { words: string } {
   const { columns, rows, pixelsPerSquare } = read.grid;
   if (columns > GRID_MOST_SQUARES || rows > GRID_MOST_SQUARES) return { words: GRID_TOO_LARGE };
+  // The players' copy is masked from the picture's corner; no column keeps an origin yet (review of PR 972, 4b).
+  if (read.origin && (read.origin.x !== 0 || read.origin.y !== 0)) return { words: GRID_OFF_CORNER };
   const size = sizeOf(read);
   const scale = Math.min(1, mapSize / Math.max(size.width, size.height));
   const walls = wallPieces(read.walls, columns, rows);

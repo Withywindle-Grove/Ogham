@@ -236,7 +236,7 @@ describe("the GM's big map (82-2)", () => {
 
   // Purpose (review of PR 972, finding 6; P-3): a stop in a corridor after a room makes the level the place again,
   // and the toast's one Undo takes back both the move and the place.
-  it.fails('makes the level the place again on a stop in the corridor after a room', async () => {
+  it('makes the level the place again on a stop in the corridor after a room', async () => {
     const user = userEvent.setup();
     open();
     const frame = await loaded();
@@ -255,7 +255,7 @@ describe("the GM's big map (82-2)", () => {
   });
 
   // Purpose (review of PR 972, nit 3): a long press let go on the marker's own square places nothing and logs nothing.
-  it.fails('does nothing when a held marker is let go on its own square', async () => {
+  it('does nothing when a held marker is let go on its own square', async () => {
     open();
     const frame = await loaded();
     const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });

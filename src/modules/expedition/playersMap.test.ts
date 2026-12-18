@@ -114,7 +114,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     expect(copyDark(4, 2, 'whole')).toEqual([]);
   });
 
-  it.fails('masks a smaller picture at its real size a square, a dark square rounded outward', () => {
+  it('masks a smaller picture at its real size a square, a dark square rounded outward', () => {
     // Purpose (review of PR 972, finding 4a; hard rule 5): a 44-column map made smaller to 2,400 px has 54.5 px a
     // square, though the grid keeps 55; the mask follows the picture, so no part of an unexplored square shows far
     // across the map, and a dark square covers every pixel it touches. A picture wider than its grid keeps the

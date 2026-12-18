@@ -138,7 +138,7 @@ describe('the shortest open path', () => {
 });
 
 describe('an unfound secret door (review of PR 972, finding 5)', () => {
-  it.fails('walks through a door, but never through a secret door not found yet', () => {
+  it('walks through a door, but never through a secret door not found yet', () => {
     // Purpose: hard rule 5 — the walked path must not give away an unfound secret door. A wall down column line 3
     // with one door in it: open (or found), the party walks straight through; unfound, it is a wall like the rest and
     // there is no way round, so no path.

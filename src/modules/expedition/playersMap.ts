@@ -157,6 +157,14 @@ export function copyCleared(moves: readonly GridMoveRow[], reveals: readonly Rev
 /** Whether players know a level at all (a group explored on it, or something is revealed): only then is a copy made. Pure. */
 export const copyWanted = (cleared: Square[] | 'whole') => cleared === 'whole' || cleared.length > 0;
 
+/** Whether `now` clears less than `before` did: a square players saw is dark again (sent at once; finding 1). Pure. */
+export function copyShrank(before: Square[] | 'whole', now: Square[] | 'whole'): boolean {
+  if (before === 'whole') return now !== 'whole';
+  if (now === 'whole') return false;
+  const keep = new Set(now.map(squareKey));
+  return before.some((s) => !keep.has(squareKey(s)));
+}
+
 /** The copy's key: the same squares clear give the same key, so a copy is sent only when it changes. Pure. */
 export function copyKey(cleared: Square[] | 'whole', width: number, height: number): string {
   if (cleared === 'whole') return `${width}x${height}:whole`;
@@ -174,12 +182,28 @@ export interface MaskPainter {
 }
 
 /**
- * Paints every dark run over the picture in the fog's colour, in the picture's pixels (`pixels` a square), past the
- * picture's edge where the grid ends short of it: a square half drawn is still dark. Pure but for the painter.
+ * A square's size in the copy's picture, each way (review of PR 972, finding 4a): the grid keeps a whole number of
+ * pixels a square, rounded when the picture was made smaller, so across a wide map the rounding adds up. When the
+ * picture spans the grid's squares (to the nearest square) a square is the picture's size over the squares; a picture
+ * wider than its grid keeps the grid's own size. Pure.
  */
-export function paintMask(painter: MaskPainter, runs: readonly DimRun[], pixels: number, fill: string): void {
+export function copyScale(image: { width: number; height: number }, grid: { width: number; height: number; pixels: number }): { x: number; y: number } {
+  const along = (size: number, squares: number) => (Math.round(size / grid.pixels) === squares ? size / squares : grid.pixels);
+  return { x: along(image.width, grid.width), y: along(image.height, grid.height) };
+}
+
+/**
+ * Paints every dark run over the picture in the fog's colour, at `scale` pixels a square (a number for both ways),
+ * each run rounded outward to whole pixels: a pixel a dark square touches is dark. Pure but for the painter.
+ */
+export function paintMask(painter: MaskPainter, runs: readonly DimRun[], scale: number | { x: number; y: number }, fill: string): void {
+  const { x: sx, y: sy } = typeof scale === 'number' ? { x: scale, y: scale } : scale;
   painter.fillStyle = fill;
-  for (const r of runs) painter.fillRect(r.x * pixels, r.y * pixels, r.length * pixels, pixels);
+  for (const r of runs) {
+    const x0 = Math.floor(r.x * sx);
+    const y0 = Math.floor(r.y * sy);
+    painter.fillRect(x0, y0, Math.ceil((r.x + r.length) * sx) - x0, Math.ceil((r.y + 1) * sy) - y0);
+  }
 }
 
 /**
@@ -197,12 +221,13 @@ export async function makePlayersCopy(picture: Blob, grid: { width: number; heig
     if (!context) return null;
     context.drawImage(image, 0, 0);
     // Past the grid's last square (a picture wider than its grid) is dark too: nothing there was explored.
-    const gridWidth = grid.width * grid.pixels;
-    const gridHeight = grid.height * grid.pixels;
+    const scale = copyScale(image, grid);
+    const gridWidth = Math.floor(grid.width * scale.x);
+    const gridHeight = Math.floor(grid.height * scale.y);
     context.fillStyle = fill;
     if (image.width > gridWidth) context.fillRect(gridWidth, 0, image.width - gridWidth, image.height);
     if (image.height > gridHeight) context.fillRect(0, gridHeight, image.width, image.height - gridHeight);
-    paintMask(context, copyDark(grid.width, grid.height, cleared), grid.pixels, fill);
+    paintMask(context, copyDark(grid.width, grid.height, cleared), scale, fill);
     image.close?.();
     return await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
   } catch {

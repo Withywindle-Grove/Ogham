@@ -5,7 +5,7 @@
 // square's feet); a diagonal step may not pass a wall's end or corner (dm-e-1, docs/09-new/dm-e-957-path-logic.md).
 // Pure: a level's grid in (its size and its wall pieces, as place.addGrid keeps them), squares out. The fog (#958)
 // reads `canStep` too.
-import type { GridWall, Square } from './dungeonMaps.ts';
+import type { GridDoor, GridWall, Square } from './dungeonMaps.ts';
 
 /** The most squares one move may hold (the database's `grid_moves.path`, 1 to 500). */
 export const PATH_MOST_SQUARES = 500;
@@ -70,6 +70,14 @@ function meet(p1x: number, p1y: number, p2x: number, p2y: number, q1x: number, q
   if (d3 === 0 && within(p1x, p1y, p2x, p2y, q1x, q1y)) return true;
   if (d4 === 0 && within(p1x, p1y, p2x, p2y, q2x, q2y)) return true;
   return false;
+}
+
+/**
+ * The grid the party walks (review of PR 972, finding 5; hard rule 5): the walls, and each secret door not found yet
+ * (`unfound`, its index in `doors`) as a wall too, so a walked path never gives one away. Other doors never block.
+ */
+export function walkGrid(level: GridShape & { doors: readonly Pick<GridDoor, 'line'>[] }, unfound: ReadonlySet<number>): OpenGrid {
+  return openGrid({ width: level.width, height: level.height, walls: [...level.walls, ...level.doors.filter((_, i) => unfound.has(i))] });
 }
 
 /** Reads a level's walls once into the steps they shut. A step shuts when the line between the two squares' middles

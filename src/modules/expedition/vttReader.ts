@@ -42,6 +42,8 @@ export type VttRead =
       kind: 'map';
       picture: VttPicture;
       grid: VttGrid;
+      /** Where the grid starts on the picture, in squares (`map_origin`), when not at its corner; walls and doors are read from it. */
+      origin?: SquarePoint;
       walls: Wall[];
       doors: Door[];
       lights: MapLight[];
@@ -113,6 +115,7 @@ export function readVtt(text: string, options: VttReadOptions): VttRead {
       kind: 'map',
       picture,
       grid,
+      ...(origin.x !== 0 || origin.y !== 0 ? { origin } : {}),
       walls: [...readWalls(file.line_of_sight, at), ...readWalls(file.objects_line_of_sight, at)],
       doors: list(file.portals, 'doors').map((door) => readDoor(door, at)),
       lights: list(file.lights, 'lights').map((light) => readLight(light, at)),
