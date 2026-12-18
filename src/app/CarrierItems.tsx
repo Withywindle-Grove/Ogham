@@ -249,7 +249,7 @@ export function CarrierItems({
   sheetOnly?: string | null;
   /**
    * The `sheetOnly` line never draws a row, whatever its actions: added only for its sheet (it isn't At hand itself),
-   * or lit with Use a charge, its row the light's (Player sitting piece 9, `LitLightUse`).
+   * or lit with Use a charge, its row the light's (Player sitting piece 9; its Use in the light's pop-up, lsc-4).
    */
   sheetAlone?: boolean;
   /** The character's light (the Player screen's), for a light's Light or Put out on its At hand row (Design on #552). */

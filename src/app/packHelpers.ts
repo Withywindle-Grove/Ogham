@@ -111,7 +111,7 @@ export function chargeWords(line: InventoryLine, secret: Secret, unit: ChargeUni
  * count, or a count past it: embers only. None left with no full count: the word "Spent". The GM's view of a hidden
  * count: its embers, `hidden` set ("(hidden)" after them). null: the count stays the place's own words (a hidden count,
  * "Portions: ?"; a count not set, "Portions not set"). A screen reader hears the words (`chargeWords`, `chargeFact`)
- * either way. The light's own charges (`LitLightUse`, 91-R5) keep `chargeWords`, not this.
+ * either way. The light's own pop-up's charges (91-R5) keep `chargeWords`, not this.
  */
 export type ChargeShown = { left: number; spent: number; hidden: boolean } | { words: 'Spent' | 'Spent (hidden)' } | null;
 

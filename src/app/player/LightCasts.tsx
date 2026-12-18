@@ -1,6 +1,7 @@
 // The light tile's casts (#1326, lsc-3; page 91, frame 91-R4): the spells the character can cast now that make light
 // (MG6's cast light), as one more way to light in the ring's pop-up, "Cast ‹spell›". The cast is the Magic tab's own
 // (`useCast`): the same command, toast and Undo.
+import { useMemo } from 'react';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { magicTabLevels } from '../../modules/characters/magicView.ts';
@@ -22,11 +23,14 @@ export interface LightSpell {
  * The spells the character can cast now that make light, as the Magic tab lists them (`magicTabLevels`): a ready row
  * with a casting left (`offersCast`), its spell still in the pack, whose cast starts a light (`spellFacts`' `lightOf`).
  * A spell ready at two levels is listed once, at its lowest level with a casting left (the Magic tab's first row for
- * it). None without the campaign's time units: a cast then lights nothing.
+ * it). None without the campaign's time units: a cast then lights nothing. `facts`: the spells' facts already worked
+ * out for this character (`spellFacts`), else worked out here.
  */
-export function lightSpellsOf({ setting, figures, character, play, lightUnits = null }: Omit<PinnedSpellsInput, 'onChanged'>): LightSpell[] {
+export function lightSpellsOf(
+  { setting, figures, character, play, lightUnits = null }: Omit<PinnedSpellsInput, 'onChanged'>,
+  facts: ReturnType<typeof spellFacts> = spellFacts(setting, figures, character),
+): LightSpell[] {
   if (!lightUnits) return [];
-  const facts = spellFacts(setting, figures, character);
   const source = prepareSource(setting, figures, character);
   const rows = magicTabLevels(play, [], facts.packSpells, source.cantrips).flatMap((l) => l.rows);
   const seen = new Set<string>();
@@ -59,8 +63,10 @@ export function LightWithCasts({
   onOpenSpell: (() => void) | null;
 }) {
   const { setting, figures, character, play, onChanged, lightUnits = null } = spells;
-  const facts = spellFacts(setting, figures, character);
+  // The spells' facts and the light spells, worked out once for what they read (not on every draw).
+  const facts = useMemo(() => spellFacts(setting, figures, character), [setting, figures, character]);
+  const found = useMemo(() => lightSpellsOf(spells, facts), [spells, facts]);
   const castNow = useCast({ db, user, character, play, onChanged, lightOf: lightUnits ? (spell) => facts.lightOf(spell, lightUnits) : undefined });
-  const casts: LightCast[] = lightSpellsOf(spells).map((s) => ({ key: s.spell, name: s.name, run: () => castNow(s.spell, s.level, s.name, s.usesPerDay) }));
+  const casts: LightCast[] = found.map((s) => ({ key: s.spell, name: s.name, run: () => castNow(s.spell, s.level, s.name, s.usesPerDay) }));
   return <LightInAtHand view={view} onOpenItem={onOpenItem} onOpenSpell={onOpenSpell} casts={casts} />;
 }

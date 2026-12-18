@@ -6,12 +6,14 @@
 //     44 px tap and 88 px wide at least, nothing cut, nothing scrolling sideways: the gallery's stacked buttons, a
 //     sheet's foot and the At hand rows' actions; the shop's Buy on creation's Gear step; the players' place card
 //     (Knowledge, Area Rules, Campaign Rules) and Split party on their Scene; the Player tab's At hand (Attack, Refill,
-//     Wield, Quiver, Grip, Use) and a burnt-out light's Light another;
+//     Wield, Quiver, Grip, Use); a burnt-out light's tile holds no stacked button since the light tile (lsc-4), only
+//     its ring, inside the tile;
 //   * each screen saves its picture as test-results/layout-screens/icon-left-<screen>-<width>-<scheme>.png, to set
 //     beside the same picture drawn before the change.
 // The review of #1130 (fix round 1) adds, in plain words:
-//   * a burnt-out light's Refill and Light another each lie wholly inside the light's tile, never cut by it (I1);
-//   * the lit light's Use, on the light's own tile, keeps the part's 88 px, while At hand's own rows take 110 px (I2);
+//   * a burnt-out light's buttons each lie wholly inside the light's tile, never cut by it (I1; since lsc-4 its ring
+//     and its name only);
+//   * (I2, the lit light's Use at 88 px on its tile, went with the tile's Use, lsc-4);
 //   * the screens with stacked buttons in a fixed-width place carry the icon left, nothing cut, nothing sideways: the
 //     GM's encounter card (Reveal, Again, Done; and Revealed), Make camp's sheet, the picture pop-up's foot, the
 //     reminder card's answers, the purse's accent that wraps, Move on's Cancel and the hoard's sheet (I3);
@@ -24,7 +26,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { departStart } from './depart.ts';
 import { expectTab, openTab } from './playerTabs.ts';
-import { allOf, layoutProblems } from './checks.ts';
+import { layoutProblems } from './checks.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -180,26 +182,28 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(await layoutProblems(page)).toEqual([]);
       });
 
-      // Purpose: a burnt-out light's Light another (the light's own tile) carries the icon left, beside Refill.
-      test('the Player tab’s burnt-out light', async ({ page }) => {
+      // Purpose: a burnt-out light's tile holds no stacked button since the light tile (lsc-4; page 91, 91-L2b): Refill
+      // and Light another went to the ring's pop-up. Its one button, the ring, lies wholly inside the tile (I1's point,
+      // a tile's clip would hide a cut), and every stacked button left on the page still carries its icon left.
+      test('the Player tab’s burnt-out light: only its ring, inside the tile', async ({ page }) => {
         await page.goto('/layout.html?as=player&p1=burnt');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-        await expect(page.getByRole('button', { name: /^Light another/ })).toBeVisible();
+        const tile = page.locator('.player-tiles__light');
+        await expect(tile.getByText('Burnt out', { exact: true })).toBeVisible();
         await settle(page);
         await page.screenshot({ path: shotPath('player-burnt-light', size.width, scheme), fullPage: true });
         await page.locator('.light-block').first().screenshot({ path: shotPath('burnt-light-tile', size.width, scheme) });
-        // I1: each of the light's buttons lies wholly inside the light's tile (a tile's clip would hide the cut from the
-        // word's own check).
-        const inTile = await page.locator('.player-tiles__light .light-block .stacked-button').evaluateAll((els) =>
+        await expect(tile.locator('.light-block .stacked-button')).toHaveCount(0);
+        const inTile = await tile.locator('.light-block').getByRole('button').evaluateAll((els) =>
           els.map((el) => {
             const b = el.getBoundingClientRect();
             const t = el.closest('.player-tiles__light')!.getBoundingClientRect();
-            return { words: el.textContent, inside: b.left >= t.left - 0.5 && b.right <= t.right + 0.5 && b.top >= t.top - 0.5 && b.bottom <= t.bottom + 0.5 };
+            return { words: el.getAttribute('aria-label') ?? el.textContent, inside: b.left >= t.left - 0.5 && b.right <= t.right + 0.5 && b.top >= t.top - 0.5 && b.bottom <= t.bottom + 0.5 };
           }),
         );
-        expect(inTile.map((b) => b.words)).toEqual(['Refill', 'Light another']);
+        expect(inTile.map((b) => b.words)).toEqual(['Light Storm lantern', 'Storm lantern']);
         for (const b of inTile) expect(b.inside, `"${b.words}" inside the light's tile`).toBe(true);
-        await expectIconLeft(page.locator('body'), 5);
+        await expectIconLeft(page.locator('body'), 0);
         await noSideways(page);
         expect(await layoutProblems(page)).toEqual([]);
       });
@@ -244,25 +248,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await noSideways(page);
       });
 
-      // Purpose (I2): the lit light's Use, beside its ring on the light's own tile, keeps the part's 88 px (two taps),
-      // a long name too; the 110 px is At hand's own rows' alone.
-      for (const p1 of ['lituse', 'lituselong'] as const) {
-        test(`the lit light’s Use keeps 88 px (${p1})`, async ({ page }) => {
-          await page.goto(`/layout.html?as=player&p1=${p1}`);
-          await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-          const use = page.locator('.light-block .pack__use.stacked-button').first();
-          await expect(use).toBeVisible();
-          await settle(page);
-          await page.screenshot({ path: shotPath(p1, size.width, scheme), fullPage: true });
-          expect(await use.evaluate((el) => getComputedStyle(el).minInlineSize)).toBe('88px');
-          const rows = page.locator('.pack__item .pack__use.stacked-button');
-          // At hand may hold no other row with an action here; any that is there takes the 110 px.
-          for (const row of await allOf(rows, { atLeast: 0 })) expect(await row.evaluate((el) => getComputedStyle(el).minInlineSize)).toBe('110px');
-          await expectIconLeft(page.locator('.light-block').first(), 1);
-          await noSideways(page);
-          expect(await layoutProblems(page)).toEqual([]);
-        });
-      }
+      // I2's case (the lit light's Use at 88 px beside its ring) is gone: the tile draws no Use since the light tile
+      // (lsc-4; page 91); the item's Use a charge is a row of the light's own pop-up (91-R5), not a stacked button.
 
       // Purpose (I3, nit 5): the GM's encounter card, Reveal, Again and Done in one row on a tablet (one under another on
       // a phone), then Revealed in Reveal's place, each icon whole and left of its word and nothing cut, at 375 px too.
