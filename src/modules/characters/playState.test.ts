@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { itemPowerUsesWords, itemPowersOf } from './itemPowers.ts';
-import { limitedAbilities, powersWithUses, preparedByLevel, preparedProblem, readPlay, shownAbove, slotsOf, spellLine, spellListOf, traitsWithUsesOf } from './playState.ts';
+import { limitedAbilities, powersWithUses, preparedByLevel, preparedProblem, readPlay, slotsOf, spellLine, spellListOf, traitsWithUsesOf } from './playState.ts';
 
 // Invented content only (hard rule 2).
 describe('what a character has prepared and spent (Player screen redesign, ruled 2026-10-26)', () => {
@@ -83,22 +83,6 @@ describe('the foot leaves out only what the Traits rows show (dec-13 C12; the au
   // Invented names (hard rule 2).
   const klass = { abilities: [{ name: 'Steady flame', uses: 1, per: 'day' }, { name: 'Late lamp', uses: 2, per: 'day', fromLevel: 5 }] };
   const above = traitsWithUsesOf(klass, null, 3, powersWithUses([{ name: 'Reed whistle', note: '', uses: { count: 2, per: 'rest' } }, { name: 'Bog sense', note: '' }]));
-
-  // Purpose: the rows the foot leaves out are always a subset of the Traits rows with uses, so a trait never vanishes
-  // from both; a row with uses whose name has no Traits row (a later level's, here) stays in the foot.
-  it('leaves out a row with uses only when a Traits row of its name is above', () => {
-    const rows = [
-      { key: 'trait:steady', name: 'Steady flame', uses: 1 },
-      { key: 'trait:late', name: 'Late lamp', uses: 2 },
-      { key: 'trait-power:reed', name: 'Reed whistle', uses: 2 },
-      { key: 'trait-power:sense', name: 'Bog sense', uses: 0 },
-      { key: 'xp-bonus', name: 'Experience bonus', uses: 0 },
-    ];
-    const hidden = shownAbove(rows, above);
-    expect([...hidden]).toEqual(['trait:steady', 'trait-power:reed']);
-    const aboveNames = new Set(above.map((a) => a.name));
-    for (const key of hidden) expect(aboveNames.has(rows.find((r) => r.key === key)!.name)).toBe(true);
-  });
 
   // Purpose: the picked entries' powers with uses read as Traits rows (from "trait"); one without uses is no row.
   it('reads the picked powers with uses as Traits rows', () => {

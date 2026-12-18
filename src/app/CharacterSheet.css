@@ -342,9 +342,10 @@
 
 /* The speed card's two boxes (lsc-5; frames 91-P, 91-S2s): "In a fight" and "Out of a fight" side by side, each its
    words, its figure and the unit under it, in the scores' white-box look (the sheet's ground, no edge, the small
-   corner); the figures the same size. A long figure ("9,999") keeps whole: in a box too narrow for it (a tablet at
-   1024) both figures shrink alike, to about a third of the box's width at most (review of PR 1349, finding 4); an
-   ordinary figure keeps its size everywhere. Past that, a figure still wraps inside its box rather than widen it. */
+   corner); the figures the same size. A long figure ("9,999") keeps whole: in a box under about 5.5rem of room (a
+   tablet at 1024) both figures step down alike to the 24 px type token (review of PR 1349, finding 4; delta review,
+   Important 3, hard rule 7); an ordinary figure keeps its size everywhere. Past that, a figure still wraps inside its
+   box rather than widen it. */
 .sheet__speeds {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
@@ -378,11 +379,13 @@
 }
 
 .sheet__speeds--long .sheet__speed {
-  container-type: inline-size;
+  container: speed / inline-size;
 }
 
-.sheet__speeds--long .sheet__speed-figure {
-  font-size: min(var(--text-30), 34cqi);
+@container speed (max-width: 5.5rem) {
+  .sheet__speeds--long .sheet__speed-figure {
+    font-size: var(--text-24);
+  }
 }
 
 /* On a phone, Movement takes the whole row and the load goes under it (lsc-5; frame 91-P at 375): the two boxes do

@@ -17,7 +17,7 @@ import { ROLL_CLASS_ABILITIES, ROLL_KINDRED_ABILITIES, ROLL_PLAY } from './layou
 import { AC_BY_LEVEL_HEAD, addTraitPicks, isBonusHpHead, isStarHead, PICKED_LONG_HEAD, starPins, TRAIT_COUNTS_HEAD, TRAITS_HEAD, withAcByLevel, withSaveBonuses, withTraitBonuses } from './layoutSaveBonuses.ts';
 import { addBurden } from './layoutP1Burden.ts';
 import { withSpread } from './layoutP1Spread.ts';
-import { lscPlay, withLscHeads } from './layoutP1Lsc.ts';
+import { addBurnsOutCandles, lscPlay, withLscHeads } from './layoutP1Lsc.ts';
 
 export const P1_CAMPAIGN = 'The Storm Lantern Road';
 export const P1_CHARACTER = 'Brannoch Fenward';
@@ -86,7 +86,7 @@ export const P1_LONG_COUNTED = 'Black-water physic of the drowned abbey’s infi
 export const P1_LONG_KINDRED = 'Bog folk of the Seven Drowned Lanterns below the Old Water Gates';
 /** The heads the page can ask for (`?p1=`), one each above. */
 export const P1_HEADS = [
-  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntrefill', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'lituseonly', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'secret', 'secretmessy', 'paces999', 'embersfoot', // paces999, embersfoot: layoutP1Lsc.ts; spread, spreadmessy: layoutP1Spread.ts (FX2-11a); secret, secretmessy: a secret condition's status (KG-4, layoutSecretStatus.ts)
+  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntrefill', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'lituseonly', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'secret', 'secretmessy', 'paces999', 'embersfoot', 'burnsout', // paces999, embersfoot, burnsout: layoutP1Lsc.ts; spread, spreadmessy: layoutP1Spread.ts (FX2-11a); secret, secretmessy: a secret condition's status (KG-4, layoutSecretStatus.ts)
 ] as const;
 export type P1Head = (typeof P1_HEADS)[number];
 
@@ -192,8 +192,7 @@ export async function addP1Character(
   entry('pack-p1-lantern', 'rulesSet', { id: 'lantern-road-rules', name: 'Lantern road rules', rolls: head === 'noline' ? { save: { die: 'd20', pass: 'atOrOver' } } : { save: { die: 'd20', pass: 'atOrOver' }, abilityCheck: { die: 'd20', pass: 'atOrUnder' }, ...(head === 'skills' ? { skill: { die: 'd6', pass: 'atOrOver' } } : {}) }, saveCategories: [{ key: 'mire', name: 'Mire' }, { key: 'drown', name: 'Drowning', ...(head === 'savesmessy' || head === 'saves20' || head === 'savesshort' ? { short: 'Drown' } : {}) }, { key: 'fever', name: 'Fever', ...(head === 'savenotes' || head === 'saves' || head === 'savesstop' ? { notes: P1_FEVER_NOTE } : {}) }, { key: 'wisp', name: 'Wisps' }, { key: 'barrow', name: 'Barrow' }], ...(head === 'savenotes' ? { saveRule: P1_SAVE_RULE } : {}) });
   entry('pack-p1-lantern', 'lightType', { id: 'storm-lantern', name: 'Storm lantern', duration: 6, unit: 'turn', radius: '30 ft', warnAt: 1, fuel: 'lamp-oil' });
   entry('pack-p1-lantern', 'item', { id: 'lamp-oil', name: 'Lamp oil', category: 'gear', weightCoin: 10 });
-  // A second kind of light for the light's heads (page 35): reed torches, used up, 6 turns each.
-  const torches = head === 'several' || head === 'burnt';
+  const torches = head === 'several' || head === 'burnt' || head === 'burnsout'; // reed torches, used up, 6 turns (page 35)
   if (torches || head === 'burntnone') entry('pack-p1-lantern', 'lightType', { id: 'reed-torch', name: 'Reed torch', duration: 6, unit: 'turn', warnAt: 1, consumed: true });
   const conditions = [
     { id: 'lantern-blessed', name: 'Lantern-blessed', icon: 'star', tone: 'boon', notes: 'The beacon keepers’ blessing, until it is lifted.' },
@@ -308,7 +307,8 @@ export async function addP1Character(
   const charged = head === 'lituse' || head === 'lituseonly' || head === 'lituselong' ? { pinned: true, item_data: { lightTypeId: 'storm-lantern', charges: { initial: 3 } }, charges_left: head === 'lituselong' ? 999 : 2 } : {};
   // `bare` carries no light: a light not burning now sits in At hand too (lt-4), and bare has nothing at hand.
   if (head !== 'burntnone' && head !== 'bare') line('line-p1-lantern', lanternName, { category: 'light', weight_coin: 40, item_data: { lightTypeId: 'storm-lantern' }, ...charged });
-  if (head !== 'lituseonly') line('line-p1-oil', 'Lamp oil', { weight_coin: 10, qty: longLight ? 999 : 3, stack: longLight ? 999 : 10, source_pack_id: 'pack-p1-lantern', source_entry_id: 'lamp-oil' });
+  if (head === 'burnsout') addBurnsOutCandles(entry, line); // marsh candles, no oil (layoutP1Lsc.ts)
+  if (head !== 'lituseonly' && head !== 'burnsout') line('line-p1-oil', 'Lamp oil', { weight_coin: 10, qty: longLight ? 999 : 3, stack: longLight ? 999 : 10, source_pack_id: 'pack-p1-lantern', source_entry_id: 'lamp-oil' });
   if (torches) line('line-p1-torches', 'Reed torch', { category: 'light', weight_coin: 10, qty: 4, stack: 10, item_data: { lightTypeId: 'reed-torch' } });
   // Treasure carried in armour mode (pss-12): a pouch of pearls, so the load card says "Carrying treasure". Invented.
   if (head === 'armour') line('line-p1-pearls', 'Pouch of river pearls', { category: 'gear', weight_coin: 120, item_data: { treasure: true } });
@@ -361,7 +361,7 @@ export async function addP1Character(
   const burn = (longLight ? 1001 : 6) * TURN;
   if (head !== 'bare' && head !== 'packless' && head !== 'several' && head !== 'burntnone')
     await world.db.rpc('light_light' as never, { actor: brannoch, line: 'line-p1-lantern', light_type: 'storm-lantern', light_name: lanternName, burn_seconds: burn, warn_seconds: TURN, consumed: false, fuel_item: 'lamp-oil' } as never);
-  world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = 2 * TURN;
+  world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = (head === 'burnsout' ? 5 : 2) * TURN;
   // The light's states (page 35): put out, with 4 turns kept; or burnt out as the clock would leave it.
   const lightRow = () => world.tables.character_lights.find((l) => l.actor_id === brannoch)!;
   if (head === 'unlit') await world.db.rpc('douse_light' as never, { actor: brannoch } as never);

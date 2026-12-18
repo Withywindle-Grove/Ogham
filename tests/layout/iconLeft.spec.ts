@@ -203,7 +203,9 @@ for (const scheme of ['light', 'dark'] as const) {
         );
         expect(inTile.map((b) => b.words)).toEqual(['Light Storm lantern', 'Storm lantern']);
         for (const b of inTile) expect(b.inside, `"${b.words}" inside the light's tile`).toBe(true);
-        await expectIconLeft(page.locator('body'), 0);
+        // The page's three stacked buttons (the weapon's Attack, the knife's Wield, Steady flame's Use), so the check
+        // cannot pass on none (delta review of PR 1349, nit 5).
+        await expectIconLeft(page.locator('body'), 3);
         await noSideways(page);
         expect(await layoutProblems(page)).toEqual([]);
       });
