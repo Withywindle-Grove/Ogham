@@ -154,7 +154,7 @@ for (const size of SIZES) {
 
       // Purpose 3 (92-1; notices-for-the-gm, "Move on"): with something waiting (a player's ask) the page is as with
       // nothing: no Waiting for you, the party across, and Move on keeps the accent; the ask is counted by Notices
-      // (tablet and PC; a phone's Notices comes with #1336). The picture is 92-1's.
+      // (on the Menu bar, and on a phone in its top row, #1336). The picture is 92-1's.
       test('something waiting: no Waiting for you, the party across, Move on the accent', async ({ page }) => {
         await openPage(page, '&map=added&asks=1');
         await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);
@@ -163,7 +163,7 @@ for (const size of SIZES) {
         const grid = await box(page.locator('.place-page__side-tiles'));
         expect(Math.abs(party.width - grid.width)).toBeLessThan(2);
         await expect(page.locator('.place-page__move').first()).toHaveClass(/button-primary/);
-        if (size.width >= 600) await expect(page.getByRole('button', { name: /^Notices, [1-9]\d* waiting$/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: /^Notices, [1-9]\d* waiting$/ })).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/92-1-place-page-${size.name}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

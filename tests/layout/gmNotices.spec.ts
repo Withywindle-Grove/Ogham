@@ -115,16 +115,16 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-// Purpose (92-P1, 92-P2): at 375 px each pop-up is the whole screen; a long name wraps, every button is 44 px, nothing
-// scrolls sideways. Opened on a tablet, then the window narrowed (the phone's doors to them are #1336's).
+// Purpose (92-P1, 92-P2): at 375 px each pop-up, opened from the phone's top row (#1336, 92-P5), is the whole screen; a
+// long name wraps, every button is 44 px, nothing scrolls sideways.
 for (const which of ['Notices', 'Urgent'] as const) {
-  test(`${which} at 375 px is the whole screen`, async ({ page }) => {
-    await page.setViewportSize({ width: 1180, height: 820 });
+  test(`${which} at 375 px, from the phone's top row, is the whole screen`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
     await openScene(page, FULL);
-    await (which === 'Notices' ? bar(page).getByRole('button', { name: /^Notices, \d+ waiting$/ }) : urgent(page)).click();
+    const row = page.locator('.top-row');
+    await row.getByRole('button', { name: which === 'Notices' ? /^Notices, \d+ waiting$/ : /^Urgent, [1-9]\d* waiting$/ }).click();
     const popUp = page.getByRole('dialog', { name: which });
     await expect(popUp).toBeVisible();
-    await page.setViewportSize({ width: 375, height: 812 });
     const box = (await popUp.boundingBox())!;
     expect(box.x).toBeLessThanOrEqual(1);
     expect(box.width).toBeGreaterThanOrEqual(374);

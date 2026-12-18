@@ -1,7 +1,7 @@
 // The GM's "An encounter" card with the encounter loop (EN4, #642; page 65, frames 65-1, 65-7 A and B, 65-8, 65-11 A
 // and B, 65-13 B, 65-14, approved 2026-12-05), in a real browser on the layout page's invented harbour (`&encounter=`).
 // The card waits behind the GM's "!" and is read in the Urgent pop-up (notices-for-the-gm, #1334: no accent inside).
-// The phone's "!" comes with #1336, so the card's checks run on the tablet and the PC until then; the logs at all three.
+// The phone's "!" stands in its top row (#1336, 92-P5), so the card's checks and the logs run at all three sizes.
 // What it checks, in plain words:
 //   * before a run (65-1, 65-11 A): Start encounter, the horn at the left of its word (#1130), takes the card's width on a row of its own
 //     between the picked line and the three buttons, plain, as Done is; a tap opens the first sheet;
@@ -73,9 +73,6 @@ for (const size of [
     test.describe(`The encounter card (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // The card's checks need the "!", which a phone gets with #1336. (Widened so the phone's lines below stay
-      // typed for when #1336 brings them back.)
-      if ((size.width as number) !== 375) {
       // Purpose (65-1, 65-11 A; notices-for-the-gm): Start encounter is the stacked button's wide variant with the horn,
       // on a row of its own between the picked line and the three buttons, the card's width, plain inside the Urgent
       // pop-up, as Done is; a tap opens the first sheet.
@@ -113,7 +110,7 @@ for (const size of [
       // Purpose (es-2; 78-4, 78-P4): after a run the results stand where Start encounter stood, one a line, the names in
       // one column at the left and the results in ink in one column at the right, inside the card; Again sits on the
       // buttons' row between Reveal and Done, every button 44 px and on one line; Done is plain inside the Urgent pop-up
-      // (notices-for-the-gm); no Message. On a phone (from #1336) the three stand one under another, Reveal first, each
+      // (notices-for-the-gm); no Message. On a phone the three stand one under another, Reveal first, each
       // the card's width (#1130: with each icon at the left of its word, "Revealed" no longer fits a third of a phone's
       // card).
       test('after: the results one a line, Again between Reveal and Done (one under another on a phone, each the card’s width), Done plain', async ({ page }) => {
@@ -199,7 +196,6 @@ for (const size of [
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
-      }
 
       // Purpose (65-8 A, 65-14): the GM's log has the four lines; the reaction's alone carries the "Only you" mark, the
       // closed eye and its words on one line inside the log, never colour alone.

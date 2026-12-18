@@ -52,6 +52,7 @@ export function TopRow({
   catchingUp,
   bare = false,
   menuBar,
+  phoneRow,
 }: {
   /** Where the back link goes, in words: "Your campaigns", "Players". */
   back?: string;
@@ -128,10 +129,12 @@ export function TopRow({
     /** The title as a tap (mpd-7): the GM's "Rename <campaign> and change its sigil". */
     titleTap?: { label: string; onOpen: () => void };
   };
+  /** The GM's phone row (#1336; 92-P5, 92-P5s): ≡, `notices`, the name, `urgent`, ✉; Reference in the drawer. Given on a phone and on its side (≡ there too). */
+  phoneRow?: { notices: ReactNode; urgent: ReactNode };
 }) {
   const row = useRef<HTMLDivElement>(null);
   const phone = usePhone();
-  const withDrawer = phone && drawer !== undefined;
+  const withDrawer = (phone || Boolean(phoneRow)) && drawer !== undefined;
   const below = useContext(BelowTopRow);
   // The GM's view as the player on a phone (page 32, M3j; pg32-match): the bar carries only ⋯ at the right, and ✉ and
   // Reference are its first rows ("Messages", "Reference": the driver's words, ⋯ open not being drawn).
@@ -290,7 +293,7 @@ export function TopRow({
           {/* The Log (the open book) before Messages, as frame P1 of december/14 draws the bar (Francis's fix 4, 19 Nov 2026). */}
           {!(phone && logTab) && <LogButton />}
           {!inMore && <MessagesButton />}
-          {!inMore && <ReferenceButton />}
+          {!inMore && !withDrawer && <ReferenceButton />}
           {withDrawer ? (
             own && <MoreSheet label={menuLabel}>{own}</MoreSheet>
           ) : (
@@ -310,7 +313,7 @@ export function TopRow({
   return (
     <div ref={row} className="top-row">
       {withDrawer ? (
-        <DrawerStart title={title ?? drawer} drawerTitle={drawer} onYourCampaigns={onBack} />
+        <DrawerStart title={title ?? drawer} drawerTitle={drawer} onYourCampaigns={onBack} after={phoneRow?.notices} />
       ) : (
         <button type="button" className="button-quiet top-row__back" onClick={onBack}>
           {campaign ? <CampaignBack {...campaign} /> : `‹ ${phone && backShort ? backShort : back}`}
@@ -330,9 +333,10 @@ export function TopRow({
           </span>
         )}
         {actions}
+        {phoneRow?.urgent}
         {/* ✉ Messages (M5 gate B3): the GM and players, with the unread count. */}
         <MessagesButton />
-        <ReferenceButton />
+        {!withDrawer && <ReferenceButton />}
         {!(phone && logTab) && <LogButton />}
         {withDrawer ? (
           children && (
