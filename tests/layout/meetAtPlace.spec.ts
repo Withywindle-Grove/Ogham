@@ -3,8 +3,8 @@
 // `&carries=1` puts Mother Sedge there (one person to meet); `&details=1` the Ferryman ×3, the Mud crab ×4, an Eel and
 // Old Harl (four). What it checks, in plain words:
 //   * its row (77-A1): Start encounter on a full row of its own above the foot, the horn beside its word on one line,
-//     plain; the foot keeps "+ Piece", "+ Picture", the count and Hide all; on a phone "+ Piece" and "+ Picture" share
-//     a line and the count with Hide all stand on the next (the phone audit's P1);
+//     plain; the foot keeps Piece, Picture and Hide all (no "+" and no count since #1133 B, I1 and G3); on a phone
+//     Piece and Picture share a line, Hide all on it or the next (the phone audit's P1);
 //   * one person: the tap opens the run's first sheet; the run left, the new "An encounter" card waits behind the "!"
 //     (notices-for-the-gm, #1334; 92-3b), reads "At 2. The Wreck." with her Detail row, and has no Change and no
 //     Reveal (65-7 C);
@@ -45,9 +45,9 @@ for (const size of [
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
       // Purpose (fx3-4; 77-A1): Start encounter takes a full row of its own above the foot, the horn beside its word
-      // on one line, plain; the foot keeps its parts; on a phone + Piece and + Picture share a line, the count and Hide
-      // all the next (P1).
-      test('its own row above the foot, the foot unchanged', async ({ page }) => {
+      // on one line, plain; the foot keeps its parts (no count since #1133 B, G3); on a phone Piece and Picture
+      // share a line, Hide all on it or the next (P1; without the "+" since #1133 B, I1, it may fit).
+      test('its own row above the foot, the foot keeps its parts', async ({ page }) => {
         await openWreck(page, 'carries');
         await expect(start(page)).toBeVisible();
         await expect(start(page)).not.toHaveClass(/button-primary/);
@@ -55,7 +55,8 @@ for (const size of [
         await expect(foot(page).getByRole('button', { name: '+ Piece' })).toBeVisible();
         await expect(foot(page).getByRole('button', { name: '+ Picture' })).toBeVisible();
         await expect(foot(page).getByRole('button', { name: 'Hide all' })).toBeVisible();
-        await expect(foot(page).locator('.place-page__count')).toBeVisible();
+        // No count at the foot (#1133 B, G3).
+        await expect(foot(page).getByText(/ of \d+ shown/)).toHaveCount(0);
         await start(page).scrollIntoViewIfNeeded();
         await page.screenshot({ path: `test-results/layout-screens/77-A1-start-row-${size.width}-${scheme}.png` });
         const s = await box(page, '.place-page__meet .button-secondary');
@@ -79,10 +80,9 @@ for (const size of [
           const piece = await box(page, '.place-page__foot .place-page__adds > .stacked-button');
           const picture = await foot(page).getByRole('button', { name: '+ Picture' }).evaluate((el) => Math.round(el.getBoundingClientRect().top));
           const hide = await foot(page).getByRole('button', { name: 'Hide all' }).evaluate((el) => Math.round(el.getBoundingClientRect().top));
-          const count = await box(page, '.place-page__count');
           expect(picture).toBe(piece.top);
-          expect(hide).toBeGreaterThanOrEqual(piece.bottom);
-          expect(count.top).toBeGreaterThanOrEqual(piece.bottom);
+          // Piece and Picture lost their "+" (#1133 B, I1): Hide all may now fit on their row; it never stands above it.
+          expect(hide).toBeGreaterThanOrEqual(piece.top);
         }
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

@@ -14,7 +14,8 @@ import type { PerStepMovement } from '../modules/expedition/modes.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import { TURN_DISTANCE_WORDS, turnDistance, type TurnDistance } from '../modules/expedition/turnDistance.ts';
 import { loadTurnFamiliar } from '../modules/expedition/turnFamiliar.ts';
-import { Switch } from '../ui/parts.tsx';
+import { Dialog } from '../ui/Dialog.tsx';
+import { InfoButton, Switch } from '../ui/parts.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
 import { registry } from './services.ts';
 import { useRefusal } from './refusal.tsx';
@@ -27,6 +28,8 @@ export const TURN_TILE_WORDS = {
   off: 'Familiar ground off',
   setSpeed: 'Set a speed on a character.',
   notRead: "The familiar mark didn't load.",
+  /** The ⓘ's words (#1133 B, G10): the pack has no rule text for it, so the app says what the switch does ("pack" never on screen, voice rule 3). */
+  about: (figure: string | null) => `When the party knows the way, it moves at the faster pace this turn${figure ? `: ${figure}` : ''}. Next turn clears it.`,
 } as const;
 
 /** "Dungeon, turn 14": a comma for the drawn middle dot (words rule 11); the mode's name alone where it has no count. */
@@ -70,6 +73,7 @@ export function TurnTileView({
   /** Hears the tapped switch, for its refusal's pop-up (`useRefusal`). */
   onClickCapture?: (event: SyntheticEvent) => void;
 }) {
+  const [about, setAbout] = useState(false);
   const distance = turnDistance(perStep, members, familiar === true);
   const figure = distanceFigure(distance);
   const words = distanceWords(distance);
@@ -77,9 +81,19 @@ export function TurnTileView({
     <Tile cols={cols} phone="full" label={label} figure={figure ?? undefined} line={words ?? undefined} className="gm-turn">
       {perStep.familiarFormula !== null && (
         <div className={familiarClass} onClickCapture={onClickCapture}>
-          <Switch label={TURN_TILE_WORDS.familiar} on={familiar === true} onChange={onFamiliar} />
+          {/* #1133 B, G10 (Francis, 2026-12-17): the pack holds no rule text for familiar ground to link to, so an ⓘ
+              beside the switch says what it does. */}
+          <span className="gm-turn__familiar-row">
+            <Switch label={TURN_TILE_WORDS.familiar} on={familiar === true} onChange={onFamiliar} />
+            <InfoButton label={TURN_TILE_WORDS.familiar} onOpen={() => setAbout(true)} />
+          </span>
           {familiar === null && <span className="tile__line">{TURN_TILE_WORDS.notRead}</span>}
         </div>
+      )}
+      {about && (
+        <Dialog label={TURN_TILE_WORDS.familiar} onClose={() => setAbout(false)}>
+          <p>{TURN_TILE_WORDS.about(distanceFigure(turnDistance(perStep, members, true)))}</p>
+        </Dialog>
       )}
     </Tile>
   );

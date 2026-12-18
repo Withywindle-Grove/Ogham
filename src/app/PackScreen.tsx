@@ -1,7 +1,7 @@
 // The Pack tab (docs/05-features.md "Inventory and encumbrance"; 06 Navigation; M4 step 4, ruled 2026-10-23; on
 // creation's standard from plan m5b-players-screens-standard C). One carrier's items, grouped by where they're carried
 // (A–Z in each group), with the load and its bar first (creation's Gear piece, LoadSummary), the folding groups as
-// fold rows, the Party stash as a row that opens its own screen (K11, StashScreen), the items waiting for the GM as a card with the warning sign, and the foot: the count and
+// fold rows, the Party stash as a row that opens its own screen (K11, StashScreen), the items waiting for the GM as a card with the warning sign, and the foot:
 // Add item, the screen's one accent button. Tap an item for its sheet: its details and what you can do with it. After
 // any action on an item, or adding one, the item closes and the screen goes back to the top (ruled 2026-10-24).
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
@@ -863,8 +863,6 @@ function PackTab({
   const pinnedLines = mine ? carriedLines.filter((l) => l.pinned && !isSeparate(l, rules) && atHandAction(l, loaded.setting.charges, loaded.rechargeDefault) !== null).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })) : [];
   const restLines = carriedLines.filter((l) => !pinnedLines.includes(l));
 
-  // The foot's count (plan C: "20 items"): everything carried, a stack counting each of its things.
-  const carriedCount = linesOf(main).filter((l) => l.approval === 'approved').reduce((sum, l) => sum + l.qty, 0);
   // The setting's coins (its own names, pu-10); with none named and nothing held there is no coin to show.
   const denominations = denominationsOf(loaded.setting.rulesSets);
   const coinShown = purseOf !== null && purse !== null && (denominations.length > 0 || Object.keys(purse).length > 0);
@@ -1372,8 +1370,8 @@ function PackTab({
         </Dialog>
       )}
 
-      {/* The foot (85-A1): the count, Make an item (the built one-off until loop 10b), then Add item, the accent. */}
-      <PackFoot count={carriedCount} onAdd={mayChangeCarrier(user, main) ? () => openAdding(main) : null} onMake={mayChangeCarrier(user, main) ? () => openAdding(main, true) : null} />
+      {/* The foot (85-A1): Make an item (the built one-off until loop 10b), then Add item, the accent. */}
+      <PackFoot onAdd={mayChangeCarrier(user, main) ? () => openAdding(main) : null} onMake={mayChangeCarrier(user, main) ? () => openAdding(main, true) : null} />
       </div>
       {addItem}
       {gearSheets}

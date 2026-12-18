@@ -153,7 +153,8 @@ describe('The phone sheet (bq-4, S7)', () => {
     await user.type(card.getByLabelText('What players will see'), 'A jetty, rotten');
     await user.click(card.getByRole('button', { name: 'Add' }));
     expect(await card.findByRole('button', { name: 'Edit piece: A jetty, rotten' })).toBeTruthy();
-    expect(card.getByText('0 of 1 shown')).toBeTruthy();
+    // No count at the foot (#1133 B, G3).
+    expect(card.queryByText(/of \d+ shown/)).toBeNull();
   });
 
   // Purpose: Escape in Where now? (Move on's Somewhere else…) closes Where now? only; the place's page stays.

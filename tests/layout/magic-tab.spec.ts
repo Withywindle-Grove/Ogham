@@ -73,8 +73,11 @@ for (const size of SIZES) {
           if (size.width >= 900) {
             expect(b.x + b.width, 'the bento is left of the spells').toBeLessThanOrEqual(l.x + 0.5);
             const firstTile = (await bento.locator('.tile').first().boundingBox())!;
-            const levelTitle = (await firstLevel.locator('.spell-level__title').boundingBox())!;
-            expect(Math.abs(firstTile.y - levelTitle.y), 'the bento’s top is level with the first spell level').toBeLessThanOrEqual(4);
+            // The level's heading is for a screen reader only (#1133 B, M5): the first level's rows start level with the
+            // bento's top.
+            await expect(firstLevel.locator('.spell-level__title')).toHaveCount(0);
+            const firstRow = (await firstLevel.locator('.row-list').first().boundingBox())!;
+            expect(Math.abs(firstTile.y - firstRow.y), 'the bento’s top is level with the first spell level').toBeLessThanOrEqual(4);
           } else {
             expect(b.y + b.height, 'the bento is above the spells').toBeLessThanOrEqual(l.y + 0.5);
             const memory = (await bento.locator('.magic-memory').boundingBox())!;

@@ -257,13 +257,15 @@ for (const size of [
       await page.getByRole('button', { name: '+ Piece' }).click();
       await page.getByLabel('What players will see').fill('A low vaulted hall, knee-deep in black water');
       await page.getByRole('button', { name: 'Add', exact: true }).click();
-      await expect(page.getByText('0 of 1 shown')).toBeVisible();
+      // The new piece is on the page, with no count at the foot (#1133 B, G3).
+      await expect(page.getByRole('button', { name: 'Edit piece: A low vaulted hall, knee-deep in black water' })).toBeVisible();
+      await expect(page.locator('.place-page__foot').getByText(/of \d+ shown/)).toHaveCount(0);
       const eye = page.getByRole('button', { name: 'Show players' });
       const box = await eye.boundingBox();
       expect(box && Math.round(box.width) >= 44 && Math.round(box.height) >= 44).toBe(true);
       await eye.click();
       await expect(page.getByRole('button', { name: 'Hide from players' })).toBeVisible();
-      await expect(page.getByText('1 of 1 shown')).toBeVisible();
+      await expect(page.locator('.place-page__foot').getByRole('button', { name: 'Hide all' })).toBeVisible();
     });
 
     test('Places: a player sees the place the GM has shown on Scene (375 px phone, tablet)', async ({ page }) => {

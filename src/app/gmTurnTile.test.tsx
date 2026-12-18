@@ -71,6 +71,19 @@ describe("the GM's turn tile (DT1; 82-1)", () => {
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Familiar ground' }).getAttribute('aria-checked')).toBe('false'));
   });
 
+  // Purpose (#1133 B, G10; Francis, 2026-12-17): the pack has no rule text for familiar ground, so an ⓘ beside the switch
+  // says what it does, with the familiar distance, and changes nothing.
+  it('an ⓘ beside Familiar ground says what the switch does', async () => {
+    tile();
+    const toggle = await screen.findByRole('switch', { name: 'Familiar ground' });
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+    await userEvent.click(screen.getByRole('button', { name: 'About Familiar ground' }));
+    const about = await screen.findByRole('dialog', { name: 'Familiar ground' });
+    expect(about.querySelector('p')?.textContent).toBe('When the party knows the way, it moves at the faster pace this turn: 200 ft a turn. Next turn clears it.');
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(world.tables.events.filter((e) => e.type === 'turn.setFamiliar')).toHaveLength(0);
+  });
+
   // Purpose: the switch marks this turn familiar at once, with the familiar rate, logged; the switch glows and no toast
   // tells it (92-T, on/off; #1342); a second tap takes it back.
   it('the switch marks the turn familiar, glowing with no toast, and a second tap takes it back', async () => {

@@ -7,10 +7,21 @@
   color: var(--ink);
 }
 
+/* The label and its ⓘ on one line (#1133 B, G9): the ⓘ at the right, its 44 px reach kept out of the line's height. */
+.dungeon-book__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.dungeon-book__head .info-button {
+  margin-block: calc(var(--space-3) * -1);
+}
+
+/* The source line, in its pop-up. */
 .dungeon-book__source {
-  margin: var(--space-1) 0 0;
-  font-size: var(--text-14);
-  color: var(--muted);
+  margin: 0;
 }
 
 /* Knowledge, Rules and Start encounter as one group of three equal buttons (82-1); a long creature's name wraps inside

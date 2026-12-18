@@ -17,7 +17,8 @@
 // As ranks left to right (LA-T7 #899; la-13, 79-12, approved 2026-12-09): on the players' Scene (and the GM's view as
 // a player) "Front → Rear" shares the title line, one column per rank, front first, and the one to three characters
 // of a rank stacked in its column, each circle with the name and hit points beside it (under it below 600 px). Hold a
-// rank to move it, sideways now (SortableList's across variant). The GM's own card keeps its ranks top to bottom.
+// rank to move it, sideways now (SortableList's across variant). The GM's own card keeps its ranks top to bottom,
+// but on the GM's place page (82-1; #1133 B, G4: the whole place page).
 // Circles only (#1128; Francis, 11 Dec 2026, in for 20 Dec without a drawing): on every card each marcher is the
 // circle alone, its light's ring and flame kept; the name, hit points, light and statuses leave the card for the
 // circle's label (a screen reader hears them, only what this viewer may see) and the overview a tap opens, which also
@@ -258,7 +259,7 @@ export function MarchingOrder({
   const gm = isGm(user, campaign.id);
   // In the GM's view the circles' labels and the overview read as the player's (C15f): hit points as that player sees them.
   const seesAsGm = gm && player === undefined;
-  // The players' card reads front to rear from left to right (la-13); the GM's own stays top to bottom, but on his place page in a dungeon (82-1).
+  // The players' card reads front to rear from left to right (la-13); the GM's own stays top to bottom, but on the GM's place page (82-1; #1133 B, G4: in any mode).
   const across = !seesAsGm || acrossWanted;
   const target: MarchingTarget = { campaignId: campaign.id, group, playersReorder: playersReorderOf(settings) };
   const why = whyNot(user, target);

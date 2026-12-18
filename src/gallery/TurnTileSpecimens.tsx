@@ -31,7 +31,7 @@ export function TurnTileLayoutPage({ state }: { state: string }) {
     <main className="gallery__move-page">
       <h1>Ground floor</h1>
       <TileGrid label="The turn">
-        <Tile cols={2} label="Encounter check" figure="Every 2 turns" line="Next on turn 16" />
+        <Tile cols={2} label="Encounter check" figure="Every 2 turns" line="1 in 6" />
         {messy ? (
           <Flippable label="Dungeon, turn 15" perStep={RATE} members={[{ id: 'swift', name: 'Swift', speed: 999 }]} first={false} />
         ) : (

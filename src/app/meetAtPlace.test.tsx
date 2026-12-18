@@ -141,7 +141,8 @@ describe('Start encounter on the place card', () => {
     const inFoot = within(foot());
     expect(inFoot.getByRole('button', { name: '+ Piece' })).toBeTruthy();
     expect(inFoot.getByRole('button', { name: '+ Picture' })).toBeTruthy();
-    expect(inFoot.getByText(/\d+ of \d+ shown/)).toBeTruthy();
+    // No count at the foot (#1133 B, G3).
+    expect(inFoot.queryByText(/\d+ of \d+ shown/)).toBeNull();
   });
 
   // Purpose (79-9 B, LA7; review of #1280, nit 4 and Important 7): outside a dungeon Start encounter's row stands straight
