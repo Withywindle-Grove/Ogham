@@ -567,17 +567,33 @@ function ringSheetOf(view: CharacterLightView, casts: readonly LightCast[]): Rin
 }
 
 /**
+ * Why the ring's pop-up has nothing to show, as an error toast says it (the words "Light another" gave before lsc-b1):
+ * the light that couldn't be read; the burnt-out light's words; no light at all. Null while the light is still loading.
+ */
+export function ringGoneWords(view: CharacterLightView): string | null {
+  if (view.light === undefined) return null;
+  if (view.light === 'error') return "Couldn't load the light. Check your connection and try again.";
+  return view.light ? burnoutWords(view.light, view.options, view.fuel).text : 'No light in the pack.';
+}
+
+/**
  * The ring's pop-up where `useCharacterLight` is mounted (lsc-b1): shown while the light's `ring` is open, opened by the
  * tile's ring or by the burnout toast's "Light another", on every tab. `casts`: the light spells ready now (#1326).
- * Closes itself when there is no light left to show.
+ * Closes itself when there is no light left to show, with an error toast that says why (`ringGoneWords`).
  */
 export function LightRingHost({ view, casts = [] }: { view: CharacterLightView; casts?: readonly LightCast[] }) {
   const ring = view.ring;
   const sheet = ring?.open ? ringSheetOf(view, casts) : null;
   const close = ring?.close;
   const stale = !!ring?.open && !sheet;
+  const show = useToast();
+  const gone = stale ? ringGoneWords(view) : null;
   useEffect(() => {
-    if (stale) close?.();
+    if (!stale) return;
+    close?.();
+    if (gone) show({ text: gone, error: true });
+    // Once, as the pop-up closes: `show` and the words are read then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stale, close]);
   return sheet && ring ? <LightRingSheet view={view} {...sheet} onClose={ring.close} /> : null;
 }

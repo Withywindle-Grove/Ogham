@@ -617,6 +617,27 @@ export function PlayerScreen({
   // here and handed to the box (PlayerVitals), so the head's Down ring follows it (pss-7).
   const hpShown = useShownHp(character);
 
+  // The light ring's pop-up (lsc-b1): opened by the tile's ring or the burnout toast's Light another, on every tab and on
+  // the Company page, in the Player tab's form wherever it opens (91-R1 to 91-R4; 91-RP on a phone). One element for
+  // both returns, so a toast tapped on the Company page opens it there too. Drawn only while open: the form's wrapper is
+  // no part of the screen's grid; the character's figures, which only its casts read, are worked out only then.
+  const lightRing = lightView.ring?.open ? (
+    <SheetScope.Provider value>
+      <TabPopUps>
+        {play && setting ? (
+          <LightRingWithCasts
+            db={db}
+            user={user}
+            spells={{ setting, figures: characterFigures(setting, character, fieldDefs), character, play, onChanged: () => playChanged(), lightUnits: lightView.units }}
+            view={lightView}
+          />
+        ) : (
+          <LightRingHost view={lightView} />
+        )}
+      </TabPopUps>
+    </SheetScope.Provider>
+  ) : null;
+
   // pst-5, pst-11: nothing that named the campaign stays (the title, the head and its avatar, the tabs).
   // Silent here: the host shows it, and moves the focus, when the Scene's read (read with the same tick) is refused too,
   // so the line is announced once (pst-11).
@@ -627,6 +648,7 @@ export function PlayerScreen({
       <section className="player">
         {topRow(character.name)}
         <CompanyPage db={db} user={user} campaign={campaign} character={character} onDone={onCompanyDone} />
+        {lightRing}
       </section>
     );
   }
@@ -636,7 +658,7 @@ export function PlayerScreen({
   const magic = !!setting && !!play && hasSpells(figures, play, character.level);
   const current: Tab = tab === 'magic' && !magic ? 'player' : tab;
   // The picked trait-list entries' powers with uses (07 entries[].abilities, G-213; retest 4 T9): Traits rows with dots.
-  // The same reading as the full sheet's foot (`powersWithUses`), so the rows the foot leaves out are always here.
+  // The same reading as the full sheet's foot (`powersWithUses`).
   const traitPowers: LimitedAbility[] = setting
     ? powersWithUses(
         pickedTraitAbilities(
@@ -804,20 +826,7 @@ export function PlayerScreen({
       <SheetScope.Provider value={tab !== 'scene'}>
       {/* In the tab's own form: a Sheet on Player and Pack, the Scene's pop-up on Scene. */}
       {spendSheet.sheet}
-      {/* The light ring's pop-up (lsc-b1): opened by the tile's ring or the burnout toast's Light another, on every tab,
-          in the Player tab's form wherever it opens (91-R1 to 91-R4; 91-RP on a phone). Drawn only while open: the
-          form's wrapper is no part of the screen's grid. */}
-      {lightView.ring?.open && (
-        <SheetScope.Provider value>
-          <TabPopUps>
-            {play && setting ? (
-              <LightRingWithCasts db={db} user={user} spells={{ setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units }} view={lightView} />
-            ) : (
-              <LightRingHost view={lightView} />
-            )}
-          </TabPopUps>
-        </SheetScope.Provider>
-      )}
+      {lightRing}
       {wide && (readLine || openLine) && (
         <div className="player__error-top">
           {readLine}

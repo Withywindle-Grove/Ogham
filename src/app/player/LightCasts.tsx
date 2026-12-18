@@ -1,7 +1,6 @@
 // The light ring's casts (#1326, lsc-3; page 91, frame 91-R4): the spells the character can cast now that make light
 // (MG6's cast light), as one more way to light in the ring's pop-up, "Cast ‹spell›", from the tile or the toast (lsc-b1). The cast is the Magic tab's own
 // (`useCast`): the same command, toast and Undo.
-import { useMemo } from 'react';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { magicTabLevels } from '../../modules/characters/magicView.ts';
@@ -51,10 +50,10 @@ export function lightSpellsOf(
  */
 export function LightRingWithCasts({ db, user, spells, view }: { db: Db; user: CurrentUser; spells: PinnedSpellsInput; view: CharacterLightView }) {
   const { setting, figures, character, play, onChanged, lightUnits = null } = spells;
-  // The spells' facts and the light spells, worked out once for the fields they read: `spells` itself is new on each
-  // draw of the screen.
-  const facts = useMemo(() => spellFacts(setting, figures, character), [setting, figures, character]);
-  const found = useMemo(() => lightSpellsOf({ setting, figures, character, play, lightUnits }, facts), [setting, figures, character, play, lightUnits, facts]);
+  // Worked out on each draw, with no memo: `figures` is new on each draw of the screen, and the pop-up is drawn only
+  // while open.
+  const facts = spellFacts(setting, figures, character);
+  const found = lightSpellsOf({ setting, figures, character, play, lightUnits }, facts);
   const castNow = useCast({ db, user, character, play, onChanged, lightOf: lightUnits ? (spell) => facts.lightOf(spell, lightUnits) : undefined });
   const casts: LightCast[] = found.map((s) => ({ key: s.spell, name: s.name, run: () => castNow(s.spell, s.level, s.name, s.usesPerDay) }));
   return <LightRingHost view={view} casts={casts} />;

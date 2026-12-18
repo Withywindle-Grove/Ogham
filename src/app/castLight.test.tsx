@@ -10,6 +10,8 @@
 //   The cast's Undo puts the spell's light out and relights the rushlight as it was.
 //   When the light has run out, the tile says "Ended" under the spell's name, with no Light another on it (lsc-4); its
 //   ring "Light Spark of the Fen" opens the pop-up that lights the rushlight (lsc-3).
+//   Off the Player tab (the Magic tab, the Party page), the burnout toast's Light another opens "Light which?" where
+//   the player is, with the glimmer's Cast row; closed there, it does not open again by itself back on the tabs.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -93,7 +95,7 @@ function wrenWithASpark(light: Record<string, unknown> | null = null) {
     full_seconds: 6 * TURN, warn_seconds: TURN, left_seconds: null, consumed: true, fuel_item: null, keep_lit: false, out_at: null, spell_id: null, before_cast: null, version: 1,
     ...light,
   });
-  return { me, campaign, wren };
+  return { gm, me, campaign, wren };
 }
 
 async function open(person: string, tab: 'Player' | 'Magic') {
@@ -315,6 +317,56 @@ describe("the ring's Cast row (91-R4)", () => {
     const user2 = await open(ready.me, 'Player');
     const both = await ringPopup(user2, 'Light Spark of the Fen', 'Light which?');
     expect(rowNames(both)).toEqual(['Light Rushlight', 'Cast Spark of the Fen', 'Cast Mire lamp']);
+  });
+});
+
+// The burnout toast off the Player tab (lsc-b1; delta review 2 of PR 1349, Important 1 and nit 6): its "Light another"
+// opens the ring's pop-up wherever the player is, with the Cast row of a light spell ready now.
+describe('the burnout toast off the Player tab', () => {
+  /** The GM moves the clock on by `n` turns, outside Wren's screen; her rushlight burns out in the same move. */
+  const gmMoves = async (gm: string, me: string, campaign: string, n: number) => {
+    world.signInAs(gm);
+    const clock = world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!;
+    expect((await world.db.rpc('advance_clock', { campaign, by_seconds: n * TURN, seen_version: clock.version as number } as never)).error).toBeNull();
+    world.signInAs(me);
+  };
+  const lightAnother = async (user: ReturnType<typeof userEvent.setup>) => {
+    const toast = (await screen.findByText('Rushlight burnt out')).closest('[role="status"]') as HTMLElement;
+    await user.click(within(toast).getByRole('button', { name: 'Light another' }));
+    return screen.findByRole('dialog', { name: 'Light which?' });
+  };
+
+  // Purpose: nit 6: on the Magic tab, the toast's Light another opens "Light which?" with the rushlight, then the Cast
+  // row of the glimmer ready now; nothing is lit by the tap alone.
+  it('on the Magic tab, opens "Light which?" with the Cast row', async () => {
+    const { gm, me, campaign } = wrenWithASpark();
+    const user = await open(me, 'Magic');
+    await screen.findByRole('button', { name: 'Cast Spark of the Fen' });
+    await gmMoves(gm, me, campaign, 4);
+    const dialog = await lightAnother(user);
+    expect(rowNames(dialog)).toEqual(['Light Rushlight', 'Cast Spark of the Fen']);
+    expect(light().lit_at).toBeNull();
+  });
+
+  // Purpose: Important 1: on the Party page (no tab shown), the toast's Light another opens the same pop-up there, not
+  // later; closed there, it does not open again by itself once the player is back on the tabs.
+  it('on the Party page, opens "Light which?" there; back on the tabs, no pop-up opens by itself', async () => {
+    const { gm, me, campaign } = wrenWithASpark();
+    const user = await open(me, 'Player');
+    await screen.findByRole('button', { name: 'Put out Rushlight' });
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    await user.click(screen.getByRole('button', { name: 'Party' }));
+    await screen.findByRole('form', { name: 'Found a party' });
+    await gmMoves(gm, me, campaign, 4);
+    const dialog = await lightAnother(user);
+    expect(rowNames(dialog)).toEqual(['Light Rushlight', 'Cast Spark of the Fen']);
+    expect(screen.getByRole('form', { name: 'Found a party' })).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Light which?' })).toBeNull());
+    await user.click(screen.getByRole('button', { name: '‹ Wren' }));
+    await screen.findByRole('button', { name: 'Light Rushlight' });
+    expect(screen.queryByRole('dialog', { name: 'Light which?' })).toBeNull();
+    expect(light().lit_at).toBeNull();
   });
 });
 
