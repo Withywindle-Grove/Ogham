@@ -4,7 +4,8 @@
 //   * a group 2 player can't read group 1's copy, row or file, and group 1's player can't read group 2's; each reads
 //     their own group's copy through their read of the level; the GM reads both;
 //   * the read follows the group at read time: a character moved to the other group reads that group's copy at once;
-//   * a take-back holds back the right copies: a move undone, its own group's; a reveal hidden, every group's;
+//   * a take-back holds back the right copies: a move undone, its own group's; a reveal hidden, every group's; a grid
+//     undone with a group's copy tied, that copy;
 //   * the tie (map.setView): the GM's alone, logged for the GM alone; its first tie's Undo unties it and holds it back;
 //     refused for another group's copy, an asset that isn't a copy, a group not in the campaign;
 //   * the one copy a level of before (tied to the grid, to no group) is read by no player.
@@ -161,6 +162,22 @@ describe('one copy a group (HO-2, hard rule 5)', () => {
     expect(await visibilityOf(one)).toBe('gm');
     expect(await signs(world.playerA, t, one)).toBe(false);
     expect(await loadLevelForPlayers(asDb(world.playerA), t.grid)).toMatchObject({ viewAssetId: null, held: false, views: [] });
+  });
+
+  it("a grid undone with a group's copy tied holds the copy back, and no player signs it", async () => {
+    // Purpose: since the tie is the group's row, the Undo of a replacing grid no longer waits for the tie's Undo; the
+    // grid's take-back still holds its groups' copies back (the trigger's grid arm, HO-1 per group).
+    const t = await splitTable();
+    const placeId = must(await world.admin.from('level_grids').select('place_id').eq('id', t.grid).single()).place_id as string;
+    const redrawn = must(await world.admin.from('assets').insert({ campaign_id: t.campaignId, kind: 'map', name: 'A redrawn plan', visibility: 'gm' }).select('id').single()).id as string;
+    const second = (await ok(as(world.gm, addLevelGrid, { campaignId: t.campaignId, placeId, assetId: redrawn, width: 10, height: 8, feet: 5, pixels: 70, walls: [], doors: [] }))).id;
+    await ok(as(world.gm, placeParty, { campaignId: t.campaignId, group: 1, gridId: second, at: [2, 2] as const }));
+    const view = await ok(as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId: second, viewAssetId: null, name: 'The players’ map', image: new Blob(['the redrawn squares'], { type: 'image/png' }) }));
+    await ok(as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: second, group: 1, assetId: view }));
+    expect(await signs(world.playerA, t, view)).toBe(true);
+    await undo(t.campaignId, await madeEvent('level_grids', second));
+    expect(await visibilityOf(view)).toBe('gm');
+    expect(await signs(world.playerA, t, view)).toBe(false);
   });
 
   it('the one copy a level of before (tied to the grid, to no group) is read by no player', async () => {

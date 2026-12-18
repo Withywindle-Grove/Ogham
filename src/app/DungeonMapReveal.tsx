@@ -269,6 +269,9 @@ export function usePlayersCopies({
         if (out?.ok && ok) sent.current.set(at, { key: job.key, cleared: job.cleared, assetId: out.value });
         else {
           failures += 1;
+          // A copy this device remembered but no live tie holds (the tie undone from another device): the database
+          // refuses to show it again, so the next try makes a fresh copy and ties it.
+          if (!job.tied && viewAssetId) sent.current.delete(at);
           // Tried again later, unless a newer change already waits for this grid and group.
           if (!waiting.current.has(at)) waiting.current.set(at, job);
         }

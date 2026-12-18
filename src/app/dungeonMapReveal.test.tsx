@@ -347,6 +347,25 @@ describe("the players' copy (sb-1, story 31)", () => {
     expect(made).toHaveLength(2);
   });
 
+  it('makes a fresh copy, tied again, when its tie was undone from another device', async () => {
+    // Purpose (HO-2): the database refuses to show again a copy no live tie holds; the map forgets the copy it
+    // remembered and the next try makes a new one and ties it, rather than trying the refused one for ever.
+    const make: CopyMaker = async () => new Blob(['a copy'], { type: 'image/png' });
+    open(make);
+    const frame = await loaded();
+    await waitFor(() => expect(tiedCopy('grid-ground')).toBeTruthy(), { timeout: 4000 });
+    const first = tiedCopy('grid-ground');
+    // Another device undoes the tie: the row is marked undone and the copy held back (as the database does).
+    world.tables.level_grid_views.find((v) => v.asset_id === first)!.undone = true;
+    world.tables.assets.find((a) => a.id === first)!.visibility = 'gm';
+    const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
+    fireEvent.pointerDown(marker, { pointerId: 1, button: 0, clientX: 750, clientY: 150 });
+    fireEvent.pointerMove(frame, { pointerId: 1, clientX: 850, clientY: 150 });
+    fireEvent.pointerUp(frame, { pointerId: 1, clientX: 850, clientY: 150 });
+    await waitFor(() => expect(tiedCopy('grid-ground')).toBeTruthy(), { timeout: 9000 });
+    expect(tiedCopy('grid-ground')).not.toBe(first);
+  }, 15_000);
+
   it('tries a failed send again and tells the GM', async () => {
     // Purpose (finding 1): a copy that could not be made is not dropped: the map says so, and a later try sends it.
     const made: string[] = [];
