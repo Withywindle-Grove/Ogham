@@ -77,6 +77,14 @@ if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
     args+=("$a")
   done
   set -- "${args[@]}"
+  # The word after --fixes-red must name a commit (retro of light, speed and charge, finding 2: `--fixes-red -m "…"`
+  # took -m as the fix, and the merge ran on a bogus fix). Refused before the lock, with the usage line.
+  if [ -n "$next_is_fix" ] || { [ -n "$fixes_red" ] && ! git rev-parse --verify --quiet "$fixes_red^{commit}" >/dev/null 2>&1; }; then
+    echo "check-slot: --fixes-red must be followed by the fix branch, a ref git knows${fixes_red:+ (\"$fixes_red\" is not one)}."
+    echo "Usage: scripts/check-slot.sh git merge --no-ff [-m \"<message>\"] --fixes-red <fix branch>"
+    printf '%s\n' "$(date -u +%T) end args rc=1 secs=0 $PWD" >>"$LOG"
+    exit 1
+  fi
   case " $* " in
   *" --abort "* | *" --continue "* | *" --quit "*) ;;
   *)

@@ -14,11 +14,19 @@
 // For a branch that changes `src/` against main, it also says when no full layout run (a Check run started by hand,
 // `workflow_dispatch`) exists on the branch: a warning, the exit code unchanged (retro of the Scene loop, finding 1:
 // driver.md asked for one after the first screen moved, and the first ran 5.5 days later).
+// A red layout shard counts as green when its log shows only gallery picture comparisons that failed, and every
+// picture named is announced on the pull request text's "Gallery pictures expected to change:" line or belongs to a
+// section on the waiting list (scripts/gallery-waiting.mjs). Retro of light, speed and charge, finding 1: a tip red
+// only from announced pictures blocked every merge for about 70 minutes. Any other failure in the shard keeps it red.
 // OGHAM_TIP_GREEN_RUNS (for testing only): a JSON file read in place of GitHub, `{ "check_runs": [...], "pr_open":
-// false, "changes_src": true, "layout_full_runs": 0 }`, or `{ "missing": true }` for a branch not on GitHub.
+// false, "changes_src": true, "layout_full_runs": 0, "pr_body": "<text>", "shard_logs": { "<check run id>": "<log>" } }`,
+// or `{ "missing": true }` for a branch not on GitHub.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { announcedPictures } from './ci-redraws.mjs';
+import { waitingPictures } from './gallery-waiting.mjs';
 
 /** The jobs of `.github/workflows/check.yml` that must be green before a merge or a review. */
 export const WATCHED = ['check', 'database'];
@@ -35,8 +43,10 @@ const GREEN = ['success', 'skipped', 'neutral'];
 /**
  * The verdict on a tip from its check runs: for each watched job its newest run (re-runs keep the older ones), and
  * one word for the whole. `prOpen`: a pull request is open for the branch, so a job with no run is still to start.
+ * `excused`: check run id to words, for a red layout shard whose only failures are announced or waiting pictures
+ * (shardPictures); it counts as green, with those words.
  */
-export function judgeTip(checkRuns, { prOpen = false } = {}) {
+export function judgeTip(checkRuns, { prOpen = false, excused = {} } = {}) {
   const actions = checkRuns.filter((r) => (r.app?.slug ?? 'github-actions') === 'github-actions');
   const shards = [...new Set(actions.filter((r) => SHARD.test(r.name)).map((r) => r.name))].sort();
   const jobs = [...WATCHED, ...shards].map((name) => {
@@ -45,7 +55,8 @@ export function judgeTip(checkRuns, { prOpen = false } = {}) {
     if (newest === undefined) return { name, state: prOpen ? 'running' : 'none', words: prOpen ? 'not started yet' : 'no run' };
     if (newest.status !== 'completed') return { name, state: 'running', words: `still ${newest.status.replace('_', ' ')}` };
     if (GREEN.includes(newest.conclusion)) return { name, state: 'green', words: newest.conclusion };
-    return { name, state: 'red', words: newest.conclusion ?? 'no conclusion', url: newest.html_url };
+    if (SHARD.test(name) && excused[newest.id]) return { name, state: 'green', words: excused[newest.id], id: newest.id };
+    return { name, state: 'red', words: newest.conclusion ?? 'no conclusion', url: newest.html_url, id: newest.id };
   });
   const has = (state) => jobs.some((j) => j.state === state);
   const verdict = has('red') ? 'red' : has('running') ? 'running' : jobs.every((j) => j.state === 'none') ? 'none' : 'green';
@@ -53,6 +64,103 @@ export function judgeTip(checkRuns, { prOpen = false } = {}) {
 }
 
 const EXIT = { green: 0, none: 0, red: 1, running: 2 };
+
+/** A GitHub Actions log line's time stamp, at its start. */
+const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z /;
+
+/** Playwright's header of one failure: `1) [webkit] › tests/layout/gallery.spec.ts:55:7 › … › <title>`. */
+const FAILURE = /^\s*\d+\) \[[^\]]+\] › (\S+?):\d+:\d+ › (.*?)\s*$/;
+
+/** Playwright's end summary: `4 failed`, then one indented line per failed test. */
+const SUMMARY = /^\s*(\d+) failed\s*$/;
+
+/** A gallery picture comparison (tests/layout/gallery.spec.ts, "… matches the approved pictures"). */
+const isGalleryComparison = (file, title) =>
+  path.posix.basename(file.replace(/\\/g, '/')) === 'gallery.spec.ts' && / matches the approved pictures$/.test(title);
+
+/** True when the text holds Playwright's "Expected an image AxB, received CxD" with the sizes differing. */
+function changedSize(text) {
+  for (const [, ew, eh, rw, rh] of text.matchAll(/Expected an image (\d+)px by (\d+)px, received (\d+)px by (\d+)px/g)) {
+    if (ew !== rw || eh !== rh) return true;
+  }
+  return false;
+}
+
+/**
+ * Reads a layout shard's job log: the gallery pictures its failures name, or the problems that keep it red.
+ * Each failure's block is its `##[error]` header line and the lines after it with no time stamp (GitHub stamps each
+ * line it logs; an error's own lines come unstamped). In a log with no stamps, a block runs to the next header. A block must be a gallery comparison whose errors are all picture errors:
+ * `toHaveScreenshot` failed (a `Snapshot: <name>` line) or `A snapshot doesn't exist at <path>, writing actual.`
+ * Returns { pictures: [name, …], problems: [words, …] }.
+ */
+export function shardPictures(log) {
+  const lines = String(log ?? '').replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
+  const stamped = lines.some((line) => STAMP.test(line));
+  const bare = (line) => line.replace(STAMP, '').replace(/^##\[\w+\]/, '');
+  const pictures = new Set();
+  const problems = [];
+  let summary = null;
+  for (let i = 0; i < lines.length; i++) {
+    const line = bare(lines[i]);
+    if (summary === null && SUMMARY.test(line)) {
+      summary = [];
+      for (let j = i + 1; j < lines.length; j++) {
+        const item = bare(lines[j]).trim();
+        if (!item.startsWith('[')) break;
+        summary.push(item);
+      }
+      continue;
+    }
+    // In a stamped log each failure comes twice: as an `##[error]` line (the github reporter) whose error lines follow
+    // unstamped, and in the plain report, every line stamped. Only the first form is read.
+    const header = stamped && !/^##\[error\]/.test(lines[i].replace(STAMP, '')) ? null : FAILURE.exec(line);
+    if (!header) continue;
+    const [, file, title] = header;
+    const block = [];
+    for (let j = i + 1; j < lines.length; j++) {
+      const next = lines[j];
+      if (stamped ? STAMP.test(next) : FAILURE.test(next) || SUMMARY.test(next)) break;
+      block.push(next);
+    }
+    const text = block.join('\n');
+    const named = [];
+    if (!isGalleryComparison(file, title)) {
+      problems.push(`"${title}" failed`);
+      continue;
+    }
+    for (const err of block.filter((l) => /^\s*Error:/.test(l))) {
+      const missing = /A snapshot doesn't exist at (\S+?), writing actual/.exec(err);
+      if (missing) named.push(path.posix.basename(missing[1].replace(/\\/g, '/')));
+      else if (!/toHaveScreenshot/.test(err)) problems.push(`"${title}": failed on something other than a picture`);
+    }
+    if ((/^\s*Timeout:/m.test(text) && !changedSize(text)) || /stable screenshots/i.test(text)) {
+      problems.push(`"${title}": a picture never held still`);
+    }
+    for (const m of text.matchAll(/^\s*Snapshot: (\S+)\s*$/gm)) named.push(m[1]);
+    if (!named.length) problems.push(`"${title}": a failure that names no picture`);
+    named.forEach((name) => pictures.add(name));
+  }
+  if (summary === null) problems.push('its log has no "N failed" summary (it stopped before its tests ended, or failed outside them)');
+  for (const item of summary ?? []) {
+    const m = /^\[[^\]]+\] › (\S+?):\d+:\d+ › (.*?)\s*$/.exec(item);
+    if (!m || !isGalleryComparison(m[1], m[2])) problems.push(`${item} failed`);
+  }
+  return { pictures: [...pictures].sort(), problems: [...new Set(problems)] };
+}
+
+/**
+ * Whether a red shard's failures are all allowed pictures: announced on the pull request's text, or on the waiting
+ * list. Returns { ok, words } (words for the job's line).
+ */
+export function excuseShard(log, { announced = new Set(), waiting = waitingPictures() } = {}) {
+  const { pictures, problems } = shardPictures(log);
+  const unannounced = pictures.filter((name) => !announced.has(name) && !waiting.has(name));
+  if (problems.length || unannounced.length) {
+    const why = [...unannounced.map((name) => `${name} differs and is not announced or waiting`), ...problems];
+    return { ok: false, words: `failure: ${why.join('; ')}` };
+  }
+  return { ok: true, words: `failure, only announced or waiting pictures (counted green): ${pictures.join(', ')}` };
+}
 
 /**
  * The warning for a branch with no full layout run, or null: only when the branch changes `src/` and no Check run
@@ -84,8 +192,8 @@ export function githubRepo(url) {
   return /github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(url.trim())?.[1];
 }
 
-function gh(path, ...more) {
-  const out = spawnSync('gh', ['api', path, ...more], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+function gh(apiPath, ...more) {
+  const out = spawnSync('gh', ['api', apiPath, ...more], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (out.error) return { error: `gh did not start (${out.error.code})` };
   if (out.status !== 0) return { error: (out.stderr || out.stdout).trim().split('\n')[0], notFound: /HTTP (404|422)/.test(out.stderr) };
   return { json: more.length > 0 ? out.stdout.trim() : JSON.parse(out.stdout) };
@@ -110,17 +218,45 @@ function readGitHub(repo, ref) {
     if (res.json.check_runs.length < 100) break;
   }
   let prOpen = false;
+  let prBody = '';
   if (!isSha) {
     const pulls = gh(`repos/${repo}/pulls?state=open&per_page=1&head=${encodeURIComponent(`${repo.split('/')[0]}:${ref}`)}`);
     if (pulls.error) return { error: pulls.error };
     prOpen = pulls.json.length > 0;
+    prBody = pulls.json[0]?.body ?? '';
   }
   let fullRuns;
   if (!isSha) {
     const runs = gh(`repos/${repo}/actions/workflows/check.yml/runs?branch=${encodeURIComponent(ref)}&event=workflow_dispatch&status=success&per_page=1`);
     if (!runs.error) fullRuns = runs.json.total_count;
   }
-  return { sha, checkRuns, prOpen, fullRuns };
+  return { sha, checkRuns, prOpen, prBody, fullRuns, shardLog: (id) => jobLog(repo, id) };
+}
+
+/** A job's log from GitHub (an Actions check run's id is its job's id), or null when it can't be read. */
+function jobLog(repo, id) {
+  const out = spawnSync('gh', ['api', `repos/${repo}/actions/jobs/${id}/logs`], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  return out.error || out.status !== 0 ? null : out.stdout;
+}
+
+/** check run id to words, for each red layout shard whose failures are all announced or waiting pictures. */
+function excusedShards(read, checkRuns, prOpen) {
+  const shardLog = read.shardLog ?? ((id) => read.shard_logs?.[id] ?? null);
+  const announced = announcedPictures(read.pr_body ?? read.prBody ?? '');
+  const excused = {};
+  const refused = {};
+  for (const job of judgeTip(checkRuns, { prOpen }).jobs) {
+    if (job.state !== 'red' || !SHARD.test(job.name)) continue;
+    const log = shardLog(job.id);
+    if (log === null) {
+      refused[job.id] = 'its log could not be read, so it stays red';
+      continue;
+    }
+    const verdict = excuseShard(log, { announced });
+    if (verdict.ok) excused[job.id] = verdict.words;
+    else refused[job.id] = verdict.words;
+  }
+  return { excused, refused };
 }
 
 /** Runs the command; returns the exit code. */
@@ -151,9 +287,15 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
     log(`tip:green: ${ref} is not on GitHub yet, so there are no checks to read.`);
     return 0;
   }
-  const { verdict, jobs } = judgeTip(read.check_runs ?? read.checkRuns ?? [], { prOpen: read.pr_open ?? read.prOpen });
+  const checkRuns = read.check_runs ?? read.checkRuns ?? [];
+  const prOpen = read.pr_open ?? read.prOpen;
+  const { excused, refused } = excusedShards(read, checkRuns, prOpen);
+  const { verdict, jobs } = judgeTip(checkRuns, { prOpen, excused });
   const at = read.sha ? ` (tip ${read.sha.slice(0, 8)})` : '';
-  for (const j of jobs) log(`  ${j.name}: ${j.words}${j.url ? ` ${j.url}` : ''}`);
+  for (const j of jobs) {
+    const why = j.state === 'red' && refused[j.id] ? ` (${refused[j.id]})` : '';
+    log(`  ${j.name}: ${j.words}${why}${j.url ? ` ${j.url}` : ''}`);
+  }
   if (verdict === 'green') log(`tip:green: ${ref}${at} is green.`);
   if (verdict === 'none') log(`tip:green: ${ref}${at} has no check runs (no open pull request): nothing to read.`);
   if (verdict === 'red') {

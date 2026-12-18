@@ -1,0 +1,129 @@
+// The range a delta review reads (retro of light, speed and charge, finding 3). A test change, a7048b55, sat after
+// delta review 3's head and before delta review 4's base: the brief named a merge commit as the base, so the commit
+// fell between two reviews. This prints the range from the last reviewed head to the pull request's head, so a delta
+// brief copies it and never picks a base by hand.
+//
+// Usage: npm run review:delta -- <pull request number>
+// The reviewed heads: each `Reviewed: <sha>` line at the start of a line in a comment on the pull request (as
+// `npm run review:covers` reads them). The last one is the reviewed commit nearest the head that the head descends from.
+// It prints:
+//   - the range, `<last reviewed>..<head>`, for the delta brief;
+//   - the commits in it that no earlier range holds: not reachable from any reviewed head, nor from the base branch
+//     (main's own commits came in through a merge); each merge among them is read with `git show --remerge-diff`.
+// Exit 0: the range printed (it may hold no commit: the review covers the head).
+// Exit 2: no `Reviewed:` line names a commit in the head's history; the whole pull request is the range.
+// Exit 3: it could not read GitHub or git.
+// OGHAM_REVIEW_DELTA_DATA (for testing only): a JSON file read in place of GitHub, `{ "head": "<sha>", "base": "<ref>",
+// "comments": ["<body>", …] }`; nothing is fetched.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { withoutGitVariables } from './git-test-env.mjs';
+import { lastReviewed, reviewedLines } from './review-covers.mjs';
+import { githubRepo } from './tip-green.mjs';
+
+const USAGE = 'Usage: npm run review:delta -- <pull request number>';
+
+function git(cwd, ...args) {
+  return execFileSync('git', args, { cwd, env: withoutGitVariables(process.env), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+}
+
+const isCommit = (cwd, sha) =>
+  spawnSync('git', ['rev-parse', '--verify', '--quiet', `${sha}^{commit}`], { cwd, env: withoutGitVariables(process.env), stdio: 'ignore' }).status === 0;
+
+/**
+ * The commits from `reviewed` (exclusive) to `head` that no reviewed head and not `base` reaches, oldest first:
+ * [{ sha, subject, merge }]. `reviewedShas`: every reviewed head (those not in git are left out).
+ */
+export function deltaCommits(cwd, { head, reviewed, reviewedShas = [], base }) {
+  const not = [reviewed, ...reviewedShas.filter((sha) => isCommit(cwd, sha))].map((sha) => `^${sha}`);
+  if (base && isCommit(cwd, base)) not.push(`^${base}`);
+  const out = git(cwd, 'log', '--reverse', '--format=%H%x09%P%x09%s', head, ...not);
+  return out
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [sha, parents, ...subject] = line.split('\t');
+      return { sha, subject: subject.join('\t'), merge: parents.trim().split(/\s+/).length > 1 };
+    });
+}
+
+function gh(apiPath) {
+  const out = spawnSync('gh', ['api', apiPath], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (out.error) return { error: `gh did not start (${out.error.code})` };
+  if (out.status !== 0) return { error: (out.stderr || out.stdout).trim().split('\n')[0] };
+  return { json: JSON.parse(out.stdout) };
+}
+
+/** The pull request's head, base and comment bodies from GitHub (fetched so git can read them), or { error }. */
+function readGitHub(repo, n, cwd) {
+  const pr = gh(`repos/${repo}/pulls/${n}`);
+  if (pr.error) return { error: pr.error };
+  spawnSync('git', ['fetch', '--quiet', 'origin', pr.json.base.ref, `refs/pull/${n}/head`], { cwd, env: withoutGitVariables(process.env), stdio: 'ignore' });
+  const comments = [];
+  for (let page = 1; page <= 30; page++) {
+    const res = gh(`repos/${repo}/issues/${n}/comments?per_page=100&page=${page}`);
+    if (res.error) return { error: res.error };
+    comments.push(...res.json.map((c) => c.body));
+    if (res.json.length < 100) break;
+  }
+  return { head: pr.json.head.sha, base: `origin/${pr.json.base.ref}`, comments };
+}
+
+/** Runs the command; returns the exit code. */
+export function run(argv, { cwd = process.cwd(), env = process.env, log = console.log } = {}) {
+  const n = argv[0];
+  if (!/^\d+$/.test(n ?? '')) {
+    log(USAGE);
+    return 3;
+  }
+  let read;
+  if (env.OGHAM_REVIEW_DELTA_DATA) {
+    read = JSON.parse(readFileSync(env.OGHAM_REVIEW_DELTA_DATA, 'utf8'));
+  } else {
+    let url = '';
+    try {
+      url = git(cwd, 'remote', 'get-url', 'origin');
+    } catch {
+      // no origin
+    }
+    const repo = env.GITHUB_REPOSITORY || githubRepo(url);
+    if (!repo) {
+      log(`review:delta: #${n}: the origin is not on GitHub, so there is no pull request to read.`);
+      return 3;
+    }
+    read = readGitHub(repo, n, cwd);
+  }
+  if (read.error) {
+    log(`review:delta: #${n}: not read. Could not read GitHub: ${read.error}`);
+    return 3;
+  }
+  try {
+    const head = git(cwd, 'rev-parse', `${read.head}^{commit}`);
+    const shas = reviewedLines(read.comments ?? []);
+    const last = lastReviewed(cwd, head, shas.map((sha) => ({ sha, by: 'a Reviewed: line' })));
+    if (!last) {
+      log(`review:delta: #${n} (head ${head.slice(0, 8)}): no \`Reviewed:\` line names a commit in the head's history.`);
+      log(`Review the whole pull request: ${read.base ?? 'origin/main'}...${head}`);
+      return 2;
+    }
+    const commits = deltaCommits(cwd, { head, reviewed: last.sha, reviewedShas: shas, base: read.base });
+    log(`review:delta: #${n}: the delta brief's range is ${last.sha}..${head}`);
+    log(`  (from the last \`Reviewed:\` head ${last.sha.slice(0, 8)} to the head ${head.slice(0, 8)}; never a merge commit's parent as the base)`);
+    if (!commits.length) {
+      log('  No commit in it that an earlier range does not hold: the review covers the head.');
+      return 0;
+    }
+    log(`  ${commits.length} commit(s) in it that no earlier range holds, oldest first:`);
+    for (const c of commits) log(`  ${c.sha.slice(0, 8)} ${c.subject}${c.merge ? `  (a merge: read it with git show --remerge-diff ${c.sha.slice(0, 8)})` : ''}`);
+    return 0;
+  } catch (e) {
+    log(`review:delta: #${n}: not read. git could not read the commits: ${(e.stderr?.toString() || e.message).trim().split('\n')[0]}`);
+    log('Fetch the pull request (git fetch origin main refs/pull/<n>/head), then run this again.');
+    return 3;
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  process.exitCode = run(process.argv.slice(2));
+}

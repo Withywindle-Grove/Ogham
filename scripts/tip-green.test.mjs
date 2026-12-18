@@ -6,9 +6,57 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { githubRepo, judgeTip, run } from './tip-green.mjs';
+import { excuseShard, githubRepo, judgeTip, run, shardPictures } from './tip-green.mjs';
 
 const done = (id, name, conclusion) => ({ id, name, status: 'completed', conclusion });
+
+const STAMP = '2026-12-18T12:43:57.7052100Z ';
+const GALLERY_TEST = (view) => `[webkit] › tests/layout/gallery.spec.ts:55:7 › ${view} › gallery (${view.replace(' ', ', ')}) matches the approved pictures`;
+
+/**
+ * A layout shard's job log as GitHub keeps it: each [view, picture] failure as an `##[error]` line with its error
+ * lines unstamped, then the plain report (every line stamped), then the "N failed" summary. A picture whose name has
+ * "menu-bar" fails as a missing snapshot; the rest as a changed picture.
+ */
+function shardLog(failures, { extraFailed = [] } = {}) {
+  const lines = [`${STAMP}Running 414 tests using 1 worker`];
+  failures.forEach(([view, picture], i) => {
+    lines.push(`${STAMP}##[error]  ${i + 1}) ${GALLERY_TEST(view)} `);
+    if (picture.includes('menu-bar')) {
+      lines.push(`    Error: A snapshot doesn't exist at /__w/Ogham/Ogham/tests/layout/gallery-baselines/${picture}, writing actual.`);
+    } else {
+      lines.push('    Error: expect(locator).toHaveScreenshot(expected) failed', '', `      Snapshot: ${picture}`, '');
+    }
+  });
+  failures.forEach(([view], i) => lines.push(`${STAMP}  ${i + 1}) ${GALLERY_TEST(view)} `, `${STAMP}    Error: (the plain report)`));
+  const failed = [...new Set([...failures.map(([view]) => GALLERY_TEST(view)), ...extraFailed])];
+  lines.push(`${STAMP}  ${failed.length} failed`, ...failed.map((test) => `${STAMP}    ${test} `), `${STAMP}  410 passed (19.6m)`);
+  lines.push(`${STAMP}##[error]Process completed with exit code 1.`);
+  return lines.join('\n');
+}
+
+describe('shardPictures', () => {
+  // The pictures come from the `##[error]` blocks only: changed ones by their Snapshot line, missing ones by path.
+  it('reads the changed and the missing pictures of a gallery failure', () => {
+    const log = shardLog([['phone light', 'phone-light-sheet-magic.png'], ['tablet dark', 'tablet-dark-menu-bar.png']]);
+    expect(shardPictures(log)).toEqual({ pictures: ['phone-light-sheet-magic.png', 'tablet-dark-menu-bar.png'], problems: [] });
+  });
+
+  // A failed test that is not a gallery comparison keeps the shard red, even with every picture announced.
+  it('names a failure that is not a gallery comparison as a problem', () => {
+    const log = shardLog([['phone light', 'phone-light-sheet-magic.png']], { extraFailed: ['[webkit] › tests/layout/sheet.spec.ts:12:3 › the sheet opens'] });
+    const verdict = excuseShard(log, { announced: new Set(['phone-light-sheet-magic.png']) });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.words).toContain('tests/layout/sheet.spec.ts');
+  });
+
+  // A shard that stopped before its summary (a crash, a time-out of the job) cannot be read, so it stays red.
+  it('names a log with no summary as a problem', () => {
+    expect(shardPictures(`${STAMP}npm ERR! code 1`).problems).toEqual([
+      'its log has no "N failed" summary (it stopped before its tests ended, or failed outside them)',
+    ]);
+  });
+});
 
 describe('judgeTip', () => {
   // Both watched jobs green (a skipped one counts as green) is green; other jobs do not matter.
@@ -122,6 +170,25 @@ describe('the tip:green command', () => {
     const docs = setUp({ check_runs: green, changes_src: false, layout_full_runs: 0 });
     docs.code();
     expect(docs.lines.join('\n')).not.toContain('no full layout run');
+  });
+
+  // A tip whose only red is a layout shard that failed on announced pictures, or on pictures of a section on the
+  // waiting list, is green (retro of light, speed and charge, finding 1: such a tip blocked every merge).
+  it('counts a tip green when its red shard failed only on announced or waiting pictures', () => {
+    const runs = [done(1, 'check', 'success'), done(2, 'database', 'success'), done(7, 'layout shard 3/12', 'failure')];
+    const log = shardLog([['phone light', 'phone-light-sheet-magic.png'], ['tablet dark', 'tablet-dark-menu-bar.png']]);
+    const tip = setUp({ check_runs: runs, pr_open: true, pr_body: 'Gallery pictures expected to change: phone-light-sheet-magic.png', shard_logs: { 7: log } });
+    expect(tip.code()).toBe(0);
+    expect(tip.lines.join('\n')).toContain('only announced or waiting pictures (counted green): phone-light-sheet-magic.png, tablet-dark-menu-bar.png');
+  });
+
+  // One unannounced picture, not on the waiting list, keeps the shard and the tip red, and names the picture.
+  it('keeps a tip red when its shard failed on one unannounced picture', () => {
+    const runs = [done(1, 'check', 'success'), done(2, 'database', 'success'), done(7, 'layout shard 3/12', 'failure')];
+    const log = shardLog([['phone light', 'phone-light-sheet-magic.png'], ['phone light', 'phone-light-atoms.png']]);
+    const tip = setUp({ check_runs: runs, pr_open: true, pr_body: 'Gallery pictures expected to change: phone-light-sheet-magic.png', shard_logs: { 7: log } });
+    expect(tip.code()).toBe(1);
+    expect(tip.lines.join('\n')).toContain('phone-light-atoms.png differs and is not announced or waiting');
   });
 
   // A branch not on GitHub has nothing to read; a GitHub that cannot be read stops with 3, never a guess.

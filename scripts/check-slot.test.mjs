@@ -175,6 +175,25 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(existsSync(join(repo, 'check-ran'))).toBe(true);
   });
 
+  // The word after --fixes-red must be a ref git knows (retro of light, speed and charge, finding 2: `--fixes-red -m`
+  // took -m as the fix): a fake ref, an option, or nothing after it is refused with the usage line, and nothing merges.
+  it.each([
+    ['a fake ref', ['--fixes-red', 'no-such-branch']],
+    ['an option', ['--fixes-red', '-m', 'merge side', 'side']],
+    ['nothing', ['side', '--fixes-red']],
+  ])('refuses --fixes-red followed by %s, with the usage line', (_, extra) => {
+    const { git, run, runs, repo, log } = withTip('failure');
+    const start = git('rev-parse', 'HEAD');
+    const refused = run('git', 'merge', '--no-ff', '-q', ...extra);
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(refused.stdout).toContain('--fixes-red must be followed by the fix branch');
+    expect(refused.stdout).toContain('Usage: scripts/check-slot.sh git merge --no-ff [-m "<message>"] --fixes-red <fix branch>');
+    expect(git('rev-parse', 'HEAD')).toBe(start);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(false);
+    expect(log()).toMatch(/ end args rc=1 secs=0 /);
+  });
+
   // A green tip lets the merge through as before.
   it('merges onto a green tip', () => {
     const { run, runs } = withTip('success');
