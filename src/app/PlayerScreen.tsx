@@ -620,7 +620,9 @@ export function PlayerScreen({
   // The light ring's pop-up (lsc-b1): opened by the tile's ring or the burnout toast's Light another, on every tab and on
   // the Company page, in the Player tab's form wherever it opens (91-R1 to 91-R4; 91-RP on a phone). One element for
   // both returns, so a toast tapped on the Company page opens it there too. Drawn only while open: the form's wrapper is
-  // no part of the screen's grid; the character's figures, which only its casts read, are worked out only then.
+  // no part of the screen's grid. The character's figures are worked out once, above the early returns, for the pop-up's
+  // casts and the tabs alike.
+  const figures = characterFigures(setting, character, fieldDefs);
   const lightRing = lightView.ring?.open ? (
     <SheetScope.Provider value>
       <TabPopUps>
@@ -628,7 +630,7 @@ export function PlayerScreen({
           <LightRingWithCasts
             db={db}
             user={user}
-            spells={{ setting, figures: characterFigures(setting, character, fieldDefs), character, play, onChanged: () => playChanged(), lightUnits: lightView.units }}
+            spells={{ setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units }}
             view={lightView}
           />
         ) : (
@@ -653,7 +655,6 @@ export function PlayerScreen({
     );
   }
 
-  const figures = characterFigures(setting, character, fieldDefs);
   // The Magic tab (mp-20, mm-2; dec-8 B): for a character with spells. Should they go (a level lost), Player shows.
   const magic = !!setting && !!play && hasSpells(figures, play, character.level);
   const current: Tab = tab === 'magic' && !magic ? 'player' : tab;

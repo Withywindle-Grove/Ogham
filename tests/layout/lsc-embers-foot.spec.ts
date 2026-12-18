@@ -56,7 +56,7 @@ const seen = (scope: Locator) =>
 
 const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
-/** A foot row's section on a tablet held sideways: its row opens the section in a pop-up (tfr-5). */
+/** A foot row's section on the Player tab, at 1180 and in one column at 820 and 375: its row opens the section in a pop-up (tfr-5). */
 async function popup(page: Page, name: 'Traits' | 'Abilities'): Promise<Locator> {
   const row = page.getByRole('region', { name }).getByRole('button', { name: new RegExp(`^${name}`) });
   await row.scrollIntoViewIfNeeded();
@@ -67,7 +67,7 @@ async function popup(page: Page, name: 'Traits' | 'Abilities'): Promise<Locator>
   return sheet;
 }
 
-/** Purposes 1 and 3: the Traits rows on the full sheet's own page. */
+/** Purposes 1, 3, 4 and 6: the Traits rows, in the Player tab's pop-up (1180, 820 and 375) or on the full sheet's own page (820 and 375). */
 async function traitsHold(scope: Locator) {
   const wind = scope.getByRole('button', { name: 'Second wind, 3 uses a day, 2 of 3 left' });
   await expect(wind).toBeVisible();
@@ -78,7 +78,7 @@ async function traitsHold(scope: Locator) {
   expect(await seen(small)).toBe('Small drawback');
 }
 
-/** Purposes 2 and 3: the Abilities rows on the full sheet's own page. */
+/** Purposes 2, 3, 4 and 6: the Abilities rows, in the Player tab's pop-up (1180, 820 and 375) or on the full sheet's own page (820 and 375). */
 async function abilitiesHold(scope: Locator) {
   const oath = scope.getByRole('button', { name: 'Oath of light, 1 use a day, a drawback' });
   await expect(oath).toBeVisible();

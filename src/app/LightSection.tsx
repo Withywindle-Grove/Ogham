@@ -568,12 +568,13 @@ function ringSheetOf(view: CharacterLightView, casts: readonly LightCast[]): Rin
 
 /**
  * Why the ring's pop-up has nothing to show, as an error toast says it (the words "Light another" gave before lsc-b1):
- * the light that couldn't be read; the burnt-out light's words; no light at all. Null while the light is still loading.
+ * the light that couldn't be read; the burnt-out light's words, only while its state is out; otherwise no light in the
+ * pack (a light put out, or gone, from another device while the pop-up was open). Null while the light is still loading.
  */
 export function ringGoneWords(view: CharacterLightView): string | null {
   if (view.light === undefined) return null;
   if (view.light === 'error') return "Couldn't load the light. Check your connection and try again.";
-  return view.light ? burnoutWords(view.light, view.options, view.fuel).text : 'No light in the pack.';
+  return view.light && lightState(view.light, view.now) === 'out' ? burnoutWords(view.light, view.options, view.fuel).text : 'No light in the pack.';
 }
 
 /**

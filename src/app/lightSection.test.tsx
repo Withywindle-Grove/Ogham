@@ -28,7 +28,7 @@ import { createAppRegistry } from './commandRegistry.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
-import { LightInAtHand, LightRingHost, useCharacterLight, type StoredLight } from './LightSection.tsx';
+import { LightInAtHand, LightRingHost, ringGoneWords, useCharacterLight, type CharacterLightView, type StoredLight } from './LightSection.tsx';
 import { useEffect, useState } from 'react';
 import { loadClockNow, loadLights } from '../modules/expedition/lightPlay.ts';
 import { loadInventory } from '../modules/inventory/inventory.ts';
@@ -775,5 +775,48 @@ describe('a light tap on the campaign store shows its toast at once (DC7, #892)'
     expect((await toastOf('Not saved. Try again.')).querySelector('button')).toBeNull();
     expect(world.tables.character_lights.find((l) => l.actor_id === t.wren)!.lit_at).not.toBeNull();
     expect(await screen.findByRole('button', { name: 'Put out Rushlight' })).toBeTruthy();
+  });
+});
+
+describe("ringGoneWords: why the ring's pop-up closed (delta review 3 of PR 1349, nit 2)", () => {
+  const stored = (outAt: number | null): CharacterLightView['light'] => ({
+    id: 'light-1',
+    actorId: 'wren',
+    campaignId: 'camp',
+    lineId: null,
+    typeId: null,
+    name: 'Rushlight',
+    litAt: null,
+    burnSeconds: null,
+    fullSeconds: null,
+    warnSeconds: null,
+    leftSeconds: null,
+    consumed: false,
+    fuelItem: null,
+    keepLit: false,
+    outAt,
+    version: 1,
+  });
+  const viewOf = (light: CharacterLightView['light']) => ({ light, now: 5000, options: [], fuel: { left: 0, name: null } }) as unknown as CharacterLightView;
+
+  it("says the burnt-out words when the light's state is out", () => {
+    // Purpose: a light that burnt out closes the pop-up with its burnout words.
+    expect(ringGoneWords(viewOf(stored(4000)))).toBe('Rushlight burnt out, No rushlights left');
+  });
+
+  it('says "No light in the pack." when the light is not out (put out from another device)', () => {
+    // Purpose: a light put out elsewhere, never burnt out, is not called burnt out.
+    expect(ringGoneWords(viewOf(stored(null)))).toBe('No light in the pack.');
+  });
+
+  it('says "No light in the pack." when there is no light', () => {
+    // Purpose: no light at all reads "No light in the pack."
+    expect(ringGoneWords(viewOf(null))).toBe('No light in the pack.');
+  });
+
+  it("says the light couldn't be loaded on an error, and nothing while it loads", () => {
+    // Purpose: the read's error has its own words; a light still loading gives none.
+    expect(ringGoneWords(viewOf('error'))).toBe("Couldn't load the light. Check your connection and try again.");
+    expect(ringGoneWords(viewOf(undefined))).toBeNull();
   });
 });
