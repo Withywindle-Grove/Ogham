@@ -538,7 +538,8 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Split party' }).click();
       const dialog = page.getByRole('dialog', { name: 'Split the party' });
       await dialog.getByRole('group', { name: "Wren of the Lantern Wardens’ group" }).getByRole('button', { name: 'New group' }).click();
-      await expect(page.getByText('Wren of the Lantern Wardens is in Group 2')).toBeVisible();
+      // The pick shows in its row, with no toast (#1342).
+      await expect(dialog.getByRole('group', { name: "Wren of the Lantern Wardens’ group" }).getByRole('button', { name: '✓ Group 2' })).toBeVisible();
       await dialog.getByRole('button', { name: 'Done' }).click();
       await expect(page.getByRole('group', { name: 'Group in focus' })).toBeVisible();
       // S17's split state: Change groups and Join up are both there, and at least 44 px tall.

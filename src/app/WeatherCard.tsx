@@ -166,7 +166,7 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
     if (notUndone) show({ text: notUndone, error: true });
   }
 
-  async function enter(view: Extract<WeatherView, { now: WeatherNow }>, tableId: string, roll: string): Promise<boolean> {
+  async function enter(view: Extract<WeatherView, { now: WeatherNow }>, tableId: string, roll: string, outOfSight = false): Promise<boolean> {
     if (busy.current) return false;
     busy.current = true;
     const result = await runCommand(registry, db, user, enterWeather, {
@@ -184,7 +184,10 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
       show({ text: result.message, error: true });
       return false;
     }
-    show({ text: `Today's weather: ${result.value.result}`, onUndo: () => void undo(view.campaignId, enterWeather.name, answeredRow(result)) });
+    // The GM's: the weather shows on the band and the card (92-7), no toast; the GM's Undo is in the log. A player's
+    // Undo is the database's for 30 seconds only (the entrant's, m5b weather roll), so the toast keeps it; so does a
+    // roll entered from the notices, where the weather is out of sight (#1342).
+    if (outOfSight || !isGm(user, view.campaignId)) show({ text: `Today's weather: ${result.value.result}`, onUndo: () => void undo(view.campaignId, enterWeather.name, answeredRow(result)) });
     return true;
   }
 
@@ -198,7 +201,7 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
       show({ text: result.message, error: true });
       return false;
     }
-    show({ text: `Changed today's weather to ${result.value.result}`, onUndo: () => void undo(view.campaignId, correctWeather.name, answeredRow(result)) });
+    // The GM's correction shows on the band and the card (92-7): no toast, its Undo in the log (#1342).
     return true;
   }
 
@@ -427,7 +430,7 @@ export function useWeatherNotice(
       <RollForm
         label={label}
         inNotice
-        onEnter={(roll) => enter(view, view.now.tableId!, roll)}
+        onEnter={(roll) => enter(view, view.now.tableId!, roll, true)}
         typed={held ? (held.roll?.due === due ? held.roll.text : '') : undefined}
         onTyped={held ? (text) => held.onRoll({ due, text }) : undefined}
       />

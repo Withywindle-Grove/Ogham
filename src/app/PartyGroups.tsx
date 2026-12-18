@@ -10,11 +10,9 @@
 // One clock for everyone: Next turn moves every group, and each group gets its own wandering checks (SceneTime).
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTabState } from '../ui/tabShown.ts';
-import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { groupName, groupOf, groupsOf, isSplit, type GroupOf, type PartyGroup } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
 import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.ts';
 import { modeById, optionOn, readExploration } from '../modules/expedition/modes.ts';
@@ -57,7 +55,7 @@ import { callerOf } from './partyCircles.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Chip, SkeletonRows, StackedButton } from '../ui/parts.tsx';
 import { RefreshFailedRow } from '../ui/WhereToParts.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
+import { useRefusal } from './refusal.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { MarchingOrder } from './MarchingOrder.tsx';
@@ -275,7 +273,8 @@ export function PartyGroups({
    */
   errorLine?: boolean;
 }) {
-  const show = useToast();
+  // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
+  const refusal = useRefusal();
   // The band's facts as the players' page's tiles (la-7; 79-12), from the Scene's time part around it.
   const pageFacts = useContext(PlayersSceneFactsContext);
   const logVersion = useLogVersion();
@@ -454,36 +453,22 @@ export function PartyGroups({
   const mine = groups.filter((g) => g.ids.some((id) => marchers.find((m) => m.id === id)?.ownerUserId === me));
   const shown = gm ? [shownFocus] : (mine.length > 0 ? mine : groups.slice(0, 1)).map((g) => g.number);
 
-  /**
-   * Undoes this person's newest change of a kind on the row the command answered, one character's group row (#711;
-   * FX3-15, #939; the same Undo as the log).
-   */
-  const undoNewest = async (type: string, on: ChangeTarget | null | undefined) => {
-    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on) : { kind: 'nothing' });
-    setVersion((v) => v + 1);
-    if (notUndone) show({ text: notUndone, error: true });
-  };
-
-  /** A character to a group (null: a new one), at once, with Undo. */
+  /** A character to a group (null: a new one), at once; the groups show it, so no toast, Undo in the log (92-7; #1342). */
   async function choose(marcher: Marcher, to: number | null) {
     if (busy) return;
     const at = groupOf(members, marcher.id);
     if (to === at) return;
     if (to === null && at !== 1 && groups.find((g) => g.number === at)?.ids.length === 1) {
-      return show({ text: `${marcher.name} is in a group of their own already.`, error: true });
+      return refusal.refuse(`${marcher.name} is in a group of their own already.`);
     }
     setBusy(true);
     const result = await runCommand(registry, db, user, chooseGroup, { character: { id: marcher.id, campaignId: campaign.id, ownerUserId: marcher.ownerUserId }, group: to });
     setBusy(false);
     setVersion((v) => v + 1);
-    if (!result.ok) return show({ text: result.message, error: true });
-    // With one group left, the database makes everyone the party again.
-    const after = new Map(members).set(marcher.id, result.value);
-    const together = !isSplit(groupsOf(after, marchers.map((m) => m.id)));
-    show({ text: together ? 'The party is together again' : `${marcher.name} is in ${groupName(result.value)}`, onUndo: () => void undoNewest('party.chooseGroup', result.target) });
+    if (!result.ok) refusal.failed(result.message);
   }
 
-  /** Join up: one group joins another, at once, with Undo. */
+  /** Join up: one group joins another, at once; the groups show it, so no toast, Undo in the log (92-7; #1342). */
   async function join(from: number, into: number) {
     if (busy) return;
     setJoining(false);
@@ -491,9 +476,7 @@ export function PartyGroups({
     const result = await runCommand(registry, db, user, joinUp, { campaignId: campaign.id, together: true, from, into });
     setBusy(false);
     setVersion((v) => v + 1);
-    if (!result.ok) return show({ text: result.message, error: true });
-    const text = groups.length <= 2 ? 'Joined up: the party is together again' : `${groupName(from)} joined ${groupName(into)}`;
-    show({ text, onUndo: () => void undoNewest('party.joinUp', result.target) });
+    if (!result.ok) refusal.failed(result.message);
   }
 
   // Wilderness day on a landscape tablet (06, S7): the GM's day controls left, the location view and marching order
@@ -862,7 +845,8 @@ export function PartyGroups({
   );
 
   return (
-    <div className={day ? 'groups-layout groups-layout--day' : 'groups-layout'}>
+    <div className={day ? 'groups-layout groups-layout--day' : 'groups-layout'} onClickCapture={refusal.heard}>
+      {refusal.sheet}
       <div className="groups-layout__main">
         {lead}
         <section className="groups" aria-label={day ? 'The day' : split ? 'The party, split into groups' : 'The party'}>

@@ -3,14 +3,16 @@
 // database. Invented characters.
 //   With no split, the GM sees the one marching order, and a player the same circles front to back (S12; no "You" tag).
 //   Split the party: a player picks a new group for their own character (others' characters only say where they are);
-//   it happens at once with an Undo toast; their hireling goes with them; their marching order then shows their own group only.
+//   it happens at once with no toast (the groups show it; the log's Undo, 92-7, #1342); their hireling goes with them;
+//   their marching order then shows their own group only.
 //   The GM switches which group is in focus and sees that group's order, holding only its characters.
-//   Join up with two groups: one tap, the party is together again (Undo puts the split back).
+//   Join up with two groups: one tap, the party is together again, no toast (the log's Undo puts the split back).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
@@ -78,7 +80,7 @@ describe('party groups on Scene', () => {
     expect(screen.queryByText(/\byou\b/i)).toBeNull();
   });
 
-  it('Split the party: a player splits their own character off (their hireling follows), with Undo', async () => {
+  it('Split the party: a player splits their own character off (their hireling follows), with no toast and the log’s Undo', async () => {
     const t = table();
     show(t, 'sam');
     const user = userEvent.setup();
@@ -93,14 +95,13 @@ describe('party groups on Scene', () => {
     const wrens = within(dialog).getByRole('group', { name: "Wren’s group" });
     expect(within(wrens).getByRole('button', { name: '✓ Group 1' }).getAttribute('aria-pressed')).toBe('true');
     await user.click(within(wrens).getByRole('button', { name: 'New group' }));
-    expect(await screen.findByText('Wren is in Group 2')).toBeTruthy();
     await waitFor(() => expect(groupOf(t.wren)).toBe(2));
+    expect(screen.queryByText('Wren is in Group 2')).toBeNull();
     expect(groupOf(t.bree)).toBe(2);
     expect(groupOf(t.ash)).toBe(1);
     expect(world.tables.events.some((e) => e.type === 'party.chooseGroup')).toBe(true);
-    // The toast's Undo, tapped while the toast stands (any tap elsewhere closes it, page 92 part 2, ⚑ 9); then the
-    // split again.
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    // The log's Undo; then the split again.
+    expect((await undoNewestFromLog(world, t.users.sam, t.campaign, 'party.chooseGroup')).ok).toBe(true);
     await waitFor(() => expect(groupOf(t.wren)).toBe(1));
     expect(groupOf(t.bree)).toBe(1);
     await user.click(within(wrens).getByRole('button', { name: 'New group' }));
@@ -111,7 +112,7 @@ describe('party groups on Scene', () => {
     await waitFor(() => expect(rowsShown()).toEqual([['Bree the Lantern Bearer'], ['Wren']]));
   });
 
-  it("the GM switches which group is in focus and sees only that group's order; Join up brings them together", async () => {
+  it("the GM switches which group is in focus and sees only that group's order; Join up brings them together, with no toast and the log's Undo", async () => {
     const t = table();
     world.signInAs(t.jo);
     await world.db.rpc('choose_party_group', { actor: t.ash });
@@ -123,10 +124,10 @@ describe('party groups on Scene', () => {
     await waitFor(() => expect(rowsShown()).toEqual([['Ash']]));
     expect(screen.getByRole('heading', { name: 'Marching order: Group 2' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Join up' }));
-    expect(await screen.findByText('Joined up: the party is together again')).toBeTruthy();
     await waitFor(() => expect(groupOf(t.ash)).toBe(1));
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Group in focus' })).toBeNull());
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Joined up: the party is together again')).toBeNull();
+    expect((await undoNewestFromLog(world, t.users.gm, t.campaign, 'party.joinUp')).ok).toBe(true);
     await waitFor(() => expect(groupOf(t.ash)).toBe(2));
   });
 
@@ -148,7 +149,8 @@ describe('party groups on Scene', () => {
     expect(await screen.findByRole('dialog', { name: 'Split the party' })).toBeTruthy();
   });
 
-  it('moving a group order holds only its own characters, and a split-off order keeps its own moves', async () => {
+  // Purpose (92-7; #1342): the move shows in the rows, with no toast.
+  it('moving a group order holds only its own characters, with no toast, and a split-off order keeps its own moves', async () => {
     const t = table();
     world.signInAs(t.jo);
     await world.db.rpc('choose_party_group', { actor: t.ash });
@@ -158,9 +160,8 @@ describe('party groups on Scene', () => {
     expect(await screen.findByRole('heading', { name: 'Marching order: Group 2' })).toBeTruthy();
     (await screen.findByRole('slider', { name: 'Move Moss' })).focus();
     await user.keyboard('{ArrowUp}');
-    expect(await screen.findByText('Moved Moss to the front')).toBeTruthy();
-    const two = world.tables.marching_orders.find((m) => m.campaign_id === t.campaign && m.group_number === 2);
-    expect(two?.rows).toEqual([[t.moss], [t.ash]]);
+    await waitFor(() => expect(world.tables.marching_orders.find((m) => m.campaign_id === t.campaign && m.group_number === 2)?.rows).toEqual([[t.moss], [t.ash]]));
+    expect(screen.queryByText('Moved Moss to the front')).toBeNull();
     // The party's own order is untouched.
     expect(world.tables.marching_orders.find((m) => m.campaign_id === t.campaign && m.group_number === 1)?.rows).toEqual([]);
   });

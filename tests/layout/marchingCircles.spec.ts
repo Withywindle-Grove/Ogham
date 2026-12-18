@@ -86,8 +86,9 @@ for (const size of [
       });
 
       // Purpose (B11; page 18, PL1): a player's card carries no lock switch; and in a campaign locked before the lock
-      // went, a player still moves a rank at once, with an Undo that puts it back.
-      test('a player sees no lock switch, and still moves a rank in a campaign locked before', async ({ page }) => {
+      // went, a player still moves a rank at once, with no toast (the ranks show it, 92-T; #1342; the Undo is the
+      // log's), and moves it back the same way.
+      test('a player sees no lock switch, and still moves a rank in a campaign locked before, with no toast', async ({ page }) => {
         await openPlayerScene(page, '&lock=old');
         const card = page.locator('section.marching');
         await expect(card.getByRole('switch')).toHaveCount(0);
@@ -96,7 +97,9 @@ for (const size of [
         await rankSlider(page, 1).focus();
         await page.keyboard.press('ArrowUp');
         await expect.poll(() => rankSizes(page)).toEqual([3, 2]);
-        await page.getByRole('button', { name: 'Undo' }).click();
+        await expect(page.locator('.toast')).toHaveCount(0);
+        await rankSlider(page, 0).focus();
+        await page.keyboard.press('ArrowDown');
         await expect.poll(() => rankSizes(page)).toEqual([2, 3]);
         expect(await layoutProblems(page)).toEqual([]);
       });
