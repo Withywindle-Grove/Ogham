@@ -620,8 +620,12 @@ describe("the ring's pop-up with nothing left to show (delta review 2 of PR 1349
     failing = true;
     reread();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    const toast = (await screen.findAllByText("Couldn't load the light. Check your connection and try again.")).map((el) => el.closest('.toast')).find(Boolean) as HTMLElement;
-    expect(toast).toBeTruthy();
+    // The words can show (in the live region) a moment before the toast itself is drawn: wait for the toast.
+    const toast = await waitFor(() => {
+      const found = screen.getAllByText("Couldn't load the light. Check your connection and try again.").map((el) => el.closest('.toast')).find(Boolean);
+      expect(found).toBeTruthy();
+      return found as HTMLElement;
+    });
     expect(within(toast).queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 });
