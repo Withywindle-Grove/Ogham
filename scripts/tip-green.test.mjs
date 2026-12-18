@@ -50,11 +50,13 @@ describe('shardPictures', () => {
     expect(verdict.words).toContain('tests/layout/sheet.spec.ts');
   });
 
-  // A shard that stopped before its summary (a crash, a time-out of the job) cannot be read, so it stays red.
+  // A shard that stopped before its summary (a crash, a time-out of the job) cannot be read, so it stays red: the
+  // missing summary and the missing picture are its two problems, and nothing else.
   it('names a log with no summary as a problem', () => {
-    expect(shardPictures(`${STAMP}npm ERR! code 1`).problems).toContain(
+    expect(shardPictures(`${STAMP}npm ERR! code 1`).problems).toEqual([
       'its log has no "N failed" summary (it stopped before its tests ended, or failed outside them)',
-    );
+      'no picture was read from its failures',
+    ]);
   });
 });
 
@@ -97,7 +99,7 @@ describe('shardPictures fails closed', () => {
     expect(problemsOf(shardLog([]))).toContain('no picture was read from its failures');
   });
 
-  // A failed test the summary lists with no error block of its own is a problem, even with the count right.
+  // A failed test the summary lists with no error block of its own is a problem, even when N matches the items listed.
   it('names a summary item with no error block as a problem', () => {
     const second = `${STAMP}    ${GALLERY_TEST('tablet dark')} `;
     const log = clean().replace(`${STAMP}  1 failed`, `${STAMP}  2 failed\n${second}`);
@@ -154,6 +156,21 @@ describe('shardPictures fails closed', () => {
   it.each(['    Timeout: 5000ms', '    Failed to take two consecutive stable screenshots.'])('names "%s" as a picture that never held still', (line) => {
     const log = clean().replace('      Snapshot: phone-light-sheet-magic.png', `      Snapshot: phone-light-sheet-magic.png\n${line}`);
     expect(problemsOf(log)).toContain('"phone light › gallery (phone, light) matches the approved pictures": a picture never held still');
+  });
+
+  // A picture failure that names two pictures in one block is a problem.
+  it('names a block that names two pictures as a problem', () => {
+    const log = clean().replace('      Snapshot: phone-light-sheet-magic.png', '      Snapshot: phone-light-sheet-magic.png\n      Snapshot: phone-light-atoms.png');
+    expect(problemsOf(log)).toContain('"phone light › gallery (phone, light) matches the approved pictures": a failure that names more than one picture');
+  });
+
+  // A Snapshot line outside every block (here a stamped line, which ends a block) names a picture no block read: a
+  // problem, so the shard stays red. A Snapshot line for a picture a block read (the plain report's repeat) is none.
+  it.each([
+    [`${STAMP}      Snapshot: phone-light-atoms.png`, ['a Snapshot line names phone-light-atoms.png, which no failure\'s block read']],
+    [`${STAMP}      Snapshot: phone-light-sheet-magic.png`, []],
+  ])('reads the Snapshot line %s outside a block', (line, problems) => {
+    expect(problemsOf(`${clean()}\n${line}`)).toEqual(problems);
   });
 
   // A picture failure that names no picture is a problem.

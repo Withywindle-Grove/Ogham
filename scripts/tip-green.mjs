@@ -97,7 +97,8 @@ function changedSize(text) {
  * or `A snapshot doesn't exist at <path>, writing actual.` Red too: a log with no stamps; an `##[error]` line that is
  * neither a failure header nor `Process completed with exit code`; "not a part of any test", "interrupted" or "did
  * not run"; no "N failed" summary, or two that differ; a summary item with no block, or a block whose test is not in
- * the summary; N not equal to the items or to the tests in blocks; no picture read.
+ * the summary; N not equal to the items or to the tests in blocks; a `Snapshot:` name anywhere in the log that no
+ * block read; no picture read.
  * Returns { pictures: [name, …], problems: [words, …] }.
  */
 export function shardPictures(log) {
@@ -181,6 +182,12 @@ export function shardPictures(log) {
       if (!blockTests.has(test)) problems.push(`${item}: no error block for it`);
     }
     for (const test of blockTests) if (!listed.has(test)) problems.push(`${test}: an error block for a test the summary does not list as a failed gallery comparison`);
+  }
+  // Every `Snapshot:` name in the log, on any line, stamped or not, must be a picture read from a failure's block: a
+  // picture failure in a form the blocks do not hold must not pass unread (review of PR 1396, round 2, nit 7).
+  for (const line of lines) {
+    const snapshot = /^\s*Snapshot: (\S+)\s*$/.exec(bare(line));
+    if (snapshot && !pictures.has(snapshot[1])) problems.push(`a Snapshot line names ${snapshot[1]}, which no failure's block read`);
   }
   if (!pictures.size) problems.push('no picture was read from its failures');
   return { pictures: [...pictures].sort(), problems: [...new Set(problems)] };

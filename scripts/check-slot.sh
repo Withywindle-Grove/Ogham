@@ -81,7 +81,7 @@ if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
   # The word after --fixes-red must name a commit (retro of light, speed and charge, finding 2: `--fixes-red -m "…"`
   # took -m as the fix, and the merge ran on a bogus fix). Refused before the lock, with the usage line.
   # An empty word after it (`--fixes-red ""`) is refused too: `saw_fix` holds that the flag was given at all.
-  if [ -n "$saw_fix" ] && { [ -n "$next_is_fix" ] || [ -z "$fixes_red" ] || ! git rev-parse --verify --quiet "$fixes_red^{commit}" >/dev/null 2>&1; }; then
+  if [ -n "$saw_fix" ] && { [ -n "$next_is_fix" ] || ! git rev-parse --verify --quiet "$fixes_red^{commit}" >/dev/null 2>&1; }; then
     mkdir -p "$OUTD"
     out=$OUTD/$(basename "$PWD")-$(date -u +%H%M%S).log
     {
