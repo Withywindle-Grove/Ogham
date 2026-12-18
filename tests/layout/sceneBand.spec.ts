@@ -204,7 +204,8 @@ for (const size of [
       // the facts and the strip and keeps the band whole (the heading, Next turn, the icon buttons); a fact that needs
       // the GM (here the dark Light) stays as one line in the band under the date; what waits is behind the "!", which
       // never folds (no "Waiting for you" on the Scene since #1334; the phone's "!" is in its top row, #1336); a second tap
-      // brings the top back. No encounter tables' row stands on the Scene, open or folded (sf-3, ⚑ 4).
+      // brings the top back. No encounter tables' row stands on the Scene, open or folded (sf-3, ⚑ 4). The fold mark is
+      // no accent: Move on is the page's, and each waiting encounter's tile keeps its Done beside it (92-12, #1362).
       test('the top folds', async ({ page }) => {
         await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=4');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
@@ -221,7 +222,10 @@ for (const size of [
         const fold = page.getByRole('button', { name: 'Fold the top away' });
         await expect(fold).toHaveAttribute('aria-expanded', 'true');
         await expect(fold).not.toHaveClass(/button-primary/);
-        await expect(accents(page)).toHaveCount(1);
+        // The page's own accent is Move on alone; each waiting encounter's tile keeps its Done as its accent beside it
+        // (F-059's tiers, 92-12; ⚑ 13 and 15, taken as drawn; #1362), so the four tiles' Dones are counted apart.
+        await expect(page.locator('.button-primary:visible:not(.waiting-encounter__done)')).toHaveText(['Move on']);
+        await expect(page.locator('.waiting-encounter__done.button-primary:visible')).toHaveCount(4);
         const band = page.locator('.scene-band');
         const [mark, menu, heading, whole] = await Promise.all([fold.boundingBox(), page.getByRole('button', { name: 'Time options' }).boundingBox(), band.getByRole('heading').boundingBox(), band.boundingBox()]);
         await page.screenshot({ path: `test-results/layout-screens/scene-band-fold-open-${size.width}-${scheme}.png` });
@@ -447,6 +451,8 @@ for (const size of [
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         const fold = page.getByRole('button', { name: 'Fold the top away' });
         await expect(fold).toBeVisible();
+        // The band is drawn again once the page's read lands (the marching order's still rows give way): measure after it.
+        await expect(page.getByRole('status', { name: 'Loading the marching order' })).toHaveCount(0);
         const rule = page.locator('.scene-band__rule');
         if (size.width < 600) {
           await expect(rule).toBeHidden();

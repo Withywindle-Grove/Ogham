@@ -11,8 +11,8 @@
 //        Wren of the Lantern Wardens.".
 //   50-3 A. Sent at another place: her line says so, and her sheet lists it under "Sent before".
 //   50-3, 50-1 (piece Q, #228; dgc-5, sb4-12, sb4-13): the "Sent before" line is a row of 44 px or more that opens the
-//        thing's sheet, "Sent to Wren at 1. The jetty", with Take it back, whose toast keeps the capitals and has Undo;
-//        her line and her sheet follow. A long name and ×999 sent before wrap in their rows (`carries=before-messy`),
+//        thing's sheet, "Sent to Wren at 1. The jetty", with Take it back, which shows no toast (92-7, #1343: her line
+//        shows the result; Undo is in the log); her line and her sheet follow. A long name and ×999 sent before wrap in their rows (`carries=before-messy`),
 //        at both widths, light and dark, and with Larger text at 375 px.
 //   50-4 A to D. A long name, ×999 and a thing not in the packs (no id, finding 6; her name in the line, dgc-14);
 //        everything sent, "Carries nothing now."
@@ -157,9 +157,9 @@ for (const size of SIZES) {
 
       // Purpose: 50-3 A, sent at another place: her line says so and her sheet lists it under "Sent before"; the line is a
       // row of 44 px or more that opens the thing's sheet, which says where it went (sb4-13), with Take it back (dgc-5);
-      // Take it back's toast keeps the capitals and has Undo (sb4-12), and her line follows. Sitting C of loop 4, C9 (50-1):
+      // Take it back shows no toast (92-7, #1343) and her line follows. Sitting C of loop 4, C9 (50-1):
       // on the thing's own sheet "Sent to …" is plain, not bold, while her sheet's rows keep their bold "Sent to …".
-      test('a thing sent at another place reads under Sent before, and is taken back from there', async ({ page }) => {
+      test('a thing sent at another place reads under Sent before, and is taken back from there with no toast', async ({ page }) => {
         await open(page, scheme, 'before');
         await expect(page.locator('.person-carries')).toHaveText(`Carries: Iron key. Warden’s lantern sent to ${WREN}.`);
         await page.getByRole('button', { name: SEDGE }).click();
@@ -180,10 +180,8 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page)).toEqual([]);
         await shot(page, 'before-thing', size.width, scheme);
         await one.getByRole('button', { name: 'Take it back' }).click();
-        const toast = page.locator('.toast').filter({ hasText: `Taken back from ${WREN}: Warden’s lantern.` });
-        await expect(toast).toBeVisible();
-        await expect(toast.getByRole('button', { name: /Undo/ })).toBeVisible();
         await expect(page.locator('.person-carries')).toHaveText('Carries: Warden’s lantern, Iron key.');
+        await expect(page.locator('.toast')).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, 'before-taken', size.width, scheme);
       });
