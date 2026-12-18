@@ -2278,6 +2278,11 @@ if (p1Page && p1Head) {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
     (await import('./layoutTimedStatuses.ts')).exposeTimedEnds(world, gm, back);
   }
+  // ?p1=burnsout: the lantern burns out while the page is open, `window.__burnOut` (lsc-b1; layoutP1Lsc.ts).
+  if (p1Head === 'burnsout') {
+    const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
+    (await import('./layoutP1Lsc.ts')).exposeBurnOut(world, gm, back);
+  }
   // ?maxhp=none: no most hit points recorded, so the vitals offer "Set max" (N24) and its Max hit points pop-up (fb-7).
   if (new URLSearchParams(window.location.search).get('maxhp') === 'none') Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { hp_max: null });
   // &down=1: the rules mark Down at 0 (07 `death.at`) and the character is at 0, so the head leads with "Down" (#165);

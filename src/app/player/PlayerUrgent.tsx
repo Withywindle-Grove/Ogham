@@ -4,7 +4,8 @@
 // read on every tab: their own light going out this turn or next (Light another), having no light at all (the "No
 // light" line that left the Player tab, with its light), and a roll the GM asks for now (the weather due, Enter roll).
 // A tap opens the Urgent pop-up with them, or "Nothing urgent."; the pop-up closes by itself once nothing is left.
-// Everything else stays in the Player tab's Notices box. A light burning out shows no toast.
+// Everything else stays in the Player tab's Notices box. A light that has burnt out still shows its burnout toast, as
+// light-speed-charge built it (lsc-b1: its Light another opens the ring's pop-up; kept at the merge of main, 18 Dec).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { TimeUnits } from '../../modules/expedition/clock.ts';
 import { lightable, pluralName, refillsWords, secondsLeft, type CharacterLight, type LightOption } from '../../modules/expedition/lightPlay.ts';

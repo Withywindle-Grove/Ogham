@@ -159,47 +159,14 @@
   letter-spacing: 0;
 }
 
-/* The light in its tile (79-11): the lit line's own list holds only its sheet, so it draws no rule or room. Its two
-   lines, with a holder's Refill at the lit row's right, or under them in a narrow tile (Keep lit went, #1132). */
+/* The light in its tile (79-11): the lit line's own list holds only its sheet, so it draws no rule or room. The tile
+   holds the ring and the name alone (lsc-1, lsc-4). */
 .player-tiles__light > .pack__group:not(:has(.pack__item)) {
   display: none;
 }
 
 .player-tiles__light {
   container: light-tile / inline-size;
-}
-
-/* Under about 296 px of tile (a tablet's half of the left column), a lit light's Refill or Use beside the name would
-   leave the name a few letters wide: it goes under the name and its line instead, at their left, the ring beside both
-   (#1132). With both, Use over Refill there, always a column. Kept until #1303 (Francis on ⚑ 1, 16 Dec);
-   tests/layout/light-tap.spec.ts and player-light-use.spec.ts pin each width's place. */
-@container light-tile (max-width: 18.5rem) {
-  .player-tiles__light .light-block__row:has(> .light-block__refill, > .light-block__ends, > .pack__use) {
-    display: grid;
-    grid-template-columns: var(--ring-tap-width) minmax(0, 1fr);
-    column-gap: var(--space-2);
-    row-gap: var(--space-2);
-    align-items: center;
-  }
-
-  .player-tiles__light .light-block__row:has(> .light-block__refill, > .light-block__ends, > .pack__use) > :first-child {
-    grid-row: 1 / span 2;
-  }
-
-  .player-tiles__light .light-block__row > .light-block__refill,
-  .player-tiles__light .light-block__row > .light-block__ends,
-  .player-tiles__light .light-block__row > .pack__use {
-    grid-column: 2;
-    justify-self: start;
-  }
-
-  .player-tiles__light .light-block__ends {
-    align-items: flex-start;
-  }
-
-  .player-tiles__light .light-block__ends > * {
-    align-self: flex-start;
-  }
 }
 
 /* The hosted sheet's figures as tiles (la-11; page 79, 79-9 E and 79-11): Scores and Saves each a static tile across,

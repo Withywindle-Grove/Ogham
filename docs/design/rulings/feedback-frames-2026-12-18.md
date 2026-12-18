@@ -19,8 +19,9 @@ Francis's notes F-058, F-057 (part 2), F-082, F-069, F-074 and F-075 (grimoire-n
 | ff-6 | Folding when idle is a setting, off unless the GM turns it on. | words only |
 | ff-7 | The item sheet's Move to is a list of radio rows: a round mark, the place, what it holds at the right; the chosen row in the Selected look. One tap moves the thing. | 94-7C, 94-P3 (radio rows) |
 | ff-8 | Equipment lists' type group is chips that wrap, all in view, on the tablet and the PC; the chosen chip filled in the accent with ✓. On a phone it is one picker, "Type: … ▾" (Claude, 18 Dec: wrapped chips take five rows at 375 px, and a scrolling row hides seven of ten types). | 94-8B, 94-P4 (picker) |
+| ff-10 | The Party Stash tile (85-A1, as built) also shows in the GM's view of a character, labelled "Party Stash". Heaviest goes across the column; Purse and Party Stash sit side by side under it (F-085; Francis 18 Dec 14:33 UTC: "I like the rightmost image here", 94-10B). The phone keeps them side by side as built. | 94-10B, 94-P5 |
 | ff-9 | A link in text has a dotted underline in place of the solid one: same accent, same thickness token, same offset. One rule in `src/ui/LinkInText.css`. | 94-9B |
 
 ## Docs to update
 
-`docs/06`: the stat block pop-up (BookDetail), the encounter run sheet's width, the Menu bar and the session band, Move to on the item sheet, the Equipment lists filters, the Link in text. The 09 lines: `docs/09-new/feedback-frames.md`.
+`docs/06`: the stat block pop-up (BookDetail), the encounter run sheet's width, the Menu bar and the session band, Move to on the item sheet, the Equipment lists filters, the Link in text; the Pack tab's tiles (ff-10). The 09 lines: `docs/09-new/feedback-frames.md`.

@@ -95,45 +95,27 @@ test('every gallery section starts on a whole pixel and is a whole number of pix
   expect(off).toEqual([]);
 });
 
-// The light's rows (Design on #561; lt-1 to lt-6, page 35; #1132): the ring at the left, a 72 by 76 tap over its verb
-// (or, burnt out, a still ring in the same 72 px column), the name and its line beside it; a lit holder with refills
-// ends its row with Refill, flush with the row's right edge; nothing under a lit light (Keep lit went); under a
-// burnt-out holder Refill and Light another, one button group: one height, one width (la-4, #1121). Every control
-// 44 px with at least 8 px between, at a phone's width.
+// The light tile's rows (lsc-1, lsc-4; page 91, 91-L2b): the 96 px ring at the left, the name and its warning line
+// beside it, 12 px from the ring, centred on it; no other control on any row (no Refill, no Light another, no switch),
+// and nothing past the row's right edge, at a phone's width.
 test.describe('Light rows', () => {
   test.use({ viewport: { width: 375, height: 812 } });
-  test("the ring leads each row, the words beside it; a lit holder's Refill at the right edge; no Keep lit", async ({ page }) => {
+  test('the ring leads each row, the words beside it and centred on it; no other control', async ({ page }) => {
     await page.goto('/gallery.html?theme=light');
     await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
     const rows = await page.locator('#players-standard .light-block__row').all();
-    expect(rows.length).toBe(6);
+    expect(rows.length).toBe(7);
     await expect(page.locator('#players-standard .light-block [role="switch"]')).toHaveCount(0);
-    let refills = 0;
     for (const row of rows) {
       const box = (await row.boundingBox())!;
-      const ring = (await row.locator('.status-ring-tap, .light-block__still').boundingBox())!;
+      const ring = (await row.locator('.light-ring').boundingBox())!;
       const words = (await row.locator('.light-block__body').boundingBox())!;
-      expect(Math.round(ring.width)).toBe(72);
-      expect(words.x).toBeGreaterThanOrEqual(ring.x + ring.width + 7.5);
-      const refill = row.getByRole('button', { name: 'Refill' });
-      if ((await refill.count()) === 0) continue;
-      refills += 1;
-      const b = (await refill.boundingBox())!;
-      expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(43.5);
-      expect(Math.round(b.x + b.width)).toBe(Math.round(box.x + box.width));
-      expect(b.x).toBeGreaterThanOrEqual(words.x + words.width + 7.5);
-      // On the light's own row, beside the name and its line.
-      expect(b.y < words.y + words.height && words.y < b.y + b.height).toBe(true);
+      expect(Math.round(ring.width)).toBe(96);
+      expect(words.x).toBeGreaterThanOrEqual(ring.x + ring.width + 11.5);
+      expect(Math.abs(words.y + words.height / 2 - (ring.y + ring.height / 2))).toBeLessThanOrEqual(1);
+      expect(words.x + words.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+      await expect(row.getByRole('button', { name: /Refill|Light another|Use a charge/ })).toHaveCount(0);
     }
-    expect(refills).toBe(1);
-    // Burnt out: Refill and Light another side by side in one group, one width, one height.
-    const acts = await page.locator('#players-standard .light-block__acts .button-group .stacked-button').all();
-    expect(acts.length).toBe(2);
-    const [refill, another] = await Promise.all(acts.map(async (b) => (await b.boundingBox())!));
-    expect(Math.round(refill!.width)).toBe(Math.round(another!.width));
-    expect(Math.round(refill!.height)).toBe(Math.round(another!.height));
-    expect(Math.round(refill!.y)).toBe(Math.round(another!.y));
-    expect(another!.x - (refill!.x + refill!.width)).toBeGreaterThanOrEqual(7.5);
   });
 });
 

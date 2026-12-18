@@ -400,7 +400,7 @@ export function lightAct(block: LightBlock | null): LightAct | null {
 }
 
 /** The time a light line keeps (a light put out keeps its time, 05 A2; a holder swapped out keeps its fuel), or null. */
-function keptSeconds(light: CharacterLight | null, option: LightOption): number | null {
+export function keptSeconds(light: CharacterLight | null, option: LightOption): number | null {
   if (light && light.litAt === null && light.lineId === option.line.id && light.leftSeconds !== null) return light.leftSeconds;
   return option.line.fuelLeftSeconds ?? null;
 }

@@ -6,8 +6,8 @@
 //   2. Scores and Saves are each one tile across the column, Movement and the load two tiles side by side under them,
 //      all on the tile's tint with no edge, 12 px apart; the roll's die glyph stands before the roll's words in the
 //      Scores and Saves tiles, on the label's row.
-//   3. On a phone the saves stay under the vitals as a tile (ps-2a); Scores across and Movement and the load side by
-//      side follow At hand.
+//   3. On a phone the saves stay under the vitals as a tile (ps-2a); Scores across, then Movement the whole row and the
+//      load under it (lsc-5, frame 91-P at 375), follow At hand.
 //   4. The states keep inside the screen at 1180 and 375 px: 999 and no light (`packless`), Down with a long name
 //      (`messy&down=1`): no sideways scroll, nothing cut, every target 44 px; each saved as a picture.
 import { expect, type Page } from '@playwright/test';
@@ -82,7 +82,7 @@ for (const theme of ['light', 'dark'] as const) {
     });
 
     // Purpose 3.
-    test('on a phone the saves stay a tile under the vitals; Scores, Movement and the load follow At hand', async ({ page }) => {
+    test('on a phone the saves stay a tile under the vitals; Scores, Movement and the load under it follow At hand', async ({ page }) => {
       await page.setViewportSize(PHONE);
       await openPlayer(page, '1', theme);
       const vitals = await boxOf(page, '.vitals');
@@ -93,8 +93,9 @@ for (const theme of ['light', 'dark'] as const) {
       const load = (await page.locator('.sheet__pair-col').nth(1).boundingBox())!;
       expect(saves.y).toBeGreaterThanOrEqual(vitals.y + vitals.height - 0.5);
       expect(scores.y).toBeGreaterThan(atHand.y);
-      expect(Math.abs(speed.y - load.y)).toBeLessThanOrEqual(1);
-      expect(load.x).toBeGreaterThan(speed.x + speed.width - 0.5);
+      // From lsc-5 (91-P at 375): Movement the whole row, the load under it.
+      expect(load.y).toBeGreaterThanOrEqual(speed.y + speed.height - 0.5);
+      expect(Math.abs(load.width - speed.width)).toBeLessThanOrEqual(1);
       await page.screenshot({ path: `test-results/layout-screens/la5-player-phone-${theme}.png`, fullPage: true });
       expect(await layoutProblems(page)).toEqual([]);
     });
