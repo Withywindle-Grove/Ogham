@@ -4437,11 +4437,11 @@ export function createFakeDb(): FakeWorld {
       const at = Number(class_at);
       if (!classes[at]) return raised('That character has no such class.');
       const was = typeof classes[at]!.level === 'number' ? Number(classes[at]!.level) : Number(hero.level);
-      if (to_level !== was + 1) return raised(`A level is taken one at a time: the next is level ${was + 1}.`);
+      if (to_level !== was + 1 || Number(to_level) > 100) return raised(`A level is taken one at a time: the next is level ${was + 1}.`);
       if (typeof hp_gain !== 'number' || !Number.isInteger(hp_gain) || hp_gain < 0 || hp_gain > 999) return raised('Hit points are a whole number from 0 to 999.');
       const chosen = (picks ?? {}) as Row;
       const garb = chosen.garb;
-      if (garb !== undefined && garb !== null && (!Array.isArray(garb) || garb.length > 20 || garb.some((g) => typeof g !== 'string'))) return raised("The level's picks don't fit.");
+      if (garb !== undefined && garb !== null && (!Array.isArray(garb) || garb.length > 20 || garb.some((g) => typeof g !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(g)))) return raised("The level's picks don't fit.");
       const garbEntries = ((garb ?? []) as string[]).map((id) => tables.library_entries.find((e) => e.id === id));
       const isGarb = (entry: Row | undefined) =>
         !!entry &&

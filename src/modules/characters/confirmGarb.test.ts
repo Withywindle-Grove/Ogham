@@ -7,7 +7,8 @@
 //   3. Once the garb has been used (worn, here), the level's Undo is refused and nothing is undone.
 //   4. An item that is no patron's garb is refused, and nothing changes.
 //   5. The command refuses while a roll, a choice or a need is left, and sends nothing.
-//   6. Hit points that aren't a whole number are refused, as the database refuses them.
+//   6. Hit points that aren't a whole number are refused (the stand-in's words), as the database refuses them.
+//   7. A garb id that isn't a uuid, and a level past 100, are refused, as the database refuses them.
 import { describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand } from '../../core/commands.ts';
@@ -20,6 +21,9 @@ import { confirmLevel } from './levelUpData.ts';
 
 const registry = createAppRegistry();
 const READY = { rollLeft: false, choicesLeft: 0, needsMet: true };
+// The library entry ids of the garb item and of an item no garb names (uuids, as the database's).
+const MANTLE = '6c1f2a3b-0d4e-4f5a-8b6c-7d8e9f0a1b21';
+const LAMP = '6c1f2a3b-0d4e-4f5a-8b6c-7d8e9f0a1b22';
 
 function setup() {
   const fake = createFakeDb();
@@ -31,9 +35,9 @@ function setup() {
   Object.assign(fake.tables.actors.find((a) => a.id === wren)!, { level: 3, classes: [{ classRef: 'reed-chaplain', level: 3, xp: 5000 }], hp_max: 9, hp_current: 9 });
   fake.tables.campaign_packs.push({ campaign_id: camp, pack_id: 'pack-heron', priority: 1 });
   fake.tables.library_entries.push(
-    { id: 'entry-patron', pack_id: 'pack-heron', kind: 'patron', pack_entry_id: 'heron-mother', name: 'The Heron Mother', data: { holyGarb: [{ atSpellLevel: 2, text: 'A reed mantle', itemIds: ['reed-mantle'] }] } },
-    { id: 'entry-mantle', pack_id: 'pack-heron', kind: 'item', pack_entry_id: 'reed-mantle', name: 'Reed mantle', data: { category: 'clothing' } },
-    { id: 'entry-lamp', pack_id: 'pack-heron', kind: 'item', pack_entry_id: 'marsh-lamp', name: 'Marsh lamp', data: { category: 'light' } },
+    { id: '6c1f2a3b-0d4e-4f5a-8b6c-7d8e9f0a1b20', pack_id: 'pack-heron', kind: 'patron', pack_entry_id: 'heron-mother', name: 'The Heron Mother', data: { holyGarb: [{ atSpellLevel: 2, text: 'A reed mantle', itemIds: ['reed-mantle'] }] } },
+    { id: MANTLE, pack_id: 'pack-heron', kind: 'item', pack_entry_id: 'reed-mantle', name: 'Reed mantle', data: { category: 'clothing' } },
+    { id: LAMP, pack_id: 'pack-heron', kind: 'item', pack_entry_id: 'marsh-lamp', name: 'Marsh lamp', data: { category: 'light' } },
   );
   const db = fake.db as unknown as Db;
   const gm = { id: gmId, roles: { [camp]: 'gm' as const } };
@@ -55,12 +59,12 @@ describe('level.confirm with garb (LU12a, #1329)', () => {
   // Purpose (lu-27): the garb a level reaches goes in the pack with it, one line each, found (free), in its request.
   it('puts the garb in the pack with the level, and none when the level reaches none', async () => {
     const w = setup();
-    expect((await take(w, ['entry-mantle'])).ok).toBe(true);
+    expect((await take(w, [MANTLE])).ok).toBe(true);
     expect(sheet(w)).toEqual({ level: 4, hp: 12, garb: [['Reed mantle', 1, 'found']] });
     const record = w.fake.tables.level_ups[0]!;
     const lineEvent = w.fake.tables.events.find((e) => e.target_table === 'inventory_lines')!;
     expect(lineEvent.request_id).toBe(w.fake.tables.events.find((e) => e.target_table === 'level_ups')!.request_id);
-    expect(record.picks).toEqual({ garb: ['entry-mantle'] });
+    expect(record.picks).toEqual({ garb: [MANTLE] });
     const plain = setup();
     expect((await take(plain)).ok).toBe(true);
     expect(sheet(plain).garb).toEqual([]);
@@ -72,7 +76,7 @@ describe('level.confirm with garb (LU12a, #1329)', () => {
     const after: unknown[] = [];
     for (const door of ['toast', 'log'] as const) {
       const w = setup();
-      await take(w, ['entry-mantle']);
+      await take(w, [MANTLE]);
       if (door === 'toast') {
         expect((await undoLatest(registry, w.db, w.player, w.camp, 'level.confirm', null)).kind).toBe('undone');
       } else {
@@ -94,7 +98,7 @@ describe('level.confirm with garb (LU12a, #1329)', () => {
   // Purpose (deletion exception 5): garb used since (worn) can't be taken back, so the level's Undo is refused whole.
   it("refuses the level's Undo once the garb is used, and undoes nothing", async () => {
     const w = setup();
-    await take(w, ['entry-mantle']);
+    await take(w, [MANTLE]);
     const line = w.fake.tables.inventory_lines.find((l) => l.actor_id === w.wren)!;
     const carrier: CarrierRef = { campaignId: w.camp, actorId: w.wren, locationId: null, ownerUserId: w.playerId, archived: false };
     expect((await runCommand(registry, w.db, w.player, equipItem, { line: { id: String(line.id), carrier, version: Number(line.version) }, equipped: true })).ok).toBe(true);
@@ -111,18 +115,32 @@ describe('level.confirm with garb (LU12a, #1329)', () => {
   // Purpose (hard rule 3): an item no patron's garb names is refused, and the level is not taken.
   it("refuses an item that is no patron's garb", async () => {
     const w = setup();
-    const done = await take(w, ['entry-lamp']);
+    const done = await take(w, [LAMP]);
     expect(done.ok ? 'done' : done.message).toBe("That item isn't in this campaign's setting rules.");
     expect(sheet(w)).toEqual(BEFORE);
   });
 
-  // Purpose (review of #1049 delta, nit 2): the stand-in, as the database (hp_gain is a whole number there), refuses
-  // hit points that aren't a whole number, and the level is not taken.
+  // Purpose (review of #1049 delta, nit 2; delta 2, nit 3): the stand-in refuses hit points that aren't a whole number,
+  // and the level is not taken. The database refuses them too (hp_gain is an integer there), but in its own words, not
+  // these: this checks the stand-in only.
   it('refuses hit points that are not a whole number', async () => {
     const w = setup();
     const done = await runCommand(registry, w.db, w.player, confirmLevel, { character: w.character, classIndex: 0, level: 4, hpGain: 2.5, left: READY });
     expect(done.ok ? 'done' : done.message).toBe('Hit points are a whole number from 0 to 999.');
     expect(sheet(w)).toEqual(BEFORE);
+  });
+
+  // Purpose (review of #1049 delta 2, nit 3): as the database does, the stand-in refuses a garb id that isn't a uuid
+  // (the picks don't fit) and a level past 100 (one at a time, its words), and the level is not taken.
+  it('refuses a garb id that is not a uuid, and a level past 100', async () => {
+    const w = setup();
+    const done = await take(w, ['entry-mantle']);
+    expect(done.ok ? 'done' : done.message).toBe("The level's picks don't fit.");
+    expect(sheet(w)).toEqual(BEFORE);
+    Object.assign(w.fake.tables.actors.find((a) => a.id === w.wren)!, { level: 100, classes: [{ classRef: 'reed-chaplain', level: 100, xp: 5000 }] });
+    const past = await runCommand(registry, w.db, w.player, confirmLevel, { character: w.character, classIndex: 0, level: 101, hpGain: 3, left: READY });
+    expect(past.ok ? 'done' : past.message).toBe('A level is taken one at a time: the next is level 101.');
+    expect(w.fake.tables.level_ups).toEqual([]);
   });
 
   // Purpose (lu-25, story 66): while a roll, a choice or a need is left, the command refuses with the foot's words and

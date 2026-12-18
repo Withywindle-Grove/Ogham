@@ -81,6 +81,11 @@ export interface PreviewAbility {
   change: string | null;
   /** The garb's items, given free into the pack (lu-27). */
   itemIds?: string[];
+  /**
+   * A garb tier's words for the level's record, its toast and its log line ("The Heron Mother’s garb, tier 3"): its
+   * patron and tier, never its items, which the owner may not know yet (hard rule 5; review of #1049 delta 2, Important 1).
+   */
+  garb?: string;
 }
 
 export type PreviewChoice =
@@ -211,6 +216,7 @@ function garbOf(input: LevelUpPreviewInput): PreviewAbility[] {
   return patron.garb
     .filter((tier) => tier.atSpellLevel > was && tier.atSpellLevel <= now)
     .map((tier) => ({
+      garb: `${possessive(patron.name)} garb, tier ${tier.atSpellLevel}`,
       key: `garb:${tier.atSpellLevel}`,
       name: tier.itemIds.map((id) => input.itemName(id) ?? id).join(', ') || tier.text,
       tag: 'New' as const,

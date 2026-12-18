@@ -12,6 +12,8 @@
 //   6. A trait-list pick goes into the sheet field that keeps its list, after what it holds; Undo takes it off (#1352).
 //   7. A garb tier the level reaches is sent by its library entry ids and goes into the pack (#1329).
 //   8. The preview closes when the character's level moves while it is open.
+//   9. The GM taking a level names its garb by patron and tier in the record and the toast, never by the item.
+//  10. With the gate's needs unmet, Confirm is refused and nothing is taken.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -55,6 +57,10 @@ const setting = {
   choices: {},
 } as unknown as CampaignSetting;
 
+// The library entry ids of the patron and its garb item (uuids, as the database's).
+const HERON_ID = '0d5e0c1a-4b7e-4c3a-9a51-5f0e6a2b7c10';
+const MANTLE_ID = '0d5e0c1a-4b7e-4c3a-9a51-5f0e6a2b7c11';
+
 // A patron whose second garb tier comes with second-level spells, which the Lantern Warden casts from level 4 here.
 const HERON = { id: 'heron-mother', name: 'The Heron Mother', holyGarb: [{ atSpellLevel: 2, text: 'A reed mantle', itemIds: ['reed-mantle'] }] };
 const GARB_SETTING = {
@@ -65,8 +71,17 @@ const GARB_SETTING = {
     ...setting.all.slice(2),
     entry('patron', HERON),
   ],
-  items: [{ ...entry('item', { id: 'reed-mantle', name: 'Reed mantle', category: 'clothing' }), entryId: 'entry-mantle' }],
+  items: [{ ...entry('item', { id: 'reed-mantle', name: 'Reed mantle', category: 'clothing' }), entryId: MANTLE_ID }],
 } as unknown as CampaignSetting;
+
+/** The library rows the garb tests' stand-in holds: the patron and its garb item, attached to the campaign. */
+function addGarb(w: ReturnType<typeof world>) {
+  w.fake.tables.campaign_packs.push({ campaign_id: w.camp, pack_id: 'pack-fen', priority: 1 });
+  w.fake.tables.library_entries.push(
+    { id: HERON_ID, pack_id: 'pack-fen', kind: 'patron', pack_entry_id: 'heron-mother', name: 'The Heron Mother', data: HERON },
+    { id: MANTLE_ID, pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'reed-mantle', name: 'Reed mantle', data: { category: 'clothing' } },
+  );
+}
 
 const wren: LevelUpCharacter ={ name: 'Wren', level: 3, hpMax: 22, fields: {}, creation: {}, classRef: 'lantern-warden', raceRef: null, spellBook: [] };
 
@@ -103,9 +118,13 @@ function world({ refuse = null as string | null } = {}) {
 /** The campaign's sheet field that keeps the Fen knack list (a list field fed by it). */
 const KNACK_FIELD: FieldDefinition = { id: 'f-knack', campaignId: 'c', key: 'knack', label: 'Knacks', type: 'list', choices: [], group: 'Traits', order: 1, showOnCard: false, hidden: false, fill: null, required: false, from: 'fen-knack' };
 
-function open(w: ReturnType<typeof world>, { fieldDefs, character = wren, inSetting = setting }: { fieldDefs?: FieldDefinition[]; character?: LevelUpCharacter; inSetting?: CampaignSetting } = {}) {
+function open(
+  w: ReturnType<typeof world>,
+  { fieldDefs, character = wren, inSetting = setting, asGm = false, needsMet = true }: { fieldDefs?: FieldDefinition[]; character?: LevelUpCharacter; inSetting?: CampaignSetting; asGm?: boolean; needsMet?: boolean } = {},
+) {
   const onClose = vi.fn();
-  const taking = { db: w.db, user: w.user, who: w.who, needsMet: true, ...(fieldDefs ? { fieldDefs } : {}) };
+  if (asGm) w.fake.signInAs(w.gmId);
+  const taking = { db: w.db, user: asGm ? w.gm : w.user, who: w.who, needsMet, ...(fieldDefs ? { fieldDefs } : {}) };
   const tree = (who: LevelUpCharacter) => (
     <ToastHost>
       <LevelUpPreview setting={inSetting} character={who} levels={[4]} taking={taking} onClose={onClose} />
@@ -225,19 +244,47 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
   // Confirm sends the tier's items by their library entry ids, so the garb goes into the pack with the level.
   it('sends the garb a level reaches, and it goes in the pack', async () => {
     const w = world();
-    w.fake.tables.campaign_packs.push({ campaign_id: w.camp, pack_id: 'pack-fen', priority: 1 });
-    w.fake.tables.library_entries.push(
-      { id: 'entry-heron', pack_id: 'pack-fen', kind: 'patron', pack_entry_id: 'heron-mother', name: 'The Heron Mother', data: HERON },
-      { id: 'entry-mantle', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'reed-mantle', name: 'Reed mantle', data: { category: 'clothing' } },
-    );
+    addGarb(w);
     const user = userEvent.setup();
     const { onClose } = open(w, { inSetting: GARB_SETTING, character: { ...wren, creation: { patron: { id: 'heron-mother' } } } });
     const sheet = await makeEverything(user);
     expect(within(sheet).getByText(/Reed mantle/)).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(w.fake.tables.level_ups[0]!.picks).toMatchObject({ garb: ['entry-mantle'] });
-    expect(w.fake.tables.inventory_lines.filter((l) => l.actor_id === w.who.id).map((l) => [l.name, l.library_entry_id, l.how_got])).toEqual([['Reed mantle', 'entry-mantle', 'found']]);
+    expect(w.fake.tables.level_ups[0]!.picks).toMatchObject({ garb: [MANTLE_ID] });
+    expect(w.fake.tables.inventory_lines.filter((l) => l.actor_id === w.who.id).map((l) => [l.name, l.library_entry_id, l.how_got])).toEqual([['Reed mantle', MANTLE_ID, 'found']]);
+  });
+
+  // Purpose (hard rule 5; review of #1049 delta 2, Important 1): the GM takes a level for a player whose garb item the
+  // player hasn't identified yet; the GM's device knows its true name, but the level's record (which the owner reads,
+  // with its log line) and the toast name the garb by its patron and tier only, never by the item.
+  it('names a garb gain by its patron and tier when the GM takes the level, never by the item', async () => {
+    const w = world();
+    addGarb(w);
+    const user = userEvent.setup();
+    const { onClose } = open(w, { inSetting: GARB_SETTING, character: { ...wren, creation: { patron: { id: 'heron-mother' } } }, asGm: true });
+    const sheet = await makeEverything(user);
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    const words = (w.fake.tables.level_ups[0]!.picks as { words: string[] }).words;
+    expect(words).toEqual(['Beacon call', 'The Heron Mother’s garb, tier 2', 'Fen knack: Reed-step']);
+    expect(JSON.stringify(words)).not.toContain('Reed mantle');
+    expect(await screen.findByText('Wren reached level 4. Hit points 22 → 26, Beacon call, The Heron Mother’s garb, tier 2, Reed-step.')).toBeTruthy();
+    expect(w.fake.tables.inventory_lines.filter((l) => l.actor_id === w.who.id).map((l) => l.library_entry_id)).toEqual([MANTLE_ID]);
+  });
+
+  // Purpose (lu-25; review of #1049 delta 2, nit 2): the gate's needs unmet, Confirm is refused with the foot's words,
+  // the sheet stays open and no record is made (so a Confirm that stopped sending what is left fails here).
+  it('refuses while the gate’s needs are unmet, and takes nothing', async () => {
+    const w = world();
+    const user = userEvent.setup();
+    const { onClose } = open(w, { needsMet: false });
+    const sheet = await makeEverything(user);
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
+    expect(await screen.findByText("This level's needs aren't met yet.")).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(w.fake.tables.level_ups).toEqual([]);
+    expect(w.hero.level).toBe(3);
   });
 
   // Purpose (review of #1049 delta, nit 1): the preview keeps the level it opened on; when the character's level moves

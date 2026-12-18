@@ -103,7 +103,8 @@ describe('Abilities and traits', () => {
     expect(p.abilities.find((a) => a.name === 'Marsh sight')).toMatchObject({ tag: 'New', from: 'race' });
   });
 
-  // Purpose (story 65, lu-27; 75-E3): a garb tier reached with the new spell level, New and given free into the pack.
+  // Purpose (story 65, lu-27; 75-E3): a garb tier reached with the new spell level, New and given free into the pack;
+  // its words for the record name the patron and tier, not the items (hard rule 5).
   it('puts a garb tier reached at the new spell level in, given free', () => {
     const patron = readPatron({
       packEntryId: 'heron-mother',
@@ -123,6 +124,7 @@ describe('Abilities and traits', () => {
       uses: null,
       change: null,
       itemIds: ['silver-stole'],
+      garb: 'The Heron Mother’s garb, tier 3',
     });
   });
 });
