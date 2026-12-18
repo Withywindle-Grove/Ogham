@@ -1,8 +1,9 @@
 // The tile grid (la-5; page 79, 79-7 B1 and 79-11, approved 2026-12-09) in the component gallery: a 2×2 tile beside
 // two stacked ones, an outlined tile across that holds a button, two side by side, and long words that wrap inside
-// their tile. Invented words only. New pictures: CI draws them and they go to Design.
+// their tile; Movement's two speed boxes (lsc-5), messy figures too. Invented words only. New pictures: CI draws them and they go to Design.
 import type { ReactElement, ReactNode } from 'react';
 import { Tile, TileGrid } from '../ui/TileGrid.tsx';
+import { SpeedBoxes } from '../app/CharacterSheet.tsx';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
 
@@ -23,7 +24,15 @@ export function TileGridSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
               Attack
             </button>
           </Tile>
-          <Tile cols={2} label="Movement" figure="120 paces" line="40 in a fight" />
+          {/* Movement's two boxes, in a fight and out of one (lsc-5, frame 91-P). */}
+          <Tile cols={2} label="Movement">
+            <SpeedBoxes
+              boxes={[
+                { label: 'In a fight', figure: '40', unit: 'paces' },
+                { label: 'Out of a fight', figure: '120', unit: 'paces' },
+              ]}
+            />
+          </Tile>
           <Tile cols={2} label="Load" figure="Light" />
         </TileGrid>
       </Specimen>
@@ -31,6 +40,15 @@ export function TileGridSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <TileGrid>
           <Tile cols={2} label="Lantern Warden of the Drowned Causeway, level 999" figure="999" line="Wardenshipfromthesaltmarshes" />
           <Tile cols={2} label="Bog lurker" figure="—" line="Nothing yet" />
+          {/* Messy speeds (lsc-5, frame 91-S2s): 999 and 9,999 fit their boxes; on a phone the whole row, as the app's. */}
+          <Tile cols={2} phone="full" label="Movement">
+            <SpeedBoxes
+              boxes={[
+                { label: 'In a fight', figure: '999', unit: 'paces' },
+                { label: 'Out of a fight', figure: '9,999', unit: 'paces' },
+              ]}
+            />
+          </Tile>
         </TileGrid>
       </Specimen>
     </>

@@ -41,7 +41,8 @@ import { DrawerSections } from './shellMenu.tsx';
 import type { NoticesInBar } from './player/PlayerNotices.tsx';
 import './PlayerScreen.css';
 import { useCastingStatus, useWornGear } from './EquipWarning.tsx';
-import { useCharacterLight, type StoredLight } from './LightSection.tsx';
+import { LightRingHost, useCharacterLight, type StoredLight } from './LightSection.tsx';
+import { LightRingWithCasts } from './player/LightCasts.tsx';
 import { Darkness, useNoLight, type StoredDark } from './Darkness.tsx';
 import { noLightNotice } from './player/PlayerNotices.tsx';
 import { useStatusBook, useStatusEndToast } from './Statuses.tsx';
@@ -616,6 +617,29 @@ export function PlayerScreen({
   // here and handed to the box (PlayerVitals), so the head's Down ring follows it (pss-7).
   const hpShown = useShownHp(character);
 
+  // The light ring's pop-up (lsc-b1): opened by the tile's ring or the burnout toast's Light another, on every tab and on
+  // the Company page, in the Player tab's form wherever it opens (91-R1 to 91-R4; 91-RP on a phone). One element for
+  // both returns, so a toast tapped on the Company page opens it there too. Drawn only while open: the form's wrapper is
+  // no part of the screen's grid. The character's figures are worked out once, above the early returns, for the pop-up's
+  // casts and the tabs alike.
+  const figures = characterFigures(setting, character, fieldDefs);
+  const lightRing = lightView.ring?.open ? (
+    <SheetScope.Provider value>
+      <TabPopUps>
+        {play && setting ? (
+          <LightRingWithCasts
+            db={db}
+            user={user}
+            spells={{ setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units }}
+            view={lightView}
+          />
+        ) : (
+          <LightRingHost view={lightView} />
+        )}
+      </TabPopUps>
+    </SheetScope.Provider>
+  ) : null;
+
   // pst-5, pst-11: nothing that named the campaign stays (the title, the head and its avatar, the tabs).
   // Silent here: the host shows it, and moves the focus, when the Scene's read (read with the same tick) is refused too,
   // so the line is announced once (pst-11).
@@ -626,16 +650,16 @@ export function PlayerScreen({
       <section className="player">
         {topRow(character.name)}
         <CompanyPage db={db} user={user} campaign={campaign} character={character} onDone={onCompanyDone} />
+        {lightRing}
       </section>
     );
   }
 
-  const figures = characterFigures(setting, character, fieldDefs);
   // The Magic tab (mp-20, mm-2; dec-8 B): for a character with spells. Should they go (a level lost), Player shows.
   const magic = !!setting && !!play && hasSpells(figures, play, character.level);
   const current: Tab = tab === 'magic' && !magic ? 'player' : tab;
   // The picked trait-list entries' powers with uses (07 entries[].abilities, G-213; retest 4 T9): Traits rows with dots.
-  // The same reading as the full sheet's foot (`powersWithUses`), so the rows the foot leaves out are always here.
+  // The same reading as the full sheet's foot (`powersWithUses`).
   const traitPowers: LimitedAbility[] = setting
     ? powersWithUses(
         pickedTraitAbilities(
@@ -803,6 +827,7 @@ export function PlayerScreen({
       <SheetScope.Provider value={tab !== 'scene'}>
       {/* In the tab's own form: a Sheet on Player and Pack, the Scene's pop-up on Scene. */}
       {spendSheet.sheet}
+      {lightRing}
       {wide && (readLine || openLine) && (
         <div className="player__error-top">
           {readLine}

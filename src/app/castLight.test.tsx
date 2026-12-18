@@ -5,11 +5,13 @@
 // Purposes:
 //   Cast on a glimmer that brings light lights Wren's light with it: the toast "Spark of the Fen cast" with Undo, and
 //   At hand's light block shows the spell's light, lit for the light type's 6 turns (its own duration is words), its
-//   ring "Put out Spark of the Fen", its name opening the spell's entry, and no Keep lit row. The rushlight lit before
-//   is put out with its time kept.
+//   ring "Put out Spark of the Fen" with its 6 turns inside it, its name opening the spell's entry, and no Keep lit
+//   row. The rushlight lit before is put out with its time kept.
 //   The cast's Undo puts the spell's light out and relights the rushlight as it was.
-//   When the light has run out, At hand says "Ended" under the spell's name, the still ring read "Spark of the Fen,
-//   ended", with Light another where the pack holds a light.
+//   When the light has run out, the tile says "Ended" under the spell's name, with no Light another on it (lsc-4); its
+//   ring "Light Spark of the Fen" opens the pop-up that lights the rushlight (lsc-3).
+//   Off the Player tab (the Magic tab, the Party page), the burnout toast's Light another opens "Light which?" where
+//   the player is, with the glimmer's Cast row; closed there, it does not open again by itself back on the tabs.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -93,7 +95,7 @@ function wrenWithASpark(light: Record<string, unknown> | null = null) {
     full_seconds: 6 * TURN, warn_seconds: TURN, left_seconds: null, consumed: true, fuel_item: null, keep_lit: false, out_at: null, spell_id: null, before_cast: null, version: 1,
     ...light,
   });
-  return { me, campaign, wren };
+  return { gm, me, campaign, wren };
 }
 
 async function open(person: string, tab: 'Player' | 'Magic') {
@@ -121,8 +123,10 @@ describe('a cast that starts a light (68-F1)', () => {
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')!.fuel_left_seconds).toBe(4 * TURN);
 
     await toTab(user, 'Player');
-    expect(await screen.findByRole('button', { name: 'Put out Spark of the Fen' })).toBeTruthy();
-    expect(screen.getByText('Lit, 6 turns left')).toBeTruthy();
+    const ring = await screen.findByRole('button', { name: 'Put out Spark of the Fen' });
+    // The light ring holds its 6 turns (lsc-1).
+    expect(ring.querySelector('.light-ring__figure')!.textContent).toBe('6');
+    expect(ring.querySelector('.light-ring__word')!.textContent).toBe('turns');
     expect(screen.queryByRole('switch', { name: 'Keep lit' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Spark of the Fen' }));
     const sheet = await screen.findByRole('dialog', { name: 'Spark of the Fen' });
@@ -205,14 +209,180 @@ describe("the cast's Undos", () => {
   });
 });
 
+const ENDED = { line_id: null, spell_id: 'spark-of-the-fen', type_id: 'fen-glow', name: 'Spark of the Fen', lit_at: null, burn_seconds: 6 * TURN, consumed: false, out_at: 2 * TURN };
+
+/** Wren no longer knows Spark of the Fen: it leaves her book, so it is not ready. */
+const forgetSpark = (wren: string) => {
+  world.tables.actors.find((a) => a.id === wren)!.spell_book = ['mire-lamp'];
+};
+
+/** Mire lamp makes light too (the fen glow), ready once today; `spent`: its one casting is cast. */
+const mireLampLights = (wren: string, spent: boolean) => {
+  const entry = world.tables.library_entries.find((e) => e.id === 'entry-mire-lamp')!;
+  entry.data = { ...(entry.data as Record<string, unknown>), lightTypeId: 'fen-glow' };
+  world.tables.character_play.find((p) => p.actor_id === wren)!.spells_cast = spent ? { '1:mire-lamp': 1 } : {};
+};
+
+const ringPopup = async (user: ReturnType<typeof userEvent.setup>, ring: string, title: string) => {
+  await user.click(await screen.findByRole('button', { name: ring }));
+  return screen.findByRole('dialog', { name: title });
+};
+
+const rowNames = (dialog: HTMLElement) => within(dialog).getAllByRole('button').filter((b) => !/close/i.test(b.getAttribute('aria-label') ?? b.textContent ?? '')).map((b) => b.textContent);
+
 describe('the light ended (68-F2)', () => {
-  it('says "Ended" under the spell name, the still ring read as ended, with Light another', async () => {
-    const { me } = wrenWithASpark({ line_id: null, spell_id: 'spark-of-the-fen', type_id: 'fen-glow', name: 'Spark of the Fen', lit_at: null, burn_seconds: 6 * TURN, consumed: false, out_at: 2 * TURN });
-    await open(me, 'Player');
-    expect(await screen.findByRole('img', { name: 'Spark of the Fen, ended' })).toBeTruthy();
+  // Purpose: a spell's light that ended says "Ended" under its name, with no Light another on the tile; its ring opens
+  // the pop-up, which with the glimmer still ready lists the rushlight first, then "Cast Spark of the Fen" (#1326).
+  it('says "Ended" under the spell name; its ring opens "Light which?" with the rushlight, then the cast (lsc-3)', async () => {
+    const { me } = wrenWithASpark(ENDED);
+    const user = await open(me, 'Player');
+    await screen.findByRole('button', { name: 'Light Spark of the Fen' });
     expect(screen.getByText('Ended')).toBeTruthy();
     expect(screen.queryByText(/Burnt out/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Light another' })).toBeTruthy();
+    // No Light another on the tile (lsc-4): the ring's pop-up does its work.
+    expect(screen.queryByRole('button', { name: 'Light another' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Spark of the Fen' })).toBeTruthy();
+    const dialog = await ringPopup(user, 'Light Spark of the Fen', 'Light which?');
+    expect(rowNames(dialog)).toEqual(['Light Rushlight', 'Cast Spark of the Fen']);
   });
 });
+
+// The ring's Cast row (#1326; lsc-3; page 91, frame 91-R4): a spell Wren can cast now that makes light is one more way
+// to light, after the lights, cast as the Magic tab casts it.
+describe("the ring's Cast row (91-R4)", () => {
+  // Purpose: the rules tried in order give different pop-ups with the spell and without it: with the rushlight and
+  // the glimmer ready, "Light which?" with both rows; the same with the glimmer not known, "Light Rushlight?" alone.
+  it('with another way, the spell turns "Light Rushlight?" into "Light which?" with the Cast row last', async () => {
+    const { me } = wrenWithASpark(ENDED);
+    const user = await open(me, 'Player');
+    const withSpell = await ringPopup(user, 'Light Spark of the Fen', 'Light which?');
+    expect(rowNames(withSpell)).toEqual(['Light Rushlight', 'Cast Spark of the Fen']);
+    cleanup();
+
+    const again = wrenWithASparkAgain(forgetSpark);
+    const user2 = await open(again.me, 'Player');
+    const without = await ringPopup(user2, 'Light Spark of the Fen', 'Light Rushlight?');
+    expect(rowNames(without)).toEqual(['Light']);
+    expect(within(without).queryByRole('button', { name: /^Cast/ })).toBeNull();
+  });
+
+  // Purpose: a tap on the Cast row casts as the Magic tab does: the pop-up closes, the spell's light is lit, and the
+  // toast "Spark of the Fen cast" has Undo, which puts the spell's light out again.
+  it('a tap casts the spell, closes the pop-up and keeps the cast toast with Undo', async () => {
+    const { me } = wrenWithASpark(ENDED);
+    const user = await open(me, 'Player');
+    const dialog = await ringPopup(user, 'Light Spark of the Fen', 'Light which?');
+    await user.click(within(dialog).getByRole('button', { name: 'Cast Spark of the Fen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Light which?' })).toBeNull());
+    const toast = (await screen.findByText('Spark of the Fen cast')).closest('[role="status"]') as HTMLElement;
+    expect(light()).toMatchObject({ line_id: null, spell_id: 'spark-of-the-fen', name: 'Spark of the Fen', lit_at: 2 * TURN, burn_seconds: 6 * TURN });
+    expect(await screen.findByRole('button', { name: 'Put out Spark of the Fen' })).toBeTruthy();
+    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(light()).toMatchObject({ spell_id: 'spark-of-the-fen', lit_at: null, out_at: 2 * TURN }));
+  });
+
+  // Purpose: with the spell the only way (no rushlights carried), the pop-up is "Light which?" with the one Cast row,
+  // and "Nothing else to light." does not show (the ticket's departure; 91-R4, 91-R6). Without the spell, it does.
+  it('with the spell the only way, "Light which?" with the one Cast row; without it, nothing to light', async () => {
+    const { me } = wrenWithASparkAgain(dropRushlights);
+    const user = await open(me, 'Player');
+    const only = await ringPopup(user, 'Light Spark of the Fen', 'Light which?');
+    expect(rowNames(only)).toEqual(['Cast Spark of the Fen']);
+    expect(within(only).queryByText('Nothing else to light.')).toBeNull();
+    cleanup();
+
+    const again = wrenWithASparkAgain((wren) => {
+      dropRushlights(wren);
+      forgetSpark(wren);
+    });
+    const user2 = await open(again.me, 'Player');
+    const none = await ringPopup(user2, 'Light Spark of the Fen', 'Spark of the Fen ended');
+    expect(within(none).getByText('Nothing else to light.')).toBeTruthy();
+    expect(within(none).queryByRole('button', { name: /^Cast/ })).toBeNull();
+  });
+
+  // Purpose: a light spell with no casting left today, or not known, gives no Cast row; the same spell with its
+  // casting left gives one, at its level after the glimmer.
+  it('a spent light spell, or one not known, gives no Cast row; ready, it does', async () => {
+    const spent = wrenWithASparkAgain((wren) => {
+      forgetSpark(wren);
+      mireLampLights(wren, true);
+    });
+    const user = await open(spent.me, 'Player');
+    const one = await ringPopup(user, 'Light Spark of the Fen', 'Light Rushlight?');
+    expect(within(one).queryByRole('button', { name: /^Cast/ })).toBeNull();
+    cleanup();
+
+    const ready = wrenWithASparkAgain((wren) => mireLampLights(wren, false));
+    const user2 = await open(ready.me, 'Player');
+    const both = await ringPopup(user2, 'Light Spark of the Fen', 'Light which?');
+    expect(rowNames(both)).toEqual(['Light Rushlight', 'Cast Spark of the Fen', 'Cast Mire lamp']);
+  });
+});
+
+// The burnout toast off the Player tab (lsc-b1; delta review 2 of PR 1349, Important 1 and nit 6): its "Light another"
+// opens the ring's pop-up wherever the player is, with the Cast row of a light spell ready now.
+describe('the burnout toast off the Player tab', () => {
+  /** The GM moves the clock on by `n` turns, outside Wren's screen; her rushlight burns out in the same move. */
+  const gmMoves = async (gm: string, me: string, campaign: string, n: number) => {
+    world.signInAs(gm);
+    const clock = world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!;
+    expect((await world.db.rpc('advance_clock', { campaign, by_seconds: n * TURN, seen_version: clock.version as number } as never)).error).toBeNull();
+    world.signInAs(me);
+  };
+  const lightAnother = async (user: ReturnType<typeof userEvent.setup>) => {
+    const toast = (await screen.findByText('Rushlight burnt out')).closest('[role="status"]') as HTMLElement;
+    await user.click(within(toast).getByRole('button', { name: 'Light another' }));
+    return screen.findByRole('dialog', { name: 'Light which?' });
+  };
+
+  // Purpose: nit 6: on the Magic tab, the toast's Light another opens "Light which?" with the rushlight, then the Cast
+  // row of the glimmer ready now; nothing is lit by the tap alone.
+  it('on the Magic tab, opens "Light which?" with the Cast row', async () => {
+    const { gm, me, campaign } = wrenWithASpark();
+    const user = await open(me, 'Magic');
+    await screen.findByRole('button', { name: 'Cast Spark of the Fen' });
+    await gmMoves(gm, me, campaign, 4);
+    const dialog = await lightAnother(user);
+    expect(rowNames(dialog)).toEqual(['Light Rushlight', 'Cast Spark of the Fen']);
+    expect(light().lit_at).toBeNull();
+  });
+
+  // Purpose: Important 1: on the Party page (no tab shown), the toast's Light another opens the same pop-up there, not
+  // later; closed there, it does not open again by itself once the player is back on the tabs.
+  it('on the Party page, opens "Light which?" there; back on the tabs, no pop-up opens by itself', async () => {
+    const { gm, me, campaign } = wrenWithASpark();
+    const user = await open(me, 'Player');
+    await screen.findByRole('button', { name: 'Put out Rushlight' });
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    await user.click(screen.getByRole('button', { name: 'Party' }));
+    await screen.findByRole('form', { name: 'Found a party' });
+    await gmMoves(gm, me, campaign, 4);
+    const dialog = await lightAnother(user);
+    expect(rowNames(dialog)).toEqual(['Light Rushlight', 'Cast Spark of the Fen']);
+    expect(screen.getByRole('form', { name: 'Found a party' })).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Light which?' })).toBeNull());
+    await user.click(screen.getByRole('button', { name: '‹ Wren' }));
+    await screen.findByRole('button', { name: 'Light Rushlight' });
+    expect(screen.queryByRole('dialog', { name: 'Light which?' })).toBeNull();
+    expect(light().lit_at).toBeNull();
+  });
+});
+
+/** Wren carries no rushlights: only the spell can light. */
+function dropRushlights(wren: string) {
+  world.tables.inventory_lines.splice(world.tables.inventory_lines.findIndex((l) => l.actor_id === wren && l.id === 'line-rush'), 1);
+}
+
+/** A fresh world with Wren's spell light ended, then `change` applied to her. */
+function wrenWithASparkAgain(change: (wren: string) => void) {
+  world = createFakeDb();
+  forgetCampaignSetting();
+  sessionStorage.clear();
+  localStorage.clear();
+  window.history.replaceState(null, '', '/');
+  const made = wrenWithASpark(ENDED);
+  change(made.wren);
+  return made;
+}

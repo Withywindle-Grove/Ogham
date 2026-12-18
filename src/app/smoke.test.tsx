@@ -1550,10 +1550,11 @@ describe('invites', () => {
     const abilities = within(screen.getByRole('region', { name: 'Abilities and traits' }));
     expect(abilities.queryByText('Lantern lore')).toBeNull();
     // The row's Use marks one (plan m5b-players-screens-standard B); the trait's sheet keeps the dots to give one back.
-    expect(abilities.getByText('2 of 2 left, back each day')).toBeTruthy();
+    // The uses show as embers beside the name, their words heard in the row's name (lsc-6).
+    expect(abilities.getByRole('button', { name: 'Ember ward, 2 of 2 left, back each day' })).toBeTruthy();
     await user.click(abilities.getByRole('button', { name: 'Use Ember ward' }));
     await vi.waitFor(() => expect(world.tables.character_play[0]!.uses_spent).toEqual({ 'Ember ward': 1 }));
-    expect(await abilities.findByText('1 of 2 left, back each day')).toBeTruthy();
+    expect(await abilities.findByRole('button', { name: 'Ember ward, 1 of 2 left, back each day' })).toBeTruthy();
     await user.click(abilities.getByRole('button', { name: /^Ember ward/ }));
     const ward = within(await screen.findByRole('dialog', { name: 'Ember ward' }));
     expect(ward.getByRole('group', { name: 'Ember ward: 1 of 2 left' })).toBeTruthy();
@@ -6336,7 +6337,8 @@ describe('the Pack tab (M4 step 4)', () => {
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ charges_left: 1 }));
     await user.click(screen.getByRole('button', { name: 'Use a charge' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ charges_left: 0 }));
-    expect(screen.getByRole('button', { name: /Glow wand.*0 left, spent/ })).toBeTruthy();
+    // Its count rolled from dice, so no full count: none left reads the word "Spent" (lsc-6 round 3), seen and heard.
+    expect(screen.getByRole('button', { name: /Glow wand.*Spent/ })).toBeTruthy();
     // Never a disabled button: with none left, the row says why.
     await user.click(screen.getByRole('button', { name: 'Use a charge' }));
     expect(await screen.findByText('Glow wand has no charges left.')).toBeTruthy();

@@ -16,7 +16,8 @@
 //      (layoutProblems), and no serious accessibility problem.
 //   9. DC7 (#892; review S5), page 71's states on new values: a give shows at once as the sheet shuts, with the toast
 //      and Undo, and the coin's waiting tag after a second (as B1); refused, the coin comes back with the fade and the
-//      error toast (as A4); Put out shows the light out at once with the toast and Undo, and no tag (as A1; review ⚑ 4).
+//      error toast (as A4); Put out, the ring's pop-up's row (lsc-3), shows the light out at once with the toast and
+//      Undo, and no tag (as A1; review ⚑ 4).
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -208,13 +209,16 @@ for (const scheme of ['light', 'dark'] as const) {
         await checked(page, `71-A4-give-refused-${at}-${scheme}`);
       });
 
-      // ⚑ 4 (Francis, 9 Dec): the light's ring gets no waiting tag or fade, as hit points.
-      test(`DC7 ${at}: Put out shown at once, with the toast and Undo and no tag`, async ({ page }) => {
+      // ⚑ 4 (Francis, 9 Dec): the light's ring gets no waiting tag or fade, as hit points. Since the light tile (lsc-3;
+      // page 91, 91-R1 and 91-R2) the ring opens its pop-up, and the pop-up's row is the tap shown at once.
+      test(`DC7 ${at}: Put out (the ring's pop-up's row) shown at once, with the toast and Undo and no tag`, async ({ page }) => {
         await open(page, size, scheme);
         await page.getByRole('button', { name: 'Light Rushlight' }).click();
+        await page.getByRole('dialog', { name: 'Light Rushlight?' }).getByRole('button', { name: 'Light', exact: true }).click();
         await expect(page.getByRole('button', { name: /^Put out Rushlight/ })).toBeVisible();
         await tapsFromNow(page, 'hold');
         await page.getByRole('button', { name: /^Put out Rushlight/ }).click();
+        await page.getByRole('dialog', { name: 'Put out Rushlight?' }).getByRole('button', { name: 'Put out', exact: true }).click();
         await expect(page.getByRole('button', { name: 'Light Rushlight' })).toBeVisible();
         await expect(page.getByRole('status').filter({ hasText: 'Put out Rushlight' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
