@@ -327,9 +327,9 @@ describe('Leave the dungeon', () => {
     const form = within(within(ashs).getByRole('article', { name: "Leave the dungeon: Ash’s escape roll" }));
     await user.type(form.getByLabelText('What did Ash roll?'), '12');
     await user.click(form.getByRole('button', { name: 'Enter roll' }));
-    expect(await screen.findByText("Entered Ash’s roll")).toBeTruthy();
-    const entered = t.requests().find((r) => r.requester_id === t.jo)!;
-    expect(entered.entry).toEqual({ roll: 12, on: [] });
+    // No "Entered Ash's roll" toast (table 92-T): the card shows the roll.
+    await waitFor(() => expect(t.requests().find((r) => r.requester_id === t.jo)!.entry).toEqual({ roll: 12, on: [] }));
+    expect(screen.queryByText("Entered Ash’s roll")).toBeNull();
     expect(world.tables.events.filter((e) => e.type === 'request.enter').map((e) => e.actor_user_id)).toEqual([t.gm]);
     expect(await within(ashs).findByText('Rolled 12 −1 (1 level below the first) = 11')).toBeTruthy();
   });

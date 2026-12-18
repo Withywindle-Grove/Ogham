@@ -1,23 +1,14 @@
 // F55 (ruled 2026-11-10): the version on this device and Check for a new version at the ⋯ menu's foot (au-1), and the
 // notice when a new version is held back (au-2). Both switch only by appUpdates.ts's rule: never while something would
-// be lost. Built from listed parts: MenuItem, the quiet line under an item (.more-menu__sub), the toast's action
-// variant and a Sheet with Keep working.
-import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+// be lost. Built from listed parts: MenuItem, the quiet line under an item (.more-menu__sub), the toast for Check's
+// answers, a Sheet with Keep working, and the notice as an item in Notices with Reload (notices-for-the-gm, table
+// 92-T: the GM's Notices pop-up, GmCampaign's `AppUpdateWaiting`; the player's Notices box, `useAppUpdateNotice`), no toast.
+import { createContext, useCallback, useContext, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { MenuItem, MenuItems } from '../ui/MoreMenu.tsx';
-import { useToast, useToastShowing, useToastSwap } from '../ui/ToastHost.tsx';
-import {
-  THIS_BUILD,
-  checkForNewVersion,
-  creationOpen,
-  isNoticeDue,
-  noticeShown,
-  reloadIntoNewVersion,
-  subscribeHeld,
-  versionWords,
-  type BuildInfo,
-  type CheckOutcome,
-} from './appUpdates.ts';
+import { useToast, useToastSwap } from '../ui/ToastHost.tsx';
+import { THIS_BUILD, checkForNewVersion, isHeld, noticeShown, reloadIntoNewVersion, subscribeHeld, versionWords, type BuildInfo, type CheckOutcome } from './appUpdates.ts';
+import type { Notice } from './player/NoticesSheet.tsx';
 
 export const CURRENT_WORDS = "You're on the latest version.";
 export const OFFLINE_WORDS = "You're offline. Try again when you're back online.";
@@ -35,23 +26,17 @@ export const STAND_IN_BUILD: BuildInfo = { id: 'a1b2c3d', date: '2026-01-15' };
 
 const CheckContext = createContext<() => void>(() => undefined);
 
-// While a pop-up or creation is open, the notice waits: it would sit over a sheet's or a step's foot buttons, and
-// Reload there could only say "finish first".
-function busyScreen(doc: Document): boolean {
-  return creationOpen(doc) || doc.querySelector('[role="dialog"]') !== null;
-}
+/** A held version's Reload, while one is held (null else): the item in Notices reads it. */
+const HeldContext = createContext<(() => void) | null>(null);
 
 /**
- * Inside the ToastHost, around the app: gives the ⋯ menu its Check, shows the at-risk pop-up, and puts up the notice
- * (the toast's action variant, "A new version is ready. · Reload") when a version is held, and again each time the
- * app comes back on screen while it still is; only when no toast, pop-up or creation is on screen. It goes with the
- * toast's time, never staying on screen.
+ * Inside the ToastHost, around the app: gives the ⋯ menu its Check, shows the at-risk pop-up, and, while a version is
+ * held, gives Notices its item with Reload (no toast, table 92-T). The item stays until the version switches.
  */
 export function AppUpdateProvider({ children }: { children: ReactNode }) {
   const show = useToast();
   const { show: showWaiting, take, replace } = useToastSwap();
-  const toastShowing = useToastShowing();
-  const noticeDue = useSyncExternalStore(subscribeHeld, isNoticeDue, () => false);
+  const held = useSyncExternalStore(subscribeHeld, isHeld, () => false);
   const [atRisk, setAtRisk] = useState(false);
 
   // Each answer replaces "Checking for a new version…" (its toast, by id): a toast answer takes its place, or is dropped
@@ -79,25 +64,11 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
     void checkForNewVersion(document).then((outcome) => say(outcome, checking));
   }, [say, showWaiting]);
 
-  useEffect(() => {
-    if (!noticeDue || toastShowing || atRisk) return;
-    const tryNotice = () => {
-      if (busyScreen(document)) return false;
-      noticeShown();
-      show({ text: READY_WORDS, action: { label: 'Reload', run: () => say(reloadIntoNewVersion(document)) } });
-      return true;
-    };
-    if (tryNotice()) return;
-    // A pop-up or creation is open: look again each second until it closes.
-    const timer = window.setInterval(() => {
-      if (tryNotice()) window.clearInterval(timer);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [noticeDue, toastShowing, atRisk, show, say]);
+  const reload = useCallback(() => say(reloadIntoNewVersion(document)), [say]);
 
   return (
     <CheckContext.Provider value={check}>
-      {children}
+      <HeldContext.Provider value={held ? reload : null}>{children}</HeldContext.Provider>
       {atRisk && (
         <SheetScope.Provider value>
           <Dialog label={AT_RISK_TITLE} onClose={() => setAtRisk(false)}>
@@ -128,4 +99,31 @@ export function AppVersionSection() {
       </MenuItems>
     </div>
   );
+}
+
+/** The item's Reload words, on its card and on the player's box. */
+export const RELOAD_WORDS = 'Reload';
+
+/** A held version's Reload, while one is held (null else): the GM's item in Notices (GmCampaign) and the player's notice. */
+export function useHeldReload(): (() => void) | null {
+  return useContext(HeldContext);
+}
+
+/**
+ * The player's side: while a version is held, a notice for the Notices box, "A new version is ready." with Reload (its
+ * one tap on the box, and its button in the sheet); null else.
+ */
+export function useAppUpdateNotice(): Notice | null {
+  const reload = useContext(HeldContext);
+  if (!reload) return null;
+  return {
+    key: 'app-update',
+    title: READY_WORDS,
+    quick: { words: RELOAD_WORDS, heard: RELOAD_WORDS, run: reload },
+    action: (
+      <button type="button" className="button-secondary" onClick={reload}>
+        {RELOAD_WORDS}
+      </button>
+    ),
+  };
 }

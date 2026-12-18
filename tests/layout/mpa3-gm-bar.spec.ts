@@ -145,7 +145,7 @@ for (const width of [820, 1180]) {
   test.describe(`a 60-character name saved from the bar (${width}px)`, () => {
     test.use({ viewport: { width, height: 820 } });
 
-    test('4. the name in the bar opens Edit the campaign; the long name is cut with "…" and nothing overflows', async ({ page }) => {
+    test('4. the name in the bar opens Edit the campaign; the long name is cut with "…", nothing overflows, and no toast', async ({ page }) => {
       const long = 'The Lanterns of the Seven Drowned Marches and Their Kin XXXX';
       expect(long).toHaveLength(60);
       await open(page);
@@ -162,7 +162,8 @@ for (const width of [820, 1180]) {
       const t = (await name.boundingBox())!;
       const messages = (await bar(page).getByRole('button', { name: /^Messages/ }).boundingBox())!;
       expect(t.x + t.width).toBeLessThanOrEqual(messages.x + 0.5);
-      await expect(page.getByText('Campaign saved.')).toBeVisible();
+      // The bar shows the new name, so Save leaves no "Campaign saved." toast (table 92-T, #1340).
+      await expect(page.getByText('Campaign saved.')).toHaveCount(0);
       expect(await layoutProblems(page)).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/mpa3-long-name-${width}.png` });
     });

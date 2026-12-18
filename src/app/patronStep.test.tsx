@@ -792,10 +792,10 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
     expect(packOf()).toContain('Reed spear');
   });
 
-  // Purpose (#727 review, the retry's words): trying the garb again (Change patron, Next, the patron unchanged) never
-  // says "Scores saved.", which nothing saved: failing again, the failure alone (tr-20: no patron line after it);
-  // working, it names the patron.
-  it('trying the garb again names the patron, never "Scores saved."', async () => {
+  // Purpose (#727 review, the retry's words; table 92-T): trying the garb again (Change patron, Next, the patron
+  // unchanged) never says "Scores saved.", which nothing saved: failing again, the failure alone (tr-20: no patron line
+  // after it); working, no toast at all, since the review shows the patron and the garb lands in the pack.
+  it('trying the garb again says the failure alone, and nothing once it works, never "Scores saved."', async () => {
     withMother();
     const user = openApp();
     await heronToGear(user);
@@ -830,9 +830,9 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
     await screen.findByRole('heading', { name: 'Patron' });
     await next(user);
     await screen.findByRole('button', { name: 'Send to the GM' });
-    expect(await screen.findByText('Patron: The Reed Mother.')).toBeTruthy();
-    expect(screen.queryByText(/Scores saved/)).toBeNull();
     await waitFor(() => expect(packOf()).toContain('Rush cloak'));
+    expect(screen.queryByText('Patron: The Reed Mother.')).toBeNull();
+    expect(screen.queryByText(/Scores saved/)).toBeNull();
   });
 
   // Purpose (the status file's second way to try again, #727 review nit): after a failed swap, opening Gear from the

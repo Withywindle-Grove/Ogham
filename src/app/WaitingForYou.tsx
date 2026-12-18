@@ -41,7 +41,7 @@ import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { TradeView } from './TownRequestCards.tsx';
-import { useErrorToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { Icon, StepIcon, type IconName } from '../ui/icons.tsx';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { isSetIconName } from '../ui/iconSet.ts';
@@ -134,7 +134,7 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
   // The one-off the GM is editing before approving it, with what's typed.
   const [editing, setEditing] = useState<{ id: string; name: string; weight: string; slots: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const setProblem = useErrorToast();
+  const { tip, refuse, failed } = useRefusal();
   // Requests (M5 step 12): those waiting, whose they are, and the setting's tables (a failed escape roll's doom table).
   const [requests, setRequests] = useState<{
     list: Request[];
@@ -217,15 +217,17 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
     };
   }, [load, loadWaitingRequests, loadBases, logVersion]);
 
+  // Table 92-T: a refusal (known at once, or back while the tapped button is on screen) is the pop-up from that button;
+  // an error back after the card has gone is an error toast.
   async function decide(line: InventoryLine, carrier: NamedCarrier, approve: boolean) {
+    const button = tappedButton();
     setBusy(true);
-    setProblem(null);
     const ref = { id: line.id, carrier, version: line.version };
     if (approve && also.includes(line.id)) {
       const saved = await runCommand(registry, db, user, saveHomebrewEntry, { campaignId: campaign.id, campaignName: campaign.name, kind: 'item', data: homebrewItem(line) });
       if (!saved.ok) {
         setBusy(false);
-        return setProblem(saved.message);
+        return failed(saved.message, button);
       }
     }
     let edits: { name: string; weightCoin: number | null; slots: number | null } | undefined;
@@ -235,7 +237,7 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
       const slots = number(editing.slots);
       if (Number.isNaN(weightCoin) || Number.isNaN(slots)) {
         setBusy(false);
-        return setProblem('Weight and slots must be whole numbers.');
+        return refuse('Weight and slots must be whole numbers.', button);
       }
       edits = { name: editing.name, weightCoin, slots };
     }
@@ -245,7 +247,7 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
     if (result.ok) setEditing(null);
     setBusy(false);
     if (!result.ok) {
-      setProblem(result.message);
+      failed(result.message, button);
       // Changed by its player since: show the latest, to decide again.
       if (result.reason === 'stale') setWaiting((await load()) ?? []);
       return;
@@ -401,6 +403,7 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
   return (
     <>
       {cards}
+      {tip}
       {lost && <LostBelowDialog table={lost.table} who={lost.who} onClose={() => setLost(null)} />}
       {tableOpen && <TableDialog table={tableOpen.table} title={tableOpen.table.name} intro={`For ${possessive(tableOpen.who)} secret activity. Roll on the pack's table; tell them what comes of it.`} onClose={() => setTableOpen(null)} />}
     </>
@@ -420,6 +423,8 @@ const MARK: Record<Exclude<WaitingKind, 'encounter'>, string> = {
   playerItem: 'note',
   way: 'travel',
   light: 'light',
+  // The new version's item stands in the pop-ups only (notices-for-the-gm); the panel never draws it.
+  app: 'note',
 };
 
 /** An item's own mark, as the app's icons draw it: a buy request's bag is the Pack's tied sack (TW8g). */

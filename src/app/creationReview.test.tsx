@@ -304,8 +304,9 @@ describe('the creation review (cr-18)', () => {
     expect(screen.getByRole('checkbox', { name: 'Pick Lantern Warden' }).getAttribute('aria-checked')).toBe('true');
     await next(user);
     if (heading() === 'Adjust scores') await next(user);
-    await toasts('Scores saved.');
+    // No "Scores saved." toast (table 92-T): the review shows the result.
     await screen.findByRole('button', { name: 'Send to the GM' });
+    expect(screen.queryByText('Scores saved.')).toBeNull();
     expect(lines('Kindred and class')).toEqual(['Kindred: Bog folk', 'Class: Lantern Warden, level 1']);
     expect(lines('Languages')).toContain('Fen common, Reed, Deep croak, Old lantern, Reedspeak');
     expect(within(section('Gear')).getByText('100 rolled: 100 gp left')).toBeTruthy();
@@ -316,7 +317,9 @@ describe('the creation review (cr-18)', () => {
     expect(JSON.stringify(world.tables.inventory_lines)).toBe(JSON.stringify(JSON.parse(before).lines));
   });
 
-  it('Change › on Kindred and class with a new class clears the later picks with Undo, walks them again, and Undo puts everything back', async () => {
+  // Purpose (table 92-T): the class change's toast keeps its Undo (a change elsewhere: the later picks go); Undo puts
+  // everything back, which the review shows, with no "Put back as it was." toast after it.
+  it('Change › on Kindred and class with a new class clears the later picks with Undo, walks them again, and Undo puts everything back with no toast after', async () => {
     fenWorld();
     const user = openApp();
     await toReview(user, { kit: true });
@@ -344,8 +347,8 @@ describe('the creation review (cr-18)', () => {
     await screen.findByRole('heading', { name: 'First spells' });
     // Undo on the toast puts the choice, the gear and the traits back.
     await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await toasts('Put back as it was.');
     await waitFor(() => expect(mine().map((l) => String(l.name))).toEqual(kitLines));
+    expect(screen.queryByText('Put back as it was.')).toBeNull();
     expect((tam().creation as { bought: unknown[] }).bought).toHaveLength(1);
     expect((tam().fields as Record<string, string>).background).toBe('reed-cutter');
     expect((tam().fields as Record<string, string>).languages).toBe('Fen common, Reed, Deep croak, Old lantern, Reedspeak');
@@ -366,7 +369,7 @@ describe('the creation review (cr-18)', () => {
     await next(user);
     await next(user);
     if (heading() === 'Adjust scores') await next(user);
-    await toasts('Scores saved.');
+    // No "Scores saved." toast (table 92-T): the review shows the result.
     await screen.findByRole('button', { name: 'Send to the GM' });
     expect(tam().hp_max).toBe(5);
     // A new class: the hit points go, and Who they are asks for the roll before the cleared steps.
@@ -666,8 +669,8 @@ describe('the creation review (cr-18)', () => {
 
   // Purpose (final drafts D, mockup creation/final/07): Start over is the one confirm in creation: it asks once in a
   // sheet naming the character; Keep going keeps everything; Start over deletes the never-sent draft (hard rule 4's
-  // first exception) and opens creation at step 1.
-  it('Start over asks once; Keep going keeps the draft; Start over deletes it and opens step 1', async () => {
+  // first exception) and opens creation at step 1, with no toast (table 92-T: step 1 shows it).
+  it('Start over asks once; Keep going keeps the draft; Start over deletes it and opens step 1 with no toast', async () => {
     fenWorld();
     const user = openApp();
     await toReview(user);
@@ -689,8 +692,8 @@ describe('the creation review (cr-18)', () => {
     await user.click(screen.getByRole('button', { name: 'Start over' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Start over?' })).getByRole('button', { name: 'Start over' }));
     await waitFor(() => expect(tams()).toHaveLength(0));
-    await toasts('Started over: creation begins again at step 1.');
     expect(await screen.findByRole('heading', { name: 'How do you want to make them?' })).toBeTruthy();
+    expect(screen.queryByText(/Started over/)).toBeNull();
   });
 
   it('Back on the review opens the last step walked; its Next comes back', async () => {

@@ -95,7 +95,8 @@ describe("the GM's Menu bar", () => {
     expect(screen.queryByRole('heading', { name: 'Players and characters' })).toBeNull();
   });
 
-  it('3. the name in the bar renames the campaign', async () => {
+  // Purpose (table 92-T): the rename shows in the bar, so Save leaves no "Campaign saved." toast.
+  it('3. the name in the bar renames the campaign, with no toast', async () => {
     const { campaign } = table();
     const user = await openCampaign();
     await user.click(await findRenameTap('The Ash Barrows'));
@@ -104,8 +105,8 @@ describe("the GM's Menu bar", () => {
     await user.type(dialog.getByLabelText('Campaign name'), 'The Reedmouth Delve');
     await user.click(dialog.getByRole('button', { name: 'Save' }));
     expect(await findRenameTap('The Reedmouth Delve')).toBeTruthy();
-    expect(await screen.findByText('Campaign saved.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit the campaign' })).toBeNull());
+    expect(screen.queryByText('Campaign saved.')).toBeNull();
     expect(world.tables.campaigns.find((c) => c.id === campaign)?.name).toBe('The Reedmouth Delve');
   });
 
