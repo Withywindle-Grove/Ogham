@@ -337,7 +337,7 @@ export function sceneOpenLine(result) {
 }
 
 /** One device's reads by name, most first: "events ×9, campaigns ×4". */
-const readsWords = (reads) =>
+export const readsWords = (reads) =>
   Object.entries(reads)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([name, count]) => `${name} ×${count}`)
