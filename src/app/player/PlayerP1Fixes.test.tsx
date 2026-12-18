@@ -211,12 +211,12 @@ describe('the Player screen brought to frame P1', () => {
   });
 
   // Purpose 4.
-  // From mpa2 (#1168, mpd-1) a tablet's Menu bar holds Messages alone at its end; Log is the drawer's, after the tabs.
-  it('keeps Messages alone at the end of the Menu bar, and puts Log in the drawer after the tabs', async () => {
+  // From mpa2 (#1168, mpd-1) a tablet's Menu bar holds Messages at its end; Log is the drawer's, after the tabs. Since
+  // notices-for-the-gm (92-11) the player's "!" stands just before Messages, and nothing else is there.
+  it('keeps only the "!" then Messages at the end of the Menu bar, and puts Log in the drawer after the tabs', async () => {
     const { user } = await brannoch();
     const names = [...document.querySelectorAll('.top-row__end button')].map((b) => b.getAttribute('aria-label'));
-    expect(names.filter((n) => !n?.startsWith('Messages'))).toEqual([]);
-    expect(names.some((n) => n?.startsWith('Messages'))).toBe(true);
+    expect(names.map((n) => (n?.startsWith('Messages') ? 'Messages' : n))).toEqual(['Urgent, nothing waiting', 'Messages']);
     const rows = (await openSections(user)).getAllByRole('button').map((b) => b.textContent);
     expect(rows.at(-1)).toBe('Log');
   });

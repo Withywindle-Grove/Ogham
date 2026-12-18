@@ -43,7 +43,8 @@ import './PlayerScreen.css';
 import { useCastingStatus, useWornGear } from './EquipWarning.tsx';
 import { useCharacterLight, type StoredLight } from './LightSection.tsx';
 import { Darkness, useNoLight, type StoredDark } from './Darkness.tsx';
-import { noLightNotice } from './player/PlayerNotices.tsx';
+import { PlayerUrgentDoor, playerUrgentItems, stepOf } from './player/PlayerUrgent.tsx';
+import { useWeatherNotice, type HeldRoll } from './WeatherCard.tsx';
 import { useStatusBook, useStatusEndToast } from './Statuses.tsx';
 import { MessageCard, useMessaging } from './Messages.tsx';
 import { PlayerRequests } from './RequestCard.tsx';
@@ -486,9 +487,21 @@ export function PlayerScreen({
     stored: storedLight,
   });
 
-  // No light (DG7): read here for the Player tab, where it is a notice in the box (row C1, tfn-2); the Scene has its
-  // own, in the prompt slot. Not shown on the Pack and Magic tabs (d5-20, ruled 2026-11-20).
-  const noLight = useNoLight({ db, campaignId: character.campaignId, characterId: character.id, setting: tab === 'scene' ? null : setting, light: lightView, refresh: onStore ? 0 : logVersion, stored: storedDark });
+  // No light (DG7): read here on every tab for the player's "!" (notices-for-the-gm, the player's "!"; it left the
+  // Player tab's notices); the Scene keeps its own, in the prompt slot.
+  const noLight = useNoLight({ db, campaignId: character.campaignId, characterId: character.id, setting, light: lightView, refresh: onStore ? 0 : logVersion, stored: storedDark });
+  // The player's "!" (92-11, 92-P4): their light going out this turn or next, No light, the roll the GM asks for now
+  // (the weather due), read on every tab. The typed roll is held here, so closing the pop-up keeps it.
+  const [urgentRoll, setUrgentRoll] = useState<HeldRoll | null>(null);
+  const weatherAsk = useWeatherNotice(db, user, campaign.id, { roll: urgentRoll, onRoll: setUrgentRoll });
+  const urgentItems = playerUrgentItems({
+    view: lightView,
+    noLight,
+    roll: weatherAsk?.act ? weatherAsk : null,
+    step: stepOf(storeTime?.scene ?? null, setting, lightView.units),
+  });
+  // The player's own screen only: the GM's view of a player keeps the GM's bar words (page 32).
+  const urgent = view ? undefined : <PlayerUrgentDoor items={urgentItems} />;
 
   // The character's statuses (M5 step 9): symbols beside the name, each with its details; + Status for its player.
   const statuses = useStatusBook(db, user, campaign.id, onStore ? 0 : logVersion, onStore ? storeTime : undefined);
@@ -598,7 +611,7 @@ export function PlayerScreen({
       ) : (
         notices
       );
-      return <TopRow onBack={view ? (onYourCampaigns ?? onBack) : onBack} named={Boolean(view)} drawer={heading ? heading.name : campaign.name} title={playerTitle} catchingUp={pill} menuBar={{ sections, notices: start }} />;
+      return <TopRow onBack={view ? (onYourCampaigns ?? onBack) : onBack} named={Boolean(view)} drawer={heading ? heading.name : campaign.name} title={playerTitle} catchingUp={pill} menuBar={{ sections, notices: start, urgent }} />;
     }
     // The GM's view (page 32, M3c, M3j): "‹ Players" at the left (in ≡'s place on a phone), the same title, and the
     // GM's own Log, ✉ and Reference; the band sits under the row (its host's BelowTopRowProvider).
@@ -610,7 +623,8 @@ export function PlayerScreen({
     if (tab === 'pack' && stashOpen) {
       return <TopRow back={`${possessive(character.name)} pack`} worded onBack={() => setStashOpen(false)} menuLabel="Character options" drawer={campaign.name} title="Party stash" logTab standard catchingUp={pill} />;
     }
-    return <TopRow campaign={{ db, campaign, heading }} onBack={onBack} menuLabel="Character options" drawer={campaign.name} title={title} logTab standard catchingUp={pill} />;
+    // The phone's top row (and a phone on its side): the "!" before ✉, no Notices there (notices-for-the-gm, The phone).
+    return <TopRow campaign={{ db, campaign, heading }} onBack={onBack} menuLabel="Character options" drawer={campaign.name} title={title} logTab standard catchingUp={pill} actions={urgent} />;
   };
   // The figure the hit points box shows, as it moves (a tap counts at once, before the burst is sent): one copy, kept
   // here and handed to the box (PlayerVitals), so the head's Down ring follows it (pss-7).
@@ -904,7 +918,6 @@ export function PlayerScreen({
               user={user}
               characterId={character.id}
               campaignId={character.campaignId}
-              notices={noLight ? [noLightNotice(noLight)] : []}
               refreshKey={sheetRefresh}
               // Off the store (`storedSheet` undefined: off the store, or Magic left open for a character with no spells)
               // the sheet reads none of the store's slices, so its save asks for them as the sheet beside Magic does.
