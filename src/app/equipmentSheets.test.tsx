@@ -136,7 +136,7 @@ describe('Equipment rules (85-G1)', () => {
   // Purpose (F-072, #1367): a rule a pack writes as plain words, a line each, with bare heading lines and a table
   // whose cells are split by "|", reads as the book sets it out: each heading a heading, each line a paragraph, the
   // table a real table with its head row; never one run of words with the bars in it.
-  it.fails('sets out plain words’ lines, heading lines and a “|” table', async () => {
+  it('sets out plain words’ lines, heading lines and a “|” table', async () => {
     gearWorld();
     world.tables.library_entries.push(
       entry('pack-fen', 'gmReferencePanel', 'fen-burden', 'Burden', {
