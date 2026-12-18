@@ -1,11 +1,11 @@
 // Marching order on Scene (M5 step 8; docs/05 "Expeditions, time and light", docs/06 "Marching order"; ruled M5-6,
 // 2026-10-25): a column of rows, front to back, each holding 1–3 characters side by side. Each character shows its
 // light symbol first, then up to 2 status symbols, then "+N" (M5 step 9). Hold a row to move it (no handles); tap a character for the
-// character overview, which also holds "Join the row ahead" and "A row of their own". Saved orders: Save as… and use
-// one, or delete one (Undo puts it back). No lock (B11, p2p-21). Every move happens at once with an Undo toast and is
+// character overview, which also holds "Join the row ahead" and "A row of their own". No saved orders (FB-9 #1379;
+// Francis, 18 Dec 2026: they leave the app; the stored orders and their commands stay). No lock (B11, p2p-21). Every move happens at once with an Undo toast and is
 // logged; a move made from an old copy (another device moved it first) is refused, said, and the latest shown, so
 // nothing is lost silently. Per party group (DG14, ruled 2026-10-30): it shows one group's order (`group`; 1 is the
-// party), with only that group's characters; saved orders are the campaign's.
+// party), with only that group's characters.
 // As circles (S12 of the whole-Scene plan, 2026-11-14; mc-1 to mc-6, mo-1, ds-12; pictures R1 and page 16 T10): one
 // card for the GM and the players alike, in place of the name chips and the players' tiles. Over the ranks, the lights
 // lit in a line; "Front", the ranks of one to three party circles (PartyCircle.tsx: portrait or initials, the light's
@@ -25,9 +25,9 @@
 // shows the hit-point bar and any bonus held. A hold still moves a rank; a tap opens the overview.
 // In tiles (LA-T6 #902; la-7, 79-12): on the players' Scene the card stands as tiles of the right column's grid: the
 // caller (its banner, group 1 only) and the tile beside it (`beside`: Campaign Rules, sl-12) side by side, then the
-// order itself across. No "Marching" tile and no Saved orders there (sl-2, sl-4; 81-1): the Rest button moved to the
+// order itself across. No "Marching" tile there (sl-2, sl-4; 81-1): the Rest button moved to the
 // turn tile, shown only while rest is due.
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
@@ -39,14 +39,11 @@ import { answeredRow, whyNotUndone } from './undoWords.ts';
 import { bonusHpNow } from '../modules/characters/hp.ts';
 import { leftWords, lightState, loadClockNow, loadLights, secondsLeft, unitOf, type CharacterLight } from '../modules/expedition/lightPlay.ts';
 import {
-  applyMarchingPreset,
-  deleteMarchingPreset,
   loadMarchers,
   loadMarchingOrders,
   marchingKey,
   playersReorderOf,
   playersSeeHpOf,
-  saveMarchingPreset,
   setMarchingOrder,
   whyNot,
   type Marcher,
@@ -123,7 +120,7 @@ export function MarchingOrder({
   player?: string;
   /**
    * The players' Scene (la-7; 79-12; 81-1): the card as tiles of its column's grid, the caller and `beside` side by
-   * side, then the order across, with no Saved orders and no `footer`. Only where the ranks run across (not the GM's own).
+   * side, then the order across, with no `footer`. Only where the ranks run across (not the GM's own).
    */
   tiles?: boolean;
   /** In tiles: the tile beside the caller's (sl-12: Campaign Rules), across where the caller has none. */
@@ -144,7 +141,6 @@ export function MarchingOrder({
   const [moving, setMoving] = useState<Rows | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [about, setAbout] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   // A player's own Scene reads the orders, the groups, the marchers, the lights and the clock from the campaign store
@@ -250,10 +246,9 @@ export function MarchingOrder({
   }
 
   const { orders, members, lights, now, settings } = loaded;
-  // Only this group's characters; the saved orders are the campaign's (group 1's row).
+  // Only this group's characters.
   const party = loaded.party.filter((m) => groupOf(members, m.id) === group);
   const order = orders.find((o) => o.group === group) ?? null;
-  const partyOrder = orders.find((o) => o.group === 1) ?? null;
   const gm = isGm(user, campaign.id);
   // In the GM's view the circles' labels and the overview read as the player's (C15f): hit points as that player sees them.
   const seesAsGm = gm && player === undefined;
@@ -392,8 +387,6 @@ export function MarchingOrder({
       onChoose={(id) => void chooseCaller(id)}
     />
   );
-  // The unrolled scroll (ic-4, S17).
-  const savedButton = <StackedButton icon="scroll-unfurled" label="Saved orders" onClick={() => setSaved(true)} />;
 
   const card = (
     <section className={across ? 'marching marching--across' : 'marching'} aria-labelledby={titleId}>
@@ -417,7 +410,6 @@ export function MarchingOrder({
             )}
           </span>
         )}
-        {!inTiles && savedButton}
       </div>
       {why && rows.length > 0 && <p className="marching__note">{why}</p>}
       {blocked.sheet}
@@ -513,44 +505,6 @@ export function MarchingOrder({
         </Dialog>
       )}
 
-      {saved && (
-        <SavedOrders
-          order={partyOrder}
-          why={why}
-          hasRows={(order?.rows.length ?? 0) > 0}
-          onClose={() => setSaved(false)}
-          onUse={async (name) => {
-            setSaved(false);
-            if (why) return show({ text: why, error: true });
-            const result = await runCommand(registry, db, user, applyMarchingPreset, { target, order, name });
-            reread();
-            if (!result.ok) return show({ text: result.message, error: true });
-            show({ text: `Marching as “${name}”`, onUndo: () => void undoNewest('marching.usePreset', result.target) });
-          }}
-          onSave={async (name) => {
-            if (why) {
-              show({ text: why, error: true });
-              return false;
-            }
-            const result = await runCommand(registry, db, user, saveMarchingPreset, { target, order: partyOrder, name });
-            reread();
-            if (!result.ok) {
-              show({ text: result.message, error: true });
-              return false;
-            }
-            setSaved(false);
-            show({ text: `Saved as “${name.trim()}”`, onUndo: () => void undoNewest('marching.savePreset', result.target) });
-            return true;
-          }}
-          onDelete={async (name) => {
-            if (why) return show({ text: why, error: true });
-            const result = await runCommand(registry, db, user, deleteMarchingPreset, { target, order: partyOrder, name });
-            reread();
-            if (!result.ok) return show({ text: result.message, error: true });
-            show({ text: `Deleted “${name}”`, onUndo: () => void undoNewest('marching.deletePreset', result.target) });
-          }}
-        />
-      )}
     </section>
   );
   if (!inTiles) return card;
@@ -571,83 +525,5 @@ export function MarchingOrder({
         {card}
       </Tile>
     </>
-  );
-}
-
-/** Saved orders: each one to march in (or delete, with Undo), and Save as… for the order as it is. */
-function SavedOrders({
-  order,
-  why,
-  hasRows,
-  onClose,
-  onUse,
-  onSave,
-  onDelete,
-}: {
-  order: Order | null;
-  why: string | null;
-  hasRows: boolean;
-  onClose: () => void;
-  onUse: (name: string) => void;
-  onSave: (name: string) => Promise<boolean>;
-  onDelete: (name: string) => void;
-}) {
-  const [name, setName] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
-  const presets = order?.presets ?? [];
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (why) return setProblem(why);
-    if (!hasRows) return setProblem("Move someone first: there's no order to save yet.");
-    if (!name.trim()) return setProblem('Give it a name, like “Tunnel” or “Open road”.');
-    if (name.trim().length > 60) return setProblem('Keep the name to 60 characters.');
-    await onSave(name);
-  }
-
-  return (
-    <Dialog label="Saved orders" onClose={onClose}>
-      {presets.length === 0 ? (
-        <p className="marching__note">None yet. Save the order as it is now, then march in it again with one tap.</p>
-      ) : (
-        <ul className="marching__presets">
-          {presets.map((p) => (
-            <li key={p.name} className="marching__preset-row">
-              <button type="button" className="button-secondary marching__preset" onClick={() => onUse(p.name)}>
-                {p.name}
-              </button>
-              <button type="button" className="button-secondary button-secondary--small" aria-label={`Delete ${p.name}`} onClick={() => onDelete(p.name)}>
-                Delete
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <form className="marching__save" onSubmit={(event) => void submit(event)}>
-        <label className="field">
-          <span className="label">Save as…</span>
-          <input
-            className="field__input"
-            value={name}
-            maxLength={60}
-            onChange={(event) => {
-              setName(event.target.value);
-              setProblem(null);
-            }}
-            placeholder="Tunnel"
-          />
-        </label>
-        {problem && (
-          <p className="form-error" role="alert">
-            {problem}
-          </p>
-        )}
-        <div className="marching__save-actions">
-          <button type="submit" className="button-secondary">
-            Save
-          </button>
-        </div>
-      </form>
-    </Dialog>
   );
 }
