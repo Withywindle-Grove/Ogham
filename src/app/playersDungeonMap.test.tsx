@@ -63,13 +63,14 @@ async function world() {
 }
 
 describe("the players' map (82-6, stories 28-32)", () => {
-  it('shows the copy on the card and, opened, only what players see', async () => {
-    // Purpose: the card and the map load the players' copy, never the original; the levels are those the party knows;
+  it('shows the copy on the card and, opened, only what players see, the levels by no name they were not given', async () => {
+    // Purpose: the card and the map load the players' copy, never the original; the levels are those the party knows,
+    // named "Level 1" and "Level 2" as players were shown neither place (hard rule 5; review of PR 972, finding 3);
     // the fog is dark, the closed door they see is drawn, the secret one is not; no number, no legend; the foot says
     // where the party is; the marker can't be dragged.
     const { db, campaign, dungeon, copyOf } = await world();
     render(<PlayersDungeonCard db={db} campaignId={campaign} dungeon={dungeon} label="The map" who="The party" where="Corridor east of the gate hall" />);
-    const card = await screen.findByRole('button', { name: 'Ground floor, the map: show the map whole' });
+    const card = await screen.findByRole('button', { name: 'Level 1, the map: show the map whole' });
     const cardImg = card.querySelector('img')!;
     expect(cardImg.getAttribute('src')).toContain(copyOf('ground'));
     expect(cardImg.getAttribute('src')).not.toContain('asset-ground');
@@ -77,13 +78,14 @@ describe("the players' map (82-6, stories 28-32)", () => {
       fireEvent.load(cardImg);
     });
     await userEvent.click(card);
-    const map = await screen.findByRole('dialog', { name: /Ground floor/ });
-    const img = within(map).getByAltText('Ground floor, the map');
+    const map = await screen.findByRole('dialog', { name: /Level 1/ });
+    const img = within(map).getByAltText('Level 1, the map');
     expect(img.getAttribute('src')).toContain(copyOf('ground'));
     act(() => {
       fireEvent.load(img);
     });
-    expect(within(map).getAllByRole('button', { name: /Ground floor|Cellar/ }).map((b) => b.textContent)).toEqual(['Ground floor', 'Cellar']);
+    expect(within(map).getAllByRole('button', { name: /Level \d/ }).map((b) => b.textContent)).toEqual(['Level 1', 'Level 2']);
+    expect(map.textContent).not.toMatch(/Ground floor|Cellar/);
     expect(map.querySelector('.big-map__dim--dark')).not.toBeNull();
     expect(map.querySelectorAll('.big-map__door')).toHaveLength(1);
     expect(map.querySelector('.big-map__door--secret')).toBeNull();

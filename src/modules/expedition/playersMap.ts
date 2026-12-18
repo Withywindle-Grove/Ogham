@@ -11,6 +11,7 @@ import { dimRuns, type BigMapLevel, type DimRun, type GridMoveRow } from './bigM
 import { loadLevelForPlayers, loadLevelsForPlayers, type PlayersLevel, type Square } from './dungeonMaps.ts';
 import type { LevelRoom } from './levelMap.ts';
 import type { MapKeyRow } from './mapKey.ts';
+import { loadPlayersPlaceCards } from './placeKnowledge.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const squareKey = (s: Square) => `${s[0]},${s[1]}`;
@@ -235,9 +236,15 @@ export async function makePlayersCopy(picture: Blob, grid: { width: number; heig
   }
 }
 
+/** A level players know by no name of theirs: "Level 1", "Level 2", in the order the levels were added. */
+export const levelWords = (index: number) => `Level ${index + 1}`;
+
+/** The players' copy's asset name: neutral, as every member can read it (review of PR 972, finding 3). */
+export const COPY_ASSET_NAME = 'The players’ map';
+
 // The players' levels (DM6) --------------------------------------------------------------------------------------------
 
-/** A level a player sees: its read (players' squares, doors, markers), named by its copy. */
+/** A level a player sees: its read (players' squares, doors, markers), named as players know its place. */
 export interface PlayersLevelShown {
   name: string;
   level: PlayersLevel & { viewAssetId: string };
@@ -269,10 +276,16 @@ export async function readPlayersDungeons(db: Db, campaignId: string, group?: nu
   const reads = await Promise.all(known.map((k) => loadLevelForPlayers(db, k.gridId, group)));
   const withCopy = reads.filter((r): r is PlayersLevel & { viewAssetId: string } => !!r && r.viewAssetId !== null);
   if (withCopy.length === 0) return { dungeons: new Map(), knows };
-  const names = await db.from('assets').select('id, name').in('id', withCopy.map((r) => r.viewAssetId));
-  if (names.error) return null;
-  const nameOf = new Map((names.data ?? []).map((a) => [String(a.id), String(a.name)]));
-  const levels = withCopy.map((level) => ({ name: nameOf.get(level.viewAssetId) || 'The map', level }));
+  // A level is named as players know its place (hard rule 5; review of PR 972, finding 3): the name their own read of
+  // the place gives (the place they're at, or one they know), else "Level N". Never the pack's name or the copy's.
+  const cards = await loadPlayersPlaceCards(db, campaignId);
+  if (!cards) return null;
+  const nameOf = new Map<string, string>();
+  for (const card of cards.values()) {
+    for (const known of card.known) if (known.name) nameOf.set(known.placeId, known.name);
+    if (card.here.name) nameOf.set(card.here.placeId, card.here.name);
+  }
+  const levels = withCopy.map((level, i) => ({ name: nameOf.get(level.placeId) || levelWords(i), level }));
   const out = new Map<number, PlayersDungeon>();
   levels.forEach((l, i) => {
     for (const m of l.level.markers) out.set(m.group, { levels, at: i });

@@ -218,7 +218,7 @@ describe("Players' view (82-2 P, story 34)", () => {
 });
 
 describe("the players' copy (sb-1, story 31)", () => {
-  it('is sent once after a short wait, tied to the grid, and again after a move in the same asset', async () => {
+  it('is sent once after a short wait, tied to the grid under a neutral name, and again after a move in the same asset', async () => {
     // Purpose: the GM's device makes the copy with the squares players see clear, sends it as a `mapView` asset shown
     // to all and ties it to the grid; after a move it sends a new copy of the same asset with the new squares clear.
     const made: { grid: string; cleared: Square[] | 'whole' }[] = [];
@@ -230,7 +230,8 @@ describe("the players' copy (sb-1, story 31)", () => {
     const frame = await loaded();
     await waitFor(() => expect(world.tables.level_grids.find((g) => g.id === 'grid-ground')?.view_asset_id).toBeTruthy(), { timeout: 4000 });
     const copyId = world.tables.level_grids.find((g) => g.id === 'grid-ground')!.view_asset_id;
-    expect(world.tables.assets.filter((a) => a.kind === 'mapView').map((a) => [a.id, a.visibility, a.name])).toEqual([[copyId, 'all', 'Ground floor']]);
+    // The copy's name is neutral: every member can read it (hard rule 5; review of PR 972, finding 3).
+    expect(world.tables.assets.filter((a) => a.kind === 'mapView').map((a) => [a.id, a.visibility, a.name])).toEqual([[copyId, 'all', 'The players’ map']]);
     expect(made).toEqual([{ grid: 'grid-ground', cleared: [[7, 1]] }]);
     // The cellar: nobody explored it and nothing is revealed, so no copy is made.
     expect(world.tables.level_grids.find((g) => g.id === 'grid-cellar')?.view_asset_id).toBeNull();

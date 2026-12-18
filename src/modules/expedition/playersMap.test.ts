@@ -160,15 +160,17 @@ describe("what a player reads (DM6, stories 28-32)", () => {
     return { w, db, campaign, player };
   }
 
-  it('reads only the levels the party visited or was shown, as players see them', async () => {
+  it('reads only the levels the party visited or was shown, as players see them, by no name they were not given', async () => {
     // Purpose: the player's level buttons are the ground floor (walked) and the cellar (revealed), never the roof; the
-    // ground floor shows their squares, the open door touching them and their marker, never the secret door.
+    // ground floor shows their squares, the open door touching them and their marker, never the secret door. Neither
+    // place was shown to players, so the buttons read "Level 1" and "Level 2", never the copy's name (hard rule 5;
+    // review of PR 972, finding 3).
     const { db, campaign } = await world();
     const dungeons = await loadPlayersDungeons(db, campaign);
     const party = dungeons?.get(1);
-    expect(party?.levels.map((l) => l.name)).toEqual(['Ground floor', 'Cellar']);
+    expect(party?.levels.map((l) => l.name)).toEqual(['Level 1', 'Level 2']);
     const ground = party!.levels[party!.at]!;
-    expect(ground.name).toBe('Ground floor');
+    expect(ground.name).toBe('Level 1');
     expect(ground.level.squares).toEqual([[2, 0], [3, 0], [4, 0]]);
     expect(ground.level.doors.map((d) => d.closed)).toEqual([false]);
     expect(ground.level.walls).toHaveLength(1);

@@ -18,7 +18,7 @@ import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import type { BigMapLevel, GridMoveRow, LevelGridRow } from '../modules/expedition/bigMap.ts';
 import { hideGridReveal, loadLevelForPlayers, revealGrid, sendLevelView, setLevelView, type PlayersLevel, type Square } from '../modules/expedition/dungeonMaps.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
-import { copyCleared, copyKey, copyShrank, copyWanted, loadLiveReveals, makePlayersCopy, REVEAL_WORDS, revealChoices, type RevealChoice, type RevealRow } from '../modules/expedition/playersMap.ts';
+import { COPY_ASSET_NAME, copyCleared, copyKey, copyShrank, copyWanted, loadLiveReveals, makePlayersCopy, REVEAL_WORDS, revealChoices, type RevealChoice, type RevealRow } from '../modules/expedition/playersMap.ts';
 import { Switch } from '../ui/parts.tsx';
 import { RevealButton, RevealPopup } from '../ui/RevealParts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -289,7 +289,7 @@ export function usePlayersCopies({
         waiting.current.delete(grid.id);
         continue;
       }
-      waiting.current.set(grid.id, { grid, name: level.name, cleared, key });
+      waiting.current.set(grid.id, { grid, name: COPY_ASSET_NAME, cleared, key });
       if (before ? copyShrank(before.cleared, cleared) : !!grid.viewAssetId) atOnce = true;
     }
     if (waiting.current.size === 0) return;
