@@ -207,6 +207,19 @@ describe("a place's own book text for the GM (gt-1, gm.text)", () => {
     expect(readPlaceFacts({ gm: { text: '   ' } }).text).toBeNull();
   });
 
+  // Purpose (F-066, #1367): the book's text for the GM whose block holds a heading and its words together
+  // (`{ heading, text }` or `{ h, text }`) shows the heading and then the words, never the heading and page alone.
+  it.fails('a heading that carries its words keeps them', () => {
+    const shrine = { gm: { text: { blocks: [{ heading: 'The tide staff', text: 'A staff of driftwood; it hums at low water.' }, { h: 'The keeper', text: 'Old Harl keeps it.' }, { source: 'p. 16' }] } } };
+    expect(readPlaceFacts(shrine).text!.blocks).toEqual([
+      { kind: 'h', text: 'The tide staff' },
+      { kind: 'p', lead: '', text: 'A staff of driftwood; it hums at low water.' },
+      { kind: 'h', text: 'The keeper' },
+      { kind: 'p', lead: '', text: 'Old Harl keeps it.' },
+      { kind: 'source', text: 'p. 16' },
+    ]);
+  });
+
   // Purpose (the lead, S14): a text that opens with a list or a box folds to that block's first words, cut the same
   // way, so the row is never a bare heading.
   it('a text opening with a list or a box folds to its first words', () => {

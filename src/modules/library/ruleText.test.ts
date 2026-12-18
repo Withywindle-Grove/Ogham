@@ -174,6 +174,23 @@ describe('the reader (pf-18a, one reader)', () => {
   });
 });
 
+describe('a heading that carries its words (F-079, #1367)', () => {
+  // Purpose: a heading block that also holds its words in `text` ("Ward magic" with its paragraph) reads as the heading
+  // and then those words as a paragraph, never the heading alone with the words silently dropped.
+  it.fails('reads the heading, then its text as a paragraph', () => {
+    expect(readRuleText({ blocks: [{ h: 'Ward magic', text: 'A warden draws the ward in chalk.' }, { p: 'More.' }] })).toEqual({
+      value: {
+        blocks: [
+          { kind: 'h', text: 'Ward magic' },
+          { kind: 'p', text: 'A warden draws the ward in chalk.' },
+          { kind: 'p', text: 'More.' },
+        ],
+      },
+      leftOut: [],
+    });
+  });
+});
+
 describe('plain words (pf-18a)', () => {
   // Purpose: the ruling's example reads in plain words in reading order: the heading, the paragraph with its link's
   // label, the lead-in as "Term. text", the numbered items, the table's title, the box's title and words, the source.

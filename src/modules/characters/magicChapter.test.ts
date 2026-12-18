@@ -47,6 +47,16 @@ describe('the magic chapter (84-G1)', () => {
   });
 
   // Purpose: a pack with no magic rules, or with nothing readable in them, is left out; none at all is an empty list.
+  // Purpose (F-079, #1367): a heading that carries its words in `text` opens a section holding those words, never a
+  // page with only its title and source line.
+  it.fails('a heading that carries its words keeps them in its section', () => {
+    const chapter = magicChapter([SETTING], [rules('saltmere', blocks({ h: 'Ward magic', text: 'A warden draws the ward in chalk.' }, { h: 'Hedge magic', text: 'A hedge-witch sings.' }))]);
+    expect(chapter[0]!.sections.map((s) => [s.title, s.blocks])).toEqual([
+      ['Ward magic', [{ kind: 'p', text: 'A warden draws the ward in chalk.' }]],
+      ['Hedge magic', [{ kind: 'p', text: 'A hedge-witch sings.' }]],
+    ]);
+  });
+
   it('packs without magic rules are left out', () => {
     expect(magicChapter([ZINE, SETTING], [rules('fen-zine', { recover: 'prayer' }), { packId: 'saltmere', kind: 'class', data: { magic: blocks({ p: 'Not a rules set.' }) } }])).toEqual([]);
     expect(magicChapter([], [])).toEqual([]);
