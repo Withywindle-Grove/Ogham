@@ -5,7 +5,7 @@
 //   * the GM's band, outdoors: with Next day (T8a) or Resume session (T8c) beside the date, what is left of the light
 //     stands on a line of its own under the date and under the button, one line, at the band's left; icon buttons under it;
 //   * the players' band has no button, so their light stays beside the date (T9d);
-//   * with encounters waiting the place page draws no "Waiting for you" (#1334; the phone's doors come with #1336), and
+//   * with encounters waiting the place page draws no "Waiting for you" (#1334; the doors are in the top row, #1336), and
 //     Move on is fixed above the tab bar, there still at the foot of the page, with nothing of the page left hidden
 //     under it;
 //   * at Larger text and with the longest place name the same holds; nothing scrolls sideways, every tap is 44 px, and

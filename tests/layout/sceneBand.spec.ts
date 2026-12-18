@@ -203,7 +203,7 @@ for (const size of [
       // framed 52 px square, 8 px before the menu button, which is the band's last (on a phone at the heading's right); a tap folds away
       // the facts and the strip and keeps the band whole (the heading, Next turn, the icon buttons); a fact that needs
       // the GM (here the dark Light) stays as one line in the band under the date; what waits is behind the "!", which
-      // never folds (no "Waiting for you" on the Scene since #1334; the phone's "!" comes with #1336); a second tap
+      // never folds (no "Waiting for you" on the Scene since #1334; the phone's "!" is in its top row, #1336); a second tap
       // brings the top back. No encounter tables' row stands on the Scene, open or folded (sf-3, ⚑ 4).
       test('the top folds', async ({ page }) => {
         await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=4');

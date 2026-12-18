@@ -541,7 +541,20 @@ export function GmCampaign({
       catchingUp={pill}
     />
   ) : (
-    <TopRow back="Your campaigns" backShort="Campaigns" onBack={onBack} actions={section === 'scene' ? sceneActions : undefined} drawer={campaign.name} logTab catchingUp={pill} />
+    // A phone and a phone on its side (#1336; 92-P5, 92-P5s): ≡, Notices, the name, the "!" and ✉; Reference in the drawer.
+    <TopRow
+      back="Your campaigns"
+      backShort="Campaigns"
+      onBack={onBack}
+      actions={section === 'scene' ? sceneActions : undefined}
+      drawer={campaign.name}
+      logTab
+      catchingUp={pill}
+      phoneRow={{
+        notices: <GmNoticesDoor players={playersCount} onScene={section === 'scene'} toScene={() => select('scene')} />,
+        urgent: <GmUrgentDoor onScene={section === 'scene'} toScene={() => select('scene')} />,
+      }}
+    />
   );
 
   return (

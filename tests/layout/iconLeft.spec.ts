@@ -275,8 +275,7 @@ for (const scheme of ['light', 'dark'] as const) {
       // Purpose (I3, nit 5): the GM's encounter card, Reveal, Again and Done in one row on a tablet (one under another on
       // a phone), then Revealed in Reveal's place, each icon whole and left of its word and nothing cut, at 375 px too.
       test('the GM’s encounter card: Reveal, Again, Done, then Revealed', async ({ page }) => {
-        // The card waits behind the "!" (notices-for-the-gm, #1334); the phone's "!" comes with #1336.
-        test.skip(size.width < 600, 'the phone\'s "!" comes with #1336');
+        // The card waits behind the "!" (notices-for-the-gm, #1334), on a phone in its top row (#1336).
         const card = await openEncounterCard(page);
         await expect(card.getByRole('button', { name: 'Done' })).toBeVisible();
         await settle(page);
@@ -345,8 +344,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
       // Purpose (I3): the reminder card's answers (Hit, Miss) on a check that is due, icons left.
       test('the reminder card’s answers', async ({ page }) => {
-        // The check waits in Notices (notices-for-the-gm, #1334); the phone's Notices comes with #1336.
-        test.skip(size.width < 600, 'the phone\'s Notices comes with #1336');
+        // The check waits in Notices (notices-for-the-gm, #1334), on a phone in its top row (#1336).
         await page.goto('/layout.html?as=gm');
         await page.getByRole('button', { name: /The Drowned Marches/ }).click();
         await expectTab(page, 'Scene');

@@ -22,8 +22,8 @@ const WIDE = 1024;
 // Creation's two columns (final drafts A10): the list and the open entry side by side from 700 px (`CREATION_SPLIT`).
 const CREATION_SPLIT = 700;
 
-// `doors`: the scene reads what waits for the GM, behind the Menu bar's Notices and "!" (notices-for-the-gm, #1334). The
-// Menu bar is drawn from 600 px; the phone's doors come with #1336, so until then these scenes run from 600 px only.
+// `doors`: the scene reads what waits for the GM, behind Notices and "!" (notices-for-the-gm, #1334): on the Menu bar
+// from 600 px, in the phone's top row under it (#1336, 92-P5), so these scenes run at every width.
 type Scene = { name: string; open: (page: Page, wide: boolean) => Promise<void>; doors?: true };
 
 /** Opens the GM's Notices or Urgent pop-up from its door on the Menu bar (notices-for-the-gm), closing the other first. */
@@ -1621,7 +1621,6 @@ for (const size of SIZES) {
 
     for (const scene of SCENES) {
       test(`${scene.name}: no sideways scrolling, taps at least 44px, readable text, accessible`, async ({ page }) => {
-        test.skip(!!scene.doors && size.width < 600, 'the phone\'s Notices and "!" come with #1336');
         await scene.open(page, wide);
         await page.screenshot({ path: `test-results/layout-screens/${scene.name}-${size.width}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
