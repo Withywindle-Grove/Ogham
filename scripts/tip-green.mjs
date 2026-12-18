@@ -17,9 +17,11 @@
 // A red layout shard counts as green when its log shows only gallery picture comparisons that failed, and every
 // picture named is announced on the pull request text's "Gallery pictures expected to change:" line or belongs to a
 // section on the waiting list (scripts/gallery-waiting.mjs). Retro of light, speed and charge, finding 1: a tip red
-// only from announced pictures blocked every merge for about 70 minutes. Any other failure in the shard keeps it red.
+// only from announced pictures blocked every merge for about 70 minutes. Any other failure in the shard keeps it red,
+// and so does a log it cannot read for sure (shardPictures; review of PR 1396, finding 1).
 // OGHAM_TIP_GREEN_RUNS (for testing only): a JSON file read in place of GitHub, `{ "check_runs": [...], "pr_open":
-// false, "changes_src": true, "layout_full_runs": 0, "pr_body": "<text>", "shard_logs": { "<check run id>": "<log>" } }`,
+// false, "changes_src": true, "layout_full_runs": 0, "pr_body": "<text>", "shard_logs": { "<check run id>": "<log>" },
+// "waiting": ["<picture>", …] (in place of the waiting list) }`,
 // or `{ "missing": true }` for a branch not on GitHub.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -87,64 +89,100 @@ function changedSize(text) {
 }
 
 /**
- * Reads a layout shard's job log: the gallery pictures its failures name, or the problems that keep it red.
- * Each failure's block is its `##[error]` header line and the lines after it with no time stamp (GitHub stamps each
- * line it logs; an error's own lines come unstamped). In a log with no stamps, a block runs to the next header. A block must be a gallery comparison whose errors are all picture errors:
- * `toHaveScreenshot` failed (a `Snapshot: <name>` line) or `A snapshot doesn't exist at <path>, writing actual.`
+ * Reads a layout shard's job log: the gallery pictures its failures name, or the problems that keep it red. It fails
+ * closed: anything it does not know for sure is a problem (review of PR 1396, finding 1).
+ * GitHub stamps each line it logs. Each failure's block is its `##[error]` header line and the unstamped lines after
+ * it (the github reporter's form; the plain report, every line stamped, repeats each failure and is not read). A block
+ * must be a gallery comparison with one error, a picture error: `toHaveScreenshot` failed (a `Snapshot: <name>` line)
+ * or `A snapshot doesn't exist at <path>, writing actual.` Red too: a log with no stamps; an `##[error]` line that is
+ * neither a failure header nor `Process completed with exit code`; "not a part of any test", "interrupted" or "did
+ * not run"; no "N failed" summary, or two that differ; a summary item with no block, or a block whose test is not in
+ * the summary; N not equal to the items or to the tests in blocks; no picture read.
  * Returns { pictures: [name, …], problems: [words, …] }.
  */
 export function shardPictures(log) {
   const lines = String(log ?? '').replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
-  const stamped = lines.some((line) => STAMP.test(line));
+  const problems = [];
+  if (!lines.some((line) => STAMP.test(line))) {
+    return { pictures: [], problems: ['its log has no time stamps, so its failures cannot be told apart'] };
+  }
   const bare = (line) => line.replace(STAMP, '').replace(/^##\[\w+\]/, '');
   const pictures = new Set();
-  const problems = [];
+  const blockTests = new Set();
   let summary = null;
+  const counts = new Set();
   for (let i = 0; i < lines.length; i++) {
     const line = bare(lines[i]);
-    if (summary === null && SUMMARY.test(line)) {
-      summary = [];
-      for (let j = i + 1; j < lines.length; j++) {
-        const item = bare(lines[j]).trim();
-        if (!item.startsWith('[')) break;
-        summary.push(item);
+    if (/not a part of any test/i.test(line)) problems.push('an error outside any test ("not a part of any test")');
+    if (/^\s*\d+ interrupted\s*$/.test(line)) problems.push('a test was interrupted');
+    if (/^\s*\d+ did not run\s*$/.test(line)) problems.push('some tests did not run');
+    const count = SUMMARY.exec(line);
+    if (count) {
+      counts.add(Number(count[1]));
+      if (summary === null) {
+        summary = [];
+        for (let j = i + 1; j < lines.length; j++) {
+          const item = bare(lines[j]).trim();
+          if (!item.startsWith('[')) break;
+          summary.push(item);
+        }
       }
       continue;
     }
-    // In a stamped log each failure comes twice: as an `##[error]` line (the github reporter) whose error lines follow
-    // unstamped, and in the plain report, every line stamped. Only the first form is read.
-    const header = stamped && !/^##\[error\]/.test(lines[i].replace(STAMP, '')) ? null : FAILURE.exec(line);
-    if (!header) continue;
-    const [, file, title] = header;
-    const block = [];
-    for (let j = i + 1; j < lines.length; j++) {
-      const next = lines[j];
-      if (stamped ? STAMP.test(next) : FAILURE.test(next) || SUMMARY.test(next)) break;
-      block.push(next);
+    const error = /^##\[error\]/.test(lines[i].replace(STAMP, ''));
+    if (!error) continue;
+    if (/^Process completed with exit code \d+\.?\s*$/.test(line)) continue;
+    const header = FAILURE.exec(line);
+    if (!header) {
+      problems.push(`an error line that is not a test's failure: ${line.trim().slice(0, 120)}`);
+      continue;
     }
+    const [, file, title] = header;
+    blockTests.add(`${file} › ${title}`);
+    const block = [];
+    for (let j = i + 1; j < lines.length && !STAMP.test(lines[j]); j++) block.push(lines[j]);
     const text = block.join('\n');
-    const named = [];
     if (!isGalleryComparison(file, title)) {
       problems.push(`"${title}" failed`);
       continue;
     }
-    for (const err of block.filter((l) => /^\s*Error:/.test(l))) {
-      const missing = /A snapshot doesn't exist at (\S+?), writing actual/.exec(err);
-      if (missing) named.push(path.posix.basename(missing[1].replace(/\\/g, '/')));
-      else if (!/toHaveScreenshot/.test(err)) problems.push(`"${title}": failed on something other than a picture`);
+    const errors = block.filter((l) => /^\s*Error:/.test(l));
+    if (errors.length !== 1) {
+      problems.push(`"${title}": a failure with ${errors.length} errors in one block`);
+      continue;
     }
+    const named = [];
+    const missing = /A snapshot doesn't exist at (\S+?), writing actual/.exec(errors[0]);
+    if (missing) named.push(path.posix.basename(missing[1].replace(/\\/g, '/')));
+    else if (!/toHaveScreenshot/.test(errors[0])) problems.push(`"${title}": failed on something other than a picture`);
     if ((/^\s*Timeout:/m.test(text) && !changedSize(text)) || /stable screenshots/i.test(text)) {
       problems.push(`"${title}": a picture never held still`);
     }
     for (const m of text.matchAll(/^\s*Snapshot: (\S+)\s*$/gm)) named.push(m[1]);
-    if (!named.length) problems.push(`"${title}": a failure that names no picture`);
+    if (named.length !== 1) problems.push(`"${title}": a failure that names ${named.length ? 'more than one picture' : 'no picture'}`);
     named.forEach((name) => pictures.add(name));
   }
-  if (summary === null) problems.push('its log has no "N failed" summary (it stopped before its tests ended, or failed outside them)');
-  for (const item of summary ?? []) {
-    const m = /^\[[^\]]+\] › (\S+?):\d+:\d+ › (.*?)\s*$/.exec(item);
-    if (!m || !isGalleryComparison(m[1], m[2])) problems.push(`${item} failed`);
+  if (summary === null) {
+    problems.push('its log has no "N failed" summary (it stopped before its tests ended, or failed outside them)');
+  } else {
+    const [n] = counts;
+    if (counts.size > 1) problems.push(`its "N failed" lines differ (${[...counts].join(', ')})`);
+    if (summary.length !== n) problems.push(`its summary says ${n} failed but lists ${summary.length}`);
+    if (blockTests.size !== n) problems.push(`its summary says ${n} failed but ${blockTests.size} failed tests have an error block`);
+    const listed = new Set();
+    for (const item of summary) {
+      const m = /^\[[^\]]+\] › (\S+?):\d+:\d+ › (.*?)\s*$/.exec(item);
+      if (!m || !isGalleryComparison(m[1], m[2])) {
+        problems.push(`${item} failed`);
+        continue;
+      }
+      const test = `${m[1]} › ${m[2]}`;
+      listed.add(test);
+      if (!blockTests.has(test)) problems.push(`${item}: no error block for it`);
+    }
+    for (const test of blockTests) if (!listed.has(test)) problems.push(`${test}: an error block for a test the summary does not list as a failed gallery comparison`);
   }
+  if (!pictures.size) problems.push('no picture was read from its failures');
   return { pictures: [...pictures].sort(), problems: [...new Set(problems)] };
 }
 
@@ -157,9 +195,9 @@ export function excuseShard(log, { announced = new Set(), waiting = waitingPictu
   const unannounced = pictures.filter((name) => !announced.has(name) && !waiting.has(name));
   if (problems.length || unannounced.length) {
     const why = [...unannounced.map((name) => `${name} differs and is not announced or waiting`), ...problems];
-    return { ok: false, words: `failure: ${why.join('; ')}` };
+    return { ok: false, words: `red: ${why.join('; ')}` };
   }
-  return { ok: true, words: `failure, only announced or waiting pictures (counted green): ${pictures.join(', ')}` };
+  return { ok: true, words: `red only on announced or waiting pictures (counted green): ${pictures.join(', ')}` };
 }
 
 /**
@@ -243,6 +281,7 @@ function jobLog(repo, id) {
 function excusedShards(read, checkRuns, prOpen) {
   const shardLog = read.shardLog ?? ((id) => read.shard_logs?.[id] ?? null);
   const announced = announcedPictures(read.pr_body ?? read.prBody ?? '');
+  const waiting = Array.isArray(read.waiting) ? new Set(read.waiting) : waitingPictures();
   const excused = {};
   const refused = {};
   for (const job of judgeTip(checkRuns, { prOpen }).jobs) {
@@ -252,7 +291,7 @@ function excusedShards(read, checkRuns, prOpen) {
       refused[job.id] = 'its log could not be read, so it stays red';
       continue;
     }
-    const verdict = excuseShard(log, { announced });
+    const verdict = excuseShard(log, { announced, waiting });
     if (verdict.ok) excused[job.id] = verdict.words;
     else refused[job.id] = verdict.words;
   }

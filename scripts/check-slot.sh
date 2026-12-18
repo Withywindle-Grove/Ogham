@@ -69,20 +69,28 @@ fi
 # out before git runs; the branch stays). Refused before the lock, with an end line, so a waiting builder sees it.
 if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
   fixes_red=
+  saw_fix=
   args=()
   next_is_fix=
   for a in "$@"; do
     if [ -n "$next_is_fix" ]; then fixes_red=$a; next_is_fix=; args+=("$a"); continue; fi
-    if [ "$a" = "--fixes-red" ]; then next_is_fix=1; continue; fi
+    if [ "$a" = "--fixes-red" ]; then saw_fix=1; next_is_fix=1; continue; fi
     args+=("$a")
   done
   set -- "${args[@]}"
   # The word after --fixes-red must name a commit (retro of light, speed and charge, finding 2: `--fixes-red -m "…"`
   # took -m as the fix, and the merge ran on a bogus fix). Refused before the lock, with the usage line.
-  if [ -n "$next_is_fix" ] || { [ -n "$fixes_red" ] && ! git rev-parse --verify --quiet "$fixes_red^{commit}" >/dev/null 2>&1; }; then
-    echo "check-slot: --fixes-red must be followed by the fix branch, a ref git knows${fixes_red:+ (\"$fixes_red\" is not one)}."
-    echo "Usage: scripts/check-slot.sh git merge --no-ff [-m \"<message>\"] --fixes-red <fix branch>"
-    printf '%s\n' "$(date -u +%T) end args rc=1 secs=0 $PWD" >>"$LOG"
+  # An empty word after it (`--fixes-red ""`) is refused too: `saw_fix` holds that the flag was given at all.
+  if [ -n "$saw_fix" ] && { [ -n "$next_is_fix" ] || [ -z "$fixes_red" ] || ! git rev-parse --verify --quiet "$fixes_red^{commit}" >/dev/null 2>&1; }; then
+    mkdir -p "$OUTD"
+    out=$OUTD/$(basename "$PWD")-$(date -u +%H%M%S).log
+    {
+      echo "check-slot: --fixes-red must be followed by the fix branch, a ref git knows${fixes_red:+ (\"$fixes_red\" is not one)}."
+      echo "Usage: scripts/check-slot.sh git merge --no-ff [-m \"<message>\"] --fixes-red <fix branch>"
+    } >"$out" 2>/dev/null
+    cat "$out"
+    now=$(date -u +%T)
+    printf '%s\n%s\n' "$now end args rc=1 secs=0 $PWD" "$now out args $out" >>"$LOG"
     exit 1
   fi
   case " $* " in

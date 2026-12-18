@@ -75,6 +75,22 @@ describe('review:delta', () => {
     expect(out).toContain(`${merge} merge side into spec  (a merge: read it with git show --remerge-diff ${merge})`);
   });
 
+  // main merged into spec after the reviewed head: main's own commit is left out (the base is read as `^main`), and
+  // only the merge is listed (review of PR 1396, nit 4: the earlier test passed with that line deleted).
+  it("lists only the merge when main is merged into spec after the reviewed head", () => {
+    const reviewed = commit('src/b.ts', 'b\n', 'spec work');
+    git('checkout', '-q', 'main');
+    commit('src/main-only.ts', 'm\n', 'main moved on');
+    git('checkout', '-q', 'spec');
+    git('merge', '-q', '--no-ff', '-m', 'merge main into spec', 'main');
+    const head = git('rev-parse', 'HEAD');
+    const { code, out } = delta({ head, comments: [`Reviewed: ${reviewed}`] });
+    expect(code).toBe(0);
+    expect(out).toContain('1 commit(s) in it that no earlier range holds');
+    expect(out).toContain('merge main into spec');
+    expect(out).not.toContain('main moved on');
+  });
+
   it('says the review covers the head when nothing came after it', () => {
     const head = commit('src/b.ts', 'b\n');
     const { code, out } = delta({ head, comments: [`Reviewed: ${head}`] });

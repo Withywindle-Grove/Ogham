@@ -119,7 +119,7 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
     return 0;
   } catch (e) {
     log(`review:delta: #${n}: not read. git could not read the commits: ${(e.stderr?.toString() || e.message).trim().split('\n')[0]}`);
-    log('Fetch the pull request (git fetch origin main refs/pull/<n>/head), then run this again.');
+    log(`Fetch the pull request (git fetch origin main refs/pull/${n}/head), then run this again.`);
     return 3;
   }
 }
