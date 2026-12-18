@@ -9,6 +9,7 @@
 //   4. A level the GM gave: "Level 4", the GM's reason, and Level up.
 //   5. Two levels waiting, the second behind training: Confirm takes the first and closes back to the notice, which
 //      holds the second at its gate (review of #1049, Important 1).
+//   6. Between Confirm and the character's reload the notice holds back the level just taken; Undo brings it back.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -214,5 +215,38 @@ describe('the level notice (75-C1 to C3, G4)', () => {
     await user.click(await screen.findByRole('button', { name: 'Level 5 waits, Training' }));
     const pop = screen.getByRole('dialog', { name: 'Level 5 waits' });
     expect(within(pop).queryByRole('button', { name: 'Level up' })).toBeNull();
+  });
+
+  // Purpose (review of #1049 delta, nit 4): between Confirm and the character's reload the notice does not offer the
+  // level just taken; the toast's Undo brings the offer back at once.
+  it('does not offer the level just taken while the character reloads', async () => {
+    const w = world({ xp: 6457 });
+    const user = userEvent.setup();
+    const asPlayer = { id: w.playerId, roles: { [w.camp]: 'player' as const } };
+    Object.assign(w.tables.actors.find((a) => a.id === w.wren)!, { level: 3, classes: [{ ref: 'lantern-warden', level: 3, xp: 6457 }], hp_max: 22, hp_current: 22 });
+    function Notice() {
+      // The character as the screen last read it: still level 3 until it reloads.
+      const { notice, popUp } = useLevelNotice({ db: w.db, user: asPlayer, character: { ...w.character, ownerUserId: w.playerId }, setting: settingWith([]), xpTable: TABLE, weekSeconds: 7, active: true, readKey: 0 });
+      return (
+        <ToastHost>
+          {notice?.quick && (
+            <button type="button" onClick={notice.quick.run}>
+              {`${String(notice.title)}, ${notice.quick.words}`}
+            </button>
+          )}
+          {popUp}
+        </ToastHost>
+      );
+    }
+    render(<Notice />);
+    await user.click(await screen.findByRole('button', { name: 'Ready for level 4, Level up' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Ready for level 4' })).getByRole('button', { name: 'Level up' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Wren reaches level 4' });
+    await user.click(within(sheet).getByRole('button', { name: 'Raise Hit points rolled' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Wren reaches level 4' })).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Ready for level 4, Level up' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByRole('button', { name: 'Ready for level 4, Level up' })).toBeTruthy();
   });
 });

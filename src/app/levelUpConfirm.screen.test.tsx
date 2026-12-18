@@ -10,6 +10,8 @@
 //   4. A level undone opens again with its earlier picks (lu-31): the roll as typed and the knack chosen.
 //   5. A player is refused on another player's character.
 //   6. A trait-list pick goes into the sheet field that keeps its list, after what it holds; Undo takes it off (#1352).
+//   7. A garb tier the level reaches is sent by its library entry ids and goes into the pack (#1329).
+//   8. The preview closes when the character's level moves while it is open.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -53,7 +55,20 @@ const setting = {
   choices: {},
 } as unknown as CampaignSetting;
 
-const wren: LevelUpCharacter = { name: 'Wren', level: 3, hpMax: 22, fields: {}, creation: {}, classRef: 'lantern-warden', raceRef: null, spellBook: [] };
+// A patron whose second garb tier comes with second-level spells, which the Lantern Warden casts from level 4 here.
+const HERON = { id: 'heron-mother', name: 'The Heron Mother', holyGarb: [{ atSpellLevel: 2, text: 'A reed mantle', itemIds: ['reed-mantle'] }] };
+const GARB_SETTING = {
+  ...setting,
+  all: [
+    entry('class', { ...WARDEN, progression: [{ ...WARDEN.progression[0], spellSlots: [1] }, { ...WARDEN.progression[1], spellSlots: [1, 1] }] }),
+    entry('hook', { id: 'fill-level', kind: 'fill', when: 'levelUp', from: 'classProgression', target: ['hitDice', 'attack', 'spellSlots'] }),
+    ...setting.all.slice(2),
+    entry('patron', HERON),
+  ],
+  items: [{ ...entry('item', { id: 'reed-mantle', name: 'Reed mantle', category: 'clothing' }), entryId: 'entry-mantle' }],
+} as unknown as CampaignSetting;
+
+const wren: LevelUpCharacter ={ name: 'Wren', level: 3, hpMax: 22, fields: {}, creation: {}, classRef: 'lantern-warden', raceRef: null, spellBook: [] };
 
 function world({ refuse = null as string | null } = {}) {
   const fake = createFakeDb();
@@ -88,14 +103,17 @@ function world({ refuse = null as string | null } = {}) {
 /** The campaign's sheet field that keeps the Fen knack list (a list field fed by it). */
 const KNACK_FIELD: FieldDefinition = { id: 'f-knack', campaignId: 'c', key: 'knack', label: 'Knacks', type: 'list', choices: [], group: 'Traits', order: 1, showOnCard: false, hidden: false, fill: null, required: false, from: 'fen-knack' };
 
-function open(w: ReturnType<typeof world>, { fieldDefs, character = wren }: { fieldDefs?: FieldDefinition[]; character?: LevelUpCharacter } = {}) {
+function open(w: ReturnType<typeof world>, { fieldDefs, character = wren, inSetting = setting }: { fieldDefs?: FieldDefinition[]; character?: LevelUpCharacter; inSetting?: CampaignSetting } = {}) {
   const onClose = vi.fn();
-  render(
+  const taking = { db: w.db, user: w.user, who: w.who, needsMet: true, ...(fieldDefs ? { fieldDefs } : {}) };
+  const tree = (who: LevelUpCharacter) => (
     <ToastHost>
-      <LevelUpPreview setting={setting} character={character} levels={[4]} taking={{ db: w.db, user: w.user, who: w.who, ...(fieldDefs ? { fieldDefs } : {}) }} onClose={onClose} />
-    </ToastHost>,
+      <LevelUpPreview setting={inSetting} character={who} levels={[4]} taking={taking} onClose={onClose} />
+    </ToastHost>
   );
-  return { onClose };
+  const { rerender } = render(tree(character));
+  // The character as it reloads (its level moved elsewhere), with the preview still open.
+  return { onClose, reload: (who: LevelUpCharacter) => rerender(tree(who)) };
 }
 
 async function makeEverything(user: ReturnType<typeof userEvent.setup>) {
@@ -201,6 +219,36 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(w.hero.fields ?? {}).toEqual({});
+  });
+
+  // Purpose (lu-27; #1329; review of #1049 delta, Important 1): with a patron and a garb tier reached at level 4,
+  // Confirm sends the tier's items by their library entry ids, so the garb goes into the pack with the level.
+  it('sends the garb a level reaches, and it goes in the pack', async () => {
+    const w = world();
+    w.fake.tables.campaign_packs.push({ campaign_id: w.camp, pack_id: 'pack-fen', priority: 1 });
+    w.fake.tables.library_entries.push(
+      { id: 'entry-heron', pack_id: 'pack-fen', kind: 'patron', pack_entry_id: 'heron-mother', name: 'The Heron Mother', data: HERON },
+      { id: 'entry-mantle', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'reed-mantle', name: 'Reed mantle', data: { category: 'clothing' } },
+    );
+    const user = userEvent.setup();
+    const { onClose } = open(w, { inSetting: GARB_SETTING, character: { ...wren, creation: { patron: { id: 'heron-mother' } } } });
+    const sheet = await makeEverything(user);
+    expect(within(sheet).getByText(/Reed mantle/)).toBeTruthy();
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(w.fake.tables.level_ups[0]!.picks).toMatchObject({ garb: ['entry-mantle'] });
+    expect(w.fake.tables.inventory_lines.filter((l) => l.actor_id === w.who.id).map((l) => [l.name, l.library_entry_id, l.how_got])).toEqual([['Reed mantle', 'entry-mantle', 'found']]);
+  });
+
+  // Purpose (review of #1049 delta, nit 1): the preview keeps the level it opened on; when the character's level moves
+  // while it is open (taken on another device), it closes back to the notice instead of showing the next level.
+  it('closes when the character’s level moves while it is open', async () => {
+    const w = world();
+    const { onClose, reload } = open(w);
+    await screen.findByRole('dialog', { name: 'Wren reaches level 4' });
+    reload({ ...wren, level: 4 });
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(screen.queryByRole('dialog', { name: /Wren reaches level/ })).toBeNull();
   });
 
   // Purpose (hard rule 3; a player refused on another's character): can() refuses before anything is sent.

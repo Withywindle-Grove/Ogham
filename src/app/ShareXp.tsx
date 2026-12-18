@@ -12,7 +12,7 @@
 //     by the campaign's session (B3, loadSessionXp), "Capped, N lost" under the name and Keep beside the figure, which
 //     overrules it for this share-out and is written into the record (parts.capKept) and the log line.
 // Pop-ups opened from inside the sheet keep their own form (SheetScope.Provider value={false}).
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Command } from '../core/commands.ts';
 import type { ChangeTarget } from '../core/undo.ts';
 import type { Db } from '../core/supabase.ts';
@@ -24,7 +24,7 @@ import { optionSpecOn } from '../modules/library/optionGate.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { useHeardShares, usePartyXpVersion } from './campaignLog.tsx';
+import { useHeardShares, usePartyXpVersion, useShownShares } from './campaignLog.tsx';
 import { SharePartyXp, XpFromGm } from './SharePartyXp.tsx';
 import { loadSharePeople, offersShare, sourcesInWords, type ShareFolk } from './shareXp.ts';
 
@@ -226,18 +226,21 @@ export function trainingLosesXp(setting: CampaignSetting | null): boolean {
  * The player's quiet "+77 XP" (LU4, story 32; 05, Award XP): each share-out record of the player's character that a
  * log line brings while the screen is open, once; a toast with no Undo (the GM's to take back). The record comes in the
  * line itself (`useHeardShares`), so nothing is read and no device clock is compared with the server's (review of
- * #1049, nit 9). `actorId` null (the GM's view of a character): nothing.
+ * #1049, nit 9). Once per visit: the shown ones are kept beside the heard ones, so a Player screen mounted again (a
+ * phone back from the full sheet) shows none twice (review of #1049 delta, Important 4). `actorId` null (the GM's view
+ * of a character): nothing.
  */
 export function useXpGivenToast(actorId: string | null): void {
   const heard = useHeardShares();
   const show = useToast();
-  const shown = useRef(new Set<string>());
+  const [own] = useState(() => new Set<string>());
+  const shown = useShownShares() ?? own;
   useEffect(() => {
     if (!actorId) return;
     for (const share of heard) {
-      if (share.actorId !== actorId || shown.current.has(share.id)) continue;
-      shown.current.add(share.id);
+      if (share.actorId !== actorId || shown.has(share.id)) continue;
+      shown.add(share.id);
       show({ text: `+${figure(share.given)} XP` });
     }
-  }, [actorId, heard, show]);
+  }, [actorId, heard, show, shown]);
 }

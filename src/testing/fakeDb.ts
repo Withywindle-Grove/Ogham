@@ -4438,7 +4438,7 @@ export function createFakeDb(): FakeWorld {
       if (!classes[at]) return raised('That character has no such class.');
       const was = typeof classes[at]!.level === 'number' ? Number(classes[at]!.level) : Number(hero.level);
       if (to_level !== was + 1) return raised(`A level is taken one at a time: the next is level ${was + 1}.`);
-      if (typeof hp_gain !== 'number' || hp_gain < 0 || hp_gain > 999) return raised('Hit points are a whole number from 0 to 999.');
+      if (typeof hp_gain !== 'number' || !Number.isInteger(hp_gain) || hp_gain < 0 || hp_gain > 999) return raised('Hit points are a whole number from 0 to 999.');
       const chosen = (picks ?? {}) as Row;
       const garb = chosen.garb;
       if (garb !== undefined && garb !== null && (!Array.isArray(garb) || garb.length > 20 || garb.some((g) => typeof g !== 'string'))) return raised("The level's picks don't fit.");

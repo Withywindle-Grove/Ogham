@@ -2,9 +2,12 @@
 // When a player's character is given XP from the party's share-out (the level-up loop, LU4, #827, frame 75-P1): the
 // player's screen shows a quiet "+N XP" once per share-out record that a log line brings, and nothing for a GM or for
 // another character's record. The record comes in the line itself, so nothing is read and no device clock is compared
-// with the server's (review of #1049, nit 9). Invented names only.
-import { cleanup, renderHook } from '@testing-library/react';
+// with the server's (review of #1049, nit 9). Once per visit: a screen mounted again shows none twice (review of #1049
+// delta, Important 4). Invented names only.
+import { cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CurrentUser } from '../core/commands.ts';
+import type { Db } from '../core/supabase.ts';
 import type { HeardShare } from './campaignLog.tsx';
 
 const state = vi.hoisted(() => ({
@@ -22,6 +25,16 @@ vi.mock('../ui/ToastHost.tsx', async (actual) => ({
 }));
 
 const { useXpGivenToast } = await import('./ShareXp.tsx');
+const { CampaignLog } = await import('./campaignLog.tsx');
+
+// A live connection that never brings a line: the heard share-outs come from `state.heard` above.
+const quietDb = {
+  channel: () => {
+    const channel = { on: () => channel, subscribe: () => channel, unsubscribe: () => undefined };
+    return channel;
+  },
+  removeChannel: async () => undefined,
+} as unknown as Db;
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -39,6 +52,29 @@ describe('when a share-out gives a player XP', () => {
     expect(state.toasts).toEqual(['+31 XP']);
     state.heard = [...state.heard, { id: 'share-2', actorId: 'odo', given: 28 }];
     rerender({ actor: 'wren' });
+    expect(state.toasts).toEqual(['+31 XP']);
+  });
+
+  // Purpose (review of #1049 delta, Important 4): once per visit, not once per mount. A Player screen mounted again
+  // inside the same campaign (a phone back from the full sheet) shows no share-out it has already shown.
+  it('shows +N XP once per visit, though the screen is mounted again', () => {
+    state.heard = [{ id: 'share-4', actorId: 'wren', given: 31 }];
+    function Toast({ on }: { on: boolean }) {
+      return on ? <Hears /> : null;
+    }
+    function Hears() {
+      useXpGivenToast('wren');
+      return null;
+    }
+    const tree = (on: boolean) => (
+      <CampaignLog db={quietDb} user={{ id: 'user-wren', roles: {} } as unknown as CurrentUser} campaignId="campaign-reedmouth">
+        <Toast on={on} />
+      </CampaignLog>
+    );
+    const { rerender } = render(tree(true));
+    expect(state.toasts).toEqual(['+31 XP']);
+    rerender(tree(false));
+    rerender(tree(true));
     expect(state.toasts).toEqual(['+31 XP']);
   });
 

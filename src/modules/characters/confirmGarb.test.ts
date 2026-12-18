@@ -7,6 +7,7 @@
 //   3. Once the garb has been used (worn, here), the level's Undo is refused and nothing is undone.
 //   4. An item that is no patron's garb is refused, and nothing changes.
 //   5. The command refuses while a roll, a choice or a need is left, and sends nothing.
+//   6. Hit points that aren't a whole number are refused, as the database refuses them.
 import { describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand } from '../../core/commands.ts';
@@ -112,6 +113,15 @@ describe('level.confirm with garb (LU12a, #1329)', () => {
     const w = setup();
     const done = await take(w, ['entry-lamp']);
     expect(done.ok ? 'done' : done.message).toBe("That item isn't in this campaign's setting rules.");
+    expect(sheet(w)).toEqual(BEFORE);
+  });
+
+  // Purpose (review of #1049 delta, nit 2): the stand-in, as the database (hp_gain is a whole number there), refuses
+  // hit points that aren't a whole number, and the level is not taken.
+  it('refuses hit points that are not a whole number', async () => {
+    const w = setup();
+    const done = await runCommand(registry, w.db, w.player, confirmLevel, { character: w.character, classIndex: 0, level: 4, hpGain: 2.5, left: READY });
+    expect(done.ok ? 'done' : done.message).toBe('Hit points are a whole number from 0 to 999.');
     expect(sheet(w)).toEqual(BEFORE);
   });
 

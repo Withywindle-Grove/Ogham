@@ -2,10 +2,11 @@
 //   Purpose: `rolls` is read as a whole number of 1 or more (absent or odd: 1) and `distinct` as true only; a list
 //   rolled twice takes two picks, a tap past two says so; with `distinct` a second take of a picked entry is refused,
 //   without it the same entry may be taken twice; the field keeps the picks joined, reads them back, and a single pick
-//   saved before still reads as one; the sheet's words name every pick; the gear of every pick is granted together.
+//   saved before still reads as one; the sheet's words name every pick; the gear of every pick is granted together;
+//   a list rolled once with a later level's pick after the first reads both (#1352).
 import { describe, expect, it } from 'vitest';
 import type { FieldDefinition } from './fields.ts';
-import { addTraitOther, pickedGearEntry, pickedTraitAbilities, tapTraitPick, traitCountLine, traitListsOf, traitLookup, traitPicksOf, traitPicksProblem, traitPicksOnce, traitSteps, traitValues, takesLabel, takesSpoken, takesTicks } from './traitLists.ts';
+import { addTraitOther, pickedGearEntry, pickedTraitAbilities, pickedTraitEntries,tapTraitPick, traitCountLine, traitListsOf, traitLookup, traitPicksOf, traitPicksProblem, traitPicksOnce, traitSteps, traitValues, takesLabel, takesSpoken, takesTicks } from './traitLists.ts';
 
 const field = (key: string, from: string): FieldDefinition => ({ id: key, campaignId: 'c1', key, label: key, type: 'list', choices: [], group: '', order: 0, showOnCard: false, hidden: false, fill: null, required: false, from });
 
@@ -148,5 +149,18 @@ describe('what the field keeps', () => {
     expect(gear?.items.map((i) => i.name)).toEqual(['Grey quill', 'Slick charm']);
     expect(gear?.money).toBe(5);
     expect(pickedGearEntry(list, [{ other: 'Frog bone', note: '' }])).toBeNull();
+  });
+
+  // Purpose (#1352; review of #1049 delta, Important 2): a list rolled once that gets a second pick at a later level
+  // keeps both joined ("eel; heron"); the sheet reads both entries, their powers and their names, while a typed
+  // Other… holding "; " on that list still reads as typed.
+  it('reads a later level’s pick after the first on a list rolled once', () => {
+    const list = marks({});
+    const steps = traitSteps([field('mark', 'mire-marks')], [list]);
+    expect(pickedTraitEntries(steps, { mark: 'eel; heron' }).map((p) => p.entry.id)).toEqual(['eel', 'heron']);
+    expect(pickedTraitAbilities(steps, { mark: 'eel; heron' }).map((a) => a.name)).toEqual(['Slip free', 'Wade quietly']);
+    expect(traitLookup([list])(steps[0]!.field, 'eel; heron')).toBe('Eel scale, Heron feather');
+    expect(traitPicksOf(steps[0]!, 'Owl; Frog — odd')).toEqual([{ other: 'Owl; Frog', note: 'odd' }]);
+    expect(traitLookup([list])(steps[0]!.field, 'Owl; Frog — odd')).toBeNull();
   });
 });

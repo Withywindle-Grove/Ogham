@@ -10,8 +10,9 @@
 //   LevelUpPreview: the sheet for a character in a campaign's setting, one level after another (story 69). With
 //     `taking` (LU12b, #834; lu-25, lu-26, lu-31, lu-32; frame 75-F1) Confirm runs `level.confirm` in one request; its
 //     toast's Undo is the player's one undo of the level; a level undone reopens with its earlier picks. The level is
-//     the character's next, read from the character, and Confirm closes back to the notice, so a second level waiting
-//     goes through the gate again (review of #1049, Important 1); a trait-list pick goes into its sheet field (#1352).
+//     the character's next as the preview opens, kept while it is open (it closes if the level moves elsewhere), and
+//     Confirm closes back to the notice, so a second level waiting goes through the gate again (review of #1049,
+//     Important 1); a trait-list pick goes into its sheet field (#1352); the garb reached goes in the pack (#1329).
 // Pop-ups opened from inside keep their own form (CLAUDE.md; #864, #877).
 import { useEffect, useMemo, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -35,7 +36,7 @@ import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
 import { ListRow, RowList, UsePips } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { loadLevelTaking, NO_TAKING, type LevelTaking } from '../modules/characters/levelTaking.ts';
-import { hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelToastWords, picksOfRecord, traitFields } from './levelUpConfirm.ts';
+import { hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelGarbOf, levelToastWords, picksOfRecord, traitFields } from './levelUpConfirm.ts';
 import { campaignChoices } from './weaponSetup.ts';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
@@ -81,7 +82,7 @@ export function LevelUpSheet({
    * Confirm with every choice made: hands the picks on, with each choice's words as made (LU12b). Left out, Confirm
    * says it comes next.
    */
-  onConfirm?: (picks: LevelUpPicks, made: readonly (string | null)[]) => void;
+  onConfirm?: (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => void;
   onClose: () => void;
   drawn?: boolean;
 }) {
@@ -219,7 +220,7 @@ export function LevelUpSheet({
 
   const confirm = () => {
     if (!ready) return blocked.explain('Not ready yet', `${say}. Every choice is made before the level is taken. Close this to come back later: level ${to} keeps waiting.`);
-    if (onConfirm) return onConfirm(picks, made);
+    if (onConfirm) return onConfirm(picks, made, { rollLeft, choicesLeft });
     blocked.explain(CONFIRM_LATER.title, CONFIRM_LATER.why);
   };
 
@@ -260,7 +261,7 @@ export function LevelUpSheet({
 }
 
 /**
- * The preview for a character. With `taking`: the character's next level, read from the character; Confirm takes it
+ * The preview for a character. With `taking`: the character's next level as it opens (closing if it moves); Confirm takes it
  * and closes, back to the notice, whose gate reads the next level afresh once the character has reloaded (a second
  * level behind training waits for it; review of #1049, Important 1). Without (the gallery): one level after another
  * (story 69), each level's picks handed to `onConfirm`. Closing keeps every level waiting (lu-25).
@@ -287,12 +288,19 @@ export function LevelUpPreview({
     who: LevellingCharacter;
     /** The campaign's sheet fields: the one that keeps a trait list gets the level's pick (#1352). Left out, none. */
     fieldDefs?: readonly FieldDefinition[];
+    /** Every need of the level's gate is met (`LevelGateRead.ready`); the command refuses otherwise (lu-25). */
+    needsMet: boolean;
+    /** Told the level taken once Confirm has run, and null when its toast's Undo is tapped (the notice holds it meanwhile). */
+    onTaken?: (level: number | null) => void;
   };
   onConfirm?: (level: number, picks: LevelUpPicks) => void;
   onClose: () => void;
 }) {
   // The gallery's place in its list of levels; with `taking` the level is the character's own next.
   const [step, setStep] = useState(0);
+  // With `taking`, the level is pinned as the preview opens (review of #1049 delta, nit 1).
+  const [pinned] = useState(character.level + 1);
+  const moved = !!taking && character.level + 1 !== pinned;
   const [rules, setRules] = useState(false);
   // The trainings allowed and the undone records (lu-31), read once as the preview opens; until then, none.
   const [read, setRead] = useState<LevelTaking | null>(taking ? null : NO_TAKING);
@@ -310,30 +318,38 @@ export function LevelUpPreview({
       current = false;
     };
   }, [db, actorId]);
-  const to = taking ? character.level + 1 : levels[step];
+  // The character's level moved while open (taken on another device, or undone): close, back to the notice.
+  useEffect(() => {
+    if (moved) onClose();
+  }, [moved, onClose]);
+  const to = taking ? pinned : levels[step];
   const built = useMemo(() => (to === undefined ? null : levelUpFor(setting, character, to)), [setting, character, to]);
-  if (!built || to === undefined || !read) return null;
+  if (!built || to === undefined || !read || moved) return null;
   const earlier = read.undoneFor(to);
   const next = () => (step + 1 < levels.length ? setStep(step + 1) : onClose());
   // Confirm (lu-26): one request; its toast's Undo is the player's (lu-32). Refused, the sheet stays with the reason.
   const take = taking
-    ? async (picks: LevelUpPicks, made: readonly (string | null)[]) => {
+    ? async (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => {
         const preview = built.preview;
         const gains = levelGains(preview, made);
         const steps = traitSteps([...(taking.fieldDefs ?? [])], traitListsOf(setting.all), { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', character.raceRef), choices: campaignChoices(setting) });
         const figures = traitFields(steps, character.fields, picks.traits);
-        const input = levelConfirmOf({ who: taking.who, preview, picks, gains, trainingId: read.trainingFor(to)?.id ?? null, figures });
+        const garb = levelGarbOf(preview, setting.items ?? []);
+        const input = levelConfirmOf({ who: taking.who, preview, picks, gains, trainingId: read.trainingFor(to)?.id ?? null, figures, garb, left: { ...foot, needsMet: taking.needsMet } });
         const done = await runCommand(registry, taking.db, taking.user, confirmLevel, input);
         if (!done.ok) return toast({ text: done.message, error: true });
+        taking.onTaken?.(to);
         const before = preview.hp.kind === 'none' ? null : preview.hp.before;
         const words = levelToastWords(character.name, to, hpChangeWords(before, hpGainOf(preview, picks).gain), gains.map((g) => g.split(': ').pop() ?? g));
         toast({
           text: words,
-          onUndo: () =>
+          onUndo: () => {
+            taking.onTaken?.(null);
             void undoLatest(registry, taking.db, taking.user, taking.who.campaignId, confirmLevel.name, done.target ?? null).then((undone) => {
               const why = whyNotUndone(undone);
               if (why) toast({ text: why, error: true });
-            }),
+            });
+          },
         });
         // Back to the notice: the next level, if one waits, goes through its gate there (Important 1).
         onClose();
@@ -354,7 +370,7 @@ export function LevelUpPreview({
         sourceOf={sourceOf}
         {...(character.classRef ? { onRules: () => setRules(true) } : {})}
         {...(take
-          ? { onConfirm: (picks: LevelUpPicks, made: readonly (string | null)[]) => void take(picks, made) }
+          ? { onConfirm: (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => void take(picks, made, foot) }
           : onConfirm
             ? {
                 onConfirm: (picks: LevelUpPicks) => {

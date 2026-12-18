@@ -30,8 +30,9 @@ async function opened(page: Page, width: number, height: number, scheme: Scheme,
 }
 
 /**
- * The level notice's pop-up: on a phone straight from the Notices box when it is the one notice; else (more notices,
- * or the bar's Notices on a tablet and a PC, as buttonGroup1121a.spec.ts opens them, mpd-3) from the Notices sheet.
+ * The level notice's pop-up in one tap, so it opens over the Player tab alone as frames 75-C3 to 75-D3 draw it (review
+ * of #1049 delta, Important 5): on a phone straight from the Notices box when it is the one notice; on a tablet and a
+ * PC from the head's one-tap strip (mpd-8). Else (more notices on a phone) from the Notices sheet.
  */
 async function noticePopUp(page: Page, words: string, action: string, popTitle: string) {
   const opener = page.locator('.notices-box, .top-row--menu-bar .notices-button').first();
@@ -40,7 +41,12 @@ async function noticePopUp(page: Page, words: string, action: string, popTitle: 
   if (isBox) await expect(opener).toContainText(new RegExp(`${words}|\\d+ notices`));
   else await expect(opener).toHaveAttribute('aria-label', /^Notices, \d+ /);
   if (isBox && ((await opener.textContent()) ?? '').includes(action)) await opener.click();
-  else {
+  else if (!isBox) {
+    // The head's strip names the notice once the bar counts it (the same read).
+    const strip = page.locator('.player-head .notice-strip').filter({ hasText: words }).first();
+    await expect(strip).toBeVisible();
+    await strip.click();
+  } else {
     await opener.click();
     const sheet = page.getByRole('dialog', { name: 'Notices' });
     await expect(sheet).toBeVisible();
