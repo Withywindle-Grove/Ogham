@@ -9,6 +9,7 @@ import { readSceneForPlayers, type PlayersScene } from '../modules/expedition/sc
 import { readPackForPlayers, type PackForPlayers } from '../modules/inventory/packForPlayers.ts';
 import { readGmClock, type GmClock } from '../modules/expedition/play.ts';
 import { readSceneForGm, type GmScene } from '../modules/expedition/sceneForGm.ts';
+import type { MoveOnFrom } from '../modules/expedition/wayStates.ts';
 import { readTurnActions, type TurnLine } from '../modules/expedition/turnActions.ts';
 import { registerStoreCopy } from '../core/storeCopy.ts';
 import { deviceCopy } from './packCache.ts';
@@ -149,6 +150,15 @@ export function useGmClock(db: Db, userId: string | null, campaignId: string): S
  */
 export function useGmScene(db: Db, userId: string | null, campaignId: string): StoreRead<GmScene> {
   return useCampaignStore(db, userId, campaignId, GM_SCENE_SLICE, readSceneForGm);
+}
+
+/**
+ * Move on's campaign rows as the GM's Scene's slice holds them now (ST3c, #1203), looked at without showing the slice
+ * (nothing is read): null while it holds no answer. Move on starts its reads from them, and checks them (FB-3, #1369).
+ */
+export function gmSceneMoveOnRows(db: Db, userId: string, campaignId: string): MoveOnFrom | null {
+  const state = campaignStore(db, userId, campaignId).snapshot<GmScene>(GM_SCENE_SLICE);
+  return state.status === 'read' ? (state.value?.place.moveOnFrom ?? null) : null;
 }
 
 /**

@@ -9,6 +9,8 @@ import { loadWaysOn } from '../library/waysOn.ts';
 import { timeUnits } from './clock.ts';
 import { FALLBACK_MODES, pointToPoint } from './modes.ts';
 import { areaSections, destinationsOf, PLAYERS_READ_WORDS, wayMoveOf } from './moveOnRows.ts';
+import { loadReadablePlaceEntry } from './placePlay.ts';
+import { farEntryOf, loadMoveOnChecked } from './moveOnOpen.ts';
 import { loadMoveOn, moveBlocked, openRoutes, moveTime, shownOf, SPLIT_PARTY_WORDS, stepUnitHere, stepUnitOfWays, waysFrom, type MoveOnRead } from './moveOnWays.ts';
 
 const route = (id: string, from: string, to: string, extra: Partial<Route> = {}): Route => ({ id, from, to, hidden: false, oneWay: false, ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }], ...extra });
@@ -147,6 +149,58 @@ describe('a split party', () => {
     expect(moveBlocked(1)).toBeNull();
   });
 });
+
+/**
+ * The database as a slow network answers it (FB-3, #1369): every request waits the same time, so a chain of requests
+ * each sent after the one before answered shows as its round trips in a row. `depth()` is the longest such chain since
+ * the last `reset()` (the speed kit's chain depth, `chainDepth` in scripts/perf-count.mjs); `count()` the requests sent.
+ */
+function rounds(db: Db) {
+  let deepestAnswered = 0;
+  let deepest = 0;
+  let sent = 0;
+  const later = <T,>(depth: number, answer: PromiseLike<T>): Promise<T> =>
+    Promise.resolve(answer).then((value) => new Promise<T>((done) => setTimeout(() => {
+      deepestAnswered = Math.max(deepestAnswered, depth);
+      done(value);
+    }, 2)));
+  const start = () => {
+    sent += 1;
+    const depth = deepestAnswered + 1;
+    deepest = Math.max(deepest, depth);
+    return depth;
+  };
+  type Query = Record<string | symbol, unknown> & PromiseLike<unknown>;
+  const wrap = (query: Query): Query => {
+    const proxy: Query = new Proxy(query, {
+      get(target, prop) {
+        if (prop === 'then') return (done: (value: unknown) => unknown, fail?: (reason: unknown) => unknown) => later(start(), target).then(done, fail);
+        const value = target[prop];
+        if (typeof value !== 'function') return value;
+        return (...args: unknown[]) => {
+          const out: unknown = (value as (...a: unknown[]) => unknown).apply(target, args);
+          return out === target ? proxy : out && typeof out === 'object' && 'then' in out ? wrap(out as Query) : out;
+        };
+      },
+    });
+    return proxy;
+  };
+  const slow = new Proxy(db, {
+    get: (target, prop) => {
+      if (prop === 'from') return (table: string) => wrap(target.from(table as never) as unknown as Query);
+      if (prop === 'rpc') return (...args: unknown[]) => wrap((target.rpc as (...a: unknown[]) => unknown)(...args) as Query);
+      return Reflect.get(target, prop);
+    },
+  });
+  return {
+    db: slow,
+    depth: () => deepest,
+    count: () => sent,
+    reset: () => {
+      [deepestAnswered, deepest, sent] = [0, 0, 0];
+    },
+  };
+}
 
 /**
  * The database as a real one answers: a read with no range returns at most `max` rows (Supabase's max_rows), so a
@@ -635,5 +689,89 @@ describe('a hidden way the GM shows (DT3, way.reveal; #949)', () => {
     expect((await db.rpc('reveal_way', { campaign: t.campaign, pack: 'pack-mere', route: 'jetty-tower', shown: false })).error).toBeNull();
     expect(await playersSee()).not.toContain('entry-route-jetty-tower');
     expect(await gmRow()).toBe('hidden');
+  });
+});
+
+// FB-3 (#1369; F-061): Move on is the slowest tap in the app. Its read waits as few round trips in a row as it can, so
+// the sheet opens sooner on a slow network, and reads the same as before.
+describe('how long Move on’s read waits (FB-3)', () => {
+  /** The Jetty's fixture with Areas over its places and a locked way whose key the party carries. */
+  async function deep() {
+    const t = await mere();
+    const rows = t.world.tables.library_entries;
+    const set = (id: string, data: Record<string, unknown>) => Object.assign(rows.find((r) => r.pack_entry_id === id && r.kind === 'location')!.data as Record<string, unknown>, data);
+    rows.push({ id: 'entry-location-shore', pack_id: 'pack-mere', kind: 'location', pack_entry_id: 'shore', name: 'The Shore', data: { id: 'shore', name: 'The Shore', parentId: 'mere' } });
+    rows.push({ id: 'entry-location-mere', pack_id: 'pack-mere', kind: 'location', pack_entry_id: 'mere', name: 'The Mere', data: { id: 'mere', name: 'The Mere' } });
+    for (const id of ['jetty', 'islet', 'cave', 'tower']) set(id, { parentId: 'shore' });
+    rows.push({ id: 'entry-location-vault', pack_id: 'pack-mere', kind: 'location', pack_entry_id: 'vault', name: 'The Vault', data: { id: 'vault', name: 'The Vault', key: '7', parentId: 'shore' } });
+    rows.push({ id: 'entry-route-jetty-vault', pack_id: 'pack-mere', kind: 'route', pack_entry_id: 'jetty-vault', name: 'jetty-vault', data: { id: 'jetty-vault', from: 'jetty', to: 'vault', locked: { keyItemId: 'brass-key' }, travel: { value: 1, unit: 'turn' } } });
+    rows.push({ id: 'entry-item-brass-key', pack_id: 'pack-mere', kind: 'item', pack_entry_id: 'brass-key', name: 'Brass key', data: { id: 'brass-key', name: 'Brass key' } });
+    const wren = String(t.world.tables.actors.find((a) => a.name === 'Wren')!.id);
+    t.world.tables.inventory_lines.push({ id: 'line-brass-key', campaign_id: t.campaign, actor_id: wren, source_pack_id: 'pack-mere', source_entry_id: 'brass-key', name: 'Brass key', qty: 1, approval: 'approved' });
+    return t;
+  }
+  /** The GM's Scene's slice of Move on's campaign rows (ST3c), as public.scene_for_gm sends them. */
+  const sliceOf = (t: Awaited<ReturnType<typeof mere>>) => ({
+    visits: t.world.tables.group_places.filter((v) => v.campaign_id === t.campaign && !v.undone && !v.moved_on).sort((a, b) => Number(a.group_number) - Number(b.group_number) || String(b.created_at).localeCompare(String(a.created_at))),
+    places: t.world.tables.places.filter((p) => p.campaign_id === t.campaign),
+    wayStates: t.world.tables.way_states.filter((w) => w.campaign_id === t.campaign && !w.undone),
+  });
+
+  // Purpose: Move on's read waits at most 7 round trips in a row read afresh (12 before FB-3) and 5 from the GM's
+  // Scene's slice (10 before); with Areas over its places and a lock whose key the party carries, 10 and 8 (16 and 14
+  // before). It sends no more requests than before (36 and 65), so the per-tap count the speed gate holds stays.
+  it('waits fewer round trips in a row, with no more requests', async () => {
+    for (const [make, fresh, fromSlice, requests] of [[mere, 7, 5, 36], [deep, 10, 8, 65]] as const) {
+      const t = await make();
+      const slow = rounds(t.world.db as unknown as Db);
+      expect(await loadMoveOn(slow.db, t.campaign, t.expedition)).not.toBeNull();
+      expect([slow.depth(), slow.count()]).toEqual([fresh, requests]);
+      slow.reset();
+      expect(await loadMoveOnChecked(slow.db, t.campaign, t.expedition, sliceOf(t))).not.toBeNull();
+      expect([slow.depth(), slow.count()]).toEqual([fromSlice, requests]);
+    }
+  });
+
+  // Purpose: read from the slice, Move on answers exactly as its fresh read does: the same ways, far ends, chains,
+  // keys and players' lines.
+  it('reads from the slice what it reads afresh', async () => {
+    const t = await deep();
+    const db = t.world.db as unknown as Db;
+    const fresh = await loadMoveOn(db, t.campaign, t.expedition);
+    expect(fresh).not.toBeNull();
+    expect(fresh!.keys.get('brass-key')).toEqual({ name: 'Brass key', carriers: ['Wren'] });
+    expect(destinationsOf(fresh!).map((d) => d.name)).toContain('The Vault');
+    expect(await loadMoveOnChecked(db, t.campaign, t.expedition, sliceOf(t))).toEqual(fresh);
+  });
+
+  // Purpose: a slice not yet answered after a change (the party moved on, or a way was opened) is never trusted: the
+  // read goes by the fresh rows, and lists the ways from where the party is now.
+  it('reads afresh where the slice is behind', async () => {
+    const t = await mere();
+    const db = t.world.db as unknown as Db;
+    const behind = sliceOf(t);
+    // The party moves on to the Islet; the slice still has it at the Jetty.
+    t.world.tables.group_places.find((v) => v.id === 'visit-jetty')!.moved_on = true;
+    t.visit('visit-islet-2', 'place-islet', 1);
+    const now = await loadMoveOnChecked(db, t.campaign, t.expedition, behind);
+    expect(now!.here.entryId).toBe('islet');
+    expect(now).toEqual(await loadMoveOn(db, t.campaign, t.expedition));
+    // A way opened since the slice answered.
+    const later = await deep();
+    const stale = sliceOf(later);
+    later.world.tables.way_states.push({ id: 'state-vault', campaign_id: later.campaign, pack_id: 'pack-mere', route_entry_id: 'jetty-vault', state: 'open', undone: false });
+    const opened = await loadMoveOnChecked(later.world.db as unknown as Db, later.campaign, later.expedition, stale);
+    expect(opened!.ways.find((w) => w.route.id === 'jetty-vault')!.locked).toBeUndefined();
+  });
+
+  // Purpose (F-065): a move to a place the campaign has not made yet makes it from the entry Move on read, the same
+  // entry the strip would read from the pack, so the move waits for no read of its own.
+  it('gives the move the pack entry the strip would read', async () => {
+    const t = await deep();
+    const db = t.world.db as unknown as Db;
+    const read = (await loadMoveOn(db, t.campaign, t.expedition))!;
+    expect(read.farEnds.get('cave')!.placeId).toBeNull();
+    for (const id of ['cave', 'vault']) expect(farEntryOf(read, id)).toEqual(await loadReadablePlaceEntry(db, 'pack-mere', id));
+    expect(farEntryOf(read, 'nowhere')).toBeNull();
   });
 });

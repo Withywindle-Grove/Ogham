@@ -1855,7 +1855,7 @@ export function SceneTime({
       // A far end the campaign hasn't made yet is made from the pack first (place.fromPack, its own line).
       let placeId = request.to.placeId;
       if (!placeId) {
-        const entry = await loadReadablePlaceEntry(db, request.to.packId, request.to.entryId);
+        const entry = request.to.entry ?? (await loadReadablePlaceEntry(db, request.to.packId, request.to.entryId));
         if (!entry) {
           show({ text: "That place isn't in an attached pack any more.", error: true });
           return false;
