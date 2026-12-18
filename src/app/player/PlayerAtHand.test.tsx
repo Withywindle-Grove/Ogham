@@ -304,7 +304,8 @@ describe('the light on the Player tab (dec-13 C9; its tile, la-5)', () => {
     await waitFor(() => expect(lantern().charges_left).toBe(1));
   });
 
-  it("with no charge left, Use on the light's row stays a button and says why", async () => {
+  // Purpose (page 92 part 2, 92-T): the refusal is a pop-up, not a toast (At hand's note, #1338).
+  it("with no charge left, Use on the light's row stays a button and says why in a pop-up, not a toast", async () => {
     const { user, left } = await brannoch((lines) => {
       const lantern = lineOf(lines, 'line-p1-lantern');
       lantern.pinned = true;
@@ -312,7 +313,8 @@ describe('the light on the Player tab (dec-13 C9; its tile, la-5)', () => {
       lantern.charges_left = 0;
     });
     await user.click(within(left).getByRole('button', { name: 'Use a charge of Storm lantern' }));
-    expect(await screen.findByText('Storm lantern has no charges left.')).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Storm lantern has no charges left.' })).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 

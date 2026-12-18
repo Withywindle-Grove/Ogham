@@ -1,0 +1,53 @@
+/* Notices and Urgent (notices-for-the-gm; page 92, 92-2, 92-5, 92-P1, 92-P2): the head's "N waiting" before ✕, the
+   group headings in small capitals, each item on the surface with its source line over its card. No accent inside. */
+
+.waiting-pop__count {
+  align-self: center;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-14);
+  white-space: nowrap;
+}
+
+.waiting-pop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.waiting-pop__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.waiting-pop__heading {
+  margin: var(--space-2) 0 0;
+}
+
+.waiting-pop__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.waiting-pop__item > .waiting-card__slot > .waiting-card__cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.waiting-pop__source,
+.waiting-pop__reading {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+}

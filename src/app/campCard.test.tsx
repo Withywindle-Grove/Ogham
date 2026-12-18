@@ -405,12 +405,12 @@ describe('why Make camp is blocked (B18)', () => {
 
   // Purpose: while an encounter waits the pop-up is titled as the button and says so, and where to deal with it.
   it('one encounter waiting: says so and where to answer it', () => {
-    expect(whyNoCamp({ encountersWaiting: 1, noCampAt: null })).toEqual({ title: 'Make camp', words: 'An encounter is waiting. Start it or dismiss it under Waiting for you, then make camp.' });
+    expect(whyNoCamp({ encountersWaiting: 1, noCampAt: null })).toEqual({ title: 'Make camp', words: 'An encounter is waiting. Start it or dismiss it behind the "!", then make camp.' });
   });
 
   // Purpose: with several waiting, the count is given and the words agree with it.
   it('several waiting: the count, in the plural', () => {
-    expect(whyNoCamp({ encountersWaiting: 3, noCampAt: null })?.words).toBe('3 encounters are waiting. Start or dismiss them under Waiting for you, then make camp.');
+    expect(whyNoCamp({ encountersWaiting: 3, noCampAt: null })?.words).toBe('3 encounters are waiting. Start or dismiss them behind the "!", then make camp.');
   });
 
   // Purpose: at a Location the pack marks "no camp here" the pop-up has its own words, naming the place and what to do.

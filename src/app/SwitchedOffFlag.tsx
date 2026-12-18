@@ -18,6 +18,7 @@ import { flagLineWords, flagWords, flagsOf, offPiecesInUse, type FlagLink, type 
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { WarningLine } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -85,6 +86,9 @@ export function SwitchedOffLines({
   top?: boolean;
 }) {
   const toast = useToast();
+  // A refusal, or a save refused while "Turn … back on" is still on screen: the pop-up from that button (page 92
+  // part 2, ⚑ 10; 92-8). Its pop-up gone, a late error is the error toast.
+  const blocked = useBlockedSheet();
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const mine = flags ? flagsOf(flags.pieces, characterId) : [];
@@ -93,28 +97,30 @@ export function SwitchedOffLines({
   const shown = mine.find((p) => idOf(p) === open) ?? null;
 
   // One change of a link's choices, read fresh (a change made since this screen read it is kept), saved through
-  // rules.setOptions; the choices before and after, or null when it didn't save (the error toast says why).
-  async function saveLink(linkId: string, update: ChoicesUpdate): Promise<Saved | null> {
+  // rules.setOptions; the choices before and after, or null when it didn't save. Why it didn't: from `button` while it
+  // is still on the page (the pop-up still open), else the error toast (a late error, the toast's Undo's own).
+  async function saveLink(linkId: string, update: ChoicesUpdate, button?: Element): Promise<Saved | null> {
+    const failed = (words: string) => (button?.isConnected ? blocked.explain(words, '', button) : toast({ text: words, error: true }));
     setBusy(true);
     try {
       const found = await loadCampaignSetting(db, user.id, campaign.id);
       const link = found?.packs.find((p) => p.id === linkId);
       if (!link) {
-        toast({ text: READ_FAILED_WORDS, error: true });
+        failed(READ_FAILED_WORDS);
         return null;
       }
       const after = update(link.optionChoices);
       const saved = await runCommand(registry, db, user, setPackOptions, { campaignId: campaign.id, campaignPackId: linkId, optionChoices: after });
       if (!saved.ok) {
-        toast({ text: saved.message, error: true });
+        failed(saved.message);
         return null;
       }
       forgetCampaignSetting(campaign.id);
       onChanged();
       return { before: link.optionChoices, after };
     } catch {
-      // A read or a save that threw: nothing saved, the button works again, and the toast says so (cs-22).
-      toast({ text: READ_FAILED_WORDS, error: true });
+      // A read or a save that threw: nothing saved, the button works again, and it says so (cs-22).
+      failed(READ_FAILED_WORDS);
       return null;
     } finally {
       setBusy(false);
@@ -122,13 +128,16 @@ export function SwitchedOffLines({
   }
 
   // "Turn Ash-kin back on": allowed again at once (an adventure's own rules with it, sp-4), then "Allowed Ash-kin."
-  // with Undo, which puts back only the keys this change moved. On a retired campaign it says why, and changes nothing.
-  async function turnBackOn(piece: OffPiece) {
-    if (campaign.retiredAt) return toast({ text: RETIRED_WORDS });
+  // with Undo, which puts back only the keys this change moved: the flag leaves the view with the pop-up, so the toast
+  // stays (page 92 part 2, 92-9). On a retired campaign it says why from the button, and changes nothing.
+  async function turnBackOn(piece: OffPiece, button: Element) {
+    if (campaign.retiredAt) return blocked.explain(RETIRED_WORDS, '', button);
     if (busy) return;
     const entries = flags?.entries.filter((e) => e.packId === piece.packId) ?? [];
-    const saved = await saveLink(piece.linkId, (choices) =>
-      piece.part ? withPartAllowed(choices, piece.part, true, entries) : withPicks(choices, piece.memberId ? [piece.memberId] : [], true),
+    const saved = await saveLink(
+      piece.linkId,
+      (choices) => (piece.part ? withPartAllowed(choices, piece.part, true, entries) : withPicks(choices, piece.memberId ? [piece.memberId] : [], true)),
+      button,
     );
     if (!saved) return;
     setOpen(null);
@@ -153,13 +162,14 @@ export function SwitchedOffLines({
             <p className="switched-off__words">{words.since}</p>
             {words.others && <p className="switched-off__words">{words.others}</p>}
             <div className="dialog__actions">
-              <button type="button" className="button-secondary switched-off__turn-on" onClick={() => void turnBackOn(shown)}>
+              <button type="button" className="button-secondary switched-off__turn-on" onClick={(event) => void turnBackOn(shown, event.currentTarget)}>
                 {words.button}
               </button>
             </div>
           </Dialog>
         </SheetScope.Provider>
       )}
+      {blocked.sheet}
     </div>
   );
 }

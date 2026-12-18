@@ -289,7 +289,9 @@ describe('Gear (cr-14)', () => {
     expect(rations()).toBe(0);
   });
 
-  it('overspending is explained: Add answers instead of buying, and Next says how much is short from the button and stays', async () => {
+  // Purpose (page 92 part 2, 92-T): Buy answers what can't be afforded in a pop-up, not a toast; Next says how much is
+  // short from the button and stays.
+  it('overspending is explained: Buy answers in a pop-up instead of buying, and Next says how much is short from the button and stays', async () => {
     fenWorld();
     const user = openApp();
     await toGear(user);
@@ -299,7 +301,9 @@ describe('Gear (cr-14)', () => {
     await user.click(screen.getByRole('button', { name: 'Open The shop' }));
     await user.click(screen.getByRole('button', { name: /Adventuring gear/ }));
     await user.click(screen.getByRole('button', { name: 'Buy Whisper book, 15 gp' }));
-    expect((await screen.findAllByText('12 gp short.')).length).toBeGreaterThan(0);
+    const short = await screen.findByRole('dialog', { name: '12 gp short.' });
+    expect(document.querySelector('.toast')).toBeNull();
+    await user.click(within(short).getByRole('button', { name: /Close/ }));
     await waitFor(() => expect(shopLeft()).toBe('3 gp to spend'));
     await user.click(screen.getByRole('button', { name: 'Done shopping' }));
     await typeMoney(user, '20');

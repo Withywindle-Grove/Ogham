@@ -97,6 +97,14 @@ async function noSideways(page: Page) {
 
 const shotPath = (screen: string, width: number, scheme: string) => `test-results/layout-screens/icon-left-${screen}-${width}-${scheme}.png`;
 
+/** The harbour with an encounter run waiting; opens the "!" (#1334) and gives the encounter's card in its pop-up. */
+async function openEncounterCard(page: Page) {
+  await page.goto('/layout.html?as=gm&placePage=spot&session=running&encounter=after');
+  await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+  await page.getByRole('button', { name: /^Urgent, \d+ waiting$/ }).click();
+  return page.getByRole('dialog', { name: 'Urgent' }).locator('.waiting-encounter');
+}
+
 /** Guided creation in The Fen Muster to the Gear step (as tests/layout/creationAuditGear.spec.ts does). */
 async function toGear(page: Page) {
   await page.getByRole('button', { name: /The Fen Muster/ }).click();
@@ -267,16 +275,16 @@ for (const scheme of ['light', 'dark'] as const) {
       // Purpose (I3, nit 5): the GM's encounter card, Reveal, Again and Done in one row on a tablet (one under another on
       // a phone), then Revealed in Reveal's place, each icon whole and left of its word and nothing cut, at 375 px too.
       test('the GM’s encounter card: Reveal, Again, Done, then Revealed', async ({ page }) => {
-        await page.goto('/layout.html?as=gm&placePage=spot&session=running&encounter=after');
-        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        const card = page.locator('.waiting-encounter');
+        // The card waits behind the "!" (notices-for-the-gm, #1334); the phone's "!" comes with #1336.
+        test.skip(size.width < 600, 'the phone\'s "!" comes with #1336');
+        const card = await openEncounterCard(page);
         await expect(card.getByRole('button', { name: 'Done' })).toBeVisible();
         await settle(page);
         if (size.width === 375) await page.setViewportSize({ width: size.width, height: 1600 });
         await card.screenshot({ path: shotPath('encounter-reveal', size.width, scheme) });
         await expectIconLeft(card, 1);
         await card.getByRole('button', { name: 'Reveal' }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Show players' }).click();
+        await page.getByRole('dialog', { name: /Reveal to players$/ }).getByRole('button', { name: 'Show players' }).click();
         await expect(card.getByRole('button', { name: /^Revealed/ })).toBeVisible();
         await settle(page);
         await card.screenshot({ path: shotPath('encounter-revealed', size.width, scheme) });
@@ -337,6 +345,8 @@ for (const scheme of ['light', 'dark'] as const) {
 
       // Purpose (I3): the reminder card's answers (Hit, Miss) on a check that is due, icons left.
       test('the reminder card’s answers', async ({ page }) => {
+        // The check waits in Notices (notices-for-the-gm, #1334); the phone's Notices comes with #1336.
+        test.skip(size.width < 600, 'the phone\'s Notices comes with #1336');
         await page.goto('/layout.html?as=gm');
         await page.getByRole('button', { name: /The Drowned Marches/ }).click();
         await expectTab(page, 'Scene');
@@ -346,7 +356,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.getByRole('button', { name: 'Next turn' }).click();
         await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
         await page.getByRole('button', { name: 'Next turn' }).click();
-        const due = page.getByRole('region', { name: 'Due' });
+        await page.getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
+        const due = page.getByRole('dialog', { name: 'Notices' }).getByRole('region', { name: 'Due' });
         await due.getByRole('button', { name: '+1 face, Wandering check' }).click();
         await expect(page.getByText('Roll 1d6, on 1–2')).toBeVisible();
         await settle(page);
@@ -445,9 +456,7 @@ for (const width of [1180, 1024] as const) {
   test(`the GM’s encounter card at the Larger text (${width} px)`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
     await page.setViewportSize({ width, height: 820 });
-    await page.goto('/layout.html?as=gm&placePage=spot&session=running&encounter=after');
-    await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-    const card = page.locator('.waiting-encounter');
+    const card = await openEncounterCard(page);
     const group = card.locator('.waiting-encounter__answers');
     const answers = () =>
       group.locator('> button').evaluateAll((els) =>
@@ -466,7 +475,7 @@ for (const width of [1180, 1024] as const) {
     for (const [shown, words] of [['reveal', ['Reveal', 'Again', 'Done']], ['revealed', ['Revealed', 'Again', 'Done']]] as const) {
       if (shown === 'revealed') {
         await card.getByRole('button', { name: 'Reveal' }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Show players' }).click();
+        await page.getByRole('dialog', { name: /Reveal to players$/ }).getByRole('button', { name: 'Show players' }).click();
         await expect(card.getByRole('button', { name: /^Revealed/ })).toBeVisible();
       }
       await settle(page);

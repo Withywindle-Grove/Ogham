@@ -1,0 +1,21 @@
+/* The player's Urgent pop-up (notices-for-the-gm, the player's "!"; page 92, 92-11, 92-P4): each item on the surface
+   (WaitingPopUps.css), its source line, its words in the heading weight, the line under them muted, then its action. */
+
+.player-urgent__title {
+  margin: 0;
+  font-weight: var(--weight-heading);
+}
+
+.player-urgent__sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.player-urgent__action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  min-width: 0;
+}

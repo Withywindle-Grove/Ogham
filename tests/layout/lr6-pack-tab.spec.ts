@@ -97,8 +97,9 @@ for (const scheme of SCHEMES) {
     }
 
     // Finding 6 of the review of PR 1053 (pt-29; 85-A1): a bow and two kinds of arrow in the quiver (?lr7=quiver). The kind
-    // the bow fires reads "In use ✓", the other offers "Fire these"; a tap on it makes the bow fire those, with Undo, and
-    // the marks swap. At both widths: no sideways scrolling, 44 px targets, no serious accessibility problem.
+    // the bow fires reads "In use ✓", the other offers "Fire these"; a tap on it makes the bow fire those, with no toast
+    // (a pick the screen shows, page 92 part 2, 92-7; #1338), and the marks swap. At both widths: no sideways scrolling,
+    // 44 px targets, no serious accessibility problem.
     for (const size of SIZES) {
       test(`the quiver's kind in use and Fire these (${size.width} px, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
@@ -122,9 +123,9 @@ for (const scheme of SCHEMES) {
         expect(await noSidewaysScroll(page)).toBe(true);
         expect(await accessibilityProblems(page)).toEqual([]);
         await fire.click();
-        await expect(page.getByText('Fen bow fires Silver-tipped arrows')).toBeVisible();
         await expect(silver.locator('.pack__in-use')).toHaveText(/In use/);
         await expect(heron.getByRole('button', { name: 'Fire Heron-fletched arrows instead' })).toBeVisible();
+        await expect(page.locator('.toast')).toHaveCount(0);
       });
     }
 

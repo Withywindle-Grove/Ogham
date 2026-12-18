@@ -11,9 +11,11 @@
 //   now" comes from the pack's daylight.
 //   Darkness (DG7; the dim removed at the M5 gate, R3 audit 8): a player whose group has no light sees "No light"
 //   with "Light a rushlight (N left)", and the page never darkens or greys (dark sight or not); a light ends it.
-//   It shows in the Player tab's notices box and on the Scene, and no longer on the Pack and Magic tabs (d5-20).
+//   It stands behind the player's "!" on every tab (notices-for-the-gm, 92-11) and on the Scene; no other tab's page
+//   shows it (d5-20), the Player tab's notices no longer either.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
+import { closePopUp, notWaiting, openDue } from '../testing/openWaiting.ts';
 import { pickListedPlace, typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -183,18 +185,20 @@ describe('Encounter check (DG3; Check now until B12)', () => {
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await quickAction(user, 'Encounter check');
-    const due = within(await screen.findByRole('region', { name: 'Due' }));
+    // The card's lines are items of Notices on the place page (notices-for-the-gm), each opened to be read.
+    const due = await waitFor(() => openDue(user, 'Wandering things, now'));
     await user.click(due.getByRole('button', { name: 'Miss, Wandering things, now' }));
-    expect(await screen.findByText('Wandering things, now: a miss')).toBeTruthy();
+    expect(await screen.findByText(/^Wandering things, now: a miss/)).toBeTruthy();
+    await closePopUp(user);
     expect(world.tables.check_results).toMatchObject([{ check_key: 'now:check:mode:wander', outcome: 'miss' }]);
     expect(world.tables.events.find((e) => e.target_table === 'check_results')?.type).toBe('check.now');
     // The regular check still falls due at the end of turn 2.
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     await screen.findByRole('heading', { name: 'Creeping, turn 2' });
-    expect(card()).toBeNull();
+    expect(await notWaiting(user, /^Wandering things/)).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     await screen.findByRole('heading', { name: 'Creeping, turn 3' });
-    expect(within(card()!).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+    expect((await waitFor(() => openDue(user, 'Wandering things'))).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
   });
 
   // Purpose (S7, S18; page 16 draws no pips): the GM's Scene has no hour track, so no check marker on it; the GM's
@@ -207,7 +211,7 @@ describe('Encounter check (DG3; Check now until B12)', () => {
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     expect(screen.queryByRole('list', { name: 'This hour' })).toBeNull();
     await quickAction(user, 'Encounter check');
-    expect(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Hit, Wandering things, now' })).toBeTruthy();
+    expect((await waitFor(() => openDue(user, 'Wandering things, now'))).getByRole('button', { name: 'Hit, Wandering things, now' })).toBeTruthy();
   });
 
   // M5 gate fix (gate item 4): each tap added the check again (×2, ×3), with no toast, so Undo did nothing.
@@ -222,8 +226,8 @@ describe('Encounter check (DG3; Check now until B12)', () => {
     // The second tap from the band too (S7: the hour track's marker went).
     await quickAction(user, 'Encounter check');
     expect(await screen.findByText('The wandering check is already on the card')).toBeTruthy();
-    const due = within(card()!);
-    expect(due.getAllByRole('button', { name: 'Hit, Wandering things, now' })).toHaveLength(1);
+    const due = await openDue(user, 'Wandering things, now');
+    expect(screen.getAllByRole('button', { name: 'Hit, Wandering things, now' })).toHaveLength(1);
     expect(due.queryByText(/×\s*2/)).toBeNull();
   });
 
@@ -276,7 +280,7 @@ describe('the Compact time strip (DG2)', () => {
     await user.click(await compact.findByRole('button', { name: '1 on the card, Scene ›' }));
     // Scene: the whole strip, with the same card.
     expect(await screen.findByRole('heading', { name: 'Creeping, turn 3' })).toBeTruthy();
-    expect(within(card()!).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
+    expect((await waitFor(() => openDue(user, 'Wandering things'))).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
     expect(screen.getAllByRole('region', { name: 'Time' })).toHaveLength(1);
   });
 });
@@ -364,28 +368,31 @@ describe('darkness on the player\'s screen (DG7)', () => {
     return user;
   }
 
-  // With no light, the page doesn't darken; the "No light" reminder shows, and lighting one ends it.
-  it('no light in the group: "No light" with its one-tap light, and the page never darkens; lighting one ends it', async () => {
+  // With no light, the page doesn't darken; "No light" stands behind the player's "!" (notices-for-the-gm, 92-11), not
+  // on the Player tab, and lighting one from the Urgent pop-up ends it.
+  it('no light in the group: "No light" behind the "!" with its light, never on the Player tab, the page never dark; lighting one ends it', async () => {
     const t = table();
     const user = await delving(t);
-    // On the Player tab "No light" is the notices box's one notice (row C1, tfn-2), and the box does its action in one
-    // tap (fx2-9, B14; 72-A1, A3): "No light, Light a rushlight", lit with the toast and its Undo as built.
-    const box = await screen.findByRole('button', { name: 'No light. Light a rushlight, 4 left' });
-    expect(box.textContent).toBe('No light, Light a rushlight');
+    const bang = await screen.findByRole('button', { name: 'Urgent, 1 waiting' });
+    // Not on the Player tab any more: no notice in the box or the head (Francis, 17 Dec 15:07 UTC), and Notices counts nothing.
+    expect(screen.queryByRole('button', { name: /^No light\./ })).toBeNull();
+    expect(screen.queryByText('No light')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Notices' })).toBeTruthy();
     // No dim and no layer over the screen (R3 audit 8).
     expect(document.documentElement.dataset.darkness).toBeUndefined();
     expect(document.querySelector('.darkness')).toBeNull();
-    await user.click(box);
-    expect(screen.queryByRole('dialog', { name: 'Notices' })).toBeNull();
+    await user.click(bang);
+    const pop = screen.getByRole('dialog', { name: 'Urgent' });
+    const item = within(pop).getByRole('region', { name: 'Your light' });
+    expect(within(item).getByText('No light')).toBeTruthy();
+    await user.click(within(item).getByRole('button', { name: 'Light a rushlight (4 left)' }));
     expect(await screen.findByText('Lit a rushlight.')).toBeTruthy();
-    // On a tablet the strip leaves the head once done, and the bar's Notices counts nothing (mpd-3, mpd-8); the phone's
-    // box stays, quiet, "No notices" in the same place (72-A3, B15).
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^No light\./ })).toBeNull());
-    expect(screen.getByRole('button', { name: 'Notices' })).toBeTruthy();
-    expect(screen.queryByText('No light')).toBeNull();
-    // The toast's Undo puts the light out again, and the box says "No light" once more.
+    // Nothing urgent is left: the pop-up closes by itself and the "!" is quiet.
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Urgent' })).toBeNull());
+    expect(await screen.findByRole('button', { name: 'Urgent, nothing waiting' })).toBeTruthy();
+    // The toast's Undo puts the light out again, and the "!" holds "No light" once more.
     await user.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(await screen.findByRole('button', { name: 'No light. Light a rushlight, 4 left' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Urgent, 1 waiting' })).toBeTruthy();
   });
 
   // SC-g6-2 (ruled B, 2026-11-03): on the players' table view, each tile of a group with no light reads "◑ No light"
@@ -407,37 +414,70 @@ describe('darkness on the player\'s screen (DG7)', () => {
     expect(labels().some((l) => /rushlight lit/i.test(l))).toBe(true);
   });
 
-  // d5-20 (ruled 2026-11-20): "No light" no longer shows on the Pack tab; it stays in the Player tab's notices box.
-  it('"No light" no longer shows on the Pack tab, and still shows in the Player tab\'s notices box', async () => {
+  // d5-20 (ruled 2026-11-20): "No light" shows on no tab's page but the Scene; since notices-for-the-gm it stands behind
+  // the player's "!", which the Pack tab keeps.
+  it('"No light" is not on the Pack tab\'s page; the "!" still holds it there', async () => {
     const user = await delving(table());
-    // The box says the notice itself (fx2-9).
-    expect((await screen.findByRole('button', { name: /^No light\. Light a rushlight/ })).textContent).toContain('No light');
+    await screen.findByRole('button', { name: 'Urgent, 1 waiting' });
     await openTab(user, 'Pack');
     await screen.findByText('Rushlights');
     expect(screen.queryByRole('status', { name: 'No light' })).toBeNull();
     // Not on the shown tab: the Player tab stays drawn, hidden (SB-5).
     expect(screen.queryByText('No light', { ignore: 'script, style, [hidden] *' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Urgent, 1 waiting' })).toBeTruthy();
   });
 
-  // d5-20 (ruled 2026-11-20): "No light" no longer shows on the Magic tab either.
-  it('"No light" no longer shows on the Magic tab', async () => {
+  // d5-20 (ruled 2026-11-20): "No light" is not on the Magic tab's page either; the "!" holds it there too.
+  it('"No light" is not on the Magic tab\'s page; the "!" still holds it there', async () => {
     const t = table();
     // A spell ready today gives Wren a Magic tab (hasSpells).
     world.tables.character_play.push({ actor_id: t.wren, campaign_id: t.campaign, prepared: [{ spell: 'glimmer', level: 1 }], uses_spent: {}, ac_override: null, form_id: null, version: 1 });
     const user = await delving(t);
-    // The dark is read: the Player tab's box has the notice.
-    await screen.findByRole('button', { name: /^No light\. Light a rushlight/ });
+    // The dark is read: the "!" holds the item.
+    await screen.findByRole('button', { name: 'Urgent, 1 waiting' });
     await openTab(user, 'Magic');
     await screen.findByRole('heading', { name: 'Spells' });
     expect(screen.queryByRole('status', { name: 'No light' })).toBeNull();
     // Not on the shown tab: the Player tab stays drawn, hidden (SB-5).
     expect(screen.queryByText('No light', { ignore: 'script, style, [hidden] *' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Urgent, 1 waiting' })).toBeTruthy();
   });
 
-  // A character with dark sight gets the same reminder, and no grey layer either.
-  it('a character with dark sight sees the reminder and no grey', async () => {
-    await delving(table(), 'marsh-folk');
-    expect((await screen.findByRole('button', { name: /^No light\. Light a rushlight/ })).textContent).toContain('No light');
+  // notices-for-the-gm (92-11): a light that goes out next turn, then this turn, stands behind the "!" with the spare
+  // count; with only the same stack, Light another says why instead of sending what the database refuses.
+  it('a light going out next turn, then this turn, is behind the "!"; Light another from the same stack says why', async () => {
+    const t = table();
+    const user = await delving(t);
+    await user.click(await screen.findByRole('button', { name: 'Urgent, 1 waiting' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Urgent' })).getByRole('button', { name: 'Light a rushlight (4 left)' }));
+    expect(await screen.findByRole('button', { name: 'Urgent, nothing waiting' })).toBeTruthy();
+    const moves = async (turns: number) => {
+      world.signInAs(t.gm);
+      expect((await world.db.rpc('advance_clock', { campaign: t.campaign, by_seconds: turns * 600 })).error).toBeNull();
+      world.signInAs(t.sam);
+    };
+    // Six turns of burn: four turns on, two are left.
+    await moves(4);
+    await user.click(await screen.findByRole('button', { name: 'Urgent, 1 waiting' }));
+    let pop = screen.getByRole('dialog', { name: 'Urgent' });
+    expect(within(pop).getByText('Your rushlight goes out next turn')).toBeTruthy();
+    expect(within(pop).getByText('Rushlights left: 3')).toBeTruthy();
+    await user.click(within(pop).getByRole('button', { name: 'Light another' }));
+    expect(await screen.findByText('Your rushlight is still lit.')).toBeTruthy();
+    // Nothing sent: the stack still holds the burning one and the three spare.
+    expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')?.qty).toBe(4);
+    await user.click(within(pop).getByRole('button', { name: 'Close' }));
+    await moves(1);
+    await user.click(await screen.findByRole('button', { name: 'Urgent, 1 waiting' }));
+    pop = await screen.findByRole('dialog', { name: 'Urgent' });
+    expect(await within(pop).findByText('Your rushlight goes out this turn')).toBeTruthy();
+  });
+
+  // A character with dark sight gets the same reminder, behind the "!", and no grey layer either.
+  it('a character with dark sight has "No light" behind the "!" and no grey', async () => {
+    const user = await delving(table(), 'marsh-folk');
+    await user.click(await screen.findByRole('button', { name: 'Urgent, 1 waiting' }));
+    expect(within(screen.getByRole('dialog', { name: 'Urgent' })).getByText('No light')).toBeTruthy();
     expect(document.querySelector('.darkness')).toBeNull();
     expect(document.documentElement.dataset.darkness).toBeUndefined();
   });

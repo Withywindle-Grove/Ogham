@@ -75,8 +75,9 @@ const classesOffered = async () => {
 
 describe('the Rules tab: the setting’s pick list with a supplement’s class (cl-2)', () => {
   // Purpose: the supplement's class is counted and listed in the setting's list, off, with its source line; Allow all
-  // and Allow none each save both packs' links in one logged change, creation follows; the visit's Undo puts both back in one more.
-  it('lists, counts and saves the joined class on its own pack, one change with one Undo', async () => {
+  // and Allow none each save both packs' links in one logged change, creation follows; closing the pop-up gives no
+  // toast (page 92 part 2, 92-6): the row's count says it, and each change keeps its own log line, with its Undo there.
+  it('lists, counts and saves the joined class on its own pack, one change a tap, no toast on close', async () => {
     packs();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -102,16 +103,15 @@ describe('the Rules tab: the setting’s pick list with a supplement’s class (
     expect(stored('reed')).toEqual({ '$pick:lantern-warden': 'off' });
     expect(logged()).toBe(2);
 
-    // The visit's net change touches both packs (the setting's class off, the supplement's on); its Undo is one change.
+    // One switch more, then Close: the count says it, with no toast and no Undo button; three logged changes in all.
     await user.click(sheet.getByRole('switch', { name: 'Lantern Warden' }));
     await waitFor(() => expect(stored('reed')).toEqual({ '$pick:lantern-warden': 'on' }));
     expect(logged()).toBe(3);
     await user.click(sheet.getByRole('button', { name: 'Close' }));
     expect(await setting.findByRole('button', { name: 'Allowed classes: 1 of 2 allowed. Change' })).toBeTruthy();
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(stored('fen')).toEqual({ '$pick:bog-mage': 'on' }));
-    expect(stored('reed')).toEqual({ '$pick:lantern-warden': 'off' });
-    expect(logged()).toBe(4);
-    expect(await classesOffered()).toEqual(['Bog Mage']);
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(logged()).toBe(3);
+    expect(await classesOffered()).toEqual(['Lantern Warden']);
   });
 });

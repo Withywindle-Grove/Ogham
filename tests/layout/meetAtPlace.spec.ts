@@ -5,10 +5,12 @@
 //   * its row (77-A1): Start encounter on a full row of its own above the foot, the horn beside its word on one line,
 //     plain; the foot keeps "+ Piece", "+ Picture", the count and Hide all; on a phone "+ Piece" and "+ Picture" share
 //     a line and the count with Hide all stand on the next (the phone audit's P1);
-//   * one person: the tap opens the run's first sheet over the new "An encounter" card, which reads "At 2. The Wreck."
-//     with her Detail row, and has no Change and no Reveal (65-7 C);
-//   * after a run (encounter steps, ES3: es-2; page 78, 78-4, 78-P4, approved 2026-12-09): the card made at a place
-//     holds the results one a line, then Again and Done (the accent) on one row, no Reveal and no Message;
+//   * one person: the tap opens the run's first sheet; the run left, the new "An encounter" card waits behind the "!"
+//     (notices-for-the-gm, #1334; 92-3b), reads "At 2. The Wreck." with her Detail row, and has no Change and no
+//     Reveal (65-7 C);
+//   * after a run (encounter steps, ES3: es-2; page 78, 78-4, approved 2026-12-09): the card made at a place holds the
+//     results one a line, then Again and Done (plain, as in the Urgent pop-up) on one row, no Reveal and no Message;
+//   * the cards are read from 600 px: the phone's "!" comes with #1336;
 //   * four: "Who do they meet?" first, each by its name and count, then "All of them" (65-2);
 //   * nothing scrolls sideways, every tap is 44 px and 8 px apart, and axe finds no serious problem, at 1180 × 820, the
 //     PC (1440) and 375, light and dark.
@@ -86,8 +88,9 @@ for (const size of [
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (65-2, 65-7 C): one person: the tap opens the first sheet over the new card, "At 2. The Wreck." with
-      // her Detail row and no Change or Reveal; the run ended, the card stands in "Waiting for you".
+      // Purpose (65-2, 65-7 C; 92-3b): one person: the tap opens the first sheet; the run left, no card is drawn on the
+      // place page and the "!" is on (notices-for-the-gm, #1334); its pop-up holds the new card, "At 2. The Wreck." with
+      // her Detail row and no Change or Reveal. The phone's "!" comes with #1336, so the card is read from 600 px.
       test('one person: the card and the first sheet', async ({ page }) => {
         await openWreck(page, 'carries');
         await start(page).click();
@@ -96,7 +99,14 @@ for (const size of [
         await page.screenshot({ path: `test-results/layout-screens/place-encounter-sheet-${size.width}-${scheme}.png` });
         await page.keyboard.press('Escape');
         await expect(sheet).toHaveCount(0);
-        const card = page.locator('.waiting-encounter');
+        await expect(page.locator('.waiting-encounter')).toHaveCount(0);
+        if (size.width < 600) return;
+        const urgent = page.getByRole('button', { name: 'Urgent, 1 waiting' });
+        await expect(urgent).toHaveClass(/urgent-button--on/);
+        // 92-3b: the run's end, the place page as it was with the "!" on.
+        await page.screenshot({ path: `test-results/layout-screens/92-3b-run-ended-${size.width}-${scheme}.png` });
+        await urgent.click();
+        const card = page.getByRole('dialog', { name: 'Urgent' }).locator('.waiting-encounter');
         await expect(card).toHaveCount(1);
         await expect(card.getByText('At 2. The Wreck.')).toBeVisible();
         await expect(card.getByText(/Mother Sedge/)).toBeVisible();
@@ -111,9 +121,11 @@ for (const size of [
 
       // Purpose (es-2; 78-4, 78-P4): after a run on the card made at a place, its results stand one a line where Start
       // encounter stood, the names in one column at the left and the results at the right, inside the card; the
-      // buttons' row is Again then Done, on one line, 44 px each, Done the accent; no Reveal and no Message. The run
-      // is answered through its sheets as the GM would (a distance typed, as this setting gives no average).
+      // buttons' row is Again then Done, on one line, 44 px each, plain as in the Urgent pop-up (#1333, #1334); no
+      // Reveal and no Message. The run is answered through its sheets as the GM would (a distance typed, as this setting
+      // gives no average). The card waits behind the "!", which the phone gets with #1336.
       test('one person: after a run, the results, Again and Done', async ({ page }) => {
+        test.skip(size.width < 600, 'the phone\'s "!" comes with #1336');
         await openWreck(page, 'carries');
         await start(page).click();
         const run = page.getByRole('dialog', { name: /Encounter, stage 1 of / });
@@ -123,7 +135,8 @@ for (const size of [
         await distance.getByRole('button', { name: 'Next' }).click();
         await page.getByRole('dialog', { name: /Initiative/ }).getByRole('group', { name: 'Who won?' }).getByRole('button', { name: 'Party' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
-        const card = page.locator('.waiting-encounter');
+        await page.getByRole('button', { name: 'Urgent, 1 waiting' }).click();
+        const card = page.getByRole('dialog', { name: 'Urgent' }).locator('.waiting-encounter');
         await expect(card).toHaveCount(1);
         await expect
           .poll(() => card.locator('.waiting-encounter__results dt').evaluateAll((dts) => dts.map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`)))
@@ -131,7 +144,7 @@ for (const size of [
         await expect(card.getByText('At 2. The Wreck.')).toBeVisible();
         await expect(card.getByRole('button', { name: 'Start encounter' })).toHaveCount(0);
         await expect(card.getByRole('button', { name: /Reveal|Message/ })).toHaveCount(0);
-        await expect(card.getByRole('button', { name: 'Done' })).toHaveClass(/button-primary/);
+        await expect(card.getByRole('button', { name: 'Done' })).not.toHaveClass(/button-primary/);
         const row = await card
           .locator('.stacked-group > button')
           .evaluateAll((els) => els.map((el) => ({ words: el.textContent, top: Math.round(el.getBoundingClientRect().top), height: Math.round(el.getBoundingClientRect().height) })));
@@ -164,10 +177,8 @@ for (const size of [
         }
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
-        // The whole card, as 78-4 (tablet) and 78-P4 (phone) draw it; on a phone the screen is made taller for the
-        // picture alone (the width, and so the layout, unchanged).
+        // The whole card, as 78-4 (tablet) draws it, in its pop-up.
         if (size.width !== 1440) {
-          if (size.width === 375) await page.setViewportSize({ width: size.width, height: 1600 });
           await card.screenshot({ path: `test-results/layout-screens/encounter-met-card-after-${size.width}-${scheme}.png` });
         }
       });

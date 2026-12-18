@@ -21,7 +21,7 @@ import { BookDetailPopUp } from './BookDetail.tsx';
 import type { EncounterCard, MetCard } from '../modules/expedition/encounterPlay.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { typePlace } from '../testing/pickPlace.ts';
-import { notWaiting } from '../testing/openWaiting.ts';
+import { notWaiting, openDue, openWaiting } from '../testing/openWaiting.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
 import { openDepart, startExpedition } from '../testing/depart.ts';
@@ -115,7 +115,8 @@ async function hitAndRoll(user: ReturnType<typeof userEvent.setup>, afterStart?:
   await screen.findByRole('heading', { name: /, turn 1$/ });
   afterStart?.();
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
-  const due = within(await screen.findByRole('region', { name: 'Due' }));
+  // The due check is in Notices (notices-for-the-gm: the place page has no Waiting for you).
+  const due = await openDue(user, 'Wandering things');
   await user.click(due.getByRole('button', { name: 'Hit, Wandering things' }));
   // The hit queues its card by itself; Which table? opens on top (the GM's 4 taps on a hit stay 4).
   await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
@@ -125,13 +126,15 @@ async function hitAndRoll(user: ReturnType<typeof userEvent.setup>, afterStart?:
   await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ row_text: 'Shallow things: Bog lurkers, 1d4' }));
   await user.click(within(screen.getByRole('dialog', { name: 'Shallow things' })).getByRole('button', { name: 'Back' }));
   await user.click(within(await screen.findByRole('dialog', { name: 'Wandering things, Hit' })).getByRole('button', { name: 'Close' }));
+  // The card the hit queued is urgent: behind the "!" (92-3b).
+  await openWaiting(user, /^Bog lurkers/);
 }
 
 describe('Encounter waiting (M5b step 2)', () => {
   // Purpose (sf-4; EN1 B, F5 a, F6 c, ⚑ 2): a hit queues exactly one card, the only item for it: the heading "An
   // encounter", the row's words (not the table's name), its count, its creature as a detail row, the picked line with
-  // the table and the row's range and "Change", then Reveal and Done (no Message, es-2), Done the one accent; no Start, no
-  // View, no link. Done closes it (logged as played) and Undo brings it back.
+  // the table and the row's range and "Change", then Reveal and Done (no Message, es-2), no accent inside the Urgent
+  // pop-up; no View, no link. Done closes it (logged as played) and Undo brings it back behind the "!".
   it('a hit queues exactly one card that reads the rolled row; Done closes it and Undo brings it back', async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
@@ -150,22 +153,23 @@ describe('Encounter waiting (M5b step 2)', () => {
     expect(card.getByRole('button', { name: 'Change, Shallow things' })).toBeTruthy();
     for (const gone of ['Start', 'View', 'Dismiss']) expect(card.queryByRole('button', { name: gone })).toBeNull();
     expect(document.querySelector('.waiting-encounter__link')).toBeNull();
-    // The answers on one row, with their icons. The row names a creature, so Start encounter stands over them with the
-    // page's one accent while no answer stands, and Done is plain (EN4, enc-18; fl-2: on the place page Move on and
-    // Next turn go plain while a card waits).
+    // The answers on one row, with their icons. The row names a creature, so Start encounter stands over them; inside
+    // the Urgent pop-up no button is the accent (notices-for-the-gm, "The \"!\""), so it and Done are plain (EN4, enc-18).
     const answers = [...document.querySelectorAll('.waiting-encounter .waiting-encounter__answers > button')];
     expect(answers.map((b) => b.textContent)).toEqual(['Reveal', 'Done']);
     expect(card.getByRole('button', { name: 'Done' }).querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
     expect(card.getByRole('button', { name: 'Done' }).className).toBe('button-secondary waiting-encounter__done');
-    expect(card.getByRole('button', { name: 'Start encounter' }).className).toContain('button-primary');
-    expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
+    expect(card.getByRole('button', { name: 'Start encounter' }).className).not.toContain('button-primary');
+    expect(within(screen.getByRole('dialog', { name: 'Urgent' })).queryAllByRole('button').filter((b) => b.className.includes('button-primary'))).toHaveLength(0);
 
     await user.click(card.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(waitingCards()).toHaveLength(0));
     expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'started' });
     await user.click(await toastUndo('Encounter closed.'));
+    await waitFor(() => expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting', undone: false }));
+    // The Urgent pop-up closed with its last card; the card is back behind the "!".
+    await openWaiting(user, /^Bog lurkers/);
     await waitFor(() => expect(waitingCards()).toHaveLength(1));
-    expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting', undone: false });
   });
 
   describe('Reveal to players (sf-4; page 44, EN6, EN1 C, EN7 C)', () => {
@@ -178,8 +182,9 @@ describe('Encounter waiting (M5b step 2)', () => {
 
     // Purpose (EN6 A; finding 1, "Preview, then send"): "Reveal" opens the words as the row has them, in a box the GM
     // may change, under "An encounter", with the line saying what goes; nothing reaches the players on "Reveal", and
-    // while the pop-up is open its "Show players" is the screen's one accent (the card's Done drawn plain).
-    it('Reveal opens the row’s words and sends nothing; Show players is the one accent while it is open', async () => {
+    // while the pop-up is open its "Show players" is its one accent (the card's buttons drawn plain inside the Urgent
+    // pop-up, which has none: notices-for-the-gm).
+    it('Reveal opens the row’s words and sends nothing; Show players is the pop-up’s one accent while it is open', async () => {
       const { gm, campaign } = table();
       withSetting(campaign, gm);
       const user = await openScene(gm, true);
@@ -189,13 +194,14 @@ describe('Encounter waiting (M5b step 2)', () => {
       expect(pop.getByRole('textbox', { name: 'What players will see' })).toHaveProperty('value', 'Bog lurkers, 1d4');
       expect(pop.getByText('Players get these words and nothing else.')).toBeTruthy();
       expect(world.tables.check_reveals).toHaveLength(0);
-      expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
+      expect(pop.getAllByRole('button').filter((b) => b.className.includes('button-primary'))).toHaveLength(1);
       expect(pop.getByRole('button', { name: 'Show players' }).className).toContain('button-primary');
-      // The X sends nothing, and the card's accent is back (Start encounter's while no answer stands, EN4).
+      expect(card().getByRole('button', { name: 'Done' }).className).not.toContain('button-primary');
+      // The X sends nothing; the card's buttons stay plain inside the Urgent pop-up.
       await user.click(pop.getByRole('button', { name: 'Close' }));
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'An encounter: Reveal to players' })).toBeNull());
       expect(world.tables.check_reveals).toHaveLength(0);
-      expect(card().getByRole('button', { name: 'Start encounter' }).className).toContain('button-primary');
+      expect(card().getByRole('button', { name: 'Start encounter' }).className).not.toContain('button-primary');
     });
 
     // Purpose (EN6 B, C; EN1 C; sf-7a's hidden data): "Show players" sends only the words in the box, cut by the GM,
@@ -220,7 +226,7 @@ describe('Encounter waiting (M5b step 2)', () => {
       expect(revealed.textContent).toBe('Revealed');
       expect(answers()).toEqual(['Revealed', 'Done']);
       expect(card().getByText('Players see: “Grey shapes in the reeds”')).toBeTruthy();
-      expect(card().getByRole('button', { name: 'Start encounter' }).className).toContain('button-primary');
+      expect(card().getByRole('button', { name: 'Start encounter' })).toBeTruthy();
 
       await user.click(await toastUndo('Shown to the players.'));
       await waitFor(() => expect(world.tables.check_reveals[0]).toMatchObject({ taken_back: true }));
@@ -352,9 +358,10 @@ describe('Encounter waiting (M5b step 2)', () => {
     expect(await screen.findByRole('dialog', { name: 'Messages' })).toBeTruthy();
   });
 
-  // Purpose (st-2, page 16; piece E of loop 5b, TC1: a town is the GM's place page too): in a town during an expedition
-  // the waiting card's first action holds the one accent, Move on is plain, and Next turn is never it.
-  it('in a town, on the place page, the waiting card holds the accent and Next turn is never the accent', async () => {
+  // Purpose (st-2, page 16; piece E of loop 5b, TC1: a town is the GM's place page too; notices-for-the-gm, "Move on"):
+  // in a town during an expedition Move on keeps the one accent while a card waits behind the "!", the card's buttons
+  // are plain inside the Urgent pop-up, and Next turn is never the accent.
+  it('in a town, on the place page, Move on keeps the accent while a card waits, and Next turn is never the accent', async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openScene(gm, true);
@@ -367,9 +374,9 @@ describe('Encounter waiting (M5b step 2)', () => {
     await screen.findByRole('group', { name: 'Overview' });
     expect(document.querySelector('.place-page')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Next turn' }).className).not.toContain('button-primary');
-    expect(screen.getByRole('button', { name: 'Move on' }).className).not.toContain('button-primary');
-    // The card's row names a creature: its first action is Start encounter, the accent while no answer stands (EN4).
-    expect(card.getByRole('button', { name: 'Start encounter' }).className).toContain('button-primary');
+    expect(screen.getByRole('button', { name: 'Move on' }).className).toContain('button-primary');
+    // The card's row names a creature: Start encounter stands over its answers, plain inside the pop-up (EN4).
+    expect(card.getByRole('button', { name: 'Start encounter' }).className).not.toContain('button-primary');
     expect(card.getByRole('button', { name: 'Done' }).className).toBe('button-secondary waiting-encounter__done');
     expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
   });
@@ -471,13 +478,13 @@ describe('Encounter waiting (M5b step 2)', () => {
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Miss, Wandering things' }));
+    await user.click((await openDue(user, 'Wandering things')).getByRole('button', { name: 'Miss, Wandering things' }));
     await screen.findByText(/Wandering things: a miss/);
     expect(world.tables.waiting_encounters).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     await screen.findByRole('heading', { name: 'Creeping, turn 3' });
-    await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Hit, Wandering things' }));
+    await user.click((await openDue(user, 'Wandering things')).getByRole('button', { name: 'Hit, Wandering things' }));
     await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
     // The hit's toast stands over its pop-up; its Undo is tapped while it stands (any tap elsewhere closes it, page 92
     // part 2, ⚑ 9), and the encounter it queued is no longer in "Waiting for you".

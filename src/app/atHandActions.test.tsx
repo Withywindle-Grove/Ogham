@@ -155,18 +155,18 @@ describe('At hand weapon actions (ah-1 … ah-4)', () => {
     const grip = within(await screen.findByRole('dialog', { name: 'Grip' }));
     expect(grip.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Pick Held', 'Pick Thrown']);
   });
-  it('Wield puts a pinned weapon in hand, logged, with Undo; the row then shows Attack', async () => {
+  // Purpose (page 92 part 2, 92-7): Wield with nothing put away is a result the row shows (Attack), so no toast; the
+  // log keeps its Undo.
+  it('Wield puts a pinned weapon in hand, logged, with no toast; the row then shows Attack', async () => {
     fenWorld([{ name: 'Hand axe', extra: { item_data: { slot: 'hand', weapon: { damage: '1d6' } } } }]);
     const user = await openPack();
     expect(atHand().queryByRole('button', { name: 'Attack with Hand axe' })).toBeNull();
     await user.click(atHand().getByRole('button', { name: 'Wield Hand axe' }));
     await waitFor(() => expect(line('Hand axe')).toMatchObject({ equipped: true }));
     expect(world.tables.events.some((e) => e.type === 'inventory.equip')).toBe(true);
-    expect(await screen.findByText('Hand axe in hand')).toBeTruthy();
     expect(await atHand().findByRole('button', { name: 'Attack with Hand axe' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(line('Hand axe')).toMatchObject({ equipped: false }));
-    expect(await atHand().findByRole('button', { name: 'Wield Hand axe' })).toBeTruthy();
+    expect(screen.queryByText('Hand axe in hand')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect([...marks!.found]).toEqual([]);
   });
 
@@ -184,9 +184,10 @@ describe('At hand weapon actions (ah-1 … ah-4)', () => {
     expect(row(/^Fen lance/).textContent).not.toContain('Stance');
   });
 
-  it('the mode sheet lists the kinds carried as pick rows; a pick changes the line and is remembered', async () => {
+  it('the mode sheet lists the kinds carried as pick rows; a pick changes the line with no toast and is remembered', async () => {
     // tfh-6 (2026-11-19; page M2, frame M2o): only the kinds in the pack, "18 in the pack" under each; no line over the
     // rows ("What the Reed bow fires…") and none under them ("Out of a kind…"); the kind not carried is not listed.
+    // A pick the line shows has no toast (page 92 part 2, 92-7); picking the first kind again changes it back.
     fenWorld([bow(), arrows('Reed arrows', 'reed-arrows', 18), arrows('Bone-tipped arrows', 'bone-arrows', 4)]);
     const user = await openPack();
     await user.click(atHand().getByRole('button', { name: 'Quiver of Reed bow' }));
@@ -200,10 +201,12 @@ describe('At hand weapon actions (ah-1 … ah-4)', () => {
     await waitFor(() => expect(line('Reed bow')).toMatchObject({ mode_id: 'bone' }));
     expect(world.tables.events.some((e) => e.type === 'item.setMode')).toBe(true);
     expect(screen.queryByRole('dialog', { name: 'Quiver' })).toBeNull();
-    expect(await screen.findByText('Reed bow: Bone-tipped arrows')).toBeTruthy();
     await waitFor(() => expect(row(/^Reed bow/).textContent).toContain('Quiver: Bone-tipped arrows ×4'));
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(line('Reed bow')).toMatchObject({ mode_id: null }));
+    expect(screen.queryByText('Reed bow: Bone-tipped arrows')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await user.click(atHand().getByRole('button', { name: 'Quiver of Reed bow' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Quiver' })).getByRole('checkbox', { name: 'Pick Reed arrows' }));
+    await waitFor(() => expect(line('Reed bow')).toMatchObject({ mode_id: 'reed' }));
   });
 
   it('the Quiver with no kind carried says so in one line and lists nothing', async () => {
@@ -296,7 +299,8 @@ describe('At hand weapon actions (ah-1 … ah-4)', () => {
     expect(row(/^Fen heirloom/).textContent).not.toContain('1d8');
   });
 
-  it('Attack opens the Attack sheet; Fire one spends one through item.use, logged, Undo in the toast', async () => {
+  // Purpose (page 92 part 2, 92-7): Fire one is a use the row's count shows, so no toast; the log keeps its Undo.
+  it('Attack opens the Attack sheet; Fire one spends one through item.use, logged, with no toast', async () => {
     fenWorld([bow(), arrows('Reed arrows', 'reed-arrows', 18)]);
     const user = await openPack();
     await user.click(atHand().getByRole('button', { name: 'Attack with Reed bow' }));
@@ -312,9 +316,9 @@ describe('At hand weapon actions (ah-1 … ah-4)', () => {
     await user.click(sheet.getByRole('button', { name: 'Fire one, 17 left after' }));
     await waitFor(() => expect(line('Reed arrows')).toMatchObject({ qty: 17 }));
     expect(world.tables.events.some((e) => e.type === 'item.use')).toBe(true);
-    expect(await screen.findByText('Fired Reed arrows, 17 left')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(line('Reed arrows')).toMatchObject({ qty: 18 }));
+    await waitFor(() => expect(row(/^Reed bow/).textContent).toContain('Reed arrows ×17'));
+    expect(screen.queryByText('Fired Reed arrows, 17 left')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect([...marks!.found]).toEqual([]);
   });
 

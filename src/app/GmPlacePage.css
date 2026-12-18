@@ -682,31 +682,3 @@ body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
   font-weight: var(--weight-bold);
   line-height: var(--line-body);
 }
-
-/* Waiting for you across while something waits (its built cards need the column); beside the party, two of the four
-   columns (one of the phone's two), while nothing waits (`--beside`, set from what waits in GmPlacePage.tsx). */
-.place-page__side-tiles > .place-page__waiting-cell {
-  grid-column: 1 / -1;
-}
-
-.place-page__side-tiles--beside > .place-page__waiting-cell {
-  display: flex;
-  flex-direction: column;
-  grid-column: span 2;
-}
-
-/* Beside the party, Waiting for you's box takes the row's height, so the two tiles' feet are level (review of #1280,
-   round 2, Important 5). */
-.place-page__side-tiles--beside > .place-page__waiting-cell > * {
-  flex-grow: 1;
-}
-
-@media (max-width: 599px) {
-  .place-page__side-tiles--beside > .place-page__waiting-cell {
-    grid-column: auto;
-  }
-}
-
-.place-page__side-tiles > .place-page__waiting-cell--hidden {
-  display: none;
-}

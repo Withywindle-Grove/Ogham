@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // Today's weather (M5b; ruled 2026-10-30: D1, S2-1, A8–A12), clicked through like a person would, against the
 // stand-in database. Invented setting rules only.
-//   A player sees the weather due on Scene and in the Player tab's notices box, with the die to roll; entering it
+//   A player sees the weather due on Scene and behind their "!" on every tab (notices-for-the-gm; in the GM's view of
+//   a player, in the notices box, pg32-3), with the die to roll; entering it
 //   in either closes both, and everyone sees the result and each tag in plain words.
 //   The entrant's toast has Undo, which makes it due again.
 //   The result shows at once and stays until tapped (no automatic fold, R3 audit 15); a tap folds it into the icon
@@ -124,14 +125,16 @@ describe("the players' weather roll (M5b)", () => {
     expect(world.tables.weather_rolls.map((w) => w.undone)).toEqual([true]);
   });
 
-  it("the same prompt is in the Player tab's notices box; entering there closes it, and Scene shows the result folded by the date", async () => {
+  it("the same prompt is behind the player's \"!\"; entering there closes it, and Scene shows the result folded by the date", async () => {
+    // Purpose: notices-for-the-gm (92-11): the weather due is a roll the GM asks for now, so on the player's own screen
+    // it stands behind the "!" (not in the Notices box), with its box and Enter roll.
     const { sam, gm, campaign } = await table();
     // The players' facts row comes with the session (S15, as the GM's, T3a).
     world.signInAs(gm);
     await world.db.rpc('start_session', { campaign });
     const user = await open(sam, 'Player');
-    await user.click(await screen.findByRole('button', { name: NOTICES }));
-    const notices = within(await screen.findByRole('dialog', { name: 'Notices' }));
+    await user.click(await screen.findByRole('button', { name: /^Urgent, [1-9]\d* waiting$/ }));
+    const notices = within(within(await screen.findByRole('dialog', { name: 'Urgent' })).getByRole('region', { name: 'The GM asks' }));
     await user.type(await notices.findByLabelText('Weather due: roll d6'), '2');
     await user.click(notices.getByRole('button', { name: 'Enter roll' }));
     await waitFor(() => expect(screen.queryByLabelText('Weather due: roll d6')).toBeNull());

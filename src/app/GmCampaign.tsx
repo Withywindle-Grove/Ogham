@@ -1,11 +1,12 @@
 import { RulesForCampaign } from './RulesForCampaign.tsx';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { companiesOn } from '../core/companies.ts';
-import { countWaiting, WaitingForYou } from './WaitingForYou.tsx';
+import { countWaiting, PlayersWaitingSource, WaitingForYou } from './WaitingForYou.tsx';
+import { GmNoticesDoor, GmUrgentDoor, WaitingPopUps } from './WaitingPopUps.tsx';
 import { SheetChangeCard, type WaitingChange } from './SheetChangeCards.tsx';
 import { loadSheetChanges, type SheetChange } from '../modules/characters/sheetChanges.ts';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { BlockedSheet, useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { createInvite, revokeInvite } from '../core/campaignCommands.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import {
@@ -39,7 +40,6 @@ import { Portrait } from './Portrait.tsx';
 import { RemoveCharacter } from './RemoveCharacter.tsx';
 import { GiveCharacter } from './GiveCharacter.tsx';
 import { RetireCampaign, RetiredBanner, RetiredRailMark } from './Retired.tsx';
-import { NoticesButton } from './NoticesButton.tsx';
 import { SettingRules } from './SettingRules.tsx';
 import { registry } from './services.ts';
 import { BelowTopRowProvider, TopRow } from './TopRow.tsx';
@@ -80,7 +80,7 @@ import { LogView } from './LogView.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
 import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
-import { SceneWaitingProvider, useWaitingState } from './sceneWaiting.tsx';
+import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
 import { useGmSceneStates } from './gmSceneStates.tsx';
 import { CatchingUpSay, PlayerStateLine } from './player/PlayerStates.tsx';
@@ -191,8 +191,9 @@ export function GmCampaign({
   const [headingVersion, setHeadingVersion] = useState(0);
   const heading = useCampaignHeading(db, campaign, headingVersion, bar);
   const [renaming, setRenaming] = useState(false);
-  // Notices with nothing waiting (#1257, Francis 13 Dec): a tap says so in a pop-up and the GM stays where they are.
-  const [nothingWaits, setNothingWaits] = useState(false);
+  // The Scene's items as they were when Scene was last open (nfg-b4): Notices and the "!" keep counting them on Players
+  // and Rules, and across a sub-screen (the stash, a player's view), where the provider is not drawn.
+  const [sceneStub, setSceneStub] = useState<SceneStub>({ state: 'unknown', items: [] });
   const show = useToast();
   // Waiting for you (2026-10-23; M5 step 12; bq3-8): players' one-offs to approve, requests to answer, bases to pick.
   const [waitingList, setWaitingList] = useState({ oneOffs: 0, bases: 0, requests: 0, asks: 0, read: false });
@@ -230,17 +231,10 @@ export function GmCampaign({
     toAnswer: waitingList.requests,
     toPick: waitingList.bases,
   };
-  // Notices with nothing waiting (#1257; frame 89-D7) says so, but only once the players, the waiting counts and the
-  // waiting sheet changes have been read: while one loads or after one failed, the count is unknown and Notices opens
-  // Players (review of PR 1262 and its automatic review). Something arriving puts the pop-up away for good, so it
-  // never comes back unasked (delta review 1).
-  const gmWaitingTotal = waitingTotal(gmWaiting);
-  // A caller's ask waits on Scene, not in the count, but it is still something waiting (covering review of PR 1056).
-  const knownNothingWaits = Array.isArray(players) && waitingList.read && changesRead && gmWaitingTotal === 0 && waitingList.asks === 0;
-  if (nothingWaits && !knownNothingWaits) setNothingWaits(false);
-  // With only a caller's ask waiting, Notices opens Scene, whose Waiting for you answers it (sc-1); only once every read
-  // of what waits is in, as for "Nothing waits for you.": while one is unknown, Players.
-  const onlyAsksWait = Array.isArray(players) && waitingList.read && changesRead && gmWaitingTotal === 0 && waitingList.asks > 0;
+  // What Notices knows of the players' side (#1257; notices-for-the-gm, "Notices"): their count, and whether every read
+  // of it (the players, the waiting counts, the sheet changes) is in; while one loads or after one failed, "nothing
+  // waits" is unknown and Notices's pop-up says "Still reading what waits." (review of PR 1262 and its automatic review).
+  const playersCount = { total: waitingTotal(gmWaiting), read: Array.isArray(players) && waitingList.read && changesRead, asks: waitingList.asks };
   const archived = Array.isArray(players)
     ? players.flatMap((player) => player.characters.filter((c) => c.archived).map((character) => ({ player, character })))
     : [];
@@ -408,7 +402,9 @@ export function GmCampaign({
   const onScene = section === 'scene' && !stashOpen && !sheetFor && !editFor;
   // Page 71's pill and Error line on the GM's Scene, from his Scene's slice (ST3a, #1200), as on a player's.
   const sceneStates = useGmSceneStates(db, onScene && !viewing ? user.id : null, campaign.id);
+  // Outside the provider of what waits, as it always was: its cards stand where it draws them.
   const compactStrip = onScene ? null : (
+    <WithoutWaiting>
     <SceneTime
       db={db}
       user={user}
@@ -421,6 +417,7 @@ export function GmCampaign({
         setSection('scene');
       }}
     />
+    </WithoutWaiting>
   );
 
   if (stashOpen) {
@@ -524,10 +521,9 @@ export function GmCampaign({
   };
 
   // A tablet and a PC (mpd-1, mpd-2, mpd-3, mpd-7; frames 89-D5, 89-D6): ≡ with the drawer's Sections (Players with what
-  // waits in its words), then Notices, counting what waits for the GM and opening Players, then a retired campaign's
-  // mark; the campaign's name in the middle, its sigil before it, the tap that renames it; Messages at the right. The
-  // drawer's Log and Reference are the Menu bar's own (MenuBarStart). With nothing waiting, Notices opens "Nothing waits
-  // for you." instead (#1257; `knownNothingWaits` above), and with only a caller's ask waiting it opens Scene (sc-1).
+  // waits in its words), then Notices, counting every slow item and opening its pop-up (notices-for-the-gm; 92-2), then
+  // a retired campaign's mark; the campaign's name in the middle, its sigil before it, the tap that renames it; the
+  // urgent "!" and Messages at the right (92-1). The drawer's Log and Reference are the Menu bar's own (MenuBarStart).
   // Page 71's pill on the GM's Scene (ST3a, #1200), on either top row.
   const pill = section === 'scene' ? sceneStates.pill : undefined;
   const top = bar ? (
@@ -536,7 +532,8 @@ export function GmCampaign({
       drawer={heading.name}
       menuBar={{
         sections: <DrawerSections tabs={gmTabs(gmWaiting)} current={section} onSelect={select} />,
-        notices: <NoticesButton count={gmWaitingTotal} countWord="waiting" onOpen={() => (knownNothingWaits ? setNothingWaits(true) : select(onlyAsksWait ? 'scene' : 'players'))} />,
+        notices: <GmNoticesDoor players={playersCount} onScene={section === 'scene'} toScene={() => select('scene')} />,
+        urgent: <GmUrgentDoor onScene={section === 'scene'} toScene={() => select('scene')} />,
         mark: <RetiredRailMark db={db} user={user} campaign={campaign} onChanged={onRetiredChange} />,
         ...(heading.sigilAssetId ? { sigil: <Portrait db={db} campaignId={campaign.id} assetId={heading.sigilAssetId} name={heading.name} size="small" /> } : {}),
         ...(retired ? {} : { titleTap: { label: `Rename ${heading.name} and change its sigil`, onOpen: () => setRenaming(true) } }),
@@ -548,13 +545,30 @@ export function GmCampaign({
   );
 
   return (
-    // The drawer's gear opens the campaign's settings, Rules for this campaign (Design on #549).
+    // What waits for the GM, above the top row and every tab (notices-for-the-gm, "The provider"): the players' items
+    // and the Waiting for approval cards are fed here, on every tab; the Scene's sources register while Scene is open.
+    <SceneWaitingProvider sceneOpen={section === 'scene'} stub={sceneStub} onStub={setSceneStub} playersFed>
+    <PlayersWaitingSource db={db} user={user} campaign={campaign} onChanged={reload} />
+    <ApprovalWaitingSource
+      changes={waitingChanges}
+      characters={waiting}
+      card={(item) =>
+        'change' in item ? (
+          <SheetChangeCard db={db} user={user} waiting={item} onAnswered={reload} />
+        ) : (
+          // The GM's approval card in the book's type (cs-47), its buttons both plain (cs-25).
+          <BookType>
+            <ApprovalRow db={db} user={user} player={item.player} character={item.character} campaignName={campaign.name} fieldDefs={fieldDefs} fieldsLoaded={fieldsLoaded} onReviewed={done} />
+          </BookType>
+        )
+      }
+    />
+    <WaitingPopUps playersRead={playersCount.read} />
+    {/* The drawer's gear opens the campaign's settings, Rules for this campaign (Design on #549). */}
     <CampaignMenuProvider gm={campaignItems} settings={() => setSection('rules')}>
       <BelowTopRowProvider below={compactStrip}>
     <section className={bar ? 'gm gm--bar' : 'gm'}>
       {top}
-      {/* Drawn only while nothing waits: something arriving behind it closes it. */}
-      {nothingWaits && knownNothingWaits && <BlockedSheet title="Nothing waits for you." why="" onClose={() => setNothingWaits(false)} />}
       {renaming && (
         <EditCampaignDialog
           db={db}
@@ -604,14 +618,12 @@ export function GmCampaign({
                 its "Waiting for you" holds the strip's encounter cards (sceneWaiting.tsx). */}
             <SceneCardProvider>
               <SceneMoveProvider>
-                <SceneWaitingProvider>
                 <PartyGroups
                   db={db}
                   user={user}
                   campaign={campaign}
                   lead={<SceneTime db={db} user={user} campaign={campaign} onTopActions={setSceneActions} />}
                 />
-                </SceneWaitingProvider>
               </SceneMoveProvider>
             </SceneCardProvider>
             <LogView db={db} user={user} campaignId={campaign.id} recent={5} />
@@ -645,10 +657,10 @@ export function GmCampaign({
             {/* Players holds what waits for the GM (only when something does, first), players and characters,
                 Companies, and the Party stash (2026-10-23). */}
             {waitingItems > 0 && (
-              <SceneWaitingProvider>
+              <>
                 <WaitingForYou db={db} user={user} campaign={campaign} onChanged={reload} />
                 <OpenWaitingAt target={waitingAt} onLanded={() => setWaitingAt(null)} />
-              </SceneWaitingProvider>
+              </>
             )}
             <div className="gm__section-head">
               <h2 className="gm__section-title">Players and characters</h2>
@@ -690,23 +702,12 @@ export function GmCampaign({
             {(waiting.length > 0 || waitingChanges.length > 0) && (
               <div className="gm__block" id="gm-waiting-approval">
                 <h3 className="label">Waiting for approval</h3>
+                {/* The cards are fed to the provider (ApprovalWaitingSource): drawn here, unless the open Notices takes them. */}
                 {waitingChanges.map((w) => (
-                  <SheetChangeCard key={w.change.id} db={db} user={user} waiting={w} onAnswered={reload} />
+                  <CardHost key={w.change.id} id={`change:${w.change.id}`} />
                 ))}
-                {waiting.map(({ player, character }) => (
-                  // The GM's approval card in the book's type (cs-47), its buttons both plain (cs-25).
-                  <BookType key={character.id}>
-                  <ApprovalRow
-                    db={db}
-                    user={user}
-                    player={player}
-                    character={character}
-                    campaignName={campaign.name}
-                    fieldDefs={fieldDefs}
-                    fieldsLoaded={fieldsLoaded}
-                    onReviewed={done}
-                  />
-                  </BookType>
+                {waiting.map(({ character }) => (
+                  <CardHost key={character.id} id={`character:${character.id}`} />
                 ))}
               </div>
             )}
@@ -782,7 +783,23 @@ export function GmCampaign({
     </section>
           </BelowTopRowProvider>
     </CampaignMenuProvider>
+    </SceneWaitingProvider>
   );
+}
+
+type ApprovalItem = WaitingChange | { player: Player; character: PlayerCharacter };
+
+/**
+ * The Players tab's Waiting for approval (each waiting sheet change, each character waiting for approval), fed to the
+ * provider as the source `approval` (notices-for-the-gm, "The provider"; nfg-b1): the Players tab draws each card where
+ * it always stood, and the open Notices pop-up takes it meanwhile ("Players, ‹name›").
+ */
+function ApprovalWaitingSource({ changes, characters, card }: { changes: WaitingChange[]; characters: { player: Player; character: PlayerCharacter }[]; card: (item: ApprovalItem) => ReactNode }) {
+  const items: WaitingSourceItem[] = [
+    ...changes.map((w): WaitingSourceItem => ({ id: `change:${w.change.id}`, kind: 'playerItem', title: `Sheet change waiting: ${w.character}`, player: w.character, actions: [], card: card(w) })),
+    ...characters.map((c): WaitingSourceItem => ({ id: `character:${c.character.id}`, kind: 'playerItem', title: `New character waiting: ${c.character.name}`, player: c.character.name, actions: [], card: card(c) })),
+  ];
+  return <>{useWaitingSource('approval', items, { inPlace: false })}</>;
 }
 
 /**
