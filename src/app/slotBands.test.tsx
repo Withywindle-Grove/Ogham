@@ -90,7 +90,7 @@ describe('travel reads the same speed (bq-5)', () => {
 
   it("gives each traveller the Pack tab's speed on the GM's device", () => {
     const speeds = bandSpeedsOf(pack, rules, marchers, { userId: 'user-gm', gm: true });
-    expect(speeds?.get('actor-wren')).toBe(speedOf(carrierLoad(pack, 'actor-wren', rules, 'slot', null)));
+    expect(speeds?.get('actor-wren')).toBe(speedOf(carrierLoad(pack, 'actor-wren', rules, 'slot', null, null)));
     expect(speeds?.get('actor-wren')).toBe(35);
     expect(speeds?.get('actor-moss')).toBe(50);
   });

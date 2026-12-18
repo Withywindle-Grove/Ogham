@@ -120,6 +120,8 @@ export type CarriedLoad =
       bonuses?: CarryBonus[];
       /** How much every tier is raised (containers that add room, carry bonuses), one list only; only when above 0. */
       added?: number;
+      /** How many of the load are the carrier's own coins (FB-11), by coin only; only when above 0. */
+      coins?: number;
     }
   | {
       mode: 'armour';
@@ -132,6 +134,8 @@ export type CarriedLoad =
       over: boolean;
       overMax: string;
       bonuses?: CarryBonus[];
+      /** How many of the treasure load are the carrier's own coins (FB-11); only when above 0. */
+      coins?: number;
     };
 
 /** One worn or held item that raises the limit (eq-6): its name and by how much, in the mode's unit. */
@@ -294,6 +298,17 @@ export function carryBonuses(lines: LoadLine[]): CarryBonus[] {
   return lines.filter((l) => l.equipped && (l.carryBonus ?? 0) > 0).map((l) => ({ name: l.name, amount: l.carryBonus! }));
 }
 
+/**
+ * How many coins a purse holds, every kind alike (FB-11, F-086; Francis, 18 Dec: "one coin = one coin weight"): its whole
+ * counts of 1 or more added up; anything else counts nothing. Null (no purse, or one the reader can't see) is 0.
+ */
+export function coinCount(purse: Readonly<Record<string, number>> | null | undefined): number {
+  return Object.values(purse ?? {}).reduce((sum, n) => sum + (Number.isInteger(n) && n > 0 ? n : 0), 0);
+}
+
+/** The coins on the load, carried only when there are some. */
+const withCoins = (coins: number) => (coins > 0 ? { coins } : {});
+
 const withBonuses = (bonuses: CarryBonus[]) => (bonuses.length > 0 ? { bonuses } : {});
 const bonusTotal = (bonuses: CarryBonus[]) => bonuses.reduce((sum, b) => sum + b.amount, 0);
 
@@ -333,13 +348,17 @@ export function wornArmour(lines: LoadLine[], rules: EncumbranceRules): string {
 /**
  * One carrier's load in the campaign's mode. In armour mode, the movement row follows the armour worn, and whether
  * treasure counts follows the GM's switch when set (`worn.carryingTreasure`, eq-3; treasureSwitch.ts), else the pack.
+ * `purse` is the carrier's own coin (FB-11): in coin mode each coin weighs one, every kind alike; in armour mode the
+ * coins are treasure, in the load as a treasure line is. Slot mode counts no coin (the ticket names coin and armour).
  */
 export function carriedLoad(
   lines: LoadLine[],
   rules: EncumbranceRules,
   mode: EncumbranceMode,
   worn: { armour: string; carryingTreasure?: boolean | null } = { armour: wornArmour(lines, rules) },
+  purse: Readonly<Record<string, number>> | null = null,
 ): CarriedLoad {
+  const coins = coinCount(purse);
   const counted = countedLines(lines);
   // Worn or held items that raise the limit (eq-6): the max and every tier, like a bag that adds room.
   const bonuses = carryBonuses(lines);
@@ -361,15 +380,16 @@ export function carriedLoad(
     const weightOf = (l: LoadLine) =>
       bagFill(l, lines, 'coin')?.weight ?? (l.container?.fixedWeightCoin !== undefined ? l.container.fixedWeightCoin * l.qty : plainWeight(l, 'coin'));
     const misc = counted.some((l) => l.weightCoin === null && !sealed(l) && coin.miscGearCategories.includes(l.category));
-    const load = counted.reduce((sum, l) => sum + weightOf(l), 0) + (misc ? coin.miscGearCoin : 0);
+    const load = counted.reduce((sum, l) => sum + weightOf(l), 0) + (misc ? coin.miscGearCoin : 0) + coins;
     const added = addedByContainers(counted, rules, 'capacityCoin') + bonusTotal(bonuses);
     const hardMax = coin.maxLoadCoin === null ? null : coin.maxLoadCoin + added;
-    return { mode: 'coin', load, capacity: hardMax, ...placeInTier(load, coin.tiers, added, hardMax), overMax: coin.overMax, ...withBonuses(bonuses), ...withAdded(added) };
+    return { mode: 'coin', load, capacity: hardMax, ...placeInTier(load, coin.tiers, added, hardMax), overMax: coin.overMax, ...withBonuses(bonuses), ...withAdded(added), ...withCoins(coins) };
   }
 
   if (mode === 'armour' && rules.armour) {
     const treasure = counted.filter((l) => isTreasure(l, rules));
-    const load = treasure.reduce((sum, l) => sum + (l.weightCoin ?? rules.treasureWeights[l.category] ?? 0) * l.qty, 0);
+    // Carried coins are treasure (FB-11), one weight a coin: in the load whatever the switch, as a treasure line is.
+    const load = treasure.reduce((sum, l) => sum + (l.weightCoin ?? rules.treasureWeights[l.category] ?? 0) * l.qty, 0) + coins;
     const treasureSuggested = treasure.length > 0;
     const carriesTreasure = worn.carryingTreasure ?? treasureSuggested;
     const row = rules.armour.movement.find((r) => r.armour === worn.armour) ?? null;
@@ -384,6 +404,7 @@ export function carriedLoad(
       over: capacity !== null && load > capacity,
       overMax: '',
       ...withBonuses(bonuses),
+      ...withCoins(coins),
     };
   }
 

@@ -90,6 +90,15 @@ for (const size of SIZES) {
       });
     }
 
+    // Purpose (FB-11, #1399): her 12 crowns and 30 herons weigh one a coin, so the load line says 42 of the load is coin,
+    // and the line still fits its tile with no sideways scrolling.
+    test('the load line counts her coin, one weight a coin', async ({ page }) => {
+      await openPack(page);
+      await expect(page.locator('.pack-tiles__load .tile__line')).toContainText('42 of them coin');
+      await page.screenshot({ path: `test-results/layout-screens/fb11-load-coins-${size.width}.png`, fullPage: true });
+      expect(await layoutProblems(page)).toEqual([]);
+    });
+
     test(`the Purse tile sits ${size.name === 'phone' ? 'under the load, above the lists' : 'in the right column, under the load'}`, async ({ page }) => {
       await openPack(page);
       const line = (await purseTile(page).boundingBox())!;

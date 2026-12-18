@@ -18,7 +18,7 @@
 //      offers "Give coin" and "Take coin" in place of Spend and Give to.
 //  11. The GM gives coin ("Give Wren 40 herons"), and takes it ("Take 10 herons"), each with one accent, a toast in
 //      the log line's words, a log line, and Undo putting the purse back; more than she has is refused under the row.
-//   8. Coin weighs nothing: the load's figure is the same with a purse full of coin.
+//   8. Coin weighs one a coin (FB-11, #1399): a purse full of coin adds every coin to the load's figure, and the line says how many of it are coin.
 //   9. The sheets draw no "›", " · " or "▲", and no button in them is disabled.
 //  12. The Pack tab in its approved dress (K29; PK1 to PK13, PC1 to PC10): the whole tab, the stash's screen and every
 //      pop-up opened from them are in the book's type; a thing's sheet takes its name as the entry's red heading (PK8),
@@ -433,7 +433,7 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
   });
 });
 
-describe('hidden means hidden, and coin weighs nothing', () => {
+describe('hidden means hidden, and coin weighs one a coin', () => {
   it('another player’s Pack shows only their own coin, and the Pack asks for no purse but its own player’s', async () => {
     await coinWorld({ wren: { heron: 30 }, moss: { crown: 7 } });
     world.signInAs(tess);
@@ -476,12 +476,12 @@ describe('hidden means hidden, and coin weighs nothing', () => {
     expect(actors).not.toContain(wren);
   });
 
-  it('a purse full of coin adds nothing to the load', async () => {
+  it('a purse full of coin adds every coin to the load, and the line says how many are coin', async () => {
     await coinWorld({ wren: { crown: 999, heron: 999, bit: 999 } });
     await openPack();
     await coinRow();
-    // Only the rope's 50 counts.
-    expect(screen.getByRole('region', { name: 'Wren’s pack' }).querySelector('.pack-tiles__load .tile__line')!.textContent).toMatch(/^50 of 1,200 coins/);
+    // The rope's 50 and her 2,997 coins, one weight each, every kind alike.
+    expect(screen.getByRole('region', { name: 'Wren’s pack' }).querySelector('.pack-tiles__load .tile__line')!.textContent).toMatch(/^3,047 of 1,200 coins’ weight, 2,997 of them coin/);
   });
 });
 

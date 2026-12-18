@@ -423,10 +423,13 @@ function PackTab({
    * A character's load from what they carry (the pack's own, and a taker's room on the stash's screen, K11). A one-off
    * waiting for the GM counts for nothing until approved; what isn't carried ("Other") never counts.
    */
+  // The carrier's own coin (FB-11), one weight a coin: as the store holds it, else this screen's own read; none when the
+  // reader can't see it. Never the stash's coin: that is nobody's load.
+  const coinOf = (actorId: string): Coins | null => (stored !== undefined ? (stored?.pack?.purses.get(actorId) ?? null) : read?.of === actorId ? read.coins : null);
   const loadOf = (carrier: NamedCarrier | null, from = loaded): CarriedLoad => {
     if (!rules || !carrier?.actorId) return { mode: 'none' } as CarriedLoad;
     const treasureOf: TreasureSwitch = from && from !== 'error' ? (from.treasure.get(carrier.actorId) ?? null) : null;
-    return carrierLoad(linesOf(carrier, from), carrier.actorId, rules, mode, treasureOf);
+    return carrierLoad(linesOf(carrier, from), carrier.actorId, rules, mode, treasureOf, coinOf(carrier.actorId));
   };
   const carried = loadOf(main);
   const treasureSuggested = carried.mode === 'armour' ? (carried.treasureSuggested ?? carried.carriesTreasure) : false;
@@ -899,6 +902,7 @@ function PackTab({
           treasureSwitch,
           sort,
           stashLines,
+          purse: coinOf(mine.actorId),
         })
       : null;
   // The stash's coin on its tile (85-A1, "5 things, 412 gold"): as the campaign store holds it; off the store, none.

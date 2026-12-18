@@ -407,32 +407,30 @@ describe('the speed’s unit (dec-13 C10, the Player screen’s Movement card)',
 
 // FB-11 (#1399, F-086): carried coins count toward the load. Francis, 18 Dec: "The whole point of measuring weight in
 // coins is so that one coin = one coin weight": in coin mode one coin weighs one, every coin alike, no other rate.
-// Until the fix the call takes no purse: the helper below passes one anyway, so the tests fail as marked.
-type Purse = Readonly<Record<string, number>>;
-const withPurse = carriedLoad as unknown as (lines: LoadLine[], rules: typeof coinRules, mode: 'coin' | 'armour', worn: { armour: string; carryingTreasure?: boolean | null }, purse: Purse | null) => CarriedLoad;
+const withPurse = carriedLoad;
 
 describe('carried coins in the load (FB-11)', () => {
   const sword = line('Reed sword', { weightCoin: 60 });
 
   // Purpose: in coin mode each coin in the carrier's purse weighs one, so a purse of 0, 1, 999 and 2,500 coins adds exactly that.
-  it.fails('in coin mode each coin weighs one: a purse of 0, 1, 999 and 2,500 coins adds that much', () => {
+  it('in coin mode each coin weighs one: a purse of 0, 1, 999 and 2,500 coins adds that much', () => {
     for (const n of [0, 1, 999, 2500]) expect(loadOf(withPurse([sword], coinRules, 'coin', { armour: 'none' }, { heron: n }))).toBe(60 + n);
   });
 
   // Purpose: every coin weighs the same, whatever its kind, so a purse of mixed coins adds their count.
-  it.fails('every kind of coin weighs one: 2,000 herons and 500 bits add 2,500', () => {
+  it('every kind of coin weighs one: 2,000 herons and 500 bits add 2,500', () => {
     expect(loadOf(withPurse([sword], coinRules, 'coin', { armour: 'none' }, { heron: 2000, bit: 500 }))).toBe(2560);
   });
 
   // Purpose: the load says how much of it is coin, so the load line can say "2,500 of them coin"; with no coin it says nothing.
-  it.fails('the load says how many of it are coins, and nothing when the purse is empty', () => {
+  it('the load says how many of it are coins, and nothing when the purse is empty', () => {
     expect(withPurse([sword], coinRules, 'coin', { armour: 'none' }, { heron: 2500 })).toMatchObject({ load: 2560, coins: 2500, over: true });
     expect(withPurse([sword], coinRules, 'coin', { armour: 'none' }, {})).not.toHaveProperty('coins');
     expect(withPurse([sword], coinRules, 'coin', { armour: 'none' }, null)).not.toHaveProperty('coins');
   });
 
   // Purpose: coins move the carrier into a heavier tier, as any other weight does.
-  it.fails('coins move the load into a heavier tier', () => {
+  it('coins move the load into a heavier tier', () => {
     expect(withPurse([sword], coinRules, 'coin', { armour: 'none' }, { heron: 300 })).toMatchObject({ load: 360, tier: { label: 'Loaded' } });
   });
 
@@ -446,7 +444,7 @@ describe('carried coins in the load (FB-11)', () => {
 
   // Purpose: in armour mode carried coins are treasure: they count in the treasure load whether the GM's switch is on or off,
   // as a treasure line does; the switch still decides the movement.
-  it.fails('in armour mode coins count as treasure, the switch on or off; the switch decides the movement', () => {
+  it('in armour mode coins count as treasure, the switch on or off; the switch decides the movement', () => {
     const pearl = line('Marsh pearl', { category: 'gem', qty: 10 });
     expect(withPurse([pearl], armourRules, 'armour', { armour: 'none', carryingTreasure: true }, { heron: 999 })).toMatchObject({ load: 1009, coins: 999, over: true, movement: '70 ft' });
     expect(withPurse([pearl], armourRules, 'armour', { armour: 'none', carryingTreasure: false }, { heron: 999 })).toMatchObject({ load: 1009, coins: 999, movement: '100 ft' });

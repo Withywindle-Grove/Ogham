@@ -72,7 +72,7 @@ const charges = { hidden: false, dice: {}, rechargeable: null };
 const byName: PackSort = { by: 'name', reversed: false };
 
 function input(lines: InventoryLine[], extra: Partial<PackTabInput> = {}): PackTabInput {
-  return { lines, carrierId: 'actor-wenna', mode: 'coin', rules, charges, tinyCategories: new Set(['trinket']), treasureSwitch: null, sort: byName, ...extra };
+  return { lines, carrierId: 'actor-wenna', mode: 'coin', rules, charges, tinyCategories: new Set(['trinket']), treasureSwitch: null, sort: byName, purse: null, ...extra };
 }
 const names = (group: PackTabGroup | undefined) => group?.rows.map((r) => r.line.name);
 const kinds = (groups: readonly PackTabGroup[]) => groups.map((g) => g.kind);
@@ -280,10 +280,9 @@ describe('the Pack tab view model: the tiles', () => {
 
   // Purpose (FB-11, #1399): the load tile counts the carrier's own coin, one weight a coin; the Party stash's coin is
   // nobody's load, so a stash full of things changes nothing.
-  it.fails('the load counts the carrier’s own coin, one weight a coin, and nothing from the stash', () => {
+  it('the load counts the carrier’s own coin, one weight a coin, and nothing from the stash', () => {
     const stashed = [line('Silver ewer', { actorId: null, locationId: 'stash', weightCoin: 50 })];
-    const purse = { purse: { heron: 200, bit: 40 } } as unknown as Partial<PackTabInput>;
-    const view = packTabView(input([line('Storm lantern', { weightCoin: 30 })], { ...purse, stashLines: stashed }));
+    const view = packTabView(input([line('Storm lantern', { weightCoin: 30 })], { purse: { heron: 200, bit: 40 }, stashLines: stashed }));
     expect(view.tiles.load).toMatchObject({ load: 270, coins: 240, tier: { label: 'Laden' } });
   });
 
