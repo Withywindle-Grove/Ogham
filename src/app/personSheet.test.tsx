@@ -13,7 +13,7 @@
 //      twice; with none read before, her piece says plain words, naming her (dgc-14), and opens no sheet.
 //   5. Piece Q (#228; dgc-5, dgc-6, sb4-12, sb4-13): a "Sent before" line opens that thing's sheet, which says where it
 //      went ("Sent to Wren at 4. The Customs Shed, turn 3."); Take it back there returns it to her, her line and her sheet
-//      follow, and its toast keeps the pack's capitals and has Undo; a refused Take it back gives the error toast.
+//      follow, with no toast (page 92 part 2); a refused Take it back gives the error toast.
 //   6. FX3-11 (#869; fx3-12, fx3-14, elb-8; 77-I2): Send all, her sheet's one accent, opens the Send step and sends all
 //      she can give, coin included, in one send with one Undo; one thing at a time still works; her piece keeps its arrow.
 //      A row she can give ends with the give icon; every other row keeps the arrow. (Part 2's preview has no Send all:
@@ -220,7 +220,7 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
   });
 
   // Purpose: her words open her sheet; a thing's row opens its sheet; To a character sends it to Wren with the toast and
-  // Undo; her sheet and her line say where it went; Take it back returns it, with its toast. Her piece carries no Give…
+  // Undo; her sheet and her line say where it went; Take it back returns it, with no toast (page 92 part 2). Her piece carries no Give…
   // (fxl-1, ⚑ 5 A: a person who carries things stays as built).
   it('sends a thing she carries to Wren, and takes it back', async () => {
     const user = userEvent.setup();
@@ -247,8 +247,9 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     // Take it back, from the thing's own sheet.
     await user.click(within(back).getByText('Warden’s lantern'));
     await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' })).getByText('Take it back'));
-    expect(await screen.findByText('Taken back from Wren: Warden’s lantern.')).toBeTruthy();
     await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, Iron key.'));
+    expect(screen.queryByText('Taken back from Wren: Warden’s lantern.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
   });
 
   // Purpose (FX3-3, #813; fx3-7): on a tablet and the PC, her sheet, a thing's sheet and Send to open as the centred
@@ -331,9 +332,9 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
   const herSheet = () => screen.findByRole('dialog', { name: '6. The Watch House: Mother Sedge' });
 
   // Purpose (dgc-5, sb4-13, sb4-12): at another place, a "Sent before" line opens that thing's sheet, which says where it
-  // went, the place and the turn; Take it back there returns it to her, her line and her sheet follow, and its toast
-  // keeps the pack's capitals and has Undo, which sends it to Wren again.
-  it('opens a thing sent before from its line, and takes it back from there', async () => {
+  // went, the place and the turn; Take it back there returns it to her, her line and her sheet follow, with no toast
+  // (page 92 part 2, 92-7: the sheet shows the thing back).
+  it('opens a thing sent before from its line, and takes it back from there with no toast', async () => {
     const user = userEvent.setup();
     const { trip, row } = await sentAtShedNowAtWatch();
     const view = page(trip, row, false, TURNS);
@@ -343,22 +344,12 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     const one = await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' });
     expect(await within(one).findByText('Sent to Wren at 4. The Customs Shed, turn 3.')).toBeTruthy();
     await user.click(within(one).getByText('Take it back'));
-    expect(await screen.findByText('Taken back from Wren: Warden’s lantern.')).toBeTruthy();
-    expect(world.tables.inventory_lines.some((l) => l.name === 'Warden’s lantern' && !l.undone)).toBe(false);
+    await waitFor(() => expect(world.tables.inventory_lines.some((l) => l.name === 'Warden’s lantern' && !l.undone)).toBe(false));
     await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, Iron key.'));
-    // Undo on the toast, tapped while it stands (any tap elsewhere closes it, page 92 part 2, ⚑ 9), sends it to Wren
-    // again, as it was.
-    await user.click(screen.getByRole('button', { name: /Undo/ }));
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Iron key. Warden’s lantern sent to Wren.'));
-    for (let open = screen.queryAllByRole('dialog').at(-1); open; open = screen.queryAllByRole('dialog').at(-1)) {
-      await user.click(within(open).getByRole('button', { name: 'Close' }));
-    }
-    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
-    await user.click(await within(await herSheet()).findByRole('button', { name: BEFORE }));
-    // Taken back again: her sheet follows, the lantern a row of hers again, and no line says it was sent before.
-    const twice = await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' });
-    await user.click(within(twice).getByText('Take it back'));
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, Iron key.'));
+    // No toast (page 92 part 2, 92-7): her sheet and her line show the lantern back.
+    expect(screen.queryByText('Taken back from Wren: Warden’s lantern.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    // Her sheet follows: the lantern a row of hers again, and no line says it was sent before.
     await user.click(within(screen.getByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' })).getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
     const again = await herSheet();
@@ -439,8 +430,10 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 240 herons. A string of rings sent to Wren.'));
     await user.click(within(back).getByText('A string of rings'));
     await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: A string of rings' })).getByText('Take it back'));
-    expect(await screen.findByText('Taken back from Wren: A string of rings.')).toBeTruthy();
     await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 240 herons, a string of rings.'));
+    // Taking it back has no toast (the sheet shows it back).
+    expect(screen.queryByText('Taken back from Wren: A string of rings.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
   });
 
   // Purpose (sdq-4, 74-P7, page 74 finding 11): coin that was all she carried, once sent to Wren, leaves "Nothing now."
