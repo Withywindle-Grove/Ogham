@@ -133,6 +133,39 @@ describe('Equipment rules (85-G1)', () => {
     expect(within(rules.getByRole('article')).getByText('Mire Zine, Item loads')).toBeTruthy();
   });
 
+  // Purpose (F-072, #1367): a rule a pack writes as plain words, a line each, with bare heading lines and a table
+  // whose cells are split by "|", reads as the book sets it out: each heading a heading, each line a paragraph, the
+  // table a real table with its head row; never one run of words with the bars in it.
+  it('sets out plain words’ lines, heading lines and a “|” table', async () => {
+    gearWorld();
+    world.tables.library_entries.push(
+      entry('pack-fen', 'gmReferencePanel', 'fen-burden', 'Burden', {
+        title: 'Burden',
+        rulesFor: 'gear',
+        entries: [
+          {
+            heading: 'Carrying',
+            text: 'Tracking the load\nCount every coin a walker carries.\nTreasure weights\nTreasure | Weight in coins\nCoin (any kind) | 1\nRing | 10\nThe table is for treasure only.',
+          },
+        ],
+      }),
+    );
+    const user = await openSheet('Equipment rules');
+    const rules = sheet('Equipment rules');
+    await user.click(within(rules.getByRole('navigation', { name: 'Contents' })).getByRole('button', { name: 'Burden' }));
+    const page = within(rules.getByRole('article'));
+    expect(page.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['Carrying', 'Tracking the load', 'Treasure weights']);
+    expect(page.getByText('Count every coin a walker carries.').tagName).toBe('P');
+    expect(page.getByText('The table is for treasure only.').tagName).toBe('P');
+    const table = within(page.getByRole('table'));
+    expect(table.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Treasure', 'Weight in coins']);
+    expect(table.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent))).toEqual([
+      ['Coin (any kind)', '1'],
+      ['Ring', '10'],
+    ]);
+    expect(page.queryByText(/\|/)).toBeNull();
+  });
+
   it('never shows a player the GM’s panel', async () => {
     gearWorld();
     await openSheet('Equipment rules');

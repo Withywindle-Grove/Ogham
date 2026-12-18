@@ -3574,6 +3574,14 @@ if (lr9 === '1' || lr9 === 'messy') {
     world.tables.library_entries.push(
       gearEntry('pack-river', 'item', 'long-hook', 'Long barbed eel hook of the drowned ferrymen', { category: 'weapon', weightCoin: 999, value: { heron: 999 }, weapon: { damage: '1d8', qualities: ['Melee', 'Reach', 'Two-handed'] } }),
       gearEntry('pack-fen', 'gmReferencePanel', 'fen-long', 'Long', { title: 'Carrying the boats of the drowned ferrymen', rulesFor: 'gear', entries: [{ heading: 'Portage', text: 'Two carry a boat; it counts as 999 coins.' }] }),
+      // F-072 (#1367): a rule written as plain words, a line each, with bare heading lines and a "|" table.
+      gearEntry('pack-river', 'gmReferencePanel', 'river-plain', 'Burden by the line', {
+        title: 'Burden by the line',
+        rulesFor: 'gear',
+        entries: [{ heading: 'Carrying', text: 'Tracking the load\nCount every coin a walker carries.\nTreasure weights\nTreasure | Weight in coins\nCoin (any kind) | 1\nPearl | 1\nSilver ring of the drowned ferrymen | 999\nThe table is for treasure only.', source: 'p. 13' }],
+      }),
+      // F-073 (#1367): a long name beside long qualities, which once left the Item column a few letters wide.
+      gearEntry('pack-river', 'item', 'eel-oil', 'Eelbane tincture (1 command)', { category: 'weapon', weightCoin: 1, value: { heron: 25 }, weapon: { damage: '1d4', qualities: ['Splash (10 ft)', 'Thrown (10/20/30)', 'Two-handed', 'Brace', 'Slow to ready'] } }),
     );
   }
 }

@@ -133,6 +133,42 @@ for (const scheme of SCHEMES) {
         expect(await layoutProblems(page)).toEqual([]);
         expect(await noSidewaysScroll(page)).toBe(true);
         expect(await smallTargets(page, 'Equipment rules')).toEqual([]);
+
+        // F-072 (#1367): plain words a line each, with heading lines and a "|" table, set out as a book page.
+        await rules.getByRole('button', { name: 'Burden by the line' }).click();
+        await expect(rules.getByRole('article').getByRole('table')).toContainText('Silver ring of the drowned ferrymen');
+        await rules.getByRole('article').getByRole('table').scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `test-results/layout-screens/lr9-rules-plain-lines-${size.width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await noSidewaysScroll(page)).toBe(true);
+      });
+
+      // F-073 (#1367): beside a row with long qualities the Item column fell to a few letters, so names broke every three
+      // or four letters. Purpose: on the phone no word of an item's name breaks; on the tablet each name's first two
+      // words fit on one line; and the lists still never scroll the page sideways.
+      test(`F-073: the Item column is wide enough to read a name (${size.width} px, ${scheme})`, async ({ page }) => {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await openSheet(page, 'Equipment lists', 'messy');
+        const sheet = page.getByRole('dialog', { name: 'Equipment lists' });
+        await expect(sheet.getByRole('row', { name: /Eelbane tincture/ })).toBeVisible();
+        await page.screenshot({ path: `test-results/layout-screens/lr9-lists-item-column-${size.width}-${scheme}.png` });
+        // Each name's box against its longest word and, on the tablet, its first two words, as its own font sets them.
+        const cut = await sheet.locator('.equipment-lists__open b').evaluateAll(
+          (names, tablet) =>
+            names.flatMap((name) => {
+              const style = getComputedStyle(name);
+              const pen = document.createElement('canvas').getContext('2d')!;
+              pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+              const words = (name.textContent ?? '').split(/\s+/).filter(Boolean);
+              const need = tablet ? pen.measureText(words.slice(0, 2).join(' ')).width : Math.max(...words.map((w) => pen.measureText(w).width));
+              const width = name.getBoundingClientRect().width;
+              return width + 1 < need ? [`${name.textContent}: ${Math.round(width)} px for ${Math.round(need)} px`] : [];
+            }),
+          !phone,
+        );
+        expect(cut).toEqual([]);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await noSidewaysScroll(page)).toBe(true);
       });
     }
   });
