@@ -18,7 +18,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { openWaiting, waitingTitles } from '../testing/openWaiting.ts';
+import { notWaiting, openWaiting, waitingTitles } from '../testing/openWaiting.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog, useLogChanged } from './campaignLog.tsx';
@@ -141,29 +141,61 @@ async function nextTurn(user: ReturnType<typeof userEvent.setup>, to: number) {
 
 describe('the feeders of Waiting for you (S8b)', () => {
   // Purpose: a check that comes due is an item of the panel, its card inside it, and no card stands outside it; its
-  // Hit, the open item's first answer, is the page's one accent.
-  it('puts a due check in the panel, with its Hit the one accent, and no card outside it', async () => {
+  // Hit is plain: where the place page shows, no waiting item takes the accent (notices-for-the-gm, "Move on").
+  it('puts a due check in the panel, with its Hit plain, and no card outside it', async () => {
     const t = await table();
     scene(t);
     const user = userEvent.setup();
     await nextTurn(user, 2);
+    // The burnt-out light's item comes first (urgent, notices-for-the-gm); the check is the row after it.
+    await openWaiting(user, 'Wandering things');
     const due = within(await panel().findByRole('region', { name: 'Due' }));
-    expect(due.getByRole('button', { name: 'Hit, Wandering things' }).className).toContain('button-primary');
-    expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
+    expect(due.getByRole('button', { name: 'Hit, Wandering things' }).className).not.toContain('button-primary');
+    expect(document.querySelectorAll('.button-primary')).toHaveLength(0);
     for (const card of document.querySelectorAll('section[aria-label="Due"]')) expect(card.closest('.waiting-card')).toBeTruthy();
   });
 
-  // Purpose (st-1): a light that simply burns out with the move is a toast and a log line, never an item.
-  it('says a burnt-out light in the step’s toast and the log, not in the panel', async () => {
+  // Purpose (notices-for-the-gm, "The light's item"; 92-5): a light that burns out with the move is an urgent item,
+  // "Rushlight: Wren’s burnt out", with one answer, Got it (the tick), which clears it as the reminder card's Done
+  // does; the step's toast no longer names the light, and the log keeps its one line.
+  it('makes a burnt-out light an item with Got it, and the step’s toast leaves it out', async () => {
     const t = await table();
     scene(t);
     const user = userEvent.setup();
     await nextTurn(user, 2);
-    // The step's words are the heading's new time (review ⚑ 3, Francis, 9 Dec).
-    expect(await screen.findByText(/^[^.]+, turn 2\. Wren’s rushlight burnt out\.$/)).toBeTruthy();
-    expect(waitingTitles().some((title) => /burnt out/.test(title))).toBe(false);
+    // The step's words are the heading's new time (review ⚑ 3, Francis, 9 Dec), and nothing about the light.
+    expect(await screen.findByText(/^[^.]+, turn 2\.$/, { selector: '.toast__text' })).toBeTruthy();
+    expect(screen.queryByText(/rushlight burnt out/i, { selector: '.toast__text' })).toBeNull();
+    await openWaiting(user, 'Rushlight: Wren’s burnt out');
+    const item = document.querySelector<HTMLElement>('.waiting-open')!;
+    expect(item.dataset.kind).toBe('light');
+    const card = within(screen.getByRole('region', { name: 'Rushlight: Wren’s burnt out' }));
+    const gotIt = card.getByRole('button', { name: 'Got it, Rushlight: Wren’s burnt out' });
+    expect(gotIt.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
+    await user.click(gotIt);
+    await waitFor(() => expect(waitingTitles().some((title) => /burnt out/.test(title))).toBe(false));
     // One log line: the burnout is one logged change (its rows, the light and the rushlight spent, share one request).
     expect(new Set(world.tables.events.filter((e) => e.type === 'light.burnOut' && e.level === 'simple').map((e) => e.request_id))).toHaveProperty('size', 1);
+  });
+
+  // Purpose (notices-for-the-gm, "The light's item"; rules tried in order: a light's time left decides its words): a
+  // light that starts to run low two turns before it goes out is the item "… goes out next turn"; after the next step
+  // the same item reads "… goes out this turn"; a light with more left is no item yet.
+  it('names a light that goes out next turn, then this turn', async () => {
+    const t = await table();
+    const light = world.tables.character_lights.find((l) => l.id === 'light-wren')!;
+    light.burn_seconds = 4 * TURN;
+    light.warn_seconds = 3 * TURN;
+    scene(t);
+    const user = userEvent.setup();
+    await nextTurn(user, 2);
+    // Three turns left after the step: it warns (its pack's warning), but is not urgent yet.
+    expect(await notWaiting(user, /^Rushlight: Wren’s goes out/)).toBe(true);
+    await nextTurn(user, 3);
+    await openWaiting(user, 'Rushlight: Wren’s goes out next turn');
+    await nextTurn(user, 4);
+    await openWaiting(user, 'Rushlight: Wren’s goes out this turn');
+    expect(waitingTitles().filter((title) => title.startsWith('Rushlight:'))).toEqual(['Rushlight: Wren’s goes out this turn']);
   });
 
   // Purpose (T2, ic-4): the rest due is an item "Rest is due" whose Answer carries the scroll and quill and opens the
@@ -189,24 +221,27 @@ describe('the feeders of Waiting for you (S8b)', () => {
   });
 
   // Purpose (sf-4, F5 a): an encounter check's hit is one item, the encounter's one card, with the check's note for
-  // its words and its Done the one accent; the hit's own card is not a second item. Done closes it.
-  it('puts a hit in the panel as the encounter’s one card, its Done the one accent', async () => {
+  // its words and its Done plain (no waiting item takes the accent, notices-for-the-gm); the hit's own card is not a
+  // second item. Done closes it.
+  it('puts a hit in the panel as the encounter’s one card, its Done plain', async () => {
     const t = await table();
     scene(t);
     const user = userEvent.setup();
     await nextTurn(user, 2);
+    await openWaiting(user, 'Wandering things');
     await user.click(within(await panel().findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Hit, Wandering things' }));
+    await openWaiting(user, /^An encounter/);
     const hit = within(await panel().findByRole('region', { name: /^Encounter waiting, Wandering things/ }));
     expect(screen.queryByRole('region', { name: 'Wandering things: hit' })).toBeNull();
     expect(hit.getByText('Something stirs in the reeds.')).toBeTruthy();
-    expect(hit.getByRole('button', { name: 'Done' }).className).toContain('button-primary');
-    expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
+    expect(hit.getByRole('button', { name: 'Done' }).className).not.toContain('button-primary');
+    expect(document.querySelectorAll('.button-primary')).toHaveLength(0);
     await user.click(hit.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: /^Encounter waiting, / })).toBeNull());
   });
 
   // Purpose (B9; p2p-19; sf-5, page 44 EN2): a check with a table and no chance is a roll on the table: its card has the
-  // pack's sentence and one Roll, the accent, with no Hit, no Miss, no ±1 and no Modifier. Roll opens the table in a
+  // pack's sentence and one Roll, plain (notices-for-the-gm), with no Hit, no Miss, no ±1 and no Modifier. Roll opens the table in a
   // pop-up titled with the table's name ("Roll d20, then tap the row."); a tap on the rolled row records the check's
   // result and the row through today's two commands and closes the pop-up, and the toast names the row's range and
   // never says "a hit": "11–20: Gulls, …", the range, a colon and the row's words, no "Rolled:" (finding 7's form,
@@ -220,7 +255,7 @@ describe('the feeders of Waiting for you (S8b)', () => {
     // The pack's sentence, its die drawn as the die (DiceWords).
     await waitFor(() => expect(document.querySelector('.waiting-card .scene-card__note')?.textContent).toContain('for an encounter each turn on the water.'));
     const enter = due.getByRole('button', { name: 'Roll, Encounters in the harbour' });
-    expect(enter.className).toContain('button-primary');
+    expect(enter.className).not.toContain('button-primary');
     for (const name of [/^Hit/, /^Miss/, /face/, /Modifier/]) expect(due.queryByRole('button', { name })).toBeNull();
     expect(due.queryByText('Roll the table')).toBeNull();
     await user.click(enter);
@@ -345,7 +380,7 @@ describe('the feeders of Waiting for you (S8b)', () => {
     expect(screen.queryByText('Roll d20, then tap the row.')).toBeNull();
   });
 
-  // Purpose (sf-4; page 44, EN1 A and F; EN6, 65-9 B): a due roll on its table has "Roll", the accent, and "Dismiss"
+  // Purpose (sf-4; page 44, EN1 A and F; EN6, 65-9 B): a due roll on its table has "Roll", plain (notices-for-the-gm), and "Dismiss"
   // beside it; "Dismiss" takes the card away at once, records no result (a dismissal is never a hit or a miss) but
   // runs check.dismiss under the check's shown name, and the toast's Undo reverses that dismissal and brings the line back.
   it('a due check: Dismiss takes it away, logs check.dismiss, and Undo reverses it and brings it back', async () => {
@@ -354,7 +389,7 @@ describe('the feeders of Waiting for you (S8b)', () => {
     const user = userEvent.setup();
     await nextTurn(user, 2);
     const due = within(await panel().findByRole('region', { name: 'Due' }));
-    expect(due.getByRole('button', { name: 'Roll, Encounters in the harbour' }).className).toContain('button-primary');
+    expect(due.getByRole('button', { name: 'Roll, Encounters in the harbour' }).className).not.toContain('button-primary');
     const dismiss = due.getByRole('button', { name: 'Dismiss, Encounters in the harbour' });
     expect(dismiss.className).toContain('button-secondary');
     expect(dismiss.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.cancel.d);

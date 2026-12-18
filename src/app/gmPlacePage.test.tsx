@@ -5,7 +5,8 @@
 //     as the key writes them with their own lines, as plain rows: no eye and no count (frame 8); Knowledge and Rules sit
 //     side by side; Move on is the accent, with the footprints (⚑ 2); no foot line; "Change place" is gone;
 //   * at a spot, the trail names the place it sits in, and never moves the party (B2: a Region is plain words; an Area
-//     opens its Locations panel, below); there is no spots list; "Waiting for you" says "Nothing waits." (at a place that holds spots too); the place's own check stands in "Checks here" with its
+//     opens its Locations panel, below); there is no spots list; the page has no "Waiting for you" (at a place that
+//     holds spots too; notices-for-the-gm, #1334); the place's own check stands in "Checks here" with its
 //     toggle on and the pack's own sentence with its die (p2p-14);
 //   * the Location's card in the book's format (B3; p2p-10 to p2p-12, p2p-15; page 23, LA1): no "Pieces" heading, no
 //     kind words, no "Players see" or Rename, no calls line; the description first, its words naming other pieces
@@ -15,9 +16,9 @@
 //   * a place made by hand has no Knowledge, no Rules and no foot line; its Move on offers Somewhere else… alone, which
 //     opens the picker; with no place yet the card asks "Where are we?" and its button is Set place;
 //   * a place's own tables stand in a Tables card at a spot too;
-//   * while an encounter card waits, it stands in the page's "Waiting for you" and Move on is plain;
-//   * on a phone Move on sits in its own bar, the spots come before "Checks here", and an empty "Waiting for you" is
-//     left out;
+//   * while an encounter card waits, the page draws no "Waiting for you" and Move on keeps the accent (it waits behind
+//     the "!"; notices-for-the-gm, "Move on");
+//   * on a phone Move on sits in its own bar, the spots come before "Checks here", and there is no "Waiting for you";
 //   * the page and the pop-ups it opens are drawn in the book's faces, and the faces' scope is not creation's (it changes
 //     no part's behaviour);
 //   * waiting proposals: one names who and where with the way and "An obstacle."; several are numbered under "N ways
@@ -216,8 +217,9 @@ describe('the GM’s place page', () => {
     expect(await within(await screen.findByRole('region', { name: 'Tables' })).findByText('What the tide left')).toBeTruthy();
     expect(screen.queryByText('A silted harbour of five spots, crossed by boat or by swimming.')).toBeNull();
     expect(screen.queryByText(/Region\. From your adventure/)).toBeNull();
-    // Nothing waiting: "Waiting for you" collapses to "Nothing waits." here too (S8; the approval's fix 5, 2026-11-18).
-    expect(within(await screen.findByRole('region', { name: 'Waiting for you' })).getByText('Nothing waits.')).toBeTruthy();
+    // No "Waiting for you" on the page: what waits is behind Notices and the "!" (notices-for-the-gm, #1334).
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
+    expect(screen.queryByText('Nothing waits.')).toBeNull();
   });
 
   // Purpose (Q1, F1 a): where a place's spots include Locations, those come after the other kinds (still by the key), the
@@ -232,12 +234,12 @@ describe('the GM’s place page', () => {
     await within(spots).findByText('10. The sluice');
     expect([...spots.querySelectorAll('.place-page__spot-name')].map((n) => n.textContent)).toEqual(['1. The jetty', '2. The wreck', 'The mud flat', '10. The sluice']);
   });
-  it('at a spot: a Region in the trail is plain words that move nobody; no spots list; Nothing waits; the own check with its toggle', async () => {
+  it('at a spot: a Region in the trail is plain words that move nobody; no spots list; no Waiting for you; the own check with its toggle', async () => {
     const { trip, row } = await at('jetty');
     const { onChanged, container } = page(trip, row);
     expect(await screen.findByRole('heading', { name: '1. The jetty', level: 2 })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Locations' })).toBeNull();
-    expect(within(await screen.findByRole('region', { name: 'Waiting for you' })).getByText('Nothing waits.')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
     // The harbour's check stands in here (the chain), on, with the pack's own sentence (p2p-14): word for word, its die
     // drawn, and no sentence of the app's.
     const toggle = await screen.findByRole('switch', { name: 'Encounter check: on every move, 1 in 6.' });
@@ -541,18 +543,21 @@ describe('the GM’s place page', () => {
     expect(await within(tables).findByText('What the tide left')).toBeTruthy();
   });
 
-  it('a waiting encounter card stands in the page’s Waiting for you, and Move on is then plain', async () => {
+  // Purpose (notices-for-the-gm, "Move on", 92-1; mc-27 changed): while an encounter card waits, the page draws no
+  // Waiting for you and no card, and Move on keeps the accent (the card waits behind the "!").
+  it('while an encounter card waits, draws no Waiting for you, and Move on keeps the accent', async () => {
     const { trip, row } = await at('jetty');
-    page(trip, row, { waiting: 1 });
-    const waiting = await screen.findByRole('region', { name: 'Waiting for you' });
-    await waitFor(() => expect(within(waiting).getByRole('region', { name: 'Encounter waiting: Bog lurker' })).toBeTruthy());
-    expect(within(waiting).queryByText('Nothing waits.')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Move on' }).className).toContain('button-secondary');
+    const { container } = page(trip, row, { waiting: 1 });
+    await screen.findByRole('heading', { name: '1. The jetty', level: 2 });
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
+    const placePage = container.querySelector('.place-page') as HTMLElement;
+    expect(within(placePage).queryByRole('region', { name: 'Encounter waiting: Bog lurker' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Move on' }).className).toContain('button-primary');
   });
 
   // Purpose (79-10 P-place; LA7, #903): on a phone Checks here stands in its tile under the book's words, before the
-  // Locations, as on a wider screen; Move on keeps its bar; an empty Waiting for you stays out.
-  it('on a phone: Move on in its own bar, Checks here before the spots, no empty Waiting for you', async () => {
+  // Locations, as on a wider screen; Move on keeps its bar; no Waiting for you (notices-for-the-gm).
+  it('on a phone: Move on in its own bar, Checks here before the spots, no Waiting for you', async () => {
     const { trip, row } = await at('harbour');
     const { container } = page(trip, row, { phone: true });
     await screen.findByRole('region', { name: 'Locations' });
@@ -564,9 +569,9 @@ describe('the GM’s place page', () => {
     expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
   });
 
-  // Purpose (review of #1280, round 2, nit 4): on a phone with no Scene's waiting provider above it, the page cannot
-  // know that nothing waits, so it never hides Waiting for you's cell (the panel decides for itself).
-  it('on a phone with no waiting provider above it, Waiting for you’s cell is not hidden', async () => {
+  // Purpose (notices-for-the-gm, #1334; was review of #1280, round 2, nit 4): on a phone with no Scene's waiting
+  // provider above it, the page still draws no Waiting for you cell.
+  it('on a phone with no waiting provider above it, draws no Waiting for you cell', async () => {
     const { trip, row } = await at('harbour');
     const { container } = render(
       <ToastHost>
@@ -586,13 +591,13 @@ describe('the GM’s place page', () => {
       </ToastHost>,
     );
     await screen.findByRole('region', { name: 'Locations' });
-    expect(container.querySelector('.place-page__waiting-cell')).not.toBeNull();
-    expect(container.querySelector('.place-page__waiting-cell--hidden')).toBeNull();
+    expect(container.querySelector('.place-page__waiting-cell')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
   });
 
-  // Purpose (#958 review; the plan's fix 5): only a phone leaves the empty panel out, so in one column on a wider
-  // screen (the day view) "Waiting for you" still says "Nothing waits.".
-  it('in one column (the day view), an empty Waiting for you says Nothing waits.', async () => {
+  // Purpose (notices-for-the-gm, #1334; was #958 review, the plan's fix 5): in one column on a wider screen (the day
+  // view) the page draws no Waiting for you either.
+  it('in one column (the day view), draws no Waiting for you', async () => {
     const { trip, row } = await at('harbour');
     render(
       <ToastHost>
@@ -614,7 +619,8 @@ describe('the GM’s place page', () => {
       </ToastHost>,
     );
     await screen.findByRole('region', { name: 'Locations' });
-    expect(within(await screen.findByRole('region', { name: 'Waiting for you' })).getByText('Nothing waits.')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
+    expect(screen.queryByText('Nothing waits.')).toBeNull();
   });
 });
 
@@ -795,15 +801,19 @@ describe('the page in tiles outside a dungeon (LA7, #903; 79-9 B)', () => {
     expect(within(card.querySelector('.button-group') as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(['Knowledge', 'Rules']);
   });
 
-  // Purpose: Waiting for you and the party tile stand side by side in the right column: how many are here, who is hurt.
-  it('Waiting for you beside the party: “4 here” and “Pell at 3 of 9 HP”', async () => {
+  // Purpose (92-1; notices-for-the-gm, #1334): the party tile stands across in the right column, alone (no Waiting for
+  // you beside it): how many are here, who is hurt.
+  it('the party tile across in the right column: “4 here” and “Pell at 3 of 9 HP”', async () => {
     const { trip, row } = await at('jetty');
-    page(trip, row, { tiles: TILES });
-    const waiting = await screen.findByRole('region', { name: 'Waiting for you' });
-    const grid = waiting.closest('.place-page__side-tiles') as HTMLElement;
+    const { container } = page(trip, row, { tiles: TILES });
+    await screen.findByRole('switch', { name: 'Encounter check: on every move, 1 in 6.' });
+    const grid = container.querySelector('.place-page__side-tiles') as HTMLElement;
     expect(grid.closest('.place-page__side')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
     const party = grid.querySelector('.place-page__party-tile') as HTMLElement;
     expect(party.textContent).toBe('Party4 herePell at 3 of 9 HP');
+    expect(party.className).toContain('tile--cols-4');
+    expect(grid.children).toHaveLength(1);
   });
 
   // Purpose: nobody hurt leaves the party tile's line out; no count (a day, a town) leaves the turn tile out, and Checks
@@ -840,26 +850,26 @@ describe('the page in tiles outside a dungeon (LA7, #903; 79-9 B)', () => {
     expect(container.querySelector('.place-page__checks-tile')?.className).not.toContain('tile--outlined');
   });
 
-  // Purpose (review of #1280, nit 1): where Waiting for you stands comes from what waits, not from the panel's drawing:
-  // beside the party while nothing waits, across with the party across under it while something waits.
-  it('Waiting for you beside the party while nothing waits, across while something waits', async () => {
+  // Purpose (notices-for-the-gm, #1334; was review of #1280, nit 1): what waits no longer moves the right column: the
+  // party tile stands across whether nothing waits or something does.
+  it('the party tile across whether nothing waits or something does', async () => {
     const { trip, row } = await at('jetty');
     const first = page(trip, row, { tiles: TILES });
-    await screen.findByText('Nothing waits.');
+    await screen.findByRole('switch', { name: 'Encounter check: on every move, 1 in 6.' });
     const quiet = first.container.querySelector('.place-page__side-tiles') as HTMLElement;
-    expect(quiet.className).toContain('place-page__side-tiles--beside');
-    expect(quiet.querySelector('.place-page__party-tile')?.className).toContain('tile--cols-2');
+    expect(quiet.className).not.toContain('--beside');
+    expect(quiet.querySelector('.place-page__party-tile')?.className).toContain('tile--cols-4');
     cleanup();
     const second = page(trip, row, { tiles: TILES, waiting: 1 });
-    await screen.findByRole('region', { name: 'Encounter waiting: Bog lurker' });
+    await screen.findByRole('switch', { name: 'Encounter check: on every move, 1 in 6.' });
     const busy = second.container.querySelector('.place-page__side-tiles') as HTMLElement;
-    expect(busy.className).not.toContain('place-page__side-tiles--beside');
+    expect(busy.className).not.toContain('--beside');
     expect(busy.querySelector('.place-page__party-tile')?.className).toContain('tile--cols-4');
   });
 
-  // Purpose (review of #1280, Important 1): in the day view's one column on a wider screen Waiting for you stays first,
-  // before the card, as before LA7; the party tile follows the card, across.
-  it('in one column (the day view): Waiting for you first, the party after the card', async () => {
+  // Purpose (notices-for-the-gm, #1334; was review of #1280, Important 1): in the day view's one column on a wider
+  // screen the card comes first, with no Waiting for you before it; the party tile follows the card, across.
+  it('in one column (the day view): the card first, the party after it', async () => {
     const { trip, row } = await at('jetty');
     const { container } = render(
       <ToastHost>
@@ -881,10 +891,9 @@ describe('the page in tiles outside a dungeon (LA7, #903; 79-9 B)', () => {
         </SceneWaitingProvider>
       </ToastHost>,
     );
-    const waiting = await screen.findByRole('region', { name: 'Waiting for you' });
-    const pageNode = container.querySelector('.place-page') as HTMLElement;
-    const card = screen.getByRole('region', { name: 'Where the party is' });
-    expect(pageNode.firstElementChild).toBe(waiting);
+    const card = await screen.findByRole('region', { name: 'Where the party is' });
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
+    await screen.findByRole('switch', { name: 'Encounter check: on every move, 1 in 6.' });
     const party = container.querySelector('.place-page__party-tile') as HTMLElement;
     expect(card.compareDocumentPosition(party) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(party.className).toContain('tile--cols-4');
@@ -961,8 +970,8 @@ describe('proposals that wait (page 12)', () => {
 // position on a map; page 11's frames 1a, 1b, 2c, 4a, 4b, 4d; the eye, 5m-3). In plain words:
 //   * where the pack names a map the campaign hasn't added, a place that holds spots asks for it in its card, under
 //     "Players see": the map's title, the file's name and "+ Map";
-//   * at a spot, the place's map stands in the right column under "Waiting for you", with the zoom buttons and the eye,
-//     and no locate button;
+//   * at a spot, the place's map stands first in the right column (no "Waiting for you" there; notices-for-the-gm), with
+//     the zoom buttons and the eye, and no locate button;
 //   * a tap on the map opens it whole, the place's name over "The map", the eye beside the ✕;
 //   * the eye shares the map at once, with Undo in the toast; Undo makes it the GM's alone again;
 //   * on a phone, "The map" is a button in the card that opens the pop-up; where the map is wanted, its row stands there;
@@ -1001,8 +1010,9 @@ describe('the map on the GM’s place page (S13, 5m-3)', () => {
     expect(order).toEqual(['place-page__title-row', 'map-wanted', 'button-group']);
   });
 
-  // Purpose (S13; 79-9 B, la-8): at a spot the map is the right column's first, big tile, above Waiting for you.
-  it('at a spot, the place’s map stands first in the right column, above Waiting for you, with the zoom and the eye, no locate', async () => {
+  // Purpose (S13; 79-9 B, la-8; 92-1): at a spot the map is the right column's first, big tile, above the marching
+  // order, and no Waiting for you stands there.
+  it('at a spot, the place’s map stands first in the right column, no Waiting for you, with the zoom and the eye, no locate', async () => {
     mapEntry();
     const { trip, row } = await at('jetty');
     await added(row);
@@ -1012,7 +1022,7 @@ describe('the map on the GM’s place page (S13, 5m-3)', () => {
     expect(side).toBeTruthy();
     const parts = [...side.children].map((n) => n.getAttribute('aria-label') ?? n.querySelector('[aria-label]')?.getAttribute('aria-label'));
     expect(parts.indexOf('The map')).toBe(0);
-    expect(parts.indexOf('The map')).toBeLessThan(parts.indexOf('Waiting for you'));
+    expect(parts).not.toContain('Waiting for you');
     expect(parts.indexOf('The map')).toBeLessThan(parts.indexOf('Marching order'));
     await pictureCame(card);
     expect(within(card).getByRole('button', { name: 'Zoom in' })).toBeTruthy();

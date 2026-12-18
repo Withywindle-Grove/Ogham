@@ -18,6 +18,7 @@ import { forgetCampaignSetting } from './campaignSetting.ts';
 import { PlaceLine } from './PlaceCard.tsx';
 import { startExpedition } from '../testing/depart.ts';
 import { openTab } from '../testing/playerTabs.ts';
+import { closePopUp, openDue } from '../testing/openWaiting.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -259,9 +260,11 @@ describe("A Move's checks go on the card (build order 8)", () => {
     // Move starts on the route the party is on: a tap lets go of the causeway.
     await move(user, /Bog, 3/, /Causeway, 1/, 'Reed Hollow');
     const undo = await toastUndo(/On the card: Going astray/);
-    const due = within(await screen.findByRole('region', { name: 'Due' }));
+    // The check's line is an item of Notices on the place page (notices-for-the-gm), opened to be read.
+    const due = await waitFor(() => openDue(user, 'Going astray, Left the Causeway'));
     expect(due.getByRole('button', { name: 'Hit, Going astray, Left the Causeway' })).toBeTruthy();
     expect(due.getByRole('button', { name: 'Miss, Going astray, Left the Causeway' })).toBeTruthy();
+    await closePopUp(user);
 
     await user.click(undo);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Hit, Going astray, Left the Causeway' })).toBeNull());

@@ -4,18 +4,19 @@
 //   1. The card in 79-9 B's order: the name with Move on, "From the book, for the GM" across (a place with no pieces
 //      keeps the book's words, fx3-10), Checks here beside the turn (the mode's name over "Turn 1"; on a phone each
 //      across), Knowledge and Rules as one group of equal buttons, the foot.
-//   2. The right column: the map first where there is one, then Waiting for you beside the party ("N here", who is hurt),
-//      their tops level; on a phone the same, after the card, and an empty Waiting for you leaves the party across.
+//   2. The right column (92-1, notices-for-the-gm, #1334): the map first where there is one, then the party across
+//      ("N here", who is hurt), no Waiting for you; on a phone the same, after the card.
 //   3. The states: no map with pieces (the pieces under the buttons, Start encounter 8 px under them), no pieces,
-//      nothing waiting, something waiting (Waiting for you across, the party under it), nobody hurt (no line), no count
+//      nothing waiting, something waiting (still no Waiting for you, the party across, Move on the accent: 92-1's
+//      pictures, also at 1440), nobody hurt (no line), no count
 //      (a day-by-day mode: no turn tile, Checks here across), a split party (the party tile counts this group), Checks
 //      here static (no switch of the place's own), the day view's one column on a tablet, a phone's head and book's
 //      tile at the top of its screen.
 //   Also 79-9 B's measures: the book's tile and the check 12 px apart in one grid, the book's small muted label, the
 //   turn's 24 px figure, Checks here outlined while it holds the switch, Knowledge and Rules 12 px under the tiles, the
-//   card's static tiles a ground apart from the card's (the tile's --surface in light, --bar-track in dark), Waiting for you and the party with level feet.
+//   card's static tiles a ground apart from the card's (the tile's --surface in light, --bar-track in dark).
 //   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), no serious
-//      accessibility problem; at 1180 × 820 (light and dark), 1024 and 375 px.
+//      accessibility problem; at 1180 × 820 and 1440 × 900 (light and dark), 1024 and 375 px.
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -24,6 +25,7 @@ import { accessibilityProblems, layoutProblems } from './checks.ts';
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820, schemes: ['light', 'dark'] },
   { name: 'tablet-1024', width: 1024, height: 768, schemes: ['light'] },
+  { name: 'PC', width: 1440, height: 900, schemes: ['light', 'dark'] },
   { name: 'phone', width: 375, height: 812, schemes: ['light', 'dark'] },
 ] as const;
 
@@ -62,8 +64,8 @@ for (const size of SIZES) {
     test.describe(`the GM's place page in tiles (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purposes 1, 2 and 4 (79-9 B, 79-10 C, 79-10 P-place): the tiles in order, Waiting for you beside the party.
-      test('79-9 B: the book across, the check beside the turn, the buttons as one group, Waiting for you beside the party', async ({ page }) => {
+      // Purposes 1, 2 and 4 (79-9 B, 79-10 C, 79-10 P-place; 92-1): the tiles in order, the party across, no Waiting for you.
+      test('79-9 B: the book across, the check beside the turn, the buttons as one group, the party across', async ({ page }) => {
         await openPage(page, '&map=added&bare=1');
         const card = page.locator('.place-page__card');
         const name = card.locator('.place-page__name');
@@ -115,23 +117,20 @@ for (const size of SIZES) {
         expect(await ground(book)).not.toBe(await ground(card));
         // The map draws its picture (round 2, Important 3); a phone has the map's button instead (S13).
         if (size.width >= 600) await expect(page.locator('.map-card img').first()).toBeVisible();
-        // The map first, then Waiting for you beside the party, their tops level.
+        // The map first, then the party across the column; no Waiting for you (92-1).
         const party = page.locator('.place-page__party-tile');
         await expect(party).toContainText('Party');
         await expect(party).toContainText(/\d+ here/);
+        await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);
         const map = page.locator('.map-card').first();
+        const across = await box(page.locator('.place-page__side-tiles'));
+        expect(Math.abs((await box(party)).width - across.width)).toBeLessThan(2);
         if (size.width >= 600) {
-          const waiting = page.getByRole('region', { name: 'Waiting for you' });
-          await expect(waiting).toBeVisible();
-          expect(Math.abs((await box(waiting)).y - (await box(party)).y)).toBeLessThan(2);
-          // Their feet level too, whatever the hurt line's length (round 2, Important 5).
-          const [w, p] = [await box(waiting), await box(party)];
-          expect(Math.abs(w.y + w.height - (p.y + p.height))).toBeLessThan(2);
           expect((await box(party)).y).toBeGreaterThan((await box(map)).y);
           // Two columns: the party in the right column, beside the card.
           expect((await box(party)).x).toBeGreaterThan((await box(card)).x + (await box(card)).width - 1);
         } else {
-          // A phone: after the card, an empty Waiting for you left out (T8a), so the party goes across.
+          // A phone: after the card, across.
           expect((await box(party)).y).toBeGreaterThan((await box(card)).y + (await box(card)).height - 1);
           expect((await box(party)).width).toBeGreaterThan(size.width / 2);
         }
@@ -140,9 +139,8 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose 3: no map, with pieces; the pieces stand under the buttons, and the right column starts with Waiting for
-      // you and the party.
-      test('no map, with pieces: the pieces under the buttons, Waiting for you and the party first on the right', async ({ page }) => {
+      // Purpose 3: no map, with pieces; the pieces stand under the buttons, and the right column starts with the party.
+      test('no map, with pieces: the pieces under the buttons, the party first on the right', async ({ page }) => {
         await openPage(page);
         await expect(page.locator('.map-card')).toHaveCount(0);
         const pieces = page.locator('.place-page__pieces');
@@ -154,20 +152,21 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose 3: with something waiting (a player's ask), Waiting for you takes the column's whole width, so its built
-      // cards keep their room, and the party tile goes across under it.
-      test('something waiting: Waiting for you across, the party across under it', async ({ page }) => {
-        await openPage(page, '&asks=1');
-        const waiting = page.getByRole('region', { name: 'Waiting for you' });
-        await expect(waiting.locator('.waiting-open .request--gm')).toBeVisible();
-        const cell = await box(page.locator('.place-page__side-tiles > .place-page__waiting-cell'));
+      // Purpose 3 (92-1; notices-for-the-gm, "Move on"): with something waiting (a player's ask) the page is as with
+      // nothing: no Waiting for you, the party across, and Move on keeps the accent; the ask is counted by Notices
+      // (tablet and PC; a phone's Notices comes with #1336). The picture is 92-1's.
+      test('something waiting: no Waiting for you, the party across, Move on the accent', async ({ page }) => {
+        await openPage(page, '&map=added&asks=1');
+        await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);
+        await expect(page.locator('.place-page__waiting-cell')).toHaveCount(0);
         const party = await box(page.locator('.place-page__party-tile'));
         const grid = await box(page.locator('.place-page__side-tiles'));
-        expect(Math.abs(cell.width - grid.width)).toBeLessThan(2);
         expect(Math.abs(party.width - grid.width)).toBeLessThan(2);
-        expect(party.y).toBeGreaterThan(cell.y + cell.height - 1);
-        await page.screenshot({ path: `test-results/layout-screens/903-place-tiles-waiting-${size.name}-${scheme}.png`, fullPage: true });
+        await expect(page.locator('.place-page__move').first()).toHaveClass(/button-primary/);
+        if (size.width >= 600) await expect(page.getByRole('button', { name: /^Notices, [1-9]\d* waiting$/ })).toBeVisible();
+        await page.screenshot({ path: `test-results/layout-screens/92-1-place-page-${size.name}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
       });
 
       // Purpose 1 (79-9 B; review of #1280, Important 7 and nit 4): with someone to meet (`&ids=1`: a ferryman and bog
@@ -243,15 +242,14 @@ for (const size of SIZES) {
         });
 
       // Purpose 3 (review of #1280, round 2, Important 6): a wilderness day on a tablet: the place page in one column
-      // beside the day's controls, Waiting for you first, then the card, the map and the party.
+      // beside the day's controls, the card first (no Waiting for you before it since #1334), then the map and the party.
       if (size.width >= 600)
-        test('the day view on a tablet: one column, Waiting for you first', async ({ page }) => {
+        test('the day view on a tablet: one column, the card first', async ({ page }) => {
           await openPage(page, '&map=added&bare=1&daylight=1&outdoors=1&travel=1');
           const card = await box(page.locator('.place-page__card'));
           const party = await box(page.locator('.place-page__party-tile'));
-          const waiting = await box(page.getByRole('region', { name: 'Waiting for you' }));
+          await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);
           await expect(page.locator('.place-page--two')).toHaveCount(0);
-          expect(waiting.y + waiting.height).toBeLessThanOrEqual(card.y + 1);
           expect(party.y).toBeGreaterThan(card.y + card.height - 1);
           await page.screenshot({ path: `test-results/layout-screens/903-place-tiles-day-${size.name}-${scheme}.png`, fullPage: true });
           expect(await layoutProblems(page)).toEqual([]);

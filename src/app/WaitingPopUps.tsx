@@ -127,7 +127,7 @@ function PopUpFrame({ title, count, onClose, children }: { title: string; count:
 /** One item: its source line, then its whole card, as its source draws it (nfg-b2). A stub draws no card. */
 function PopUpCard({ item }: { item: WaitingItem }) {
   return (
-    <div className="waiting-pop__item" data-kind={item.kind}>
+    <div className="waiting-pop__item" data-kind={item.kind} data-title={item.title}>
       <p className="waiting-pop__source">{item.source}</p>
       <CardHost id={item.id} inPopUp />
     </div>

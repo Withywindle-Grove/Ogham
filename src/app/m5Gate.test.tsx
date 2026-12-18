@@ -8,7 +8,7 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import { typePlace } from '../testing/pickPlace.ts';
-import { openWaiting } from '../testing/openWaiting.ts';
+import { closePopUp, openDue, openWaiting } from '../testing/openWaiting.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -121,17 +121,17 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   };
   await nextTurn(2);
   await nextTurn(3);
-  const due = within(await screen.findByRole('region', { name: 'Due' }));
+  const due = await waitFor(() => openDue(user, 'Wandering things'));
   await user.click(due.getByRole('button', { name: 'Miss, Wandering things' }));
+  await closePopUp(user);
   await waitFor(() => expect(world.tables.check_results.map((r) => r.outcome)).toEqual(['miss']));
   expect(clock()).toBe(1200);
 
   // Step 5. Rest falls due on the third turn: the GM's rest panel opens (B5), and the player is prompted.
   await nextTurn(4);
-  // S8b (T2): the rest is an item of "Waiting for you"; its Answer opens the rest panel as a sheet.
-  // Wait: the rest's item reaches the panel a read after turn 4's heading, so on a busy machine the walk ran first.
-  await within(await screen.findByRole('region', { name: 'Waiting for you' })).findAllByRole('button', { name: 'Answer, Rest is due' }, { timeout: 5000 });
-  await openWaiting(user, 'Rest is due');
+  // S8b (T2): the rest is an urgent item behind the "!" (notices-for-the-gm); its Answer opens the rest panel as a sheet.
+  // Wait: the rest's item arrives a read after turn 4's heading, so on a busy machine the walk ran first.
+  await waitFor(() => openWaiting(user, 'Rest is due'), { timeout: 5000 });
   await user.click(await screen.findByRole('button', { name: 'Answer, Rest is due' }));
   expect(await screen.findByRole('region', { name: /^Rest due, 0 of \d+ answered$/ })).toBeTruthy();
   user = await open(sam, false, 'Scene');

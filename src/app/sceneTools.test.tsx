@@ -279,10 +279,11 @@ describe("the band's icon buttons (S2)", () => {
     const tent = await screen.findByRole('button', { name: 'Make camp' });
     expect(tent.hasAttribute('disabled')).toBe(false);
     await campReadsLanded();
-    await waitFor(() => expect(screen.getAllByText(/Bog lurkers/).length).toBeGreaterThan(0));
+    // The card waits behind the "!" (notices-for-the-gm), which is on.
+    await screen.findByRole('button', { name: 'Urgent, 1 waiting' });
     await user.click(tent);
     const why = within(await screen.findByRole('dialog', { name: 'Make camp' }));
-    expect(why.getByText('An encounter is waiting. Start it or dismiss it under Waiting for you, then make camp.')).toBeTruthy();
+    expect(why.getByText('An encounter is waiting. Start it or dismiss it behind the "!", then make camp.')).toBeTruthy();
     expect(screen.queryByText('Camp made')).toBeNull();
     expect(world.tables.camps).toHaveLength(0);
     await user.click(why.getByRole('button', { name: 'Close' }));
@@ -343,7 +344,7 @@ describe("the band's icon buttons (S2)", () => {
     encounterWaits(t.gm, t.campaign);
     const user = await openGm(t.gm);
     await user.click(await screen.findByRole('button', { name: 'Make camp' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Make camp' })).getByText('An encounter is waiting. Start it or dismiss it under Waiting for you, then make camp.')).toBeTruthy();
+    expect(within(await screen.findByRole('dialog', { name: 'Make camp' })).getByText('An encounter is waiting. Start it or dismiss it behind the "!", then make camp.')).toBeTruthy();
     expect(world.tables.camps).toHaveLength(0);
   });
 

@@ -21,6 +21,7 @@ import { undoChange } from '../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { startExpedition } from '../testing/depart.ts';
 import { openTab } from '../testing/playerTabs.ts';
+import { openDue, openWaiting } from '../testing/openWaiting.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { NOT_SAVED_WORDS } from './tapShown.tsx';
@@ -154,7 +155,8 @@ async function checkDue() {
   await startExpedition(user);
   await nextTurn(user, 'Dungeon', 2);
   await nextTurn(user, 'Dungeon', 3);
-  await screen.findByRole('region', { name: 'Due' });
+  // The line is an item in Notices (notices-for-the-gm): opened there.
+  await openDue(user, 'Wandering check');
   return user;
 }
 
@@ -225,13 +227,14 @@ describe('Hit and Miss show at once (ST4, #1237)', () => {
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await nextTurn(user, 'Creeping', 2);
     await nextTurn(user, 'Creeping', 3);
-    await user.click(within(await screen.findByRole('region', { name: 'Waiting for you' })).getByRole('button', { name: 'Open: Wandering things' }));
-    await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Check again, Wandering things' }));
-    const misses = () => within(screen.getByRole('region', { name: 'Due' })).queryAllByRole('button', { name: 'Miss, Wandering things' });
-    await waitFor(() => expect(misses()).toHaveLength(1));
+    // Both lines are drawn whole in Notices (notices-for-the-gm): the second look's Check again, then its Miss.
+    await openWaiting(user, 'Wandering things');
+    await user.click(screen.getByRole('button', { name: 'Check again, Wandering things' }));
+    const misses = () => screen.queryAllByRole('button', { name: 'Miss, Wandering things' });
+    await waitFor(() => expect(misses()).toHaveLength(2));
     const recorded = hold('record_check');
-    await user.click(misses()[0]!);
-    // The check again's line has gone: one check is left, with its Hit only (the open one's Hit and Miss went).
+    await user.click(misses()[1]!);
+    // The check again's line has gone: one check is left, with its Hit and Miss.
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Hit, Wandering things' })).toHaveLength(1));
     expect(world.tables.check_results).toHaveLength(0);
     await recorded.release();
@@ -248,7 +251,7 @@ describe('Hit and Miss show at once (ST4, #1237)', () => {
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await user.click(within(screen.getByRole('group', { name: 'Quick actions' })).getByRole('button', { name: 'Encounter check' }));
     const recorded = hold('record_check');
-    await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Miss, Wandering things, now' }));
+    await user.click((await openDue(user, /^Wandering things/)).getByRole('button', { name: 'Miss, Wandering things, now' }));
     await waitFor(() => expect(lineShown('Miss, Wandering things, now')).toBe(false));
     expect(world.tables.check_results).toHaveLength(0);
     await recorded.release();

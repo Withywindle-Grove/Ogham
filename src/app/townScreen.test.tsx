@@ -8,6 +8,7 @@
 //   still gets the town screen at a settlement place.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
+import { closePopUp, openWaiting } from '../testing/openWaiting.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -260,7 +261,9 @@ describe('the town screen (M5b step 6c)', () => {
     await screen.findByText('Shown: Quay Gate and The Lantern Rest');
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
-    await screen.findByText('Expedition ended');
+    // The end card waits in Notices (notices-for-the-gm, #1334), not on the page.
+    await waitFor(() => openWaiting(user, 'Expedition ended'));
+    await closePopUp(user);
     // Piece E of loop 5b (TC1): the GM's place page stays where the party stayed, its name on top and Safe in its
     // Overview; the town's places stand in its card.
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Where now?' })).toBeNull());

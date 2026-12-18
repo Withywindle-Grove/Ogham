@@ -18,6 +18,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { startExpedition } from '../testing/depart.ts';
+import { openDue, openWaiting } from '../testing/openWaiting.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -118,7 +119,8 @@ async function hitOnTurn3(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
   await screen.findByRole('heading', { name: 'Creeping, turn 2' });
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
-  const due = within(await screen.findByRole('region', { name: 'Due' }));
+  // The check's line is an item of Notices on the place page (notices-for-the-gm), opened to be read.
+  const due = await waitFor(() => openDue(user, 'Wandering things'));
   await user.click(due.getByRole('button', { name: 'Hit, Wandering things' }));
   return within(await screen.findByRole('dialog', { name: 'Wandering things, Hit' }));
 }
@@ -355,6 +357,8 @@ describe('a supplement’s articles on the Scene (docs/specs/supplement-switches
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     await screen.findByRole('heading', { name: 'Creeping, turn 2' });
+    // The hook's reminder is an item of Notices (notices-for-the-gm).
+    await waitFor(() => openWaiting(user, /Mind the reeds/));
     expect((await screen.findAllByText(/Mind the reeds/)).length).toBeGreaterThan(0);
     expect(screen.queryAllByText(/Hum a song/)).toEqual([]);
   });

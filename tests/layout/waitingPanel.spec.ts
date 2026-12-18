@@ -1,17 +1,18 @@
-// "Waiting for you" as the one working panel (S8a of docs/plans/dec-9-the-whole-scene.md; st-1, wy-1; page 16, T2, T6b
-// and T8b), in a real browser on the layout page's invented harbour (`?placePage=spot&session=running`, with
-// `&waiting=4|6` encounters waiting, the second with a long name). What it checks, in plain words:
-//   * four waiting: the first whole, three one-line rows, the count "1 of 4"; six: the first whole, two rows and "3 more",
-//     "1 of 6";
-//   * a row's title stays on one line, cut short with an ellipsis rather than wrapping or running past the row;
-//   * the open encounter's Done is the page's one accent; Move on is plain;
-//   * the encounter's one card (sf-4; page 44, EN1 B, EN4 C): its answers on one row, each at least 88 px wide,
-//     at 375 px too (a card too narrow for that, the 680 px right column, stands them one under another); "Change" opens the table's pop-up (a sheet from the foot on a phone, centred elsewhere) with the
-//     picked row ticked, no accent in it, and no layout or contrast problem;
-//   * nothing waiting: "Nothing waits." (on a tablet, at a spot and at a place that holds spots; a phone leaves the
-//     empty panel out);
+// What waits for the GM, now that "Waiting for you" has left the place page (notices-for-the-gm, #1334; 92-1, 92-3b;
+// in place of S8a's panel, page 16, T2, T6b and T8b), in a real browser on the layout page's invented harbour
+// (`?placePage=spot&session=running`, with `&waiting=2|4|6` encounters waiting, the second with a long name). What it
+// checks, in plain words:
+//   * no "Waiting for you" on the place page, at any width, whatever waits;
+//   * four and six waiting: the "!" names them all ("Urgent, 4 waiting"), and its pop-up holds each encounter whole,
+//     one under another, its head counting them; nothing in it is the accent, and Move on is the page's one accent;
+//   * the encounter's one card in the pop-up (sf-4; page 44, EN1 B, EN4 C): its answers on one row, each at least 88 px
+//     wide (a card too narrow for that stands them one under another); "Change" opens the table's pop-up, centred, with
+//     the picked row ticked and no accent in it; the band's Encounter check waits in Notices, its Hit there;
+//   * "Reveal" opens "Reveal to players", its "Show players" the one accent; after it the answers keep their places;
+//   * nothing waiting: no panel, the "!" quiet, Move on the accent;
 //   * nothing scrolls sideways, every tap is 44 px, and axe finds no serious problem, in light and dark, at 375, 680,
-//     834 and 1024 px.
+//     834 and 1024 px. The doors stand on the Menu bar from 600 px: the phone's come with #1336, so on a phone only the
+//     place page itself is checked.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -20,11 +21,19 @@ async function openScene(page: Page, waiting: 0 | 2 | 4 | 6) {
   await page.goto(`/layout.html?as=gm&placePage=spot&session=running${waiting ? `&waiting=${waiting}` : ''}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
-  // The panel's own list (players' items) read, so the pictures show it whole.
   await expect(page.getByText('Opening…')).toHaveCount(0);
 }
 
 const panel = (page: Page) => page.getByRole('region', { name: 'Waiting for you' });
+const moveOn = (page: Page) => page.locator('.place-page__move');
+
+/** Opens the "!" (named by its count) and gives its pop-up. */
+async function openUrgent(page: Page, count: number) {
+  await page.getByRole('button', { name: `Urgent, ${count} waiting` }).click();
+  const pop = page.getByRole('dialog', { name: 'Urgent' });
+  await expect(pop).toBeVisible();
+  return pop;
+}
 
 /**
  * A full-page picture with the page's sticky top row at the top, where it is: a full-page capture otherwise draws it
@@ -44,117 +53,104 @@ for (const size of [
   { name: 'upright iPad', width: 834, height: 1194 },
   { name: 'tablet', width: 1024, height: 768 },
 ] as const) {
+  const doors = size.width >= 600;
   for (const scheme of ['light', 'dark'] as const) {
-    test.describe(`Waiting for you (${size.name}, ${size.width} px, ${scheme})`, () => {
+    test.describe(`What waits for the GM (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      // Purpose (T2): four waiting draw the first whole and three one-line rows, "1 of 4"; a long title stays on one
-      // line; the open one's Done is the one accent.
+      // Purpose (#1334; 92-1): with four waiting the place page draws no "Waiting for you" and Move on is its one
+      // accent; the "!" reads "Urgent, 4 waiting" and its pop-up holds the four encounters whole, "4 waiting" in its
+      // head, none of its buttons the accent.
       test('four waiting', async ({ page }) => {
         await openScene(page, 4);
-        const box = panel(page);
-        await expect(box.locator('.waiting-card__count')).toHaveText('1 of 4');
-        await expect(box.locator('.waiting-open')).toHaveCount(1);
-        await expect(box.locator('.waiting-row')).toHaveCount(3);
-        await expect(box.getByRole('region', { name: /^Encounter waiting, / })).toHaveCount(1);
-        await expect(box.getByRole('region', { name: /^Encounter waiting, / }).getByRole('button', { name: 'Done' })).toHaveClass(/button-primary/);
+        await expect(panel(page)).toHaveCount(0);
+        await expect(moveOn(page)).toHaveClass(/button-primary/);
         await expect(accents(page)).toHaveCount(1);
-        await expect(page.getByRole('button', { name: 'Move on' })).toHaveClass(/button-secondary/);
-        // Each row's title on one line, never past its row.
-        const titles = box.locator('.waiting-row__title');
-        for (let i = 0; i < (await titles.count()); i += 1) {
-          const fit = await titles.nth(i).evaluate((el) => ({ lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)), inside: el.getBoundingClientRect().right <= el.closest('.waiting-row')!.getBoundingClientRect().right }));
-          expect(fit).toEqual({ lines: 1, inside: true });
-        }
-        await box.scrollIntoViewIfNeeded();
-        await shoot(page, `waiting-four-${size.width}-${scheme}`);
+        await shoot(page, `waiting-four-page-${size.width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
+        if (!doors) return;
+        const pop = await openUrgent(page, 4);
+        await expect(pop.locator('.waiting-pop__item')).toHaveCount(4);
+        await expect(pop.getByRole('region', { name: /^Encounter waiting, / })).toHaveCount(4);
+        await expect(pop.locator('.waiting-pop__count')).toHaveText('4 waiting');
+        await expect(pop.locator('.button-primary')).toHaveCount(0);
+        await page.screenshot({ path: `test-results/layout-screens/waiting-four-${size.width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
       });
 
-      // Purpose (T6b): past four, the first whole, two rows, then "N more" in the fourth place, "1 of 6"; a tap on it
-      // opens the first it holds.
+      // Purpose (#1334; in place of T6b's "N more"): six waiting are all in the pop-up, one under another, the last
+      // reached by scrolling it; the "!" names six.
       test('six waiting', async ({ page }) => {
         await openScene(page, 6);
-        const box = panel(page);
-        await expect(box.locator('.waiting-card__count')).toHaveText('1 of 6');
-        await expect(box.locator('.waiting-row:not(.waiting-row--more)')).toHaveCount(2);
-        await expect(box.getByRole('button', { name: '3 more' })).toBeVisible();
-        await shoot(page, `waiting-six-${size.width}-${scheme}`);
+        await expect(panel(page)).toHaveCount(0);
+        if (!doors) return;
+        const pop = await openUrgent(page, 6);
+        const items = pop.locator('.waiting-pop__item');
+        await expect(items).toHaveCount(6);
+        await items.last().scrollIntoViewIfNeeded();
+        await expect(items.last()).toBeInViewport();
+        await page.screenshot({ path: `test-results/layout-screens/waiting-six-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        await box.getByRole('button', { name: '3 more' }).click();
-        await expect(box.locator('.waiting-card__count')).toHaveText('4 of 6');
-        await expect(accents(page)).toHaveCount(1);
+        expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
       });
 
-      // Purpose (S8b; T2, T8b; sf-4, EN1 B and EN4 C): a mix of kinds: an encounter whole, as its one card ("An
-      // encounter", its words, the picked line with Change, then Reveal and Done on one row (no Message, es-2), each
-      // at least 88 px wide, Done the one accent; no Start), then the check the band's Encounter check put on the card as a row
-      // with its Hit; no card outside the panel. Change opens the table's pop-up with the row ticked.
+      // Purpose (S8b; sf-4, EN1 B and EN4 C; #1334): a mix of kinds: the band's Encounter check waits in Notices with
+      // its Hit, not on the page; an encounter in the "!" is whole, as its one card ("An encounter", the picked line with
+      // Change, then Reveal and Done on one row (no Message, es-2), each at least 88 px wide, neither the accent; no
+      // Start). Change opens the table's pop-up, centred, with the row ticked and no accent of its own.
       test('a mix of kinds (T2)', async ({ page }) => {
         await openScene(page, 2);
         await page.getByRole('group', { name: 'Quick actions' }).getByRole('button', { name: 'Encounter check' }).click();
-        const box = panel(page);
-        await expect(box.getByRole('button', { name: /^Hit, Encounter check, now/ })).toBeVisible();
-        await expect(box.locator('.waiting-card__count')).toHaveText('1 of 3');
-        const open = box.getByRole('region', { name: /^Encounter waiting, / });
+        await expect(panel(page)).toHaveCount(0);
+        await expect(page.locator('.place-page section[aria-label="Due"]')).toHaveCount(0);
+        if (!doors) return;
+        await page.getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
+        const notices = page.getByRole('dialog', { name: 'Notices' });
+        await expect(notices.getByRole('button', { name: /^Hit, Encounter check, now/ })).toBeVisible();
+        await notices.getByRole('button', { name: /^Close/ }).click();
+        const pop = await openUrgent(page, 2);
+        const open = pop.getByRole('region', { name: /^Encounter waiting, / }).first();
         await expect(open.getByRole('heading', { name: 'An encounter' })).toBeVisible();
-        await expect(open.getByRole('button', { name: 'Done' })).toHaveClass(/button-primary/);
+        await expect(open.getByRole('button', { name: 'Done' })).not.toHaveClass(/button-primary/);
         await expect(open.getByRole('button', { name: 'Start' })).toHaveCount(0);
         await expect(open.getByRole('button', { name: 'View' })).toHaveCount(0);
-        await expect(accents(page)).toHaveCount(1);
-        await expect(page.locator('section[aria-label="Due"]')).toHaveCount(0);
-        // The two answers (Reveal and Done; no Message, es-2) on one row, each at least the stacked button's 88 px,
-        // wherever the card has the room (a phone too); in a narrower card (the right column at 680 px) one under
-        // another, each the card's width.
+        // The two answers (Reveal and Done) on one row, each at least the stacked button's 88 px, wherever the card has
+        // the room; in a narrower card one under another, each the card's width.
         const answers = await open.locator('.waiting-encounter__answers > button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), width: r.width })));
         const cardWidth = (await open.boundingBox())!.width;
         expect(answers.length).toBe(2);
         for (const a of answers) expect(a.width).toBeGreaterThanOrEqual(88);
         if (cardWidth >= 280) expect(answers.map((a) => a.top)).toEqual(Array(answers.length).fill(answers[0]!.top));
         else for (const a of answers) expect(Math.abs(a.width - cardWidth)).toBeLessThanOrEqual(1);
-        if (size.width === 375) expect(cardWidth).toBeGreaterThanOrEqual(280);
-        await shoot(page, `waiting-mix-${size.width}-${scheme}`);
-        await box.screenshot({ path: `test-results/layout-screens/waiting-encounter-card-${size.width}-${scheme}.png` });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        // Change opens the table's pop-up, the row picked before ticked: a sheet from the foot on a phone, centred
-        // elsewhere, with no accent of its own.
-        await open.getByRole('button', { name: /^Change/ }).click();
-        const pop = page.getByRole('dialog', { name: 'On the water' });
-        await expect(pop).toBeVisible();
-        await expect(pop.getByRole('radio', { name: /Bog lurkers/ })).toHaveAttribute('aria-checked', 'true');
-        await expect(pop.locator('.button-primary')).toHaveCount(0);
-        // Where it settles, once its slide in has ended.
-        const where = () => pop.boundingBox().then((b) => (size.name === 'phone' ? Math.abs(b!.y + b!.height - size.height) : Math.abs(b!.x + b!.width / 2 - size.width / 2)));
-        await expect.poll(where).toBeLessThanOrEqual(2);
-        if (scheme === 'light') await page.screenshot({ path: `test-results/layout-screens/waiting-change-${size.width}.png` });
+        await open.screenshot({ path: `test-results/layout-screens/waiting-encounter-card-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+        await open.getByRole('button', { name: /^Change/ }).click();
+        const table = page.getByRole('dialog', { name: 'On the water' });
+        await expect(table).toBeVisible();
+        await expect(table.getByRole('radio', { name: /Bog lurkers/ })).toHaveAttribute('aria-checked', 'true');
+        await expect(table.locator('.button-primary')).toHaveCount(0);
+        await expect.poll(() => table.boundingBox().then((b) => Math.abs(b!.x + b!.width / 2 - size.width / 2))).toBeLessThanOrEqual(2);
+        if (scheme === 'light') await page.screenshot({ path: `test-results/layout-screens/waiting-change-${size.width}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
       });
 
-      // Purpose (sf-4; page 44, EN6 A, F; EN1 C): "Reveal" opens "Reveal to players", a sheet from the foot on a phone
-      // and centred elsewhere, its "Show players" the screen's one accent while it is open (Done drawn plain), with no
-      // layout or contrast problem; after "Show players" the answers keep their places ("Reveal" now the pressed
-      // "Revealed", each still at least 88 px, on one row where the card has the room) and the line quoting the words
-      // fits the card.
+      // Purpose (sf-4; page 44, EN6 A, F; EN1 C): in the "!", "Reveal" opens "Reveal to players", centred, its "Show
+      // players" the one accent while it is open; after "Show players" the answers keep their places ("Reveal" now the
+      // pressed "Revealed", each still at least 88 px) and the line quoting the words fits the card.
       test('reveal to players, then Revealed', async ({ page }) => {
+        test.skip(!doors, 'the phone\'s "!" comes with #1336');
         await openScene(page, 2);
-        const open = panel(page).getByRole('region', { name: /^Encounter waiting, / });
+        const open = (await openUrgent(page, 2)).getByRole('region', { name: /^Encounter waiting, / }).first();
         const places = () => open.locator('.waiting-encounter__answers > .stacked-button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ left: Math.round(r.left), width: Math.round(r.width) })));
         const before = await places();
         await open.getByRole('button', { name: 'Reveal' }).click();
         const pop = page.getByRole('dialog', { name: 'An encounter: Reveal to players' });
         await expect(pop).toBeVisible();
-        await expect(accents(page)).toHaveCount(1);
         await expect(pop.getByRole('button', { name: 'Show players' })).toHaveClass(/button-primary/);
-        // The card's Done is drawn plain behind it, once its colour has faded over (the buttons' transition).
         await expect(open.getByRole('button', { name: 'Done' })).toHaveClass(/button-secondary/);
-        const fill = (name: string) => open.getByRole('button', { name }).evaluate((el) => getComputedStyle(el).backgroundColor);
-        await expect.poll(async () => (await fill('Done')) === (await fill('Reveal'))).toBe(true);
-        const where = () => pop.boundingBox().then((b) => (size.name === 'phone' ? Math.abs(b!.y + b!.height - size.height) : Math.abs(b!.x + b!.width / 2 - size.width / 2)));
-        await expect.poll(where).toBeLessThanOrEqual(2);
+        await expect.poll(() => pop.boundingBox().then((b) => Math.abs(b!.x + b!.width / 2 - size.width / 2))).toBeLessThanOrEqual(2);
         if (scheme === 'light') await page.screenshot({ path: `test-results/layout-screens/sf4-reveal-popup-${size.width}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
@@ -165,26 +161,23 @@ for (const size of [
         // The buttons may move down the card (the line stands over them), never across, and keep their widths.
         expect(await places()).toEqual(before);
         for (const b of before) expect(b.width).toBeGreaterThanOrEqual(88);
-        await expect(accents(page)).toHaveCount(1);
-        await open.scrollIntoViewIfNeeded();
         await open.screenshot({ path: `test-results/layout-screens/sf4-revealed-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose: nothing waiting reads "Nothing waits." on a tablet; a phone leaves the empty panel out (page 11, 4b).
+      // Purpose (#1334; page 11, 4b): nothing waiting: no panel at any width, the "!" quiet, Move on the accent.
       test('nothing waits', async ({ page }) => {
         await openScene(page, 0);
-        if (size.name === 'phone') await expect(panel(page)).toHaveCount(0);
-        else await expect(panel(page).getByText('Nothing waits.')).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Move on' })).toHaveClass(/button-primary/);
+        await expect(panel(page)).toHaveCount(0);
+        await expect(moveOn(page)).toHaveClass(/button-primary/);
+        if (doors) await expect(page.getByRole('button', { name: 'Urgent, nothing waiting' })).toBeVisible();
         await shoot(page, `waiting-none-${size.width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (the approval's fix 5, 2026-11-18): at a place that holds spots, the plain Scene, nothing waiting still
-      // reads "Nothing waits." on a tablet, first in the right column above Locations; a phone leaves it out (T8a).
+      // Purpose (the approval's fix 5, 2026-11-18; #1334): at a place that holds spots, nothing waiting, the right
+      // column has no "Waiting for you"; Locations stands there.
       test('nothing waits, at a place with spots', async ({ page }) => {
         await page.goto('/layout.html?as=gm&placePage=spots&session=running&daylight=1');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
@@ -194,15 +187,7 @@ for (const size of [
         // and the Light fact (the party's lit torch) is the only light fact.
         await expect(page.locator('.scene-band__light')).toHaveCount(0);
         await expect(page.getByRole('group', { name: 'Scene facts' })).not.toContainText('No light');
-        if (size.name === 'phone') {
-          await expect(panel(page)).toHaveCount(0);
-          return;
-        }
-        await expect(panel(page).getByText('Nothing waits.')).toBeVisible();
-        if (size.width >= 1024) {
-          const [waits, spots] = await Promise.all([panel(page).boundingBox(), page.getByRole('region', { name: 'Locations' }).boundingBox()]);
-          expect(waits!.y + waits!.height).toBeLessThanOrEqual(spots!.y + 0.5);
-        }
+        await expect(panel(page)).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
       });
     });

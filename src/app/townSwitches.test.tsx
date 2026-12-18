@@ -102,7 +102,8 @@ async function startIn(user: ReturnType<typeof userEvent.setup>, mode: string) {
 }
 
 const strip = () => within(screen.getByRole('region', { name: 'Time' }));
-const card = () => screen.queryByRole('region', { name: 'Due' });
+/** Where the due lines are drawn: the open Notices or Urgent pop-up (each line its own card; notices-for-the-gm), else the strip's card. */
+const card = () => screen.queryByRole('dialog', { name: /^(Notices|Urgent)$/ }) ?? screen.queryByRole('region', { name: 'Due' });
 const tag = (type: string) => encodeEventTag({ type, level: 'simple', requestId: crypto.randomUUID() });
 const menuItem = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
   await user.click(screen.getByRole('button', { name: 'Time options' }));

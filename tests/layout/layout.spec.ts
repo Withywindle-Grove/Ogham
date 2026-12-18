@@ -22,7 +22,17 @@ const WIDE = 1024;
 // Creation's two columns (final drafts A10): the list and the open entry side by side from 700 px (`CREATION_SPLIT`).
 const CREATION_SPLIT = 700;
 
-type Scene = { name: string; open: (page: Page, wide: boolean) => Promise<void> };
+// `doors`: the scene reads what waits for the GM, behind the Menu bar's Notices and "!" (notices-for-the-gm, #1334). The
+// Menu bar is drawn from 600 px; the phone's doors come with #1336, so until then these scenes run from 600 px only.
+type Scene = { name: string; open: (page: Page, wide: boolean) => Promise<void>; doors?: true };
+
+/** Opens the GM's Notices or Urgent pop-up from its door on the Menu bar (notices-for-the-gm), closing the other first. */
+async function openDoor(page: Page, name: 'Notices' | 'Urgent') {
+  const other = page.getByRole('dialog', { name: name === 'Notices' ? 'Urgent' : 'Notices' });
+  if (await other.count()) await other.getByRole('button', { name: /^Close/ }).click();
+  await page.getByRole('button', { name: new RegExp(`^${name}, \\d+ waiting$`) }).click();
+  return page.getByRole('dialog', { name });
+}
 
 const campaignRow = (page: Page) => page.getByRole('button', { name: /The Drowned Marches/ });
 
@@ -257,16 +267,17 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Next turn' }).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       await page.getByRole('button', { name: 'Next turn' }).click();
-      await page.getByRole('region', { name: 'Due' }).getByRole('button', { name: '+1 face, Wandering check' }).click();
+      // The check waits in Notices (notices-for-the-gm, #1334).
+      const due = (await openDoor(page, 'Notices')).getByRole('region', { name: 'Due' });
+      await due.getByRole('button', { name: '+1 face, Wandering check' }).click();
       await expect(page.getByText('Roll 1d6, on 1–2')).toBeVisible();
       // S17 (ic-6): Hit and Miss are stacked buttons with their icons; the faces keep their words.
       for (const name of ['Hit, Wandering check', 'Miss, Wandering check']) {
-        await expect(page.getByRole('region', { name: 'Due' }).getByRole('button', { name }).locator('svg')).toHaveCount(1);
+        await expect(due.getByRole('button', { name }).locator('svg')).toHaveCount(1);
       }
       // The approval's fix 2 (2026-11-18): Hit and Miss on a row of their own, −1, +1 and + Modifier on the row below,
       // the buttons sharing a line one height. Where the card is wide enough (a phone, a 1024 px tablet and up) each row
       // is one line; in a narrower column (split view, 820 px) a row may wrap, but never into the other.
-      const due = page.getByRole('region', { name: 'Due' });
       const rowOf = async (group: string) => Promise.all((await due.getByRole('group', { name: group }).getByRole('button').all()).map(async (b) => (await b.boundingBox())!));
       const answers = await rowOf('Answer, Wandering check');
       const faces = await rowOf('Change the chance, Wandering check');
@@ -284,6 +295,7 @@ const SCENES: Scene[] = [
       const answersFoot = Math.max(...answers.map((b) => b.y + b.height));
       expect(Math.min(...faces.map((b) => b.y))).toBeGreaterThanOrEqual(answersFoot + 7.5);
     },
+    doors: true,
   },
   {
     // The GM's Scene with a check due on the reminder card, a modifier added by hand, then a hit (M5 step 6).
@@ -298,17 +310,18 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Next turn' }).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       await page.getByRole('button', { name: 'Next turn' }).click();
-      const due = page.getByRole('region', { name: 'Due' });
+      const due = (await openDoor(page, 'Notices')).getByRole('region', { name: 'Due' });
       await due.getByRole('button', { name: '+ Modifier, Wandering check' }).click();
       await page.getByLabel('Note (optional)').fill('Noisy armour and a dropped shield on the stair');
       await page.getByRole('dialog', { name: 'Modifier for Wandering check' }).getByRole('button', { name: '+1 face' }).click();
       await expect(due.getByText('Roll 1d6, on 1–2')).toBeVisible();
       await due.getByRole('button', { name: 'Hit, Wandering check' }).click();
-      // Since sf-4 the hit is the encounter's one card (no table here, so no row picked yet), its answers below.
-      const card = page.getByRole('region', { name: 'Waiting for you' }).getByRole('region', { name: 'Encounter waiting, Wandering check, no row yet' });
+      // Since sf-4 the hit is the encounter's one card (no table here, so no row picked yet); it waits behind the "!".
+      const card = (await openDoor(page, 'Urgent')).getByRole('region', { name: 'Encounter waiting, Wandering check, no row yet' });
       await expect(card.getByRole('heading', { name: 'An encounter' })).toBeVisible();
       await expect(card.getByRole('button', { name: 'Done' })).toBeVisible();
     },
+    doors: true,
   },
   {
     // Encounter tables, full screen (M5b step g3, B2): Which table? from the ⋯ menu (sf-3), every table listed.
@@ -383,7 +396,7 @@ const SCENES: Scene[] = [
       for (const roll of [true, false]) {
         await page.getByRole('button', { name: 'Next turn' }).click();
         await page.getByRole('button', { name: 'Next turn' }).click();
-        await page.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: 'Hit, Wandering check' }).click();
+        await (await openDoor(page, 'Notices')).getByRole('button', { name: 'Hit, Wandering check' }).click();
         const which = page.getByRole('dialog', { name: 'Wandering check, Hit' });
         if (roll) {
           await which.getByRole('button', { name: /^Mortal/ }).click();
@@ -391,21 +404,24 @@ const SCENES: Scene[] = [
           await page.getByRole('dialog', { name: 'Mortal' }).getByRole('button', { name: 'Back' }).click();
         }
         await which.getByRole('button', { name: 'Close' }).click();
-        // Since sf-4 the hit has no card of its own to close: it is the encounter's one card, which stays waiting.
+        // Since sf-4 the hit has no card of its own to close: it is the encounter's one card, which stays waiting. Notices
+        // stays open while it holds something else (a player's new character here): closed before the next turn.
+        const notices = page.getByRole('dialog', { name: 'Notices' });
+        if (await notices.count()) await notices.getByRole('button', { name: /^Close/ }).click();
       }
-      // Since S8b a non-open item is a row: two encounters wait as the open card and one row; the panel counts every item
-      // (the two encounters and the GM's reminder), so a lost encounter would change it.
-      const panel = page.getByRole('region', { name: 'Waiting for you' });
-      await expect(panel.getByRole('region', { name: /^Encounter waiting, / })).toHaveCount(1);
-      // The newest (no row yet) is the open card; the older, with the long row, is a row whose button is Done (sf-4).
-      await expect(panel.getByRole('region', { name: 'Encounter waiting, Wandering check, no row yet' })).toHaveCount(1);
-      await expect(panel.getByRole('button', { name: /^Done, Pilgrims lost on the causeway/ })).toHaveCount(1);
-      await expect(panel.locator('.waiting-card__count')).toHaveText('1 of 3');
+      // Both encounters wait behind the "!" (notices-for-the-gm), each its whole card: the one with no row yet, and the
+      // one with the long row (messy data). The pop-up counts them, so a lost encounter would change it.
+      const urgent = await openDoor(page, 'Urgent');
+      await expect(urgent.getByRole('region', { name: /^Encounter waiting, / })).toHaveCount(2);
+      await expect(urgent.getByRole('region', { name: 'Encounter waiting, Wandering check, no row yet' })).toHaveCount(1);
+      await expect(urgent.getByRole('region', { name: /^Encounter waiting, Wandering check, Mortal: Pilgrims lost on the causeway/ })).toHaveCount(1);
+      await expect(urgent.locator('.waiting-pop__count')).toHaveText('2 waiting');
     },
+    doors: true,
   },
   {
     // An encounter's card with its row picked: the row's full text and its count, read-only (M5b; the fight is M6). Since
-    // sf-4 there is no Start: the one card in Waiting for you shows the row whole, with Change… and its answers.
+    // sf-4 there is no Start: the one card, behind the "!" since #1334, shows the row whole, with Change… and its answers.
     name: 'gm-encounter-started',
     open: async (page) => {
       await page.goto('/layout.html?as=gm&tables=1');
@@ -415,19 +431,20 @@ const SCENES: Scene[] = [
       await departStart(page);
       await page.getByRole('button', { name: 'Next turn' }).click();
       await page.getByRole('button', { name: 'Next turn' }).click();
-      await page.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: 'Hit, Wandering check' }).click();
+      await (await openDoor(page, 'Notices')).getByRole('button', { name: 'Hit, Wandering check' }).click();
       await page.getByRole('dialog', { name: 'Wandering check, Hit' }).getByRole('button', { name: /^Mortal/ }).click();
       await page.getByRole('dialog', { name: 'Mortal' }).getByRole('radio', { name: /Pilgrims lost/ }).click();
       await page.getByRole('dialog', { name: 'Mortal' }).getByRole('button', { name: 'Back' }).click();
       await page.getByRole('dialog', { name: 'Wandering check, Hit' }).getByRole('button', { name: 'Close' }).click();
-      // The panel's open card is the encounter (as in the hit's journey), reading the picked row whole.
-      const card = page.getByRole('region', { name: 'Waiting for you' }).getByRole('region', { name: /^Encounter waiting, Wandering check, Mortal: Pilgrims lost/ });
+      // The encounter's card waits behind the "!" (notices-for-the-gm), reading the picked row whole.
+      const card = (await openDoor(page, 'Urgent')).getByRole('region', { name: /^Encounter waiting, Wandering check, Mortal: Pilgrims lost/ });
       await expect(card.getByRole('heading', { name: 'An encounter' })).toBeVisible();
       await expect(card.locator('.waiting-encounter__line')).toHaveText(/^Pilgrims lost on the causeway with a lame mule/);
       await expect(card.getByText('How many: 999')).toBeVisible();
       await expect(card.getByRole('button', { name: /^Change/ })).toBeVisible();
       await expect(card.getByRole('button', { name: 'Done' })).toBeVisible();
     },
+    doors: true,
   },
   {
     // Table library ›, the library full screen with a pin button on each row (prep).
@@ -723,10 +740,11 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: /The Weary Causeway/ }).click();
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: 'Next turn' }).click();
-      // Since S8b the rest is a "Rest is due" item of Waiting for you; its Answer… opens the rest panel as a sheet (ic-4, T6b).
-      await page.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: 'Answer, Rest is due' }).click();
+      // The rest waits behind the "!" (notices-for-the-gm); its Answer… opens the rest panel as a sheet (ic-4, T6b).
+      await (await openDoor(page, 'Urgent')).getByRole('button', { name: 'Answer, Rest is due' }).click();
       await expect(page.getByRole('dialog', { name: /Rest is due$/ }).getByRole('region', { name: /^Rest due, \d+ of \d+ answered$/ }).getByRole('button', { name: 'Everyone rests' })).toBeVisible();
     },
+    doors: true,
   },
   {
     // The player's Scene: the time, read only (the players' top, S15: before the first session, "No session yet").
@@ -1403,8 +1421,10 @@ const SCENES: Scene[] = [
         await openFenTrek(page, 'gm', /The Long Fen Road/);
         await expect(page.getByRole('button', { name: 'Move', exact: true })).toBeVisible();
         await expect(page.getByRole('group', { name: 'Lost' })).toBeVisible();
-        await expect(page.getByRole('region', { name: /^Encounter waiting, / })).toBeVisible();
+        // The encounter waits behind the "!" (notices-for-the-gm).
+        await expect((await openDoor(page, 'Urgent')).getByRole('region', { name: /^Encounter waiting, / })).toBeVisible();
       },
+      doors: true as const,
     },
   ]),
   {
@@ -1460,7 +1480,7 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // At a spot inside it (frames 1b, 4b, 5): the trail, Waiting for you with "Nothing waits.", the jetty's Tables. The
+    // At a spot inside it (frames 1b, 4b, 5): the trail and the jetty's Tables (no Waiting for you since #1334). The
     // places typed as p2p-1 names them (B2, `&kinds=p2p`): the island a Region (plain words), the harbour an Area (a
     // tap that opens its Locations panel).
     name: 'gm-place-page-spot',
@@ -1506,7 +1526,7 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // At a spot (S13, frames 1b and 4b): the place's map in the right column under "Waiting for you"; on a phone, "The
+    // At a spot (S13, frames 1b and 4b): the place's map in the right column (no Waiting for you since #1334); on a phone, "The
     // map" in the card.
     name: 'gm-place-page-spot-map',
     open: async (page) => {
@@ -1601,6 +1621,7 @@ for (const size of SIZES) {
 
     for (const scene of SCENES) {
       test(`${scene.name}: no sideways scrolling, taps at least 44px, readable text, accessible`, async ({ page }) => {
+        test.skip(!!scene.doors && size.width < 600, 'the phone\'s Notices and "!" come with #1336');
         await scene.open(page, wide);
         await page.screenshot({ path: `test-results/layout-screens/${scene.name}-${size.width}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
