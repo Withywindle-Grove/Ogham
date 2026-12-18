@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Square } from './dungeonMaps.ts';
 import { canStep, openGrid, PATH_MOST_SQUARES, shortestPath, type GridShape } from './gridPath.ts';
+import * as gridPathModule from './gridPath.ts';
 
 type Line = [number, number][];
 const wall = (...line: Line) => ({ line });
@@ -133,5 +134,21 @@ describe('the shortest open path', () => {
     expect(walkable(g, [0, 0], squaresOf(answer)!)).toBe(true);
     console.info(`gridPath: 40 by 30, ${walls.length} wall pieces, ${squaresOf(answer)!.length} squares, ${took.toFixed(1)} ms`);
     expect(took).toBeLessThan(100);
+  });
+});
+
+describe('an unfound secret door (review of PR 972, finding 5)', () => {
+  it.fails('walks through a door, but never through a secret door not found yet', () => {
+    // Purpose: hard rule 5 — the walked path must not give away an unfound secret door. A wall down column line 3
+    // with one door in it: open (or found), the party walks straight through; unfound, it is a wall like the rest and
+    // there is no way round, so no path.
+    const walls = [...wallAlong([3, 0], [3, 1]), ...wallAlong([3, 2], [3, 3])];
+    const doors = [{ line: [[3, 1], [3, 2]] as [number, number][], squares: [[2, 1], [3, 1]] as Square[], closed: true, secret: true }];
+    const { walkGrid } = gridPathModule as unknown as { walkGrid: (level: unknown, unfound: ReadonlySet<number>) => ReturnType<typeof openGrid> };
+    const shape = { width: 6, height: 3, walls, doors };
+    const throughFound = shortestPath(walkGrid(shape, new Set()), [1, 1], [5, 1]);
+    expect(squaresOf(throughFound)).toHaveLength(4);
+    const throughUnfound = shortestPath(walkGrid(shape, new Set([0])), [1, 1], [5, 1]);
+    expect(throughUnfound).toEqual({ kind: 'none', why: 'shut' });
   });
 });

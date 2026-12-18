@@ -243,4 +243,90 @@ describe("the players' copy (sb-1, story 31)", () => {
     expect(made[1]!.cleared).toEqual(expect.arrayContaining([[7, 1], [8, 1]]));
     expect(world.tables.assets.filter((a) => a.kind === 'mapView')).toHaveLength(1);
   });
+
+  it.fails('sends nothing new when a move is taken back inside the wait', async () => {
+    // Purpose (review of PR 972, finding 1): drag by mistake, tap Undo before the copy goes: the waiting copy with the
+    // undone squares is dropped.
+    const made: string[] = [];
+    const make: CopyMaker = async (grid) => (made.push(grid.id), new Blob(['a copy'], { type: 'image/png' }));
+    open(make);
+    const frame = await loaded();
+    await waitFor(() => expect(made).toHaveLength(1), { timeout: 4000 });
+    const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
+    fireEvent.pointerDown(marker, { pointerId: 1, button: 0, clientX: 750, clientY: 150 });
+    fireEvent.pointerMove(frame, { pointerId: 1, clientX: 850, clientY: 150 });
+    fireEvent.pointerUp(frame, { pointerId: 1, clientX: 850, clientY: 150 });
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.grid_moves.filter((m) => !m.undone)).toHaveLength(1));
+    await act(() => new Promise((done) => setTimeout(done, 2500)));
+    expect(made).toHaveLength(1);
+  });
+
+  it.fails('sends no copy when a reveal is taken back inside the wait', async () => {
+    // Purpose (finding 1): Reveal the cellar, Undo at once: no copy of the cellar is made, so its picture never leaves
+    // the GM.
+    const made: string[] = [];
+    const make: CopyMaker = async (grid) => (made.push(grid.id), new Blob(['a copy'], { type: 'image/png' }));
+    open(make);
+    await loaded();
+    await waitFor(() => expect(made).toHaveLength(1), { timeout: 4000 });
+    const popup = await openReveal();
+    await userEvent.click(within(popup).getByRole('checkbox', { name: /Cellar/ }));
+    await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(liveReveals()).toEqual([]));
+    await act(() => new Promise((done) => setTimeout(done, 2500)));
+    expect(made.filter((g) => g === 'grid-cellar')).toEqual([]);
+    expect(world.tables.level_grids.find((g) => g.id === 'grid-cellar')?.view_asset_id).toBeNull();
+  });
+
+  it.fails('sends an all-dark copy at once when a revealed level is hidden again', async () => {
+    // Purpose (finding 1): once the cellar's copy exists, Hide again sends a copy with nothing clear, without the wait.
+    const made: { grid: string; cleared: Square[] | 'whole' }[] = [];
+    const make: CopyMaker = async (grid, cleared) => (made.push({ grid: grid.id, cleared }), new Blob(['a copy'], { type: 'image/png' }));
+    const ofCellar = () => made.filter((m) => m.grid === 'grid-cellar');
+    open(make);
+    await loaded();
+    await waitFor(() => expect(made).toHaveLength(1), { timeout: 4000 });
+    let popup = await openReveal();
+    await userEvent.click(within(popup).getByRole('checkbox', { name: /Cellar/ }));
+    await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
+    await waitFor(() => expect(world.tables.level_grids.find((g) => g.id === 'grid-cellar')?.view_asset_id).toBeTruthy(), { timeout: 4000 });
+    expect(ofCellar()).toEqual([{ grid: 'grid-cellar', cleared: 'whole' }]);
+    popup = await openReveal();
+    await userEvent.click(within(popup).getByRole('checkbox', { name: /Cellar/ }));
+    await userEvent.click(within(popup).getByRole('button', { name: /^Hide again/ }));
+    await waitFor(() => expect(ofCellar()).toHaveLength(2), { timeout: 1000 });
+    expect(ofCellar()[1]).toEqual({ grid: 'grid-cellar', cleared: [] });
+  });
+
+  it.fails('sends once at once on open when a copy exists', async () => {
+    // Purpose (finding 1): another device may have sent a copy since; on open this device sends its own without the
+    // wait, whatever key it kept from before.
+    world.tables.assets.push({ id: 'asset-view', campaign_id: campaign, kind: 'mapView', name: 'Level 1', visibility: 'all' });
+    world.tables.level_grids.find((g) => g.id === 'grid-ground')!.view_asset_id = 'asset-view';
+    localStorage.setItem('tome.playersCopy.grid-ground', '10x6:7,1');
+    const made: { grid: string; cleared: Square[] | 'whole' }[] = [];
+    const make: CopyMaker = async (grid, cleared) => (made.push({ grid: grid.id, cleared }), new Blob(['a copy'], { type: 'image/png' }));
+    open(make);
+    await loaded();
+    await waitFor(() => expect(made).toEqual([{ grid: 'grid-ground', cleared: [[7, 1]] }]), { timeout: 1000 });
+  });
+
+  it.fails('tries a failed send again and tells the GM', async () => {
+    // Purpose (finding 1): a copy that could not be made is not dropped: the map says so, and a later try sends it.
+    const made: string[] = [];
+    let tries = 0;
+    const make: CopyMaker = async (grid) => {
+      tries += 1;
+      if (tries === 1) return null;
+      made.push(grid.id);
+      return new Blob(['a copy'], { type: 'image/png' });
+    };
+    open(make);
+    await loaded();
+    await screen.findByText('The players’ map didn’t send. Trying again.', undefined, { timeout: 4000 });
+    await waitFor(() => expect(made).toEqual(['grid-ground']), { timeout: 6000 });
+    await waitFor(() => expect(screen.queryByText('The players’ map didn’t send. Trying again.')).toBeNull());
+  });
 });

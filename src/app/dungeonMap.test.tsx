@@ -234,6 +234,40 @@ describe("the GM's big map (82-2)", () => {
     expect(world.tables.events.some((e) => e.type === 'place.set')).toBe(false);
   });
 
+  // Purpose (review of PR 972, finding 6; P-3): a stop in a corridor after a room makes the level the place again,
+  // and the toast's one Undo takes back both the move and the place.
+  it.fails('makes the level the place again on a stop in the corridor after a room', async () => {
+    const user = userEvent.setup();
+    open();
+    const frame = await loaded();
+    await drag(frame, 2, 1);
+    await screen.findByText('Moved 35 ft to 1. Gate hall');
+    const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
+    fireEvent.pointerDown(marker, { pointerId: 2, button: 0, ...at(2, 1) });
+    fireEvent.pointerMove(frame, { pointerId: 2, ...at(2, 5) });
+    fireEvent.pointerUp(frame, { pointerId: 2, ...at(2, 5) });
+    await screen.findByText(/^Moved 20 ft/);
+    const placeOf = () => world.tables.places.find((p) => p.id === world.tables.group_places.filter((g) => !g.moved_on && !g.undone).at(-1)?.place_id)?.pack_entry_id;
+    await waitFor(() => expect(placeOf()).toBe('gt-ground'));
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(placeOf()).toBe('gt-1'));
+    expect(liveSteps()).toHaveLength(1);
+  });
+
+  // Purpose (review of PR 972, nit 3): a long press let go on the marker's own square places nothing and logs nothing.
+  it.fails('does nothing when a held marker is let go on its own square', async () => {
+    open();
+    const frame = await loaded();
+    const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
+    const before = [world.tables.grid_moves.length, world.tables.events.length];
+    fireEvent.pointerDown(marker, { pointerId: 3, button: 0, ...at(7, 1) });
+    await act(() => new Promise((done) => setTimeout(done, 700)));
+    fireEvent.pointerMove(frame, { pointerId: 3, ...at(7, 1) });
+    fireEvent.pointerUp(frame, { pointerId: 3, ...at(7, 1) });
+    await act(() => new Promise((done) => setTimeout(done, 300)));
+    expect([world.tables.grid_moves.length, world.tables.events.length]).toEqual(before);
+  });
+
   // Purpose (story 23): a lit light clears the squares in sight within its radius, the wall blocking.
   it('clears as far as a lit light reaches, the wall blocking', async () => {
     world.tables.actors.push({ id: 'wenna', campaign_id: campaign, name: 'Wenna', kind: 'pc', owner_type: 'user', owner_user_id: gmId, approval: 'approved', status: 'active' });

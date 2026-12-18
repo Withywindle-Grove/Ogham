@@ -143,6 +143,14 @@ describe('what place.addGrid keeps (DM3)', () => {
     const wide = levelFileGrid(gullGround({ grid: { columns: 600, rows: 16, pixelsPerSquare: 4 } }), [], 2400);
     expect(wide).toEqual({ words: 'That map file’s grid is larger than 500 squares each way. Nothing was added.' });
   });
+
+  // Purpose (review of PR 972, finding 4b; hard rule 5): a file whose grid does not start at the picture's corner is
+  // refused in plain words, as the players' copy is masked from the corner; a grid at the corner is kept.
+  it.fails('refuses a grid that does not start at the picture’s corner', () => {
+    const at = (x: number, y: number) => gullGround({ origin: { x, y } } as Partial<Extract<VttRead, { kind: 'map' }>>);
+    expect(levelFileGrid(at(1, 0), [], 2400)).toEqual({ words: 'That map file’s grid doesn’t start at the picture’s corner, so the players’ copy can’t follow it. Nothing was added.' });
+    expect('pixels' in levelFileGrid(at(0, 0), [], 2400)).toBe(true);
+  });
 });
 
 describe("the pack's secret doors on a level (DM2)", () => {

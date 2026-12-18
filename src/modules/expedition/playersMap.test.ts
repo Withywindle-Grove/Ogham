@@ -16,6 +16,7 @@ import { createFakeDb } from '../../testing/fakeDb.ts';
 import type { BigMapLevel, GridMoveRow } from './bigMap.ts';
 import { sendLevelView, setLevelView, type Square } from './dungeonMaps.ts';
 import { andList, copyCleared, copyDark, copyKey, copyWanted, loadPlayersDungeons, paintMask, REVEAL_WORDS, revealChoices, roomSquares, type RevealRow } from './playersMap.ts';
+import * as playersMapModule from './playersMap.ts';
 
 const grid = (id: string, placeId: string) => ({ id, placeId, assetId: `asset-${id}`, width: 10, height: 6, feet: 5, pixels: 100, walls: [], doors: [], viewAssetId: null });
 const LEVELS: BigMapLevel[] = [
@@ -111,6 +112,20 @@ describe("the players' copy (sb-1, story 31)", () => {
     expect(covered(1, 0)).toBe(false);
     expect(rects.some((r) => r.x < 200 && r.x + r.w > 100 && r.y === 0)).toBe(false);
     expect(copyDark(4, 2, 'whole')).toEqual([]);
+  });
+
+  it.fails('masks a smaller picture at its real size a square, a dark square rounded outward', () => {
+    // Purpose (review of PR 972, finding 4a; hard rule 5): a 44-column map made smaller to 2,400 px has 54.5 px a
+    // square, though the grid keeps 55; the mask follows the picture, so no part of an unexplored square shows far
+    // across the map, and a dark square covers every pixel it touches. A picture wider than its grid keeps the
+    // grid's own size a square.
+    const { copyScale } = playersMapModule as unknown as { copyScale: (image: { width: number; height: number }, grid: { width: number; height: number; pixels: number }) => { x: number; y: number } };
+    expect(copyScale({ width: 2400, height: 1636 }, { width: 44, height: 30, pixels: 55 })).toEqual({ x: 2400 / 44, y: 1636 / 30 });
+    expect(copyScale({ width: 1200, height: 600 }, { width: 8, height: 6, pixels: 100 })).toEqual({ x: 100, y: 100 });
+    const rects: number[][] = [];
+    const painter = { fillStyle: '' as string, fillRect: (x: number, y: number, w: number, h: number) => void rects.push([x, y, w, h]) };
+    (paintMask as unknown as (p: typeof painter, runs: { x: number; y: number; length: number }[], scale: { x: number; y: number }, fill: string) => void)(painter, [{ x: 40, y: 1, length: 1 }], { x: 2400 / 44, y: 1636 / 30 }, 'the fog');
+    expect(rects).toEqual([[2181, 54, 56, 56]]);
   });
 });
 
