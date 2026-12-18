@@ -19,13 +19,18 @@ import { BurdenSheet, LoadSummary, barBands, num, outOf, type TreasureControl } 
 import { itemCount, tierWords } from './packHelpers.ts';
 import { BURDEN_HEADING } from '../modules/inventory/burdenWords.ts';
 
-/** The line under the load bar (85-A1): "173 of 1,000 coins’ weight, 40 ft a round in a fight, Laden at 250" (words rule 11: commas, not dots). */
+/**
+ * The line under the load bar (85-A1): "173 of 1,000 coins’ weight, 40 ft a round in a fight, Laden at 250" (words rule
+ * 11: commas, not dots). With coin in the purse it says how much of the load is coin (FB-11): "2,620 of 1,600 coins’
+ * weight, 2,500 of them coin, …".
+ */
 export function loadTileLine(load: Extract<CarriedLoad, { mode: 'coin' | 'slot' }>, rules: EncumbranceRules, round: { round: number | null; unit: string } | null): string {
   const bar = barBands(load, rules);
   const at = load.over || !bar ? -1 : bar.tiers.findIndex((t) => load.load <= t.max);
   const next = bar && at >= 0 ? bar.tiers[at + 1] : undefined;
   return [
     `${outOf(load.load, load.capacity)} coins’ weight`,
+    load.coins ? `${num(load.coins)} of them coin` : null,
     round?.round != null ? `${num(round.round)} ${round.unit} a round in a fight` : null,
     next?.label && bar ? `${next.label} at ${num(bar.tiers[at]!.max)}` : null,
   ]

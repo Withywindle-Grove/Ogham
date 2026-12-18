@@ -91,37 +91,37 @@ describe("this carrier's load (C-D1)", () => {
     for (const c of cases) {
       it(`${c.treasure ? 'with' : 'without'} treasure, switch ${c.gmSwitch === null ? 'unset' : c.gmSwitch ? 'on' : 'off'}: ${c.carries ? 'carrying' : 'not carrying'}, ${c.move}`, () => {
         const lines = [quilt(), rope(), ...(c.treasure ? [pearls()] : [])];
-        const load = carrierLoad(lines, 'actor-wren', rules, 'armour', c.gmSwitch);
+        const load = carrierLoad(lines, 'actor-wren', rules, 'armour', c.gmSwitch, null);
         expect(load).toMatchObject({ mode: 'armour', carriesTreasure: c.carries, treasureSuggested: c.treasure, movement: c.move, load: c.treasure ? 50 : 0 });
       });
     }
   });
 
   it('the move follows the heaviest armour worn: heavy over light', () => {
-    expect(carrierLoad([quilt(), plate()], 'actor-wren', rules, 'armour', null)).toMatchObject({ movement: '4 paces' });
-    expect(carrierLoad([plate(), pearls()], 'actor-wren', rules, 'armour', null)).toMatchObject({ movement: '3 paces' });
+    expect(carrierLoad([quilt(), plate()], 'actor-wren', rules, 'armour', null, null)).toMatchObject({ movement: '4 paces' });
+    expect(carrierLoad([plate(), pearls()], 'actor-wren', rules, 'armour', null, null)).toMatchObject({ movement: '3 paces' });
     // Armour carried, not worn, gives no row of its own.
-    expect(carrierLoad([{ ...plate(), equipped: false }], 'actor-wren', rules, 'armour', null)).toMatchObject({ movement: '7 paces' });
+    expect(carrierLoad([{ ...plate(), equipped: false }], 'actor-wren', rules, 'armour', null, null)).toMatchObject({ movement: '7 paces' });
   });
 
   it("a one-off waiting for the GM's approval counts for nothing", () => {
     const waiting = [quilt(), { ...pearls(), approval: 'pending' as const }, { ...plate(), approval: 'pending' as const }];
-    expect(carrierLoad(waiting, 'actor-wren', rules, 'armour', null)).toMatchObject({ load: 0, treasureSuggested: false, carriesTreasure: false, movement: '5 paces' });
+    expect(carrierLoad(waiting, 'actor-wren', rules, 'armour', null, null)).toMatchObject({ load: 0, treasureSuggested: false, carriesTreasure: false, movement: '5 paces' });
     const heavy = [rope(), { ...rope(), weightCoin: 900, approval: 'pending' as const }];
-    expect(carrierLoad(heavy, 'actor-wren', rules, 'coin', null)).toMatchObject({ load: 50 });
+    expect(carrierLoad(heavy, 'actor-wren', rules, 'coin', null, null)).toMatchObject({ load: 50 });
   });
 
   it('an animal kept apart counts for nothing, its barding included', () => {
     const mule = line('Barded mule', { category: 'animal', equipped: true, weightCoin: 900, slots: 9, details: { armourType: 'plated' } });
-    expect(carrierLoad([quilt(), mule], 'actor-wren', rules, 'armour', null)).toMatchObject({ movement: '5 paces' });
-    expect(carrierLoad([rope(), mule], 'actor-wren', rules, 'coin', null)).toMatchObject({ load: 50 });
-    expect(carrierLoad([rope(), mule], 'actor-wren', rules, 'slot', null)).toMatchObject({ load: 1 });
+    expect(carrierLoad([quilt(), mule], 'actor-wren', rules, 'armour', null, null)).toMatchObject({ movement: '5 paces' });
+    expect(carrierLoad([rope(), mule], 'actor-wren', rules, 'coin', null, null)).toMatchObject({ load: 50 });
+    expect(carrierLoad([rope(), mule], 'actor-wren', rules, 'slot', null, null)).toMatchObject({ load: 1 });
   });
 
   it("another carrier's lines are left out of a pack of the whole campaign", () => {
     const theirs = [{ ...plate(), actorId: 'actor-osk' }, { ...pearls(500), actorId: 'actor-osk' }, { ...rope(), actorId: null }];
-    expect(carrierLoad([quilt(), ...theirs], 'actor-wren', rules, 'armour', null)).toMatchObject({ load: 0, carriesTreasure: false, movement: '5 paces' });
-    expect(carrierLoad([quilt(), ...theirs], 'actor-osk', rules, 'armour', null)).toMatchObject({ load: 500, carriesTreasure: true, movement: '3 paces' });
+    expect(carrierLoad([quilt(), ...theirs], 'actor-wren', rules, 'armour', null, null)).toMatchObject({ load: 0, carriesTreasure: false, movement: '5 paces' });
+    expect(carrierLoad([quilt(), ...theirs], 'actor-osk', rules, 'armour', null, null)).toMatchObject({ load: 500, carriesTreasure: true, movement: '3 paces' });
   });
 
   it("slot and coin mode give carriedLoad's own answers, whatever the switch", () => {
@@ -130,12 +130,20 @@ describe("this carrier's load (C-D1)", () => {
     const own = lines.filter((l) => l.actorId === 'actor-wren' && l.approval === 'approved' && !isSeparate(l, rules)).map(toLoadLine);
     for (const mode of ['slot', 'coin'] as const) {
       const expected = carriedLoad(own, rules, mode);
-      for (const gmSwitch of [null, true, false]) expect(carrierLoad(lines, 'actor-wren', rules, mode, gmSwitch)).toEqual(expected);
+      for (const gmSwitch of [null, true, false]) expect(carrierLoad(lines, 'actor-wren', rules, mode, gmSwitch, null)).toEqual(expected);
       expect(Number.isInteger((expected as { load: number }).load)).toBe(true);
     }
   });
 
   it('with no rule for the mode, there is no load', () => {
-    expect(carrierLoad([quilt(), pearls()], 'actor-wren', rules, 'none', true)).toEqual({ mode: 'none' });
+    expect(carrierLoad([quilt(), pearls()], 'actor-wren', rules, 'none', true, null)).toEqual({ mode: 'none' });
+  });
+
+  // Purpose (FB-11, #1399): the purse asked for is the carrier's own, one weight a coin; the Party stash's things and
+  // coin are nobody's load, so a stash beside the carrier changes nothing.
+  it("counts the carrier's own purse, one weight a coin, and nothing of the stash's", () => {
+    const stashed = { ...rope(), actorId: null, locationId: 'place-stash', weightCoin: 300 };
+    expect(carrierLoad([rope(), stashed], 'actor-wren', rules, 'coin', null, { heron: 240, bit: 10 })).toMatchObject({ load: 300, coins: 250, tier: { label: 'Easy' } });
+    expect(carrierLoad([rope(), stashed], 'actor-wren', rules, 'coin', null, null)).toMatchObject({ load: 50 });
   });
 });

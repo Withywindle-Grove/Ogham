@@ -1159,7 +1159,8 @@ function CreateCharacterSteps({
       } else if (step === 'gear') {
         const rules = setting?.encumbrance;
         // The load as the Pack tab counts it (C-D1), the GM's Carrying treasure switch included (C-D2).
-        const load = rules ? carrierLoad(data.lines, c.id, rules, data.mode, data.treasureSwitch) : null;
+        // No purse yet (FB-11): coin goes only to an approved character, and this is a draft.
+        const load = rules ? carrierLoad(data.lines, c.id, rules, data.mode, data.treasureSwitch, null) : null;
         // The coin's "from …" names the pick that added it (cw-11, rc-2).
         const pickName = (listId: string) => {
           const trait = traits.find((t) => t.id === listId);
