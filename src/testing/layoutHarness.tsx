@@ -3551,10 +3551,11 @@ if (lr8 === 'messy') {
 
 // Equipment rules and Equipment lists (LR-9, #1030; page 85, 85-G1, 85-G2, 85-P1), only with ?lr9=1: gear's rules in
 // both packs (the River's two pages, the Fen's one) and two weapons, so the lists hold a Weapons table across both
-// packs; with ?lr9=messy also a weapon with a 45-letter name that weighs 999, and a page with a 45-letter heading.
+// packs; with ?lr9=messy also a weapon with a 45-letter name that weighs 999, and a page with a 45-letter heading;
+// with ?lr9=types also eight more types, one with a long name, so Equipment lists has eleven (F-074; 94-8B, 94-P4).
 // Invented names, words and figures.
 const lr9 = new URLSearchParams(window.location.search).get('lr9');
-if (lr9 === '1' || lr9 === 'messy') {
+if (lr9 === '1' || lr9 === 'messy' || lr9 === 'types') {
   const gearEntry = (pack: string, kind: string, id: string, name: string, data: Record<string, unknown>) => ({ id: `entry-lr9-${id}`, pack_id: pack, kind, pack_entry_id: id, name, data: { id, name, ...data } });
   world.tables.library_entries.push(
     gearEntry('pack-river', 'gmReferencePanel', 'river-gear', 'Equipment', {
@@ -3570,6 +3571,21 @@ if (lr9 === '1' || lr9 === 'messy') {
     gearEntry('pack-river', 'item', 'eel-knife', 'Eel knife', { category: 'weapon', weightCoin: 10, value: { heron: 3 }, weapon: { damage: '1d4', qualities: ['Melee', 'Thrown'] }, description: 'A thin blade for gutting eels.' }),
     gearEntry('pack-fen', 'item', 'marsh-spear', 'Marsh spear', { category: 'weapon', weightCoin: 30, value: { heron: 4 }, weapon: { damage: '1d6', qualities: ['Melee', 'Thrown', 'Brace'] } }),
   );
+  if (lr9 === 'types') {
+    const typeRules = world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>;
+    const more = [
+      ['lr9-blades', 'Blades and staves', 'Willow staff'],
+      ['lr9-shot', 'Shot and bolts', 'Clay shot'],
+      ['lr9-armour', 'Armour', 'Reed vest'],
+      ['lr9-beasts', 'Beasts', 'Marsh pony'],
+      ['lr9-tack', 'Harness, saddles and riding tack', 'Reed saddle'],
+      ['lr9-carts', 'Carts and wagons', 'Peat cart'],
+      ['lr9-boats', 'Boats and barges', 'Punt'],
+      ['lr9-lantern', 'Lantern goods', 'Fish oil flask'],
+    ] as const;
+    typeRules.itemCategories = [...(Array.isArray(typeRules.itemCategories) ? typeRules.itemCategories : []), ...more.map(([id, name]) => ({ id, name }))];
+    for (const [id, , thing] of more) world.tables.library_entries.push(gearEntry('pack-river', 'item', `${id}-thing`, thing, { category: id, weightCoin: 10, value: { heron: 2 } }));
+  }
   if (lr9 === 'messy') {
     world.tables.library_entries.push(
       gearEntry('pack-river', 'item', 'long-hook', 'Long barbed eel hook of the drowned ferrymen', { category: 'weapon', weightCoin: 999, value: { heron: 999 }, weapon: { damage: '1d8', qualities: ['Melee', 'Reach', 'Two-handed'] } }),

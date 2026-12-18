@@ -143,6 +143,54 @@ for (const scheme of SCHEMES) {
         expect(await noSidewaysScroll(page)).toBe(true);
       });
 
+      // F-074 (ff-8; page 94, 94-8B and 94-P4, approved 2026-12-18; #1374). Purpose: with eleven types, one with a long
+      // name (?lr9=types), the tablet shows every type as a chip that wraps inside the sheet, 44 px tall, the chosen one
+      // filled with ✓; the phone shows one "Type: … ▾" picker, 44 px tall across the sheet, that narrows the lists; and
+      // neither scrolls the page sideways or has a serious accessibility problem.
+      test(`${phone ? '94-P4' : '94-8B'}: Equipment lists' type (${size.width} px, ${scheme})`, async ({ page }) => {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await openSheet(page, 'Equipment lists', 'types');
+        const sheet = page.getByRole('dialog', { name: 'Equipment lists' });
+        if (phone) {
+          await expect(sheet.getByRole('group', { name: 'Type' })).toHaveCount(0);
+          const picker = sheet.getByRole('combobox', { name: 'Type' });
+          await picker.selectOption({ label: 'Harness, saddles and riding tack' });
+          await expect(sheet.locator('.equipment-filters__face')).toContainText('Type: Harness, saddles and riding tack');
+          await expect(sheet.getByRole('region', { name: 'Harness, saddles and riding tack' })).toBeVisible();
+          const face = (await sheet.locator('.equipment-filters__face').boundingBox())!;
+          const select = (await picker.boundingBox())!;
+          const search = (await sheet.getByLabel('Search the lists').boundingBox())!;
+          expect(face.height).toBeGreaterThanOrEqual(44);
+          // The unseen select covers the whole face, so a tap anywhere on it opens the list.
+          expect(Math.abs(select.width - face.width)).toBeLessThan(1);
+          expect(Math.abs(select.height - face.height)).toBeLessThan(1);
+          // Across the sheet: it starts where the search starts.
+          expect(Math.abs(face.x - search.x)).toBeLessThan(1);
+          await page.screenshot({ path: `test-results/layout-screens/94-P4-type-picker-${size.width}-${scheme}.png` });
+        } else {
+          const group = sheet.getByRole('group', { name: 'Type' });
+          await group.getByRole('button', { name: 'Blades and staves' }).click();
+          await expect(group.getByRole('button', { name: 'Blades and staves' })).toHaveText('✓ Blades and staves');
+          await expect(group.getByRole('button', { name: 'Blades and staves' })).toHaveAttribute('aria-pressed', 'true');
+          const chips = await allOf(group.getByRole('button'), { atLeast: 12 });
+          const box = (await group.boundingBox())!;
+          const tops = new Set<number>();
+          for (const chip of chips) {
+            const b = (await chip.boundingBox())!;
+            expect(b.height).toBeGreaterThanOrEqual(44);
+            expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+            tops.add(Math.round(b.y));
+          }
+          // The chips wrap: more than one row, all in view without scrolling the group sideways.
+          expect(tops.size).toBeGreaterThan(1);
+          await page.screenshot({ path: `test-results/layout-screens/94-8B-type-chips-${size.width}-${scheme}.png` });
+        }
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await noSidewaysScroll(page)).toBe(true);
+        expect(await smallTargets(page, 'Equipment lists')).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
       // F-073 (#1367): beside a row with long qualities the Item column fell to a few letters, so names broke every three
       // or four letters. Purpose: on the phone no word of an item's name breaks; on the tablet each name's first two
       // words fit on one line; and the lists still never scroll the page sideways.
