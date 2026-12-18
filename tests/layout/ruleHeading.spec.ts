@@ -8,7 +8,8 @@
 //   On a phone (375) the line may wrap under its heading, but stays above the tiles, inside the screen, its glyph
 //   beside its words.
 //   The saves' line is drawn once (not again under the tiles).
-//   The shared character's screen shows the lit storm lantern's line with its refills, and Refill, in the light's tile (79-11, la-5).
+//   The shared character's screen shows the lit storm lantern in the light's tile (79-11, la-5), its turns left inside
+//   the ring and its refills in its own pop-up, from its name (lsc-1, lsc-3, lsc-4; 91-PP, 91-R5).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 
@@ -58,12 +59,17 @@ for (const size of [
   });
 }
 
-test("the shared character's lantern: its line counts the refills, and Refill shows (375 px)", async ({ page }) => {
+test("the shared character's lantern: its ring shows the turns left, and its refills are in its pop-up (375 px)", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await openP1(page);
-  // The lit lantern sits in its own tile with no Light heading (79-11, la-5).
+  // The lit lantern sits in its own tile with no Light heading (79-11, la-5), as the light tile (lsc-1; 91-PP): "4"
+  // over "turns" inside the ring, no refills line and no Refill on the tile (lsc-4).
   const light = page.locator('.player-tiles__light .light-block--at-hand');
-  await expect(light.getByText('Lit, 4 turns left. 3 refills left')).toBeVisible();
-  await expect(light.getByRole('button', { name: 'Refill' })).toBeVisible();
   await expect(light.getByRole('button', { name: 'Put out Storm lantern' })).toBeVisible();
+  await expect(light.locator('.light-ring__figure')).toHaveText('4');
+  await expect(light.getByText(/refills left/)).toHaveCount(0);
+  await expect(light.getByRole('button', { name: /^Refill/ })).toHaveCount(0);
+  // The lantern's own pop-up, from its name, holds Refill with its count (lsc-3; 91-R5).
+  await light.getByRole('button', { name: 'Storm lantern', exact: true }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Refill (3 left)' })).toBeVisible();
 });

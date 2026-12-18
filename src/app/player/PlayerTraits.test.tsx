@@ -12,7 +12,7 @@
 //         Move up, the last no Move down.
 //   P3-5. At 24 pins the star stays a button and says why: "Can't pin <name>" / the ruled line; nothing is written.
 //   P3-6. The heading's ⓘ explains hold to move, while something is pinned.
-//   P3-7. Past ten uses a block draws no pips, the words alone counting.
+//   P3-7. Past five uses a block draws one plain ember with its count (lsc-6, replacing pg28-8's block pips).
 //   P3-8. A pinned one moves by keyboard too: its hidden slider's arrow keys (the review's finding 2 on #23).
 //   P3-9. Once the stored order arrives the move shown at once gives way to it: when the pins come back to how they
 //         were (an Undo from the log), the old order never shows again (the review's finding 4 on #23).
@@ -93,7 +93,8 @@ const pinAll = async (...keys: string[]) => {
   for (const key of keys) await runCommand(registry, world.db, user, pinToAtHand, { character: wren, kind: 'trait', key, pinned: true });
 };
 const storedOrder = async () => (await loadCharacterPlay(world.db, wren.id))!.pins.map((p) => p.key);
-const boxNames = () => [...document.querySelectorAll('.pinned-box')].map((b) => b.querySelector('.list-row__title')?.textContent?.replace(', pinned', ''));
+// The name alone: the title also holds ", pinned" and, after the embers, the uses heard ("…, 1 of 1 left"; lsc-6).
+const boxNames = () => [...document.querySelectorAll('.pinned-box')].map((b) => b.querySelector('.list-row__title')?.textContent?.replace(/, pinned[\s\S]*$/, ''));
 
 describe('PlayerTraits (the second review of the Player stack)', () => {
   // Purpose: Undo of an unpin puts the trait back where it was among the pins, not last.
@@ -207,15 +208,18 @@ describe('PlayerTraits, the right column’s list (row P3, page 28)', () => {
     expect(about.textContent).toContain('A tap opens it, as before.');
   });
 
-  // Purpose P3-7: past ten uses a block draws no pips, the words alone counting; ten draws ten.
-  it('draws no pips in a block past ten uses', () => {
+  // Purpose P3-7 (lsc-6, replacing pg28-8's block pips): past five uses a block's embers are one ember with its count,
+  // so 999 never spills the block; five draws five; the words are heard, never shown.
+  it('draws one ember with its count past five uses, and five one by one', () => {
     const many = { name: 'Lantern tally', uses: 999, refill: 'day', note: '' };
-    const ten = { name: 'Horn charge', uses: 10, refill: 'day', note: '' };
-    traits(figuresOf([many, ten]), playOf([{ kind: 'trait', key: 'Lantern tally' }, { kind: 'trait', key: 'Horn charge' }]));
+    const five = { name: 'Horn charge', uses: 5, refill: 'day', note: '' };
+    traits(figuresOf([many, five]), playOf([{ kind: 'trait', key: 'Lantern tally' }, { kind: 'trait', key: 'Horn charge' }]));
     const [first, second] = [...document.querySelectorAll('.pinned-box')];
-    expect(first!.querySelector('.use-pips')).toBeNull();
-    expect(first!.textContent).toContain('999 of 999 left');
-    expect(second!.querySelector('.use-pips')!.textContent!.trim()).toBe('●'.repeat(10));
+    expect(first!.querySelectorAll('.embers--plain .embers__ember')).toHaveLength(1);
+    expect(first!.querySelector('.embers')!.textContent).toBe('×999');
+    expect(screen.getByRole('button', { name: /^Lantern tally, pinned, 999 of 999 left, back each day$/ })).toBeTruthy();
+    expect(second!.querySelectorAll('.embers--plain .embers__ember')).toHaveLength(5);
+    expect(second!.querySelector('.embers')!.textContent).toBe('');
   });
 
   // Purpose P3-8: a pinned one moves by keyboard too, with its hidden slider's arrow keys.

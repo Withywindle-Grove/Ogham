@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The Magic section's look and taps (sr-4): pips per level, a tab per kind, rows opening entries, the fold. Invented data.
+// The Magic section's look and taps (sr-4): plain embers per level (lsc-6), a tab per kind, rows opening entries, the fold. Invented data.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MagicBlock } from './MagicBlock.tsx';
@@ -18,19 +18,35 @@ const magic = (book: string[], slots = [3, 2]) => magicOf({ klass, race: null, l
 describe('MagicBlock', () => {
   afterEach(cleanup);
 
-  it('shows the spells a day as pips per level, not numbers; a screen reader hears the list "Spells a day", then "Level 1, 3 a day"', () => {
+  // Purpose (sr-4; lsc-6): the spells a day show as plain embers per level, the app's one uses mark, never numbers; a
+  // screen reader hears the list "Spells a day", then "Level 1, 3 a day", the embers hidden.
+  it('shows the spells a day as plain embers per level, not numbers; a screen reader hears the list "Spells a day", then "Level 1, 3 a day"', () => {
     render(<MagicBlock magic={magic([])} onOpen={() => {}} />);
     const levels = screen.getAllByRole('listitem').filter((li) => li.closest('.magic__levels'));
     expect(screen.getByRole('list', { name: 'Spells a day' })).toBeTruthy();
-    expect(levels.map((li) => li.textContent)).toEqual(['Level 1 ●●●, 3 a day', 'Level 2 ●●, 2 a day']);
-    // The pips are hidden from a screen reader; the words say the same.
-    for (const li of levels) expect(li.querySelector('.use-pips')!.getAttribute('aria-hidden')).toBe('true');
+    expect(levels.map((li) => li.textContent)).toEqual(['Level 1, 3 a day', 'Level 2, 2 a day']);
+    expect(levels.map((li) => li.querySelectorAll('.embers--plain .embers__ember').length)).toEqual([3, 2]);
+    // The embers are hidden from a screen reader; the words say the same.
+    for (const li of levels) expect(li.querySelector('.embers')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  // Purpose (lsc-6; Francis, 2026-12-17): the spells a day's embers take the caster's kind, gold for divine and blue for
+  // arcane, from the class's casting kind; a class with none is plain green.
+  it('draws the spells a day in the caster’s colour: divine gold, arcane blue, else plain', () => {
+    for (const [castingType, kind] of [['divine', 'divine'], ['arcane', 'arcane'], [undefined, 'plain']] as const) {
+      const caster: SpellEntry = { ...klass, data: { spellcasting: { ...(klass.data.spellcasting as object), ...(castingType ? { castingType } : {}) } } };
+      const { unmount } = render(<MagicBlock magic={magicOf({ klass: caster, race: null, level: 3, book: [], prepared: [], slots: [3, 2], spells: all, lists })!} onOpen={() => {}} />);
+      const embers = [...document.querySelectorAll('.magic__levels .embers')];
+      expect(embers).toHaveLength(2);
+      for (const e of embers) expect(e.classList.contains(`embers--${kind}`)).toBe(true);
+      unmount();
+    }
   });
 
   it('leaves a spell level with no slots out ("never 1, 0, 0")', () => {
     render(<MagicBlock magic={magic([], [3, 2, 2, 0, 1, 1])} onOpen={() => {}} />);
     const levels = screen.getAllByRole('listitem').filter((li) => li.closest('.magic__levels'));
-    expect(levels.map((li) => li.textContent!.split(' ')[1])).toEqual(['1', '2', '3', '5', '6']);
+    expect(levels.map((li) => /^Level (\d)/.exec(li.textContent!)?.[1])).toEqual(['1', '2', '3', '5', '6']);
   });
 
   it('shows a tab per kind of magic, the first pressed; a tap on another shows its spells, and a row opens its spell', () => {

@@ -411,7 +411,8 @@ describe("the Player screen on the standard (A, B)", () => {
     render(<Root db={world.db} />);
     await openPlayer(user);
     const traits = within(screen.getAllByRole("region", { name: "Abilities and traits" })[0]!);
-    expect(traits.getByText("1 of 1 left, back each day")).toBeTruthy();
+    // lsc-6: the uses are embers beside the name; their words are heard in the row's name.
+    expect(traits.getByRole("button", { name: "Steady flame, 1 of 1 left, back each day" })).toBeTruthy();
     await user.click(traits.getByRole("button", { name: "Use Steady flame" }));
     expect(
       await screen.findByText("Used Steady flame, 0 of 1 left"),
@@ -423,7 +424,7 @@ describe("the Player screen on the standard (A, B)", () => {
       ).toMatchObject({ "Steady flame": 1 }),
     );
     expect(
-      await traits.findByText("None of 1 left, back each day"),
+      await traits.findByRole("button", { name: "Steady flame, None of 1 left, back each day" }),
     ).toBeTruthy();
     // None left: still tappable, and it says why (never a disabled button).
     const use = traits.getByRole("button", { name: "Use Steady flame" });
@@ -990,7 +991,10 @@ describe('pins reach traits (dec-13 C8, pin-2; row P3, euf-3, page 28)', () => {
     await waitFor(() => expect(block()).not.toBeNull());
     const row = within(block() as HTMLElement).getByRole('button', { name: /^Steady flame, pinned/ });
     expect(row.querySelector('.list-row__title .pinned-mark')).not.toBeNull();
-    expect(row.querySelector('.list-row__sub')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('● 1 of 1 left, back each day');
+    // Its use as a plain ember beside the name (lsc-6), the words heard only: no second line.
+    expect(row.querySelector('.list-row__title .embers--plain .embers__ember')).not.toBeNull();
+    expect(row.querySelector('.list-row__sub')).toBeNull();
+    expect(row.getAttribute('aria-label') ?? row.textContent).toMatch(/1 of 1 left, back each day/);
     expect(region('At hand')).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Use Steady flame' })).toHaveLength(1);
     // Undo in the toast unpins it: a row again, no block.

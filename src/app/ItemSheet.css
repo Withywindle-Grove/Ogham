@@ -128,3 +128,16 @@
 .pack__fact {
   white-space: nowrap;
 }
+
+/* An item's count as embers (lsc-6 round 3; 91-F3, 91-F4): on one line with its "(hidden)", never split; after other
+   words on the row's line, 8 px after them (the trait rows' gap, 91-F1). */
+.charge-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  vertical-align: middle;
+}
+
+.charge-count--after {
+  margin-inline-start: var(--space-2);
+}
