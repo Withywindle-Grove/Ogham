@@ -174,7 +174,7 @@ export function SheetEdit({
   const detailRows: DetailRow[] = [
     { key: 'name', label: 'Name', value: character.name, kind: 'name', id: 'name' },
     ...(played
-      ? detailLines(details, played.tables, played.physical, played.kindred.name).map((l): DetailRow => {
+      ? detailLines(details, played.tables, played.physical, played.kindred.name, { keepAveraged: true }).map((l): DetailRow => {
           const physical = PHYSICAL.some((p) => p.key === l.key);
           return { key: `detail:${l.key}`, label: l.label, value: physical ? (details[l.key as 'age'] ?? '') : (details.tables[l.key] ?? l.value), kind: physical ? 'physical' : 'detail', id: l.key };
         })
