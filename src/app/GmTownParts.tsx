@@ -3,8 +3,8 @@
 //   Places in town: a pack town's own places (one level under it) in the map key's order, each by its numbered name;
 //   a town with none lists the setting's services and lodgings, as before. A row: the name, its few words, "Closed
 //   today." when closed, and its eye (`town.showPlace`, at once; it glows, no toast, 92-6); the name opens the place's pop-up,
-//   in the wide sheet (piece G, `TownPlaceSheet`), where Open today is set. "N of M shown" counts what the players can see of the town's places, and
-//   Hide all (only while something is shown) hides exactly that, in one write: one log line, one Undo (the log's). Eight rows,
+//   in the wide sheet (piece G, `TownPlaceSheet`), where Open today is set. No count (#1133 B, G3): each eye says what players see;
+//   Hide all (only while something is shown) hides exactly what is shown, in one write: one log line, one Undo (the log's). Eight rows,
 //   then "Show all N" (three on a phone); a find field past twenty places. "Still shown from before" (TW1d): entries
 //   still shown that are not in the town's own list, as ordinary rows with their eyes, the label only while one is.
 //   Things to do: the setting's town activities, a row each; a note folds under its row.
@@ -227,10 +227,10 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
       <div className="place-page__section gm-town" role="group" aria-label="Places in town">
         <div className="gm-town__head">
           <h3 className="place-page__heading">Places in town</h3>
-          {read && read !== 'failed' && total > 0 && (
+          {/* No "N of M shown" count: each row's eye says it (#1133 B, G3; Francis, 2026-12-17, the town too). */}
+          {read && read !== 'failed' && total > 0 && shown.length > 0 && (
             <span className="place-page__foot-end">
-              <span className="place-page__count">{`${shown.length} of ${total} shown`}</span>
-              {shown.length > 0 && <StackedButton icon="eye-shut" label="Hide all" aria-label="Hide all places in town" onClick={() => void hideAll()} />}
+              <StackedButton icon="eye-shut" label="Hide all" aria-label="Hide all places in town" onClick={() => void hideAll()} />
             </span>
           )}
         </div>

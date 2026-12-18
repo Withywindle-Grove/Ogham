@@ -19,7 +19,7 @@ import { moveOnPromptOf } from '../modules/requests/moveOnAsk.ts';
 import { sendRequest } from '../modules/requests/requests.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { StepIcon } from '../ui/icons.tsx';
-import { AreaRows, DestinationRow, WayLine } from '../ui/MoveOnParts.tsx';
+import { AreaRows, DestinationRow } from '../ui/MoveOnParts.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { RefreshFailedRow } from '../ui/WhereToParts.tsx';
@@ -197,7 +197,7 @@ export function PlayersMoveOn({
               {destinations.length === 0 && <p className="move-sheet__none">{PLAYERS_MOVE_ON_WORDS.none}</p>}
               <div className="move-sheet__rows">
                 <AreaRows rows={destinations} level={3}>
-                  {(d) => <DestinationRow key={d.id} number={d.number} name={d.name} sub={d.wayLine ? <WayLine>{d.wayLine}</WayLine> : undefined} ways={d.ways} onWay={(key) => tap(d, key)} />}
+                  {(d) => <DestinationRow key={d.id} number={d.number} name={d.name} ways={d.ways} onWay={(key) => tap(d, key)} />}
                 </AreaRows>
               </div>
             </>

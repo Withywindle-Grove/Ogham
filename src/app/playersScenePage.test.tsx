@@ -481,6 +481,21 @@ describe("Rest on the turn tile (SC6; sl-2; page 81, 81-1 R)", () => {
     expect(tile.textContent).toContain('Encounter check');
   });
 
+  // Purpose (#1133 B, S2; Francis, 2026-12-17: "keep, needs [die icon]"): the Encounter check's line draws its die
+  // before "x in y"; the Rest line, with no chance in it, draws none.
+  it('draws the die before the Encounter check’s chance', () => {
+    const withChance: Fact[] = [
+      { id: 'rest', label: 'Rest', value: 'In 2 turns', sub: null, state: 'quiet', warn: false } as Fact,
+      { id: 'check', label: 'Encounter check', value: 'On every move', sub: '1 in 6', state: 'quiet', warn: false } as Fact,
+    ];
+    const { container } = render(<PlayersSceneFacts view={{ ...view('quiet'), facts: withChance }} rest={restButton(vi.fn())} />);
+    const lines = [...container.querySelectorAll<HTMLElement>('.players-facts__line')];
+    const check = lines.find((l) => l.textContent?.startsWith('Encounter check'))!;
+    expect(check.textContent).toContain('On every move, 1 in 6');
+    expect(check.querySelector('.die-glyph--d6')).toBeTruthy();
+    expect(lines.find((l) => l.textContent?.startsWith('Rest'))!.querySelector('.die-glyph')).toBeNull();
+  });
+
   // Purpose (sl-2): with no rest due there is no Rest button, and the Rest line reads as la-7 draws it.
   it('has no Rest button while rest is not due', () => {
     const { container } = render(<PlayersSceneFacts view={view('quiet')} rest={restButton(vi.fn())} />);

@@ -155,7 +155,9 @@ describe("a player's Move on on the Scene (SC2)", () => {
     expect(within(wreck).getByRole('button', { name: 'Rowing, 1 turn, to The wreck' })).toBeTruthy();
     expect(within(wreck).getByRole('button', { name: 'Swimming, 3 turns, to The wreck' })).toBeTruthy();
     const unexplored = within(where).getByRole('group', { name: 'Unexplored' });
-    expect(within(unexplored).getByText('Walking.')).toBeTruthy();
+    // #1133 B, S1: no "Walking." line under it; its button says the way.
+    expect(within(unexplored).queryByText('Walking.')).toBeNull();
+    expect(within(unexplored).getByRole('button', { name: /^Walking, / })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/customs|sea cave|Clambering|7 turns|Somewhere else|End expedition/i);
     // One Area, or none: no heading over the rows (WT1 C).
     expect(within(where).queryAllByRole('heading', { level: 3 })).toEqual([]);

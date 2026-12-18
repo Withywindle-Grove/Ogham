@@ -5,6 +5,7 @@
 // squares always draw for a character the viewer can't change: their tap says who may (never a greyed button).
 // Bonus hit points held (pp-33; page 66, 66-C1): the bar's bonus band under it; the figure never counts them.
 import { BONUS_PIPS_MOST, bonusWords } from '../modules/characters/hp.ts';
+import { Icon } from './icons.tsx';
 import { HpBar, HpBonusBand, ValueReturn } from './parts.tsx';
 import './HpBox.css';
 
@@ -46,11 +47,12 @@ export function HpBox({
         </button>
         {hp !== null && (
           <span className="hp-box__steps">
+            {/* #1133 B, I3 (Francis, 2026-12-17): the minus and plus icons, no text. */}
             <button type="button" className="hp-box__step" aria-label="Take 1 damage" onClick={() => onStep(-1)}>
-              −
+              <Icon name="minus" size={24} />
             </button>
             <button type="button" className="hp-box__step" aria-label="Heal 1" onClick={() => onStep(1)}>
-              +
+              <Icon name="plus" size={24} />
             </button>
           </span>
         )}
