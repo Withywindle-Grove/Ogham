@@ -36,18 +36,20 @@ export async function openTab(page: Page, name: string): Promise<void> {
 }
 
 /**
- * Opens a button the top row holds on a phone (the GM's "Reference", "Log") and the Menu bar's drawer holds on a tablet
- * and a PC (mpd-3, #1169): the drawer's row of the same name.
+ * Opens a button the top row holds on a phone ("Log" on a sub-screen) or, where the row has no such button, the drawer's
+ * row of the same name, from the row's ≡: the Menu bar's drawer on a tablet and a PC (mpd-3, #1169), and the GM's
+ * Reference on a phone, the first row of As the GM (#1336, 92-P5r).
  */
 export async function openBarItem(page: Page, name: string): Promise<void> {
-  const bar = page.locator('.top-row--menu-bar');
-  const row = page.locator('.top-row').first().getByRole('button', { name, exact: true });
-  await expect(bar.or(row).first()).toBeVisible();
-  if (!(await bar.isVisible())) {
+  const top = page.locator('.top-row').first();
+  const row = top.getByRole('button', { name, exact: true });
+  const menu = top.getByRole('button', { name: 'Menu' });
+  await expect(row.or(menu).first()).toBeVisible();
+  if (await row.isVisible()) {
     await row.click();
     return;
   }
-  await bar.getByRole('button', { name: 'Menu' }).click();
+  await menu.click();
   const drawer = page.locator('.dialog--drawer:not(.dialog--preview)');
   await drawer.getByRole('button', { name, exact: true }).click();
   await expect(drawer).toBeHidden();

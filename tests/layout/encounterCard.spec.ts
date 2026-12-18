@@ -2,10 +2,11 @@
 // and B, 65-13 B, 65-14, approved 2026-12-05), in a real browser on the layout page's invented harbour (`&encounter=`).
 // The card waits behind the GM's "!" and is read in the Urgent pop-up (notices-for-the-gm, #1334), with its own tiers
 // (F-059; the place page's tile is checked by encounterTile.spec.ts).
-// The phone's "!" comes with #1336, so the card's checks run on the tablet and the PC until then; the logs at all three.
+// The phone's "!" stands in its top row (#1336, 92-P5), so the card's checks and the logs run at all three sizes.
 // What it checks, in plain words:
 //   * before a run (65-1; F-059's tiers, 92-12b): the table line and Change above one row of Start encounter (the
-//     accent, the horn at the left of its word, #1130) and Done (plain), equal widths; a tap opens the first sheet;
+//     accent, the horn at the left of its word, #1130) and Done (plain), equal widths (on a phone, where the words don't
+//     fit half the card, one under the other, each the card's width); a tap opens the first sheet;
 //   * after a run (encounter steps, ES3: es-2; page 78, 78-4, 78-P4, approved 2026-12-09): the results one a line, the
 //     step's plain name in a column at the left and the result in ink at the right, the unit in full ("40 feet"); the
 //     table line under them (F-059), then Again (plain) and Done (the accent) on one row, 44 px; no Message; with
@@ -74,13 +75,10 @@ for (const size of [
     test.describe(`The encounter card (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // The card's checks need the "!", which a phone gets with #1336. (Widened so the phone's lines below stay
-      // typed for when #1336 brings them back.)
-      if ((size.width as number) !== 375) {
       // Purpose (65-1; F-059's tiers, 92-12b): in the Urgent pop-up too, the table line and Change stand above one row
-      // of Start encounter (the accent, the horn at the left of its word) and Done (plain), equal widths, 44 px; a tap on
-      // Start encounter opens the first sheet.
-      test('before: Start encounter the accent and Done plain on one row in the Urgent pop-up', async ({ page }) => {
+      // of Start encounter (the accent, the horn at the left of its word) and Done (plain), equal widths, 44 px (on a
+      // phone, one under the other, each the card's width); a tap on Start encounter opens the first sheet.
+      test('before: Start encounter the accent and Done plain on one row (a phone: one under the other) in the Urgent pop-up', async ({ page }) => {
         await openScene(page, 'before');
         await openUrgent(page);
         const start = card(page).getByRole('button', { name: 'Start encounter' });
@@ -93,7 +91,8 @@ for (const size of [
         const picked = await box(page, '.waiting-encounter .waiting-encounter__picked');
         expect(s.height).toBeGreaterThanOrEqual(44);
         expect(s.top).toBeGreaterThanOrEqual(picked.bottom);
-        expect(Math.abs(s.top - d.top)).toBeLessThanOrEqual(1);
+        if (size.width === 375) expect(d.top).toBeGreaterThanOrEqual(s.top + s.height);
+        else expect(Math.abs(s.top - d.top)).toBeLessThanOrEqual(1);
         expect(Math.abs(s.width - d.width)).toBeLessThanOrEqual(1);
         // Purpose (sitting C, C1; 65-1): the creature's row shows its stat line under its name, inside the card.
         const statLine = card(page).locator('.book-detail .stat-line');
@@ -113,8 +112,8 @@ for (const size of [
 
       // Purpose (es-2; 78-4, 78-P4): after a run the results stand where Start encounter stood, one a line, the names in
       // one column at the left and the results in ink in one column at the right, inside the card; then the table line
-      // with Change, then one row of Again (plain) and Done (the accent), every button 44 px and on one line (F-059's
-      // tiers, 92-12; no Reveal button, its eye beside the title); no Message.
+      // with Change, then one row of Again (plain) and Done (the accent), every button 44 px and on one line, on a phone
+      // too (F-059's tiers, 92-12, 92-P6; no Reveal button, its eye beside the title); no Message.
       test('after: the results one a line, the table line under them, Again and Done on one row, Done the accent', async ({ page }) => {
         await openScene(page, 'after');
         await openUrgent(page);
@@ -197,7 +196,6 @@ for (const size of [
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
-      }
 
       // Purpose (65-8 A, 65-14): the GM's log has the four lines; the reaction's alone carries the "Only you" mark, the
       // closed eye and its words on one line inside the log, never colour alone.

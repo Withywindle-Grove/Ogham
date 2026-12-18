@@ -1,8 +1,8 @@
 // The GM gets the caller's ask (sl-1, ticket #911; page 81 of december, frame 81-3 C, approved 2026-12-09), in a real
 // browser on the GM's Scene with the jetty's ways and Wren's ask (`?as=gm&placePage=spot&session=running&ways=1&
 // callerAsk=1`; `ways=messy&callerAsk=long`: climbing 999 turns to the water stair named at length). Since #1334
-// (notices-for-the-gm) the ask is an item of the Notices pop-up, opened from the Menu bar; the phone's Notices comes with
-// #1336, so these checks run on the tablet and the PC until then. What it checks, in plain words:
+// (notices-for-the-gm) the ask is an item of the Notices pop-up, opened from the Menu bar, and on a phone from its top
+// row (#1336, 92-P5). What it checks, in plain words:
 //   1. 81-3 C: the ask is a card of Notices: "Wren, the caller: move on", the place as the GM's list names it, the way
 //      and its time, then Not now and Move side by side, equal, both plain (no accent inside the pop-up; Move on keeps
 //      the page's accent); the long place's line wraps inside the card.
@@ -10,7 +10,7 @@
 //      card back.
 //   3. Not now keeps the card, with Move alone and plain; Move on keeps the accent.
 //   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), no serious
-//      accessibility problem; at 1180 × 820 and 1440 × 900, light and dark.
+//      accessibility problem; at 1180 × 820, 1440 × 900 and 375 px, light and dark.
 // Named pictures go to test-results/layout-screens for sitting C (81-3C-…).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -19,6 +19,7 @@ import { accessibilityProblems, layoutProblems } from './checks.ts';
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
   { name: 'PC', width: 1440, height: 900 },
+  { name: 'phone', width: 375, height: 812 },
 ] as const;
 const SCHEMES = ['light', 'dark'] as const;
 

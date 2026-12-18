@@ -124,8 +124,10 @@ async function townReady(gm: string) {
   await screen.findByRole('heading', { name: 'Places in town' });
   for (const name of ['The Tinker’s Stall', 'The Pelt Buyer', 'The Lantern Rest']) {
     // Piece F: the eye is a switch on the GM's place card (TW1b).
+    // The eye opens in place, with no toast (page 92 part 2, 92-6); the first one shows the town too, with its toast.
     await user.click(screen.getByRole('switch', { name: `Shown to players: ${name}` }));
-    await screen.findByText(name === 'The Tinker’s Stall' ? `Shown: Quay Gate and ${name}` : `Shown to players: ${name}`);
+    await waitFor(() => expect(screen.getByRole('switch', { name: `Shown to players: ${name}` }).getAttribute('aria-checked')).toBe('true'));
+    if (name === 'The Tinker’s Stall') await screen.findByText(`Shown: Quay Gate and ${name}`);
   }
   cleanup();
 }
@@ -259,9 +261,10 @@ describe('town requests (M5b step 6e)', () => {
     expect(lantern()).toBeTruthy();
   });
 
-  // Purpose: Undo in "Sent to the GM" takes back the request the player just sent, on the row the command answered
-  // (FX3-15, #940): the request is marked undone, and the GM has nothing waiting.
-  it('Undo in "Sent to the GM" takes the sent request back', async () => {
+  // Purpose: a sent request brings no toast (page 92 part 2, 92-T; story 66): the player's "Sent to the GM" card shows
+  // it, and its Cancel takes it back, so the GM has nothing waiting. (The log's Undo of request.send is the row case
+  // "a player sends the GM a request" in src/testing/answeredRows/requestsEncountersChecks.ts.)
+  it('a sent request has no toast; the "Sent to the GM" card shows it and its Cancel takes it back', async () => {
     const { gm, sam } = table();
     await townReady(gm);
     const player = await playerTown(sam);
@@ -269,10 +272,11 @@ describe('town requests (M5b step 6e)', () => {
     await pick(player, 'Sell…', 'Otter pelt');
     await pick(player, 'Sell…', 'The Pelt Buyer');
     await player.click(within(screen.getByRole('dialog', { name: 'Sell…' })).getByRole('button', { name: 'Send to the GM' }));
-    await screen.findAllByText('Sent to the GM');
+    const card = await screen.findByRole('article', { name: 'Sent to the GM' });
+    expect(document.querySelector('.toast')).toBeNull();
     const sent = world.tables.requests.find((r) => r.kind === 'sell')!;
-    await player.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(world.tables.requests.find((r) => r.id === sent.id)?.undone).toBe(true));
+    await player.click(within(card).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(world.tables.requests.find((r) => r.id === sent.id)?.status).toBe('withdrawn'));
     expect(world.tables.requests.filter((r) => r.status === 'waiting' && !r.undone)).toEqual([]);
   });
 
@@ -366,10 +370,11 @@ describe('town requests (M5b step 6e)', () => {
 //     price on the same screen, no toast and no Undo, the GM gets no card, and the log has the player's one line;
 //   * an ask for a thing the day's stock has out is answered at once, "Not here", likewise with no toast;
 //   * the day sent is the campaign day as the clock counts it, not day 1;
-//   * an ask that waits keeps "Sent to the GM" and its Undo, and the Undo withdraws that ask only, never an earlier
-//     request of the player's;
+//   * an ask that waits has no toast (page 92 part 2); its "Sent to the GM" card's Cancel withdraws that ask only,
+//     never an earlier request of the player's;
 //   * Something not listed goes the same way and waits for the GM;
-//   * a failed Ask for sends nothing: no request, no log line, an error toast, the dialog still open.
+//   * a failed Ask for sends nothing: no request, no log line, its words in the pop-up from its button, the dialog
+//     still open.
 describe('Ask for answered at once (TC13 piece A)', () => {
   /** The GM's answer for the lantern at the stall on a day (replacing the "?" the fixture puts on day 1). */
   function lanternStock(campaign: string, answer: 'in' | 'out' | 'undecided', day = 1) {
@@ -439,8 +444,9 @@ describe('Ask for answered at once (TC13 piece A)', () => {
     expect(within(answer).getByText('In stock: Hooded lantern')).toBeTruthy();
   });
 
-  // Purpose: an ask that waits keeps today's toast and Undo; the Undo withdraws that ask, and an earlier request of the player's stays.
-  it('an ask that waits: "Sent to the GM" with Undo, which withdraws that ask only', async () => {
+  // Purpose: an ask that waits has no toast (92-T, story 66); its "Sent to the GM" card's Cancel withdraws that ask, and
+  // an earlier request of the player's stays.
+  it('an ask that waits: no toast; its "Sent to the GM" card Cancel withdraws that ask only', async () => {
     const { gm, sam } = table();
     await townReady(gm);
     const player = await playerTown(sam);
@@ -454,12 +460,13 @@ describe('Ask for answered at once (TC13 piece A)', () => {
     await askForLantern(player);
     await waitFor(() => expect(events('town.askFor')).toHaveLength(1));
     expect(events('town.askFor')[0]!.after).toMatchObject({ status: 'waiting', kind: 'buy' });
-    const toast = await waitFor(() => {
-      const found = screen.getAllByText('Sent to the GM').map((n) => n.closest('.toast')).filter((t): t is Element => t !== null);
+    const card = await waitFor(() => {
+      const found = screen.getAllByRole('article', { name: 'Sent to the GM' }).filter((a) => a.textContent?.includes('Hooded lantern'));
       expect(found).toHaveLength(1);
       return found[0] as HTMLElement;
     });
-    await player.click(within(toast).getByRole('button', { name: 'Undo' }));
+    expect(document.querySelector('.toast')).toBeNull();
+    await player.click(within(card).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(world.tables.requests.find((r) => r.kind === 'buy')!.status).toBe('withdrawn'));
     expect(world.tables.requests.find((r) => r.kind === 'sell')!.status).toBe('waiting');
   });
@@ -481,8 +488,9 @@ describe('Ask for answered at once (TC13 piece A)', () => {
     expect((await waiting()).getByText('Wren asks for: A brass bell')).toBeTruthy();
   });
 
-  // Purpose: a failed Ask for sends nothing: no request, no log line, an error toast, and the dialog stays open to try again.
-  it('a failed Ask for sends nothing and keeps the dialog', async () => {
+  // Purpose: a failed Ask for sends nothing: no request, no log line, its words in the pop-up from Send to the GM (the
+  // button still stands: page 92 part 2, 92-8), no toast, and the dialog stays open to try again.
+  it('a failed Ask for sends nothing, says why from its button and keeps the dialog', async () => {
     const { gm, sam } = table();
     await townReady(gm);
     const player = await playerTown(sam);
@@ -491,12 +499,13 @@ describe('Ask for answered at once (TC13 piece A)', () => {
     const spy = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) =>
       name === 'ask_for_thing' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name as never, args as never)) as never);
     await askForLantern(player);
-    const error = await waitFor(() => {
-      const found = document.querySelector('.toast');
+    const tip = await waitFor(() => {
+      const found = document.querySelector('.button-tip');
       expect(found).not.toBeNull();
       return found as HTMLElement;
     });
-    expect(within(error).queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(within(tip).getByRole('status').textContent).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Ask for…' })).toBeTruthy();
     expect({ events: world.tables.events.length, requests: world.tables.requests.length }).toEqual(before);
     spy.mockRestore();

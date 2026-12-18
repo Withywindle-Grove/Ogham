@@ -22,8 +22,8 @@ const WIDE = 1024;
 // Creation's two columns (final drafts A10): the list and the open entry side by side from 700 px (`CREATION_SPLIT`).
 const CREATION_SPLIT = 700;
 
-// `doors`: the scene reads what waits for the GM, behind the Menu bar's Notices and "!" (notices-for-the-gm, #1334). The
-// Menu bar is drawn from 600 px; the phone's doors come with #1336, so until then these scenes run from 600 px only.
+// `doors`: the scene reads what waits for the GM, behind Notices and "!" (notices-for-the-gm, #1334): on the Menu bar
+// from 600 px, in the phone's top row under it (#1336, 92-P5), so these scenes run at every width.
 type Scene = { name: string; open: (page: Page, wide: boolean) => Promise<void>; doors?: true };
 
 /** Opens the GM's Notices or Urgent pop-up from its door on the Menu bar (notices-for-the-gm), closing the other first. */
@@ -671,28 +671,23 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // A player with no light in a turn mode: the "No light" reminder (M5 step 10, DG7), in the Player tab's notices box
-    // (row C1, tfn-2): the box lit, nothing in the page, the reminder in its sheet; and the page never darkens (the
-    // dim was removed at the M5 gate, R3 audit 8).
-    name: 'player-no-light',
+    // A player with no light in a turn mode: "No light" (M5 step 10, DG7) is behind the player's "!" at every width
+    // (notices-for-the-gm, "The player's \"!\"", #1335; 92-11, 92-P4), no longer in the Player tab's notices box or the
+    // head: the "!" says "Urgent, 1 waiting", the page holds no "No light", and its pop-up holds the item with "Nothing to
+    // light in your pack."; the page never darkens (the dim was removed at the M5 gate, R3 audit 8).
+    name: 'player-no-light-urgent',
     open: async (page) => {
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Weary Causeway/ }).click();
-      // Nothing to light in Bram's pack: the box says the one notice's words, and a tap opens the sheet (fx2-9, B4); the
-      // notice is in the box alone, nowhere else in the page.
-      // On a tablet and a PC the box is gone: the bar's Notices counts it and opens the same sheet (mpd-3), and with
-      // nothing to light the notice has no one-tap action, so no strip in the head (mpd-8).
-      await expect(page.getByRole('navigation', { name: 'Main' }).or(page.locator('.top-row--menu-bar')).first()).toBeVisible();
-      const menuBar = (await page.locator('.top-row--menu-bar').count()) > 0;
-      const box = menuBar ? page.getByRole('button', { name: 'Notices, 1 new' }) : page.getByRole('button', { name: 'No light, open it' });
-      await expect(box).toBeVisible();
-      if (menuBar) await expect(page.locator('.notice-strip')).toHaveCount(0);
-      else {
-        await expect(box).toHaveClass(/notices-box--lit/);
-        await expect(page.getByText('No light', { exact: true })).toHaveCount(1);
-      }
-      await box.click();
-      await expect(page.getByRole('dialog', { name: 'Notices' }).getByText('Nothing to light in your pack.')).toBeVisible();
+      // Nothing to light in Bram's pack: the "!" is on, and "No light" shows nowhere in the page until it is opened.
+      const mark = page.getByRole('button', { name: 'Urgent, 1 waiting' });
+      await expect(mark).toBeVisible();
+      await expect(page.getByText('No light', { exact: true })).toHaveCount(0);
+      await expect(page.locator('.notice-strip')).toHaveCount(0);
+      await mark.click();
+      const item = page.getByRole('dialog', { name: 'Urgent' }).getByRole('region', { name: 'Your light' });
+      await expect(item.getByText('No light', { exact: true })).toBeVisible();
+      await expect(item.getByText('Nothing to light in your pack.')).toBeVisible();
       await expect(page.locator('html')).not.toHaveAttribute('data-darkness', /.+/);
       await expect(page.locator('.darkness')).toHaveCount(0);
     },
@@ -1335,17 +1330,17 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // … and the same prompt in the Player tab's notices box (row C1, tfn-2): open the box, the roll is in its sheet.
-    name: 'weather-due-urgent',
+    // … and the same roll behind the player's "!" at every width (notices-for-the-gm, "The player's \"!\"", #1335;
+    // 92-11, 92-P4): a roll the GM asks for now is urgent, so the "!" says "Urgent, 1 waiting" and its pop-up holds the
+    // roll under "The GM asks", with Enter roll.
+    name: 'weather-due-behind-the-urgent-mark',
     open: async (page) => {
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
-      // One notice with no one-tap action: the box says its words, and a tap opens the sheet (fx2-9, B4). On a tablet
-      // and a PC the bar's Notices counts it and opens the same sheet (mpd-3, #1168).
-      await expect(page.getByRole('navigation', { name: 'Main' }).or(page.locator('.top-row--menu-bar')).first()).toBeVisible();
-      const menuBar = (await page.locator('.top-row--menu-bar').count()) > 0;
-      await page.getByRole('button', { name: menuBar ? 'Notices, 1 new' : 'Weather due: roll d6, open it' }).click();
-      await expect(page.getByRole('dialog', { name: 'Notices' }).getByLabel('Weather due: roll d6')).toBeVisible();
+      await page.getByRole('button', { name: 'Urgent, 1 waiting' }).click();
+      const item = page.getByRole('dialog', { name: 'Urgent' }).getByRole('region', { name: 'The GM asks' });
+      await expect(item.getByLabel('Weather due: roll d6')).toBeVisible();
+      await expect(item.getByRole('button', { name: 'Enter roll' })).toBeVisible();
     },
   },
   {
@@ -1621,7 +1616,6 @@ for (const size of SIZES) {
 
     for (const scene of SCENES) {
       test(`${scene.name}: no sideways scrolling, taps at least 44px, readable text, accessible`, async ({ page }) => {
-        test.skip(!!scene.doors && size.width < 600, 'the phone\'s Notices and "!" come with #1336');
         await scene.open(page, wide);
         await page.screenshot({ path: `test-results/layout-screens/${scene.name}-${size.width}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);

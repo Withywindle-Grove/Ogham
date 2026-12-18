@@ -6,7 +6,7 @@
 //      other ordinary button is.
 //   2. The made-up item's Approve, Edit first and Decline are one group: one height, one width, side by side, 44 px
 //      targets, the group as wide as its row (or the group's list, one under another, where the words don't fit).
-//      In the Scene's Notices pop-up (from 600 px: the phone's Notices comes with #1336) and on the Players tab, where
+//      In the Scene's Notices pop-up (on a phone from its top row, #1336) and on the Players tab, where
 //      the panel spans the page, it is one row at 1180 where it fits (79-4 G2), and on a phone it is the list.
 //   3. After Edit first, the group holds Approve and Decline, still one group of one height and one width.
 //   4. Neither screen scrolls sideways, and axe finds no serious problem.
@@ -107,7 +107,6 @@ for (const size of SIZES) {
 
       // Purpose 2 and 4: the made-up item's three buttons are one group in the Scene's Notices (#1334).
       test("Notices: a made-up item's Approve, Edit first and Decline are one group", async ({ page }) => {
-        test.skip(size.width < 600, 'the phone\'s Notices comes with #1336');
         const actions = await openNotices(page);
         await checkGroup(page, actions, ['Approve', 'Edit first', 'Decline']);
         await checkEditMark(actions);
@@ -128,7 +127,6 @@ for (const size of SIZES) {
 
       // Purpose 3 and 4: after Edit first the group holds Approve and Decline, still one group.
       test("Notices: after Edit first, Approve and Decline stay one group", async ({ page }) => {
-        test.skip(size.width < 600, 'the phone\'s Notices comes with #1336');
         const actions = await openNotices(page);
         await actions.getByRole('button', { name: 'Edit first' }).click();
         await expect(page.getByRole('group', { name: 'Edit Lantern of the drowned ferryman' })).toBeVisible();

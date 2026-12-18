@@ -12,8 +12,8 @@
 //     open and the answers keep their places;
 //   * nothing waiting: no panel, the "!" quiet, Move on the accent;
 //   * nothing scrolls sideways, every tap is 44 px, and axe finds no serious problem, in light and dark, at 375, 680,
-//     834 and 1024 px. The doors stand on the Menu bar from 600 px: the phone's come with #1336, so on a phone only the
-//     place page itself is checked.
+//     834 and 1024 px. The doors stand on the Menu bar from 600 px and in the phone's top row (#1336, 92-P5), so the
+//     pop-ups are checked at every width.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -54,7 +54,6 @@ for (const size of [
   { name: 'upright iPad', width: 834, height: 1194 },
   { name: 'tablet', width: 1024, height: 768 },
 ] as const) {
-  const doors = size.width >= 600;
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`What waits for the GM (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
@@ -71,7 +70,6 @@ for (const size of [
         await expect(accents(page)).toHaveCount(1);
         await shoot(page, `waiting-four-page-${size.width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);
-        if (!doors) return;
         const pop = await openUrgent(page, 4);
         await expect(pop.locator('.waiting-pop__item')).toHaveCount(4);
         await expect(pop.getByRole('region', { name: /^Encounter waiting, / })).toHaveCount(4);
@@ -88,7 +86,6 @@ for (const size of [
       test('six waiting', async ({ page }) => {
         await openScene(page, 6);
         await expect(panel(page)).toHaveCount(0);
-        if (!doors) return;
         const pop = await openUrgent(page, 6);
         const items = pop.locator('.waiting-pop__item');
         await expect(items).toHaveCount(6);
@@ -109,7 +106,6 @@ for (const size of [
         await page.getByRole('group', { name: 'Quick actions' }).getByRole('button', { name: 'Encounter check' }).click();
         await expect(panel(page)).toHaveCount(0);
         await expect(page.locator('.place-page section[aria-label="Due"]')).toHaveCount(0);
-        if (!doors) return;
         await page.getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
         const notices = page.getByRole('dialog', { name: 'Notices' });
         await expect(notices.getByRole('button', { name: /^Hit, Encounter check, now/ })).toBeVisible();
@@ -145,7 +141,6 @@ for (const size of [
       // players", centred, its "Show players" the pop-up's accent; after "Show players" the eye stands open, the answers
       // keep their places (each still at least 88 px) and the line quoting the words fits the card.
       test('reveal to players, then the eye open', async ({ page }) => {
-        test.skip(!doors, 'the phone\'s "!" comes with #1336');
         await openScene(page, 2);
         const open = (await openUrgent(page, 2)).getByRole('region', { name: /^Encounter waiting, / }).first();
         const places = () => open.locator('.waiting-encounter__answers > button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ left: Math.round(r.left), width: Math.round(r.width) })));
@@ -175,7 +170,7 @@ for (const size of [
         await openScene(page, 0);
         await expect(panel(page)).toHaveCount(0);
         await expect(moveOn(page)).toHaveClass(/button-primary/);
-        if (doors) await expect(page.getByRole('button', { name: 'Urgent, nothing waiting' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Urgent, nothing waiting' })).toBeVisible();
         await shoot(page, `waiting-none-${size.width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

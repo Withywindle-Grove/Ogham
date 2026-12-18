@@ -10,7 +10,7 @@
 //     Detail row, and has no Change and no reveal (65-7 C);
 //   * after a run (encounter steps, ES3: es-2; page 78, 78-4, approved 2026-12-09): the card made at a place holds the
 //     results one a line, then Again (plain) and Done (the accent, F-059's tiers) on one row, no Reveal and no Message;
-//   * the cards are read from 600 px: the phone's "!" comes with #1336;
+//   * the cards are read at every width: on a phone the "!" stands in its top row (#1336, 92-P5);
 //   * four: "Who do they meet?" first, each by its name and count, then "All of them" (65-2);
 //   * nothing scrolls sideways, every tap is 44 px and 8 px apart, and axe finds no serious problem, at 1180 × 820, the
 //     PC (1440) and 375, light and dark.
@@ -90,8 +90,8 @@ for (const size of [
 
       // Purpose (65-2, 65-7 C; 92-3b as F-059 changed it, 92-12): one person: the tap opens the first sheet; the run
       // left, the new card is the place page's encounter tile under the title, and the "!" is on; its pop-up holds the
-      // card while open, "At 2. The Wreck." with her Detail row and no Change and no eye (nothing to reveal). The phone's
-      // "!" comes with #1336, so the pop-up is read from 600 px.
+      // card while open, "At 2. The Wreck." with her Detail row and no Change and no eye (nothing to reveal); on a phone
+      // the "!" is in its top row (#1336).
       test('one person: the card and the first sheet', async ({ page }) => {
         await openWreck(page, 'carries');
         await start(page).click();
@@ -101,7 +101,6 @@ for (const size of [
         await page.keyboard.press('Escape');
         await expect(sheet).toHaveCount(0);
         await expect(page.locator('.encounter-tile .waiting-encounter')).toHaveCount(1);
-        if (size.width < 600) return;
         const urgent = page.getByRole('button', { name: 'Urgent, 1 waiting' });
         await expect(urgent).toHaveClass(/urgent-button--on/);
         // 92-3b: the run's end, the "!" on; the card now in its tile (F-059).
@@ -126,9 +125,8 @@ for (const size of [
       // encounter stood, the names in one column at the left and the results at the right, inside the card; the
       // buttons' row is Again (plain) then Done (the accent), on one line, 44 px each (F-059's tiers, 92-12); no
       // Reveal and no Message. The run is answered through its sheets as the GM would (a distance typed, as this setting
-      // gives no average). The card waits behind the "!", which the phone gets with #1336.
+      // gives no average). The card waits behind the "!", on a phone in its top row (#1336).
       test('one person: after a run, the results, Again and Done', async ({ page }) => {
-        test.skip(size.width < 600, 'the phone\'s "!" comes with #1336');
         await openWreck(page, 'carries');
         await start(page).click();
         const run = page.getByRole('dialog', { name: /Encounter, stage 1 of / });

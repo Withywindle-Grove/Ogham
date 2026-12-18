@@ -12,7 +12,9 @@
 //       (three figures); Back at the foot;
 //     Edit before sending (frame 4): the words and what it pays as plain fields from the book's; "Back to the book's
 //       words"; Cancel and "Use these words" (the accent, rightmost; ds-10); it changes this send, never the pack.
-//   Sending (hook.send) acts at once with Undo in the toast; a second send to the same hearer is refused in words.
+//   Sending (hook.send) acts at once; the hook's row says "Sent to …" and its Undo is the log's, with no toast (page 92
+//   part 2, 92-7; nfg-7h). A second send to the same hearer is refused in words, in the pop-up from the tapped button
+//   (92-8; from a character's row, which gives no button, the centred pop-up).
 // Where the line shows (plan scene-point-to-point B19; p2p-15, changing mc-61; ⚑ 8 ruled 2026-11-18): only in a
 // settlement, never at a Location of an adventure, except at a Location where one of the adventure's calls comes from a
 // person there (the hook's `giverNpcId`, that npc's `locationId`; 07 §7a and §5). Only the line goes: the sheet and the
@@ -27,12 +29,12 @@
 // row the die, "Rumour", and "Truth" under the crossed eye, each row its number, its words, "Heard by …" under a heard
 // one, and its truth as the word alone; five rows, then "3 more rows. Show all 8"; a tap on a row asks "Who hears it?"
 // (frame 6): its words, Character or Party as for a hook, and the truth's mark with the crossed eye, which is never
-// sent. Giving (rumour.give) acts at once with Undo; only the row's words leave the GM's library.
+// sent. Giving (rumour.give) acts at once; the row's "Heard by …" says it, with the log's Undo and no toast (92-7);
+// only the row's words leave the GM's library.
 import { useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoChange } from '../core/undo.ts';
 import { readClock } from '../modules/expedition/clock.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import type { StoredHook } from '../modules/library/adventureHooks.ts';
@@ -43,7 +45,6 @@ import {
   hookRowLines,
   loadCalls,
   loadHearers,
-  sendEventId,
   sendHook,
   sendsOf,
   sentCount,
@@ -64,6 +65,7 @@ import {
   type RumourRow,
   type RumourTable,
 } from '../modules/library/rumours.ts';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BookTapHead } from '../ui/creation.tsx';
 import { BookTypeScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { DieGlyph, dieOf } from '../ui/dice.tsx';
@@ -202,6 +204,13 @@ function CallsSheetSteps({
   onBlocked,
 }: SheetProps) {
   const show = useToast();
+  const blocked = useBlockedSheet();
+  // A refusal (92-8): the pop-up from the tapped button while it is on the page; with none (a character's row), centred.
+  const refuse = (words: string, button: Element | null) => (button?.isConnected ? blocked.explain(words, '', button) : blocked.explain(words, ''));
+  // A refusal the server sends back: the pop-up from the button still on the page, else the error toast (92-10).
+  const failed = (words: string, button: Element | null) => (button?.isConnected ? blocked.explain(words, '', button) : show({ text: words, error: true }));
+  // Drawn in each sheet a tap can be refused in (the hook, the rumour, the character step); it keeps its own form.
+  const tip = <SheetScope.Provider value={false}>{blocked.sheet}</SheetScope.Provider>;
   const single = calls.adventures.length === 1;
   const [view, setView] = useState<View>(single ? { at: 'hooks', packId: calls.adventures[0]!.packId } : { at: 'adventures' });
   const [edited, setEdited] = useState<Words | null>(null);
@@ -232,50 +241,39 @@ function CallsSheetSteps({
   const wordsFor = (packId: string, hook: StoredHook): Words =>
     edited && edited.key === hookKey(packId, hook.id) ? edited : { key: hookKey(packId, hook.id), body: hook.text, pays: hook.pays };
 
-  // The toast's Undo undoes the send it names, by that send's own log line, never the newest send (review of #741).
-  const undoSend = async (sendId: string, type: 'hook.send' | 'rumour.give' = 'hook.send') => {
-    const eventId = await sendEventId(db, campaign.id, sendId, type);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) : null;
-    onChanged();
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
-  };
-
-  async function send(packId: string, hook: StoredHook, actorId: string | null) {
+  async function send(packId: string, hook: StoredHook, actorId: string | null, button: Element | null = null) {
     if (busy) return;
     if (onBlocked) return onBlocked();
     const hearer = actorId === null ? 'the party' : (hearers?.find((h) => h.id === actorId)?.name ?? 'That character');
-    if (alreadySent(calls.sends, packId, hook.id, actorId)) return show({ text: alreadyWords(hearer), error: true });
+    if (alreadySent(calls.sends, packId, hook.id, actorId)) return refuse(alreadyWords(hearer), button);
     const nameProblem = hookNameProblem(hook.name);
-    if (nameProblem) return show({ text: nameProblem, error: true });
+    if (nameProblem) return refuse(nameProblem, button);
     const words = wordsFor(packId, hook);
-    if (!words.body.trim()) return show({ text: 'Write the words to send.', error: true });
+    if (!words.body.trim()) return refuse('Write the words to send.', button);
     setBusy(true);
     const result = await runCommand(registry, db, user, sendHook, { campaignId: campaign.id, packId, hookId: hook.id, actorId, body: words.body, pays: words.pays });
     setBusy(false);
     onChanged();
-    if (!result.ok) return show({ text: result.message, error: true });
+    if (!result.ok) return failed(result.message, button);
+    // No toast (92-7): the hooks' list shows the send under the hook; its Undo is the log's (hook.send).
     setEdited(null);
     setView({ at: 'hooks', packId });
-    const sendId = result.value.id;
-    show({ text: `Sent to ${hearer}: ${hook.name}`, onUndo: () => void undoSend(sendId) });
   }
 
   // rumour.give: the row's words to a character or the party; its truth never leaves (rm-1).
-  async function give(table: RumourTable, row: RumourRow, actorId: string | null) {
+  async function give(table: RumourTable, row: RumourRow, actorId: string | null, button: Element | null = null) {
     if (busy) return;
     if (onBlocked) return onBlocked();
     const hearer = actorId === null ? 'the party' : (hearers?.find((h) => h.id === actorId)?.name ?? 'That character');
-    if (alreadyHeard(calls.gives, table, row, actorId)) return show({ text: alreadyWords(hearer), error: true });
+    if (alreadyHeard(calls.gives, table, row, actorId)) return refuse(alreadyWords(hearer), button);
     setBusy(true);
     const result = await runCommand(registry, db, user, giveRumour, { campaignId: campaign.id, packId: table.packId, tableId: table.id, min: row.min, max: row.max, actorId });
     setBusy(false);
     onChanged();
-    if (!result.ok) return show({ text: result.message, error: true });
+    if (!result.ok) return failed(result.message, button);
+    // No toast (92-7): the table marks the row and says who heard it; its Undo is the log's (rumour.give).
     setMarked(rumourKey(table.id, row));
     setView({ at: 'rumours', packId: table.packId, tableId: table.id });
-    const sendId = result.value.id;
-    show({ text: `Sent to ${hearer}: ${table.name}, ${row.range}`, onUndo: () => void undoSend(sendId, 'rumour.give') });
   }
 
   // The way back from a rumours sheet and from the character step (TW9, TW9b, approved ap-12; the step: wh-1): the link under its title,
@@ -299,6 +297,7 @@ function CallsSheetSteps({
   // way back is the link under the title to where it came from (wh-1; page 19's TW9b, ap-12), for a hook and a rumour alike.
   const whoStep = (from: string, onPick: (actorId: string) => void, backTo: View) => (
     <Dialog label="Who hears it?" onClose={onClose}>
+      {tip}
       {wayBack(backTo, from)}
       {hearers === null ? (
         <SkeletonRows rows={3} label="Loading the characters" />
@@ -499,6 +498,7 @@ function CallsSheetSteps({
     // Frame 6: the rumour's words, Character or Party, and its truth's mark, which stays behind.
     return (
       <Dialog label="Who hears it?" onClose={onClose}>
+        {tip}
         {wayBack({ at: 'rumours', packId: adventure.packId, tableId: table.id }, table.name)}
         <p className="rumour-words">{`“${row.words}”`}</p>
         <div className="calls__answers">
@@ -507,7 +507,7 @@ function CallsSheetSteps({
               <Icon name="crown" size={28} />
               <span>Character</span>
             </button>
-            <button type="button" className="button-secondary calls__answer" onClick={() => void give(table, row, null)}>
+            <button type="button" className="button-secondary calls__answer" onClick={(event) => void give(table, row, null, event.currentTarget)}>
               <Icon name="players" size={28} />
               <span>Party</span>
             </button>
@@ -552,6 +552,7 @@ function CallsSheetSteps({
   const giver = hook.giver ? [hook.giver.role ? `${hook.giver.name}, ${hook.giver.role}` : hook.giver.name, hook.giver.place ? `at ${hook.giver.place}` : ''].filter(Boolean).join(', ') : '';
   return (
     <Dialog label={hook.name} onClose={onClose} headAction={quill}>
+      {tip}
       <p className="calls__kicker">{`Calls to adventure. ${adventure.name}`}</p>
       <div className="calls__book">
         {paragraphs(words.body).map((p, i) => (
@@ -582,7 +583,7 @@ function CallsSheetSteps({
             <Icon name="crown" size={28} />
             <span>Character</span>
           </button>
-          <button type="button" className="button-secondary calls__answer" onClick={() => void send(adventure.packId, hook, null)}>
+          <button type="button" className="button-secondary calls__answer" onClick={(event) => void send(adventure.packId, hook, null, event.currentTarget)}>
             <Icon name="players" size={28} />
             <span>Party</span>
           </button>
@@ -609,10 +610,11 @@ export function paragraphs(text: string): string[] {
 function EditWords({ hook, words, onUse, onCancel, onClose }: { hook: StoredHook; words: Words; onUse: (next: Words) => void; onCancel: () => void; onClose: () => void }) {
   const [body, setBody] = useState(words.body);
   const [pays, setPays] = useState(words.pays);
-  const show = useToast();
+  const blocked = useBlockedSheet();
   return (
     <SheetScope.Provider value={false}>
       <Dialog label="Edit before sending" wide onClose={onClose}>
+        {blocked.sheet}
         <p className="calls__kicker">{hook.name}</p>
         <textarea className="calls__field calls__words" aria-label="The words to send" rows={6} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} />
         <label className="calls__pays">
@@ -638,8 +640,8 @@ function EditWords({ hook, words, onUse, onCancel, onClose }: { hook: StoredHook
           <button
             type="button"
             className="button-primary"
-            onClick={() => {
-              if (!body.trim()) return show({ text: 'Write the words to send.', error: true });
+            onClick={(event) => {
+              if (!body.trim()) return blocked.explain('Write the words to send.', '', event.currentTarget);
               onUse({ key: words.key, body: body.trim(), pays: pays.trim() });
             }}
           >

@@ -4,10 +4,12 @@
 // the time strip (MoveOn.tsx's `moveRequestOf`; one tap, the move's toast with Undo), and the move closes the ask
 // (`closeWaitingAsks`, place.moveOn). A way whose lock the GM decides asks first, in the proposal's sheet
 // (`ProposalSheet`, elb-6): Yes moves, No answers the ask No (with Undo). Not now leaves the ask waiting, set aside: its
-// card keeps Move alone, plain, and the next thing waiting opens. A new ask, while the page shows, brings the GM's
-// toast "Wenna asks to move on" (no Undo). The caller's withdraw takes the item away (the log's reload).
+// card keeps Move alone, plain, and the next thing waiting opens. A new ask brings no toast: it waits in Notices, whose
+// count says it (page 92 part 2, 92-T: a card that is ready; nfg-7h). A refusal Move meets at once (no time strip, the
+// ways unread, a split party, the way gone) is the centred blocked pop-up: the card's Move gives no button (#1338's
+// departure 4). The caller's withdraw takes the item away (the log's reload).
 // Mounted by the GM's place page, beside the time strip; the generic request card leaves `moveOn` out (WaitingForYou).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
@@ -16,6 +18,7 @@ import { wayMoveOf } from '../modules/expedition/moveOnRows.ts';
 import { loadMoveOn, moveBlocked, type MoveOnRead } from '../modules/expedition/moveOnWays.ts';
 import { readMoveOnPrompt, type MoveOnPrompt } from '../modules/requests/moveOnAsk.ts';
 import { answerRequest, loadRequestNames, type Request } from '../modules/requests/requests.ts';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { CallerAskCard, ProposalSheet } from '../ui/MoveOnParts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
@@ -50,6 +53,8 @@ async function loadAsk(db: Db, campaignId: string, expeditionId: string | null, 
 
 export function CallerAsks({ db, user, campaignId, expeditionId, group }: { db: Db; user: CurrentUser; campaignId: string; expeditionId: string | null; group: number }) {
   const show = useToast();
+  const blocked = useBlockedSheet();
+  const refuse = (words: string) => blocked.explain(words, '');
   const mover = useSceneMover();
   const check = useSceneMoveCheck();
   const method = useSceneMoveMethod();
@@ -61,8 +66,6 @@ export function CallerAsks({ db, user, campaignId, expeditionId, group }: { db: 
   // Asks set aside with Not now (they still wait), and the ask whose lock question is open.
   const [aside, setAside] = useState<ReadonlySet<string>>(() => new Set());
   const [asking, setAsking] = useState<string | null>(null);
-  // The asks seen since the page opened: null until the first read, so an ask already waiting brings no toast.
-  const seen = useRef<Set<string> | null>(null);
   const [moving, setMoving] = useState(false);
 
   useEffect(() => {
@@ -70,22 +73,20 @@ export function CallerAsks({ db, user, campaignId, expeditionId, group }: { db: 
     void loadAsk(db, campaignId, expeditionId, group).then((next) => {
       if (!current) return;
       setFound(next);
-      if (next && seen.current && !seen.current.has(next.ask.id)) show({ text: CALLER_ASK_WORDS.toast(next.who) });
-      seen.current = new Set([...(seen.current ?? []), ...(next ? [next.ask.id] : [])]);
     });
     return () => {
       current = false;
     };
-  }, [db, campaignId, expeditionId, group, version, show]);
+  }, [db, campaignId, expeditionId, group, version]);
 
   const itemId = found ? `ask:${found.ask.id}` : null;
   const setAsideNow = (askId: string) => setAside((was) => new Set([...was, askId]));
 
   async function go(now: FoundAsk, destinationId: string, key: string) {
     const strip = mover();
-    if (!strip) return show({ text: MOVE_ON_NO_STRIP, error: true });
+    if (!strip) return refuse(MOVE_ON_NO_STRIP);
     const request = now.read ? moveRequestOf(now.read, destinationId, key, method, check) : null;
-    if (!request) return show({ text: CALLER_ASK_WORDS.gone, error: true });
+    if (!request) return refuse(CALLER_ASK_WORDS.gone);
     setMoving(true);
     // The ask's id goes with the move, which answers it Yes (fix line 1 of PR 1056's review).
     await strip.move({ ...request, ask: now.ask.id });
@@ -95,16 +96,19 @@ export function CallerAsks({ db, user, campaignId, expeditionId, group }: { db: 
   /** Move (81-3 C): the GM's move as built; a lock the GM decides asks first. */
   function move(now: FoundAsk) {
     if (moving) return;
-    if (!now.read) return show({ text: MOVE_ON_UNREAD, error: true });
-    const blocked = moveBlocked(now.read.groups);
-    if (blocked) return show({ text: blocked, error: true });
+    if (!now.read) return refuse(MOVE_ON_UNREAD);
+    const split = moveBlocked(now.read.groups);
+    if (split) return refuse(split);
     const asked = askedWayOf(now.read, now.prompt);
-    if (!asked) return show({ text: CALLER_ASK_WORDS.gone, error: true });
+    if (!asked) return refuse(CALLER_ASK_WORDS.gone);
     if (wayMoveOf(now.read, asked.destinationId, asked.key, check, method).obstacle?.needsApproval === true) return setAsking(now.ask.id);
     void go(now, asked.destinationId, asked.key);
   }
 
-  /** No on the lock's question: the ask is answered No, with Undo (the request's own answer, as Waiting for you's). */
+  /**
+   * No on the lock's question: the ask is answered No, with Undo (the request's own answer, as Waiting for you's). The
+   * toast stays: the card leaves Notices (92-T, something leaves the view); a refusal comes after the sheet shut.
+   */
   async function answerNo(now: FoundAsk) {
     const result = await runCommand(registry, db, user, answerRequest, { request: now.ask, answer: { kind: 'yesNo', yes: false, turns: 0, note: '' } });
     logChanged();
@@ -149,6 +153,7 @@ export function CallerAsks({ db, user, campaignId, expeditionId, group }: { db: 
   return (
     <>
       {cards}
+      {blocked.sheet}
       {lockOpen?.asked && (
         <ProposalSheet
           id={lockOpen.now.ask.id}
