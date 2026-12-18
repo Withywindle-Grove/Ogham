@@ -8,6 +8,13 @@
   min-inline-size: 0;
 }
 
+/* lsc-7 (frame 91-P): in the row every ring starts at the row's top and its name hangs under it, so a one-line name
+   and a two-line name leave the rings level. Set on the row's own children, so no reader's align-items can stagger
+   them; "+N" levels with them, as on a phone (64-C1). */
+.status-ring-row > :is(.status-ring, .status-ring-more) {
+  align-self: flex-start;
+}
+
 .status-ring {
   display: flex;
   flex-direction: column;
@@ -177,20 +184,20 @@
   cursor: pointer;
 }
 
-/* Variant ring as a tap (lt-2; page 35): the 52 px ring over its verb, one button with no edge, 72 by 76 px (the
-   tile's width); the verb in the stacked button's word style; the rows' press flash. */
-.status-ring-tap {
+/* Variant light ring (lsc-1, lsc-2, lsc-8; page 91, 91-P and 91-L2b): the light tile's one tap, a 96 px ring with an
+   8 px stroke and no edge or verb, the time left inside it (the figure in the heading face, its unit muted under it);
+   the rows' press flash. Lit, it glows: a soft halo round the ring and a faint wash inside it, from the lit-light glow
+   colour (st-10); not lit, neither. */
+.light-ring {
   display: inline-flex;
   flex: none;
-  flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  gap: var(--space-1);
-  inline-size: var(--ring-tap-width);
-  min-block-size: var(--ring-tap-height);
-  padding: var(--space-1) 0 0;
+  justify-content: center;
+  inline-size: var(--light-ring);
+  block-size: var(--light-ring);
+  padding: 0;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: 50%;
   background: none;
   color: var(--ink);
   font: inherit;
@@ -198,14 +205,44 @@
   transition: background-color var(--press-flash);
 }
 
-.status-ring-tap:active {
+.light-ring:active {
   background: var(--tint);
 }
 
-.status-ring-tap__verb {
+.light-ring__mark {
+  inline-size: var(--light-ring);
+  block-size: var(--light-ring);
+  border-radius: 50%;
+}
+
+.light-ring__mark--lit {
+  box-shadow:
+    0 0 var(--space-4) var(--space-1) color-mix(in srgb, var(--light-glow) 45%, transparent),
+    inset 0 0 var(--space-5) var(--space-1) color-mix(in srgb, var(--light-glow) 22%, transparent);
+}
+
+.light-ring__inside {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.light-ring__figure {
+  color: var(--ink);
   font-family: var(--font-heading);
-  font-size: var(--text-14);
+  font-size: var(--text-30);
   font-weight: var(--weight-heading);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.light-ring__word {
+  max-inline-size: calc(var(--light-ring) - var(--space-5));
+  font-size: var(--text-14);
   line-height: 1.15;
-  white-space: nowrap;
+  text-align: center;
 }
