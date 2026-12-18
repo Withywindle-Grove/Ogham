@@ -3,10 +3,10 @@
 // page 65, frames 65-1, 65-7 A and B, 65-8; SB-1), against the stand-in database: the GM's time strip with the Notices
 // and Urgent pop-ups, as on the place page (notices-for-the-gm, #1334), and the GM's and a player's log. An invented
 // setting, creature and table. In plain words:
-//   * a card whose row names a creature has Start encounter and Done, both plain inside the pop-up (no accent inside);
-//     a row of weather has no Start encounter;
+//   * a card whose row names a creature has Start encounter (the card's accent) and Done (plain) on one row, inside the
+//     pop-up too (F-059's tiers, 92-12b); a row of weather has no Start encounter;
 //   * a full run by taps leaves the results one a line, each beside its step's plain name ("Distance: 65 feet"; es-2,
-//     78-4), Again beside Done on the buttons' row, both plain inside the pop-up, no Message; no closing toast (Undo is
+//     78-4), Again (plain) beside Done (the accent) on the buttons' row (92-12), no Message; no closing toast (Undo is
 //     in the log); the four lines in the GM's log keep their one-line words, the reaction's marked "Only you";
 //   * every step skipped leaves the card as before;
 //   * Again is a complete do-over: every sheet from Surprise, the old list kept until the new run's first answer, then
@@ -164,14 +164,15 @@ async function fullRun(tap: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('The "An encounter" card with Start encounter', () => {
-  // Purpose: a card whose row names a creature has Start encounter, the hunting horn, and Done, both plain inside the
-  // pop-up (notices-for-the-gm: no accent inside; 65-1; enc-18); a card whose row is weather has no Start encounter.
-  it('shows Start encounter and Done plain inside the pop-up, and none on a row of weather', async () => {
+  // Purpose: a card whose row names a creature has Start encounter, the hunting horn, the card's accent, and Done plain,
+  // on one row, inside the pop-up too (F-059's tiers, 92-12b; 65-1); a card whose row is weather has no Start encounter.
+  it('shows Start encounter the accent and Done plain on one row, and none on a row of weather', async () => {
     const t = await table();
     const tap = scene(t);
     const lurkers = await openLurkers(tap);
     const start = await lurkers.findByRole('button', { name: 'Start encounter' });
-    expect(start.classList.contains('button-primary')).toBe(false);
+    expect(start.classList.contains('button-primary')).toBe(true);
+    expect(buttonsRow()).toEqual(['Start encounter', 'Done']);
     expect(start.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['hunting-horn'].d);
     expect(lurkers.getByRole('button', { name: 'Done' }).classList.contains('button-primary')).toBe(false);
     const mist = within(card('A cold mist'));
@@ -180,10 +181,10 @@ describe('The "An encounter" card with Start encounter', () => {
 
   // Purpose: Start encounter writes nothing by itself; a full run by taps leaves the results one a line in the steps'
   // order, each beside its step's plain name, the distance's unit in full (es-2, 78-4); Again joins Done on the
-  // buttons' row, after Reveal (the check's card, sitting B), with no mark, and Done is plain inside the pop-up; no
-  // Message. No closing toast shows (notices-for-the-gm); the GM's log keeps its one-line words (ES3: not changed), the
-  // reaction's marked "Only you".
-  it('lists the results after a full run, with Again beside Done, both plain; no toast, and the log unchanged', async () => {
+  // buttons' row (no Reveal button: its eye is beside the title, F-059), with no mark and secondary, and Done is the
+  // accent, inside the pop-up too (F-059's tiers, 92-12); no Message. No closing toast shows (notices-for-the-gm); the
+  // GM's log keeps its one-line words (ES3: not changed), the reaction's marked "Only you".
+  it('lists the results after a full run, with Again beside Done the accent; no toast, and the log unchanged', async () => {
     const t = await table();
     const tap = scene(t);
     const lurkers = await openLurkers(tap);
@@ -200,12 +201,13 @@ describe('The "An encounter" card with Start encounter', () => {
     expect(after.queryByText(/Lurkers surprised, 65/)).toBeNull();
     expect(after.queryByRole('button', { name: 'Start encounter' })).toBeNull();
     expect(after.queryByRole('button', { name: /Message/ })).toBeNull();
-    expect(buttonsRow()).toEqual(['Reveal', 'Again', 'Done']);
+    expect(buttonsRow()).toEqual(['Again', 'Done']);
     // Its spoken name carries the results it runs again (review fix 14), as before ES3.
     const again = after.getByRole('button', { name: 'Again: Lurkers surprised, 65 feet, Party first, Neutral' });
     expect(again.querySelector('svg')).toBeNull();
     expect(again.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(after.getByRole('button', { name: 'Done' }).classList.contains('button-primary')).toBe(false);
+    expect(again.classList.contains('button-secondary')).toBe(true);
+    expect(after.getByRole('button', { name: 'Done' }).classList.contains('button-primary')).toBe(true);
     // Done is a plain button, its tick beside the word, not the stacked button (78-4, sitting C fix 2).
     const done = after.getByRole('button', { name: 'Done' });
     expect(done.classList.contains('stacked-button')).toBe(false);
@@ -220,7 +222,7 @@ describe('The "An encounter" card with Start encounter', () => {
   });
 
   // Purpose: every step closed by its ✕ logs nothing and leaves the card as before (65-7: no line, Start encounter
-  // there, plain inside the pop-up).
+  // there, the card's accent, F-059's tiers).
   it('leaves the card as before when every step is skipped', async () => {
     const t = await table();
     const tap = scene(t);
@@ -234,7 +236,7 @@ describe('The "An encounter" card with Start encounter', () => {
     expect(world.tables.encounter_answers).toHaveLength(0);
     await openWaiting(tap, 'Bog lurkers rise from the weed');
     const start = within(card()).getByRole('button', { name: 'Start encounter' });
-    expect(start.classList.contains('button-primary')).toBe(false);
+    expect(start.classList.contains('button-primary')).toBe(true);
     expect(within(card()).queryByRole('button', { name: /^Again/ })).toBeNull();
     expect(card().querySelector('.waiting-encounter__results')).toBeNull();
   });

@@ -271,7 +271,8 @@ describe('the reminder card (M5 step 6)', () => {
     expect(card.getByText('Bog lurkers, 1d4')).toBeTruthy();
     // A secret result: the GM shows the players the words in "Reveal to players" (sf-4, EN6), and nothing of the check:
     // the result itself stays unrevealed (sf-7a; its own lines open at the next Downtime, sf-22).
-    await user.click(card.getByRole('button', { name: 'Reveal' }));
+    // The reveal is the eye beside the card's title (F-059).
+    await user.click(card.getByRole('switch', { name: 'An encounter shown to the players' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'An encounter: Reveal to players' })).getByRole('button', { name: 'Show players' }));
     expect(await screen.findByText('Shown to the players.')).toBeTruthy();
     expect(world.tables.check_reveals[0]).toMatchObject({ words: 'Bog lurkers, 1d4', taken_back: false });

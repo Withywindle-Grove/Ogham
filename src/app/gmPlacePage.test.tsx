@@ -550,16 +550,30 @@ describe('the GM’s place page', () => {
     expect(await within(tables).findByText('What the tide left')).toBeTruthy();
   });
 
-  // Purpose (notices-for-the-gm, "Move on", 92-1; mc-27 changed): while an encounter card waits, the page draws no
-  // Waiting for you and no card, and Move on keeps the accent (the card waits behind the "!").
-  it('while an encounter card waits, draws no Waiting for you, and Move on keeps the accent', async () => {
+  // Purpose (notices-for-the-gm, "Move on", 92-1; F-059, "The waiting encounter tile", 92-12): while an encounter card
+  // waits, the page draws no Waiting for you, but the card whole as an outlined tile right under the title row, before
+  // the place's own tiles; Move on keeps the accent (⚑ 13, taken as drawn).
+  it('while an encounter card waits, draws it as a tile under the title, no Waiting for you, and Move on keeps the accent', async () => {
     const { trip, row } = await at('jetty');
     const { container } = page(trip, row, { waiting: 1 });
     await screen.findByRole('heading', { name: '1. The jetty', level: 2 });
     expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
     const placePage = container.querySelector('.place-page') as HTMLElement;
-    expect(within(placePage).queryByRole('region', { name: 'Encounter waiting: Bog lurker' })).toBeNull();
+    const encounter = await within(placePage).findByRole('region', { name: 'Encounter waiting: Bog lurker' });
+    const tile = encounter.closest('.encounter-tile')!;
+    expect(tile.className).toContain('tile--outlined');
+    // The first thing in the card after its head: nothing of the place's own between the title and the tile.
+    const card = placePage.querySelector('.place-page__card')!;
+    expect(tile.closest('.encounter-tiles')!.previousElementSibling).toBe(card.querySelector('h2')!.closest('.place-page__card > *'));
     expect(screen.getByRole('button', { name: 'Move on' }).className).toContain('button-primary');
+  });
+
+  // Purpose (F-059, 92-14): with no encounter waiting, the place page draws no tile and its text moves up.
+  it('draws no encounter tile with nothing waiting', async () => {
+    const { trip, row } = await at('jetty');
+    const { container } = page(trip, row);
+    await screen.findByRole('heading', { name: '1. The jetty', level: 2 });
+    expect(container.querySelector('.encounter-tiles')).toBeNull();
   });
 
   // Purpose (79-10 P-place; LA7, #903): on a phone Checks here stands in its tile under the book's words, before the

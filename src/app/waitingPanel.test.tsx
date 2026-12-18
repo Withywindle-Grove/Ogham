@@ -288,8 +288,8 @@ describe('the encounters as a source, and the one accent (st-2, mc-27)', () => {
     expect((onDone.mock.calls[0] as unknown as [EncounterCard])[0].hit.name).toBe('Reed wraiths');
   });
 
-  // Purpose: with no panel (a town keeps today's screen), every waiting card stands where the strip draws them, the
-  // first's Done the accent, as before.
+  // Purpose: with no panel (a town keeps today's screen), every waiting card stands where the strip draws them, each
+  // card's Done its own accent (F-059's tiers, 92-12: the card's tiers, not the page's one accent).
   it('stands where the strip draws it while no panel shows', async () => {
     render(
       <SceneWaitingProvider>
@@ -298,6 +298,6 @@ describe('the encounters as a source, and the one accent (st-2, mc-27)', () => {
     );
     const strip = within(screen.getByRole('region', { name: 'The strip' }));
     await waitFor(() => expect(strip.getAllByRole('region', { name: /^Encounter waiting, / })).toHaveLength(2));
-    expect(strip.getAllByRole('button', { name: 'Done' }).map((b) => b.className)).toEqual(['button-primary waiting-encounter__done', 'button-secondary waiting-encounter__done']);
+    expect(strip.getAllByRole('button', { name: 'Done' }).map((b) => b.className)).toEqual(['button-primary waiting-encounter__done', 'button-primary waiting-encounter__done']);
   });
 });
