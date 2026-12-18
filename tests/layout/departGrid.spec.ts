@@ -11,6 +11,9 @@
 //      points ("+999 bonus" for the messy case, inside its row).
 //   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
 //      serious accessibility problem; at 1180 × 820, the PC and 375 px, in light and dark.
+//   5. On a slow machine (Chromium only, its processor slowed twenty times), Depart tapped while the party's groups
+//      still load stays open, and its ways from the rules set arrive in it (nfg-depart-closes: the sheet closed in WebKit
+//      on the PC when the groups arrived; before the fix this case failed 3 runs in 4 here).
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -134,3 +137,14 @@ for (const size of SIZES) {
     });
   }
 }
+
+// Purpose 5: Depart opened on a slow machine stays open while the groups and the rules set arrive.
+test('on a slow machine, Depart stays open while the groups and the rules set arrive', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium can slow its processor');
+  await page.setViewportSize({ width: 1180, height: 820 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
+  await openDepart(page, 3);
+  await boxes(page, 3);
+  await expect(page.getByRole('dialog', { name: /Depart$/ })).toBeVisible();
+});
