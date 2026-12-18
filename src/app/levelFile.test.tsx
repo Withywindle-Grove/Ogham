@@ -69,12 +69,15 @@ describe("adding a level's map file (82-7)", () => {
     );
   const picker = () => screen.getByLabelText("Choose the level's map file: gull-ground.uvtt");
 
-  // Purpose: the tile names the pack's file by its name and offers "Add the map file…" (82-7).
-  it('shows the tile with the pack’s file named', async () => {
+  // Purpose: the tile offers "Add the map file" and names the pack's file behind its ⓘ (82-7, redrawn 17 Dec).
+  it('shows the tile with the pack’s file named behind ⓘ', async () => {
+    const user = userEvent.setup();
     show();
     expect(await screen.findByText('This level’s map file')).toBeTruthy();
-    expect(screen.getByText('The pack names gull-ground.uvtt. Add it once from this device; it stays with the campaign.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add the map file…' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add the map file' })).toBeTruthy();
+    expect(screen.queryByText(/The pack names gull-ground\.uvtt/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'About this level’s map file' }));
+    expect(await screen.findByText('The pack names gull-ground.uvtt. Add it once from this device; it stays with the campaign.')).toBeTruthy();
   });
 
   // Purpose: the pop-up says what the file holds in 82-7's lines before anything is saved; "Use this map" keeps the
@@ -89,7 +92,12 @@ describe("adding a level's map file (82-7)", () => {
     expect(within(dialog).getByText('What the file holds')).toBeTruthy();
     const lines = within(dialog).getAllByRole('listitem').map((li) => li.textContent);
     expect(lines).toEqual(['A grid of 24 by 16 squares, 5 ft each', 'Walls that block sight: 1', 'Doors: 2, of them 1 secret (the pack’s list)', 'A picture, 1 by 1']);
-    expect(within(dialog).getByText(/The pack’s room numbers sit on the map’s squares\./)).toBeTruthy();
+    // The note stands behind ⓘ (82-7, redrawn 17 Dec).
+    expect(within(dialog).queryByText(/The pack’s room numbers sit on the map’s squares\./)).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'About what happens next' }));
+    expect(await screen.findByText(/The pack’s room numbers sit on the map’s squares\./)).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByText(/The pack’s room numbers sit on the map’s squares\./)).toBeNull());
     expect(world.tables.assets.some((a) => a.kind === 'map')).toBe(false);
     await user.click(within(dialog).getByRole('button', { name: 'Use this map' }));
     await screen.findByText('Map added (hidden): Ground floor');

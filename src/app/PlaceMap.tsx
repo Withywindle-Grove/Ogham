@@ -571,7 +571,7 @@ export async function undoLevelFile(db: Db, user: CurrentUser, campaignId: strin
 }
 
 /**
- * "Add the map file…" on a level (82-7): the tile, the file picker, the pop-up of what the file holds, and the keep
+ * "Add the map file" on a level (82-7): the tile, the file picker, the pop-up of what the file holds, and the keep
  * with its toast and one Undo. A file that can't be used says why in a toast that goes by itself; nothing is saved.
  */
 export function AddLevelFile({

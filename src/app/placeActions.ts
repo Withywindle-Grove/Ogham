@@ -186,8 +186,9 @@ export function usePlaceActions({
       text: `${groupLabel ? `${groupLabel} is at ${where}` : `The party is at ${where}`}${again}`,
       onUndo: () =>
         void (async () => {
-          if (after) {
-            const notUndone = whyNotUndone(after.target ? await undoLatest(registry, db, user, campaign.id, after.name, after.target) : { kind: 'nothing' });
+          // A step with no row to take back (no target) leaves the move's own Undo to run (nit 9 of the PR 972 review).
+          if (after?.target) {
+            const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, after.name, after.target));
             if (notUndone) return show({ text: notUndone, error: true });
           }
           await undoNewest(setPlace.name, result.target ?? null);

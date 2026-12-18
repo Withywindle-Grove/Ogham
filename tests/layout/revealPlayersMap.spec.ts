@@ -79,7 +79,7 @@ for (const size of SIZES) {
         await expect(toggle).toHaveAttribute('aria-checked', 'false');
         expect((await box(toggle)).height).toBeGreaterThanOrEqual(44);
         await toggle.click();
-        await expect(dialog.getByText('Players’ view: switch it off to see the key and the S')).toBeVisible();
+        await expect(dialog.getByText('Players’ view: switch off to see the key and the S')).toBeVisible();
         await expect(dialog.locator('.big-map__dim--dark')).toHaveCount(1);
         await expect(dialog.locator('.big-map__door--secret')).toHaveCount(0);
         await expect(dialog.getByRole('img', { name: 'The party’s marker' })).toBeVisible();
@@ -96,7 +96,8 @@ for (const size of SIZES) {
           const dialog = page.getByRole('dialog');
           const levels = dialog.getByRole('group', { name: 'Levels' });
           await expect(levels.getByRole('button')).toHaveCount(2);
-          await expect(levels.getByRole('button', { name: 'Cellar' })).toBeVisible();
+          // Players were never shown these levels' places, so they read "Level N" (dmr-7; review of PR 972, finding 3).
+          await expect(levels.getByRole('button', { name: 'Level 1' })).toBeVisible();
           await expect(dialog.locator('.big-map__dim--dark')).toHaveCount(1);
           await expect(dialog.getByRole('img', { name: 'The party’s marker' })).toBeVisible();
           await expect(dialog.getByRole('button', { name: 'Key' })).toHaveCount(0);

@@ -138,6 +138,16 @@ describe('Reveal (82-4, stories 35-37)', () => {
     expect(names).toEqual(['1. Gate hall', 'The whole Ground floora found map', 'Cellaranother level']);
   });
 
+  it('says what a reveal shows behind ⓘ', async () => {
+    // Purpose (82-4; finding 9 of the PR 972 review): the note stands behind ⓘ, not in the open.
+    open();
+    await loaded();
+    const popup = await openReveal();
+    expect(screen.queryByText('A revealed room shows its walls and doors. Secret doors stay hidden.')).toBeNull();
+    await userEvent.click(within(popup).getByRole('button', { name: 'About Reveal' }));
+    expect(await screen.findByText('A revealed room shows its walls and doors. Secret doors stay hidden.')).toBeTruthy();
+  });
+
   it('shows a ticked room to players, and Undo from the toast and from the log leave the same state', async () => {
     // Purpose: Reveal sends map.reveal with the room's squares; the toast names the room with Undo; Undo from the
     // toast hides it again, and Undo of the log's line does the same.
@@ -203,7 +213,7 @@ describe("Players' view (82-2 P, story 34)", () => {
     await loaded();
     expect(document.querySelector('.big-map__door--secret')).not.toBeNull();
     await userEvent.click(screen.getByRole('switch', { name: 'Players’ view' }));
-    await screen.findByText('Players’ view: switch it off to see the key and the S');
+    await screen.findByText('Players’ view: switch off to see the key and the S');
     expect(document.querySelector('.big-map__dim--dark')).not.toBeNull();
     expect(document.querySelector('.big-map__door--secret')).toBeNull();
     expect(document.querySelector('.big-map__room')).toBeNull();
