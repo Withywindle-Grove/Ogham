@@ -1648,12 +1648,17 @@ for (const size of SIZES) {
     });
 
     // The GM's place page on a phone (dec-7 5b, the #785 review): the Undo toast rises above Move on's bar, never over it.
+    // An eye's tap shows no toast now (92-6, #1343), so the toast here is Remove this piece's, which keeps its Undo (92-9:
+    // the piece leaves the view).
     if (size.width < 600) {
-      test("the place page's Undo toast sits above Move on's bar", async ({ page }) => {
+      test("the place page's Undo toast after Remove this piece sits above Move on's bar", async ({ page }) => {
         await page.goto('/layout.html?as=gm&placePage=spots');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        await page.getByRole('button', { name: 'Hide from players' }).first().click();
-        const toast = page.locator('.toast').filter({ hasText: /Hidden from the party/ });
+        await page.getByRole('button', { name: /^Edit piece: / }).first().click();
+        await page.getByRole('button', { name: 'Remove this piece' }).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        const toast = page.locator('.toast').filter({ hasText: /^Piece removed: / });
+        await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
         await expect(toast).toBeVisible();
         const [box, bar] = await Promise.all([toast.boundingBox(), page.locator('.place-page__bar').boundingBox()]);
         expect(box && bar).toBeTruthy();

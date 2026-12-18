@@ -23,11 +23,16 @@ const SIZES = [
 ] as const;
 const SCHEMES = ['light', 'dark'] as const;
 
-/** The quay's Scene in downtime, its running session numbered `n`. */
+/**
+ * The quay's Scene in downtime, its running session numbered `n`. The band stands while the page's read is still out,
+ * then is drawn again once it lands (the marching order's still rows give way), so a box measured before that can be
+ * null: wait for the read.
+ */
 async function openScene(page: Page, n: number) {
   await page.goto(`/layout.html?as=gm&town=downtime&sessionNo=${n}`);
   await page.getByRole('button', { name: /The Reedmouth Quay/ }).click();
   await expect(page.getByRole('button', { name: 'Depart' })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Loading the marching order' })).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
 }
 
