@@ -17,7 +17,7 @@ import '../ui/creation.css';
 /** What a detail row names and its pop-up shows. */
 export interface BookDetail {
   name: string;
-  /** How many ("2", "1d4"): "×2" or ", 1d4" after the name, "How many: 2" in the pop-up. */
+  /** How many ("2", "1d4"): "×2" or ", 1d4" after the name, "(2)" after it in the pop-up's title (ff-1). */
   count?: string | null;
   /** A named character's kind, quiet after the name ("a ferryman"). */
   kind?: string | null;
@@ -97,7 +97,16 @@ export function BookHandRow({ row, under }: { row: HandRow<BookDetail>; under?: 
 }
 
 /**
- * The one pop-up a detail row opens (frame EN3): how many, then the detail's own words as a stat block; a named
+ * The pop-up's title (ff-1; page 94, 94-1R): the name with its count in brackets ("Bog lurker (2)", "Bog lurker (1d4)");
+ * one, or no count, the name alone. No plural is made.
+ */
+export function titleWithCount(name: string, count?: string | null): string {
+  const shown = count?.trim();
+  return !shown || shown === '1' ? name : `${name} (${shown})`;
+}
+
+/**
+ * The one pop-up a detail row opens (frame EN3): its count in the title (ff-1), then the detail's own words as a stat block; a named
  * character's descriptor first, then the block they use under its name, or one line when the packs have none. A sheet
  * from the foot on a phone and a centred card on a tablet (EN4 D), wherever it is opened from.
  */
@@ -109,9 +118,8 @@ export function BookDetailPopUp({ detail, onClose, preview = false }: { detail: 
   const character = uses !== undefined;
   return (
     <SheetScope.Provider value>
-      <Dialog label={detail.name} onClose={onClose} preview={preview} bookHeading>
+      <Dialog label={titleWithCount(detail.name, detail.count)} onClose={onClose} preview={preview} bookHeading>
         <div className="book-detail__body">
-          {detail.count && <p className="book-detail__quiet">{`How many: ${detail.count}`}</p>}
           {character && shown.descriptor && <p className="stat-block stat-block__descriptor">{shown.descriptor}</p>}
           <StatBlock shown={character ? { ...shown, descriptor: null } : shown} source={uses === undefined ? source : null} />
           {uses && (
