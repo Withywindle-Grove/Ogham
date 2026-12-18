@@ -7,14 +7,16 @@
 //   2. A reversible spell shows its reversed form under its own sub-heading, with the reversed form's own figures.
 //   3. A class whose pack says what casting needs shows the "To cast" Notice; without it the Notice is left out.
 //   4. A reversible spell chosen at the cast asks which way: Cast on its row opens the sheet with two buttons, and the
-//      way chosen is cast once, with one toast in that way's name and Undo that gives the casting back.
+//      way chosen is cast once, with no toast; the log's Undo gives the casting back.
 //   5. A reversible spell chosen when memorised casts at once from its row, the normal way, as before.
 //   6. A pinned reversible spell's Cast At hand asks which way on the same sheet, and casts the way chosen.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CurrentUser } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -25,6 +27,8 @@ vi.mock('./services.ts', async () => {
 });
 
 let world: FakeWorld;
+let aldoAsUser: CurrentUser;
+let aldoCampaign = '';
 
 beforeEach(() => {
   world = createFakeDb();
@@ -89,6 +93,8 @@ async function aldo(casting: Record<string, unknown> = {}, { pins = [] as { kind
   });
   world.addMember(campaign, me, 'player', actor);
   world.signInAs(me);
+  aldoAsUser = { id: me, roles: { [campaign]: 'player' } };
+  aldoCampaign = campaign;
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
@@ -138,7 +144,8 @@ describe('the spell’s sheet in the book format (RC-7; 84-F1)', () => {
 });
 
 describe('Cast, which way, for a spell reversed at the cast (RC-7; mt-5, G-250)', () => {
-  it('asks on the sheet, casts the way chosen once, with one toast and Undo', async () => {
+  // Purpose: Cast on the row asks which way; the way chosen is cast once, the sheet closes, no toast shows, and the log's Undo gives the casting back.
+  it('asks on the sheet, casts the way chosen once, with no toast, and the log’s Undo gives it back', async () => {
     const user = await aldo();
     await user.click((await level()).getByRole('button', { name: 'Cast Unmake fear' }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Unmake fear' }));
@@ -147,26 +154,29 @@ describe('Cast, which way, for a spell reversed at the cast (RC-7; mt-5, G-250)'
     const ways = within(sheet.getByRole('group', { name: 'Cast which way' }));
     expect(ways.getAllByRole('button').map((b) => b.textContent)).toEqual(['Cast Unmake fear', 'Cast Make fear']);
     await user.click(ways.getByRole('button', { name: 'Cast Make fear' }));
-    expect(await screen.findByText('Make fear cast')).toBeTruthy();
     await waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:unmake-fear': 1 }));
     expect(screen.queryByRole('dialog', { name: 'Unmake fear' })).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Make fear cast')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect((await undoNewestFromLog(world, aldoAsUser, aldoCampaign, 'character.castSpell')).ok).toBe(true);
     await waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({}));
   });
 
-  it('casts the normal way from the sheet’s first button', async () => {
+  // Purpose: the sheet's first button casts the normal way, with no toast.
+  it('casts the normal way from the sheet’s first button, with no toast', async () => {
     const user = await aldo();
     const sheet = await openUnmakeFear(user);
     await user.click(within(sheet.getByRole('group', { name: 'Cast which way' })).getByRole('button', { name: 'Cast Unmake fear' }));
-    expect(await screen.findByText('Unmake fear cast')).toBeTruthy();
     await waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:unmake-fear': 1 }));
+    expect(screen.queryByText('Unmake fear cast')).toBeNull();
   });
 
-  it('casts at once from the row, the normal way, where the class chooses the way when memorising', async () => {
+  // Purpose: where the class chooses the way when memorising, Cast on the row casts at once the normal way, asks nothing and shows no toast.
+  it('casts at once from the row, the normal way, with no toast, where the class chooses the way when memorising', async () => {
     const user = await aldo({ reverseAt: 'memorise' });
     await user.click((await level()).getByRole('button', { name: 'Cast Unmake fear' }));
-    expect(await screen.findByText('Unmake fear cast')).toBeTruthy();
+    await waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:unmake-fear': 1 }));
+    expect(screen.queryByText('Unmake fear cast')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     const sheet = await openUnmakeFear(user);
     expect(sheet.queryByRole('group', { name: 'Cast which way' })).toBeNull();
@@ -182,7 +192,7 @@ describe('Cast, which way, At hand (RC-7)', () => {
     const ways = within(await screen.findByRole('group', { name: 'Cast which way' }));
     expect(world.tables.character_play[0]!.spells_cast).toEqual({});
     await user.click(ways.getByRole('button', { name: 'Cast Make fear' }));
-    expect(await screen.findByText('Make fear cast')).toBeTruthy();
     await waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:unmake-fear': 1 }));
+    expect(screen.queryByText('Make fear cast')).toBeNull();
   });
 });

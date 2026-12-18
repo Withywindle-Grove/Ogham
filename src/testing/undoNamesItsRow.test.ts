@@ -65,10 +65,12 @@ const sources = Object.keys(import.meta.glob(['/src/**/*.{ts,tsx}', '!/src/**/*.
 describe('a command undone on its answered row declares that row (FX3 review, nit 14)', () => {
   // Purpose: a toast's Undo that looks on the row its command answered finds the change, because that command does
   // answer a row (and so has a case in the generic test); a command that answers none fails here, not at the table.
-  it('every command named beside an answered row declares the row it wrote', () => {
+  // The scan must still find a good number of such calls (more than 15): page 92 part 2 (#1337) took some toasts'
+  // Undo, and with it their look-ups, to the log, so there are fewer than the 20 there were.
+  it('every command named beside an answered row declares the row it wrote, and the scan finds more than 15', () => {
     expect(byName.size).toBeGreaterThan(100);
     const named = sources.flatMap(([path, text]) => namedBesideRow(path, text, commandsOf));
-    expect(named.length).toBeGreaterThan(20);
+    expect(named.length).toBeGreaterThan(15);
     expect(named.filter((n) => !n.command.wrote).map((n) => `${n.at} ${n.command.name}`)).toEqual([]);
   });
 

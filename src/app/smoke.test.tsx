@@ -14,6 +14,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { rememberInviteFromAddress } from './pendingInvite.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { addItem, moveItem } from '../modules/inventory/inventory.ts';
 
 // The pretend browser can't draw pictures, so shrinking a photo hands back a small stand-in file.
@@ -1480,11 +1481,11 @@ describe('invites', () => {
   // The Magic tab (dec-8 B; mp-20, mm-1, mp-6) and Traits on the Player screen. Purposes, in plain words:
   //   * a caster's spells are on their own Magic tab, and the Player screen no longer has a Spells section;
   //   * the tab's first row is Prepare, "For your next rest" (dec-8 C; Prepare's own test follows);
-  //   * a spell prepared twice is one row with a dot a casting; Cast spends one at once and Undo gives it back;
+  //   * a spell prepared twice is one row with a dot a casting; Cast spends one at once, with no toast, and the log's Undo gives it back;
   //   * a tap on the row opens the spell's rules, with Cast at their foot while a casting is left;
   //   * with no casting left the spell is crossed out, says "Cast" and offers no Cast;
   //   * a limited-use power's dots are tapped when used and tapped to give back (Traits, unchanged).
-  it('the Magic tab: Prepare first, cast with Undo, dots a casting, spent says Cast; Traits use dots', async () => {
+  it('the Magic tab: Prepare first, cast with no toast and the log\'s Undo, dots a casting, spent says Cast; Traits use dots', async () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
@@ -1520,15 +1521,17 @@ describe('invites', () => {
     const level = within(await screen.findByRole('region', { name: 'Level 1, 2 a day' }));
     expect(await level.findByRole('button', { name: 'Glimmer, 2 of 2 left, 3 turns, 30 ft' })).toBeTruthy();
     expect(level.getAllByRole('button', { name: 'Cast Glimmer' })).toHaveLength(1);
-    // Cast: at once, never asking who or where (mp-6); the toast names it, with Undo.
+    // Cast: at once, never asking who or where (mp-6); no toast (page 92 part 2), the dots show it; the log's Undo gives it back.
     await user.click(level.getByRole('button', { name: 'Cast Glimmer' }));
-    expect(await screen.findByText('Glimmer cast')).toBeTruthy();
     await vi.waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:glimmer': 1 }));
     expect(await level.findByRole('button', { name: 'Glimmer, 1 of 2 left, 3 turns, 30 ft' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await vi.waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({}));
+    expect(screen.queryByText('Glimmer cast')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(await undoNewestFromLog(world, { id: me, roles: { [campaign]: 'player' } }, campaign, 'character.castSpell')).toMatchObject({ ok: true });
+    // The log's Undo puts the row back as it was before the cast (nothing cast).
+    await vi.waitFor(() => expect(world.tables.character_play[0]!.spells_cast ?? {}).toEqual({}));
     expect(await level.findByRole('button', { name: 'Glimmer, 2 of 2 left, 3 turns, 30 ft' })).toBeTruthy();
-    expect(world.tables.events.filter((e) => e.type === 'character.castSpell' || e.type === 'character.uncastSpell').map((e) => e.type)).toEqual(['character.castSpell', 'character.uncastSpell']);
+    expect(world.tables.events.filter((e) => e.type === 'character.castSpell').map((e) => e.type)).toEqual(['character.castSpell']);
 
     // The row opens the spell's rules, with Cast at their foot.
     await user.click(level.getByRole('button', { name: 'Glimmer, 2 of 2 left, 3 turns, 30 ft' }));
@@ -1818,9 +1821,9 @@ describe('invites', () => {
   //     drops "for the next rest";
   //   * a + makes the spell ready at once, nothing left chosen, and the log says "…, ready at once"; the tab then says
   //     "Ready at once. 1 slot empty";
-  //   * the cast that closes the first spells says so in its toast, and only that cast: the second cast's is today's;
+  //   * the cast that closes the first spells says so in its toast, and only that cast: the second cast has no toast;
   //     after Undo of both, the next cast says it again; then Prepare's row is today's "For your next rest".
-  it('the first spells: ready at once, the words say so, and the closing cast tells it once', async () => {
+  it('the first spells: ready at once, the words say so, the closing cast tells it once and the next cast has no toast', async () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
@@ -1881,7 +1884,9 @@ describe('invites', () => {
     await user.click(await level.findByRole('button', { name: 'Cast Mire lamp' }));
     expect(await screen.findByText(closing)).toBeTruthy();
     await user.click(await level.findByRole('button', { name: 'Cast Mire lamp' }));
-    expect(await screen.findByText('Mire lamp cast')).toBeTruthy();
+    // No toast for it at all: the dots show the cast (page 92 part 2).
+    await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === wren)!.spells_cast).toEqual({ '1:mire-lamp': 2 }));
+    expect(screen.queryByText('Mire lamp cast')).toBeNull();
     expect(screen.queryByText(closing)).toBeNull();
     // The log's line for a choice that became ready (fsr-10).
     await openLog(user);
@@ -2002,8 +2007,8 @@ describe('invites', () => {
   // The Magic tab with messy data (the review of #787). Purposes, in plain words:
   //   * a level-0 spell is headed "Level 0", and its rules say "Level 0" and "0", never a game's word for it;
   //   * a ready spell whose pack is gone is named as the log names it ("A level 1 spell"), never by its raw id, and
-  //     can still be cast.
-  it('the Magic tab: level 0 says "Level 0" on the row and in its rules; a spell gone from the packs never shows its id', async () => {
+  //     can still be cast, with no toast (the play row holds the cast).
+  it('the Magic tab: level 0 says "Level 0" on the row and in its rules; a spell gone from the packs never shows its id and casts with no toast', async () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
@@ -2038,7 +2043,9 @@ describe('invites', () => {
     expect(one.getByRole('button', { name: 'A level 1 spell' })).toBeTruthy();
     expect(screen.queryByText(/ex-gone-hex/)).toBeNull();
     await user.click(one.getByRole('button', { name: 'Cast A level 1 spell' }));
-    expect(await screen.findByText('A level 1 spell cast')).toBeTruthy();
+    // No toast says it was cast (page 92 part 2); the play row holds the cast.
+    await vi.waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toMatchObject({ '1:ex-gone-hex': 1 }));
+    expect(screen.queryByText('A level 1 spell cast')).toBeNull();
     expect(screen.queryByText(/ex-gone-hex/)).toBeNull();
   });
 
@@ -2195,7 +2202,7 @@ describe('invites', () => {
   // Ruled 2026-10-29: B6 the GM's own label on an ability's field wins everywhere (it was dropped by the N3 fix);
   // B9 AC includes the ability modifier, tapping it lists the parts, and with no AC anywhere it's "—" and Set AC.
   // N24 (2026-10-28): with no max HP there's a quiet Set max.
-  it("the GM's label names the ability, AC includes the modifier with its parts on a tap, and with no max HP a quiet Set max sets it", async () => {
+  it("the GM's label names the ability, AC includes the modifier with its parts on a tap, and with no max HP a quiet Set max sends it to the GM with no toast", async () => {
     const { me, campaign } = fillWorld();
     const rules = world.tables.library_entries.find((e) => e.pack_entry_id === 'fen-rules')!.data as Record<string, unknown>;
     rules.attack = { unarmouredAC: { low: 8, high: 11 }, style: 'high' };
@@ -2231,7 +2238,10 @@ describe('invites', () => {
     await user.type(screen.getByLabelText('Max HP'), '9');
     await user.click(screen.getByRole('button', { name: 'Set' }));
     // Reed is approved, so the first Max HP waits for the GM like any Max HP change (Design on #567, ⚑ 3).
-    expect(await screen.findByText('Sent to your GM: Max HP 9.')).toBeTruthy();
+    // No toast says it went (page 92 part 2); the change waits in the GM's list.
+    await vi.waitFor(() => expect(world.tables.sheet_changes.filter((c) => c.actor_id === reed)).toHaveLength(1));
+    expect(screen.queryByText('Sent to your GM: Max HP 9.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(world.tables.actors.find((a) => a.id === reed)!.hp_max).toBeNull();
     expect(world.tables.sheet_changes.filter((c) => c.actor_id === reed).map((c) => [c.field, c.from_value, c.to_value, c.status])).toEqual([['hpMax', null, 9, 'waiting']]);
 
@@ -2290,7 +2300,9 @@ describe('invites', () => {
 
   // Ruled 2026-10-29 (Set AC): the AC typed is kept per character, with no campaign AC field, logged and undoable;
   // the breakdown says it was set by hand, and Clear brings the worked-out "—" back.
-  it('with armour worn that the setting gives no AC for, AC is "—" with a quiet Set AC that keeps a per-character AC, cleared from its pop-up', async () => {
+  // Page 92 part 2: the set keeps its toast with Undo, as the log offers none on a character's first Set AC; the clear
+  // has no toast and its Undo is the log's.
+  it('with armour worn that the setting gives no AC for, AC is "—" with a quiet Set AC that keeps a per-character AC with its toast and Undo, cleared from its pop-up with no toast; Undo from the log for the clear', async () => {
     const { me, campaign } = fillWorld();
     const rules = world.tables.library_entries.find((e) => e.pack_entry_id === 'fen-rules')!.data as Record<string, unknown>;
     rules.attack = { unarmouredAC: 11, style: 'ascending' };
@@ -2315,24 +2327,26 @@ describe('invites', () => {
     // Logged in the simple log; the character's fields are left alone.
     expect(world.tables.events.filter((e) => e.type === 'character.setAc').map((e) => e.level)).toEqual(['simple']);
     expect(world.tables.actors.find((a) => a.id === reed)!.fields).toEqual({ STR: 12 });
-    // Undo on the toast takes it back to "—".
+    // The set keeps its toast with Undo (the log offers none on the first set of a play row); Undo takes it back.
+    expect(await screen.findByText('AC set to 13')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === reed)?.ac_override).toBeNull());
-    expect(await screen.findByRole('button', { name: "Armour class not known: how it's worked out" })).toBeTruthy();
-
-    // Set again; the pop-up says it was set by hand, and Clear brings the worked-out AC back (with Undo too).
-    await user.click(screen.getByRole('button', { name: 'Set AC' }));
-    await user.type(screen.getByLabelText('AC'), '-2');
+    await user.click(await screen.findByRole('button', { name: 'Set AC' }));
+    await user.type(screen.getByLabelText('AC'), '13');
     await user.click(screen.getByRole('button', { name: 'Set' }));
-    await user.click(await screen.findByRole('button', { name: "Armour class −2: how it's worked out" }));
+    await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === reed)?.ac_override).toBe(13));
+
+    // The pop-up says it was set by hand, and Clear brings the worked-out AC back (no toast; the log's Undo puts it back).
+    await user.click(await screen.findByRole('button', { name: "Armour class 13: how it's worked out" }));
     const popup = within(await screen.findByRole('dialog', { name: 'Armour class' }));
-    expect(popup.getByText('Set by hand: −2.')).toBeTruthy();
+    expect(popup.getByText('Set by hand: 13.')).toBeTruthy();
     expect(popup.getByText('Clear it to go back to "—".')).toBeTruthy();
     await user.click(popup.getByRole('button', { name: /^Clear the AC set by hand/ }));
     await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === reed)?.ac_override).toBeNull());
     expect(await screen.findByRole('button', { name: "Armour class not known: how it's worked out" })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === reed)?.ac_override).toBe(-2));
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(await undoNewestFromLog(world, { id: me, roles: { [campaign]: 'player' } }, campaign, 'character.setAc')).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === reed)?.ac_override).toBe(13));
   });
 
   // Ruled 2026-10-29 (armour.baseArmour: { choose }): until a base is chosen, AC reads "Choose base armour", not
@@ -3228,9 +3242,10 @@ describe('the Player screen', () => {
   });
 
   // Hit points in place (ruled 2026-11-08, replacing the damage pad on the Player screen): − and + in the box, + stops
-  // at the most and − at 0, each burst one change with an Undo toast (the burst itself: hpInPlace.test.tsx).
-  it('hit points in place: + stops at the most, − stops at 0, Undo puts it back, and no Damage or heal pop-up', async () => {
-    const { wren } = playing({ current: 1, max: 2 });
+  // at the most and − at 0, each burst one change with no toast (the figure shows it; the log's Undo puts it back)
+  // (the burst itself: hpInPlace.test.tsx).
+  it('hit points in place: + stops at the most, − stops at 0, each with no toast, the log’s Undo puts it back, and no Damage or heal pop-up', async () => {
+    const { wren, campaign } = playing({ current: 1, max: 2 });
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
 
@@ -3242,13 +3257,20 @@ describe('the Player screen', () => {
     };
     await burst(5, true);
     await vi.waitFor(() => expect(hpOf(wren)).toBe(2), { timeout: 5000 });
-    expect(await screen.findByText('Healed 1, 2 of 2, at the most')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Hit points 2 of 2. Type a value' })).toBeTruthy();
+    expect(screen.queryByText('Healed 1, 2 of 2, at the most')).toBeNull();
+    // One more + at the most says so in the pop-up from the button; the next tap closes it and does nothing else.
+    await user.click(screen.getByRole('button', { name: 'Heal 1' }));
+    expect(await tipSays('Wren is at the most already, 2 of 2')).toBeTruthy();
+    await closeTip(user);
 
     await burst(3);
     await vi.waitFor(() => expect(hpOf(wren)).toBe(0), { timeout: 5000 });
     expect(await screen.findByRole('button', { name: 'Hit points 0 of 2. Type a value' })).toBeTruthy();
-    expect(await screen.findByText('Took 2 damage, 0 of 2, the lowest it goes')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Took 2 damage, 0 of 2, the lowest it goes')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    const mine = world.tables.events.find((e) => e.type === 'character.setHp')!.actor_user_id as string;
+    expect(await undoNewestFromLog(world, { id: mine, roles: { [campaign]: 'player' } }, campaign, 'character.setHp')).toMatchObject({ ok: true });
     await vi.waitFor(() => expect(hpOf(wren)).toBe(2));
     expect(screen.queryByRole('dialog', { name: 'Damage or heal' })).toBeNull();
 

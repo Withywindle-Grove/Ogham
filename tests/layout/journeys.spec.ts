@@ -162,7 +162,9 @@ for (const size of [
       await journey.tap(page.getByRole('dialog').getByRole('button', { name: 'Light', exact: true }));
       // Once lit, the light stays in its tile with no Light heading, its 6 turns inside the ring.
       await expect(tile.locator('.light-ring__figure')).toHaveText('6');
-      await expect(page.getByText('Lit a rushlight.')).toBeVisible();
+      // No toast any more (#1337): the lit ring is the answer; Undo is the log's.
+      await expect(page.getByText('Lit a rushlight.')).toHaveCount(0);
+      await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);
       journey.expectWithin({ taps: 2, screens: 0 });
     });
 

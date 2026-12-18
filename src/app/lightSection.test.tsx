@@ -11,7 +11,7 @@
 //   takes a refill, "Light ‹light›?", "It uses one refill (N left).", "Light (uses one refill)"; several ways, "Light
 //   which?" with a row each; none, "‹light› is burnt out", "No refills, and nothing else to light.", no row.
 //   Which pop-up opens is tried where rules differ: one way with a refill against one without; one way against several.
-//   A row closes the pop-up and acts at once; its toast keeps its Undo, which puts the light back in its place.
+//   A row closes the pop-up and acts at once, with no toast (the ring shows it); the log's Undo puts the light back in its place.
 //   The burnout toast's "Light another" opens the ring's pop-up (lsc-b1) on every tab: with no light tile drawn, or the
 //   Player tab hidden, it still opens the pop-up and lights nothing by itself; with several lights, "Light which?".
 //   "Light which?" tells apart two ways with the same words: by the lines' names, then by the time each keeps.
@@ -22,9 +22,7 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
-import { undoChange } from '../core/undo.ts';
-import { createAppRegistry } from './commandRegistry.ts';
+import type { CurrentUser } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
@@ -33,6 +31,7 @@ import { useEffect, useState } from 'react';
 import { loadClockNow, loadLights } from '../modules/expedition/lightPlay.ts';
 import { loadInventory } from '../modules/inventory/inventory.ts';
 import { KeptTab } from './player/KeptTab.tsx';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -245,10 +244,11 @@ describe('the light tile holds no other words and no button (lsc-1, lsc-4)', () 
 });
 
 describe("the ring's pop-up (lsc-3; 91-R1 to 91-R4, 91-R6)", () => {
-  it('lit: "Put out Rushlight?" with Put out, which puts it out keeping its time; Undo brings it back lit in place', async () => {
+  it('lit: "Put out Rushlight?" with Put out, which puts it out keeping its time with no toast; the log\'s Undo brings it back lit in place', async () => {
+    // Purpose: Put out acts at once and shows in the ring alone (no toast); the log's Undo puts the light back where it was.
     const t = table();
     t.carry('line-rush', 'Rushlights', 4, { item_data: { lightTypeId: 'rushlight' } });
-    show(t);
+    const { reread } = show(t);
     const user = userEvent.setup();
     await ringThen(user, 'Light Rushlight', 'Light');
     const lit = await screen.findByRole('button', { name: 'Put out Rushlight' });
@@ -263,16 +263,21 @@ describe("the ring's pop-up (lsc-3; 91-R1 to 91-R4, 91-R6)", () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await screen.findByRole('button', { name: 'Light Rushlight' })).toBeTruthy();
     expect(world.tables.character_lights.find((l) => l.actor_id === t.wren)).toMatchObject({ lit_at: null, left_seconds: 6 * TURN });
-    await user.click(within(await toastOf('Put out Rushlight')).getByRole('button', { name: 'Undo' }));
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(screen.queryByText(/Put out Rushlight$/)).toBeNull();
+    const me: CurrentUser = { id: t.sam, roles: { [t.campaign]: 'player' } };
+    expect(await undoNewestFromLog(world, me, t.campaign, 'light.douse')).toMatchObject({ ok: true });
+    reread();
     const back = await screen.findByRole('button', { name: 'Put out Rushlight' });
     const backBlock = back.closest('.light-block')!;
     expect([...backBlock.parentElement!.children].indexOf(backBlock)).toBe(place);
   });
 
-  it('one way with no refill: "Light Rushlight?" with Light and no line; it lights, toast "Lit a rushlight." with Undo', async () => {
+  it('one way with no refill: "Light Rushlight?" with Light and no line; it lights with no toast, and the log\'s Undo puts it out', async () => {
+    // Purpose: Light shows in the ring alone ("Lit a rushlight." is gone); the log's Undo takes the light back out.
     const t = table();
     t.carry('line-rush', 'Rushlights', 4, { item_data: { lightTypeId: 'rushlight' } });
-    show(t);
+    const { reread } = show(t);
     const user = userEvent.setup();
     const dialog = await openRing(user, 'Light Rushlight');
     expect(dialog.getAttribute('aria-label')).toBe('Light Rushlight?');
@@ -280,7 +285,11 @@ describe("the ring's pop-up (lsc-3; 91-R1 to 91-R4, 91-R6)", () => {
     expect(within(dialog).queryByText(/refill/)).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Light' }));
     expect(await screen.findByRole('button', { name: 'Put out Rushlight' })).toBeTruthy();
-    await user.click(within(await toastOf('Lit a rushlight.')).getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Lit a rushlight.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    const me: CurrentUser = { id: t.sam, roles: { [t.campaign]: 'player' } };
+    expect(await undoNewestFromLog(world, me, t.campaign, 'light.light')).toMatchObject({ ok: true });
+    reread();
     expect(await screen.findByRole('button', { name: 'Light Rushlight' })).toBeTruthy();
   });
 
@@ -729,48 +738,38 @@ describe('a light tap on the campaign store shows its toast at once (DC7, #892)'
     return { t, release };
   }
 
-  it('shows "Put out Rushlight" with Undo before the database answers, and the light is out once it does', async () => {
-    // Purpose: the toast is the tap's own, not the answer's: it shows in the tap's moment; the database still gets it.
+  it('shows no toast for a Put out, and the light is out in the database once it answers', async () => {
+    // Purpose: a Put out makes no toast, even while the database has not answered; the database still gets it.
     const { t, release } = await litOnStore();
     const user = userEvent.setup();
     await ringThen(user, 'Put out Rushlight', 'Put out');
-    const toast = await toastOf('Put out Rushlight');
-    expect(within(toast).getByRole('button', { name: 'Undo' })).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(world.tables.character_lights.find((l) => l.actor_id === t.wren)!.lit_at).not.toBeNull();
     release();
     await waitFor(() => expect(world.tables.character_lights.find((l) => l.actor_id === t.wren)!.lit_at).toBeNull());
     expect(await screen.findByRole('button', { name: 'Light Rushlight' })).toBeTruthy();
   });
 
-  it("undoes a Put out shown at once on the row its answer names, from the toast as from the log (#1064)", async () => {
-    // Purpose: review nit 3 of #1064: the toast's Undo looks on the row the tap's answer names, not one picked by hand;
-    // it brings the light back lit, and the log's Undo of the same tap leaves the same state.
+  it("undoes a Put out through the log's Undo, on the row its answer names (#1064)", async () => {
+    // Purpose: review nit 3 of #1064, as the toast's Undo is gone: the log's Undo of a Put out brings the light back lit.
     const { t, release } = await litOnStore();
     release();
     const user = userEvent.setup();
     const litAt = () => world.tables.character_lights.find((l) => l.actor_id === t.wren)!.lit_at;
     await ringThen(user, 'Put out Rushlight', 'Put out');
-    const toast = await toastOf('Put out Rushlight');
     await waitFor(() => expect(litAt()).toBeNull());
-    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(litAt()).not.toBeNull());
-    expect(await screen.findByRole('button', { name: 'Put out Rushlight' })).toBeTruthy();
-    const byToast = litAt();
-    // The log's door, on the same tap made again.
-    await ringThen(user, 'Put out Rushlight', 'Put out');
-    await waitFor(() => expect(litAt()).toBeNull());
-    const event = world.tables.events.filter((e) => e.type === 'light.douse').at(-1)!;
+    expect(document.querySelector('.toast')).toBeNull();
     const me: CurrentUser = { id: t.sam, roles: { [t.campaign]: 'player' } };
-    expect(await runCommand(createAppRegistry(), world.db, me, undoChange, { campaignId: t.campaign, eventId: event.id as string, authorUserId: t.sam })).toMatchObject({ ok: true });
-    expect(litAt()).toBe(byToast);
+    expect(await undoNewestFromLog(world, me, t.campaign, 'light.douse')).toMatchObject({ ok: true });
+    expect(litAt()).not.toBeNull();
   });
 
-  it('turns the toast into the error toast when the database refuses, and the light stays lit', async () => {
-    // Purpose: pst-1: a refused Put out says so in the toast's place, with no Undo, and nothing changed.
+  it('shows the error toast when the database refuses a Put out, and the light stays lit', async () => {
+    // Purpose: pst-1: a refused Put out says so in an error toast, with no Undo, and nothing changed.
     const { t, release } = await litOnStore({ message: 'Something broke.' });
     const user = userEvent.setup();
     await ringThen(user, 'Put out Rushlight', 'Put out');
-    await toastOf('Put out Rushlight');
+    expect(document.querySelector('.toast')).toBeNull();
     release();
     expect((await toastOf('Not saved. Try again.')).querySelector('button')).toBeNull();
     expect(world.tables.character_lights.find((l) => l.actor_id === t.wren)!.lit_at).not.toBeNull();

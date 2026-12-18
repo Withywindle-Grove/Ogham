@@ -104,8 +104,8 @@ for (const width of [375, 834, 1024] as const) {
       });
 
       // Purpose (pick 1, by keyboard): with one light, Enter on Light lights it, the pop-up closes, and focus is back on
-      // the Light fact, which names the lit light.
-      test('focus back on the Light fact once lit', async ({ page }) => {
+      // the Light fact, which names the lit light, with no toast (the fact is the answer).
+      test('focus back on the Light fact once lit, with no toast', async ({ page }) => {
         await openHarbour(page, false);
         const fact = page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Light:/ });
         await fact.focus();
@@ -113,8 +113,9 @@ for (const width of [375, 834, 1024] as const) {
         await expect(page.getByRole('dialog', { name: 'Light' }).getByRole('button', { name: 'Light', exact: true })).toBeFocused();
         await page.keyboard.press('Enter');
         await expect(page.getByRole('dialog')).toHaveCount(0);
-        await expect(page.getByText('Lit a rushlight.')).toBeVisible();
         await expect(page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Light:.*rushlight/i })).toBeFocused();
+        await expect(page.getByText('Lit a rushlight.')).toHaveCount(0);
+        await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);
       });
 
       // Purpose (P5; PL1, PL5b): the shared map stands first in the right column with its picture and title; a tap on

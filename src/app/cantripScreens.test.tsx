@@ -12,9 +12,9 @@
 //   An always-ready caster with no glimmer in the book shows no group; a prepared one says "No glimmers to choose: none
 //   in your book." in Prepare.
 //   Twelve glimmers fold after 8 behind "4 more", which opens the rest in place.
-//   Cast on an always-ready glimmer (MG3, 68-A4): the toast "<spell> cast" with Undo, logged, and the row never crossed
-//   out; with uses a day the row has that many dots, read "2 of 3 left today", Cast hollows one, the last use crosses
-//   the row out, Undo fills the dot again, and the caster's rest fills them all (SB-4).
+//   Cast on an always-ready glimmer (MG3, 68-A4): no toast, logged, and the row never crossed out; with uses a day the
+//   row has that many dots, read "2 of 3 left today", Cast hollows one, the last use crosses the row out, the log's
+//   Undo fills the dot again, and the caster's rest fills them all (SB-4).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -24,6 +24,7 @@ import { undoChange } from '../core/undo.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { loadCharacterPlay } from '../modules/characters/playState.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
@@ -239,24 +240,25 @@ describe('prepared each day (68-B1 to 68-B4, 68-D3)', () => {
 });
 
 describe('casting an always-ready glimmer (68-A4; MG3)', () => {
-  it('at will: the toast with Undo, logged, and the row never crossed out', async () => {
-    const { user } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Spark of the Fen'] });
+  // Purpose: an at-will cast gives no toast, is logged, and the row is never crossed out; the log's Undo reverses it.
+  it('at will: no toast, logged, the row never crossed out, and the log’s Undo reverses it', async () => {
+    const { user, me, campaign } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Spark of the Fen'] });
     const group = () => within(screen.getByRole('region', { name: 'Glimmers, at will' }));
     await user.click(group().getByRole('button', { name: 'Cast Spark of the Fen' }));
-    expect(await screen.findByText('Spark of the Fen cast')).toBeTruthy();
     await waitFor(() => expect(world.tables.events.filter((e) => e.type === 'character.castSpell')).toHaveLength(1));
+    expect(screen.queryByText('Spark of the Fen cast')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(group().getByRole('button', { name: 'Cast Spark of the Fen' })).toBeTruthy();
     expect(group().queryByRole('button', { name: /, cast$/ })).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(world.tables.events.filter((e) => e.type === 'character.uncastSpell')).toHaveLength(1));
+    expect((await undoNewestFromLog(world, { id: me, roles: { [campaign]: 'player' } }, campaign, 'character.castSpell')).ok).toBe(true);
     expect(group().getByRole('button', { name: 'Cast Spark of the Fen' })).toBeTruthy();
   });
 
   // Purpose (sitting C, M4): a pack that gives its glimmers uses a day heads the group "Glimmers, 2 a day", in the
   // words the other levels use, never "at will", and every glimmer shows its dots.
-  it('uses a day: headed "2 a day"; the dots, Cast hollows one, the last use crosses out, Undo fills it again', async () => {
-    const { user } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Reed whistle'], usesPerDay: 2 });
+  it('uses a day: headed "2 a day"; the dots, Cast hollows one, the last use crosses out, the log’s Undo fills it again', async () => {
+    const { user, me, campaign } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Reed whistle'], usesPerDay: 2 });
     expect(screen.queryByRole('region', { name: 'Glimmers, at will' })).toBeNull();
     const group = () => within(screen.getByRole('region', { name: 'Glimmers, 2 a day' }));
     expect(group().getByRole('button', { name: /^Reed whistle, 2 of 2 left today/ })).toBeTruthy();
@@ -267,7 +269,8 @@ describe('casting an always-ready glimmer (68-A4; MG3)', () => {
     expect(group().queryByRole('button', { name: 'Cast Reed whistle' })).toBeNull();
     expect(play().spells_cast).toEqual({ '0:reed-whistle': 2 });
 
-    await user.click(screen.getAllByRole('button', { name: 'Undo' }).at(-1)!);
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect((await undoNewestFromLog(world, { id: me, roles: { [campaign]: 'player' } }, campaign, 'character.castSpell')).ok).toBe(true);
     expect(await group().findByRole('button', { name: /^Reed whistle, 1 of 2 left today/ })).toBeTruthy();
   });
 
@@ -290,7 +293,7 @@ describe('casting an always-ready glimmer (68-A4; MG3)', () => {
   });
 
   // Purpose (sitting C, M6): a glimmer pinned At hand with no uses a day reads "At will", the tab's word, with no count
-  // (never "Ready, 1 of 1 left"), and its Cast still casts.
+  // (never "Ready, 1 of 1 left"), and its Cast still casts, with no toast.
   it('a pinned glimmer with no uses a day reads "At will" At hand, no count', async () => {
     const { user } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Reed whistle'], pins: [{ kind: 'spell', key: 'reed-whistle' }] });
     await openTab(user, 'Player');
@@ -299,7 +302,8 @@ describe('casting an always-ready glimmer (68-A4; MG3)', () => {
     await waitFor(() => expect(block().textContent).toContain('At will'));
     expect(block().textContent).not.toMatch(/left|Ready/);
     await user.click(within(block()).getByRole('button', { name: 'Cast Reed whistle' }));
-    expect(await screen.findByText('Reed whistle cast')).toBeTruthy();
+    await waitFor(() => expect(world.tables.events.filter((e) => e.type === 'character.castSpell')).toHaveLength(1));
+    expect(screen.queryByText('Reed whistle cast')).toBeNull();
     await waitFor(() => expect(block().textContent).toContain('At will'));
     expect(block().textContent).not.toMatch(/left|Ready/);
   });

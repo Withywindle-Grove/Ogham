@@ -27,6 +27,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { setPlace } from '../modules/expedition/placePlay.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { departModes, openDepart, startExpedition } from '../testing/depart.ts';
 
 vi.mock('./services.ts', async () => {
@@ -390,12 +391,12 @@ describe('darkness on the player\'s screen (DG7)', () => {
     const item = within(pop).getByRole('region', { name: 'Your light' });
     expect(within(item).getByText('No light')).toBeTruthy();
     await user.click(within(item).getByRole('button', { name: 'Light a rushlight (4 left)' }));
-    expect(await screen.findByText('Lit a rushlight.')).toBeTruthy();
-    // Nothing urgent is left: the pop-up closes by itself and the "!" is quiet.
+    // Nothing urgent is left: the pop-up closes by itself and the "!" is quiet, with no toast.
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Urgent' })).toBeNull());
     expect(await screen.findByRole('button', { name: 'Urgent, nothing waiting' })).toBeTruthy();
-    // The toast's Undo puts the light out again, and the "!" holds "No light" once more.
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Lit a rushlight.')).toBeNull();
+    // The log's Undo puts the light out again, and the "!" holds "No light" once more.
+    expect(await undoNewestFromLog(world, { id: t.sam, roles: { [t.campaign]: 'player' } }, t.campaign, 'light.light')).toMatchObject({ ok: true });
     expect(await screen.findByRole('button', { name: 'Urgent, 1 waiting' })).toBeTruthy();
   });
 

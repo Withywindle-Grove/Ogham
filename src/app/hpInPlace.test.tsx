@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 // Hit points in place and the avatar's tap on the Player screen (Francis's rulings after his Player test, 2026-11-08;
 // mockup players/04 alternative C). Purposes:
-//   Three taps of − within two seconds are one setHp command, one log line and one Undo toast that counts them
-//   ("Took 3 damage, 6 of 9"), and Undo puts the hit points back; Undo before the burst is sent sends nothing.
+//   Three taps of − within two seconds are one setHp command and one log line, with no toast (the figure shows it);
+//   the log's Undo puts the hit points back; the figure moves at once and nothing is sent before the burst's two seconds.
 //   + at the most changes nothing and says so, with no Undo.
-//   − stops at 0 and the toast says so; it says "Down" only when the setting's rules set marks 0 as Down.
+//   − stops at 0 (the figure shows it) and a further tap says so in the pop-up from the button; that pop-up says "Down"
+//   only when the setting's rules set marks 0 as Down.
 //   On another player's character the squares still draw, and a tap opens the blocked Sheet saying who may change it.
 //   Tapping the figure opens the small Sheet to type a value.
 //   Tapping the avatar opens the portrait sheet with the picker (choose a picture, then save it); for someone who
@@ -19,6 +20,8 @@ import { forgetCampaignSetting } from './campaignSetting.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import { whoMayChange } from './whoMayChange.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
+import { tipSays } from '../testing/buttonTip.ts';
 
 // The pretend browser can't draw pictures, so shrinking a photo hands back a small stand-in file.
 vi.mock('./image.ts', async (original) => {
@@ -67,7 +70,7 @@ function table({ current = 9, max = 9, downAt }: { current?: number; max?: numbe
     world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen sample', option_choices: {}, overrides: {}, priority: 1 });
   }
   world.signInAs(sam);
-  return { campaign, wren, bram };
+  return { campaign, wren, bram, sam };
 }
 
 async function openPlayer() {
@@ -84,35 +87,41 @@ const damage = (user: User) => user.click(screen.getByRole('button', { name: 'Ta
 const heal = (user: User) => user.click(screen.getByRole('button', { name: 'Heal 1' }));
 
 describe('hit points in place', () => {
-  it('folds three taps of − into one command, one log line and one Undo, and Undo puts them back', async () => {
-    const { wren } = table();
+  // Purpose: three taps of − fold into one command and one log line, with no toast and no Undo button (the figure shows
+  // it); the log's Undo puts the hit points back.
+  it('folds three taps of − into one command and one log line with no toast, and the log’s Undo puts them back', async () => {
+    const { wren, campaign, sam } = table();
     const user = await openPlayer();
     await damage(user);
     await damage(user);
     await damage(user);
-    // The figure moves at once; the toast counts the burst; nothing is sent yet.
+    // The figure moves at once; no toast; nothing is sent yet.
     expect(screen.getByRole('button', { name: 'Hit points 6 of 9. Type a value' })).toBeTruthy();
-    expect(screen.getByText('Took 3 damage, 6 of 9')).toBeTruthy();
+    expect(screen.queryByText('Took 3 damage, 6 of 9')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(hpChanges()).toHaveLength(0);
-    // Two seconds after the last tap: one command, so one log line.
+    // Two seconds after the last tap: one command, so one log line, still with no toast.
     await vi.waitFor(() => expect(hpOf(wren)).toBe(6), { timeout: 4000 });
     expect(hpChanges()).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect((await undoNewestFromLog(world, { id: sam, roles: { [campaign]: 'player' } } as CurrentUser, campaign, 'character.setHp')).ok).toBe(true);
     await vi.waitFor(() => expect(hpOf(wren)).toBe(9));
-    expect(await screen.findByRole('button', { name: 'Hit points 9 of 9. Type a value' })).toBeTruthy();
   });
 
-  it('Undo before the burst is sent drops it: nothing is sent', async () => {
+  // Purpose: two taps of − move the figure at once and show no toast or Undo; nothing is sent until two seconds after
+  // the last tap, then one command goes.
+  it('moves the figure at once with no toast and sends nothing until the burst’s two seconds are over', async () => {
     const { wren } = table();
     const user = await openPlayer();
     await damage(user);
     await damage(user);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(screen.getByRole('button', { name: 'Hit points 9 of 9. Type a value' })).toBeTruthy();
-    await new Promise((done) => setTimeout(done, 2300));
+    expect(screen.getByRole('button', { name: 'Hit points 7 of 9. Type a value' })).toBeTruthy();
+    expect(screen.queryByText('Took 2 damage, 7 of 9')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(hpChanges()).toHaveLength(0);
     expect(hpOf(wren)).toBe(9);
+    await vi.waitFor(() => expect(hpOf(wren)).toBe(7), { timeout: 4000 });
+    expect(hpChanges()).toHaveLength(1);
   });
 
   it('+ at the most changes nothing and says so, with no Undo', async () => {
@@ -126,26 +135,33 @@ describe('hit points in place', () => {
     expect(hpOf(wren)).toBe(9);
   });
 
-  it('− stops at 0 and says so; with no Down in the rules it never says Down', async () => {
+  // Purpose: − stops at 0 with no toast (the figure shows it); a further tap says it is at the lowest in the pop-up from
+  // the button, and with no Down in the rules it never says Down.
+  it('− stops at 0 with no toast, and a further tap says so in the pop-up from the button, never saying Down with no rule', async () => {
     const { wren } = table({ current: 2, max: 9 });
     const user = await openPlayer();
     await damage(user);
     await damage(user);
     await damage(user);
-    expect(screen.getByText('Took 2 damage, 0 of 9, the lowest it goes')).toBeTruthy();
+    expect(screen.queryByText('Took 2 damage, 0 of 9, the lowest it goes')).toBeNull();
     expect(screen.getByRole('button', { name: 'Hit points 0 of 9. Type a value' })).toBeTruthy();
     await vi.waitFor(() => expect(hpOf(wren)).toBe(0), { timeout: 4000 });
     await damage(user);
-    expect(await screen.findByText('Wren is at the lowest already, 0 of 9')).toBeTruthy();
+    expect((await tipSays('Wren is at the lowest already, 0 of 9')).textContent).not.toContain('Down');
   });
 
-  it('− to 0 says Down when the setting’s rules set marks 0 as Down', async () => {
-    table({ current: 2, max: 9, downAt: 0 });
+  // Purpose: with the setting's rules marking 0 as Down, a tap at 0 says Down in the pop-up from the button; the burst
+  // that got there shows no toast.
+  it('− at 0 says Down in the pop-up from the button when the setting’s rules set marks 0 as Down', async () => {
+    const { wren } = table({ current: 2, max: 9, downAt: 0 });
     const user = await openPlayer();
     await damage(user);
     await damage(user);
     await damage(user);
-    expect(screen.getByText('Took 2 damage, 0 of 9: Down')).toBeTruthy();
+    expect(screen.queryByText('Took 2 damage, 0 of 9: Down')).toBeNull();
+    await vi.waitFor(() => expect(hpOf(wren)).toBe(0), { timeout: 4000 });
+    await damage(user);
+    expect(await tipSays('Wren is at the lowest already, 0 of 9: Down')).toBeTruthy();
   });
 
   // The Player screen shows only the viewer's own characters today, so "not yours" is checked through its words
@@ -199,33 +215,39 @@ describe('hit points in place', () => {
     expect([...seen].filter((label) => label.includes('9 of 9'))).toEqual([]);
     expect(screen.getByRole('dialog', { name: 'Hit points' })).toBeTruthy();
     await user.click(within(screen.getByRole('dialog', { name: 'Hit points' })).getByRole('button', { name: 'Cancel' }));
-    // The next tap starts from 8, so it writes 7.
+    // The next tap starts from 8, so it writes 7 (the figure shows 7, with no toast).
     await damage(user);
-    expect(screen.getByText('Took 1 damage, 7 of 9')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Hit points 7 of 9. Type a value' })).toBeTruthy();
+    expect(screen.queryByText('Took 1 damage, 7 of 9')).toBeNull();
     await vi.waitFor(() => expect(hpOf(wren)).toBe(7), { timeout: 4000 });
   });
 });
 
 describe('the avatar', () => {
-  it('opens the portrait sheet with the picker; a chosen picture is saved', async () => {
+  // Purpose: the tap opens the portrait sheet with the picker; a chosen picture is saved, the sheet closes and no toast
+  // says so (the portrait shows it).
+  it('opens the portrait sheet with the picker; a chosen picture is saved with no toast', async () => {
     const { wren } = table();
     const user = await openPlayer();
     await user.click(screen.getByRole('button', { name: 'Add a portrait for Wren' }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Portrait' }));
     await user.upload(sheet.getByLabelText('Add a portrait (optional)'), new File(['a picture'], 'wren.png', { type: 'image/png' }));
     await user.click(await sheet.findByRole('button', { name: 'Save portrait' }));
-    expect(await screen.findByText("Wren’s portrait was saved.")).toBeTruthy();
-    expect(world.tables.actors.find((a) => a.id === wren)?.portrait_asset_id).toBeTruthy();
+    await vi.waitFor(() => expect(world.tables.actors.find((a) => a.id === wren)?.portrait_asset_id).toBeTruthy());
+    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Portrait' })).toBeNull());
+    expect(screen.queryByText("Wren’s portrait was saved.")).toBeNull();
   });
 
-  it('where the viewer may not change the portrait, the tap opens the blocked Sheet, not the picker', async () => {
+  // Purpose: where the viewer may not change the portrait, the tap says who may in the pop-up from the button, and the
+  // picker never opens.
+  it('where the viewer may not change the portrait, the tap says so in the pop-up from the button, not the picker', async () => {
     const { campaign } = table();
     world.tables.campaigns.find((c) => c.id === campaign)!.retired_at = '2026-10-22T09:00:00Z';
     const user = await openPlayer();
     await user.click(screen.getByRole('button', { name: 'Add a portrait for Wren' }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Portrait' }));
-    expect(sheet.getByText(/retired/)).toBeTruthy();
-    expect(sheet.queryByLabelText('Add a portrait (optional)')).toBeNull();
+    expect(await tipSays('Portrait')).toBeTruthy();
+    expect(screen.getByText(/retired/).closest('[role="status"]')).toBeTruthy();
+    expect(screen.queryByLabelText('Add a portrait (optional)')).toBeNull();
   });
 });
 
@@ -253,14 +275,15 @@ describe('a burst the database refuses (perf P7b, #730; page 71, A2, P1)', () =>
     return { open, updates: () => updates };
   }
 
-  // Purpose (pst-1, pst-8; ⚑ 1 of P7b, C): refused, the figure goes back with the fade, and the burst's toast turns
-  // into the error toast in its place, "You can't change this now.", with no Undo and no Try again.
-  it('turns the toast into the error toast and brings the figure back with the fade', async () => {
+  // Purpose (pst-1, pst-8; ⚑ 1 of P7b, C): refused, the figure goes back with the fade, and the error toast says
+  // "You can't change this now.", with no Undo and no Try again (the burst itself showed no toast).
+  it('shows the error toast and brings the figure back with the fade when the burst is refused', async () => {
     const { wren } = table();
     const user = await openPlayer();
     const write = refuseNextHpWrite();
     await damage(user);
-    expect(screen.getByText('Took 1 damage, 8 of 9')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Hit points 8 of 9. Type a value' })).toBeTruthy();
+    expect(screen.queryByText('Took 1 damage, 8 of 9')).toBeNull();
     write.open();
     const refusal = await screen.findByRole('alert', {}, { timeout: 4000 });
     expect(refusal.textContent).toBe("Problem: You can't change this now.");
@@ -288,16 +311,16 @@ describe('a burst the database refuses (perf P7b, #730; page 71, A2, P1)', () =>
     expect(hpOf(wren)).toBe(7);
   });
 
-  // Purpose: an Undo tapped while the burst is out waits for its answer; the burst refused, the Undo sends nothing, so
-  // it never reaches an earlier change or writes the figure again.
-  it('lets an Undo tapped while the burst is out do nothing when the burst is refused', async () => {
+  // Purpose: with the burst out and its answer waiting, there is no Undo button to tap; the burst refused, only one
+  // write was tried, nothing is logged and the figure goes back.
+  it('offers no Undo button while the burst is out, and a refused burst writes once and logs nothing', async () => {
     const { wren } = table();
     const user = await openPlayer();
     const write = refuseNextHpWrite();
     await damage(user);
     // The burst goes after two seconds; its answer waits at the gate.
     await new Promise((done) => setTimeout(done, 2300));
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     write.open();
     expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toBeTruthy();
     await new Promise((done) => setTimeout(done, 300));

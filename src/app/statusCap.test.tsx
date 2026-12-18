@@ -106,7 +106,8 @@ async function plusStatus(user: ReturnType<typeof userEvent.setup>, who: string)
 }
 
 describe('the cap that asks first (pp-17)', () => {
-  it('"Whose?" offers the characters with the ability, and the status keeps the caster; under the cap nothing is asked', async () => {
+  it('"Whose?" offers the characters with the ability, and the status keeps the caster with no toast; under the cap nothing is asked', async () => {
+    // Purpose: choosing a caster adds the status at once; the list shows it and no "Added" toast says so.
     const t = table();
     ward(t, 'ward-bram', t.bram, 'mist-ward', 2, '2026-12-06T09:00:00Z');
     marching(t);
@@ -117,7 +118,8 @@ describe('the cap that asks first (pp-17)', () => {
     const rows = within(within(add).getByRole('list', { name: 'Whose it is' })).getAllByRole('button');
     expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['Ada Fenwright, Lantern wards: 1 of 2 running', "No one's (not counted)"]);
     await user.click(rows[0]!);
-    expect(await screen.findByText('Added Lamp ward to Ada Fenwright')).toBeTruthy();
+    await waitFor(() => expect(on(t.ada)).toHaveLength(1));
+    expect(screen.queryByText('Added Lamp ward to Ada Fenwright')).toBeNull();
     expect(screen.queryByRole('dialog', { name: 'Which ward ends?' })).toBeNull();
     expect(on(t.ada).map((s) => [s.name, s.caster_id])).toEqual([['Lamp ward', t.ada]]);
     expect(on(t.bram)).toHaveLength(1);
@@ -125,7 +127,7 @@ describe('the cap that asks first (pp-17)', () => {
 
   // Purpose (#631 ⚑1, ruled A): a capped condition from a scroll or a potion goes on from "Whose?" with no caster, its
   // last row "No one's (not counted)", and counts toward no one's cap (nothing asked even with Ada at hers).
-  it('"Whose?" ends with "No one\'s (not counted)": the status goes on with no caster, counted by no one', async () => {
+  it('"Whose?" ends with "No one\'s (not counted)": the status goes on with no caster and no toast, counted by no one', async () => {
     const t = table();
     ward(t, 'ward-bram', t.bram, 'mist-ward', 2, '2026-12-06T09:00:00Z');
     ward(t, 'ward-cole', t.cole, 'lamp-ward', 5, '2026-12-06T09:10:00Z');
@@ -134,7 +136,8 @@ describe('the cap that asks first (pp-17)', () => {
     const { add } = await plusStatus(user, 'Ada Fenwright');
     await user.click(within(add).getByRole('button', { name: 'Add Lamp ward' }));
     await user.click(await within(add).findByRole('button', { name: "No one's (not counted)" }));
-    expect(await screen.findByText('Added Lamp ward to Ada Fenwright')).toBeTruthy();
+    await waitFor(() => expect(on(t.ada)).toHaveLength(1));
+    expect(screen.queryByText('Added Lamp ward to Ada Fenwright')).toBeNull();
     expect(screen.queryByRole('dialog', { name: 'Which ward ends?' })).toBeNull();
     expect(on(t.ada).map((s) => [s.name, s.caster_id])).toEqual([['Lamp ward', null]]);
     expect(on(t.bram)).toHaveLength(1);
@@ -161,13 +164,15 @@ describe('the cap that asks first (pp-17)', () => {
     expect(within(add).getByText('3 turns. Last time: 7.')).toBeTruthy();
   });
 
-  it('a condition no ability caps asks nothing and keeps no caster', async () => {
+  it('a condition no ability caps asks nothing, keeps no caster and makes no toast', async () => {
+    // Purpose: an uncapped condition goes straight on; the list shows it and no "Added" toast says so.
     const t = table();
     marching(t);
     const user = userEvent.setup();
     const { add } = await plusStatus(user, 'Ada Fenwright');
     await user.click(within(add).getByRole('button', { name: 'Add Fen chill' }));
-    expect(await screen.findByText('Added Fen chill to Ada Fenwright')).toBeTruthy();
+    await waitFor(() => expect(on(t.ada)).toHaveLength(1));
+    expect(screen.queryByText('Added Fen chill to Ada Fenwright')).toBeNull();
     expect(on(t.ada).map((s) => [s.name, s.caster_id])).toEqual([['Fen chill', null]]);
   });
 
@@ -244,7 +249,9 @@ describe('the cap that asks first (pp-17)', () => {
     expect(screen.queryByText(/ended for/)).toBeNull();
   });
 
-  it('a capped condition the wearer already has is never asked (it ends nothing)', async () => {
+  it('a capped condition the wearer already has is never asked, ends nothing and says nothing in a toast', async () => {
+    // Purpose: adding a ward the wearer has already asks nothing and ends no ward; no "has Lamp ward already" toast
+    // (page 92 part 2): the list shows what is on.
     const t = table();
     ward(t, 'ward-bram', t.bram, 'mist-ward', 2, '2026-12-06T09:00:00Z');
     ward(t, 'ward-cole', t.cole, 'lamp-ward', 5, '2026-12-06T09:10:00Z');
@@ -253,7 +260,9 @@ describe('the cap that asks first (pp-17)', () => {
     const { add } = await plusStatus(user, COLE);
     await user.click(within(add).getByRole('button', { name: 'Add Lamp ward' }));
     await user.click(await within(add).findByRole('button', { name: /^Ada Fenwright, Lantern wards/ }));
-    expect(await screen.findByText(`${COLE} has Lamp ward already`)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: `Add a status to ${COLE}` })).toBeNull());
+    expect(screen.queryByText(`${COLE} has Lamp ward already`)).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(screen.queryByRole('dialog', { name: 'Which ward ends?' })).toBeNull();
     expect(world.tables.character_statuses.filter((s) => s.ended_at !== null)).toHaveLength(0);
   });

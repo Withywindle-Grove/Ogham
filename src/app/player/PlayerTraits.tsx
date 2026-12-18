@@ -13,10 +13,12 @@ import { Embers } from '../../ui/Embers.tsx';
 import { ListRow, PinnedBox, PinnedName, PinStar, RowList, SourceLine, UseDots } from '../../ui/parts.tsx';
 import { moved, SortableList } from '../../ui/SortableList.tsx';
 import { useToast } from '../../ui/ToastHost.tsx';
+import { sayFailed, tappedButton } from '../../ui/onScreen.ts';
 import type { PinnableRow } from '../CharacterSheet.tsx';
 import type { characterFigures } from '../fromSetting.ts';
 import { registry } from '../services.ts';
 import { SheetSection } from '../SheetSection.tsx';
+import { useTapGlow } from '../tapGlow.ts';
 
 /** One rules pop-up's ending: who says so. */
 const sourceLine = (source: string | null) => (source ? <SourceLine>From your setting: {source}</SourceLine> : null);
@@ -64,9 +66,9 @@ export function PinMoves({ name, live, onMove }: { name: string; live: readonly 
 
 /**
  * The **Pin star** on an ability's or a trait's entry, beside its ✕ (row P4 of plans/test-feedback-2026-11-19; euf-2;
- * page 26's fix 1, drawn on page 28's frame M4e): pin or unpin at once, Undo in the toast (06: undo over confirm), the
- * entry staying open. At 24 pins it stays a button and says why (pg28-5). A spell's sheet on the Magic tab carries it
- * too (pss-6, psb-4; ticket #164): `kind` spell, `pinKey` the spell's id, `name` the words its toast says.
+ * page 26's fix 1, drawn on page 28's frame M4e): pin or unpin at once, no toast (page 92 part 2, 92-6: the star
+ * changes and glows once; a second tap undoes, and the log keeps the Undo), the entry staying open. At 24 pins it stays a button and says why (pg28-5). A spell's sheet on the Magic tab carries it
+ * too (pss-6, psb-4; ticket #164): `kind` spell, `pinKey` the spell's id, `name` the words its pop-ups say.
  */
 export function EntryPinStar({
   db,
@@ -93,18 +95,21 @@ export function EntryPinStar({
 }) {
   const toast = useToast();
   const blocked = useBlockedSheet();
+  // The star's glow after its tap (page 92 part 2, 92-6): no toast; the star changes and glows once.
+  const { glow, glowClass } = useTapGlow();
   const pinned = pins.some((p) => p.kind === kind && p.key === pinKey);
-  async function pin(next: boolean, undo = false, at?: number) {
-    if (next && !undo && pins.length >= PIN_LIMIT) return blocked.explain(`Can't pin ${name}`, PIN_LIMIT_WORDS);
-    const was = pins.findIndex((p) => p.kind === kind && p.key === pinKey);
-    const result = await runCommand(registry, db, user, pinToAtHand, { character, kind, key: pinKey, pinned: next, ...(at === undefined ? {} : { at }) });
-    if (!result.ok) return toast({ text: result.message, error: true });
+  async function pin(next: boolean) {
+    const button = tappedButton();
+    if (next && pins.length >= PIN_LIMIT) return blocked.explain(`Can't pin ${name}`, PIN_LIMIT_WORDS, button);
+    const result = await runCommand(registry, db, user, pinToAtHand, { character, kind, key: pinKey, pinned: next });
+    if (!result.ok) return sayFailed(blocked.explain, toast, result.message, button);
     onChanged();
-    if (!undo) toast({ text: next ? `${name} pinned to the top` : `${name} unpinned`, onUndo: () => void pin(!next, true, !next && was >= 0 ? was : undefined) });
+    glow('star');
   }
+  const glowing = glowClass('', 'star').trim();
   return (
     <>
-      <PinStar pinned={pinned} onToggle={() => void pin(!pinned)} {...(named ? { of: name } : {})} />
+      <PinStar pinned={pinned} onToggle={() => void pin(!pinned)} {...(named ? { of: name } : {})} {...(glowing ? { className: glowing } : {})} />
       {blocked.sheet}
     </>
   );
@@ -117,8 +122,8 @@ export function EntryPinStar({
  * left), one with only something to read a **Pinned row** (its name and a chevron, a tap opening its text, the sheet's
  * own pop-up: `pinnable`). Hold one to move it (the Reorder list; the heading's ⓘ says so), or use Move up and Move
  * down in its pop-up. Then the unpinned traits with uses, each the row it was (pg28-4): the name, how many are left and
- * when they come back, and **Use**, which marks one at once with Undo in the toast; with none left Use stays tappable
- * and says so. A trait's name opens its sheet: what it does, the uses as dots (tap a spent one to give it back), and
+ * when they come back, and **Use**, which marks one at once, with no toast (the count shows it; Undo in the log; page 92
+ * part 2, 92-7); with none left Use stays tappable and says so, from Use (92-8). A trait's name opens its sheet: what it does, the uses as dots (tap a spent one to give it back), and
  * the pin star in its head. Nothing pinned At hand any more (euf-3). Shown only when there's one.
  */
 export function PlayerTraits({
@@ -170,36 +175,40 @@ export function PlayerTraits({
   const pinnedNow = (name: string) => live.includes(name);
   const spentOf = (a: { name: string; uses: number }) => Math.min(a.uses, play.usesSpent[a.name] ?? 0);
 
-  async function mark(name: string, spent: number, of: number): Promise<boolean> {
+  /**
+   * One more of a trait's uses spent, or one given back (a spent dot's tap), at once; the dots and embers show it, so no
+   * toast (page 92 part 2, 92-7), and Undo is the log's. An error back while the tapped button is on screen is its
+   * pop-up (92-8), else the error toast.
+   */
+  async function mark(name: string, spent: number, of: number, button: Element | null = tappedButton()): Promise<boolean> {
     const result = await runCommand(registry, db, user, useAbility, { character, ability: name, spent, of });
     if (!result.ok) {
-      toast({ text: result.message, error: true });
+      sayFailed(blocked.explain, toast, result.message, button);
       return false;
     }
     onChanged();
     return true;
   }
 
-  /** Use: one more spent, at once, with Undo (06: undo over confirm). None left: it says so, and when they come back. */
+  /** Use: one more spent, at once (06: undo over confirm). None left: the pop-up from Use says so, and when they come back. */
   async function use(a: { name: string; uses: number; refill: string | null }) {
     const spent = spentOf(a);
-    if (spent >= a.uses) return toast({ text: `No uses of ${a.name} left. ${a.refill ? `They come back each ${a.refill}.` : 'Your GM says when they come back.'}` });
-    if (await mark(a.name, spent + 1, a.uses)) toast({ text: `Used ${a.name}, ${a.uses - spent - 1} of ${a.uses} left`, onUndo: () => void mark(a.name, spent, a.uses) });
+    if (spent >= a.uses) return blocked.explain(`No uses of ${a.name} left.`, a.refill ? `They come back each ${a.refill}.` : 'Your GM says when they come back.', tappedButton());
+    await mark(a.name, spent + 1, a.uses);
   }
 
   /**
-   * The sheet's star: pin or unpin at once, Undo in the toast (06: undo over confirm). The trait moves, so its sheet
-   * closes. Undo of an unpin puts the pin back in its place among the pins (`at`). At the limit the star stays a button
-   * and says why (pg28-5, frame M4i).
+   * The sheet's star: pin or unpin at once (06: undo over confirm). The trait moves, so its sheet closes; no toast
+   * (page 92 part 2, 92-6): the pin shows in the list, and the log keeps the Undo. At the limit the star stays a button
+   * and says why (pg28-5, frame M4i), from the star.
    */
-  async function pin(name: string, pinned: boolean, undo = false, at?: number) {
-    if (pinned && !undo && play.pins.length >= PIN_LIMIT) return blocked.explain(`Can't pin ${name}`, PIN_LIMIT_WORDS);
-    const was = play.pins.findIndex((p) => p.kind === 'trait' && p.key === name);
-    const result = await runCommand(registry, db, user, pinToAtHand, { character, kind: 'trait', key: name, pinned, ...(at === undefined ? {} : { at }) });
-    if (!result.ok) return toast({ text: result.message, error: true });
+  async function pin(name: string, pinned: boolean) {
+    const button = tappedButton();
+    if (pinned && play.pins.length >= PIN_LIMIT) return blocked.explain(`Can't pin ${name}`, PIN_LIMIT_WORDS, button);
+    const result = await runCommand(registry, db, user, pinToAtHand, { character, kind: 'trait', key: name, pinned });
+    if (!result.ok) return sayFailed(blocked.explain, toast, result.message, button);
     setOpen(null);
     onChanged();
-    if (!undo) toast({ text: pinned ? `${name} pinned to the top` : `${name} unpinned`, onUndo: () => void pin(name, !pinned, true, !pinned && was >= 0 ? was : undefined) });
   }
 
   /** A move in the player's order, at once (hold to move, Move up, Move down); a failed save puts the list back. */
