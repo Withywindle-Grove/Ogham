@@ -27,7 +27,7 @@
 //   "Checks here" (the place's own check with its toggle and the pack's own sentence, the setting's as plain lines);
 //   the pieces with no heading: the picture first, then the description once, its words naming other pieces bold and
 //   underlined, then each further piece led by its own word, no kind word, each with the bare eye; the form in place;
-//   at the foot "+ Piece" and "+ Picture", the count and Hide all; "Notes" fully folded, the source line inside.
+//   at the foot Piece and Picture, then Hide all (no "+" and no count since #1133 B, I1 and G3); "Notes" fully folded, the source line inside.
 //   the right column: "Spots here" at a place that holds spots (plain rows, no eye and no count: frame 8), the place's
 //   Tables, the marching order. No "Waiting for you" (notices-for-the-gm, 92-1): what waits is behind Notices and the
 //   "!" in the Menu bar.
@@ -66,7 +66,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { DiceWords } from '../ui/dice.tsx';
 import { Icon, StepIcon } from '../ui/icons.tsx';
 import { MoveOnSheet } from '../ui/MoveOnParts.tsx';
-import { ListRow, RowList, SkeletonRows, StackedButton, Switch } from '../ui/parts.tsx';
+import { InfoButton, ListRow, RowList, SkeletonRows, StackedButton, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { CallsLine, type CallsAt } from './CallsToAdventure.tsx';
@@ -126,8 +126,6 @@ export interface DungeonTurnParts {
   party: readonly TurnActor[];
   /** The setting's common player actions (readPlayerActions). */
   actions: readonly PlayerAction[];
-  /** The step a check next falls due on ("turn 16"; nextCheckStep). */
-  nextCheck: (check: Pick<Check, 'every'>) => string | null;
   /** The mode's count at a clock ("turn 12"), for Hidden here's searches. */
   stepAt: (seconds: number) => string | null;
   /** A character's name by id. */
@@ -496,6 +494,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     explain: between ? notYet : notHere,
   });
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [checkAbout, setCheckAbout] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [elsewhere, setElsewhere] = useState(false);
 
@@ -631,11 +630,17 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {standIn?.none && <NoEncountersCard home="page" standIn={standIn} setting={own.setting} onChange={(on) => (reading ? notHere() : void own.toggleCheck(on))} />}
       {standIn && !standIn.none && (
         <div className="place-page__check">
-          <Switch label={<DiceWords>{checkLineWords(standIn.name, standIn.check, standIn.eachMove)}</DiceWords>} on={standIn.inForce} onChange={(on) => (reading ? notHere() : void own.toggleCheck(on))} />
-          {standIn.sentence && (
-            <p className="place-page__check-sentence">
-              <DiceWords>{standIn.sentence}</DiceWords>
-            </p>
+          {/* #1133 B, G1 (Francis, 2026-12-17: "behind i"): the pack's own sentence opens from the ⓘ beside the switch. */}
+          <div className="place-page__check-row">
+            <Switch label={<DiceWords>{checkLineWords(standIn.name, standIn.check, standIn.eachMove)}</DiceWords>} on={standIn.inForce} onChange={(on) => (reading ? notHere() : void own.toggleCheck(on))} />
+            {standIn.sentence && <InfoButton label={standIn.name} onOpen={() => setCheckAbout(true)} />}
+          </div>
+          {checkAbout && standIn.sentence && (
+            <Dialog label={standIn.name} onClose={() => setCheckAbout(false)}>
+              <p className="place-page__check-sentence">
+                <DiceWords>{standIn.sentence}</DiceWords>
+              </p>
+            </Dialog>
           )}
         </div>
       )}
@@ -742,14 +747,13 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       <ButtonGroup>{bookButtons}</ButtonGroup>
     ));
 
-  // The count and Hide all at the foot, beside "+ Piece" (p2p-10; LA1). hx-2: Hide all only while something is shown
-  // (a piece or the picture).
-  const footEnd = total > 0 && (
+  // Hide all at the foot, beside "+ Piece" (p2p-10; LA1). hx-2: Hide all only while something is shown (a piece or the
+  // picture). No count (#1133 B, G3; Francis, 2026-12-17: "remove it, i can count").
+  const footEnd = total > 0 && shownTotal > 0 && (
     <span className="place-page__foot-end">
-      <span className="place-page__count">{`${groupLabel ? `${groupLabel}: ` : ''}${shownTotal} of ${total} shown`}</span>
       {/* The stacked button (LA1, LA4; Francis 2026-11-19: "Yes, as the frame"), its closed eye at the left of its word
           since #1130. */}
-      {shownTotal > 0 && <StackedButton icon="eye-shut" label="Hide all" onClick={() => (between ? notYet() : void actions.hideAll())} />}
+      <StackedButton icon="eye-shut" label="Hide all" onClick={() => (between ? notYet() : void actions.hideAll())} />
     </span>
   );
   // No "Pieces" heading (p2p-10): the list stands under Checks here, the picture first, then the pieces in the book's
@@ -779,8 +783,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           ))}
         </ul>
       )}
-      {/* The foot: "+ Piece" and "+ Picture" at the left (the form in their place while open), the count and Hide all
-          at the right; the form takes the whole line, so they stay in view under it. */}
+      {/* The foot: Piece and Picture at the left (the form in their place while open), Hide all at the right (no
+          count, #1133 B, G3); the form takes the whole line, so they stay in view under it. */}
       <div className="place-page__foot">
         {editing ? (
           <AddPiece
@@ -843,13 +847,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           )}
           <div className="place-page__foot">
             <div className="place-page__adds">
-              <StackedButton icon="jigsaw-piece" label="+ Piece" onClick={notHere} />
+              <StackedButton icon="jigsaw-piece" label="Piece" aria-label="+ Piece" onClick={notHere} />
             </div>
-            {aheadPieces.length > 0 && (
-              <span className="place-page__foot-end">
-                <span className="place-page__count">{`0 of ${aheadPieces.length} shown`}</span>
-              </span>
-            )}
           </div>
         </>
       )}
@@ -909,7 +908,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     : settingEncounter
       ? { every: settingEncounter.every, chance: settingEncounter.chance, byTerrain: settingEncounter.byTerrain }
       : null;
-  const checkWords = turn && tileCheck ? checkTileWords(tileCheck, tileCheck.none || tileCheck.eachMove ? null : turn.nextCheck(tileCheck)) : null;
+  const checkWords = turn && tileCheck ? checkTileWords(tileCheck) : null;
   const turnTiles = turn && !reading && (checkWords || turn.perStep) && (
     <TileGrid label="The turn">
       {checkWords && <EncounterCheckTile words={checkWords} />}

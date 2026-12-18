@@ -65,7 +65,9 @@ for (const width of [375, 834, 1180] as const) {
         const where = await sheet(page);
         const wreck = where.getByRole('group', { name: '2. The wreck' });
         await expect(wreck.getByRole('button', { name: 'Swimming, 3 turns, to 2. The wreck' })).toBeVisible();
-        await expect(where.getByRole('group', { name: '4. Unexplored' }).getByText('Walking.')).toBeVisible();
+        // #1133 B, S1: no "Walking." line under the row; its way's button says it.
+        await expect(where.getByRole('group', { name: '4. Unexplored' }).getByText('Walking.')).toHaveCount(0);
+        await expect(where.getByRole('group', { name: '4. Unexplored' }).locator('.way-button')).toHaveCount(1);
         await expect(page.locator('body')).not.toContainText(/sea cave|customs shed|Somewhere else|End expedition/i);
         for (const button of await allOf(where.locator('.way-button'), { atLeast: 1 })) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await page.screenshot({ path: `test-results/layout-screens/players-move-on-sheet-${width}-${scheme}.png` });
@@ -100,7 +102,9 @@ for (const width of [375, 834, 1180] as const) {
         await expect(where.getByRole('heading', { name: 'Elsewhere' })).toBeVisible();
         const labels = await where.locator('.destination-row').evaluateAll((rows) => rows.map((r) => r.getAttribute('aria-label')));
         expect(labels).toEqual(['2. The wreck', '3. The breakwater', '4. Unexplored', 'Unexplored']);
-        await expect(where.locator('.destination-row').last().getByText('Rowing.')).toBeVisible();
+        // #1133 B, S1: no "Rowing." line under the last row; its way's button names it.
+        await expect(where.locator('.destination-row').last().getByText('Rowing.')).toHaveCount(0);
+        await expect(where.locator('.destination-row').last().locator('.way-button')).toHaveCount(1);
         await expect(page.locator('body')).not.toContainText(/landing|shingle|sea cave/i);
         await page.screenshot({ path: `test-results/layout-screens/players-move-on-areas-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);

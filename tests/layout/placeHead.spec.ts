@@ -154,8 +154,9 @@ for (const size of [
 // approved 2026-11-18), at the jetty (`?placePage=spot&session=running`) with two of its five pieces shown, as LA1.
 // Purpose, in plain words: on a phone and on a tablet the card has no "Pieces" heading, no "Players see", no Rename
 // and no calls line; the description comes first with the words naming other pieces bold and underlined; the check's
-// card gives the pack's sentence with its die; the count and Hide all stand at the foot beside "+ Piece", every one
-// of them 44 px tall and in one row on the tablet; Notes is one folded row of 44 px with nothing of the notes showing,
+// card gives the pack's sentence with its die behind the ⓘ beside the switch (#1133 B, G1); Hide all stands at the
+// foot beside Piece and Picture (no "+", #1133 B, I1), with no count (#1133 B, G3), every one of them 44 px tall and in one row on
+// the tablet; Notes is one folded row of 44 px with nothing of the notes showing,
 // and opened it holds the source line; Move on carries the footprints; nothing scrolls sideways, and axe finds no
 // serious problem.
 for (const size of [
@@ -164,7 +165,7 @@ for (const size of [
 ] as const) {
   test.describe(`the Location's card (${size.name}, ${size.width} px)`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
-    test('the book’s format, the count at the foot, Notes folded whole', async ({ page }) => {
+    test('the book’s format, no count at the foot, Notes folded whole', async ({ page }) => {
       // Two shows and a wait for their toast to go before the picture: more than the default 30 s under load.
       test.setTimeout(60_000);
       await page.goto('/layout.html?as=gm&placePage=spot&session=running');
@@ -178,7 +179,9 @@ for (const size of [
       for (const words of ['Black piles, a mooring ring, weed to the waterline.', 'Green copper; the fourth ring along is new iron, set this month.']) {
         await page.locator('.place-page__piece').filter({ has: page.getByRole('button', { name: `Edit piece: ${words}` }) }).getByRole('button', { name: 'Show players' }).click();
       }
-      await expect(card.getByText('2 of 5 shown')).toBeVisible();
+      await expect(card.getByRole('button', { name: 'Hide from players' })).toHaveCount(2);
+      // No count at the foot (#1133 B, G3).
+      await expect(card.getByText(/of \d+ shown/)).toHaveCount(0);
       await expect(card.getByRole('button', { name: 'Hide all' })).toBeVisible();
       // No heading "Pieces", no Players see, no Rename, no calls line, no kind word.
       await expect(card.getByRole('heading', { name: 'Pieces' })).toHaveCount(0);
@@ -191,27 +194,31 @@ for (const size of [
       const look = await marked.first().evaluate((el) => ({ weight: Number(getComputedStyle(el).fontWeight), line: getComputedStyle(el).textDecorationLine }));
       expect(look.weight).toBeGreaterThanOrEqual(700);
       expect(look.line).toContain('underline');
-      // The check's card: the pack's sentence, its die drawn.
-      const sentence = card.locator('.place-page__check-sentence');
+      // The check's card: the pack's sentence behind the ⓘ beside the switch (#1133 B, G1), its die drawn.
+      await expect(card.locator('.place-page__check-sentence')).toHaveCount(0);
+      const info = card.locator('.place-page__check').getByRole('button', { name: 'About Encounter check' });
+      expect(Math.round((await info.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
+      await info.click();
+      const sentence = page.getByRole('dialog', { name: 'Encounter check' }).locator('.place-page__check-sentence');
       await expect(sentence).toHaveText('Roll d6 for an encounter each time the party rows to a new Location.');
       await expect(sentence.locator('.die-glyph--d6')).toHaveCount(1);
-      // The foot: + Piece at the left, the count and Hide all at the right, each control 44 px tall; one row on a tablet.
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog', { name: 'Encounter check' })).toHaveCount(0);
+      // The foot: Piece at the left, Hide all at the right, each control 44 px tall; one row on a tablet.
       const foot = card.locator('.place-page__foot');
-      const [add, count, hide, f] = await Promise.all([
+      const [add, hide, f] = await Promise.all([
         foot.getByRole('button', { name: '+ Piece' }).boundingBox(),
-        foot.getByText('2 of 5 shown').boundingBox(),
         foot.getByRole('button', { name: 'Hide all' }).boundingBox(),
         foot.boundingBox(),
       ]);
-      if (!add || !count || !hide || !f) throw new Error('not drawn');
+      if (!add || !hide || !f) throw new Error('not drawn');
       for (const box of [add, hide]) expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
       expect(Math.abs(add.x - f.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(hide.x + hide.width - (f.x + f.width))).toBeLessThanOrEqual(1);
-      expect(count.x + count.width).toBeLessThanOrEqual(hide.x);
       if (size.name === 'tablet') expect(Math.abs(add.y + add.height / 2 - (hide.y + hide.height / 2))).toBeLessThanOrEqual(1);
-      // "+ Piece" and "Hide all" are the stacked button, an icon at the left of the word since #1130 (LA1, LA4), the
-      // two at one height; "+ Picture" (no picture yet), a word button, takes that height beside them.
-      for (const name of ['+ Piece', 'Hide all']) {
+      // Piece, Picture (no picture yet) and Hide all are the stacked button, an icon at the left of the word (#1130;
+      // Piece and Picture with no "+" since #1133 B, I1), at one height.
+      for (const name of ['+ Piece', '+ Picture', 'Hide all']) {
         const button = foot.getByRole('button', { name });
         await expect(button).toHaveClass(/stacked-button/);
         const [icon, word] = await Promise.all([button.locator('svg').boundingBox(), button.locator('span').boundingBox()]);
@@ -332,7 +339,8 @@ for (const size of [
         expect(backBox.x + backBox.width).toBeLessThanOrEqual(lineBox.x + lineBox.width + 0.5);
         expect(Math.round(backBox.height)).toBeGreaterThanOrEqual(44);
       }
-      await expect(card.getByText('0 of 3 shown')).toBeVisible();
+      // No count at the foot (#1133 B, G3).
+      await expect(card.getByText(/of \d+ shown/)).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);

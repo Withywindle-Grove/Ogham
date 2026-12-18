@@ -271,7 +271,8 @@ describe('the Pack tab (LR-6, 85-A1)', () => {
   it('an empty pack says so in the list', async () => {
     fenWorld([]);
     await openPack();
-    expect(screen.getByText('Nothing carried yet. Add what you take on the road.')).toBeTruthy();
+    // #1133 B, X5: the state alone; Add item says the rest.
+    expect(screen.getByText('Nothing carried yet.')).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Sort by' })).toBeNull();
   });
 });

@@ -9,3 +9,15 @@
   width: 100%;
   color: inherit;
 }
+
+/* The switch and its ⓘ on one row (#1133 B, G10): the switch takes the width, the ⓘ at its right. */
+.gm-turn__familiar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.gm-turn__familiar-row .switch {
+  flex: 1;
+  min-inline-size: 0;
+}

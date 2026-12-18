@@ -30,10 +30,8 @@ export interface PlayersDestination {
   name: string;
   /** Its map number as the read sends it ("4"): drawn before the name, "4. Unexplored"; null without one. */
   number: string | null;
-  /** False: the far end hasn't been shown to the group ("N. Unexplored", the way under it). */
+  /** False: the far end hasn't been shown to the group ("N. Unexplored"; its way buttons name its ways, #1133 B, S1). */
   explored: boolean;
-  /** Under a far end not yet explored, its way as words ("Rowing or swimming."); null for an explored one. */
-  wayLine: string | null;
   /**
    * The heading the row stands under (WT1, ⚑ 8): its Area's players' name, or "Elsewhere"; null when the list has one
    * Area only (no heading, WT1 C), and for rows whose Area was given no players' name (#122's ⚑ 3, as built: they
@@ -41,20 +39,6 @@ export interface PlayersDestination {
    */
   area: string | null;
   ways: PlayersWay[];
-}
-
-/** "Rowing or swimming": a list of words joined as one name, its first letter kept, the rest lower-cased. */
-function orWords(words: readonly string[]): string {
-  return words.map((w, i) => (i === 0 ? w : w.toLowerCase())).join(' or ');
-}
-
-/**
- * The line under a row not yet explored (sf-9, N3; WT1 B and C): its way's own name as a sentence, several joined
- * ("Rowing or swimming."), so the row says no less than the old title did; a link that names no way: "Another way.".
- */
-export function unexploredWayLine(ways: readonly Pick<RouteWay, 'name'>[]): string {
-  const names = [...new Set(ways.map((w) => w.name.trim()).filter(Boolean))];
-  return `${names.length > 0 ? orWords(names) : 'Another way'}.`;
 }
 
 const buttonOf = (routeId: string, way: RouteWay): PlayersWay => ({ key: wayKeyOf(routeId, way), word: wayWordOf(way), time: wayTimeWords(way), by: way.by });
@@ -81,16 +65,16 @@ export function playersDestinationsOf(ways: readonly WayOn[], group: number): Pl
     if (link.to) {
       const row = known.get(link.to.placeId);
       if (row) row.ways.push(...buttons.filter((b) => !row.ways.some((w) => w.key === b.key)));
-      else known.set(link.to.placeId, { id: link.to.placeId, name: link.to.name, number: link.number, explored: true, wayLine: null, area: null, key, ways: buttons });
+      else known.set(link.to.placeId, { id: link.to.placeId, name: link.to.name, number: link.number, explored: true, area: null, key, ways: buttons });
     } else {
-      unexplored.push({ id: link.routeId, name: WHERE_TO_WORDS.unexplored, number: link.number, explored: false, wayLine: unexploredWayLine(link.ways), area: null, key, ways: buttons });
+      unexplored.push({ id: link.routeId, name: WHERE_TO_WORDS.unexplored, number: link.number, explored: false, area: null, key, ways: buttons });
     }
   }
   const byName = [...known.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
   const sorted = byMapNumber([...byName, ...unexplored], (row) => row.number);
   const sections = areaSections(sorted, (row) => row.key, { last: ELSEWHERE_KEY });
   return sections.flatMap((section) =>
-    section.rows.map((row): PlayersDestination => ({ id: row.id, name: row.name, number: row.number, explored: row.explored, wayLine: row.wayLine, ways: row.ways, area: section.heading === null ? null : section.key === ELSEWHERE_KEY ? WHERE_TO_WORDS.elsewhere : section.key })),
+    section.rows.map((row): PlayersDestination => ({ id: row.id, name: row.name, number: row.number, explored: row.explored, ways: row.ways, area: section.heading === null ? null : section.key === ELSEWHERE_KEY ? WHERE_TO_WORDS.elsewhere : section.key })),
   );
 }
 

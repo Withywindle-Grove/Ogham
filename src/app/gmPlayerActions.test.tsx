@@ -2,7 +2,7 @@
 // The GM's Player Actions (DT2 of docs/specs/dungeon-turn.md; #948; frames 82-1 and 82-11 of december/82, approved
 // 2026-12-10; stories 20 to 29). Invented campaign, people, places and actions (hard rule 2), on the stand-in database.
 // What it checks, in plain words:
-//   * the tile reads "Player Actions" with "2 of 3 ready ›" and who is still choosing;
+//   * the tile reads "Player Actions" with "2 of 3 ready ›", and no line naming who is still choosing (#1133 B, G7);
 //   * its sheet lists each character of the group: the action and the place, the chance as the GM rolls it ("1 on d6"
 //     with its die glyph) or "no roll", and "Choosing…" with "Set for <name>" for one still choosing;
 //   * the sheet opens by itself once per turn when the last player taps Ready, never on a first read;
@@ -90,14 +90,15 @@ function draw(onNextTurn = vi.fn(), turnAt = 0) {
 }
 
 describe('the tile (82-1)', () => {
-  // Purpose: the GM sees at a glance how many of the group are ready and who is still choosing (stories 20, 21).
-  it('reads "2 of 3 ready ›" and names who is choosing', async () => {
+  // Purpose: the GM sees at a glance how many of the group are ready, on a button with no line under it (stories 20,
+  // 21; #1133 B, G7: the "is choosing." line is gone, the sheet names who).
+  it('reads "2 of 3 ready ›" and names no one under it', async () => {
     lineOf(wenna, 'search', 'Search');
     lineOf(tamsin, 'hark', 'Hark at a door');
     draw();
     expect(screen.getByText(GM_TURN_WORDS.tile)).toBeTruthy();
     expect(await screen.findByRole('button', { name: '2 of 3 ready' })).toBeTruthy();
-    expect(screen.getByText('Orrin is choosing.')).toBeTruthy();
+    expect(screen.queryByText('Orrin is choosing.')).toBeNull();
   });
 });
 

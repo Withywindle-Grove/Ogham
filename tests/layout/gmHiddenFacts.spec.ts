@@ -67,7 +67,8 @@ const screens: Screen[] = [
     url: '/layout.html?as=gm&placePage=spots&session=running&hidden=location:identity,location:encounterCheck',
     part: 'main',
     fact: (page) => page.getByText('Where the bog road gives out.'),
-    more: [(page) => page.getByText('Roll d6 for an encounter each time the party rows to a new Location.')],
+    // The pack's sentence is behind the check's ⓘ since #1133 B, G1: the ⓘ stands only where the sentence is read.
+    more: [(page) => page.locator('.place-page__check').getByRole('button', { name: /^About / })],
     ready: (page) => page.getByText('What the tide left').first(),
   },
   {
@@ -75,7 +76,8 @@ const screens: Screen[] = [
     title: "the GM's place page at the jetty: the check of the place it sits in",
     url: '/layout.html?as=gm&placePage=spot&session=running&hidden=location:identity,location:encounterCheck',
     part: 'main',
-    fact: (page) => page.getByText('Roll d6 for an encounter each time the party rows to a new Location.'),
+    // The pack's sentence is behind the check's ⓘ since #1133 B, G1: the ⓘ stands only where the sentence is read.
+    fact: (page) => page.locator('.place-page__check').getByRole('button', { name: /^About / }),
     ready: (page) => page.locator('.place-page__name'),
   },
   {
