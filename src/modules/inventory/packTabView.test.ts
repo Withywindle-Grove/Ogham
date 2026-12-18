@@ -278,6 +278,15 @@ describe('the Pack tab view model: the tiles', () => {
     expect(view.count).toBe(18 + 4 + 3 + 4 + 14);
   });
 
+  // Purpose (FB-11, #1399): the load tile counts the carrier's own coin, one weight a coin; the Party stash's coin is
+  // nobody's load, so a stash full of things changes nothing.
+  it.fails('the load counts the carrier’s own coin, one weight a coin, and nothing from the stash', () => {
+    const stashed = [line('Silver ewer', { actorId: null, locationId: 'stash', weightCoin: 50 })];
+    const purse = { purse: { heron: 200, bit: 40 } } as unknown as Partial<PackTabInput>;
+    const view = packTabView(input([line('Storm lantern', { weightCoin: 30 })], { ...purse, stashLines: stashed }));
+    expect(view.tiles.load).toMatchObject({ load: 270, coins: 240, tier: { label: 'Laden' } });
+  });
+
   it('gives the turn and round figures of the band the load is in', () => {
     const view = packTabView(input([line('Storm lantern', { weightCoin: 30 })]));
     expect(view.tiles.move).toEqual({ turn: 120, round: 40, unit: 'ft' });
