@@ -4,3 +4,4 @@
 - 2026-12-18 — [design] The item sheet's Move to is radio rows with what each place holds (ff-7; F-069; 94-7C) — one tap, read as one choice, any number of places.
 - 2026-12-18 — [design] Equipment lists' types are wrapped chips on the tablet and PC and one picker on a phone (ff-8; F-074; 94-8B, 94-P4) — all ten types in view; the phone choice is Claude's.
 - 2026-12-18 — [design] A link in text has a dotted underline (ff-9; F-075; 94-9B) — the link is 1.72:1 against its words in light, so it keeps a sign that is not colour; the glow was drawn and not picked.
+- 2026-12-18 — [design] The Party Stash tile shows in the GM's view of a character too, and Purse and Party Stash sit side by side under a full-width Heaviest (ff-10; F-085; 94-10B) — F-070 took Party Stash out of Move to, and the GM's view had no way to the stash.
