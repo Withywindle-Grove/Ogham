@@ -364,7 +364,31 @@ export function createFakeDb(): FakeWorld {
   };
   // TC12: the answer ask_for_thing gives the request it is making (the database's `grimoire.stock_answer`).
   let stockAnswer: { campaign: string; actor: string; item: string; answer: Row } | null = null;
+  // Like the trigger private.hide_players_copy (HO-1, …_ho1_dm_copy_take_back.sql): a change that shrinks what players
+  // see on a grid (a move undone, a reveal hidden or undone, a grid replaced or undone) holds the grid's players' copy
+  // back (visibility `gm`), unlogged. Every write of those rows passes through the log, so it is watched here.
+  const holdCopyOnTakeBack = (table: string, before: Row, after: Row) => {
+    const hold = (asset: unknown) => {
+      const copyRow = tables.assets.find((a) => a.id === asset && a.kind === 'mapView');
+      if (copyRow) copyRow.visibility = 'gm';
+    };
+    // A copy untied from its grid is no grid's: held back too.
+    if (table === 'level_grids' && before.view_asset_id && before.view_asset_id !== after.view_asset_id) hold(before.view_asset_id);
+    const flipped = (key: string) => after[key] === true && before[key] !== true;
+    const gridId =
+      table === 'grid_moves' && flipped('undone')
+        ? after.grid_id
+        : table === 'grid_reveals' && (flipped('undone') || flipped('hidden'))
+          ? after.grid_id
+          : table === 'level_grids' && (flipped('undone') || flipped('replaced'))
+            ? after.id
+            : null;
+    if (gridId === null || gridId === undefined) return;
+    const level = tables.level_grids.find((g) => g.id === gridId);
+    if (level?.view_asset_id) hold(level.view_asset_id);
+  };
   const log: EventLog = (table, before, after, tag, reverting) => {
+    if (before && after) holdCopyOnTakeBack(table, before, after);
     const row = after ?? before!;
     // Like the database: a library entry is logged only in the campaign whose own homebrew holds it.
     const campaignId =
@@ -4191,6 +4215,17 @@ export function createFakeDb(): FakeWorld {
       changeRow('level_grids', level, { view_asset_id: asset ?? null }, tag);
       return copy(level);
     },
+    // Like public.send_level_view (HO-1, …_ho1_dm_copy_take_back.sql): a copy sent over the grid's tied one is shown
+    // to players again, unlogged.
+    send_level_view: ({ grid, asset }) => {
+      const level = tables.level_grids.find((g) => g.id === grid);
+      if (!level || !isGmOf(level.campaign_id)) return refused("You don't have permission to do that.");
+      if (level.replaced || level.undone) return raised('That map has changed since.');
+      if (!asset || level.view_asset_id !== asset) return raised("That isn't the players' copy of this map.");
+      const copyRow = tables.assets.find((a) => a.id === asset && a.kind === 'mapView');
+      if (copyRow) copyRow.visibility = 'all';
+      return { data: null, error: null };
+    },
     // Like public.step_party and public.place_party (DM-C): a group's move on a live grid, the GM's; its feet, the
     // clock's seconds and every square it cleared (the path's own included).
     step_party: (args, tag) => gridMove(args, 'step', args.path, tag),
@@ -4248,6 +4283,7 @@ export function createFakeDb(): FakeWorld {
       const newest = new Map<number, Row>();
       for (const m of tables.grid_moves.filter((m) => m.campaign_id === level.campaign_id && !m.undone && groups.includes(Number(m.group_number))).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))))
         newest.set(Number(m.group_number), m);
+      const shownCopy = tables.assets.some((a) => a.id === level.view_asset_id && a.visibility !== 'gm') ? String(level.view_asset_id) : null;
       const data = {
         grid: level.id,
         place: level.place_id,
@@ -4255,7 +4291,9 @@ export function createFakeDb(): FakeWorld {
         height: level.height,
         feet: level.feet,
         pixels: level.pixels,
-        view: level.view_asset_id ?? null,
+        // HO-1: the copy only while it is shown; held back after a take-back.
+        view: shownCopy,
+        held: !!level.view_asset_id && shownCopy === null,
         whole,
         squares: whole ? [] : [...seen.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]),
         walls: ((level.walls as Row[]) ?? []).filter(touches).map((w) => ({ line: w.line, squares: w.squares })),

@@ -107,7 +107,8 @@ export const setLevelView = defineCommand({
 /**
  * map.sendView (sb-1, #959): the GM's device sends the players' copy of a level's picture (every square neither
  * explored nor revealed painted dark). The first time it makes the copy's asset (kind `mapView`, shown to every member,
- * named by the level: the players' level button); after that it replaces the copy's file in place. Gives back the
+ * neutrally named); after that it replaces the copy's file in place and shows it to players again
+ * (public.send_level_view: a take-back holds the copy back in the database, HO-1). Gives back the
  * copy's asset id; the caller ties a new one to the grid with map.setView (logged, Undo). Not logged itself: the file
  * is a picture of what the log already holds (the moves and the reveals), sent again after each of them.
  */
@@ -126,6 +127,12 @@ export const sendLevelView = defineCommand({
     }
     const upload = await db.storage.from(FILES_BUCKET).upload(assetPath(input.campaignId, assetId), input.image, { upsert: true, contentType: 'image/png' });
     if (upload.error) return failed("Couldn't send the players' map. Check your connection and try again.");
+    // A copy sent over the tied one is shown to players again (HO-1: a take-back held it back, in the database). A new
+    // copy is made shown, and map.setView ties it.
+    if (input.viewAssetId) {
+      const { error } = await db.rpc('send_level_view', { grid: input.gridId, asset: assetId });
+      if (error) return error.code === '42501' ? fromError(error) : failed("Couldn't send the players' map. Try again.");
+    }
     return ok(assetId);
   },
 });
@@ -248,8 +255,10 @@ export interface PlayersLevel {
   height: number;
   feet: number;
   pixels: number;
-  /** The players' copy of the picture (sb-1); null until the GM's device sends one. */
+  /** The players' copy of the picture (sb-1); null until the GM's device sends one, and while it is held back. */
   viewAssetId: string | null;
+  /** A copy is tied but held back after a take-back (HO-1) until the GM's device sends it again. */
+  held: boolean;
   /** The whole level is revealed: every square, wall and door but the secret ones. */
   whole: boolean;
   squares: Square[];
@@ -275,6 +284,7 @@ export function readPlayersLevel(data: unknown): PlayersLevel | null {
     feet: Number(data.feet),
     pixels: Number(data.pixels),
     viewAssetId: typeof data.view === 'string' ? data.view : null,
+    held: data.held === true,
     whole: data.whole === true,
     squares: squaresOf(data.squares),
     walls: pieces(data.walls).map((w) => ({ line: lineOf(w.line), squares: squaresOf(w.squares) })),

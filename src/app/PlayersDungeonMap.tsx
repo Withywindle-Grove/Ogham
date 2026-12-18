@@ -72,12 +72,16 @@ export function usePlayersDungeons(db: Db, campaignId: string, on: boolean, plac
   return on ? read : null;
 }
 
-/** The copy's link for a level: made again when what players see of it changes, and once more a little later. */
-function useCopyLink(db: Db, campaignId: string, assetId: string, readKey: string): { src: string | null; failed: boolean; retry: () => void } {
+/**
+ * The copy's link for a level: made again when what players see of it changes, and once more a little later. None
+ * while the copy is held back (`assetId` null, HO-1): the frame waits until the GM's device sends it again.
+ */
+function useCopyLink(db: Db, campaignId: string, assetId: string | null, readKey: string): { src: string | null; failed: boolean; retry: () => void } {
   const [round, setRound] = useState(0);
   const [link, setLink] = useState<{ key: string; src: string | null } | null>(null);
   const key = `${assetId}:${readKey}:${round}`;
   useEffect(() => {
+    if (!assetId) return;
     const path = assetPath(campaignId, assetId);
     let live = true;
     const fetchLink = () => {
@@ -91,7 +95,7 @@ function useCopyLink(db: Db, campaignId: string, assetId: string, readKey: strin
       clearTimeout(later);
     };
   }, [db, campaignId, assetId, key]);
-  const shown = link?.key === key ? link : null;
+  const shown = assetId && link?.key === key ? link : null;
   return { src: shown?.src ?? null, failed: !!shown && !shown.src, retry: () => setRound((n) => n + 1) };
 }
 

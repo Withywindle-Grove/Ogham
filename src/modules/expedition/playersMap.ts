@@ -249,7 +249,8 @@ export const COPY_ASSET_NAME = 'The players’ map';
 /** A level a player sees: its read (players' squares, doors, markers), named as players know its place. */
 export interface PlayersLevelShown {
   name: string;
-  level: PlayersLevel & { viewAssetId: string };
+  /** Its `viewAssetId` is null while the copy is held back (HO-1): the map frame waits. */
+  level: PlayersLevel;
 }
 
 /** The players' dungeon for one of their groups: the levels they know with a copy, and the one its marker is on. */
@@ -276,7 +277,8 @@ export async function readPlayersDungeons(db: Db, campaignId: string, group?: nu
   if (!known) return null;
   const knows = known.length > 0;
   const reads = await Promise.all(known.map((k) => loadLevelForPlayers(db, k.gridId, group)));
-  const withCopy = reads.filter((r): r is PlayersLevel & { viewAssetId: string } => !!r && r.viewAssetId !== null);
+  // A level whose copy is held back after a take-back (HO-1) stays, its copy waiting: its card keeps its frame.
+  const withCopy = reads.filter((r): r is PlayersLevel => !!r && (r.viewAssetId !== null || r.held));
   if (withCopy.length === 0) return { dungeons: new Map(), knows };
   // A level is named as players know its place (hard rule 5; review of PR 972, finding 3): the name their own read of
   // the place gives (the place they're at, or one they know), else "Level N". Never the pack's name or the copy's.

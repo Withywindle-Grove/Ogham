@@ -5819,6 +5819,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      send_level_view: {
+        Args: { asset: string; grid: string }
+        Returns: undefined
+      }
       set_level_view: {
         Args: { asset: string; grid: string }
         Returns: {
