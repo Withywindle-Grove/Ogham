@@ -6,9 +6,12 @@
 //   3. An undone level's record reopens the preview with its picks (lu-31): the roll as typed, each trait pick, the
 //      spells; a record with nothing kept opens on the average, as a fresh level does.
 //   4. The toast says the level, the hit points and the gains in order; with nothing to add, the level alone.
+//   5. The garb sent is the items the patron names by their own ids (a renamed one left out), and its gain's words
+//      name the patron and tier.
 import { describe, expect, it } from 'vitest';
 import type { LevelUpPreview } from '../modules/characters/levelUpPreview.ts';
-import { hpChangeWords, levelConfirmOf, levelGains, levelToastWords, picksOfRecord, type LevelUpPicks } from './levelUpConfirm.ts';
+import type { ResolvedEntry } from '../modules/library/stack.ts';
+import { hpChangeWords, levelConfirmOf, levelGains, levelGarbOf, levelToastWords, picksOfRecord, type LevelUpPicks } from './levelUpConfirm.ts';
 
 const who = { id: 'wren', campaignId: 'camp', ownerUserId: 'player' };
 const rollRule = { dice: 'd6', modifier: null } as unknown as Extract<LevelUpPreview['hp'], { kind: 'roll' }>['rule'];
@@ -74,6 +77,27 @@ describe('an undone level reopens with its picks (lu-31)', () => {
   // Purpose: a record that kept nothing opens as a fresh level does, on the average.
   it('opens on the average when the record kept no roll', () => {
     expect(picksOfRecord({ picks: {} }, preview({ kind: 'roll', rule: rollRule, average: 4, before: 22 })).hp).toEqual({ text: '4', touched: false });
+  });
+});
+
+describe('the garb a level sends (lu-27; #1329)', () => {
+  const garbPreview: LevelUpPreview = {
+    ...preview({ kind: 'none' }),
+    abilities: [{ key: 'garb:2', name: 'Reed mantle', tag: 'New', from: 'garb', sub: '', note: '', uses: null, change: null, itemIds: ['reed-mantle', 'reed-cord'], garb: 'The Heron Mother’s garb, tier 2' }],
+  };
+  const item = (packEntryId: string, entryId: string, data: Record<string, unknown> = {}) => ({ kind: 'item', packId: 'fen', packEntryId, name: packEntryId, data, entryId }) as unknown as ResolvedEntry;
+
+  // Purpose (review of #1049 delta 2, nit 1): only an item whose own id is the one the patron names is sent; one an
+  // Update renamed (its new entry `replaces` the old id) is left out, since the database checks the garb by that id and
+  // would refuse the whole level.
+  it('sends an item by the id the patron names, and leaves out one an Update renamed', () => {
+    const items = [item('reed-mantle', 'e-mantle'), item('reed-cord-2', 'e-cord', { replaces: ['reed-cord'] })];
+    expect(levelGarbOf(garbPreview, items)).toEqual(['e-mantle']);
+  });
+
+  // Purpose (hard rule 5; delta 2, Important 1): the gain's words name the garb by its patron and tier, not its items.
+  it('names a garb gain by its patron and tier', () => {
+    expect(levelGains(garbPreview, [])).toEqual(['The Heron Mother’s garb, tier 2']);
   });
 });
 

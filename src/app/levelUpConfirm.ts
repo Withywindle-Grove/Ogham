@@ -31,23 +31,30 @@ export function hpChangeWords(before: number | null, gain: number): string | nul
   return before === null ? null : `Hit points ${before} → ${before + gain}`;
 }
 
-/** What the level brought, in words, in the preview's order: the new abilities, then each choice as made. */
+/**
+ * What the level brought, in words, in the preview's order: the new abilities, then each choice as made. A garb tier is
+ * named by its patron and tier, never by its items: the record's words reach the owner, and an item the GM's device
+ * names truly may be one the owner hasn't identified yet (hard rule 5; review of #1049 delta 2, Important 1).
+ */
 export function levelGains(preview: LevelUpPreview, made: readonly (string | null)[]): string[] {
-  return [...preview.abilities.filter((a) => a.tag === 'New').map((a) => a.name), ...made.filter((m): m is string => m !== null)];
+  return [...preview.abilities.filter((a) => a.tag === 'New').map((a) => (a.from === 'garb' ? (a.garb ?? 'Garb') : a.name)), ...made.filter((m): m is string => m !== null)];
 }
 
 /**
  * The garb the level reaches (lu-27; #1329; review of #1049 delta, Important 1): the library entry id (`entryId`, the id
- * `copyOf` gives an item line) of each item of the garb tiers the preview shows New, through the setting's items. An
- * item this device can't find in them is left out (the database takes library entry ids only).
+ * `copyOf` gives an item line) of each item of the garb tiers the preview shows New, through the setting's items. Only
+ * an item whose own id is the one the patron names is sent (no `replaces` followed): the database checks the garb by
+ * that id, so an item an Update renamed is left out rather than refusing the whole level (delta 2, nit 1). An item
+ * this device can't find is left out too (the database takes library entry ids only).
  */
 export function levelGarbOf(preview: LevelUpPreview, items: readonly ResolvedEntry[]): string[] {
   return preview.abilities
     .filter((a) => a.from === 'garb')
     .flatMap((a) => a.itemIds ?? [])
     .flatMap((id) => {
-      const entryId = entryByRef(items, 'item', id)?.entryId;
-      return entryId ? [entryId] : [];
+      const found = entryByRef(items, 'item', id);
+      // Found through a rename (its own id is another): left out, as the database would refuse it.
+      return found?.entryId && found.packEntryId === id ? [found.entryId] : [];
     });
 }
 
