@@ -1,5 +1,5 @@
 // The Magic tab's bento (loop 9a, RC-6 #984; spec magic-tab-read-and-cast, Solution "The bento"; mt-3, mt-13 to mt-15,
-// la-10; page 84, frames 84-A1, 84-B1 and 84-P1, approved 2026-12-10). The tiles in page 84's order on the built tile
+// la-10; page 84, frames 84-A1, 84-B1 and 84-P1, approved 2026-12-10; 84-R, 2026-12-18). The tiles in reading order on the built tile
 // grid (`TileGrid`, la-5), each value in the heading type at 24 px (the grid's Magic variant, `.magic-bento`), then
 // Magic rules and Spell lists as one button group across the column (la-4). A tile that opens a rule carries a chevron
 // and the whole tile is the tap (mt-14). No "x of y" (mt-15): the embers say it. The data is `magicTabView`'s (RC-1);
@@ -11,28 +11,34 @@ import type { Patron } from '../modules/characters/patrons.ts';
 import type { Turning } from '../modules/characters/turning.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Embers, type EmberKind } from '../ui/Embers.tsx';
+import { DieGlyph, type DieSize } from '../ui/dice.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { InfoButton, StackedButton } from '../ui/parts.tsx';
+import { InfoButton, StackedButton, Switch } from '../ui/parts.tsx';
 import { Tile, TileGrid } from '../ui/TileGrid.tsx';
 import { TurnTargets } from './turnUndead.tsx';
 import { reachWords } from './turnWords.ts';
 
-/** Next rest's line for the kind of recovery (07 `spellcasting.recover`), with no time: the pack gives none. */
-const RECOVER_WORDS = {
-  restAndStudy: 'After a full night’s sleep, then study',
-  prayer: 'After rest, then prayer',
-  rest: 'After a full night’s sleep',
-} as const;
-
-/** Next rest's value: today's set again, else how many spells come back ("3 spells"). */
-const nextRestWords = (tile: Extract<MagicTabTile, { kind: 'nextRest' }>) => {
-  if (tile.sameAsToday) return 'Same as today';
+/** Next rest's line while Same as today is off (84-R2): how many spells the choice brings back ("2 spells chosen"). */
+const chosenWords = (tile: Extract<MagicTabTile, { kind: 'nextRest' }>) => {
   const n = tile.comes.reduce((sum, c) => sum + c.count, 0);
-  return n === 0 ? 'Nothing chosen' : `${n} ${n === 1 ? 'spell' : 'spells'}`;
+  return n === 0 ? 'Nothing chosen' : `${n} ${n === 1 ? 'spell' : 'spells'} chosen`;
 };
 
-/** The Casting tile's value: the save against spells, by its number ("Save 13", 84-P1); its name is the pack's, so it stays out. */
-const castingWords = (save: { value: string } | null) => (save && save.value.trim() ? `Save ${save.value}` : null);
+/**
+ * Spell save's figure (84-R1, `magic-bento-18-dec`): the die's glyph, then the roll in short, its lead in the accent
+ * ("Roll d20:" then "13+ saves."); with no roll for saves in the rules, the save's number ("Save 13", as 84-P1 built it).
+ */
+function SpellSaveFigure({ line, value }: { line: { die: DieSize; words: string } | null; value: string }) {
+  if (!line) return <>{value.trim() ? `Save ${value}` : '—'}</>;
+  const cut = line.words.indexOf(': ');
+  const lead = cut < 0 ? '' : line.words.slice(0, cut + 1);
+  return (
+    <span className="magic-save__roll">
+      <DieGlyph die={line.die} size={20} />
+      {lead && <strong className="magic-save__lead">{lead}</strong>} {cut < 0 ? line.words : line.words.slice(cut + 2)}
+    </span>
+  );
+}
 
 /** What runs now (sitting B, B1): the lit light a cast started, its name and time left; null: nothing runs. */
 export interface Running {
@@ -68,8 +74,10 @@ export function MagicTiles({
   restLine,
   running,
   onRest,
+  onSameAsToday = null,
   onBook,
-  onCasting,
+  spellSave,
+  onSpellSave,
   onServes = null,
   onRules,
   onLists,
@@ -85,12 +93,22 @@ export function MagicTiles({
   /** Next rest's line in place of the recovery words (fsr-9: "Ready at once. 2 slots empty" while the first spells are open); null: the recovery words. */
   restLine: string | null;
   running: Running | null;
-  /** Memorise or Pray: opens the built Prepare screen until loop 9b. Null: no button (no spell slots to fill). */
+  /**
+   * Memorise or Pray: opens the built Prepare screen until loop 9b, from its button and from turning Same as today off
+   * (84-R1). Null: no button and no switch (no spell slots to fill).
+   */
   onRest: (() => void) | null;
+  /** Same as today turned on again (84-R1): the choice is dropped, so the next rest brings back today's spells. */
+  onSameAsToday?: (() => void) | null;
   /** Spellbook: opens the built Spell book tab of the sheet's Magic section until loop 9c. */
   onBook: () => void;
-  /** The Casting tile's tap: Magic rules at its casting section. Null: no magic rules to open (no chevron). */
-  onCasting: (() => void) | null;
+  /**
+   * Spell save's figure: the save's counted number (its working, as its Save tile counts it) and its roll in short
+   * (`saveShortLine`, "Roll d20: 13+ saves."), null where the rules carry no roll for saves.
+   */
+  spellSave: { line: { die: DieSize; words: string } | null; value: string };
+  /** Spell save's ⓘ (84-R3): that save's own sheet, as its Save tile opens it on the Player tab. */
+  onSpellSave: () => void;
   /** The Serves tile's tap (RC-8): the patron's whole entry. Null: the tile reads the name only. */
   onServes?: ((patron: Patron) => void) | null;
   onRules: () => void;
@@ -126,19 +144,26 @@ export function MagicTiles({
               </Tile>
             );
           case 'nextRest': {
-            // The recovery rule ("After a full night's sleep, then study") is behind the ⓘ, which opens Magic rules
-            // (#1133 B, M1; Francis, 2026-12-17: "behind i (full rules)"); fsr-9's state line stays on the tile.
-            const line = restLine;
-            const label = tile.recover ? (
-              <span className="magic-tile__label-info">
-                Next rest
-                <InfoButton label={`Next rest: ${RECOVER_WORDS[tile.recover]}`} onOpen={onRules} />
-              </span>
+            // No ⓘ (F-044): Magic rules says how spells come back. Same as today is the built switch (84-R1, 84-R2): on,
+            // today's spells come back; off, the chosen ones, counted under it. fsr-9's state line stays on the tile.
+            const line = restLine ?? (tile.sameAsToday ? null : chosenWords(tile));
+            const figure = onRest ? (
+              <Switch
+                label="Same as today"
+                on={tile.sameAsToday}
+                onChange={(on) => {
+                  // Off opens Memorise or Pray; closing it with nothing chosen leaves the switch on. On drops the choice.
+                  if (!on) onRest();
+                  else onSameAsToday?.();
+                }}
+              />
+            ) : tile.sameAsToday ? (
+              'Same as today'
             ) : (
-              'Next rest'
+              chosenWords(tile)
             );
             return (
-              <Tile key="rest" cols={2} label={label} figure={nextRestWords(tile)} {...(line ? { line } : {})}>
+              <Tile key="rest" cols={2} label="Next rest" figure={figure} className="magic-rest" {...(line && onRest ? { line } : {})}>
                 {onRest && (
                   // No "…" in a button's words (Francis, 11 Dec 2026): "Memorise", "Pray".
                   <span className="magic-tile__actions">
@@ -163,18 +188,22 @@ export function MagicTiles({
             ) : (
               <Tile key="serves" cols={tall ? 2 : 4} label="Serves" figure={tile.patron.name} />
             );
-          case 'casting': {
-            const figure = castingWords(tile.save);
-            // With no save to show, the tile stays only as the tap to the casting rules where the pack names its needs.
-            if (!figure && !(tile.needs && onCasting)) return null;
-            return onCasting ? (
-              // No casting needs line (#1133 B, M2; Francis, 2026-12-17: "remove"): the tile opens Magic rules at Casting, and
-              // each spell's sheet says "To cast: …".
-              <TapTile key="casting" cols={2} label="Casting" figure={figure ?? ''} onOpen={onCasting} />
-            ) : (
-              <Tile key="casting" cols={2} label="Casting" {...(figure ? { figure } : {})} />
+          case 'spellSave':
+            // Spell save (F-078; 84-R1): the save's roll line, no chevron and no tap; its ⓘ opens only this save's sheet.
+            return (
+              <Tile
+                key="save"
+                cols={2}
+                className="magic-save"
+                label={
+                  <span className="magic-tile__label-info">
+                    Spell save
+                    <InfoButton label="Spell save" onOpen={onSpellSave} />
+                  </span>
+                }
+                figure={<SpellSaveFigure line={spellSave.line} value={spellSave.value} />}
+              />
             );
-          }
           case 'runningNow':
             return running?.onOpen ? (
               <TapTile key="running" cols={2} label="Running now" figure={running.name} line={running.left} onOpen={running.onOpen} />
