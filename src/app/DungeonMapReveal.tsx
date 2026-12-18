@@ -18,7 +18,7 @@ import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import type { BigMapLevel, GridMoveRow, LevelGridRow } from '../modules/expedition/bigMap.ts';
 import { hideGridReveal, loadLevelForPlayers, revealGrid, sendLevelView, setLevelView, type PlayersLevel, type Square } from '../modules/expedition/dungeonMaps.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
-import { copyCleared, copyKey, copyWanted, loadLiveReveals, makePlayersCopy, REVEAL_WORDS, revealChoices, type RevealChoice, type RevealRow } from '../modules/expedition/playersMap.ts';
+import { COPY_ASSET_NAME, copyCleared, copyKey, copyShrank, copyWanted, loadLiveReveals, makePlayersCopy, REVEAL_WORDS, revealChoices, type RevealChoice, type RevealRow } from '../modules/expedition/playersMap.ts';
 import { Switch } from '../ui/parts.tsx';
 import { RevealButton, RevealPopup } from '../ui/RevealParts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -173,27 +173,29 @@ export const makeCopyOnDevice: CopyMaker = async (grid, cleared, campaignId, db)
   }
 };
 
-/** The key of the copy this device last sent for a grid, kept on the device so a reopened map sends only a change. */
-const sentKeyName = (gridId: string) => `tome.playersCopy.${gridId}`;
-function sentKey(gridId: string): string | null {
-  try {
-    return globalThis.localStorage?.getItem(sentKeyName(gridId)) ?? null;
-  } catch {
-    return null;
-  }
-}
-function keepSentKey(gridId: string, key: string) {
-  try {
-    globalThis.localStorage?.setItem(sentKeyName(gridId), key);
-  } catch {
-    // A device that keeps nothing sends the copy again on the next open: no harm.
-  }
+/** The wait before a failed copy is tried again. */
+export const COPY_RETRY_MS = 2000;
+
+/** The words on the GM's map while a copy failed and waits to be tried again. */
+export const COPY_FAILED_WORDS = 'The players’ map didn’t send. Trying again.';
+
+/** What this device sent for a grid while the map is open: the key, the squares clear and the copy's asset. */
+interface SentCopy {
+  key: string;
+  cleared: Square[] | 'whole';
+  assetId: string;
 }
 
 /**
- * Sends the players' copy of each level players know whose explored or revealed squares changed since this device
- * last sent it, after a short wait (several changes, one copy). While the map is open; closing it sends what waits.
- * `onTied` runs when a first copy was tied to its grid (the map reads again).
+ * Sends the players' copy of each level whose explored or revealed squares changed (sb-1), so the copy never keeps a
+ * square players no longer see (hard rule 5; review of PR 972, finding 1):
+ * - a growth waits a short time (several changes, one copy); a shrink (an Undo, Hide again) is sent at once;
+ * - a change taken back inside the wait drops the waiting copy;
+ * - a level with a copy that players no longer know at all gets an all-dark copy;
+ * - on open, each level with a copy is sent once at once (another device may have sent since);
+ * - a send that fails is tried again after a short wait, and `failed` is true until it goes.
+ * Closing the map sends what waits. `onTied` runs when a first copy was tied to its grid (the map reads again). The
+ * database's own half (a take-back hides the copy from players) is Home One's (finding 1 c-f).
  */
 export function usePlayersCopies({
   db,
@@ -213,56 +215,90 @@ export function usePlayersCopies({
   reveals: readonly RevealRow[] | null;
   make?: CopyMaker;
   onTied: () => void;
-}) {
+}): { failed: boolean } {
   const waiting = useRef(new Map<string, { grid: LevelGridRow; name: string; cleared: Square[] | 'whole'; key: string }>());
+  const sent = useRef(new Map<string, SentCopy>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sending = useRef(false);
+  const again = useRef(false);
+  const [failed, setFailed] = useState(false);
   const latest = useRef({ db, user, campaignId, make, onTied });
   useEffect(() => {
     latest.current = { db, user, campaignId, make, onTied };
   });
 
-  const flush = useCallback(async () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    if (sending.current || waiting.current.size === 0) return;
-    sending.current = true;
-    const jobs = [...waiting.current.values()];
-    waiting.current.clear();
-    const now = latest.current;
-    let tied = false;
-    for (const job of jobs) {
-      const image = await now.make(job.grid, job.cleared, now.campaignId, now.db);
-      if (!image) continue;
-      const sent = await runCommand(registry, now.db, now.user, sendLevelView, { campaignId: now.campaignId, gridId: job.grid.id, viewAssetId: job.grid.viewAssetId, name: job.name, image });
-      if (!sent.ok) continue;
-      if (sent.value !== job.grid.viewAssetId) {
-        const set = await runCommand(registry, now.db, now.user, setLevelView, { campaignId: now.campaignId, gridId: job.grid.id, assetId: sent.value });
-        if (!set.ok) continue;
-        tied = true;
+  const flush = useCallback(() => {
+    const run = async (): Promise<void> => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      if (sending.current) {
+        // A send is under way: what waits goes when it ends (never dropped).
+        again.current = true;
+        return;
       }
-      keepSentKey(job.grid.id, job.key);
-    }
-    sending.current = false;
-    if (tied) now.onTied();
+      if (waiting.current.size === 0) return;
+      sending.current = true;
+      const jobs = [...waiting.current.values()];
+      waiting.current.clear();
+      const now = latest.current;
+      let tied = false;
+      let failures = 0;
+      for (const job of jobs) {
+        const viewAssetId = job.grid.viewAssetId ?? sent.current.get(job.grid.id)?.assetId ?? null;
+        const image = await now.make(job.grid, job.cleared, now.campaignId, now.db);
+        const out = image ? await runCommand(registry, now.db, now.user, sendLevelView, { campaignId: now.campaignId, gridId: job.grid.id, viewAssetId, name: job.name, image }) : null;
+        let ok = !!out?.ok;
+        if (out?.ok && out.value !== job.grid.viewAssetId) {
+          const set = await runCommand(registry, now.db, now.user, setLevelView, { campaignId: now.campaignId, gridId: job.grid.id, assetId: out.value });
+          ok = set.ok;
+          tied = tied || set.ok;
+        }
+        if (out?.ok && ok) sent.current.set(job.grid.id, { key: job.key, cleared: job.cleared, assetId: out.value });
+        else {
+          failures += 1;
+          // Tried again later, unless a newer change already waits for this grid.
+          if (!waiting.current.has(job.grid.id)) waiting.current.set(job.grid.id, job);
+        }
+      }
+      sending.current = false;
+      setFailed(failures > 0);
+      if (tied) now.onTied();
+      if (again.current) {
+        again.current = false;
+        void run();
+      } else if (failures > 0 && !timer.current) timer.current = setTimeout(() => void run(), COPY_RETRY_MS);
+    };
+    return run();
   }, []);
 
   useEffect(() => {
     if (!levels || !moves || !reveals) return;
+    let atOnce = false;
     for (const level of levels) {
       const grid = level.grid;
       if (!grid) continue;
       const cleared = copyCleared(moves, reveals, grid.id);
-      if (!copyWanted(cleared)) continue;
+      const before = sent.current.get(grid.id);
+      // A level players never knew has no copy to send; one they no longer know gets an all-dark copy.
+      if (!copyWanted(cleared) && !grid.viewAssetId && !before) {
+        waiting.current.delete(grid.id);
+        continue;
+      }
       const key = copyKey(cleared, grid.width, grid.height);
-      if (grid.viewAssetId && sentKey(grid.id) === key) continue;
-      waiting.current.set(grid.id, { grid, name: level.name, cleared, key });
+      if (before?.key === key) {
+        waiting.current.delete(grid.id);
+        continue;
+      }
+      waiting.current.set(grid.id, { grid, name: COPY_ASSET_NAME, cleared, key });
+      if (before ? copyShrank(before.cleared, cleared) : !!grid.viewAssetId) atOnce = true;
     }
     if (waiting.current.size === 0) return;
+    if (atOnce) return void flush();
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(), COPY_WAIT_MS);
   }, [levels, moves, reveals, flush]);
 
   // Closing the map sends what waits.
   useEffect(() => () => void flush(), [flush]);
+  return { failed };
 }

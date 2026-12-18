@@ -11,6 +11,7 @@ import { dimRuns, type BigMapLevel, type DimRun, type GridMoveRow } from './bigM
 import { loadLevelForPlayers, loadLevelsForPlayers, type PlayersLevel, type Square } from './dungeonMaps.ts';
 import type { LevelRoom } from './levelMap.ts';
 import type { MapKeyRow } from './mapKey.ts';
+import { loadPlayersPlaceCards } from './placeKnowledge.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const squareKey = (s: Square) => `${s[0]},${s[1]}`;
@@ -157,6 +158,14 @@ export function copyCleared(moves: readonly GridMoveRow[], reveals: readonly Rev
 /** Whether players know a level at all (a group explored on it, or something is revealed): only then is a copy made. Pure. */
 export const copyWanted = (cleared: Square[] | 'whole') => cleared === 'whole' || cleared.length > 0;
 
+/** Whether `now` clears less than `before` did: a square players saw is dark again (sent at once; finding 1). Pure. */
+export function copyShrank(before: Square[] | 'whole', now: Square[] | 'whole'): boolean {
+  if (before === 'whole') return now !== 'whole';
+  if (now === 'whole') return false;
+  const keep = new Set(now.map(squareKey));
+  return before.some((s) => !keep.has(squareKey(s)));
+}
+
 /** The copy's key: the same squares clear give the same key, so a copy is sent only when it changes. Pure. */
 export function copyKey(cleared: Square[] | 'whole', width: number, height: number): string {
   if (cleared === 'whole') return `${width}x${height}:whole`;
@@ -174,12 +183,28 @@ export interface MaskPainter {
 }
 
 /**
- * Paints every dark run over the picture in the fog's colour, in the picture's pixels (`pixels` a square), past the
- * picture's edge where the grid ends short of it: a square half drawn is still dark. Pure but for the painter.
+ * A square's size in the copy's picture, each way (review of PR 972, finding 4a): the grid keeps a whole number of
+ * pixels a square, rounded when the picture was made smaller, so across a wide map the rounding adds up. When the
+ * picture spans the grid's squares (to the nearest square) a square is the picture's size over the squares; a picture
+ * wider than its grid keeps the grid's own size. Pure.
  */
-export function paintMask(painter: MaskPainter, runs: readonly DimRun[], pixels: number, fill: string): void {
+export function copyScale(image: { width: number; height: number }, grid: { width: number; height: number; pixels: number }): { x: number; y: number } {
+  const along = (size: number, squares: number) => (Math.round(size / grid.pixels) === squares ? size / squares : grid.pixels);
+  return { x: along(image.width, grid.width), y: along(image.height, grid.height) };
+}
+
+/**
+ * Paints every dark run over the picture in the fog's colour, at `scale` pixels a square (a number for both ways),
+ * each run rounded outward to whole pixels: a pixel a dark square touches is dark. Pure but for the painter.
+ */
+export function paintMask(painter: MaskPainter, runs: readonly DimRun[], scale: number | { x: number; y: number }, fill: string): void {
+  const { x: sx, y: sy } = typeof scale === 'number' ? { x: scale, y: scale } : scale;
   painter.fillStyle = fill;
-  for (const r of runs) painter.fillRect(r.x * pixels, r.y * pixels, r.length * pixels, pixels);
+  for (const r of runs) {
+    const x0 = Math.floor(r.x * sx);
+    const y0 = Math.floor(r.y * sy);
+    painter.fillRect(x0, y0, Math.ceil((r.x + r.length) * sx) - x0, Math.ceil((r.y + 1) * sy) - y0);
+  }
 }
 
 /**
@@ -197,12 +222,13 @@ export async function makePlayersCopy(picture: Blob, grid: { width: number; heig
     if (!context) return null;
     context.drawImage(image, 0, 0);
     // Past the grid's last square (a picture wider than its grid) is dark too: nothing there was explored.
-    const gridWidth = grid.width * grid.pixels;
-    const gridHeight = grid.height * grid.pixels;
+    const scale = copyScale(image, grid);
+    const gridWidth = Math.floor(grid.width * scale.x);
+    const gridHeight = Math.floor(grid.height * scale.y);
     context.fillStyle = fill;
     if (image.width > gridWidth) context.fillRect(gridWidth, 0, image.width - gridWidth, image.height);
     if (image.height > gridHeight) context.fillRect(0, gridHeight, image.width, image.height - gridHeight);
-    paintMask(context, copyDark(grid.width, grid.height, cleared), grid.pixels, fill);
+    paintMask(context, copyDark(grid.width, grid.height, cleared), scale, fill);
     image.close?.();
     return await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
   } catch {
@@ -210,9 +236,15 @@ export async function makePlayersCopy(picture: Blob, grid: { width: number; heig
   }
 }
 
+/** A level players know by no name of theirs: "Level 1", "Level 2", in the order the levels were added. */
+export const levelWords = (index: number) => `Level ${index + 1}`;
+
+/** The players' copy's asset name: neutral, as every member can read it (review of PR 972, finding 3). */
+export const COPY_ASSET_NAME = 'The players’ map';
+
 // The players' levels (DM6) --------------------------------------------------------------------------------------------
 
-/** A level a player sees: its read (players' squares, doors, markers), named by its copy. */
+/** A level a player sees: its read (players' squares, doors, markers), named as players know its place. */
 export interface PlayersLevelShown {
   name: string;
   level: PlayersLevel & { viewAssetId: string };
@@ -244,10 +276,16 @@ export async function readPlayersDungeons(db: Db, campaignId: string, group?: nu
   const reads = await Promise.all(known.map((k) => loadLevelForPlayers(db, k.gridId, group)));
   const withCopy = reads.filter((r): r is PlayersLevel & { viewAssetId: string } => !!r && r.viewAssetId !== null);
   if (withCopy.length === 0) return { dungeons: new Map(), knows };
-  const names = await db.from('assets').select('id, name').in('id', withCopy.map((r) => r.viewAssetId));
-  if (names.error) return null;
-  const nameOf = new Map((names.data ?? []).map((a) => [String(a.id), String(a.name)]));
-  const levels = withCopy.map((level) => ({ name: nameOf.get(level.viewAssetId) || 'The map', level }));
+  // A level is named as players know its place (hard rule 5; review of PR 972, finding 3): the name their own read of
+  // the place gives (the place they're at, or one they know), else "Level N". Never the pack's name or the copy's.
+  const cards = await loadPlayersPlaceCards(db, campaignId);
+  if (!cards) return null;
+  const nameOf = new Map<string, string>();
+  for (const card of cards.values()) {
+    for (const known of card.known) if (known.name) nameOf.set(known.placeId, known.name);
+    if (card.here.name) nameOf.set(card.here.placeId, card.here.name);
+  }
+  const levels = withCopy.map((level, i) => ({ name: nameOf.get(level.placeId) || levelWords(i), level }));
   const out = new Map<number, PlayersDungeon>();
   levels.forEach((l, i) => {
     for (const m of l.level.markers) out.set(m.group, { levels, at: i });

@@ -33,7 +33,7 @@ import {
 import { stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
 import { turnFeet } from '../modules/expedition/gridFeet.ts';
 import { fogCleared, sightGrid, sightRadius } from '../modules/expedition/gridFog.ts';
-import { openGrid, shortestPath } from '../modules/expedition/gridPath.ts';
+import { shortestPath, walkGrid } from '../modules/expedition/gridPath.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
 import { loadReadablePlaceEntry, setPlace } from '../modules/expedition/placePlay.ts';
@@ -45,7 +45,7 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
-import { PlayersViewSwitch, RevealTool, usePlayersCopies, usePlayersView, useLiveReveals, type CopyMaker } from './DungeonMapReveal.tsx';
+import { COPY_FAILED_WORDS, PlayersViewSwitch, RevealTool, usePlayersCopies, usePlayersView, useLiveReveals, type CopyMaker } from './DungeonMapReveal.tsx';
 import { REVEAL_WORDS } from '../modules/expedition/playersMap.ts';
 import { useLevelWays } from './DungeonMapWays.tsx';
 import { loadMapRead, type MapRead } from './dungeonMapRead.ts';
@@ -146,10 +146,10 @@ export function DungeonMap({
   const reveals = useLiveReveals(db, campaignId, reads);
   const [playersView, setPlayersView] = useState(false);
   const seen = usePlayersView(db, grid?.id ?? null, group, playersView, reads);
-  usePlayersCopies({ db, user, campaignId, levels: loaded?.levels.levels ?? null, moves: loaded?.moves ?? null, reveals, make: makeCopy, onTied: again });
+  const copies = usePlayersCopies({ db, user, campaignId, levels: loaded?.levels.levels ?? null, moves: loaded?.moves ?? null, reveals, make: makeCopy, onTied: again });
 
-  // The grid read once a level: the path's walls and the sight's (closed doors too).
-  const shapes = useMemo(() => (grid ? { open: openGrid(grid), sight: sightGrid(grid) } : null), [grid]);
+  // The grid read once a level: the path's walls (an unfound secret door is one too) and the sight's (closed doors too).
+  const shapes = useMemo(() => (grid && level ? { open: walkGrid(grid, unfoundSecrets(grid.doors, level.found)), sight: sightGrid(grid) } : null), [grid, level]);
   const busy = useRef(false);
   const [keyOpen, setKeyOpen] = useState(false);
   // The squares of this device's last walk, start first: drawn as the path walked (82-2), until another move.
@@ -197,7 +197,7 @@ export function DungeonMap({
   const unfound = grid ? unfoundSecrets(grid.doors, level.found) : new Set<number>();
   const own = markers.find((m) => m.group === group) ?? null;
   // The last live step of a marker on this level, drawn as its path.
-  const notes = [...(grid && !own ? [BIG_MAP_WORDS.noMarker] : []), ...(grid && radius === null ? [BIG_MAP_WORDS.noLight] : [])];
+  const notes = [...(grid && !own ? [BIG_MAP_WORDS.noMarker] : []), ...(grid && radius === null ? [BIG_MAP_WORDS.noLight] : []), ...(copies.failed ? [COPY_FAILED_WORDS] : [])];
 
   const pathTo = (g: number, to: Square): Square[] | null => {
     const from = markers.find((m) => m.group === g)?.at;
@@ -221,9 +221,11 @@ export function DungeonMap({
       busy.current = false;
       return show({ text: stepped.message, error: true });
     }
-    // A stop in a numbered room makes it the group's place (P-3); a corridor keeps the level.
+    // A stop in a numbered room makes it the group's place (P-3); a corridor keeps the level, and a stop in a corridor
+    // after a room makes the level the place again (review of PR 972, finding 6), under the same Undo.
     const room = roomAt(level.rooms, to);
-    const entry = room?.entryId && loaded.levels.packId ? await loadReadablePlaceEntry(db, loaded.levels.packId, room.entryId) : null;
+    const placeEntryId = room?.entryId ?? (roomAt(level.rooms, from) ? level.entryId : null);
+    const entry = placeEntryId && loaded.levels.packId ? await loadReadablePlaceEntry(db, loaded.levels.packId, placeEntryId) : null;
     const moved = entry ? await runCommand(registry, db, user, setPlace, { campaignId, group: g, name: '', packEntry: entry }) : null;
     busy.current = false;
     setWalked(g === group ? [from, ...squares] : null);
@@ -236,7 +238,7 @@ export function DungeonMap({
     ];
     if (moved && !moved.ok) show({ text: moved.message, error: true });
     show({
-      text: BIG_MAP_WORDS.stepped(squares.length * grid.feet, unit, moved?.ok && entry ? entry.name : null),
+      text: BIG_MAP_WORDS.stepped(squares.length * grid.feet, unit, moved?.ok && entry && room ? entry.name : null),
       onUndo: () => void undoMove(steps),
     });
     ways.offer(g, index, to);
@@ -318,7 +320,7 @@ export function DungeonMap({
         path={!seen && walked && own && sameSquare(walked[walked.length - 1] ?? [-1, -1], own.at) ? walked : null}
         pathTo={seen ? undefined : pathTo}
         onDrop={seen ? undefined : (g, to) => void walk(g, to)}
-        onPlace={seen ? undefined : (g, to) => void ways.putDown(g, to)}
+        onPlace={seen ? undefined : (g, to) => void (sameSquare(markers.find((m) => m.group === g)?.at ?? [-1, -1], to) || ways.putDown(g, to))}
         onTap={seen ? undefined : (to) => void (own ? walk(group, to) : ways.putDown(group, to))}
         tapAnyZoom={!own}
         foot={seen ? { words: REVEAL_WORDS.playersViewLine, past: false } : grid ? footLine(feet, figure ? figure.distance : null, unit) : null}
