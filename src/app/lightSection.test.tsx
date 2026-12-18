@@ -14,6 +14,7 @@
 //   A row closes the pop-up and acts at once, with no toast (the ring shows it); the log's Undo puts the light back in its place.
 //   The burnout toast's "Light another" opens the ring's pop-up (lsc-b1) on every tab: with no light tile drawn, or the
 //   Player tab hidden, it still opens the pop-up and lights nothing by itself; with several lights, "Light which?".
+//   An act begun from the burnout toast (a row of the ring it opened, its Refill) says so in a toast with Undo.
 //   "Light which?" tells apart two ways with the same words: by the lines' names, then by the time each keeps.
 //   With no one light to name, the ring reads "Light: choose which"; a zero with no unit says "0 minutes".
 //   The light that can't be read says so in its place, with no heading, and Try again reads it again (⚑ 6, B; 37C).
@@ -543,6 +544,73 @@ describe('the burnout toast off the Player tab (review of PR 1349, finding 1; de
     expect(await screen.findByRole('button', { name: 'Put out Rushlight' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('a light lit from the ring the burnout toast opened says so in a toast with Undo; one lit from the tile does not', async () => {
+    // Purpose: ⚑ 2 of #1337's review (ruled "as recommended", 18 Dec): an act begun from the burnout toast keeps a toast
+    // with Undo, since the tab in view may not show the light; the toast's Undo puts the light out again. The tile's
+    // own ring lights with no toast (the tile shows it).
+    const t = table();
+    t.carry('line-rush', 'Rushlights', 3, { item_data: { lightTypeId: 'rushlight' } });
+    world.signInAs(t.sam);
+    const user: CurrentUser = { id: t.sam, roles: { [t.campaign]: 'player' } };
+    const carrier = { id: t.wren, campaignId: t.campaign, ownerUserId: t.sam };
+    let refresh = 0;
+    let shown = true;
+    const page = () => (
+      <ToastHost>
+        <TabHost user={user} carrier={carrier} refresh={refresh} shown={shown} />
+      </ToastHost>
+    );
+    const { rerender } = render(page());
+    const again = () => act(() => rerender(page()));
+    const tap = userEvent.setup();
+    await ringThen(tap, 'Light Rushlight', 'Light');
+    await screen.findByRole('button', { name: 'Put out Rushlight' });
+    expect(screen.queryByText('Lit a rushlight.')).toBeNull();
+    shown = false;
+    again();
+    await gmMoves(t, 6);
+    refresh += 1;
+    again();
+    await tap.click(within(await toastOf('Rushlight burnt out')).getByRole('button', { name: 'Light another' }));
+    await tap.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Light' }));
+    await waitFor(() => expect(world.tables.character_lights.find((l) => l.actor_id === t.wren)!.lit_at).not.toBeNull());
+    const said = await toastOf('Lit a rushlight.');
+    await tap.click(within(said).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.character_lights.find((l) => l.actor_id === t.wren)!.lit_at).toBeNull());
+  });
+
+  it('the burnout toast’s Refill says so in a toast with Undo, which takes the refill back', async () => {
+    // Purpose: ⚑ 2 of #1337's review: the toast's Refill is an act begun from the toast, so it keeps a toast with Undo.
+    const t = table();
+    t.carry('lamp-a', 'Reed lamp', 1, { item_data: { lightTypeId: 'reed-lamp' } });
+    t.carry('line-oil', 'Fen oil', 2, { source_entry_id: 'fen-oil' });
+    world.signInAs(t.sam);
+    await world.db.rpc('light_light', { actor: t.wren, line: 'lamp-a', light_type: 'reed-lamp', light_name: 'Reed lamp', burn_seconds: 4 * TURN, warn_seconds: TURN, consumed: false, fuel_item: 'fen-oil' } as never);
+    const user: CurrentUser = { id: t.sam, roles: { [t.campaign]: 'player' } };
+    const carrier = { id: t.wren, campaignId: t.campaign, ownerUserId: t.sam };
+    let refresh = 0;
+    const page = () => (
+      <ToastHost>
+        <TabHost user={user} carrier={carrier} refresh={refresh} shown={false} />
+      </ToastHost>
+    );
+    const { rerender } = render(page());
+    const again = () => act(() => rerender(page()));
+    await waitFor(() => expect(world.tables.character_lights.find((l) => l.actor_id === t.wren)).toBeTruthy());
+    refresh += 1;
+    again();
+    await gmMoves(t, 4);
+    refresh += 1;
+    again();
+    const oil = () => world.tables.inventory_lines.find((l) => l.id === 'line-oil')?.qty;
+    const tap = userEvent.setup();
+    await tap.click(within(await toastOf('Reed lamp burnt out')).getByRole('button', { name: 'Refill (2 left)' }));
+    await waitFor(() => expect(oil()).toBe(1));
+    const said = await toastOf('Refilled Reed lamp, 1 left');
+    await tap.click(within(said).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(oil()).toBe(2));
+  });
 });
 
 describe('"Light which?" tells apart ways with the same words (review of PR 1349, finding 7)', () => {
@@ -689,7 +757,7 @@ describe('the light in At hand, as before (page 35)', () => {
   });
 });
 
-describe('a light tap on the campaign store shows its toast at once (DC7, #892)', () => {
+describe('a light tap on the campaign store shows at once, with no toast (DC7, #892; page 92 part 2)', () => {
   /** The light's reads as the store would hand them (read again on `retry`). */
   function StoreHost({ user, carrier }: { user: CurrentUser; carrier: { id: string; campaignId: string; ownerUserId: string } }) {
     const [stored, setStored] = useState<StoredLight | null>(null);

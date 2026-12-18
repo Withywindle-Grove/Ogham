@@ -1,0 +1,23 @@
+// The gallery's waiting list: sections whose approved pictures have not landed yet, each with its one-line reason.
+// Remove a line when its four pictures land. `scripts/gallery-baselines.test.mjs` checks the list against the gallery
+// and the approved pictures; `scripts/tip-green.mjs` and `scripts/gallery-from-run.mjs` read it too (retro of light,
+// speed and charge, finding 1: a tip red only from these sections' pictures blocked every merge).
+
+/** Section id to its reason. */
+export const WAITING = {
+  'button-group': 'new section (#897 part A, la-4): the labelled CI run draws its four pictures',
+  'tile-grid': 'new section (#900, la-5): the labelled CI run draws its four pictures',
+  'menu-bar': 'new section (#1167, mpd-1 to mpd-3): the labelled CI run draws its four pictures',
+  'pack-picks': 'new section (LR-5, #1026, pt-38 and pt-39): the labelled CI run draws its four pictures',
+  'magic-rules': "loop 9a, RC-3 #981: a new section (84-G1); its pictures land from CI with the spec's layout run",
+  'spell-lists': 'new section (RC-4 #982, 84-H1): its pictures are committed from the labelled CI run',
+  'button-tip': 'new section (#1332, page 92 part 2, 92-8 and 92-P3): the labelled CI run draws its four pictures',
+};
+
+/** The four views each gallery section is drawn in. */
+export const VIEWS = ['phone-light', 'phone-dark', 'tablet-light', 'tablet-dark'];
+
+/** The picture names of the sections on the waiting list (or of `ids`). */
+export function waitingPictures(ids = Object.keys(WAITING)) {
+  return new Set(ids.flatMap((id) => VIEWS.map((view) => `${view}-${id}.png`)));
+}

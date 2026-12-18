@@ -56,14 +56,16 @@ export function useSpendCharge({
   onNote: (text: string) => void;
   /** The GM outside the view as the player: they see the hidden count already, so "seems spent" isn't theirs. */
   gmHere: boolean;
-}): () => void {
+}): (where?: { countHidden: boolean }) => void {
   const toast = useToast();
   // On the row the use answered (FX3-15, #849): the line, or its secret row for hidden charges.
   const undo = (on: ChangeTarget | null) => () =>
     void run(async () => {
       return undoRunResult(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, useCharge.name, row), on));
     });
-  return () => {
+  // `countHidden`: the place tapped shows no count (the light's own pop-up shuts and its tile has none; review of #1337,
+  // Important 2), so the use is said in a toast with Undo, as for hidden charges.
+  return ({ countHidden = false } = { countHidden: false }) => {
     if (busy) return;
     if (offReason) return onNote(offReason);
     if (!line.chargesHidden && (line.chargesLeft ?? 0) <= 0) return onNote(noneLeftWords(line));
@@ -73,8 +75,9 @@ export function useSpendCharge({
       const done = await run(used.write);
       if (!done) return;
       // Page 92 part 2 (table 92-T): a count the row shows is a result the screen shows, so no toast (Undo in the log);
-      // hidden charges show no count, so the person is told, with Undo (an effect out of sight).
-      if (!line.chargesHidden || gmHere) return;
+      // hidden charges show no count, so the person is told, with Undo (an effect out of sight), as is a use from a
+      // place that shows no count (`countHidden`).
+      if (!countHidden && (!line.chargesHidden || gmHere)) return;
       const spent = line.chargesHidden && !gmHere && (await seemsSpent(db, line.id));
       toast({ text: chargeUsedWords(line, spent), onUndo: undo(used.row()) });
     })();

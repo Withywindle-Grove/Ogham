@@ -431,7 +431,7 @@ export function ItemRow({
   const facts: AtHandFact[] = [...chargeFacts(), ...lightFacts];
   // The burning light's own pop-up (lsc-3, 91-R5): Refill, then the item's Use a charge (no longer on the tile, lsc-4),
   // first, above Give to and Drop. Each closes the pop-up, then acts as the tile's button did.
-  const lightUse = lightActs && action ? { words: spendOneWords(chargeUnitOf(line.details)), left: line.chargesHidden ? null : line.chargesLeft, run: () => void spendCharge() } : null;
+  const lightUse = lightActs && action ? { words: spendOneWords(chargeUnitOf(line.details)), left: line.chargesHidden ? null : line.chargesLeft, run: () => void spendCharge({ countHidden: true }) } : null;
   const first = lightActs && (lightActs.refill || lightUse) ? <LightPopupRows refill={lightActs.refill} use={lightUse} onClose={() => open && onToggle()} /> : null;
   const popupTop = !popup
     ? null
@@ -494,7 +494,7 @@ export function ItemRow({
       hidden={`of ${line.name}`}
       stacked={stack}
       // Never a disabled button: an item a choice removes (bq3-17 (6)), or with nothing left, says why instead.
-      onClick={spendCharge}
+      onClick={() => spendCharge()}
     />
   );
   // The burning light's line in At hand: the sheet alone (it portals out), the light's rows standing for the row. It

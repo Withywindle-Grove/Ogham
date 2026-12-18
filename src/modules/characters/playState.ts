@@ -58,9 +58,18 @@ export interface CharacterPlay {
    * False with no row yet: until then, and while nothing is cast, a choice is ready at once (`firstSpellsOpen`).
    */
   restedOnce: boolean;
+  /**
+   * Set only when the character has no play row yet (`readPlay(null)`): its first Use or first pin makes the row, and
+   * the log offers no Undo on a line that made a row (`mayUndo`), so those keep their toast with Undo (review of #1337,
+   * Important 1).
+   */
+  noRow?: true;
 }
 
-const EMPTY: CharacterPlay = { pins: [], prepared: [], usesSpent: {}, acOverride: null, formId: null, chosen: null, spellsCast: {}, restedOnce: false };
+const EMPTY: CharacterPlay = { pins: [], prepared: [], usesSpent: {}, acOverride: null, formId: null, chosen: null, spellsCast: {}, restedOnce: false, noRow: true };
+
+/** Whether the character has no play row yet, so a change that makes it has no Undo in the log (see `noRow`). */
+export const noPlayRow = (play: Pick<CharacterPlay, 'noRow'>): boolean => play.noRow === true;
 
 /** The most an AC set by hand may be, either way (the database checks the same). */
 export const AC_LIMIT = 999;

@@ -52,6 +52,9 @@ import { useToast } from '../ui/ToastHost.tsx';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { registry } from './services.ts';
 import { wentBackSilently, wentBackWords } from './tapShown.tsx';
+import { undoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
+import { litWords } from '../modules/expedition/darkness.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 
 /** Whose light: the character as the light commands see it. */
@@ -135,6 +138,15 @@ export function useCharacterLight({
   const busy = useRef(false);
   // The ring's pop-up, opened by the tile's ring or the burnout toast (lsc-b1); `LightRingHost` draws it.
   const [ringOpen, setRingOpen] = useState(false);
+  // An act begun from the burnout toast (its Refill, or a row of the ring it opened) keeps a toast with Undo: begun
+  // off the tab in view, the light may not be on screen to show it (⚑ 2 of #1337's review, ruled "as recommended",
+  // 18 Dec). Set by the toast's action, taken by the act it starts (`fromToast`), cleared when the ring shuts unused.
+  const toastBegun = useRef(false);
+  const fromToast = () => {
+    const begun = toastBegun.current;
+    toastBegun.current = false;
+    return begun;
+  };
   const onStore = stored !== undefined;
   const light = onStore ? (stored ? (stored.lights.find((l) => l.actorId === carrier.id) ?? null) : undefined) : ownLight;
   const now = onStore ? (stored?.now ?? 0) : ownNow;
@@ -183,12 +195,13 @@ export function useCharacterLight({
    * Gives back whether the database agreed (a pop-up that lit it stays open on a refusal, as before), or null when the
    * tap is not made this way.
    */
-  function atOnceTap<I, O>(command: Parameters<typeof runCommand<I, unknown, O>>[3], input: I): Promise<boolean> | null {
+  function atOnceTap<I, O>(command: Parameters<typeof runCommand<I, unknown, O>>[3], input: I, said: Said | null = null): Promise<boolean> | null {
     // A tap with no change to show (a refill with no burn time kept) waits for its answer as before (review B10).
     if (!stored || !row || !command.change?.(input)) return null;
     const at = Date.now();
     return runCommand(registry, db, user, command, input).then((result) => {
       if (!result.ok && !wentBackSilently(db, carrier.campaignId, [lightKey(carrier.id)], at)) show({ text: wentBackWords(result), error: true });
+      if (result.ok && said) sayDone(said, result.target ?? null);
       setVersion((v) => v + 1);
       stored.retry();
       return result.ok;
@@ -212,11 +225,29 @@ export function useCharacterLight({
 
   const character = { id: carrier.id, campaignId: carrier.campaignId, ownerUserId: carrier.ownerUserId, archived: carrier.archived };
 
+  /** An act begun from the burnout toast: its own toast, with Undo, the log's Undo on the row it answered (FX3-15). */
+  type Said = { text: string; type: 'light.light' | 'light.refill' };
+  function sayDone(said: Said, on: ChangeTarget | null) {
+    show({
+      text: said.text,
+      onUndo: () =>
+        void (async () => {
+          const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, carrier.campaignId, said.type, on) : { kind: 'nothing' });
+          setVersion((v) => v + 1);
+          stored?.retry();
+          if (notUndone) show({ text: notUndone, error: true });
+        })(),
+    });
+  }
+
   // Lit, refilled or put out, the light shows it (page 92 part 2, 92-7): no toast; Undo in the log.
   async function lightIt(option: LightOption) {
-    const shown = atOnceTap(lightLight, { character, light: row, option });
+    const said: Said | null = fromToast() ? { text: litWords(option.type.name || option.line.name), type: 'light.light' } : null;
+    const shown = atOnceTap(lightLight, { character, light: row, option }, said);
     if (shown) return shown;
-    return !!(await run(lightLight, { character, light: row, option }));
+    const lit = await run(lightLight, { character, light: row, option });
+    if (lit && said) sayDone(said, lit.on);
+    return !!lit;
   }
 
   async function lightAnother() {
@@ -226,14 +257,20 @@ export function useCharacterLight({
   }
 
   async function refill() {
-    if (row && atOnceTap(refillLight, { character, light: row })) return;
-    await run(refillLight, { character, light: row });
+    const said: Said | null = fromToast() && row ? { text: `Refilled ${row.name}${fuel.left > 1 ? `, ${fuel.left - 1} left` : ''}`, type: 'light.refill' } : null;
+    if (row && atOnceTap(refillLight, { character, light: row }, said)) return;
+    const done = await run(refillLight, { character, light: row });
+    if (done && said) sayDone(said, done.on);
   }
 
   async function refillAndLight(option: LightOption) {
-    const shown = atOnceTap(refillLight, { character, light: row, option });
+    const left = fuelLeft(lines, option.type.fuel);
+    const said: Said | null = fromToast() ? { text: `Refilled and lit ${(option.type.name || option.line.name).trim()}${left > 1 ? `, ${left - 1} left` : ''}`, type: 'light.refill' } : null;
+    const shown = atOnceTap(refillLight, { character, light: row, option }, said);
     if (shown) return shown;
-    return !!(await run(refillLight, { character, light: row, option }));
+    const done = await run(refillLight, { character, light: row, option });
+    if (done && said) sayDone(said, done.on);
+    return !!done;
   }
 
   // The burnout toast (D29): when the light went out since the last read (on this device), on any tab. Its action
@@ -253,9 +290,21 @@ export function useCharacterLight({
       text: words.text,
       action:
         words.action === 'light'
-          ? { label: words.actionLabel!, run: () => setRingOpen(true) }
+          ? {
+              label: words.actionLabel!,
+              run: () => {
+                toastBegun.current = true;
+                setRingOpen(true);
+              },
+            }
           : words.action === 'refill'
-            ? { label: words.actionLabel!, run: () => void latest.current.refill() }
+            ? {
+                label: words.actionLabel!,
+                run: () => {
+                  toastBegun.current = true;
+                  void latest.current.refill();
+                },
+              }
             : undefined,
     });
     // Only a change of the light itself shows the toast.
@@ -285,7 +334,19 @@ export function useCharacterLight({
       setVersion((v) => v + 1);
       stored?.retry();
     },
-    ring: { open: ringOpen, show: () => setRingOpen(true), close: () => setRingOpen(false) },
+    ring: {
+      open: ringOpen,
+      // The tile's ring: an act from it is shown by the light, so no toast.
+      show: () => {
+        toastBegun.current = false;
+        setRingOpen(true);
+      },
+      // A row shuts the ring and then acts at once, so its act takes the mark first; shut unused, the mark goes.
+      close: () => {
+        setRingOpen(false);
+        queueMicrotask(() => void (toastBegun.current = false));
+      },
+    },
   };
 }
 

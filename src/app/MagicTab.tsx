@@ -13,7 +13,7 @@ import { tablesOf } from '../modules/expedition/placeRules.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import type { Patron } from '../modules/characters/patrons.ts';
 import { magicTabLevels, prepareView, type MagicTabRow } from '../modules/characters/magicView.ts';
-import { slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
+import { noPlayRow, slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
 import { turnsAt } from '../modules/characters/turning.ts';
 import { BookType } from '../ui/creation.tsx';
 import { MAGIC_FOLD } from '../ui/MagicBlock.tsx';
@@ -126,7 +126,7 @@ export function hasSpells(figures: Pick<Figures, 'klass' | 'filled'>, play: Pick
  * In memory today, Next rest with Memorise or Pray, Spell book or Serves, Casting, Running now, then Magic rules and
  * Spell lists), its top level with the first spell level at the right; at the right the spells ready today by level
  * (`magicTabLevels`), a row a spell with its pin star, its embers, its other way and Cast. On a phone the bento goes two
- * across, then the spells (84-P1). Cast spends one casting at once, with Undo in the toast (mp-6); a reversible spell
+ * across, then the spells (84-P1). Cast spends one casting at once, with no toast (the embers show it; Undo in the log; page 92 part 2, 92-7); a reversible spell
  * chosen at the cast asks which way on its sheet (84-F1). Next rest's button takes the Prepare row's place and opens
  * the built Prepare screen until loop 9b. A turner gets Turn the undead after Running now (RC-9, 84-B1), a turner with no
  * spells that tile alone beside the rule buttons. Above both columns the head (`MagicHead`, 84-Q1 to 84-Q4): the caster chip and the
@@ -245,7 +245,7 @@ export function MagicTab({
   const byRowKey = new Map(rows.map((r) => [keyOf(r), r]));
   const starOf = (key: string) => {
     const row = byRowKey.get(key);
-    return row ? <EntryPinStar db={db} user={user} character={character} name={choiceOf(row).name} kind="spell" pinKey={row.spell} pins={play.pins} onChanged={onChanged} named /> : null;
+    return row ? <EntryPinStar db={db} user={user} character={character} name={choiceOf(row).name} kind="spell" pinKey={row.spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} named /> : null;
   };
   const readyRow = (row: MagicTabRow): ReadySpellRow => {
     const choice = choiceOf(row);

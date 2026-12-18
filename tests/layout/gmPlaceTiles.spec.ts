@@ -145,8 +145,16 @@ for (const size of SIZES) {
         await expect(page.locator('.map-card')).toHaveCount(0);
         const pieces = page.locator('.place-page__pieces');
         await expect(pieces).toBeVisible();
-        expect((await box(pieces)).y).toBeGreaterThan((await box(page.getByRole('button', { name: 'Knowledge' }))).y);
         await expect(page.locator('.place-page__turn-tile')).toContainText('Turn 1');
+        // Both read in one go, polled until the card settles: measured one after the other, a part drawn above them in
+        // between (WebKit, Home One's rerun on ffbc6ded) moved Knowledge down after the pieces were measured.
+        const piecesUnder = () =>
+          page.evaluate(() => {
+            const list = document.querySelector('.place-page__pieces')?.getBoundingClientRect();
+            const knowledge = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Knowledge' || b.getAttribute('aria-label') === 'Knowledge')?.getBoundingClientRect();
+            return !!list && !!knowledge && list.y > knowledge.y;
+          });
+        await expect.poll(piecesUnder).toBe(true);
         await page.screenshot({ path: `test-results/layout-screens/903-place-tiles-pieces-${size.name}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

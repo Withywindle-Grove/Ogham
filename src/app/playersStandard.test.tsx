@@ -7,7 +7,8 @@
 //   The top bar: the character's name centred, ⋯ a Sheet ("More") with the screen's options, then the app's menu
 //   where there's no drawer; the full sheet's bar reads "Full sheet" with ← named for where it goes back to.
 //   Every tappable figure (AC, attack, a save, a skill) opens the breakdown sheet: the figure, its parts, the source.
-//   A trait's Use marks one at once with no toast (the embers show it); with none left it stays tappable and says why
+//   A trait's Use marks one at once (the embers show it); the first, which makes the play row, keeps its toast with Undo
+//   (the log has none for it; nfg-review-fixes-3); with none left it stays tappable and says why
 //   in the pop-up from Use; the trait's sheet keeps the dots that give a use back.
 //   The Statuses row (plan m5b-creation-retest-3 F): each status a ring in its tone with its arc and words, no end
 //   dashed, none no row; the ring's sheet gives the count, what it does, source, who set it and the log line.
@@ -408,9 +409,9 @@ describe("the Player screen on the standard (A, B)", () => {
     }
   });
 
-  // Purpose: Use marks a use at once with no toast (the embers show it); with none left it stays tappable and says why in
-  // the pop-up from Use; the sheet's dots give one back.
-  it("Use marks a use at once with no toast; with none left it says why in the pop-up from Use; the sheet’s dots give one back", async () => {
+  // Purpose: Use marks a use at once (the embers show it), and this first one, which makes the play row, keeps its toast
+  // with Undo; with none left it stays tappable and says why in the pop-up from Use; the sheet's dots give one back.
+  it("Use marks a use at once, the first with its toast and Undo; with none left it says why in the pop-up from Use; the sheet’s dots give one back", async () => {
     const { wren } = fenWorld();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -428,8 +429,9 @@ describe("the Player screen on the standard (A, B)", () => {
     expect(
       await traits.findByRole("button", { name: "Steady flame, None of 1 left, back each day" }),
     ).toBeTruthy();
-    expect(screen.queryByText("Used Steady flame, 0 of 1 left")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    // The first Use makes the play row, so the log offers no Undo: the toast keeps it.
+    expect(await screen.findByText("Used Steady flame, 0 of 1 left")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
     // None left: still tappable, and the pop-up from Use says why (never a disabled button).
     const use = traits.getByRole("button", { name: "Use Steady flame" });
     expect(use.hasAttribute("disabled")).toBe(false);
@@ -976,9 +978,9 @@ describe('pins reach traits (dec-13 C8, pin-2; row P3, euf-3, page 28)', () => {
   const list = async () => within(await screen.findByRole('region', { name: 'Abilities and traits' }));
   const block = () => document.querySelector('.pinned-box--block');
 
-  // Purpose: the star on a trait's sheet makes it a block first in Abilities and traits, never At hand, with no toast; a
-  // second tap on the filled star puts it back as a row.
-  it('the star on a trait’s sheet makes it a block first in Abilities and traits, never At hand, with no toast; a second tap puts it back', async () => {
+  // Purpose: the star on a trait's sheet makes it a block first in Abilities and traits, never At hand; this first pin,
+  // which makes the play row, keeps its toast with Undo; a second tap on the filled star puts it back as a row.
+  it('the star on a trait’s sheet makes it a block first in Abilities and traits, never At hand, the first pin with its toast and Undo; a second tap puts it back', async () => {
     const { wren } = fenWorld();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -990,8 +992,9 @@ describe('pins reach traits (dec-13 C8, pin-2; row P3, euf-3, page 28)', () => {
     expect(star.getAttribute('aria-pressed')).toBe('false');
     await user.click(star);
     await waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === wren)?.pins).toEqual([{ kind: 'trait', key: 'Steady flame' }]));
-    expect(screen.queryByText('Steady flame pinned to the top')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    // The first pin makes the play row, so the log offers no Undo: the toast keeps it.
+    expect(await screen.findByText('Steady flame pinned to the top')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
     // Each thing once: a block in the right column's list with the small star before the name, never At hand.
     await waitFor(() => expect(block()).not.toBeNull());
     const row = within(block() as HTMLElement).getByRole('button', { name: /^Steady flame, pinned/ });

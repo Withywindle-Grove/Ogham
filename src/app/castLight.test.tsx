@@ -7,7 +7,8 @@
 //   the log keeps the Undo), and At hand's light block shows the spell's light, lit for the light type's 6 turns (its own duration is words), its
 //   ring "Put out Spark of the Fen" with its 6 turns inside it, its name opening the spell's entry, and no Keep lit
 //   row. The rushlight lit before is put out with its time kept.
-//   The log's Undo of the cast puts the spell's light out and relights the rushlight as it was.
+//   The log's Undo of the cast puts the spell's light out and relights the rushlight as it was; once the rushlights it
+//   kept time on are handed on, that Undo is refused, as the database refuses it.
 //   When the light has run out, the tile says "Ended" under the spell's name, with no Light another on it (lsc-4); its
 //   ring "Light Spark of the Fen" opens the pop-up that lights the rushlight (lsc-3).
 //   Off the Player tab (the Magic tab, the Party page), the burnout toast's Light another opens "Light which?" where
@@ -203,17 +204,17 @@ describe("the cast's Undos", () => {
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')!.fuel_left_seconds ?? null).toBeNull();
   });
 
-  // Purpose: the log's Undo of the cast gives the rushlight back only while Wren still carries its line; handed on, she
-  // is left unlit.
-  it("the log's Undo of the cast leaves Wren unlit when the rushlights have been handed on", async () => {
+  // Purpose: the log's Undo of the cast is refused once the rushlights it kept time on are handed on, as the database
+  // refuses it (supabase/tests/magic-loop-cast-undo.test.ts, "handed on with the time the cast kept on it"): it would
+  // change another's line. The spell's light stays, and the line keeps the 4 turns the cast kept on it.
+  it("the log's Undo of the cast is refused when the rushlights have been handed on, and the line keeps its time", async () => {
     const { me, campaign } = wrenWithASpark();
     const user = await open(me, 'Magic');
     await castSpark(user);
     world.tables.inventory_lines.find((l) => l.id === 'line-rush')!.actor_id = 'someone-else';
-    expect(await undoFromLog(me, campaign)).toMatchObject({ ok: true });
-    await waitFor(() => expect(light()).toMatchObject({ line_id: null, spell_id: null, type_id: null, name: '', lit_at: null, before_cast: null }));
-    // Not asserted: the line's kept time. The log's Undo puts the line's own change back (to none), where the old
-    // toast's Undo left the 4 turns the cast kept on it; reported to the driver as a possible difference.
+    expect(await undoFromLog(me, campaign)).toMatchObject({ ok: false });
+    expect(light()).toMatchObject({ spell_id: 'spark-of-the-fen' });
+    expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')!.fuel_left_seconds).toBe(4 * TURN);
   });
 });
 

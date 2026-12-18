@@ -6,7 +6,8 @@
 //   A holder with refills sees "Refill (3 left)" as the pop-up's first row, above Give to and Drop.
 //   A tap on Refill closes the pop-up and refills the light (logged), with no toast (the log keeps the Undo).
 //   A lit light with charges shows "Use a charge (2 left)" next, after Refill.
-//   A tap on Use a charge closes the pop-up and uses one charge, with no toast (the log's Undo gives it back).
+//   A tap on Use a charge closes the pop-up and uses one charge, with a toast with Undo (nothing on screen shows the
+//   count once the pop-up shuts); the log's Undo gives it back too.
 //   With only charges (no oil), only Use a charge shows; with neither, the pop-up is as built (Give to, Drop).
 //   The rows' counts are words: no embers in the pop-up.
 //   The tile has no Refill or Use of its own (LSC-3, #1325, removed them): these rows are their one place.
@@ -101,14 +102,21 @@ describe('the light’s own pop-up: Refill and Use a charge first (LSC-2, 91-R5)
     expect(quickRows(dialog)).toEqual(['Refill (3 left)', 'Use a charge (2 left)', 'Give to', 'Drop']);
   });
 
-  // Purpose: a tap on Use a charge closes the pop-up and uses one charge, with no toast; the log's Undo gives it back.
-  it('uses a charge from the pop-up: it closes, one charge goes, no toast, and the log’s Undo gives it back', async () => {
+  // Purpose: a tap on Use a charge closes the pop-up and uses one charge; the pop-up is gone and the tile shows no count,
+  // so the use keeps its toast with Undo (review of #1337, Important 2), and the toast's Undo and the log's Undo each
+  // give the charge back.
+  it('uses a charge from the pop-up: it closes, one charge goes, and the toast has Undo, as the log has', async () => {
     const { user, campaign, me } = await brannoch('lituse');
-    const dialog = await openPopup(user);
+    let dialog = await openPopup(user);
     await user.click(within(dialog).getByRole('button', { name: /^Use a charge \(2 left\)/ }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Storm lantern' })).toBeNull());
     await waitFor(() => expect(lantern().charges_left).toBe(1));
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(lantern().charges_left).toBe(2));
+    // The log's door, on a second use: the same state.
+    dialog = await openPopup(user);
+    await user.click(within(dialog).getByRole('button', { name: /^Use a charge \(2 left\)/ }));
+    await waitFor(() => expect(lantern().charges_left).toBe(1));
     expect((await undoNewestFromLog(world, me, campaign, 'inventory.useCharge')).ok).toBe(true);
     await waitFor(() => expect(lantern().charges_left).toBe(2));
   });

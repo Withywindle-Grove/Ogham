@@ -3,6 +3,7 @@
 // Purposes:
 //   The log's Undo of an unpin (no toast) puts the trait back where it was among the pins, not last.
 //   Two traits with the same name (a class's and a kindred's) each have their own row, and each opens its own words.
+//   A first Use and a first pin make the play row, which the log cannot undo, so they keep their toast with Undo.
 // Row P3 (page 28, approved 2026-11-20; pg28-1 to pg28-8), each a plain sentence:
 //   P3-1. The list is headed "Abilities and traits"; a pinned trait with uses is a block in it, led by the star, before
 //         the unpinned ones, which stay rows.
@@ -111,6 +112,42 @@ describe('PlayerTraits (the second review of the Player stack)', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect((await undoNewestFromLog(world, user, campaign, 'character.pin')).ok).toBe(true);
     await waitFor(async () => expect((await loadCharacterPlay(world.db, wren.id))!.pins.map((p) => p.key)).toEqual(['Ember ward', 'Steady flame', 'Fen sight']));
+  });
+
+  // Purpose: a character's first Use makes its play row, which the log cannot undo (`mayUndo`), so that Use keeps its
+  // toast with Undo and the toast's Undo gives the use back; once the row is there, a Use has no toast and its Undo is
+  // the log's (review of #1337, Important 1).
+  it('keeps the toast with Undo on the first Use, which the log cannot undo, and none once the play row is there', async () => {
+    liveTraits(figuresOf([ability('Steady flame', 'Burns.')]));
+    const tap = userEvent.setup();
+    await tap.click(await screen.findByRole('button', { name: 'Use Steady flame' }));
+    expect(await screen.findByText('Used Steady flame, 1 of 2 left')).toBeTruthy();
+    await expect(undoNewestFromLog(world, user, campaign, 'character.useAbility')).rejects.toThrow(/offers no Undo/);
+    await tap.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await loadCharacterPlay(world.db, wren.id))!.usesSpent).toEqual({}));
+    // The row is there now: the next Use shows no toast, and the log's Undo takes it back.
+    await tap.click(screen.getByRole('button', { name: 'Use Steady flame' }));
+    await waitFor(async () => expect((await loadCharacterPlay(world.db, wren.id))!.usesSpent).toEqual({ 'Steady flame': 1 }));
+    expect(screen.queryByText('Used Steady flame, 1 of 2 left')).toBeNull();
+    expect((await undoNewestFromLog(world, user, campaign, 'character.useAbility')).ok).toBe(true);
+    await waitFor(async () => expect((await loadCharacterPlay(world.db, wren.id))!.usesSpent).toEqual({}));
+  });
+
+  // Purpose: a first pin makes the play row too, so its toast with Undo stays and that Undo unpins it; a pin once the
+  // row is there has no toast (review of #1337, Important 1).
+  it('keeps the toast with Undo on the first pin, and none once the play row is there', async () => {
+    liveTraits(figuresOf([ability('Steady flame', 'Burns.'), ability('Fen sight', 'Sees.')]));
+    const tap = userEvent.setup();
+    await tap.click(await screen.findByRole('button', { name: /^Steady flame/ }));
+    await tap.click(within(await screen.findByRole('dialog', { name: 'Steady flame' })).getByRole('button', { name: 'Pin to top' }));
+    expect(await screen.findByText('Steady flame pinned to the top')).toBeTruthy();
+    await expect(undoNewestFromLog(world, user, campaign, 'character.pin')).rejects.toThrow(/offers no Undo/);
+    await tap.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await storedOrder()).toEqual([]));
+    await tap.click(await screen.findByRole('button', { name: /^Fen sight/ }));
+    await tap.click(within(await screen.findByRole('dialog', { name: 'Fen sight' })).getByRole('button', { name: 'Pin to top' }));
+    await waitFor(async () => expect(await storedOrder()).toEqual(['Fen sight']));
+    expect(screen.queryByText('Fen sight pinned to the top')).toBeNull();
   });
 
   // Purpose: two traits with the same name each have their own row, and each opens its own words.
