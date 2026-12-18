@@ -70,9 +70,9 @@ describe('the GM keeps a grid and moves the party on it (stand-in database)', ()
     const image = new Blob(['a copy'], { type: 'image/png' });
     const sent = await as(gm, sendLevelView, { campaignId: campaign, gridId, viewAssetId: null, name: 'x', image });
     if (!sent.ok) throw new Error(sent.message);
-    await as(gm, setLevelView, { campaignId: campaign, gridId, assetId: sent.value });
+    await as(gm, setLevelView, { campaignId: campaign, gridId, group: 1, assetId: sent.value });
     const copyRow = () => world.tables.assets.find((a) => a.id === sent.value)!;
-    expect(copyRow().visibility).toBe('all');
+    expect(copyRow().visibility).toBe('users');
     const event = world.tables.events.find((e) => e.target_table === 'grid_moves' && e.target_id === step.value.id)!;
     expect((await as(gm, undoChange, { campaignId: campaign, eventId: String(event.id), authorUserId: gm.id })).ok).toBe(true);
     expect(copyRow().visibility).toBe('gm');
@@ -82,7 +82,7 @@ describe('the GM keeps a grid and moves the party on it (stand-in database)', ()
     world.signInAs(sam.id);
     expect(await loadLevelForPlayers(world.db, gridId)).toMatchObject({ viewAssetId: null, held: true });
     expect((await as(gm, sendLevelView, { campaignId: campaign, gridId, viewAssetId: sent.value, name: 'x', image })).ok).toBe(true);
-    expect(copyRow().visibility).toBe('all');
+    expect(copyRow().visibility).toBe('users');
     world.signInAs(sam.id);
     expect(await loadLevelForPlayers(world.db, gridId)).toMatchObject({ viewAssetId: sent.value, held: false });
   });
@@ -106,7 +106,7 @@ describe("the players' read of a level (DM6)", () => {
       markers: [{ group: 1, col: 2, row: 1 }],
     });
     expect(read).toEqual({
-      gridId: 'grid-cellar', placeId: 'place-cellar', width: 10, height: 8, feet: 5, pixels: 70, viewAssetId: 'asset-view', held: false, whole: false,
+      gridId: 'grid-cellar', placeId: 'place-cellar', width: 10, height: 8, feet: 5, pixels: 70, viewAssetId: 'asset-view', held: false, views: [], whole: false,
       squares: [[1, 1], [2, 1]],
       walls: [{ line: [[0, 2], [3, 2]], squares: [[1, 1]] }],
       doors: [{ line: [[3, 2], [4, 2]], squares: [[2, 1]], closed: true }, { line: [[1, 0], [1, 1]], squares: [[1, 1]], closed: false }],

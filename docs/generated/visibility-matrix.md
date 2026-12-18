@@ -50,6 +50,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `invites` | GM reads | GM creates | GM updates | — |
 | `knowledge_shares` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `known_items` | campaign members read | — | — | — |
+| `level_grid_views` | the GM, and a group's players | — | an undo by the GM | — |
 | `level_grids` | the GM reads | — | an undo by the GM | — |
 | `library_entries` | owner or campaigns using the pack read | owner adds | owner changes | owner deletes |
 | `library_entry_secrets` | owner or the campaign's GM read | — | the homebrew's GM changes | — |

@@ -54,11 +54,11 @@ async function world() {
     await w.db.storage.from('campaign-files').upload(`${campaign}/asset-${id}`, new Blob(['the map'], { type: 'image/png' }));
     const sent = await runCommand(createAppRegistry(), db, user, sendLevelView, { campaignId: campaign, gridId: `grid-${id}`, viewAssetId: null, name, image: new Blob(['a copy'], { type: 'image/png' }) });
     if (!sent.ok) throw new Error(sent.message);
-    await runCommand(createAppRegistry(), db, user, setLevelView, { campaignId: campaign, gridId: `grid-${id}`, assetId: sent.value });
+    await runCommand(createAppRegistry(), db, user, setLevelView, { campaignId: campaign, gridId: `grid-${id}`, group: 1, assetId: sent.value });
   }
   w.signInAs(player);
   const dungeon = (await loadPlayersDungeons(db, campaign))!.get(1)!;
-  const copyOf = (id: string) => String(w.tables.level_grids.find((g) => g.id === `grid-${id}`)!.view_asset_id);
+  const copyOf = (id: string) => String(w.tables.level_grid_views.find((v) => v.grid_id === `grid-${id}` && v.group_number === 1)!.asset_id);
   return { w, db, campaign, dungeon, copyOf };
 }
 

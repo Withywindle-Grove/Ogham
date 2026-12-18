@@ -30,6 +30,13 @@ describe("a level's grid in the log (DM3)", () => {
     expect(say([event('map.setView', 'level_grids', 'grid-mill', { view_asset_id: null }, { view_asset_id: 'asset-view' })])).toBe('You sent players a new view of a level’s map.');
     expect(say([event('map.setView', 'level_grids', 'grid-mill', { view_asset_id: 'asset-view' }, { view_asset_id: null })])).toBe('You took the players’ view off a level’s map.');
   });
+
+  it("a group's players' view tied and taken off (HO-2: the group's own row)", () => {
+    // Purpose: since one copy is a group's, map.setView's line comes from the group's row (its first tie a making);
+    // it reads as the line before did.
+    expect(say([event('map.setView', 'level_grid_views', 'view-mill-2', null, { grid_id: 'grid-mill', group_number: 2, asset_id: 'asset-view-2' })])).toBe('You sent players a new view of a level’s map.');
+    expect(say([event('map.setView', 'level_grid_views', 'view-mill-2', { asset_id: 'asset-view-2' }, { asset_id: null })])).toBe('You took the players’ view off a level’s map.');
+  });
 });
 
 describe('the party on the grid (DM4)', () => {

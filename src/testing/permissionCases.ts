@@ -1395,13 +1395,13 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can keep a map file's grid", 'gm', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), true),
   rule("a player can't keep a map file's grid", 'playerA', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), false),
   rule("an outsider can't keep a map file's grid", 'outsider', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), false),
-  rule("the GM can send players a level's fogged view", 'gm', setLevelView, async (w) => {
+  rule("the GM can send a group a level's fogged view", 'gm', setLevelView, async (w) => {
     const { campaignId, gridId, viewAssetId } = await w.freshLevelGrid();
-    return { campaignId, gridId, assetId: viewAssetId };
+    return { campaignId, gridId, group: 1, assetId: viewAssetId };
   }, true),
   rule("a player can't change a level's fogged view", 'playerA', setLevelView, async (w) => {
     const { campaignId, gridId, viewAssetId } = await w.freshLevelGrid();
-    return { campaignId, gridId, assetId: viewAssetId };
+    return { campaignId, gridId, group: 1, assetId: viewAssetId };
   }, false),
   // map.sendView (#959, sb-1): the players' copy of a level's picture is sent by the GM's device alone.
   rule("the GM can send players a level's copy of its map", 'gm', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), true),

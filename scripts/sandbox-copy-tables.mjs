@@ -66,6 +66,8 @@ export const COPY_TABLES = [
   'level_grids',
   'grid_moves',
   'grid_reveals',
+  // HO-2: each group's players' copy of a level, after the grid and the asset it points at.
+  'level_grid_views',
   'way_reveals',
   'door_states',
   'turn_states',

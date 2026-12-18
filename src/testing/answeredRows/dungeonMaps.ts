@@ -1,5 +1,5 @@
 // The dungeon maps' commands, each with the row it answers (DM-C, #955; answeredRows.ts): a grid kept answers its grid;
-// the players' view tied answers the grid; a move answers its move; a reveal and its hiding answer the reveal. Every
+// a group's players' view tied answers its row (HO-2); a move answers its move; a reveal and its hiding answer the reveal. Every
 // name is invented (hard rule 2).
 import { addLevelGrid, hideGridReveal, placeParty, revealGrid, setLevelView, stepParty } from '../../modules/expedition/dungeonMaps.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
@@ -19,7 +19,7 @@ const grid = (w: RowWorld) => {
     id: 'grid-cellar', campaign_id: w.campaignId, place_id: 'place-cellar', asset_id: 'asset-cellar-map', width: 10, height: 8, feet: 5, pixels: 70,
     walls: [], doors: [], view_asset_id: null, replaced: false, undone: false, version: 1, created_by: w.gm.id, created_at: AT, updated_at: AT,
   });
-  w.fake.tables.assets.push({ id: 'asset-cellar-view', campaign_id: w.campaignId, kind: 'mapView', name: 'The cellar plan, as players see it', visibility: 'all', visible_to: [], created_at: AT });
+  w.fake.tables.assets.push({ id: 'asset-cellar-view', campaign_id: w.campaignId, kind: 'mapView', name: 'The cellar plan, as players see it', visibility: 'users', visible_to: [], created_at: AT });
 };
 
 /** A room of the cellar's grid revealed to the players. */
@@ -33,10 +33,10 @@ export const DUNGEON_MAP_ROW_CASES: RowCase[] = [
     cellar(w);
     return { campaignId: w.campaignId, placeId: 'place-cellar', assetId: 'asset-cellar-map', width: 10, height: 8, feet: 5, pixels: 70, walls: [], doors: [] };
   }, { table: 'level_grids' }),
-  rowCase("the GM sends players a level's fogged view", setLevelView, 'gm', (w) => {
+  rowCase("the GM sends a group a level's fogged view", setLevelView, 'gm', (w) => {
     grid(w);
-    return { campaignId: w.campaignId, gridId: 'grid-cellar', assetId: 'asset-cellar-view' };
-  }, { table: 'level_grids' }),
+    return { campaignId: w.campaignId, gridId: 'grid-cellar', group: 1, assetId: 'asset-cellar-view' };
+  }, { table: 'level_grid_views' }),
   rowCase('the GM moves the party along a path', stepParty, 'gm', (w) => {
     grid(w);
     return { campaignId: w.campaignId, group: 1, gridId: 'grid-cellar', path: [[1, 1], [2, 1]] as const, explored: [[3, 1]] as const };

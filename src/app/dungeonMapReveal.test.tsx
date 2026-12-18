@@ -10,8 +10,9 @@
 //   * with nothing ticked, Reveal and Hide again say why and write nothing (never a dead button);
 //   * Players' view draws the level as players see it: the squares they don't see dark, no secret door, no room
 //     number, nothing to drag, its own foot line; it is never stored, and a reopened map has it off;
-//   * after a short wait the GM's device sends the players' copy once (a `mapView` asset tied to the grid), and after
-//     a move sends it again in the same asset, with the newly explored squares clear.
+//   * after a short wait the GM's device sends the players' copy once (a `mapView` asset tied to the grid for the
+//     group), and after a move sends it again in the same asset, with the newly explored squares clear; two groups on
+//     a level get a copy each, with their own explored squares and every revealed one (HO-2).
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -227,10 +228,14 @@ describe("Players' view (82-2 P, story 34)", () => {
   });
 });
 
+/** The copy tied to a grid for a group (HO-2), or undefined. */
+const tiedCopy = (gridId: string, group = 1) => world.tables.level_grid_views.find((v) => v.grid_id === gridId && v.group_number === group && !v.undone)?.asset_id;
+
 describe("the players' copy (sb-1, story 31)", () => {
-  it('is sent once after a short wait, tied to the grid under a neutral name, and again after a move in the same asset', async () => {
-    // Purpose: the GM's device makes the copy with the squares players see clear, sends it as a `mapView` asset shown
-    // to all and ties it to the grid; after a move it sends a new copy of the same asset with the new squares clear.
+  it('is sent once after a short wait, tied to the party under a neutral name, and again after a move in the same asset', async () => {
+    // Purpose: the GM's device makes the copy with the squares players see clear, sends it as a `mapView` asset (shown
+    // to the group it is tied to: `users`, HO-2) and ties it to the grid for the party; after a move it sends a new
+    // copy of the same asset with the new squares clear.
     const made: { grid: string; cleared: Square[] | 'whole' }[] = [];
     const make: CopyMaker = async (grid, cleared) => {
       made.push({ grid: grid.id, cleared });
@@ -238,13 +243,13 @@ describe("the players' copy (sb-1, story 31)", () => {
     };
     open(make);
     const frame = await loaded();
-    await waitFor(() => expect(world.tables.level_grids.find((g) => g.id === 'grid-ground')?.view_asset_id).toBeTruthy(), { timeout: 4000 });
-    const copyId = world.tables.level_grids.find((g) => g.id === 'grid-ground')!.view_asset_id;
-    // The copy's name is neutral: every member can read it (hard rule 5; review of PR 972, finding 3).
-    expect(world.tables.assets.filter((a) => a.kind === 'mapView').map((a) => [a.id, a.visibility, a.name])).toEqual([[copyId, 'all', 'The players’ map']]);
+    await waitFor(() => expect(tiedCopy('grid-ground')).toBeTruthy(), { timeout: 4000 });
+    const copyId = tiedCopy('grid-ground');
+    // The copy's name is neutral (hard rule 5; review of PR 972, finding 3).
+    expect(world.tables.assets.filter((a) => a.kind === 'mapView').map((a) => [a.id, a.visibility, a.name])).toEqual([[copyId, 'users', 'The players’ map']]);
     expect(made).toEqual([{ grid: 'grid-ground', cleared: [[7, 1]] }]);
     // The cellar: nobody explored it and nothing is revealed, so no copy is made.
-    expect(world.tables.level_grids.find((g) => g.id === 'grid-cellar')?.view_asset_id).toBeNull();
+    expect(tiedCopy('grid-cellar')).toBeUndefined();
 
     const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
     fireEvent.pointerDown(marker, { pointerId: 1, button: 0, clientX: 750, clientY: 150 });
@@ -288,7 +293,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     await waitFor(() => expect(liveReveals()).toEqual([]));
     await act(() => new Promise((done) => setTimeout(done, 2500)));
     expect(made.filter((g) => g === 'grid-cellar')).toEqual([]);
-    expect(world.tables.level_grids.find((g) => g.id === 'grid-cellar')?.view_asset_id).toBeNull();
+    expect(tiedCopy('grid-cellar')).toBeUndefined();
   });
 
   it('sends an all-dark copy at once when a revealed level is hidden again', async () => {
@@ -302,7 +307,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     let popup = await openReveal();
     await userEvent.click(within(popup).getByRole('checkbox', { name: /Cellar/ }));
     await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
-    await waitFor(() => expect(world.tables.level_grids.find((g) => g.id === 'grid-cellar')?.view_asset_id).toBeTruthy(), { timeout: 4000 });
+    await waitFor(() => expect(tiedCopy('grid-cellar')).toBeTruthy(), { timeout: 4000 });
     expect(ofCellar()).toEqual([{ grid: 'grid-cellar', cleared: 'whole' }]);
     popup = await openReveal();
     await userEvent.click(within(popup).getByRole('checkbox', { name: /Cellar/ }));
@@ -314,14 +319,32 @@ describe("the players' copy (sb-1, story 31)", () => {
   it('sends once at once on open when a copy exists', async () => {
     // Purpose (finding 1): another device may have sent a copy since; on open this device sends its own without the
     // wait, whatever key it kept from before.
-    world.tables.assets.push({ id: 'asset-view', campaign_id: campaign, kind: 'mapView', name: 'Level 1', visibility: 'all' });
-    world.tables.level_grids.find((g) => g.id === 'grid-ground')!.view_asset_id = 'asset-view';
+    world.tables.assets.push({ id: 'asset-view', campaign_id: campaign, kind: 'mapView', name: 'Level 1', visibility: 'users' });
+    world.tables.level_grid_views.push({ id: 'view-ground-1', campaign_id: campaign, grid_id: 'grid-ground', group_number: 1, asset_id: 'asset-view', undone: false, version: 1 });
     localStorage.setItem('tome.playersCopy.grid-ground', '10x6:7,1');
     const made: { grid: string; cleared: Square[] | 'whole' }[] = [];
     const make: CopyMaker = async (grid, cleared) => (made.push({ grid: grid.id, cleared }), new Blob(['a copy'], { type: 'image/png' }));
     open(make);
     await loaded();
     await waitFor(() => expect(made).toEqual([{ grid: 'grid-ground', cleared: [[7, 1]] }]), { timeout: 1000 });
+  });
+
+  it("makes one copy a group: each with its own explored squares and every revealed one, tied to that group", async () => {
+    // Purpose: HO-2 (review of PR 972, finding 2; hard rule 5): a second group on the same level gets its own copy, with
+    // only its own explored squares clear; a reveal is cleared in both groups' copies; each copy is tied to its group.
+    world.tables.party_groups.push({ id: 'group-2', campaign_id: campaign, number: 2 });
+    world.tables.grid_moves.push({ id: 'move-two', campaign_id: campaign, group_number: 2, grid_id: 'grid-ground', kind: 'place', path: [[2, 5]], at_col: 2, at_row: 5, feet: 0, clock_seconds: 0, explored: [[2, 5]], undone: false, version: 1, created_at: '2026-12-17T10:05:00.000Z' });
+    world.tables.grid_reveals.push({ id: 'reveal-room', campaign_id: campaign, grid_id: 'grid-ground', label: '9. Well', squares: [[9, 5]], hidden: false, undone: false, version: 1 });
+    const made: { cleared: Square[] | 'whole' }[] = [];
+    const make: CopyMaker = async (_grid, cleared) => (made.push({ cleared }), new Blob(['a copy'], { type: 'image/png' }));
+    open(make);
+    await loaded();
+    await waitFor(() => expect(tiedCopy('grid-ground', 2)).toBeTruthy(), { timeout: 4000 });
+    await waitFor(() => expect(tiedCopy('grid-ground', 1)).toBeTruthy(), { timeout: 4000 });
+    expect(tiedCopy('grid-ground', 1)).not.toBe(tiedCopy('grid-ground', 2));
+    const sorted = (c: Square[] | 'whole') => (c === 'whole' ? c : [...c].sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+    expect(made.map((m) => sorted(m.cleared))).toEqual(expect.arrayContaining([[[7, 1], [9, 5]], [[2, 5], [9, 5]]]));
+    expect(made).toHaveLength(2);
   });
 
   it('tries a failed send again and tells the GM', async () => {

@@ -60,12 +60,17 @@ const keepGrid = (t: Table, assetId = t.map) =>
   ok(as(world.gm, addLevelGrid, { campaignId: t.campaignId, placeId: t.placeId, assetId, width: 10, height: 8, feet: 5, pixels: 70, walls: [], doors: [] }));
 const picture = () => new Blob(['the fogged plan'], { type: 'image/png' });
 
-/** The GM's device sends a level's first copy (made shown) and ties it, as the big map does; gives back its asset. */
+/**
+ * The GM's device sends a level's first copy (made shown) and ties it to the party, as the big map does; gives back its
+ * asset. Since HO-2 a copy is a group's (here the party's, group 1), and shown is visibility `users`.
+ */
 async function firstCopy(t: Table, gridId: string): Promise<string> {
   const view = await ok(as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId, viewAssetId: null, name: 'The players’ map', image: picture() }));
-  await ok(as(world.gm, setLevelView, { campaignId: t.campaignId, gridId, assetId: view }));
+  await ok(as(world.gm, setLevelView, { campaignId: t.campaignId, gridId, group: 1, assetId: view }));
   return view;
 }
+/** Shown to players: `users` since HO-2 (the group it is tied to reads it). */
+const SHOWN = 'users';
 /** The GM's device sends the copy again over the tied one. */
 const sendAgain = (t: Table, gridId: string, view: string) => as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId, viewAssetId: view, name: 'The players’ map', image: picture() });
 
@@ -107,7 +112,7 @@ describe("a take-back holds the players' copy back (HO-1, hard rule 5)", () => {
     // A player's own read of the asset row finds nothing either.
     expect(must(await world.playerA.db.from('assets').select('id').eq('id', view))).toEqual([]);
     expect((await sendAgain(t, grid, view)).ok).toBe(true);
-    expect(await visibilityOf(view)).toBe('all');
+    expect(await visibilityOf(view)).toBe(SHOWN);
     expect(await playerSigns(t, view)).toBe(true);
     expect(await loadLevelForPlayers(asDb(world.playerA), grid)).toMatchObject({ viewAssetId: view, held: false });
   });
@@ -146,8 +151,9 @@ describe("a take-back holds the players' copy back (HO-1, hard rule 5)", () => {
     await ok(as(world.gm, placeParty, { campaignId: t.campaignId, group: 1, gridId: second, at: [2, 2] as const }));
     const newView = await firstCopy(t, second);
     expect(await playerSigns(t, newView)).toBe(true);
-    // Undo of the new grid's tie (the log's later change comes first): its copy, no grid's now, goes.
-    await undo(t.campaignId, await changeEvent('level_grids', second));
+    // Undo of the new grid's tie: its copy, no group's now, goes (since HO-2 the tie is the group's row).
+    const tie = must(await world.admin.from('level_grid_views').select('id').eq('grid_id', second).single()).id as string;
+    await undo(t.campaignId, await madeEvent('level_grid_views', tie));
     expect(await visibilityOf(newView)).toBe('gm');
     expect(await playerSigns(t, newView)).toBe(false);
     // Undo of the new grid: the old grid is back, its copy still held until the GM's device sends it again.
@@ -165,7 +171,7 @@ describe("a take-back holds the players' copy back (HO-1, hard rule 5)", () => {
     const view = await firstCopy(t, grid);
     await ok(as(world.gm, stepParty, { campaignId: t.campaignId, group: 1, gridId: grid, path: [[2, 1]] as const }));
     await ok(as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: grid, label: '', squares: [[9, 7]] as const }));
-    expect(await visibilityOf(view)).toBe('all');
+    expect(await visibilityOf(view)).toBe(SHOWN);
     expect(await playerSigns(t, view)).toBe(true);
   });
 
@@ -182,7 +188,7 @@ describe("a take-back holds the players' copy back (HO-1, hard rule 5)", () => {
     expect((await sendAgain(t, grid, view)).ok).toBe(true);
     expect(await assetLines(t.campaignId)).toBe(lines);
     await undo(t.campaignId, await changeEvent('grid_reveals', shown.id));
-    expect(await visibilityOf(view)).toBe('all');
+    expect(await visibilityOf(view)).toBe(SHOWN);
     expect((await loadLevelForPlayers(asDb(world.playerA), grid))?.squares).toEqual([[1, 1], [9, 7]]);
   });
 
