@@ -227,7 +227,7 @@ export function PackStandardSpecimens({ Specimen }: { Specimen: (props: { name: 
                 </FoldedGroup>
               </section>
               <WaitingCard names={['Silver knife', 'Strange key']} onOpen={() => undefined} />
-              <PackFoot count={20} onAdd={() => undefined} />
+              <PackFoot onAdd={() => undefined} />
             </div>
           </section>
         </PackDress>

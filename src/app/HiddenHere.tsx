@@ -18,7 +18,7 @@ import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import { hidePiece, showPiece, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import { DiceWords } from '../ui/dice.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { EyeToggle, WarningLine } from '../ui/parts.tsx';
+import { EyeToggle, StackedButton, WarningLine } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged } from './campaignLog.tsx';
 import { registry } from './services.ts';
@@ -115,13 +115,12 @@ export function HiddenHereSheet({
   );
 }
 
-/** The small button that opens it (a secondary button, 44 px). */
+/**
+ * The button that opens it, the closed eye at the left of its word (#1133 B, I2; Francis, 2026-12-17: "eye shut"; ds-2's
+ * "hidden from the players", the eye its pop-up's rows use), as Knowledge and Rules beside it.
+ */
 export function HiddenHereButton({ onOpen }: { onOpen: () => void }) {
-  return (
-    <button type="button" className="button-secondary button-secondary--small hidden-here__open" onClick={onOpen}>
-      {HIDDEN_HERE_WORDS.open}
-    </button>
-  );
+  return <StackedButton icon="eye-shut" label={HIDDEN_HERE_WORDS.open} className="hidden-here__open" onClick={onOpen} />;
 }
 
 /**
