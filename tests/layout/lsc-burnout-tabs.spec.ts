@@ -7,6 +7,9 @@
 //      oil", with Light another. Its tap opens "Light which?" with a row for each light, and lights nothing by itself;
 //      a row lights that light (the Player tab's ring then puts it out).
 //   2. On the Player tab the same toast opens the same pop-up (the ring's own).
+//   3. On the Party page (the menu's Party), the same toast opens the same pop-up over that page, in the Player tab's
+//      form, at 1180 and 375, light and dark; a row lights that light and the Party page stays (delta review 3 of PR
+//      1349, Important 1). Pictures: lsc-b1-toast-party-<width>-<scheme>.png.
 // The Magic tab is not tried here: this character has no spells. The pop-up is drawn outside every tab
 // (`LightRingHost` in PlayerScreen.tsx), so no tab is a case of its own; src/app/lightSection.test.tsx tries it with the
 // Player tab hidden. Pictures: lsc-b1-toast-<tab>-<width>-<scheme>.png, beside frames 91-R2 and 91-RP.
@@ -68,6 +71,48 @@ for (const size of SIZES) {
           await expect(page.locator('.player-tiles__light').getByRole('button', { name: 'Put out Reed torch', exact: true })).toBeVisible();
         });
       }
+    });
+  }
+}
+
+/** The menu's Party: the Party page in the Player screen's place (on a phone the menu is the ⋯ "Character options"). */
+async function openParty(page: Page) {
+  const menu = page.locator('.top-row').getByRole('button', { name: 'Menu' });
+  const more = page.getByRole('button', { name: 'Character options' });
+  await expect(menu.or(more).first()).toBeVisible();
+  if (await menu.count()) await menu.click();
+  else await more.click();
+  await page.getByRole('button', { name: 'Party', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Party' })).toBeVisible();
+}
+
+for (const size of [
+  { name: 'tablet', width: 1180, height: 820 },
+  { name: 'phone', width: 375, height: 812 },
+] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`the burnout toast on the Party page, ${size.name} (${scheme})`, () => {
+      test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
+
+      test(`3. On the Party page, Light another opens "Light which?" over it and lights nothing by itself (${size.width}, ${scheme})`, async ({ page }) => {
+        await openBurnsOut(page);
+        await openParty(page);
+        await burnOut(page);
+        const toast = page.locator('.toast').filter({ hasText: 'Storm lantern burnt out' });
+        await expect(toast).toHaveCount(1);
+        await toast.getByRole('button', { name: 'Light another' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Light which?', exact: true });
+        await expect(dialog).toBeVisible();
+        await expect(dialog.locator('.list-row__body')).toHaveText(['Light Marsh candle', 'Light Reed torch']);
+        // Let the sheet finish arriving.
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: shot(`lsc-b1-toast-party-${size.width}-${scheme}`) });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+        await dialog.getByRole('button', { name: 'Light Reed torch' }).click();
+        await expect(dialog).toBeHidden();
+        await expect(page.getByRole('region', { name: 'Party' })).toBeVisible();
+      });
     });
   }
 }
