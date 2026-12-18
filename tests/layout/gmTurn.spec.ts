@@ -1,8 +1,8 @@
 // The GM's Player Actions (DT2, #948; frames 82-1 and 82-11 of december/82, approved 2026-12-10), in a real browser on
 // the layout page (`?gmTurn=tile`, `sheet`, `ready`, `setfor`, `messy`; src/gallery/GmTurnSpecimens.tsx).
 // What it checks, in plain words:
-//   1. 82-1: the tile reads "Player Actions" with its button "5 of 6 ready ›" (at least 44 px tall, inside the tile)
-//      and "Orrin is choosing."; the button opens the sheet.
+//   1. 82-1: the tile reads "Player Actions" with its button "5 of 6 ready ›" (at least 44 px tall, inside the tile,
+//      filling its width; no "is choosing." line since #1133 B, G7); the button opens the sheet.
 //   2. 82-11: six characters, each row inside the card; chances with their die glyphs, "no roll", "Choosing…" with
 //      "Set for Orrin"; Next turn the one accent, at the sheet's right; "Everyone is ready" once all are.
 //   3. Set for Orrin opens over the sheet as a card, even on a phone (a pop-up opened from inside a sheet keeps its form).
@@ -32,19 +32,22 @@ for (const size of SIZES) {
     test.describe(`the GM's Player Actions (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose 1 (82-1): the tile, its count and who is choosing; its button opens the sheet.
-      test('82-1: "Player Actions", "5 of 6 ready ›" and "Orrin is choosing."', async ({ page }) => {
+      // Purpose 1 (82-1; #1133 B, G7): the tile and its count on a button that fills it, no "is choosing." line; its
+      // button opens the sheet.
+      test('82-1: "Player Actions" and "5 of 6 ready ›" filling the tile', async ({ page }) => {
         await page.goto('/layout.html?gmTurn=tile');
         const tile = page.locator('.gm-turn-actions');
         await tile.waitFor();
         await page.evaluate(() => document.fonts.ready);
         await expect(tile.getByText('Player Actions')).toBeVisible();
-        await expect(tile.getByText('Orrin is choosing.')).toBeVisible();
+        await expect(tile.getByText('Orrin is choosing.')).toHaveCount(0);
         const button = tile.getByRole('button', { name: '5 of 6 ready' });
         const b = await box(button);
         const frame = await box(tile);
         expect(b.height).toBeGreaterThanOrEqual(44);
         expect(b.x + b.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
+        // The button takes the tile's width, less its padding.
+        expect(b.width).toBeGreaterThan(frame.width * 0.8);
         await page.screenshot({ path: `test-results/layout-screens/82-1-player-actions-tile-${size.name}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

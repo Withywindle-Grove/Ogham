@@ -1040,8 +1040,8 @@ export function EntryPanel({
    * An entry read in play with its own act at the foot, plain (the **act** variant; mockup magic/04, a spell's rules
    * with Cast): the foot's one button, in place of the way back (the sheet's ✕ closes it). Not with `onPick`.
    */
-  action?: { label: string; spoken?: string; /** Its icon above the word (ic-2; the shared `StackedButton`). */ icon?: SetIconName; onAction: () => void };
-  /** The way out's icon above `backLabel` (ic-2: "Got it" with the tick); without, the plain word button. */
+  action?: { label: string; spoken?: string; /** Its icon at the left of the word (ic-2; the shared `StackedButton`). */ icon?: SetIconName; onAction: () => void };
+  /** The way out's icon at the left of `backLabel` (ic-2: "Got it" with the tick); without, the plain word button. */
   backIcon?: SetIconName;
   name: string;
   /** The source line: "Fen rules · p. 12". */
@@ -1135,7 +1135,7 @@ export function EntryPanel({
       )}
     </div>
   );
-  // The way out by its word ("Got it"), its icon above the word where one is given (ic-2).
+  // The way out by its word ("Got it"), its icon at the left of the word where one is given (ic-2).
   const wayOut = (word: string) =>
     backIcon && word === backLabel ? (
       <StackedButton icon={backIcon} label={word} onClick={onClose} />

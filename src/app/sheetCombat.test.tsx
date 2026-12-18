@@ -120,7 +120,8 @@ describe('the full sheet: Combat, Movement, Skills (sr-1, sr-2, sr-8)', () => {
     expect(within(screen.getByRole('region', { name: 'Level' })).getByRole('button', { name: /^Level/ }).textContent).toContain('0 experience');
     const movement = screen.getByRole('region', { name: 'Movement' });
     expect(within(movement).getByRole('button', { name: /: how it's worked out$/ }).getAttribute('aria-label')).toMatch(/^Movement [0-9]+/);
-    expect(movement.textContent).toContain('In a fight 10 ft per round');
+    // From lsc-5 the card draws the fight's figure in its own box ("In a fight", "10", "ft per round"); its name keeps the words.
+    expect(within(movement).getByRole('button', { name: /In a fight 10 ft per round/ })).toBeTruthy();
     expect(within(movement).queryByText(/Movement: /)).toBeNull();
   });
 

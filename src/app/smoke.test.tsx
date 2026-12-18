@@ -1550,10 +1550,11 @@ describe('invites', () => {
     const abilities = within(screen.getByRole('region', { name: 'Abilities and traits' }));
     expect(abilities.queryByText('Lantern lore')).toBeNull();
     // The row's Use marks one (plan m5b-players-screens-standard B); the trait's sheet keeps the dots to give one back.
-    expect(abilities.getByText('2 of 2 left, back each day')).toBeTruthy();
+    // The uses show as embers beside the name, their words heard in the row's name (lsc-6).
+    expect(abilities.getByRole('button', { name: 'Ember ward, 2 of 2 left, back each day' })).toBeTruthy();
     await user.click(abilities.getByRole('button', { name: 'Use Ember ward' }));
     await vi.waitFor(() => expect(world.tables.character_play[0]!.uses_spent).toEqual({ 'Ember ward': 1 }));
-    expect(await abilities.findByText('1 of 2 left, back each day')).toBeTruthy();
+    expect(await abilities.findByRole('button', { name: 'Ember ward, 1 of 2 left, back each day' })).toBeTruthy();
     await user.click(abilities.getByRole('button', { name: /^Ember ward/ }));
     const ward = within(await screen.findByRole('dialog', { name: 'Ember ward' }));
     expect(ward.getByRole('group', { name: 'Ember ward: 1 of 2 left' })).toBeTruthy();
@@ -1924,8 +1925,8 @@ describe('invites', () => {
   //   * its whole description shows as the pack sets it out: the paragraph, the bold lead-in, every item of the list;
   //   * its page is the last line, and Cast stays at its foot;
   //   * the tab's own content (Prepare, the spells) is in the book's faces, and so is Prepare's own screen (dec-8 C);
-  //   * Prepare shows the spell book before its word with its chevron; Cast at the foot is the magic palm above its
-  //     word, and a spent spell's "Got it" the tick above its word (ic-2).
+  //   * Prepare shows the spell book before its word with its chevron; Cast at the foot is the magic palm before its
+  //     word, and a spent spell's "Got it" the tick before its word (ic-2; at the left since #1130).
   it('the Magic tab: the opened spell reads in the book’s format, its whole description set out as the pack gives it', async () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
@@ -1978,7 +1979,7 @@ describe('invites', () => {
     expect(spell.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['It sheds no heat.', 'It drifts with the caster.']);
     // The page last, and Cast at the foot.
     expect(spell.getByText('From your setting’s rules: Fen rules p. 7.')).toBeTruthy();
-    // Cast at the foot is the magic palm above its word (ic-2); once spent, the way out is the tick above "Got it".
+    // Cast at the foot is the magic palm before its word (ic-2); once spent, the way out is the tick before "Got it".
     const footCast = spell.getByRole('button', { name: 'Cast Bog lantern' });
     expect(footCast.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['magic-palm'].d);
     expect(footCast.querySelector('span')!.textContent).toBe('Cast');
@@ -5401,7 +5402,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await openPack(user);
     expect(screen.getByRole('button', { name: /^Load and movement: Unhurried,/ })).toBeTruthy();
     expect(screen.getByText(/^0 of 1,000 coins/, { ignore: 'script, style, [hidden] *' })).toBeTruthy();
-    expect(screen.getByText('Nothing carried yet. Add what you take on the road.')).toBeTruthy();
+    expect(screen.getByText('Nothing carried yet.')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'rope');
@@ -6336,7 +6337,8 @@ describe('the Pack tab (M4 step 4)', () => {
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ charges_left: 1 }));
     await user.click(screen.getByRole('button', { name: 'Use a charge' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ charges_left: 0 }));
-    expect(screen.getByRole('button', { name: /Glow wand.*0 left, spent/ })).toBeTruthy();
+    // Its count rolled from dice, so no full count: none left reads the word "Spent" (lsc-6 round 3), seen and heard.
+    expect(screen.getByRole('button', { name: /Glow wand.*Spent/ })).toBeTruthy();
     // Never a disabled button: with none left, the row says why.
     await user.click(screen.getByRole('button', { name: 'Use a charge' }));
     expect(await screen.findByText('Glow wand has no charges left.')).toBeTruthy();

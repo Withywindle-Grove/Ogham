@@ -142,15 +142,16 @@ for (const size of [
     });
 
     test('5. Light a torch (player): 1–2 taps, 0 screen changes', async ({ page }) => {
-      // Light (→ pick if more than one light; M5 step 7). Wren carries one light, rushlights, so it's one tap: the
-      // light's ring over "Light", in the light's tile (lt-2, lt-4; page 35; 79-11, la-5).
+      // Light (M5 step 7; lsc-3, page 91, 91-R2): Wren carries one light, rushlights, so it's two taps: the light
+      // tile's ring, then the pop-up's Light row (the pop-up is no screen change).
       await playerScreen(page);
       const journey = new Journey(page);
       await journey.start();
       const tile = page.locator('.player-tiles__light');
       await journey.tap(tile.getByRole('button', { name: /^Light / }));
-      // Once lit, the light stays in its tile with no Light heading, its line there.
-      await expect(tile.locator('.light-block--at-hand').getByText('Lit, 6 turns left')).toBeVisible();
+      await journey.tap(page.getByRole('dialog').getByRole('button', { name: 'Light', exact: true }));
+      // Once lit, the light stays in its tile with no Light heading, its 6 turns inside the ring.
+      await expect(tile.locator('.light-ring__figure')).toHaveText('6');
       await expect(page.getByText('Lit a rushlight.')).toBeVisible();
       journey.expectWithin({ taps: 2, screens: 0 });
     });
@@ -245,13 +246,15 @@ for (const size of [
       await page.getByRole('button', { name: '+ Piece' }).click();
       await page.getByLabel('What players will see').fill('A low vaulted hall, knee-deep in black water');
       await page.getByRole('button', { name: 'Add', exact: true }).click();
-      await expect(page.getByText('0 of 1 shown')).toBeVisible();
+      // The new piece is on the page, with no count at the foot (#1133 B, G3).
+      await expect(page.getByRole('button', { name: 'Edit piece: A low vaulted hall, knee-deep in black water' })).toBeVisible();
+      await expect(page.locator('.place-page__foot').getByText(/of \d+ shown/)).toHaveCount(0);
       const eye = page.getByRole('button', { name: 'Show players' });
       const box = await eye.boundingBox();
       expect(box && Math.round(box.width) >= 44 && Math.round(box.height) >= 44).toBe(true);
       await eye.click();
       await expect(page.getByRole('button', { name: 'Hide from players' })).toBeVisible();
-      await expect(page.getByText('1 of 1 shown')).toBeVisible();
+      await expect(page.locator('.place-page__foot').getByRole('button', { name: 'Hide all' })).toBeVisible();
     });
 
     test('Places: a player sees the place the GM has shown on Scene (375 px phone, tablet)', async ({ page }) => {

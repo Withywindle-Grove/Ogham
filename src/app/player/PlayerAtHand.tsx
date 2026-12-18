@@ -17,7 +17,8 @@ import type { LimitedAbility } from '../../modules/characters/playState.ts';
  * out, in the one place (frame P1: weapon, then At hand's bow, lantern, wand). The light's own item row is then left
  * out, so it shows once; the light's name opens its item's sheet. A light that couldn't be loaded says so, with Try
  * again, in the same place (⚑ 6, B; page 37, 37C). The pinned spells' blocks come first inside At hand (Player sitting
- * piece 2; frame M4g, pg28-2), then a pinned Turn the undead (RC-9; 84-I1), then the pinned item powers (RC-10).  A light a cast lit (MG6; 68-F1) opens its spell's entry from its name instead.
+ * piece 2; frame M4g, pg28-2), then a pinned Turn the undead (RC-9; 84-I1), then the pinned item powers (RC-10).  A light a cast lit (MG6; 68-F1) opens its spell's entry from its name instead. A light spell ready now is one more
+ * way to light in the ring's pop-up, "Cast ‹spell›" (#1326); that pop-up is the screen's (`LightRingWithCasts`, lsc-b1).
  */
 export function PlayerAtHand({
   db,
@@ -78,7 +79,16 @@ export function PlayerAtHand({
         carrierId={carrierId}
         view="atHand"
         light={light}
-        litLight={block ? { lineId: block.lineId, lit: block.lit, rows: (onOpenItem, use) => <LightInAtHand view={light} onOpenItem={onOpenItem} use={use} onOpenSpell={openSpell} /> } : null}
+        litLight={
+          block
+            ? {
+                lineId: block.lineId,
+                lit: block.lit,
+                // The ring's pop-up, with a caster's light spells (#1326), is the screen's (`LightRingWithCasts`, lsc-b1).
+                rows: (onOpenItem) => <LightInAtHand view={light} onOpenItem={onOpenItem} onOpenSpell={openSpell} />,
+              }
+            : null
+        }
         onChanged={onChanged}
         weaponLine={weaponLine}
         weaponBreakdown={weaponBreakdown}

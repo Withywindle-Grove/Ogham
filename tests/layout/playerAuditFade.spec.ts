@@ -15,12 +15,15 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
 
-const SIDEWAYS = { width: 1180, height: 820 };
+/** Sideways, short enough that the left column is cut: since the light tile (lsc-1, lsc-4; page 91) holds the ring and
+ *  the name alone, with no line or Refill under them, the P1 character's column fits whole at 820 px high, so the
+ *  column is cut here at 760 px (the review of PR 1349: 5a to 5e and 5h went red at 820). */
+const SIDEWAYS = { width: 1180, height: 760 };
 /** Sideways, and tall enough that the whole left column fits. */
 const SIDEWAYS_TALL = { width: 1180, height: 2600 };
 const FADE = 16;
-/** Sideways and a little shorter, so the cut column leaves a whole button below its foot (5g): at 820 px high it is cut
- *  by only about 12 px since Keep lit's row left the light tile (#1132), too little for a button to lie wholly below. */
+/** Sideways and as short, so the cut column leaves a whole button below its foot (5g); kept apart from SIDEWAYS since
+ *  #1132, when the two first differed. */
 const SIDEWAYS_SHORT = { width: 1180, height: 760 };
 
 async function open(page: Page) {

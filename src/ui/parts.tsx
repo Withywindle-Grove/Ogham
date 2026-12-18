@@ -448,8 +448,8 @@ export interface TraitChipItem {
 /**
  * The traits as chips (tc-1 … tc-4, 2026-11-04): a small heading per source, then its chips wrapping several to a row
  * (8 px apart, 44 px tall, left-aligned; a chip wider than the panel takes its own row). Inside a chip, after the name:
- * a dot per use, ", drawback", and ", lv N" in the quiet colour for a level not reached yet (words, never colour
- * alone). Each opens its entry. A group past `fold` chips shows "+ N more", which shows them all. One component for the
+ * its uses as plain embers (lsc-6; the chip's label says "1 of 3 left"), ", drawback", and ", lv N" in the quiet colour
+ * for a level not reached yet (words, never colour alone). Each opens its entry. A group past `fold` chips shows "+ N more", which shows them all. One component for the
  * full sheet and the sheet beside the Player screen (tc-4).
  */
 export function TraitChips({
@@ -475,7 +475,7 @@ export function TraitChips({
               {shown.map((chip) => (
                 <Chip key={chip.key} className="chip--trait" label={`${chip.label}: open its entry`} onClick={() => onOpen(chip.key)}>
                   {chip.name}
-                  {chip.uses > 0 && <UsePips uses={chip.uses} spent={chip.spent ?? 0} />}
+                  {chip.uses > 0 && <Embers left={chip.uses - Math.min(chip.uses, chip.spent ?? 0)} spent={Math.min(chip.uses, chip.spent ?? 0)} kind="plain" />}
                   {chip.drawback && <span className="chip__note">, drawback</span>}
                   {chip.laterLevel !== null && <span className="chip__note chip__note--quiet">{`, lv ${chip.laterLevel}`}</span>}
                 </Chip>
@@ -719,7 +719,7 @@ export function ListRow({
   /** What a screen reader hears for the action ("Use Bird friend"). */
   actionLabel?: string;
   /**
-   * The **icon action** variant (ic-2; the Magic tab's Cast): the action is the shared `StackedButton`, this icon above
+   * The **icon action** variant (ic-2; the Magic tab's Cast): the action is the shared `StackedButton`, this icon beside
    * its word, in place of the small word button. Rows without it (Use, Fire) are unchanged.
    */
   actionIcon?: SetIconName;
@@ -1812,35 +1812,10 @@ export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string
   );
 }
 
-/** The use dots' two marks (ruled 2026-10-26): filled for a use left, a ring for a spent one (shape, never colour alone). */
-const PIP_LEFT = '●';
-const PIP_SPENT = '○';
-/** The most pips a Pinned block draws (pg28-8): past it, the words alone ("999 of 999 left"). */
-const BLOCK_PIPS = 10;
-
 /**
- * The use dots as marks only, inside a trait chip (tc-2): a filled dot per use left, then a ring per spent one, as
- * `UseDots` draws them; past five, "●×4 ○×3". Hidden from screen readers: the chip's label says "1 of 3 left".
- * `ink`: the **ink pips** (frame P1 of december/14): both marks in ink, as the Player screen's Traits rows draw them.
- */
-export function UsePips({ uses, spent, ink = false, block = false }: { uses: number; spent: number; ink?: boolean; block?: boolean }) {
-  const used = Math.max(0, Math.min(uses, spent));
-  const left = uses - used;
-  // The **block** variant (a Pinned block; pg28-8, frame M4d): each pip up to ten; past ten no pips, the words alone count.
-  if (block && uses > BLOCK_PIPS) return null;
-  const many = !block && uses > 5;
-  return (
-    <span className={ink ? 'use-pips use-pips--ink' : 'use-pips'} aria-hidden="true">
-      {' '}
-      {many ? (left > 0 ? `${PIP_LEFT}×${left}` : '') : PIP_LEFT.repeat(left)}
-      {used > 0 && <span className="use-pips__spent">{many ? `${left > 0 ? ' ' : ''}${PIP_SPENT}×${used}` : PIP_SPENT.repeat(used)}</span>}
-    </span>
-  );
-}
-
-/**
- * Use dots for a limited-use power (ruled 2026-10-26): one dot per use, filled while it's left. Tap a filled dot
- * to mark a use; tap a spent one to give it back. Each dot is a 44 px target; the words say what's left.
+ * Use dots for a limited-use power (ruled 2026-10-26): one mark per use, an ember while it's left, a cold ring once
+ * spent (lsc-b3: the plain `Embers`, the app's one uses mark, lsc-6). Tap an ember to mark a use; tap a ring to give it
+ * back. Each mark is a 44 px target; the words say what's left.
  */
 export function UseDots({ name, uses, spent, onChange }: { name: string; uses: number; spent: number; onChange: (spent: number) => void }) {
   const left = Math.max(0, uses - spent);
@@ -1856,7 +1831,7 @@ export function UseDots({ name, uses, spent, onChange }: { name: string; uses: n
             aria-label={isLeft ? `Use ${name}` : `Give back a use of ${name}`}
             onClick={() => onChange(isLeft ? spent + 1 : spent - 1)}
           >
-            <span aria-hidden="true">{isLeft ? PIP_LEFT : PIP_SPENT}</span>
+            <Embers left={isLeft ? 1 : 0} spent={isLeft ? 0 : 1} kind="plain" />
           </button>
         );
       })}
@@ -1915,9 +1890,16 @@ export function SpellLevel({
   spells,
   kind = null,
   star,
+  titleHidden = false,
   onOpen,
   onCast,
 }: {
+  /**
+   * The heading for a screen reader only (variant **heading hidden**; #1133 B, M5; Francis, 2026-12-17: the Magic tab's
+   * "In memory today" tile already shows each level and its count, top left). An at-will group keeps its heading in
+   * sight: that tile leaves it out.
+   */
+  titleHidden?: boolean;
   /** The caster's kind, the embers' colour (mt-25): arcane blue, divine gold; null the muted ink. */
   kind?: EmberKind;
   /** The pin star at a row's start, by the row's key (the built `EntryPinStar`; mt-38 finding 5). None: no star. */
@@ -1944,7 +1926,8 @@ export function SpellLevel({
   const heading = atWill ? `${title}, at will` : slots > 0 ? `${title}, ${slots} a day` : title;
   return (
     <section className="spell-level" aria-label={heading}>
-      <h3 className="spell-level__title">{heading}</h3>
+      {/* An at-will group keeps its heading in sight: "In memory today" leaves it out (#1133 B, M5 review). */}
+      <h3 className={titleHidden && !atWill ? 'visually-hidden' : 'spell-level__title'}>{heading}</h3>
       <RowList>
         {ordered.map((spell) => {
           const spent = spell.left <= 0;
@@ -2176,12 +2159,12 @@ export function StockRow({ name, line, price, warn, onOpen, onBuy }: { name: str
   );
 }
 
-/** The set's generic mark (the scales; pf-12e, sb-2): a button whose word has no ruled icon yet carries it over its word. */
+/** The set's generic mark (the scales; pf-12e, sb-2): a button whose word has no ruled icon yet carries it beside its word. */
 export const GENERIC_MARK = 'scales' as const;
 
 /**
- * The stacked button (stk-1, st-6, stk-2; the shape of the shop's Buy, cs-21): an icon from the set above its word,
- * never the icon alone, at least a 44 px tap high and 88 px wide; the word in 14 px, centred, always on one line, a long
+ * The stacked button (stk-2; the shape of the shop's Buy, cs-21): an icon from the set at the left of its word (#1130;
+ * the button group's shape, la-4), never the icon alone, at least a 44 px tap high and 88 px wide; the word in 14 px, centred, always on one line, a long
  * one widening the button (no widest). Where several sit together, `StackedGroup` gives them one width. Secondary by default;
  * `primary` is the screen's one accent button. `aria-label` gives a fuller name where the word alone is too short
  * (Buy names the thing and its price); `className` adds a row's own class.
@@ -2201,7 +2184,7 @@ export function StackedButton({
 }: {
   /**
    * An icon from the set, or one of the app's line icons where an approved frame draws one (Hide all's closed eye, B3);
-   * null where none is ruled yet, which draws the generic mark (sb-2, pf-12e) over the word.
+   * null where none is ruled yet, which draws the generic mark (sb-2, pf-12e) beside the word.
    */
   icon: IconName | SetIconName | null;
   label: string;
@@ -2224,10 +2207,10 @@ export function StackedButton({
    */
   wide?: boolean;
   /**
-   * Variant **beside** (Francis, sitting C of the look of the app, 11 Dec 2026; the button group's shape, la-4): one
-   * button with its icon at the left of its word, on one line, still 44 px high and 88 px wide. Built for the Player
-   * tab's Attack, the weapon in hand's mode button (the pair in a StackedGroup) and the light's Refill; the app's other
-   * stacked buttons follow in #1130.
+   * Was the **beside** variant (sitting C of the look of the app, 11 Dec 2026): since #1130 every stacked button draws
+   * its icon at the left of its word, so this changes nothing on screen. It only marks the button with
+   * `.stacked-button--beside`, which the checks of its first callers still read (the light's Refill, in a file an open
+   * pull request changes); it goes, with its callers' `beside`, once that pull request is merged.
    */
   beside?: boolean;
 }) {

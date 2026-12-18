@@ -13,6 +13,8 @@ tickets: (after sitting B)
 
 # Spec: dungeon maps (VTT files, the party on the grid, fog, levels)
 
+**App-wide rules (`redraw-17-dec`).** Page 82 is redrawn to the app-wide rules (PR 1315, "not yet approved" on the page); Francis approves the redrawn tablet frames before a screen ticket of this loop is briefed, and the redrawn frames win over this spec's older words. The rules: a button's icon stands at the left of its word (D1, 09 `la-1130-icon-left`); two or more buttons in a row are one button group, one height and one width, each with an icon from the app's set (D2, D3; 09 `la-1121a-groups`); no "…" in a button's words (06, Words and voice, rule 20: the words below follow it); "Party", never "Company" (rule 19); a rule's how-to or source line goes behind ⓘ, a count the player can make goes, book text, key mechanics and plain facts stay (D6, Francis's #1133 B picks). For this loop: every row of buttons is one group with icons (Knowledge · Area Rules · Start encounter; the door's answers; the trap's answers; the map file's answers). The marching order is circles (D9). Move on's ways take the button fill (09 `la-1118-way-fill`). Outside a dungeon the GM's place page is tiles; 82-1 keeps the dungeon page (09 `la8-903-gm-place-tiles`). The lines page 82's note lists (the map's how-to, the door's and the level's rules, the caller's rule) go behind ⓘ. Waiting for you moves to the Notices button (#1297, page 92, `redraw-17-dec`: built before this loop's screens): where this spec says the GM answers in Waiting for you, the card lands in Notices; the frames move there once Francis answers page 92.
+
 A dungeon level's map comes as a VTT file: the picture, its grid, its walls and its doors. The GM adds it once. On the big map the GM moves the party's marker by dragging; the feet spent this turn count down and warn past the turn's distance, never blocking; the fog clears as the party sees (as far as its light reaches in corridors, a whole room on entering); the GM reveals more by hand and can put the party anywhere. The caller can drag a path and ask the GM. Players see only what was explored or revealed, on the floors they have visited or been shown. Every example is invented ("The Gull Tower", "gull-ground.uvtt").
 
 ## Problem Statement
@@ -21,19 +23,19 @@ A map today is a picture with numbered key points (`images[].keys`); `pins` are 
 
 ## Solution
 
-**Adding a level's map** (dxa-1, P-10; 82-7). The pack names the level's VTT file; the GM adds it once from the device ("Add the map file…"). The app reads it and says what it found ("A grid of 24 by 16 squares, 5 ft each", walls, doors, of them secret by the pack's list, the picture's size) before "Use this map". A picture with no grid is used as today's map ("Use it as a picture"). The same reader takes a file made in a map tool.
+**Adding a level's map** (dxa-1, P-10; 82-7). The pack names the level's VTT file; the GM adds it once from the device ("Add the map file"). The app reads it and says what it found ("A grid of 24 by 16 squares, 5 ft each", walls, doors, of them secret by the pack's list, the picture's size) before "Use this map". A picture with no grid is used as today's map ("Use it as a picture"). The same reader takes a file made in a map tool.
 
-**The GM's big map** (P-2, dxa-15 item 1, dxa-16, dxa-19, dxa-22, dxa-23; 82-1, 82-2, 82-2 W, 82-2 D, 82-2 P, 82-2 K). The small map on the place page only opens the big one; Move on in a dungeon mode opens it too. Its head: the levels as buttons, then Key (a pop-up of the key) and Reveal…, icon buttons at the right, in line with the map's right edge. The map: the picture, its grid, the fog dimmed for the GM, unfound secret doors as a dashed door with "S" in the warning colour, traps dashed in the danger colour, room numbers, the party's marker. Its foot: "Moved 40 ft · 60 of 100 ft left this turn", the Players' view switch, zoom and Fit. The GM drags the marker, or taps a square when zoomed in, and the marker walks the shortest open path; Undo puts it back. Past the turn's distance it warns ("▲ Moved 120 ft · 20 ft past this turn. Tap Next turn when the party stops.") and never blocks. A drag may pass a closed door: the GM settles it in the story. Players' view draws the map exactly as players see it, on the GM's screen only.
+**The GM's big map** (P-2, dxa-15 item 1, dxa-16, dxa-19, dxa-22, dxa-23; 82-1, 82-2, 82-2 W, 82-2 D, 82-2 P, 82-2 K). The small map on the place page only opens the big one; Move on in a dungeon mode opens it too. Its head: the levels as buttons, then Key (a pop-up of the key) and Reveal, icon buttons at the right, in line with the map's right edge. The map: the picture, its grid, the fog dimmed for the GM, unfound secret doors as a dashed door with "S" in the warning colour, traps dashed in the danger colour, room numbers, the party's marker. Its foot: "Moved 40 ft · 60 of 100 ft left this turn", the Players' view switch, zoom and Fit. The GM drags the marker, or taps a square when zoomed in, and the marker walks the shortest open path; Undo puts it back. Past the turn's distance it warns ("▲ Moved 120 ft · 20 ft past this turn. Tap Next turn when the party stops.") and never blocks. A drag may pass a closed door: the GM settles it in the story. Players' view draws the map exactly as players see it, on the GM's screen only.
 
 **Fog** (dxa-2, dxa-10; 82-2, 82-6, 82-12). In corridors and open ground the party sees as far as its light (or dark sight) reaches, the file's walls blocking sight; with no light, only its own squares. A room clears whole on entering, whatever its size; the pack marks each room's outline. Explored stays explored.
 
 **The marker sets the place** (P-3, dxa-5). A marker that stops in a numbered room makes that room the party's place, as Move on does; in a corridor the level stays the place. One marker per group; a split party has one each, numbered.
 
-**Reveal…** (dxa-2, P-5; 82-4). Reveal a room by its number, the whole level (a found map), or another level; Hide again takes it back; logged, with Undo. A revealed room shows its walls and the doors the party knows; secret doors and traps stay hidden until found (`dungeon-turn`, DT3).
+**Reveal** (dxa-2, P-5; 82-4). Reveal a room by its number, the whole level (a found map), or another level; Hide again takes it back; logged, with Undo. A revealed room shows its walls and the doors the party knows; secret doors and traps stay hidden until found (`dungeon-turn`, DT3).
 
 **Levels and the ways between them** (dxa-3, P-6; 82-5). A level may be above or below another; several ways may join two levels (stairs, ladders, shafts, ropes). When the marker stops on such a way, "Take the stairs?" offers "↑ Up to <level>" / "↓ Down to <level>" in one tap; the map switches with the marker on the way's other end; Undo.
 
-**The GM puts the party anywhere** (dxa-9; 82-9). Hold the marker and drop it on any square of any level, fog or not; or pick any place of any Area in Move on's Somewhere else…; no path, no feet spent, no time passes; Undo.
+**The GM puts the party anywhere** (dxa-9; 82-9). Hold the marker and drop it on any square of any level, fog or not; or pick any place of any Area in Move on's Somewhere else; no path, no feet spent, no time passes; Undo.
 
 **The caller's path** (dxa-12, dxa-15 item 6; 82-10). On the players' map the caller drags a path and taps "Ask the GM"; the toast "Asked the GM" with Undo. The GM's Waiting for you card: "Wenna, the caller: this path", its feet and what is left, Not now, Show on map, Move. A path may pass a closed door; the card names it. Nothing moves until the GM taps Move. Another player's drag shows who the caller is.
 
@@ -63,7 +65,7 @@ A map today is a picture with numbered key points (`images[].keys`); `pins` are 
 17. As the GM, I want a corridor to keep the level as the place, so that the page does not flicker.
 18. As the GM, I want one marker per group, numbered, so that a split party shows where each group is.
 19. As the GM, I want to drop the marker anywhere on any level, so that I can move the party for any story reason.
-20. As the GM, I want Somewhere else… to list every place of every Area, so that I can jump anywhere in the campaign.
+20. As the GM, I want Somewhere else to list every place of every Area, so that I can jump anywhere in the campaign.
 21. As the GM, I want a jump to spend no feet and pass no time unless I add it, so that a story jump is free.
 
 **Fog and what players see**
@@ -82,7 +84,7 @@ A map today is a picture with numbered key points (`images[].keys`); `pins` are 
 
 **Reveal and the key**
 34. As the GM, I want a Key button that pops up the key, so that the map keeps its width.
-35. As the GM, I want Reveal… to show a room, a whole level or another level, so that a found map or a tower's view can be played.
+35. As the GM, I want Reveal to show a room, a whole level or another level, so that a found map or a tower's view can be played.
 36. As the GM, I want Hide again, so that a wrong reveal is taken back.
 37. As the GM, I want a revealed room to keep its secret doors and traps hidden, so that revealing a room is not revealing its secrets.
 
@@ -107,7 +109,7 @@ A map today is a picture with numbered key points (`images[].keys`); `pins` are 
 **What is already built (no work)**
 - A place's map: a campaign copy of the pack's picture, kind map, the GM's alone until its eye (`place.addMap`, `place.setMap`, `place.shareMap`, `src/modules/expedition/placeMap.ts`); the pack's picture tied on first open (`src/app/packMapTie.ts`); the map tile and the GM's map pop-up with its key (`PlaceMapPart`, `src/app/PlaceMap.tsx`; `MapCard`, `MapPopup`, `src/ui/MapParts.tsx`; fx3-6).
 - Pan, zoom, Fit, taps and drags on a picture (`src/modules/expedition/mapView.ts`); `partyView` (open on the party's point) is used nowhere.
-- Places as levels: an Area's child places, each with its own map (07, Adventure packs); routes between places with `hidden`, `oneWay`, `type` (`stairs`, `door`, `secret`), `locked`, `onlyAfter` (`src/modules/expedition/moveOnWays.ts`); the GM's Move on and its Somewhere else… (`src/app/MoveOn.tsx`, `src/ui/MoveOnParts.tsx`).
+- Places as levels: an Area's child places, each with its own map (07, Adventure packs); routes between places with `hidden`, `oneWay`, `type` (`stairs`, `door`, `secret`), `locked`, `onlyAfter` (`src/modules/expedition/moveOnWays.ts`); the GM's Move on and its Somewhere else (`src/app/MoveOn.tsx`, `src/ui/MoveOnParts.tsx`).
 - A campaign place made on first reaching it (`private.place_named`): the record of a level the party has visited.
 - Light types with `radius` (`src/modules/expedition/lightPlay.ts`); who carries a lit light (the light module).
 - The caller (`callerOf`, `src/app/partyCircles.ts`); the caller's ask as a request (the scene loop, SC1, `docs/specs/scene-loop.md`).
@@ -152,7 +154,7 @@ A map today is a picture with numbered key points (`images[].keys`); `pins` are 
 - The GM's Waiting for you card: "<name>, the caller: this path", "<direction and feet> · <left> of <distance> ft left", Not now, Show on map, Move (the accent). Move runs `party.step` along the path. A GM move clears a waiting path ask.
 
 **DM9. The big map's parts** (dxa-19, dxa-22, dxa-23, dxa-15 items 3 and 4; 82-2, 82-2 K)
-- `MapPopup` grows into the dungeon map for a level with a grid: the level row (levels, then Key and Reveal… right-aligned with the map's edge, icon buttons: the key icon and the app's eye); the map full width; the legend ("Players don't see", "S Secret, not found", "Pit: a trap, GM only"); the foot (DM4's line, the Players' view switch, zoom, Fit). Key opens the built key list as a pop-up.
+- `MapPopup` grows into the dungeon map for a level with a grid: the level row (levels, then Key and Reveal right-aligned with the map's edge, icon buttons: the key icon and the app's eye); the map full width; the legend ("Players don't see", "S Secret, not found", "Pit: a trap, GM only"); the foot (DM4's line, the Players' view switch, zoom, Fit). Key opens the built key list as a pop-up.
 - Unfound secret doors are drawn dashed, with "S", in the warning colour; the party's marker keeps the accent.
 
 **Docs** (each ticket for its part): 03 (who moves, reveals, asks), 04 (a level's grid, the party's square, explored and revealed squares, the path ask), 05 (Expeditions: the map in a dungeon, fog, levels, the caller's path), 06 (the big map, the players' map, Add the map file, Components), 07 and `docs/pack-checker.md` (DM2's fields), 11 (G-235 closed, G-05, G-25 as found; windows; dark sight).
@@ -162,7 +164,7 @@ A map today is a picture with numbered key points (`images[].keys`); `pins` are 
 - A good test reads what a person sees or what the database allows, never how a part is built inside. Each test's purpose is written first as a plain sentence.
 - **Seam 1, the pure rules** (Vitest): the VTT reader on invented files (grid, walls, doors; a picture only; a broken file); the shortest open path (walls block, a closed door does not); the feet spent and left; the fog (light radius, walls blocking, no light, a room cleared whole); the players' level list. Prior art: `src/modules/expedition/mapView.test.ts`.
 - **Seam 2, the commands and the database**: `place.addGrid`, `party.step`, `party.place`, `map.reveal`, `map.hide` the GM's alone; the path ask the caller's alone (`src/testing/permissionCases.ts`); a player reads no wall, door or square outside explored ∪ revealed; Undo removes what a move added. Prior art: `supabase/tests/` for maps and ways on.
-- **Seam 3, the drawn screens** (Testing Library): the add-file pop-up's summary and errors; the small map opens and never moves; Move on opens the big map; the foot line and its warning; the Key pop-up; Reveal…; Players' view; Take the stairs?; the caller's drag, ask and toast; the GM's card.
+- **Seam 3, the drawn screens** (Testing Library): the add-file pop-up's summary and errors; the small map opens and never moves; Move on opens the big map; the foot line and its warning; the Key pop-up; Reveal; Players' view; Take the stairs?; the caller's drag, ask and toast; the GM's card.
 - **Seam 4, the layout suite** (real browser): 82-2, 82-2 W, 82-2 P, 82-4, 82-5, 82-6, 82-7, 82-9, 82-10, 82-12 at 1180 px, light and dark; a long level name wraps its button; a 40 by 30 grid. Prior art: `tests/layout/` map specs.
 - No real book's words, names or numbers in any test (hard rule 2); the VTT fixtures are invented maps.
 

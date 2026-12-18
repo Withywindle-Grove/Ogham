@@ -1,6 +1,6 @@
 // The GM's Player Actions (DT2 of docs/specs/dungeon-turn.md; #948; frames 82-1 and 82-11 of
 // design/mockups/december/82-dungeon-exploration-sitting-a.html, approved 2026-12-10; stories 20 to 29).
-//   * The tile (82-1): "Player Actions", a button "<ready> of <n> ready ›", and "<name> is choosing." under it.
+//   * The tile (82-1): "Player Actions" and a button "<ready> of <n> ready ›" filling the tile (no "is choosing." line since #1133 B, G7).
 //   * Its sheet (82-11): "Player Actions, turn 14" (a comma for the drawn middle dot, words rule 11) over "<ready> of <n>
 //     ready" or "Everyone is ready"; a row per character of the group: the action and the party's place, the chance
 //     with its die glyph (DiceWords) or "no roll"; one still choosing reads "Choosing…" with "Set for <name>"; Next turn
@@ -16,7 +16,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { clearTurnAction, setTurnAction } from '../modules/expedition/dungeonTurn.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
-import { choosingLine, gmTurnRows, lineFor, NO_ROLL, readyTitle, turnChoices, turnReadiness, type GmTurnRow, type TurnChoice } from '../modules/expedition/turnActions.ts';
+import { gmTurnRows, lineFor, NO_ROLL, readyTitle, turnChoices, turnReadiness, type GmTurnRow, type TurnChoice } from '../modules/expedition/turnActions.ts';
 import { DiceWords } from '../ui/dice.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
@@ -84,11 +84,15 @@ export function SetForCard({ actor, step, choices, first = null, onSet, onClose 
   );
 }
 
-/** The tile as drawn (82-1): the label, the button and who is choosing (or why there is nothing to count). */
+/**
+ * The tile as drawn (82-1): the label and the button, which grows to fill the tile (#1133 B, G7; Francis, 2026-12-17:
+ * "hide - button can be bigger to fill space": no "… are choosing." line); a line only says why there is nothing to
+ * count (reading, not read, nobody here).
+ */
 export function GmTurnTileView({ title, line, onOpen, cols = 2 }: { title: string; line: string | null; onOpen: () => void; cols?: 1 | 2 | 3 | 4 }) {
   return (
     <Tile cols={cols} phone="full" label={GM_TURN_WORDS.tile} className="gm-turn-actions">
-      <button type="button" className="button-secondary button-secondary--small gm-turn-actions__open" onClick={onOpen}>
+      <button type="button" className="button-secondary gm-turn-actions__open" onClick={onOpen}>
         <span>{title}</span>
         <span aria-hidden="true">›</span>
       </button>
@@ -157,7 +161,7 @@ export function GmPlayerActions({
     seen.current.wasReady = everyone;
   }, [lines, everyone, turnAt]);
 
-  const line = lines === null ? (failed ? GM_TURN_WORDS.notRead : GM_TURN_WORDS.reading) : count.total === 0 ? GM_TURN_WORDS.nobody : choosingLine(count.choosing);
+  const line = lines === null ? (failed ? GM_TURN_WORDS.notRead : GM_TURN_WORDS.reading) : count.total === 0 ? GM_TURN_WORDS.nobody : null;
   const actor = party.find((a) => a.id === setFor) ?? null;
 
   async function set(who: TurnActor, choice: TurnChoice, words: string | null) {

@@ -28,6 +28,16 @@ describe('the Magic tab: one spell level (mm-1)', () => {
     expect(screen.queryByText(/cantrip/i)).toBeNull();
   });
 
+  // Purpose (#1133 B, M5): "heading hidden" keeps a level's heading for a screen reader only, as "In memory today" shows
+  // the level; an at-will group, which that tile leaves out, keeps its heading in sight.
+  it('hides a level’s heading from sight but never an at-will group’s', () => {
+    const { unmount } = render(<SpellLevel level={1} slots={2} titleHidden spells={[row('m', 'Mire lamp', 1, 1)]} onOpen={vi.fn()} onCast={vi.fn()} />);
+    expect(screen.getByRole('heading', { name: 'Level 1, 2 a day' }).className).toBe('visually-hidden');
+    unmount();
+    render(<SpellLevel level={0} title="Glimmers" slots={0} atWill titleHidden spells={[row('s', 'Spark of the fen', 1, 1)]} onOpen={vi.fn()} onCast={vi.fn()} />);
+    expect(screen.getByRole('heading', { name: 'Glimmers, at will' }).className).toBe('spell-level__title');
+  });
+
   // Purpose: a spell prepared once has no marks; one prepared more than once has an ember a casting left and a cold ring
   // a casting spent (mt-23; 84-M), said in words ("1 of 2 left"), the left ones first; both keep Cast. The use pips are
   // gone from the rows.
@@ -124,9 +134,9 @@ describe('the Magic tab: one spell level (mm-1)', () => {
 });
 
 // The Magic tab's buttons as icons with their word (ic-1, ic-2, mm-11). Invented spells. In plain words:
-//   * Cast on a ready spell's row is the shared stacked button: the magic palm above the word, named for the spell;
+//   * Cast on a ready spell's row is the shared stacked button: the magic palm at the left of the word (#1130), named for the spell;
 //   * a row with an action but no icon (Use, Fire) is drawn exactly as before: the small word button, no icon;
-//   * an opened entry's own act (Cast) and its way out ("Got it") take an icon above their word when given one, and
+//   * an opened entry's own act (Cast) and its way out ("Got it") take an icon at the left of their word when given one, and
 //     stay the plain word buttons without.
 describe('the Magic tab: Cast and Got it as icons with their word (ic-2)', () => {
   const stacked = (button: HTMLElement, icon: keyof typeof ICON_SET, word: string) => {
@@ -156,7 +166,7 @@ describe('the Magic tab: Cast and Got it as icons with their word (ic-2)', () =>
     expect(use.textContent).toBe('Use');
   });
 
-  it('puts an icon above the word of an entry’s act and its "Got it" when given one, and not without', () => {
+  it('puts an icon before the word of an entry’s act and its "Got it" when given one, and not without', () => {
     const { unmount } = render(<EntryPanel name="Mire lamp" headings={[]} onClose={vi.fn()} action={{ label: 'Cast', spoken: 'Cast Mire lamp', icon: 'magic-palm', onAction: vi.fn() }} asSheet />);
     stacked(screen.getByRole('button', { name: 'Cast Mire lamp' }), 'magic-palm', 'Cast');
     unmount();

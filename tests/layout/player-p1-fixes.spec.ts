@@ -156,12 +156,13 @@ test('the full sheet’s own page draws the same experience bar as the Player sc
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`the P1 fixes at 375 px (${scheme})`, () => {
     test.use({ colorScheme: scheme });
-    test(`rolls with glyphs, pips and the Movement card fit a phone (${scheme})`, async ({ page }) => {
+    test(`rolls with glyphs, embers and the Movement card fit a phone (${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
       await openPlayer(page);
       const knife = page.getByRole('region', { name: 'At hand' }).getByRole('button', { name: /^Eel knife/ });
       await expect(knife.locator('.roll-figures__roll')).toHaveText(['d20 +3', 'd4']);
-      await expect(page.locator('.use-pips').first()).toBeVisible();
+      // A trait's uses as plain embers beside its name (lsc-6 replaced the pips).
+      await expect(page.locator('.list-row__title .embers--plain').first()).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     });

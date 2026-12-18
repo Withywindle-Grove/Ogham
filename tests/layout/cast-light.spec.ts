@@ -1,13 +1,13 @@
 // A cast that starts a light (the magic loop, MG6 #668; page 68, frames 68-F1 to 68-F3, approved 2026-12-06), at
 // 1180 × 820, 1440 × 900 and 375 × 812, light and dark. The world is layout.html's ?magic=1&glimmers=light…: Wren's
 // glimmer names the light type "fen-glow" (6 turns), always ready, a rushlight lit. Purposes, each a plain sentence:
-//   1. After Cast on the glimmer (68-F1, 68-F3 left), At hand's light block shows the spell's light: the ring over
-//      "Put out" one target of 72 by 76 at least, the spell's name a tap of 44 px or more, "Lit, 6 turns left", no Keep
-//      lit row; the page fits (no sideways scroll, every target 44 px, nothing cut, accessible).
-//   2. The light ended (68-F2, 68-F3 right): the still ring read "<spell>, ended", "Ended" under the name, Light another
-//      a 44 px target at the block's right edge; the page fits. In 68-F2 it runs out while the player watches, so the
-//      toast "<spell> ended" with Light another shows as the frame draws it (sitting C, M1).
-//   3. The 44-letter glimmer wraps beside the ring, which keeps its 72 px column, inside the block.
+//   1. After Cast on the glimmer (68-F1, 68-F3 left), the light tile shows the spell's light: the 96 px ring "Put out
+//      <spell>" (lsc-1, page 91) with its 6 turns inside it, the spell's name a tap of 44 px or more, no Keep lit row;
+//      the page fits (no sideways scroll, every target 44 px, nothing cut, accessible).
+//   2. The light ended (68-F2, 68-F3 right): "Ended" under the name, the ring "Light <spell>" the tile's one control and
+//      no Light another on the tile (lsc-4, page 91); the page fits. In 68-F2 it runs out while the player watches, so
+//      the toast "<spell> ended" with Light another shows as the frame draws it (sitting C, M1).
+//   3. The 44-letter glimmer wraps beside the ring, inside the block.
 // Each frame is saved to layout-screens for sitting C.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -72,10 +72,11 @@ for (const scheme of ['light', 'dark'] as const) {
             const block = await lightBlock(page);
             const ring = block.getByRole('button', { name: `Put out ${name}` });
             const ringBox = await boxOf(ring);
-            expect(ringBox.width).toBeGreaterThanOrEqual(71.5);
-            expect(ringBox.height).toBeGreaterThanOrEqual(75.5);
+            // The light tile's 96 px ring (lsc-1), its 6 turns inside it.
+            expect(Math.round(ringBox.width)).toBe(96);
+            expect(Math.round(ringBox.height)).toBe(96);
             await nameBesideRing(block, ring, name);
-            await expect(block.getByText('Lit, 6 turns left')).toBeVisible();
+            await expect(block.locator('.light-ring__figure')).toHaveText('6');
             await expect(block.getByRole('switch')).toHaveCount(0);
             await fits(page, size.width);
             await screenshot(page, `${frame}-${size.name}-${scheme}`);
@@ -83,7 +84,7 @@ for (const scheme of ['light', 'dark'] as const) {
         }
 
         for (const [flag, name, frame] of [['light', SPARK, '68-F2-light-ended'], ['lightlongended', LONG, '68-F3-light-ended-long']] as const) {
-          test(`2, 3. ended: "Ended" under the name, Light another, fits (${flag}, ${size.name}, ${scheme})`, async ({ page }) => {
+          test(`2, 3. ended: "Ended" under the name, the ring the tap and no Light another on the tile, fits (${flag}, ${size.name}, ${scheme})`, async ({ page }) => {
             if (flag === 'light') {
               // 68-F2 draws the toast: the light runs out while the player watches (sitting C, M1), so cast it, then the
               // GM moves the clock past its 6 turns.
@@ -100,15 +101,13 @@ for (const scheme of ['light', 'dark'] as const) {
               await screenshot(page, `${frame}-${size.name}-${scheme}`);
             } else await open(page, flag, scheme, 'Player');
             const block = await lightBlock(page);
-            const still = block.getByRole('img', { name: `${name}, ended` });
-            await expect(still).toBeVisible();
+            // The ring is the tile's one control (lsc-3, lsc-4): no Light another on the tile; the ring's pop-up lights.
+            const ring = block.getByRole('button', { name: `Light ${name}` });
+            await expect(ring).toBeVisible();
             await expect(block.getByText('Ended', { exact: true })).toBeVisible();
             await expect(block.getByText(/Burnt out/)).toHaveCount(0);
-            await nameBesideRing(block, still, name);
-            const another = await boxOf(block.getByRole('button', { name: 'Light another' }));
-            expect(Math.min(another.width, another.height)).toBeGreaterThanOrEqual(43.5);
-            const blockBox = await boxOf(block);
-            expect(Math.abs(another.x + another.width - (blockBox.x + blockBox.width))).toBeLessThanOrEqual(1);
+            await nameBesideRing(block, ring, name);
+            await expect(block.getByRole('button', { name: 'Light another' })).toHaveCount(0);
             await fits(page, size.width);
             if (flag !== 'light') await screenshot(page, `${frame}-${size.name}-${scheme}`);
           });
