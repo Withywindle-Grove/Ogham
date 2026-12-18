@@ -93,7 +93,7 @@ export function GmUrgentDoor({ onScene, toScene }: { onScene: boolean; toScene: 
   const urgent = waiting ? waitingSplit(waiting.all).urgent.items : [];
   const open = () => {
     if (urgent.length === 0) return setQuiet(true);
-    if (!onScene && urgent.some((i) => (i as PopUpItem).stub)) toScene();
+    if (!onScene && urgent.some((i) => 'stub' in i && i.stub)) toScene();
     waiting?.setPopup('urgent');
   };
   // Something urgent arriving behind "Nothing urgent." closes it.
@@ -163,7 +163,7 @@ function NoticesPopUp({ all, reading, onClose }: { all: readonly PopUpItem[]; re
 /** Urgent (92-5, 92-P2): every urgent item; it closes by itself once the last is answered. */
 function UrgentPopUp({ all, reading, onClose }: { all: readonly PopUpItem[]; reading: boolean; onClose: () => void }) {
   const urgent = waitingSplit(all).urgent.items;
-  const drawn = urgent.filter((i) => !(i as PopUpItem).stub);
+  const drawn = urgent.filter((i) => !('stub' in i && i.stub));
   // It held something (its stubs count, after a tap off Scene): once nothing is left, and the Scene's side is known,
   // it closes.
   const [held, setHeld] = useState(urgent.length > 0);

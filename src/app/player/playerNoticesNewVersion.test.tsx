@@ -46,8 +46,9 @@ describe('a new version in the player\'s Notices box', () => {
   it('is the box\'s one notice with Reload, and one tap on the box runs Reload', async () => {
     const tap = userEvent.setup();
     render(box());
-    const button = screen.getByRole('button', { name: 'A new version is ready.. Reload' });
-    expect(button.textContent).toBe('A new version is ready., Reload');
+    // One full stop, never "ready.. Reload" (review nit).
+    const button = screen.getByRole('button', { name: 'A new version is ready. Reload' });
+    expect(button.textContent).toBe('A new version is ready, Reload');
     await tap.click(button);
     expect(reload).toHaveBeenCalledOnce();
     expect(document.querySelector('.toast')).toBeNull();

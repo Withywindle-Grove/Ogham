@@ -45,6 +45,7 @@ import { usePlayerOnly } from './playerOnly.tsx';
 import { registry } from './services.ts';
 import { usePlayersScene } from './useCampaignStore.ts';
 import './TownScreen.css';
+import { sayFailed } from '../ui/onScreen.ts';
 
 export interface TownActionsProps {
   db: Db;
@@ -113,7 +114,7 @@ export function TownActions(props: TownActionsProps) {
   const show = useToast();
   const blocked = useBlockedSheet();
   // A refusal, at once or back from the server: the pop-up from the tapped button while it stands (92-8), else the error toast.
-  const refuse = (words: string, button: Element | null) => (button?.isConnected ? blocked.explain(words, '', button) : show({ text: words, error: true }));
+  const refuse = (words: string, button: Element | null) => (sayFailed(blocked.explain, show, words, button));
   const logVersion = useLogVersion();
   const [open, setOpen] = useState<Open>(props.stayOpen ? 'stay' : null);
   const [ownRequests, setRequests] = useState<Request[]>([]);

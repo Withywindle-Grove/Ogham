@@ -5,34 +5,10 @@
 // words fall back to a toast, as before (a plain one for a refusal, the error toast for a failure).
 import { useCallback, useState, type ReactNode } from 'react';
 import { ButtonTip } from './ButtonTip.tsx';
+import { onScreen, tappedButton } from './onScreen.ts';
 import { useToast } from './ToastHost.tsx';
 
-/** What counts as the tapped control: the nearest of these around the click's target, else the target itself. */
-const CONTROL = 'button, a[href], input, select, textarea, label, [role="button"], [role="radio"], [role="checkbox"], [role="switch"], [role="option"], [role="menuitem"], [role="tab"]';
-
-let lastTapped: Element | null = null;
-
-function track(e: Event) {
-  const target = e.target;
-  lastTapped = target instanceof Element ? (target.closest(CONTROL) ?? target) : null;
-  // Only for this click's own turn: a refusal said later (after a save) or from the keyboard never points at an old tap.
-  const tapped = lastTapped;
-  window.setTimeout(() => {
-    if (lastTapped === tapped) lastTapped = null;
-  }, 0);
-}
-
-if (typeof window !== 'undefined') window.addEventListener('click', track, true);
-
-/**
- * The control the person just tapped, while its click is being answered; else the focused control (Enter in a field);
- * null when neither is on the page.
- */
-export function tappedButton(): Element | null {
-  if (lastTapped?.isConnected) return lastTapped;
-  const focused = typeof document !== 'undefined' ? document.activeElement : null;
-  return focused && focused !== document.body && focused.isConnected && focused.matches(CONTROL) ? focused : null;
-}
+export { tappedButton } from './onScreen.ts';
 
 /**
  * `refuse(text)`: the pop-up from the tapped button (`ButtonTip`), until the next tap; `failed(text, button)`: an error
@@ -45,14 +21,14 @@ export function useRefusal(): { tip: ReactNode; refuse: (text: string, button?: 
   const close = useCallback(() => setOpen(null), []);
   const refuse = useCallback(
     (text: string, button: Element | null = tappedButton()) => {
-      if (button?.isConnected) setOpen({ text, button });
+      if (onScreen(button)) setOpen({ text, button });
       else toast({ text });
     },
     [toast],
   );
   const failed = useCallback(
     (text: string, button: Element | null) => {
-      if (button?.isConnected) setOpen({ text, button });
+      if (onScreen(button)) setOpen({ text, button });
       else toast({ text, error: true });
     },
     [toast],

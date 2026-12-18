@@ -13,7 +13,7 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { loadReadablePlaceEntry } from '../modules/expedition/placePlay.ts';
-import { PLACE_NAME_MAX } from '../modules/expedition/play.ts';
+import { PLACE_NAME_MAX, shownAgainWords } from '../modules/expedition/play.ts';
 import {
   addPiece,
   editPiece,
@@ -34,6 +34,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import type { PickedPlace } from './PlacePicker.tsx';
 import { useTapGlow } from './tapGlow.ts';
 import { registry } from './services.ts';
+import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 
 /** A piece's words in a toast: its first 60 characters. */
 export function short(text: string): string {
@@ -82,7 +83,7 @@ export function usePlaceActions({
   };
 
   /** A command refused: the pop-up from the tapped button while it is on the page, else the error toast (late, 92-10). */
-  const refused = (words: string, button?: Element | null) => (button?.isConnected ? explain(words, '', button) : show({ text: words, error: true }));
+  const refused = (words: string, button?: Element | null) => (sayFailed(explain, show, words, button));
 
   /** A piece's eye (`button`: the eye tapped): no toast, the eye glows once (92-6); a second tap hides it again. */
   async function togglePiece(piece: Piece, button?: Element | null) {
@@ -96,7 +97,10 @@ export function usePlaceActions({
     glow(piece.id);
   }
 
-  /** Hide all: no toast (92-7); every eye shuts in place and Hide all goes; one log line, its Undo the log's. */
+  /**
+   * Hide all: every eye shuts in place and Hide all goes; its toast stays, with Undo (⚑ 4 of the review, kept: a log
+   * Undo behind Verbose alone was too far for a tap that hides a whole place from the players).
+   */
   async function hideAll(button?: Element | null) {
     if (!row || busy) return;
     // The picture counts too (it's hidden by Hide all like a piece). Hide all is offered only while something is shown
@@ -106,21 +110,24 @@ export function usePlaceActions({
     const result = await runCommand(registry, db, user, hideAllPieces, { campaignId: campaign.id, row });
     setBusy(false);
     onChanged();
-    if (!result.ok) refused(result.message, button);
+    if (!result.ok) return refused(result.message, button);
+    // One show Hide all hid (#711): Undo takes back this visit's Hide all, not another group's.
+    show({ text: `Hidden from ${who}: ${result.value.count === 1 ? '1 piece' : `${result.value.count} pieces`}`, onUndo: () => void undoNewest(hideAllPieces.name, result.target ?? null) });
   }
 
   async function add(kind: PieceKind, text: string): Promise<boolean> {
     if (!place || busy) return false;
     if (!text.trim()) {
-      explain('Write what players will see.', '');
+      explain('Write what players will see.', '', tappedButton());
       return false;
     }
+    const button = tappedButton();
     setBusy(true);
     const result = await runCommand(registry, db, user, addPiece, { campaignId: campaign.id, placeId: place.id, kind, text });
     setBusy(false);
     onChanged();
     if (!result.ok) {
-      show({ text: result.message, error: true });
+      refused(result.message, button);
       return false;
     }
     // No toast (92-7): the new piece stands in the list, hidden; its Undo is the log's.
@@ -130,7 +137,7 @@ export function usePlaceActions({
   async function edit(piece: Piece, kind: PieceKind, text: string): Promise<boolean> {
     if (busy) return false;
     if (!text.trim()) {
-      explain('Write what players will see.', '');
+      explain('Write what players will see.', '', tappedButton());
       return false;
     }
     if (kind === piece.kind && text.trim() === piece.text) {
@@ -168,7 +175,7 @@ export function usePlaceActions({
    */
   async function move(picked: PickedPlace) {
     if (busy) return;
-    if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) return explain(`A place's name is at most ${PLACE_NAME_MAX} characters.`, '');
+    if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) return explain(`A place's name is at most ${PLACE_NAME_MAX} characters.`, '', tappedButton());
     setEditing(null);
     setBusy(true);
     const entry = picked.kind === 'pack' ? await loadReadablePlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
@@ -186,8 +193,11 @@ export function usePlaceActions({
     });
     setBusy(false);
     onChanged();
-    // No toast (92-7): the page is the new place's, its pieces shown again with their eyes open; the Undo is the log's.
-    if (!result.ok) show({ text: result.message, error: true });
+    if (!result.ok) return show({ text: result.message, error: true });
+    // No toast (92-7): the page is the new place's; the Undo is the log's. But pieces shown again to the players is an
+    // effect the GM can't see from here: "N shown again", with Undo, as Depart says it (review ⚑ 5).
+    const again = shownAgainWords(result.value.backShown);
+    if (again) show({ text: `${again.slice(2, 3).toUpperCase()}${again.slice(3)}`, onUndo: () => void undoNewest(setPlace.name, result.target ?? null) });
   }
 
   async function save(changes: { description?: string; playersName?: string; notes?: Partial<Record<NoteHeading, string>> }) {

@@ -29,7 +29,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { Chip, Note, SkeletonRows, Stepper, SyncTag, ValueReturn } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { useRefusal } from './refusal.tsx';
+import { usePartRefusal } from './refusal.tsx';
 import type { CampInfo } from './campView.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
@@ -95,7 +95,7 @@ const kindWord = (kind: string | null) => (kind ? ` (${kind})` : '');
 export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, members, now, hour, forcedMarch = false, onChanged, atOnce = false, player }: CampCardProps) {
   const show = useToast();
   // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
-  const refusal = useRefusal();
+  const refusal = usePartRefusal();
   // Who is looking (ap5-10): what the GM sees, but not in his view as a player, which shows the player's card exactly
   // (pg32-3, #1071); "mine" is that player's, else the user's.
   const { seesAsGm: gm, readsAs: me } = useViewer(user, campaign.id, player);
@@ -219,7 +219,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
                 !cooking
                   ? refusal.refuse('The setting has no cooking rule: cook at the table, and eat from your packs.')
                   : mine.length === 0
-                    ? refusal.refuse(ONLY_IN_CAMP_COOKS)
+                    ? refusal.refuse(ONLY_IN_CAMP_COOKS, NOT_IN_THIS_CAMP)
                     : setSheet({ kind: 'cook' })
               }
             >
@@ -429,6 +429,8 @@ const isFood = (line: InventoryLine) => foodKindOf(line.details) !== null;
 
 /** Cook's refusal with nobody of yours in the camp (92-8): on the camp's Cook and the sheet's. */
 export const ONLY_IN_CAMP_COOKS = 'Only someone in the camp can cook.';
+/** Cook's second line (92-8; review Important 5): the card knows only who is in the camp, not where the others are. */
+export const NOT_IN_THIS_CAMP = 'None of your characters is in this camp.';
 
 /** The entry kind each step's camp tap makes (campPlay's taps shown at once: eat, fuel, watches, sleep). */
 const TAP_KINDS: Partial<Record<string, CampEntryKind>> = { fire: 'fuel', eat: 'meal', watches: 'watches', sleep: 'sleep' };

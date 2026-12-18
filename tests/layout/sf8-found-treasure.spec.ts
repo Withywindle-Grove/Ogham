@@ -144,22 +144,25 @@ test.describe('sf-8 (phone, 375 px, light): the toast over a sheet', () => {
     await expect(page.locator('.toast-host > .toast')).toHaveCount(0);
   });
 
-  // Purpose: F, an empty Save in Edit piece is a refusal the app knows at once: no toast; it says why in its own pop-up
-  // over the form, which stays open with "Remove this piece" and "Kind" (92-8; centred, as no button is passed, #1338).
-  test('F: after an empty Save, no toast; the refusal says why and the form stays', async ({ page }) => {
+  // Purpose: F, an empty Save in Edit piece is a refusal the app knows at once: no toast; it says why in the pop-up from
+  // the Save button over the form, inside the screen, and the form stays open with "Remove this piece" and "Kind" (92-8;
+  // the button is taken at the tap, #1357).
+  test('F: after an empty Save, no toast; the pop-up from Save says why and the form stays', async ({ page }) => {
     await openCard(page, 'light', '1');
     await ring(page).getByRole('button', { name: GIVE }).click();
     await page.getByRole('dialog').getByRole('button', { name: "Edit the piece's words" }).click();
     const form = page.getByRole('dialog', { name: 'Edit piece' });
     await form.getByLabel('What players will see').fill('');
     await form.getByRole('button', { name: 'Save' }).click();
-    const why = page.getByRole('dialog', { name: 'Write what players will see.' });
+    const why = page.locator('body > .button-tip');
     await expect(why).toBeVisible();
+    await expect(why).toContainText('Write what players will see.');
     const box = (await why.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(812 + 0.5);
     await expect(page.locator('.toast-host > .toast')).toHaveCount(0);
-    await why.getByRole('button', { name: 'Close' }).click();
+    await page.mouse.click(5, 5);
+    await expect(why).toHaveCount(0);
     await expect(form.getByRole('button', { name: 'Remove this piece' })).toBeVisible();
     await expect(form.getByRole('button', { name: /^Kind/ })).toBeVisible();
   });

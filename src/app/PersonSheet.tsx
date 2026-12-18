@@ -260,9 +260,8 @@ export function usePersonThings({
   const sendOne = (to: string | null, at: string, thing: HeldState) => runCommand(registry, db, user, giveFind, { campaignId: campaign.id, to, placeId: at, ...heldSendOf([thing]) });
 
   /**
-   * Take it back (TR1), here or from a "Sent before" line wherever she is now (dgc-5): the send's Undo, at once, with a
-   * toast whose Undo sends it to the same hands again, from the place it was first sent (#228); refused, the error toast
-   * with the reason.
+   * Take it back (TR1), here or from a "Sent before" line wherever she is now (dgc-5): the send's Undo, at once, with no
+   * toast (92-7): her sheet shows the thing back with her; refused, the error toast with the reason.
    */
   async function takeBack(thing: HeldState) {
     if (busy || !thing.sent) return;

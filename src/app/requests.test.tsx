@@ -288,6 +288,28 @@ describe('Leave the dungeon', () => {
     expect(answer.getByText('Lost below')).toBeTruthy();
   });
 
+  // Purpose (review Important 2, ⚑ 2; 92-11): a roll the GM asks for stands behind the player's "!" on every tab, under
+  // "The GM asks", and its Enter roll there sends it; once sent it leaves the "!".
+  it('puts the escape roll the GM asks for behind the player’s "!" on the Pack tab, with Enter roll', async () => {
+    const t = table();
+    withSetting(t.campaign, t.gm);
+    await startExpedition(t.gm, t.campaign);
+    const gmUser = await open(t.gm, true);
+    await gmUser.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
+    await gmUser.click(await screen.findByRole('button', { name: 'Ask for escape rolls' }));
+    await screen.findByText(/Asked for 2 escape rolls/);
+
+    const user = await switchTo(t.sam, false);
+    await openTab(user, /^Pack/);
+    await user.click(await screen.findByRole('button', { name: /^Urgent, \d+ waiting$/ }));
+    const pop = within(await screen.findByRole('dialog', { name: 'Urgent' }));
+    const asks = pop.getAllByRole('region', { name: 'The GM asks' }).find((s) => within(s).queryByText('Leave the dungeon: your escape roll'))!;
+    await user.type(within(asks).getByLabelText('What did you roll?'), '12');
+    await user.click(within(asks).getByRole('button', { name: 'Enter roll' }));
+    await waitFor(() => expect(t.requests().find((r) => r.requester_id === t.sam)?.entry).toMatchObject({ roll: 12 }));
+    await waitFor(() => expect(screen.queryByText('Leave the dungeon: your escape roll', { selector: '.player-urgent__title' })).toBeNull());
+  });
+
   // Purpose: sending Lost below opens the pack's "Lost below: <table>" dialog for the GM. The dialog is held by the
   // Waiting list, since the card leaves it as soon as the answer is saved (a bug the first run of this test caught).
   it('Send on Lost below opens the pack table dialog for the GM (the list holds the dialog, since the card leaves on Send)', async () => {

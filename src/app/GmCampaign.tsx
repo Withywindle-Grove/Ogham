@@ -659,8 +659,8 @@ export function GmCampaign({
               fieldsFocus={fieldsFocus}
               foot={!retired && onRetiredChange && <RetireCampaign db={db} user={user} campaign={campaign} onRetired={onRetiredChange} />}
             />
-            <h2 className="gm__section-title">Setting rules</h2>
             <SettingRules
+              heading={<h2 className="gm__section-title">Setting rules</h2>}
               db={db}
               user={user}
               campaign={campaign}

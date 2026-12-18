@@ -105,6 +105,7 @@ import type { TurnActor } from './PlayerTurnActions.tsx';
 import { NEXT_TURN_HELD, useSceneMover } from './sceneMove.tsx';
 import './PlaceCard.css';
 import './GmPlacePage.css';
+import { onScreen } from '../ui/onScreen.ts';
 
 /**
  * The page in a dungeon mode (DT6, #952; frame 82-1): what its turn's tiles read, from the Scene around it. The page
@@ -902,7 +903,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // Held with no session: the pop-up from Next turn while it is on the page (92-8), else centred (the band's sheet closed).
   const nextTurn = (event?: { currentTarget: Element }) => {
     const mover = sceneMover();
-    if (!mover) blocked.explain(NEXT_TURN_HELD, '', event?.currentTarget.isConnected ? event.currentTarget : null);
+    if (!mover) blocked.explain(NEXT_TURN_HELD, '', onScreen(event?.currentTarget) ? event.currentTarget : null);
     else mover.next();
   };
   const settingEncounter = checks.find((c) => isEncounterCheck(c, 'dot')) ?? null;

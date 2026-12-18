@@ -77,6 +77,7 @@ import { isEncounterCheck } from '../modules/expedition/checks.ts';
 import { loadPlaceChain, placeCheckOf, readPlaceRules, type ChainEntry, type PlayersRule } from '../modules/expedition/placeRules.ts';
 import { PlaceRuleButtons, PlaceRulesSheet } from './PlaceRules.tsx';
 import './PlaceCard.css';
+import { sayFailed } from '../ui/onScreen.ts';
 
 /** What the GM's card needs around the group's place. */
 export interface PlaceCardProps {
@@ -568,7 +569,7 @@ export function PictureSection({
     const result = await runCommand(registry, db, user, command, { campaignId: campaign.id, row, piece: { id: picture.id } });
     setBusy(false);
     onChanged();
-    if (!result.ok) return button.isConnected ? blocked.explain(result.message, '', button) : show({ text: result.message, error: true });
+    if (!result.ok) return sayFailed(blocked.explain, show, result.message, button);
     glow(picture.id);
   }
 

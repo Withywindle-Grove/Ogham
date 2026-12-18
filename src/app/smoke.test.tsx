@@ -910,14 +910,15 @@ describe('invites', () => {
     await waitFor(() => expect(coin()).toBe('10 rolled, 3 gp spent: 7 gp left'));
     expect(screen.getByRole('checkbox', { name: "Pick Warden's kit" }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('status', { name: 'Step status' }).textContent).toBe('1 kit, nothing bought');
-    // The shop: 7 gp 5 sp is more than what's left, so Buy answers in a pop-up, not a toast (never greyed; page 92
-    // part 2, 92-T), and nothing is bought.
+    // The shop: 7 gp 5 sp is more than what's left, so Buy answers in the pop-up from its button, not a toast (never
+    // greyed; page 92 part 2, 92-T, 92-8; review Important 5), and nothing is bought.
     await user.click(screen.getByRole('button', { name: 'Open The shop' }));
     expect(screen.getByRole('heading', { name: 'Shop' })).toBeTruthy();
     await user.type(screen.getByLabelText('Search items'), 'eel');
     await user.click(screen.getByRole('button', { name: 'Buy Eel spear, 7 gp 5 sp' }));
-    const short = await screen.findByRole('dialog', { name: '5 sp short.' });
-    await user.click(within(short).getByRole('button', { name: /Close/ }));
+    expect(await screen.findByText('5 sp short.', { selector: '.button-tip strong' })).toBeTruthy();
+    // The next tap closes it and does nothing else.
+    await user.click(document.body);
     await waitFor(() => expect(shopLeft()).toBe('7 gp to spend'));
     await user.click(screen.getByRole('button', { name: 'Done shopping' }));
     // Lowering the money below what's spent: Next explains.
@@ -2626,7 +2627,9 @@ describe('character fields', () => {
     await user.selectOptions(screen.getByLabelText('Type'), 'Number');
     expect(within(screen.getByLabelText('Category (optional)')).getByRole('option', { name: 'Calling' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Add field' }));
-    expect(await screen.findByText('Might was added.')).toBeTruthy();
+    // Added: its row is there, and no toast says so (review Important 4).
+    expect(await screen.findByRole('button', { name: 'Hide Might' })).toBeTruthy();
+    expect(screen.queryByText('Might was added.')).toBeNull();
 
     // Tapping a field's row opens it, as Edit does (ruled 2026-10-26).
     await user.click(screen.getByText('List: Lantern Warden, Reedblade, Calling, on the card'));
@@ -2642,9 +2645,11 @@ describe('character fields', () => {
 
     await user.click(screen.getByRole('button', { name: 'Hide Might' }));
     expect(await screen.findByText('Hidden fields (1)')).toBeTruthy();
+    // A save says itself in the quiet "Saved" beside the heading, never a toast (review Important 4; ⚑ 11).
     await user.click(screen.getByRole('button', { name: 'Delete Might' }));
-    expect(await screen.findByText('Might was deleted.')).toBeTruthy();
-    expect(world.tables.field_definitions.map((f) => f.label)).toEqual(['Path']);
+    await vi.waitFor(() => expect(world.tables.field_definitions.map((f) => f.label)).toEqual(['Path']));
+    expect(screen.queryByText('Might was deleted.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
   });
 
   it("a player fills in the GM's fields; hidden ones aren't asked; the GM sees the values when approving", async () => {
@@ -3045,15 +3050,17 @@ describe('companies', () => {
     await user.click(screen.getByRole('button', { name: 'New party (GM)' }));
     await user.type(screen.getByLabelText('Party name'), 'The Sluice Gate Company');
     await user.click(screen.getByRole('button', { name: 'Create party' }));
-    expect(await screen.findByText('The Sluice Gate Company was created.')).toBeTruthy();
+    // Created: its row is there (no toast says so, review Important 4).
+    expect(await screen.findByRole('button', { name: 'Rename The Sluice Gate Company' })).toBeTruthy();
     const select = await screen.findByLabelText('Party for Wren');
     const company = [...(select as HTMLSelectElement).options].find((o) => o.text === 'The Sluice Gate Company')!.value;
     fireEvent.change(select, { target: { value: company } });
     fireEvent.change(screen.getByLabelText('Party for Hollis'), { target: { value: company } });
     const sheet = await screen.findByRole('dialog', { name: 'Still saving' });
     expect(sheet.textContent).toContain("The last change is still saving. Choose Hollis’ party again in a moment.");
-    expect(await screen.findByText('Wren is now in The Sluice Gate Company.')).toBeTruthy();
-    expect(screen.queryByText('Hollis is now in The Sluice Gate Company.')).toBeNull();
+    // Only Wren's move was sent.
+    await waitFor(() => expect(world.tables.actors.find((a) => a.name === 'Wren')!.company_id).toBeTruthy());
+    expect(world.tables.actors.find((a) => a.name === 'Hollis')!.company_id ?? null).toBeNull();
   });
 
   it('the GM makes a company and places characters, waiting ones too; the player sees it on their picker row and card', async () => {
@@ -3069,20 +3076,21 @@ describe('companies', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Give the party a name.');
     await user.type(screen.getByLabelText('Party name'), 'The Sluice Gate Company');
     await user.click(screen.getByRole('button', { name: 'Create party' }));
-    expect(await screen.findByText('The Sluice Gate Company was created.')).toBeTruthy();
+    // Each change says itself in place, with no toast (review Important 4).
+    expect(await screen.findByRole('button', { name: 'Rename The Sluice Gate Company' })).toBeTruthy();
 
     await user.selectOptions(await screen.findByLabelText('Party for Wren'), 'The Sluice Gate Company');
-    expect(await screen.findByText('Wren is now in The Sluice Gate Company.')).toBeTruthy();
+    await waitFor(() => expect(world.tables.actors.find((a) => a.name === 'Wren')!.company_id).toBeTruthy());
     await user.selectOptions(await screen.findByLabelText('Party for Hollis'), 'The Sluice Gate Company');
-    expect(await screen.findByText('Hollis is now in The Sluice Gate Company.')).toBeTruthy();
     expect(await screen.findByText('Wren, Hollis')).toBeTruthy();
+    expect(screen.queryByText('Hollis is now in The Sluice Gate Company.')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Rename The Sluice Gate Company' }));
     const name = screen.getByLabelText('Party name');
     await user.clear(name);
     await user.type(name, 'The Reed Cutters');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Renamed to The Reed Cutters.')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Rename The Reed Cutters' })).toBeTruthy();
 
     await openMenu(user);
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
@@ -3109,12 +3117,10 @@ describe('companies', () => {
 
     expect(await screen.findByRole('button', { name: 'Rename The Reed Cutters' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Delete The Reed Cutters' })).toBeNull();
+    // Moved out and deleted, each said in place with no toast (review Important 4).
     await user.selectOptions(screen.getByLabelText('Party for Wren'), 'No party');
-    expect(await screen.findByText('Wren is in no party now.')).toBeTruthy();
-
     await user.click(await screen.findByRole('button', { name: 'Delete The Reed Cutters' }));
-    expect(await screen.findByText('The Reed Cutters was deleted.')).toBeTruthy();
-    expect(world.tables.companies.some((c) => c.id === 'company-reed')).toBe(false);
+    await waitFor(() => expect(world.tables.companies.some((c) => c.id === 'company-reed')).toBe(false));
     expect(await screen.findByText('No parties yet.')).toBeTruthy();
   });
 });
@@ -3587,7 +3593,8 @@ describe('undo', () => {
     await gmUser.click(screen.getByRole('button', { name: 'New party (GM)' }));
     await gmUser.type(screen.getByLabelText('Party name'), 'The Reed Cutters');
     await gmUser.click(screen.getByRole('button', { name: 'Create party' }));
-    await screen.findByText('The Reed Cutters was created.');
+    // Made: its row stands, with no toast (review Important 4).
+    await screen.findByRole('button', { name: 'Rename The Reed Cutters' });
     await openLog(gmUser);
     await openLine(gmUser, "You edited Wren’s backstory.");
     expect(await screen.findByRole('button', { name: "Undo: You edited Wren’s backstory." })).toBeTruthy();
@@ -4107,8 +4114,10 @@ describe('Campaign → Setting rules', () => {
     expect(world.tables.campaign_packs).toEqual([]);
     await user.click(within(screen.getByRole('group', { name: 'Armour class' })).getByRole('button', { name: /Ascending/ }));
     await user.click(screen.getByRole('button', { name: 'Add to this campaign' }));
-    // Its row shows in the list, and the quiet "Saved" under the heading says it, with no toast (page 92 part 2, ⚑ 11).
-    await waitFor(() => expect(document.querySelector('.setting-rules > .quiet-saved')?.textContent).toBe('Saved'));
+    // Its row shows in the list, and the quiet "Saved" beside the Setting rules heading says it, with no toast (page 92
+    // part 2, ⚑ 11; review Important 8).
+    await waitFor(() => expect(document.querySelector('.setting-rules .quiet-saved__head .quiet-saved')?.textContent).toBe('Saved'));
+    expect(document.querySelector('.setting-rules .quiet-saved__head h2')?.textContent).toBe('Setting rules');
     expect(screen.queryByText('River Rules was added to this campaign.')).toBeNull();
     expect(screen.getByText('Version 0.2, 1 class, 1 item, 3 optional rules')).toBeTruthy();
     expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'lantern-oil': 'on', 'slow-healing': 'off', 'ac-style': 'asc' });
@@ -5355,6 +5364,10 @@ describe('the Pack tab (M4 step 4)', () => {
     // Undo from the toast, tapped while it stands (any tap elsewhere closes it, page 92 part 2, ⚑ 9), takes it off.
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ equipped: false }));
+    // Taken off, Can't kindle is gone from the Player screen (review nit 1: the check the reorder dropped).
+    await openTab(user, 'Player');
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Can't kindle/ })).toBeNull());
+    await openTab(user, 'Pack');
     // Worn again: the status, on the Player screen, its words with the symbol, and why on tap.
     await user.click(screen.getByRole('button', { name: /^Plate/ }));
     await user.click(screen.getByRole('button', { name: 'Worn' }));

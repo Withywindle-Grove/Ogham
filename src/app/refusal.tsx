@@ -7,6 +7,7 @@
 import { useEffect, useRef, type SyntheticEvent } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { onScreen } from '../ui/onScreen.ts';
 
 export interface Refusal {
   /** The pop-up, once, in the part. */
@@ -19,7 +20,8 @@ export interface Refusal {
   failed: (words: string) => void;
 }
 
-export function useRefusal(): Refusal {
+/** A part's refusals and errors (named apart from `src/ui/refusal.tsx`'s `useRefusal`, review nit 3). */
+export function usePartRefusal(): Refusal {
   const blocked = useBlockedSheet();
   const show = useToast();
   const tapped = useRef<Element | null>(null);
@@ -32,16 +34,16 @@ export function useRefusal(): Refusal {
     document.addEventListener('click', forget, true);
     return () => document.removeEventListener('click', forget, true);
   }, []);
-  const onScreen = () => (tapped.current?.isConnected ? tapped.current : null);
+  const tappedOnScreen = () => (onScreen(tapped.current) ? tapped.current : null);
   return {
     sheet: blocked.sheet,
     heard: (event) => {
       const target = event.target instanceof Element ? event.target : null;
       tapped.current = target?.closest('button, [role="button"], [role="switch"]') ?? null;
     },
-    refuse: (title, why = '') => blocked.explain(title, why, onScreen()),
+    refuse: (title, why = '') => blocked.explain(title, why, tappedOnScreen()),
     failed: (words) => {
-      const button = onScreen();
+      const button = tappedOnScreen();
       if (button) blocked.explain(words, '', button);
       else show({ text: words, error: true });
     },

@@ -5,6 +5,7 @@
 // hears it as a status at once. Opened by `useBlockedSheet`'s `explain` when the caller gives the tapped button.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { onScreen } from './onScreen.ts';
 import './ButtonTip.css';
 
 interface Box {
@@ -69,6 +70,9 @@ export function ButtonTipPreview({ title, why }: { title: string; why: string })
   );
 }
 
+/** How long after a press ends a late click (a touch screen's) is still taken by the tap that closed the pop-up. */
+const CLICK_WAIT_MS = 600;
+
 export function ButtonTip({ title, why, anchor, onClose }: { title: string; why: string; anchor: Element; onClose: () => void }) {
   const card = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<ReturnType<typeof tipPlace> | null>(null);
@@ -104,18 +108,23 @@ export function ButtonTip({ title, why, anchor, onClose }: { title: string; why:
     };
     let swallowing = false;
     const stopSwallowing = () => {
-      document.removeEventListener('click', swallow, true);
+      document.removeEventListener('click', swallowClick, true);
       document.removeEventListener('mousedown', swallow, true);
       document.removeEventListener('mouseup', swallow, true);
       document.removeEventListener('pointerup', later, true);
       document.removeEventListener('pointercancel', later, true);
     };
-    // The click comes after the press is let go, in the same turn; take it down after that.
-    const later = () => window.setTimeout(stopSwallowing, 0);
+    // The click comes after the press is let go: with a mouse in the same turn, on a touch screen often later (review
+    // nit 2). Take it down once that click has been taken, or, with no click (a scroll), a while after the press ends.
+    const later = () => window.setTimeout(stopSwallowing, CLICK_WAIT_MS);
+    const swallowClick = (e: Event) => {
+      swallow(e);
+      window.setTimeout(stopSwallowing, 0);
+    };
     const press = (e: PointerEvent) => {
       swallow(e);
       swallowing = true;
-      document.addEventListener('click', swallow, true);
+      document.addEventListener('click', swallowClick, true);
       document.addEventListener('mousedown', swallow, true);
       document.addEventListener('mouseup', swallow, true);
       document.addEventListener('pointerup', later, true);
@@ -128,9 +137,9 @@ export function ButtonTip({ title, why, anchor, onClose }: { title: string; why:
       e.stopPropagation();
       onClose();
     };
-    // It never points at nothing: when its button leaves the page, it goes too.
-    const watch = typeof MutationObserver !== 'undefined' ? new MutationObserver(() => !anchor.isConnected && onClose()) : null;
-    watch?.observe(document.body, { childList: true, subtree: true });
+    // It never points at nothing: when its button leaves the page, or its kept tab hides, it goes too.
+    const watch = typeof MutationObserver !== 'undefined' ? new MutationObserver(() => !onScreen(anchor) && onClose()) : null;
+    watch?.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'inert'] });
     document.addEventListener('pointerdown', press, true);
     document.addEventListener('keydown', key, true);
     return () => {
@@ -142,6 +151,8 @@ export function ButtonTip({ title, why, anchor, onClose }: { title: string; why:
     };
   }, [anchor, onClose]);
 
+  // cs-45: portalled out of any kept tab. While its button's tab is hidden it is not drawn at all: callers open it only
+  // for a button `onScreen`, and it closes as soon as the tab hides (the watch above), so it never stands over another tab.
   return createPortal(
     <div
       ref={card}

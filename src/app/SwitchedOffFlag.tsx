@@ -25,6 +25,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { READ_FAILED_WORDS, RETIRED_WORDS } from './RulesForCampaign.tsx';
 import { registry } from './services.ts';
 import './SwitchedOffFlag.css';
+import { sayFailed } from '../ui/onScreen.ts';
 
 /** A change to a pack link's choices, and the choices it moved from and to. */
 type ChoicesUpdate = (choices: Choices) => Choices;
@@ -100,7 +101,7 @@ export function SwitchedOffLines({
   // rules.setOptions; the choices before and after, or null when it didn't save. Why it didn't: from `button` while it
   // is still on the page (the pop-up still open), else the error toast (a late error, the toast's Undo's own).
   async function saveLink(linkId: string, update: ChoicesUpdate, button?: Element): Promise<Saved | null> {
-    const failed = (words: string) => (button?.isConnected ? blocked.explain(words, '', button) : toast({ text: words, error: true }));
+    const failed = (words: string) => (sayFailed(blocked.explain, toast, words, button));
     setBusy(true);
     try {
       const found = await loadCampaignSetting(db, user.id, campaign.id);

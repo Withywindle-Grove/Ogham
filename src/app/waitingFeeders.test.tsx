@@ -198,6 +198,29 @@ describe('the feeders of Waiting for you (S8b)', () => {
     expect(waitingTitles().filter((title) => title.startsWith('Rushlight:'))).toEqual(['Rushlight: Wren’s goes out this turn']);
   });
 
+  // Purpose (review Important 1, ⚑ 1: from time left, as the player's): a light whose pack warns only one turn ahead,
+  // or not at all, is still the item "… goes out next turn" at two turns left, and "… this turn" at one; Got it sets
+  // the item aside until its next stage.
+  it.each([
+    ['a one-turn warning', TURN],
+    ['no warning', null],
+  ])('names a light that goes out next turn from its time left, under %s', async (_name, warn) => {
+    const t = await table();
+    const light = world.tables.character_lights.find((l) => l.id === 'light-wren')!;
+    light.burn_seconds = 4 * TURN;
+    light.warn_seconds = warn;
+    scene(t);
+    const user = userEvent.setup();
+    await nextTurn(user, 2);
+    expect(await notWaiting(user, /^Rushlight: Wren’s goes out/)).toBe(true);
+    await nextTurn(user, 3);
+    await openWaiting(user, 'Rushlight: Wren’s goes out next turn');
+    await user.click(within(screen.getByRole('region', { name: 'Rushlight: Wren’s goes out next turn' })).getByRole('button', { name: 'Got it, Rushlight: Wren’s goes out next turn' }));
+    await waitFor(() => expect(waitingTitles().some((title) => title.startsWith('Rushlight:'))).toBe(false));
+    await nextTurn(user, 4);
+    await openWaiting(user, 'Rushlight: Wren’s goes out this turn');
+  });
+
   // Purpose (T2, ic-4): the rest due is an item "Rest is due" whose Answer carries the scroll and quill and opens the
   // rest panel as a sheet, where a tap flips a character's answer; no rest panel stands in the page.
   it('offers the rest as "Rest is due" with Answer (the scroll and quill), opening the rest panel as a sheet', async () => {

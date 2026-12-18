@@ -78,6 +78,8 @@ import { loadCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
 import './CallsToAdventure.css';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { onScreen } from '../ui/onScreen.ts';
+import { sayFailed } from '../ui/onScreen.ts';
 
 /** The calls to adventure, reloaded whenever the log moves (a send, an Undo, a pack attached). */
 function useCalls(db: Db, campaignId: string, bump: number): Calls | null | 'error' {
@@ -206,9 +208,9 @@ function CallsSheetSteps({
   const show = useToast();
   const blocked = useBlockedSheet();
   // A refusal (92-8): the pop-up from the tapped button while it is on the page; with none (a character's row), centred.
-  const refuse = (words: string, button: Element | null) => (button?.isConnected ? blocked.explain(words, '', button) : blocked.explain(words, ''));
+  const refuse = (words: string, button: Element | null) => (onScreen(button) ? blocked.explain(words, '', button) : blocked.explain(words, ''));
   // A refusal the server sends back: the pop-up from the button still on the page, else the error toast (92-10).
-  const failed = (words: string, button: Element | null) => (button?.isConnected ? blocked.explain(words, '', button) : show({ text: words, error: true }));
+  const failed = (words: string, button: Element | null) => (sayFailed(blocked.explain, show, words, button));
   // Drawn in each sheet a tap can be refused in (the hook, the rumour, the character step); it keeps its own form.
   const tip = <SheetScope.Provider value={false}>{blocked.sheet}</SheetScope.Provider>;
   const single = calls.adventures.length === 1;

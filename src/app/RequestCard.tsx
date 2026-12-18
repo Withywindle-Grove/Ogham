@@ -256,10 +256,47 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
 }
 
 /**
+ * The rolls the GM asks this player for now (review Important 2, ⚑ 2; 92-11): the waiting `gmAsks` requests of theirs
+ * (their own, or the party's) with no roll entered yet, for the player's "!" on every tab.
+ */
+export function rollsAskedNow(requests: readonly Request[], player: string): Request[] {
+  return mine(requests, player).filter((r) => r.direction === 'gmAsks' && r.status === 'waiting' && r.entry === null);
+}
+
+/** The words of a roll the GM asks for, in the player's "!" ("Leave the dungeon: your escape roll"). */
+export function askedRollTitle(request: Request): string {
+  return `Leave the dungeon: ${request.requesterId === null ? "the party's" : 'your'} escape roll`;
+}
+
+/**
+ * A roll the GM asks for, as an item of the player's "!" (92-11): the escape roll's form without its heading (the item
+ * names it), its Enter roll sending it; a refusal is the pop-up from Enter roll (table 92-T). `onSent` reads again.
+ */
+export function AskedRollForm({ db, user, request, onSent }: { db: Db; user: CurrentUser; request: Request; onSent: () => void }) {
+  const { tip, failed } = useRefusal();
+  async function enter(entry: EscapeEntry) {
+    const button = tappedButton();
+    const result = await runCommand(registry, db, user, enterRequest, { request, entry });
+    if (!result.ok) {
+      failed(result.message, button);
+      return null;
+    }
+    onSent();
+    return result.value;
+  }
+  return (
+    <>
+      {tip}
+      <EscapeRollCard request={request} onEnter={enter} bare />
+    </>
+  );
+}
+
+/**
  * The player's escape roll: the prompt with its switches, and Enter roll; then what was sent. `forName` is the GM's
  * "Enter for <name>" (C7): the same form, worded for the character the GM enters it for.
  */
-function EscapeRollCard({ request, onEnter, forName }: { request: Request; onEnter: (entry: EscapeEntry) => Promise<unknown>; forName?: string }) {
+function EscapeRollCard({ request, onEnter, forName, bare = false }: { request: Request; onEnter: (entry: EscapeEntry) => Promise<unknown>; forName?: string; bare?: boolean }) {
   const id = useId();
   const prompt = readEscapePrompt(request.prompt);
   const entry = readEscapeEntry(request.entry);
@@ -288,7 +325,7 @@ function EscapeRollCard({ request, onEnter, forName }: { request: Request; onEnt
   }
   return (
     <article className="request request--waiting" aria-label={`Leave the dungeon: ${whose} escape roll`}>
-      <p className="request__title">{`Leave the dungeon: ${whose} escape roll`}</p>
+      {!bare && <p className="request__title">{`Leave the dungeon: ${whose} escape roll`}</p>}
       <p className="request__text">{escapeRollWords(prompt)}</p>
       {sent ? (
         <>

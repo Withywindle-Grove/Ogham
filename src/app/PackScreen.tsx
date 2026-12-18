@@ -75,6 +75,7 @@ import { markFindsSeen, type FindEntry } from '../modules/characters/findsSeen.t
 import { anchorIn, FINDS_NOT_MARKED, packFindsOf, readPackFinds, type PackFinds } from './packFinds.ts';
 import { FindCard } from './FindCard.tsx';
 import { entryByRef } from '../modules/library/stack.ts';
+import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 
 // Kept here too, for the screens that already import it from the Pack (AddItem, WaitingForYou).
 export { homebrewItem } from './packHelpers.ts';
@@ -541,9 +542,10 @@ function PackTab({
     if (!online) return setBoxAsked(true);
     if (marking.current) return;
     marking.current = true;
+    const button = tappedButton();
     const done = await runCommand(registry, db, user, markFindsSeen, { character: finds.character });
     marking.current = false;
-    if (!done.ok) return show({ text: FINDS_NOT_MARKED, error: true });
+    if (!done.ok) return sayFailed(blocked.explain, show, FINDS_NOT_MARKED, button);
     // On the store (P5) the card is the Player screen's: it empties there, and its count with it.
     if (storedTab) storedTab.findsSeen();
     else setLoaded((was) => (was && was !== 'error' && was.finds ? { ...was, finds: { ...was.finds, entries: [] } } : was));
@@ -590,8 +592,9 @@ function PackTab({
   async function flipTreasure() {
     if (!main?.actorId || carried.mode !== 'armour') return;
     const on = nextTreasureSwitch(treasureSuggested, treasureSwitch);
+    const button = tappedButton();
     const done = await runCommand(registry, db, user, setCarryingTreasure, { carrier: main, on });
-    if (!done.ok) return show({ text: done.message, error: true });
+    if (!done.ok) return sayFailed(blocked.explain, show, done.message, button);
     const fresh = await load();
     if (fresh) setLoaded(fresh);
     onChanged?.();
@@ -684,7 +687,7 @@ function PackTab({
           campaign={campaign}
           busy={busy}
           run={run}
-          onNote={(text) => blocked.explain(text, '')}
+          onNote={(text) => blocked.explain(text, '', tappedButton())}
         />
       ) : (
         litLight.rows(litLine ? () => setOpen(litLine.id) : null)
@@ -715,7 +718,7 @@ function PackTab({
           rechargeDefault={ready.loaded.rechargeDefault}
           // At hand has no notes line of its own (the Pack tab's is in its summary): a note is a toast with no Undo, as
           // frame 47-3 draws "Wisp lantern has no charges left." (Player sitting piece 9).
-          onNote={(text) => blocked.explain(text, '')}
+          onNote={(text) => blocked.explain(text, '', tappedButton())}
           hidden={ready.loaded.hidden}
           packs={ready.loaded.setting.packs}
           setting={ready.loaded.setting}
@@ -1227,6 +1230,8 @@ function PackTab({
     // Every pop-up on the Pack is a Sheet (plan m5b-players-screens-standard A4): up from the bottom on a phone.
     <SheetScope.Provider value>
     <section className={layout} aria-label={mine ? `${possessive(mine.name)} pack` : 'Party stash'}>
+      {/* Got it's and Carrying treasure's refusals: the pop-up from the tapped button (92-8; review Important 5). */}
+      {blocked.sheet}
       {carrierId === null && (
         <div className="pack__actions pack__whose" role="group" aria-label="Whose pack">
           {/* The Party stash first, then each character (ruled 2026-10-24: "Inventory"). */}

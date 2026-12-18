@@ -25,7 +25,7 @@ import { RollRow, dieOf } from '../ui/dice.tsx';
 import { BookTapTable, BookType } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { ButtonRow, StackedButton } from '../ui/parts.tsx';
-import { useRefusal } from './refusal.tsx';
+import { usePartRefusal } from './refusal.tsx';
 import { mayEnter, RollForm, rollWords, useWeatherActions, type WeatherView } from './WeatherCard.tsx';
 
 type LiveView = Extract<WeatherView, { campaignId: string }>;
@@ -71,7 +71,7 @@ export function WeatherSheet({
 }) {
   const { enter, correct } = useWeatherActions(db, user, onChanged);
   // A row tapped that can't be entered: the pop-up from that row (92-8; #1342).
-  const refusal = useRefusal();
+  const refusal = usePartRefusal();
   const [picked, setPicked] = useState<string | null>(null);
   const live = view.kind === 'waiting' || view.kind === 'unset' || view.kind === 'due' || view.kind === 'in' ? view : null;
   // In the GM's view as the player, the player's way in, as the notice is the player's (the review of #36).

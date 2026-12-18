@@ -131,10 +131,11 @@ function LightAnotherButton({ view, light }: { view: CharacterLightView; light: 
 export type AskedRoll = { title: ReactNode; action?: ReactNode } | null;
 
 /**
- * The player's urgent items, in order: the light going out, No light, the roll asked for. `light` is the screen's own
- * light (read for the whole screen); `noLight` the dark's (null while the group has light); `step` the expedition's.
+ * The player's urgent items, in order: the light going out, No light, the roll asked for, the checks the GM sends
+ * (`asks`). `light` is the screen's own light (read for the whole screen); `noLight` the dark's (null while the group
+ * has light); `step` the expedition's.
  */
-export function playerUrgentItems({ view, noLight, roll, step }: { view: CharacterLightView; noLight: NoLightView | null; roll: AskedRoll; step: number | null }): PlayerUrgentItem[] {
+export function playerUrgentItems({ view, noLight, roll, asks = [], step }: { view: CharacterLightView; noLight: NoLightView | null; roll: AskedRoll; asks?: readonly (NonNullable<AskedRoll> & { key: string })[]; step: number | null }): PlayerUrgentItem[] {
   const items: PlayerUrgentItem[] = [];
   const light = view.light && view.light !== 'error' ? view.light : null;
   const when = goingOut(light, view.now, step);
@@ -157,6 +158,8 @@ export function playerUrgentItems({ view, noLight, roll, step }: { view: Charact
     });
   }
   if (roll) items.push({ key: 'roll', source: PLAYER_URGENT_WORDS.gmAsks, title: roll.title, action: roll.action });
+  // A check the GM sends (review Important 2; 92-11), each under "The GM asks", with its own Enter roll.
+  for (const ask of asks) items.push({ key: `ask:${ask.key}`, source: PLAYER_URGENT_WORDS.gmAsks, title: ask.title, action: ask.action });
   return items;
 }
 

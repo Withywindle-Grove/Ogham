@@ -54,7 +54,7 @@ describe('Campaign → Setting rules: New choice for a topic', () => {
     await user.click(await screen.findByRole('button', { name: 'From your library' }));
     await user.click(await screen.findByRole('button', { name: 'Add Zine Compendium to this campaign' }));
     await user.click(await screen.findByRole('button', { name: 'Add to this campaign' }));
-    await waitFor(() => expect(document.querySelector('.setting-rules > .quiet-saved')?.textContent).toBe('Saved'));
+    await waitFor(() => expect(document.querySelector('.setting-rules .quiet-saved__head .quiet-saved')?.textContent).toBe('Saved'));
     expect(screen.queryByText('Zine Compendium was added to this campaign.')).toBeNull();
 
     // The homebrew landed on top, yet the setting pack's choice still counts until the GM chooses.

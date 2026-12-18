@@ -39,7 +39,11 @@ export function noticesBoxOf(notices: readonly Notice[]): NoticesBox {
   }
   const one = notices[0]!;
   const words = typeof one.title === 'string' ? one.title : (one.said ?? noticesWords(1));
-  if (one.quick) return { kind: 'do', words, action: one.quick.words, heard: `${words}. ${one.quick.heard}`, run: one.quick.run };
+  // The notice and its action, "No light, Light a torch": a notice's own full stop goes (review: "ready.. Reload").
+  if (one.quick) {
+    const bare = words.replace(/\.$/, '');
+    return { kind: 'do', words: bare, action: one.quick.words, heard: `${bare}. ${one.quick.heard}`, run: one.quick.run };
+  }
   return { kind: 'say', words, heard: `${words}, open it` };
 }
 
@@ -129,7 +133,8 @@ export type NoticesInBar = { strip: HTMLElement | null; onCount: (count: number)
  * cut; its spoken name gives the count ("No light. Light a torch, 3 left").
  */
 export function NoticeStrip({ notice }: { notice: Notice & { quick: NonNullable<Notice['quick']> } }) {
-  const words = typeof notice.title === 'string' ? notice.title : (notice.said ?? '');
+  // A notice's own full stop goes before its action (review: "ready.. Reload").
+  const words = (typeof notice.title === 'string' ? notice.title : (notice.said ?? '')).replace(/\.$/, '');
   return (
     <button type="button" className="notice-strip" aria-label={`${words}. ${notice.quick.heard}`} onClick={notice.quick.run}>
       <span className="notice-strip__sign" aria-hidden="true">

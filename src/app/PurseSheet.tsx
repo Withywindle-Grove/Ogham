@@ -37,6 +37,7 @@ import { registry } from './services.ts';
 import { AtOnce, useTapToast, wentBackSilently, wentBackWords } from './tapShown.tsx';
 import './PurseSheet.css';
 import { possessive } from '../core/nameWords.ts';
+import { tappedButton } from '../ui/onScreen.ts';
 
 /** One coin's row in a sheet: the setting's coin (or a key it doesn't list, as written) and how many are held. */
 export interface PurseRow {
@@ -223,7 +224,7 @@ export function PurseSheet({
       if (n > row.has) return setRefusal({ key: row.coin.key, text: `${holder} has ${amountWords(row.coin, row.has) ?? `${count(row.has)} ${row.coin.label}`}.` });
     }
     // A refusal the app knows at once: a pop-up, not a toast (page 92 part 2, 92-T).
-    if (page === 'give' && !chosen) return blocked.explain('Choose who gets it.', '');
+    if (page === 'give' && !chosen) return blocked.explain('Choose who gets it.', '', tappedButton());
     if (page === 'spend' && atOnce && carrier.actorId !== null) return spendAtOnce(carrier.actorId, wanted);
     if (page === 'give' && atOnce && carrier.actorId !== null && chosen) return moveAtOnce(runCommand(registry, db, user, giveCoin, { from: carrier, to: chosen, coins: wanted, names: namesOf(rows) }), gaveWords(name, chosen, amount), giveCoin.name, [purseKey(carrier), purseKey(chosen)]);
     if (page === 'take' && atOnce && taker) return moveAtOnce(runCommand(registry, db, user, takeCoin, { from: { ...carrier, downOrDead: false }, to: taker, coins: wanted, names: namesOf(rows) }), tookWords(taker.name, amount), takeCoin.name, [purseKey(carrier), purseKey(taker)]);
@@ -379,7 +380,7 @@ export function PurseSheet({
           destinations={others.map((r) => ({ id: keyOf(r), name: r.name, group: r.locationId ? 'Party' : 'People' }))}
           selected={to}
           onSelect={setTo}
-          onBlocked={(why) => blocked.explain(why, '')}
+          onBlocked={(why) => blocked.explain(why, '', tappedButton())}
         />
       ) : null}
       <div className="dialog__actions purse-sheet__foot">
