@@ -251,16 +251,6 @@ export function traitsWithUsesOf(klass: Record<string, unknown> | null, race: Re
   return [...limitedAbilities(klass, race, level), ...more];
 }
 
-/**
- * The foot's rows the Player screen leaves out (dec-13 C12; Francis's fix 9 of 19 Nov 2026), by key: a row with uses
- * whose name has its own row above (`above`, from `traitsWithUsesOf`). Only those, so the rows left out are always a
- * subset of the Traits rows with uses: a trait with uses never vanishes from both. Pure.
- */
-export function shownAbove(rows: readonly { key: string; name: string; uses: number }[], above: readonly LimitedAbility[]): Set<string> {
-  const names = new Set(above.map((a) => a.name));
-  return new Set(rows.filter((r) => r.uses > 0 && names.has(r.name)).map((r) => r.key));
-}
-
 type Target = { id: string; campaignId: string; ownerUserId: string | null };
 const mayChange = (user: { id: string } & Parameters<typeof isGm>[0], character: Target) =>
   isGm(user, character.campaignId) || (isMember(user, character.campaignId) && character.ownerUserId === user.id);

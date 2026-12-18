@@ -7,10 +7,11 @@
 //   2. There, Oath of light shows one ember after its name and keeps "drawback" at the right; Beacon call keeps
 //      "at level 4" alone, with no embers.
 //   3. Each row's heard name keeps the count's words.
-//   4. On a tablet held sideways (1180) the full sheet is the Player tab's right column: a trait with uses has its own
-//      row above with Use (Francis's fix 9 of 19 Nov 2026), so the Traits and Abilities pop-ups hold only the rows
-//      with no uses (Small, "drawback"; Beacon call, "at level 4" alone), and Second wind's and Oath of light's embers
-//      are in "Abilities and traits". 91-F1 and 91-F2 draw them in the pop-ups (a departure, with its ⚑).
+//   4. On a tablet held sideways (1180) the full sheet is the Player tab's right column: the Traits and Abilities
+//      pop-ups hold the rows with uses too, as 91-F1 and 91-F2 draw them (Francis, 18 Dec 2026): Second wind with two
+//      embers and a cold ring; Oath of light with one ember and "drawback"; Small, "drawback"; Beacon call, "at level 4"
+//      alone. Each foot row's line names them all. Second wind and Oath of light keep their own rows in "Abilities and
+//      traits" above, with Use.
 //   5. Nothing spills sideways, and the layout and accessibility checks find nothing.
 // Pictures go to test-results/layout-screens: `91-F1-traits-popup-1180-<scheme>.png`,
 // `91-F2-abilities-popup-1180-<scheme>.png`, `91-F12-uses-list-1180-<scheme>.png` (the list above), and the rows
@@ -86,19 +87,22 @@ async function abilitiesHold(scope: Locator) {
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`the foot's rows with embers (${scheme})`, () => {
-    test(`91-F1, 91-F2 at 1180: the pop-ups hold the rows with no uses; the embers are in the list above (${scheme})`, async ({ page }) => {
+    test(`91-F1, 91-F2 at 1180: the pop-ups hold the rows with uses, with their embers, as drawn (${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: 1180, height: 820 });
       await dark(page, scheme);
       await openPlayer(page);
-      // Purpose 4: the list above holds the rows with uses, as embers.
+      // Purpose 4: the list above keeps the rows with uses, with Use.
       const above = page.getByRole('region', { name: 'Abilities and traits' });
       expect(await marks(above.getByRole('button', { name: /^Second wind, 2 of 3 left/ }))).toEqual(['ember', 'ember', 'ring']);
       expect(await marks(above.getByRole('button', { name: /^Oath of light, 1 of 1 left/ }))).toEqual(['ember']);
       await above.screenshot({ path: shot(`91-F12-uses-list-1180-${scheme}`) });
+      // Each foot row's line names the rows with uses too (91-F1's "Second wind, Small, …").
+      await expect(page.getByRole('region', { name: 'Traits' }).getByRole('button', { name: /^Traits/ })).toContainText('Second wind');
+      await expect(page.getByRole('region', { name: 'Abilities' }).getByRole('button', { name: /^Abilities/ })).toContainText('Oath of light');
 
+      // 91-F1: Second wind with two embers and a cold ring, then Small, "drawback".
       const traits = await popup(page, 'Traits');
-      await expect(traits.getByRole('button', { name: /^Second wind/ })).toHaveCount(0);
-      expect(await seen(traits.getByRole('button', { name: 'Small, a drawback' }))).toBe('Small drawback');
+      await traitsHold(traits);
       expect(await noSidewaysScroll(page)).toBe(true);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
@@ -106,11 +110,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await traits.getByRole('button', { name: 'Got it' }).click();
       await expect(traits).toHaveCount(0);
 
+      // 91-F2: Oath of light with one ember and "drawback"; Beacon call, "at level 4" alone.
       const abilities = await popup(page, 'Abilities');
-      await expect(abilities.getByRole('button', { name: /^Oath of light/ })).toHaveCount(0);
-      const beacon = abilities.getByRole('button', { name: 'Beacon call, from level 4' });
-      expect(await marks(beacon)).toEqual([]);
-      expect(await seen(beacon)).toBe('Beacon call at level 4');
+      await abilitiesHold(abilities);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
       await page.screenshot({ path: shot(`91-F2-abilities-popup-1180-${scheme}`) });

@@ -213,8 +213,7 @@ function PackTab({
    * after At hand's items and before `extra`, with no heading of their own, and the pack line they stand for (null for
    * several lights), whose item row is then left out (each thing shows once). `rows` is given the way to open that
    * line's item sheet (the light's name opens it, frame P1), or null when the line isn't in the pack as loaded. With
-   * nothing else at hand, the light alone makes the section. `lit`: the light burns now. Lit, with its line At hand
-   * itself and charged, the rows are given the line's Use too (`use`, Player sitting piece 9, frame 47-3).
+   * nothing else at hand, the light alone makes the section. `lit`: the light burns now.
    */
   litLight?: { lineId: string | null; lit: boolean; rows: (onOpenItem: (() => void) | null) => ReactNode } | null;
   /**

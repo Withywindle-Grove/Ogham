@@ -185,11 +185,8 @@ import { useToast } from "../ui/ToastHost.tsx";
 import {
   limitedAbilities,
   loadCharacterPlay,
-  powersWithUses,
   setAc,
-  shownAbove,
   slotsOf,
-  traitsWithUsesOf,
   type PreparedSpell,
 } from "../modules/characters/playState.ts";
 import {
@@ -2338,34 +2335,6 @@ function SheetView({
         ]
       : []),
   ];
-  // On the Player screen a trait with uses has its own row in the Traits section, with Use (dec-13 C12, frame P1); the
-  // foot's rows leave it out, so each thing shows once (Francis's fix 9 of 19 Nov 2026: Steady flame was listed twice).
-  // Only a row whose name is in the list the Traits rows are drawn from (`traitsWithUsesOf`, the automatic review's
-  // nit), so a trait with uses never vanishes from both.
-  const withUses = shownAbove(
-    [
-      ...traitChipGroups
-        .flatMap((g) => g.chips)
-        .map((chip) => ({
-          key: `trait:${chip.key}`,
-          name: chip.name,
-          uses: chip.uses,
-        })),
-      ...traitPowers.map((p) => ({
-        key: `trait-power:${p.list.id}:${p.entry.id}:${p.name}`,
-        name: p.name,
-        uses: p.uses?.count ?? 0,
-      })),
-    ],
-    traitsWithUsesOf(
-      figures.klass,
-      figures.race,
-      character.level,
-      powersWithUses(traitPowers),
-    ),
-  );
-  const onFoot = <R extends { key: string }>(rows: R[]) =>
-    hosted ? rows.filter((r) => !withUses.has(r.key)) : rows;
   const alignmentValue = alignmentField ? shown(alignmentField.key) : "—";
   const alignmentEntry =
     alignmentField && entryCtx && alignmentValue !== "—"
@@ -2457,8 +2426,11 @@ function SheetView({
       ))}
     </RowList>
   );
-  const abilityFoot = onFoot(abilityRows);
-  const traitsFoot = onFoot(traitsRows);
+  // On the Player tab a row with uses is in both places: its own row above with Use (dec-13 C12, frame P1), and the
+  // foot's row with its embers, as frames 91-F1 and 91-F2 draw it (Francis, 18 Dec 2026, review of PR 1349; it ends
+  // fix 9 of 19 Nov 2026's "each thing shows once" for these rows).
+  const abilityFoot = abilityRows;
+  const traitsFoot = traitsRows;
   const abilitiesBlock = abilityFoot.length > 0 && (
     <SheetSection
       key="abilities"

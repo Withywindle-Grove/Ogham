@@ -4,6 +4,8 @@
 //   1. Both figures stay whole: no figure or unit breaks over two lines, and no box is wider than its room, at 1180,
 //      1024 and 375 (the app's own type, not the gallery's).
 //   2. The two figures stay the same size, side by side, and the page has no sideways scroll.
+//   3. That size is a type token: 30 px at 1180 and 375; at 1024, where a box has about 78 px of room, both step down
+//      to 24 px (`--text-24`; delta review of PR 1349, Important 3 and nit 4).
 // Named pictures go to test-results/layout-screens for sitting C, beside 91-S2s: the app at 1180 (light and dark),
 // 1024 and 375.
 import { expect, type Page } from '@playwright/test';
@@ -20,13 +22,13 @@ async function openPlayer(page: Page) {
 }
 
 const CASES = [
-  { width: 1180, height: 820, scheme: 'light' },
-  { width: 1180, height: 820, scheme: 'dark' },
-  { width: 1024, height: 768, scheme: 'light' },
-  { width: 375, height: 812, scheme: 'light' },
+  { width: 1180, height: 820, scheme: 'light', size: '30px' },
+  { width: 1180, height: 820, scheme: 'dark', size: '30px' },
+  { width: 1024, height: 768, scheme: 'light', size: '24px' },
+  { width: 375, height: 812, scheme: 'light', size: '30px' },
 ] as const;
 
-for (const { width, height, scheme } of CASES) {
+for (const { width, height, scheme, size } of CASES) {
   test.describe(`messy speeds in the app (${width} px, ${scheme})`, () => {
     test.use({ colorScheme: scheme });
 
@@ -50,6 +52,8 @@ for (const { width, height, scheme } of CASES) {
       expect(Math.abs((fight?.y ?? 0) - (out?.y ?? 1))).toBeLessThan(1);
       const sizes = await movement.locator('.sheet__speed-figure').evaluateAll((els) => els.map((el) => getComputedStyle(el).fontSize));
       expect(new Set(sizes).size).toBe(1);
+      // Purpose 3: the size is the token this width asks for.
+      expect(sizes[0]).toBe(size);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
       expect(await layoutProblems(page)).toEqual([]);
 

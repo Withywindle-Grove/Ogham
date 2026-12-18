@@ -1,11 +1,11 @@
-// The light tile's casts (#1326, lsc-3; page 91, frame 91-R4): the spells the character can cast now that make light
-// (MG6's cast light), as one more way to light in the ring's pop-up, "Cast ‹spell›". The cast is the Magic tab's own
+// The light ring's casts (#1326, lsc-3; page 91, frame 91-R4): the spells the character can cast now that make light
+// (MG6's cast light), as one more way to light in the ring's pop-up, "Cast ‹spell›", from the tile or the toast (lsc-b1). The cast is the Magic tab's own
 // (`useCast`): the same command, toast and Undo.
 import { useMemo } from 'react';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { magicTabLevels } from '../../modules/characters/magicView.ts';
-import { LightInAtHand, type CharacterLightView, type LightCast } from '../LightSection.tsx';
+import { LightRingHost, type CharacterLightView, type LightCast } from '../LightSection.tsx';
 import { useCast } from '../MagicTab.tsx';
 import { prepareSource } from '../PrepareScreen.tsx';
 import { spellFacts } from '../spellFacts.ts';
@@ -44,29 +44,18 @@ export function lightSpellsOf(
 }
 
 /**
- * At hand's light tile with its casts (#1326): `LightInAtHand`, given each light spell ready now as a way to light. A
- * reversible spell is cast its own way: only that way makes light (07, a spell that brings light).
+ * The ring's pop-up with its casts (#1326, lsc-b1): `LightRingHost`, drawn where the Player screen reads its light, given
+ * each light spell ready now as a way to light, so the tile's ring and the burnout toast's "Light another" offer the
+ * same ways on every tab. A reversible spell is cast its own way: only that way makes light (07, a spell that brings
+ * light).
  */
-export function LightWithCasts({
-  db,
-  user,
-  spells,
-  view,
-  onOpenItem,
-  onOpenSpell,
-}: {
-  db: Db;
-  user: CurrentUser;
-  spells: PinnedSpellsInput;
-  view: CharacterLightView;
-  onOpenItem: (() => void) | null;
-  onOpenSpell: (() => void) | null;
-}) {
+export function LightRingWithCasts({ db, user, spells, view }: { db: Db; user: CurrentUser; spells: PinnedSpellsInput; view: CharacterLightView }) {
   const { setting, figures, character, play, onChanged, lightUnits = null } = spells;
-  // The spells' facts and the light spells, worked out once for what they read (not on every draw).
+  // The spells' facts and the light spells, worked out once for the fields they read: `spells` itself is new on each
+  // draw of the screen.
   const facts = useMemo(() => spellFacts(setting, figures, character), [setting, figures, character]);
-  const found = useMemo(() => lightSpellsOf(spells, facts), [spells, facts]);
+  const found = useMemo(() => lightSpellsOf({ setting, figures, character, play, lightUnits }, facts), [setting, figures, character, play, lightUnits, facts]);
   const castNow = useCast({ db, user, character, play, onChanged, lightOf: lightUnits ? (spell) => facts.lightOf(spell, lightUnits) : undefined });
   const casts: LightCast[] = found.map((s) => ({ key: s.spell, name: s.name, run: () => castNow(s.spell, s.level, s.name, s.usesPerDay) }));
-  return <LightInAtHand view={view} onOpenItem={onOpenItem} onOpenSpell={onOpenSpell} casts={casts} />;
+  return <LightRingHost view={view} casts={casts} />;
 }

@@ -6,7 +6,7 @@
 // Use a charge are in the light's own pop-up, from its name. No button but the ring and the name on the tile.
 // useCharacterLight is mounted for the whole Player screen, so the burnout toast ("Torch burnt out · Light another",
 // no Undo: undoing the turn from the log brings it back) reaches the player on any tab. Its Light another opens the
-// ring's pop-up while the Player tab shows its tile (lsc-b1); on any other tab it lights the next light at once.
+// ring's pop-up on every tab (lsc-b1): the pop-up is drawn where the hook is mounted (`LightRingHost`), not in the tile.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
@@ -51,7 +51,6 @@ import { FactSheet } from './SceneBand.tsx';
 import { ListRow, RowList, StackedButton, WarningSign } from '../ui/parts.tsx';
 import { LightRing } from '../ui/StatusRing.tsx';
 import { Icon, StatusIcon } from '../ui/icons.tsx';
-import { useTabShown } from '../ui/tabShown.ts';
 import './LightSection.css';
 import { ringFraction } from '../modules/expedition/statusLook.ts';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -101,12 +100,11 @@ export interface CharacterLightView {
   refillAndLight: (option: LightOption) => Promise<boolean>;
   reload: () => void;
   /**
-   * The ring's pop-up asked for from outside the tile (lsc-b1: the burnout toast's "Light another"): `asked` counts the
-   * asks; `place` is called by each light tile while its tab shows and gives back its leave. With no tile shown (none
-   * drawn, or the Player tab hidden, SB-5), the toast lights the next light at once. Left out (the gallery, the GM's
-   * overview): nothing asks.
+   * The ring's pop-up (lsc-3), held with the light so the tile's ring and the burnout toast's "Light another" open the
+   * same one on every tab (lsc-b1): `LightRingHost`, drawn where the hook is mounted, shows it while `open`. Left out
+   * (the gallery): the tile shows its own.
    */
-  ring?: { asked: number; place: () => () => void };
+  ring?: { open: boolean; show: () => void; close: () => void };
 }
 
 /**
@@ -141,9 +139,8 @@ export function useCharacterLight({
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
   const [version, setVersion] = useState(0);
   const busy = useRef(false);
-  // The ring's pop-up, asked for by the burnout toast (lsc-b1), and how many light tiles are shown to show it.
-  const [ringAsked, setRingAsked] = useState(0);
-  const ringPlaces = useRef(0);
+  // The ring's pop-up, opened by the tile's ring or the burnout toast (lsc-b1); `LightRingHost` draws it.
+  const [ringOpen, setRingOpen] = useState(false);
   const onStore = stored !== undefined;
   const light = onStore ? (stored ? (stored.lights.find((l) => l.actorId === carrier.id) ?? null) : undefined) : ownLight;
   const now = onStore ? (stored?.now ?? 0) : ownNow;
@@ -276,9 +273,9 @@ export function useCharacterLight({
 
   // The burnout toast (D29): when the light went out since the last read (on this device), on any tab. Its action
   // runs what the screen has by then (the latest copy of the light).
-  const latest = useRef({ lightAnother, refill });
+  const latest = useRef({ refill });
   useEffect(() => {
-    latest.current = { lightAnother, refill };
+    latest.current = { refill };
   });
   const seen = useRef<CharacterLight | null>(null);
   useEffect(() => {
@@ -291,7 +288,7 @@ export function useCharacterLight({
       text: words.text,
       action:
         words.action === 'light'
-          ? { label: words.actionLabel!, run: () => (ringPlaces.current > 0 ? setRingAsked((n) => n + 1) : void latest.current.lightAnother()) }
+          ? { label: words.actionLabel!, run: () => setRingOpen(true) }
           : words.action === 'refill'
             ? { label: words.actionLabel!, run: () => void latest.current.refill() }
             : undefined,
@@ -324,15 +321,7 @@ export function useCharacterLight({
       setVersion((v) => v + 1);
       stored?.retry();
     },
-    ring: {
-      asked: ringAsked,
-      place: () => {
-        ringPlaces.current += 1;
-        return () => {
-          ringPlaces.current -= 1;
-        };
-      },
-    },
+    ring: { open: ringOpen, show: () => setRingOpen(true), close: () => setRingOpen(false) },
   };
 }
 
@@ -341,16 +330,7 @@ export function useCharacterLight({
  * ("Lantern · 3 turns left", ruled 2026-10-30: it keeps its fuel).
  */
 function optionWords(option: LightOption): string {
-  const kept = option.line.fuelLeftSeconds ?? null;
-  const length =
-    option.type.seconds === null
-      ? 'burns on'
-      : !option.unit
-        ? ''
-        : kept !== null
-          ? leftWords(kept, option.unit)
-          : leftWords(option.type.seconds, option.unit).replace(/ left$/, '');
-  return [optionName(option), length, option.radius].filter(Boolean).join(', ');
+  return [optionName(option), keptWords(option, option.line.fuelLeftSeconds ?? null), option.radius].filter(Boolean).join(', ');
 }
 
 /** What At hand's light block stands for (lightBlock), or null when there's no block (nothing loaded, or no light). */
@@ -458,7 +438,9 @@ function keptWords(option: LightOption, kept: number | null): string {
  * only for the last turn ("▲ Last turn") and a burnt-out light ("▲ Burnt out"; a spell's light, "▲ Ended"). No other
  * line and no button but the ring and the name: Refill and Use a charge are in the light's own pop-up (the name,
  * `onOpenItem`; 91-R5), lighting another in the ring's. The ring glows while lit. A tap on it opens its pop-up
- * (`LightRingSheet`; 91-R1 to 91-R4, 91-R6). A light a cast lit (MG6; page 68) opens its spell's entry from its name.
+ * (`LightRingSheet`; 91-R1 to 91-R4, 91-R6), the one `LightRingHost` draws where the light is read (lsc-b1); with no
+ * `ring` on the view (the gallery), the tile draws it itself. A light a cast lit (MG6; page 68) opens its spell's entry
+ * from its name.
  */
 export function LightInAtHand({
   view,
@@ -467,30 +449,19 @@ export function LightInAtHand({
   casts = [],
 }: {
   view: CharacterLightView;
-  /** The light spells the character can cast now (#1326): each one more way to light, "Cast ‹spell›", after the lights. */
+  /**
+   * The light spells the character can cast now (#1326), for the tile's own pop-up only (no `ring` on the view); the
+   * screen's pop-up takes them from `LightRingHost`.
+   */
   casts?: readonly LightCast[];
   onOpenItem?: (() => void) | null;
   /** Opens the entry of the spell whose cast lit the light (MG6). */
   onOpenSpell?: (() => void) | null;
 }) {
-  const [open, setOpen] = useState(false);
+  // The ring's pop-up: the one held with the light (`LightRingHost` draws it, lsc-b1), else the tile's own (the gallery).
+  const [ownOpen, setOwnOpen] = useState(false);
   const block = blockOf(view);
   const { light, now } = view;
-  // While its tab shows, this tile shows the ring's pop-up for the burnout toast (lsc-b1); each ask from it opens it.
-  // Hidden (another Player screen tab, SB-5), it holds no place, so the toast lights at once; an ask seen first as the
-  // tab shows again is dropped, never opened by itself.
-  const shown = useTabShown();
-  const ring = view.ring;
-  const place = ring?.place;
-  useEffect(() => (shown ? place?.() : undefined), [place, shown]);
-  const asked = ring?.asked ?? 0;
-  const seenAsk = useRef(asked);
-  const wasShown = useRef(shown);
-  useEffect(() => {
-    if (asked > seenAsk.current && shown && wasShown.current) setOpen(true);
-    seenAsk.current = asked;
-    wasShown.current = shown;
-  }, [asked, shown]);
   // Couldn't be read (⚑ 6, ruled B 2026-11-22; page 37, frame 37C): the words and Try again in the light's place, no
   // heading; with nothing else at hand it alone makes At hand.
   if (light === 'error') {
@@ -510,7 +481,7 @@ export function LightInAtHand({
   const fromSpell = !!light && isCastLight(light) && (block.kind === 'lit' || block.kind === 'burnt');
   const opener = fromSpell ? onOpenSpell : onOpenItem;
   const lit = block.kind === 'lit' && !!light;
-  const ways = lit ? [] : [...waysOf(view, block), ...casts.map((c): LightWay => ({ key: `cast:${c.key}`, name: c.name, refill: null, cast: true, run: c.run }))];
+  const own = !view.ring && ownOpen ? ringSheetOf(view, casts) : null;
 
   // What the ring shows and is named (lsc-1, lsc-3).
   let title: string;
@@ -557,7 +528,7 @@ export function LightInAtHand({
   return (
     <div className="light-block light-block--at-hand light-block--tile">
       <div className="light-block__row">
-        <LightRing label={label} onTap={() => setOpen(true)} lit={lit} fraction={fraction} endless={endless} figure={time.figure} word={time.word} />
+        <LightRing label={label} onTap={view.ring ? view.ring.show : () => setOwnOpen(true)} lit={lit} fraction={fraction} endless={endless} figure={time.figure} word={time.word} />
         <div className="light-block__body">
           {name}
           {said && <span className="visually-hidden">{said}</span>}
@@ -569,9 +540,46 @@ export function LightInAtHand({
           )}
         </div>
       </div>
-      {open && <LightRingSheet view={view} lit={lit ? title : null} name={title} ended={fromSpell} ways={ways} onClose={() => setOpen(false)} />}
+      {own && <LightRingSheet view={view} {...own} onClose={() => setOwnOpen(false)} />}
     </div>
   );
+}
+
+/** What the ring's pop-up shows for the light now (lsc-3), or null with no light to show. */
+interface RingSheet {
+  /** The lit light's name; null when none is lit. */
+  lit: string | null;
+  name: string;
+  /** A spell's light that ended (MG6, SB-9). */
+  ended: boolean;
+  ways: readonly LightWay[];
+}
+
+function ringSheetOf(view: CharacterLightView, casts: readonly LightCast[]): RingSheet | null {
+  const block = blockOf(view);
+  const light = view.light === 'error' ? null : (view.light ?? null);
+  if (!block || (block.kind === 'lit' && !light)) return null;
+  const lit = block.kind === 'lit' ? light!.name : null;
+  const ended = !!light && isCastLight(light) && (block.kind === 'lit' || block.kind === 'burnt');
+  const name = lit ?? (block.kind === 'lit' ? '' : block.name);
+  const ways = lit !== null ? [] : [...waysOf(view, block), ...casts.map((c): LightWay => ({ key: `cast:${c.key}`, name: c.name, refill: null, cast: true, run: c.run }))];
+  return { lit, name, ended, ways };
+}
+
+/**
+ * The ring's pop-up where `useCharacterLight` is mounted (lsc-b1): shown while the light's `ring` is open, opened by the
+ * tile's ring or by the burnout toast's "Light another", on every tab. `casts`: the light spells ready now (#1326).
+ * Closes itself when there is no light left to show.
+ */
+export function LightRingHost({ view, casts = [] }: { view: CharacterLightView; casts?: readonly LightCast[] }) {
+  const ring = view.ring;
+  const sheet = ring?.open ? ringSheetOf(view, casts) : null;
+  const close = ring?.close;
+  const stale = !!ring?.open && !sheet;
+  useEffect(() => {
+    if (stale) close?.();
+  }, [stale, close]);
+  return sheet && ring ? <LightRingSheet view={view} {...sheet} onClose={ring.close} /> : null;
 }
 
 /**
