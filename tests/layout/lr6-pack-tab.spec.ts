@@ -87,7 +87,7 @@ for (const scheme of SCHEMES) {
         await page.goto('/layout.html?as=player&p1=packless');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
         await openTab(page, 'Pack');
-        await expect(page.getByText('Nothing carried yet. Add what you take on the road.')).toBeVisible();
+        await expect(page.getByText('Nothing carried yet.', { exact: true })).toBeVisible();
         await expect(page.getByRole('group', { name: 'Sort by' })).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/lr6-pack-tab-empty-${size.width}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);

@@ -8,9 +8,11 @@
 //      lists; no Prepare row, no "x of y" on the tiles.
 //   2. In memory today shows a level's embers, and a screen reader hears what is left and cast; a cast turns an ember
 //      into a cold ring.
-//   3. Next rest says "Same as today" and the recovery in words; its Memorise opens the built Prepare screen.
+//   3. Next rest says "Same as today"; the recovery is behind its ⓘ, which opens Magic rules (#1133 B, M1); its
+//      Memorise opens the built Prepare screen.
 //   4. Spellbook opens the book's spells; a spell there opens its sheet.
-//   5. Casting shows the save and what casting needs; the tile is one tap that opens Magic rules at its casting section.
+//   5. Casting shows the save, not what casting needs (#1133 B, M2); the tile is one tap that opens Magic rules at its
+//      casting section.
 //   6. Magic rules opens at the start; Spell lists opens the lists' sheet.
 //   7. Running now says "Nothing running"; after a cast of a spell that brings light it names the light, its time left,
 //      and opens the spell's sheet.
@@ -124,7 +126,8 @@ async function caster(kind: 'arcane' | 'divine') {
 }
 
 const bento = () => within(screen.getByRole('group', { name: 'Magic today' }));
-const tileLabels = () => [...screen.getByRole('group', { name: 'Magic today' }).querySelectorAll('.tile__label')].map((l) => l.textContent);
+// A label's own words: Next rest's ⓘ (#1133 B, M1) is a button inside it, not a word of it.
+const tileLabels = () => [...screen.getByRole('group', { name: 'Magic today' }).querySelectorAll('.tile__label')].map((l) => l.textContent?.replace('ⓘ', ''));
 const memory = () => screen.getByRole('group', { name: 'Magic today' }).querySelector('.magic-memory')!;
 
 describe('the Magic tab rebuilt (RC-6; 84-A1, 84-B1, 84-Q1, 84-Q2)', () => {
@@ -153,12 +156,26 @@ describe('the Magic tab rebuilt (RC-6; 84-A1, 84-B1, 84-Q1, 84-Q2)', () => {
     expect(within(memory() as HTMLElement).getByText('1 left, 1 cast')).toBeTruthy();
   });
 
-  it('Next rest: "Same as today", the recovery in words, and Memorise opening Prepare', async () => {
+  it('Next rest: "Same as today", the recovery behind its ⓘ opening Magic rules, and Memorise opening Prepare', async () => {
     const user = await caster('arcane');
     expect(bento().getByText('Same as today')).toBeTruthy();
-    expect(bento().getByText('After a full night’s sleep, then study')).toBeTruthy();
+    // #1133 B, M1: the recovery's words are not on the tile; its ⓘ (named with them) opens the full rules.
+    expect(bento().queryByText('After a full night’s sleep, then study')).toBeNull();
+    await user.click(bento().getByRole('button', { name: 'About Next rest: After a full night’s sleep, then study' }));
+    expect(await screen.findByRole('dialog', { name: 'Magic rules' })).toBeTruthy();
+    await user.click(within(screen.getByRole('dialog', { name: 'Magic rules' })).getByRole('button', { name: 'Close' }));
     await user.click(bento().getByRole('button', { name: 'Memorise' }));
     expect(await screen.findByRole('dialog', { name: 'Prepare' })).toBeTruthy();
+  });
+
+  // Purpose (#1133 B, M5; Francis, 2026-12-17: "we see it top left"): the spell level's heading ("Level 1, 2 a day")
+  // is for a screen reader only on the Magic tab; "In memory today" shows the level.
+  it('keeps the spell level’s heading for a screen reader only', async () => {
+    await caster('arcane');
+    const level = screen.getByRole('region', { name: 'Level 1, 2 a day' });
+    const heading = within(level).getByRole('heading', { name: 'Level 1, 2 a day' });
+    expect(heading.className).toBe('visually-hidden');
+    expect(within(memory() as HTMLElement).getByText('Level 1')).toBeTruthy();
   });
 
   it('Spell book: the count, and Spellbook opening the book’s spells, each opening its sheet', async () => {
@@ -170,11 +187,12 @@ describe('the Magic tab rebuilt (RC-6; 84-A1, 84-B1, 84-Q1, 84-Q2)', () => {
     expect(await screen.findByRole('dialog', { name: 'Reed whisper' })).toBeTruthy();
   });
 
-  it('Casting: the save and what casting needs; the whole tile opens Magic rules at its casting section', async () => {
+  it('Casting: the save, no casting needs line; the whole tile opens Magic rules at its casting section', async () => {
     const user = await caster('arcane');
     const tile = bento().getByRole('button', { name: /^Casting/ });
     expect(within(tile).getByText('Save 13')).toBeTruthy();
-    expect(within(tile).getByText('Speak and move your hands.')).toBeTruthy();
+    // #1133 B, M2: what casting needs is in Magic rules and each spell's sheet, not on the tile.
+    expect(within(tile).queryByText('Speak and move your hands.')).toBeNull();
     await user.click(tile);
     const rules = within(await screen.findByRole('dialog', { name: 'Magic rules' }));
     expect(rules.getByRole('heading', { name: 'Casting spells' })).toBeTruthy();
@@ -205,7 +223,7 @@ describe('the Magic tab rebuilt (RC-6; 84-A1, 84-B1, 84-Q1, 84-Q2)', () => {
     expect(within(document.querySelector('.magic-head') as HTMLElement).getByText('Divine caster')).toBeTruthy();
     expect(tileLabels()).toEqual(['In memory today', 'Next rest', 'Serves', 'Casting', 'Running now']);
     expect(bento().getByRole('button', { name: 'Pray' })).toBeTruthy();
-    expect(bento().getByText('After rest, then prayer')).toBeTruthy();
+    expect(bento().getByRole('button', { name: 'About Next rest: After rest, then prayer' })).toBeTruthy();
     expect(bento().getByText('The Lantern Saint')).toBeTruthy();
   });
 

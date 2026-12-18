@@ -58,7 +58,8 @@ export function PackTabList({
   const atHand = new Set(view.groups.flatMap((g) => (g.kind === 'atHand' ? g.rows.map((r) => r.line.id) : [])));
   // An empty pack says so and the foot offers Add item (story 69); a box or a quiver counts as something carried.
   if (view.groups.every((g) => g.kind !== 'box' && g.kind !== 'quiver' && g.rows.length === 0)) {
-    return <p className="auth__meta">Nothing carried yet. Add what you take on the road.</p>;
+    // The state only (#1133 B, X5; Francis, 2026-12-17: "keep first sentence"): Add item at the foot says the rest.
+    return <p className="auth__meta">Nothing carried yet.</p>;
   }
   // `pack-tab-list` (no box of its own) scopes the frame's faces and rules to the list (85-A1: names in the heading
   // face, lines in the body face, one rule under a group's head).

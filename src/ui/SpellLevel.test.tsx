@@ -28,6 +28,16 @@ describe('the Magic tab: one spell level (mm-1)', () => {
     expect(screen.queryByText(/cantrip/i)).toBeNull();
   });
 
+  // Purpose (#1133 B, M5): "heading hidden" keeps a level's heading for a screen reader only, as "In memory today" shows
+  // the level; an at-will group, which that tile leaves out, keeps its heading in sight.
+  it('hides a level’s heading from sight but never an at-will group’s', () => {
+    const { unmount } = render(<SpellLevel level={1} slots={2} titleHidden spells={[row('m', 'Mire lamp', 1, 1)]} onOpen={vi.fn()} onCast={vi.fn()} />);
+    expect(screen.getByRole('heading', { name: 'Level 1, 2 a day' }).className).toBe('visually-hidden');
+    unmount();
+    render(<SpellLevel level={0} title="Glimmers" slots={0} atWill titleHidden spells={[row('s', 'Spark of the fen', 1, 1)]} onOpen={vi.fn()} onCast={vi.fn()} />);
+    expect(screen.getByRole('heading', { name: 'Glimmers, at will' }).className).toBe('spell-level__title');
+  });
+
   // Purpose: a spell prepared once has no marks; one prepared more than once has an ember a casting left and a cold ring
   // a casting spent (mt-23; 84-M), said in words ("1 of 2 left"), the left ones first; both keep Cast. The use pips are
   // gone from the rows.

@@ -585,9 +585,9 @@ export function PictureSection({
       </p>
     ) : (
       <>
-        <button type="button" className="button-secondary button-secondary--small" onClick={() => picker.current?.click()}>
-          + Picture
-        </button>
+        {/* #1133 B, I1 (Francis, 2026-12-17): the easel at the left of its word, no "+"; its name for a screen reader
+            stays "+ Picture". */}
+        <StackedButton icon="easel" label="Picture" aria-label="+ Picture" onClick={() => picker.current?.click()} />
         {input}
       </>
     );
@@ -1040,7 +1040,8 @@ export function AddPiece({
   if (!open && page) {
     return (
       <div className="place-page__adds">
-        <StackedButton icon="jigsaw-piece" label="+ Piece" onClick={() => setOpen(true)} />
+        {/* #1133 B, I1: the piece's icon at the left of its word, no "+"; its name for a screen reader stays "+ Piece". */}
+        <StackedButton icon="jigsaw-piece" label="Piece" aria-label="+ Piece" onClick={() => setOpen(true)} />
         {beside}
       </div>
     );
