@@ -102,7 +102,9 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   await user.type(screen.getByLabelText('What players will see'), 'Black water laps at the steps');
   await user.click(screen.getByRole('button', { name: 'Add' }));
   await user.click(await screen.findByRole('button', { name: 'Show players' }));
-  expect(await screen.findByText('Shown to the party: Black water laps at the steps')).toBeTruthy();
+  // Page 92 part 2 (92-6): the eye glows and there is no toast; the eye now offers to hide it.
+  expect(await screen.findByRole('button', { name: 'Hide from players' })).toBeTruthy();
+  expect(document.querySelector('.toast')).toBeNull();
 
   // Step 3. Sam sees where they are, and (no light in the group) lights a rushlight.
   user = await open(sam, false, 'Scene');

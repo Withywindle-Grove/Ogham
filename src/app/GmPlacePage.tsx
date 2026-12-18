@@ -67,7 +67,6 @@ import { DiceWords } from '../ui/dice.tsx';
 import { Icon, StepIcon } from '../ui/icons.tsx';
 import { MoveOnSheet } from '../ui/MoveOnParts.tsx';
 import { InfoButton, ListRow, RowList, SkeletonRows, StackedButton, Switch } from '../ui/parts.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { CallsLine, type CallsAt } from './CallsToAdventure.tsx';
 import { PlaceMapPart } from './PlaceMap.tsx';
@@ -239,7 +238,6 @@ const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) =
 const namedIn = (pieces: readonly Piece[]): string[] => pieces.flatMap((p) => (p.kind !== 'description' && p.lead ? [p.lead] : []));
 
 export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, checks, recent, regionalTables, terrain = null, phone = false, oneColumn = false, marching = null, turns = null, townRules = null, town = null, dungeon = null, tiles = null, onChanged }: GmPlacePageProps) {
-  const show = useToast();
   const place = row?.place ?? null;
   const pieces = row?.pieces ?? [];
   const picture = row?.picture ?? null;
@@ -419,7 +417,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         .map((r) => ({ group, placeName: r.owner.name, name: r.rule.name, blocks: r.rule.blocks, button: r.rule.button }))
     : [];
 
-  const actions = usePlaceActions({ db, user, campaign, group, groupLabel, row, regionalTables, packPlaces, onChanged });
+  const actions = usePlaceActions({ db, user, campaign, group, groupLabel, row, regionalTables, onChanged, explain: blocked.explain });
   const { editing, setEditing, who } = actions;
   // The + Piece form is open (FX3-7: Start encounter stays out of the way while it or a piece's edit is, as before).
   const [adding, setAdding] = useState(false);
@@ -628,9 +626,10 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       <h3 className="place-page__heading">Checks here</h3>
       {/* The check's card (p2p-14; LA1): its line and toggle, then the pack's own sentence with its die, word for word;
           no sentence of the app's, in force or not (the toggle's cross and the setting's line below say it is off). */}
-      {standIn?.none && <NoEncountersCard home="page" standIn={standIn} setting={own.setting} onChange={(on) => (reading ? notHere() : void own.toggleCheck(on))} />}
+      {standIn?.none && <NoEncountersCard home="page" standIn={standIn} setting={own.setting} glow={own.glowClass('', 'check') !== ''} onChange={(on) => (reading ? notHere() : void own.toggleCheck(on))} />}
       {standIn && !standIn.none && (
-        <div className="place-page__check">
+        // The check's card glows once after its switch's tap, with no toast (page 92 part 2, 92-6).
+        <div className={own.glowClass('place-page__check', 'check')}>
           {/* #1133 B, G1 (Francis, 2026-12-17: "behind i"): the pack's own sentence opens from the ⓘ beside the switch. */}
           <div className="place-page__check-row">
             <Switch label={<DiceWords>{checkLineWords(standIn.name, standIn.check, standIn.eachMove)}</DiceWords>} on={standIn.inForce} onChange={(on) => (reading ? notHere() : void own.toggleCheck(on))} />
@@ -725,7 +724,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       <button
         type="button"
         className="button-secondary"
-        onClick={() => (knowledgeFacts ? setKnowledgeOpen(true) : show({ text: knowledgeUnread ? 'Still reading the pack…' : "This place isn't in an attached pack any more." }))}
+        // Toasts (page 92 part 2, nfg-7g): a refusal known at once is the pop-up from the button (92-8).
+        onClick={(e) => (knowledgeFacts ? setKnowledgeOpen(true) : blocked.explain(knowledgeUnread ? 'Still reading the pack…' : "This place isn't in an attached pack any more.", '', e.currentTarget))}
       >
         <Icon name="open-book" size={20} />
         Knowledge
@@ -772,7 +772,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
               details={cardLines?.pieces[at]}
               names={names}
               named={named}
-              onToggle={() => (between ? notYet() : void (!piece.shown && hoards.isMagic(piece) ? hoards.showTruth(piece) : actions.togglePiece(piece)))}
+              onToggle={(e) => (between ? notYet() : void (!piece.shown && hoards.isMagic(piece) ? hoards.showTruth(piece) : actions.togglePiece(piece, e.currentTarget)))}
+              eyeClass={actions.eyeGlow(piece.id)}
               onEdit={() => editPiece(piece)}
               // fxl-1: a Treasure piece's Give… or arrow opens its find sheet; a person's words and arrow open her sheet.
               find={hoards.findOf(piece)}
@@ -898,9 +899,10 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // read place's.
   const turn = inDungeon ? dungeon : null;
   const sceneMover = useSceneMover();
-  const nextTurn = () => {
+  // Held with no session: the pop-up from Next turn while it is on the page (92-8), else centred (the band's sheet closed).
+  const nextTurn = (event?: { currentTarget: Element }) => {
     const mover = sceneMover();
-    if (!mover) show({ text: NEXT_TURN_HELD });
+    if (!mover) blocked.explain(NEXT_TURN_HELD, '', event?.currentTarget.isConnected ? event.currentTarget : null);
     else mover.next();
   };
   const settingEncounter = checks.find((c) => isEncounterCheck(c, 'dot')) ?? null;
@@ -1068,6 +1070,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         <LocationsPanel of={panelOf} places={packPlaces} partyAt={current} lines={panelLines?.key === panelKey ? panelLines.lines : null} onRead={readAhead} onRetry={retryPack} onClose={() => setPanelOf(null)} />
       )}
       {blocked.sheet}
+      {own.tip}
       {/* The caller's ask (sl-1, #911; 81-3 C): an item of Notices, Move making the GM's move as built. */}
       <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} />
       {hoards.sheets}
@@ -1088,8 +1091,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
               setElsewhere(true);
             }}
             onBlocked={(words) => {
+              // A refusal (92-8); Move on's sheet has closed, so the centred pop-up (#1344's carried line).
               setMoveOpen(false);
-              show({ text: words, error: true });
+              blocked.explain(words, '');
             }}
             onMoved={() => setMoveOpen(false)}
           />

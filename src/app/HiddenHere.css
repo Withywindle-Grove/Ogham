@@ -47,3 +47,9 @@
 .hidden-here__open {
   min-block-size: var(--tap);
 }
+
+/* The eye after its tap (page 92 part 2, 92-6): its wrapper carries the reveal glow once, with no toast. */
+.hidden-here__eye {
+  display: inline-flex;
+  border-radius: var(--radius);
+}

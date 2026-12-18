@@ -29,6 +29,7 @@ import { useContext, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { runCommand } from '../core/commands.ts';
+import { undoChange } from '../core/undo.ts';
 import { addPiece, forgetPackPlaces, loadGroupPlaces, setPlace, showPiece, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import type { Check } from '../modules/expedition/modes.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -56,6 +57,11 @@ let campaign: string;
 const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } }) as CurrentUser;
 /** A piece's words, from its arrow ("Edit piece: …"; sf-16, the words open nothing). */
 const wordsOf = (arrow: HTMLElement): HTMLElement => arrow.closest('li')!.querySelector('.place-page__piece-words') as HTMLElement;
+/** The log's Undo (the door LogView uses) on the newest change written to one row: `undoChange` on that line's id. */
+async function logUndoOf(table: string, rowId: unknown) {
+  const line = [...world.tables.events].reverse().find((e) => e.target_table === table && e.target_id === rowId && !e.reverts_event_id)!;
+  return runCommand(registry, world.db, gm(), undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: gmId });
+}
 
 const HARBOUR = {
   id: 'drowned-harbour',
@@ -261,20 +267,23 @@ describe('the GM’s place page', () => {
     expect(onChanged).not.toHaveBeenCalled();
   });
 
-  // Purpose (#711): a piece's eye toast Undo hides that piece again, not another piece shown after it.
-  it('Undo on one piece’s show leaves a later show of another piece', async () => {
+  // Purpose (#711; page 92 part 2, 92-6): a piece's eye shows it with no toast, and the log's Undo on that show hides
+  // that piece again, not another piece shown after it.
+  it('the log’s Undo on one piece’s show leaves a later show of another piece (no toast)', async () => {
     const user = userEvent.setup();
     const { trip, row } = await at('jetty');
     page(trip, row);
     const description = wordsOf(await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` }));
     await user.click(within(description.closest('li') as HTMLElement).getByRole('button', { name: 'Show players' }));
-    expect(await screen.findByText(/Shown to the party: Black piles/)).toBeTruthy();
+    await waitFor(() => expect(world.tables.piece_shows.filter((s) => s.shown === true)).toHaveLength(1));
+    expect(document.querySelector('.toast')).toBeNull();
+    const firstShow = world.tables.piece_shows.find((s) => s.shown === true)!;
     // Meanwhile the GM shows the ring (another piece, the same kind of change), after the description.
     const ring = world.tables.place_pieces.find((p) => String(p.body).startsWith('Green copper'))!;
     expect(await runCommand(registry, world.db, gm(), showPiece, { campaignId: campaign, row, piece: { id: String(ring.id) } })).toMatchObject({ ok: true });
     const shownIds = () => world.tables.piece_shows.filter((s) => s.shown === true && !s.undone).map((s) => s.piece_id);
     expect(shownIds()).toHaveLength(2);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await logUndoOf('piece_shows', firstShow.id)).toMatchObject({ ok: true });
     await vi.waitFor(() => expect(shownIds()).toEqual([ring.id]));
   });
 
@@ -316,7 +325,9 @@ describe('the GM’s place page', () => {
     expect(eye.getAttribute('aria-pressed')).toBe('false');
     expect(eye.textContent).toBe('');
     await user.click(eye);
-    expect(await screen.findByText(/Shown to the party: Black piles/)).toBeTruthy();
+    // Page 92 part 2 (92-6): the eye glows once and there is no toast.
+    await waitFor(() => expect(world.tables.piece_shows.filter((s) => s.shown === true)).toHaveLength(1));
+    expect(document.querySelector('.toast')).toBeNull();
     // Drawn again with the description shown: Hide all stands at the foot, with no count (#1133 B, G3).
     const shown = (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!;
     view.unmount();
@@ -448,9 +459,9 @@ describe('the GM’s place page', () => {
     expect(await screen.findByRole('dialog', { name: /Rules/ })).toBeTruthy();
   });
 
-  // Purpose (P4, p4s-2; frame 7b): the eye on a section shares it with the party at once, with an Undo toast; the
-  // section then says so and the foot counts it; Undo takes the share away again.
-  it("Knowledge's eye shares a section at once, and Undo takes it back", async () => {
+  // Purpose (P4, p4s-2; frame 7b; page 92 part 2, 92-6): the eye on a section shares it with the party at once, with no
+  // toast, its wrapper glowing; the section then says so and the foot counts it; the log's Undo takes the share away.
+  it("Knowledge's eye shares a section at once with no toast, and the log's Undo takes it back", async () => {
     const user = userEvent.setup();
     const { trip, row } = await at('harbour');
     page(trip, row);
@@ -462,12 +473,14 @@ describe('the GM’s place page', () => {
     expect(await within(sheet).findByText('1 of 1 section shared.')).toBeTruthy();
     expect(within(sheet).getByText(/^Shared with the party/)).toBeTruthy();
     expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone)).toHaveLength(1);
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(await logUndoOf('knowledge_shares', world.tables.knowledge_shares.find((k) => k.shared === true)!.id)).toMatchObject({ ok: true });
     await vi.waitFor(() => expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone)).toHaveLength(0));
   });
 
-  // Purpose (#711): the eye's toast Undo takes back its own section's share, not a later share of another section.
-  it("Undo on one section's share leaves a later share of another section", async () => {
+  // Purpose (#711; page 92 part 2): the log's Undo on one section's share takes back its own section's share, not a
+  // later share of another section.
+  it("the log's Undo on one section's share leaves a later share of another section", async () => {
     const entry = world.tables.library_entries.find((e) => e.id === `entry-${HARBOUR.id}`)!;
     entry.data = { ...HARBOUR, gm: { sections: [...HARBOUR.gm.sections, { heading: 'What the ferrymen say', text: 'The bar moves every spring.' }] } };
     const user = userEvent.setup();
@@ -485,7 +498,8 @@ describe('the GM’s place page', () => {
     expect(await runCommand(registry, world.db, gm(), setKnowledgeShare, { campaignId: campaign, group: 1, packId: 'pack-reed', entryId: HARBOUR.id, sectionAt: 1, share: true })).toMatchObject({ ok: true });
     const shared = () => world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone).map((k) => Number(k.section_at));
     expect(shared().sort()).toEqual([0, 1]);
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    const first = world.tables.knowledge_shares.find((k) => Number(k.section_at) === 0 && k.shared === true)!;
+    expect(await logUndoOf('knowledge_shares', first.id)).toMatchObject({ ok: true });
     await vi.waitFor(() => expect(shared()).toEqual([1]));
   });
 
@@ -1066,7 +1080,9 @@ describe('the map on the GM’s place page (S13, 5m-3)', () => {
     expect(within(popup).getByRole('button', { name: 'Close' })).toBeTruthy();
   });
 
-  it('the eye shares the map at once with Undo in the toast; Undo makes it the GM’s alone again', async () => {
+  // Purpose (page 92 part 2, 92-6): the map's eye shares it at once with no toast (its wrapper glows); a second tap makes
+  // it the GM's alone again.
+  it('the eye shares the map at once with no toast; a second tap makes it the GM’s alone again', async () => {
     const user = userEvent.setup();
     mapEntry();
     const { trip, row } = await at('jetty');
@@ -1075,10 +1091,11 @@ describe('the map on the GM’s place page (S13, 5m-3)', () => {
     const card = await mapCard();
     await pictureCame(card);
     await user.click(within(card).getByRole('switch', { name: 'The map shown to the players' }));
-    expect(await screen.findByText(`Shown to the players: ${CHART.title}`)).toBeTruthy();
-    expect(world.tables.assets.find((a) => a.id === 'asset-chart')?.visibility).toBe('all');
     await waitFor(() => expect(within(card).getByRole('switch', { name: 'The map shown to the players' }).getAttribute('aria-checked')).toBe('true'));
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(world.tables.assets.find((a) => a.id === 'asset-chart')?.visibility).toBe('all');
+    expect(screen.queryByText(`Shown to the players: ${CHART.title}`)).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    await user.click(within(card).getByRole('switch', { name: 'The map shown to the players' }));
     await waitFor(() => expect(world.tables.assets.find((a) => a.id === 'asset-chart')?.visibility).toBe('gm'));
   });
 
@@ -1368,7 +1385,8 @@ describe('the trail and reading ahead (B2)', () => {
   });
 
   // Purpose (sf-13, sf-21; KN1; seam 2): at a Location with nothing of its own the sheet says so, then its Area's
-  // knowledge; the eye on the Area's section, unfolded, shares it once under the Area, with Undo, and the lines say how
+  // knowledge; the eye on the Area's section, unfolded, shares it once under the Area, with no toast (the log's Undo
+  // takes it back; page 92 part 2), and the lines say how
   // far it reaches; read from another Location of the Area the same section reads as shared there (one share).
   it("shares an Area's section once for the whole Area, wherever the GM stands", async () => {
     const user = userEvent.setup();
@@ -1385,9 +1403,13 @@ describe('the trail and reading ahead (B2)', () => {
     expect(await within(sheet).findByText('1 of 1 section shared.')).toBeTruthy();
     expect(within(sheet).getByText('Shared with the party: all of The Drowned Cove.')).toBeTruthy();
     expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone).map((k) => [k.group_number, k.entry_id, k.section_at])).toEqual([[1, 'drowned-cove', 0]]);
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(await logUndoOf('knowledge_shares', world.tables.knowledge_shares.find((k) => k.shared === true && !k.undone)!.id)).toMatchObject({ ok: true });
     await vi.waitFor(() => expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone)).toHaveLength(0));
-    // The sheet reads the shares again after the Undo; the eye is shut once it has.
+    // The log's Undo is made outside the sheet: opened again, it reads the shares afresh and the eye is shut.
+    await user.click(within(sheet).getByRole('button', { name: /Close/ }));
+    await user.click(await screen.findByRole('button', { name: 'Knowledge' }));
+    sheet = await screen.findByRole('dialog', { name: /Knowledge/ });
     await user.click(await within(sheet).findByRole('switch', { name: 'Share with the party: What the cove knows' }));
     await vi.waitFor(() => expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone)).toHaveLength(1));
     await user.click(within(sheet).getByRole('button', { name: /Close/ }));
@@ -1422,8 +1444,8 @@ describe('the trail and reading ahead (B2)', () => {
   });
 
   // Purpose (sitting C of loop 4, ⚑ 7): reading ahead another Location of the party's own Area, the eye on that Area's
-  // section shares it, the same one share under the Area as at the party's place, with no pop-up; the toast says "the
-  // party" (⚑ 5); the Location's own section still explains (B2) and shares nothing.
+  // section shares it, the same one share under the Area as at the party's place, with no pop-up and no toast (page 92
+  // part 2: the section reads as shared in place); the Location's own section still explains (B2) and shares nothing.
   it("reading ahead another Location of the party's Area, the Area's eye shares, the place's own explains", async () => {
     const user = userEvent.setup();
     const { trip, row } = await partyAt(ANCHORAGE);
@@ -1434,8 +1456,9 @@ describe('the trail and reading ahead (B2)', () => {
     const sheet = await screen.findByRole('dialog', { name: /Knowledge/ });
     expect(await within(sheet).findByText('0 of 2 sections shared.')).toBeTruthy();
     await user.click(await within(sheet).findByRole('switch', { name: 'Share with the party: What the cove knows' }));
-    expect(await screen.findByText('Shared with the party: What the cove knows')).toBeTruthy();
     expect(await within(sheet).findByText('1 of 2 sections shared.')).toBeTruthy();
+    expect(screen.queryByText('Shared with the party: What the cove knows')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(screen.queryByRole('dialog', { name: "The party isn't here" })).toBeNull();
     expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone).map((k) => [k.group_number, k.entry_id, k.section_at])).toEqual([[1, 'drowned-cove', 0]]);
     await user.click(within(sheet).getByRole('switch', { name: 'Share with the party: The new ring' }));
@@ -1643,20 +1666,21 @@ describe('the GM’s place page at a place with no encounters (G-27)', () => {
   });
 
   // Purpose (dg-2, dg-17 finding 4; user story 14): the switch puts the setting's check back at once, logged, with the
-  // built toast naming the check "No encounters here"; the card then reads "Encounters as usual here." and the setting's
-  // line returns; Undo puts it back.
-  it('switched off: encounters as usual, the setting’s line back, the toast, and Undo', async () => {
+  // no toast (page 92 part 2, 92-6: the card glows and reads it itself); the card then reads "Encounters as usual here."
+  // and the setting's line returns; a second tap puts it back.
+  it('switched off: encounters as usual, the setting’s line back, no toast, and a second tap puts it back', async () => {
     const user = userEvent.setup();
     const { trip, row } = await atQuay();
     page(trip, row);
     await user.click(await screen.findByRole('switch', { name: 'No encounters here.' }));
-    expect(await screen.findByText("The Quay’s “No encounters here” is off. The setting's Wandering encounters applies here.")).toBeTruthy();
     const off = await screen.findByRole('switch', { name: 'Encounters as usual here.' });
     expect(off.getAttribute('aria-checked')).toBe('false');
     expect(screen.getByText("The setting's Wandering encounters applies here again, until you switch this back.")).toBeTruthy();
     expect([...document.querySelectorAll('.place-page__check-line')].map((l) => l.textContent)).toEqual([expect.stringContaining('Wandering encounters, ')]);
     expect(world.tables.events.filter((e) => e.type === 'placeRule.inForce')).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText("The Quay’s “No encounters here” is off. The setting's Wandering encounters applies here.")).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    await user.click(off);
     await waitFor(() => expect(screen.getByRole('switch', { name: 'No encounters here.' }).getAttribute('aria-checked')).toBe('true'));
   });
 });
