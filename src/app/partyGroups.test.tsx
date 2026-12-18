@@ -16,6 +16,7 @@ import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
+import { useEffect } from 'react';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -164,5 +165,34 @@ describe('party groups on Scene', () => {
     expect(screen.queryByText('Moved Moss to the front')).toBeNull();
     // The party's own order is untouched.
     expect(world.tables.marching_orders.find((m) => m.campaign_id === t.campaign && m.group_number === 1)?.rows).toEqual([]);
+  });
+});
+
+describe('the lead above the groups (nfg-depart-closes)', () => {
+  // Purpose: the GM's lead (Scene's time part, with its open Depart sheet) is drawn while the groups load and stays
+  // the same part once they arrive, so a sheet opened during the read is not closed by the read landing (Home One's
+  // WebKit run of departGrid on notices-for-the-gm: the sheet closed on a slow machine).
+  it('keeps the lead mounted across the groups loading and arriving', async () => {
+    const t = table();
+    world.signInAs(t.gm);
+    const mounts: string[] = [];
+    function Lead() {
+      useEffect(() => {
+        mounts.push('mounted');
+      }, []);
+      return <p>The time part</p>;
+    }
+    const campaign = { id: t.campaign, name: 'The Ash Barrows', role: 'gm' as const, line: null };
+    render(
+      <ToastHost>
+        <PartyGroups db={world.db} user={t.users.gm} campaign={campaign} lead={<Lead />} />
+      </ToastHost>,
+    );
+    // Drawn while the groups still load.
+    expect(screen.getByText('The time part')).toBeTruthy();
+    expect(screen.getByLabelText('Loading the marching order')).toBeTruthy();
+    await waitFor(() => expect(rowsShown()).toEqual([['Ash'], ['Bree the Lantern Bearer'], ['Moss'], ['Wren']]));
+    expect(screen.getByText('The time part')).toBeTruthy();
+    expect(mounts).toEqual(['mounted']);
   });
 });

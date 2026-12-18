@@ -845,8 +845,9 @@ export function PartyGroups({
   );
 
   return (
+    // The main column stays the first child, as in the loading and error returns above, so the lead (Scene's time part,
+    // with an open Depart sheet) keeps its state when the groups arrive (nfg-depart-closes); the refusal sheet goes last.
     <div className={day ? 'groups-layout groups-layout--day' : 'groups-layout'} onClickCapture={refusal.heard}>
-      {refusal.sheet}
       <div className="groups-layout__main">
         {lead}
         <section className="groups" aria-label={day ? 'The day' : split ? 'The party, split into groups' : 'The party'}>
@@ -910,6 +911,7 @@ export function PartyGroups({
           </ul>
         </Dialog>
       )}
+      {refusal.sheet}
     </div>
   );
 }
