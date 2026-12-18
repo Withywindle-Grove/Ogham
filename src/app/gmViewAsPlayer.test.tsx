@@ -7,8 +7,10 @@
 //      Player tab shows the player's figure and nothing else of it, as the player's own tab does (pg32-3, M3e).
 //   2. For a character with a hidden field and a status with a secret timer, the Player tab's words in the GM's view
 //      equal the player's own: no hidden field, no secret time left, no "+ Status" (pg32-3, M3c).
-//   3. The GM's act in the view (hit points) happens at once with the player's toast and Undo, logged as the GM's.
-//   4. The GM pins, moves a pin and unpins in the view, each logged as his and each undone by Undo (pg32-9).
+//   3. The GM's act in the view (hit points) happens at once with no toast, as the player's own, logged as the GM's;
+//      the log's Undo gives it back.
+//   4. The GM pins, moves a pin and unpins in the view, each logged as his, with no toast; the log's Undo gives back an
+//      unpin and a pin (pg32-9).
 //   5. "Take back" in the notices opens "Only Sam can take back this change" with M3f's line, writes no event, and
 //      "Go to Waiting for approval" (before "Got it"; the place its words name, audit fix 1) leaves the view for Players
 //      at the change waiting (pg32-6).
@@ -24,6 +26,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER } from '../testing/layoutP1Character.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { BookPopUpScope } from '../ui/Dialog.tsx';
@@ -153,23 +156,28 @@ describe('the player’s numbers in the GM’s view (C15c; pg32-3)', () => {
     expect(screen.queryByRole('button', { name: /^Add a status to/ })).toBeNull();
   });
 
-  it('runs the GM’s act at once with the player’s toast and Undo, logged as his', async () => {
+  // Purpose: the GM's act in the view (hit points) happens as the player's own does, with no toast (the figure shows it),
+  // logged as the GM's; the log's Undo gives it back.
+  it('runs the GM’s act at once with no toast, as the player’s own, logged as his, and the log’s Undo gives it back', async () => {
     await setUp();
     const user = await inGmView();
     const before = world.tables.events.length;
     await user.click(screen.getByRole('button', { name: 'Take 1 damage' }));
-    const toast = await screen.findByRole('button', { name: 'Undo' });
-    await waitFor(() => expect(world.tables.actors.find((a) => a.id === brannoch)!.hp_current).toBe(10));
+    // The burst is sent a moment after the last tap.
+    await waitFor(() => expect(world.tables.actors.find((a) => a.id === brannoch)!.hp_current).toBe(10), { timeout: 5000 });
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     const written = world.tables.events.slice(before);
     expect(written.length).toBeGreaterThan(0);
     expect(written.every((e) => e.actor_user_id === gm)).toBe(true);
-    await user.click(toast);
+    expect((await undoNewestFromLog(world, { id: gm, roles: { [campaignId()]: 'gm' } }, campaignId(), 'character.setHp')).ok).toBe(true);
     await waitFor(() => expect(world.tables.actors.find((a) => a.id === brannoch)!.hp_current).toBe(11));
   });
 
-  // A move has no Undo toast on the player's own screen either (pg32-9: "as on Sam's screen"); pin and unpin do.
-  it('lets the GM move, unpin and pin in the view, each logged as his; unpin and pin undone by Undo', async () => {
+  // Purpose: the GM moves, unpins and pins in the view as Sam does on his screen (pg32-9), with no toast; each is logged
+  // as the GM's, and the log's Undo gives an unpin and a pin back.
+  it('lets the GM move, unpin and pin in the view, each logged as his, with no toast; unpin and pin undone by the log’s Undo', async () => {
     await setUp('pins');
+    const gmUser = { id: gm, roles: { [campaignId()]: 'gm' } } as const;
     const user = await inGmView();
     const pins = () => world.tables.character_play.find((p) => p.actor_id === brannoch)!.pins;
     const list = await screen.findByRole('region', { name: 'Abilities and traits' });
@@ -182,22 +190,24 @@ describe('the player’s numbers in the GM’s view (C15c; pg32-3)', () => {
     await user.click(within(await entryOf(/^Steady flame, pinned/, 'Steady flame')).getByRole('button', { name: 'Move Steady flame up in At hand' }));
     await waitFor(() => expect(pins()).toEqual([{ kind: 'trait', key: 'Steady flame' }, { kind: 'trait', key: 'Oath of light' }]));
     expect(world.tables.events.slice(before).map((e) => e.actor_user_id)).toEqual([gm]);
-    // Unpin from the entry's star, then Undo.
+    // Unpin from the entry's star, then the log's Undo.
     await user.click(within(screen.getByRole('dialog', { name: 'Steady flame' })).getByRole('button', { name: 'Close' }));
     before = world.tables.events.length;
     await user.click(within(await entryOf(/^Oath of light, pinned/, 'Oath of light')).getByRole('button', { name: 'Unpin' }));
     await waitFor(() => expect(pins()).toEqual([{ kind: 'trait', key: 'Steady flame' }]));
     expect(world.tables.events.slice(before).map((e) => e.actor_user_id)).toEqual([gm]);
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect((await undoNewestFromLog(world, gmUser, campaignId(), 'character.pin')).ok).toBe(true);
     await waitFor(() => expect(pins()).toHaveLength(2));
     // Unpinned again, then pinned from the same star, then Undo.
-    await user.click(within(screen.getByRole('dialog', { name: 'Oath of light' })).getByRole('button', { name: 'Unpin' }));
+    await user.click(await within(screen.getByRole('dialog', { name: 'Oath of light' })).findByRole('button', { name: 'Unpin' }));
     await waitFor(() => expect(pins()).toHaveLength(1));
     before = world.tables.events.length;
     await user.click(await within(screen.getByRole('dialog', { name: 'Oath of light' })).findByRole('button', { name: 'Pin to top' }));
     await waitFor(() => expect(pins()).toHaveLength(2));
     expect(world.tables.events.slice(before).map((e) => e.actor_user_id)).toEqual([gm]);
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect((await undoNewestFromLog(world, gmUser, campaignId(), 'character.pin')).ok).toBe(true);
     await waitFor(() => expect(pins()).toHaveLength(1));
   });
 });
@@ -238,8 +248,9 @@ describe('Set max in the view (⚑ 42, ruled 2026-11-21)', () => {
 });
 
 describe('the GM’s Cast in the view (C15c; M3h)', () => {
-  // Purpose: the GM's Cast on the Magic tab of his view acts at once, with the player's toast and Undo, logged as his.
-  it('casts at once with Undo, logged as the GM’s', async () => {
+  // Purpose: the GM's Cast on the Magic tab of his view acts at once, with no toast as on the player's own tab, logged
+  // as his; the log's Undo gives the casting back.
+  it('casts at once with no toast, logged as the GM’s; the log’s Undo gives it back', async () => {
     const campaign = world.addCampaign('The Reed Marches', gm);
     world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
     world.tables.library_entries.push(
@@ -263,8 +274,9 @@ describe('the GM’s Cast in the view (C15c; M3h)', () => {
     await user.click(await screen.findByRole('button', { name: 'Cast Mire lamp' }));
     await waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:mire-lamp': 1 }));
     expect(world.tables.events.slice(before).map((e) => [e.type, e.actor_user_id])).toEqual([['character.castSpell', gm]]);
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({}));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect((await undoNewestFromLog(world, { id: gm, roles: { [campaign]: 'gm' } }, campaign, 'character.castSpell')).ok).toBe(true);
+    await waitFor(() => expect(world.tables.character_play[0]!.spells_cast ?? {}).toEqual({}));
   });
 });
 

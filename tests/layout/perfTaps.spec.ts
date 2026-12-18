@@ -2,7 +2,7 @@
 // 2026-12-06: the tablet by Francis, the phone by Claude), in a real browser on the stand-in database, whose three taps'
 // writes the harness answers late, never, or refused (layout.html?…&taps=…, src/testing/layoutHarness.tsx). Purposes,
 // in plain words:
-//   1. A1: a tap on − shows the hit points at once, with the toast and Undo, before the database answers.
+//   1. A1: a tap on − shows the hit points at once, in the figure with no toast, before the database answers.
 //   2. A2, P1: hit points refused: the figure goes back, with the fade (pst-8), and the toast turns into the error toast
 //      "You can't change this now.", no Undo, no Try again (pst-1; P7b ⚑ 1, C).
 //   3. A3: a Take refused because someone changed it first: the thing back in the stash, "Someone changed this first."
@@ -17,8 +17,8 @@
 //      (layoutProblems), and no serious accessibility problem.
 //   9. DC7 (#892; review S5), page 71's states on new values: a give shows at once as the sheet shuts, with the toast
 //      and Undo, and the coin's waiting tag after a second (as B1); refused, the coin comes back with the fade and the
-//      error toast (as A4); Put out, the ring's pop-up's row (lsc-3), shows the light out at once with the toast and
-//      Undo, and no tag (as A1; review ⚑ 4).
+//      error toast (as A4); Put out, the ring's pop-up's row (lsc-3), shows the light out at once with
+//      no toast and no tag (as A1; review ⚑ 4).
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -105,12 +105,15 @@ async function giveAsh(page: Page, mode: 'hold' | 'refuse') {
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(scheme, () => {
-    test('A1: hit points shown at the tap, with the toast and Undo', async ({ page }) => {
+    // Purpose: a tap on − shows the new hit points in the figure at once, before the database answers, with no
+    // toast (Undo is the log's now, so the toast's Undo part is dropped) and no waiting tag.
+    test('A1: hit points shown at the tap, in the figure, with no toast', async ({ page }) => {
       await open(page, TABLET, scheme);
       await tapsFromNow(page, 'hold');
       await minus(page);
-      await expect(page.getByRole('status').filter({ hasText: /^Took 1 damage/ })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+      await expect(page.locator('.hp-box__figure')).toHaveAttribute('aria-label', /^Hit points 10 of 14/);
+      await expect(page.getByText(/^Took 1 damage/)).toHaveCount(0);
+      await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);
       await expect(page.locator('.sync-tag')).toHaveCount(0);
       await checked(page, `71-A1-hp-at-the-tap-tablet-${scheme}`);
     });
@@ -212,7 +215,9 @@ for (const scheme of ['light', 'dark'] as const) {
 
       // ⚑ 4 (Francis, 9 Dec): the light's ring gets no waiting tag or fade, as hit points. Since the light tile (lsc-3;
       // page 91, 91-R1 and 91-R2) the ring opens its pop-up, and the pop-up's row is the tap shown at once.
-      test(`DC7 ${at}: Put out (the ring's pop-up's row) shown at once, with the toast and Undo and no tag`, async ({ page }) => {
+      // Purpose: Put out from the ring's pop-up shows the light out at once, with no toast (the toast's Undo part is
+      // dropped; Undo is the log's) and no waiting tag.
+      test(`DC7 ${at}: Put out (the ring's pop-up's row) shown at once, with no toast and no tag`, async ({ page }) => {
         await open(page, size, scheme);
         await page.getByRole('button', { name: 'Light Rushlight' }).click();
         await page.getByRole('dialog', { name: 'Light Rushlight?' }).getByRole('button', { name: 'Light', exact: true }).click();
@@ -221,8 +226,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.getByRole('button', { name: /^Put out Rushlight/ }).click();
         await page.getByRole('dialog', { name: 'Put out Rushlight?' }).getByRole('button', { name: 'Put out', exact: true }).click();
         await expect(page.getByRole('button', { name: 'Light Rushlight' })).toBeVisible();
-        await expect(page.getByRole('status').filter({ hasText: 'Put out Rushlight' })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+        await expect(page.locator('.toast').filter({ hasText: 'Put out' })).toHaveCount(0);
+        await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);
         await page.waitForTimeout(1200);
         await expect(page.locator('.sync-tag--waiting')).toHaveCount(0);
         await checked(page, `71-A1-put-out-at-once-${at}-${scheme}`);
