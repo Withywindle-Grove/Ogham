@@ -427,13 +427,13 @@ describe('Encounter waiting (M5b step 2)', () => {
     expect(popUp.textContent).not.toContain('old-warden');
   });
 
-  // Purpose (#642 review): a stat block with no notes, no lines and no source still shows its name and how many in its
-  // pop-up, with nothing drawn empty.
-  it('a bare stat block shows its name and how many, and nothing empty', () => {
+  // Purpose (#642 review; ff-1): a stat block with no notes, no lines and no source still shows its name and how many in
+  // its pop-up's title ("Reed wisp (2)"), with nothing drawn empty.
+  it('a bare stat block shows its name and how many in its title, and nothing empty', () => {
     render(<BookDetailPopUp detail={{ name: 'Reed wisp', count: '2', shown: layOutStatBlock({ name: 'Reed wisp' }, null), source: null }} onClose={() => undefined} />);
-    const popUp = within(screen.getByRole('dialog', { name: 'Reed wisp' }));
-    expect(popUp.getByRole('heading', { name: 'Reed wisp' })).toBeTruthy();
-    expect(popUp.getByText('How many: 2')).toBeTruthy();
+    const popUp = within(screen.getByRole('dialog', { name: 'Reed wisp (2)' }));
+    expect(popUp.getByRole('heading', { name: 'Reed wisp (2)' })).toBeTruthy();
+    expect(popUp.queryByText(/How many/)).toBeNull();
     expect(popUp.queryByRole('list')).toBeNull();
     expect(document.querySelector('.stat-block__descriptor, .stat-block__rule, .stat-block__ability, .stat-block__line')).toBeNull();
   });
