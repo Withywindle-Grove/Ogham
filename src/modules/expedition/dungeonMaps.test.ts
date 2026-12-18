@@ -6,7 +6,8 @@ import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { pathAskOf, readPathAsk } from '../requests/moveOnAsk.ts';
-import { addLevelGrid, readPlayersLevel, stepParty } from './dungeonMaps.ts';
+import { undoChange } from '../../core/undo.ts';
+import { addLevelGrid, loadLevelForPlayers, placeParty, readPlayersLevel, sendLevelView, setLevelView, stepParty } from './dungeonMaps.ts';
 
 const registry = createAppRegistry();
 const AT = '2026-12-11T18:00:00Z';
@@ -58,6 +59,34 @@ describe('the GM keeps a grid and moves the party on it (stand-in database)', ()
     expect(world.tables.grid_moves).toEqual([]);
   });
 
+  it("an Undo of a move holds the players' copy back; sending it again shows it again", async () => {
+    // Purpose: HO-1 (hard rule 5) on the stand-in, as the database's trigger: a take-back sets the tied copy to `gm`
+    // at once, and map.sendView over the tied copy shows it to players again.
+    const made = await as(gm, addLevelGrid, { campaignId: campaign, ...grid });
+    if (!made.ok) throw new Error(made.message);
+    const gridId = made.value.id;
+    const step = await as(gm, stepParty, { campaignId: campaign, group: 1, gridId, path: [[1, 1]] as const });
+    if (!step.ok) throw new Error(step.message);
+    const image = new Blob(['a copy'], { type: 'image/png' });
+    const sent = await as(gm, sendLevelView, { campaignId: campaign, gridId, viewAssetId: null, name: 'x', image });
+    if (!sent.ok) throw new Error(sent.message);
+    await as(gm, setLevelView, { campaignId: campaign, gridId, group: 1, assetId: sent.value });
+    const copyRow = () => world.tables.assets.find((a) => a.id === sent.value)!;
+    expect(copyRow().visibility).toBe('users');
+    const event = world.tables.events.find((e) => e.target_table === 'grid_moves' && e.target_id === step.value.id)!;
+    expect((await as(gm, undoChange, { campaignId: campaign, eventId: String(event.id), authorUserId: gm.id })).ok).toBe(true);
+    expect(copyRow().visibility).toBe('gm');
+    world.signInAs(sam.id);
+    expect(await loadLevelForPlayers(world.db, gridId)).toBeNull();
+    await as(gm, placeParty, { campaignId: campaign, group: 1, gridId, at: [2, 2] as const });
+    world.signInAs(sam.id);
+    expect(await loadLevelForPlayers(world.db, gridId)).toMatchObject({ viewAssetId: null, held: true });
+    expect((await as(gm, sendLevelView, { campaignId: campaign, gridId, viewAssetId: sent.value, name: 'x', image })).ok).toBe(true);
+    expect(copyRow().visibility).toBe('users');
+    world.signInAs(sam.id);
+    expect(await loadLevelForPlayers(world.db, gridId)).toMatchObject({ viewAssetId: sent.value, held: false });
+  });
+
   it("a map shown to players can't take a grid", async () => {
     // Purpose: sb-1, the original stays the GM's: a grid is refused for a copy shown to players.
     world.tables.assets[0]!.visibility = 'all';
@@ -77,13 +106,19 @@ describe("the players' read of a level (DM6)", () => {
       markers: [{ group: 1, col: 2, row: 1 }],
     });
     expect(read).toEqual({
-      gridId: 'grid-cellar', placeId: 'place-cellar', width: 10, height: 8, feet: 5, pixels: 70, viewAssetId: 'asset-view', whole: false,
+      gridId: 'grid-cellar', placeId: 'place-cellar', width: 10, height: 8, feet: 5, pixels: 70, viewAssetId: 'asset-view', held: false, views: [], whole: false,
       squares: [[1, 1], [2, 1]],
       walls: [{ line: [[0, 2], [3, 2]], squares: [[1, 1]] }],
       doors: [{ line: [[3, 2], [4, 2]], squares: [[2, 1]], closed: true }, { line: [[1, 0], [1, 1]], squares: [[1, 1]], closed: false }],
       markers: [{ group: 1, at: [2, 1] }],
     });
     expect(readPlayersLevel(null)).toBeNull();
+  });
+
+  it('reads a copy held back after a take-back as no copy, held', () => {
+    // Purpose: HO-1: while the database holds the copy back, the read gives no copy and says it is held.
+    const read = readPlayersLevel({ grid: 'grid-cellar', place: 'place-cellar', width: 10, height: 8, feet: 5, pixels: 70, view: null, held: true, whole: false, squares: [], walls: [], doors: [], markers: [] });
+    expect([read?.viewAssetId, read?.held]).toEqual([null, true]);
   });
 });
 

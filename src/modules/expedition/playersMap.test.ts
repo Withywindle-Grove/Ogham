@@ -15,7 +15,7 @@ import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import type { BigMapLevel, GridMoveRow } from './bigMap.ts';
 import { sendLevelView, setLevelView, type Square } from './dungeonMaps.ts';
-import { andList, copyCleared, copyDark, copyKey, copyWanted, loadPlayersDungeons, paintMask, REVEAL_WORDS, revealChoices, roomSquares, type RevealRow } from './playersMap.ts';
+import { andList, copyCleared, copyDark, copyGroups, copyKey, copyWanted, loadPlayersDungeons, paintMask, REVEAL_WORDS, revealChoices, roomSquares, type RevealRow } from './playersMap.ts';
 import * as playersMapModule from './playersMap.ts';
 
 const grid = (id: string, placeId: string) => ({ id, placeId, assetId: `asset-${id}`, width: 10, height: 6, feet: 5, pixels: 100, walls: [], doors: [], viewAssetId: null });
@@ -88,6 +88,25 @@ describe("the players' copy (sb-1, story 31)", () => {
     expect(copyWanted(copyCleared([], [], 'grid-ground'))).toBe(false);
   });
 
+  it("keeps clear in a group's copy only that group's explored squares, and every revealed one", () => {
+    // Purpose: HO-2 (finding 2): group 2's copy holds none of group 1's explored squares; a reveal is in both; a whole
+    // level revealed is whole for both.
+    const moves = [move('grid-ground', 1, [[3, 3]]), move('grid-ground', 2, [[4, 4]]), move('grid-ground', 1, [[5, 5]], true)];
+    const reveals: RevealRow[] = [{ id: 'r', gridId: 'grid-ground', label: null, squares: [[9, 5]] }];
+    expect(copyCleared(moves, reveals, 'grid-ground', 1)).toEqual([[3, 3], [9, 5]]);
+    expect(copyCleared(moves, reveals, 'grid-ground', 2)).toEqual([[4, 4], [9, 5]]);
+    expect(copyCleared(moves, [{ id: 'w', gridId: 'grid-ground', label: null, squares: null }], 'grid-ground', 2)).toBe('whole');
+  });
+
+  it('makes a copy for each group with a live move on the level, and for every group while anything of it is revealed', () => {
+    // Purpose: HO-2: the groups a level's copies are for; an undone move counts for none, a reveal on another level
+    // for none.
+    const moves = [move('grid-ground', 2, [[4, 4]]), move('grid-ground', 3, [[5, 5]], true), move('grid-cellar', 1, [[0, 0]])];
+    expect(copyGroups(moves, [], 'grid-ground', [1, 2, 3])).toEqual([2]);
+    expect(copyGroups(moves, [{ id: 'r', gridId: 'grid-cellar', label: null, squares: null }], 'grid-ground', [1, 2, 3])).toEqual([2]);
+    expect(copyGroups(moves, [{ id: 'r', gridId: 'grid-ground', label: null, squares: [[1, 1]] }], 'grid-ground', [1, 2, 3])).toEqual([1, 2, 3]);
+  });
+
   it('gives the same key for the same squares in any order, and a new one when they change', () => {
     // Purpose: the copy is sent again only when what it keeps clear changes.
     expect(copyKey([[1, 0], [0, 0]], 10, 6)).toBe(copyKey([[0, 0], [1, 0]], 10, 6));
@@ -153,7 +172,7 @@ describe("what a player reads (DM6, stories 28-32)", () => {
       await w.db.storage.from('campaign-files').upload(`${campaign}/asset-${id}`, new Blob(['the map'], { type: 'image/png' }));
       const sent = await runCommand(registry, db, user, sendLevelView, { campaignId: campaign, gridId: `grid-${id}`, viewAssetId: null, name: id === 'ground' ? 'Ground floor' : id === 'cellar' ? 'Cellar' : 'Roof', image: new Blob(['a copy'], { type: 'image/png' }) });
       if (!sent.ok) throw new Error(sent.message);
-      const tied = await runCommand(registry, db, user, setLevelView, { campaignId: campaign, gridId: `grid-${id}`, assetId: sent.value });
+      const tied = await runCommand(registry, db, user, setLevelView, { campaignId: campaign, gridId: `grid-${id}`, group: 1, assetId: sent.value });
       if (!tied.ok) throw new Error(tied.message);
     }
     w.signInAs(player);
@@ -181,13 +200,13 @@ describe("what a player reads (DM6, stories 28-32)", () => {
   it('gets a link to the copy and never to the original (hard rule 5)', async () => {
     // Purpose: the players' copy is readable by a player; the level's original map copy is not.
     const { w, db, campaign } = await world();
-    const copyId = String(w.tables.level_grids.find((g) => g.id === 'grid-ground')!.view_asset_id);
+    const copyId = String(w.tables.level_grid_views.find((v) => v.grid_id === 'grid-ground' && v.group_number === 1)!.asset_id);
     forgetFileLinks();
     const links = await fileLinks(db, [assetPath(campaign, 'asset-ground'), assetPath(campaign, copyId)]);
     expect(links.has(assetPath(campaign, 'asset-ground'))).toBe(false);
     expect(links.has(assetPath(campaign, copyId))).toBe(true);
     const row = w.tables.assets.find((a) => a.id === copyId)!;
-    expect([row.kind, row.visibility, row.name]).toEqual(['mapView', 'all', 'Ground floor']);
+    expect([row.kind, row.visibility, row.name]).toEqual(['mapView', 'users', 'Ground floor']);
   });
 
   it('refuses a player sending a copy', async () => {
@@ -197,5 +216,31 @@ describe("what a player reads (DM6, stories 28-32)", () => {
     const sent = await runCommand(createAppRegistry(), db, { id: player, roles: { [campaign]: 'player' } } as unknown as CurrentUser, sendLevelView, { campaignId: campaign, gridId: 'grid-ground', viewAssetId: null, name: 'x', image: new Blob(['x'], { type: 'image/png' }) });
     expect(sent.ok).toBe(false);
     expect(w.tables.assets.length).toBe(before);
+  });
+
+  it("a player in group 2 reads group 2's copy and gets no link to group 1's", async () => {
+    // Purpose: HO-2 (finding 2; hard rule 5): each group reads its own copy of a level; a group 2 player's dungeon
+    // shows group 2's copy, and a link to group 1's copy (with group 1's explored squares) is refused them.
+    const { w, db, campaign } = await world();
+    const tam = w.addPerson('tam@gull.example', 'Tam');
+    w.addMember(campaign, tam, 'player');
+    w.tables.actors.push({ id: 'tam', campaign_id: campaign, kind: 'pc', owner_type: 'user', owner_user_id: tam, name: 'Tam', approval: 'approved', status: 'active' });
+    w.tables.party_groups.push({ id: 'group-2', campaign_id: campaign, number: 2 });
+    w.tables.party_group_members.push({ id: 'tam', actor_id: 'tam', campaign_id: campaign, group_number: 2 });
+    w.tables.grid_moves.push({ id: 'move-2', campaign_id: campaign, group_number: 2, grid_id: 'grid-ground', kind: 'place', path: [[9, 5]], at_col: 9, at_row: 5, feet: 0, clock_seconds: 0, explored: [[9, 5]], undone: false, version: 1, created_at: '2026-12-17T11:00:00.000Z' });
+    const gm = w.tables.members.find((m) => m.campaign_id === campaign && m.base_role === 'gm')!.user_id as string;
+    w.signInAs(gm);
+    const sent = await runCommand(createAppRegistry(), db, { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser, sendLevelView, { campaignId: campaign, gridId: 'grid-ground', viewAssetId: null, name: 'x', image: new Blob(['a copy'], { type: 'image/png' }) });
+    if (!sent.ok) throw new Error(sent.message);
+    await runCommand(createAppRegistry(), db, { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser, setLevelView, { campaignId: campaign, gridId: 'grid-ground', group: 2, assetId: sent.value });
+    const partyCopy = String(w.tables.level_grid_views.find((v) => v.grid_id === 'grid-ground' && v.group_number === 1)!.asset_id);
+    w.signInAs(tam);
+    const dungeons = await loadPlayersDungeons(db, campaign);
+    expect([...(dungeons?.keys() ?? [])]).toEqual([2]);
+    const here = dungeons!.get(2)!;
+    expect(here.levels[here.at]!.level.viewAssetId).toBe(sent.value);
+    forgetFileLinks();
+    const links = await fileLinks(db, [assetPath(campaign, partyCopy), assetPath(campaign, sent.value)]);
+    expect([links.has(assetPath(campaign, partyCopy)), links.has(assetPath(campaign, sent.value))]).toEqual([false, true]);
   });
 });

@@ -89,17 +89,25 @@ export const addLevelGrid = defineCommand({
   },
 });
 
-/** map.setView: the GM ties the players' copy of the level's picture to its grid (null: takes it off). */
+/**
+ * map.setView: the GM ties a group's players' copy of the level's picture to its grid (HO-2: one copy a group, read
+ * only by that group's players; null takes it off). The first tie for a grid and group makes a row (Undo marks it
+ * undone); a later one changes it.
+ */
 export const setLevelView = defineCommand({
   name: 'map.setView',
-  describe: (entry, { by }) => by(entry.main.after?.view_asset_id ? 'sent players a new view of a level’s map' : 'took the players’ view off a level’s map'),
+  // A line before HO-2 changed the grid's one copy (`view_asset_id`); after it, a group's (`asset_id`).
+  describe: (entry, { by }) => {
+    const after = entry.main.after ?? {};
+    return by((after.asset_id ?? after.view_asset_id) ? 'sent players a new view of a level’s map' : 'took the players’ view off a level’s map');
+  },
   log: 'verbose',
-  target: (input: { campaignId: string; gridId: string; assetId: string | null }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; gridId: string; group: number; assetId: string | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
-  wrote: (input) => ({ table: 'level_grids', id: input.gridId }),
+  wrote: (_input, row: { id: string }) => ({ table: 'level_grid_views', id: row.id }),
   run: async (db, _user, input): Promise<CommandResult<{ id: string }>> => {
     // `asset` null takes the copy off; the generated types name it a string, as every nullable argument.
-    const { data, error } = await db.rpc('set_level_view', { grid: input.gridId, asset: input.assetId as string });
+    const { data, error } = await db.rpc('set_level_group_view', { grid: input.gridId, party_group: input.group, asset: input.assetId as string });
     return error ? fromError(error) : rowId(data);
   },
 });
@@ -107,7 +115,8 @@ export const setLevelView = defineCommand({
 /**
  * map.sendView (sb-1, #959): the GM's device sends the players' copy of a level's picture (every square neither
  * explored nor revealed painted dark). The first time it makes the copy's asset (kind `mapView`, shown to every member,
- * named by the level: the players' level button); after that it replaces the copy's file in place. Gives back the
+ * neutrally named); after that it replaces the copy's file in place and shows it to players again
+ * (public.send_level_view: a take-back holds the copy back in the database, HO-1). Gives back the
  * copy's asset id; the caller ties a new one to the grid with map.setView (logged, Undo). Not logged itself: the file
  * is a picture of what the log already holds (the moves and the reveals), sent again after each of them.
  */
@@ -120,12 +129,19 @@ export const sendLevelView = defineCommand({
     let assetId = input.viewAssetId;
     if (!assetId) {
       const name = input.name.trim().slice(0, 200) || 'The map';
-      const made = fromWrite(await db.from('assets').insert({ campaign_id: input.campaignId, kind: 'mapView', name, visibility: 'all' }).select('id'));
+      // `users` with no names: the database lets only the group it is tied to read it (HO-2).
+      const made = fromWrite(await db.from('assets').insert({ campaign_id: input.campaignId, kind: 'mapView', name, visibility: 'users' }).select('id'));
       if (!made.ok) return made.reason === 'not-allowed' ? made : failed("Couldn't send the players' map. Try again.");
       assetId = String(made.value.id);
     }
     const upload = await db.storage.from(FILES_BUCKET).upload(assetPath(input.campaignId, assetId), input.image, { upsert: true, contentType: 'image/png' });
     if (upload.error) return failed("Couldn't send the players' map. Check your connection and try again.");
+    // A copy sent over the tied one is shown to players again (HO-1: a take-back held it back, in the database). A new
+    // copy is made shown, and map.setView ties it.
+    if (input.viewAssetId) {
+      const { error } = await db.rpc('send_level_view', { grid: input.gridId, asset: assetId });
+      if (error) return error.code === '42501' ? fromError(error) : failed("Couldn't send the players' map. Try again.");
+    }
     return ok(assetId);
   },
 });
@@ -248,8 +264,12 @@ export interface PlayersLevel {
   height: number;
   feet: number;
   pixels: number;
-  /** The players' copy of the picture (sb-1); null until the GM's device sends one. */
+  /** The players' copy of the picture (sb-1); null until the GM's device sends one, and while it is held back. */
   viewAssetId: string | null;
+  /** A copy is tied but held back after a take-back (HO-1) until the GM's device sends it again. */
+  held: boolean;
+  /** Each of the reader's groups' own copy (HO-2): the group, its copy (null while held back) and whether it is held. */
+  views: { group: number; viewAssetId: string | null; held: boolean }[];
   /** The whole level is revealed: every square, wall and door but the secret ones. */
   whole: boolean;
   squares: Square[];
@@ -275,6 +295,8 @@ export function readPlayersLevel(data: unknown): PlayersLevel | null {
     feet: Number(data.feet),
     pixels: Number(data.pixels),
     viewAssetId: typeof data.view === 'string' ? data.view : null,
+    held: data.held === true,
+    views: pieces(data.views).map((v) => ({ group: Number(v.group), viewAssetId: typeof v.view === 'string' ? v.view : null, held: v.held === true })),
     whole: data.whole === true,
     squares: squaresOf(data.squares),
     walls: pieces(data.walls).map((w) => ({ line: lineOf(w.line), squares: squaresOf(w.squares) })),

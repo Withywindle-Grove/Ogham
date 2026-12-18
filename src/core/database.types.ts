@@ -157,6 +157,74 @@ export type Database = {
           },
         ]
       }
+      level_grid_views: {
+        Row: {
+          asset_id: string | null
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          grid_id: string
+          group_number: number
+          id: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          asset_id?: string | null
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          grid_id: string
+          group_number: number
+          id?: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          asset_id?: string | null
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          grid_id?: string
+          group_number?: number
+          id?: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "level_grid_views_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "level_grid_views_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "level_grid_views_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "level_grid_views_grid_id_fkey"
+            columns: ["grid_id"]
+            isOneToOne: false
+            referencedRelation: "level_grids"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       level_grids: {
         Row: {
           asset_id: string
@@ -5815,6 +5883,31 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "grid_reveals"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      send_level_view: {
+        Args: { asset: string; grid: string }
+        Returns: undefined
+      }
+      set_level_group_view: {
+        Args: { asset: string; grid: string; party_group: number }
+        Returns: {
+          asset_id: string | null
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          grid_id: string
+          group_number: number
+          id: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "level_grid_views"
           isOneToOne: true
           isSetofReturn: false
         }

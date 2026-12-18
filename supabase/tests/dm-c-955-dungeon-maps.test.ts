@@ -145,8 +145,8 @@ describe("a level's grid (DM3) and its picture (sb-1)", () => {
     const grid = (await keepGrid(t)).id;
     await ok(as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: grid, label: '', squares: [[0, 0]] as const }));
     const view = must(await world.gm.db.from('assets').insert({ campaign_id: t.campaignId, kind: 'mapView', name: 'The Reed Stair, as players see it', visibility: 'all' }).select('id').single()).id as string;
-    expect((await as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: grid, assetId: t.map })).ok).toBe(false);
-    await ok(as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: grid, assetId: view }));
+    expect((await as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: grid, group: 1, assetId: t.map })).ok).toBe(false);
+    const tie = await ok(as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: grid, group: 1, assetId: view }));
     expect((await loadLevelForPlayers(asDb(world.playerA), grid))?.viewAssetId).toBe(view);
     expect(must(await world.playerA.db.from('assets').select('id').in('id', [view, t.map]))).toEqual([{ id: view }]);
     // The files: the GM uploads both and sends the copy again (as each change of the fog does); a player gets a link
@@ -162,8 +162,8 @@ describe("a level's grid (DM3) and its picture (sb-1)", () => {
     expect((await world.playerA.db.storage.from(FILES_BUCKET).upload(file(view), picture('scribble'), { upsert: true })).error).not.toBeNull();
     // A player can't make a copy row either.
     expect((await world.playerA.db.from('assets').insert({ campaign_id: t.campaignId, kind: 'mapView', name: 'Forged', visibility: 'all' }).select('id')).error).not.toBeNull();
-    // Undo of the tie, from the log: the level has no players' copy again.
-    await undo(world.gm, t.campaignId, await changeEvent('level_grids', grid));
+    // Undo of the tie, from the log: the level has no players' copy again (HO-2: the tie is the group's row).
+    await undo(world.gm, t.campaignId, await madeEvent('level_grid_views', tie.id));
     expect((await loadLevelForPlayers(asDb(world.playerA), grid))?.viewAssetId).toBeNull();
   });
 

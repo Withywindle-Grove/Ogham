@@ -54,12 +54,12 @@ async function world() {
     await w.db.storage.from('campaign-files').upload(`${campaign}/asset-${id}`, new Blob(['the map'], { type: 'image/png' }));
     const sent = await runCommand(createAppRegistry(), db, user, sendLevelView, { campaignId: campaign, gridId: `grid-${id}`, viewAssetId: null, name, image: new Blob(['a copy'], { type: 'image/png' }) });
     if (!sent.ok) throw new Error(sent.message);
-    await runCommand(createAppRegistry(), db, user, setLevelView, { campaignId: campaign, gridId: `grid-${id}`, assetId: sent.value });
+    await runCommand(createAppRegistry(), db, user, setLevelView, { campaignId: campaign, gridId: `grid-${id}`, group: 1, assetId: sent.value });
   }
   w.signInAs(player);
   const dungeon = (await loadPlayersDungeons(db, campaign))!.get(1)!;
-  const copyOf = (id: string) => String(w.tables.level_grids.find((g) => g.id === `grid-${id}`)!.view_asset_id);
-  return { db, campaign, dungeon, copyOf };
+  const copyOf = (id: string) => String(w.tables.level_grid_views.find((v) => v.grid_id === `grid-${id}` && v.group_number === 1)!.asset_id);
+  return { w, db, campaign, dungeon, copyOf };
 }
 
 describe("the players' map (82-6, stories 28-32)", () => {
@@ -93,5 +93,18 @@ describe("the players' map (82-6, stories 28-32)", () => {
     expect(map.querySelector('.big-map__legend')).toBeNull();
     expect(within(map).getByText('The party: Corridor east of the gate hall')).toBeTruthy();
     expect(within(map).getByRole('img', { name: 'The party’s marker' })).toBeTruthy();
+  });
+
+  it('keeps the card with its frame waiting while the copy is held back after a take-back', async () => {
+    // Purpose: HO-1: while the database holds the level's copy back (a take-back made it `gm`), the players' card
+    // stays, with no picture and no link asked for, until the GM's device sends it again.
+    const { w, db, campaign, copyOf } = await world();
+    w.tables.assets.find((a) => a.id === copyOf('ground'))!.visibility = 'gm';
+    const dungeon = (await loadPlayersDungeons(db, campaign))!.get(1)!;
+    expect(dungeon.levels[dungeon.at]!.level).toMatchObject({ viewAssetId: null, held: true });
+    render(<PlayersDungeonCard db={db} campaignId={campaign} dungeon={dungeon} label="The map" who="The party" where={null} />);
+    const card = screen.getByRole('region', { name: 'The map' });
+    expect(card.querySelector('img')).toBeNull();
+    expect(card.textContent).not.toMatch(/Try again/);
   });
 });

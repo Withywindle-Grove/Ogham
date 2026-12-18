@@ -147,14 +147,44 @@ export function revealChoices(levels: readonly BigMapLevel[], index: number, rev
 
 // The players' copy of a level's picture (sb-1) ------------------------------------------------------------------------
 
-/** The squares the players' copy keeps clear: every group's explored squares and the revealed ones; 'whole' when the whole level is revealed. Pure. */
-export function copyCleared(moves: readonly GridMoveRow[], reveals: readonly RevealRow[], gridId: string): Square[] | 'whole' {
+/**
+ * The squares a group's players' copy keeps clear (HO-2: one copy a group): that group's explored squares and every
+ * revealed one (a reveal is every player's); 'whole' when the whole level is revealed. With no group, every group's
+ * explored squares (the GM's own view of what any player sees). Pure.
+ */
+export function copyCleared(moves: readonly GridMoveRow[], reveals: readonly RevealRow[], gridId: string, group?: number): Square[] | 'whole' {
   const live = reveals.filter((r) => r.gridId === gridId);
   if (live.some((r) => r.squares === null)) return 'whole';
   const seen = new Map<string, Square>();
-  for (const m of moves) if (!m.undone && m.grid_id === gridId) for (const s of m.explored) seen.set(squareKey(s), s);
+  for (const m of moves) if (!m.undone && m.grid_id === gridId && (group === undefined || m.group_number === group)) for (const s of m.explored) seen.set(squareKey(s), s);
   for (const r of live) for (const s of r.squares ?? []) seen.set(squareKey(s), s);
   return [...seen.values()];
+}
+
+/**
+ * The groups a level's players' copies are made for (HO-2): each group with a live move on it (its marker or its
+ * explored squares), and every group of the campaign while anything of the level is revealed (a reveal is every
+ * player's, so each group's level buttons show it). In number order. Pure.
+ */
+export function copyGroups(moves: readonly GridMoveRow[], reveals: readonly RevealRow[], gridId: string, groups: readonly number[]): number[] {
+  const out = new Set<number>();
+  for (const m of moves) if (!m.undone && m.grid_id === gridId) out.add(m.group_number);
+  if (reveals.some((r) => r.gridId === gridId)) for (const g of groups) out.add(g);
+  return [...out].sort((a, b) => a - b);
+}
+
+/** A group's players' copy of a level, as the GM reads it (public.level_grid_views, HO-2; none: taken off). */
+export interface GroupViewRow {
+  gridId: string;
+  group: number;
+  assetId: string | null;
+}
+
+/** The campaign's live group copies (the GM's read). Null when they couldn't be read. */
+export async function loadGroupViews(db: Db, campaignId: string): Promise<GroupViewRow[] | null> {
+  const { data, error } = await db.from('level_grid_views').select('grid_id, group_number, asset_id').eq('campaign_id', campaignId).eq('undone', false);
+  if (error) return null;
+  return (data ?? []).map((r) => ({ gridId: String(r.grid_id), group: Number(r.group_number), assetId: typeof r.asset_id === 'string' ? r.asset_id : null }));
 }
 
 /** Whether players know a level at all (a group explored on it, or something is revealed): only then is a copy made. Pure. */
@@ -249,7 +279,8 @@ export const COPY_ASSET_NAME = 'The players’ map';
 /** A level a player sees: its read (players' squares, doors, markers), named as players know its place. */
 export interface PlayersLevelShown {
   name: string;
-  level: PlayersLevel & { viewAssetId: string };
+  /** Its `viewAssetId` is null while the copy is held back (HO-1): the map frame waits. */
+  level: PlayersLevel;
 }
 
 /** The players' dungeon for one of their groups: the levels they know with a copy, and the one its marker is on. */
@@ -275,9 +306,20 @@ export async function readPlayersDungeons(db: Db, campaignId: string, group?: nu
   const known = await loadLevelsForPlayers(db, campaignId, group);
   if (!known) return null;
   const knows = known.length > 0;
-  const reads = await Promise.all(known.map((k) => loadLevelForPlayers(db, k.gridId, group)));
-  const withCopy = reads.filter((r): r is PlayersLevel & { viewAssetId: string } => !!r && r.viewAssetId !== null);
-  if (withCopy.length === 0) return { dungeons: new Map(), knows };
+  const reads = (await Promise.all(known.map((k) => loadLevelForPlayers(db, k.gridId, group)))).filter((r): r is PlayersLevel => !!r);
+  // Each group with a marker reads its own copy of each level (HO-2): a level stays in its list while that group has a
+  // copy, shown or held back after a take-back (HO-1: its card keeps its frame, the copy waiting).
+  const copyFor = (level: PlayersLevel, g: number) => level.views.find((v) => v.group === g && (v.viewAssetId !== null || v.held));
+  const marked = [...new Set(reads.flatMap((r) => r.markers.map((m) => m.group)))];
+  const lists = new Map<number, PlayersLevel[]>();
+  for (const g of marked) {
+    const own = reads.flatMap((r) => {
+      const v = copyFor(r, g);
+      return v ? [{ ...r, viewAssetId: v.viewAssetId, held: v.held }] : [];
+    });
+    if (own.some((r) => r.markers.some((m) => m.group === g))) lists.set(g, own);
+  }
+  if (lists.size === 0) return { dungeons: new Map(), knows };
   // A level is named as players know its place (hard rule 5; review of PR 972, finding 3): the name their own read of
   // the place gives (the place they're at, or one they know), else "Level N". Never the pack's name or the copy's.
   const cards = await loadPlayersPlaceCards(db, campaignId);
@@ -287,11 +329,11 @@ export async function readPlayersDungeons(db: Db, campaignId: string, group?: nu
     for (const known of card.known) if (known.name) nameOf.set(known.placeId, known.name);
     if (card.here.name) nameOf.set(card.here.placeId, card.here.name);
   }
-  const levels = withCopy.map((level, i) => ({ name: nameOf.get(level.placeId) || levelWords(i), level }));
   const out = new Map<number, PlayersDungeon>();
-  levels.forEach((l, i) => {
-    for (const m of l.level.markers) out.set(m.group, { levels, at: i });
-  });
+  for (const [g, own] of lists) {
+    const levels = own.map((level, i) => ({ name: nameOf.get(level.placeId) || levelWords(i), level }));
+    out.set(g, { levels, at: levels.findIndex((l) => l.level.markers.some((m) => m.group === g)) });
+  }
   return { dungeons: out, knows };
 }
 

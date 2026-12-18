@@ -146,8 +146,9 @@ export async function openPlayersMap(world: FakeWorld, gm: string, campaign: str
   world.tables.level_grids.push({ id: 'grid-gull-cellar', campaign_id: campaign, place_id: 'p-gull-cellar', asset_id: 'asset-gull-cellar', width, height, feet: 5, pixels: BIG_MAP_PIXELS, walls: [], doors: [], replaced: false, undone: false, version: 1, created_at: '2026-12-17T09:00:00.000Z' });
   world.tables.grid_reveals.push({ id: 'gull-cellar-shown', campaign_id: campaign, grid_id: 'grid-gull-cellar', label: null, squares: null, hidden: false, undone: false, version: 1 });
   for (const [level, name] of [['cellar', 'Cellar'], ['ground', ground]] as const) {
-    world.tables.assets.push({ id: `asset-gull-${level}-view`, campaign_id: campaign, kind: 'mapView', name, visibility: 'all' });
-    world.tables.level_grids.find((g) => g.id === `grid-gull-${level}`)!.view_asset_id = `asset-gull-${level}-view`;
+    // One copy a group (HO-2): the party's, tied to the level for group 1.
+    world.tables.assets.push({ id: `asset-gull-${level}-view`, campaign_id: campaign, kind: 'mapView', name, visibility: 'users' });
+    world.tables.level_grid_views.push({ id: `view-gull-${level}-1`, campaign_id: campaign, grid_id: `grid-gull-${level}`, group_number: 1, asset_id: `asset-gull-${level}-view`, undone: false, version: 1 });
     await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-gull-${level}-view`, new Blob([`the ${level}'s copy`], { type: 'image/png' }));
   }
   const dungeon = (await loadPlayersDungeons(db, campaign, 1))?.get(1);

@@ -18,7 +18,7 @@ import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import type { BigMapLevel, GridMoveRow, LevelGridRow } from '../modules/expedition/bigMap.ts';
 import { hideGridReveal, loadLevelForPlayers, revealGrid, sendLevelView, setLevelView, type PlayersLevel, type Square } from '../modules/expedition/dungeonMaps.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
-import { COPY_ASSET_NAME, copyCleared, copyKey, copyShrank, copyWanted, loadLiveReveals, makePlayersCopy, REVEAL_WORDS, revealChoices, type RevealChoice, type RevealRow } from '../modules/expedition/playersMap.ts';
+import { COPY_ASSET_NAME, copyCleared, copyGroups, copyKey, copyShrank, copyWanted, loadLiveReveals, makePlayersCopy, REVEAL_WORDS, revealChoices, type GroupViewRow, type RevealChoice, type RevealRow } from '../modules/expedition/playersMap.ts';
 import { Switch } from '../ui/parts.tsx';
 import { RevealButton, RevealPopup } from '../ui/RevealParts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -173,13 +173,16 @@ export const makeCopyOnDevice: CopyMaker = async (grid, cleared, campaignId, db)
   }
 };
 
+/** A group's copy of a grid, as this device keeps it: "<grid>:<group>". */
+const copyFor = (gridId: string, group: number) => `${gridId}:${group}`;
+
 /** The wait before a failed copy is tried again. */
 export const COPY_RETRY_MS = 2000;
 
 /** The words on the GM's map while a copy failed and waits to be tried again. */
 export const COPY_FAILED_WORDS = 'The players’ map didn’t send. Trying again.';
 
-/** What this device sent for a grid while the map is open: the key, the squares clear and the copy's asset. */
+/** What this device sent for a grid and group while the map is open: the key, the squares clear and the copy's asset. */
 interface SentCopy {
   key: string;
   cleared: Square[] | 'whole';
@@ -187,15 +190,17 @@ interface SentCopy {
 }
 
 /**
- * Sends the players' copy of each level whose explored or revealed squares changed (sb-1), so the copy never keeps a
- * square players no longer see (hard rule 5; review of PR 972, finding 1):
+ * Sends each group's players' copy of each level whose explored or revealed squares changed (sb-1; HO-2: one copy a
+ * group, with that group's explored squares and every revealed one, read only by that group's players), so a copy
+ * never keeps a square its players no longer see (hard rule 5; review of PR 972, findings 1 and 2):
+ * - a copy is made for each group with a live move on the level, and for every group while anything of it is revealed;
  * - a growth waits a short time (several changes, one copy); a shrink (an Undo, Hide again) is sent at once;
  * - a change taken back inside the wait drops the waiting copy;
- * - a level with a copy that players no longer know at all gets an all-dark copy;
- * - on open, each level with a copy is sent once at once (another device may have sent since);
+ * - a group's copy of a level it no longer knows at all gets an all-dark copy;
+ * - on open, each group's copy is sent once at once (another device may have sent since);
  * - a send that fails is tried again after a short wait, and `failed` is true until it goes.
- * Closing the map sends what waits. `onTied` runs when a first copy was tied to its grid (the map reads again). The
- * database's own half (a take-back hides the copy from players) is Home One's (finding 1 c-f).
+ * Closing the map sends what waits. `onTied` runs when a first copy was tied to its grid and group (the map reads
+ * again). The database's own half: a take-back holds the copy back until it is sent again (HO-1).
  */
 export function usePlayersCopies({
   db,
@@ -204,6 +209,8 @@ export function usePlayersCopies({
   levels,
   moves,
   reveals,
+  views,
+  groups,
   make = makeCopyOnDevice,
   onTied,
 }: {
@@ -213,10 +220,15 @@ export function usePlayersCopies({
   levels: readonly BigMapLevel[] | null;
   moves: readonly GridMoveRow[] | null;
   reveals: readonly RevealRow[] | null;
+  /** Each group's copy of each level, as read (HO-2). */
+  views: readonly GroupViewRow[] | null;
+  /** The campaign's groups (a reveal is every group's). */
+  groups: readonly number[] | null;
   make?: CopyMaker;
   onTied: () => void;
 }): { failed: boolean } {
-  const waiting = useRef(new Map<string, { grid: LevelGridRow; name: string; cleared: Square[] | 'whole'; key: string }>());
+  // Keyed by grid and group (`copyFor`).
+  const waiting = useRef(new Map<string, { grid: LevelGridRow; group: number; tied: string | null; name: string; cleared: Square[] | 'whole'; key: string }>());
   const sent = useRef(new Map<string, SentCopy>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sending = useRef(false);
@@ -244,20 +256,24 @@ export function usePlayersCopies({
       let tied = false;
       let failures = 0;
       for (const job of jobs) {
-        const viewAssetId = job.grid.viewAssetId ?? sent.current.get(job.grid.id)?.assetId ?? null;
+        const at = copyFor(job.grid.id, job.group);
+        const viewAssetId = job.tied ?? sent.current.get(at)?.assetId ?? null;
         const image = await now.make(job.grid, job.cleared, now.campaignId, now.db);
         const out = image ? await runCommand(registry, now.db, now.user, sendLevelView, { campaignId: now.campaignId, gridId: job.grid.id, viewAssetId, name: job.name, image }) : null;
         let ok = !!out?.ok;
-        if (out?.ok && out.value !== job.grid.viewAssetId) {
-          const set = await runCommand(registry, now.db, now.user, setLevelView, { campaignId: now.campaignId, gridId: job.grid.id, assetId: out.value });
+        if (out?.ok && out.value !== job.tied) {
+          const set = await runCommand(registry, now.db, now.user, setLevelView, { campaignId: now.campaignId, gridId: job.grid.id, group: job.group, assetId: out.value });
           ok = set.ok;
           tied = tied || set.ok;
         }
-        if (out?.ok && ok) sent.current.set(job.grid.id, { key: job.key, cleared: job.cleared, assetId: out.value });
+        if (out?.ok && ok) sent.current.set(at, { key: job.key, cleared: job.cleared, assetId: out.value });
         else {
           failures += 1;
-          // Tried again later, unless a newer change already waits for this grid.
-          if (!waiting.current.has(job.grid.id)) waiting.current.set(job.grid.id, job);
+          // A copy this device remembered but no live tie holds (the tie undone from another device): the database
+          // refuses to show it again, so the next try makes a fresh copy and ties it.
+          if (!job.tied && viewAssetId) sent.current.delete(at);
+          // Tried again later, unless a newer change already waits for this grid and group.
+          if (!waiting.current.has(at)) waiting.current.set(at, job);
         }
       }
       sending.current = false;
@@ -272,31 +288,40 @@ export function usePlayersCopies({
   }, []);
 
   useEffect(() => {
-    if (!levels || !moves || !reveals) return;
+    if (!levels || !moves || !reveals || !views || !groups) return;
     let atOnce = false;
     for (const level of levels) {
       const grid = level.grid;
       if (!grid) continue;
-      const cleared = copyCleared(moves, reveals, grid.id);
-      const before = sent.current.get(grid.id);
-      // A level players never knew has no copy to send; one they no longer know gets an all-dark copy.
-      if (!copyWanted(cleared) && !grid.viewAssetId && !before) {
-        waiting.current.delete(grid.id);
-        continue;
+      const tiedTo = (group: number) => views.find((v) => v.gridId === grid.id && v.group === group)?.assetId ?? null;
+      // The groups to look at: those that should have a copy now, those with one, those this device sent, and those
+      // waiting (a change taken back inside the wait drops its copy).
+      const here = (keys: Iterable<string>) => [...keys].filter((k) => k.startsWith(`${grid.id}:`)).map((k) => Number(k.slice(grid.id.length + 1)));
+      const withCopy = views.filter((v) => v.gridId === grid.id && v.assetId).map((v) => v.group);
+      for (const group of new Set([...copyGroups(moves, reveals, grid.id, groups), ...withCopy, ...here(sent.current.keys()), ...here(waiting.current.keys())])) {
+        const at = copyFor(grid.id, group);
+        const tied = tiedTo(group);
+        const cleared = copyCleared(moves, reveals, grid.id, group);
+        const before = sent.current.get(at);
+        // A level a group never knew has no copy to send; one it no longer knows gets an all-dark copy.
+        if (!copyWanted(cleared) && !tied && !before) {
+          waiting.current.delete(at);
+          continue;
+        }
+        const key = copyKey(cleared, grid.width, grid.height);
+        if (before?.key === key) {
+          waiting.current.delete(at);
+          continue;
+        }
+        waiting.current.set(at, { grid, group, tied, name: COPY_ASSET_NAME, cleared, key });
+        if (before ? copyShrank(before.cleared, cleared) : !!tied) atOnce = true;
       }
-      const key = copyKey(cleared, grid.width, grid.height);
-      if (before?.key === key) {
-        waiting.current.delete(grid.id);
-        continue;
-      }
-      waiting.current.set(grid.id, { grid, name: COPY_ASSET_NAME, cleared, key });
-      if (before ? copyShrank(before.cleared, cleared) : !!grid.viewAssetId) atOnce = true;
     }
     if (waiting.current.size === 0) return;
     if (atOnce) return void flush();
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(), COPY_WAIT_MS);
-  }, [levels, moves, reveals, flush]);
+  }, [levels, moves, reveals, views, groups, flush]);
 
   // Closing the map sends what waits.
   useEffect(() => () => void flush(), [flush]);
