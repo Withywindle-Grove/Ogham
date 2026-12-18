@@ -286,14 +286,14 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(line('Hooded lamp')).toBeUndefined();
   });
 
-  it('Add item is the only accent button on the Pack, in the foot with the count', async () => {
+  it('Add item is the only accent button on the Pack, in the foot with no count', async () => {
     fenWorld([{ name: 'Coil of rope' }, { name: 'Torch', extra: { qty: 6, stack: 6 } }]);
     await openPack();
     const accents = [...pack().querySelectorAll('.button-primary')];
     expect(accents.map((b) => b.textContent)).toEqual(['Add item']);
     const foot = pack().querySelector('.pack__foot') as HTMLElement;
-    // 85-A1: the count, Make an item (secondary; no "…", #1133 rule 2), then Add item.
-    expect(foot.textContent).toBe('7 itemsMake an itemAdd item');
+    // 85-A1: Make an item (secondary; no "…", #1133 rule 2), then Add item; no count ("7 items"; #1133 B, K5).
+    expect(foot.textContent).toBe('Make an itemAdd item');
   });
 
   it('the items waiting for the GM are the Made by you tile, which opens their list as a sheet (LR-6, 85-A1)', async () => {

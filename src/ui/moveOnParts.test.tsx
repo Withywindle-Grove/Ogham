@@ -474,16 +474,18 @@ describe('the GM’s rows and the players’ headings (sf-9; page 44, WT1)', () 
   });
 
   // Purpose (sf-9; WT1 B): the players' list as the layout page draws it: "The Drowned Harbour" over its rows, then
-  // "Elsewhere" over a row with no number; "4. Unexplored" with its way under it; the headings under "Where to?".
+  // "Elsewhere" over a row with no number; "4. Unexplored" with no line under it, its way buttons naming its ways
+  // (#1133 B, S1); the headings under "Where to?".
   it('draws the players’ rows under their headings, Elsewhere last', () => {
     render(<MoveOnLayoutPage state="players" />);
     const where = screen.getByRole('region', { name: 'Where to?' });
     expect(within(where).getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['The Drowned Harbour', 'Elsewhere']);
     const four = within(where).getByRole('group', { name: '4. Unexplored' });
-    expect(within(four).getByText('Rowing or swimming.')).toBeTruthy();
+    expect(within(four).queryByText('Rowing or swimming.')).toBeNull();
+    expect(four.querySelector('.destination-row__sub')).toBeNull();
     const rows = [...where.querySelectorAll('.destination-row')];
     expect(rows[rows.length - 1]!.getAttribute('aria-label')).toBe('Unexplored');
-    expect(within(rows[rows.length - 1] as HTMLElement).getByText('Rowing.')).toBeTruthy();
+    expect(within(rows[rows.length - 1] as HTMLElement).queryByText('Rowing.')).toBeNull();
   });
 });
 

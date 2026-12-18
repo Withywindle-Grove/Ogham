@@ -308,7 +308,7 @@
   width: 100%;
 }
 
-/* Add item in the foot, beside the count (plan C): its own width, not the phone's full-width primary. */
+/* Add item in the foot (plan C): its own width, not the phone's full-width primary. */
 .pack__add {
   flex: 0 1 auto;
   width: auto;
@@ -733,7 +733,7 @@
   inline-size: var(--tap);
 }
 
-/* The foot: the count, then Add item, the screen's one accent button. */
+/* The foot: Make an item, then Add item, the screen's one accent button, at the right (the Party stash: its count, then Put in). */
 .pack__foot {
   display: flex;
   flex-wrap: wrap;
@@ -1561,8 +1561,9 @@
   }
 }
 
-/* The foot's Make an item (85-A1) sits beside Add item at the right, the count at the left. */
-.pack__make {
+/* The foot's buttons stand together at the right, Make an item then Add item (85-A1): only the first takes the free
+   space before it (#1133 B, K5: the count that stood at the left is gone). */
+.pack__foot > :is(.pack__make, .pack__add):first-child {
   margin-inline-start: auto;
 }
 

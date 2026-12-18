@@ -119,12 +119,14 @@ export function StashRow({ name, note, onOpen, waiting = false, returnedAt = 0 }
   );
 }
 
-/** The Pack's foot: the count ("20 items"), then Add item, the screen's one accent button (none for a viewer who can't add). */
-export function PackFoot({ count, onAdd, onMake = null }: { count: number; onAdd: (() => void) | null; /** Make an item (85-A1): the built one-off until loop 10b. */ onMake?: (() => void) | null }) {
+/** The Pack's foot: Make an item, then Add item at its right, the screen's one accent button (no foot for a viewer who can't add). */
+export function PackFoot({ onAdd, onMake = null }: { onAdd: (() => void) | null; /** Make an item (85-A1): the built one-off until loop 10b. */ onMake?: (() => void) | null }) {
   const phone = usePhone();
+  // No count of the items (#1133 B, K5; Francis, 2026-12-17: "players can count, has no effect in game"); Add item
+  // stays at the foot's right.
+  if (!onMake && !onAdd) return null;
   return (
     <div className="pack__foot">
-      <span className="auth__meta">{itemCount(count)}</span>
       {/* On a phone the short word, "Make" (85-P1; no "…", #1133 rule 2), so the foot stays one line; its name is still the whole one. */}
       {onMake && <StackedButton beside icon="quill-ink" label={phone ? 'Make' : 'Make an item'} aria-label="Make an item" aria-haspopup="dialog" className="pack__make" onClick={onMake} />}
       {onAdd && (

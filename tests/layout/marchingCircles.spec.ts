@@ -3,8 +3,9 @@
 // checks, in plain words:
 //   * the card's head is the caller's banner, "Caller" and Wren's name, one button;
 //   * five circles in two ranks, front to back; a circle whose hit points aren't set says "not set of 9" in its label;
-//   * the circles in a rank sit side by side 8 px apart or more, on one line, inside their rank's box, each the circle
-//     alone (circles only, #1128: no bar, name or status on the card);
+//   * the GM's order reads across, "Front → Rear" at the top (#1133 B, G4): the circles in a rank sit one above the
+//     other 8 px apart or more, inside their rank's box, each the circle alone (circles only, #1128: no bar, name or
+//     status on the card), the front rank at the left;
 //   * Wren's lit light draws its ring and halo, and the line over the ranks names it;
 //   * nothing scrolls sideways, every tap is 44 px, and axe finds no serious problem, in light and dark;
 //   * no lock (B11 of docs/plans/scene-point-to-point.md; page 23, LA1, and page 18, PL1): the card carries no switch,
@@ -60,20 +61,27 @@ for (const size of [
         await expect(ranks.nth(1).locator('.party-circle')).toHaveCount(3);
         await expect(page.getByRole('button', { name: /^Pell, not set of 9 hit points/ })).toHaveText('P');
         await expect(page.locator('section.marching .hp-bar, section.marching .status-ring__mark')).toHaveCount(0);
+        // #1133 B, G4 (Francis, 2026-12-17): the GM's order reads as the players' does, across: "Front → Rear" at the
+        // top, the front rank at the left, each rank a column, its circles one above the other, 8 px apart.
+        await expect(page.locator('section.marching')).toHaveClass(/marching--across/);
+        await expect(page.locator('section.marching .marching__direction')).toHaveText(/Front\s*→?\s*(to)?\s*Rear/);
+        const rankBoxes = [];
         for (let r = 0; r < 2; r += 1) {
           const box = (await ranks.nth(r).locator('.marching__rank').boundingBox())!;
+          rankBoxes.push(box);
           const circles = await ranks.nth(r).locator('.party-circle').all();
           const boxes = await Promise.all(circles.map(async (c) => (await c.boundingBox())!));
           for (const b of boxes) {
-            expect(b.x).toBeGreaterThanOrEqual(box.x - 0.5);
-            expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+            expect(b.y).toBeGreaterThanOrEqual(box.y - 0.5);
+            expect(b.y + b.height).toBeLessThanOrEqual(box.y + box.height + 0.5);
           }
-          // Side by side on one line, 8 px apart, a phone too (circles only, #1128).
+          // One above the other, 8 px apart, a phone too (circles only, #1128).
           for (let i = 1; i < boxes.length; i += 1) {
-            expect(Math.abs(boxes[i]!.y - boxes[i - 1]!.y)).toBeLessThan(1);
-            expect(boxes[i]!.x - (boxes[i - 1]!.x + boxes[i - 1]!.width)).toBeGreaterThanOrEqual(7.5);
+            expect(boxes[i]!.y - (boxes[i - 1]!.y + boxes[i - 1]!.height)).toBeGreaterThanOrEqual(7.5);
           }
         }
+        // The front rank at the left of the next.
+        expect(rankBoxes[0]!.x + rankBoxes[0]!.width).toBeLessThanOrEqual(rankBoxes[1]!.x + 0.5);
         // Wren's lit rushlight: the ring and halo on her circle, and the line naming the light lit.
         await expect(page.getByText(/^One light lit: Wren of the Lantern Wardens’ rushlight, /)).toBeVisible();
         await expect(page.locator('.party-circle--lit .party-circle__halo')).toHaveCount(1);
