@@ -8,6 +8,8 @@
 //   3. The speed's sheet (the card's tap) names every figure the boxes leave out, on the full sheet too.
 //   4. Messy figures: 999 and 9999 read "999" and "9,999"; a speed in words ("Can't move") is the figure alone, with no
 //      unit; a speed typed by hand with its own unit ("35 ft") keeps that unit; with no fight figure, one box.
+//   5. A figure of five characters or more ("9,999") marks the card long, so a narrow box shrinks its figures rather
+//      than break the number (review of PR 1349, finding 4); words ("Can't move") and short figures do not.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,7 +20,7 @@ import { addP1Character, P1_CAMPAIGN } from '../testing/layoutP1Character.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { speedBoxes } from './CharacterSheet.tsx';
+import { type SpeedBox, SpeedBoxes, speedBoxes } from './CharacterSheet.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -99,5 +101,18 @@ describe('the speed tile (lsc-5)', () => {
     expect(speedBoxes([row('movement.speed', '35 ft'), row('movement.combat', '—')], '')).toEqual([
       { label: 'Out of a fight', figure: '35', unit: 'ft' },
     ]);
+  });
+
+  // Purpose 5.
+  it('marks the card long only when a figure has five characters or more, never for words', () => {
+    const cardOf = (boxes: SpeedBox[]) => render(<SpeedBoxes boxes={boxes} />).container.querySelector('.sheet__speeds')!;
+    const box = (figure: string) => ({ label: 'Out of a fight', figure, unit: 'paces' });
+    expect(cardOf([box('999'), box('9,999')]).classList.contains('sheet__speeds--long')).toBe(true);
+    cleanup();
+    expect(cardOf([box('40'), box('1,200')]).classList.contains('sheet__speeds--long')).toBe(true);
+    cleanup();
+    expect(cardOf([box('40'), box('120')]).classList.contains('sheet__speeds--long')).toBe(false);
+    cleanup();
+    expect(cardOf([box("Can't move")]).classList.contains('sheet__speeds--long')).toBe(false);
   });
 });
