@@ -238,10 +238,16 @@ export function speedBoxes(speeds: readonly { key: string; value: string }[], un
   return [...(fight ? [box('In a fight', fight.value)] : []), ...(speed ? [box('Out of a fight', speed.value)] : [])];
 }
 
-/** The speed card's boxes, side by side in the scores' white-box look (lsc-5); spans, as they sit in the card's button. */
+/** A figure of five characters or more ("9,999"): the card's figures may shrink to stay whole in a narrow box. */
+export const LONG_SPEED_FIGURE = 5;
+
+/** The speed card's boxes, side by side in the scores' white-box look (lsc-5); spans, as they sit in the card's button.
+ * With a long figure the card takes `sheet__speeds--long`, so a box too narrow for it shrinks both figures alike
+ * rather than break the number (review of PR 1349, finding 4). */
 export function SpeedBoxes({ boxes }: { boxes: readonly SpeedBox[] }) {
+  const long = boxes.some((b) => /\d/.test(b.figure) && b.figure.length >= LONG_SPEED_FIGURE);
   return (
-    <span className="sheet__speeds">
+    <span className={long ? "sheet__speeds sheet__speeds--long" : "sheet__speeds"}>
       {boxes.map((b) => (
         <span key={b.label} className="sheet__speed">
           <span className="sheet__speed-label">{b.label}</span>
