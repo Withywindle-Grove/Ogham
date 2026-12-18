@@ -8,7 +8,10 @@
 // day (Rations, 1 week)?") and puts that many in the pack; one that counts whole items puts each one's bundle. A secret activity (S4-3; build order 3) is a request button showing its
 // cost ("Search the area · 3 travel points"): its sheet asks who's acting and sends one of g4's requests (kind
 // secretActivity) to the GM, who gets the secret prompt in Waiting for you; the cost applies when the GM accepts.
-// While one waits, the button says so and a second tap explains.
+// While one waits, the button says so and a second tap explains, in the pop-up from that button. Toasts (page 92
+// part 2, 92-T; nfg-7h): the applied activity keeps its toast with Undo (the sheet shuts and the outcome and the find,
+// in a pack, are not on the screen); a sent ask has none (its button says it waits); a refusal is the pop-up from the
+// tapped button (a chip gives none: the centred pop-up); a refusal back while its button stands is that pop-up too.
 import { useEffect, useMemo, useState } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -34,8 +37,9 @@ import { loadRequests, mine, readSecretActivityPrompt, sendRequest, type Request
 import { unitFor, type TravelDay } from '../modules/expedition/travel.ts';
 import type { ItemCopy } from '../modules/inventory/inventory.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
-import { Dialog } from '../ui/Dialog.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Chip, Stepper } from '../ui/parts.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { bundleOf, copyOf } from './itemCopy.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -105,7 +109,7 @@ function waitingSecrets(found: readonly Request[], who: string): ReadonlySet<str
 }
 
 export function ActivityButtons({ db, user, campaign, group, view, row, actor, itemOf, onChanged, player, storeUser = null }: ActivityButtonsProps) {
-  const show = useToast();
+  const blocked = useBlockedSheet();
   const logVersion = useLogVersion();
   const [open, setOpen] = useState<Usable | null>(null);
   // The secret activities this player has asked for and the GM hasn't answered, by the activity's id.
@@ -141,7 +145,7 @@ export function ActivityButtons({ db, user, campaign, group, view, row, actor, i
             key={u.activity.id}
             type="button"
             className="button-secondary travel__activity"
-            onClick={() => (waiting.has(u.activity.id) ? show({ text: `Already asked: the GM hasn't answered ${u.activity.name} yet.` }) : setOpen(u))}
+            onClick={(event) => (waiting.has(u.activity.id) ? blocked.explain(`Already asked: the GM hasn't answered ${u.activity.name} yet.`, '', event.currentTarget) : setOpen(u))}
           >
             {waiting.has(u.activity.id) ? `${u.activity.name}, waiting for the GM` : secretButtonLabel(u.activity.name, costLine(u.cost, left, view.travel.name, unit))}
           </button>
@@ -151,6 +155,7 @@ export function ActivityButtons({ db, user, campaign, group, view, row, actor, i
           </button>
         ),
       )}
+      {blocked.sheet}
       {open && (
         <ActivitySheet db={db} user={user} campaign={campaign} group={group} view={view} row={row} actor={actor} usable={open} itemOf={itemOf} onChanged={onChanged} onClose={() => setOpen(null)} player={player} />
       )}
@@ -175,6 +180,11 @@ function ActivitySheet({
   player,
 }: Omit<ActivityButtonsProps, 'row'> & { row: TravelDay & { terrainId?: string | null }; usable: Usable; onClose: () => void }) {
   const show = useToast();
+  const blocked = useBlockedSheet();
+  // A refusal (92-8): the pop-up from the tapped button while it is on the page; with none (a chip), the centred one.
+  const refuse = (words: string, button: Element | null) => (button?.isConnected ? blocked.explain(words, '', button) : blocked.explain(words, ''));
+  // A refusal the server sends back: the pop-up from the button that is still on the page, else the error toast (92-10).
+  const failed = (words: string, button: Element | null) => (button?.isConnected ? blocked.explain(words, '', button) : show({ text: words, error: true }));
   const { activity } = usable;
   const left = Math.max(0, row.total - row.spent);
   // Who may act: the group's characters (the screen's own first); `requires` is checked for the screen's character,
@@ -214,16 +224,16 @@ function ActivitySheet({
   function toggle(id: string) {
     if (activity.who === 'party') return;
     if (acting.includes(id)) {
-      if (acting.length === 1) return show({ text: 'Someone has to act: pick another first.' });
+      if (acting.length === 1) return refuse('Someone has to act: pick another first.', null);
       return setActing(acting.filter((a) => a !== id));
     }
     if (activity.who === 'one') return setActing([id]);
-    if (acting.length >= cap) return show({ text: `${cap === 1 ? 'One' : String(cap)} at most can do this.` });
+    if (acting.length >= cap) return refuse(`${cap === 1 ? 'One' : String(cap)} at most can do this.`, null);
     setActing([...acting, id]);
   }
 
   /** A secret activity (S4-3): one of g4's requests to the GM, with who's acting and the cost the GM's Yes applies. */
-  async function ask() {
+  async function ask(button: Element) {
     if (busy || playerOnly.blocked('sendRequest')) return;
     setBusy(true);
     const result = await runCommand(registry, db, user, sendRequest, {
@@ -235,15 +245,15 @@ function ActivitySheet({
     });
     setBusy(false);
     onChanged();
-    if (!result.ok) return show({ text: result.message, error: true });
+    if (!result.ok) return failed(result.message, button);
+    // No toast (92-T, a confirmation): the activity's button now says it waits for the GM.
     onClose();
-    show({ text: `Sent to the GM: ${activity.name}` });
   }
 
-  async function apply(outcome: ActivityOutcome) {
+  async function apply(outcome: ActivityOutcome, button: Element) {
     if (busy) return;
     const entered: EnteredRoll[] = acting.filter((id) => rolls[id]?.trim()).map((id) => ({ actorId: id, roll: Number(rolls[id]) }));
-    if (entered.some((r) => !Number.isInteger(r.roll))) return show({ text: 'A roll is a whole number.', error: true });
+    if (entered.some((r) => !Number.isInteger(r.roll))) return refuse('A roll is a whole number.', button);
     const finder = finderOf(activity, acting, entered, plan.better);
     // The count entered is of single pieces (`units`) or of whole items, each its bundle (G-108, G-92). A bundle's line
     // is its single pieces, named by its unitName (the database names it so too), so the run's log line and Undo say
@@ -263,8 +273,9 @@ function ActivitySheet({
     });
     setBusy(false);
     onChanged();
-    if (!result.ok) return show({ text: result.message, error: true });
+    if (!result.ok) return failed(result.message, button);
     onClose();
+    // Kept (92-T, something leaves the view): the sheet shuts, and the outcome and the find are not on the screen.
     const parts = [activity.name];
     if (outcome === 'failed') parts.push('it didn’t work');
     if (result.value.spent > 0) parts.push(`${result.value.spent} ${unitFor(result.value.spent, view.travel.unit)}`);
@@ -284,6 +295,8 @@ function ActivitySheet({
   return (
     <Dialog label={activity.name} onClose={onClose}>
       {playerOnly.sheet}
+      {/* The blocked pop-up opened from the sheet keeps its own form. */}
+      <SheetScope.Provider value={false}>{blocked.sheet}</SheetScope.Provider>
       <div className="activity">
         {activity.who !== 'party' && everyone.length > 1 ? (
           <div className="activity__who" role="group" aria-label="Who's acting">
@@ -307,7 +320,7 @@ function ActivitySheet({
         {/* A secret activity: its cost, then Ask the GM, with no line between on what the GM does (tfw-2, 2026-11-19). */}
         {activity.secret && (
           <div className="activity__actions">
-            <button type="button" className="button-primary" onClick={() => void ask()}>
+            <button type="button" className="button-primary" onClick={(event) => void ask(event.currentTarget)}>
               Ask the GM
             </button>
             <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
@@ -350,15 +363,15 @@ function ActivitySheet({
         <div className="activity__actions">
           {activity.chance ? (
             <>
-              <button type="button" className="button-primary" onClick={() => void apply('worked')}>
+              <button type="button" className="button-primary" onClick={(event) => void apply('worked', event.currentTarget)}>
                 It worked
               </button>
-              <button type="button" className="button-secondary" onClick={() => void apply('failed')}>
+              <button type="button" className="button-secondary" onClick={(event) => void apply('failed', event.currentTarget)}>
                 It didn't work
               </button>
             </>
           ) : (
-            <button type="button" className="button-primary" onClick={() => void apply('worked')}>
+            <button type="button" className="button-primary" onClick={(event) => void apply('worked', event.currentTarget)}>
               Done
             </button>
           )}

@@ -11,10 +11,10 @@
 //     open, the way has no lock line and asks nothing.
 //   - One Undo puts the party back and locks the way again; the toast's Undo and the log's leave the same state.
 //   - A way not open says "Not open: when three lamps are lit." (or "Not open.") and offers Open the way in place of its
-//     ways; Open the way opens it for the campaign with a toast and Undo, the row becomes a way as any other, and the
-//     players' ways on gain it, never before; its Undo, by the toast or the log, closes it again.
+//     ways; Open the way opens it for the campaign with no toast (page 92 part 2, 92-7), the row becomes a way as any
+//     other, and the players' ways on gain it, never before; its Undo, the log's, closes it again.
 //   - Opening a way the pack also marks `hidden` reveals it to players (#805's ⚑ 1, ruled A) and its row loses "Hidden
-//     from players"; its Undo, by the toast or the log, unsends it; a `hidden` way that waits for nothing stays unsent.
+//     from players"; its Undo, the log's, unsends it; a `hidden` way that waits for nothing stays unsent.
 //   - The log: the GM's lines say the door is open and the way opened; a player's line says nothing of the door.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -247,46 +247,47 @@ describe('A way that opens after an event (EB8, elb-7 A)', () => {
     expect(await playersWays(t)).not.toContain('entry-route-to-gate');
   }, 30000);
 
-  it('Open the way opens it for the campaign, with a toast and Undo; the row is a way as any other; players gain it', async () => {
+  it('Open the way opens it for the campaign, with no toast; the row is a way as any other; players gain it', async () => {
+    // Purpose: the opened way shows in its own row, so no toast says it (page 92 part 2, 92-7); its Undo is the log's.
     const t = await table();
     render(<Page t={t} />);
     const user = userEvent.setup();
     await user.click((await rowOf('5. The Reed Gate')).getByRole('button', { name: 'Open the way to 5. The Reed Gate' }));
     await waitFor(() => expect(standing(t, 'opened')).toEqual(['to-gate']));
-    expect(await screen.findByText('Opened the way to 5. The Reed Gate.')).toBeTruthy();
     await waitFor(async () => expect((await rowOf('5. The Reed Gate')).getByRole('button', { name: 'Walk, 1 turn, to 5. The Reed Gate' })).toBeTruthy());
+    expect(screen.queryByText('Opened the way to 5. The Reed Gate.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect((await rowOf('5. The Reed Gate')).queryByText(/Not open/)).toBeNull();
     expect(await playersWays(t)).toContain('entry-route-to-gate');
     expect(world.tables.events.filter((e) => e.type === 'way.open')).toHaveLength(1);
   }, 30000);
 
-  it('its Undo closes the way again; the toast and the log leave the same state', async () => {
+  it("its Undo, the log's, closes the way again and players lose it", async () => {
+    // Purpose: with no toast, the log's Undo is the way back (page 92 part 2, 92-7): the way is not open and players
+    // no longer have it, as before it was opened.
     const t = await table();
     render(<Page t={t} />);
     const user = userEvent.setup();
     await user.click((await rowOf('5. The Reed Gate')).getByRole('button', { name: 'Open the way to 5. The Reed Gate' }));
     await waitFor(() => expect(standing(t, 'opened')).toEqual(['to-gate']));
-    await user.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!);
-    await waitFor(() => expect(standing(t, 'opened')).toEqual([]));
-    await waitFor(async () => expect((await rowOf('5. The Reed Gate')).getByText('Not open: when three lamps are lit.')).toBeTruthy());
-    const byToast = { opened: standing(t, 'opened'), players: await playersWays(t) };
-    expect(byToast.players).not.toContain('entry-route-to-gate');
-    // Again, undone this time from the log's line.
-    await user.click((await rowOf('5. The Reed Gate')).getByRole('button', { name: 'Open the way to 5. The Reed Gate' }));
-    await waitFor(() => expect(standing(t, 'opened')).toEqual(['to-gate']));
+    expect(await playersWays(t)).toContain('entry-route-to-gate');
     cleanup();
     render(<LogView db={world.db} user={t.user} campaignId={t.campaign} />);
     const logUser = userEvent.setup();
     await logUser.click((await screen.findAllByRole('button', { name: /^You opened the way to 5\. The Reed Gate/ }))[0]!);
     await logUser.click(await screen.findByRole('button', { name: /^Undo: You opened the way to 5\. The Reed Gate/ }));
     await waitFor(() => expect(standing(t, 'opened')).toEqual([]));
-    expect({ opened: standing(t, 'opened'), players: await playersWays(t) }).toEqual(byToast);
+    expect(await playersWays(t)).not.toContain('entry-route-to-gate');
+    cleanup();
+    render(<Page t={t} />);
+    await waitFor(async () => expect((await rowOf('5. The Reed Gate')).getByText('Not open: when three lamps are lit.')).toBeTruthy());
   }, 30000);
 
-  it('opening a way the pack also marks hidden reveals it; its Undo, by the toast or the log, unsends it; a hidden way that waits for nothing stays unsent', async () => {
+  it("opening a way the pack also marks hidden reveals it; its Undo, the log's, unsends it; a hidden way that waits for nothing stays unsent", async () => {
     // Purpose: #805's ⚑ 1, ruled A (9 Dec 2026): Open the way sends the way to players even when the pack marks it
-    // `hidden`, and the GM's row stops saying "Hidden from players"; the toast's Undo and the log's both leave it unsent
-    // and hidden again; a `hidden` way with no `onlyAfter` is never sent, and its row stays "Hidden from players".
+    // `hidden`, and the GM's row stops saying "Hidden from players"; the log's Undo (no toast since page 92 part 2)
+    // leaves it unsent and hidden again; a `hidden` way with no `onlyAfter` is never sent, and its row stays "Hidden
+    // from players".
     const t = await table({ secret: true });
     render(<Page t={t} />);
     const user = userEvent.setup();
@@ -299,23 +300,17 @@ describe('A way that opens after an event (EB8, elb-7 A)', () => {
     expect((await rowOf('11. The Bolt Hole')).getByText('Hidden from players')).toBeTruthy();
     expect(await playersWays(t)).toContain('entry-route-to-gate');
     expect(await playersWays(t)).not.toContain('entry-route-to-bolt');
-    // Undone by the toast.
-    await user.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!);
-    await waitFor(() => expect(standing(t, 'opened')).toEqual([]));
-    await waitFor(async () => expect((await rowOf('5. The Reed Gate')).getByText('Hidden from players')).toBeTruthy());
-    const byToast = { opened: standing(t, 'opened'), players: await playersWays(t) };
-    expect(byToast.players).not.toContain('entry-route-to-gate');
-    // Again, undone this time from the log's line.
-    await user.click((await rowOf('5. The Reed Gate')).getByRole('button', { name: 'Open the way to 5. The Reed Gate' }));
-    await waitFor(() => expect(standing(t, 'opened')).toEqual(['to-gate']));
-    expect(await playersWays(t)).toContain('entry-route-to-gate');
+    // Undone from the log's line.
     cleanup();
     render(<LogView db={world.db} user={t.user} campaignId={t.campaign} />);
     const logUser = userEvent.setup();
     await logUser.click((await screen.findAllByRole('button', { name: /^You opened the way to 5\. The Reed Gate/ }))[0]!);
     await logUser.click(await screen.findByRole('button', { name: /^Undo: You opened the way to 5\. The Reed Gate/ }));
     await waitFor(() => expect(standing(t, 'opened')).toEqual([]));
-    expect({ opened: standing(t, 'opened'), players: await playersWays(t) }).toEqual(byToast);
+    expect(await playersWays(t)).not.toContain('entry-route-to-gate');
+    cleanup();
+    render(<Page t={t} />);
+    await waitFor(async () => expect((await rowOf('5. The Reed Gate')).getByText('Hidden from players')).toBeTruthy());
   }, 30000);
 });
 
