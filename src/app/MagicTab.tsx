@@ -293,6 +293,7 @@ export function MagicTab({
                     fold={MAGIC_FOLD}
                     kind={kind}
                     star={starOf}
+                    titleHidden
                     spells={l.rows.map(readyRow)}
                     onOpen={setOpen}
                     onCast={(key) => {

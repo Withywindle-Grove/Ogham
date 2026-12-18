@@ -1,7 +1,7 @@
 // The GM's place page in a dungeon (DT6, #952; frame 82-1 of december/82, approved 2026-12-10), in a real browser on
 // the layout page's invented harbour (`?as=gm&placePage=spot&session=running&check=none&dungeon=1`, `&dungeon=long` for a room
 // named in 45 letters; src/testing/layoutHarness.tsx). What it checks, in plain words:
-//   1. The card: the encounter check ("Every 2 turns", "Next on turn …, 1 on d8" with the d8's glyph) beside the turn
+//   1. The card: the encounter check ("Every 2 turns", "1 in 8" with the d8's glyph; #1133 B, G6) beside the turn
 //      ("Dungeon, turn 1", the distance, Familiar ground), then Knowledge and Area Rules, Start encounter naming the room's
 //      creature ("Start encounter: Bog lurker ×3"), Hidden here, then "From the book" with "Read aloud." and the words.
 //   2. The right column (two columns): the map first where there is one, then Player Actions beside Waiting for you,
@@ -48,7 +48,8 @@ for (const size of SIZES) {
         const card = page.locator('.place-page__card');
         const check = card.locator('.dungeon-check');
         await expect(check).toContainText('Encounter check');
-        await expect(check).toContainText('1 on d8');
+        await expect(check).toContainText('1 in 8');
+        await expect(check).not.toContainText('Next on');
         await expect(check.locator('.die-glyph--d8')).toHaveCount(1);
         const turn = card.locator('.gm-turn');
         await expect(turn).toContainText('Dungeon, turn 1');
@@ -62,6 +63,18 @@ for (const size of SIZES) {
         await expect(book).toContainText('The corridor runs east from the gate hall.');
         const order = [check, turn, card.getByRole('button', { name: 'Knowledge' }), card.getByRole('button', { name: 'Hidden here' }), book];
         for (let i = 1; i < order.length; i++) expect((await box(order[i]!)).y).toBeGreaterThan((await box(order[i - 1]!)).y - 1);
+        // Each row's buttons stand one height, the tallest's (Francis, 2026-12-17, on #1133 B's pictures): Knowledge,
+        // Area Rules and a two-line Start encounter; the rule's icon button and Move on in the head.
+        const threeHeights = await card.locator('.place-page__pair--three > button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
+        expect(threeHeights.length).toBe(3);
+        if (size.width >= 600) expect(new Set(threeHeights).size, `Knowledge, Area Rules, Start encounter: ${threeHeights}`).toBe(1);
+        else expect(threeHeights[0]).toBe(threeHeights[1]);
+        const headHeights = await page.locator('.place-page__head-actions button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
+        // A phone has Move on in its bar above the tabs, not in the head.
+        if (size.width >= 600) {
+          expect(headHeights.length).toBeGreaterThanOrEqual(2);
+          expect(new Set(headHeights).size, `the head's buttons: ${headHeights}`).toBe(1);
+        }
         // The check and the turn side by side on a tablet; each across on a phone.
         if (size.width >= 600) expect(Math.abs((await box(check)).y - (await box(turn)).y)).toBeLessThan(2);
         const row = page.getByRole('group', { name: 'This turn' });
