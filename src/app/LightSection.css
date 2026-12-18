@@ -115,3 +115,9 @@
 .light-block__name--open:active {
   background: var(--tint);
 }
+
+/* The ring's pop-up rows' words are plain, as 91-R1 to 91-R4 and 91-RP draw them and as the light's own pop-up (91-R5)
+   and At hand's pop-up draw theirs (Francis, 18 Dec: regular as drawn; review finding 2). */
+.light-ring-sheet .list-row--icon .list-row__title {
+  font-weight: 400;
+}

@@ -120,7 +120,7 @@ describe('a count as embers (lsc-6 round 3; page 91, 91-F3 to 91-F5)', () => {
     expect(chargeShown(rum({ chargesHidden: true }), { total: 0, spent: false })).toEqual({ words: 'Spent (hidden)' });
   });
 
-  // Purpose: the light's own charges (`LitLightUse`, 91-R5) and what a screen reader hears keep `chargeWords`' words.
+  // Purpose: the light's own pop-up's charges (91-R5) and what a screen reader hears keep `chargeWords`' words.
   it('leaves the words of chargeWords as they were, for the light and for the row’s heard name', () => {
     expect(chargeWords(rum({ chargesLeft: 2 }), null)).toBe('2 of 3 portions');
     expect(chargeWords(unit({ initial: 3 }, { chargesLeft: 0 }), null)).toBe('0 left, spent');

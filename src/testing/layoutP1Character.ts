@@ -17,6 +17,7 @@ import { ROLL_CLASS_ABILITIES, ROLL_KINDRED_ABILITIES, ROLL_PLAY } from './layou
 import { AC_BY_LEVEL_HEAD, addTraitPicks, isBonusHpHead, isStarHead, PICKED_LONG_HEAD, starPins, TRAIT_COUNTS_HEAD, TRAITS_HEAD, withAcByLevel, withSaveBonuses, withTraitBonuses } from './layoutSaveBonuses.ts';
 import { addBurden } from './layoutP1Burden.ts';
 import { withSpread } from './layoutP1Spread.ts';
+import { lscPlay, withLscHeads } from './layoutP1Lsc.ts';
 
 export const P1_CAMPAIGN = 'The Storm Lantern Road';
 export const P1_CHARACTER = 'Brannoch Fenward';
@@ -85,7 +86,7 @@ export const P1_LONG_COUNTED = 'Black-water physic of the drowned abbey’s infi
 export const P1_LONG_KINDRED = 'Bog folk of the Seven Drowned Lanterns below the Old Water Gates';
 /** The heads the page can ask for (`?p1=`), one each above. */
 export const P1_HEADS = [
-  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntrefill', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'lituseonly', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'secret', 'secretmessy', // spread, spreadmessy: layoutP1Spread.ts (FX2-11a); secret, secretmessy: a secret condition's status (KG-4, layoutSecretStatus.ts)
+  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntrefill', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'lituseonly', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'secret', 'secretmessy', 'paces999', 'embersfoot', // paces999, embersfoot: layoutP1Lsc.ts; spread, spreadmessy: layoutP1Spread.ts (FX2-11a); secret, secretmessy: a secret condition's status (KG-4, layoutSecretStatus.ts)
 ] as const;
 export type P1Head = (typeof P1_HEADS)[number];
 
@@ -179,11 +180,10 @@ export async function addP1Character(
   ];
   const withMoreSkills = (data: Record<string, unknown>) =>
     head !== 'skills' || data.id !== 'fen-rules' ? data : { ...data, skills: [...(Array.isArray(data.skills) ? data.skills : []), ...MORE_SKILLS] };
-  // `detailslong`: the kindred named at length (frame 53-3 B's messy data). Invented.
-  // `rolls`: the kindred's abilities with a roll (frame 53-1; layoutP1Rolls.ts).
+  // `detailslong`: the kindred named at length (frame 53-3 B's messy data; invented); `rolls`: its abilities with a roll (53-1).
   const withLongKindred = (data: Record<string, unknown>) =>
     head === 'detailslong' && data.id === 'bog-folk' ? { ...data, name: P1_LONG_KINDRED } : head === 'rolls' && data.id === 'bog-folk' ? { ...data, abilities: [...(Array.isArray(data.abilities) ? data.abilities : []), ...ROLL_KINDRED_ABILITIES] } : data;
-  for (const [list, kind] of lists) for (const data of fenPack[list] ?? []) entry('pack-p1-fen', kind, withSpread(head, kind, withTraitBonuses(head, kind, withAcByLevel(head, kind, withSaveBonuses(head, kind, kind === 'class' ? withFiveSaves(data) : kind === 'rulesSet' ? withMoreSkills(inPaces(data)) : kind === 'race' ? withLongKindred(data) : data)))));
+  for (const [list, kind] of lists) for (const data of fenPack[list] ?? []) entry('pack-p1-fen', kind, withLscHeads(head, kind, withSpread(head, kind, withTraitBonuses(head, kind, withAcByLevel(head, kind, withSaveBonuses(head, kind, kind === 'class' ? withFiveSaves(data) : kind === 'rulesSet' ? withMoreSkills(inPaces(data)) : kind === 'race' ? withLongKindred(data) : data))))));
   entry('pack-p1-fen', 'xpTable', { id: 'warden-xp', name: 'Warden XP', levels: [{ level: 1, xp: 0 }, { level: 2, xp: 1500 }, { level: 3, xp: 3000 }, { level: 4, xp: 6000 }] });
   world.tables.campaign_packs.push({ id: 'campaign-pack-p1-fen', campaign_id: campaign, pack_id: 'pack-p1-fen', option_choices: {}, overrides: {}, priority: 1 });
 
@@ -269,7 +269,7 @@ export async function addP1Character(
     form_id: null,
     version: 1,
     ...(head === 'pins' ? { pins: [{ kind: 'trait', key: 'Oath of light' }, { kind: 'trait', key: 'Steady flame' }] } : isStarHead(head) ? { pins: starPins(head) } : {}),
-    ...(head === 'rolls' ? ROLL_PLAY : {}),
+    ...(head === 'rolls' ? ROLL_PLAY : lscPlay(head)),
     // `spells`: Marsh light ready twice, one cast; the long-named spell ready twice, both cast; Hush once; Reed whisper
     // only in the book; a pin whose spell is gone (ignored).
     ...(head === 'spells'

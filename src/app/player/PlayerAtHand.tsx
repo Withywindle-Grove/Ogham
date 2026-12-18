@@ -86,11 +86,11 @@ export function PlayerAtHand({
                 lineId: block.lineId,
                 lit: block.lit,
                 // A caster's tile offers its light spells as ways to light (#1326).
-                rows: (onOpenItem, use) =>
+                rows: (onOpenItem) =>
                   spells ? (
                     <LightWithCasts db={db} user={user} spells={spells} view={light} onOpenItem={onOpenItem} onOpenSpell={openSpell} />
                   ) : (
-                    <LightInAtHand view={light} onOpenItem={onOpenItem} use={use} onOpenSpell={openSpell} />
+                    <LightInAtHand view={light} onOpenItem={onOpenItem} onOpenSpell={openSpell} />
                   ),
               }
             : null

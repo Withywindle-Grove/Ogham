@@ -5,12 +5,14 @@
 // light and dark:
 //   1. 91-P / 91-P1024 / 91-PP: the Player tab with the lit tile: the 96 px ring and the name centred in the tile's
 //      height, the ring glowing; nothing scrolls sideways.
-//   2. 91-L2b: each state's tile (lit, out, burnt out, nothing left, messy) drawn for sitting C.
+//   2. 91-L2b: each state's tile (lit, out, burnt out, nothing left, several, messy) drawn for sitting C, each picture
+//      taken in a page of its own once that state's own words show.
 //   3. The ring's pop-ups, each with its exact words and rows: 91-R1 lit ("Put out Storm lantern?", Put out); 91-R2 one
 //      way ("Light Storm lantern?", Light); 91-R3 one way with a refill ("It uses one refill (3 left).", "Light (uses one
 //      refill)"); 91-R4 several ("Light which?": "Light Storm lantern (uses one refill)", "Light Reed torch"); 91-R6 none
 //      ("Reed torch is burnt out", "No refills, and nothing else to light.", no row). Centred on a tablet, the bottom
-//      sheet at the foot on a phone (91-RP); its rows 44 px or taller and stacked with no overlap.
+//      sheet at the foot on a phone (91-RP); its rows 44 px or taller and stacked with no overlap, their words regular
+//      (not bold), as the frames draw them (Francis, 18 Dec; review finding 2).
 //   4. A row acts at once: Put out closes the pop-up, the light goes out, and its toast keeps its Undo.
 // Each with the shared checks (no sideways scroll, 44 px targets, nothing under 14 px, axe). Named pictures go to
 // test-results/layout-screens/ for sitting C.
@@ -35,6 +37,16 @@ async function openTile(page: Page, head: string) {
   await page.evaluate(() => document.fonts.ready);
   return tile;
 }
+
+/** 91-L2b's states (the picture's name, head, the ring's name, the words beside it). */
+const STATES = [
+  ['lit', '1', 'Put out Storm lantern', null],
+  ['out', 'unlit', 'Light Storm lantern', null],
+  ['burnt', 'burnt', 'Light Storm lantern', 'Burnt out'],
+  ['none', 'burntnone', 'Light Reed torch', 'Burnt out'],
+  ['several', 'several', 'Light: choose which', 'No light lit'],
+  ['messy', 'longlight', 'Put out Hooded lantern of the drowned bell', null],
+] as const;
 
 /** The pop-ups (frame, head, ring's name, title, line, rows). */
 const POPUPS = [
@@ -67,13 +79,18 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page, '.player-tiles__light')).toEqual([]);
       });
 
-      test(`2. 91-L2b: each state's tile (${size.width}, ${scheme})`, async ({ page }) => {
-        for (const [state, head] of [['lit', '1'], ['out', 'unlit'], ['burnt', 'burnt'], ['none', 'burntnone'], ['several', 'several'], ['messy', 'longlight']] as const) {
+      // Each state in a page of its own: the page keeps what an earlier head drew, so a second head opened in the same
+      // page drew the first head's light ("several" showed the storm lantern). Each picture waits for that state's own
+      // words (its ring's name, and the words beside it) first (review of PR 1349, nit 8).
+      for (const [state, head, ring, words] of STATES) {
+        test(`2. 91-L2b: the ${state} tile (${size.width}, ${scheme})`, async ({ page }) => {
           const tile = await openTile(page, head);
+          await expect(tile.getByRole('button', { name: ring, exact: true })).toBeVisible();
+          if (words) await expect(tile.getByText(words, { exact: true })).toBeVisible();
           await tile.screenshot({ path: shot(`lsc-1325-91-L2b-${state}-${size.width}-${scheme}`) });
           expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
-        }
-      });
+        });
+      }
 
       for (const popup of POPUPS) {
         test(`3. ${popup.frame}: "${popup.title}" with its words and rows (${size.width}, ${scheme})`, async ({ page }) => {
@@ -86,6 +103,9 @@ for (const size of SIZES) {
           else await expect(dialog.locator('.light-ring-sheet__line')).toHaveCount(0);
           const rows = dialog.locator('.list-row__body');
           await expect(rows).toHaveText([...popup.rows]);
+          // The rows' words are regular, as the frames draw them (not the List row's bold title).
+          const weights = await dialog.locator('.list-row__title').evaluateAll((els) => els.map((el) => getComputedStyle(el).fontWeight));
+          expect(weights).toEqual(popup.rows.map(() => '400'));
           // Each row a 44 px target, stacked with no overlap.
           const boxes = await rows.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: r.top, bottom: r.bottom, height: r.height })));
           for (const [i, b] of boxes.entries()) {

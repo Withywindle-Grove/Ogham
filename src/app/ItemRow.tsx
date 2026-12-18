@@ -217,7 +217,7 @@ export function ItemRow({
   sheetOnly?: boolean;
   /**
    * With `sheetOnly`: the line never draws a row. It isn't At hand itself, only added for its sheet; or it is the lit
-   * light's line with Use a charge, whose row is the light's (Player sitting piece 9, `LitLightUse`).
+   * light's line with Use a charge, whose row is the light's (Player sitting piece 9; its Use in this pop-up, lsc-4).
    */
   sheetAlone?: boolean;
   busy: boolean;
@@ -423,7 +423,7 @@ export function ItemRow({
     return [lightActs ? fact : { label: fact.label, value: <ChargeCount shown={shownCount} said={fact.value} /> }];
   };
   const facts: AtHandFact[] = [...chargeFacts(), ...lightFacts];
-  // The burning light's own pop-up (lsc-3, 91-R5): Refill, then the item's Use a charge (as the tile's Use, `LitLightUse`),
+  // The burning light's own pop-up (lsc-3, 91-R5): Refill, then the item's Use a charge (no longer on the tile, lsc-4),
   // first, above Give to and Drop. Each closes the pop-up, then acts as the tile's button did.
   const lightUse = lightActs && action ? { words: spendOneWords(chargeUnitOf(line.details)), left: line.chargesHidden ? null : line.chargesLeft, run: () => void spendCharge() } : null;
   const first = lightActs && (lightActs.refill || lightUse) ? <LightPopupRows refill={lightActs.refill} use={lightUse} onClose={() => open && onToggle()} /> : null;
@@ -479,7 +479,7 @@ export function ItemRow({
           insideRows={insideRows}
         />
   );
-  // Use a charge's button on this row (the lit light's row carries its own, `LitLightUse`).
+  // Use a charge's button on this row (the lit light's is in its pop-up, lsc-4).
   const useButton = action && (
     <ItemAction
       key="use"

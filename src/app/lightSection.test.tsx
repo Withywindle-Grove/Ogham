@@ -12,7 +12,10 @@
 //   which?" with a row each; none, "‹light› is burnt out", "No refills, and nothing else to light.", no row.
 //   Which pop-up opens is tried where rules differ: one way with a refill against one without; one way against several.
 //   A row closes the pop-up and acts at once; its toast keeps its Undo, which puts the light back in its place.
-//   The burnout toast's "Light another" opens the ring's pop-up (lsc-b1); with no light tile drawn, it lights as before.
+//   The burnout toast's "Light another" opens the ring's pop-up (lsc-b1); with no light tile drawn, or the Player tab
+//   hidden, it lights at once, and the tab shown again opens nothing by itself.
+//   "Light which?" tells apart two ways with the same words: by the lines' names, then by the time each keeps.
+//   With no one light to name, the ring reads "Light: choose which"; a zero with no unit says "0 minutes".
 //   The light that can't be read says so in its place, with no heading, and Try again reads it again (⚑ 6, B; 37C).
 //   A lamp swapped for a rushlight keeps its fuel and burns on from it (ruled 2026-10-30).
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -28,6 +31,7 @@ import { LightInAtHand, useCharacterLight, type StoredLight } from './LightSecti
 import { useEffect, useState } from 'react';
 import { loadClockNow, loadLights } from '../modules/expedition/lightPlay.ts';
 import { loadInventory } from '../modules/inventory/inventory.ts';
+import { KeptTab } from './player/KeptTab.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -432,6 +436,127 @@ describe('the burnout toast (lsc-b1)', () => {
     expect(dialog.getAttribute('aria-label')).toBe('Light Rushlight?');
     await user.click(within(dialog).getByRole('button', { name: 'Light' }));
     expect(await screen.findByRole('button', { name: 'Put out Rushlight' })).toBeTruthy();
+  });
+});
+
+describe('the burnout toast off the Player tab (review of PR 1349, finding 1)', () => {
+  /** The light as the Player screen draws it: the tile inside the Player tab, kept drawn while another tab shows (SB-5). */
+  function TabHost({ user, carrier, refresh, shown }: { user: CurrentUser; carrier: { id: string; campaignId: string; ownerUserId: string }; refresh: number; shown: boolean }) {
+    const view = useCharacterLight({ db: world.db, user, carrier: { ...carrier, archived: false, level: 1 }, setting, refresh });
+    return (
+      <section aria-label="At hand">
+        <KeptTab shown={shown}>
+          <LightInAtHand view={view} />
+        </KeptTab>
+      </section>
+    );
+  }
+
+  it('lights the next light at once while the Player tab is hidden, and opens no pop-up when the tab shows again', async () => {
+    // Purpose: a tile kept drawn in a hidden tab can neither see the toast's ask nor show a pop-up, so the toast's Light
+    // another must light at once there (never a dead button); back on the Player tab, nothing opens by itself.
+    const t = table();
+    t.carry('line-rush', 'Rushlights', 2, { item_data: { lightTypeId: 'rushlight' } });
+    world.signInAs(t.sam);
+    const user: CurrentUser = { id: t.sam, roles: { [t.campaign]: 'player' } };
+    const carrier = { id: t.wren, campaignId: t.campaign, ownerUserId: t.sam };
+    let refresh = 0;
+    let shown = true;
+    const page = () => (
+      <ToastHost>
+        <TabHost user={user} carrier={carrier} refresh={refresh} shown={shown} />
+      </ToastHost>
+    );
+    const { rerender } = render(page());
+    const again = () => act(() => rerender(page()));
+    const tap = userEvent.setup();
+    await ringThen(tap, 'Light Rushlight', 'Light');
+    await screen.findByRole('button', { name: 'Put out Rushlight' });
+    // The player goes to another tab; the GM's clock burns the rushlight out.
+    shown = false;
+    again();
+    await gmMoves(t, 6);
+    refresh += 1;
+    again();
+    await tap.click(within(await toastOf('Rushlight burnt out')).getByRole('button', { name: 'Light another' }));
+    await waitFor(() => expect(world.tables.character_lights.find((l) => l.actor_id === t.wren)!.lit_at).not.toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Back on the Player tab: the light is lit and no pop-up opened by itself.
+    shown = true;
+    refresh += 1;
+    again();
+    expect(await screen.findByRole('button', { name: 'Put out Rushlight' })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('"Light which?" tells apart ways with the same words (review of PR 1349, finding 7)', () => {
+  it('several ways: two reed lamps, one part-burnt, each with the time it keeps', async () => {
+    // Purpose: two lines of one light read alike by the light's name and by the lines' names, so the second step adds
+    // the time each keeps: part-burnt "3 turns left", full "4 turns".
+    const t = table();
+    t.carry('lamp-a', 'Reed lamp', 1, { item_data: { lightTypeId: 'reed-lamp' }, fuel_left_seconds: 3 * TURN });
+    t.carry('lamp-b', 'Reed lamp', 1, { item_data: { lightTypeId: 'reed-lamp' } });
+    show(t);
+    const dialog = await openRing(userEvent.setup(), 'Light: choose which');
+    expect(rowsOf(dialog)).toEqual(['Light Reed lamp, 3 turns left', 'Light Reed lamp, 4 turns']);
+  });
+
+  it("several ways whose lines' names differ: the lines' names alone, no time", async () => {
+    // Purpose: the steps are tried in order: where the lines' names already tell two rushlights apart, the time step
+    // adds nothing (it would add "6 turns" to each).
+    const t = table();
+    t.carry('rush-a', 'Rushlights', 2, { item_data: { lightTypeId: 'rushlight' } });
+    t.carry('rush-b', 'Rushlight', 1, { item_data: { lightTypeId: 'rushlight' } });
+    show(t);
+    const dialog = await openRing(userEvent.setup(), 'Light: choose which');
+    expect(rowsOf(dialog)).toEqual(['Light Rushlights ×2', 'Light Rushlight']);
+  });
+
+  it("burnt out: the lamp's own refill keeps its name; the two other reed lamps each say the time they keep", async () => {
+    // Purpose: the burnt arm is told apart by the same steps as the several arm: the burnt lamp's refill is "Reed
+    // lamp", the others "Reed lamp, 4 turns" and "Reed lamp, 2 turns left".
+    const t = table();
+    t.carry('lamp-a', 'Reed lamp', 1, { item_data: { lightTypeId: 'reed-lamp' } });
+    t.carry('lamp-b', 'Reed lamp', 1, { item_data: { lightTypeId: 'reed-lamp' } });
+    t.carry('lamp-c', 'Reed lamp', 1, { item_data: { lightTypeId: 'reed-lamp' }, fuel_left_seconds: 2 * TURN });
+    t.carry('line-oil', 'Fen oil', 2, { source_entry_id: 'fen-oil' });
+    world.signInAs(t.sam);
+    await world.db.rpc('light_light', { actor: t.wren, line: 'lamp-a', light_type: 'reed-lamp', light_name: 'Reed lamp', burn_seconds: 4 * TURN, warn_seconds: TURN, consumed: false, fuel_item: 'fen-oil' } as never);
+    const { reread } = show(t);
+    await screen.findByRole('button', { name: 'Put out Reed lamp' });
+    await gmMoves(t, 4);
+    reread();
+    await screen.findByText('Burnt out');
+    const dialog = await openRing(userEvent.setup(), 'Light Reed lamp');
+    expect(rowsOf(dialog)).toEqual(['Light Reed lamp (uses one refill)', 'Light Reed lamp, 4 turns', 'Light Reed lamp, 2 turns left']);
+  });
+});
+
+describe("the ring's name and figure in the review's edge cases (review of PR 1349, nits 9 and 12)", () => {
+  it('two lamps with no fuel and nothing to light: the ring reads "Light: choose which", its pop-up "Nothing to light"', async () => {
+    // Purpose: with no one light to name, the ring takes the ruled words (#1325 ⚑ 1), never "Light No light lit".
+    const t = table();
+    t.carry('lamp-a', 'Reed lamp', 1, { item_data: { lightTypeId: 'reed-lamp' }, needs_fuel: true });
+    t.carry('lamp-b', 'Reed lamp', 1, { item_data: { lightTypeId: 'reed-lamp' }, needs_fuel: true });
+    show(t);
+    const dialog = await openRing(userEvent.setup(), 'Light: choose which');
+    expect(dialog.getAttribute('aria-label')).toBe('Nothing to light');
+    expect(screen.queryByRole('button', { name: /No light lit/ })).toBeNull();
+  });
+
+  it("a spell's light whose type has no unit counts its zero in minutes, as it counted while lit", async () => {
+    // Purpose: the zero takes its word from the same words as the time left (`leftWords`): "0 minutes", not "0 turns".
+    const t = table();
+    world.signInAs(t.sam);
+    world.tables.actors.find((a) => a.id === t.wren)!.spell_book = ['spark-of-the-fen'];
+    expect((await world.db.rpc('cast_spell', { actor: t.wren, spell: 'spark-of-the-fen', spell_level: 0, change: 1, light_type: 'fen-glow', light_name: 'Spark of the Fen', burn_seconds: 6 * TURN })).error).toBeNull();
+    const { reread } = show(t);
+    expect(ringWords(await screen.findByRole('button', { name: 'Put out Spark of the Fen' }))).toBe('60 minutes');
+    await gmMoves(t, 6);
+    reread();
+    await waitFor(() => expect(tileWords()).toEqual(['Spark of the Fen', 'Ended']));
+    expect(ringWords(screen.getByRole('button', { name: 'Light Spark of the Fen' }))).toBe('0 minutes');
   });
 });
 
