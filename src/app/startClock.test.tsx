@@ -214,8 +214,9 @@ describe('Encounter check (DG3; Check now until B12)', () => {
     expect((await waitFor(() => openDue(user, 'Wandering things, now'))).getByRole('button', { name: 'Hit, Wandering things, now' })).toBeTruthy();
   });
 
-  // M5 gate fix (gate item 4): each tap added the check again (×2, ×3), with no toast, so Undo did nothing.
-  it('tapping Encounter check twice leaves one wandering check on the card, not ×2', async () => {
+  // M5 gate fix (gate item 4): each tap added the check again (×2, ×3), with no toast, so Undo did nothing. The second
+  // tap says so in the pop-up from the button, a refusal (92-T; #1342).
+  it('tapping Encounter check twice leaves one wandering check on the card, not ×2, and says so from the button', async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openGm(gm);
@@ -225,7 +226,10 @@ describe('Encounter check (DG3; Check now until B12)', () => {
     expect(await screen.findByText('Wandering check on the card')).toBeTruthy();
     // The second tap from the band too (S7: the hour track's marker went).
     await quickAction(user, 'Encounter check');
-    expect(await screen.findByText('The wandering check is already on the card')).toBeTruthy();
+    expect((await screen.findByText('The wandering check is already on the card.')).closest('.button-tip')).not.toBeNull();
+    // The next tap would only close the pop-up (92-8): Escape closes it.
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(document.querySelector('.button-tip')).toBeNull());
     const due = await openDue(user, 'Wandering things, now');
     expect(screen.getAllByRole('button', { name: 'Hit, Wandering things, now' })).toHaveLength(1);
     expect(due.queryByText(/×\s*2/)).toBeNull();

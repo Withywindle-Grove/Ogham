@@ -61,7 +61,7 @@ it("the GM's Encounter check offers the night-only check at the night stop and t
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Long Fen Road/ }));
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Started session 1');
+  await screen.findByText('Session 1.');
   await startExpedition(user);
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   // S2/S3 (page 16, T6b): Make camp and Encounter check are icon buttons in the band's Quick actions, not in ⋯.
