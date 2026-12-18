@@ -9,6 +9,7 @@ import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { redoRecord } from '../modules/characters/redo.ts';
 import { traitHeadings, traitListsOf } from '../modules/characters/traitLists.ts';
 import { entryRollPlan, rolledSpellOf, rolledSpellReview, rollTyped, spellRollHeading, spellRollOf, spellRollPlan, withRolledSpell, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { TraitListStep } from './TraitListStep.tsx';
 
@@ -134,7 +135,9 @@ describe('the roll on the step (bq3-18)', () => {
     expect(within(group).getByText('at the table, then tap what it shows')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(onSave).not.toHaveBeenCalled();
-    expect(await screen.findByText('Roll d3 at the table for your level 0 spell, then tap it.')).toBeTruthy();
+    // Said from Next (92-8); its pop-up takes the next tap, so it is closed before the roll is tapped.
+    expect(await tipSays('Roll d3 at the table for your level 0 spell, then tap it.')).toBeTruthy();
+    await closeTip(user);
     await user.click(within(group).getByRole('checkbox', { name: 'Pick 3: Ripple' }));
     // One count per step (P26a): the foot counts; the group says no "1 of 1 tapped" once tapped.
     expect(within(group).queryByText(/tapped/)).toBeNull();

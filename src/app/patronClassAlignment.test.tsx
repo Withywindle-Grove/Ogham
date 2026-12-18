@@ -14,6 +14,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -250,11 +251,13 @@ describe('a patron crossed with the class alignment limit', () => {
     const bell = within(patronList()).getByRole('checkbox', { name: 'Pick The Sunken Bell' });
     expect(bell.getAttribute('aria-checked')).toBe('true');
     expect(bell.closest('.pick-row')?.querySelector('.warning-line')?.textContent).toBe('Not open to marsh chaplain');
-    // The foot says it (▲, the hint); Next holds and says it again in a toast.
+    // The foot says it (▲, the hint); Next holds and says it again from the button (92-8).
     expect(screen.getByRole('status', { name: 'Step status' }).textContent).toBe(line);
     await next(user);
-    expect([...document.querySelectorAll('.toast__text')].map((t) => t.textContent)).toContain(line);
+    expect(await tipSays(line)).toBeTruthy();
     expect(heading()).toBe('Patron');
+    // The pop-up takes the next tap: closed before the pick.
+    await closeTip(user);
     await pick(user, 'The Still Heron');
     await next(user);
     await screen.findByRole('button', { name: 'Send to the GM' });

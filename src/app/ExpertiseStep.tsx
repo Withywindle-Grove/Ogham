@@ -15,7 +15,7 @@ import { classSkillScale } from '../modules/library/skillChance.ts';
 import { CreationStep, EntryPanel } from '../ui/creation.tsx';
 import { DieGlyph, type DieSize } from '../ui/dice.tsx';
 import { Stepper } from '../ui/parts.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
+import { useRefusal } from '../ui/refusal.tsx';
 import { useCreationSplit } from './useWide.ts';
 import './ExpertiseStep.css';
 
@@ -198,7 +198,8 @@ export function ExpertiseStep({
   /** Back beside Done in a pop-up's foot (X5): it closes without saving, as the bar's ‹ does. */
   backInFoot?: boolean;
 }) {
-  const toast = useToast();
+  // Every limit says why from the tapped button, until the next tap (page 92 part 2, 92-8), not in a toast.
+  const { tip, refuse } = useRefusal();
   const wide = useCreationSplit();
   const [points, setLocal] = useState<Expertise>(() => readExpertise(chosen));
   const [openedWith] = useState(points);
@@ -224,16 +225,16 @@ export function ExpertiseStep({
   function raise(skill: ExpertiseSkill) {
     const on = points[skill.code] ?? 0;
     // Every limit says why (ex-3; X2, X3), and nothing changes.
-    if (atItsBest(rule, skill.direction, on)) return toast({ text: `${skill.name} is at its best: ${figureWords(rule, skill, on)}.` });
-    if (left < 1) return toast({ text: `All ${pointWords(allowed)} spent: take one back first.` });
+    if (atItsBest(rule, skill.direction, on)) return refuse(`${skill.name} is at its best: ${figureWords(rule, skill, on)}.`);
+    if (left < 1) return refuse(`All ${pointWords(allowed)} spent: take one back first.`);
     setPoints({ ...points, [skill.code]: on + 1 });
   }
 
   function lower(skill: ExpertiseSkill) {
     const on = points[skill.code] ?? 0;
-    if (on <= 0) return toast({ text: `${skill.name} has no points to take back.` });
+    if (on <= 0) return refuse(`${skill.name} has no points to take back.`);
     // After approval a point spent before is the GM's to move (ex-2, ex-5).
-    if (!mayTakeBack(who, readExpertise(saved), points, skill.code)) return toast({ text: 'Spent before: ask your GM to move it.' });
+    if (!mayTakeBack(who, readExpertise(saved), points, skill.code)) return refuse('Spent before: ask your GM to move it.');
     setPoints({ ...points, [skill.code]: on - 1 });
   }
 
@@ -242,7 +243,7 @@ export function ExpertiseStep({
     // Next stays tappable and says what's missing (cr-2; X2: "Spend 3 points, or Decide later."). The GM's Move points
     // and an owner's visit that spent a point save with points still unspent (ex-5, ex-6; #1093 review, 1).
     const mayLeave = who.gm || (afterApproval && spentHere > 0);
-    if (left > 0 && !mayLeave) return toast({ text: `Spend ${pointWords(left)}${onLater ? ', or Decide later' : ''}.` });
+    if (left > 0 && !mayLeave) return refuse(`Spend ${pointWords(left)}${onLater ? ', or Decide later' : ''}.`);
     setBusy(true);
     await onSave(points);
     setBusy(false);
@@ -322,6 +323,7 @@ export function ExpertiseStep({
         })}
       </ul>
       {!wide && panel}
+      {tip}
     </CreationStep>
   );
 }
