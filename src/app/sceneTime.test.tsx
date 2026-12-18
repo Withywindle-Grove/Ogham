@@ -27,6 +27,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { departModes, startExpedition } from '../testing/depart.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import fenTrek from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 
 vi.mock('./services.ts', async () => {
@@ -138,14 +139,16 @@ describe('the time strip (M5 step 5)', () => {
     expect(document.querySelector('.scene-facts')).toBeNull();
   });
 
-  it('Start session is one tap; End session in ⋯ ends it, with Undo', async () => {
+  // Purpose (92-7; #1342): the band shows the session started and ended, so neither has a toast; the log's Undo of End
+  // session starts it again.
+  it('Start session is one tap; End session in ⋯ ends it, with no toast, and the log’s Undo starts it again', async () => {
     const { gm, campaign } = table();
     const user = await openGmScene(gm);
     await user.click(screen.getByRole('button', { name: 'Start session' }));
     // The session line above the heading and the date line (st-1): no clock time, no ", Session 1" suffix.
     expect(await screen.findByText('Session 1.')).toBeTruthy();
     expect(screen.getByText('Day 1')).toBeTruthy();
-    expect(screen.getByText('Started session 1')).toBeTruthy();
+    expect(screen.queryByText('Started session 1')).toBeNull();
     expect(world.tables.sessions).toHaveLength(1);
     // Sessions mark play, never the clock.
     expect(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds).toBe(0);
@@ -156,10 +159,10 @@ describe('the time strip (M5 step 5)', () => {
     expect(end.getAttribute('aria-describedby')).toBeTruthy();
     expect(end.textContent).toContain('Stop playing for today; the clock keeps its place');
     await user.click(end);
-    const undo = await toastUndo('Ended session 1');
-    expect(screen.getByRole('button', { name: 'Resume session' })).toBeTruthy();
-    await user.click(undo);
-    expect(await screen.findByText('Session 1.')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Resume session' })).toBeTruthy();
+    expect(screen.queryByText('Ended session 1')).toBeNull();
+    expect((await undoNewestFromLog(world, { id: gm, roles: { [campaign]: 'gm' } }, campaign, 'session.end')).ok).toBe(true);
+    expect(world.tables.sessions[0]!.ended_at).toBeNull();
   });
 
   // Purpose (st-2, superseding the B7 fold): a session ended leaves the band whole, with Resume session the one accent
@@ -169,7 +172,7 @@ describe('the time strip (M5 step 5)', () => {
     const { gm } = table();
     const user = await openGmScene(gm);
     await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await screen.findByText('Started session 1');
+    await screen.findByText('Session 1.');
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'End session' }));
     const resume = await screen.findByRole('button', { name: 'Resume session' });
@@ -265,8 +268,9 @@ describe('the time strip (M5 step 5)', () => {
     expect(loggedTypes()).toEqual(['time.advanceBy', 'time.set']);
   });
 
-  it('To a time backwards (in Downtime, the only way Advance by offers) says burnt-out lights and ended statuses stay gone; it is logged Simple and its Undo puts the clock back', async () => {
-    const { gm, clock } = table();
+  // Purpose (92-7; #1342): the band shows the time set, so no toast; the log's Undo puts the clock back.
+  it('To a time backwards (in Downtime, the only way Advance by offers) says burnt-out lights and ended statuses stay gone; it is logged Simple, with no toast, and the log’s Undo puts the clock back', async () => {
+    const { gm, campaign, clock } = table();
     const user = await openGmScene(gm);
     // Downtime's one band button is Next day (st-1), which does what "+1 day" did; it needs a running session.
     await user.click(screen.getByRole('button', { name: 'Start session' }));
@@ -284,8 +288,8 @@ describe('the time strip (M5 step 5)', () => {
     await user.click(set.getByRole('button', { name: 'Set the time' }));
     expect(await screen.findByText('Day 1')).toBeTruthy();
     expect(world.tables.events.filter((e) => e.type === 'time.set').map((e) => e.level)).toEqual(['simple']);
-    await user.click(await toastUndo('Set the time to Day 1, Month 1, 08:00'));
-    expect(await screen.findByText('Day 2')).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
+    expect((await undoNewestFromLog(world, { id: gm, roles: { [campaign]: 'gm' } }, campaign, 'time.set')).ok).toBe(true);
     expect(clock().seconds).toBe(86400);
   });
 
@@ -316,7 +320,8 @@ describe('the time strip (M5 step 5)', () => {
     expect(loggedTypes()).toEqual(['time.downtime', 'time.downtime', 'time.downtime']);
   });
 
-  it('End expedition has no confirm: the summary with Undo, then Full rest gives back rest uses and offers Heal', async () => {
+  // Purpose (92-7; #1342): Heal on the full rest's row has no toast: the row shows the new hit points.
+  it('End expedition has no confirm: the summary with Undo, then Full rest gives back rest uses and offers Heal, with no toast', async () => {
     const { gm, campaign, wren } = table();
     withSetting(campaign, gm);
     world.tables.character_play.push({ actor_id: wren, campaign_id: campaign, prepared: [], uses_spent: { 'Lantern ward': 2, 'Fen fury': 1 } });
@@ -347,8 +352,8 @@ describe('the time strip (M5 step 5)', () => {
     const pad = within(screen.getByRole('dialog', { name: 'Damage or heal' }));
     await user.click(pad.getByRole('button', { name: '+1' }));
     await user.click(pad.getByRole('button', { name: 'Heal 2' }));
-    expect(await screen.findByText('Healed 2, HP 7')).toBeTruthy();
-    expect(world.tables.actors.find((a) => a.id === wren)!.hp_current).toBe(7);
+    await waitFor(() => expect(world.tables.actors.find((a) => a.id === wren)!.hp_current).toBe(7));
+    expect(screen.queryByText('Healed 2, HP 7')).toBeNull();
   });
 
   // Purpose (P7b ⚑4, Francis: A): a heal from the Damage or heal pad that the database refuses (no row matched: the
@@ -576,8 +581,8 @@ describe('the time strip (M5 step 5)', () => {
   });
 
   // Purpose (dc-3, DC4 #887): Undo of Next turn shows the turn before at once, before the database answers the Undo,
-  // and the clock is put back when it does.
-  it("shows Next turn's Undo at once, and the clock goes back when the database answers", async () => {
+  // and the clock is put back when it does; the band says it, with no "Put the clock back" toast (92-T; #1342).
+  it("shows Next turn's Undo at once, and the clock goes back when the database answers, with no toast", async () => {
     const { gm, clock } = table();
     const user = await openGmScene(gm);
     await user.click(screen.getByRole('button', { name: 'Start session' }));
@@ -592,7 +597,7 @@ describe('the time strip (M5 step 5)', () => {
     expect(clock().seconds).toBe(600);
     release();
     await waitFor(() => expect(clock().seconds).toBe(0));
-    expect(await screen.findByText('Put the clock back')).toBeTruthy();
+    expect(screen.queryByText('Put the clock back')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
     vi.restoreAllMocks();
   });
@@ -1343,8 +1348,9 @@ describe('the calendar start (ruled 2026-10-29)', () => {
 
   // Purpose (S10, st-3, T6): Set the date is one sheet for the day, the month and the hour play starts; the month is a
   // field that opens the calendar's months in order, a tap picks one and closes; the sheet's one accent is its "Set the
-  // date"; saving the date and the hour together gives one toast whose Undo puts back both.
-  it('Set the date asks the day, the month from a sheet of months, and the hour; one accent; one Undo puts back both', async () => {
+  // date"; saving the date and the hour together gives no toast (the date line shows them, 92-7; #1342), and the log's
+  // two Undos put back both.
+  it('Set the date asks the day, the month from a sheet of months, and the hour; one accent; no toast, and the log’s Undos put back both', async () => {
     const { gm, campaign, clock } = table();
     withCalendar(campaign, gm);
     const user = await openGmScene(gm);
@@ -1367,7 +1373,10 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     await waitFor(() => expect(settingsOf(campaign).calendarStart).toEqual({ month: 3, day: 3 }));
     expect(settingsOf(campaign).startTime).toEqual({ hour: 7, minute: 0 });
     expect(clock().seconds).toBe(7 * 3600);
-    await user.click(await toastUndo('The calendar starts on 3 Highsun; the first day starts at 07:00'));
+    expect(document.querySelector('.toast')).toBeNull();
+    const asGm = { id: gm, roles: { [campaign]: 'gm' as const } };
+    expect((await undoNewestFromLog(world, asGm, campaign, 'time.start')).ok).toBe(true);
+    expect((await undoNewestFromLog(world, asGm, campaign, 'campaign.update')).ok).toBe(true);
     await waitFor(() => expect(settingsOf(campaign)?.calendarStart).toBeUndefined());
     await waitFor(() => expect(clock().seconds).toBe(0));
   });
@@ -1410,9 +1419,9 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
 
   // The scope check (ruled 2026-11-01, A): the GM's strip offers a quiet Set start time › while the clock hasn't moved.
   // Purpose (st-2, superseding the quiet "Set start time ›" link): with no calendar, while the clock hasn't moved the
-  // date line "Day 1. Set the date" is itself the tap that opens the same start-time form and command, with Undo; it
-  // goes once the clock moves.
-  it("the GM's date line offers the start time while the clock hasn't moved: the same form and command, with Undo; it goes once the clock moves", async () => {
+  // date line "Day 1. Set the date" is itself the tap that opens the same start-time form and command, with no toast
+  // and the log's Undo (92-7; #1342); it goes once the clock moves.
+  it("the GM's date line offers the start time while the clock hasn't moved: the same form and command, no toast, the log's Undo; it goes once the clock moves", async () => {
     const { gm, campaign, clock } = table();
     const user = await openGmScene(gm);
     expect(strip().queryByRole('button', { name: 'Set start time ›' })).toBeNull();
@@ -1425,8 +1434,9 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
     await waitFor(() => expect(clock().seconds).toBe(6 * 3600 + 30 * 60));
     expect(settingsOf(campaign).startTime).toEqual({ hour: 6, minute: 30 });
     expect(world.tables.events.filter((e) => e.type === 'time.start').map((e) => e.target_table).sort()).toEqual(['campaign_clocks', 'campaigns']);
-    // Undo from the toast puts the clock back.
-    await user.click(await toastUndo('The first day starts at 06:30'));
+    // No toast; the log's Undo puts the clock back.
+    expect(document.querySelector('.toast')).toBeNull();
+    expect((await undoNewestFromLog(world, { id: gm, roles: { [campaign]: 'gm' } }, campaign, 'time.start')).ok).toBe(true);
     await waitFor(() => expect(clock().seconds).toBe(0));
     // Once the clock moves, the tap goes.
     await user.click(strip().getByRole('button', { name: 'Start session' }));
@@ -1503,8 +1513,9 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
 // A heal or damage by one rule (FX3-13, #835): the full rest's Damage or heal pad takes bonus hit points first, as the
 // HP box does (pp-32).
 describe("the full rest's Damage or heal pad (FX3-13)", () => {
-  // Purpose: damage from the pad takes the character's bonus hit points first and only the rest from hit points.
-  it('damage takes bonus hit points first', async () => {
+  // Purpose: damage from the pad takes the character's bonus hit points first and only the rest from hit points; the
+  // row shows it, with no toast (92-7; #1342).
+  it('damage takes bonus hit points first, with no toast', async () => {
     const { gm, wren } = restTable();
     Object.assign(world.tables.actors.find((a) => a.id === wren)!, { bonus_hp: 3, bonus_hp_source: { name: 'Bark hide' }, bonus_hp_until_rest: false, bonus_hp_ends_at: null });
     const user = await openRestPrompt(gm);
@@ -1514,8 +1525,9 @@ describe("the full rest's Damage or heal pad (FX3-13)", () => {
     await user.click(pad.getByRole('button', { name: 'Damage' }));
     await user.click(pad.getByRole('button', { name: '+1' }));
     await user.click(pad.getByRole('button', { name: 'Take 2 damage' }));
-    expect(await screen.findByText('Took 2 damage, HP 5')).toBeTruthy();
+    await waitFor(() => expect(world.tables.actors.find((a) => a.id === wren)!.hp_current).toBe(5));
     const row = world.tables.actors.find((a) => a.id === wren)!;
     expect([row.hp_current, row.bonus_hp]).toEqual([5, 1]);
+    expect(screen.queryByText('Took 2 damage, HP 5')).toBeNull();
   });
 });

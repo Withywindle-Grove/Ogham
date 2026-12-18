@@ -25,7 +25,7 @@ import { RollRow, dieOf } from '../ui/dice.tsx';
 import { BookTapTable, BookType } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { ButtonRow, StackedButton } from '../ui/parts.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
+import { useRefusal } from './refusal.tsx';
 import { mayEnter, RollForm, rollWords, useWeatherActions, type WeatherView } from './WeatherCard.tsx';
 
 type LiveView = Extract<WeatherView, { campaignId: string }>;
@@ -70,7 +70,8 @@ export function WeatherSheet({
   preview?: boolean;
 }) {
   const { enter, correct } = useWeatherActions(db, user, onChanged);
-  const show = useToast();
+  // A row tapped that can't be entered: the pop-up from that row (92-8; #1342).
+  const refusal = useRefusal();
   const [picked, setPicked] = useState<string | null>(null);
   const live = view.kind === 'waiting' || view.kind === 'unset' || view.kind === 'due' || view.kind === 'in' ? view : null;
   // In the GM's view as the player, the player's way in, as the notice is the player's (the review of #36).
@@ -167,9 +168,9 @@ export function WeatherSheet({
   }
 
   async function pick(live: LiveView, table: ReadTable, index: number, current: boolean, changing: boolean) {
-    if (current) return show({ text: "That's today's weather already." });
+    if (current) return refusal.refuse("That's today's weather already.");
     const entry = entryForRow({ campaignId: live.campaignId, expeditionId: live.expeditionId, period: live.now.period, startsAt: live.now.startsAt, tableId: table.id, rolledBy: live.rolledBy }, table, index);
-    if (!entry) return show({ text: 'No roll lands on this row as the table is written. Tap the row your roll falls in.', error: true });
+    if (!entry) return refusal.refuse('No roll lands on this row as the table is written. Tap the row your roll falls in.');
     const done = changing ? await correct(live, entry.tableId, entry.roll) : await enter(live, entry.tableId, entry.roll);
     if (done) onClose();
   }
@@ -199,7 +200,10 @@ export function WeatherSheet({
   return (
     <SheetScope.Provider value>
       <Dialog label="Weather" over={over} onClose={onClose} preview={preview}>
-        <div className="top-sheet weather-sheet">{body}</div>
+        <div className="top-sheet weather-sheet" onClickCapture={refusal.heard}>
+          {refusal.sheet}
+          {body}
+        </div>
       </Dialog>
     </SheetScope.Provider>
   );

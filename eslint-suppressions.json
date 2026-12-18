@@ -254,7 +254,7 @@
   },
   "src/app/SceneTime.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 8
+      "count": 7
     },
     "tome/max-lines": {
       "count": 1

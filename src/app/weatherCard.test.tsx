@@ -188,8 +188,9 @@ describe("the players' weather roll (M5b)", () => {
     expect(screen.getByRole('region', { name: "Today's weather" })).toBeTruthy();
   });
 
-  // S10 (st-3): the GM's weather is the Weather fact's sheet, the roll entered by a tap on the table's row.
-  it('the GM sees that the players roll it, can enter it instead from the table, and can change it later, logged as a correction', async () => {
+  // S10 (st-3): the GM's weather is the Weather fact's sheet, the roll entered by a tap on the table's row. The change
+  // shows in the sheet and on the band, so no toast tells it; its Undo is in the log (#1342).
+  it('the GM sees that the players roll it, can enter it instead from the table, and can change it later, logged as a correction with no toast', async () => {
     const { gm } = await table();
     const user = await openGmSheet(gm);
     const due = within(await screen.findByRole('dialog', { name: /Weather$/ }));
@@ -200,8 +201,8 @@ describe("the players' weather roll (M5b)", () => {
     expect(shown.getByText('Entered by Priya.')).toBeTruthy();
     expect(shown.getByText('Logged as a correction.')).toBeTruthy();
     await user.click(shown.getByRole('radio', { name: /Sucking mud/ }));
-    expect(await screen.findByText("Changed today's weather to Sucking mud")).toBeTruthy();
-    expect(weatherOf()).toMatchObject([{ result: 'Sucking mud', corrected_by: gm }]);
+    await waitFor(() => expect(weatherOf()).toMatchObject([{ result: 'Sucking mud', corrected_by: gm }]));
+    expect(screen.queryByText("Changed today's weather to Sucking mud")).toBeNull();
     expect(world.tables.events.find((e) => e.type === 'weather.correct')).toMatchObject({ fiat: true, audience: 'all' });
   });
 
