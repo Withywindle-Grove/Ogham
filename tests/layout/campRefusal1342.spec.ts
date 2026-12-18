@@ -1,8 +1,9 @@
 // The camp's refusal as the pop-up from the tapped button (page 92 part 2, frames 92-8 and 92-P3; ticket #1342), on the
 // app's own Scene (The Reed Camp, as the GM), at a landscape tablet's width (1180) and a phone's (375), in both themes:
-//   1. Cook's sheet, Cook with nothing picked: "Pick what to cook first." stands beside Cook, pointing at it, inside
-//      the margins, 44 px or taller; at 375 it takes the width between the margins; no toast shows; the layout checks
-//      pass. Its picture stands beside frame 92-8 (tablet) and 92-P3's pop-up (phone).
+//   1. Cook's sheet, Cook with an empty pack: the real reason, "Nothing to cook in <cook>'s pack." (review of c6ad5cef,
+//      nit 2; never "Pick what to cook first." while there is nothing to pick), stands beside Cook, pointing at it,
+//      inside the margins, 44 px or taller; at 375 it takes the width between the margins; no toast shows; the layout
+//      checks pass. Its picture stands beside frame 92-8 (tablet) and 92-P3's pop-up (phone).
 //   2. The next tap closes it and does nothing else: the sheet stays open.
 // The frame's own words ("Only someone in the camp can cook.") are a player's with none of their characters in the
 // camp; the layout page's camp has only the GM's view of it, where every camper is the GM's to move.
@@ -38,11 +39,11 @@ for (const size of SIZES) {
     test.describe(`the camp's refusal at ${size.width} px, ${theme}`, () => {
       test.use({ viewport: size });
 
-      // Purpose 1: the refusal stands beside the tapped Cook, points at it, keeps inside the margins, is 44 px or
-      // taller, and no toast shows.
-      test('Cook with nothing picked: the pop-up from Cook, no toast', async ({ page }) => {
+      // Purpose 1: with an empty pack the refusal says so ("Nothing to cook in …'s pack."), stands beside the tapped
+      // Cook, points at it, keeps inside the margins, is 44 px or taller, and no toast shows.
+      test('Cook with an empty pack: the pop-up from Cook says the pack is empty, no toast', async ({ page }) => {
         const { cook, tip } = await openCook(page, theme);
-        await expect(tip.getByRole('status')).toHaveText('Pick what to cook first.');
+        await expect(tip.getByRole('status')).toHaveText(/^Nothing to cook in .+ pack\.$/);
         await expect(page.locator('.toast')).toHaveCount(0);
         const at = (await tip.boundingBox())!;
         const button = (await cook.boundingBox())!;

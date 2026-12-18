@@ -5,6 +5,7 @@
 import type { MetCard } from '../modules/expedition/encounterPlay.ts';
 import { Icon } from '../ui/icons.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { useInPopUp } from './inPopUp.ts';
 import { BookDetailRow, countedName, type BookDetail } from './BookDetail.tsx';
 import type { EncounterCardLoop } from './EncounterWaiting.tsx';
 import './EncounterCard.css';
@@ -44,15 +45,18 @@ export function StartEncounterButton({ loop }: { loop: EncounterCardLoop }) {
  * An encounter card's buttons' row (F-059's tiers; 92-12, 92-12b; Francis's picture comment, 18 Dec 2026): one row of
  * equal widths (a button group, which stands as a list where a word doesn't fit). Before a run, Start encounter (the
  * accent) and Done (secondary); after one, Again (secondary) and Done (the accent); with no run to start, Done alone,
- * the accent. The tiers are the card's own, in the place page's tile and in the Urgent pop-up alike.
+ * the accent on the place page's tile, secondary in a pop-up (review of c6ad5cef, P3).
  */
 export function EncounterButtons({ loop, onDone }: { loop: EncounterCardLoop | null; onDone: () => void }) {
   const starting = loop !== null && loop.results === null;
+  // In a pop-up, only F-059's two tiers give an accent (review of c6ad5cef, P3; 92-5, 92-P2 draw none): Done alone,
+  // with no run to start, is secondary there. On the place page's tile it stays the accent (Francis's ruling).
+  const inPopUp = useInPopUp();
   return (
     <ButtonGroup className="waiting-encounter__answers">
       {starting && <StartEncounterButton loop={loop} />}
       {loop?.results && <AgainButton loop={loop} />}
-      <EncounterDoneButton primary={!starting} onDone={onDone} />
+      <EncounterDoneButton primary={inPopUp ? Boolean(loop?.results) : !starting} onDone={onDone} />
     </ButtonGroup>
   );
 }

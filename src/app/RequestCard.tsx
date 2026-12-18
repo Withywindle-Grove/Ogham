@@ -45,7 +45,7 @@ import {
 } from '../modules/requests/requests.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
-import { Chip, Switch } from '../ui/parts.tsx';
+import { Chip, StackedButton, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
@@ -351,13 +351,15 @@ function EscapeRollCard({ request, onEnter, forName, bare = false }: { request: 
               {problem}
             </p>
           )}
-          <button
-            type="button"
-            className="button-secondary"
-            onClick={() => void enterRoll()}
-          >
-            Enter roll
-          </button>
+          {bare ? (
+            // In the player's Urgent pop-up (92-11; review of c6ad5cef, P1, P2): one plain button with the dice, the
+            // card's whole width.
+            <StackedButton icon="rolling-dices" label="Enter roll" wide onClick={() => void enterRoll()} />
+          ) : (
+            <button type="button" className="button-secondary" onClick={() => void enterRoll()}>
+              Enter roll
+            </button>
+          )}
         </>
       )}
     </article>
