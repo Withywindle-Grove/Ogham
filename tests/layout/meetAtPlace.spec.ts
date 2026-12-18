@@ -5,11 +5,11 @@
 //   * its row (77-A1): Start encounter on a full row of its own above the foot, the horn beside its word on one line,
 //     plain; the foot keeps Piece, Picture and Hide all (no "+" and no count since #1133 B, I1 and G3); on a phone
 //     Piece and Picture share a line, Hide all on it or the next (the phone audit's P1);
-//   * one person: the tap opens the run's first sheet; the run left, the new "An encounter" card waits behind the "!"
-//     (notices-for-the-gm, #1334; 92-3b), reads "At 2. The Wreck." with her Detail row, and has no Change and no
-//     Reveal (65-7 C);
+//   * one person: the tap opens the run's first sheet; the run left, the new "An encounter" card is the place page's
+//     tile and waits behind the "!" (notices-for-the-gm, #1334; F-059, 92-12), reads "At 2. The Wreck." with her
+//     Detail row, and has no Change and no reveal (65-7 C);
 //   * after a run (encounter steps, ES3: es-2; page 78, 78-4, approved 2026-12-09): the card made at a place holds the
-//     results one a line, then Again and Done (plain, as in the Urgent pop-up) on one row, no Reveal and no Message;
+//     results one a line, then Again (plain) and Done (the accent, F-059's tiers) on one row, no Reveal and no Message;
 //   * the cards are read from 600 px: the phone's "!" comes with #1336;
 //   * four: "Who do they meet?" first, each by its name and count, then "All of them" (65-2);
 //   * nothing scrolls sideways, every tap is 44 px and 8 px apart, and axe finds no serious problem, at 1180 × 820, the
@@ -88,9 +88,10 @@ for (const size of [
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (65-2, 65-7 C; 92-3b): one person: the tap opens the first sheet; the run left, no card is drawn on the
-      // place page and the "!" is on (notices-for-the-gm, #1334); its pop-up holds the new card, "At 2. The Wreck." with
-      // her Detail row and no Change or Reveal. The phone's "!" comes with #1336, so the card is read from 600 px.
+      // Purpose (65-2, 65-7 C; 92-3b as F-059 changed it, 92-12): one person: the tap opens the first sheet; the run
+      // left, the new card is the place page's encounter tile under the title, and the "!" is on; its pop-up holds the
+      // card while open, "At 2. The Wreck." with her Detail row and no Change and no eye (nothing to reveal). The phone's
+      // "!" comes with #1336, so the pop-up is read from 600 px.
       test('one person: the card and the first sheet', async ({ page }) => {
         await openWreck(page, 'carries');
         await start(page).click();
@@ -99,11 +100,11 @@ for (const size of [
         await page.screenshot({ path: `test-results/layout-screens/place-encounter-sheet-${size.width}-${scheme}.png` });
         await page.keyboard.press('Escape');
         await expect(sheet).toHaveCount(0);
-        await expect(page.locator('.waiting-encounter')).toHaveCount(0);
+        await expect(page.locator('.encounter-tile .waiting-encounter')).toHaveCount(1);
         if (size.width < 600) return;
         const urgent = page.getByRole('button', { name: 'Urgent, 1 waiting' });
         await expect(urgent).toHaveClass(/urgent-button--on/);
-        // 92-3b: the run's end, the place page as it was with the "!" on.
+        // 92-3b: the run's end, the "!" on; the card now in its tile (F-059).
         await page.screenshot({ path: `test-results/layout-screens/92-3b-run-ended-${size.width}-${scheme}.png` });
         await urgent.click();
         const card = page.getByRole('dialog', { name: 'Urgent' }).locator('.waiting-encounter');
@@ -112,7 +113,9 @@ for (const size of [
         await expect(card.getByText(/Mother Sedge/)).toBeVisible();
         await expect(card.getByRole('button', { name: /Change/ })).toHaveCount(0);
         await expect(card.getByRole('button', { name: 'Reveal' })).toHaveCount(0);
+        await expect(card.getByRole('switch')).toHaveCount(0);
         await expect(card.getByRole('button', { name: 'Start encounter' })).toBeVisible();
+        await expect(page.locator('.encounter-tiles')).toHaveCount(0);
         await card.scrollIntoViewIfNeeded();
         await page.screenshot({ path: `test-results/layout-screens/place-encounter-card-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
@@ -121,7 +124,7 @@ for (const size of [
 
       // Purpose (es-2; 78-4, 78-P4): after a run on the card made at a place, its results stand one a line where Start
       // encounter stood, the names in one column at the left and the results at the right, inside the card; the
-      // buttons' row is Again then Done, on one line, 44 px each, plain as in the Urgent pop-up (#1333, #1334); no
+      // buttons' row is Again (plain) then Done (the accent), on one line, 44 px each (F-059's tiers, 92-12); no
       // Reveal and no Message. The run is answered through its sheets as the GM would (a distance typed, as this setting
       // gives no average). The card waits behind the "!", which the phone gets with #1336.
       test('one person: after a run, the results, Again and Done', async ({ page }) => {
@@ -144,9 +147,10 @@ for (const size of [
         await expect(card.getByText('At 2. The Wreck.')).toBeVisible();
         await expect(card.getByRole('button', { name: 'Start encounter' })).toHaveCount(0);
         await expect(card.getByRole('button', { name: /Reveal|Message/ })).toHaveCount(0);
-        await expect(card.getByRole('button', { name: 'Done' })).not.toHaveClass(/button-primary/);
+        await expect(card.getByRole('button', { name: 'Done' })).toHaveClass(/button-primary/);
+        await expect(card.getByRole('button', { name: /^Again/ })).not.toHaveClass(/button-primary/);
         const row = await card
-          .locator('.stacked-group > button')
+          .locator('.waiting-encounter__answers > button')
           .evaluateAll((els) => els.map((el) => ({ words: el.textContent, top: Math.round(el.getBoundingClientRect().top), height: Math.round(el.getBoundingClientRect().height) })));
         expect(row.map((b) => b.words)).toEqual(['Again', 'Done']);
         expect(new Set(row.map((b) => b.top)).size).toBe(1);

@@ -84,7 +84,8 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
     });
 
-    // Purpose (92-5): the "!" opens the Urgent pop-up in the middle, the encounter cards whole, no accent inside.
+    // Purpose (92-5; F-059's tiers, 92-12): the "!" opens the Urgent pop-up in the middle, the encounter cards whole;
+    // the pop-up's own head has no accent, and each card keeps its own tiers (no run to start: its Done the accent).
     test('Urgent open', async ({ page }) => {
       await openScene(page, FULL);
       await urgent(page).click();
@@ -93,7 +94,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(popUp.locator('.waiting-pop__count')).toHaveText('2 waiting');
       await expect(popUp.getByText('Scene, encounter')).toHaveCount(2);
       await expect(popUp.getByRole('region', { name: /^Encounter waiting, / })).toHaveCount(2);
-      await expect(popUp.locator('.button-primary')).toHaveCount(0);
+      await expect(popUp.locator('.button-primary')).toHaveCount(2);
+      await expect(popUp.locator('.button-primary.waiting-encounter__done')).toHaveCount(2);
       await expectCentred(page, 'Urgent');
       await page.screenshot({ path: `test-results/layout-screens/1333-92-5-urgent-1180-${scheme}.png` });
       expect(await layoutProblems(page)).toEqual([]);

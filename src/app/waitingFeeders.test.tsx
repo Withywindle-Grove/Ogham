@@ -221,9 +221,9 @@ describe('the feeders of Waiting for you (S8b)', () => {
   });
 
   // Purpose (sf-4, F5 a): an encounter check's hit is one item, the encounter's one card, with the check's note for
-  // its words and its Done plain (no waiting item takes the accent, notices-for-the-gm); the hit's own card is not a
+  // its words and its Done the card's own accent (F-059's tiers, 92-12: no run to start); the hit's own card is not a
   // second item. Done closes it.
-  it('puts a hit in the panel as the encounter’s one card, its Done plain', async () => {
+  it('puts a hit in the panel as the encounter’s one card, its Done the card’s accent', async () => {
     const t = await table();
     scene(t);
     const user = userEvent.setup();
@@ -234,8 +234,9 @@ describe('the feeders of Waiting for you (S8b)', () => {
     const hit = within(await panel().findByRole('region', { name: /^Encounter waiting, Wandering things/ }));
     expect(screen.queryByRole('region', { name: 'Wandering things: hit' })).toBeNull();
     expect(hit.getByText('Something stirs in the reeds.')).toBeTruthy();
-    expect(hit.getByRole('button', { name: 'Done' }).className).not.toContain('button-primary');
-    expect(document.querySelectorAll('.button-primary')).toHaveLength(0);
+    // With no run to start, Done is the card's own accent (F-059's tiers, 92-12), and the only one.
+    expect(hit.getByRole('button', { name: 'Done' }).className).toContain('button-primary');
+    expect([...document.querySelectorAll('.button-primary')].map((b) => b.textContent)).toEqual(['Done']);
     await user.click(hit.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: /^Encounter waiting, / })).toBeNull());
   });
@@ -528,15 +529,16 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await user.click(await panel().findByRole('button', { name: 'Roll, Encounters in the harbour' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Encounters in the harbour' })).getByRole('radio', { name: /Gulls, mobbing the boat/ }));
     const card = within(await panel().findByRole('region', { name: /^Encounter waiting, / }));
-    await user.click(card.getByRole('button', { name: 'Reveal' }));
+    // The reveal is the eye beside the title (F-059).
+    await user.click(card.getByRole('switch', { name: 'An encounter shown to the players' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'An encounter: Reveal to players' })).getByRole('button', { name: 'Show players' }));
-    expect(await card.findByRole('button', { name: 'Revealed: take it back' })).toBeTruthy();
+    await waitFor(() => expect(card.getByRole('switch', { name: 'An encounter shown to the players' }).getAttribute('aria-checked')).toBe('true'));
     expect(world.tables.check_reveals.filter((r) => !r.taken_back)).toHaveLength(1);
     return card;
   }
 
   // Purpose (Scene sitting, 27 Nov, "GM's Done ends it"): Done on a card whose words are revealed takes the reveal back
-  // too, by the take-back command the "Revealed" tap uses, so no reveal is left standing that the GM can no longer reach;
+  // too, by the take-back command the open eye's tap uses, so no reveal is left standing that the GM can no longer reach;
   // Done's Undo brings back both the card and the reveal, with the same words.
   it('Done on a revealed card takes the reveal back too, and Undo brings back both', async () => {
     const t = await table({ rollOnTable: true });
@@ -551,7 +553,7 @@ describe('the feeders of Waiting for you (S8b)', () => {
     const toast = (await screen.findByText('Encounter closed. Taken back from the players.')).closest('.toast') as HTMLElement;
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
     const back = within(await panel().findByRole('region', { name: /^Encounter waiting, / }));
-    expect(await back.findByRole('button', { name: 'Revealed: take it back' })).toBeTruthy();
+    await waitFor(() => expect(back.getByRole('switch', { name: 'An encounter shown to the players' }).getAttribute('aria-checked')).toBe('true'));
     expect(world.tables.check_reveals.filter((r) => !r.taken_back)).toMatchObject([{ words: 'Gulls, mobbing the boat' }]);
   });
 
