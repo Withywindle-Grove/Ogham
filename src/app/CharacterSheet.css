@@ -526,3 +526,9 @@
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
 }
+
+/* A full-sheet row's uses (lsc-6 round 3; 91-F1, 91-F2): plain embers 8 px after the name, as on the Player tab
+   (91-E1); with a long name the name wraps and the embers stay a row after its last word. */
+.sheet-uses-name > .embers {
+  margin-inline-start: var(--space-2);
+}
