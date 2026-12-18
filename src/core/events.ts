@@ -502,6 +502,19 @@ export async function undoTarget(db: Db, campaignId: string, entry: LogEntry): P
   return (others.find((e) => e.target_table === 'campaign_clocks') ?? others[0])?.id ?? main.id;
 }
 
+/**
+ * Kinds of line the log no longer shows (FB-9, #1379; Francis, 18 Dec 2026: saved marching orders leave the app, past
+ * log lines too). The events stay stored (hard rule 4); only the log's lines are left out.
+ */
+export const RETIRED_LOG_TYPES: ReadonlySet<string> = new Set(['marching.usePreset', 'marching.savePreset', 'marching.deletePreset']);
+
+/** Whether the log shows a line: not one of a retired kind, nor the Undo of one (its kind read from `eventTypes`). */
+export function shownInLog(entry: LogEntry, eventTypes: ReadonlyMap<string, string>): boolean {
+  if (RETIRED_LOG_TYPES.has(entry.main.type)) return false;
+  const undone = entry.main.revertsEventId ? eventTypes.get(entry.main.revertsEventId) : undefined;
+  return !(undone && RETIRED_LOG_TYPES.has(undone));
+}
+
 /** Groups events into lines (one per action), newest first. */
 export function groupEntries(events: LogEvent[]): LogEntry[] {
   const groups = new Map<string, LogEvent[]>();
