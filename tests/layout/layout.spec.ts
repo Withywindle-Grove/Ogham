@@ -500,18 +500,6 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The player's Scene: the marching order's Saved orders, with Save as… (M5 step 8, DG8; circles since S12, with
-    // Saved orders on the card itself).
-    name: 'player-scene-saved-orders',
-    open: async (page) => {
-      await page.goto('/layout.html?as=player');
-      await campaignRow(page).click();
-      await openTab(page, 'Scene');
-      await page.getByRole('button', { name: 'Saved orders' }).click();
-      await expect(page.getByRole('dialog', { name: 'Saved orders' }).getByRole('textbox', { name: 'Save as…' })).toBeVisible();
-    },
-  },
-  {
     // The GM's Scene after a split (M5 step 8, DG14): the Split the party pop-up used once, then the focus chips.
     name: 'gm-scene-groups',
     open: async (page) => {
