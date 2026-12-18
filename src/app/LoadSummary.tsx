@@ -22,6 +22,9 @@ export interface TreasureControl {
 /** Whole numbers of four digits or more with a thousands comma, as Advancement writes them ("1,200"). */
 export const num = (n: number) => n.toLocaleString('en');
 
+/** Small gear's line's label (#1133 B, K1: in the levels, behind the tier's tap). */
+const SMALL_GEAR = 'Small gear';
+
 // The load at the top: a bar with tier marks (coin), a cell per slot (slot), or the move and treasure (armour).
 // Variant "speed said once" (`speedOnce`; dec-13 C10, frames P1 and P2 of december/14, ps-9): for a host that shows the
 // speed on its own card (the Player screen), the top line is the tier alone; in armour mode, whether treasure is
@@ -72,14 +75,16 @@ export function LoadSummary({
   // the warning sign alone, its spoken name the pack's own words. Armour mode is left as built.
   const signAlone = speedOnce && load.over && load.mode !== 'armour';
   // The figures under the bar, said once here for the tile's spoken name too.
+  // Small gear's line opens from the tier's tap where there is one (#1133 B, K1), else it stays under the bar.
+  const tapOpens = !!(words || levelsPopUp);
   const figures =
     load.mode === 'armour'
       ? `Treasure ${num(load.load)}${load.capacity !== null ? ` of ${num(load.capacity)}` : ''} coins’ weight`
       : load.mode === 'coin'
-        ? `${num(load.load)}${load.capacity !== null ? ` of ${num(load.capacity)}` : ''} ${speedOnce ? 'coins’ weight' : 'coins'}${rules.coin?.miscGearCoin ? `. Small gear counts as ${num(rules.coin.miscGearCoin)}` : ''}`
+        ? `${num(load.load)}${load.capacity !== null ? ` of ${num(load.capacity)}` : ''} ${speedOnce ? 'coins’ weight' : 'coins'}${!tapOpens && rules.coin?.miscGearCoin ? `. Small gear counts as ${num(rules.coin.miscGearCoin)}` : ''}`
         : `${num(load.load)}${load.capacity !== null ? ` of ${num(load.capacity)}` : ''} slots`;
   // The Player tab's Load tile (85-N, pt-51): "173 of 1,000, Laden at 250" (85-N's dot a comma, words rule 11), the next level and where it starts.
-  const tileFigures = speedOnce && load.mode === 'coin' && bar ? coinTileLine(load, bar, rules) : null;
+  const tileFigures = speedOnce && load.mode === 'coin' && bar ? coinTileLine(load, bar, rules, !tapOpens) : null;
   // The whole tile is one button that opens the levels (FX2-5, finding 1 of page 72), named for a screen reader
   // ("Encumbrance: Burdened, 412 of 800 coins’ weight. Open the levels"): the tier's button reaches over the tile.
   const tileName = `${heading}: ${[words, load.mode === 'coin' ? `${num(load.load)}${load.capacity !== null ? ` of ${num(load.capacity)}` : ''} coins’ weight` : figures].filter(Boolean).join(', ')}. Open the levels`;
@@ -167,6 +172,7 @@ export function LoadSummary({
               ))}
             </ul>
           )}
+          {load.mode === 'coin' && rules.coin?.miscGearCoin ? <p className="auth__meta">{`${SMALL_GEAR} counts as ${num(rules.coin.miscGearCoin)} coins’ weight.`}</p> : null}
           {source && <p className="auth__meta">{source}</p>}
         </div>
       )}
@@ -189,13 +195,14 @@ export function barBands(load: Exclude<CarriedLoad, { mode: 'none' }>, rules: En
 
 /**
  * The Load tile's line (85-N): "173 of 1,000, Laden at 250" (a comma: words rule 11), the next level's name and the top of the one the load is
- * in; only "173 of 1,000" in the last level, over the most, or when the next level has no name. Small gear's line as before.
+ * in; only "173 of 1,000" in the last level, over the most, or when the next level has no name. Small gear's line only
+ * where no tap opens the levels (`withMisc`; #1133 B, K1).
  */
-function coinTileLine(load: Extract<CarriedLoad, { mode: 'coin' | 'slot' }>, bar: { tiers: Tier[] }, rules: EncumbranceRules): string {
+function coinTileLine(load: Extract<CarriedLoad, { mode: 'coin' | 'slot' }>, bar: { tiers: Tier[] }, rules: EncumbranceRules, withMisc: boolean): string {
   const at = load.over ? -1 : bar.tiers.findIndex((t) => load.load <= t.max);
   const next = at >= 0 ? bar.tiers[at + 1] : undefined;
   const nextWords = next?.label ? `, ${next.label} at ${num(bar.tiers[at]!.max)}` : '';
-  const misc = rules.coin?.miscGearCoin ? `. Small gear counts as ${num(rules.coin.miscGearCoin)}` : '';
+  const misc = withMisc && rules.coin?.miscGearCoin ? `. Small gear counts as ${num(rules.coin.miscGearCoin)}` : '';
   return `${outOf(load.load, load.capacity)}${nextWords}${misc}`;
 }
 
@@ -428,6 +435,8 @@ export function burdenParts(load: Exclude<CarriedLoad, { mode: 'none' }>, rules:
     // The pack that named the levels, when the setting named none (fx2-17, frame 72-A2): "from your Reed Marches homebrew pack."
     const namesFrom = (coin ? rules?.coin : rules?.slot)?.namesFrom;
     if (namesFrom) lines.push({ label: 'Level names', words: `from your ${namesFrom}${/\bpack$/i.test(namesFrom) ? '' : ' pack'}.` });
+    // Small gear's weight (#1133 B, K1; Francis, 2026-12-17: "behind i"): here, no longer under the bar.
+    if (coin && rules?.coin?.miscGearCoin) lines.push({ label: SMALL_GEAR, words: `counts as ${num(rules.coin.miscGearCoin)} coins’ weight.` });
   }
   return { lead, tables, lines };
 }
