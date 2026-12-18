@@ -154,7 +154,7 @@ export function EquipmentLists({ setting, gm, lines, onClose }: { setting: Setti
         </div>
         {choices.length > 0 && <PacksButton ticked={ticked} choices={choices} onOpen={() => setPacksOpen(true)} />}
       </div>
-      {types.length > 0 && <TypeGroup types={types} type={type} onType={setType} />}
+      {types.length > 0 && <TypeGroup types={types} type={type} onType={setType} look="chips" />}
       <div className="equipment-lists">
         {offered.length === 0 ? (
           <p className="auth__meta">The campaign’s setting rules have no items yet.</p>
