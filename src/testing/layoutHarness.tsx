@@ -623,6 +623,17 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       warden.spellcasting.recover = embersFlag === 'divine' ? 'prayer' : 'restAndStudy';
       warden.spellcasting.castingNeeds = 'Speak the words aloud and move both hands freely.';
       world.tables.library_entries.push({ id: 'entry-fen-magic', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-magic', name: 'Fen magic', data: { id: 'fen-magic', name: 'Fen magic', magic: { text: { blocks: [{ h: 'Memorising spells' }, { p: 'A caster studies at dawn.' }, { h: 'Casting spells' }, { p: 'A caster speaks the words aloud.' }] } } } });
+      // Spell save (84-R1, `magic-bento-18-dec`), with &spellSave=1 too: a save against spells, 13 at level 3, rolled on
+      // a d20 at or over, so the tile reads "Roll d20: 13+ saves.". Invented words.
+      if (new URLSearchParams(window.location.search).get('spellSave') === '1') {
+        Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-fen-magic')!.data as Record<string, unknown>, {
+          rolls: { save: { die: 'd20', pass: 'atOrOver' } },
+          saveCategories: [{ key: 'spells', name: 'Save vs spells', short: 'Spells' }],
+        });
+        const wardenData = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { progression: Record<string, unknown>[] };
+        wardenData.progression = wardenData.progression.map((p) => ({ ...p, saves: { spells: p.level === 3 ? 13 : 15 } }));
+        (world.tables.library_entries.find((e) => e.id === 'entry-fill-level')!.data as { target: string[] }).target.push('saves');
+      }
       if (embersFlag === 'divine') {
         world.tables.library_entries.push({ id: 'entry-lantern-saint', pack_id: 'pack-fen', kind: 'patron', pack_entry_id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells', data: { id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells', blurb: 'Keeper of the marsh lights.' } });
         Object.assign(wrenRow, { creation: { patron: { id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells' } } });

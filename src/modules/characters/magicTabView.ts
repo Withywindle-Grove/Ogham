@@ -42,8 +42,9 @@ export interface MagicTabViewLevel extends Omit<MagicTabLevel, 'rows'> {
 }
 
 /**
- * The bento's tiles, in page 84's order (84-A1, 84-B1). `Turn` is the turning reader's data (RC-2), passed through as
- * given; the tile is there only when the caller gives it.
+ * The bento's tiles, in reading order (84-R1, 84-R2, `magic-bento-18-dec`): In memory today, Spell save, Next rest, Spell
+ * book or Serves, Running now, Turn the undead. The grid places Spell save and Next rest in the right column (MagicTab.css).
+ * `Turn` is the turning reader's data (RC-2), passed through as given; the tile is there only when the caller gives it.
  */
 export type MagicTabTile<Turn = never> =
   /** Each level's castings left and spent, every ready spell together; levels with none are left out. */
@@ -57,8 +58,8 @@ export type MagicTabTile<Turn = never> =
   | { kind: 'spellBook'; count: number }
   /** A divine caster's patron (only with one). */
   | { kind: 'serves'; patron: Patron }
-  /** The save against spells (null where no save says so) and what casting needs (the pack's words, B3; else null). */
-  | { kind: 'casting'; save: Save | null; needs: string | null }
+  /** The save against spells (84-R1; only where a save says so). */
+  | { kind: 'spellSave'; save: Save }
   /** Running now (B1): what runs is the light's state, which the screen reads; the tile holds its place. */
   | { kind: 'runningNow' }
   | { kind: 'turnUndead'; turning: Turn };
@@ -163,7 +164,6 @@ const embersOf = (dots: readonly boolean[]): Embers | null => (dots.length === 0
  * the saves) and works out nothing they already do. No words: the screens hold them.
  */
 export function magicTabView<Turn = never>(input: MagicTabViewInput<Turn>): MagicTabView<Turn> {
-  const casting = isRecord(input.klass?.spellcasting) ? input.klass.spellcasting : {};
   const kind = castingKindOf(input.klass);
   const reverseAt = reverseAtOf(input.klass);
   const recover = recoverOf(input.klass);
@@ -188,13 +188,14 @@ export function magicTabView<Turn = never>(input: MagicTabViewInput<Turn>): Magi
     .filter((l) => l.left + l.spent > 0);
 
   const tiles: MagicTabTile<Turn>[] = [{ kind: 'inMemory', levels: inMemory }];
+  const save = spellSaveOf(input.saves);
+  if (save) tiles.push({ kind: 'spellSave', save });
   // The button's word follows the kind; with none, the pack's own `recover` (prayer: Pray…), else Memorise….
   const button = restSheetOf(input.klass);
   tiles.push({ kind: 'nextRest', comes: countSpells(nextReady(input.play)), sameAsToday: input.play.chosen === null, recover, button });
   const patron = kind === 'divine' ? patronOf(input.creation, input.patrons) : null;
   if (kind === 'arcane') tiles.push({ kind: 'spellBook', count: book.length });
   else if (patron) tiles.push({ kind: 'serves', patron });
-  tiles.push({ kind: 'casting', save: spellSaveOf(input.saves), needs: text(casting.castingNeeds) || null });
   tiles.push({ kind: 'runningNow' });
   if (input.turning !== undefined && input.turning !== null) tiles.push({ kind: 'turnUndead', turning: input.turning });
 

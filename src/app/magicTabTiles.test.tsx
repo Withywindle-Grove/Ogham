@@ -4,15 +4,18 @@
 // the stand-in database with the real commands. Invented names only (hard rule 2): the Fen Rules, Wenna a Reed-reader
 // (an arcane book caster) and Brother Aldo a Lantern Warden (a divine caster serving the Lantern Saint). Purposes:
 //   1. An arcane caster's tab opens with the head (the "Arcane caster" chip and "Reed-reader, level 1"), then the tiles
-//      in page 84's order: In memory today, Next rest, Spell book, Casting, Running now; then Magic rules and Spell
-//      lists; no Prepare row, no "x of y" on the tiles.
+//      in 84-R1's reading order: In memory today, Spell save, Next rest, Spell book, Running now; then Magic rules and
+//      Spell lists; no Prepare row, no "x of y" on the tiles.
 //   2. In memory today shows a level's embers, and a screen reader hears what is left and cast; a cast turns an ember
 //      into a cold ring.
-//   3. Next rest says "Same as today"; the recovery is behind its ⓘ, which opens Magic rules (#1133 B, M1); its
-//      Memorise opens the built Prepare screen.
+//   3. Next rest has no ⓘ (F-044) and no recovery words; its figure is the Same as today switch (84-R1), on while
+//      nothing is chosen; turning it off opens the built Prepare screen, and closing that with nothing chosen leaves it
+//      on; its Memorise opens Prepare too. With a choice it is off, "1 spell chosen" under it; turning it on drops the
+//      choice, with no toast (an on/off control, 06 Toasts).
 //   4. Spellbook opens the book's spells; a spell there opens its sheet.
-//   5. Casting shows the save, not what casting needs (#1133 B, M2); the tile is one tap that opens Magic rules at its
-//      casting section.
+//   5. Spell save (F-078; 84-R1, 84-R3) shows the save's roll in short, "Roll d20: 13+ saves.", or "Save 13" with no roll
+//      for saves in the rules; no chevron, no tap, no casting needs; its ⓘ opens only that save's sheet (its name and
+//      number), never Magic rules.
 //   6. Magic rules opens at the start; Spell lists opens the lists' sheet.
 //   7. Running now says "Nothing running"; after a cast of a spell that brings light it names the light, its time left,
 //      and opens the spell's sheet.
@@ -53,8 +56,11 @@ afterEach(() => {
 
 const TURN = 600;
 
-/** A level 1 caster of the Fen Rules: `kind` arcane (Wenna, a book caster) or divine (Aldo, serving the Lantern Saint). */
-async function caster(kind: 'arcane' | 'divine') {
+/**
+ * A level 1 caster of the Fen Rules: `kind` arcane (Wenna, a book caster) or divine (Aldo, serving the Lantern Saint).
+ * `roll`: the rules carry a d20 roll for saves, at or over; `chosen`: spells chosen for the next rest.
+ */
+async function caster(kind: 'arcane' | 'divine', { roll = false, chosen = null }: { roll?: boolean; chosen?: { spell: string; level: number }[] | null } = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -64,6 +70,7 @@ async function caster(kind: 'arcane' | 'divine') {
   entry('rulesSet', 'fen-rules', 'Fen rules', {
     abilities: [{ key: 'STR', short: 'Strength', name: 'Strength' }],
     saveCategories: [{ key: 'S', name: 'Save vs spells', short: 'Spells' }],
+    ...(roll ? { rolls: { save: { die: 'd20', pass: 'atOrOver' } } } : {}),
     magic: { text: { blocks: [{ h: 'Memorising spells' }, { p: 'A caster studies at dawn.' }, { h: 'Casting spells' }, { p: 'A caster speaks the words aloud.' }] } },
   });
   const arcane = kind === 'arcane';
@@ -106,7 +113,7 @@ async function caster(kind: 'arcane' | 'divine') {
       { spell: 'glimmer', level: 1 },
       { spell: 'glimmer', level: 1 },
     ],
-    chosen: null,
+    chosen,
     spells_cast: {},
     uses_spent: {},
     ac_override: null,
@@ -126,17 +133,17 @@ async function caster(kind: 'arcane' | 'divine') {
 }
 
 const bento = () => within(screen.getByRole('group', { name: 'Magic today' }));
-// A label's own words: Next rest's ⓘ (#1133 B, M1) is a button inside it, not a word of it.
+// A label's own words: Spell save's ⓘ (84-R1) is a button inside it, not a word of it.
 const tileLabels = () => [...screen.getByRole('group', { name: 'Magic today' }).querySelectorAll('.tile__label')].map((l) => l.textContent?.replace('ⓘ', ''));
 const memory = () => screen.getByRole('group', { name: 'Magic today' }).querySelector('.magic-memory')!;
 
 describe('the Magic tab rebuilt (RC-6; 84-A1, 84-B1, 84-Q1, 84-Q2)', () => {
-  it('an arcane caster: the head, then the tiles in page 84’s order, the rule buttons, and no Prepare row', async () => {
+  it('an arcane caster: the head, then the tiles in 84-R1’s reading order, the rule buttons, and no Prepare row', async () => {
     await caster('arcane');
     const head = document.querySelector('.magic-head')!;
     expect(within(head as HTMLElement).getByText('Arcane caster')).toBeTruthy();
     expect(within(head as HTMLElement).getByText('Reed-reader, level 1')).toBeTruthy();
-    expect(tileLabels()).toEqual(['In memory today', 'Next rest', 'Spell book', 'Casting', 'Running now']);
+    expect(tileLabels()).toEqual(['In memory today', 'Spell save', 'Next rest', 'Spell book', 'Running now']);
     expect(bento().getByRole('button', { name: 'Magic rules' })).toBeTruthy();
     expect(bento().getByRole('button', { name: 'Spell lists' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Prepare/ })).toBeNull();
@@ -156,16 +163,34 @@ describe('the Magic tab rebuilt (RC-6; 84-A1, 84-B1, 84-Q1, 84-Q2)', () => {
     expect(within(memory() as HTMLElement).getByText('1 left, 1 cast')).toBeTruthy();
   });
 
-  it('Next rest: "Same as today", the recovery behind its ⓘ opening Magic rules, and Memorise opening Prepare', async () => {
+  it('Next rest: no ⓘ, the Same as today switch on; off opens Prepare, and closing it with nothing chosen leaves it on', async () => {
     const user = await caster('arcane');
-    expect(bento().getByText('Same as today')).toBeTruthy();
-    // #1133 B, M1: the recovery's words are not on the tile; its ⓘ (named with them) opens the full rules.
+    const rest = screen.getByRole('group', { name: 'Magic today' }).querySelector('.magic-rest') as HTMLElement;
+    // F-044: no ⓘ and no recovery words on the tile; Magic rules says them.
+    expect(within(rest).queryByRole('button', { name: /^About/ })).toBeNull();
     expect(bento().queryByText('After a full night’s sleep, then study')).toBeNull();
-    await user.click(bento().getByRole('button', { name: 'About Next rest: After a full night’s sleep, then study' }));
-    expect(await screen.findByRole('dialog', { name: 'Magic rules' })).toBeTruthy();
-    await user.click(within(screen.getByRole('dialog', { name: 'Magic rules' })).getByRole('button', { name: 'Close' }));
-    await user.click(bento().getByRole('button', { name: 'Memorise' }));
+    const same = within(rest).getByRole('switch', { name: 'Same as today' });
+    expect(same.getAttribute('aria-checked')).toBe('true');
+    await user.click(same);
+    const prepare = await screen.findByRole('dialog', { name: 'Prepare' });
+    await user.click(within(prepare).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Prepare' })).toBeNull());
+    expect(within(rest).getByRole('switch', { name: 'Same as today' }).getAttribute('aria-checked')).toBe('true');
+    await user.click(within(rest).getByRole('button', { name: 'Memorise' }));
     expect(await screen.findByRole('dialog', { name: 'Prepare' })).toBeTruthy();
+  });
+
+  it('Next rest with a choice: the switch off, the count under it; turned on, the choice is dropped with no toast', async () => {
+    const user = await caster('arcane', { chosen: [{ spell: 'reed-whisper', level: 1 }] });
+    const rest = screen.getByRole('group', { name: 'Magic today' }).querySelector('.magic-rest') as HTMLElement;
+    const same = within(rest).getByRole('switch', { name: 'Same as today' });
+    expect(same.getAttribute('aria-checked')).toBe('false');
+    expect(within(rest).getByText('1 spell chosen')).toBeTruthy();
+    await user.click(same);
+    await waitFor(() => expect(world.tables.character_play[0]!.chosen).toBeNull());
+    await waitFor(() => expect(within(rest).getByRole('switch', { name: 'Same as today' }).getAttribute('aria-checked')).toBe('true'));
+    expect(within(rest).queryByText('1 spell chosen')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   // Purpose (#1133 B, M5; Francis, 2026-12-17: "we see it top left"): the spell level's heading ("Level 1, 2 a day")
@@ -187,15 +212,26 @@ describe('the Magic tab rebuilt (RC-6; 84-A1, 84-B1, 84-Q1, 84-Q2)', () => {
     expect(await screen.findByRole('dialog', { name: 'Reed whisper' })).toBeTruthy();
   });
 
-  it('Casting: the save, no casting needs line; the whole tile opens Magic rules at its casting section', async () => {
-    const user = await caster('arcane');
-    const tile = bento().getByRole('button', { name: /^Casting/ });
+  it('Spell save: "Save 13" with no roll for saves in the rules; no chevron, no tap, no casting needs', async () => {
+    await caster('arcane');
+    const tile = screen.getByRole('group', { name: 'Magic today' }).querySelector('.magic-save') as HTMLElement;
     expect(within(tile).getByText('Save 13')).toBeTruthy();
-    // #1133 B, M2: what casting needs is in Magic rules and each spell's sheet, not on the tile.
     expect(within(tile).queryByText('Speak and move your hands.')).toBeNull();
-    await user.click(tile);
-    const rules = within(await screen.findByRole('dialog', { name: 'Magic rules' }));
-    expect(rules.getByRole('heading', { name: 'Casting spells' })).toBeTruthy();
+    expect(tile.querySelector('.magic-tile__tap')).toBeNull();
+    // No chevron: the tile draws no icon at all (the ⓘ is a word).
+    expect(tile.querySelector('svg')).toBeNull();
+    expect(within(tile).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('Spell save: the roll in short, and its ⓘ opening only that save’s sheet, not Magic rules', async () => {
+    const user = await caster('arcane', { roll: true });
+    const tile = screen.getByRole('group', { name: 'Magic today' }).querySelector('.magic-save') as HTMLElement;
+    expect(tile.textContent).toBe('Spell saveⓘRoll d20: 13+ saves.');
+    expect(within(tile).getByText('Roll d20:').tagName).toBe('STRONG');
+    await user.click(within(tile).getByRole('button', { name: 'About Spell save' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Save vs spells' });
+    expect(sheet.textContent).toContain('Roll d20: 13 or higher succeeds.');
+    expect(screen.queryByRole('dialog', { name: 'Magic rules' })).toBeNull();
   });
 
   it('Magic rules opens at the chapter’s start; Spell lists opens the lists', async () => {
@@ -221,9 +257,8 @@ describe('the Magic tab rebuilt (RC-6; 84-A1, 84-B1, 84-Q1, 84-Q2)', () => {
   it('a divine caster: the Divine caster chip, Pray, and Serves with the patron’s name', async () => {
     await caster('divine');
     expect(within(document.querySelector('.magic-head') as HTMLElement).getByText('Divine caster')).toBeTruthy();
-    expect(tileLabels()).toEqual(['In memory today', 'Next rest', 'Serves', 'Casting', 'Running now']);
+    expect(tileLabels()).toEqual(['In memory today', 'Spell save', 'Next rest', 'Serves', 'Running now']);
     expect(bento().getByRole('button', { name: 'Pray' })).toBeTruthy();
-    expect(bento().getByRole('button', { name: 'About Next rest: After rest, then prayer' })).toBeTruthy();
     expect(bento().getByText('The Lantern Saint')).toBeTruthy();
   });
 
