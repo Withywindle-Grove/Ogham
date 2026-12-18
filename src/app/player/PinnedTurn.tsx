@@ -27,8 +27,11 @@ export function PinnedActionBlock({
   action,
   onAction,
   onOpen,
+  marks,
 }: {
   name: string;
+  /** Marks after the name, inside it (lsc-6; Francis, 2026-12-17): an item power's embers, wrapping with a long name. */
+  marks?: ReactNode;
   line: ReactNode;
   icon: SetIconName;
   action: string;
@@ -40,6 +43,7 @@ export function PinnedActionBlock({
     <>
       <span className="pack__name">
         <PinnedName>{name}</PinnedName>
+        {marks}
       </span>{' '}
       {line && <span className="auth__meta pack__sub">{line}</span>}
     </>

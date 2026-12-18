@@ -61,7 +61,8 @@ import type { AttackRoll } from '../modules/characters/play.ts';
 import { Lines } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
 import { AtOnce, inRefusalWords, useTapToast } from './tapShown.tsx';
-import { chargeFact, homebrewItem, runAtOnce, type Run } from './packHelpers.ts';
+import { chargeFact, chargeShown, homebrewItem, runAtOnce, type ChargeShown, type Run } from './packHelpers.ts';
+import { Embers } from '../ui/Embers.tsx';
 import './PackScreen.css';
 import './ItemSheet.css';
 import './RulesBrowser.css';
@@ -144,9 +145,10 @@ interface ItemSheetProps {
    * on the Player tab. `top` (a weapon's Attack view, or a thing's facts) stands where the details were; no slot, hands,
    * value or weight, no Attack row, no charges block; `describe` adds the thing's own description and its source under
    * it (a wand, a lantern; not a weapon). Then Give to, Put in, Hide from At hand (not when pinned) and Drop, as rows
-   * with their icons (frame PK8). The Pin star shows on everything At hand (tfh-4).
+   * with their icons (frame PK8). The Pin star shows on everything At hand (tfh-4). `first`: rows before Give to (the
+   * burning light's Refill and Use a charge; lsc-3, 91-R5).
    */
-  atHand?: { top: ReactNode; describe: boolean } | null;
+  atHand?: { top: ReactNode; describe: boolean; first?: ReactNode } | null;
   /** The gallery's picture: the sheet drawn in the page, not over it. */
   preview?: boolean;
   /**
@@ -259,6 +261,8 @@ export function ItemSheet(props: ItemSheetProps) {
   const unit = gmHere ? gmChargeUnitOf(entry?.data, line.details) : chargeUnitOf(line.details);
   const gmUnit = gmTruth ? gmChargeUnitOf(entry?.data, line.details) : unit;
   const chargeCount = !charged ? null : chargeFact(line, gmHere ? secret : null, unit);
+  // Its count as plain embers beside the label (lsc-6 round 3; 91-F4, 91-FP3), or words where there are none to draw.
+  const chargeMarks = !charged ? null : chargeShown(line, gmHere ? secret : null);
   const waiting = line.approval === 'pending';
   // Give to: the Party stash first (the default), then the other characters.
   const recipients = [...others.filter((o) => o.locationId !== null), ...others.filter((o) => o.locationId === null)];
@@ -517,6 +521,7 @@ export function ItemSheet(props: ItemSheetProps) {
           )}
           {may && (
             <RowList label="Item actions">
+              {atHand.first}
               <ListRow icon={<Icon name="open-palm" size={24} />} title="Give to" onOpen={() => (busy ? undefined : setMoving('give'))} />
               {carrier.actorId && movable && <ListRow icon={<Icon name="swap-bag" size={24} />} title="Put in" onOpen={() => (busy ? undefined : setMoving('put'))} />}
               {hideable && (
@@ -655,7 +660,8 @@ export function ItemSheet(props: ItemSheetProps) {
         {charged && (
           <div className="pack__charges" role="group" aria-label={chargeCount?.label}>
             <p>
-              <strong>{chargeCount?.label}:</strong> {chargeCount?.value}
+              <strong>{chargeCount?.label}:</strong>{' '}
+              {chargeCount && <ChargeCount shown={chargeMarks} said={chargeCount.value} />}
               {charged.rechargeable ? ', rechargeable' : ''}
             </p>
             {/* Starting charges, from the roll: the holder for visible ones, the GM for hidden ones. */}
@@ -938,4 +944,23 @@ function placeWords(place: MovePlace): string {
   if (place.kind === 'equip') return place.words;
   if (place.kind === 'loose') return 'Carried loose';
   return place.to.name;
+}
+
+/**
+ * An item's count as it shows (lsc-6 round 3; page 91, frames 91-F3 to 91-F5 and 91-FP, approved 2026-12-17): plain
+ * green embers (every item is plain, lsc-6 ⚑3), then "(hidden)" for the GM's view of a hidden count; "Spent" where
+ * none are left and the pack gives no full count; else the place's own words, `said`. `said`: the count in words, heard
+ * in the embers' stead (they are hidden from a screen reader); "(hidden)" stays on screen, so it is not heard twice.
+ * `after`: the count follows other words on the line, 8 px after them.
+ */
+export function ChargeCount({ shown, said, after = false }: { shown: ChargeShown; said: string; after?: boolean }) {
+  if (shown === null) return <>{said}</>;
+  if ('words' in shown) return <>{shown.words}</>;
+  const heard = shown.hidden ? said.replace(/ \(hidden\)$/, '') : said;
+  return (
+    <span className={after ? 'charge-count charge-count--after' : 'charge-count'}>
+      <Embers left={shown.left} spent={shown.spent} kind="plain" said={heard} />
+      {shown.hidden && ' (hidden)'}
+    </span>
+  );
 }
