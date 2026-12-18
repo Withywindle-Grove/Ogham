@@ -79,14 +79,14 @@ describe('what a character has prepared and spent (Player screen redesign, ruled
   });
 });
 
-describe('the foot leaves out only what the Traits rows show (dec-13 C12; the automatic review of #1021)', () => {
+describe('the Traits rows with uses (dec-13 C12; the automatic review of #1021)', () => {
   // Invented names (hard rule 2).
   const klass = { abilities: [{ name: 'Steady flame', uses: 1, per: 'day' }, { name: 'Late lamp', uses: 2, per: 'day', fromLevel: 5 }] };
-  const above = traitsWithUsesOf(klass, null, 3, powersWithUses([{ name: 'Reed whistle', note: '', uses: { count: 2, per: 'rest' } }, { name: 'Bog sense', note: '' }]));
+  const rows = traitsWithUsesOf(klass, null, 3, powersWithUses([{ name: 'Reed whistle', note: '', uses: { count: 2, per: 'rest' } }, { name: 'Bog sense', note: '' }]));
 
   // Purpose: the picked entries' powers with uses read as Traits rows (from "trait"); one without uses is no row.
   it('reads the picked powers with uses as Traits rows', () => {
-    expect(above.map((a) => [a.name, a.from])).toEqual([
+    expect(rows.map((a) => [a.name, a.from])).toEqual([
       ['Steady flame', 'class'],
       ['Reed whistle', 'trait'],
     ]);

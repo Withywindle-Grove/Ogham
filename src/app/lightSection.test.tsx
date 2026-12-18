@@ -17,6 +17,7 @@
 //   "Light which?" tells apart two ways with the same words: by the lines' names, then by the time each keeps.
 //   With no one light to name, the ring reads "Light: choose which"; a zero with no unit says "0 minutes".
 //   The light that can't be read says so in its place, with no heading, and Try again reads it again (⚑ 6, B; 37C).
+//   The ring's pop-up left with nothing to show (the light unreadable while it is open) closes with an error toast.
 //   A lamp swapped for a rushlight keeps its fuel and burns on from it (ruled 2026-10-30).
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -602,6 +603,30 @@ describe("the ring's name and figure in the review's edge cases (review of PR 13
     reread();
     await waitFor(() => expect(tileWords()).toEqual(['Spark of the Fen', 'Ended']));
     expect(ringWords(screen.getByRole('button', { name: 'Light Spark of the Fen' }))).toBe('0 minutes');
+  });
+});
+
+describe("the ring's pop-up with nothing left to show (delta review 2 of PR 1349, nit 7)", () => {
+  it("closes with an error toast that says why when the light can't be read any more", async () => {
+    // Purpose: the pop-up never closes silently: with the light unreadable while it is open, it closes and an error
+    // toast says the light couldn't be loaded, as "Light another" said before the pop-up took its place.
+    const t = table();
+    t.carry('line-rush', 'Rushlights', 2, { item_data: { lightTypeId: 'rushlight' } });
+    let failing = false;
+    lightReadsFail(() => failing);
+    const { reread } = show(t);
+    const user = userEvent.setup();
+    expect((await openRing(user, 'Light Rushlight')).getAttribute('aria-label')).toBe('Light Rushlight?');
+    failing = true;
+    reread();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // The words can show (in the live region) a moment before the toast itself is drawn: wait for the toast.
+    const toast = await waitFor(() => {
+      const found = screen.getAllByText("Couldn't load the light. Check your connection and try again.").map((el) => el.closest('.toast')).find(Boolean);
+      expect(found).toBeTruthy();
+      return found as HTMLElement;
+    });
+    expect(within(toast).queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 });
 

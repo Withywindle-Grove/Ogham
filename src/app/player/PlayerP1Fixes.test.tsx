@@ -15,8 +15,9 @@
 //   6. The load's line says "coins’ weight", and its card is left-aligned and upright (not italic, not centred).
 //   7. A pinned weapon not in hand shows its two rolls with their die glyphs ("d20 +3", "d4"), not "+20, 1d4".
 //   8. A trait with uses shows a plain ember beside its name; "1 of 1 left" is heard, not shown (lsc-6).
-//   9. On a landscape tablet the full sheet's foot names a trait with uses too, as frames 91-F1 and 91-F2 draw it
-//      (Francis, 18 Dec 2026), beside its own row above with Use.
+//   9. On the Player tab at every width the full sheet's foot names a trait with uses too, as frames 91-F1 and 91-F2
+//      draw it (Francis, 18 Dec 2026), beside its own row above with Use (tried here on a landscape tablet; the
+//      layout spec lsc-embers-foot pictures 820 and 375).
 // Row P3 (page 28, approved 2026-11-20; pg28-3, ⚑ 26):
 //   P3a. A pinned ability without uses leaves its foot row's line; the row still opens every one, the pinned one marked
 //        with the star; it stands in the right column's list as a row, whose pop-up (its entry) moves it.

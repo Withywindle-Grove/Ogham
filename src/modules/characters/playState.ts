@@ -244,8 +244,7 @@ export function powersWithUses(picked: readonly { name: string; note: string; us
 
 /**
  * Every trait with uses, each a row with Use in the Player screen's Traits section (or At hand, pinned): the class's
- * and the race's, then the picked entries' powers (`more`). The one list the Traits rows are drawn from, and the one the
- * full sheet's foot reads to leave them out (`shownAbove`). Pure.
+ * and the race's, then the picked entries' powers (`more`). The one list the Traits rows are drawn from. Pure.
  */
 export function traitsWithUsesOf(klass: Record<string, unknown> | null, race: Record<string, unknown> | null, level: number, more: readonly LimitedAbility[] = []): LimitedAbility[] {
   return [...limitedAbilities(klass, race, level), ...more];
