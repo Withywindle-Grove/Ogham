@@ -11,7 +11,8 @@
 //      way ("Light Storm lantern?", Light); 91-R3 one way with a refill ("It uses one refill (3 left).", "Light (uses one
 //      refill)"); 91-R4 several ("Light which?": "Light Storm lantern (uses one refill)", "Light Reed torch"); 91-R6 none
 //      ("Reed torch is burnt out", "No refills, and nothing else to light.", no row). Centred on a tablet, the bottom
-//      sheet at the foot on a phone (91-RP); its rows 44 px or taller and stacked with no overlap.
+//      sheet at the foot on a phone (91-RP); its rows 44 px or taller and stacked with no overlap, their words regular
+//      (not bold), as the frames draw them (Francis, 18 Dec; review finding 2).
 //   4. A row acts at once: Put out closes the pop-up, the light goes out, and its toast keeps its Undo.
 // Each with the shared checks (no sideways scroll, 44 px targets, nothing under 14 px, axe). Named pictures go to
 // test-results/layout-screens/ for sitting C.
@@ -102,6 +103,9 @@ for (const size of SIZES) {
           else await expect(dialog.locator('.light-ring-sheet__line')).toHaveCount(0);
           const rows = dialog.locator('.list-row__body');
           await expect(rows).toHaveText([...popup.rows]);
+          // The rows' words are regular, as the frames draw them (not the List row's bold title).
+          const weights = await dialog.locator('.list-row__title').evaluateAll((els) => els.map((el) => getComputedStyle(el).fontWeight));
+          expect(weights).toEqual(popup.rows.map(() => '400'));
           // Each row a 44 px target, stacked with no overlap.
           const boxes = await rows.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: r.top, bottom: r.bottom, height: r.height })));
           for (const [i, b] of boxes.entries()) {

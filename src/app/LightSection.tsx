@@ -595,9 +595,11 @@ function LightRingSheet({ view, lit, name, ended, ways, onClose }: { view: Chara
   if (lit !== null) {
     return (
       <Dialog label={`Put out ${lit}?`} onClose={onClose}>
-        <RowList label="Light actions">
-          <ListRow icon={flame} title="Put out" chevron={false} onOpen={act(() => view.douse())} />
-        </RowList>
+        <div className="light-ring-sheet">
+          <RowList label="Light actions">
+            <ListRow icon={flame} title="Put out" chevron={false} onOpen={act(() => view.douse())} />
+          </RowList>
+        </div>
       </Dialog>
     );
   }
@@ -614,25 +616,29 @@ function LightRingSheet({ view, lit, name, ended, ways, onClose }: { view: Chara
     return (
       <Dialog label={`Light ${way.name}?`} onClose={onClose}>
         {way.refill && <p className="light-ring-sheet__line">{`It uses one refill (${way.refill.left} left).`}</p>}
-        <RowList label="Light actions">
-          <ListRow icon={way.refill ? jug : flame} title={way.refill ? 'Light (uses one refill)' : 'Light'} chevron={false} onOpen={act(way.run)} />
-        </RowList>
+        <div className="light-ring-sheet">
+          <RowList label="Light actions">
+            <ListRow icon={way.refill ? jug : flame} title={way.refill ? 'Light (uses one refill)' : 'Light'} chevron={false} onOpen={act(way.run)} />
+          </RowList>
+        </div>
       </Dialog>
     );
   }
   return (
     <Dialog label="Light which?" onClose={onClose}>
-      <RowList label="Ways to light">
-        {ways.map((way) => (
-          <ListRow
-            key={way.key}
-            icon={way.cast ? palm : way.refill ? jug : flame}
-            title={way.cast ? `Cast ${way.name}` : `Light ${way.name}${way.refill ? ' (uses one refill)' : ''}`}
-            chevron={false}
-            onOpen={act(way.run)}
-          />
-        ))}
-      </RowList>
+      <div className="light-ring-sheet">
+        <RowList label="Ways to light">
+          {ways.map((way) => (
+            <ListRow
+              key={way.key}
+              icon={way.cast ? palm : way.refill ? jug : flame}
+              title={way.cast ? `Cast ${way.name}` : `Light ${way.name}${way.refill ? ' (uses one refill)' : ''}`}
+              chevron={false}
+              onOpen={act(way.run)}
+            />
+          ))}
+        </RowList>
+      </div>
     </Dialog>
   );
 }
