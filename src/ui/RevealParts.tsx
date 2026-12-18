@@ -9,6 +9,7 @@ import { REVEAL_WORDS, type RevealChoice } from '../modules/expedition/playersMa
 import { ButtonGroup } from './ButtonGroup.tsx';
 import { Dialog } from './Dialog.tsx';
 import { Icon } from './icons.tsx';
+import { InfoButton } from './parts.tsx';
 import './DungeonMapParts.css';
 
 /** The head's Reveal button (82-2): the eye at the left of its word. */
@@ -39,6 +40,7 @@ export function RevealPopup({
 }) {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [why, setWhy] = useState<string | null>(null);
+  const [info, setInfo] = useState(false);
   const picked = choices.filter((c) => ticked.has(c.id));
   const toReveal = picked.filter((c) => !c.shown);
   const toHide = picked.filter((c) => c.shown);
@@ -70,6 +72,14 @@ export function RevealPopup({
           );
         })}
       </ul>
+      <span className="reveal__info">
+        <InfoButton label="Reveal" onOpen={() => setInfo(true)} />
+      </span>
+      {info && (
+        <Dialog label="What Reveal shows" onClose={() => setInfo(false)}>
+          <p>{REVEAL_WORDS.about}</p>
+        </Dialog>
+      )}
       {why && (
         <p className="reveal__why" role="status">
           {why}

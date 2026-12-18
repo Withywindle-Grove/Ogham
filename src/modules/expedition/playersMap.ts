@@ -37,7 +37,9 @@ export const REVEAL_WORDS = {
   hidden: (names: readonly string[]) => `Hidden from the players again: ${andList(names)}`,
   /** The Players' view switch and its line in the foot (82-2 P; a colon for the frame's middle dot, dm-g-3). */
   playersView: 'Players’ view',
-  playersViewLine: 'Players’ view: switch it off to see the key and the S',
+  playersViewLine: 'Players’ view: switch off to see the key and the S',
+  /** Reveal's ⓘ (82-4; traps are off, dm-t-1, and a found secret door does not reach players yet, fix line 3). */
+  about: 'A revealed room shows its walls and doors. Secret doors stay hidden.',
   /** The players' map's foot: where the group is (82-6). */
   where: (who: string, place: string) => `${who}: ${place}`,
 } as const;

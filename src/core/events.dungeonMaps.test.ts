@@ -1,8 +1,7 @@
-// The dungeon maps' log lines (DM-C, #955; docs/specs/dungeon-maps.md, DM3 to DM6). Invented names ("The Lamp Cellar",
-// "3. The Larder").
-//   Purpose: each new command's line says what changed in plain words from the event alone: a grid kept for a place,
-//   the players' view sent or taken off, a group moved (with its feet) or placed, a room or a whole level revealed and
-//   hidden again; and each made row's Undo reads as an undo of that thing, never "something".
+// The dungeon maps' Undo lines in the log (DM-C, #955; docs/specs/dungeon-maps.md, DM3 to DM6). The commands' own
+// lines moved to the module's describe with their tests (src/modules/expedition/dungeonMaps.log.test.ts; nit 4 of the
+// PR 972 review); core still words an Undo.
+//   Purpose: each made row's Undo reads as an undo of that thing, never "something".
 import { describe, expect, it } from 'vitest';
 import { describeEntry, groupEntries, type LogEvent, type LogNames } from './events.ts';
 
@@ -40,46 +39,6 @@ function event(type: string, table: string, before: Record<string, unknown> | nu
   };
 }
 const say = (events: LogEvent[]) => describeEntry(groupEntries(events)[0]!, names);
-const move = (rest: Record<string, unknown>) => ({ group_number: 1, grid_id: 'grid-cellar', kind: 'step', path: [[1, 1], [2, 1]], at_col: 2, at_row: 1, feet: 10, explored: [[1, 1], [2, 1]], ...rest });
-
-describe("a level's grid in the log (DM3)", () => {
-  it('names the place it was kept for, and reads as one line when it replaced an older grid', () => {
-    const made = { place_id: 'place-cellar', width: 10, height: 8, feet: 5 };
-    expect(say([event('place.addGrid', 'level_grids', null, made)])).toBe('You added the map file’s grid to The Lamp Cellar.');
-    const request = { requestId: 'request-swap' };
-    expect(say([
-      event('place.addGrid', 'level_grids', { replaced: false }, { replaced: true }, request),
-      event('place.addGrid', 'level_grids', null, made, request),
-    ])).toBe('You added the map file’s grid to The Lamp Cellar.');
-  });
-
-  it("the players' view sent and taken off", () => {
-    expect(say([event('map.setView', 'level_grids', { view_asset_id: null }, { view_asset_id: 'asset-view' })])).toBe('You sent players a new view of a level’s map.');
-    expect(say([event('map.setView', 'level_grids', { view_asset_id: 'asset-view' }, { view_asset_id: null })])).toBe('You took the players’ view off a level’s map.');
-  });
-});
-
-describe('the party on the grid (DM4)', () => {
-  it('a step says its feet; a split group is named', () => {
-    expect(say([event('party.step', 'grid_moves', null, move({}))])).toBe('You moved the party 10 ft on the map.');
-    expect(say([event('party.step', 'grid_moves', null, move({ group_number: 2, feet: 0 }))])).toMatch(/^You moved .+ 0 ft on the map\.$/);
-    expect(say([event('party.step', 'grid_moves', null, move({ group_number: 2 }))])).not.toContain('the party');
-  });
-
-  it('a placing has no feet', () => {
-    expect(say([event('party.place', 'grid_moves', null, move({ kind: 'place', feet: 0, path: [[4, 4]] }))])).toBe('You placed the party on the map.');
-  });
-});
-
-describe('reveals (DM6)', () => {
-  it('a room by its key, a whole level, and hidden again', () => {
-    expect(say([event('map.reveal', 'grid_reveals', null, { grid_id: 'grid-cellar', label: '3. The Larder', squares: [[1, 1]], hidden: false })])).toBe('You revealed 3. The Larder to players.');
-    expect(say([event('map.reveal', 'grid_reveals', null, { grid_id: 'grid-cellar', label: null, squares: null, hidden: false })])).toBe('You revealed a whole level to players.');
-    expect(say([event('map.reveal', 'grid_reveals', null, { grid_id: 'grid-cellar', label: null, squares: [[1, 1]], hidden: false })])).toBe('You revealed a room to players.');
-    expect(say([event('map.hide', 'grid_reveals', { hidden: false }, { hidden: true })])).toBe('You hid a revealed part of the map from players again.');
-  });
-});
-
 describe('Undo of what the maps made', () => {
   it('names what it undid', () => {
     const undo = (table: string) => say([event('event.undo', table, { undone: false }, { undone: true }, { revertsEventId: 'event-0' })]);

@@ -343,6 +343,26 @@ describe("the GM's big map (82-2)", () => {
     expect([liveSteps()[0]?.at_col, liveSteps()[0]?.at_row]).toEqual([8, 1]);
   });
 
+  // Purpose (fix line 1 of the PR 972 review): on a PC, + zooms in, an arrow moves the picture, − zooms out and 0 is
+  // Fit, as on the map pop-up (M5).
+  it('answers the map keys', async () => {
+    open();
+    await loaded();
+    const fit = () => screen.getByRole('button', { name: 'Fit' });
+    const placed = () => (document.querySelector('.big-map__placed') as HTMLElement).style.transform;
+    expect(fit().getAttribute('aria-pressed')).toBe('true');
+    fireEvent.keyDown(window, { key: '+' });
+    expect(fit().getAttribute('aria-pressed')).toBe('false');
+    const before = placed();
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(placed()).not.toBe(before);
+    fireEvent.keyDown(window, { key: '0' });
+    expect(fit().getAttribute('aria-pressed')).toBe('true');
+    fireEvent.keyDown(window, { key: '+' });
+    fireEvent.keyDown(window, { key: '-' });
+    expect(fit().getAttribute('aria-pressed')).toBe('true');
+  });
+
   // Purpose (story 34; 82-2 K): Key opens the level's key as a pop-up of its own.
   it('opens the key as a pop-up', async () => {
     const user = userEvent.setup();

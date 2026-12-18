@@ -232,6 +232,11 @@
   color: var(--warning);
 }
 
+/* Past the turn's feet the line keeps the foot's size, the sign with it (82-2 W; finding 9 of the PR 972 review). */
+.big-map__feet .warning-line {
+  font-size: inherit;
+}
+
 .big-map__note {
   color: var(--muted);
   font-size: var(--text-14);
@@ -301,6 +306,12 @@
   column-gap: var(--space-2);
   min-inline-size: 0;
   overflow-wrap: break-word;
+}
+
+/* ⓘ at the right, under the list (82-4). */
+.reveal__info {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .reveal__note,

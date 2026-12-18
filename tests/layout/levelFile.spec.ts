@@ -19,30 +19,39 @@ for (const size of [
     test.describe(`a level's map file (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      // Purpose (82-7): the tile names the pack's file and offers "Add the map file…" as a 44 px target; a long file name
-      // wraps inside the tile, and nothing scrolls sideways.
-      test('the tile: the file named and Add the map file…', async ({ page }) => {
+      // Purpose (82-7, redrawn 17 Dec): the tile offers "Add the map file" across the tile as a 44 px target, with ⓘ a
+      // 44 px target at the right; a long file name behind ⓘ wraps inside its pop-up, and nothing scrolls sideways.
+      test('the tile: ⓘ and Add the map file across it', async ({ page }) => {
         await page.goto('/layout.html?mapParts=levelFile');
         await expect(page.getByText('This level’s map file')).toBeVisible();
-        await expect(page.getByText('The pack names gull-ground.uvtt. Add it once from this device; it stays with the campaign.')).toBeVisible();
-        const add = page.getByRole('button', { name: 'Add the map file…' });
-        expect((await add.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        const add = page.getByRole('button', { name: 'Add the map file' });
+        const addBox = (await add.boundingBox())!;
+        const tileBox = (await page.locator('.level-file').boundingBox())!;
+        expect(addBox.height).toBeGreaterThanOrEqual(44);
+        expect(addBox.width).toBeGreaterThan(tileBox.width * 0.8);
+        const info = page.getByRole('button', { name: 'About this level’s map file' });
+        expect((await info.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.locator('.level-file').screenshot({ path: `test-results/layout-screens/level-file-tile-${size.width}-${scheme}.png` });
         await page.goto('/layout.html?mapParts=levelFileLong');
-        await expect(page.getByRole('button', { name: 'Add the map file…' })).toBeVisible();
+        await page.getByRole('button', { name: 'About this level’s map file' }).click();
+        await expect(page.getByText(/^The pack names /)).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
       });
 
-      // Purpose (82-7): the file's pop-up says what it holds in four lines and offers "Pick another file" and "Use this
-      // map", each 44 px high, the page passing the layout and accessibility checks.
+      // Purpose (82-7, redrawn 17 Dec): the file's pop-up says what it holds in four lines and offers "Pick another
+      // file" and "Use this map" as one group of one width, each 44 px high, the page passing the layout and
+      // accessibility checks.
       test('the pop-up: what the file holds, then its two buttons', async ({ page }) => {
         await page.goto('/layout.html?mapParts=levelFileFound');
         const dialog = page.getByRole('dialog');
         await expect(dialog.getByText('What the file holds')).toBeVisible();
         await expect(dialog.getByRole('listitem')).toHaveCount(4);
-        for (const name of ['Pick another file', 'Use this map']) expect((await dialog.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        const boxes = [];
+        for (const name of ['Pick another file', 'Use this map']) boxes.push((await dialog.getByRole('button', { name }).boundingBox())!);
+        for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(Math.abs(boxes[0]!.width - boxes[1]!.width)).toBeLessThanOrEqual(1);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/level-file-found-${size.width}-${scheme}.png` });

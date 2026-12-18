@@ -36,7 +36,9 @@ import {
 } from '../modules/expedition/mapView.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import { Dialog } from './Dialog.tsx';
-import { WarningLine } from './parts.tsx';
+import { ButtonGroup } from './ButtonGroup.tsx';
+import { Icon } from './icons.tsx';
+import { InfoButton, WarningLine } from './parts.tsx';
 import './MapParts.css';
 
 const NO_SIZE: Size = { width: 0, height: 0 };
@@ -489,26 +491,7 @@ export function MapPopup({
     latest.current = map;
   });
 
-  // The keys (M5): + and − zoom about the middle, the arrows move, 0 is Fit. Not while a field or the key has them.
-  useEffect(() => {
-    if (preview || shown !== 'ready') return;
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-      // In the key (FX3-6) the arrows scroll its rows, as in any list: the map keeps still.
-      if (target?.closest?.('.map-key')) return;
-      const m = latest.current;
-      const action = mapKeyAction(event.key, m.frame, { ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey });
-      if (!action) return;
-      event.preventDefault();
-      if (action.kind === 'in') m.zoomIn();
-      else if (action.kind === 'out') m.zoomOut();
-      else if (action.kind === 'fit') m.toFit();
-      else m.moveBy(action.dx, action.dy);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [preview, shown]);
+  useMapKeys(latest, !preview && shown === 'ready');
 
   return (
     <Dialog label="The map" over={place} picture preview={preview} onClose={onClose} headAction={headTools}>
@@ -548,6 +531,32 @@ export function MapZoom({ map }: { map: MapViewState }) {
       </button>
     </div>
   );
+}
+
+/**
+ * The keys (M5): + and − zoom about the middle, the arrows move, 0 is Fit, while `on`. Not while a field or the key has
+ * them. Shared by the map pop-up and the big map (fix line 1 of the PR 972 review).
+ */
+export function useMapKeys(latest: { readonly current: ReturnType<typeof useMapView> }, on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      // In the key (FX3-6) the arrows scroll its rows, as in any list: the map keeps still.
+      if (target?.closest?.('.map-key')) return;
+      const m = latest.current;
+      const action = mapKeyAction(event.key, m.frame, { ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey });
+      if (!action) return;
+      event.preventDefault();
+      if (action.kind === 'in') m.zoomIn();
+      else if (action.kind === 'out') m.zoomOut();
+      else if (action.kind === 'fit') m.toFit();
+      else m.moveBy(action.dx, action.dy);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [latest, on]);
 }
 
 /**
@@ -632,33 +641,44 @@ export function MapWanted({
 }
 
 /**
- * A level's map file (dungeon-maps DM1, P-10; frame 82-7, approved 2026-12-10): where the level's map stands while the
- * pack names a VTT file the level hasn't kept a grid from. A tile: "This level's map file", the pack's file named, and
- * "Add the map file…" (small); while the file is read and sent, one line in the button's place.
+ * A level's map file (dungeon-maps DM1, P-10; frame 82-7, approved 2026-12-10, redrawn 17 Dec): where the level's map
+ * stands while the pack names a VTT file the level hasn't kept a grid from. A tile: "This level's map file", ⓘ at the
+ * right with the pack's file named behind it, and "Add the map file" across the tile, the easel at its left; while the
+ * file is read and sent, one line in the button's place (finding 7 of the PR 972 review).
  */
 export function LevelFileTile({ file, sending, sendingWords = 'Adding the map…', onAdd }: { file: string; sending: boolean; sendingWords?: string; onAdd: () => void }) {
+  const [info, setInfo] = useState(false);
   return (
     <div className="level-file">
-      <b>This level’s map file</b>
-      <span className="level-file__words">The pack names {file}. Add it once from this device; it stays with the campaign.</span>
+      <span className="level-file__head">
+        <b>This level’s map file</b>
+        <InfoButton label="this level’s map file" onOpen={() => setInfo(true)} />
+      </span>
       {sending ? (
         <p className="level-file__sending" role="status">
           {sendingWords}
         </p>
       ) : (
         <button type="button" className="button-secondary button-secondary--small level-file__add" onClick={onAdd}>
-          Add the map file…
+          <Icon name="easel" size={20} />
+          Add the map file
         </button>
+      )}
+      {info && (
+        <Dialog label="This level’s map file" onClose={() => setInfo(false)}>
+          <p>The pack names {file}. Add it once from this device; it stays with the campaign.</p>
+        </Dialog>
       )}
     </div>
   );
 }
 
 /**
- * What a picked map file holds (frame 82-7), before it is kept: over the title, the file's name. A file with a grid:
- * "What the file holds", its lines, the note, then "Pick another file" and "Use this map" (the accent), with ✕. A
- * picture with no grid: "This file has no grid", one line, then "Pick another file" and "Use it as a picture", no ✕
- * (as 82-7 draws it; Escape and a tap outside still close it).
+ * What a picked map file holds (frame 82-7, redrawn 17 Dec), before it is kept: over the title, the file's name. A file
+ * with a grid: "What the file holds", its lines, ⓘ at the right with the note behind it, then one `ButtonGroup`,
+ * "Pick another file" (refresh) and "Use this map" (the accent, a tick), with ✕. A picture with no grid: "This file has
+ * no grid", one line, then "Pick another file" and "Use it as a picture" (the easel), no ✕ (as 82-7 draws it; Escape
+ * and a tap outside still close it).
  */
 export function LevelFileFound({
   fileName,
@@ -673,17 +693,25 @@ export function LevelFileFound({
   onUse: () => void;
   onClose: () => void;
 }) {
+  const [info, setInfo] = useState(false);
+  const pickAnother = (
+    <button type="button" className="button-secondary" onClick={onPickAnother}>
+      <Icon name="refresh" size={20} />
+      Pick another file
+    </button>
+  );
   if (found.kind === 'picture')
     return (
       <Dialog label="This file has no grid" over={fileName} onClose={onClose} noClose plainTitle>
         <p>It is a picture only. It shows as today’s map, with no squares, walls or marker.</p>
         <div className="dialog__actions">
-          <button type="button" className="button-secondary" onClick={onPickAnother}>
-            Pick another file
-          </button>
-          <button type="button" className="button-secondary" onClick={onUse}>
-            Use it as a picture
-          </button>
+          <ButtonGroup>
+            {pickAnother}
+            <button type="button" className="button-secondary" onClick={onUse}>
+              <Icon name="easel" size={20} />
+              Use it as a picture
+            </button>
+          </ButtonGroup>
         </div>
       </Dialog>
     );
@@ -694,17 +722,25 @@ export function LevelFileFound({
           <li key={line}>{line}</li>
         ))}
       </ul>
-      <p className="level-file__note">
-        {found.rooms ? 'The pack’s room numbers sit on the map’s squares. ' : ''}Nothing reaches players until the party explores or you reveal.
-      </p>
+      <span className="level-file__info">
+        <InfoButton label="what happens next" onOpen={() => setInfo(true)} />
+      </span>
       <div className="dialog__actions">
-        <button type="button" className="button-secondary" onClick={onPickAnother}>
-          Pick another file
-        </button>
-        <button type="button" className="button-primary" onClick={onUse}>
-          Use this map
-        </button>
+        <ButtonGroup>
+          {pickAnother}
+          <button type="button" className="button-primary" onClick={onUse}>
+            <Icon name="check-mark" size={20} />
+            Use this map
+          </button>
+        </ButtonGroup>
       </div>
+      {info && (
+        <Dialog label="What happens next" onClose={() => setInfo(false)}>
+          <p>
+            {found.rooms ? 'The pack’s room numbers sit on the map’s squares. ' : ''}Nothing reaches players until the party explores or you reveal.
+          </p>
+        </Dialog>
+      )}
     </Dialog>
   );
 }

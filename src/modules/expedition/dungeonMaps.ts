@@ -11,6 +11,8 @@ import { defineCommand, failed, fromError, fromWrite, isGm, ok, type CommandResu
 import type { Json } from '../../core/database.types.ts';
 import { FILES_BUCKET, assetPath } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
+import type { LogEntry } from '../../core/events.ts';
+import { groupName } from '../../core/partyGroups.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
@@ -55,8 +57,19 @@ export interface LevelGridInput {
 const asJson = (value: unknown) => value as Json;
 
 /** place.addGrid: the GM's alone. A new grid for the place replaces its old one; one Undo puts the old one back. */
+// The log lines (DM-C, #955; moved from core's describeEntry, nit 4 of the PR 972 review): the GM's lines alone (they
+// hold squares). The group a move is for: "the party" for group 1, else the group's name.
+const moveGroup = (entry: LogEntry): string => {
+  const group = typeof entry.main.after?.group_number === 'number' ? entry.main.after.group_number : (entry.main.groupNumber ?? null);
+  return group !== null && group !== 1 ? groupName(group) : 'the party';
+};
+
 export const addLevelGrid = defineCommand({
   name: 'place.addGrid',
+  describe: (entry, { by, names, named }) => {
+    const made = entry.events.find((e) => e.targetTable === 'level_grids' && e.before === null)?.after ?? entry.main.after ?? {};
+    return by(`added the map file’s grid to ${named(names.placeNames ?? new Map(), made.place_id, 'a place')}`);
+  },
   log: 'simple',
   target: (input: LevelGridInput) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -79,6 +92,7 @@ export const addLevelGrid = defineCommand({
 /** map.setView: the GM ties the players' copy of the level's picture to its grid (null: takes it off). */
 export const setLevelView = defineCommand({
   name: 'map.setView',
+  describe: (entry, { by }) => by(entry.main.after?.view_asset_id ? 'sent players a new view of a level’s map' : 'took the players’ view off a level’s map'),
   log: 'verbose',
   target: (input: { campaignId: string; gridId: string; assetId: string | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -130,6 +144,7 @@ export interface GridMoveBase {
 /** party.step: along a path of squares, the start left out; the database logs its feet (squares × a square's feet). */
 export const stepParty = defineCommand({
   name: 'party.step',
+  describe: (entry, { by }) => by(`moved ${moveGroup(entry)} ${typeof entry.main.after?.feet === 'number' ? entry.main.after.feet : 0} ft on the map`),
   log: 'simple',
   target: (input: GridMoveBase & { path: readonly Square[] }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -149,6 +164,7 @@ export const stepParty = defineCommand({
 /** party.place: the group set down on any square of any level (no feet, no time). */
 export const placeParty = defineCommand({
   name: 'party.place',
+  describe: (entry, { by }) => by(`placed ${moveGroup(entry)} on the map`),
   log: 'simple',
   target: (input: GridMoveBase & { at: Square }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -169,6 +185,11 @@ export const placeParty = defineCommand({
 /** map.reveal: a room's outline (its squares) or, with no squares, the whole level, to every player. */
 export const revealGrid = defineCommand({
   name: 'map.reveal',
+  describe: (entry, { by }) => {
+    const after = entry.main.after ?? {};
+    const what = typeof after.label === 'string' && after.label ? after.label : after.squares == null ? 'a whole level' : 'a room';
+    return by(`revealed ${what} to players`);
+  },
   log: 'simple',
   target: (input: { campaignId: string; gridId: string; label: string; squares: readonly Square[] | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -187,6 +208,8 @@ export const revealGrid = defineCommand({
 /** map.hide: a reveal hidden again (Undo shows it again). */
 export const hideGridReveal = defineCommand({
   name: 'map.hide',
+  // A change logs only what changed (`hidden`): the line can't name what was revealed.
+  describe: (_entry, { by }) => by('hid a revealed part of the map from players again'),
   log: 'simple',
   target: (input: { campaignId: string; revealId: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,

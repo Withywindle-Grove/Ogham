@@ -23,7 +23,7 @@ import { TAP_MAX_DISTANCE, wheelFactor, type Point } from '../modules/expedition
 import { Dialog } from './Dialog.tsx';
 import { LevelButtons } from './DungeonMapHead.tsx';
 import { StepIcon } from './icons.tsx';
-import { FAILED_NOTE, MapWait, MapZoom, useLoad, useMapView, type MapSource } from './MapParts.tsx';
+import { FAILED_NOTE, MapWait, MapZoom, useLoad, useMapKeys, useMapView, type MapSource } from './MapParts.tsx';
 import { WarningLine } from './parts.tsx';
 import './MapParts.css';
 import './DungeonMapParts.css';
@@ -145,6 +145,9 @@ export function BigMap({
     watch?.observe(el);
     return () => watch?.disconnect();
   }, [setFrame, shown]);
+
+  // The keys, as the map pop-up's: + and −, the arrows, 0 for Fit (fix line 1). The marker moves by the ways list.
+  useMapKeys(latest, !preview && shown === 'ready');
 
   // The wheel zooms about the pointer (not passive, so the page doesn't scroll under it).
   useEffect(() => {
@@ -314,8 +317,8 @@ export function BigMap({
                         {grid.rooms.map((room) =>
                           room.at ? (
                             <g key={room.key} className="big-map__room">
-                              <circle cx={room.at.x * px} cy={room.at.y * px} r={px * 0.45} />
-                              <text x={room.at.x * px} y={room.at.y * px} fontSize={px * 0.5} textAnchor="middle" dominantBaseline="central">
+                              <circle cx={room.at.x * px} cy={room.at.y * px} r={px * 0.55} />
+                              <text x={room.at.x * px} y={room.at.y * px} fontSize={px * 0.7} textAnchor="middle" dominantBaseline="central">
                                 {room.key}
                               </text>
                             </g>
