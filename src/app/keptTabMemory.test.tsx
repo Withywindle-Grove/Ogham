@@ -5,9 +5,10 @@
 // What it checks, in plain words:
 //   1. The GM's own character, in his view (off the store): a sheet change answered while he is on the Pack tab shows
 //      no "Your GM approved" toast when he comes back to the Player tab, as when a tab change unmounted the tab.
-//   2. The same, back on the Player tab with nothing changed meanwhile: a change answered then still says so in a toast.
-//   3. A player on the store gets the toast on return for a change answered while on another tab, as on main (main's
-//      Player tab opens on the store's last answer and then reads the new one).
+//   2. The same, back on the Player tab with nothing changed meanwhile: a change answered then shows its new Max HP,
+//      with no toast (table 92-T: the answer shows in place).
+//   3. A player on the store gets the new Max HP on return for a change answered while on another tab, with no toast
+//      (the Player tab opens on the store's last answer and then reads the new one).
 //   4. The GM's own character, in his view (off the store): a load tier changed while he is on the Player tab shows no
 //      "is now" when he comes back to the Pack, though the Pack shows its old pack until its read lands, as when a tab
 //      change unmounted the Pack; a change made on the Pack still says so (the review of PR 906's second fix round,
@@ -50,7 +51,13 @@ afterEach(() => {
 
 const settle = () => act(async () => new Promise((done) => setTimeout(done, 300)));
 
-/** A waiting change of `actorId`'s Max HP, asked by `requester`; returns the toast's words once the GM approves it. */
+/** The new Max HP in the words `askMaxHp` returns. */
+const newMax = (words: string) => words.replace(/\D+/g, '');
+
+/**
+ * A waiting change of `actorId`'s Max HP, asked by `requester`; returns the words the old answer toast said once the GM
+ * approved it (no toast says them now: table 92-T).
+ */
 function askMaxHp(actorId: string, requester: string): string {
   const row = world.tables.actors.find((a) => a.id === actorId)!;
   row.hp_max ??= 10;
@@ -114,12 +121,13 @@ describe("the GM's own character, in his view (off the store)", () => {
   });
 
   // Purpose 2.
-  it('still toasts an answer that comes after a return with nothing changed', async () => {
+  it('still shows an answer that comes after a return with nothing changed, as the new Max HP and no toast', async () => {
     const words = askMaxHp(ash, gm);
     const user = await openAsh();
     await awayAndBack(user);
     await approve(gm);
-    expect(await screen.findByText(words)).toBeTruthy();
+    await waitFor(() => expect(document.querySelector(`[aria-label*="of ${newMax(words)}"]`)).not.toBeNull());
+    expect(screen.queryByText(words)).toBeNull();
   });
 });
 
@@ -176,7 +184,7 @@ describe("the GM's own character's Pack, in his view (off the store)", () => {
 
 describe('a player on the store', () => {
   // Purpose 3.
-  it('gets the answer toast on return for a change answered while on the Pack, as on main', async () => {
+  it('gets the answer on return for a change answered while on the Pack, as the new Max HP and no toast', async () => {
     const brannoch = await addP1Character(world, { gm, sam, fenPack: JSON.parse(fixture) as Record<string, Record<string, unknown>[]> });
     const words = askMaxHp(brannoch, sam);
     world.signInAs(sam);
@@ -187,6 +195,7 @@ describe('a player on the store', () => {
     await waitFor(() => expect(screen.queryByText('Opening…')).toBeNull());
     await settle();
     await awayAndBack(user, () => approve(sam));
-    expect(await screen.findByText(words)).toBeTruthy();
+    await waitFor(() => expect(document.querySelector(`[aria-label*="of ${newMax(words)}"]`)).not.toBeNull());
+    expect(screen.queryByText(words)).toBeNull();
   });
 });

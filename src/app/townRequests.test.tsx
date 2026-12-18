@@ -20,6 +20,7 @@ import { Icon } from '../ui/icons.tsx';
 import { runCommand } from '../core/commands.ts';
 import { askFor as askForCommand, chooseStay } from '../modules/requests/townRequests.ts';
 import { registry } from './services.ts';
+import { closeTip } from '../testing/buttonTip.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -686,14 +687,15 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
     expect(ring()).toMatchObject({ status: 'waiting', answer: null });
   });
 
-  // Purpose: the flip's Undo takes back the answer and the stock line, newest first: the request waits again on "?" and the stock reads undecided.
-  it('Undo after a flip puts the request back and the stock undecided', async () => {
+  // Purpose: the flip's Undo takes back the answer and the stock line, newest first: the request waits again on "?" and
+  // the stock reads undecided; the card shows it, so no "Put back" toast after (table 92-T).
+  it('Undo after a flip puts the request back and the stock undecided, with no toast after', async () => {
     const { user, list } = await ropeAsked();
     await user.click(list.getByRole('radio', { name: 'In stock' }));
     const toast = (await screen.findByText('Wren: Coil of rope, 1 sp')).closest('.toast') as HTMLElement;
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
-    await screen.findByText('Put Wren’s request back');
-    expect(ropeRequests()[0]!.status).toBe('waiting');
+    await waitFor(() => expect(ropeRequests()[0]!.status).toBe('waiting'));
+    expect(screen.queryByText('Put Wren’s request back')).toBeNull();
     expect(ropeStock()).toEqual([]);
     const card = (await (await waiting()).findByText('Wren asks for: Coil of rope')).closest('li')!;
     expect(within(card).getByRole('radiogroup', { name: 'Coil of rope, stocked today: not decided' })).toBeTruthy();
@@ -719,21 +721,24 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
     expect(ropeStock()).toMatchObject([{ answer: 'in' }]);
   });
 
-  // Purpose: a failed stock write sends nothing and leaves the card on "?" with an error toast.
-  it('a failed flip leaves the card on "?" with an error toast and sends nothing', async () => {
+  // Purpose (table 92-T): a failed stock write sends nothing and leaves the card on "?", the error in the pop-up from the
+  // tapped switch (still on screen), not a toast.
+  it('a failed flip leaves the card on "?" with the error in the pop-up from the switch and sends nothing', async () => {
     const { user, list } = await ropeAsked();
     const real = world.db.rpc.bind(world.db);
     const spy = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) =>
       name === 'set_shop_stock' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name as never, args as never)) as never);
     await user.click(list.getByRole('radio', { name: 'In stock' }));
-    await waitFor(() => expect(document.querySelector('.toast')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('.button-tip')).not.toBeNull());
+    expect(document.querySelector('.toast')).toBeNull();
     expect(ropeRequests()[0]!.status).toBe('waiting');
     expect(events('request.answer')).toHaveLength(0);
     expect(list.getByRole('radiogroup', { name: 'Coil of rope, stocked today: not decided' })).toBeTruthy();
     spy.mockRestore();
   });
 
-  // Purpose: a failed answer after a good stock write leaves the card on "?"; a second flip answers, and its Undo takes back the stock line the first wrote.
+  // Purpose (table 92-T): a failed answer after a good stock write leaves the card on "?", the error in the pop-up from
+  // the switch; once that closes, a second flip answers, and its Undo takes back the stock line the first wrote.
   it('a failed answer keeps the card; the retry answers and its Undo takes the stock back too', async () => {
     const { user, list } = await ropeAsked();
     const real = world.db.rpc.bind(world.db);
@@ -741,20 +746,22 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
     const spy = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) =>
       name === 'answer_request' && fail ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name as never, args as never)) as never);
     await user.click(list.getByRole('radio', { name: 'In stock' }));
-    await waitFor(() => expect(document.querySelector('.toast')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('.button-tip')).not.toBeNull());
     expect(ropeStock()).toMatchObject([{ answer: 'in' }]);
     expect(ropeRequests()[0]!.status).toBe('waiting');
     fail = false;
+    await closeTip(user);
     await user.click(list.getByRole('radio', { name: 'In stock' }));
     const toast = (await screen.findByText('Wren: Coil of rope, 1 sp')).closest('.toast') as HTMLElement;
     expect(events('stock.set')).toHaveLength(1);
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
-    await screen.findByText('Put Wren’s request back');
-    expect(ropeStock()).toEqual([]);
+    await waitFor(() => expect(ropeStock()).toEqual([]));
     spy.mockRestore();
   });
 
-  // Purpose: a retry the other way: a flip right writes the stock in and its answer fails; a flip left writes it out and answers; Undo takes back the answer and both stock lines, newest first, so the stock reads undecided again, never "in".
+  // Purpose: a retry the other way: a flip right writes the stock in and its answer fails (the error in the pop-up from
+  // the switch, table 92-T); a flip left writes it out and answers; Undo takes back the answer and both stock lines,
+  // newest first, so the stock reads undecided again, never "in".
   it('a failed answer, then a retry the other way: Undo takes back both stock lines', async () => {
     const { user, list } = await ropeAsked();
     const real = world.db.rpc.bind(world.db);
@@ -762,16 +769,16 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
     const spy = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) =>
       name === 'answer_request' && fail ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name as never, args as never)) as never);
     await user.click(list.getByRole('radio', { name: 'In stock' }));
-    await waitFor(() => expect(document.querySelector('.toast')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('.button-tip')).not.toBeNull());
     expect(ropeStock()).toMatchObject([{ answer: 'in' }]);
     fail = false;
+    await closeTip(user);
     await user.click(list.getByRole('radio', { name: 'Not in stock' }));
     const toast = (await screen.findByText('Not here: told Wren')).closest('.toast') as HTMLElement;
     expect(events('stock.set')).toHaveLength(2);
     expect(ropeStock()).toMatchObject([{ answer: 'out' }]);
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
-    await screen.findByText('Put Wren’s request back');
-    expect(ropeStock()).toEqual([]);
+    await waitFor(() => expect(ropeStock()).toEqual([]));
     expect(ropeRequests()[0]!.status).toBe('waiting');
     spy.mockRestore();
   });

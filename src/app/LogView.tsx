@@ -38,7 +38,7 @@ const ONLY_YOU: ReadonlySet<string> = new Set(['check.dismiss', 'encounter.react
 /** The run an activity's line made (M5b step 3), not yet undone: its Undo is the activity's own. */
 const activityRunOf = (entry: LogEntry): string | null =>
   entry.main.type === 'activity.apply' ? runOfEntry(entry.events) : null;
-import { useErrorToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 
 // The campaign's log: newest first, simple by default, every change with Verbose. Updates live; shows only
 // what this person may see (the database's rules decide). It opens from the top row's Log button (2026-10-23);
@@ -73,7 +73,7 @@ export function LogView({
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const setProblem = useErrorToast();
+  const { tip, failed } = useRefusal();
   const [writing, setWriting] = useState(() => drafts.has(campaignId));
   const [open, setOpen] = useState<string | null>(null);
 
@@ -139,13 +139,14 @@ export function LogView({
    * the log's Undo of a shown map can hide it and then be refused the untie) refreshes too, and keeps its problem text.
    */
   async function act<T>(action: () => Promise<{ ok: boolean; message?: string; value?: T; changed?: boolean }>, done: string | ((value: T | undefined) => string), changesData = false) {
+    // Table 92-T: a refusal back while the tapped Undo (or Save) is on screen is the pop-up from it, else an error toast.
+    const button = tappedButton();
     setBusy(true);
     setNotice(null);
-    setProblem(null);
     const result = await action();
     setBusy(false);
     if (!result.ok) {
-      setProblem(result.message ?? 'Something went wrong.');
+      failed(result.message ?? 'Something went wrong.', button);
       if (result.changed) {
         setVersion((v) => v + 1);
         if (changesData) onChanged?.();
@@ -250,6 +251,7 @@ export function LogView({
         </button>
       )}
 
+      {tip}
       {notice && (
         <p className="log__notice" role="status">
           {notice}

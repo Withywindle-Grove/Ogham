@@ -482,7 +482,9 @@ describe('invites', () => {
     await user.click(screen.getByRole('button', { name: 'Join' }));
     expect(await screen.findByRole('heading', { name: 'Who are they?' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Send to the GM' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Problem: Give your character a name.');
+    // A refusal is the pop-up from the tapped Send (table 92-T), closed before the next tap.
+    expect(await tipSays('Give your character a name.')).toBeTruthy();
+    await closeTip(user);
 
     await user.type(screen.getByLabelText('Name'), 'Hollis');
     await stepLevelTo(user, 2);
@@ -2658,7 +2660,9 @@ describe('character fields', () => {
     await user.selectOptions(await screen.findByLabelText('Path'), 'Reedblade');
     await user.type(screen.getByLabelText('Might'), 'lots');
     await user.click(screen.getByRole('button', { name: 'Send to the GM' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Problem: Might must be a whole number (it can be negative).');
+    // A refusal is the pop-up from the tapped Send (table 92-T), closed before the next tap.
+    expect(await tipSays('Might must be a whole number (it can be negative).')).toBeTruthy();
+    await closeTip(user);
     await user.clear(screen.getByLabelText('Might'));
     await user.type(screen.getByLabelText('Might'), '-1');
     await user.click(screen.getByRole('button', { name: 'Send to the GM' }));
@@ -2765,7 +2769,8 @@ describe('portraits', () => {
     expect(line.textContent).toMatch(/, joined /);
   });
 
-  it("a player changes an approved character's portrait from its card", async () => {
+  // Purpose (table 92-T): the new portrait shows on the card, so no "portrait was saved" toast.
+  it("a player changes an approved character's portrait from its card, with no toast", async () => {
     const { player, campaign } = joinedPlayer();
     const wren = world.addCharacter(campaign, 'Wren', { ownerId: player });
     world.tables.members.find((m) => m.user_id === player)!.active_actor_id = wren;
@@ -2774,8 +2779,8 @@ describe('portraits', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openYourCharacters(user);
     await user.upload(await screen.findByLabelText('Add a portrait for Wren'), photo());
-    expect(await screen.findByText("Wren’s portrait was saved.")).toBeTruthy();
-    expect(world.tables.actors.find((a) => a.id === wren)?.portrait_asset_id).toBeTruthy();
+    await vi.waitFor(() => expect(world.tables.actors.find((a) => a.id === wren)?.portrait_asset_id).toBeTruthy());
+    expect(screen.queryByText("Wren’s portrait was saved.")).toBeNull();
   });
 
   // Purpose (review on #561): the busy guard covers buttons only, so a second picture picked on the card while the
@@ -2793,7 +2798,8 @@ describe('portraits', () => {
     fireEvent.change(input, { target: { files: [photo()] } });
     const sheet = await screen.findByRole('dialog', { name: 'Still saving' });
     expect(sheet.textContent).toContain("Wren’s last picture is still saving. Pick this one again in a moment.");
-    expect(await screen.findByText("Wren’s portrait was saved.")).toBeTruthy();
+    // The first save lands (no toast says so: table 92-T); the second never uploads.
+    await vi.waitFor(() => expect(world.tables.actors.find((a) => a.id === wren)?.portrait_asset_id).toBeTruthy());
     expect(world.tables.assets.length).toBe(1);
   });
 });
@@ -2803,7 +2809,8 @@ describe('campaign name and sigil', () => {
   const sigilFile = () => new File(['a sigil'], 'sigil.png', { type: 'image/png' });
   const pictureIn = (element: HTMLElement) => element.querySelector('img.portrait__img')?.getAttribute('src');
 
-  it('the GM renames the campaign and adds a sigil from the bar; both show in the bar and the picker (mpd-7)', async () => {
+  // Purpose (mpd-7; table 92-T): the rename and the sigil show in the bar, so Save leaves no "Campaign saved." toast.
+  it('the GM renames the campaign and adds a sigil from the bar; both show in the bar and the picker, with no toast (mpd-7)', async () => {
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     const campaign = world.addCampaign('The Ash Barrows', gm);
     world.signInAs(gm);
@@ -2819,8 +2826,8 @@ describe('campaign name and sigil', () => {
     expect(await dialog.findByText('Change sigil')).toBeTruthy();
     await user.click(dialog.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText('Campaign saved.')).toBeTruthy();
     const tap = await findRenameTap('The Reedmouth Delve');
+    expect(screen.queryByText('Campaign saved.')).toBeNull();
     const sigilId = world.tables.campaigns.find((c) => c.id === campaign)?.sigil_asset_id;
     expect(sigilId).toBeTruthy();
     const link = `https://files.example/${campaign}/${String(sigilId)}?signed`;
@@ -2983,8 +2990,11 @@ describe('companies', () => {
     expect(words(page)).not.toMatch(/compan/i);
     const found = within(await screen.findByRole('form', { name: 'Found a party' }));
     await user.click(found.getByRole('button', { name: 'Found it' }));
-    expect(await screen.findByText('The party needs a name. Type one above, then found it.')).toBeTruthy();
+    // The refusal is the pop-up from the tapped Found it (table 92-T), closed before the next tap.
+    expect(await tipSays("Can't found it yet")).toBeTruthy();
+    expect(screen.getByText('The party needs a name. Type one above, then found it.')).toBeTruthy();
     expect(words(screen.getByRole('region', { name: 'Party' }))).not.toMatch(/compan/i);
+    await closeTip(user);
     await user.type(found.getByLabelText('Name'), 'The Reed Cutters');
     await user.click(found.getByRole('button', { name: 'Found it' }));
     expect(await screen.findByRole('heading', { name: 'The Reed Cutters' })).toBeTruthy();
@@ -3297,7 +3307,8 @@ async function writeBackstory(u: ReturnType<typeof userEvent.setup>, text: strin
   const sheet = within(await screen.findByRole('dialog', { name: 'Backstory' }));
   await u.type(sheet.getByLabelText('Backstory'), text);
   await u.click(sheet.getByRole('button', { name: 'Save' }));
-  await screen.findByText('Backstory saved');
+  // No "Backstory saved" toast (table 92-T): wait for the dialog to close.
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Backstory' })).toBeNull());
   await u.click(screen.getByRole('button', { name: 'Cancel' }));
 }
 
@@ -3340,8 +3351,9 @@ describe('the full character sheet', () => {
   const actor = (id: string) => world.tables.actors.find((a) => a.id === id)!;
 
   // Plan m5b-sheet-revised B5/B6: the sheet's Edit is one screen of rows; a field is a Details row whose sheet saves at
-  // once; the old Notes box is the Notes sheet (tested in sheetRevised.test.tsx); the level is a line for a player.
-  it("a player opens the full sheet from ⋯, edits a field, but leaves the level to the GM", async () => {
+  // once, with no toast (table 92-T: the row shows it); the old Notes box is the Notes sheet (tested in
+  // sheetRevised.test.tsx); the level is a line for a player.
+  it("a player opens the full sheet from ⋯, edits a field with no toast, but leaves the level to the GM", async () => {
     const { player, wren } = sheetWorld();
     world.signInAs(player);
     const user = openApp();
@@ -3367,12 +3379,14 @@ describe('the full character sheet', () => {
     await user.clear(sheet.getByLabelText('Might'));
     await user.type(sheet.getByLabelText('Might'), '14');
     await user.click(sheet.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Might saved')).toBeTruthy();
-    expect(actor(wren).fields).toEqual({ might: 14, folk: 'Marsh folk', old: 'Retired value' });
+    await waitFor(() => expect(actor(wren).fields).toEqual({ might: 14, folk: 'Marsh folk', old: 'Retired value' }));
+    expect(screen.queryByText('Might saved')).toBeNull();
     expect(actor(wren).level).toBe(3);
-    sheet = within(screen.getByRole('form', { name: 'Edit Wren' }));
+    sheet = within(await screen.findByRole('form', { name: 'Edit Wren' }));
     await user.click(sheet.getByRole('button', { name: 'Cancel' }));
-    expect(await screen.findByText('Saved.')).toBeTruthy();
+    // "Saved." stays on the sheet's foot line, in place; no toast says it again.
+    expect((await screen.findByRole('status', { name: 'Sheet status' })).textContent).toBe('Saved.');
+    expect(document.querySelector('.toast')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Back to Wren' }));
     // Back on the Player screen (its head holds no card line under the Menu bar, mpd-4).
@@ -3384,8 +3398,8 @@ describe('the full character sheet', () => {
   });
 
   // Since page 32 (pg32-1) the GM's Edit is in the row's ⋯ and opens the sheet's form straight away, as the player's
-  // Edit does; Save comes back to Players.
-  it("the GM edits a player's sheet from the player list, hidden fields included, and changes the level", async () => {
+  // Edit does; Save comes back to Players, with no "Saved." toast (table 92-T).
+  it("the GM edits a player's sheet from the player list, hidden fields included, and changes the level, with no toast", async () => {
     const { gm, wren } = sheetWorld();
     world.signInAs(gm);
     const user = openApp();
@@ -3397,9 +3411,9 @@ describe('the full character sheet', () => {
     expect(await screen.findByText('Retired value')).toBeTruthy();
     await user.selectOptions(screen.getByRole('combobox', { name: 'Level' }), 'Level 4');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Saved.')).toBeTruthy();
-    expect(actor(wren).level).toBe(4);
     expect(await screen.findByRole('button', { name: 'Invite a player' })).toBeTruthy();
+    await waitFor(() => expect(actor(wren).level).toBe(4));
+    expect(screen.queryByText('Saved.')).toBeNull();
   });
 });
 
@@ -3552,7 +3566,8 @@ describe('undo', () => {
     await user.click(await screen.findByLabelText('Verbose: every change, like each HP tick'));
     await openLine(user, "You set Wren’s HP to 10 (was 11).");
     await user.click(await screen.findByRole('button', { name: "Undo: You set Wren’s HP to 10 (was 11)." }));
-    expect((await screen.findByRole('alert')).textContent).toBe("Problem: That's changed since. Undo the later change first.");
+    // The refusal is the pop-up from the tapped Undo, still on screen (table 92-T).
+    expect(await tipSays("That's changed since. Undo the later change first.")).toBeTruthy();
     expect(hpOf(wren)).toBe(9);
   });
 
@@ -3565,8 +3580,8 @@ describe('undo', () => {
     await gmUser.click(await screen.findByRole('button', { name: 'More for Wren' }));
     await gmUser.click(await screen.findByRole('button', { name: 'Edit' }));
     await writeBackstory(gmUser, 'Owes the ferryman');
-    await screen.findByText('Saved.');
-    // Saved from the form, it comes back to Players (pg32-1: Edit in the row's ⋯, as the player's Edit).
+    // Saved from the form, it comes back to Players (pg32-1: Edit in the row's ⋯, as the player's Edit), with no
+    // "Saved." toast (table 92-T).
     await screen.findByRole('heading', { name: 'Parties' });
     await gmUser.click(await screen.findByRole('button', { name: 'Parties options' }));
     await gmUser.click(screen.getByRole('button', { name: 'New party (GM)' }));
@@ -3641,7 +3656,9 @@ describe('notes', () => {
     await events(user);
     await user.click(await screen.findByRole('button', { name: 'Write a note' }));
     await user.click(screen.getByRole('button', { name: 'Save note' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Problem: Write something first.');
+    // A refusal is the pop-up from the tapped Save note (table 92-T), closed before the next tap.
+    expect(await tipSays('Write something first.')).toBeTruthy();
+    await closeTip(user);
     await user.type(screen.getByLabelText('Note'), 'The ferryman wants paying before dawn.');
     await user.click(screen.getByRole('button', { name: 'About' }));
     await user.click(within(screen.getByRole('group', { name: 'About' })).getByRole('button', { name: 'Wren' }));
@@ -3667,8 +3684,8 @@ describe('notes', () => {
     await gmUser.click(await screen.findByRole('button', { name: 'More for Wren' }));
     await gmUser.click(await screen.findByRole('button', { name: 'Edit' }));
     await writeBackstory(gmUser, 'Fever');
-    await screen.findByText('Saved.');
-    // Saved from the form, it comes back to Players (pg32-1: Edit in the row's ⋯, as the player's Edit).
+    // Saved from the form, it comes back to Players (pg32-1: Edit in the row's ⋯, as the player's Edit), with no
+    // "Saved." toast (table 92-T).
     await screen.findByRole('heading', { name: 'Players and characters' });
     await openLog(gmUser);
     await openLine(gmUser, "You edited Wren’s backstory.");
@@ -3710,7 +3727,7 @@ describe('fiat', () => {
     expect(screen.getByText("This is a player's character, so your changes are logged as a GM ruling (fiat).")).toBeTruthy();
     await gmUser.type(screen.getByLabelText('Reason (optional)'), 'Failed the marsh crossing');
     await writeBackstory(gmUser, 'Bitten by a bog lurker');
-    await screen.findByText('Saved.');
+    await waitFor(() => expect(world.tables.events.some((e) => e.type === 'character.edit')).toBe(true));
     const event = world.tables.events.find((e) => e.type === 'character.edit');
     expect(event).toMatchObject({ fiat: true, reason: 'Failed the marsh crossing' });
 

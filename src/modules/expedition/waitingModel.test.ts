@@ -230,6 +230,18 @@ describe('urgent and slow', () => {
     expect(ids(groups[1]!.items)).toEqual(['oneoff:1', 'request:1']);
   });
 
+  // Purpose: "A new version is ready" (notices-for-the-gm, table 92-T) is a slow item, the Scene group's last, after a
+  // way, with the source line "Scene, app"; it never makes the "!" red.
+  it('puts the new version last under Scene, slow, as "Scene, app"', () => {
+    const app = item('app:new-version', 'A new version is ready', 'Reload');
+    const split = waitingSplit(waitingItems({ ways: [way], apps: [app], playerItems: [oneOff], encounters: [encounter] }));
+    expect(urgencyOf('app')).toBe('slow');
+    expect(ids(split.urgent.items)).toEqual(['encounter:1']);
+    expect(ids(split.slow.groups[0]!.items)).toEqual(['way:1', 'app:new-version']);
+    expect(split.slow.groups[0]!.group).toBe('Scene');
+    expect(split.slow.items.find((i) => i.id === 'app:new-version')?.source).toBe('Scene, app');
+  });
+
   // Purpose: a group with no items has no heading: only players' items give Players alone, and only urgent items give
   // no group and a slow count of 0.
   it('leaves out an empty group', () => {

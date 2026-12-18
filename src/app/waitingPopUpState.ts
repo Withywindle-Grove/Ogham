@@ -29,6 +29,10 @@ export type WaitingPopUp = 'notices' | 'urgent';
  */
 export const PLAYERS_KEY = 'players';
 export const APPROVAL_KEY = 'approval';
+/** "A new version is ready" (AppUpdate.tsx): read on every tab, as the players' sources are; the pop-ups only. */
+export const APP_KEY = 'app';
+/** The sources read on every tab (not the Scene's). */
+const EVERY_TAB = new Set([PLAYERS_KEY, APPROVAL_KEY, APP_KEY]);
 
 /**
  * What the Scene's items were the last time Scene was open: kept by the GM's campaign screen across a sub-screen (the
@@ -56,6 +60,7 @@ export function sourcesOf(registered: ReadonlyMap<string, Registered[]>): Waitin
     effects: of('decision').map((i) => ({ ...i, decide: true })),
     playerItems: of('playerItem'),
     ways: of('way'),
+    apps: of('app'),
   };
 }
 
@@ -88,7 +93,7 @@ export function usePopUpSide({ registered, sceneOpen, panelOn, hostNow, expected
   setStub: (stub: SceneStub) => void;
   popup: WaitingPopUp | null;
 }) {
-  const scene = keysWhere(registered, (key) => key !== PLAYERS_KEY && key !== APPROVAL_KEY);
+  const scene = keysWhere(registered, (key) => !EVERY_TAB.has(key));
   const side = sceneSide({ sceneOpen, panelOn, sources: scene.size });
   useLayoutEffect(() => {
     if (!sceneOpen) return;
@@ -98,8 +103,8 @@ export function usePopUpSide({ registered, sceneOpen, panelOn, hostNow, expected
   const stubbed = side === 'reading' || (side === 'stub' && stub.state === 'live');
   const all = useMemo<PopUpItem[]>(() => {
     const stubItems = stubbed ? stub.items : [];
-    const players = keysWhere(registered, (key) => key === PLAYERS_KEY || key === APPROVAL_KEY);
-    const sceneItems = side === 'live' ? keysWhere(registered, (key) => key !== PLAYERS_KEY && key !== APPROVAL_KEY) : new Map([['stub', stubItems]]);
+    const players = keysWhere(registered, (key) => EVERY_TAB.has(key));
+    const sceneItems = side === 'live' ? keysWhere(registered, (key) => !EVERY_TAB.has(key)) : new Map([['stub', stubItems]]);
     const stubIds = new Set(stubItems.map((i) => i.id));
     return waitingItems(sourcesOf(new Map([...players, ...sceneItems]))).map((i) => (stubIds.has(i.id) ? { ...i, stub: true } : i));
   }, [registered, side, stubbed, stub.items]);
