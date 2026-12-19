@@ -89,10 +89,26 @@ function stashGroups(all: InventoryLine[], byName: (a: InventoryLine, b: Invento
   return groups.filter((g) => g.lines.length > 0).map((g) => ({ ...g, lines: [...g.lines].sort(byName) }));
 }
 
-/** A small marker for magic or treasure: treasure by isTreasure (bq3-9), magic from the category. */
-export function markerOf(line: InventoryLine, rules: EncumbranceRules): 'magic' | 'treasure' | null {
+/**
+ * Whether the spark shows on a line (MG-4 #1034, pt-25; frames 85-F1, 85-F1b): once the GM has told "magic", for good;
+ * on a magic item never hidden (its true name never told, as `hiddenFacts` reads it: B5, B6); to the GM always. A
+ * hidden magic item, and one whose spark the GM shut while its true name stays told, looks plain to a player. Magic is
+ * read from the category, as before; a told "magic" says it whatever the category.
+ */
+export function sparkShown(line: Pick<InventoryLine, 'category' | 'identified' | 'revealedFields'>, gm: boolean): boolean {
+  const told = line.revealedFields ?? [];
+  if (told.includes('magic')) return true;
+  if (!/(^|-)magic(-|$)/.test(line.category)) return false;
+  return gm || (line.identified !== false && !told.includes('name'));
+}
+
+/**
+ * A small marker for magic or treasure: treasure by isTreasure (bq3-9), magic by the spark's rule for who looks
+ * (`sparkShown`; a player unless `gm`, so a reader that forgets says less, hard rule 5).
+ */
+export function markerOf(line: InventoryLine, rules: EncumbranceRules, { gm = false }: { gm?: boolean } = {}): 'magic' | 'treasure' | null {
   if (isTreasure(line, rules)) return 'treasure';
-  return /(^|-)magic(-|$)/.test(line.category) ? 'magic' : null;
+  return sparkShown(line, gm) ? 'magic' : null;
 }
 
 // A figure with its thousands mark ("4,995 coins", review of PR 1053), as the load line writes it.

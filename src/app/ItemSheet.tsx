@@ -46,14 +46,14 @@ import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { checkEquip, EquipWarningCard, type EquipCheck } from './EquipWarning.tsx';
-import { countWords, shownName } from '../modules/inventory/packView.ts';
+import { countWords, shownName, sparkShown } from '../modules/inventory/packView.ts';
 import { cameBackText, undoLatest, type CameBack } from '../core/undo.ts';
 import { answeredRow, keepingRow, undoAnswered, undoRunResult } from './undoWords.ts';
 import { MoveSheet, type Placement } from './ItemMoves.tsx';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
 import { PackDressScope } from './PackParts.tsx';
 import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
-import { Breakdown, FillBar, ListRow, PinStar, RowList, WarningSign } from '../ui/parts.tsx';
+import { Breakdown, FillBar, ListRow, PinStar, RowList, Spark, WarningSign } from '../ui/parts.tsx';
 import { RollPrompt } from '../ui/RollPrompt.tsx';
 import { RollCard } from '../ui/dice.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -255,6 +255,8 @@ export function ItemSheet(props: ItemSheetProps) {
   const unidentified = line.identified === false;
   // The GM's own sheet outside the view reads the true name, "Players see: …" under it (K22g, 4; ⚑ 10, the driver's call).
   const title = shownName(gmHere && unidentified && entry ? entry.name : line.name);
+  // The spark before the name (MG-4, pt-25; 85-F1, 85-F1b): by the row's rule, the GM's own view always.
+  const spark = sparkShown(line, gmHere) ? <Spark /> : undefined;
   const charged = chargesOf(line, chargeRules, rechargeDefault);
   // The count's unit (G-233): the line's copy's on the holder's sheet and in the GM's view as the player; the GM's copy's,
   // else the line's, on the GM's own sheet and the GM's line (piece C: the GM always sees the unit).
@@ -500,7 +502,7 @@ export function ItemSheet(props: ItemSheetProps) {
     // each with its icon (frame PK8); Drop with the others, as PK8 draws it. A thing waiting for the GM keeps the full
     // sheet, where its Cancel and the GM's Approve are.
     return (
-      <Dialog label={shownName(line.name)} onClose={onClose} headAction={star} preview={preview}>
+      <Dialog label={shownName(line.name)} onClose={onClose} headAction={star} preview={preview} titleIcon={spark}>
         <div id={id} className="at-hand-popup" role="region" aria-label={shownName(line.name)}>
           {problem && (
             <p className="pack__problem" role="note">
@@ -566,7 +568,7 @@ export function ItemSheet(props: ItemSheetProps) {
     // psw-4). Only in the Pack's dress does it lose its panel and take 16 px rows (PK8; the Player tab keeps pq-1's).
     // A container's sheet on the Pack tab shows its bag before its name (85-B2; ruling 14 of sitting C), the icon its
     // Move to buttons give a container.
-    <Dialog label={title} onClose={onClose} headAction={star} preview={preview} bookHeading={inBook} titleIcon={dressed && room ? <Icon name={PLACE_ICON.container} size={24} /> : undefined}>
+    <Dialog label={title} onClose={onClose} headAction={star} preview={preview} bookHeading={inBook} titleIcon={dressed && room ? <Icon name={PLACE_ICON.container} size={24} /> : spark}>
       <div id={id} className={`pack__sheet${dressed ? ' pack__sheet--thing' : ''}`} role="region" aria-label={title}>
         {problem && (
           <p className="pack__problem" role="note">
