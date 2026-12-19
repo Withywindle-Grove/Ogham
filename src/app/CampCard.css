@@ -190,3 +190,9 @@
   gap: var(--space-1);
   min-width: 0;
 }
+
+/* A step's name with its ⓘ beside it (#1133 C-34, C-35): the ⓘ's 44 px reach kept out of the name's line. */
+.camp__name .info-button {
+  margin-block: calc(var(--space-3) * -1);
+  vertical-align: middle;
+}

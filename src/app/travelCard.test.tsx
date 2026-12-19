@@ -52,10 +52,13 @@ function table(options: { gettingLost?: 'open' | 'secret' } = {}) {
 }
 
 /** The invented wilderness rules, with load tiers whose movement sets the pace (115 ft is 11 points, 95 ft is 9). */
-function withRules(campaign: string, gm: string) {
+function withRules(campaign: string, gm: string, terrain = true) {
   world.tables.packs.push({ id: 'pack-mire', owner_user_id: gm, campaign_id: null, name: 'Mirewalk Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
+  // `terrain` false: the same rules with no terrain in any mode (a pack that names none).
+  const exploration = mireRules.exploration as { modes: Record<string, unknown>[] };
   const data = {
     ...mireRules,
+    ...(terrain ? {} : { exploration: { ...exploration, modes: exploration.modes.map((m) => ({ ...m, terrain: [] })) } }),
     encumbrance: {
       mode: 'coin',
       coin: {
@@ -223,6 +226,8 @@ describe('The travel card (M5b step 1)', () => {
     expect(travel.getByText('Around you: Bog')).toBeTruthy();
     // A player has none of the GM's controls.
     expect(travel.queryByRole('button', { name: 'Move' })).toBeNull();
+    // Force march draws its icon at the left of the word (#1133 C-12).
+    expect(travel.getByRole('button', { name: 'Force march' }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
 
     await user.click(travel.getByRole('button', { name: 'Force march' }));
     await screen.findByText('Forced march, +4 points, rest due this evening');
@@ -528,6 +533,55 @@ describe('The travel card (M5b step 1)', () => {
     await user.click(await screen.findByRole('button', { name: 'Next day' }));
     await waitFor(() => expect(wearyOn(ash)).toHaveLength(1));
     expect(wearyOn(wren)).toEqual([]);
+  });
+
+  // Purpose (#1133 C-11 to C-14, C-48; Francis's pick of 19 Dec 2026): the GM's travel buttons draw their icon at the
+  // left of the word: Set by hand (Spend the day looking and Mark lost have none that fits), Found the way and Still
+  // lost, Set by hand's Save and Cancel, Move's Move and Cancel; Set by hand's how-to is off the face, behind the ⓘ
+  // beside the number.
+  it("the GM's travel buttons draw their icons; Set by hand's how-to opens from its ⓘ", async () => {
+    const { gm, campaign, wren, ash } = table();
+    withRules(campaign, gm);
+    carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
+    const user = await openScene(gm, true);
+    await startTrip(user);
+    const iconFirst = (button: HTMLElement) => expect(button.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    iconFirst(await screen.findByRole('button', { name: 'Set by hand' }));
+    for (const name of ['Spend the day looking', 'Mark lost']) expect(screen.getByRole('button', { name }).querySelector('svg')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Set by hand' }));
+    const hand = within(await screen.findByRole('dialog', { name: /^Today's / }));
+    expect(hand.queryByText(/Clear it to work it out/)).toBeNull();
+    for (const name of ['Save', 'Cancel']) iconFirst(hand.getByRole('button', { name }));
+    await user.click(hand.getByRole('button', { name: /Clear it to work it out from the pack again\.$/ }));
+    const about = await screen.findAllByText(/Clear it to work it out from the pack again\.$/);
+    expect(about.length).toBe(1);
+    await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: /^Close/ }));
+    await user.click(hand.getByRole('button', { name: 'Cancel' }));
+
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+    const move = within(await screen.findByRole('dialog', { name: 'Move the party' }));
+    for (const name of ['Move', 'Cancel']) iconFirst(move.getByRole('button', { name }));
+    await user.click(move.getByRole('button', { name: 'Cancel' }));
+
+    await user.click(screen.getByRole('button', { name: 'Mark lost' }));
+    const lost = within(await screen.findByRole('group', { name: 'Lost' }));
+    for (const name of ['Found the way', 'Still lost']) iconFirst(lost.getByRole('button', { name }));
+  });
+
+  // Purpose (#1133 C-47): with a pack that names no terrain, Move asks no terrain and says nothing about it: "The pack
+  // names no terrain: write the cost below." is gone.
+  it('Move with no terrain in the pack: no terrain line', async () => {
+    const { gm, campaign, wren, ash } = table();
+    withRules(campaign, gm, false);
+    carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
+    const user = await openScene(gm, true);
+    await startTrip(user);
+    await user.click(await screen.findByRole('button', { name: 'Move' }));
+    const move = within(await screen.findByRole('dialog', { name: 'Move the party' }));
+    expect(move.queryByRole('group', { name: 'Terrain' })).toBeNull();
+    expect(move.queryByText(/names no terrain/)).toBeNull();
+    expect(move.getByRole('button', { name: 'Move' })).toBeTruthy();
   });
 
   // Purpose: the GM marks a group lost and gets the Lost card with Found the way and Still lost; Still lost counts the

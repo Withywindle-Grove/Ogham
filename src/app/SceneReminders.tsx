@@ -13,9 +13,13 @@ import { chanceTyped, chanceTypedBack } from '../modules/expedition/reminders.ts
 import { everyWords, type Reminder, type ReminderFields } from '../modules/expedition/reminderPlay.ts';
 import { remindersToCome } from '../modules/expedition/reminderSheet.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { StepIcon } from '../ui/icons.tsx';
+import { Icon, StepIcon } from '../ui/icons.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { ActionBar, ButtonRow, ListRow, RowList, StackedButton, Switch } from '../ui/parts.tsx';
 import './SceneExplore.css';
+
+/** The words behind the Kind choice's ⓘ (#1133 C-43; Francis's pick of 19 Dec 2026). */
+export const KIND_ABOUT = 'A check shows Hit and Miss when it comes due. A reminder shows Done when it comes due.';
 
 const UNITS = ['turn', 'hour', 'day', 'week'] as const;
 
@@ -145,7 +149,8 @@ function ReminderDialog({
         value={kind}
         onChange={setKind}
       />
-      <p className="scene-card__note">{kind === 'check' ? 'A check shows Hit and Miss when it comes due.' : 'A reminder shows Done when it comes due.'}</p>
+      {/* What each kind shows opens from the ⓘ under the choice, at its right (#1133 C-43). */}
+      <InfoWords title="Kind" words={KIND_ABOUT} end />
       <label className="field">
         <span className="label">Every</span>
         <input className="field__input field__input--short" inputMode="numeric" pattern="[0-9]*" value={amount} onChange={(e) => setAmount(e.target.value)} />
@@ -184,11 +189,14 @@ function ReminderDialog({
         </p>
       )}
       <ActionBar>
+        {/* Each with its icon at the left (#1133 C-8). */}
         <button type="button" className="button-primary" onClick={save}>
+          <Icon name="check-mark" size={24} />
           {reminder ? 'Save the changes' : 'Make the reminder'}
         </button>
         {reminder && (
           <button type="button" className="button-secondary" onClick={() => onStop(!reminder.active)}>
+            <Icon name="power-button" size={24} />
             {reminder.active ? 'Stop it' : 'Start it again'}
           </button>
         )}
