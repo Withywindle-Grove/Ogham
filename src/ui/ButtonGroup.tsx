@@ -84,8 +84,8 @@ export function ButtonGroup({ children, note, className, variant, several, rowsO
   /** A track where several can be chosen: each chosen button takes a ✓ after its words (pt-38). */
   several?: boolean;
   /**
-   * Variant "Rows of three" (85-B1, 85-B2: an item's Move to and its leaving row): three equal columns, the buttons
-   * running on to the next row, so six places stand as two rows. A word that does not fit its third still turns the
+   * Variant "Rows of three" (85-B1, 85-B2: an item's leaving row; its Move to is radio rows since ff-7): three equal
+   * columns, the buttons running on to the next row, so six stand as two rows. A word that does not fit its third still turns the
    * group into the list (B19).
    */
   rowsOfThree?: boolean;

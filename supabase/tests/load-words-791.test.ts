@@ -86,7 +86,7 @@ async function wordsFor(weight: number): Promise<{ kept: unknown; logged: unknow
   const db = world.gm.db as unknown as Db;
   const setting = await loadCampaignSetting(db, world.gm.id, campaignId);
   const inventory = await loadInventory(db, campaignId);
-  const app = tierWords(carrierLoad(inventory!.lines, actorId, setting!.encumbrance, 'coin', null));
+  const app = tierWords(carrierLoad(inventory!.lines, actorId, setting!.encumbrance, 'coin', null, null));
   return { kept: kept?.tier, logged: (lines[0]?.after as { tier?: unknown } | undefined)?.tier ?? null, app };
 }
 
@@ -150,7 +150,7 @@ describe('a level with no name anywhere reads as the app reads it (#791, ruled 1
     const read = async () => {
       const [kept] = must(await world.admin.from('carrier_loads').select('tier').eq('actor_id', actorId));
       const logged = must(await world.admin.from('events').select('after').eq('type', 'load.tier').eq('target_id', actorId).order('seq', { ascending: true }));
-      const load = carrierLoad((await loadInventory(db, plainCampaign))!.lines, actorId, setting!.encumbrance, 'coin', null);
+      const load = carrierLoad((await loadInventory(db, plainCampaign))!.lines, actorId, setting!.encumbrance, 'coin', null, null);
       const tier = String(kept?.tier);
       return { kept: tier, logged: logged.map((l) => (l.after as { tier?: unknown }).tier), app: tierWords(load), travel: speedFromTier(setting!.encumbrance, 'coin', tier), sheet: speedOf(load) };
     };

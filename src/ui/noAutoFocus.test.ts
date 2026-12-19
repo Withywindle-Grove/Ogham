@@ -52,6 +52,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // The GM's place page (#785): focus given back to where it already was, inside a waiting card whose node just moved
   // between the strip, the page and a pop-up; never a field the GM hadn't tapped (moved out of sceneWaiting.tsx, #1333).
   '/src/app/waitingCardMoves.ts': 1,
+  // The GM's folded header (FB-6, #1372): the band folding away with the focus in it hands the focus to the strip's
+  // Next turn, else ≡; both buttons, never a field.
+  '/src/app/headerFold.tsx': 1,
   // Its first control or the card on open (never a field), Tab's two wraps round its controls, and (fix-dialog-focus-on-
   // close) back to the control that opened it on every close where focus fell to the page: a control the person had
   // tapped or tabbed to, so never a field the cursor wasn't in already.

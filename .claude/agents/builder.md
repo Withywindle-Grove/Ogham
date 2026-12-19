@@ -20,7 +20,7 @@ You build Tome one row at a time, as a worker the driver starts from a brief. Th
 - **Scope and ⚑.** A new feature or a change to approved behaviour is a scope check (`docs/08-roadmap.md`, Scope checks): write it and stop. A build that falls short of a cited ruling or an approved frame is a departure. List it under Departures with the ruling's id, and stop the row if you can't meet the ruling. A ⚑ is only for a question no ruling answers; it is Francis's: list it. A path your change opens that can lose stored data breaks hard rule 4: fix it in your row, or stop. It is never a ⚑.
 - **A departure from a visible behaviour names the mockup frame it departs from.** Where an approved frame draws the behaviour, building something else is a fix to your build or a ⚑, never a departure (retro loop 6: #296 listed the rule ⓘ on a phone as a card, and frame 55-9 draws a sheet).
 - **Leave nothing for later in words alone.** Work your row cannot finish is a ⚑ or a departure, and its line names the ticket or step that will do it.
-- **Before your final push** on plan work, check that the pull request does not conflict with `main` (`CLAUDE.md`, Things Claude gets wrong).
+- **Before your final push** on plan work, check that the pull request does not conflict with `main`: `npm run tip:green -- <branch>` exits 1 and says so (`docs/testing.md`, Git hooks).
 
 ## Database
 The migration rules are in `CLAUDE.md`, Database changes. For a builder:

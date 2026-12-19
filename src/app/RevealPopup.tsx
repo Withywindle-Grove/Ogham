@@ -47,7 +47,7 @@ export const notSetWhy = (unit: ChargeUnit) => `Its count isn’t rolled yet. Ro
 const whoOf = (carrier: NamedCarrier) => (carrier.locationId !== null ? 'the party' : carrier.name);
 
 /** Where the item is, under the pop-up's title: "in Wren’s pack", or "in the Party stash". */
-export const whereOf = (carrier: NamedCarrier) => (carrier.locationId !== null ? 'in the Party stash' : `in ${possessive(carrier.name)} pack`);
+export const whereOf = (carrier: NamedCarrier) => (carrier.locationId !== null ? 'in the Party Stash' : `in ${possessive(carrier.name)} pack`);
 
 /**
  * The toast after a tell (pick 10; K22e, K22f): "Told Wren: the Bronze ring is cursed.", the true name's (pg30-5),

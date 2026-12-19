@@ -53,7 +53,9 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page)).toEqual([]);
         await shot(page, 'pieces', size.width, scheme);
         await row.click();
-        await expect(page.getByRole('dialog', { name: 'Ferryman' }).getByText('How many: 3')).toBeVisible();
+        // The count stands in the pop-up's title (ff-1, 94-1R), with no "How many" line under it.
+        await expect(page.getByRole('dialog', { name: 'Ferryman (3)' }).getByRole('heading', { name: 'Ferryman (3)' })).toBeVisible();
+        await expect(page.getByRole('dialog', { name: 'Ferryman (3)' }).getByText(/How many/)).toHaveCount(0);
       });
 
       // Purpose: DT1 A and DT2 A as 77-H1 changes them (fx3-10, #1299): the fold holds the rows no piece names and only

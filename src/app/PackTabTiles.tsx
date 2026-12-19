@@ -19,13 +19,18 @@ import { BurdenSheet, LoadSummary, barBands, num, outOf, type TreasureControl } 
 import { itemCount, tierWords } from './packHelpers.ts';
 import { BURDEN_HEADING } from '../modules/inventory/burdenWords.ts';
 
-/** The line under the load bar (85-A1): "173 of 1,000 coins’ weight, 40 ft a round in a fight, Laden at 250" (words rule 11: commas, not dots). */
+/**
+ * The line under the load bar (85-A1): "173 of 1,000 coins’ weight, 40 ft a round in a fight, Laden at 250" (words rule
+ * 11: commas, not dots). With coin in the purse it says how much of the load is coin (FB-11): "2,620 of 1,600 coins’
+ * weight, 2,500 of them coin, …".
+ */
 export function loadTileLine(load: Extract<CarriedLoad, { mode: 'coin' | 'slot' }>, rules: EncumbranceRules, round: { round: number | null; unit: string } | null): string {
   const bar = barBands(load, rules);
   const at = load.over || !bar ? -1 : bar.tiers.findIndex((t) => load.load <= t.max);
   const next = bar && at >= 0 ? bar.tiers[at + 1] : undefined;
   return [
     `${outOf(load.load, load.capacity)} coins’ weight`,
+    load.coins ? `${num(load.coins)} of them coin` : null,
     round?.round != null ? `${num(round.round)} ${round.unit} a round in a fight` : null,
     next?.label && bar ? `${next.label} at ${num(bar.tiers[at]!.max)}` : null,
   ]
@@ -120,7 +125,8 @@ export function PackTabTiles({
     <TileGrid label="Pack at a glance" className="pack-tiles">
       <LoadTile load={view.tiles.load} rules={rules} from={from} move={view.tiles.move} treasure={treasure} />
       {heaviest.length > 0 && (
-        <Tile cols={2} label="Heaviest" className="pack-tiles__heaviest">
+        // Heaviest across the column, so Purse and Party Stash stand side by side under it (ff-10; 94-10B).
+        <Tile cols={4} label="Heaviest" className="pack-tiles__heaviest">
           <ul className="pack-tiles__heavy">
             {heaviest.map((row) => (
               <li key={row.line.id}>
@@ -151,7 +157,7 @@ export function PackTabTiles({
       {stash && (
         <ButtonTile
           className="pack-tiles__stash"
-          label="Party stash"
+          label="Party Stash"
           figure={
             <>
               <ValueReturn at={stash.returnedAt ?? 0}>{stash.things}</ValueReturn>
@@ -159,7 +165,7 @@ export function PackTabTiles({
             </>
           }
           line={stash.coin ?? undefined}
-          button={<StackedButton icon="open-chest" label="Stash" beside aria-label={`Party stash: ${stash.things}${stash.waiting ? ', waiting' : ''}`} onClick={stash.onOpen} />}
+          button={<StackedButton icon="open-chest" label="Stash" beside aria-label={`Party Stash: ${stash.things}${stash.waiting ? ', waiting' : ''}`} onClick={stash.onOpen} />}
         />
       )}
       {waiting && (

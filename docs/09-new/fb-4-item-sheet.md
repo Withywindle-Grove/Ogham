@@ -1,0 +1,6 @@
+- 2026-12-19 — [items] A weapon's item sheet shows no "Bonus" row where its Attack row shows; armour keeps one row, "Armour bonus" — F-038, ruled 17 Dec on a card, "Fold into the Attack line": the Attack line holds both numbers (FB-4, #1370).
+- 2026-12-19 — [items] Move to on an item sheet lists no Party Stash; Give to and Drop share their row's width in equal parts — F-070 (answers F-039): Give to lists the stash first (FB-4, #1370).
+- 2026-12-19 — [words] "Party Stash", both capitalised, on every screen; the stored name "Party stash" reads as "Party Stash" (`shownPlaceName`, `src/core/nameWords.ts`) — F-070, Francis 17 Dec; renaming the stored rows needs a migration (FB-4, #1370).
+- 2026-12-19 — [items] Hide from At hand leaves the item sheet; a hidden thing's sheet keeps Show in At hand — F-071 part 2; At hand's own pop-up still hides a thing, and Show is the hidden thing's one way back (FB-4, #1370).
+- 2026-12-19 — [ui] Make an item and Add item at the Pack's foot stand the same height — F-040 (FB-4, #1370).
+- 2026-12-19 — [items] A Pack row with no weight shows nothing where it showed "—"; small gear keeps "small" — F-068, ruled by Francis 18 Dec 02:30 UTC on a card: only the dash rows go blank (FB-4, #1370).
