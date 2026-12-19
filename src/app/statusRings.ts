@@ -26,7 +26,7 @@ export interface RingView {
   /** The sheet's count ("4 of 6 turns left"), or null when there is none to give. */
   count: string | null;
   /** #1272 (frame 83-2): a secret condition's secret length, seen by a player: the whole track in the tone. */
-  secret?: boolean;
+  secret: boolean;
 }
 
 /** What the ring shows of one status, for the GM or a player. */
@@ -44,6 +44,7 @@ export function ringView(
     // KG-4 (kpg-5): a status from a secret condition keeps its condition's colour on the row, as players can't look
     // the condition up.
     tone: condition?.tone ?? status.tone ?? null,
+    secret: false,
   };
   const timer = timerOf(status, book.secrets, book.now);
   // pp-16 (64-C1; critique finding 6): a status lasting until a rest has an end: a full ring, "until you rest".
@@ -53,8 +54,9 @@ export function ringView(
     const words = status.levels ? 'until stepped down' : 'until removed';
     return { ...base, fraction: null, endless: true, words, count: null };
   }
-  // KG-4 (P-3; frame 83-2): a secret condition's secret length, seen by a player: the track with no arc, and no words.
-  if (viewer === 'player' && timer.secret && fromSecretCondition(status)) return { ...base, fraction: null, endless: false, words: '', count: null };
+  // KG-4 (P-3; frame 83-2): a secret condition's secret length, seen by a player: the track with no arc, and no words;
+  // #1272 (kpgc-1): that track drawn whole in the condition's tone, as frames 83-2 and 83-P1 draw it.
+  if (viewer === 'player' && timer.secret && fromSecretCondition(status)) return { ...base, fraction: null, endless: false, words: '', count: null, secret: true };
   // A secret timer seen by a player (or one this device doesn't hold): it has an end, but not one they get.
   if (timer.remaining === null || (timer.secret && viewer === 'player')) return { ...base, fraction: null, endless: false, words: 'time hidden', count: "Time left is the GM's" };
   const hidden = timer.secret && hiddenNote ? ', hidden from players' : '';

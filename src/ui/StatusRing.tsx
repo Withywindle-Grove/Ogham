@@ -61,6 +61,7 @@ export function StatusRingMark({
   tone,
   fraction,
   endless = false,
+  secret = false,
   big = false,
   bare = false,
 }: RingLook & { big?: boolean; bare?: boolean }) {
@@ -83,7 +84,7 @@ export function StatusRingMark({
     );
   }
   return (
-    <span className={big ? 'status-ring__mark status-ring__mark--big' : 'status-ring__mark'} style={style} data-tone={toned} aria-hidden="true">
+    <span className={['status-ring__mark', big && 'status-ring__mark--big', secret && 'status-ring__mark--secret'].filter(Boolean).join(' ')} style={style} data-tone={toned} aria-hidden="true">
       <svg className="status-ring__svg" viewBox={`0 0 ${size} ${size}`} width={size} height={size} focusable="false">
         <circle
           className={endless ? 'status-ring__track status-ring__track--endless' : 'status-ring__track'}

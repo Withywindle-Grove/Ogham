@@ -571,6 +571,7 @@ export function CharacterStatuses({
         tone={view.tone}
         fraction={view.fraction}
         endless={view.endless}
+        secret={view.secret}
         words={view.words}
         label={`${statusLabel(s, statusTime(s, book.secrets, book.now, book.units, viewer))}. Details`}
         onOpen={onOpen}
@@ -768,7 +769,7 @@ function StatusSheet({
     <Dialog label={shownName(status)} onClose={onClose}>
       <div className="status-sheet">
         <div className="status-sheet__head">
-          <StatusRingMark name={view.name} icon={view.icon} tone={view.tone} fraction={view.fraction} endless={view.endless} big />
+          <StatusRingMark name={view.name} icon={view.icon} tone={view.tone} fraction={view.fraction} endless={view.endless} secret={view.secret} big />
           <div>
             <p className="status-sheet__line">{character.name}</p>
             {count && <p className="status-sheet__line status-sheet__count">{count}</p>}

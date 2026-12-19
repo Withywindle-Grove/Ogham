@@ -77,7 +77,7 @@ describe('a secret length (P-3)', () => {
 
   // Purpose (#1272, frame 83-2): only that player's ring is marked secret, so its track is drawn in the tone; the GM's
   // ring and a timer the GM hid read as before.
-  it.fails("marks only the player's ring of a secret length as secret", () => {
+  it("marks only the player's ring of a secret length as secret", () => {
     expect(ringView(restless(), book(), 'player').secret).toBe(true);
     expect(ringView(restless(), book(secrets), 'gm').secret).toBe(false);
     expect(ringView(restless({ condition_id: 'weary', name: 'Weary', tone: null }), book(), 'player').secret).toBe(false);

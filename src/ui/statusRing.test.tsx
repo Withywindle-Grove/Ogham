@@ -97,7 +97,7 @@ describe('the Status ring tile', () => {
 
   // #1272 (kpgc-1; frames 83-2 and 83-P1): a secret condition's ring, as a player sees it, has no arc, so its whole
   // track takes the tone's colour; its letter is in the app's own sans face, never the book's serif.
-  it.fails('secret: the whole track in its tone, the letter in the app sans face', async () => {
+  it('secret: the whole track in its tone, the letter in the app sans face', async () => {
     const css = await ringCss();
     const { container } = render(<StatusRingMark name="Restless" tone="harm" fraction={null} secret big />);
     expect(container.querySelector('.status-ring__mark--secret')).not.toBeNull();
