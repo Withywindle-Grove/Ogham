@@ -142,11 +142,12 @@ describe('A. the true category stays hidden until "magic" is told (MG-4 ⚑ 1)',
 
   it("A2: the player's read of the entry carries the face's category", async () => {
     await pack('ring-07');
-    const library = must(await world.playerA.db.rpc('campaign_library', { campaign: world.campaignId, packs: [packId] })) as { pack_entry_id: string; data: Record<string, unknown> }[];
+    const library = must(await world.playerA.db.rpc('campaign_library', { campaign: world.campaignId, packs: [packId] })) as { kind: string; pack_entry_id: string; data: Record<string, unknown> }[];
     const entry = library.find((r) => r.pack_entry_id === 'ring-07');
     expect(entry).toBeDefined();
     expect(entry!.data.category).toBe('ring');
-    expect(leaksIn(library)).toEqual([]);
+    // The items the player reads; the rules set's category list is the setting's, read by every player.
+    expect(leaksIn(library.filter((r) => r.kind === 'item'))).toEqual([]);
   });
 
   it('A3: telling "magic" puts the true category on the line; its Undo puts the face back exactly', async () => {
@@ -224,12 +225,16 @@ describe("B. Send back's word, the owner and the GM only (MG-3 B1)", () => {
     const { db } = tagged(person, 'inventory.decline', requestId);
     return db.rpc('decline_item', { line, word });
   };
+  /** A call that answers nothing (void) and must not fail. */
+  const done = (answer: { error: unknown }) => {
+    if (answer.error) throw answer.error;
+  };
   const WORD = 'too light for a whistle that loud';
 
   it('B1: the owner and the GM read the word; the other player does not, by the function or the log', async () => {
     const whistle = await madeThing();
     expect((await lineRow(world.gm, whistle.id)).approval).toBe('pending');
-    must(await decline(world.gm, whistle.id, `  ${WORD}\n`));
+    done(await decline(world.gm, whistle.id, `  ${WORD}\n`));
     expect(await lineRow(world.gm, whistle.id)).toBeUndefined();
     const gone = (await eventsOn(world.gm, whistle.id)).find((e) => e.after === null)!;
     expect(gone.type).toBe('inventory.decline');
@@ -243,8 +248,8 @@ describe("B. Send back's word, the owner and the GM only (MG-3 B1)", () => {
   it('B2: the same request sent again changes nothing twice', async () => {
     const whistle = await madeThing();
     const requestId = crypto.randomUUID();
-    must(await decline(world.gm, whistle.id, 'once', requestId));
-    must(await decline(world.gm, whistle.id, 'once', requestId));
+    done(await decline(world.gm, whistle.id, 'once', requestId));
+    done(await decline(world.gm, whistle.id, 'once', requestId));
     const gone = (await eventsOn(world.gm, whistle.id)).filter((e) => e.after === null);
     expect(gone).toHaveLength(1);
     expect((await words(world.gm)).filter((w) => w.event_id === gone[0]!.id)).toHaveLength(1);
@@ -256,14 +261,14 @@ describe("B. Send back's word, the owner and the GM only (MG-3 B1)", () => {
     expect(refused.error?.code).toBe('42501');
     expect(await lineRow(world.gm, whistle.id)).toBeDefined();
     const before = (await words(world.gm)).length;
-    must(await decline(world.gm, whistle.id, '   '));
+    done(await decline(world.gm, whistle.id, '   '));
     expect(await lineRow(world.gm, whistle.id)).toBeUndefined();
     expect(await words(world.gm)).toHaveLength(before);
   });
 
   it('B4: Undo brings the line back with no word, and the word is no longer read', async () => {
     const whistle = await madeThing();
-    must(await decline(world.gm, whistle.id, 'not yet'));
+    done(await decline(world.gm, whistle.id, 'not yet'));
     const gone = (await eventsOn(world.gm, whistle.id)).find((e) => e.after === null)!;
     expect((await words(world.playerA)).some((w) => w.event_id === gone.id)).toBe(true);
     await undo(gone.id);
