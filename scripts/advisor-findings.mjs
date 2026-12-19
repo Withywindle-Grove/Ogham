@@ -49,13 +49,16 @@ export function findingKey(item) {
   return { name: oneLine(item?.name ?? ''), object: oneLine(object) };
 }
 
-const keyOf = ({ name, object }) => `${name}\u0000${object}`;
+/** A key for one name and object; a known entry's go through oneLine too, so a stray space never makes two keys. */
+const keyOf = ({ name, object }) => `${oneLine(name)}\u0000${oneLine(object)}`;
 
 /**
- * The findings to name, and the known entries no longer found. Counted per key: when more findings share a key than
- * the list holds entries for it, every finding with that key is named, with both counts. A set would hide a second
- * finding on an object already known, such as a function with two signatures (review of PR 1449, finding 1).
- * Returns { fresh: [{ item, found, known }], gone: [{ name, object }] }.
+ * The findings to name, and the known entries to take off. Counted per key: when more findings share a key than the
+ * list holds entries for it, every finding with that key is named, with both counts. A set would hide a second finding
+ * on an object already known, such as a function with two signatures (review of PR 1449, finding 1). When the list
+ * holds more entries for a key than are found, zero included, the surplus is named, so a spare entry never waits to
+ * hide a later finding (delta review of PR 1449, finding 1).
+ * Returns { fresh: [{ item, found, known }], gone: [{ name, object, found, known }] }.
  */
 export function newFindings(findings, known) {
   const knownCount = new Map();
@@ -65,14 +68,20 @@ export function newFindings(findings, known) {
   const fresh = findings
     .map((item) => ({ item, found: foundCount.get(keyOf(findingKey(item))), known: knownCount.get(keyOf(findingKey(item))) ?? 0 }))
     .filter(({ found, known: k }) => found > k);
-  const gone = [...new Map(known.map((entry) => [keyOf(entry), entry])).values()].filter((entry) => !foundCount.has(keyOf(entry)));
+  const gone = [...new Map(known.map((entry) => [keyOf(entry), entry])).values()]
+    .map((entry) => ({ name: oneLine(entry.name), object: oneLine(entry.object), found: foundCount.get(keyOf(entry)) ?? 0, known: knownCount.get(keyOf(entry)) }))
+    .filter(({ found, known: k }) => k > found);
   return { fresh, gone };
 }
 
-/** One indented report line for a finding: its level, name and object, and the counts when some are known. */
+/**
+ * One indented report line for a finding: its level, name and object; when some of its key are known, the counts and
+ * its detail, so two findings on one object can be told apart (delta review of PR 1449, nit 3).
+ */
 const findingLine = ({ item, found, known }) => {
   const { name, object } = findingKey(item);
-  const counts = known > 0 ? ` (${found} found, ${known} known)` : '';
+  const detail = known > 0 && item?.detail && oneLine(item.detail) !== object ? `: ${oneLine(item.detail)}` : '';
+  const counts = known > 0 ? ` (${found} found, ${known} known)${detail}` : '';
   return `    ${String(item?.level ?? 'UNKNOWN').toUpperCase()} ${name}${object ? ` ${object}` : ''}${counts}`;
 };
 
@@ -92,7 +101,6 @@ export function readKnownAdvisors(file = KNOWN_ADVISORS) {
  */
 export function newFindingLines(findings, readKnown) {
   const all = findings.map((item) => ({ item, found: 1, known: 0 }));
-  if (findings.length === 0) return ['    No finding to read.'];
   let known;
   try {
     known = readKnown();
@@ -100,10 +108,14 @@ export function newFindingLines(findings, readKnown) {
     return [`    The known list (${KNOWN_ADVISORS}) was not read (${oneLine(error.message)}): all ${findings.length} below.`, ...all.map(findingLine)];
   }
   if (known.length === 0) {
+    if (findings.length === 0) return ['    No finding to read, and the known list is empty.'];
     return [`    The known list (${KNOWN_ADVISORS}) is empty: all ${findings.length} below. Add the accepted ones after reading them.`, ...all.map(findingLine)];
   }
   const { fresh, gone } = newFindings(findings, known);
   const lines = fresh.length === 0 ? ['    New since the known list: none.'] : [`    New since the known list: ${fresh.length}. Read each; add the accepted ones to ${KNOWN_ADVISORS}:`, ...fresh.map(findingLine)];
-  if (gone.length > 0) lines.push(`    On the known list but not found: ${gone.length}. Take them off the list:`, ...gone.map(({ name, object }) => `    ${name}${object ? ` ${object}` : ''}`));
+  if (gone.length > 0) {
+    lines.push(`    On the known list more often than found: ${gone.length}. Take the spare entries off:`);
+    for (const { name, object, found, known: k } of gone) lines.push(`    ${name}${object ? ` ${object}` : ''} (${found} found, ${k} known): take ${k - found} off`);
+  }
   return lines;
 }

@@ -168,39 +168,62 @@ describe('new advisor findings', () => {
     expect(gone).toEqual([]);
   });
 
-  // Two findings on one object (a function with two signatures) and one known entry: both are named, with the counts,
-  // so the second is not hidden behind the first (review of PR 1449, finding 1). Two known entries cover both.
-  it('names every finding of a key found more often than it is known', () => {
-    const lines = newFindingLines([bog, bog], () => [findingKey(bog)]);
-    expect(lines).toEqual([
+  // Two findings on one object (a function with two signatures) and one known entry: both are named, with the counts
+  // and each one's detail, so the second is not hidden behind the first and the two can be told apart (review of PR
+  // 1449, finding 1; delta review, nit 3). Two known entries cover both.
+  it('names every finding of a key found more often than it is known, with its detail', () => {
+    const one = { ...bog, detail: 'bog_lurker(a)' };
+    const two = { ...bog, detail: 'bog_lurker(a, b)' };
+    expect(newFindingLines([one, two], () => [findingKey(bog)])).toEqual([
       '    New since the known list: 2. Read each; add the accepted ones to scripts/advisors-known.json:',
-      '    WARN function_search_path_mutable public.bog_lurker (2 found, 1 known)',
-      '    WARN function_search_path_mutable public.bog_lurker (2 found, 1 known)',
+      '    WARN function_search_path_mutable public.bog_lurker (2 found, 1 known): bog_lurker(a)',
+      '    WARN function_search_path_mutable public.bog_lurker (2 found, 1 known): bog_lurker(a, b)',
     ]);
-    expect(newFindingLines([bog, bog], () => [findingKey(bog), findingKey(bog)])).toEqual(['    New since the known list: none.']);
+    expect(newFindingLines([one, two], () => [findingKey(bog), findingKey(bog)])).toEqual(['    New since the known list: none.']);
   });
 
-  // With a known list: only the new ones are named, with their count; none new says so; a known entry no longer found
-  // is named, so the list can be pruned (review of PR 1449, nit 5).
-  it('names only the new findings, with their count, and the known ones no longer found', () => {
+  // With a known list: only the new ones are named, with their count; none new says so; a known entry with no finding is
+  // named as spare, so the list can be pruned (review of PR 1449, nit 5).
+  it('names only the new findings, with their count, and a known entry no longer found', () => {
     expect(newFindingLines([bog, lantern], () => [findingKey(bog)])).toEqual([
       '    New since the known list: 1. Read each; add the accepted ones to scripts/advisors-known.json:',
       '    WARN function_search_path_mutable public.lantern_warden',
     ]);
     expect(newFindingLines([bog], () => [findingKey(bog), findingKey(project)])).toEqual([
       '    New since the known list: none.',
-      '    On the known list but not found: 1. Take them off the list:',
-      '    auth_leaked_password_protection Leaked password protection is off',
+      '    On the known list more often than found: 1. Take the spare entries off:',
+      '    auth_leaked_password_protection Leaked password protection is off (0 found, 1 known): take 1 off',
     ]);
   });
 
+  // A key known twice and found once is named as spare too: left on the list, the spare entry would hide a later new
+  // finding with the same name and object. The sequence: two accepted, one fixed, then a different one comes back
+  // (delta review of PR 1449, finding 1).
+  it('names a known key held more often than it is found, so it cannot hide a later finding', () => {
+    const known = () => [findingKey(bog), findingKey(bog)];
+    expect(newFindingLines([bog], known)).toEqual([
+      '    New since the known list: none.',
+      '    On the known list more often than found: 1. Take the spare entries off:',
+      '    function_search_path_mutable public.bog_lurker (1 found, 2 known): take 1 off',
+    ]);
+    // Pruned to one entry, the finding that comes back on that object is named.
+    const back = { ...bog, detail: 'bog_lurker(c)' };
+    expect(newFindingLines([bog, back], () => [findingKey(bog)])[0]).toBe('    New since the known list: 2. Read each; add the accepted ones to scripts/advisors-known.json:');
+  });
+
+  // A known entry typed with a stray space matches its finding: both sides are keyed through the same one-line form.
+  it('matches a known entry with stray spaces', () => {
+    expect(newFindingLines([bog], () => [{ name: ' function_search_path_mutable', object: 'public.bog_lurker  ' }])).toEqual(['    New since the known list: none.']);
+  });
+
   // While the known list is empty (until the next push fills it), every finding is named, and the line says why; with
-  // no finding at all, it says so.
+  // no finding at all it says so; with no finding and a known list, every entry is named as spare.
   it('names every finding while the known list is empty', () => {
     const lines = newFindingLines([bog, project], () => []);
     expect(lines[0]).toBe('    The known list (scripts/advisors-known.json) is empty: all 2 below. Add the accepted ones after reading them.');
     expect(lines.slice(1)).toEqual(['    WARN function_search_path_mutable public.bog_lurker', '    WARN auth_leaked_password_protection Leaked password protection is off']);
-    expect(newFindingLines([], () => [])).toEqual(['    No finding to read.']);
+    expect(newFindingLines([], () => [])).toEqual(['    No finding to read, and the known list is empty.']);
+    expect(newFindingLines([], () => [findingKey(bog)])).toContain('    function_search_path_mutable public.bog_lurker (0 found, 1 known): take 1 off');
   });
 
   // A known list that cannot be read hides nothing: every finding is named, with the reason.
@@ -216,14 +239,17 @@ describe('new advisor findings', () => {
   // turns into "was not read": a bad entry never throws after the push and loses the report (review of PR 1449, nit 3).
   it('reads the known list, and refuses one that is not a list of name and object', () => {
     const dir = mkdtempSync(join(tmpdir(), 'advisors-known-'));
-    const file = join(dir, 'known.json');
-    writeFileSync(file, JSON.stringify([{ name: 'n', object: 'o' }]));
-    expect(readKnownAdvisors(file)).toEqual([{ name: 'n', object: 'o' }]);
-    writeFileSync(file, '{}');
-    expect(() => readKnownAdvisors(file)).toThrow('it is not a JSON list');
-    writeFileSync(file, JSON.stringify([{ name: 'n', object: 'o' }, null]));
-    expect(() => readKnownAdvisors(file)).toThrow('entry 2 is not { "name": "…", "object": "…" }');
-    rmSync(dir, { recursive: true, force: true });
+    try {
+      const file = join(dir, 'known.json');
+      writeFileSync(file, JSON.stringify([{ name: 'n', object: 'o' }]));
+      expect(readKnownAdvisors(file)).toEqual([{ name: 'n', object: 'o' }]);
+      writeFileSync(file, '{}');
+      expect(() => readKnownAdvisors(file)).toThrow('it is not a JSON list');
+      writeFileSync(file, JSON.stringify([{ name: 'n', object: 'o' }, null]));
+      expect(() => readKnownAdvisors(file)).toThrow('entry 2 is not { "name": "…", "object": "…" }');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   // The committed list starts empty, as the ticket asks, and reads clean, so a bad entry fails the check, not the push.
