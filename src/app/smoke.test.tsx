@@ -1586,7 +1586,8 @@ describe('invites', () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
-      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'arcane' },
+      // No casting kind, so Next rest still opens Prepare (MP-3 #991 moved an arcane caster to Memorise: memoriseSheet.test.tsx).
+      spellcasting: { listId: 'warden-list', type: 'book' },
       progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [2, 1] }],
     });
     (world.tables.library_entries.find((e) => e.pack_entry_id === 'fill-level')!.data as Record<string, unknown>).target = ['hitDice', 'attack', 'saves', 'spellSlots'];
@@ -1667,7 +1668,8 @@ describe('invites', () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
-      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'arcane' },
+      // No casting kind, so Next rest still opens Prepare (MP-3 #991 moved an arcane caster to Memorise: memoriseSheet.test.tsx).
+      spellcasting: { listId: 'warden-list', type: 'book' },
       progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [2] }],
     });
     (world.tables.library_entries.find((e) => e.pack_entry_id === 'fill-level')!.data as Record<string, unknown>).target = ['hitDice', 'attack', 'saves', 'spellSlots'];
@@ -1784,7 +1786,8 @@ describe('invites', () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
-      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'arcane' },
+      // No casting kind, so Next rest still opens Prepare (MP-3 #991 moved an arcane caster to Memorise: memoriseSheet.test.tsx).
+      spellcasting: { listId: 'warden-list', type: 'book' },
       progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [1] }],
     });
     (world.tables.library_entries.find((e) => e.pack_entry_id === 'fill-level')!.data as Record<string, unknown>).target = ['hitDice', 'attack', 'saves', 'spellSlots'];
@@ -1827,7 +1830,8 @@ describe('invites', () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
-      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'arcane' },
+      // No casting kind, so Next rest still opens Prepare (MP-3 #991 moved an arcane caster to Memorise: memoriseSheet.test.tsx).
+      spellcasting: { listId: 'warden-list', type: 'book' },
       progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [2] }],
     });
     (world.tables.library_entries.find((e) => e.pack_entry_id === 'fill-level')!.data as Record<string, unknown>).target = ['hitDice', 'attack', 'saves', 'spellSlots'];
@@ -1903,7 +1907,8 @@ describe('invites', () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
-      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'arcane' },
+      // No casting kind, so Next rest still opens Prepare (MP-3 #991 moved an arcane caster to Memorise: memoriseSheet.test.tsx).
+      spellcasting: { listId: 'warden-list', type: 'book' },
       progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [1] }],
     });
     (world.tables.library_entries.find((e) => e.pack_entry_id === 'fill-level')!.data as Record<string, unknown>).target = ['hitDice', 'attack', 'saves', 'spellSlots'];

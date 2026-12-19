@@ -94,8 +94,8 @@ export function MagicTiles({
   restLine: string | null;
   running: Running | null;
   /**
-   * Memorise or Pray: opens the built Prepare screen until loop 9b, from its button and from turning Same as today off
-   * (84-R1). Null: no button and no switch (no spell slots to fill).
+   * Memorise or Pray: opens Memorise (MP-3) or, until Pray (MP-4), the built Prepare screen, from its button and from
+   * turning Same as today off (84-R1). Null: no button and no switch (no spell slots to fill).
    */
   onRest: (() => void) | null;
   /** Same as today turned on again (84-R1): the choice is dropped, so the next rest brings back today's spells. */
