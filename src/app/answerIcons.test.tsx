@@ -121,8 +121,9 @@ describe('the answers’ icons (S17)', () => {
   });
 
   // Purpose: in the open card a check's Hit (the accent) and Miss are stacked buttons with their icons, told apart by
-  // their shapes; −1, +1 and Modifier keep their words with an icon at the left (#1133 C-5); a tap still answers.
-  it('draws a check’s Hit and Miss stacked with their icons, the faces in words with an icon each', () => {
+  // their shapes; −1, +1 and Modifier each have an icon at the left, the sign drawn once, by the icon (#1133 C-5, the
+  // review's nit 6); a tap still answers.
+  it('draws a check’s Hit and Miss stacked with their icons, the faces with the sign as their icon', () => {
     const a = card(line('check', { check }));
     const hit = screen.getByRole('button', { name: 'Hit, Bog lurkers' });
     stacked(hit, 'bullseye', 'Hit');
@@ -130,13 +131,22 @@ describe('the answers’ icons (S17)', () => {
     const miss = screen.getByRole('button', { name: 'Miss, Bog lurkers' });
     stacked(miss, 'shield-bounces', 'Miss');
     expect(miss.className).toContain('button-secondary');
-    for (const name of ['−1 face, Bog lurkers', '+1 face, Bog lurkers', '+ Modifier, Bog lurkers']) {
+    for (const [name, words] of [['−1 face, Bog lurkers', '1'], ['+1 face, Bog lurkers', '1'], ['+ Modifier, Bog lurkers', 'Modifier']]) {
       const face = screen.getByRole('button', { name });
       expect(face.querySelector('svg')).not.toBeNull();
-      expect(face.textContent).toMatch(/[−+]1|Modifier/);
+      expect(face.textContent).toBe(words);
     }
     fireEvent.click(miss);
     expect(a.onMiss).toHaveBeenCalledTimes(1);
+  });
+
+  // Purpose (#1133 C-6): the card's foot draws {n} more and All done each with its icon at the left of the word.
+  it('draws the foot’s {n} more and All done each with its icon first', () => {
+    const lines = Array.from({ length: 6 }, (_, i) => line('done', { key: `k-done-${i}`, name: `Bog lurkers ${i + 1}` }));
+    render(<ReminderCard title={null} card={lines} stepSeconds={null} startedAt={null} stepWord="turn" pace="turn" single={{ accent: true, clearable: true }} {...actions()} />);
+    for (const name of [/^\d+ more$/, 'All done']) {
+      expect(screen.getByRole('button', { name }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    }
   });
 
   // Purpose (the approval's fix 2, 2026-11-18): Hit and Miss stand on a row of their own, and −1, +1 and + Modifier on

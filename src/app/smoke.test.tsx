@@ -6272,6 +6272,8 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(await screen.findByRole('button', { name: 'Notices, 1 waiting' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Waiting for you' })).toBeTruthy();
     const row = within(await screen.findByRole('group', { name: 'Mossy idol for Wren' }));
+    // Approve and Decline draw their icon at the left of the word (#1133 C-16).
+    for (const name of ['Approve', 'Decline']) expect(row.getByRole('button', { name }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
     await gmUser.click(row.getByRole('checkbox', { name: 'Also add to the campaign homebrew' }));
     await gmUser.click(row.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ approval: 'approved' }));

@@ -37,6 +37,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
 import './CampCard.css';
 import { possessive } from '../core/nameWords.ts';
+import { useViewer } from './playerView.ts';
 
 /** Words behind the camp card's ⓘ (#1133 C-34, C-35; Francis's pick of 19 Dec 2026): off the face, a tap away. */
 export const CAMP_WORDS = {
@@ -45,7 +46,6 @@ export const CAMP_WORDS = {
   nightGm: 'Next day asks it first, while the camp is up; a hit asks Which watch? on its waiting card.',
   nightPlayer: 'The GM rolls it in the night.',
 } as const;
-import { useViewer } from './playerView.ts';
 
 export interface CampMember {
   id: string;

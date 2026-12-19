@@ -69,7 +69,114 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
       await expect(due.getByRole('button', { name: '+ Modifier, Wandering check' }).locator('svg')).toHaveCount(1);
     },
   },
+  // The review's finding 1 (the rows it found with no picture), added in its fix round:
+  {
+    // A secret activity's sheet (C-1): Ask the GM and Cancel with their icons.
+    name: 'activity-secret',
+    open: async (page) => {
+      await openFenTrek(page, 'player', /The Long Fen Road/);
+      await page.getByRole('button', { name: /^Scout ahead/ }).click();
+      const sheet = page.getByRole('dialog', { name: 'Scout ahead' });
+      await expect(sheet.getByRole('button', { name: 'Ask the GM' }).locator('svg')).toHaveCount(1);
+      await expect(sheet.getByRole('button', { name: 'Cancel' }).locator('svg')).toHaveCount(1);
+    },
+  },
+  {
+    // An activity's sheet with a chance (C-2): It worked, It didn't work and Cancel with their icons.
+    name: 'activity-chance',
+    open: async (page) => {
+      await openFenTrek(page, 'player', /The Long Fen Road/);
+      await page.getByRole('button', { name: /^Cut reeds/ }).click();
+      const sheet = page.getByRole('dialog', { name: 'Cut reeds' });
+      for (const name of ['It worked', "It didn't work", 'Cancel']) await expect(sheet.getByRole('button', { name }).locator('svg')).toHaveCount(1);
+    },
+  },
+  {
+    // The watches' + Add with everyone on a watch (C-39, C-40): the fact with its ⓘ, and the cap's ⓘ at the right.
+    name: 'camp-watch',
+    open: async (page) => {
+      await openFenTrek(page, 'gm', /The Reed Camp/);
+      await page.getByRole('button', { name: 'Add to the 1st watch' }).click();
+      const pop = page.getByRole('dialog', { name: 'Add to the 1st watch' });
+      await expect(pop.getByText('Everyone is on a watch.')).toBeVisible();
+      await expect(pop.getByRole('button', { name: 'To move someone here, take them off their watch first (✕).' })).toBeVisible();
+      await expect(pop.getByRole('button', { name: /^Up to \d on each watch\.$/ })).toBeVisible();
+    },
+  },
+  {
+    // The new reminder's sheet (C-8, C-43): Make the reminder with its icon; what each kind shows behind the ⓘ under Kind.
+    name: 'reminder-new',
+    open: async (page) => {
+      await openReminders(page);
+      await page.getByRole('dialog', { name: /Reminders$/ }).getByRole('button', { name: '+ Reminder' }).click();
+      const sheet = page.getByRole('dialog', { name: 'New reminder' });
+      await expect(sheet.getByRole('button', { name: 'Make the reminder' }).locator('svg')).toHaveCount(1);
+      await expect(sheet.getByRole('button', { name: /^A check shows Hit and Miss/ })).toBeVisible();
+    },
+  },
+  {
+    // A made reminder's sheet (C-8): Save the changes and Stop it with their icons.
+    name: 'reminder-change',
+    open: async (page) => {
+      await openReminders(page);
+      await page.getByRole('dialog', { name: /Reminders$/ }).getByRole('group', { name: 'Reminders to come' }).getByRole('button').first().click();
+      const sheet = page.getByRole('dialog', { name: 'Change the reminder' });
+      for (const name of ['Save the changes', /^(Stop it|Start it again)$/]) await expect(sheet.getByRole('button', { name }).locator('svg')).toHaveCount(1);
+    },
+  },
+  {
+    // The GM's rest panel (C-10): Minimise, Everyone rests and No one rests with their icons.
+    name: 'rest-panel',
+    open: async (page) => {
+      await page.goto('/layout.html?as=gm');
+      await page.getByRole('button', { name: /The Weary Causeway/ }).click();
+      await expectTab(page, 'Scene');
+      await page.getByRole('button', { name: 'Next turn' }).click();
+      await page.getByRole('button', { name: /^Urgent, \d+ waiting$/ }).click();
+      await page.getByRole('dialog', { name: 'Urgent' }).getByRole('button', { name: 'Answer, Rest is due' }).click();
+      const panel = page.getByRole('dialog', { name: /Rest is due$/ });
+      for (const name of ['Everyone rests', 'No one rests']) await expect(panel.getByRole('button', { name }).locator('svg')).toHaveCount(1);
+    },
+  },
+  {
+    // The player's rest prompt (C-9): Rest and Push on with their icons.
+    name: 'rest-prompt',
+    open: async (page) => {
+      await page.goto('/layout.html?as=player&restDue=1');
+      await page.getByRole('button', { name: /The Weary Causeway/ }).click();
+      await openTab(page, 'Scene');
+      const prompt = page.getByRole('region', { name: 'Rest due' });
+      for (const name of ['Rest', 'Push on']) await expect(prompt.getByRole('button', { name, exact: true }).locator('svg')).toHaveCount(1);
+    },
+  },
+  {
+    // The players' day (C-12): Force march with its icon.
+    name: 'force-march',
+    open: async (page) => {
+      await openFenTrek(page, 'player', /The Long Fen Road/);
+      await expect(page.getByRole('button', { name: 'Force march' }).locator('svg')).toHaveCount(1);
+    },
+  },
+  {
+    // Move the party (C-14): Move with the footprints, Cancel with its icon.
+    name: 'move',
+    open: async (page) => {
+      await openFenTrek(page, 'gm', /The Long Fen Road/);
+      await page.getByRole('button', { name: 'Move', exact: true }).click();
+      const pop = page.getByRole('dialog', { name: 'Move the party' });
+      for (const name of ['Move', 'Cancel']) await expect(pop.getByRole('button', { name, exact: true }).locator('svg')).toHaveCount(1);
+    },
+  },
 ];
+
+/** The GM's Reminders sheet, from the time's ⋯ (sceneSheets.spec.ts's way in). */
+async function openReminders(page: Page) {
+  await page.goto('/layout.html?as=gm&placePage=spots&session=running');
+  await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+  await expect(page.getByRole('region', { name: 'Locations' })).toBeVisible();
+  await page.getByRole('button', { name: 'Time options' }).click();
+  await page.locator('.more-menu__panel').getByRole('button', { name: 'Reminders' }).click();
+}
 
 for (const size of SIZES) {
   test.describe(`${size.width}px, light`, () => {
@@ -77,7 +184,9 @@ for (const size of SIZES) {
     for (const scene of SCENES) {
       test(`${scene.name}: no sideways scrolling, taps at least 44px, readable text, accessible`, async ({ page }) => {
         await scene.open(page);
-        await page.screenshot({ path: `test-results/layout-screens/1133c-e-${scene.name}-${size.width}-light.png`, fullPage: true });
+        // A pop-up is drawn as the screen shows it (a full-page picture slides the page out from under its overlay).
+        const popUp = (await page.getByRole('dialog').count()) > 0;
+        await page.screenshot({ path: `test-results/layout-screens/1133c-e-${scene.name}-${size.width}-light.png`, fullPage: !popUp });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });

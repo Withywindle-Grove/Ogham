@@ -138,12 +138,14 @@ export function WeatherSheet({
           <span className="label weather-sheet__label">
             Today's roll
             {live.kind === 'due' && live.rolledBy === 'players' && <InfoWords title="Today's roll" words={WEATHER_SHEET_WORDS.playersRoll} />}
+            {/* A calendar with no seasons has no Which season?: the ⓘ stands beside the roll's label instead. */}
+            {live.kind === 'waiting' && !onWhichSeason && <InfoWords title="No season yet" words={WEATHER_SHEET_WORDS.noSeason} />}
           </span>
         )}
-        {live.kind === 'waiting' && (
+        {live.kind === 'waiting' && onWhichSeason && (
           // What to do with no season opens from the ⓘ beside Which season? (#1133 C-50).
           <div className="top-sheet__actions weather-sheet__season">
-            {onWhichSeason && <StackedButton icon="calendar" label="Which season?" onClick={onWhichSeason} />}
+            <StackedButton icon="calendar" label="Which season?" onClick={onWhichSeason} />
             <InfoWords title="No season yet" words={WEATHER_SHEET_WORDS.noSeason} />
           </div>
         )}

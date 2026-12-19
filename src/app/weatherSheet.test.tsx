@@ -75,6 +75,22 @@ describe('the Weather sheet (S10)', () => {
     expect(s.getByRole('button', { name: 'The players roll it; you can enter it instead.' })).toBeTruthy();
   });
 
+  // Purpose (#1133 C-50, the review's nit 5): while the season is unknown, "No season yet: …" is off the face; its ⓘ
+  // stands beside Which season?, or, when the calendar names no seasons (no Which season?), beside Today's roll.
+  it("no season yet: the line opens from an ⓘ beside Which season?, or beside Today's roll with none", () => {
+    const words = 'No season yet: say which season it is, or pick the weather table for today.';
+    const waiting = view('waiting', { now: { ...now, tableId: null, tableChoices: ['fen-sky'], season: null, waitingForSeason: true } });
+    render(<WeatherSheet db={untouched} user={gm} view={waiting} tables={tables()} over="14 Reedmonth" onChanged={() => {}} onClose={() => {}} onWhichSeason={() => {}} />);
+    let s = within(screen.getByRole('dialog', { name: /Weather$/ }));
+    expect(s.queryByText(words)).toBeNull();
+    const season = s.getByRole('button', { name: 'Which season?' });
+    expect(season.closest('.weather-sheet__season')!.contains(s.getByRole('button', { name: words }))).toBe(true);
+    cleanup();
+    s = sheet(gm, waiting);
+    expect(s.queryByRole('button', { name: 'Which season?' })).toBeNull();
+    expect(s.getByRole('button', { name: words }).closest('.weather-sheet__label')!.textContent).toContain("Today's roll");
+  });
+
   // Purpose (T6): once the weather is in, the sheet says it in plain words, as T6's labelled lines (the weather's name,
   // then each effect: its name and a full stop, then the pack's words), with who rolled it, and its row is marked; a
   // change is logged as a correction.

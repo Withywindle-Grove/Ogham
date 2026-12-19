@@ -264,8 +264,12 @@ describe('Leave the dungeon', () => {
     expect(roll.getByText('1 level below the first: −1')).toBeTruthy();
     await user.click(roll.getByRole('switch', { name: 'Has a map (+2)' }));
     await user.type(roll.getByLabelText('What did you roll?'), '14');
+    // Enter roll, and Change roll once sent, draw their icon at the left of the word (#1133 C-17).
+    const iconFirst = (button: HTMLElement) => expect(button.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    iconFirst(roll.getByRole('button', { name: 'Enter roll' }));
     await user.click(roll.getByRole('button', { name: 'Enter roll' }));
     expect(await screen.findByText(/Sent to the GM, rolled 14/)).toBeTruthy();
+    iconFirst(roll.getByRole('button', { name: 'Change roll' }));
 
     const gm2 = await switchTo(t.gm, true, 'Players');
     const waiting = within(await screen.findByRole('region', { name: 'Waiting for you' }));
@@ -468,6 +472,35 @@ describe("the GM's Yes and No on a secret activity (la-4; #1121)", () => {
     const buttons = [...(group?.querySelectorAll('button') ?? [])];
     expect(buttons.map((b) => b.textContent)).toEqual(['Yes', 'No']);
     expect(buttons.map((b) => b.className)).toEqual(['button-secondary', 'button-secondary']);
+  });
+
+  // Purpose (#1133 C-18, C-62, C-63; Francis's pick of 19 Dec 2026): Yes and No draw their icon at the left of the word;
+  // an activity the pack no longer offers keeps the fact on its card, and how to answer opens from the ⓘ beside it; a
+  // secret activity's "Gives" keeps its yield, and who adds it opens from the ⓘ beside it.
+  it('Yes and No draw their icons; the gone activity’s how-to and who adds the yield open from their ⓘ', async () => {
+    const t = table();
+    const request: Request = {
+      id: 'request-sing', campaignId: t.campaign, expeditionId: null, group: 1, requesterId: t.sam, actorId: t.wren, kind: 'secretActivity', direction: 'playerAsks',
+      text: 'Sing low', costText: '1 point', prompt: { activityId: 'sing-low' }, entry: null, status: 'waiting', answerKind: 'yesNo', answer: null, answeredAt: null,
+      reply: null, createdAt: '2026-11-03T10:00:00Z', version: 1,
+    };
+    const campaign: OpenCampaign = { id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null };
+    const gmUser: CurrentUser = { id: t.gm, roles: { [t.campaign]: 'gm' } };
+    const show = (secret: Parameters<typeof GmRequestCard>[0]['secret']) =>
+      render(<GmRequestCard db={world.db} user={gmUser} campaign={campaign} request={request} who="Wren" doomTable={null} onChanged={() => undefined} onLost={() => undefined} secret={secret} />);
+    show(null);
+    for (const name of ['Yes', 'No']) expect(screen.getByRole('button', { name }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    expect(screen.getByText('The pack no longer offers this activity here.')).toBeTruthy();
+    const howTo = 'Answer from what you know; Yes takes no cost.';
+    expect(screen.queryByText(howTo)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: howTo }));
+    expect(within(await screen.findByRole('dialog', { name: 'The pack no longer offers this activity here.' })).getByText(howTo)).toBeTruthy();
+    cleanup();
+    const secret = { plan: { instructions: null, modifiers: [] }, usable: null, table: null, yields: '1d3 Reed bundle', activity: { chance: null } };
+    show(secret as unknown as Parameters<typeof GmRequestCard>[0]['secret']);
+    expect(screen.getByText('Gives: 1d3 Reed bundle')).toBeTruthy();
+    expect(screen.queryByText(/you add it to their pack/i)).toBeNull();
+    expect(screen.getByRole('button', { name: 'You add it to their pack.' })).toBeTruthy();
   });
 });
 

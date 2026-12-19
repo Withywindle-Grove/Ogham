@@ -64,9 +64,9 @@ export function foesXpAskOf(card: WaitingCard, answered: boolean, tables: Readon
 /** The XP a line of party XP keeps at most (public.add_party_xp). */
 const LINE_MAX = 10_000_000;
 
-/** The no-XP how-to, behind ⓘ (D6, Francis's #1133 B picks; spec, "App-wide rules"; #1330). */
 /** The lead line, behind the first ⓘ (#1133 C-53; Francis's pick of 19 Dec 2026). */
 export const FOES_XP_LEAD = 'Beaten or got past? Their XP goes to party XP, given out back in safety.';
+/** The no-XP how-to, behind ⓘ (D6, Francis's #1133 B picks; spec, "App-wide rules"; #1330). */
 export const FOE_NO_XP_HOW = 'A foe with no XP in the pack counts nothing here. Give its XP by hand from the console’s ⋯, Give XP or a level.';
 
 /**

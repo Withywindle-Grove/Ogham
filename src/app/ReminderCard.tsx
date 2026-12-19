@@ -208,12 +208,12 @@ export function ReminderCard({
                   </ButtonGroup></div>
                 <div className="scene-card__buttons scene-card__faces" role="group" aria-label={`Change the chance, ${line.name}`}>
                   {/* One tap applies ±1 (ruled 2026-10-29: journey 3 is Next turn → +1 → outcome). */}
-                  {/* Each with its icon at the left (#1133 C-5); Modifier's "+" is its icon now, as Piece's (#1133 B, I1). */}
+                  {/* Each with its icon at the left (#1133 C-5); the sign is its icon now, as Piece's "+" (#1133 B, I1). */}
                   <button type="button" className="button-secondary" aria-label={`−1 face, ${line.name}`} onClick={() => actions.onModifier(line, '', -1)}>
-                    <Icon name="minus" size={24} />−1
+                    <Icon name="minus" size={24} />1
                   </button>
                   <button type="button" className="button-secondary" aria-label={`+1 face, ${line.name}`} onClick={() => actions.onModifier(line, '', 1)}>
-                    <Icon name="plus" size={24} />+1
+                    <Icon name="plus" size={24} />1
                   </button>
                   <button type="button" className="button-secondary button-secondary--small" aria-label={`+ Modifier, ${line.name}`} onClick={() => setModifying(line)}>
                     <Icon name="plus" size={20} />Modifier
@@ -323,10 +323,10 @@ function ModifierDialog({ line, onClose, onAdd }: { line: CardLine; onClose: () 
       </label>
       <div className="scene-card__buttons" role="group" aria-label="Faces"><ButtonGroup>
           <button type="button" className="button-secondary" aria-label="−1 face" onClick={() => onAdd(label.trim(), -1)}>
-            <Icon name="minus" size={24} />−1
+            <Icon name="minus" size={24} />1
           </button>
           <button type="button" className="button-secondary" aria-label="+1 face" onClick={() => onAdd(label.trim(), 1)}>
-            <Icon name="plus" size={24} />+1
+            <Icon name="plus" size={24} />1
           </button>
         </ButtonGroup></div>
     </Dialog>
@@ -380,7 +380,7 @@ export function HitPanel({
         </button>
       )}
       <div className="scene-card__foot">
-        {/* Each with its icon at the left (#1133 C-7); "Players see this result." went: the eye on Reveal says it (C-42). */}
+        {/* Each with its icon at the left (#1133 C-7); "Players see this result." went (C-42): once shown, nothing here says so. */}
         <button type="button" className={accent ? 'button-primary' : 'button-secondary'} onClick={onClose}>
           <Icon name="check-mark" size={24} />Done
         </button>
