@@ -14,15 +14,28 @@
 // As a player sees it on their Scene (P8 of plan dec-9-the-players-scene; page 18, PL1 and PL6, approved 2026-11-14,
 // ap-10): the same card, at the bottom of the page's right column; in a split party a player's own group alone is
 // plain "Marching order", with one line naming who is elsewhere, never where (`ownGroup`).
+// As ranks left to right (LA-T7 #899; la-13, 79-12, approved 2026-12-09): on the players' Scene (and the GM's view as
+// a player) "Front → Rear" shares the title line, one column per rank, front first, and the one to three characters
+// of a rank stacked in its column, each circle with the name and hit points beside it (under it below 600 px). Hold a
+// rank to move it, sideways now (SortableList's across variant). The GM's own card keeps its ranks top to bottom,
+// but on the GM's place page (82-1; #1133 B, G4: the whole place page).
+// Circles only (#1128; Francis, 11 Dec 2026, in for 20 Dec without a drawing): on every card each marcher is the
+// circle alone, its light's ring and flame kept; the name, hit points, light and statuses leave the card for the
+// circle's label (a screen reader hears them, only what this viewer may see) and the overview a tap opens, which also
+// shows the hit-point bar and any bonus held. A hold still moves a rank; a tap opens the overview.
+// In tiles (LA-T6 #902; la-7, 79-12): on the players' Scene the card stands as tiles of the right column's grid: the
+// caller (its banner, group 1 only) and the tile beside it (`beside`: Campaign Rules, sl-12) side by side, then the
+// order itself across. No "Marching" tile and no Saved orders there (sl-2, sl-4; 81-1): the Rest button moved to the
+// turn tile, shown only while rest is due.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
 import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
-import { arrange, joinRow, moveRow, moveWords, ownRow, rowOf, type Rows } from '../core/marchingRows.ts';
+import { arrange, joinRow, moveRow, ownRow, rowOf, type Rows } from '../core/marchingRows.ts';
 import type { Db } from '../core/supabase.ts';
-import { findLatestChange, undoChange, undoLatest, type UndoLatest } from '../core/undo.ts';
-import { answeredRow, whyNotUndone } from './undoWords.ts';
+import { undoLatest, type UndoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
 import { bonusHpNow } from '../modules/characters/hp.ts';
 import { leftWords, lightState, loadClockNow, loadLights, secondsLeft, unitOf, type CharacterLight } from '../modules/expedition/lightPlay.ts';
 import {
@@ -44,10 +57,12 @@ import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { groupName, groupOf, type GroupOf } from '../core/partyGroups.ts';
 import { Dialog } from '../ui/Dialog.tsx';
+import { Tile } from '../ui/TileGrid.tsx';
 import { InfoButton, SkeletonRows, StackedButton, SyncTag, ValueReturn } from '../ui/parts.tsx';
 import { useTapState } from './tapShown.tsx';
 import { SortableList } from '../ui/SortableList.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { usePartRefusal } from './refusal.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
@@ -55,11 +70,10 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { CharacterOverview } from './CharacterOverview.tsx';
 import { PartyCircle, type CircleLight } from './PartyCircle.tsx';
 import { CallerBanner } from './CallerBanner.tsx';
-import { callerOf, circleInitials, elsewhereLine, lightLine, litSummary } from './partyCircles.ts';
+import { callerOf, circleInitials, elsewhereLine, litSummary } from './partyCircles.ts';
 import { statusWordsOf, useStatusBook } from './Statuses.tsx';
-import { ringView } from './statusRings.ts';
 import { registry } from './services.ts';
-import { usePlayersScene } from './useCampaignStore.ts';
+import { useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import './MarchingOrder.css';
 
 interface Loaded {
@@ -71,7 +85,6 @@ interface Loaded {
   settings: Record<string, unknown> | null;
 }
 
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function MarchingOrder({
   db,
@@ -83,6 +96,9 @@ export function MarchingOrder({
   footer,
   dark = false,
   player,
+  tiles = false,
+  beside,
+  across: acrossWanted = false,
 }: {
   db: Db;
   user: CurrentUser;
@@ -105,9 +121,23 @@ export function MarchingOrder({
    * by the player's rules, statuses as a player reads them). What the GM may do here stays his.
    */
   player?: string;
+  /**
+   * The players' Scene (la-7; 79-12; 81-1): the card as tiles of its column's grid, the caller and `beside` side by
+   * side, then the order across, with no Saved orders and no `footer`. Only where the ranks run across (not the GM's own).
+   */
+  tiles?: boolean;
+  /** In tiles: the tile beside the caller's (sl-12: Campaign Rules), across where the caller has none. */
+  beside?: ReactNode;
+  /**
+   * The ranks across for the GM too (la-13; frame 82-1: the GM's place page in a dungeon, DT6, #952): "Front → Rear" on
+   * the title line, a column a rank. The players' card is across whatever this says.
+   */
+  across?: boolean;
 }) {
   const show = useToast();
   const blocked = useBlockedSheet();
+  // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
+  const refusal = usePartRefusal();
   const logVersion = useLogVersion();
   const [ownLoaded, setLoaded] = useState<Loaded | null | 'error'>(null);
   const [setting, setSetting] = useState<CampaignSetting | null>(null);
@@ -131,13 +161,24 @@ export function MarchingOrder({
   // A move shown at once (DC8; page 71's states): the order's "waiting" tag after a second, and its fade when it went
   // back (review S1).
   const marchTap = useTapState(onStore ? db : null, campaign.id, [marchingKey(group)]);
-  /** After this device's own change, and on Try again: read again at once (the store's read too, on the store). */
+  // The GM's own Scene (beside the full time strip, which reads his Scene's slice: ST3a, #1200): the status book reads
+  // from the same slice as the strip's (ST3c, #1203), so both books read the statuses' truths (KG-5) in the same moment
+  // and share one request. The store is shared: this asks for no read of its own.
+  const gmOnStore = !onStore && player === undefined;
+  const fromGm = useGmScene(db, gmOnStore ? user.id : null, campaign.id);
+  const gmPlace = gmOnStore ? (fromGm.value?.place ?? null) : null;
+  /**
+   * After this device's own change, and on Try again: read again at once (the store's read too, on the store). On the
+   * GM's own Scene the slice is not read from here: his Scene reads it after any command of this device (onOwnWrite),
+   * and page 71's Error line on his Scene is the slice's Try again.
+   */
   const reread = () => {
     setVersion((v) => v + 1);
     if (onStore) storeRetry();
   };
   const ownKey = onStore ? 0 : logVersion + version;
-  const { book: statusBook } = useStatusBook(db, user, campaign.id, onStore ? version : logVersion + version, onStore ? storeTime : undefined);
+  const statusStored = onStore ? storeTime : gmOnStore ? (gmPlace?.time ? { ...gmPlace.time, secrets: gmPlace.statusSecrets } : null) : undefined;
+  const { book: statusBook } = useStatusBook(db, user, campaign.id, onStore ? version : gmOnStore ? 0 : logVersion + version, statusStored);
 
   // On the store, the settings are read beside it, again with each of its values, and the order is drawn from their
   // last read: a move shown at once draws at once (review S1 and S2 of the device copy loop).
@@ -180,15 +221,24 @@ export function MarchingOrder({
     };
   }, [db, user.id, campaign.id]);
 
+  // In tiles (la-7) the card's own box is its tile: across the column, the tile's tint and corner.
+  const inTile = (card: ReactNode) =>
+    tiles ? (
+      <Tile cols={4} phone="full" flush className="players-marching__order">
+        {card}
+      </Tile>
+    ) : (
+      card
+    );
   if (loaded === null) {
-    return (
+    return inTile(
       <section className="marching" aria-label="Marching order">
         <SkeletonRows rows={3} label="Loading the marching order" />
-      </section>
+      </section>,
     );
   }
   if (loaded === 'error') {
-    return (
+    return inTile(
       <section className="marching" aria-labelledby="marching-title">
         <h2 id="marching-title" className="label">
           Marching order
@@ -197,7 +247,7 @@ export function MarchingOrder({
           Couldn't load the marching order. Check your connection and try again.
         </p>
         <StackedButton icon="refresh" label="Try again" onClick={() => reread()} />
-      </section>
+      </section>,
     );
   }
 
@@ -207,9 +257,10 @@ export function MarchingOrder({
   const order = orders.find((o) => o.group === group) ?? null;
   const partyOrder = orders.find((o) => o.group === 1) ?? null;
   const gm = isGm(user, campaign.id);
-  // In the GM's view the tiles read as the player's (C15f): hit points and statuses as that player sees them.
+  // In the GM's view the circles' labels and the overview read as the player's (C15f): hit points as that player sees them.
   const seesAsGm = gm && player === undefined;
-  const viewer = seesAsGm ? 'gm' : 'player';
+  // The players' card reads front to rear from left to right (la-13); the GM's own stays top to bottom, but on the GM's place page (82-1; #1133 B, G4: in any mode).
+  const across = !seesAsGm || acrossWanted;
   const target: MarchingTarget = { campaignId: campaign.id, group, playersReorder: playersReorderOf(settings) };
   const why = whyNot(user, target);
   const rows = moving ?? arrange(order?.rows ?? [], party.map((m) => m.id));
@@ -231,9 +282,6 @@ export function MarchingOrder({
   };
   /** Undoes this person's newest change of a kind on the row the command answered, a group's order (#711; FX3-15, #939). */
   const undoNewest = async (type: string, on: ChangeTarget | null | undefined) => afterUndo(on ? await undoLatest(registry, db, user, campaign.id, type, on) : { kind: 'nothing' });
-  /** Undoes one logged change by its event (the caller's toast keeps its own, so a later settings change isn't the one undone). */
-  const undoEvent = async (eventId: string | null) =>
-    afterUndo(eventId ? { kind: 'undone', result: await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) } : { kind: 'nothing' });
 
   // The caller (mc-76): the party's characters, no hirelings (a caller is a person); kept in the campaign's settings,
   // written by the GM through the settings' own command (the lead, 2026-11-14), with its Undo.
@@ -246,24 +294,21 @@ export function MarchingOrder({
     if (id === caller) return;
     // Read the settings fresh, so a switch changed elsewhere since this loaded is kept.
     const latest = await loadCampaignSettings(db, campaign.id);
-    if (!latest) return show({ text: "Couldn't change the caller. Check your connection and try again.", error: true });
+    if (!latest) return refusal.failed("Couldn't change the caller. Check your connection and try again.");
     const result = await runCommand(registry, db, user, updateCampaign, { campaignId: campaign.id, settings: { ...latest, caller: id } as Json });
     reread();
-    if (!result.ok) return show({ text: result.message, error: true });
-    // This change's own event, on the row the command answered (FX3-15, #849), kept for its Undo.
-    const on = answeredRow(result);
-    const found = on ? await findLatestChange(db, campaign.id, updateCampaign.name, user.id, on) : null;
-    const eventId = found?.kind === 'found' ? found.eventId : null;
-    const who = callers.find((m) => m.id === id)?.name;
-    show({ text: who ? `${who} is the caller` : 'No caller now', onUndo: () => void undoEvent(eventId) });
+    // The banner shows the caller (92-7): no toast, its Undo in the log (#1342).
+    if (!result.ok) refusal.failed(result.message);
   }
 
-  /** A move: shown at once, saved, then an Undo toast. From an old copy it's refused, said, and the latest shown. */
+  /**
+   * A move: shown at once and saved; the order shows it, so no toast, its Undo in the log (92-7; #1342). From an old
+   * copy it's refused, said, and the latest shown.
+   */
   async function move(next: Rows) {
-    if (why) return show({ text: why, error: true });
+    if (why) return refusal.refuse(why);
     // On the store a move is never held by the one before (review S1): it queues behind it, shown at once.
     if (busy && !onStore) return;
-    const before = rows;
     setMoving(next);
     if (!onStore) setBusy(true);
     const result = await runCommand(registry, db, user, setMarchingOrder, { target, order, rows: next });
@@ -271,8 +316,7 @@ export function MarchingOrder({
     // A later move made meanwhile stays shown.
     setMoving((shown) => (shown === next ? null : shown));
     reread();
-    if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: capital(moveWords(before, next, nameOf)), onUndo: () => void undoNewest('marching.set', result.target) });
+    if (!result.ok) refusal.failed(result.message);
   }
 
   // The overview's marching moves for one character (only for those who may move it).
@@ -288,7 +332,7 @@ export function MarchingOrder({
         run: () => {
           const joined = joinRow(rows, id, joinWay);
           setOpen(null);
-          if (joined === 'full') show({ text: 'That row has 3 already. Move someone out of it first.', error: true });
+          if (joined === 'full') refusal.refuse('That row has 3 already. Move someone out of it first.');
           else if (joined) void move(joined);
         },
       });
@@ -318,9 +362,11 @@ export function MarchingOrder({
     const of = light.fullSeconds ?? light.burnSeconds;
     const data = light.typeId ? lightTypes.get(light.typeId) : undefined;
     const words = leftWords(left, data ? unitOf(data, units) : null);
-    return { name: light.name, fraction: left === null || !of ? 1 : left / of, line: lightLine(light.name, words), low: state === 'low', words };
+    return { name: light.name, fraction: left === null || !of ? 1 : left / of, low: state === 'low', words };
   };
-  const ringsOf = (id: string) => (statusBook && statusBook !== 'error' ? statusBook.statuses.filter((st) => st.actorId === id).map((st) => ringView(st, statusBook, viewer)) : []);
+  /** Bonus hit points held now (pp-33, page 66 R4), none past an end on the clock. */
+  const bonusOf = (marcher: Marcher | undefined) =>
+    marcher?.bonusHp ? (bonusHpNow(marcher.bonusHp, statusBook && statusBook !== 'error' ? statusBook.now : null)?.amount ?? 0) : 0;
   const said = litSummary(
     rows.flat().flatMap((id) => {
       const light = lightOf(id);
@@ -328,32 +374,49 @@ export function MarchingOrder({
     }),
   );
   const titleId = `marching-title-${group}`;
+  const inTiles = tiles && across;
+  const callerBanner = group === 1 && (
+    <CallerBanner
+      db={db}
+      campaignId={campaign.id}
+      people={callers.map((m) => ({ id: m.id, name: m.name, initials: callerInitials.get(m.id) ?? '?', portraitAssetId: m.portraitAssetId ?? null }))}
+      caller={caller}
+      open={choosing}
+      onPress={() => (gm ? setChoosing((on) => !on) : blocked.explain("Can't change the caller", 'The GM chooses the caller in this campaign.'))}
+      onClose={() => setChoosing(false)}
+      onChoose={(id) => void chooseCaller(id)}
+    />
+  );
+  // The unrolled scroll (ic-4, S17).
+  const savedButton = <StackedButton icon="scroll-unfurled" label="Saved orders" onClick={() => setSaved(true)} />;
 
-  return (
-    <section className="marching" aria-labelledby={titleId}>
-      {group === 1 && (
-        <CallerBanner
-          db={db}
-          campaignId={campaign.id}
-          people={callers.map((m) => ({ id: m.id, name: m.name, initials: callerInitials.get(m.id) ?? '?', portraitAssetId: m.portraitAssetId ?? null }))}
-          caller={caller}
-          open={choosing}
-          onPress={() => (gm ? setChoosing((on) => !on) : blocked.explain("Can't change the caller", 'The GM chooses the caller in this campaign.'))}
-          onClose={() => setChoosing(false)}
-          onChoose={(id) => void chooseCaller(id)}
-        />
-      )}
+  const card = (
+    <section className={across ? 'marching marching--across' : 'marching'} aria-labelledby={titleId} onClickCapture={refusal.heard}>
+      {!inTiles && callerBanner}
       <div className="marching__head">
         <h2 id={titleId} className="marching__title">
           {title}
         </h2>
         <InfoButton label="the marching order" onOpen={() => setAbout(true)} />
         <span className="marching__spacer" />
-        {/* The unrolled scroll (ic-4, S17). */}
-        <StackedButton icon="scroll-unfurled" label="Saved orders" onClick={() => setSaved(true)} />
+        {/* la-13: the direction on the title line, once there are ranks to read. */}
+        {across && rows.length > 0 && (
+          <span className="marching__direction">
+            Front <span aria-hidden="true">→</span>
+            <span className="visually-hidden">to</span> Rear
+            {marchTap.waiting && (
+              <>
+                {' '}
+                <SyncTag waiting />
+              </>
+            )}
+          </span>
+        )}
+        {!inTiles && savedButton}
       </div>
       {why && rows.length > 0 && <p className="marching__note">{why}</p>}
       {blocked.sheet}
+      {refusal.sheet}
 
       {rows.length === 0 ? (
         <p className="marching__note">{split ? `No one in ${groupName(group)} now.` : 'No characters yet. Approved characters join the marching order here.'}</p>
@@ -361,33 +424,38 @@ export function MarchingOrder({
         <>
           {/* PL6: in a split party a player's own group reads who is elsewhere, in the lights' line's place. */}
           {othersLine ? <p className="marching__say">{othersLine}</p> : said && <p className="marching__say">{said}</p>}
-          <p className="marching__way">
-            <span aria-hidden="true">↑</span> Front
-            {marchTap.waiting && (
-              <>
-                {' '}
-                <SyncTag waiting />
-              </>
-            )}
-          </p>
+          {!across && (
+            <p className="marching__way">
+              <span aria-hidden="true">↑</span> Front
+              {marchTap.waiting && (
+                <>
+                  {' '}
+                  <SyncTag waiting />
+                </>
+              )}
+            </p>
+          )}
           <ValueReturn at={marchTap.returnedAt} className="marching__rows">
           <SortableList
             items={items}
             label="Marching order, front to back"
+            across={across}
             blocked={!!why}
             onBlocked={() => why && blocked.explain("Can't move them now", why)}
             onMove={(from, to) => void move(moveRow(rows, from, to))}
             render={(item, index) => (
               <div className="marching__rank">
-                <span className="marching__place" aria-hidden="true">
-                  {index + 1}
-                </span>
+                {/* Across, the rank's place is its column: no number (79-12). */}
+                {!across && (
+                  <span className="marching__place" aria-hidden="true">
+                    {index + 1}
+                  </span>
+                )}
                 <div className="marching__abreast">
                   {item.row.map((id) => {
                     const marcher = byId.get(id);
                     const light = lightOf(id);
-                    // With them, their bonus hit points held (pp-33, page 66 R4), none past an end on the clock.
-                    const bonus = marcher?.bonusHp ? (bonusHpNow(marcher.bonusHp, statusBook && statusBook !== 'error' ? statusBook.now : null)?.amount ?? 0) : 0;
+                    const bonus = bonusOf(marcher);
                     const hp = marcher && seesHp(marcher) && marcher.hpMax !== null ? { current: marcher.hpCurrent, max: marcher.hpMax, bonus } : null;
                     const statuses = statusWordsOf(statusBook, id);
                     const noLight = dark && !light;
@@ -400,9 +468,6 @@ export function MarchingOrder({
                         initials={initials.get(id) ?? '?'}
                         portraitAssetId={marcher?.portraitAssetId ?? null}
                         light={light}
-                        dark={noLight}
-                        hp={hp}
-                        statuses={ringsOf(id)}
                         label={`${nameOf(id)}${light ? `, ${light.name} lit, ${light.words}` : noLight ? ', no light' : ''}${hp ? `, ${hp.current ?? 'not set'} of ${hp.max} hit points${hp.bonus ? `, and ${hp.bonus} bonus` : ''}` : ''}${statuses ? `, ${statuses}` : ''}. Details`}
                         onOpen={() => setOpen(id)}
                       />
@@ -413,10 +478,10 @@ export function MarchingOrder({
             )}
           />
           </ValueReturn>
-          <p className="marching__way">Rear</p>
+          {!across && <p className="marching__way">Rear</p>}
         </>
       )}
-      {footer}
+      {!inTiles && footer}
 
       {overview && (
         <CharacterOverview
@@ -427,6 +492,7 @@ export function MarchingOrder({
           settings={settings}
           showHp={seesHp(overview)}
           refresh={logVersion + version}
+          bonus={bonusOf(overview)}
           moves={movesFor(overview.id)}
           onClose={() => setOpen(null)}
         />
@@ -435,7 +501,7 @@ export function MarchingOrder({
       {about && (
         <Dialog label="Marching order" onClose={() => setAbout(false)}>
           <p>
-            Front to back. Each row holds 1 to 3 characters side by side.
+            {across ? 'Front to rear, from left to right. Each row holds 1 to 3 characters, one above the other.' : 'Front to back. Each row holds 1 to 3 characters side by side.'}
             {elsewhere ? " This is your group's order; each group has its own." : split ? ` This is ${groupName(group)}'s order; each group has its own.` : ''}
           </p>
           <p>Hold a row for a moment to move it. Tap a character for their details, and to walk beside the row ahead or take a row of their own.</p>
@@ -451,37 +517,58 @@ export function MarchingOrder({
           onClose={() => setSaved(false)}
           onUse={async (name) => {
             setSaved(false);
-            if (why) return show({ text: why, error: true });
+            if (why) return refusal.refuse(why);
             const result = await runCommand(registry, db, user, applyMarchingPreset, { target, order, name });
             reread();
-            if (!result.ok) return show({ text: result.message, error: true });
-            show({ text: `Marching as “${name}”`, onUndo: () => void undoNewest('marching.usePreset', result.target) });
+            // The order shows it (92-7): no toast, its Undo in the log.
+            if (!result.ok) refusal.failed(result.message);
           }}
           onSave={async (name) => {
             if (why) {
-              show({ text: why, error: true });
+              refusal.refuse(why);
               return false;
             }
             const result = await runCommand(registry, db, user, saveMarchingPreset, { target, order: partyOrder, name });
             reread();
             if (!result.ok) {
-              show({ text: result.message, error: true });
+              refusal.failed(result.message);
               return false;
             }
             setSaved(false);
+            // Kept, with Undo: the saved order is in the closed list, out of sight (92-9).
             show({ text: `Saved as “${name.trim()}”`, onUndo: () => void undoNewest('marching.savePreset', result.target) });
             return true;
           }}
           onDelete={async (name) => {
-            if (why) return show({ text: why, error: true });
+            if (why) return refusal.refuse(why);
             const result = await runCommand(registry, db, user, deleteMarchingPreset, { target, order: partyOrder, name });
             reread();
-            if (!result.ok) return show({ text: result.message, error: true });
+            if (!result.ok) return refusal.failed(result.message);
+            // Kept, with Undo: the order leaves the list (92-9).
             show({ text: `Deleted “${name}”`, onUndo: () => void undoNewest('marching.deletePreset', result.target) });
           }}
         />
       )}
     </section>
+  );
+  if (!inTiles) return card;
+  // la-7 (81-1): the caller and the tile beside it side by side (each across when alone), then the order across.
+  return (
+    <>
+      {callerBanner && (
+        <Tile look="outlined" cols={beside ? 2 : 4} phone={beside ? 'half' : 'full'} flush className="players-marching__caller">
+          {callerBanner}
+        </Tile>
+      )}
+      {beside && (
+        <Tile look="outlined" cols={callerBanner ? 2 : 4} phone={callerBanner ? 'half' : 'full'} className="players-marching__beside">
+          {beside}
+        </Tile>
+      )}
+      <Tile cols={4} phone="full" flush className="players-marching__order">
+        {card}
+      </Tile>
+    </>
   );
 }
 

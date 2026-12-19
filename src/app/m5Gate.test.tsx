@@ -2,12 +2,13 @@
 // The M5 gate's regression spine (build order 6 of docs/plans/m5-12-leaving.md): one scripted delve through the
 // stand-in database, clicked like a person at two devices (the GM's and a player's). Invented rules only.
 // Purpose: prove, in one run, that the pieces of M5 work together: a session and an expedition at a place shown to
-// players, a light that burns down, Next turn with a wandering check recorded, rest falling due, no Something else…
+// players, a light that burns down, Next turn with a wandering check recorded, rest falling due, no Something else
 // for the player (removed at the M5 gate, A5), Leave the dungeon with an escape roll sent, and End expedition with its
 // summary.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import { typePlace } from '../testing/pickPlace.ts';
-import { openWaiting } from '../testing/openWaiting.ts';
+import { closePopUp, openDue, openWaiting } from '../testing/openWaiting.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -36,19 +37,19 @@ afterEach(() => {
   cleanup();
 });
 
-async function open(who: string, gm: boolean, section: 'Scene' | 'Players') {
+async function open(who: string, _gm: boolean, section: 'Scene' | 'Players') {
   cleanup();
   world.signInAs(who);
   forgetCampaignSetting();
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: gm ? 'Campaign sections' : 'Main' })).getByRole('button', { name: new RegExp(`^${section}`) }));
+  await openTab(user, new RegExp(`^${section}`));
   return user;
 }
 
 
-it('a ten-turn delve: place, light, turns with a wandering check, rest, no Something else…, the escape and the summary', async () => {
+it('a ten-turn delve: place, light, turns with a wandering check, rest, no Something else, the escape and the summary', async () => {
   // The table: Priya runs it, Sam plays Wren (four rushlights), Jo plays Ash.
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const sam = world.addPerson('sam@lantern.example', 'Sam');
@@ -89,11 +90,11 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   // The GM's band reads "No session yet" before the first session (st-2).
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Started session 1');
+  await screen.findByText('Session 1.');
   await typePlace(user, 'The Drowned Stair', /^Where\?:/, await openDepart(user));
   await startExpedition(user);
   // The band's heading names the place and the count (st-1); the separate "Started at …" line is gone.
-  await screen.findByRole('heading', { name: 'The Drowned Stair, turn 1' });
+  await screen.findByRole('heading', { name: 'Creeping, turn 1' });
   expect(screen.queryByText('Started at The Drowned Stair')).toBeNull();
 
   // Step 2. The GM adds a piece to the place and shows it to players (M5b g2, B1: piece by piece).
@@ -101,43 +102,47 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   await user.type(screen.getByLabelText('What players will see'), 'Black water laps at the steps');
   await user.click(screen.getByRole('button', { name: 'Add' }));
   await user.click(await screen.findByRole('button', { name: 'Show players' }));
-  expect(await screen.findByText('Shown to the party: Black water laps at the steps')).toBeTruthy();
+  // Page 92 part 2 (92-6): the eye glows and there is no toast; the eye now offers to hide it.
+  expect(await screen.findByRole('button', { name: 'Hide from players' })).toBeTruthy();
+  expect(document.querySelector('.toast')).toBeNull();
 
   // Step 3. Sam sees where they are, and (no light in the group) lights a rushlight.
   user = await open(sam, false, 'Scene');
   expect(await screen.findByRole('heading', { name: 'The Drowned Stair' })).toBeTruthy();
   const reminder = within(await screen.findByRole('status', { name: 'No light' }));
   await user.click(reminder.getByRole('button', { name: 'Light a rushlight (4 left)' }));
-  expect(await screen.findByText('Lit a rushlight.')).toBeTruthy();
+  // Page 92 part 2: lighting makes no toast; the reminder going away shows it.
   await waitFor(() => expect(screen.queryByRole('status', { name: 'No light' })).toBeNull());
+  expect(screen.queryByText('Lit a rushlight.')).toBeNull();
+  expect(world.tables.events.some((e) => e.type === 'light.light')).toBe(true);
 
   // Step 4. The GM turns: the wandering check falls due after turn 2 and is recorded (Miss); rest falls due on turn 3.
   user = await open(gm, true, 'Scene');
-  await screen.findByRole('heading', { name: 'The Drowned Stair, turn 1' });
+  await screen.findByRole('heading', { name: 'Creeping, turn 1' });
   const nextTurn = async (to: number) => {
     await user.click(await screen.findByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: `The Drowned Stair, turn ${to}` });
+    await screen.findByRole('heading', { name: `Creeping, turn ${to}` });
   };
   await nextTurn(2);
   await nextTurn(3);
-  const due = within(await screen.findByRole('region', { name: 'Due' }));
+  const due = await waitFor(() => openDue(user, 'Wandering things'));
   await user.click(due.getByRole('button', { name: 'Miss, Wandering things' }));
+  await closePopUp(user);
   await waitFor(() => expect(world.tables.check_results.map((r) => r.outcome)).toEqual(['miss']));
   expect(clock()).toBe(1200);
 
   // Step 5. Rest falls due on the third turn: the GM's rest panel opens (B5), and the player is prompted.
   await nextTurn(4);
-  // S8b (T2): the rest is an item of "Waiting for you"; its Answer… opens the rest panel as a sheet.
-  // Wait: the rest's item reaches the panel a read after turn 4's heading, so on a busy machine the walk ran first.
-  await within(await screen.findByRole('region', { name: 'Waiting for you' })).findAllByRole('button', { name: 'Answer…, Rest is due' }, { timeout: 5000 });
-  await openWaiting(user, 'Rest is due');
-  await user.click(await screen.findByRole('button', { name: 'Answer…, Rest is due' }));
+  // S8b (T2): the rest is an urgent item behind the "!" (notices-for-the-gm); its Answer opens the rest panel as a sheet.
+  // Wait: the rest's item arrives a read after turn 4's heading, so on a busy machine the walk ran first.
+  await waitFor(() => openWaiting(user, 'Rest is due'), { timeout: 5000 });
+  await user.click(await screen.findByRole('button', { name: 'Answer, Rest is due' }));
   expect(await screen.findByRole('region', { name: /^Rest due, 0 of \d+ answered$/ })).toBeTruthy();
   user = await open(sam, false, 'Scene');
   expect(await screen.findByRole('region', { name: 'Rest due' })).toBeTruthy();
 
-  // Step 6. Sam has no Something else… and no Describe (A5): actions are narrated. The GM plays two more turns.
-  expect(screen.queryByRole('button', { name: 'Something else…' })).toBeNull();
+  // Step 6. Sam has no Something else and no Describe (A5): actions are narrated. The GM plays two more turns.
+  expect(screen.queryByRole('button', { name: 'Something else' })).toBeNull();
   expect(screen.queryByText('Describe what you want to do')).toBeNull();
   user = await open(gm, true, 'Scene');
   await nextTurn(5);
@@ -146,7 +151,7 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
 
   // Step 7. Four more turns bring the delve to ten turns' worth of clock; the rushlight (6 turns) has burned down.
   user = await open(gm, true, 'Scene');
-  await screen.findByRole('heading', { name: 'The Drowned Stair, turn 6' });
+  await screen.findByRole('heading', { name: 'Creeping, turn 6' });
   await nextTurn(7);
   await nextTurn(8);
   await nextTurn(9);
@@ -156,7 +161,7 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   user = await open(sam, false, 'Scene');
   expect(await screen.findByRole('status', { name: 'No light' })).toBeTruthy();
   user = await open(gm, true, 'Scene');
-  await screen.findByRole('heading', { name: 'The Drowned Stair, turn 10' });
+  await screen.findByRole('heading', { name: 'Creeping, turn 10' });
 
   // Step 8. Leave the dungeon: the GM asks for the rolls; Sam enters 14 with the map; the GM sends Out safely.
   await user.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));

@@ -98,10 +98,10 @@ async function openPlayer(user: User) {
   await screen.findByRole('region', { name: 'Vitals' });
 }
 
-/** Your characters, from the campaign's menu (the drawer on a phone, ⋯ on a tablet). */
+/** Your characters, from the campaign's menu (≡'s drawer on a phone, and on a tablet's Menu bar, mpd-1). */
 async function openYourCharacters(user: User) {
   await openPlayer(user);
-  await user.click(screen.getByRole('button', { name: window.innerWidth < 600 ? 'Menu' : 'Character options' }));
+  await user.click(screen.getByRole('button', { name: 'Menu' }));
   await user.click(screen.getByRole('button', { name: 'Your characters' }));
   await screen.findByText("Level 1, waiting for your GM's approval.");
 }
@@ -160,15 +160,15 @@ describe('"To finish" is off the Player tab’s columns: it is a notice in the n
     expect(await screen.findByRole('region', { name: 'To finish' })).toBeTruthy();
   });
 
-  it('on a tablet held sideways the box reads "To finish" (its one notice, fx2-9 B4) and its sheet shows "To finish" with its step', async () => {
-    // Purpose: beside, "To finish" leaves the right column for the notices box (row C1, tfn-2; frame M1e), its steps as rows.
+  it('on a tablet held sideways the bar’s Notices counts "To finish" and its sheet shows "To finish" with its step', async () => {
+    // Purpose: beside, "To finish" leaves the right column for the notices (row C1, tfn-2; frame M1e), its steps as rows;
+    // from mpa2 (#1168, mpd-3) the notices are behind the bar's Notices.
     windowOf(1024);
     fenWorld({ toFinish: true });
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await openPlayer(user);
-    const box = await screen.findByRole('button', { name: /, open it$/ });
-    expect(box.textContent).toBe('To finish');
+    const box = await screen.findByRole('button', { name: 'Notices, 1 new' });
     expect(screen.queryByRole('region', { name: 'To finish' })).toBeNull();
     await user.click(box);
     const sheet = within(await screen.findByRole('dialog', { name: 'Notices' }));
@@ -211,8 +211,9 @@ describe('Edit, with the quill, on the cards of Your characters (tfr-4; M1, seco
     expect(screen.getByRole('button', { name: 'Edit Odo' })).toBeTruthy();
   });
 
-  it('Save comes back to Your characters with its line, and the change is kept', async () => {
-    // Purpose: the line shown after an Edit is saved (it sat on the sheet) shows on the list the player came back to.
+  it('Save comes back to Your characters showing the change, with no "Saved." toast', async () => {
+    // Purpose (table 92-T): after an Edit is saved, the list the player came back to shows the change itself (the new
+    // name on the card), with no "Saved." toast.
     fenWorld();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -226,13 +227,14 @@ describe('Edit, with the quill, on the cards of Your characters (tfr-4; M1, seco
     await user.click(within(sheet).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Name' })).toBeNull());
     await user.click(screen.getByRole('button', { name: 'Done' }));
-    expect(await screen.findByText('Saved.')).toBeTruthy();
     await waitFor(() => expect(cardOf('Odo Fenwick')).toBeTruthy());
+    expect(screen.queryByText('Saved.')).toBeNull();
     expect(within(cardOf('Odo Fenwick')).getByRole('button', { name: 'Edit Odo Fenwick' })).toBeTruthy();
   });
 
-  it('Edit on an approved character sends a max HP change to the GM and comes back with "Sent to your GM."', async () => {
-    // Purpose: an approved character's max HP change is a request, as from the Player tab's Edit; the list says it was sent.
+  it('Edit on an approved character sends a max HP change to the GM and comes back with no toast', async () => {
+    // Purpose (table 92-T): an approved character's max HP change is a request, as from the Player tab's Edit; the list
+    // the player comes back to keeps the card, with no "Sent to your GM." toast.
     fenWorld();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -243,8 +245,8 @@ describe('Edit, with the quill, on the cards of Your characters (tfr-4; M1, seco
     await user.click(form.getByRole('button', { name: 'More Max HP' }));
     await user.click(form.getByRole('button', { name: 'Send to the GM' }));
     await screen.findByText("Level 1, waiting for your GM's approval.");
-    expect(await screen.findByText('Sent to your GM.')).toBeTruthy();
     await waitFor(() => expect(world.tables.sheet_changes).toHaveLength(1));
+    expect(screen.queryByText('Sent to your GM.')).toBeNull();
     expect(world.tables.sheet_changes[0]).toMatchObject({ from_value: 9, to_value: 10, status: 'waiting' });
     expect(within(cardOf(name)).getByRole('button', { name: `Edit ${name}` })).toBeTruthy();
   });

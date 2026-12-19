@@ -20,7 +20,9 @@ import { registry } from './services.ts';
 import './FieldsEditor.css';
 import { useLogVersion } from './campaignLog.tsx';
 import { moved, SortableList } from '../ui/SortableList.tsx';
-import { ErrorToast, NoticeToast, useToast } from '../ui/ToastHost.tsx';
+import { useToast } from '../ui/ToastHost.tsx';
+import { sayFailed } from '../ui/onScreen.ts';
+import { tappedButton } from '../ui/refusal.tsx';
 import { InfoButton } from '../ui/parts.tsx';
 
 // GM: Campaign → Rules → Rules for this campaign → Character fields (a collapsible group there, ruled 2026-10-28,
@@ -44,12 +46,11 @@ export function FieldsEditor({
   const [version, setVersion] = useState(0);
   const logVersion = useLogVersion();
   const [editing, setEditing] = useState<FieldDefinition | 'new' | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const reload = (message?: string) => {
-    setNotice(message ?? null);
+  // A save says itself in the quiet "Saved" beside the screen's heading (`onChanged`; page 92 part 2, ⚑ 11; review
+  // Important 4): no toast. A refusal is the pop-up from the tapped button, else the error toast (table 92-T).
+  const reload = (changed = false) => {
     setVersion((v) => v + 1);
-    if (message) onChanged?.();
+    if (changed) onChanged?.();
   };
 
   useEffect(() => {
@@ -72,28 +73,25 @@ export function FieldsEditor({
   const hidden = list.filter((f) => f.hidden);
   const groups = [...new Set(list.map((f) => f.group).filter(Boolean))];
 
-  async function run(work: () => Promise<{ ok: boolean; message?: string }>, done: string) {
-    setError(null);
+  async function run(work: () => Promise<{ ok: boolean; message?: string }>) {
+    const button = tappedButton();
     const result = await work();
-    if (result.ok) reload(done);
-    else setError(result.message ?? 'Something went wrong. Please try again.');
+    if (result.ok) reload(true);
+    else sayFailed(blocked.explain, toast, result.message ?? 'Something went wrong. Please try again.', button);
   }
 
   // Hold a field to move it (ruled 2026-10-25, replacing ↑↓): the shown fields in their new order, hidden ones after.
   function moveShown(from: number, to: number) {
     const order = moved(shown, from, to);
     const ids = [...order, ...list.filter((f) => !order.includes(f))].map((f) => f.id);
-    void run(() => runCommand(registry, db, user, reorderFields, { campaignId: campaign.id, ids }), `Moved ${shown[from]!.label}.`);
+    void run(() => runCommand(registry, db, user, reorderFields, { campaignId: campaign.id, ids }));
   }
 
   const hide = (field: FieldDefinition, hiddenNow: boolean) =>
-    void run(
-      () => runCommand(registry, db, user, updateField, { field, changes: { hidden: hiddenNow } }),
-      hiddenNow ? `${field.label} is hidden. Characters keep their values.` : `${field.label} is shown again.`,
-    );
+    void run(() => runCommand(registry, db, user, updateField, { field, changes: { hidden: hiddenNow } }));
 
   const remove = (field: FieldDefinition) =>
-    void run(() => runCommand(registry, db, user, deleteField, { field }), `${field.label} was deleted.`);
+    void run(() => runCommand(registry, db, user, deleteField, { field }));
 
   return (
     <div className="fields">
@@ -103,11 +101,9 @@ export function FieldsEditor({
             (ruled 2026-10-25: reorderable lists explain it there). */}
         <div className="campaign-fields__label">
           <p className="gm__meta">Every character in this campaign has these. Players fill them in when they make a character.</p>
-          <InfoButton label="moving fields" onOpen={() => toast({ text: 'Hold a field about half a second, then drag it.' })} />
+          <InfoButton label="moving fields" onOpen={() => blocked.explain('Hold a field about half a second, then drag it.', '', tappedButton())} />
         </div>
       </div>
-      <NoticeToast message={notice} />
-      <ErrorToast message={error} />
       {fields === null && <p role="status">Opening…</p>}
       {fields === 'error' && (
         <>
@@ -143,7 +139,7 @@ export function FieldsEditor({
                   groups={groups}
                   onDone={(message) => {
                     setEditing(null);
-                    if (message) reload(message);
+                    if (message) reload(true);
                   }}
                 />
               </div>
@@ -182,7 +178,7 @@ export function FieldsEditor({
           groups={groups}
           onDone={(message) => {
             setEditing(null);
-            if (message) reload(message);
+            if (message) reload(true);
           }}
         />
       ) : (
@@ -255,13 +251,14 @@ function FieldForm({
   const [newGroup, setNewGroup] = useState(false);
   const [onCard, setOnCard] = useState(field?.showOnCard ?? false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
+  const blocked = useBlockedSheet();
 
   async function save(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    const button = tappedButton();
     setBusy(true);
-    setError(null);
     const list = cleanChoices(choices);
     const result = field
       ? await runCommand(registry, db, user, updateField, {
@@ -278,7 +275,7 @@ function FieldForm({
         });
     setBusy(false);
     if (result.ok) onDone(field ? `${label.trim()} was saved.` : `${label.trim()} was added.`);
-    else setError(result.message);
+    else sayFailed(blocked.explain, toast, result.message, button);
   }
 
   return (
@@ -380,7 +377,7 @@ function FieldForm({
         <input type="checkbox" checked={onCard} onChange={(event) => setOnCard(event.target.checked)} />
         <span>Show on the character card</span>
       </label>
-      <ErrorToast message={error} />
+      {blocked.sheet}
       <div className="gm__actions">
         <button type="submit" className="button-primary" aria-busy={busy}>
           {busy ? 'Saving…' : field ? 'Save' : 'Add field'}

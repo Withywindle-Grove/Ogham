@@ -1,6 +1,6 @@
 // The full check (npm run check; docs/testing.md). It runs in two steps, to save time without dropping anything:
 //   1. side by side: types, lint, build, the Python tools' tests, the docs check, the function-lineage check, the
-//      migration stamp order and the migration writes to realtime tables;
+//      migration stamp order, the migration writes to realtime tables and one-argument btrim in new migrations;
 //   2. on their own: the unit tests, then the slow-test report. The tests never share the machine with step 1: on a
 //      busy machine the long screen tests run out of time.
 // Every part of step 1 finishes even when one fails, so one run names every fault; a failure there skips the tests.
@@ -14,7 +14,9 @@ import { pathToFileURL } from 'node:url';
 
 /**
  * Step 1. The build part is `npm run build` without its type check, which the types part already does. Lint keeps to
- * one thread: each more (eslint --concurrency) takes about 2.7 GB, and the PC's seats share its memory.
+ * one thread: each more (eslint --concurrency) takes about 2.7 GB, and the PC's seats share its memory. Its one thread
+ * needs more than Node's usual 4 GB heap (19 Dec 2026: it ran out of memory on GitHub at about 4 GB and passed with
+ * 5 GB), so `npm run lint` gives it 6 GB.
  */
 export const STATIC_PARTS = [
   { name: 'types', command: 'npm run typecheck' },
@@ -25,6 +27,7 @@ export const STATIC_PARTS = [
   { name: 'function lineage', command: 'node scripts/check-function-lineage.mjs' },
   { name: 'migration stamp order', command: 'node scripts/migration-stamp-order.mjs' },
   { name: 'migration realtime writes', command: 'node scripts/migration-realtime-writes.mjs' },
+  { name: 'migration btrim', command: 'node scripts/migration-btrim.mjs' },
 ];
 
 const seconds = (since) => Math.round((Date.now() - since) / 1000);

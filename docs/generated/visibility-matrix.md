@@ -31,13 +31,17 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `check_reveals` | the GM reads | — | — | — |
 | `companies` | members read | GM creates | GM updates | GM deletes empty |
 | `company_invitations` | campaign members read | — | — | — |
+| `door_states` | the GM reads | — | an undo by the GM | — |
 | `encounter_answers` | the GM reads | — | an undo by the GM | — |
 | `events` | read what you may see | — | — | — |
 | `expedition_places` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `expeditions` | members read | the GM starts one | the GM changes one | — |
 | `field_definitions` | members read | GM adds | GM edits | GM deletes unused |
 | `finds_seen` | the character's player and the GM read | — | — | — |
+| `given_levels` | the GM and the character's owner read | — | an undo by the GM | — |
 | `gm_messages` | the GM, and its recipients | the GM sends | the GM sends, again | — |
+| `grid_moves` | the GM reads | — | an undo by the GM | — |
+| `grid_reveals` | the GM reads | — | an undo by the GM | — |
 | `group_lost` | the GM, and players for their own group while Getting lost is Open | the GM marks it | the GM resolves it | — |
 | `group_place_signals` | the GM, and the group's players | — | — | — |
 | `group_places` | the GM, and players their group's shown place | the GM keeps them | the GM keeps them, again | — |
@@ -47,18 +51,24 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `invites` | GM reads | GM creates | GM updates | — |
 | `knowledge_shares` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `known_items` | campaign members read | — | — | — |
+| `level_grid_views` | the GM, and a group's players | — | an undo by the GM | — |
+| `level_grids` | the GM reads | — | an undo by the GM | — |
+| `level_ups` | the GM and the character's owner read | — | an undo by the GM or the owner | — |
 | `library_entries` | owner or campaigns using the pack read | owner adds | owner changes | owner deletes |
 | `library_entry_secrets` | owner or the campaign's GM read | — | the homebrew's GM changes | — |
 | `locations` | members read | — | — | — |
 | `logged_commands` | everyone signed in reads | — | — | — |
 | `marching_orders` | members read | — | members change it, as the rules allow | — |
 | `members` | members read | — | update own row | — |
+| `mentors` | the GM reads | — | an undo by the GM | — |
 | `message_recipients` | the GM, and the recipient | the GM sends | the GM sends, again | — |
 | `messages` | its two parties | the GM, or the character's player, writes | read, or taken back | — |
 | `notes` | read what you may see | members write | edit your own, or any as GM | — |
 | `packs` | owner or campaigns using it read | owner adds | owner changes | owner deletes |
 | `party_group_members` | members read | — | through the functions and Undo | — |
 | `party_groups` | members read | — | — | — |
+| `party_xp_counts` | members read | — | — | — |
+| `party_xp_lines` | members read | — | an undo by the GM | — |
 | `piece_shows` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `place_moves` | the GM reads | — | only the GM's Undo marks one | — |
 | `place_notes` | the GM reads | the GM keeps them | the GM keeps them, again | — |
@@ -73,16 +83,22 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `sessions` | members read | the GM starts one | the GM changes one | — |
 | `sheet_changes` | the GM and the character's player | — | an undo by the GM or the change's player | — |
 | `shop_stock` | the GM reads | — | an undo by the GM | — |
+| `status_hidden_parts` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `status_secrets` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `table_pins` | the GM reads | the GM pins | the GM unpins | — |
 | `table_reads` | the GM reads | the GM records one | the GM undoes one | — |
 | `town_piece_resets` | the GM reads | — | — | — |
 | `town_piece_shows` | the GM reads | the GM keeps them | the GM keeps them, again | — |
+| `trainings` | the GM and the character's owner read | — | an undo by the GM or the owner | — |
 | `travel_group_secrets` | the GM reads | — | the GM keeps them | — |
 | `travel_groups` | the GM, and players for their own group | the GM starts the day | the GM moves the group | — |
+| `turn_actions` | members read | — | an undo by the GM or the player | — |
+| `turn_states` | the GM reads | — | an undo by the GM | — |
 | `undoable_deletions` | everyone signed in reads | — | — | — |
 | `undoable_makings` | everyone signed in reads | — | — | — |
 | `undoable_tables` | everyone signed in reads | — | — | — |
 | `waiting_encounters` | the GM reads | the GM queues one | the GM starts or dismisses one | — |
+| `way_reveals` | the GM reads | — | an undo by the GM | — |
 | `way_states` | the GM reads | — | an undo by the GM | — |
 | `weather_rolls` | members read | a member enters one | the GM changes one, the entrant undoes it | — |
+| `xp_shares` | the GM and the character's owner read | — | an undo by the GM | — |

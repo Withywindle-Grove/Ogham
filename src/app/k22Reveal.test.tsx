@@ -2,18 +2,18 @@
 // K22's screens (batch K2: rows K22c, K22d, K22e of docs/plans/k22-reveal.md; page 33, approved 2026-11-21), on the
 // stand-in database. Invented names and figures: Wren's Bronze ring is the Ring of the Drowned Bell, unidentified.
 //   Purpose:
-//   1. "Edit what players see…" shows on the unidentified ring under "Reveal…", in the GM's view and outside it, and
+//   1. "Edit what players see" shows on the unidentified ring under "Reveal", in the GM's view and outside it, and
 //      not on a wand that is named with hidden charges; Sam's own sheet has neither row (K22c, pick 1).
-//   2. The form opens with the line's two words; both emptied and saved, the toast says so with Undo, the ring reads as
-//      its category's singular name, and Undo puts the old words back (K22c, k22-3).
+//   2. The form opens with the line's two words; both emptied and saved, with no toast (page 92 part 2), the ring reads
+//      as its category's singular name, and the log's Undo puts the old words back (K22c, k22-3).
 //   3. Save with nothing changed closes, with no toast and no log line (K22c).
 //   4. A tap on "That it's cursed" tells it at once: its row and "That it's magic" read "Told" and are no longer buttons,
-//      the pop-up stays open, the toast says "Told Wren: the Bronze ring is cursed." with Undo, and Undo shows both rows
-//      hidden again (K22d, k22-5, k22-6, pick 6).
+//      the pop-up stays open, there is no toast (page 92 part 2), and the log's Undo shows both rows hidden again
+//      (K22d, k22-5, k22-6, pick 6).
 //   5. "Tell them everything" tells every row, the foot reads "Nothing is left hidden." with no accent; closed, the
-//      sheet has no GM line, no "Reveal…" and no edit row (K22d, pick 7).
+//      sheet has no GM line, no "Reveal" and no edit row (K22d, pick 7).
 //   6. Opened again after the curse was told, only what is still hidden is listed (K22e, 5).
-//   7. A list of one keeps "Tell them everything"; in the Party stash the pop-up's line and the toast name "the party".
+//   7. A list of one keeps "Tell them everything"; in the Party stash the pop-up's line names "the party" (no toast).
 //   8. A failed tell says "Couldn't tell Wren. Try again." above the foot, and the row stays a button (K22j).
 //   9. No "Reveal the count" and no "Reveal <field>" button is left on the GM's own sheet (k22-8).
 //  10. Sam's sheet of the untold ring shows its face, its look and "What you notice", and none of the truth; then each
@@ -25,10 +25,12 @@
 //  13. An item whose name starts with "The" gets toasts with no doubled article: a tell of one fact, of everything and
 //      of all but its charges, and a change to what players see (review of #50, round 2).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
+import { undoChange } from '../core/undo.ts';
 import type { HiddenFact } from '../modules/inventory/hiddenFacts.ts';
 import { tellItem } from '../modules/inventory/inventory.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -155,6 +157,11 @@ afterEach(() => {
 
 type User = ReturnType<typeof userEvent.setup>;
 const ring = () => world.tables.inventory_lines.find((l) => l.id === 'line-ring')!;
+/** The log's Undo (the door LogView uses) on the newest log line of one type: `undoChange` on that line's id. */
+async function logUndoOfType(type: string) {
+  const line = [...world.tables.events].reverse().find((e) => e.type === type && !e.reverts_event_id)!;
+  return runCommand(registry, world.db, { id: gm, roles: { [campaign]: 'gm' } }, undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: gm });
+}
 
 /** The GM opens Wren's Pack from the Players row: the view, on its Pack tab. */
 async function openInView(): Promise<User> {
@@ -162,7 +169,7 @@ async function openInView(): Promise<User> {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await user.click(await screen.findByRole('button', { name: "Open Wren’s pack" }));
   await screen.findByRole('note');
   return user;
@@ -174,7 +181,7 @@ async function openOutside(): Promise<User> {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await user.click(await screen.findByRole('button', { name: 'Inventory' }));
   await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Wren' }));
   return user;
@@ -186,7 +193,7 @@ async function openAsSam(): Promise<User> {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+  await openTab(user, 'Pack');
   return user;
 }
 
@@ -202,34 +209,36 @@ async function tell(fact: string) {
 
 const rows = () => within(screen.getByRole('group', { name: 'Item actions' }));
 
-describe('K22c: "Edit what players see…" and its form', () => {
-  it('shows under Reveal… on the unidentified ring, in the view and out of it; not on the wand; never on Sam’s sheet', async () => {
+describe('K22c: "Edit what players see" and its form', () => {
+  it('shows under Reveal on the unidentified ring, in the view and out of it; not on the wand; never on Sam’s sheet', async () => {
     let user = await openInView();
     await user.click(await screen.findByRole('button', { name: /^Bronze ring/ }));
     let words = rows().getAllByRole('button').map((b) => b.textContent);
-    expect(words.indexOf('Edit what players see…')).toBe(words.indexOf('Reveal…') + 1);
+    expect(words.indexOf('Edit what players see')).toBe(words.indexOf('Reveal') + 1);
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: /^Ash wand/ }));
-    expect(rows().getByRole('button', { name: 'Reveal…' })).toBeTruthy();
-    expect(rows().queryByRole('button', { name: 'Edit what players see…' })).toBeNull();
+    expect(rows().getByRole('button', { name: 'Reveal' })).toBeTruthy();
+    expect(rows().queryByRole('button', { name: 'Edit what players see' })).toBeNull();
     cleanup();
 
     user = await openOutside();
     await user.click(await screen.findByRole('button', { name: /^Ring of the Drowned Bell/ }));
     words = rows().getAllByRole('button').map((b) => b.textContent);
-    expect(words.indexOf('Edit what players see…')).toBe(words.indexOf('Reveal…') + 1);
+    expect(words.indexOf('Edit what players see')).toBe(words.indexOf('Reveal') + 1);
     cleanup();
 
     user = await openAsSam();
     await user.click(await screen.findByRole('button', { name: /^Bronze ring/ }));
-    expect(screen.queryByRole('button', { name: 'Reveal…' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Edit what players see…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reveal' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit what players see' })).toBeNull();
   });
 
-  it('opens with the line’s words; both emptied and saved, the toast has Undo, which puts the old words back', async () => {
+  // Purpose (page 92 part 2, 92-7): both words emptied and saved close the form with no toast; the ring reads as its
+  // category's name, and the log's Undo puts the old words back.
+  it('opens with the line’s words; both emptied and saved with no toast, the log’s Undo puts the old words back', async () => {
     const user = await openInView();
     await user.click(await screen.findByRole('button', { name: /^Bronze ring/ }));
-    await user.click(screen.getByRole('button', { name: 'Edit what players see…' }));
+    await user.click(screen.getByRole('button', { name: 'Edit what players see' }));
     const form = within(await screen.findByRole('dialog', { name: 'What players see' }));
     expect((form.getByLabelText('Appears as') as HTMLTextAreaElement).value).toBe('Bronze ring');
     expect((form.getByLabelText('What you notice') as HTMLTextAreaElement).value).toBe(RING.noticed);
@@ -239,17 +248,18 @@ describe('K22c: "Edit what players see…" and its form', () => {
     await user.clear(form.getByLabelText('What you notice'));
     await user.click(form.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(ring()).toMatchObject({ appears_as: '', noticed: '', name: 'Ring' }));
-    expect(await screen.findByText('Changed what players see of the Bronze ring.')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'What players see' })).toBeNull();
+    expect(screen.queryByText('Changed what players see of the Bronze ring.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(world.tables.events.filter((e) => e.type === 'inventory.editLook').map((e) => e.actor_user_id)).toEqual([gm]);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await logUndoOfType('inventory.editLook')).toMatchObject({ ok: true });
     await waitFor(() => expect(ring()).toMatchObject({ appears_as: 'Bronze ring', noticed: RING.noticed, name: 'Bronze ring' }));
   });
 
   it('Save with nothing changed closes, with no toast and no log line', async () => {
     const user = await openInView();
     await user.click(await screen.findByRole('button', { name: /^Bronze ring/ }));
-    await user.click(screen.getByRole('button', { name: 'Edit what players see…' }));
+    await user.click(screen.getByRole('button', { name: 'Edit what players see' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'What players see' })).getByRole('button', { name: 'Save' }));
     expect(screen.queryByRole('dialog', { name: 'What players see' })).toBeNull();
     expect(screen.queryByText(/Changed what players see/)).toBeNull();
@@ -261,7 +271,7 @@ describe('K22c: "Edit what players see…" and its form', () => {
   it('the form asks the toast to sit above it', async () => {
     const user = await openInView();
     await user.click(await screen.findByRole('button', { name: /^Bronze ring/ }));
-    await user.click(screen.getByRole('button', { name: 'Edit what players see…' }));
+    await user.click(screen.getByRole('button', { name: 'Edit what players see' }));
     const form = await screen.findByRole('dialog', { name: 'What players see' });
     expect(form.querySelector('[data-toast-above]')).not.toBeNull();
   });
@@ -270,11 +280,12 @@ describe('K22c: "Edit what players see…" and its form', () => {
 describe('K22d: the Reveal pop-up', () => {
   async function openReveal(user: User, row = /^Bronze ring/) {
     await user.click(await screen.findByRole('button', { name: row }));
-    await user.click(screen.getByRole('button', { name: 'Reveal…' }));
+    await user.click(screen.getByRole('button', { name: 'Reveal' }));
     return within(await screen.findByRole('dialog', { name: 'Reveal' }));
   }
 
-  it('a tap tells at once: the row and "That it’s magic" read Told, the pop-up stays, the toast has Undo, Undo hides both again', async () => {
+  // Purpose (page 92 part 2, 92-7): a tap tells at once with no toast (the row reads Told); the log's Undo hides both again.
+  it('a tap tells at once: the row and "That it’s magic" read Told, the pop-up stays, no toast, the log’s Undo hides both again', async () => {
     const user = await openInView();
     const popup = await openReveal(user);
     expect(popup.getByText('Bronze ring, in Wren’s pack')).toBeTruthy();
@@ -287,12 +298,13 @@ describe('K22d: the Reveal pop-up', () => {
     ]);
     await user.click(popup.getByRole('button', { name: 'Tell That it’s cursed' }));
     await waitFor(() => expect(ring().revealed_fields).toEqual(['magic', 'cursed']));
-    expect(await screen.findByText('Told Wren: the Bronze ring is cursed.')).toBeTruthy();
+    expect(screen.queryByText('Told Wren: the Bronze ring is cursed.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Reveal' })).toBeTruthy();
     expect(popup.queryByRole('button', { name: 'Tell That it’s cursed' })).toBeNull();
     expect(popup.queryByRole('button', { name: 'Tell That it’s magic' })).toBeNull();
     expect(popup.getAllByText('Told')).toHaveLength(2);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await logUndoOfType('inventory.tell')).toMatchObject({ ok: true });
     await waitFor(() => expect(ring().revealed_fields ?? []).toEqual([]));
     expect(await popup.findByRole('button', { name: 'Tell That it’s cursed' })).toBeTruthy();
     expect(popup.getByRole('button', { name: 'Tell That it’s magic' })).toBeTruthy();
@@ -306,13 +318,14 @@ describe('K22d: the Reveal pop-up', () => {
     expect(await popup.findByText('Nothing is left hidden.')).toBeTruthy();
     expect(popup.queryByRole('button', { name: 'Tell them everything' })).toBeNull();
     expect(popup.getAllByText('Told')).toHaveLength(4);
-    expect(screen.getByText('Told Wren everything about the Ring of the Drowned Bell.')).toBeTruthy();
+    expect(screen.queryByText('Told Wren everything about the Ring of the Drowned Bell.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(ring()).toMatchObject({ name: 'Ring of the Drowned Bell', identified: true });
     await user.click(within(screen.getByRole('dialog', { name: 'Reveal' })).getByRole('button', { name: 'Close' }));
     const sheet = within(screen.getByRole('region', { name: 'Ring of the Drowned Bell' }));
     expect(sheet.queryByText(/Only you see this/)).toBeNull();
-    expect(sheet.queryByRole('button', { name: 'Reveal…' })).toBeNull();
-    expect(sheet.queryByRole('button', { name: 'Edit what players see…' })).toBeNull();
+    expect(sheet.queryByRole('button', { name: 'Reveal' })).toBeNull();
+    expect(sheet.queryByRole('button', { name: 'Edit what players see' })).toBeNull();
   });
 
   // Purpose: charges hidden but never rolled (no count in the secret) can't be told yet, so the pop-up offers no tap that
@@ -326,7 +339,8 @@ describe('K22d: the Reveal pop-up', () => {
     await user.click(popup.getByRole('button', { name: 'Tell them everything' }));
     await waitFor(() => expect(ring().revealed_fields).toEqual(['magic', 'name', 'bonus', 'cursed']));
     expect(ring()).toMatchObject({ name: 'Ring of the Drowned Bell', identified: true, charges_hidden: true });
-    expect(await screen.findByText('Told Wren everything about the Ring of the Drowned Bell but its charges.')).toBeTruthy();
+    expect(screen.queryByText('Told Wren everything about the Ring of the Drowned Bell but its charges.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(popup.queryByText(/Couldn’t tell/)).toBeNull();
     expect(popup.getAllByText('Told')).toHaveLength(4);
     expect(popup.queryByRole('button', { name: 'Tell them everything' })).toBeNull();
@@ -381,7 +395,7 @@ describe('K22d: the Reveal pop-up', () => {
     expect(popup.queryByText('Told')).toBeNull();
   });
 
-  it('a list of one keeps "Tell them everything"; in the Party stash the line and the toast name "the party"', async () => {
+  it('a list of one keeps "Tell them everything"; in the Party stash the line names "the party" and a tell has no toast', async () => {
     Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-wand')!, { actor_id: null, location_id: `location-stash-${campaign}` });
     const user = await openOutside();
     await user.click(within(screen.getByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Party stash' }));
@@ -390,7 +404,10 @@ describe('K22d: the Reveal pop-up', () => {
     expect(popup.getAllByRole('button', { name: /^Tell (?!them)/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Tell Its charges: 3 of 5 left']);
     expect(popup.getByRole('button', { name: 'Tell them everything' })).toBeTruthy();
     await user.click(popup.getByRole('button', { name: 'Tell Its charges: 3 of 5 left' }));
-    expect(await screen.findByText('Told the party: the Ash wand has 3 of 5 charges left.')).toBeTruthy();
+    // Page 92 part 2 (92-7): no toast; the row reads Told.
+    expect(await popup.findByText('Told')).toBeTruthy();
+    expect(screen.queryByText('Told the party: the Ash wand has 3 of 5 charges left.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
   });
 
   it('a failed tell says so above the foot, and the row stays a button', async () => {
@@ -410,7 +427,7 @@ describe('K22d: the Reveal pop-up', () => {
     for (const row of [/^Ring of the Drowned Bell/, /^Ash wand/]) {
       await user.click(await screen.findByRole('button', { name: row }));
       const sheet = screen.getAllByRole('region').at(-1)!;
-      expect(within(sheet).queryAllByRole('button', { name: /^Reveal(?!…)/ })).toEqual([]);
+      expect(within(sheet).queryAllByRole('button', { name: /^Reveal ./ })).toEqual([]);
       await user.click(screen.getByRole('button', { name: 'Close' }));
     }
   });
@@ -471,7 +488,7 @@ describe("K22e: the player's side, and the GM's line as facts are told", () => {
     expect(sheet.textContent).not.toMatch(/notice/i);
   });
 
-  it("in the GM's view the GM's line lists only what is still hidden; with nothing hidden, neither line nor Reveal…", async () => {
+  it("in the GM's view the GM's line lists only what is still hidden; with nothing hidden, neither line nor Reveal", async () => {
     let user = await openInView();
     await user.click(await screen.findByRole('button', { name: /^Bronze ring/ }));
     expect(screen.getByText('Ring of the Drowned Bell, +1 to saves, cursed.')).toBeTruthy();
@@ -485,7 +502,7 @@ describe("K22e: the player's side, and the GM's line as facts are told", () => {
     user = await openInView();
     await user.click(await screen.findByRole('button', { name: /^Ring of the Drowned Bell/ }));
     expect(screen.queryByText(/Only you see this/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Reveal…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reveal' })).toBeNull();
   });
 
   it('outside the view the GM’s own Pack reads the true name, with "Players see: Bronze ring" on the sheet', async () => {
@@ -511,6 +528,12 @@ describe('A name that ends in s takes the mark alone (Home Two’s audit of #50,
     expect(toldWords(mark, { name: 'Reed boots' }, { ...holder, name: 'Wren' }, '')).toBe('Told Wren: the Reed boots’ Maker’s mark: Three waves.');
     const charges = { id: 'charges' as const, label: 'Its charges', detail: '' };
     expect(toldWords(charges, { name: 'Bronze ring' }, { ...holder, name: 'Wren' }, '')).toBe('Told Wren: the Bronze ring’s charges.');
+  });
+
+  // Purpose: an item's ability with uses (RC-10, #988; fact `ability:N`) is told as a power is: "has a power: …".
+  it('an ability reads "has a power", as a power does', () => {
+    const ability = { id: 'ability:0' as const, label: 'A power', detail: 'Call the geese: Three geese come' };
+    expect(toldWords(ability, { name: 'Bone horn' }, { ...holder, name: 'Wren' }, '')).toBe('Told Wren: the Bone horn has a power: Call the geese: Three geese come.');
   });
 });
 
@@ -542,14 +565,19 @@ describe('A name that starts with "The" gets no second "the"', () => {
     expect(toldWords(cursed, { name: 'Thew-bound staff' }, holder, '')).toBe('Told Wren: the Thew-bound staff is cursed.');
   });
 
-  it('the toast after a change to what players see reads "of The Tarnished Ring"', async () => {
+  // Purpose (page 92 part 2, 92-7): changing what players see of an item whose name starts with "The" saves with no
+  // toast at all (the form closes and the stored words change); there is no doubled article to read.
+  it('a change to what players see of "The Tarnished Ring" saves with no toast', async () => {
     Object.assign(ring(), { name: 'The Tarnished Ring', appears_as: 'The Tarnished Ring' });
     const user = await openInView();
     await user.click(await screen.findByRole('button', { name: /^The Tarnished Ring/ }));
-    await user.click(screen.getByRole('button', { name: 'Edit what players see…' }));
+    await user.click(screen.getByRole('button', { name: 'Edit what players see' }));
     const form = within(await screen.findByRole('dialog', { name: 'What players see' }));
     await user.clear(form.getByLabelText('What you notice'));
     await user.click(form.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Changed what players see of The Tarnished Ring.')).toBeTruthy();
+    await waitFor(() => expect(ring().noticed).toBe(''));
+    expect(screen.queryByRole('dialog', { name: 'What players see' })).toBeNull();
+    expect(screen.queryByText('Changed what players see of The Tarnished Ring.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
   });
 });

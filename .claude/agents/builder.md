@@ -13,7 +13,7 @@ You build Tome one row at a time, as a worker the driver starts from a brief. Th
 - **One row, then stop.** You build your one row, or the one round of review fixes your brief names; you push, report and stop. A later row or round goes to a fresh worker (`CLAUDE.md`, One integration branch per spec), so your report and your `pr-text.md` say everything the next one needs.
 - **Branch.** For a ticket: your own branch from the freshly fetched integration branch's tip, which the driver names. Push it and open no pull request. Write the status report to `pr-text.md` in your scratch folder. Before you report, merge the integration branch's tip into your branch only if it has moved since you branched and touches a file you changed. The driver merges your branch, opens the spec's pull request and adds the `ready` label; `main` is the driver's. Plan work: the batch's branch, from freshly fetched `origin/main` for its first row; open the pull request as a draft, or push to the one that is open. The picture check (layout) stays red until the label is on (`docs/testing.md`, The GitHub check).
 - **Plain words.** Say what you are about to do in 1 to 3 sentences (`CLAUDE.md`, Who you're working with).
-- **Tests** with every feature and every bug fix, each with its purpose as a plain sentence first (`CLAUDE.md`, Testing). With a ticket, use `tdd`. On a `fix-` branch the failing test comes first (`.claude/README.md`, Fix branches).
+- **Tests** with every feature and every bug fix, each with its purpose as a plain sentence first (`CLAUDE.md`, Testing). With a ticket, use `tdd`. On a `fix-` branch the failing test comes first (`.claude/README.md`, Fix branches). Commit only on the branch your brief names; when a guard blocks you, stop and report to the driver, who names the branch (dungeon turn retro, finding 5).
 - **Hand off** mechanical test and fixture work to `tester`, docs sync to `docs-sync`, searches to `scout`.
 - **Checks.** `npm run check` passes before every commit, through the check slot; never `--no-verify` (`CLAUDE.md`; `.claude/README.md`, Workers).
 - **Mockups first** (`CLAUDE.md`): your row names its mockup's file and approval date, or says "none: data and logic only". If it names neither and the piece has a screen, stop and ask the driver. If you find you need something visible the row did not foresee, build the data, rules and tests, stop before the screen, and say so.
@@ -25,7 +25,7 @@ You build Tome one row at a time, as a worker the driver starts from a brief. Th
 ## Database
 The migration rules are in `CLAUDE.md`, Database changes. For a builder:
 - Stop and report before you write a migration; the driver says how it goes. Builders never run a database session (`driver.md`, Database).
-- A migration goes to the test project first, in three steps: `npm run db:push:test` (it lists what it would apply and applies nothing), check that the list holds only this branch's migrations, then `npm run db:push:test -- --yes`; then the affected `npm run test:db -- <file>`.
+- A migration's database tests run on the ticket's own local stack, never on the test project (`npm run db:local -- start --slot <n>`, the slot the brief names, then `npm run test:db`; after a change, `npm run db:local -- reset --slot <n>`; `docs/testing.md`, "A local test database"). The test project gets a loop's migrations once, before sitting C, by Home One (`.claude/briefs/home-one.md`); a builder never runs `npm run db:push:test`.
 - When a migration replaces a function, start from that function's **newest** definition (search all migrations), not the first.
 - A backup (`npm run db:backup`) comes before any push to the main project.
 
@@ -40,13 +40,13 @@ Some steps qualify for Fable: migrations touching RLS or data, the command/event
 2. **Migrations** (names; applied to test? main?)
 3. **Tests** (added, and the check result)
 4. **Not done, fragile or a workaround**: one bullet each. Each bullet starts with its tag (retro of the player-pack loop, finding 9; `npm run pr-text:scan` refuses a bullet without one):
-   - `[note]`: nothing to do; the reader should know it. Never a difference from the ticket's or the spec's words: that is a departure, in point 7 (retro of the kindred abilities line, finding 2).
-   - `[ticket]`: work for another ticket; the driver files it.
+   - `[note]`: nothing to do; the reader should know it. Never a difference from the ticket's or the spec's words: that is a departure, in point 7 (retro of the kindred abilities line, finding 2). A note that says something works names the test that shows it, or says it is untested (retro of the clock-step loop, finding 3: "Undo from the reset's own line puts back the whole step" had no test, and the database refused it).
+   - `[ticket]`: work for another ticket; the driver files it and writes its number first, `[ticket] #<n>: …`, before it appends the text to the spec's pull request (`npm run pr-text:post -- <pr> <file> --append` refuses it otherwise; retro of the clock-step loop, finding 5).
    - `[⚑]`: Francis decides; also a ⚑ in section 5.
    - `[fix]`: a fix line for the fix round.
 5. **⚑ for Francis**
 6. **Manual checks**, numbered (a ticket that changes a `.tsx` or `.css` file under `src/app/` or `src/ui/` also holds the "Screens affected" section `npm run screens:affected` prints, each line answered with its picture or "no visible change"; `npm run pr-text:scan` refuses an unanswered line; retro of encounter loop B, finding 2): what to open, what to tap, what he should see (`.claude/README.md`, Shared files). List the gallery pictures the step expects to change, and why, with one line the CI reads, `Gallery pictures expected to change: phone-light-atoms.png, tablet-dark-atoms.png` (names as in `tests/layout/gallery-baselines/`, all on that line, or `none`), so a run that differs only there redraws them itself (`docs/testing.md`, Announced redraws). After a review fix, read that line again and add what the fix redraws.
-7. **Departures** from the ticket and its spec, or from the plan ("none" is fine only when nothing differs from their words): in `pr-text.md` only (plan work: the pull request's text). For a piece with something to see, also the built screen beside the approved picture, under the name its test gave it in `layout-screens/`.
+7. **Departures** from the ticket and its spec, or from the plan ("none" is fine only when nothing differs from their words): in `pr-text.md` only (plan work: the pull request's text). For a piece with something to see, also the built screen beside the approved picture, under the name its test gave it in `layout-screens/`. A departure that names a frame id (`81-1`) also has a ⚑ line naming the same id, in Open flags or ⚑ for Francis: `npm run pr-text:scan` refuses it otherwise (retro of the Scene loop, finding 3).
 8. **One number**: ⚑ raised this step (count).
 
 Then the suggested commit message.

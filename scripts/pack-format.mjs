@@ -27,6 +27,9 @@
 //
 // Also the notes ruled 2026-11-05: a carry bonus in a banded stack (cb-1, pack-carry-as.mjs), a weapon's magic bonus
 // (mw-1, mw-2, pack-weapon-bonus.mjs) and spells found in play (us-1, pack-uncommon-spells.mjs).
+//
+// Also the level-up loop's shapes (spec level-up-loop, LU1): XP sources, magical treasure, shares, the excess, level
+// gates (levelUp.when mapped), a person's mentor, an ability's byLevel and a row's hpGain, in pack-level-up.mjs.
 import { ruledFieldNotes } from './pack-ruled-fields.mjs';
 import { encounterCounts, encounterNotes } from './pack-encounters.mjs';
 import { monsterOverlayNotes } from './pack-monster-overlay.mjs';
@@ -34,6 +37,8 @@ import { todayShapeNotes } from './pack-today-shapes.mjs';
 import { descriptionNotes } from './pack-descriptions.mjs';
 import { gmReferenceNotes } from './pack-reference.mjs';
 import { explorationCounts, explorationNotes, tableOptionNotes } from './pack-exploration.mjs';
+import { dungeonTurnNotes } from './pack-dungeon-turn.mjs';
+import { dungeonMapNotes } from './pack-dungeon-maps.mjs';
 import { additionCounts, additionNotes } from './pack-additions.mjs';
 import { creationCounts, creationNotes } from './pack-creation.mjs';
 import { linkNotes } from './pack-links.mjs';
@@ -58,6 +63,7 @@ import { weaponBarAndArmourNotes } from './pack-weapon-bars.mjs';
 import { burdenWordNotes } from './pack-burden-words.mjs';
 import { itemQualityNotes } from './pack-item-qualities.mjs';
 import { spreadNotes } from './pack-spread.mjs';
+import { levelUpNotes } from './pack-level-up.mjs';
 
 /** Parts of a pack file that 07 defines and the app's importer doesn't read yet (trait lists import since M5b step 0b). */
 // `locations` and top-level `gmReference` import since 2026-11-03 (G-58, G-55; ruled A); `patches` (of-13) since
@@ -306,6 +312,10 @@ function classNotes(file) {
       }
       if (part === 'classes' && isObject(entry.spellcasting) && entry.spellcasting.recover !== undefined && !RECOVER.includes(entry.spellcasting.recover)) {
         notes.push(`${where}: spellcasting.recover "${entry.spellcasting.recover}" isn't one of ${list(RECOVER)}.`);
+      }
+      // What casting needs (sitting B, B3; loop 9a, RC-7): the pack's words, read by the spell's sheet's "To cast" Notice.
+      if (part === 'classes' && isObject(entry.spellcasting) && entry.spellcasting.castingNeeds !== undefined && !isText(entry.spellcasting.castingNeeds)) {
+        notes.push(`${where}: spellcasting.castingNeeds should be words (what casting needs, in the pack's words); the spell's sheet leaves its "To cast" Notice out.`);
       }
       if (part === 'classes') notes.push(...classFieldNotes(where, entry, file));
     }
@@ -727,6 +737,32 @@ function foodNotes(file) {
 }
 
 /**
+ * An item's powers with uses (loop 9a, RC-10 #988; sitting B, B2; 07 items): `abilities` [{ name, note, uses }], each
+ * read as a class's ability is (`uses` { count, per } or { byLevel, per }); the holder pins one At hand and uses it there.
+ */
+function itemAbilityNotes(file) {
+  const notes = [];
+  for (const item of entriesOf(file, 'items')) {
+    if (item.abilities === undefined) continue;
+    const where = `items: "${label(item)}"`;
+    if (!Array.isArray(item.abilities)) {
+      notes.push(`${where}: abilities should be a list like [{ "name": "…", "note": "…", "uses": { "count": 1, "per": "day" } }].`);
+      continue;
+    }
+    for (const [i, ability] of item.abilities.entries()) {
+      if (!isObject(ability) || !isText(ability.name)) {
+        notes.push(`${where}: abilities[${i}] needs a name; the app shows none without one.`);
+        continue;
+      }
+      const at = `${where}, ability "${ability.name}"`;
+      if (ability.uses === undefined) notes.push(`${at}: has no uses; an item's ability is a power with uses (07), so the app shows it nowhere.`);
+      notes.push(...usesNotes(at, ability));
+    }
+  }
+  return notes;
+}
+
+/**
  * `meta.replaces` (ruled 2026-10-30): the ids this pack used before, as a list. Never the pack's own `meta.id`.
  * Whether an id belongs to another pack in the library can't be seen from one file: check-pack.mjs says so.
  */
@@ -821,7 +857,7 @@ export function levelNamesNotes(file) {
 
 export function formatNotes(file) {
   if (!isObject(file)) return [];
-  const notes = [...replacesNotes(file), ...traitListNotes(file), ...rulesSetNotes(file), ...skillChanceNotes(file), ...classNotes(file), ...armourBlockNotes(file), ...encounterNotes(file), ...tableOptionNotes(file), ...shortLabelNotes(file), ...extendsNotes(file), ...unreadOptionNotes(file), ...foodNotes(file), ...descriptionNotes(file), ...additionNotes(file), ...creationNotes(file), ...kindredGrantNotes(file), ...kindredTableNotes(file), ...tableUseNotes(file), ...gmReferenceNotes(file), ...linkNotes(file), ...townNotes(file), ...procedureNotes(file), ...ruleTextNotes(file), ...rollsNotes(file), ...abilityRollNotes(file), ...adventureHookNotes(file), ...equipmentNotes(file), ...patchNotes(file), ...carryBonusBandNotes([file]), ...weaponBonusNotes(file), ...uncommonSpellNotes(file), ...uncommonReferenceNotes([file]), ...knownListNotes([file]), ...abilityCapNotes([file]), ...reversibleNotes(file), ...saveModifierNotes([file]), ...saveShortNotes(file), ...levelNamesNotes(file), ...expertiseNotes(file), ...weaponBarAndArmourNotes(file), ...burdenWordNotes(file), ...itemQualityNotes(file), ...spreadNotes(file)];
+  const notes = [...replacesNotes(file), ...traitListNotes(file), ...rulesSetNotes(file), ...skillChanceNotes(file), ...classNotes(file), ...armourBlockNotes(file), ...encounterNotes(file), ...tableOptionNotes(file), ...shortLabelNotes(file), ...extendsNotes(file), ...unreadOptionNotes(file), ...foodNotes(file), ...descriptionNotes(file), ...additionNotes(file), ...creationNotes(file), ...kindredGrantNotes(file), ...kindredTableNotes(file), ...tableUseNotes(file), ...gmReferenceNotes(file), ...linkNotes(file), ...townNotes(file), ...procedureNotes(file), ...ruleTextNotes(file), ...rollsNotes(file), ...abilityRollNotes(file), ...adventureHookNotes(file), ...equipmentNotes(file), ...patchNotes(file), ...carryBonusBandNotes([file]), ...weaponBonusNotes(file), ...uncommonSpellNotes(file), ...uncommonReferenceNotes([file]), ...knownListNotes([file]), ...abilityCapNotes([file]), ...reversibleNotes(file), ...saveModifierNotes([file]), ...saveShortNotes(file), ...levelNamesNotes(file), ...expertiseNotes(file), ...weaponBarAndArmourNotes(file), ...burdenWordNotes(file), ...itemQualityNotes(file), ...spreadNotes(file), ...levelUpNotes(file)];
   // blurb is one field name on every kind (E39); classes, races and trait lists are checked above.
   for (const part of ['spells', 'items', 'startingKits', 'statBlocks', 'conditions', 'lightTypes', 'spellLists', 'options']) {
     for (const entry of entriesOf(file, part)) notes.push(...blurbNotes(`${part}: "${label(entry)}"`, entry));
@@ -830,6 +866,11 @@ export function formatNotes(file) {
   notes.push(...todayShapeNotes(file, USES_PER), ...monsterOverlayNotes(file));
   // A place's rule kept for the GM (pf-12d), an encounter check's name (rp-6), a coin's unitName and pluralName (pf-17).
   notes.push(...ruledFieldNotes(file));
+  // The dungeon turn's pack fields (DT1, DT2, DT5; #945): chances, a hazard's on, perStep, a weather tag's icon.
+  notes.push(...dungeonTurnNotes(file));
+  notes.push(...dungeonMapNotes(file));
+  // An item's powers with uses (RC-10, #988).
+  notes.push(...itemAbilityNotes(file));
   const proposed = isObject(file.meta) && Array.isArray(file.meta.proposedExtensions) ? file.meta.proposedExtensions : [];
   for (const line of proposed.filter((p) => typeof p === 'string' && NOW_IN_FORMAT.test(p))) {
     notes.push(`meta.proposedExtensions lists "${line}", which is now part of the format (07); it can come off the list.`);
@@ -853,12 +894,16 @@ export function formatCounts(file) {
   add('abilities with uses', abilities.filter((a) => a.uses !== undefined).length);
   add('rules sets with creationGuide', entriesOf(file, 'rulesSets').filter((r) => r.creationGuide !== undefined).length);
   add('classes with spellcasting.recover', entriesOf(file, 'classes').filter((c) => isObject(c.spellcasting) && c.spellcasting.recover !== undefined).length);
+  add('classes with spellcasting.castingNeeds', entriesOf(file, 'classes').filter((c) => isObject(c.spellcasting) && isText(c.spellcasting.castingNeeds)).length);
   add('rules sets with named abilities', entriesOf(file, 'rulesSets').filter((r) => Array.isArray(r.abilities) && r.abilities.some(isObject)).length);
   add('classes with race', entriesOf(file, 'classes').filter((c) => c.race !== undefined).length);
   add('races with creation tables', entriesOf(file, 'races').filter((r) => isObject(r.tables)).length);
   add('tables offered at creation', entriesOf(file, 'tables').filter((t) => tableUsesOf(t).some((u) => CREATION_TABLE_USES.includes(u.trim()))).length);
   add('items with an armour block', entriesOf(file, 'items').filter((i) => i.armour !== undefined && i.armour !== null).length);
   add('magic armour with a base to choose', entriesOf(file, 'items').filter((i) => isObject(i.armour) && i.armour.baseArmour !== undefined).length);
+  add('XP sources', entriesOf(file, 'rulesSets').flatMap((r) => (isObject(r.xp) && Array.isArray(r.xp.sources) ? r.xp.sources.filter(isObject) : [])).length);
+  add('level gates', entriesOf(file, 'rulesSets').flatMap((r) => (isObject(r.levelUp) && Array.isArray(r.levelUp.gates) ? r.levelUp.gates.filter(isObject) : [])).length);
+  add('mentors', entriesOf(file, 'npcs').filter((p) => p.mentor !== undefined).length);
   add('progression rows with hpGain', entriesOf(file, 'classes').flatMap((c) => (Array.isArray(c.progression) ? c.progression.filter(isObject) : [])).filter((r) => r.hpGain !== undefined).length);
   add('classes with first spells or learnByLevel', entriesOf(file, 'classes').filter((c) => isObject(c.spellcasting) && (c.spellcasting.firstSpells !== undefined || c.spellcasting.learnByLevel !== undefined)).length);
   for (const [key, n] of Object.entries(explorationCounts(file))) add(key, n);

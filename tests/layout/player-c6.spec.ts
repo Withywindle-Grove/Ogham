@@ -4,7 +4,7 @@
 // Purposes:
 //   Every stacked button in At hand (Quiver and Wield on the bow, Grip and Wield on the long-named axe, Wield on the
 //   knife, Use on the wand, Use on the pinned trait) is a 44 px target at least, 88 px wide at least, all one size, its
-//   word on one line under its icon, the last at its row's right edge, 8 px between a pair; nothing reaches past At hand
+//   word on one line beside its icon, the icon at the left (#1130), the last at its row's right edge, 8 px between a pair; nothing reaches past At hand
 //   and the page never scrolls sideways; at 1180 and 375 px, in light and dark.
 //   The axe's long name wraps rather than being cut (beside its two buttons on a tablet; on a phone the buttons sit
 //   under it, dec-14 row 6, tests/layout/playerAuditRows.spec.ts).
@@ -12,8 +12,10 @@
 //   Edit, with the quill, is on the cards of Your characters, not the Player tab (tfr-4; M1's second frame, approved
 //   2026-11-19; moved here on Francis's yes of 20 Nov 2026): the stacked button, 44 by 88 px at least, at the card's
 //   right, inside the card, at 1180 and 375 px.
-//   The weapon in hand's block (C14; ?p1=weapon) carries Grip and Attack as stacked buttons: one size, 44 by 88 px at
-//   least, 8 px apart, on their own line under the name at the block's right, inside the block (second half).
+//   The weapon in hand's block (C14; ?p1=weapon) carries Grip and Attack in one shape, each icon at the left of its word
+//   (the Beside variant; sitting C of the look of the app, 11 Dec 2026), one size (sb-2: within 1 px of one width, one
+//   height, tops level), 44 by 88 px at least, 8 px apart, on their own line under the name at the block's right,
+//   inside the block (second half); saved as weapon-in-hand-pair-<width>-<scheme>.png.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -61,7 +63,7 @@ for (const scheme of ['light', 'dark'] as const) {
               outerLeft: outer.left,
               outerRight: outer.right,
               oneLine: word.getBoundingClientRect().height <= lineHeight * 1.5,
-              iconAbove: icon.getBoundingClientRect().bottom <= word.getBoundingClientRect().top + 1,
+              iconLeft: icon.getBoundingClientRect().right <= word.getBoundingClientRect().left + 0.5,
               iconColour: getComputedStyle(icon).fill === 'currentcolor' || getComputedStyle(icon).color === getComputedStyle(b).color,
             };
           });
@@ -74,7 +76,7 @@ for (const scheme of ['light', 'dark'] as const) {
           // Every button one size (sb-2).
           expect(Math.abs(f.width - width), f.name).toBeLessThanOrEqual(1);
           expect(f.oneLine, f.name).toBe(true);
-          expect(f.iconAbove, f.name).toBe(true);
+          expect(f.iconLeft, f.name).toBe(true);
           expect(f.iconColour, f.name).toBe(true);
           expect(f.left, f.name).toBeGreaterThanOrEqual(f.outerLeft - 0.5);
           expect(f.right, f.name).toBeLessThanOrEqual(f.outerRight + 0.5);
@@ -96,7 +98,7 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(await accessibilityProblems(page, '[aria-label="At hand"]')).toEqual([]);
       });
 
-      test(`the weapon in hand's Grip and Attack are stacked, one size, at the block's right (${size.width} px)`, async ({ page }) => {
+      test(`the weapon in hand's Grip and Attack are one shape, icon at the left, one size, at the block's right (${size.width} px)`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await page.goto('/layout.html?as=player&p1=weapon');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
@@ -113,11 +115,21 @@ for (const scheme of ['light', 'dark'] as const) {
           expect(b.x).toBeGreaterThanOrEqual(block!.x - 0.5);
           expect(b.x + b.width).toBeLessThanOrEqual(block!.x + block!.width + 0.5);
         }
+        // Both carry their icon at the left of their word (the Beside variant; sitting C of the look of the app, 11 Dec
+        // 2026): one shape on the tile, and one size (sb-2): one width, one height, tops level.
+        for (const b of [grip, attack]) {
+          await expect(b).toHaveClass(/stacked-button--beside/);
+          const [icon, word] = await Promise.all([b.locator('svg').boundingBox(), b.locator('span').first().boundingBox()]);
+          expect(icon!.x + icon!.width).toBeLessThanOrEqual(word!.x + 0.5);
+        }
         expect(Math.abs(g!.width - a!.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(g!.height - a!.height)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(g!.y - a!.y)).toBeLessThanOrEqual(0.5);
         expect(Math.round(a!.x - (g!.x + g!.width))).toBe(8);
         // Their own line under the name (P1 draws two stacked buttons so), at the block's right.
         expect(g!.y).toBeGreaterThanOrEqual(name!.y + name!.height - 0.5);
         expect(block!.x + block!.width - (a!.x + a!.width)).toBeLessThan(24);
+        await region.screenshot({ path: `test-results/layout-screens/weapon-in-hand-pair-${size.width}-${scheme}.png` });
         expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[aria-label="Weapon in hand"]')).toEqual([]);
@@ -131,8 +143,7 @@ for (const size of SIZES) {
     await page.setViewportSize({ width: size.width, height: size.height });
     await openPlayer(page);
     await expect(page.locator('.player').getByRole('button', { name: /^Edit/ })).toHaveCount(0);
-    if (size.width < 600) await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
-    else await page.getByRole('button', { name: 'Character options' }).click();
+    await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Your characters', exact: true }).click();
     const edit = page.getByRole('button', { name: /^Edit / }).first();
     await expect(edit).toBeVisible();

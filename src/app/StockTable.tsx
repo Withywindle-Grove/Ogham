@@ -10,7 +10,6 @@ import { useEffect, useId, useState } from 'react';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { readClock } from '../modules/expedition/clock.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
@@ -20,6 +19,7 @@ import { foldNote, loadPackShopStock, notSoldLabel, resetIds, stockForm, stockRo
 import { BookTable, FoldedGroup } from '../ui/creation.tsx';
 import { SheetScope } from '../ui/Dialog.tsx';
 import { SkeletonRows, StackedButton, StockToggle } from '../ui/parts.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { forSale } from './AddItem.tsx';
 import { priceText } from '../modules/inventory/coinWords.ts';
@@ -29,9 +29,9 @@ import { useLinkDetails } from './LinkedNote.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { Lines } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
+import { useTapGlow } from './tapGlow.ts';
 import { useOneAtATime } from './useOneAtATime.ts';
 import { StockChance } from './TownRequestCards.tsx';
-import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import './StockTable.css';
 import { entryByRef } from '../modules/library/stack.ts';
 
@@ -97,6 +97,8 @@ const STACK = ['stock-table__item', 'stock-table__price', 'stock-table__chance',
 
 export function StockTable({ db, user, campaignId, shop, townSize }: StockTableProps) {
   const show = useToast();
+  const blocked = useBlockedSheet();
+  const { glow, glowClass } = useTapGlow();
   const findId = useId();
   const [read, setRead] = useState<StockRead | 'failed' | null>(null);
   const [version, setVersion] = useState(0);
@@ -121,12 +123,6 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
   // One change at a time: a second flip before the first lands is ignored.
   const once = useOneAtATime();
   const again = () => setVersion((n) => n + 1);
-  /** Undoes this person's newest change of a kind on the stock row its command answered (#711, FX3-15): this thing at this shop. */
-  const undoNewest = async (type: string, on: ChangeTarget | null) => {
-    const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaignId, type, row), on));
-    again();
-    if (notUndone) show({ text: notUndone, error: true });
-  };
 
   if (read === null) return <SkeletonRows rows={3} label="Reading the stock" />;
   if (read === 'failed') {
@@ -149,23 +145,24 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
   const folded = form.always.length > 0 || form.notSold.length > 0;
   const entryOf = new Map(read.things.map((t) => [t.itemId, t.entry]));
 
+  // Toasts (page 92 part 2, nfg-7g): a row's answer is on/off (92-6), no toast; its toggle glows once and reads the
+  // answer, the log keeps the Undo. Reset says itself in place (92-7: every row back on "?"); with nothing to put back,
+  // the pop-up from Reset (92-8). A refusal keeps the error toast (late, 92-10).
   const flip = (row: StockRow, answer: 'in' | 'out') =>
     void once(async () => {
       const done = await runCommand(registry, db, user, setStock, { campaignId, serviceId: shop.stockKey, itemId: row.itemId, day, answer });
       if (!done.ok) return show({ text: done.message, error: true });
       again();
-      show({ text: `${row.name}: ${answer === 'in' ? 'in stock today' : 'not in stock today'}`, onUndo: () => void undoNewest(setStock.name, answeredRow(done)) });
+      glow(row.itemId);
     });
 
   const reset = () =>
     void once(async () => {
       const itemIds = resetIds(rows);
-      if (itemIds.length === 0) return show({ text: 'Nothing here has a chance to roll, so nothing goes back on “?”.' });
+      if (itemIds.length === 0) return blocked.explain('Nothing here has a chance to roll, so nothing goes back on “?”.', '');
       const done = await runCommand(registry, db, user, resetStock, { campaignId, serviceId: shop.stockKey, day, itemIds });
       if (!done.ok) return show({ text: done.message, error: true });
       again();
-      // The row the reset answered it put back on "?" (#711, FX3-15): Undo takes back this shop's reset, not another's.
-      show({ text: `Stock reset: ${itemIds.length} ${itemIds.length === 1 ? 'thing' : 'things'} back on “?”`, onUndo: () => void undoNewest(resetStock.name, answeredRow(done)) });
     });
 
   const cells = (row: StockRow) => {
@@ -180,7 +177,9 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
       ),
       row.price,
       row.cell ? <StockChance chance={row.cell} /> : null,
-      <StockToggle thing={row.name} state={row.answer} onChange={(answer) => flip(row, answer)} />,
+      <span className={glowClass('stock-table__toggle', row.itemId)}>
+        <StockToggle thing={row.name} state={row.answer} onChange={(answer) => flip(row, answer)} />
+      </span>,
     ];
   };
   const table = (title: string, list: readonly StockRow[], bar = true) => <BookTable title={title} head={HEAD} rows={list.map(cells)} wordsColumn={0} stack={STACK} bar={bar} titleStart className="stock-table" />;
@@ -198,6 +197,7 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
   const sold = reading ? availabilityLines(reading.availability) : [];
   return (
     <div className="stock-table__wrap">
+      {blocked.sheet}
       {form.long && (
         <div className="field">
           <label className="visually-hidden" htmlFor={findId}>

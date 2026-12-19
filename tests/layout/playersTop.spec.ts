@@ -11,6 +11,7 @@
 //     light and dark. Each test saves its picture.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const LONG = 'A grey, drowning rain that comes sideways off the lantern coast';
@@ -18,14 +19,14 @@ const LONG = 'A grey, drowning rain that comes sideways off the lantern coast';
 async function openHarbour(page: Page, session: 'running' | 'paused') {
   await page.goto(`/layout.html?as=player&placePage=spots&session=${session}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   await expect(page.getByRole('group', { name: 'Scene facts' })).toBeVisible();
 }
 
 async function openDryFord(page: Page, as: 'player' | 'gm', fair: boolean) {
   await page.goto(`/layout.html?as=${as}${fair ? '&weather=fair' : ''}`);
   await page.getByRole('button', { name: /The Dry Ford/ }).click();
-  if (as === 'player') await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  if (as === 'player') await openTab(page, 'Scene');
   const weather = page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Weather: / });
   await expect(weather).toBeVisible();
   return weather;
@@ -56,7 +57,8 @@ for (const width of [375, 680, 834, 1024] as const) {
       test('at the harbour', async ({ page }) => {
         await openHarbour(page, 'running');
         const time = page.getByRole('region', { name: 'Time' });
-        await expect(time.getByRole('heading', { name: 'The Drowned Harbour, turn 1' })).toBeVisible();
+        // The mode's name and count, never the place (la-14).
+        await expect(time.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeVisible();
         for (const name of ['Next turn', 'Time options', 'Resume session', 'Encounter check']) await expect(time.getByRole('button', { name, exact: true })).toHaveCount(0);
         await expect(time.locator('.scene-band .button-primary')).toHaveCount(0);
         await expect(page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: 'Encounter check: On every move. 1 in 6' })).toBeVisible();
@@ -74,7 +76,7 @@ for (const width of [375, 680, 834, 1024] as const) {
       test('the fold, and three facts', async ({ page }) => {
         await page.goto('/layout.html?as=player&placePage=spot&session=running&ways=1&outdoors=1&daylight=1&weather=due&shared=2');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+        await openTab(page, 'Scene');
         const facts = page.getByRole('group', { name: 'Scene facts' });
         await expect(facts.getByRole('button')).toHaveCount(3);
         await page.evaluate(() => document.fonts.ready);
@@ -111,7 +113,7 @@ for (const width of [375, 680, 834, 1024] as const) {
         await openHarbour(page, 'paused');
         const words = page.getByText('Session paused, waiting for the GM');
         await expect(words).toBeVisible();
-        await expect(page.locator('.scene-band__heading')).toHaveText('The Drowned Harbour');
+        await expect(page.locator('.scene-band__heading')).toHaveText('Dungeon');
         await expect(page.getByRole('button', { name: /Show details/ })).toHaveCount(0);
         const [line, date] = await Promise.all([words.boundingBox(), page.locator('.scene-band__date-line').boundingBox()]);
         if (width < 600) expect(line!.y).toBeGreaterThanOrEqual(date!.y + date!.height - 1);

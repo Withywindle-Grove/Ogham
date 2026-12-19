@@ -95,10 +95,14 @@ export function useWeather(db: Db, user: CurrentUser, campaignId: string, versio
   return { view, reload: () => setOwn((n) => n + 1) };
 }
 
-/** What the campaign store holds for the weather (perf P3a): the scene and the expedition's weather, each step's. */
+/**
+ * What the campaign store holds for the weather (perf P3a): the scene and the expedition's weather, each step's. The
+ * GM's Scene's slice (ST3c, #1203) gives the people who enter it too.
+ */
 export interface WeatherStored {
   scene: SceneState;
   weather: readonly WeatherRoll[];
+  people?: ReadonlyMap<string, { name: string; gm: boolean }>;
 }
 
 async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm: boolean, stored?: WeatherStored): Promise<WeatherView> {
@@ -122,7 +126,7 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
     if (weather === undefined) return { kind: 'error' };
     const base = { campaignId, expeditionId: expedition.id, now, rolledBy, weather, lines: [] as string[], parts: [] as { label: string; words: string[] }[], die: null as string | null, enteredBy: null as string | null, enteredByGm: false, changedBy: null as string | null };
     if (weather) {
-      const people = await loadWeatherPeople(db, campaignId);
+      const people = stored?.people ?? (await loadWeatherPeople(db, campaignId));
       return {
         ...base,
         kind: 'in',
@@ -162,7 +166,7 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
     if (notUndone) show({ text: notUndone, error: true });
   }
 
-  async function enter(view: Extract<WeatherView, { now: WeatherNow }>, tableId: string, roll: string): Promise<boolean> {
+  async function enter(view: Extract<WeatherView, { now: WeatherNow }>, tableId: string, roll: string, outOfSight = false): Promise<boolean> {
     if (busy.current) return false;
     busy.current = true;
     const result = await runCommand(registry, db, user, enterWeather, {
@@ -180,7 +184,10 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
       show({ text: result.message, error: true });
       return false;
     }
-    show({ text: `Today's weather: ${result.value.result}`, onUndo: () => void undo(view.campaignId, enterWeather.name, answeredRow(result)) });
+    // The GM's: the weather shows on the band and the card (92-7), no toast; the GM's Undo is in the log. A player's
+    // Undo is the database's for 30 seconds only (the entrant's, m5b weather roll), so the toast keeps it; so does a
+    // roll entered from the notices, where the weather is out of sight (#1342).
+    if (outOfSight || !isGm(user, view.campaignId)) show({ text: `Today's weather: ${result.value.result}`, onUndo: () => void undo(view.campaignId, enterWeather.name, answeredRow(result)) });
     return true;
   }
 
@@ -194,7 +201,7 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
       show({ text: result.message, error: true });
       return false;
     }
-    show({ text: `Changed today's weather to ${result.value.result}`, onUndo: () => void undo(view.campaignId, correctWeather.name, answeredRow(result)) });
+    // The GM's correction shows on the band and the card (92-7): no toast, its Undo in the log (#1342).
     return true;
   }
 
@@ -208,6 +215,7 @@ export function RollForm({
   onEnter,
   stacked = false,
   inNotice = false,
+  inUrgent = false,
   typed: heldTyped,
   onTyped,
 }: {
@@ -220,6 +228,11 @@ export function RollForm({
   onTyped?: ((typed: string) => void) | undefined;
   /** In the notices sheet (row C1): the notice's line says what to roll, so the box keeps the words as its name alone, and Enter roll is the sheet's one accent. */
   inNotice?: boolean;
+  /**
+   * In the player's Urgent pop-up (92-11, 92-P4; review of c6ad5cef, P1): the box, then Enter roll as one plain button
+   * with the dice, the card's whole width. No accent inside the pop-up.
+   */
+  inUrgent?: boolean;
 }) {
   const id = useId();
   const [ownTyped, setOwnTyped] = useState('');
@@ -239,16 +252,18 @@ export function RollForm({
       {stacked ? (
         // The Weather sheet's (T6): a plain line with the die, "Roll d8.", over the box; the box keeps its full name.
         <RollRow die={die ? dieOf(die) : null}>{die ? `Roll ${die}.` : 'Roll the dice.'}</RollRow>
-      ) : inNotice ? null : (
+      ) : inNotice || inUrgent ? null : (
         <label className="label" htmlFor={id}>
           {label}
         </label>
       )}
       <div className="weather__entry">
-        <input id={id} aria-label={stacked || inNotice ? label : undefined} className="field__input field__input--short" type="text" inputMode="numeric" autoComplete="off" maxLength={9} value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <input id={id} aria-label={stacked || inNotice || inUrgent ? label : undefined} className="field__input field__input--short" type="text" inputMode="numeric" autoComplete="off" maxLength={9} value={typed} onChange={(e) => setTyped(e.target.value)} />
         {stacked ? (
           // The Weather sheet's (T6): the stacked Enter with its tick, the sheet's one accent.
           <StackedButton icon="confirmed" label="Enter" variant="primary" submit />
+        ) : inUrgent ? (
+          <StackedButton icon="rolling-dices" label="Enter roll" submit wide />
         ) : (
           <button type="submit" className={inNotice ? 'button-primary' : 'button-secondary'}>
             Enter roll
@@ -390,6 +405,8 @@ export function useWeatherNotice(
   campaignId: string,
   /** Held above the box (row C1), so a turned tablet keeps a half-typed roll; one typed for an earlier weather is dropped. */
   held?: { roll: HeldRoll | null; onRoll: (roll: HeldRoll) => void },
+  /** For the player's Urgent pop-up (92-11): Enter roll plain and card-wide, with the dice; else the notices box's. */
+  { urgent = false }: { urgent?: boolean } = {},
 ): { key: string; title: ReactNode; said?: string; action?: ReactNode; act?: boolean } | null {
   const onStore = !isGm(user, campaignId);
   const fromStore = usePlayersScene(db, onStore ? user.id : null, campaignId);
@@ -422,8 +439,9 @@ export function useWeatherNotice(
     action: (
       <RollForm
         label={label}
-        inNotice
-        onEnter={(roll) => enter(view, view.now.tableId!, roll)}
+        inNotice={!urgent}
+        inUrgent={urgent}
+        onEnter={(roll) => enter(view, view.now.tableId!, roll, true)}
         typed={held ? (held.roll?.due === due ? held.roll.text : '') : undefined}
         onTyped={held ? (text) => held.onRoll({ due, text }) : undefined}
       />

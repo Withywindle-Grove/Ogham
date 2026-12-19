@@ -1,0 +1,23 @@
+/*
+ * The trap card (DT5, #951; frame 82-8 of december/82, approved 2026-12-10). Tokens only.
+ * The chance led by its die and on whom, the two answers, then the trap's words, a quiet link that unfolds them.
+ */
+.trap-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.trap-card__on {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+}
+
+.trap-card__fold {
+  padding-inline: 0;
+  text-align: start;
+}
+
+.trap-card__body p {
+  margin: 0 0 var(--space-2);
+}

@@ -32,10 +32,10 @@ import {
 import { chainOf, placeCheckOf, type ChainEntry } from '../modules/expedition/placeRules.ts';
 import { keyedName } from '../modules/expedition/placeTree.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { AreaRows, DestinationRow, MoveOnSheet, ProposalSheet, ProposalsWaiting, TravelPopUp, WayLine, WhereTo, type GmDestination, type RowProposal, type WayMove } from '../ui/MoveOnParts.tsx';
+import { AreaRows, CallerAskCard, DestinationRow, MoveOnSheet, ProposalSheet, ProposalsWaiting, WhereTo, type GmDestination, type RowProposal, type WayMove } from '../ui/MoveOnParts.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
-import { EndExpeditionRow, RefreshFailedRow, WhereToLine } from '../ui/WhereToParts.tsx';
-import { playersDestinationsOf, WHERE_TO_WORDS, wayTapWords, type PlayersDestination } from '../modules/expedition/playersWays.ts';
+import { EndExpeditionRow, RefreshFailedRow } from '../ui/WhereToParts.tsx';
+import { playersDestinationsOf, WHERE_TO_WORDS, type PlayersDestination } from '../modules/expedition/playersWays.ts';
 import { changesWords, PLAYERS_READ_WORDS } from '../modules/expedition/moveOnRows.ts';
 import { LOCK_STATES, MoveOnLockPage } from './MoveOnLockSpecimens.tsx';
 import type { WayOn } from '../modules/library/waysOn.ts';
@@ -158,7 +158,7 @@ function PlayersRows({ proposal, rows }: { proposal?: { spot: string; way: strin
       <AreaRows rows={rows} level={4}>
         {(d) => {
           const standing: RowProposal | null = mine && mine.spot === d.id ? (mine.by === 'you' ? { wayKey: mine.way, by: 'you', onCancel: () => setMine(null) } : { wayKey: mine.way, by: mine.by }) : null;
-          return <DestinationRow key={d.id} number={d.number} name={d.name} sub={d.wayLine ? <WayLine>{d.wayLine}</WayLine> : undefined} ways={d.ways} onWay={(key) => setMine({ spot: d.id, way: key, by: 'you' })} proposal={standing} />;
+          return <DestinationRow key={d.id} number={d.number} name={d.name} ways={d.ways} onWay={(key) => setMine({ spot: d.id, way: key, by: 'you' })} proposal={standing} />;
         }}
       </AreaRows>
     </WhereTo>
@@ -192,12 +192,12 @@ const PLAYERS_ONE_AREA = playersDestinationsOf(
   1,
 );
 /** One explored spot as a player's row, under no heading. */
-const asPlayers = (spot: Spot): PlayersDestination => ({ id: spot.id, name: spot.name, number: spot.number, explored: true, wayLine: null, area: null, ways: choices(spot) });
+const asPlayers = (spot: Spot): PlayersDestination => ({ id: spot.id, name: spot.name, number: spot.number, explored: true, area: null, ways: choices(spot) });
 
 export function MoveOnSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
   return (
     <>
-      <Specimen name="Move on (the GM, WT1 A): one row a destination, its ways as stacked buttons at the right; two Areas, each its heading; the closed eye and what players read; Somewhere else… last; no foot line">
+      <Specimen name="Move on (the GM, WT1 A; sl-9, 81-4): one row a destination, its ways as stacked buttons at the right, a tap moves at once; two Areas, each its heading; the closed eye and what players read; Then … where the move puts a check; Somewhere else… last; no foot line">
         <GmSheet />
       </Specimen>
       <Specimen name="Move on (the GM) at a Location the pack marks a way out (page 24, WY1d): End expedition, with the door, last">
@@ -207,14 +207,8 @@ export function MoveOnSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <GmSheet spots={[LONG]} />
         <GmSheet spots={[]} />
       </Specimen>
-      <Specimen name="One way chosen, no obstacle: what the move does, then Move (the accent); Back to the list">
-        <GmSheet opening={{ id: 'wreck', key: 'row' }} />
-      </Specimen>
-      <Specimen name="One way chosen, with an obstacle the GM decides: the obstacle first, then Do they get through? Yes and No, plain">
+      <Specimen name="A way with an obstacle the GM decides, the one way that still opens its step (sl-9; elb-6): the obstacle first, then Do they get through? Yes and No, plain">
         <GmSheet opening={{ id: 'cave', key: 'row' }} />
-      </Specimen>
-      <Specimen name="One way chosen, an obstacle with no name and no place it passes (Obstacle alone), not the GM's to decide: its block, then Move">
-        <GmSheet opening={{ id: 'shed', key: 'piles' }} />
       </Specimen>
       <Specimen name="A proposed way with an obstacle: who asked, 1 of 3 beside the ✕, Not now in the foot">
         <ProposalSheet id="p-wren" askedBy="Wren" move={moveOf(SPOTS, 'cave', 'row')} count="1 of 3" onAnswer={nothing} onNotNow={nothing} onClose={nothing} preview />
@@ -228,23 +222,12 @@ export function MoveOnSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
       <Specimen name="Where to? (players, WT1 C): one Area, no heading; a place with no map number reads Unexplored">
         <PlayersRows rows={PLAYERS_ONE_AREA} />
       </Specimen>
-      <Specimen name="A player's tap on a way (PU1 B, sf-15): the way and the place as the row names them, Takes labelled, the sentence, a plain Got it; under Elsewhere, an unexplored place">
-        {[PLAYERS_TWO_AREAS.find((d) => d.number === '4')!, PLAYERS_TWO_AREAS.at(-1)!].map((d) => {
-          const words = wayTapWords(d, d.ways[0]!);
-          return <TravelPopUp key={d.id} title={words.title} time={words.time} words={words.words} onClose={nothing} preview />;
-        })}
-      </Specimen>
       <Specimen name="Where to? (players): proposed by you, with Cancel; proposed by another in the group; a long name with three ways">
         <PlayersRows rows={[asPlayers(SPOTS[0]!)]} proposal={{ spot: 'wreck', way: 'row', by: 'you' }} />
         <PlayersRows rows={[asPlayers(SPOTS[1]!)]} proposal={{ spot: 'breakwater', way: 'row', by: 'Wren' }} />
         <PlayersRows rows={[asPlayers(LONG)]} />
       </Specimen>
-      {/* A player's Where to? on the Scene (plan dec-9-the-players-scene P2; page 18, PL2 and PL9; d5-2). */}
-      <Specimen name="Where to? (players, PL2): before anything of the place is shown, one quiet line and no ways">
-        <WhereTo empty={false}>
-          <WhereToLine>{WHERE_TO_WORDS.noneYet}</WhereToLine>
-        </WhereTo>
-      </Specimen>
+      {/* A player's Where to? on the Scene (plan dec-9-the-players-scene P2; page 18, PL9; d5-2). */}
       <Specimen name="Where to? (players, PL9; d5-2): a refresh that failed above the list it kept, Try again; End expedition last at a way out">
         <WhereTo empty={false}>
           <RefreshFailedRow words={WHERE_TO_WORDS.stale('turn 13')} onRetry={nothing} />
@@ -252,12 +235,13 @@ export function MoveOnSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
           <EndExpeditionRow onOpen={nothing} />
         </WhereTo>
       </Specimen>
-      {/* Page 12, W1 to W3 (5b): proposals that wait, one card in Waiting for you. Nothing feeds it yet (players
-          can't propose until Moving on's second half), so it is shown here only. */}
-      <Specimen name="Proposals that wait (page 12, W1): one, with an obstacle; Answer… the accent">
-        <ProposalsWaiting accent proposals={[{ id: 'w', who: 'Wren', to: 'the sea cave', way: 'Rowing, 2 turns', obstacle: true }]} onAnswer={() => undefined} />
+      {/* Page 12, W1 to W3 (5b): proposals that wait, one card in Notices (notices-for-the-gm, #1334: no accent inside
+          the pop-up). Nothing feeds it yet (players can't propose until Moving on's second half), so it is shown here
+          only. */}
+      <Specimen name="Proposals that wait (page 12, W1): one, with an obstacle; Answer plain, as in Notices">
+        <ProposalsWaiting proposals={[{ id: 'w', who: 'Wren', to: 'the sea cave', way: 'Rowing, 2 turns', obstacle: true }]} onAnswer={() => undefined} />
       </Specimen>
-      <Specimen name="Proposals that wait (W1, W3): three, first in first out, a long name; Answer… plain beside another waiting card">
+      <Specimen name="Proposals that wait (W1, W3): three, first in first out, a long name; Answer plain beside another waiting card">
         <ProposalsWaiting
           proposals={[
             { id: 'w', who: 'Wren', to: 'the sea cave', way: 'Rowing, 2 turns', obstacle: true },
@@ -266,6 +250,14 @@ export function MoveOnSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
           ]}
           onAnswer={() => undefined}
         />
+      </Specimen>
+      {/* Page 81, 81-3 C (sl-1, #911): the caller's ask, an item of Notices (notices-for-the-gm, #1334: no accent inside
+          the pop-up). */}
+      <Specimen name="The caller’s ask (81-3 C): Not now and Move, both plain, as in Notices">
+        <CallerAskCard title="Wenna, the caller: move on" line="To 4. The Miller’s Loft, climbing, 2 turns." onNotNow={nothing} onMove={nothing} />
+      </Specimen>
+      <Specimen name="The caller’s ask set aside (Not now): Move alone, plain; a long place and 999 turns">
+        <CallerAskCard title="Wenna, the caller: move on" line="To 6. The water stair under the customs house, by the tarred door, climbing, 999 turns." aside onNotNow={nothing} onMove={nothing} />
       </Specimen>
     </>
   );
@@ -358,9 +350,9 @@ function QueuePage() {
 }
 
 /**
- * The layout page's Moving on (`?moveOn=gm`, `way`, `way-long`, `obstacle`, `obstacle-plain`, `proposal`, `proposal-plain`,
+ * The layout page's Moving on (`?moveOn=gm`, `obstacle`, `way-crossing`, `way-out`, `proposal`, `proposal-plain`,
  * `players`, `players-other`, `queue`): each part over or on a plain page, for the layout checks and the pictures
- * of the built parts.
+ * of the built parts. A plain way has no step since sl-9 (its tap moves): only `obstacle` opens one.
  */
 export function MoveOnLayoutPage({ state }: { state: string }) {
   if (state === 'queue') return <QueuePage />;
@@ -375,9 +367,8 @@ export function MoveOnLayoutPage({ state }: { state: string }) {
       </main>
     );
   }
-  // `way-long` (sf-15; PU1 C): a long name that wraps in the step's title, and 999 turns.
-  // `way-crossing` (EB7; 69-18 A, 69-19 B): into the landing, in another Area played another way: its "Changes" line.
-  const opening = state === 'way' ? { id: 'wreck', key: 'row' } : state === 'way-long' ? { id: 'stair', key: 'climb' } : state === 'way-crossing' ? { id: LANDING.id, key: 'row' } : state === 'obstacle' ? { id: 'cave', key: 'row' } : state === 'obstacle-plain' ? { id: 'shed', key: 'piles' } : undefined;
+  // `way-crossing` (EB7; 69-18 A; sl-9, 81-4): the landing, in another Area played another way: its row's crossing line.
+  const opening = state === 'obstacle' ? { id: 'cave', key: 'row' } : undefined;
   return (
     <main className="gallery__move-page">
       <h1>The jetty</h1>

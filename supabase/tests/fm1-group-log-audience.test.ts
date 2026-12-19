@@ -393,6 +393,56 @@ describe("the place a group is entering is the GM's until it has been shown (fm-
     expect(await reads(world.playerA, t)).not.toContain('Cellar of the Bog Lurker');
   });
 
+  // Purpose (#1302, part B): a shown place whose players' name holds a link mark reaches the group's part of the travel
+  // row (`pending_place_name`) as words: the mark's label, never its id and never the raw mark.
+  it("gives the group a shown place's players' name as words, never a link mark's id (#1302)", async () => {
+    const t = await freshTrail();
+    const mill = must(
+      await world.admin
+        .from('places')
+        .insert({ campaign_id: t.campaignId, name: 'Cellar of the Bog Lurker', players_name: 'The [[npc:miller-in-disguise|old]] mill', pack_id: crypto.randomUUID(), pack_entry_id: 'old-mill', pack_type: 'area' })
+        .select('id')
+        .single(),
+    ) as { id: string };
+    const toMill = (row: TravelGroup, cost: number) => as(world.gm, travelMove, { campaignId: t.campaignId, row, cost, terrainId: 'bog', routeId: null, placeName: null, placeId: mill.id });
+    // The group arrives; the GM shows a piece of the place; the group moves on, then turns back with points owed.
+    await ok(toMill(await ok(start(t, 1, 0, 4)), 6));
+    let row = await ok(start(t, 1, 1, 6));
+    const visit = must(await world.admin.from('group_places').select('id').eq('campaign_id', t.campaignId).eq('place_id', mill.id).eq('undone', false).eq('moved_on', false).single()) as { id: string };
+    const piece = must(await world.gm.db.rpc('add_place_piece', { place: mill.id, kind: 'description', body: 'A wheel that turns with no water' })) as { id: string };
+    must(await world.gm.db.rpc('show_place_piece', { visit: visit.id, piece: piece.id, show_it: true }));
+    row = await ok(move(t, row, 1, null, 'moor'));
+    row = await ok(toMill(row, 9));
+    const after = must(await world.playerA.db.from('travel_groups').select('pending_place_name').eq('id', row.id).single());
+    expect(after).toEqual({ pending_place_name: 'The old mill' });
+  });
+
+  // Purpose (#1302, part C; review of part B, Important 1): a shown place whose whole players' name is a link mark no
+  // label can be read from (`[[npc:old-tom`) gives the group no name, not an empty one: a Move… toward it with points
+  // owed succeeds, and the group's `pending_place_name` is null (an empty one breaks the row's own check).
+  it("gives the group no name, and still moves, for a shown place whose players' name is only an unreadable mark (#1302)", async () => {
+    const t = await freshTrail();
+    const mill = must(
+      await world.admin
+        .from('places')
+        .insert({ campaign_id: t.campaignId, name: 'Cellar of the Bog Lurker', players_name: '[[npc:old-tom', pack_id: crypto.randomUUID(), pack_entry_id: 'old-mill', pack_type: 'area' })
+        .select('id')
+        .single(),
+    ) as { id: string };
+    const toMill = (row: TravelGroup, cost: number) => as(world.gm, travelMove, { campaignId: t.campaignId, row, cost, terrainId: 'bog', routeId: null, placeName: null, placeId: mill.id });
+    // The group arrives; the GM shows a piece of the place; the group moves on, then turns back with points owed.
+    await ok(toMill(await ok(start(t, 1, 0, 4)), 6));
+    let row = await ok(start(t, 1, 1, 6));
+    const visit = must(await world.admin.from('group_places').select('id').eq('campaign_id', t.campaignId).eq('place_id', mill.id).eq('undone', false).eq('moved_on', false).single()) as { id: string };
+    const piece = must(await world.gm.db.rpc('add_place_piece', { place: mill.id, kind: 'description', body: 'A wheel that turns with no water' })) as { id: string };
+    must(await world.gm.db.rpc('show_place_piece', { visit: visit.id, piece: piece.id, show_it: true }));
+    row = await ok(move(t, row, 1, null, 'moor'));
+    row = await ok(toMill(row, 9));
+    expect(row.pending).toMatchObject({ placeName: 'Cellar of the Bog Lurker', placeId: mill.id, owed: 6 });
+    const after = must(await world.playerA.db.from('travel_groups').select('pending_owed, pending_place_name').eq('id', row.id).single());
+    expect(after).toEqual({ pending_owed: 6, pending_place_name: null });
+  });
+
   // Purpose: the GM's Undo of a Move… puts the GM's part of the row back with the rest (the earlier place owed again).
   it("Undo of a Move… puts back the GM's part of the row too", async () => {
     const t = await freshTrail();

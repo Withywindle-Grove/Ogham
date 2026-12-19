@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 91, the light tile, the speed tile and the charged mark (#1133 B picks P3, P4, P5, P7). Drawn 2026-12-17 on the real screen; not approved.</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), as on page 90. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-7:48px;
+    --text-14:14px; --text-16:16px; --text-24:24px; --text-30:30px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --line-body:1.5; --radius:4px; --radius-sheet:20px;
+    --device-tablet-w:1180px;
+  }
+  body { margin:0; padding:var(--space-5); background:#8A8378; font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:#191714; }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:#fff; }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:#fff; }
+  .note { max-width:var(--device-tablet-w); background:#fff; padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; margin-bottom:var(--space-4); }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:#fff; margin:0 0 var(--space-1); }
+  .frame { display:inline-block; margin:0 var(--space-5) var(--space-5) 0; vertical-align:top; }
+  .frame img { display:block; border-radius:var(--radius-sheet); outline:1px solid #191714; }
+  .half img { width:580px; }
+  .wide img { max-width:var(--device-tablet-w); width:100%; border-radius:var(--radius); }
+  table { border-collapse:collapse; background:#fff; font-size:var(--text-14); max-width:var(--device-tablet-w); }
+  td, th { border:1px solid #D6D3CC; padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+</style>
+</head>
+<body>
+<h1>Page 91: the light tile, the speed tile, and one mark for "charged"</h1>
+<h2>Round 3: embers on the full sheet's rows and on an item's charges (drawn 2026-12-17, approved 2026-12-17)</h2>
+<div class="note">
+  <p><b>Approved 2026-12-17 18:58 UTC</b> by Francis: 91-F1 to 91-F5 and 91-F6B (B picked over A); the phones approved by Claude. Decisions: <code>docs/09-new/project-thread-cqze6x.md</code>.</p>
+  <p><b>Asked</b> (Francis, 2026-12-17 18:29 UTC): "yes embers, remove the 'x of y' words" on the full sheet's Abilities and Traits rows and on an item's charges ("Portions: 2 of 3 left"). The question came from #1324 (LSC-6), ⚑ 1 and ⚑ 2 of its pull request text.</p>
+  <p><b>What changes.</b> A trait's or ability's uses on the full sheet: plain embers 8 px after the name, as on the Player tab (91-E1). The figure at the right keeps its other words ("drawback", "at level 4", "+5%"); "2 of 3 left" and "1 use a day" go. An item's charges: the row's line "2 of 3 portions" becomes the embers; the item's pop-up keeps its label ("Portions") and shows the embers beside it. Every item is plain green (lsc-6 ⚑3).</p>
+  <p><b>The rules for a count.</b> A full count of 5 or less: one ember a charge left, one cold ring a charge used. Past five: one ember "×N" and one ring "×N" (91-F5: "×999"). No full count in the pack: embers only, no rings (91-F5, Salve tin). None left, full count known: all rings. None left, no full count: the word "Spent". A hidden count stays words: "Portions: ?" (91-F3, Rum flask). "Portions not set" stays words. The GM's view of a hidden count (not drawn): embers, then "(hidden)".</p>
+  <p><b>Heard.</b> A screen reader keeps the words: "Second wind, 2 of 3 left"; "Rum bottle, 2 of 3 portions". The embers are hidden from it (as built in #1324).</p>
+  <p><b>How drawn.</b> The built app (#1324's branch, embers built) with the marks put in by a script; the real <code>Embers</code> classes and tokens.</p>
+</div>
+<div class="frame half" data-frame="91-F1"><p class="cap">91-F1 · light · 1180 · the full sheet's Traits: Second wind, 2 left, 1 used</p><img src="png/91-F1-1180-light.png" alt="Traits pop-up with two green embers and one ring after Second wind"></div>
+<div class="frame half" data-frame="91-F1d"><p class="cap">91-F1d · dark · 1180</p><img src="png/91-F1-1180-dark.png" alt="The same, dark"></div>
+<div class="frame half" data-frame="91-F2"><p class="cap">91-F2 · light · 1180 · Abilities: an ember beside "drawback"; not gained yet keeps "at level 4"</p><img src="png/91-F2-1180-light.png" alt="Abilities pop-up with one ember after Oath of light"></div>
+<div class="frame half" data-frame="91-F2d"><p class="cap">91-F2d · dark · 1180</p><img src="png/91-F2-1180-dark.png" alt="The same, dark"></div>
+<div class="frame half" data-frame="91-F3"><p class="cap">91-F3 · light · 1180 · At hand: a wand 3 of 5, a bottle 2 of 3, a hidden count kept as words</p><img src="png/91-F3-1180-light.png" alt="At hand rows with embers under Glow wand and Rum bottle"></div>
+<div class="frame half" data-frame="91-F3d"><p class="cap">91-F3d · dark · 1180</p><img src="png/91-F3-1180-dark.png" alt="The same, dark"></div>
+<div class="frame half" data-frame="91-F4"><p class="cap">91-F4 · light · 1180 · the item's pop-up: "Portions" and its embers</p><img src="png/91-F4-1180-light.png" alt="Rum bottle pop-up with Portions and two embers and a ring"></div>
+<div class="frame half" data-frame="91-F4d"><p class="cap">91-F4d · dark · 1180</p><img src="png/91-F4-1180-dark.png" alt="The same, dark"></div>
+<div class="frame half" data-frame="91-F5"><p class="cap">91-F5 · light · 1180 · messy: a long name at 999 of 999, no full count (1 left), 2 of 4</p><img src="png/91-F5-1180-light.png" alt="Messy counts: ember times 999, one ember, two embers and two rings"></div>
+<div class="frame half" data-frame="91-F5d"><p class="cap">91-F5d · dark · 1180</p><img src="png/91-F5-1180-dark.png" alt="The same, dark"></div>
+<div class="frame" data-frame="91-FP"><p class="cap">91-FP · phone · 375 · light: the full sheet page, At hand, the item's sheet</p><img style="width:375px" src="png/91-FP1-375-light.png" alt="Full sheet on a phone"><img style="width:375px" src="png/91-FP2-375-light.png" alt="At hand on a phone"><img style="width:375px" src="png/91-FP3-375-light.png" alt="Item sheet on a phone"></div>
+<div class="frame" data-frame="91-FPd"><p class="cap">91-FPd · phone · 375 · dark</p><img style="width:375px" src="png/91-FP1-375-dark.png" alt="Full sheet on a phone, dark"><img style="width:375px" src="png/91-FP2-375-dark.png" alt="At hand on a phone, dark"><img style="width:375px" src="png/91-FP3-375-dark.png" alt="Item sheet on a phone, dark"></div>
+<h3 style="color:#fff">Round 3: a pinned item power's ember, two options (⚑ for Francis)</h3>
+<div class="note">
+  <p><b>A, as built in #1324:</b> the ember after the power's line, "Casts Unmake fear ●". <b>B:</b> the ember after the name, as on a trait row (91-E1); the line keeps "Casts Unmake fear". Heard the same in both: "Casts Unmake fear, 1 of 1 left today".</p>
+  <p><b>Picked B</b> (Francis, 2026-12-17 18:56 UTC): "keep it next to the name, even if it carries to the next row". Shorter names, or players renaming, are not for now.</p>
+  <p><b>Found:</b> at 1180 the long test name "Thornhilt blade: Bolster courage" leaves no room beside it, so in B the ember drops to a line of its own, and the block grows one line. At 375 the name already wraps, and the ember fits after its last word.</p>
+</div>
+<div class="frame half" data-frame="91-F6A"><p class="cap">91-F6A · light · 1180 · A: the ember on the line under the name</p><img src="png/91-F6A-1180-light.png" alt="Pinned power with the ember after Casts Unmake fear"></div>
+<div class="frame half" data-frame="91-F6B"><p class="cap">91-F6B · light · 1180 · B: the ember beside the name (here it wraps)</p><img src="png/91-F6B-1180-light.png" alt="Pinned power with the ember after its name, on its own line"></div>
+<div class="frame half" data-frame="91-F6Ad"><p class="cap">91-F6Ad · dark · 1180 · A</p><img src="png/91-F6A-1180-dark.png" alt="A, dark"></div>
+<div class="frame half" data-frame="91-F6Bd"><p class="cap">91-F6Bd · dark · 1180 · B</p><img src="png/91-F6B-1180-dark.png" alt="B, dark"></div>
+<div class="frame" data-frame="91-F6P"><p class="cap">91-F6P · phone · 375 · A and B, light and dark</p><img style="width:375px" src="png/91-F6A-375-light.png" alt="A on a phone"><img style="width:375px" src="png/91-F6B-375-light.png" alt="B on a phone"><img style="width:375px" src="png/91-F6A-375-dark.png" alt="A on a phone, dark"><img style="width:375px" src="png/91-F6B-375-dark.png" alt="B on a phone, dark"></div>
+<h3 style="color:#fff">Round 3 critique (impeccable critique) and phone audit</h3>
+<table>
+  <tr><th>#</th><th>Finding</th><th>Proposed</th></tr>
+  <tr><td>R3-1</td><td>An item row loses its unit word ("portions", "charges"). Two items with different units look the same on the row.</td><td>⚑ A: embers alone, as drawn (the pop-up and Use still name the unit). B: embers then the unit word, "●●○ portions". <b>Answered A</b> (Francis, 2026-12-17 18:56 UTC): embers alone.</td></tr>
+  <tr><td>R3-2</td><td>A row with embers and a figure ("drawback") puts marks at both ends of the row. The eye still reads the name first.</td><td>Accepted, as drawn.</td></tr>
+  <tr><td>R3-3</td><td>A count past five reads "×999" with one ember: the full count is not shown.</td><td>Accepted: the same rule as spells (84-M). The pop-up's heard words keep it.</td></tr>
+  <tr><td>R3-4</td><td>Colour is not alone: lit and used differ by shape (solid core, dashed ring), so greyscale still works.</td><td>None.</td></tr>
+  <tr><td>R3-5 (phone audit)</td><td>At 375 the marks fit beside the longest test name and under it on item rows; no sideways scroll; the row stays the 44 px target; the item's sheet is the app's bottom sheet.</td><td>Phone layout approved by Claude (R3-1 answered: embers alone).</td></tr>
+</table>
+<p class="cap">Not checked: Larger text; 1024 and 820; the GM's hidden count (words only above); a spent item (all rings) has no picture.</p>
+
+<h2>Round 2: Francis's picks (2026-12-17), drawn together</h2>
+<div class="note">
+  <p><b>Rulings lsc-1 to lsc-7</b> (<code>docs/design/rulings/light-speed-charge-a-2026-12-17.md</code>): L2 without its Lit and refills lines, the ring glowing when lit, no verb under it; a tap on the ring opens a pop-up that puts out or lights, naming a refill or a spell; no buttons on a burnt-out tile; S2 for speed; the green ember; the status rings lined up at the top. Round 1's options are below, for the record.</p>
+  <p><b>Approved 2026-12-17</b> by Francis, with one change drawn: the light's ring and name centred in the tile (lsc-8). The three questions are answered as drawn: one pop-up for "Light which?"; Refill and Use a charge in the light's own pop-up (91-R5); green for every item until a pack names its kind.</p>
+  <p><b>Phone, checked by Claude at 375</b> (Francis, 2026-12-03): the light tile and the ember fit; S2's two boxes did not fit half a row ("In a fight" broke over two lines), so on a phone Movement takes the whole row and Encumbrance goes under it; no sideways scroll; the ring is a 96 px target; the pop-ups are the app's bottom sheet. Not checked: Larger text.</p>
+</div>
+<div class="frame half" data-frame="91-P"><p class="cap">91-P · light · 1180 · every pick together</p><img src="png/91-P-1180-light.png" alt="The Player tab with the glowing light ring, S2 and statuses aligned"></div>
+<div class="frame half" data-frame="91-Pd"><p class="cap">91-Pd · dark · 1180</p><img src="png/91-P-1180-dark.png" alt="The same, dark"></div>
+<div class="frame half" data-frame="91-P1024"><p class="cap">91-P1024 · light · 1024</p><img src="png/91-P-1024-light.png" alt="The same at 1024"></div>
+<div class="frame half" data-frame="91-P1024d"><p class="cap">91-P1024d · dark · 1024</p><img src="png/91-P-1024-dark.png" alt="The same at 1024, dark"></div>
+<div class="frame wide" data-frame="91-L2b"><p class="cap">91-L2b · the light tile: lit (glows) · last turn · out · burnt out (no buttons) · messy</p><img src="png/91-L2b-states-light.png" alt="The revised light tile in five states"></div>
+<div class="frame" data-frame="91-R1"><p class="cap">91-R1 · tap a lit ring</p><img style="width:580px" src="png/91-R1-1180-light.png" alt="Put out Storm lantern pop-up"></div>
+<div class="frame" data-frame="91-R2"><p class="cap">91-R2 · tap an unlit ring, one way</p><img style="width:580px" src="png/91-R2-1180-light.png" alt="Light Storm lantern pop-up"></div>
+<div class="frame" data-frame="91-R3"><p class="cap">91-R3 · burnt out, one way, with a refill</p><img style="width:580px" src="png/91-R3-1180-light.png" alt="Light with a refill pop-up"></div>
+<div class="frame" data-frame="91-R4"><p class="cap">91-R4 · several ways: a refill, another light, a spell</p><img style="width:580px" src="png/91-R4-1180-light.png" alt="Light which pop-up"></div>
+<div class="frame" data-frame="91-R5"><p class="cap">91-R5 · ⚑2: the name's pop-up with Refill and Use a charge</p><img style="width:580px" src="png/91-R5-1180-light.png" alt="The light's pop-up with Refill and Use rows"></div>
+<div class="frame" data-frame="91-R6"><p class="cap">91-R6 · burnt out, nothing to light</p><img style="width:580px" src="png/91-R6-1180-light.png" alt="Burnt out, nothing to light"></div>
+<div class="frame" data-frame="91-PP"><p class="cap">91-PP · phone · 375 · light, the whole tab</p><img style="width:375px" src="png/91-P-375-light.png" alt="The Player tab on a phone"></div>
+<div class="frame" data-frame="91-PPd"><p class="cap">91-PPd · phone · 375 · dark</p><img style="width:375px" src="png/91-P-375-dark.png" alt="The same, dark"></div>
+<div class="frame" data-frame="91-RP"><p class="cap">91-RP · phone · 375 · dark · R1 to R6 as bottom sheets</p><img style="width:375px" src="png/91-R1-375-dark.png" alt="R1 phone"><img style="width:375px" src="png/91-R2-375-dark.png" alt="R2 phone"><img style="width:375px" src="png/91-R3-375-dark.png" alt="R3 phone"><img style="width:375px" src="png/91-R4-375-dark.png" alt="R4 phone"><img style="width:375px" src="png/91-R5-375-dark.png" alt="R5 phone"><img style="width:375px" src="png/91-R6-375-dark.png" alt="R6 phone"></div>
+<table>
+  <tr><th>#</th><th>Critique, round 2</th><th>Proposed</th></tr>
+  <tr><td>11</td><td>Put out now takes two taps (ring, then Put out), where it took one. Hard rule 10 prefers Undo to a question.</td><td>Ruled by Francis (lsc-3). Put out keeps its Undo after.</td></tr>
+  <tr><td>12</td><td>With no "Lit" line, lit and out differ by the arc's colour and the glow. In greyscale the glow still shows; an out ring has no arc at all.</td><td>Accepted: the arc's presence carries it, not colour alone.</td></tr>
+  <tr><td>13</td><td>A zero-offset halo is decoration by the usual rule.</td><td>Here it means "burning", asked for by Francis; the only glow on the tab besides the embers.</td></tr>
+</table>
+<h2>Round 1: the options</h2>
+<div class="note">
+  <p><b>Why.</b> Francis's #1133 B picks, 2026-12-17: P3 and P4, "this tile needs a rework, propose 5 alternatives", superseding #1279's tile; P5, "give in an encounter more prominence (propose 5 alternatives)"; P7, remove "1 of 1 left, back each day" and use the Magic tab's glowing ember as the standard charged and uncharged mark, in a colour that is neither arcane nor divine unless the thing is one of those kinds of magic.</p>
+  <p><b>Drawn on the real screen.</b> Each frame is the built Player tab from the layout page (<code>layout.html?as=player&amp;p1=four</code>, the shared P1 character), at 1180 by 820 (a tablet held sideways), with the tile changed by a style override and injected markup. Nothing else on the screen changes. Every name and figure is invented (hard rule 2). Tokens only; one new colour group is proposed (P7, below).</p>
+  <p><b>What you pick.</b> One light option (L1 to L5), one speed option (S1 to S5), and one ember colour (A, B or C). The phone frames and the light's pop-up (Use and Refill behind a tap, #1303) are drawn after your pick: drawing them for ten options would be wasted.</p>
+  <p><b>States drawn for each light option</b>, left to right on its strip: lit, 4 of 6 turns, 3 refills · the last turn, no refills · out, 4 turns left · burnt out, 3 refills (Refill and Light another, the button group #1132 built, turned into its list in the narrow tile) · messy (a long name, 999 turns, 999 refills). <b>For each speed option:</b> out of a fight · in a fight · messy (999 and 9,999).</p>
+</div>
+
+<h2>Light tile (P3, P4)</h2>
+<div class="note">
+  <p>Common to all five: the ring keeps its tap (Put out or Light, a 72 by 76 target). A tap on the light's name opens its pop-up with Use and Refill (#1303's "buttons behind a tap"), so no button sits on a lit tile. A burnt-out light keeps its two buttons on the tile, as built. ▲ and the Warning colour mark the last turn and a burnt-out light.</p>
+  <ul>
+    <li><b>L1, the tile pattern.</b> Name small; the turns left as the tile's figure, as Armour class shows 13; refills under it; the ring at the top right.</li>
+    <li><b>L2, the big ring.</b> The ring is the figure: turns left inside a 96 px ring; the name, Lit or Out, and the refills beside it.</li>
+    <li><b>L3, one flame a turn.</b> Lit flames first, burnt turns hollow, the way the Magic tab's embers count castings; past six, one flame and "×N". Refills as the flask and "×3".</li>
+    <li><b>L4, the burn bar.</b> A block a turn, as the hit points' bar; "4 turns left" over it; refills under it.</li>
+    <li><b>L5, the light joins the statuses.</b> The light leaves the tiles and stands first in the status row at the top, a ring with "Lantern, 4 turns" under it; the level tile takes the whole row. A tap opens the light's pop-up (Put out, Use, Refill).</li>
+  </ul>
+</div>
+<div class="frame half" data-frame="91-L1"><p class="cap">91-L1 · light · 1180 · the tile pattern</p><img src="png/91-L1-1180-light.png" alt="The Player tab with the light tile showing 4 turns as its figure"></div>
+<div class="frame half" data-frame="91-L2"><p class="cap">91-L2 · light · 1180 · the big ring</p><img src="png/91-L2-1180-light.png" alt="The Player tab with the light's turns inside a large ring"></div>
+<div class="frame half" data-frame="91-L3"><p class="cap">91-L3 · light · 1180 · one flame a turn</p><img src="png/91-L3-1180-light.png" alt="The Player tab with a row of flames for turns left"></div>
+<div class="frame half" data-frame="91-L4"><p class="cap">91-L4 · light · 1180 · the burn bar</p><img src="png/91-L4-1180-light.png" alt="The Player tab with a segmented burn bar"></div>
+<div class="frame half" data-frame="91-L5"><p class="cap">91-L5 · light · 1180 · the light in the status row</p><img src="png/91-L5-1180-light.png" alt="The Player tab with the lantern as the first status ring"></div>
+<div class="frame wide" data-frame="91-L1s"><p class="cap">91-L1s · L1's states: lit · last turn · out · burnt out · messy</p><img src="png/91-L1-states-light.png" alt="L1 in five states"></div>
+<div class="frame wide" data-frame="91-L2s"><p class="cap">91-L2s · L2's states</p><img src="png/91-L2-states-light.png" alt="L2 in five states"></div>
+<div class="frame wide" data-frame="91-L3s"><p class="cap">91-L3s · L3's states</p><img src="png/91-L3-states-light.png" alt="L3 in five states"></div>
+<div class="frame wide" data-frame="91-L4s"><p class="cap">91-L4s · L4's states</p><img src="png/91-L4-states-light.png" alt="L4 in five states"></div>
+<div class="frame wide" data-frame="91-L5s"><p class="cap">91-L5s · L5's states, the status row</p><img src="png/91-L5-states-light.png" alt="L5 in five states"></div>
+<div class="frame half" data-frame="91-L1d"><p class="cap">91-L1d · dark · 1180</p><img src="png/91-L1-1180-dark.png" alt="L1 dark"></div>
+<div class="frame half" data-frame="91-L2d"><p class="cap">91-L2d · dark · 1180</p><img src="png/91-L2-1180-dark.png" alt="L2 dark"></div>
+<div class="frame half" data-frame="91-L3d"><p class="cap">91-L3d · dark · 1180</p><img src="png/91-L3-1180-dark.png" alt="L3 dark"></div>
+<div class="frame half" data-frame="91-L4d"><p class="cap">91-L4d · dark · 1180</p><img src="png/91-L4-1180-dark.png" alt="L4 dark"></div>
+<div class="frame half" data-frame="91-L5d"><p class="cap">91-L5d · dark · 1180</p><img src="png/91-L5-1180-dark.png" alt="L5 dark"></div>
+
+<h2>Speed tile (P5)</h2>
+<div class="note">
+  <p>Today: "120 paces" as the figure, "Speed, 40 paces in a fight" under it. The tap that explains how it is worked out stays on every option.</p>
+  <ul>
+    <li><b>S1, swap.</b> "40 paces" is the figure; "in a fight, 120 paces out of one" under it. Always.</li>
+    <li><b>S2, two halves.</b> In a fight and Out of a fight, each a figure of the same size, in two white boxes as the scores are.</li>
+    <li><b>S3, changes with the scene.</b> Out of a fight, as today. While an encounter runs, the tile takes the Selected wash and edge, "In a fight" with the attack icon, and 40 paces as its figure. Drawn here in a fight.</li>
+    <li><b>S4, icon-led.</b> The attack icon and "40" large, "paces in a fight"; the boot and "120 paces out of a fight" smaller under it. Always.</li>
+    <li><b>S5, load and speed together.</b> Movement joins Encumbrance in one wide tile, as the load sets the speed: the load bar, then the fight and walking paces. ⚑ It meets the Encumbrance rework already ruled (P6).</li>
+  </ul>
+</div>
+<div class="frame half" data-frame="91-S1"><p class="cap">91-S1 · light · 1180 · swap</p><img src="png/91-S1-1180-light.png" alt="Speed tile with 40 paces in a fight as the figure"></div>
+<div class="frame half" data-frame="91-S2"><p class="cap">91-S2 · light · 1180 · two halves</p><img src="png/91-S2-1180-light.png" alt="Speed tile in two halves"></div>
+<div class="frame half" data-frame="91-S3"><p class="cap">91-S3 · light · 1180 · in a fight</p><img src="png/91-S3-1180-light.png" alt="Speed tile highlighted during an encounter"></div>
+<div class="frame half" data-frame="91-S4"><p class="cap">91-S4 · light · 1180 · icon-led</p><img src="png/91-S4-1180-light.png" alt="Speed tile with attack icon and large 40"></div>
+<div class="frame half" data-frame="91-S5"><p class="cap">91-S5 · light · 1180 · load and speed</p><img src="png/91-S5-1180-light.png" alt="Encumbrance and speed in one tile"></div>
+<div class="frame wide" data-frame="91-S1s"><p class="cap">91-S1s · S1: out of a fight · in a fight · messy</p><img src="png/91-S1-states-light.png" alt="S1 states"></div>
+<div class="frame wide" data-frame="91-S2s"><p class="cap">91-S2s · S2's states</p><img src="png/91-S2-states-light.png" alt="S2 states"></div>
+<div class="frame wide" data-frame="91-S3s"><p class="cap">91-S3s · S3's states</p><img src="png/91-S3-states-light.png" alt="S3 states"></div>
+<div class="frame wide" data-frame="91-S4s"><p class="cap">91-S4s · S4's states</p><img src="png/91-S4-states-light.png" alt="S4 states"></div>
+<div class="frame wide" data-frame="91-S5s"><p class="cap">91-S5s · S5's states</p><img src="png/91-S5-states-light.png" alt="S5 states"></div>
+<div class="frame half" data-frame="91-S1d"><p class="cap">91-S1d · dark</p><img src="png/91-S1-1180-dark.png" alt="S1 dark"></div>
+<div class="frame half" data-frame="91-S2d"><p class="cap">91-S2d · dark</p><img src="png/91-S2-1180-dark.png" alt="S2 dark"></div>
+<div class="frame half" data-frame="91-S3d"><p class="cap">91-S3d · dark</p><img src="png/91-S3-1180-dark.png" alt="S3 dark"></div>
+<div class="frame half" data-frame="91-S4d"><p class="cap">91-S4d · dark</p><img src="png/91-S4-1180-dark.png" alt="S4 dark"></div>
+<div class="frame half" data-frame="91-S5d"><p class="cap">91-S5d · dark</p><img src="png/91-S5-1180-dark.png" alt="S5 dark"></div>
+
+<h2>One mark for charged and used (P7)</h2>
+<div class="note">
+  <p>The Magic tab's ember (<code>src/ui/Embers.tsx</code>, frames 84-L1 and 84-M) becomes the mark for every count of uses: an ability or trait, an item's charges, a light's charges. A charge left glows; a charge used is the cold dashed ring; past five, one of each and "×N". The words "1 of 1 left, back each day" go; the row's screen-reader label keeps them.</p>
+  <p><b>Colour by kind.</b> Arcane stays blue, divine stays gold. Everything else (an ability, a trait, a thing with no kind of magic) takes a new third colour, <code>--ember-plain</code>, with its own heart and glow. Three candidates: <b>A verdigris green</b> (proposed: far from blue, gold, the accent and the danger red), <b>B copper</b> (warm, but near the accent and the light's gold), <b>C slate</b> (calm, but reads as "off").</p>
+  <p>Measured contrast of each core on the page: A 4.96:1 light, 8.75:1 dark · B 5.19:1, 7.19:1 · C 6.10:1, 8.63:1 (arcane 4.32:1, divine 3.28:1, for reference). All over the 3:1 a graphic needs.</p>
+</div>
+<div class="frame half" data-frame="91-E1"><p class="cap">91-E1 · light · 1180 · Steady flame with a verdigris ember, no words</p><img src="png/91-E1-1180-light.png" alt="Steady flame with a green ember beside its name"></div>
+<div class="frame half" data-frame="91-E1d"><p class="cap">91-E1d · dark · 1180</p><img src="png/91-E1-1180-dark.png" alt="The same, dark"></div>
+<div class="frame wide" data-frame="91-E2"><p class="cap">91-E2 · light · candidates A, B, C: an ability charged and used, a trait 2 of 3, an arcane wand, a divine relic, past five, none left</p><img src="png/91-E2-colours-light.png" alt="Three colour candidates for the plain ember"></div>
+<div class="frame wide" data-frame="91-E2d"><p class="cap">91-E2d · dark · the same</p><img src="png/91-E2-colours-dark.png" alt="The candidates, dark"></div>
+
+<h2>Critique (impeccable critique, run before this page went to Francis)</h2>
+<table>
+  <tr><th>#</th><th>Finding</th><th>Proposed</th></tr>
+  <tr><td>1</td><td>L1, L2, L4: the turns left is now the first thing the eye meets; today it is the third line. L3 needs counting past three flames; L5 puts it at the top but in the smallest words.</td><td>L1 or L2 if "how long have I got" is the question at the table; L5 if the light should feel like a status that runs out.</td></tr>
+  <tr><td>2</td><td>L4's gold blocks on the track measure 2.7:1, under the 3:1 a graphic needs. "4 turns left" over the bar carries the fact, so colour is not alone, but the bar is weak.</td><td>If L4 is picked: the used blocks take a stronger track or a dashed edge.</td></tr>
+  <tr><td>3</td><td>L5 moves a thing the player acts on (light, put out, refill) into a row of conditions they only read. The level tile then stands alone and wide.</td><td>Only if you want the light read as a timer, like Chilled. Otherwise L1 or L2.</td></tr>
+  <tr><td>4</td><td>Every light option hides Use and Refill behind a tap (#1303). Refilling a lit light is one tap more than today.</td><td>Accepted by your #1303 ruling; the burnt-out light keeps its two buttons on the tile.</td></tr>
+  <tr><td>5</td><td>The burnt-out pair does not fit side by side in the 235 px tile, so it stacks, as the built group does.</td><td>As built (#1132); no change.</td></tr>
+  <tr><td>6</td><td>S1, S2 and S4 show the fight speed first at all times, so the walking speed is second even when the party walks. S3 changes with the scene but needs the app to know an encounter runs on this player's screen.</td><td>S3 if the screen knows the encounter (it does for the players' Scene); S1 as the plainest.</td></tr>
+  <tr><td>7</td><td>S3 uses the Selected wash for "in a fight". Selected means "chosen" elsewhere.</td><td>If S3 is picked: a Warning-edge or the attack icon alone, with no wash.</td></tr>
+  <tr><td>8</td><td>S5 merges two tiles; the Encumbrance tile already has a rework ruled (P6, "encumbrance already has a rework").</td><td>⚑ Only with that rework, not before.</td></tr>
+  <tr><td>9</td><td>P7: a colour now carries the kind (plain, arcane, divine). In greyscale A and divine look alike. The kind is never the only fact: the chip or the row says it.</td><td>Accepted; the words carry the kind.</td></tr>
+  <tr><td>10</td><td>P7: an item's kind of magic (arcane or divine) is not a field today, so every item would glow in the plain colour.</td><td>⚑ The pack says an item's kind, or all items take the plain colour for now.</td></tr>
+</table>
+
+<h2>Checked and not checked</h2>
+<div class="note">
+  <ul>
+    <li>Checked: 1180 light and dark; each light state and speed state; long names and 999; the ring's 72 by 76 tap; no disabled button; contrast above.</li>
+    <li>Not checked: 1024, 820 and the phone (drawn after the pick, then audited at 375); Larger text; the light's pop-up (#1303's mockup, drawn after the pick); motion (none proposed).</li>
+  </ul>
+</div>
+</body>
+</html>

@@ -11,11 +11,15 @@
 // so a builder reads their assertions by hand (docs/09-decisions-log.md, [process], 1 Dec). The verdict is its last
 // line, so a builder reading the tail sees it (retro of loop 7b, change 1). After the type check, the migration stamp
 // order (scripts/migration-stamp-order.mjs; retro of the magic loop, change 4) and the migration writes to realtime
-// tables (scripts/migration-realtime-writes.mjs; retro of the player-pack loop, finding 1); then the twins a change
+// tables (scripts/migration-realtime-writes.mjs; retro of the player-pack loop, finding 1) and one-argument btrim in
+// new migrations (scripts/migration-btrim.mjs; retro of the keep pack gaps loop, finding 1a); the frame marks on changed
+// mockup pages (scripts/frame-marks.mjs; retro of the look of the app loop, finding 2); the frame ids that the lines
+// a change adds to a spec name, each marked on its page (scripts/frame-ids.mjs; retro of Magic 9a, finding 1b); then the twins a change
 // touches on one side only (scripts/twin-check.mjs; retro of fixes loop 2, finding 1a), listed, never failing.
-// "Changed" is against OGHAM_QUICK_BASE when it is set; else, on a ticket or fix branch (`<spec-name>-<suffix>`), the
-// integration branch it was cut from; else origin/main. Against origin/main a ticket branch carried every other
-// ticket's files too, and took 15 minutes (retro of the player-pack loop, finding 6). The paths go to each command in
+// "Changed" is against OGHAM_QUICK_BASE when it is set; else the remote branch HEAD was cut from, else origin/main
+// (scripts/diff-base.mjs, shared with gallery:changed and layout:affected; menu put-away retro, change 9). Against
+// origin/main a ticket branch carried every other ticket's files too, and took 15 minutes (retro of the player-pack
+// loop, finding 6). The paths go to each command in
 // parts short enough for Windows' command line (OGHAM_QUICK_ARG_CHARS characters, default 6000, the fixed arguments
 // counted in).
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -24,6 +28,10 @@ import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { configDefaults as vitestDefaults } from 'vitest/config';
+import { diffBase } from './diff-base.mjs';
+import { changedSpecTexts, run as frameIds } from './frame-ids.mjs';
+import { run as frameMarks } from './frame-marks.mjs';
+import { run as btrimCalls } from './migration-btrim.mjs';
 import { run as realtimeWrites } from './migration-realtime-writes.mjs';
 import { run as stampOrder } from './migration-stamp-order.mjs';
 import { run as twinCheck } from './twin-check.mjs';
@@ -61,36 +69,6 @@ export function argChars(value) {
 }
 
 /**
- * The base to compare with when OGHAM_QUICK_BASE is not set. A ticket or fix branch is named `<spec-name>-<suffix>`
- * (`bog-loop-664-lantern`, `bog-loop-review-fixes`): its base is the longest `origin/<prefix>` of its name, cut at a
- * hyphen, that is in `remotes` (as `origin/<name>`) and that `cutFrom(name)` says the branch was cut from. Without
- * that, a spec branch `bog-loop-2` took `origin/bog-loop` (review of #710, finding 10). Any other branch, and a
- * detached HEAD, takes origin/main.
- */
-export function defaultBase(branch, remotes, cutFrom = () => true) {
-  const have = new Set(remotes);
-  const parts = branch.split('-');
-  for (let count = parts.length - 1; count > 0; count--) {
-    const name = `origin/${parts.slice(0, count).join('-')}`;
-    if (name !== 'origin/main' && have.has(name) && cutFrom(name)) return name;
-  }
-  return 'origin/main';
-}
-
-/**
- * Whether HEAD was cut from `ref`: they share a commit that origin/main does not hold. A branch cut from main shares
- * only main's commits with another spec's branch.
- */
-function sharesWorkBeyondMain(ref) {
-  try {
-    const fork = gitLines(['merge-base', 'HEAD', ref]).trim();
-    return gitLines(['rev-list', '--count', `origin/main..${fork}`]).trim() !== '0';
-  } catch {
-    return false;
-  }
-}
-
-/**
  * The characters left for paths on a command line that also carries `fixed` arguments: `limit` minus those arguments
  * and the space after each, and at least 1 (chunkPaths then puts one path in each part).
  */
@@ -120,7 +98,7 @@ const DB_TESTS = 'supabase/tests';
 const CODE_EXT = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 const RELATIVE_IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g;
 // The unit test files vitest runs (vite.config.ts, test.include).
-const UNIT_TEST = /^(src\/.*\.test\.(ts|tsx)|scripts\/.*\.test\.mjs)$/;
+export const UNIT_TEST = /^(src\/.*\.test\.(ts|tsx)|scripts\/.*\.test\.mjs)$/;
 
 /**
  * The files in `tests` ({ path, text }, paths repo-relative) that import one of the `changed` paths directly, by a
@@ -244,8 +222,7 @@ function timedStep(name, command, args, secs) {
 
 async function main() {
   const started = Date.now();
-  const remotes = gitLines(['for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin']).split('\n').filter(Boolean);
-  const base = process.env.OGHAM_QUICK_BASE ?? defaultBase(gitLines(['rev-parse', '--abbrev-ref', 'HEAD']).trim(), remotes, sharesWorkBeyondMain);
+  const base = process.env.OGHAM_QUICK_BASE ?? diffBase();
   console.log(`check:quick: the files changed against ${base}`);
   const paths = changedPaths([
     gitLines(['diff', '--name-only', '--diff-filter=d', `${base}...HEAD`]),
@@ -265,6 +242,12 @@ async function main() {
   if (stampOrder() !== 0) fail('the migration stamp order');
   console.log('\ncheck:quick: migration writes to realtime tables (scripts/migration-realtime-writes.mjs)');
   if (realtimeWrites() !== 0) fail('the migration writes to realtime tables');
+  console.log('\ncheck:quick: one-argument btrim in new migrations (scripts/migration-btrim.mjs)');
+  if (btrimCalls() !== 0) fail('one-argument btrim in a new migration');
+  console.log('\ncheck:quick: frame marks on changed mockup pages (scripts/frame-marks.mjs)');
+  if (frameMarks(paths) !== 0) fail('the mockup frame marks');
+  console.log('\ncheck:quick: frame ids the changed specs name are marked on their pages (scripts/frame-ids.mjs)');
+  if (frameIds(changedSpecTexts(gitLines(['merge-base', 'HEAD', base]).trim() || base, paths)) !== 0) fail('the frame ids in changed specs');
   console.log('\ncheck:quick: twins changed on one side only (scripts/twin-check.mjs; lists, never fails)');
   twinCheck([], { base: gitLines(['merge-base', 'HEAD', base]).trim() || base });
   const limit = argChars(process.env.OGHAM_QUICK_ARG_CHARS);

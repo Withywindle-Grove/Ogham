@@ -2,24 +2,27 @@
 // 2026-12-06: the tablet by Francis, the phone by Claude), in a real browser on the stand-in database, whose three taps'
 // writes the harness answers late, never, or refused (layout.html?…&taps=…, src/testing/layoutHarness.tsx). Purposes,
 // in plain words:
-//   1. A1: a tap on − shows the hit points at once, with the toast and Undo, before the database answers.
-//   2. A2, P1: hit points refused: the figure goes back, with the fade (pst-8), and the toast turns into the error toast
-//      "You can't change this now.", no Undo, no Try again (pst-1; P7b ⚑ 1, C).
+//   1. A1: a tap on − shows the hit points at once, in the figure with no toast, before the database answers.
+//   2. A2, P1: hit points refused: the figure goes back, with the fade (pst-8), and the error toast says "You can't
+//      change this now.", no Undo, no Try again (pst-1; P7b ⚑ 1, C; a late error, 92-10).
 //   3. A3: a Take refused because someone changed it first: the thing back in the stash, "Someone changed this first."
 //   4. A4: a spend refused because the purse holds less by then: the coin back with the fade, "Someone changed this
 //      first. It's 8 herons now." The error toast stands just above Add item, never over it (#807).
 //   5. B1, P2: a put-in and a spend both waiting: after a second the dashed "waiting" tag after the stash's count and
-//      after the coin (pst-2; none beside hit points, P7b ⚑ 2); the toast is the newest tap's.
+//      after the coin (pst-2; none beside hit points, P7b ⚑ 2); the spend has no toast, the coin line shows it (page 92
+//      part 2, 92-7; #1338).
 //   6. D4: no answer: at 10 s the hit points go back, with the fade, and "Not saved: the server didn't answer." (pst-9).
 //   7. The fade is drawn with motion on (its first moment held for the picture) and not at all with reduced motion.
 //   8. Each frame at its size, light and dark: nothing runs past the screen, no target under 44 px, nothing too small
 //      (layoutProblems), and no serious accessibility problem.
 //   9. DC7 (#892; review S5), page 71's states on new values: a give shows at once as the sheet shuts, with the toast
 //      and Undo, and the coin's waiting tag after a second (as B1); refused, the coin comes back with the fade and the
-//      error toast (as A4); Put out shows the light out at once with the toast and Undo, and no tag (as A1; review ⚑ 4).
+//      error toast (as A4); Put out, the ring's pop-up's row (lsc-3), shows the light out at once with
+//      no toast and no tag (as A1; review ⚑ 4).
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const TABLET = { width: 1180, height: 820 };
@@ -43,7 +46,7 @@ async function tapsFromNow(page: Page, mode: 'hold' | 'refuse' | 'stale' | 'shor
 }
 
 async function toPack(page: Page) {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
 }
 
@@ -81,19 +84,19 @@ async function fadeShots(page: Page, shot: string) {
 
 const minus = (page: Page) => page.getByRole('button', { name: 'Take 1 damage' }).click();
 
-/** Spends `amount` of the coin named `coin` from Wren's coin line. */
+/** Spends `amount` of the coin named `coin` from Wren's Purse tile (LR-6; was the coin line). */
 async function spend(page: Page, coin: string, amount: number) {
-  await page.getByRole('button', { name: /^Coin: / }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Spend…' }).click();
+  await page.getByRole('button', { name: /^Purse: / }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Spend' }).click();
   await page.getByRole('dialog').getByRole('textbox', { name: coin }).fill(String(amount));
   await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^Spend ${amount} `) }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
-/** Gives Ash 5 herons from Wren's coin line, the give's write answering as `mode` says. */
+/** Gives Ash 5 herons from Wren's Purse tile, the give's write answering as `mode` says. */
 async function giveAsh(page: Page, mode: 'hold' | 'refuse') {
-  await page.getByRole('button', { name: /^Coin: / }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Give to…' }).click();
+  await page.getByRole('button', { name: /^Purse: / }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Give to' }).click();
   await page.getByRole('dialog').getByRole('textbox', { name: 'Herons' }).fill('5');
   await page.getByRole('dialog').getByRole('radio', { name: 'Ash', exact: true }).click();
   await tapsFromNow(page, mode);
@@ -102,12 +105,15 @@ async function giveAsh(page: Page, mode: 'hold' | 'refuse') {
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(scheme, () => {
-    test('A1: hit points shown at the tap, with the toast and Undo', async ({ page }) => {
+    // Purpose: a tap on − shows the new hit points in the figure at once, before the database answers, with no
+    // toast (Undo is the log's now, so the toast's Undo part is dropped) and no waiting tag.
+    test('A1: hit points shown at the tap, in the figure, with no toast', async ({ page }) => {
       await open(page, TABLET, scheme);
       await tapsFromNow(page, 'hold');
       await minus(page);
-      await expect(page.getByRole('status').filter({ hasText: /^Took 1 damage/ })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+      await expect(page.locator('.hp-box__figure')).toHaveAttribute('aria-label', /^Hit points 10 of 14/);
+      await expect(page.getByText(/^Took 1 damage/)).toHaveCount(0);
+      await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);
       await expect(page.locator('.sync-tag')).toHaveCount(0);
       await checked(page, `71-A1-hp-at-the-tap-tablet-${scheme}`);
     });
@@ -120,7 +126,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await open(page, size, scheme);
         await tapsFromNow(page, 'refuse');
         await minus(page);
-        await expect(page.getByRole('alert')).toHaveText("You can't change this now.", { timeout: 6000 });
+        await expect(page.getByRole('alert')).toHaveText("Problem: You can't change this now.", { timeout: 6000 });
         await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
         await expect(page.locator('.hp-box .value-return')).toBeAttached();
@@ -135,7 +141,7 @@ for (const scheme of ['light', 'dark'] as const) {
       const stash = page.getByRole('region', { name: 'Party stash' });
       await tapsFromNow(page, 'stale');
       await stash.getByRole('button', { name: 'Take Silver ewer' }).click();
-      await expect(page.getByRole('alert')).toHaveText('Someone changed this first.');
+      await expect(page.getByRole('alert')).toHaveText('Problem: Someone changed this first.');
       await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
       await expect(stash.getByRole('button', { name: 'Take Silver ewer' })).toBeVisible();
       await checked(page, `71-A3-take-refused-tablet-${scheme}`);
@@ -146,9 +152,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await toPack(page);
       await tapsFromNow(page, 'short');
       await spend(page, 'Herons', 12);
-      await expect(page.getByRole('alert')).toHaveText("Someone changed this first. It's 8 herons now.");
-      await expect(page.getByRole('button', { name: /^Coin: 12 crowns, 30 herons/ })).toBeVisible();
-      await expect(page.locator('.pack__coin .value-return')).toBeAttached();
+      await expect(page.getByRole('alert')).toHaveText("Problem: Someone changed this first. It's 8 herons now.");
+      await expect(page.getByRole('button', { name: /^Purse: 12 crowns, 30 herons/ })).toBeVisible();
+      await expect(page.locator('.pack-tiles__purse .value-return')).toBeAttached();
       // The Pack's foot is on screen here, under where the toast stands by itself: the toast rises clear of Add item.
       const add = await page.getByRole('button', { name: 'Add item' }).boundingBox();
       const toast = await page.locator('.toast-host > .toast').boundingBox();
@@ -161,20 +167,20 @@ for (const scheme of ['light', 'dark'] as const) {
       ['B1-two-taps-waiting-tablet', TABLET, '&coin=1&stash=1', 'Herons'],
       ['P2-two-taps-waiting-375', PHONE, '&coin=messy&stash=1', 'Heron marks'],
     ] as const) {
-      test(`${frame.slice(0, 2)}: a put-in and a spend waiting, each value's tag after a second`, async ({ page }) => {
+      test(`${frame.slice(0, 2)}: a put-in and a spend waiting, each value's tag after a second, no toast for the spend`, async ({ page }) => {
         await open(page, size, scheme, flags);
         await toPack(page);
         await tapsFromNow(page, 'hold');
         await page.getByRole('button', { name: /^Chalk/ }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Give to…' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Give to' }).click();
         await page.getByRole('dialog', { name: 'Give Chalk' }).getByRole('button', { name: /^Give to / }).first().click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await spend(page, coin, 4);
         // Under a second nothing shows; then the dashed tag after the stash's count and after the coin.
         await expect(page.locator('.sync-tag--waiting')).toHaveCount(2, { timeout: 3000 });
-        await expect(page.getByRole('button', { name: /^Party stash/ }).locator('.sync-tag--waiting')).toBeVisible();
-        await expect(page.locator('.pack__coin .sync-tag--waiting')).toBeVisible();
-        await expect(page.getByRole('status').filter({ hasText: /spent 4/ })).toBeVisible();
+        await expect(page.locator('.pack-tiles__stash .sync-tag--waiting')).toBeVisible();
+        await expect(page.locator('.pack-tiles__purse .sync-tag--waiting')).toBeVisible();
+        await expect(page.getByRole('status').filter({ hasText: /spent 4/ })).toHaveCount(0);
         await checked(page, `71-${frame}-${scheme}`);
       });
     }
@@ -189,10 +195,10 @@ for (const scheme of ['light', 'dark'] as const) {
         await toPack(page);
         await giveAsh(page, 'hold');
         await expect(page.getByRole('dialog')).toHaveCount(0);
-        await expect(page.getByRole('button', { name: /^Coin: 12 crowns, 25 herons/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: /^Purse: 12 crowns, 25 herons/ })).toBeVisible();
         await expect(page.getByRole('status').filter({ hasText: 'gave Ash 5 herons' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
-        await expect(page.locator('.pack__coin .sync-tag--waiting')).toBeVisible({ timeout: 3000 });
+        await expect(page.locator('.pack-tiles__purse .sync-tag--waiting')).toBeVisible({ timeout: 3000 });
         await checked(page, `71-B1-give-waiting-${at}-${scheme}`);
       });
 
@@ -200,23 +206,28 @@ for (const scheme of ['light', 'dark'] as const) {
         await open(page, size, scheme, '&coin=1');
         await toPack(page);
         await giveAsh(page, 'refuse');
-        await expect(page.getByRole('alert')).toHaveText("You can't change this now.");
+        await expect(page.getByRole('alert')).toHaveText("Problem: You can't change this now.");
         await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
-        await expect(page.getByRole('button', { name: /^Coin: 12 crowns, 30 herons/ })).toBeVisible();
-        await expect(page.locator('.pack__coin .value-return')).toBeAttached();
+        await expect(page.getByRole('button', { name: /^Purse: 12 crowns, 30 herons/ })).toBeVisible();
+        await expect(page.locator('.pack-tiles__purse .value-return')).toBeAttached();
         await checked(page, `71-A4-give-refused-${at}-${scheme}`);
       });
 
-      // ⚑ 4 (Francis, 9 Dec): the light's ring gets no waiting tag or fade, as hit points.
-      test(`DC7 ${at}: Put out shown at once, with the toast and Undo and no tag`, async ({ page }) => {
+      // ⚑ 4 (Francis, 9 Dec): the light's ring gets no waiting tag or fade, as hit points. Since the light tile (lsc-3;
+      // page 91, 91-R1 and 91-R2) the ring opens its pop-up, and the pop-up's row is the tap shown at once.
+      // Purpose: Put out from the ring's pop-up shows the light out at once, with no toast (the toast's Undo part is
+      // dropped; Undo is the log's) and no waiting tag.
+      test(`DC7 ${at}: Put out (the ring's pop-up's row) shown at once, with no toast and no tag`, async ({ page }) => {
         await open(page, size, scheme);
         await page.getByRole('button', { name: 'Light Rushlight' }).click();
+        await page.getByRole('dialog', { name: 'Light Rushlight?' }).getByRole('button', { name: 'Light', exact: true }).click();
         await expect(page.getByRole('button', { name: /^Put out Rushlight/ })).toBeVisible();
         await tapsFromNow(page, 'hold');
         await page.getByRole('button', { name: /^Put out Rushlight/ }).click();
+        await page.getByRole('dialog', { name: 'Put out Rushlight?' }).getByRole('button', { name: 'Put out', exact: true }).click();
         await expect(page.getByRole('button', { name: 'Light Rushlight' })).toBeVisible();
-        await expect(page.getByRole('status').filter({ hasText: 'Put out Rushlight' })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+        await expect(page.locator('.toast').filter({ hasText: 'Put out' })).toHaveCount(0);
+        await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);
         await page.waitForTimeout(1200);
         await expect(page.locator('.sync-tag--waiting')).toHaveCount(0);
         await checked(page, `71-A1-put-out-at-once-${at}-${scheme}`);
@@ -229,7 +240,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await tapsFromNow(page, 'hold');
       await minus(page);
       // The burst goes after two seconds; ten seconds later the tap is given up.
-      await expect(page.getByRole('alert')).toHaveText("Not saved: the server didn't answer.", { timeout: 16_000 });
+      await expect(page.getByRole('alert')).toHaveText("Problem: Not saved: the server didn't answer.", { timeout: 16_000 });
       await expect(page.locator('.hp-box .value-return')).toBeAttached();
       await fadeShots(page, `71-D4-tap-no-answer-tablet-${scheme}`);
     });

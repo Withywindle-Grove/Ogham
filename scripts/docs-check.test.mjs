@@ -2,7 +2,7 @@
 // really finds the repo's links, pictures and inventory files (so a broken parser can't pass silently).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { gapRowProblems, inventoryCodeFiles, mockupRows, relativeLinks, rulingHeaderProblems } from './docs-check.mjs';
+import { codingStandardProblems, gapRowProblems, inventoryCodeFiles, mockupRows, relativeLinks, rulingHeaderProblems } from './docs-check.mjs';
 
 describe('the docs check', () => {
   it('finds relative links and skips web links, anchors and code', () => {
@@ -34,6 +34,21 @@ describe('the docs check', () => {
     expect(gapRowProblems(md)).toEqual([
       'G-251 has more than one row: if a merge kept both sides, keep the newer, ruled row; if two branches took the same new id, renumber the later one',
     ]);
+  });
+
+  // Two rule rows that define one cs id fail; a row of the checks table that only cites the id does not count.
+  it('fails a coding-standards id defined by two rule rows, and not one cited in the checks table', () => {
+    const rule = (id, words) => `| ${id} | **${words}** | Why |`;
+    const twice = ['| ID | Rule | Why |', '|---|---|---|', rule('cs-41', 'One'), rule('cs-41', 'Two')].join('\n');
+    expect(codingStandardProblems(twice)).toEqual([
+      'cs-41 is defined by 2 rule rows: if two branches took the same new id, renumber the later one',
+    ]);
+    const cited = [rule('cs-10', 'Short files'), '| Check | Rule | State |', '|---|---|---|', '| Long file | cs-10 | On |'].join('\n');
+    expect(codingStandardProblems(cited)).toEqual([]);
+  });
+
+  it('reads the real coding standards and finds no id defined twice', () => {
+    expect(codingStandardProblems(readFileSync('docs/12-coding-standards.md', 'utf8'))).toEqual([]);
   });
 
   it('reads the inventory Code column, including bare file names', () => {

@@ -3,6 +3,7 @@
 // summary): the sheet's `loadGroups` split, its words (pl-1), folded at first and remembered on this device.
 // Invented rules and names only (hard rule 2).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { combineEncumbrance } from '../modules/inventory/encumbrance.ts';
@@ -156,13 +157,15 @@ describe('the Pack tab’s Tiny things section', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     return user;
   }
 
-  /** The Tiny things fold row (plan m5b-players-screens-standard C: a fold row with its summary, the + at its edge). */
-  const tinyFold = () => screen.getByText('Tiny things', { selector: '.creation-fold__label' }).closest('details')!;
+  /** The Tiny things fold (LR-6, 85-A1: "Tiny things" folded to one line; its name the fold's button). */
+  const tinyFold = () => screen.getByRole('region', { name: 'Tiny things' });
+  const tinyToggle = () => within(tinyFold()).getByRole('button', { name: 'Tiny things' });
+  const tinyOpen = () => tinyToggle().getAttribute('aria-expanded') === 'true';
 
   it('folds the tiny things away under "Tiny things", "2 items: …. They don\'t count" when they take no slot, and opens in place', async () => {
     tinyWorld([
@@ -172,14 +175,14 @@ describe('the Pack tab’s Tiny things section', () => {
     ]);
     const user = await openPack();
     const fold = tinyFold();
-    expect(fold.querySelector('.creation-fold__note')!.textContent).toBe('2 items: Button, Eel hooks ×999');
-    // "They don't count" is the fold's second line, never run into the list (Design on #552).
-    expect(fold.querySelector('.creation-fold__detail')!.textContent).toBe("They don't count");
-    expect(fold.open).toBe(false);
+    expect(fold.querySelector('.pack-box__summary')!.textContent).toBe('2 items: Button, Eel hooks ×999');
+    // "They don't count" beside the fold's name, never run into the list (Design on #552).
+    expect(fold.querySelector('.pack-box__meta')!.textContent).toBe("They don't count");
+    expect(tinyOpen()).toBe(false);
     expect(screen.getByRole('button', { name: /^Eel trap/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Button/ })).toBeNull();
-    await user.click(fold.querySelector('summary')!);
-    await waitFor(() => expect(tinyFold().open).toBe(true));
+    await user.click(tinyToggle());
+    await waitFor(() => expect(tinyOpen()).toBe(true));
     expect(await screen.findByRole('button', { name: /^Button/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Eel hooks/ })).toBeTruthy();
     // Weightless, the rows show no weight, never "0 slots".
@@ -189,18 +192,18 @@ describe('the Pack tab’s Tiny things section', () => {
   it('says only the count and names when a tiny thing takes a slot (pl-2: "don\'t count" only where true)', async () => {
     tinyWorld([{ name: 'Button', extra: { category: 'trinket', slots: 1 } }]);
     await openPack();
-    expect(tinyFold().querySelector('.creation-fold__note')!.textContent).toBe('1 item: Button');
-    expect(tinyFold().querySelector('.creation-fold__detail')).toBeNull();
+    expect(tinyFold().querySelector('.pack-box__summary')!.textContent).toBe('1 item: Button');
+    expect(tinyFold().querySelector('.pack-box__meta')).toBeNull();
   });
 
   it('remembers on this device how the section was left', async () => {
     tinyWorld([{ name: 'Button', extra: { category: 'trinket', slots: 0 } }]);
     const user = await openPack();
-    await user.click(tinyFold().querySelector('summary')!);
-    await waitFor(() => expect(tinyFold().open).toBe(true));
+    await user.click(tinyToggle());
+    await waitFor(() => expect(tinyOpen()).toBe(true));
     cleanup();
     await openPack();
-    expect(tinyFold().open).toBe(true);
+    expect(tinyOpen()).toBe(true);
     expect(screen.getByRole('button', { name: /^Button/ })).toBeTruthy();
   });
 

@@ -1,14 +1,17 @@
-// The hands rule for Wield (fx3-11, #822; docs/specs/fixes-loop-3.md, FX3-12, Seam 1). Invented names only.
+// The equip plan (LR-12, #1083; ap5-8), with the hands rule for Wield inside it (fx3-11, #822; docs/specs/fixes-loop-3.md,
+// FX3-12, Seam 1). Invented names only.
 // What it checks, in plain words:
-//   1. Wield keeps the weapons in hand while all of them, the new one included, fit two hands, and otherwise puts every
-//      other weapon in hand away: a table of 1 + 1, 1 + 2, 2 + 1, a weapon with no Hands, and three one-handed.
+//   1. The plan keeps the weapons in hand while all of them, the new one included, fit two hands, and otherwise puts every
+//      other weapon in hand away: one hand, two hands, a weapon with no Hands, a second weapon and a third one.
 //   2. Only weapons in hand count: a weapon carried, one worn ready (natural horns), a shield and a torch in hand stay.
 //   3. An item's Hands is its pack's `hands`, a whole number of 1 or more, else 1.
-//   4. The item sheet's Hold and Wear share the rule (sc-3): armour, a shield or a worn weapon put on puts nothing away.
-//   5. The toast names each weapon put away (sc-4): "Eel knife in hand; Boat hook put away".
+//   4. The item sheet's Hold and Wear share the plan (sc-3): armour, a shield or a worn weapon put on puts nothing away,
+//      and a line already in hand puts nothing away.
+//   5. The plan's toast names each weapon put away (sc-4): "Eel knife in hand; Boat hook put away".
+//   6. What the warning's offer took off first is not put away again, and still counts in the hands, as before LR-12.
 import { describe, expect, it } from 'vitest';
 import type { InventoryLine } from './inventory.ts';
-import { handsOf, inHandWords, putAwayOnWield } from './wieldHands.ts';
+import { equipPlan, handsOf, inHandWords } from './wieldHands.ts';
 
 let next = 0;
 const line = (name: string, extra: Partial<InventoryLine> = {}): InventoryLine => ({
@@ -22,20 +25,21 @@ const weapon = (name: string, hands: number | undefined, equipped: boolean) =>
   line(name, { equipped, details: hands === undefined ? {} : { hands } });
 const names = (lines: InventoryLine[]) => lines.map((l) => l.name);
 
-describe('Wield and two hands (fx3-11)', () => {
+describe('the equip plan and two hands (fx3-11, LR-12)', () => {
   // Purpose 1.
   it.each([
-    { what: '1 + 1 keeps both', inHand: [1], wield: 1, away: [] },
-    { what: '1 + 2 puts the one-handed away', inHand: [1], wield: 2, away: ['Held 1'] },
-    { what: '2 + 1 puts the two-handed away', inHand: [2], wield: 1, away: ['Held 1'] },
-    { what: 'no Hands + no Hands keeps both (each counts one)', inHand: [undefined], wield: undefined, away: [] },
-    { what: 'no Hands + 2 puts the other away', inHand: [undefined], wield: 2, away: ['Held 1'] },
+    { what: 'one hand beside one hand keeps both', inHand: [1], wield: 1, away: [] },
+    { what: 'two hands beside one hand puts the one-handed away', inHand: [1], wield: 2, away: ['Held 1'] },
+    { what: 'one hand beside two hands puts the two-handed away', inHand: [2], wield: 1, away: ['Held 1'] },
+    { what: 'no Hands beside no Hands keeps both (each counts one)', inHand: [undefined], wield: undefined, away: [] },
+    { what: 'no Hands beside two hands puts the other away', inHand: [undefined], wield: 2, away: ['Held 1'] },
+    { what: 'a second one-handed weapon keeps the first', inHand: [1], wield: undefined, away: [] },
     { what: 'a third one-handed weapon puts both away', inHand: [1, 1], wield: 1, away: ['Held 1', 'Held 2'] },
-    { what: 'nothing in hand puts nothing away', inHand: [], wield: 2, away: [] },
+    { what: 'two hands with nothing in hand puts nothing away', inHand: [], wield: 2, away: [] },
   ])('$what', ({ inHand, wield, away }) => {
     const held = inHand.map((hands, i) => weapon(`Held ${i + 1}`, hands, true));
     const knife = weapon('Fen knife', wield, false);
-    expect(names(putAwayOnWield(knife, [...held, knife]))).toEqual(away);
+    expect(names(equipPlan(knife, [...held, knife]).putAway)).toEqual(away);
   });
 
   // Purpose 2.
@@ -45,7 +49,7 @@ describe('Wield and two hands (fx3-11)', () => {
     const shield = line('Reed shield', { category: 'armour', equipped: true, details: { slot: 'shield' } });
     const torch = line('Reed torch', { category: 'light', equipped: true, details: { lightTypeId: 'reed-torch' } });
     const maul = weapon('Bog maul', 2, false);
-    expect(putAwayOnWield(maul, [carried, horns, shield, torch, maul])).toEqual([]);
+    expect(equipPlan(maul, [carried, horns, shield, torch, maul]).putAway).toEqual([]);
   });
 
   // Purpose 4.
@@ -54,7 +58,23 @@ describe('Wield and two hands (fx3-11)', () => {
     const coat = line('Waxed coat', { category: 'armour', details: { slot: 'armour' } });
     const shield = line('Reed shield', { category: 'armour', details: { slot: 'shield' } });
     const horns = line('Horns', { details: { slot: 'worn', weapon: { damage: '1d4' } } });
-    for (const on of [coat, shield, horns]) expect(putAwayOnWield(on, [...held, on])).toEqual([]);
+    for (const on of [coat, shield, horns]) expect(equipPlan(on, [...held, on]).putAway).toEqual([]);
+  });
+
+  // Purpose 4.
+  it('puts nothing away for a line already in hand', () => {
+    const maul = weapon('Bog maul', 2, true);
+    const knife = weapon('Eel knife', 1, true);
+    expect(equipPlan(maul, [knife, maul])).toEqual({ putAway: [], words: 'Bog maul in hand' });
+  });
+
+  // Purpose 5.
+  it('says in its toast what it puts away', () => {
+    const hook = weapon('Boat hook', 1, true);
+    const spear = weapon('Reed spear', 1, true);
+    const maul = weapon('Bog maul', 2, false);
+    expect(equipPlan(maul, [hook, spear, maul]).words).toBe('Bog maul in hand; Boat hook and Reed spear put away');
+    expect(equipPlan(weapon('Eel knife', 1, false), []).words).toBe('Eel knife in hand');
   });
 
   // Purpose 5.
@@ -64,6 +84,14 @@ describe('Wield and two hands (fx3-11)', () => {
     { away: ['Boat hook', 'Reed spear'], said: 'Eel knife in hand; Boat hook and Reed spear put away' },
   ])('says $said', ({ away, said }) => {
     expect(inHandWords({ name: 'Eel knife' }, away.map((name) => ({ name })))).toBe(said);
+  });
+
+  // Purpose 6.
+  it('leaves out what was taken off first, still counting its hands', () => {
+    const maul = weapon('Bog maul', 2, true);
+    const knife = weapon('Eel knife', 1, true);
+    const hook = weapon('Boat hook', 1, false);
+    expect(names(equipPlan(hook, [maul, knife, hook], [maul.id]).putAway)).toEqual(['Eel knife']);
   });
 
   // Purpose 3.

@@ -169,26 +169,6 @@
   }
 }
 
-/* Folded (B15; the divider handle folds it, lr-4): the icons alone; each tab still says its name to screen readers
-   (its aria-label). Only in the landscape tablet's left column. */
-@media (min-width: 1024px) {
-  /* Each folded tab is a full tap target wide, not just its icon and padding (plan dec-14 row 1, frame 38-1). */
-  .section-nav--collapsed .section-nav__tab {
-    justify-content: center;
-    min-width: var(--tap);
-    padding: var(--space-2);
-  }
-
-  .section-nav--collapsed .section-nav__name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
 /* A phone in landscape (wide but short) keeps the bottom tabs (ruled 2026-10-24). */
 @media (min-width: 600px) and (max-width: 1023px) and (max-height: 500px) {
   .section-nav {

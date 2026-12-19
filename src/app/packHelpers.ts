@@ -6,7 +6,7 @@ import type { TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { countWords, shownName, stackable } from '../modules/inventory/packView.ts';
 
 /** "1 item" or "N items" (counts read as words, never after a middle dot; plan m5b-players-screens-standard A2). */
-export const itemCount = (n: number) => (n === 1 ? '1 item' : `${n} items`);
+export const itemCount = (n: number) => (n === 1 ? '1 item' : `${n.toLocaleString('en')} items`);
 
 /** Up to this many things, a fold row's summary names them; past it, "…" follows the third. */
 const NAMED_IN_SUMMARY = 3;
@@ -102,6 +102,25 @@ export function chargeWords(line: InventoryLine, secret: Secret, unit: ChargeUni
     return secret.spent || left === 0 ? 'Spent (hidden)' : `${left} left (hidden)`;
   }
   return line.spentShown ? 'Spent' : `${capitalised(unit.many)}: ?`;
+}
+
+/**
+ * How an item's count shows on its row, in its pop-up and on its sheet (lsc-6 round 3; page 91, frames 91-F3 to 91-F5,
+ * approved 2026-12-17): plain embers, `left` an ember each and `spent` a cold ring each (`Embers` draws one of each
+ * "×N" past five). A full count known: an ember a charge left, a ring a charge used (none left: all rings). No full
+ * count, or a count past it: embers only. None left with no full count: the word "Spent". The GM's view of a hidden
+ * count: its embers, `hidden` set ("(hidden)" after them). null: the count stays the place's own words (a hidden count,
+ * "Portions: ?"; a count not set, "Portions not set"). A screen reader hears the words (`chargeWords`, `chargeFact`)
+ * either way. The light's own pop-up's charges (91-R5) keep `chargeWords`, not this.
+ */
+export type ChargeShown = { left: number; spent: number; hidden: boolean } | { words: 'Spent' | 'Spent (hidden)' } | null;
+
+export function chargeShown(line: InventoryLine, secret: Secret): ChargeShown {
+  const marks = (left: number, total: number | null, hidden: boolean): ChargeShown =>
+    left === 0 && !total ? { words: hidden ? 'Spent (hidden)' : 'Spent' } : { left, spent: total !== null && total > left ? total - left : 0, hidden };
+  if (!line.chargesHidden) return line.chargesLeft === null ? null : marks(line.chargesLeft, fullCountOf(line.details), false);
+  if (!secret || secret.total === null) return null;
+  return marks(secret.spent ? 0 : Math.max(0, secret.total - line.chargesUsed), secret.total, true);
 }
 
 /**

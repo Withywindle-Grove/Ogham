@@ -1,11 +1,13 @@
 // Small shared parts from the component inventory (docs/06 "Components"; conventions ruled 2026-10-25). Each is
 // built once here and composed by screens; the gallery (gallery.html) shows every one in every state.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useTabState } from './tabShown.ts';
 import { flushSync } from 'react-dom';
 import './parts.css';
 import { hasStepIcon, Icon, StepIcon, type IconName } from './icons.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { installBusyGuard } from './busyGuard.ts';
+import { Embers, type EmberKind } from './Embers.tsx';
 
 // Every screen imports these parts, so a busy button ignores a second tap everywhere (never disabled, 06).
 installBusyGuard();
@@ -67,10 +69,13 @@ export function Note({ tone, children }: { tone: 'warning' | 'danger' | 'info'; 
   );
 }
 
-/** ⓘ: opens its explanation (the only place explanations live on play screens). */
-export function InfoButton({ label, onOpen }: { label: string; onOpen: () => void }) {
+/**
+ * ⓘ: opens its explanation (the only place explanations live on play screens). `said`: its spoken name in place of
+ * "About <label>", where the line it holds is its name (`InfoWords`; page 75's redraw, D6).
+ */
+export function InfoButton({ label, onOpen, said }: { label: string; onOpen: () => void; said?: string }) {
   return (
-    <button type="button" className="info-button" aria-label={`About ${label}`} onClick={onOpen}>
+    <button type="button" className="info-button" aria-label={said ?? `About ${label}`} onClick={onOpen}>
       <span aria-hidden="true">ⓘ</span>
     </button>
   );
@@ -171,8 +176,11 @@ export function ButtonRow<T extends string>({
   reaction = false,
 }: {
   label: string;
-  /** `range` and `meaning`: a reaction row's two lines of words (the `reaction` variant only). */
-  options: { value: T; label: string; range?: string; meaning?: string | null }[];
+  /**
+   * `range` and `meaning`: a reaction row's two lines of words (the `reaction` variant only). `icon`: the option's icon
+   * from the app's set, at the left of its word (09 `la-1130-icon-left`; training's Alone and With a mentor, #1330).
+   */
+  options: { value: T; label: string; range?: string; meaning?: string | null; icon?: SetIconName }[];
   value: T | null;
   onChange: (value: T) => void;
   /** The small secondary size (still 44 px tall): the Magic section's tabs when full size would take more than two rows (sr-4). */
@@ -232,6 +240,7 @@ export function ButtonRow<T extends string>({
       {options.map((o) => (
         <button key={o.value} type="button" className={small ? 'button-secondary button-secondary--small' : 'button-secondary'} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
           {tick && value === o.value && <span aria-hidden="true">✓ </span>}
+          {o.icon && <Icon name={o.icon} size={20} />}
           {o.label}
         </button>
       ))}
@@ -332,7 +341,7 @@ export function TypedStepper({
 }
 
 /**
- * A toggle button that stays pressed while on (M5 gate B10: Keep lit): a secondary button whose pressed look is the
+ * A toggle button that stays pressed while on (M5 gate B10, first for Keep lit, which went in #1132; Stacks uses it): a secondary button whose pressed look is the
  * state (filled with ink, never colour alone); `glow` adds the lit-light glow while pressed.
  */
 export function ToggleButton({ label, on, onChange, glow = false }: { label: string; on: boolean; onChange: (on: boolean) => void; glow?: boolean }) {
@@ -348,7 +357,7 @@ export function ToggleButton({ label, on, onChange, glow = false }: { label: str
  * whole row one 44 px target. No "On"/"Off" words: the knob's place and its mark (a cross off, a tick on) carry the
  * state with the Selected wash and a soft glow when on; a screen reader hears the name, "switch" and its state.
  * Variant **bare switch** (tg-1, frame P1 of december/14): the track alone, a 44 px target, its name read aloud only,
- * where the row beside it already says what it turns (a light's lit or out; Keep lit with its ⓘ between).
+ * where the row beside it already says what it turns (a light's lit or out).
  */
 export function Switch(
   props: { on: boolean; onChange: (on: boolean) => void } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
@@ -446,8 +455,8 @@ export interface TraitChipItem {
 /**
  * The traits as chips (tc-1 … tc-4, 2026-11-04): a small heading per source, then its chips wrapping several to a row
  * (8 px apart, 44 px tall, left-aligned; a chip wider than the panel takes its own row). Inside a chip, after the name:
- * a dot per use, ", drawback", and ", lv N" in the quiet colour for a level not reached yet (words, never colour
- * alone). Each opens its entry. A group past `fold` chips shows "+ N more", which shows them all. One component for the
+ * its uses as plain embers (lsc-6; the chip's label says "1 of 3 left"), ", drawback", and ", lv N" in the quiet colour
+ * for a level not reached yet (words, never colour alone). Each opens its entry. A group past `fold` chips shows "+ N more", which shows them all. One component for the
  * full sheet and the sheet beside the Player screen (tc-4).
  */
 export function TraitChips({
@@ -459,7 +468,8 @@ export function TraitChips({
   onOpen: (key: string) => void;
   fold?: number;
 }) {
-  const [all, setAll] = useState<string[]>([]);
+  // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
+  const [all, setAll] = useTabState<string[]>(() => []);
   return (
     <div className="trait-chips">
       {groups.map((group) => {
@@ -472,7 +482,7 @@ export function TraitChips({
               {shown.map((chip) => (
                 <Chip key={chip.key} className="chip--trait" label={`${chip.label}: open its entry`} onClick={() => onOpen(chip.key)}>
                   {chip.name}
-                  {chip.uses > 0 && <UsePips uses={chip.uses} spent={chip.spent ?? 0} />}
+                  {chip.uses > 0 && <Embers left={chip.uses - Math.min(chip.uses, chip.spent ?? 0)} spent={Math.min(chip.uses, chip.spent ?? 0)} kind="plain" />}
                   {chip.drawback && <span className="chip__note">, drawback</span>}
                   {chip.laterLevel !== null && <span className="chip__note chip__note--quiet">{`, lv ${chip.laterLevel}`}</span>}
                 </Chip>
@@ -590,9 +600,18 @@ export function PinnedBox({ block = false, children }: { block?: boolean; childr
  * **Pin star** (plan C; dec-13 C8): the pin in the head of a thing's sheet beside ✕, a toggle: empty "Pin to top",
  * filled and washed "Unpin" (`aria-pressed`). An item's, a trait's and a spell's (the Magic tab, pss-6) sheet.
  */
-export function PinStar({ pinned, onToggle }: { pinned: boolean; onToggle: () => void }) {
+export function PinStar({ pinned, onToggle, name, of, className }: {
+  pinned: boolean;
+  onToggle: () => void;
+  /** The thing's name, where several stars share a screen (the Pack tab's rows, LR-6): "Pin Flask of oil". */
+  name?: string;
+  /** The thing's name in the label, where stars stand in a list ("Pin Mend wounds to top"; RC-5). */
+  of?: string;
+  className?: string;
+}) {
+  const label = name ? `${pinned ? 'Unpin' : 'Pin'} ${name}` : of ? (pinned ? `Unpin ${of}` : `Pin ${of} to top`) : pinned ? 'Unpin' : 'Pin to top';
   return (
-    <button type="button" className="close-button pin-star" aria-pressed={pinned} aria-label={pinned ? 'Unpin' : 'Pin to top'} onClick={onToggle}>
+    <button type="button" className={className ? `close-button pin-star ${className}` : 'close-button pin-star'} aria-pressed={pinned} aria-label={label} onClick={onToggle}>
       <Icon name={pinned ? 'star-filled' : 'star'} size={22} />
     </button>
   );
@@ -655,7 +674,13 @@ export function ListRow({
   control,
   label = false,
   icon,
+  start,
 }: {
+  /**
+   * A control before the row's own tap, its own 44 px target (the Magic tab's pin star at a spell row's start; loop 9a,
+   * RC-5; mt-38 finding 5, 84-A1): a sibling of the row's button, never inside it.
+   */
+  start?: ReactNode;
   /**
    * The **Stepper row** variant (Prepare, dec-8 C; mockup magic/06): a control at the right edge in place of the
    * action or chevron (the spell's − N + `Stepper`); a tap on the words still opens the row's sheet. Long words wrap
@@ -701,7 +726,7 @@ export function ListRow({
   /** What a screen reader hears for the action ("Use Bird friend"). */
   actionLabel?: string;
   /**
-   * The **icon action** variant (ic-2; the Magic tab's Cast): the action is the shared `StackedButton`, this icon above
+   * The **icon action** variant (ic-2; the Magic tab's Cast): the action is the shared `StackedButton`, this icon beside
    * its word, in place of the small word button. Rows without it (Use, Fire) are unchanged.
    */
   actionIcon?: SetIconName;
@@ -751,6 +776,7 @@ export function ListRow({
   if (action && onAction) {
     return (
       <div className="list-row list-row--action">
+        {start}
         {onOpen ? (
           <button type="button" className="list-row__body" aria-label={said} onClick={onOpen}>
             {words}
@@ -775,6 +801,7 @@ export function ListRow({
   if (onOpen) {
     return (
       <div className={`${apart ? 'list-row list-row--apart' : figure ? 'list-row list-row--figure' : 'list-row'}${label ? ' list-row--label' : ''}${icon ? ' list-row--icon' : ''}`}>
+        {start}
         <button type="button" className="list-row__body" aria-label={said} onClick={onOpen}>
           {icon && (
             <span className="list-row__icon" aria-hidden="true">
@@ -1101,12 +1128,41 @@ export function ValueReturn({ at, className, children }: { at: number; /** The v
   );
 }
 
-/** How long a toast lasts, app-wide (ruled mm-6, 2026-11-10; was 8). Keep `--toast-time` in tokens.css the same. */
-export const TOAST_SECONDS = 6;
+/**
+ * How long a toast lasts, app-wide (page 92 part 2, ⚑ 8, 2026-12-17; was 5, tr-2; was 6, mm-6). Keep `--toast-time` in
+ * tokens.css the same.
+ */
+export const TOAST_SECONDS = 3;
 
 /**
- * The toast (one at a time, above the tab bar): past tense, what moved, and Undo for 6 seconds with a draining bar.
- * Under reduced motion the bar holds still.
+ * An error toast's seconds (tr-15, page 92 part 2, ⚑ 8): its ordinary time, and twice that when its words take more
+ * than two lines (3 and 6), never more. Every other toast keeps its time whatever its length. `lines` is read once,
+ * when it appears (tr-16). A caller's own time (the gallery's still specimens, 600) doubles the same way.
+ */
+export function toastSeconds({ lines, error, seconds = TOAST_SECONDS }: { lines: number; error: boolean; seconds?: number }): number {
+  return error && lines > 2 ? seconds * 2 : seconds;
+}
+
+/** How far a press on the toast moves, any way, before it is a swipe that closes it: one tap's width (`--tap`). */
+const SWIPE_PX = 44;
+
+/** How many lines the toast's words take as laid out now: their height over their line height (0 where nothing is laid out). */
+function linesOf(words: HTMLElement): number {
+  const style = window.getComputedStyle(words);
+  const line = parseFloat(style.lineHeight);
+  const height = words.getBoundingClientRect().height - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0);
+  return line > 0 ? Math.round(height / line) : 0;
+}
+
+type Hold = 'pointer' | 'finger' | 'focus';
+
+/**
+ * The toast (one at a time, above the tab bar; la-6, 79-8 T1): a light card, a mark in a small disc, what happened in
+ * bold and a muted line under it, Undo or the toast's action as a small button, and a draining bar. It lasts 3 seconds
+ * (an error over two lines 6, never more) and holds while a mouse pointer is over it, a finger is down on its body, or
+ * focus is inside it, going on with the time left (page 92 part 2, ⚑ 8; tr-15, tr-22). Any tap elsewhere, or a swipe
+ * on it, closes it at once (⚑ 9); the tap elsewhere still does what it does. No close ✕ (tr-8). Under reduced motion
+ * the bar holds still and fades over the toast's time (tr-10).
  */
 export function Toast({
   text,
@@ -1116,17 +1172,11 @@ export function Toast({
   seconds = TOAST_SECONDS,
   error = false,
   warning,
-  undoIcon = false,
   detail,
 }: {
   text: string;
-  /** The **second line** variant (pp-33; page 66, 66-D1): a plain line of its own under the words (the split after damage). */
+  /** The **second line** (pp-33; la-6): a muted line under the words, saying where or to whom (the split after damage). */
   detail?: string;
-  /**
-   * The **icon Undo** variant (K12, the lead's ruling on ⚑ 6 of #66, 24 Nov): Undo as a small stacked button, the set's
-   * turned-back arrow (ic-2) above the word, never underlined (fl-1). The stash's Take uses it.
-   */
-  undoIcon?: boolean;
   /** The **warning** variant (K12, PK4b): a line of its own under the words, the warning sign first ("Over the limit: …"). */
   warning?: string;
   onUndo?: () => void;
@@ -1138,17 +1188,98 @@ export function Toast({
   action?: { label: string; run: () => void };
   onDone: () => void;
   seconds?: number;
-  /** Something went wrong or can't be done: announced at once. */
+  /** Something went wrong or can't be done: announced at once, "Problem" first, the ✕ on a disc. */
   error?: boolean;
 }) {
+  const words = useRef<HTMLSpanElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const pressedAt = useRef<{ x: number; y: number } | null>(null);
+  // Any tap elsewhere closes it (page 92 part 2, ⚑ 9); the tap is not taken from the page.
   useEffect(() => {
-    const timer = window.setTimeout(onDone, seconds * 1000);
-    return () => window.clearTimeout(timer);
-  }, [onDone, seconds]);
+    const press = (e: PointerEvent) => {
+      if (e.target instanceof Node && card.current?.contains(e.target)) return;
+      onDone();
+    };
+    document.addEventListener('pointerdown', press, true);
+    return () => document.removeEventListener('pointerdown', press, true);
+  }, [onDone]);
+  // The seconds are fixed when the toast appears (tr-16): the lines are counted once, before the timer starts.
+  const [time, setTime] = useState<number | null>(null);
+  const [holds, setHolds] = useState<ReadonlySet<Hold>>(() => new Set());
+  const held = holds.size > 0;
+  const left = useRef(0);
+  useLayoutEffect(() => {
+    const total = toastSeconds({ lines: words.current ? linesOf(words.current) : 0, error, seconds });
+    left.current = total * 1000;
+    setTime(total);
+    // Counted once: a later change of words or width does not count again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (time === null || held) return;
+    const started = Date.now();
+    // A pause, or a new onDone, stops this run and keeps the time left; the next run goes on from there.
+    const timer = window.setTimeout(onDone, left.current);
+    return () => {
+      window.clearTimeout(timer);
+      left.current = Math.max(0, left.current - (Date.now() - started));
+    };
+  }, [time, held, onDone]);
+  const hold = (by: Hold, on: boolean) =>
+    setHolds((was) => {
+      if (was.has(by) === on) return was;
+      const next = new Set(was);
+      if (on) next.add(by);
+      else next.delete(by);
+      return next;
+    });
+  const onButton = (target: EventTarget) => target instanceof Element && target.closest('button') !== null;
+  const style = time === null ? undefined : ({ '--toast-time': `${time}s` } as CSSProperties);
+  const mark = error ? 'error' : warning ? 'warning' : 'done';
+  const button = 'button-secondary button-secondary--small toast__undo';
   return (
-    <div className="toast" role={error ? 'alert' : 'status'}>
-      <span className="toast__text">
-        {text}
+    <div
+      ref={card}
+      className={`toast${error ? ' toast--error' : ''}${held ? ' toast--held' : ''}`}
+      role={error ? 'alert' : 'status'}
+      style={style}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && hold('pointer', true)}
+      onPointerLeave={() => {
+        hold('pointer', false);
+        hold('finger', false);
+      }}
+      // A finger on the toast's body holds it (tr-15); on Undo or the action it is that button's own press (tr-22).
+      onPointerDown={(e) => {
+        pressedAt.current = onButton(e.target) ? null : { x: e.clientX, y: e.clientY };
+        if (e.pointerType !== 'mouse' && !onButton(e.target)) hold('finger', true);
+      }}
+      // A swipe on it (a press moved a tap's width or more, any way) closes it (page 92 part 2, ⚑ 9).
+      onPointerMove={(e) => {
+        const from = pressedAt.current;
+        if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) >= SWIPE_PX) {
+          pressedAt.current = null;
+          onDone();
+        }
+      }}
+      onPointerUp={() => {
+        pressedAt.current = null;
+        hold('finger', false);
+      }}
+      onPointerCancel={() => {
+        pressedAt.current = null;
+        hold('finger', false);
+      }}
+      onFocus={() => hold('focus', true)}
+      onBlur={(e) => {
+        if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) hold('focus', false);
+      }}
+    >
+      <span className="toast__words" ref={words}>
+        <span className={`toast__mark toast__mark--${mark}`} aria-hidden="true">
+          {mark === 'error' ? <Icon name="cross" size={14} /> : mark === 'warning' ? <WarningSign size={20} /> : <Icon name="tick" size={14} />}
+        </span>
+        {error && <span className="visually-hidden">Problem: </span>}
+        <span className="toast__text">{text}</span>
         {detail && <span className="toast__detail">{detail}</span>}
         {warning && (
           <span className="toast__warning">
@@ -1157,24 +1288,22 @@ export function Toast({
         )}
       </span>
       {onUndo && action && (
-        <button type="button" className="toast__undo toast__action" onClick={action.run}>
+        <button type="button" className={`${button} toast__action`} onClick={action.run}>
           {action.label}
         </button>
       )}
-      {onUndo && undoIcon ? (
-        <StackedButton icon="anticlockwise-rotation" label="Undo" className="toast__undo-icon" onClick={onUndo} />
-      ) : onUndo ? (
-        <button type="button" className="toast__undo" onClick={onUndo}>
+      {onUndo ? (
+        <button type="button" className={button} onClick={onUndo}>
           Undo
         </button>
       ) : (
         action && (
-          <button type="button" className="toast__undo" onClick={action.run}>
+          <button type="button" className={button} onClick={action.run}>
             {action.label}
           </button>
         )
       )}
-      <span className="toast__bar" style={{ animationDuration: `${seconds}s` }} aria-hidden="true" />
+      <span className="toast__bar" aria-hidden="true" />
     </div>
   );
 }
@@ -1199,11 +1328,11 @@ export function ChoiceCard({ title, summary, onChoose }: { title: string; summar
  * and a quiet summary under it, the whole card one tap target. On a phone the › sits at the card's right edge, centred
  * (long names wrap in the text column); from 600 px it follows the summary. `label` is what a screen reader hears.
  */
-export function OpenCard({ title, summary, label, onOpen, icon }: { title: string; summary: string; label: string; onOpen: () => void; icon?: IconName }) {
+export function OpenCard({ title, summary, label, onOpen, icon, className }: { title: string; summary: string; label: string; onOpen: () => void; icon?: IconName; /** A class added to the card (the reveal glow, spd-4). */ className?: string }) {
   // The **icon** variant (the players' place card's rows, P4; frames PR4 and PL1b): the icon at the left, the title in the
   // heading type, the chevron at the right edge at every width.
   return (
-    <button type="button" className={icon ? 'open-card open-card--icon' : 'open-card'} onClick={onOpen} aria-label={label}>
+    <button type="button" className={[icon ? 'open-card open-card--icon' : 'open-card', className].filter(Boolean).join(' ')} onClick={onOpen} aria-label={label}>
       {icon && (
         <span className="open-card__icon" aria-hidden="true">
           <Icon name={icon} size={20} />
@@ -1404,6 +1533,65 @@ export function HpBar({
       ))}
     </span>
   );
+}
+
+/**
+ * How full each band's block is, 0 to 1 (three places), for the load bar: a band passed is full, the band the load is
+ * in is filled by how far the load is through that band's own span, a band after it is empty. Pure.
+ */
+export function loadBarFills(load: number, limits: readonly number[]): number[] {
+  return limits.map((top, i) => {
+    const from = i === 0 ? 0 : limits[i - 1]!;
+    const fill = top <= from ? (load > from ? 1 : 0) : (load - from) / (top - from);
+    return Math.round(Math.min(1, Math.max(0, fill)) * 1000) / 1000;
+  });
+}
+
+/** The block's shade, 1 (palest) to 4 (reddest): the first band always the palest, the last always the reddest. */
+const loadShade = (i: number, count: number) => (count <= 1 ? 4 : 1 + Math.round((i * 3) / (count - 1)));
+
+/**
+ * The **load bar** (M1, pt-43; page 85, frames 85-M and 85-N, approved 2026-12-10): one block a band, graded from pale
+ * to red as the bands get slower, the load the dark fill inside each (a band passed full, the band the load is in part
+ * filled). Over the most it is full in the warning colour; the words beside it say so, never the colour alone.
+ * `names` (85-A1, the Pack tab's tile): each band's name under its block, the one the load is in in bold. One band is
+ * the **fill bar** (pt-49), `FillBar`. Read on every screen that shows the load (B6): through `LoadSummary`.
+ */
+export function LoadBar({ load, limits, over = false, names }: { load: number; limits: readonly number[]; over?: boolean; names?: readonly string[] }) {
+  if (limits.length === 0) return null;
+  const fills = over ? limits.map(() => 1) : loadBarFills(load, limits);
+  const current = over ? -1 : fills.findIndex((f) => f < 1);
+  const on = current === -1 ? limits.length - 1 : current;
+  const classes = ['load-bar', limits.length === 1 ? 'load-bar--one' : '', over ? 'load-bar--over' : ''].filter(Boolean).join(' ');
+  return (
+    <span className={classes} aria-hidden="true">
+      <span className="load-bar__blocks">
+        {fills.map((fill, i) => (
+          <span key={i} className={`load-bar__block load-bar__block--${loadShade(i, limits.length)}`}>
+            <span className="load-bar__fill" style={{ inlineSize: `${Math.round(fill * 1000) / 10}%` }} />
+          </span>
+        ))}
+      </span>
+      {names && names.length === limits.length && (
+        <span className="load-bar__names">
+          {names.map((name, i) => (
+            <span key={i} className={i === on && !over ? 'load-bar__name load-bar__name--on' : 'load-bar__name'}>
+              {name}
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * The **fill bar** (pt-49; page 85, 85-A1 and 85-B2): the load bar with one band, for how full a container is: one
+ * track graded pale to red, the fill dark; past its most, full in the warning colour. Props: `value` (what it holds
+ * now) and `of` (the most it holds), whole numbers in the load's unit.
+ */
+export function FillBar({ value, of }: { value: number; of: number }) {
+  return <LoadBar load={value} limits={[of]} over={value > of} />;
 }
 
 /**
@@ -1668,35 +1856,10 @@ export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string
   );
 }
 
-/** The use dots' two marks (ruled 2026-10-26): filled for a use left, a ring for a spent one (shape, never colour alone). */
-const PIP_LEFT = '●';
-const PIP_SPENT = '○';
-/** The most pips a Pinned block draws (pg28-8): past it, the words alone ("999 of 999 left"). */
-const BLOCK_PIPS = 10;
-
 /**
- * The use dots as marks only, inside a trait chip (tc-2): a filled dot per use left, then a ring per spent one, as
- * `UseDots` draws them; past five, "●×4 ○×3". Hidden from screen readers: the chip's label says "1 of 3 left".
- * `ink`: the **ink pips** (frame P1 of december/14): both marks in ink, as the Player screen's Traits rows draw them.
- */
-export function UsePips({ uses, spent, ink = false, block = false }: { uses: number; spent: number; ink?: boolean; block?: boolean }) {
-  const used = Math.max(0, Math.min(uses, spent));
-  const left = uses - used;
-  // The **block** variant (a Pinned block; pg28-8, frame M4d): each pip up to ten; past ten no pips, the words alone count.
-  if (block && uses > BLOCK_PIPS) return null;
-  const many = !block && uses > 5;
-  return (
-    <span className={ink ? 'use-pips use-pips--ink' : 'use-pips'} aria-hidden="true">
-      {' '}
-      {many ? (left > 0 ? `${PIP_LEFT}×${left}` : '') : PIP_LEFT.repeat(left)}
-      {used > 0 && <span className="use-pips__spent">{many ? `${left > 0 ? ' ' : ''}${PIP_SPENT}×${used}` : PIP_SPENT.repeat(used)}</span>}
-    </span>
-  );
-}
-
-/**
- * Use dots for a limited-use power (ruled 2026-10-26): one dot per use, filled while it's left. Tap a filled dot
- * to mark a use; tap a spent one to give it back. Each dot is a 44 px target; the words say what's left.
+ * Use dots for a limited-use power (ruled 2026-10-26): one mark per use, an ember while it's left, a cold ring once
+ * spent (lsc-b3: the plain `Embers`, the app's one uses mark, lsc-6). Tap an ember to mark a use; tap a ring to give it
+ * back. Each mark is a 44 px target; the words say what's left.
  */
 export function UseDots({ name, uses, spent, onChange }: { name: string; uses: number; spent: number; onChange: (spent: number) => void }) {
   const left = Math.max(0, uses - spent);
@@ -1712,7 +1875,7 @@ export function UseDots({ name, uses, spent, onChange }: { name: string; uses: n
             aria-label={isLeft ? `Use ${name}` : `Give back a use of ${name}`}
             onClick={() => onChange(isLeft ? spent + 1 : spent - 1)}
           >
-            <span aria-hidden="true">{isLeft ? PIP_LEFT : PIP_SPENT}</span>
+            <Embers left={isLeft ? 1 : 0} spent={isLeft ? 0 : 1} kind="plain" />
           </button>
         );
       })}
@@ -1736,7 +1899,18 @@ export interface ReadySpellRow {
    * today".
    */
   usesADay?: boolean;
+  /**
+   * A reversible spell's other way (loop 9a, RC-5; 84-B1): its reversed name and when the way is chosen
+   * (`magicTabView`'s `reverse`). Chosen at the cast, the line under the name starts "⇄ or <name>, chosen at the cast".
+   */
+  reverse?: { name: string; at: 'cast' | 'memorise' } | null;
 }
+
+/**
+ * The line a reversible spell shows under its name (84-B1): "⇄ or Open wounds, chosen at the cast" for a spell whose way
+ * is chosen at the cast; none for one chosen when memorised (loop 9b stores that way and says it) or with no reversed name.
+ */
+const otherWayLine = (reverse: ReadySpellRow['reverse']) => (reverse && reverse.at === 'cast' && reverse.name ? `⇄ or ${reverse.name}, chosen at the cast` : '');
 
 /**
  * One spell level on the Magic tab (mm-1, mp-20; mockup magic/04, approved 2026-11-10): the level line ("Level 1, 2 a
@@ -1745,6 +1919,11 @@ export interface ReadySpellRow {
  * hollow), its duration and range under it, and **Cast** while a casting
  * is left. With none left the name is crossed out and the line says "Cast" in words, never colour alone, and the row
  * sinks below the others (06). Anywhere on the row but Cast opens the spell's rules.
+ *
+ * Loop 9a (RC-5; 84-A1, 84-B1, 84-L1, 84-M, approved 2026-12-10): the marks are embers in the caster's colour (`kind`)
+ * in place of the use pips; each row starts with the pin star the caller gives (`star`); a reversible spell chosen at
+ * the cast says its other way before its facts ("⇄ or Open wounds, chosen at the cast, instant, touch"; a comma for the
+ * drawn middle dot, words rule 11).
  */
 export function SpellLevel({
   level,
@@ -1753,9 +1932,22 @@ export function SpellLevel({
   atWill = false,
   fold,
   spells,
+  kind = null,
+  star,
+  titleHidden = false,
   onOpen,
   onCast,
 }: {
+  /**
+   * The heading for a screen reader only (variant **heading hidden**; #1133 B, M5; Francis, 2026-12-17: the Magic tab's
+   * "In memory today" tile already shows each level and its count, top left). An at-will group keeps its heading in
+   * sight: that tile leaves it out.
+   */
+  titleHidden?: boolean;
+  /** The caster's kind, the embers' colour (mt-25): arcane blue, divine gold; null the muted ink. */
+  kind?: EmberKind;
+  /** The pin star at a row's start, by the row's key (the built `EntryPinStar`; mt-38 finding 5). None: no star. */
+  star?: (key: string) => ReactNode;
   level: number;
   /** The level's words: the list's own where it names the level (lv-1, pf-22; `levelWord`'s 'title'), else "Level N". */
   title?: string;
@@ -1769,7 +1961,8 @@ export function SpellLevel({
   onOpen: (key: string) => void;
   onCast: (key: string) => void;
 }) {
-  const [unfolded, setUnfolded] = useState(false);
+  // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
+  const [unfolded, setUnfolded] = useTabState(false);
   const all = [...spells.filter((s) => s.left > 0), ...spells.filter((s) => s.left <= 0)];
   const folded = fold !== undefined && !unfolded && all.length > fold;
   const ordered = folded ? all.slice(0, fold) : all;
@@ -1777,25 +1970,29 @@ export function SpellLevel({
   const heading = atWill ? `${title}, at will` : slots > 0 ? `${title}, ${slots} a day` : title;
   return (
     <section className="spell-level" aria-label={heading}>
-      <h3 className="spell-level__title">{heading}</h3>
+      {/* An at-will group keeps its heading in sight: "In memory today" leaves it out (#1133 B, M5 review). */}
+      <h3 className={titleHidden && !atWill ? 'visually-hidden' : 'spell-level__title'}>{heading}</h3>
       <RowList>
         {ordered.map((spell) => {
           const spent = spell.left <= 0;
           const dots = !spent && (spell.times > 1 || !!spell.usesADay);
-          const said = [spell.name, dots ? `${spell.left} of ${spell.times} left${spell.usesADay ? ' today' : ''}` : '', spent ? 'cast' : spell.line].filter(Boolean).join(', ');
+          const sub = [otherWayLine(spell.reverse), spell.line ?? ''].filter(Boolean).join(', ');
+          const said = [spell.name, dots ? `${spell.left} of ${spell.times} left${spell.usesADay ? ' today' : ''}` : '', spent ? 'cast' : sub].filter(Boolean).join(', ');
+          const start = star?.(spell.key);
           if (spent)
-            return <ListRow key={spell.key} title={<s className="spell-level__cast">{spell.name}</s>} sub="Cast" openLabel={said} onOpen={() => onOpen(spell.key)} chevron={false} />;
+            return <ListRow key={spell.key} start={start} title={<s className="spell-level__cast">{spell.name}</s>} sub="Cast" openLabel={said} onOpen={() => onOpen(spell.key)} chevron={false} />;
           const title = (
             <>
               {spell.name}
-              {dots && <UsePips uses={spell.times} spent={spell.times - spell.left} />}
+              {dots && <Embers left={spell.left} spent={spell.times - spell.left} kind={kind} />}
             </>
           );
           return (
             <ListRow
               key={spell.key}
+              start={start}
               title={title}
-              {...(spell.line ? { sub: spell.line } : {})}
+              {...(sub ? { sub } : {})}
               openLabel={said}
               onOpen={() => onOpen(spell.key)}
               action="Cast"
@@ -2006,12 +2203,12 @@ export function StockRow({ name, line, price, warn, onOpen, onBuy }: { name: str
   );
 }
 
-/** The set's generic mark (the scales; pf-12e, sb-2): a button whose word has no ruled icon yet carries it over its word. */
+/** The set's generic mark (the scales; pf-12e, sb-2): a button whose word has no ruled icon yet carries it beside its word. */
 export const GENERIC_MARK = 'scales' as const;
 
 /**
- * The stacked button (stk-1, st-6, stk-2; the shape of the shop's Buy, cs-21): an icon from the set above its word,
- * never the icon alone, at least a 44 px tap high and 88 px wide; the word in 14 px, centred, always on one line, a long
+ * The stacked button (stk-2; the shape of the shop's Buy, cs-21): an icon from the set at the left of its word (#1130;
+ * the button group's shape, la-4), never the icon alone, at least a 44 px tap high and 88 px wide; the word in 14 px, centred, always on one line, a long
  * one widening the button (no widest). Where several sit together, `StackedGroup` gives them one width. Secondary by default;
  * `primary` is the screen's one accent button. `aria-label` gives a fuller name where the word alone is too short
  * (Buy names the thing and its price); `className` adds a row's own class.
@@ -2027,10 +2224,12 @@ export function StackedButton({
   submit = false,
   pressed,
   wide = false,
+  beside = false,
+  busy,
 }: {
   /**
    * An icon from the set, or one of the app's line icons where an approved frame draws one (Hide all's closed eye, B3);
-   * null where none is ruled yet, which draws the generic mark (sb-2, pf-12e) over the word.
+   * null where none is ruled yet, which draws the generic mark (sb-2, pf-12e) beside the word.
    */
   icon: IconName | SetIconName | null;
   label: string;
@@ -2052,10 +2251,19 @@ export function StackedButton({
    * of its own (Start encounter on the GM's "An encounter" card).
    */
   wide?: boolean;
+  /**
+   * Was the **beside** variant (sitting C of the look of the app, 11 Dec 2026): since #1130 every stacked button draws
+   * its icon at the left of its word, so this changes nothing on screen. It only marks the button with
+   * `.stacked-button--beside`, which the checks of its first callers still read (the light's Refill, in a file an open
+   * pull request changes); it goes, with its callers' `beside`, once that pull request is merged.
+   */
+  beside?: boolean;
+  /** Its request is on its way (`aria-busy`): a tap meanwhile does nothing, as the caller guards (LogView's Undo). */
+  busy?: boolean;
 }) {
-  const classes = [variant === 'primary' ? 'button-primary' : 'button-secondary', 'stacked-button', wide && 'stacked-button--wide', className].filter(Boolean).join(' ');
+  const classes = [variant === 'primary' ? 'button-primary' : 'button-secondary', 'stacked-button', wide && 'stacked-button--wide', beside && 'stacked-button--beside', className].filter(Boolean).join(' ');
   return (
-    <button type={submit ? 'submit' : 'button'} className={classes} aria-label={ariaLabel} aria-haspopup={hasPopup} aria-pressed={pressed} onClick={onClick}>
+    <button type={submit ? 'submit' : 'button'} className={classes} aria-label={ariaLabel} aria-haspopup={hasPopup} aria-pressed={pressed} aria-busy={busy} onClick={onClick}>
       <Icon name={icon ?? GENERIC_MARK} size={24} />
       <span>{label}</span>
     </button>

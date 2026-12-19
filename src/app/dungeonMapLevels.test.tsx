@@ -1,0 +1,288 @@
+// @vitest-environment jsdom
+// Levels and the ways between them, and the GM putting the party anywhere (dungeon-maps DM4's party.place, DM7; user
+// stories 19-21, 40-42; frames 82-5 and 82-9 of december/82, redrawn and approved 17 Dec 2026; #960), on the stand-in
+// database. Every map, place and person is invented ("The Gull Tower"). jsdom measures nothing: the frame and the
+// picture are both 1,000 by 600 here, so the map opens fitted at its own size and a square is 100 px.
+// In plain words:
+//   * a marker that stops on a way between levels opens "Take the stairs?", the way named up or down by the pack's
+//     order of the levels (lowest first); a tap steps the marker onto the way's square on the far level, makes that
+//     level the party's place and switches the map to it, with Undo; Undo from the toast and from the log leave the
+//     same state;
+//   * a way to a level with no map file stays a button and says why in a pop-up;
+//   * a marker held still, then dragged and let go, is put down there: no path, no feet, no time; a room becomes the
+//     party's place; the toast says so with Undo;
+//   * on a level where the party has no marker, a tap on a square at any zoom puts it there, and that level becomes the
+//     party's place;
+//   * Somewhere else to a room of a level with a grid sets the marker down on the room's number square;
+//   * the big map's Move on button opens the ways list (Somewhere else, the ways on, Leave).
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { FILES_BUCKET } from '../core/files.ts';
+import type { Db } from '../core/supabase.ts';
+import { findLatestChange, undoChange } from '../core/undo.ts';
+import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { ToastHost } from '../ui/ToastHost.tsx';
+import { HOLD_MS } from '../ui/DungeonMapParts.tsx';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+import { DungeonMap } from './DungeonMap.tsx';
+import { markAtRoom } from './DungeonMapWays.tsx';
+import { registry } from './services.ts';
+
+vi.mock('./services.ts', async () => {
+  const { createAppRegistry } = await import('./commandRegistry.ts');
+  return { db: null, missingSettings: [], registry: createAppRegistry() };
+});
+
+const restore: (() => void)[] = [];
+function fake<T extends object>(proto: T, key: string, get: (this: HTMLElement) => number) {
+  const before = Object.getOwnPropertyDescriptor(proto, key);
+  Object.defineProperty(proto, key, { configurable: true, get });
+  restore.push(() => (before ? Object.defineProperty(proto, key, before) : delete (proto as Record<string, unknown>)[key]));
+}
+beforeAll(() => {
+  fake(HTMLElement.prototype, 'clientWidth', function () {
+    return this.classList.contains('map-picture') ? 1000 : 0;
+  });
+  fake(HTMLElement.prototype, 'clientHeight', function () {
+    return this.classList.contains('map-picture') ? 600 : 0;
+  });
+  fake(HTMLImageElement.prototype, 'naturalWidth', () => 1000);
+  fake(HTMLImageElement.prototype, 'naturalHeight', () => 600);
+});
+afterAll(() => restore.forEach((undo) => undo()));
+
+let world: FakeWorld;
+let gmId: string;
+let campaign: string;
+const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } }) as CurrentUser;
+const db = () => world.db as unknown as Db;
+
+/**
+ * The tower, levels in the pack's order, lowest first: Cellar, Ground floor, Roof. Both the cellar and the ground floor
+ * keep a 10 by 6 grid of 5 ft squares; the roof has no map file. Room 1 is the ground floor's top-left 4 by 4. Stairs
+ * join the ground floor's [9, 1] and the cellar's [2, 2]; a ladder joins the ground floor's [9, 4] and the roof.
+ */
+beforeEach(async () => {
+  forgetCampaignSetting();
+  world = createFakeDb();
+  gmId = world.addPerson('priya@gull.example', 'Priya');
+  campaign = world.addCampaign('The Gull Coast', gmId);
+  world.tables.packs.push({ id: 'pack-gull', owner_user_id: gmId, campaign_id: null, name: 'The Gull Tower', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
+  world.tables.campaign_packs.push({ id: 'link-gull', campaign_id: campaign, pack_id: 'pack-gull', pack_name: 'The Gull Tower', option_choices: {}, overrides: {}, priority: 1 });
+  const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+    world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-gull', kind, pack_entry_id: id, name, removed: false, data: { id, name, ...data } });
+  entry('location', 'gt', 'The Gull Tower', { type: 'area' });
+  entry('location', 'gt-cellar', 'Cellar', { type: 'floor', parentId: 'gt', vtt: { file: 'maps/gull-cellar.uvtt' } });
+  entry('location', 'gt-ground', 'Ground floor', { type: 'floor', parentId: 'gt', vtt: { file: 'maps/gull-ground.uvtt', squareFeet: 5, rooms: [{ key: '1', squares: [[0, 0, 4, 4]] }] } });
+  entry('location', 'gt-roof', 'Roof', { type: 'floor', parentId: 'gt', vtt: { file: 'maps/gull-roof.uvtt' } });
+  entry('location', 'gt-1', '1. Gate hall', { type: 'room', parentId: 'gt-ground', key: '1' });
+  entry('route', 'gt-stairs', 'gt-stairs', { type: 'stairs', from: 'gt-ground', to: 'gt-cellar', fromSquare: { x: 9, y: 1 }, toSquare: { x: 2, y: 2 }, travel: { value: 1, unit: 'turn' } });
+  entry('route', 'gt-ladder', 'gt-ladder', { type: 'stairs', from: 'gt-ground', to: 'gt-roof', fromSquare: { x: 9, y: 4 }, toSquare: { x: 1, y: 1 }, travel: { value: 1, unit: 'turn' } });
+  for (const [level, name] of [['ground', 'Ground floor'], ['cellar', 'Cellar']] as const) {
+    world.tables.places.push({ id: `p-${level}`, campaign_id: campaign, name, description: '', pack_id: 'pack-gull', pack_entry_id: `gt-${level}`, map_asset_id: `asset-${level}`, version: 1, undone: false });
+    world.tables.assets.push({ id: `asset-${level}`, campaign_id: campaign, kind: 'map', name, visibility: 'gm' });
+    world.tables.level_grids.push({ id: `grid-${level}`, campaign_id: campaign, place_id: `p-${level}`, asset_id: `asset-${level}`, width: 10, height: 6, feet: 5, pixels: 100, walls: [], doors: [], replaced: false, undone: false, version: 1 });
+  }
+  world.tables.expeditions.push({ id: 'trip', campaign_id: campaign, session_id: null, mode: 'delve', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: gmId, undone: false, version: 1 });
+  world.signInAs(gmId);
+  await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-ground`, new Blob(['a map']));
+  await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-cellar`, new Blob(['a map']));
+  // The party stands in the ground floor's corridor.
+  world.tables.grid_moves.push({ id: 'move-start', campaign_id: campaign, group_number: 1, grid_id: 'grid-ground', kind: 'place', path: [[7, 1]], at_col: 7, at_row: 1, feet: 0, clock_seconds: 0, explored: [[7, 1]], undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+function open(onWays?: () => void) {
+  return render(
+    <ToastHost>
+      <DungeonMap
+        db={db()}
+        user={gm()}
+        campaignId={campaign}
+        place={{ pack: { packId: 'pack-gull', entryId: 'gt-ground' } }}
+        group={1}
+        perStep={{ formula: 'speed', familiarFormula: null, unit: 'ft' }}
+        members={[{ id: 'wenna', name: 'Wenna', speed: 100 }]}
+        turnAt={0}
+        keyOf={(id) => (id === 'gt-ground' ? [{ number: '1', name: 'Gate hall' }] : [])}
+        onClose={() => undefined}
+        {...(onWays ? { onWays } : {})}
+      />
+    </ToastHost>,
+  );
+}
+
+/** The map once the level's picture has come. */
+async function loaded(level = 'Ground floor') {
+  const img = await screen.findByAltText(`${level}, the map`);
+  act(() => {
+    fireEvent.load(img);
+  });
+  return document.querySelector('.big-map__frame') as HTMLElement;
+}
+
+/** A square's middle in the frame (100 px a square, fitted at its own size). */
+const at = (x: number, y: number) => ({ clientX: x * 100 + 50, clientY: y * 100 + 50 });
+
+/** Drags the party's marker from [7, 1] to a square; `hold`: held still past HOLD_MS first (82-9). */
+async function drag(frame: HTMLElement, x: number, y: number, hold = false) {
+  const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
+  let now = 1000;
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  fireEvent.pointerDown(marker, { pointerId: 1, button: 0, ...at(7, 1) });
+  if (hold) now += HOLD_MS + 100;
+  fireEvent.pointerMove(frame, { pointerId: 1, ...at(x, y) });
+  fireEvent.pointerUp(frame, { pointerId: 1, ...at(x, y) });
+}
+
+/** Take the stairs?'s pop-up, named with the room or level over it ("Ground floor: Take the stairs?"). */
+const STAIRS = { name: /Take the stairs\?$/ };
+const live = () => world.tables.grid_moves.filter((m) => m.id !== 'move-start' && !m.undone);
+const placeOf = (entryId: string) => world.tables.places.find((p) => p.pack_entry_id === entryId && !p.undone);
+const partyAt = () => world.tables.group_places.filter((g) => !g.undone && !g.moved_on).map((g) => world.tables.places.find((p) => p.id === g.place_id)?.pack_entry_id);
+
+describe('Take the stairs? (DM7; 82-5, stories 40-42)', () => {
+  // Purpose (stories 40, 42): a stop on the stairs offers the far level by direction; a tap puts the marker on the
+  // stairs' square below, makes the cellar the party's place and switches the map there.
+  it('offers the way down and takes the party there, the map following', async () => {
+    const user = userEvent.setup();
+    open();
+    const frame = await loaded();
+    await drag(frame, 9, 1);
+    const stairs = await screen.findByRole('dialog', STAIRS);
+    expect(stairs.getAttribute('aria-label')).toBe('Ground floor: Take the stairs?');
+    const ways = within(stairs).getAllByRole('button').filter((b) => b.textContent?.includes(' to '));
+    expect(ways.map((b) => b.textContent)).toEqual(['Down to Cellar']);
+    await user.click(ways[0]!);
+    await screen.findByText('The party went down to Cellar');
+    const way = live().at(-1);
+    expect([way?.grid_id, way?.kind, way?.at_col, way?.at_row]).toEqual(['grid-cellar', 'step', 2, 2]);
+    expect(partyAt()).toEqual(['gt-cellar']);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cellar' }).getAttribute('aria-pressed')).toBe('true'));
+    expect(screen.queryByRole('dialog', STAIRS)).toBeNull();
+  });
+
+  // Purpose: Undo from the toast and from the log leave the same state: the marker back on the stairs above, the
+  // cellar no longer the party's place.
+  it('Undo from the toast and from the log leave the same state', async () => {
+    const user = userEvent.setup();
+    open();
+    let frame = await loaded();
+    await drag(frame, 9, 1);
+    await user.click(within(await screen.findByRole('dialog', STAIRS)).getByRole('button', { name: 'Down to Cellar' }));
+    await screen.findByText('The party went down to Cellar');
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(live().filter((m) => m.grid_id === 'grid-cellar')).toHaveLength(0));
+    const marker = () => {
+      const last = world.tables.grid_moves.filter((m) => !m.undone).at(-1);
+      return [last?.grid_id, last?.at_col, last?.at_row];
+    };
+    const afterToast = { marker: marker(), places: partyAt() };
+    expect(afterToast).toEqual({ marker: ['grid-ground', 9, 1], places: [] });
+    cleanup();
+
+    // The same again, from the start: the walk to the stairs stands; the way and its place are undone from the log.
+    world.tables.grid_moves.filter((m) => m.id !== 'move-start').forEach((m) => (m.undone = true));
+    open();
+    frame = await loaded();
+    await drag(frame, 9, 1);
+    await user.click(within(await screen.findByRole('dialog', STAIRS)).getByRole('button', { name: 'Down to Cellar' }));
+    await screen.findByText('The party went down to Cellar');
+    for (const type of ['place.set', 'party.step']) {
+      const found = await findLatestChange(db(), campaign, type, gmId, null);
+      expect(found.kind).toBe('found');
+      if (found.kind !== 'found') return;
+      const undone = await runCommand(registry, db(), gm(), undoChange, { campaignId: campaign, eventId: found.eventId, authorUserId: gmId });
+      expect(undone.ok).toBe(true);
+    }
+    expect({ marker: marker(), places: partyAt() }).toEqual(afterToast);
+  });
+
+  // Purpose (hard rule 10): a way to a level with no map file stays a button and says why in a pop-up; nothing moves.
+  it('explains a way to a level with no map file, and moves nothing', async () => {
+    const user = userEvent.setup();
+    open();
+    const frame = await loaded();
+    await drag(frame, 9, 4);
+    const stairs = await screen.findByRole('dialog', STAIRS);
+    await user.click(within(stairs).getByRole('button', { name: 'Up to Roof' }));
+    expect(await screen.findByText('Roof has no map file yet. Add it on the level’s place page, then take the way.')).toBeTruthy();
+    expect(live().filter((m) => m.grid_id !== 'grid-ground')).toHaveLength(0);
+  });
+});
+
+describe('the GM puts the party anywhere (82-9, stories 19, 21)', () => {
+  // Purpose (stories 19, 21): held still, then let go in room 1, the marker is put down there with no path, no feet
+  // and no time; the room becomes the party's place; the toast says so with Undo.
+  it('puts a held marker down anywhere, with no feet and no time', async () => {
+    const user = userEvent.setup();
+    open();
+    const frame = await loaded();
+    await drag(frame, 2, 1, true);
+    await screen.findByText('The party is in 1. Gate hall');
+    expect(screen.getByText('Put there by the GM. No time passed; nothing was checked.')).toBeTruthy();
+    const placed = live();
+    expect(placed.map((m) => [m.kind, m.at_col, m.at_row, m.feet, m.clock_seconds])).toEqual([['place', 2, 1, 0, 0]]);
+    expect(partyAt()).toEqual(['gt-1']);
+    expect(world.tables.events.some((e) => e.type === 'clock.advance')).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(live()).toHaveLength(0));
+    expect(partyAt()).toEqual([]);
+  });
+
+  // Purpose: a drag that moves at once still walks a path (82-2), so holding is what puts the marker down.
+  it('walks a marker dragged at once', async () => {
+    open();
+    const frame = await loaded();
+    await drag(frame, 9, 2);
+    await screen.findByText('Moved 10 ft');
+    expect(live().map((m) => m.kind)).toEqual(['step']);
+  });
+
+  // Purpose (story 19): on a level where the party has no marker, a tap on a square at Fit puts it there, and that
+  // level becomes the party's place.
+  it('puts the party on a level where it has no marker with a tap', async () => {
+    const user = userEvent.setup();
+    open();
+    await loaded();
+    await user.click(screen.getByRole('button', { name: 'Cellar' }));
+    const frame = await loaded('Cellar');
+    expect(screen.getByText('The party has no marker on this level yet. Tap a square to put it there.')).toBeTruthy();
+    fireEvent.pointerDown(frame, { pointerId: 5, button: 0, ...at(3, 3) });
+    fireEvent.pointerUp(frame, { pointerId: 5, ...at(3, 3) });
+    await screen.findByText('The party is in Cellar');
+    expect(live().map((m) => [m.grid_id, m.kind, m.at_col, m.at_row])).toEqual([['grid-cellar', 'place', 3, 3]]);
+    expect(partyAt()).toEqual(['gt-cellar']);
+  });
+
+  // Purpose (82-9's ⓘ): Somewhere else to a room of a level with a grid sets the marker on the room's number square,
+  // the room cleared whole, no feet.
+  it('sets the marker on the room’s number after Somewhere else', async () => {
+    const made = await markAtRoom(db(), gm(), campaign, 1, { packId: 'pack-gull', entryId: 'gt-1' });
+    expect(made?.name).toBe('party.place');
+    const placed = live();
+    expect(placed.map((m) => [m.kind, m.at_col, m.at_row, m.feet])).toEqual([['place', 2, 2, 0]]);
+    expect(new Set((placed[0]!.explored as number[][]).map((s) => s.join(','))).has('0,0')).toBe(true);
+    // A level itself, not a room on it: nothing to set down.
+    expect(await markAtRoom(db(), gm(), campaign, 1, { packId: 'pack-gull', entryId: 'gt-ground' })).toBeNull();
+    expect(placeOf('gt-ground')).toBeTruthy();
+  });
+});
+
+describe('Move on from the big map', () => {
+  // Purpose (the regression #957 left): Move on in a dungeon with a grid opens the big map, and its Move on button
+  // opens the ways list (Somewhere else, the ways on, Leave).
+  it('opens the ways list from the big map’s Move on', async () => {
+    const user = userEvent.setup();
+    const ways = vi.fn();
+    open(ways);
+    await loaded();
+    await user.click(screen.getByRole('button', { name: 'Move on' }));
+    expect(ways).toHaveBeenCalledTimes(1);
+  });
+});

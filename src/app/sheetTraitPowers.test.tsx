@@ -6,6 +6,9 @@
 //   gets the Player screen's Use row and dots; one without uses has no dots and no Use row.
 //   A power's spell resolves into another attached pack's spells, and its row opens the power's text and the spell.
 //   A power with uses named like the class's own (Steady flame) stays with the class: it shows once.
+//   The full sheet's rows show a power's or a trait's uses as plain embers after the name, a ring for each one spent,
+//   with no "1 of 2 left" or "1 use a day" in the figure; a screen reader still hears the words (lsc-6 round 3; 91-F1,
+//   91-F2).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -90,7 +93,7 @@ function heronWorld() {
     classes: [{ classRef: 'lantern-warden', level: 1, xp: 120 }],
   });
   world.addMember(campaign, me, 'player', wren);
-  return { me };
+  return { me, wren, campaign };
 }
 
 async function openPlayer(as: string) {
@@ -109,7 +112,10 @@ describe('a trait-list entry’s powers (T9, G-213)', () => {
     await openFullSheetFromMenu(user);
     const abilities = await screen.findByRole('region', { name: 'Abilities' });
     expect(within(abilities).getByText('Still water')).toBeTruthy();
-    expect(within(abilities).getByText('2 uses a day')).toBeTruthy();
+    // Its uses are two plain embers after its name (lsc-6 round 3; 91-F2), heard in words in the row's name.
+    expect(within(abilities).queryByText('2 uses a day')).toBeNull();
+    const stillWater = within(abilities).getByRole('button', { name: 'Still water, 2 uses a day' });
+    expect(stillWater.querySelectorAll('.sheet-uses-name .embers--plain .embers__ember')).toHaveLength(2);
     expect(within(abilities).getByText("Heron's patience")).toBeTruthy();
     expect(within(abilities).getAllByText('Steady flame')).toHaveLength(1);
     await user.click(within(abilities).getByRole('button', { name: /^Still water/ }));
@@ -151,5 +157,29 @@ describe('a trait-list entry’s powers (T9, G-213)', () => {
     expect(within(traits).getByRole('button', { name: 'Use Still water' })).toBeTruthy();
     expect(within(traits).queryByRole('button', { name: "Use Heron's patience" })).toBeNull();
     expect(within(traits).getAllByRole('button', { name: 'Use Steady flame' })).toHaveLength(1);
+  });
+});
+
+describe('the uses as embers on the full sheet’s rows (lsc-6 round 3; 91-F1, 91-F2)', () => {
+  /** A row's marks after its name, in order: "ember" for a use left, "ring" for one spent. */
+  const marks = (row: HTMLElement) =>
+    [...row.querySelectorAll('.sheet-uses-name .embers--plain > span')].map((m) => (m.classList.contains('embers__ember') ? 'ember' : 'ring'));
+
+  it('draws a power’s and a class trait’s uses as embers after the name, a ring for each spent, the words heard only', async () => {
+    const { me, wren, campaign } = heronWorld();
+    world.tables.character_play.push({ actor_id: wren, campaign_id: campaign, prepared: [], uses_spent: { 'Still water': 1 } } as never);
+    const user = await openPlayer(me);
+    await openFullSheetFromMenu(user);
+    const abilities = await screen.findByRole('region', { name: 'Abilities' });
+    // Still water, 2 a day, 1 spent: an ember and a ring; the figure says nothing; "1 of 2 left" is heard.
+    const still = within(abilities).getByRole('button', { name: 'Still water, 1 of 2 left' });
+    expect(marks(still)).toEqual(['ember', 'ring']);
+    expect(still.textContent).not.toContain('left');
+    // Steady flame, the class's, 1 a day, none spent: one ember; "1 use a day" is heard, not shown.
+    const flame = within(abilities).getByRole('button', { name: /^Steady flame, 1 use a day/ });
+    expect(marks(flame)).toEqual(['ember']);
+    expect(flame.textContent).not.toContain('use a day');
+    // A power with no uses has no embers.
+    expect(marks(within(abilities).getByRole('button', { name: /^Heron's patience/ }))).toEqual([]);
   });
 });

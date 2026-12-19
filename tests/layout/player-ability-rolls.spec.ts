@@ -4,7 +4,8 @@
 // Purposes, each a plain sentence:
 //   1. A pinned row's figure sits at the right before the chevron, on one line, never overlapping the name or the
 //      chevron, even beside a 57-character name, which wraps instead; every tap is 44 px, 8 px apart.
-//   2. A pinned block's figure sits at the end of its second line, after the uses, on one line, inside the block.
+//   2. A pinned block's figure sits at the end of its second line, on one line, inside the block; its uses are plain
+//      embers beside its name, heard in the name (lsc-6).
 //   3. The full sheet's Abilities and Traits rows show the figure where "at level N" sits; Ward of light, not gained
 //      yet, reads "at level 5"; Lantern oath reads "35%" alone.
 //   4. The pop-up's Roll line sits between the ability's words and "From", its figure and words whole in a 343 px
@@ -13,7 +14,7 @@
 //   6. Nothing spills sideways, and the page's own layout checks find nothing.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { layoutProblems } from './checks.ts';
+import { allOf, layoutProblems } from './checks.ts';
 import { openFullSheetFromMenu } from './fullSheetMenu.ts';
 
 const SIZES = [
@@ -62,16 +63,23 @@ for (const scheme of ['light', 'dark'] as const) {
         // A figure leaves the name its size: Water sense's name is drawn as Marsh sight's (frame 53-1).
         const nameSize = (name: string) => list(page).getByRole('button', { name }).locator('.list-row__title').evaluate((el) => getComputedStyle(el).fontSize);
         expect(await nameSize('Water sense, 2-in-6, pinned')).toBe(await nameSize('Marsh sight, pinned'));
-        // The block: the figure ends its second line, after the uses, inside the block.
+        // The block holds one line (lsc-6, 91-E1 option B): the name, its uses as plain embers, then the figure, the
+        // words heard in the name only; no second line.
         const block = list(page).locator('.pinned-box--block');
-        const sub = block.locator('.list-row__sub');
-        await expect(sub).toContainText('2 of 3 left, back each day');
-        const figure = sub.locator('.list-row__value');
+        await expect(block.locator('.list-row__sub')).toHaveCount(0);
+        const line = block.locator('.list-row__title > .uses-title');
+        const embers = line.locator(':scope > .embers--plain');
+        await expect(embers.locator('.embers__ember')).toHaveCount(2);
+        await expect(block.getByRole('button', { name: /^Lantern oath, .+, pinned, 2 of 3 left, back each day$/ })).toBeVisible();
+        const figure = line.locator(':scope > .list-row__value');
         await expect(figure).toHaveText('35%');
-        const [f, words, box] = [await figure.boundingBox(), await sub.locator('.roll-sub__words').boundingBox(), await block.boundingBox()];
-        expect(f!.x).toBeGreaterThanOrEqual(words!.x + words!.width - 1);
+        const [f, e, box] = [await figure.boundingBox(), await embers.boundingBox(), await block.boundingBox()];
+        // The figure sits after the embers, inside the block; on a wide screen on the same line as the name.
         expect(f!.x + f!.width).toBeLessThanOrEqual(box!.x + box!.width);
-        expect(f!.y).toBeGreaterThan((await block.locator('.list-row__title').boundingBox())!.y);
+        if (size.width >= 768) {
+          expect(f!.x).toBeGreaterThanOrEqual(e!.x + e!.width - 1);
+          expect(Math.abs((f!.y + f!.height / 2) - (e!.y + e!.height / 2))).toBeLessThanOrEqual(4);
+        }
         // 44 px targets, 8 px apart: each pinned box's tap, and the block's Use.
         const boxes = list(page).locator('.pinned-box');
         await expect(boxes).toHaveCount(4);
@@ -104,7 +112,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(abilities.getByRole('button', { name: /^Ward of light/ }).locator('.die-glyph')).toHaveCount(0);
         await figureClear(traits.getByRole('button', { name: /^Water sense/ }));
         await figureClear(traits.getByRole('button', { name: new RegExp(`^${LONG}`) }));
-        for (const row of await traits.locator('.list-row__body').all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        for (const row of await allOf(traits.locator('.list-row__body'), { atLeast: 1 })) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await page.locator('.sheet__layout').screenshot({ path: `test-results/layout-screens/53-1-full-sheet-${size.name}-${scheme}.png` });
         const spill = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(spill).toBeLessThanOrEqual(0);

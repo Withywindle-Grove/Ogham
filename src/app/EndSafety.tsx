@@ -7,10 +7,13 @@
 //     expedition still ends at once (after any leave-the-dungeon rolls), so nothing is asked first. Kept with the
 //     expedition's end (expedition.safePlace, Verbose); Undo of End forgets it.
 //   StayingAWhile (M5b step 6b, dt-9): after Yes, "Staying a while?" with Start downtime (the calendar) · Not yet (the
-//     cross) as stacked buttons, one width (no accent, dt-2); under the question where they don't fit beside it. After
+//     cross) as one button group (la-4; #1130), each icon at the left of its word, at their words' width at the row's
+//     right (no accent, dt-2); under the question where they don't fit beside it, and the group's list, the row's
+//     width, where the pair can't fit side by side (a phone at the Larger text). After
 //     No, nothing here; the band's ⋯ Start downtime stays offered in town either way.
 // The GM's alone (the card is the GM's).
-import { ButtonRow, StackedButton, StackedGroup } from '../ui/parts.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { ButtonRow, StackedButton } from '../ui/parts.tsx';
 import './EndSafety.css';
 
 type Answer = 'yes' | 'no';
@@ -40,10 +43,12 @@ export function StayingAWhile({ onStart, onNotYet }: { onStart: () => void; onNo
   return (
     <div className="staying-a-while end-card__row">
       <p className="staying-a-while__note">Staying a while?</p>
-      <StackedGroup>
+      {/* One button group (la-4): with the icons at the left of the words (#1130) the pair no longer fits a phone at the
+          Larger text, so there it becomes the group's list, in reading order. */}
+      <ButtonGroup className="staying-a-while__group">
         <StackedButton icon="calendar" label="Start downtime" onClick={onStart} />
         <StackedButton icon="cancel" label="Not yet" onClick={onNotYet} />
-      </StackedGroup>
+      </ButtonGroup>
     </div>
   );
 }

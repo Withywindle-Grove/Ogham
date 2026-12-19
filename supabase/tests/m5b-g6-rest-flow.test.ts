@@ -20,6 +20,8 @@ import { answerRest, callRest, restArg } from '../../src/modules/expedition/rest
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
+/** A pack holding the rest condition (one the campaign's setting rules don't hold goes on by name alone, with no condition id). */
+let packId = '';
 const registry = createAppRegistry();
 const asDb = (person: Person) => person.db as unknown as Db;
 const userOf = async (person: Person) => (await loadCurrentUser(asDb(person))) as CurrentUser;
@@ -38,6 +40,7 @@ const WEARY = { name: 'Weary', conditionId: 'weary', icon: null, stacks: true, l
 /** A fresh campaign under way: the GM, both players, two characters each. */
 async function freshTable() {
   const campaign = must(await world.admin.from('campaigns').insert({ name: 'The Fen Lantern Road', created_by: world.gm.id }).select().single());
+  must(await world.admin.from('campaign_packs').insert({ campaign_id: campaign.id, pack_id: packId, option_choices: {}, priority: 1 }).select());
   must(
     await world.admin
       .from('members')
@@ -73,9 +76,12 @@ const answer = (person: Person, campaignId: string, characters: Who[], value: 'r
 
 beforeAll(async () => {
   world = await buildWorld();
+  packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, name: 'Fen afflictions' }).select('id').single()).id as string;
+  must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'condition', pack_entry_id: 'weary', name: 'Weary', data: { id: 'weary', name: 'Weary', stacks: true } }).select('id'));
 }, 300_000);
 
 afterAll(async () => {
+  if (packId) await world.admin.from('packs').delete().eq('id', packId);
   await tearDownWorld(world);
 }, 60_000);
 
@@ -154,6 +160,19 @@ describe('Next turn applies the answers (B5)', () => {
     await turns(t.campaignId, 1, restArg({ actors: [t.moss.id], condition: WEARY }));
     expect(await restOf(t.moss.id)).toMatchObject({ pushed_on_at: null, rested_at: 18 * TURN });
     expect((await wearyOn(t.moss.id)).map((s) => s.ended_at)).toEqual([18 * TURN]);
+  });
+
+  // Purpose: a rest whose condition names an id the campaign's setting rules don't hold doesn't stop Next turn: the
+  // clock moves, the rest applies, and the pusher's status goes on by its name with no condition id (Francis, 12 Dec:
+  // add it by name).
+  it('a rest naming a condition the setting lacks: Next turn goes through, the status on by name with no id', async () => {
+    const t = await freshTable();
+    await turns(t.campaignId, 6);
+    await turns(t.campaignId, 1, restArg({ actors: [t.moss.id], condition: { ...WEARY, name: 'Footsore', conditionId: 'footsore' } }));
+    expect((await clockOf(t.campaignId)).seconds).toBe(7 * TURN);
+    expect((await restOf(t.moss.id)).pushed_on_at).toBe(6 * TURN);
+    const on = must(await world.admin.from('character_statuses').select('name, condition_id, source, stacks').eq('actor_id', t.moss.id));
+    expect(on).toEqual([{ name: 'Footsore', condition_id: null, source: 'rest', stacks: 1 }]);
   });
 
   it('a move without `rest` applies nothing, even with answers given', async () => {

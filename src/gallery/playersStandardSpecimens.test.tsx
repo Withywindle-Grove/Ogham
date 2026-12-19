@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-// The gallery's players page draws the Player screen's light as At hand's block (the sweep, plan
-// m5b-players-screens-standard E; page 35). Purpose: three lit lights draw with the ring as the tap: one just lit (a
-// full arc), one at its last sixth (the warning sign beside its words, never colour alone), one that never runs out
-// (a dashed track and no arc); then one light not lit, several, and a holder burnt out.
+// The gallery's players page draws the Player tab's light tile (lsc-1 to lsc-4; page 91, 91-L2b). Purposes: three lit
+// lights draw the 96 px ring glowing with the turns inside it: one just lit (a full arc), one on its last turn ("Last
+// turn" with the warning sign, never colour alone), one that never runs out (a dashed track, no arc, "burns on"); then
+// one light not lit (no arc, no glow), several (the flame), a holder burnt out ("Burnt out", no buttons), and the messy
+// one (a long name, 999 turns). Each row is the ring, then the name and the warning line where due, nothing else.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -19,53 +20,58 @@ function Specimen({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-describe('the gallery’s light in At hand', () => {
-  it('draws a full ring, a last sixth with the warning sign, a dashed light that never runs out, and the three not burning', () => {
+/** What the light ring shows inside it ("6 turns"; "burns on"). */
+const ringWords = (ring: Element) => [ring.querySelector('.light-ring__figure')?.textContent, ring.querySelector('.light-ring__word')?.textContent].filter(Boolean).join(' ');
+
+describe('the gallery’s light tile', () => {
+  it('draws the lit rings glowing with their turns, the last turn warned, a dashed light, the three not burning and the messy one', () => {
     render(<PlayersStandardSpecimens Specimen={Specimen} />);
-    const [full, low, endless] = screen.getAllByRole('button', { name: /^Put out / });
+    const [full, low, endless, messy] = screen.getAllByRole('button', { name: /^Put out / });
     const block = (ring: Element) => ring.closest('.light-block')!;
 
     expect(full!.getAttribute('aria-label')).toBe('Put out Storm lantern');
     expect(full!.querySelector('.status-ring__arc')).not.toBeNull();
+    expect(full!.querySelector('.light-ring__mark--lit')).not.toBeNull();
+    expect(ringWords(full!)).toBe('6 turns');
     expect(block(full!).querySelector('.warning-sign')).toBeNull();
 
-    expect(low!.querySelector('.status-ring__arc')).not.toBeNull();
-    expect(block(low!).querySelector('.light-block__words .warning-sign')).not.toBeNull();
+    expect(ringWords(low!)).toBe('1 turn');
     expect(block(low!).querySelector('.light-block__name')!.textContent).toBe('Rushlight');
-    expect(block(low!).querySelector('.light-block__words')!.textContent).toBe('Running low. Lit, 1 turn left');
+    expect(block(low!).querySelector('.light-block__words')!.textContent).toBe('Last turn');
+    expect(block(low!).querySelector('.light-block__words .warning-sign')).not.toBeNull();
 
     expect(endless!.querySelector('.status-ring__track--endless')).not.toBeNull();
     expect(endless!.querySelector('.status-ring__arc')).toBeNull();
+    expect(ringWords(endless!)).toBe('burns on');
 
-    expect(screen.getByRole('button', { name: 'Light Torch' })).toBeTruthy();
+    expect(ringWords(messy!)).toBe('999 turns');
+    expect(block(messy!).querySelector('.light-block__name')!.textContent).toBe('Hooded lantern of the drowned bell');
+
+    const torch = screen.getByRole('button', { name: 'Light Torch' });
+    expect(torch.querySelector('.status-ring__arc')).toBeNull();
+    expect(torch.querySelector('.light-ring__mark--lit')).toBeNull();
     expect(screen.getByRole('button', { name: 'Light: choose which' })).toBeTruthy();
-    expect(screen.getByRole('img', { name: 'Storm lantern, burnt out' })).toBeTruthy();
-    expect(screen.getByText('Burnt out. 3 refills left')).toBeTruthy();
+    const burnt = screen.getByRole('button', { name: 'Light Storm lantern' });
+    expect(ringWords(burnt)).toBe('0 turns');
+    expect(block(burnt).querySelector('.light-block__words')!.textContent).toBe('Burnt out');
     // No "Light" heading on any of them (lt-4).
     expect(screen.queryAllByRole('heading', { name: 'Light' })).toHaveLength(0);
   });
 
-  // Purpose (lt-1, lt-6; frames 35A to 35D): the ring tap leads the light's row, then the light's name and its line, and
-  // nothing at the row's right (no lit toggle); under a lit light, Keep lit's row (its name, ⓘ, its toggle).
-  it("puts the ring tap at the left of each light row, the name and line beside it, no toggle on the row, Keep lit's row under a lit one", () => {
+  // Purpose (lsc-1, lsc-4): each row is the ring, then the name and the warning line where due; no toggle, no Refill,
+  // no Light another, and nothing under a row.
+  it('puts the ring at the left of each row, the name beside it, and no other control', () => {
     render(<PlayersStandardSpecimens Specimen={Specimen} />);
     const rows = document.querySelectorAll('.light-block__row');
-    expect(rows.length).toBe(6);
+    expect(rows.length).toBe(7);
     for (const row of rows) {
       const [ring, body, ...rest] = [...row.children];
-      expect(ring!.classList.contains('status-ring-tap') || ring!.classList.contains('light-block__still')).toBe(true);
+      expect(ring!.classList.contains('light-ring')).toBe(true);
       expect(body!.classList.contains('light-block__body')).toBe(true);
       expect(rest).toHaveLength(0);
-      const [name, words] = [...body!.children];
-      expect(name!.classList.contains('light-block__name')).toBe(true);
-      expect(words!.classList.contains('light-block__words')).toBe(true);
       expect(within(row as HTMLElement).queryByRole('switch')).toBeNull();
-      if (ring!.getAttribute('aria-label')?.startsWith('Put out')) {
-        const keep = row.nextElementSibling as HTMLElement;
-        expect(keep.classList.contains('light-block__keep')).toBe(true);
-        expect(within(keep).getByRole('switch', { name: 'Keep lit' })).toBeTruthy();
-      } else expect(row.parentElement!.querySelector('.light-block__keep')).toBeNull();
+      expect(within(row as HTMLElement).queryByRole('button', { name: /Refill|Light another|Use a charge/ })).toBeNull();
+      expect(row.nextElementSibling).toBeNull();
     }
-    expect(screen.getByText('Lit, burns on')).toBeTruthy();
   });
 });

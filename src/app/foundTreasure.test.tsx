@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // sf-8 (plan dec-scene-feedback; page 44, TR1 and TR2, approved 2026-11-26): found treasure on the GM's place page, on
 // the stand-in database. Invented places and things only. In plain words:
-//   * fxl-1 (page 67, 67-2 A): a Treasure piece with something left to give carries "Give…" where its arrow stood,
+//   * fxl-1 (page 67, 67-2 A): a Treasure piece with something left to give carries "Give" where its arrow stood,
 //     which opens its find sheet, a single thing too; its words open nothing; with everything sent its arrow is back
 //     and opens where the thing went, with "Take it back"; with nothing to send its arrow opens Edit piece;
 //   * one thing: its words, then "To a character" and "To the party stash", at once; "Edit the piece's words" last;
@@ -10,7 +10,7 @@
 //     toast; refused, the error toast gives the reason;
 //   * a magic item goes under its plain name.
 //   * FX3-11 (#869; fx3-12, fx3-14; 77-E1, 77-I1): a hoard's rows end with the give icon until sent; a magic item's own
-//     piece carries Give… for its thing, one send with its Treasure piece's.
+//     piece carries Give for its thing, one send with its Treasure piece's.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -85,14 +85,14 @@ async function drawn(trip: string, row: GroupPlace, turns: TurnClock | null) {
       </SceneWaitingProvider>
     </ToastHost>,
   );
-  // The piece opens once the setting is read: Give… stands where its arrow stood, or with it sent the arrow (fxl-1).
+  // The piece opens once the setting is read: Give stands where its arrow stood, or with it sent the arrow (fxl-1).
   await waitFor(() => expect(within(piece('Bronze ring')).queryByRole('button', { name: /^Bronze ring: (give its things|sent\. Open it)$/ })).not.toBeNull());
 }
 
 /** A piece's row on the card, by the words it starts with. */
 const piece = (words: string): HTMLElement => [...document.querySelectorAll<HTMLElement>('.place-page__piece')].find((li) => li.textContent?.startsWith(words))!;
 const sheet = (): HTMLElement => screen.getByRole('dialog');
-/** A Treasure piece's Give… (fxl-1), by the name its sheet heads with. */
+/** A Treasure piece's Give (fxl-1), by the name its sheet heads with. */
 const give = (name: string, words = name): HTMLElement => within(piece(words)).getByRole('button', { name: `${name}: give its things` });
 /** A sent Treasure piece's arrow (fxl-1): it opens where the thing went. */
 const sentArrow = (name: string, words = name): HTMLElement => within(piece(words)).getByRole('button', { name: `${name}: sent. Open it` });
@@ -107,8 +107,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('found treasure (sf-8)', () => {
-  // Purpose: a single thing's Give… opens its find sheet: where it goes, then the edit row last.
-  it("a single thing's Give… opens its sheet: To a character, To the party stash, the edit row last", async () => {
+  // Purpose: a single thing's Give opens its find sheet: where it goes, then the edit row last.
+  it("a single thing's Give opens its sheet: To a character, To the party stash, the edit row last", async () => {
     await page();
     await userEvent.click(give('Bronze ring'));
     const rows = within(sheet()).getAllByRole('button').map((b) => b.textContent);
@@ -117,12 +117,12 @@ describe('found treasure (sf-8)', () => {
     expect(within(sheet()).queryByRole('button', { name: 'Send all' })).toBeNull();
   });
 
-  // Purpose (fxl-1): a Treasure piece with a thing unsent carries Give… (the Stacked button with the open palm, its
+  // Purpose (fxl-1): a Treasure piece with a thing unsent carries Give (the Stacked button with the open palm, its
   // spoken name naming the piece) and no arrow, and a tap on its words opens nothing.
-  it('Give… stands where the arrow stood, and the words open nothing', async () => {
+  it('Give stands where the arrow stood, and the words open nothing', async () => {
     await page();
     const button = give('Bronze ring');
-    expect(button.textContent).toBe('Give…');
+    expect(button.textContent).toBe('Give');
     expect(button.classList.contains('stacked-button')).toBe(true);
     expect(button.classList.contains('button-secondary')).toBe(true);
     expect(button.querySelector('svg')).not.toBeNull();
@@ -136,9 +136,10 @@ describe('found treasure (sf-8)', () => {
   });
 
   // Purpose: a sent piece's sheet says where it went and offers "Take it back", with no arrow; a tap runs the send's
-  // Undo once, says so in a toast, and the sheet offers where to send it again. The thing went under its plain name.
-  // fxl-1: once sent the piece's arrow is back in Give…'s place and opens that sheet; taken back, Give… is back.
-  it('a sent piece says where it went; Take it back undoes the send once, with a toast', async () => {
+  // Undo once with no toast (page 92 part 2, 92-7: the sheet shows the thing back), and the sheet offers where to send
+  // it again. The thing went under its plain name. The send keeps its toast.
+  // fxl-1: once sent the piece's arrow is back in Give's place and opens that sheet; taken back, Give is back.
+  it('a sent piece says where it went; Take it back undoes the send once, with no toast', async () => {
     await page();
     await userEvent.click(give('Bronze ring'));
     await userEvent.click(within(sheet()).getByRole('button', { name: 'To the party stash' }));
@@ -153,10 +154,11 @@ describe('found treasure (sf-8)', () => {
     expect(back.querySelector('.list-row__chevron, svg[data-chevron]')).toBeNull();
     expect(within(sheet()).queryByRole('button', { name: 'To the party stash' })).toBeNull();
     await userEvent.click(back);
-    await screen.findByText('Taken back from the party stash: bronze ring.');
+    await waitFor(() => expect(within(sheet()).getByRole('button', { name: 'To the party stash' })).toBeTruthy());
     expect(world.tables.inventory_lines).toHaveLength(0);
     expect(world.tables.events.filter((e) => e.reverts_event_id).length).toBeGreaterThan(0);
-    await waitFor(() => expect(within(sheet()).getByRole('button', { name: 'To the party stash' })).toBeTruthy());
+    expect(screen.queryByText('Taken back from the party stash: bronze ring.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     await userEvent.click(within(sheet()).getByRole('button', { name: /Close/ }));
     expect(give('Bronze ring')).toBeTruthy();
     expect(piece('Bronze ring').querySelector('.place-page__opens')).toBeNull();
@@ -225,10 +227,10 @@ describe('found treasure (sf-8)', () => {
     expect(within(sheet()).queryByRole('button', { name: 'Send all' })).toBeNull();
   });
 
-  // Purpose (fxl-1, ⚑ 4 A; fx3-14, 77-E1): a hoard partly sent keeps Give…, and inside its sheet each thing's row ends
+  // Purpose (fxl-1, ⚑ 4 A; fx3-14, 77-E1): a hoard partly sent keeps Give, and inside its sheet each thing's row ends
   // with the give icon where its arrow stood, not a button of its own; once sent, that row keeps its arrow, and so does
   // "Edit the piece's words"; a row of 999 reads "×999".
-  it('a hoard partly sent keeps Give…, and its rows end with the give icon', async () => {
+  it('a hoard partly sent keeps Give, and its rows end with the give icon', async () => {
     await page();
     await userEvent.click(give('Sea chest'));
     const rows = () => within(sheet()).getAllByRole('button').filter((b) => /×/.test(b.textContent ?? ''));
@@ -251,7 +253,7 @@ describe('found treasure (sf-8)', () => {
   });
 
   // Purpose (fxl-1): a Treasure piece with nothing to send (words only, written by hand) keeps its arrow to Edit piece,
-  // with no Give….
+  // with no Give.
   it('a Treasure piece with nothing to send keeps its arrow to Edit piece', async () => {
     const words = 'A loose board, nothing under it.';
     await page(null, words);
@@ -261,17 +263,17 @@ describe('found treasure (sf-8)', () => {
   });
 });
 
-describe('a piece that names a thing carries Give… (FX3-11, #869; fx3-12; page 77, 77-I1)', () => {
+describe('a piece that names a thing carries Give (FX3-11, #869; fx3-12; page 77, 77-I1)', () => {
   const LEAD = 'Ring of the Drowned Bell';
   const giveRing = () => give(LEAD);
 
-  // Purpose (fx3-12, 77-I1): the magic item's own piece (the ring's truth, led by its real name) carries Give… where its
+  // Purpose (fx3-12, 77-I1): the magic item's own piece (the ring's truth, led by its real name) carries Give where its
   // arrow stood, as a Treasure piece does; it opens the find's Give flow for that thing, headed by the real name, the
   // edit row last; To the party stash sends it, the toast with Undo. Both the ring's pieces then show the arrow, as the
-  // send is one row; the toast's Undo brings Give… back on both.
+  // send is one row; the toast's Undo brings Give back on both.
   it("the magic item's piece gives its thing, one send with the Treasure piece's", async () => {
     await page();
-    expect(giveRing().textContent).toBe('Give…');
+    expect(giveRing().textContent).toBe('Give');
     await userEvent.click(giveRing());
     expect(within(sheet()).getByRole('heading', { name: 'Ring of the Drowned Bell' })).toBeTruthy();
     const rows = within(sheet()).getAllByRole('button').map((b) => b.textContent);
@@ -288,7 +290,7 @@ describe('a piece that names a thing carries Give… (FX3-11, #869; fx3-12; page
   });
 });
 
-describe('Give… opens in the middle (FX3-3, #813; fx3-7; 77-E1)', () => {
+describe('Give opens in the middle (FX3-3, #813; fx3-7; 77-E1)', () => {
   /** The pop-up open now is the centred card (`.dialog--centred`, 440 to 720 px from 700 px), never the Side panel. */
   const centred = () => {
     expect(sheet().className).toContain('dialog--centred');
@@ -296,9 +298,9 @@ describe('Give… opens in the middle (FX3-3, #813; fx3-7; 77-E1)', () => {
     expect(document.querySelector('.dialog__backdrop--side')).toBeNull();
   };
 
-  // Purpose (fx3-7; 77-E1): on a tablet and the PC, Give… and each of its steps (the find's rows, Send, Send to) open
+  // Purpose (fx3-7; 77-E1): on a tablet and the PC, Give and each of its steps (the find's rows, Send, Send to) open
   // as the centred card, as every other pop-up does, never as a panel fixed at the right edge (F-018).
-  it('Give… and its steps open as the centred card on a tablet', async () => {
+  it('Give and its steps open as the centred card on a tablet', async () => {
     await page();
     await userEvent.click(give('Crate'));
     centred();

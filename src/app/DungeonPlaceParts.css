@@ -1,0 +1,41 @@
+/* The GM's place page in a dungeon (DT6; 82-1). "From the book": the words at body size in the book's face (the page
+   is in BookFaces), the source line small and muted under them, as the book format's source (cef-6). */
+.dungeon-book__words {
+  margin: 0;
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+  color: var(--ink);
+}
+
+/* The label and its ⓘ on one line (#1133 B, G9): the ⓘ at the right, its 44 px reach kept out of the line's height. */
+.dungeon-book__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.dungeon-book__head .info-button {
+  margin-block: calc(var(--space-3) * -1);
+}
+
+/* The source line, in its pop-up. */
+.dungeon-book__source {
+  margin: 0;
+}
+
+/* Knowledge, Rules and Start encounter as one group of three equal buttons (82-1); a long creature's name wraps inside
+   its button. On a phone Knowledge and Rules side by side, Start encounter across under them. */
+.place-page__pair.place-page__pair--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 599px) {
+  .place-page__pair.place-page__pair--three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .place-page__pair--three > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}

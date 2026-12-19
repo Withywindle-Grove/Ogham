@@ -5,9 +5,13 @@
 // Usage: npm run test:repeat -- <test file> [<test file> ...] [--times <n>]   (default 15)
 //        npm run test:repeat -- --related <base> [--times <n>]               (default 5)
 //        npm run test:repeat -- --related --staged [--times <n>]             (default 5)
+//        npm run test:repeat -- --staged [--times <n>]                       (default 5)
 // With files: runs those test files n times. With --related: runs `vitest related` on the source and test files
 // changed from <base> (`git diff <base>...HEAD`), or staged for the commit (--staged; the pre-commit hook gives this
-// for a merge of a ticket branch into an integration branch). It names each test that failed, and in how many runs.
+// for a merge of a ticket branch into an integration branch). With --staged alone: runs only the staged test files,
+// as plain files; the hook gives this for a merge whose tree already passed the full check (scripts/checked-tree.mjs
+// known), where the related run took 28 minutes for a one-word change (dungeon turn retro, finding 3).
+// It names each test that failed, and in how many runs.
 // Exit 0: every run passed. Exit 1: a test failed in one run or more: a race until shown otherwise (docs/testing.md,
 // Repeated runs). Exit 3: the arguments or git could not be read.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -15,7 +19,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { pickFiles } from './check-quick.mjs';
+import { pickFiles, UNIT_TEST } from './check-quick.mjs';
 import { withoutGitVariables } from './git-test-env.mjs';
 
 const WINDOWS = process.platform === 'win32';
@@ -36,8 +40,9 @@ export function parseArgs(argv) {
     else return { error: `unknown option ${a}` };
   }
   if (opts.related && !opts.staged && !opts.base) return { error: '--related needs a base, or --staged' };
-  if (!opts.related && opts.files.length === 0) return { error: 'name a test file, or give --related' };
-  opts.times ??= opts.related ? 5 : 15;
+  if (!opts.related && !opts.staged && opts.files.length === 0) return { error: 'name a test file, or give --related or --staged' };
+  if (!opts.related && opts.staged && opts.files.length > 0) return { error: '--staged alone takes no test file' };
+  opts.times ??= opts.related || opts.staged ? 5 : 15;
   return opts;
 }
 
@@ -63,6 +68,9 @@ export function tally(runs, times) {
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([key, n]) => `${n} of ${times} runs: ${key}`);
 }
 
+/** A unit test file vitest runs (vite.config.ts, test.include; the same pattern as the quick check). */
+export const isUnitTest = (path) => UNIT_TEST.test(path);
+
 function changed({ base, staged }, cwd) {
   const args = staged ? ['diff', '--cached', '--name-only', '--diff-filter=d'] : ['diff', '--name-only', '--diff-filter=d', `${base}...HEAD`];
   const out = execFileSync('git', args, { cwd, env: withoutGitVariables(process.env), encoding: 'utf8' });
@@ -70,7 +78,7 @@ function changed({ base, staged }, cwd) {
 }
 
 /** Runs the command; returns the exit code. */
-export function run(argv, { cwd = process.cwd(), log = console.log, vitest = runVitest } = {}) {
+export function run(argv, { cwd = process.cwd(), log = console.log, vitest = runVitest, changed: listChanged = changed, now = Date.now } = {}) {
   const opts = parseArgs(argv);
   if (opts.error) {
     log(`test:repeat: ${opts.error}.`);
@@ -78,26 +86,35 @@ export function run(argv, { cwd = process.cwd(), log = console.log, vitest = run
     return 3;
   }
   let files = opts.files;
-  if (opts.related) {
+  const testsOnly = opts.staged && !opts.related;
+  if (opts.related || testsOnly) {
     try {
-      files = changed(opts, cwd);
+      files = listChanged(opts, cwd);
     } catch (e) {
       log(`test:repeat: git could not list the changed files: ${(e.stderr?.toString() || e.message).trim().split('\n')[0]}`);
       return 3;
     }
+    if (testsOnly) files = files.filter(isUnitTest);
     if (files.length === 0) {
-      log('test:repeat: no changed source or test file, so no related test to repeat.');
+      log(testsOnly ? 'test:repeat: no test file changed by this commit, so none to repeat.' : 'test:repeat: no changed source or test file, so no related test to repeat.');
       return 0;
     }
   }
-  const what = opts.related ? `the tests related to ${files.length} changed file(s)` : `${files.length} test file(s)`;
+  const what = opts.related ? `the tests related to ${files.length} changed file(s)` : testsOnly ? `${files.length} changed test file(s)` : `${files.length} test file(s)`;
   log(`test:repeat: running ${what} ${opts.times} times.`);
   const runs = [];
+  const started = now();
+  let ran = 0;
   for (let i = 1; i <= opts.times; i++) {
-    const { failed, ok } = vitest(files, opts.related, cwd);
+    const at = now();
+    const { failed, ok, testFiles } = vitest(files, opts.related, cwd);
     runs.push(failed);
-    log(`  run ${i}: ${ok ? 'passed' : `FAILED (${failed.length} test(s))`}`);
+    ran = testFiles ?? ran;
+    // The cost of the repeat, so a slow merge shows it (retro of device copy two, finding 5: merges took 3.3 times the
+    // ticket's own check, cause not traced).
+    log(`  run ${i}: ${ok ? 'passed' : `FAILED (${failed.length} test(s))`}${testFiles === undefined ? '' : `, ${testFiles} test file(s)`}, ${Math.round((now() - at) / 1000)} s`);
   }
+  log(`test:repeat: ${ran > 0 ? `${ran} test file(s) per run, ` : ''}${opts.times} runs, ${Math.round((now() - started) / 1000)} s in all.`);
   const lines = tally(runs, opts.times);
   const failedRuns = runs.filter((f) => f.length > 0).length;
   if (failedRuns === 0) {
@@ -116,14 +133,17 @@ function runVitest(files, related, cwd) {
   const args = ['vitest', related ? 'related' : 'run', ...(related ? ['--run'] : []), '--passWithNoTests', '--reporter=dot', '--reporter=json', `--outputFile.json=${out}`, ...files];
   const res = spawnSync('npx', args, { cwd, stdio: ['ignore', 'ignore', 'inherit'], shell: WINDOWS, env: withoutGitVariables(process.env) });
   let failed = [];
+  let testFiles;
   try {
-    failed = failedTests(JSON.parse(readFileSync(out, 'utf8')));
+    const report = JSON.parse(readFileSync(out, 'utf8'));
+    failed = failedTests(report);
+    testFiles = report.testResults?.length;
   } catch {
     failed = res.status === 0 ? [] : [{ file: '(vitest)', test: `ended with code ${res.status} and no report` }];
   }
   rmSync(dir, { recursive: true, force: true });
   if (res.status !== 0 && failed.length === 0) failed = [{ file: '(vitest)', test: `ended with code ${res.status}` }];
-  return { failed, ok: res.status === 0 };
+  return { failed, ok: res.status === 0, testFiles };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

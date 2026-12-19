@@ -1,7 +1,7 @@
 // The Pack tab (docs/05-features.md "Inventory and encumbrance"; 06 Navigation; M4 step 4, ruled 2026-10-23; on
 // creation's standard from plan m5b-players-screens-standard C). One carrier's items, grouped by where they're carried
 // (A–Z in each group), with the load and its bar first (creation's Gear piece, LoadSummary), the folding groups as
-// fold rows, the Party stash as a row that opens its own screen (K11, StashScreen), the items waiting for the GM as a card with the warning sign, and the foot: the count and
+// fold rows, the Party stash as a row that opens its own screen (K11, StashScreen), the items waiting for the GM as a card with the warning sign, and the foot:
 // Add item, the screen's one accent button. Tap an item for its sheet: its details and what you can do with it. After
 // any action on an item, or adding one, the item closes and the screen goes back to the top (ruled 2026-10-24).
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
@@ -23,20 +23,28 @@ import {
   loadInventory,
   mayChangeCarrier,
   moveItem,
+  pinItem,
+  setWeaponMode,
   type InventoryLine,
   type NamedCarrier,
 } from '../modules/inventory/inventory.ts';
-import { atHandAction, atHandLines, carrierLoad, countWords, inWeaponBlock, isContainer, isSeparate, lightCarriesUse, possessive } from '../modules/inventory/packView.ts';
-import { AddItem } from './AddItem.tsx';
+import { atHandAction, atHandLines, carrierLoad, countWords, inWeaponBlock, isSeparate, lightCarriesUse, possessive, shownName } from '../modules/inventory/packView.ts';
+import { PackAddItem } from './PackAddItem.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import { forgetCampaignSetting, loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 // The Pack's parts, each in its own file so other screens can reuse them (M5 step 3).
-import { CarrierItems, type WeaponBreakdown, type WeaponLine, type WeaponRolls } from './CarrierItems.tsx';
+import { CarrierItems, newFirst, type WeaponBreakdown, type WeaponLine, type WeaponRolls } from './CarrierItems.tsx';
 import { ChargesDialog } from './ChargesDialog.tsx';
 import { LoadSummary } from './LoadSummary.tsx';
 import { tierWords } from './packHelpers.ts';
-import { startsOpen, useFoldOpen } from './packOpen.ts';
+import { startsOpen, useFoldOpen, usePackSort } from './packOpen.ts';
+import { packTabView } from '../modules/inventory/packTabView.ts';
+import { PackTabList, type PackRows } from './PackTabList.tsx';
+import { PackTabTiles } from './PackTabTiles.tsx';
+import { EquipmentLists, EquipmentRules } from './EquipmentSheets.tsx';
+import { PinStar } from '../ui/parts.tsx';
+import { Icon } from '../ui/icons.tsx';
 import './PackScreen.css';
 import './RulesBrowser.css';
 import { useLogVersion } from './campaignLog.tsx';
@@ -44,6 +52,7 @@ import { useWide } from './useWide.ts';
 import { ErrorToast, useToast } from '../ui/ToastHost.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { useOnline } from '../ui/creation.tsx';
+import { useTabRef, useTabShowings, useTabShown, useTabState } from '../ui/tabShown.ts';
 import { itemCount } from './packHelpers.ts';
 import { CoinLine, PackDress, PackFoot, StashRow, WaitingCard } from './PackParts.tsx';
 import { StashScreen } from './StashScreen.tsx';
@@ -55,15 +64,17 @@ import { coinLine, denominationsOf, readCost } from '../modules/inventory/coinWo
 import { purchaseToast } from './purchaseToast.ts';
 import { coinKey, loadPurse, loadStashCoin, type Coins } from '../modules/inventory/purse.ts';
 import { AtOnce, useTapState, useTapToast } from './tapShown.tsx';
+import { useTapGlow } from './tapGlow.ts';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import type { EquipSheet } from './EquipWarning.tsx';
-import type { CharacterLightView, LightUse } from './LightSection.tsx';
-import { LitLightUse } from './LitLightUse.tsx';
+import type { CharacterLightView } from './LightSection.tsx';
 import { registry } from './services.ts';
-import { usePlayerView } from './playerView.ts';
+import { usePlayerView, useViewer } from './playerView.ts';
 import { markFindsSeen, type FindEntry } from '../modules/characters/findsSeen.ts';
 import { anchorIn, FINDS_NOT_MARKED, packFindsOf, readPackFinds, type PackFinds } from './packFinds.ts';
 import { FindCard } from './FindCard.tsx';
 import { entryByRef } from '../modules/library/stack.ts';
+import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 
 // Kept here too, for the screens that already import it from the Pack (AddItem, WaitingForYou).
 export { homebrewItem } from './packHelpers.ts';
@@ -122,6 +133,15 @@ const sameCarrier = (line: InventoryLine, carrier: NamedCarrier) =>
   carrier.actorId !== null ? line.actorId === carrier.actorId : line.locationId === carrier.locationId;
 
 /**
+ * A part drawn where it stands (`place` undefined), or into a place another part gives (la-5, At hand's `apart`): only
+ * once that place exists, so it is never drawn twice.
+ */
+function placed(place: HTMLElement | null | undefined, node: ReactNode): ReactNode {
+  if (place === undefined) return node;
+  return place ? createPortal(node, place) : null;
+}
+
+/**
  * The Pack tab (and At hand on the Player screen). The tab is drawn in its approved dress (K29, `PackDress`); At hand
  * keeps the Player tab's own book type, which it sits inside.
  */
@@ -161,7 +181,15 @@ function PackTab({
   toNew = false,
   onToNew,
   stored,
+  apart = null,
 }: {
+  /**
+   * At hand only (la-5; page 79, 79-11): places outside At hand for the weapon in hand and the light, given by the
+   * Player tab, which draws them as tiles above At hand. `inHand` takes the weapon in hand's block; `light` the
+   * light's rows with the lit line's sheet (and its row, should it draw one). Each is drawn once its place exists.
+   * Left out (the Pack tab, the full sheet), both stay where they are today: the block above At hand, the light in it.
+   */
+  apart?: { inHand: HTMLElement | null; light: HTMLElement | null } | null;
   /**
    * At hand on a player's own Player tab (perf P4, #728), and the whole Pack tab on a player's own screen (perf P5,
    * #729): the campaign's lines, its carriers and the Carrying treasure switches from the campaign store, and on the
@@ -188,10 +216,9 @@ function PackTab({
    * after At hand's items and before `extra`, with no heading of their own, and the pack line they stand for (null for
    * several lights), whose item row is then left out (each thing shows once). `rows` is given the way to open that
    * line's item sheet (the light's name opens it, frame P1), or null when the line isn't in the pack as loaded. With
-   * nothing else at hand, the light alone makes the section. `lit`: the light burns now. Lit, with its line At hand
-   * itself and charged, the rows are given the line's Use too (`use`, Player sitting piece 9, frame 47-3).
+   * nothing else at hand, the light alone makes the section. `lit`: the light burns now.
    */
-  litLight?: { lineId: string | null; lit: boolean; rows: (onOpenItem: (() => void) | null, use?: LightUse | null) => ReactNode } | null;
+  litLight?: { lineId: string | null; lit: boolean; rows: (onOpenItem: (() => void) | null) => ReactNode } | null;
   /**
    * At hand only (dec-13 C8): rows that join At hand's section (the Player screen's pinned traits), after the items and
    * the light; null or nothing when there are none. The section shows whenever there are items, the light or these.
@@ -230,6 +257,11 @@ function PackTab({
   onChanged?: () => void;
 }) {
   const [ownLoaded, setLoaded] = useState<Loaded | null | 'error'>(null);
+  // Off the store, in a kept tab: the Pack reads again each time its tab shows, and notes which showing its last read
+  // answered; the load tier is seeded only from that read, never from the pack kept while hidden (useTabShowings).
+  const tabShown = useTabShown();
+  const showings = useTabShowings();
+  const [readFor, setReadFor] = useState(showings);
   // On the store: its lines, carriers and switches with each of its answers; the setting rules (kept on the device) and
   // the campaign's settings read beside them, on their own path (pa-9). What is new is the whole Pack tab's, never here.
   // The settings are read again with each of the Scene's answers (its lines), which a change of them ticks; the Player
@@ -246,6 +278,8 @@ function PackTab({
     setSettingsFor({ lines: storedLines, hadLines: settingsFor.hadLines || storedLines !== null, round: settingsFor.round + (again ? 1 : 0) });
   }
   const settingsRound = settingsFor.round;
+  // A forget of the kept rules that lands after the store's answer reads them again too (review of PR 1208, finding 2).
+  const rulesEpoch = useRulesEpoch(campaign.id);
   useEffect(() => {
     if (!onStore) return;
     let current = true;
@@ -258,7 +292,7 @@ function PackTab({
     return () => {
       current = false;
     };
-  }, [db, user.id, campaign.id, onStore, settingsRound]);
+  }, [db, user.id, campaign.id, onStore, settingsRound, rulesEpoch]);
   const storeLoaded = useMemo((): Loaded | null | 'error' => {
     if (!stored) return null;
     if (stored.failed || outside === 'error') return 'error';
@@ -270,8 +304,23 @@ function PackTab({
   useEffect(() => {
     if (answered) onRead?.();
   }, [answered, onRead]);
-  const [open, setOpen] = useState<string | null>(null);
-  const [adding, setAdding] = useState<NamedCarrier | null>(null);
+  // What a person left open on the tab that is not a pop-up goes when the tab hides (useTabState), as when a tab change
+  // unmounted the tab: Add item, the stash's taker, the notes and the error line (the review of PR 906, finding 1).
+  const [open, setOpen] = useTabState<string | null>(null);
+  // A thing's sheet opened from its container's sheet (LR-7b, #1263; 85-B2): the container's sheet stays under it, and
+  // closing the thing's comes back to it. Holds only while `open` is that thing, so any other change of `open` ends it.
+  const [openFrom, setOpenFrom] = useTabState<{ container: string; thing: string } | null>(null);
+  // Add item's sheet (85-C1), and whether it opened on the built one-off from Make an item (85-A1).
+  const [adding, setAdding] = useTabState<NamedCarrier | null>(null);
+  const [making, setMaking] = useTabState(false);
+  const openAdding = (carrier: NamedCarrier, make = false) => {
+    setMaking(make);
+    setAdding(carrier);
+  };
+  // Equipment rules or Equipment lists (85-G1, 85-G2), opened from the tab's button group.
+  const [gearSheet, setGearSheet] = useTabState<'rules' | 'lists' | null>(null);
+  // The column head chosen (F-021, B3): kept on this device, one choice for every character's pack.
+  const [sort, setSort] = usePackSort();
   // How each folding group was left on this device (undefined until toggled here); until then they start as N19
   // says, from what's At hand (below, once the pack is loaded).
   const [gearSaved, setGearOpen] = useFoldOpen('gear');
@@ -281,18 +330,18 @@ function PackTab({
   const [ownStash, setOwnStash] = useState(false);
   const stashShown = stashOpen ?? ownStash;
   const setStash = onStash ?? setOwnStash;
-  const [takerId, setTakerId] = useState<string | null>(carrierId);
+  const [takerId, setTakerId] = useTabState<string | null>(carrierId);
   // Bumped by a take or its Undo, so the stash's history is read again (K12).
   const [stashVersion, setStashVersion] = useState(0);
   const online = useOnline();
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ text: string; warn: boolean } | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [problem, setProblem] = useTabState<string | null>(null);
+  const [toast, setToast] = useTabState<{ text: string; warn: boolean } | null>(null);
+  const [note, setNote] = useTabState<string | null>(null);
   // The charges prompt for the GM, popped up when a charged item is first handed out (ruled 2026-10-24).
   const [askCharges, setAskCharges] = useState<InventoryLine | null>(null);
   // The GM's console opens the stash, and can switch to any character's pack (to reveal or set charges).
-  const [showing, setShowing] = useState<string | null>(carrierId);
+  const [showing, setShowing] = useTabState<string | null>(carrierId);
   // The coin's sheets (K10), opened from the coin line.
   const [coinOpen, setCoinOpen] = useState(false);
   // Opened from a purchase's toast (K7): Spend with the cost filled in, hosted above the tabs where there is a host, so
@@ -301,8 +350,14 @@ function PackTab({
   // The character's purse (K9, K15): read for its own player and for the GM; null until read, or when nothing came back.
   const [read, setRead] = useState<{ of: string; coins: Coins } | null>(null);
   const [purseVersion, setPurseVersion] = useState(0);
-  const lastTier = useRef<string | null>(null);
+  // Starts again as the kept tab shows (useTabRef), so a tier changed on another tab shows no "is now" on return, as
+  // when a tab change unmounted the Pack, and the next change on the Pack does (the reviews of PR 906's fix rounds).
+  const lastTierRef = useTabRef<string | null>(null);
   const show = useToast();
+  // A refusal At hand's rows say (an item that is off, no charges left): the pop-up (page 92 part 2, 92-T), not a toast.
+  const blocked = useBlockedSheet();
+  // The pin star's glow after its tap (92-6): no toast; the star changes and glows once.
+  const { glow, glowClass } = useTapGlow();
   // Landscape tablet (ruled 2026-10-24): a list on the left, the load summary (or the chosen pack) on the right,
   // never an empty side; item details open as a centred card.
   const wide = useWide();
@@ -310,6 +365,8 @@ function PackTab({
   const logVersion = useLogVersion();
   // The GM's view as the player (pg32-3): set inside the view, null outside it.
   const playerView = usePlayerView();
+  // Who is looking (cs-41, ap5-10): the equipment sheets' GM reading reads the viewer value.
+  const viewer = useViewer(user, campaign.id);
   // What is new is read on the whole Pack tab only, never At hand's, the GM's console or the GM's view (⚑ F5's lean).
   const findsOf = view === 'pack' && carrierId !== null && playerView === null ? carrierId : null;
 
@@ -343,13 +400,21 @@ function PackTab({
     if (stored !== undefined) return;
     let current = true;
     load().then(
-      (found) => current && setLoaded(found ?? 'error'),
-      () => current && setLoaded('error'),
+      (found) => {
+        if (!current) return;
+        setLoaded(found ?? 'error');
+        setReadFor(showings);
+      },
+      () => {
+        if (!current) return;
+        setLoaded('error');
+        setReadFor(showings);
+      },
     );
     return () => {
       current = false;
     };
-  }, [load, logVersion, stored]);
+  }, [load, logVersion, stored, showings]);
 
 
   const carriers = loaded && loaded !== 'error' ? loaded.carriers : [];
@@ -448,18 +513,21 @@ function PackTab({
   }, [db, campaign.id, stashCoinOf, logVersion, purseVersion, onPackStore]);
   useEffect(() => {
     if (!loaded || loaded === 'error' || !main) return;
-    const [was, wasRank, wasTier] = (lastTier.current ?? '').split('|');
-    lastTier.current = `${main.actorId ?? 'stash'}|${rank}|${tier}`;
+    // Off the store, hidden or before this showing's read lands: the pack is the one kept while hidden, so the tier
+    // waits (a toast here would say "is now" for a change made on another tab, which main's remount never did).
+    if (!onPackStore && (!tabShown || readFor !== showings)) return;
+    const [was, wasRank, wasTier] = (lastTierRef.current ?? '').split('|');
+    lastTierRef.current = `${main.actorId ?? 'stash'}|${rank}|${tier}`;
     if (was !== (main.actorId ?? 'stash') || wasTier === tier || !tier || !main.actorId) return;
     if (!own) return;
     setToast({ text: `${main.name} is now ${tier}`, warn: rank > Number(wasRank) });
     const timer = setTimeout(() => setToast(null), 6000);
     return () => clearTimeout(timer);
-  }, [tierKey, tier, rank, own, loaded, main]);
+  }, [tierKey, tier, rank, own, loaded, main, lastTierRef, onPackStore, tabShown, readFor, showings]);
 
   // New until Got it (K20b). After a tap on "Got it" offline, FD9's box explains under the card until she is back
   // online (FD9b C), and nothing is written.
-  const [boxAsked, setBoxAsked] = useState(false);
+  const [boxAsked, setBoxAsked] = useTabState(false);
   const [wasOnline, setWasOnline] = useState(online);
   if (online !== wasOnline) {
     setWasOnline(online);
@@ -472,9 +540,10 @@ function PackTab({
     if (!online) return setBoxAsked(true);
     if (marking.current) return;
     marking.current = true;
+    const button = tappedButton();
     const done = await runCommand(registry, db, user, markFindsSeen, { character: finds.character });
     marking.current = false;
-    if (!done.ok) return show({ text: FINDS_NOT_MARKED, error: true });
+    if (!done.ok) return sayFailed(blocked.explain, show, FINDS_NOT_MARKED, button);
     // On the store (P5) the card is the Player screen's: it empties there, and its count with it.
     if (storedTab) storedTab.findsSeen();
     else setLoaded((was) => (was && was !== 'error' && was.finds ? { ...was, finds: { ...was.finds, entries: [] } } : was));
@@ -514,33 +583,30 @@ function PackTab({
     return () => window.removeEventListener('scroll', note);
   }, []);
 
-  /** The GM flips Carrying treasure for this character (eq-3): one tap, a toast with Undo. */
+  /**
+   * The GM flips Carrying treasure for this character (eq-3): one tap; an on/off control, so no toast (page 92 part 2,
+   * 92-6): the switch's words change, a second tap flips it back, and the log keeps its Undo.
+   */
   async function flipTreasure() {
     if (!main?.actorId || carried.mode !== 'armour') return;
     const on = nextTreasureSwitch(treasureSuggested, treasureSwitch);
+    const button = tappedButton();
     const done = await runCommand(registry, db, user, setCarryingTreasure, { carrier: main, on });
-    if (!done.ok) return show({ text: done.message, error: true });
+    if (!done.ok) return sayFailed(blocked.explain, show, done.message, button);
     const fresh = await load();
     if (fresh) setLoaded(fresh);
     onChanged?.();
-    show({
-      text: `${main.name}: ${(on ?? treasureSuggested) ? 'Carrying treasure' : 'Not carrying treasure'}`,
-      onUndo: () => void undoTreasure(answeredRow(done)),
-    });
-  }
-
-  /** The treasure switch's Undo, on the row it answered, that character's own (#711, FX3-15). */
-  async function undoTreasure(on: ChangeTarget | null) {
-    const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, setCarryingTreasure.name, row), on));
-    const again = await load();
-    if (again) setLoaded(again);
-    onChanged?.();
-    if (notUndone) show({ text: notUndone, error: true });
   }
 
   /** Undo from the toast after Add item (K7): the generic Undo of the add on the row it answered (#711, FX3-15), as the log's (a joined add today). */
-  async function undoAdd(on: ChangeTarget | null) {
-    const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, 'inventory.add', row), on));
+  const undoAdd = (on: ChangeTarget | null) => undoOn('inventory.add', on);
+
+  /**
+   * A toast's Undo of this person's newest change of a kind on the row it answered (cs-40, ap5-13): the log's Undo, then
+   * the pack read again; a refusal says why.
+   */
+  async function undoOn(type: string, on: ChangeTarget | null) {
+    const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, type, row), on));
     const again = await load();
     if (again) setLoaded(again);
     onChanged?.();
@@ -549,12 +615,6 @@ function PackTab({
 
   /** Back to the top of the Pack: after an action on an item, or adding one (ruled 2026-10-24). */
   const toTop = () => window.scrollTo?.({ top: 0 });
-  // Add item takes the screen (not beside the pack): it opens at its top, with "‹ Pack" and its search in view,
-  // wherever the Pack was scrolled to (M4b re-test, 2026-10-26).
-  const takesScreen = adding !== null && !side;
-  useEffect(() => {
-    if (takesScreen) window.scrollTo?.({ top: 0 });
-  }, [takesScreen]);
 
   async function run<T>(write: () => Promise<{ ok: true; value: T } | { ok: false; message: string; reason?: string }>, close = false) {
     setBusy(true);
@@ -601,11 +661,16 @@ function PackTab({
     // Against every At hand line, the weapon in hand's too: a lit line drawn as the block already has its sheet there,
     // so At hand never adds a second one for it (dec-13 C6).
     const litAlone = !!litLine && !pins.some((l) => l.id === litLine.id);
-    // A lit light whose line is At hand itself with Use a charge (piece 9, frame 47-3; pss-17, C2): one row, the light's,
-    // carrying Use (`LitLightUse`), where the light goes, after the items (pss-16); the line keeps its sheet only.
+    // A lit light whose line is At hand itself with Use a charge (piece 9; pss-17, C2): one row, the light's, where the
+    // light goes, after the items (pss-16); the line keeps its sheet only. Its Use is in the light's own pop-up (lsc-4).
     const lightUse = !!ready && !!litLight?.lit && lightCarriesUse(litLine, true, rest, ready.loaded.setting.charges, ready.loaded.rechargeDefault);
-    const atHandShown = rest.length > 0 || !!litLight || !!extra || !!first;
-    if (inHand.length === 0 && !atHandShown) return null;
+    // With the light apart (la-5), the lit line goes with the light's rows, so At hand shows only for what is left.
+    const restHere = apart && litLine ? rest.filter((l) => l !== litLine) : rest;
+    const atHandShown = restHere.length > 0 || (!apart && !!litLight) || !!extra || !!first;
+    const lightApart = !!apart && !!litLight;
+    if (inHand.length === 0 && !atHandShown && !lightApart) return null;
+    // The light's rows; its name opens its line's sheet.
+    const lightPart = litLight && litLight.rows(litLine ? () => setOpen(litLine.id) : null);
     const items = (lines: InventoryLine[], only: { inHand?: boolean; sheetOnly?: string | null; sheetAlone?: boolean }) =>
       ready && (
         <CarrierItems
@@ -632,7 +697,7 @@ function PackTab({
           rechargeDefault={ready.loaded.rechargeDefault}
           // At hand has no notes line of its own (the Pack tab's is in its summary): a note is a toast with no Undo, as
           // frame 47-3 draws "Wisp lantern has no charges left." (Player sitting piece 9).
-          onNote={(text) => show({ text })}
+          onNote={(text) => blocked.explain(text, '', tappedButton())}
           hidden={ready.loaded.hidden}
           packs={ready.loaded.setting.packs}
           setting={ready.loaded.setting}
@@ -652,10 +717,12 @@ function PackTab({
       // Every pop-up here is a Sheet (plan m5b-players-screens-standard A4): the item's sheet slides up on a phone.
       <SheetScope.Provider value>
       <ErrorToast message={problem} />
-      {inHand.length > 0 && (
+      {blocked.sheet}
+      {inHand.length > 0 && placed(
+        apart ? apart.inHand : undefined,
         <section className="pack pack--in-hand" aria-label="Weapon in hand">
           {items(inHand, { inHand: true })}
-        </section>
+        </section>,
       )}
       {atHandShown && (
         <section className="pack pack--at-hand" aria-label="At hand">
@@ -663,37 +730,29 @@ function PackTab({
           {/* The pinned spells first, then the items, then the light (pg28-2, frame M4g). */}
           {first}
           {/* No item list when nothing is left for it: the lit line drawn as the weapon in hand has its sheet there. */}
-          {(rest.length > 0 || (litLine && litAlone)) &&
+          {apart && restHere.length > 0 && items(restHere, {})}
+          {!apart && (rest.length > 0 || (litLine && litAlone)) &&
             items(litLine && (litAlone || lightUse) ? [...rest.filter((l) => l !== litLine), litLine] : rest, {
               // The lit light's line: its sheet only, no row (the light's rows stand for it), unless it is At hand
-              // itself and has Use a charge: lit, its row is the light's, with Use (`LitLightUse`); not lit, its own.
+              // itself and has Use a charge: lit, its row is the light's (its Use in the light's pop-up); not lit, its own.
               sheetOnly: litLine?.id ?? null,
               sheetAlone: litAlone || lightUse,
             })}
-          {/* The light, drawn here once: lit with its own item's Use a charge (piece 9), or as it is. */}
-          {litLight &&
-            (lightUse && ready && litLine ? (
-              <LitLightUse
-                rows={(use) => litLight.rows(() => setOpen(litLine.id), use)}
-                line={litLine}
-                carrier={ready.mine}
-                setting={ready.loaded.setting}
-                hidden={ready.loaded.hidden}
-                charges={ready.loaded.setting.charges}
-                rechargeDefault={ready.loaded.rechargeDefault}
-                db={db}
-                user={user}
-                campaign={campaign}
-                busy={busy}
-                run={run}
-                onNote={(text) => show({ text })}
-              />
-            ) : (
-              litLight.rows(litLine ? () => setOpen(litLine.id) : null)
-            ))}
+          {/* The light, drawn here once. */}
+          {!apart && lightPart}
           {extra}
         </section>
       )}
+      {/* Apart (la-5): the lit line, for its sheet (and a row of its own, should it draw one), then the light's rows. */}
+      {apart &&
+        litLight &&
+        placed(
+          apart.light,
+          <>
+            {litLine && !inHand.includes(litLine) && items([litLine], { sheetOnly: litLine.id, sheetAlone: litAlone || lightUse })}
+            {lightPart}
+          </>,
+        )}
       </SheetScope.Provider>
     );
   }
@@ -705,17 +764,25 @@ function PackTab({
       </p>
     );
   }
+  const gearReader = viewer.seesAsGm;
+  const gearSheets =
+    gearSheet === 'rules' ? (
+      <EquipmentRules setting={loaded.setting} gm={gearReader} onClose={() => setGearSheet(null)} />
+    ) : gearSheet === 'lists' ? (
+      <EquipmentLists setting={loaded.setting} gm={gearReader} lines={linesOf(main)} onClose={() => setGearSheet(null)} />
+    ) : null;
   const addItem = adding && (
-      <AddItem
+      // A sheet over the tab (85-C1, 85-P2): the tab stays under it.
+      <PackAddItem
         db={db}
         user={user}
         campaign={campaign}
         carrier={adding}
         setting={loaded.setting}
         mode={mode}
-        containers={linesOf(adding).filter(isContainer)}
         lines={linesOf(adding)}
-        onBack={() => setAdding(null)}
+        making={making}
+        onClose={() => setAdding(null)}
         onAdded={async (bought, added, made) => {
           forgetCampaignSetting(campaign.id);
           const fresh = await load();
@@ -766,7 +833,6 @@ function PackTab({
         }}
       />
   );
-  if (addItem && !side) return addItem;
 
   const others = (from: NamedCarrier) => carriers.filter((c) => c !== from);
   const categoryName = (id: string) => loaded.setting.itemCategories.get(id)?.name ?? (id ? `${id.charAt(0).toUpperCase()}${id.slice(1).replace(/[-_]+/g, ' ')}` : 'Other');
@@ -779,8 +845,6 @@ function PackTab({
   const pinnedLines = mine ? carriedLines.filter((l) => l.pinned && !isSeparate(l, rules) && atHandAction(l, loaded.setting.charges, loaded.rechargeDefault) !== null).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })) : [];
   const restLines = carriedLines.filter((l) => !pinnedLines.includes(l));
 
-  // The foot's count (plan C: "20 items"): everything carried, a stack counting each of its things.
-  const carriedCount = linesOf(main).filter((l) => l.approval === 'approved').reduce((sum, l) => sum + l.qty, 0);
   // The setting's coins (its own names, pu-10); with none named and nothing held there is no coin to show.
   const denominations = denominationsOf(loaded.setting.rulesSets);
   const coinShown = purseOf !== null && purse !== null && (denominations.length > 0 || Object.keys(purse).length > 0);
@@ -821,6 +885,122 @@ function PackTab({
       }}
     />
   );
+  // The Pack tab as page 85 draws it (LR-6): a character's pack as the view model gives it; the Party stash (the GM's
+  // console) keeps its list as built.
+  const tabView =
+    mine && mine.actorId
+      ? packTabView({
+          lines: linesOf(main),
+          carrierId: mine.actorId,
+          mode,
+          rules,
+          charges: loaded.setting.charges,
+          tinyCategories: loaded.setting.tinyCategories ?? NO_TINY,
+          treasureSwitch,
+          sort,
+          stashLines,
+        })
+      : null;
+  // The stash's coin on its tile (85-A1, "5 things, 412 gold"): as the campaign store holds it; off the store, none.
+  const stashCoins = stash?.locationId && storedTab ? (storedTab.stashCoins.get(stash.locationId) ?? null) : null;
+  const stashCoinWords = stashCoins && Object.values(stashCoins).some((n) => n > 0) ? coinLine(denominations, stashCoins) : null;
+  // The quiver's kinds (pt-29): the one in use carries "In use", another a button that makes it the one fired.
+  const quiverRows = new Map((tabView?.groups ?? []).flatMap((g) => (g.kind === 'quiver' ? g.rows.map((r) => [r.line.id, r] as const) : [])));
+  const mayPin = !!mine && mayChangeCarrier(user, main);
+  /**
+   * The row's pin star (pt-6): pins or unpins at once (`inventory.pin`); an on/off control, so no toast (page 92 part 2,
+   * 92-6): the star changes and glows once, a second tap undoes, and the log keeps its Undo.
+   */
+  const togglePin = (line: InventoryLine) => {
+    if (busy) return;
+    void run(() => runCommand(registry, db, user, pinItem, { line: { id: line.id, carrier: main, version: line.version }, pinned: !line.pinned })).then((done) => {
+      if (done) glow(line.id);
+    });
+  };
+  /**
+   * A tap on another kind in the quiver (pt-29): the weapon fires it now (the built Quiver's `item.setMode`). A pick the
+   * screen shows ("In use" moves to it), so no toast (page 92 part 2, 92-7); the log keeps its Undo.
+   */
+  const fireThese = (fires: { weaponLineId: string; modeId: string }) => {
+    const weapon = loaded.lines.find((l) => l.id === fires.weaponLineId);
+    if (!weapon || busy) return;
+    void run(() => runCommand(registry, db, user, setWeaponMode, { line: { id: weapon.id, carrier: main, version: weapon.version }, modeId: fires.modeId }));
+  };
+  // The thing opened from its container's sheet (LR-7b): the list then keeps the container's sheet open under it.
+  const fromSheet = openFrom !== null && openFrom.thing === open ? openFrom : null;
+  const openOnTab = (id: string | null) => {
+    setOpenFrom(null);
+    setOpen(id);
+  };
+  /**
+   * A container's things on its sheet (LR-7b, #1263; 85-B2): the tab's own rows, in the order its box shows them. A tap
+   * opens the thing's sheet over the container's; closing it comes back to the container's sheet.
+   */
+  const insideRows = (container: InventoryLine, inside: InventoryLine[]) => {
+    const box = tabView?.groups.find((g) => (g.kind === 'box' || g.kind === 'quiver') && g.container.id === container.id);
+    const order = new Map((box?.rows ?? []).map((r, i) => [r.line.id, i] as const));
+    const sorted = [...inside].sort((a, b) => (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size));
+    return packRows(sorted, {}, fromSheet?.container === container.id ? open : null, (id) => {
+      setOpenFrom(id === null ? null : { container: container.id, thing: id });
+      setOpen(id ?? container.id);
+    });
+  };
+  const tabRows: PackRows = (lines, how) => packRows(lines, how, fromSheet ? fromSheet.container : open, openOnTab);
+  const packRows = (lines: InventoryLine[], how: Parameters<PackRows>[1], openId: string | null, setOpenId: (id: string | null) => void): ReactNode => (
+    <CarrierItems
+      equip={stored?.equip}
+      carrier={main}
+      // What is new stands first in its group, newest first (K20b), the rest in the chosen sort.
+      lines={newFirst(lines, newLines)}
+      allLines={carriedLines}
+      mode={mode}
+      rules={rules}
+      user={user}
+      campaign={campaign}
+      others={others(main)}
+      open={openId}
+      setOpen={setOpenId}
+      busy={busy}
+      gearOpen
+      setGearOpen={() => undefined}
+      run={run}
+      db={db}
+      items={loaded.setting.items}
+      charges={loaded.setting.charges}
+      rechargeDefault={loaded.rechargeDefault}
+      onNote={setNote}
+      hidden={loaded.hidden}
+      packs={loaded.setting.packs}
+      setting={loaded.setting}
+      flat
+      tinyRows={!!how.tiny}
+      atHand={how.atHand}
+      sheetOnly={how.sheetOnly ?? null}
+      sheetAlone={!!how.sheetOnly}
+      light={how.atHand ? light : null}
+      weaponLine={how.atHand ? weaponLine : undefined}
+      weaponBreakdown={how.atHand ? weaponBreakdown : undefined}
+      weaponRolls={how.atHand || playerView ? weaponRolls : undefined}
+      newLines={newLines}
+      rowStart={mayPin ? (line) => <PinStar pinned={line.pinned} name={shownName(line.name)} className={glowClass('pack__pin', line.id)} onToggle={() => togglePin(line)} /> : undefined}
+      rowTag={(line) =>
+        quiverRows.get(line.id)?.inUse ? (
+          <span className="pack__in-use">
+            {' '}In use <Icon name="tick" size={14} />
+          </span>
+        ) : null
+      }
+      rowInside={insideRows}
+      rowEnd={(line) => {
+        const fires = quiverRows.get(line.id)?.fires;
+        return fires && mayPin ? (
+          <button type="button" className="button-secondary button-secondary--small pack__fire" aria-label={`Fire ${shownName(line.name)} instead`} onClick={() => fireThese(fires)}>
+            Fire these
+          </button>
+        ) : null;
+      }}
+    />
+  );
   // The load and its notes: at the top on narrow screens; on the right on a landscape tablet.
   const summary = (
     <div className="pack__summary">
@@ -836,41 +1016,52 @@ function PackTab({
           {note}
         </p>
       )}
-      {mine && (
-        <LoadSummary
-          load={carried}
+      {tabView && rules && (
+        // The tiles (85-A1; la-9's bento): load and movement, heaviest, purse, Party stash, what waits for the GM.
+        <PackTabTiles
+          view={tabView}
           rules={rules}
           from={loaded.setting.encumbranceFrom}
           treasure={carried.mode === 'armour' ? { gmSwitch: treasureSwitch, onSwitch: gmTools ? () => void flipTreasure() : null } : undefined}
-          // A tap on the burden opens its levels in a pop-up (tfb-4, frame M2h).
-          levelsPopUp
+          onOpenItem={(id) => setOpen(id)}
+          purse={coinShown ? { words: coinLine(denominations, purse), onOpen: () => setCoinOpen(true), isNew: coinNew, waiting: coinTap.waiting, returnedAt: coinTap.returnedAt } : null}
+          stash={
+            stashRow
+              ? {
+                  things: online ? thingCount(stashLines.length) : `${thingCount(stashLines.length)}, as last seen`,
+                  coin: stashCoinWords,
+                  waiting: stashTap.waiting,
+                  returnedAt: stashTap.returnedAt,
+                  onOpen: () => {
+                    setOpen(null);
+                    setStash(true);
+                    toTop();
+                  },
+                }
+              : null
+          }
+          waiting={waitingLines.length > 0 ? { count: waitingLines.length, first: shownName(waitingLines[0]!.name), onOpen: () => setWaitingShown(true) } : null}
+          gear={{ onRules: () => setGearSheet('rules'), onLists: () => setGearSheet('lists') }}
         />
       )}
-      {coinShown && (
-        // The coin line and the sheets it opens, in the tab's dress (K29) like the rest.
-        <>
-          <CoinLine words={coinLine(denominations, purse)} onOpen={() => setCoinOpen(true)} isNew={coinNew} waiting={coinTap.waiting} returnedAt={coinTap.returnedAt} />
-          {coinOpen && mine && purse && (
-            <PurseSheet
-              db={db}
-              user={user}
-              carrier={mine}
-              recipients={carriers.filter((c) => c !== mine)}
-              denominations={denominations}
-              coins={purse}
-              gm={coinAsGm}
-              onClose={() => setCoinOpen(false)}
-              onChanged={() => {
-                purseChanged();
-                onChanged?.();
-              }}
-            />
-          )}
-        </>
+      {coinOpen && mine && purse && (
+        <PurseSheet
+          db={db}
+          user={user}
+          carrier={mine}
+          recipients={carriers.filter((c) => c !== mine)}
+          denominations={denominations}
+          coins={purse}
+          gm={coinAsGm}
+          onClose={() => setCoinOpen(false)}
+          onChanged={() => {
+            purseChanged();
+            onChanged?.();
+          }}
+        />
       )}
       {/* A toast's Spend, where no screen above hosts it (the GM's own pack). */}
       {spendSheet.sheet}
-      {stashRow}
     </div>
   );
   if (stashShown && mine && stash && own) {
@@ -905,8 +1096,8 @@ function PackTab({
       if (!done.ok) return setProblem(done.message);
       onChanged?.();
       const said = takeToast(taker.name, line, qty, loadOf(taker, fresh ?? loaded));
-      // Undo with the turned-back arrow above the word (⚑ 6, ruled 24 Nov).
-      show({ text: said.text, ...(said.warning ? { warning: said.warning } : {}), undoIcon: true, onUndo: undoTake(answeredRow(done)) });
+      // Undo with the turned-back arrow at the left of the word (#1130; ⚑ 6, ruled 24 Nov).
+      show({ text: said.text, ...(said.warning ? { warning: said.warning } : {}), onUndo: undoTake(answeredRow(done)) });
     };
     /**
      * Take on the store, shown at once (perf P7b; pa-4; frame 71-A3): the stash's line drops at once and the toast says
@@ -920,7 +1111,7 @@ function PackTab({
       const said = takeToast(taker.name, line, qty, loadOf(taker, after));
       const tap = runCommand(registry, db, user, moveItem, { line: { id: line.id, carrier: stash, version: line.version }, to: taker, qty, of: line.qty });
       const keys = [lineKey(line.id), ...(stash.locationId ? [carrierKey(stash.locationId)] : [])];
-      void tapToast(tap, { text: said.text, ...(said.warning ? { warning: said.warning } : {}), undoIcon: true, onUndo: () => void tap.then((done) => undoTake(answeredRow(done))()) }, { db, campaignId: campaign.id, keys }).then((done) => {
+      void tapToast(tap, { text: said.text, ...(said.warning ? { warning: said.warning } : {}), onUndo: () => void tap.then((done) => undoTake(answeredRow(done))()) }, { db, campaignId: campaign.id, keys }).then((done) => {
         setStashVersion((v) => v + 1);
         if (done.ok) onChanged?.();
       });
@@ -999,8 +1190,8 @@ function PackTab({
           )}
           coin={coinRow}
           onTake={(line, qty) => void take(line, qty)}
-          onPutIn={() => setAdding(stash)}
-          side={addItem ? null : side}
+          onPutIn={() => openAdding(stash)}
+          side={side}
           version={logVersion + stashVersion}
           stored={storedTab?.stash}
           onChanged={() => {
@@ -1008,7 +1199,7 @@ function PackTab({
             onChanged?.();
           }}
         />
-        {addItem && side && createPortal(<PackDress>{addItem}</PackDress>, side)}
+        {addItem}
       </SheetScope.Provider>
     );
   }
@@ -1018,6 +1209,8 @@ function PackTab({
     // Every pop-up on the Pack is a Sheet (plan m5b-players-screens-standard A4): up from the bottom on a phone.
     <SheetScope.Provider value>
     <section className={layout} aria-label={mine ? `${possessive(mine.name)} pack` : 'Party stash'}>
+      {/* Got it's and Carrying treasure's refusals: the pop-up from the tapped button (92-8; review Important 5). */}
+      {blocked.sheet}
       {carrierId === null && (
         <div className="pack__actions pack__whose" role="group" aria-label="Whose pack">
           {/* The Party stash first, then each character (ruled 2026-10-24: "Inventory"). */}
@@ -1042,6 +1235,14 @@ function PackTab({
       <div className="pack__list" ref={listRef}>
       <ErrorToast message={problem} />
 
+      {tabView ? (
+        <PackTabList view={tabView} sort={sort} onSort={setSort} rows={tabRows} mode={mode} categoryName={categoryName}
+          onOpen={openOnTab}
+          somethingAtHand={atHand}
+          containerNote={mode === 'armour' ? null : rules.containers === 'add' ? 'adds capacity' : 'holds things; doesn’t add capacity'}
+        />
+      ) : (
+      <>
       {pinnedLines.length > 0 && (
         <section className="pack__group pack__group--at-hand" aria-label="At hand">
           <div className="pack__group-head">
@@ -1119,6 +1320,8 @@ function PackTab({
         // card with the warning sign (plan C) that opens their list as a sheet.
         <WaitingCard names={waitingLines.map((l) => l.name)} onOpen={() => setWaitingShown(true)} />
       )}
+      </>
+      )}
       {waitingShown && waitingLines.length > 0 && (
         <Dialog label="Waiting for the GM" onClose={() => setWaitingShown(false)}>
           <section aria-label="Waiting for the GM">
@@ -1151,11 +1354,12 @@ function PackTab({
         </Dialog>
       )}
 
-      {/* The foot (plan C): the count, then Add item, the screen's one accent button. */}
-      <PackFoot count={carriedCount} onAdd={mayChangeCarrier(user, main) ? () => setAdding(main) : null} />
+      {/* The foot (85-A1): Make an item (the built one-off until loop 10b), then Add item, the accent. */}
+      <PackFoot onAdd={mayChangeCarrier(user, main) ? () => openAdding(main) : null} onMake={mayChangeCarrier(user, main) ? () => openAdding(main, true) : null} />
       </div>
-      {addItem && side && createPortal(<PackDress>{addItem}</PackDress>, side)}
-      {!addItem && side && createPortal(<PackDress>{summary}</PackDress>, side)}
+      {addItem}
+      {gearSheets}
+      {side && createPortal(<PackDress>{summary}</PackDress>, side)}
       {askCharges && (
         <ChargesDialog
           line={askCharges}

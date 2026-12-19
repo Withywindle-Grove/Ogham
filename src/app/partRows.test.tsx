@@ -16,6 +16,7 @@ import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -146,7 +147,7 @@ describe('the Rules tab: the GM toolkit and Adventures (56-3)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     const rules = within(await screen.findByRole('region', { name: 'Rules for this campaign' }));
     const zine = within(await rules.findByRole('region', { name: 'The Reed Zine' }));
     await user.click(zine.getByRole('button', { name: /^GM toolkit, / }));
@@ -156,10 +157,11 @@ describe('the Rules tab: the GM toolkit and Adventures (56-3)', () => {
 
   const stored = () => world.tables.campaign_packs.find((l) => l.id === 'link-zine')!.option_choices as Record<string, string>;
 
-  // Purpose: allowing the creatures' article brings its creature to Add foe, one logged change, with a toast "Allowed
-  // Marsh creatures." whose Undo takes it out again; allowing the herbs brings its thing to Add item and the shop. An
-  // allowed article always shows, even past the first two (C9), and one row left over is never folded alone.
-  it('allows a toolkit article, its things offered, Undo taking them out', async () => {
+  // Purpose: allowing the creatures' article brings its creature to Add foe, one logged change, with no toast: its
+  // switch moves and its row glows once (page 92 part 2, 92-6); allowing the herbs brings its thing to Add item and the
+  // shop, and a second tap takes them out again. An allowed article always shows, even past the first two (C9), and
+  // one row left over is never folded alone.
+  it('allows a toolkit article with no toast, its things offered, a second tap taking them out', async () => {
     const campaignId = campaign({ '$part:songs': 'on' });
     const { user, zine } = await openKinds();
     expect(zine.getByRole('switch', { name: /^Songs of the fen\./ }).getAttribute('aria-checked')).toBe('true');
@@ -168,25 +170,27 @@ describe('the Rules tab: the GM toolkit and Adventures (56-3)', () => {
     expect(zine.queryByRole('button', { name: /more, / })).toBeNull();
     expect(await offered(campaignId)).toEqual({ foes: ['marsh-hound'], items: [] });
     await user.click(zine.getByRole('switch', { name: /^Marsh creatures\./ }));
-    expect(await screen.findByText('Allowed Marsh creatures.')).toBeTruthy();
-    expect(stored()).toEqual({ '$part:songs': 'on', '$part:marsh': 'on' });
+    expect(zine.getByRole('switch', { name: /^Marsh creatures\./ }).closest('.part-row')!.classList.contains('reveal-glow')).toBe(true);
+    await waitFor(() => expect(stored()).toEqual({ '$part:songs': 'on', '$part:marsh': 'on' }));
+    expect(screen.queryByText('Allowed Marsh creatures.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(world.tables.events.filter((e) => e.type === 'rules.setOptions')).toHaveLength(1);
     expect(await offered(campaignId)).toEqual({ foes: ['bog-lurker', 'marsh-hound'], items: [] });
     await waitFor(() => expect(zine.getByRole('switch', { name: /^Marsh creatures\./ }).getAttribute('aria-checked')).toBe('true'));
     await user.click(zine.getByRole('switch', { name: /^Fen herbs and remedies\./ }));
     await waitFor(() => expect(stored()['$part:herbs']).toBe('on'));
     expect(await offered(campaignId)).toEqual({ foes: ['bog-lurker', 'marsh-hound'], items: ['mire-moss'] });
-    // The newest toast's Undo puts back only what its change moved: the herbs go, the creatures stay.
-    const undo = screen.getAllByRole('button', { name: 'Undo' });
-    await user.click(undo[undo.length - 1]!);
-    await waitFor(() => expect(stored()).toEqual({ '$part:songs': 'on', '$part:marsh': 'on' }));
+    // A second tap on the herbs puts back only what it moved: the herbs go, the creatures stay.
+    await waitFor(() => expect(zine.getByRole('switch', { name: /^Fen herbs and remedies\./ }).getAttribute('aria-checked')).toBe('true'));
+    await user.click(zine.getByRole('switch', { name: /^Fen herbs and remedies\./ }));
+    await waitFor(() => expect(stored()).toEqual({ '$part:songs': 'on', '$part:marsh': 'on', '$part:herbs': 'off' }));
     expect(await offered(campaignId)).toEqual({ foes: ['bog-lurker', 'marsh-hound'], items: [] });
   });
 
   // Purpose: an adventure allowed on the Rules tab turns its own rules on in the same change and lists them under it,
   // "From <adventure>", each its own Switch (sp-4, sp-13); one switched off stays off; the adventure switched off hides
-  // them, their choices kept.
-  it('lists an allowed adventure’s own rules, each its own switch, hidden with it', async () => {
+  // them, their choices kept, with no toast (an on/off control, page 92 part 2, 92-6).
+  it('lists an allowed adventure’s own rules, each its own switch, hidden with it, no toast', async () => {
     campaign();
     const { user, zine } = await openKinds();
     expect(zine.queryByRole('switch', { name: 'Rising water' })).toBeNull();
@@ -199,7 +203,8 @@ describe('the Rules tab: the GM toolkit and Adventures (56-3)', () => {
     await user.click(zine.getByRole('switch', { name: new RegExp(`^${ABBEY}\\.`) }));
     await waitFor(() => expect(stored()).toEqual({ '$part:abbey': 'off', 'rising-water': 'on', 'lamp-oil': 'off' }));
     await waitFor(() => expect(zine.queryByRole('switch', { name: 'Rising water' })).toBeNull());
-    expect(await screen.findByText(`Switched off ${ABBEY}.`)).toBeTruthy();
+    expect(screen.queryByText(`Switched off ${ABBEY}.`)).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
   });
 
   // Purpose: an article switched on and, a moment later, before that save is done, one of the adventure's own rules

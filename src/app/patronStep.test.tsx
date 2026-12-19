@@ -19,6 +19,8 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
+import { GARB_SWAP_FAILED } from './patronGarbSwap.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -210,8 +212,9 @@ describe('the Patron step (pt-10: its own step straight after Class)', () => {
     expect(screen.queryByText(/patron/i)).toBeNull();
   });
 
-  // Purpose (14-03): a pick stays on the step, reads Picked ✓, says so in a toast with Undo, and the foot names it.
-  it('a pick reads Picked, with a toast and Undo', async () => {
+  // Purpose (14-03; 92-T: a result the screen shows): a pick stays on the step, reads Picked ✓ and the foot names it,
+  // with no toast; a tap on Picked ✓ takes it back.
+  it('a pick reads Picked with no toast, and a second tap takes it back', async () => {
     fenWorld();
     const user = openApp();
     await pickClass(user);
@@ -219,7 +222,8 @@ describe('the Patron step (pt-10: its own step straight after Class)', () => {
     await pick(user, 'The Still Heron');
     expect(screen.getByRole('checkbox', { name: 'Pick The Still Heron' }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('status', { name: 'Step status' }).textContent).toBe('The Still Heron picked');
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await pick(user, 'The Still Heron');
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Pick The Still Heron' }).getAttribute('aria-checked')).toBe('false'));
     expect(heading()).toBe('Patron');
   });
@@ -367,7 +371,7 @@ describe('Decide later and the review (the lead\'s rulings A and of 2026-11-11; 
     world.signInAs(gm);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'Approve' }));
     expect(await screen.findByText('Tam has no patron yet: a marsh chaplain needs one before you can approve. Send it back to choose one.')).toBeTruthy();
     expect(world.tables.actors.find((a) => a.id === tam)!.approval).toBe('pending');
@@ -582,8 +586,9 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
 
   // Purpose (his report): the heron's stole is in the pack; Change patron on the review to the Reed Mother takes the
   // stole out and puts her cloak in, leaves the spear the player bought, and the record names her garb; the leaning
-  // follows her. Then a change back to the heron undone on the Patron step leaves the Reed Mother's garb as it is.
-  it("Change patron on the review swaps the old patron's garb for the new one's, and Undo keeps it", async () => {
+  // follows her. Then a change back to the heron, taken back on the Patron step by picking her again (no toast, 92-T),
+  // leaves the Reed Mother's garb as it is.
+  it("Change patron on the review swaps the old patron's garb for the new one's, and picking her again keeps it", async () => {
     withMother();
     const user = openApp();
     await heronToGear(user);
@@ -599,9 +604,10 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
     expect(packOf().filter((n) => n === 'Rush cloak')).toHaveLength(1);
     expect((creationOf('Tam').patronGarb as { patron: string }).patron).toBe('ex-patron-reed-mother');
     expect(leaningOf()).toBe('Lantern');
-    // Undo on the Patron step: the Reed Mother stays, and so does her garb.
+    // Taken back on the Patron step (her row again): the Reed Mother stays, and so does her garb.
     await changeFromReview(user, 'The Still Heron');
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await pick(user, 'The Reed Mother');
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Pick The Reed Mother' }).getAttribute('aria-checked')).toBe('true'));
     await next(user);
     await screen.findByRole('button', { name: 'Send to the GM' });
@@ -675,7 +681,10 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
     await changeFromReview(user, 'The Reed Mother');
     await next(user);
     await screen.findByRole('button', { name: 'Send to the GM' });
-    expect(await screen.findByText("Couldn't swap your patron's garb. Check your connection and try again. Patron: The Reed Mother. Your leaning is now Lantern, as their followers are, and your affiliation is The Reed Mother.")).toBeTruthy();
+    // The ruled words alone, an error toast, and no patron line after them (tr-20, tr-23).
+    const failed = await screen.findByText("Couldn't swap your patron's garb. Check your connection and try again.");
+    expect(failed.closest('[role="alert"]')).not.toBeNull();
+    expect(screen.queryByText(/Your leaning is now Lantern/)).toBeNull();
     expect(stole()?.qty).toBe(2);
     expect(packOf()).not.toContain('Rush cloak');
     expect(packOf()).toContain('Reed spear');
@@ -783,10 +792,10 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
     expect(packOf()).toContain('Reed spear');
   });
 
-  // Purpose (#727 review, the retry's words): trying the garb again (Change patron, Next, the patron unchanged) never
-  // says "Scores saved.", which nothing saved: failing again, the failure, then the patron's name (gs-5a's order);
-  // working, it names the patron.
-  it('trying the garb again names the patron, never "Scores saved."', async () => {
+  // Purpose (#727 review, the retry's words; table 92-T): trying the garb again (Change patron, Next, the patron
+  // unchanged) never says "Scores saved.", which nothing saved: failing again, the failure alone (tr-20: no patron line
+  // after it); working, no toast at all, since the review shows the patron and the garb lands in the pack.
+  it('trying the garb again says the failure alone, and nothing once it works, never "Scores saved."', async () => {
     withMother();
     const user = openApp();
     await heronToGear(user);
@@ -811,7 +820,9 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
     await screen.findByRole('heading', { name: 'Patron' });
     await next(user);
     await screen.findByRole('button', { name: 'Send to the GM' });
-    expect(await screen.findByText("Couldn't swap your patron's garb. Check your connection and try again. Patron: The Reed Mother.")).toBeTruthy();
+    // The failure alone, no patron line after it (tr-20).
+    const again = await screen.findByText("Couldn't swap your patron's garb. Check your connection and try again.");
+    expect(again.closest('.toast__words')?.textContent).toBe(`Problem: ${GARB_SWAP_FAILED}`);
     expect(screen.queryByText(/Scores saved/)).toBeNull();
     // Again, working.
     spy.mockRestore();
@@ -819,9 +830,9 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
     await screen.findByRole('heading', { name: 'Patron' });
     await next(user);
     await screen.findByRole('button', { name: 'Send to the GM' });
-    expect(await screen.findByText('Patron: The Reed Mother.')).toBeTruthy();
-    expect(screen.queryByText(/Scores saved/)).toBeNull();
     await waitFor(() => expect(packOf()).toContain('Rush cloak'));
+    expect(screen.queryByText('Patron: The Reed Mother.')).toBeNull();
+    expect(screen.queryByText(/Scores saved/)).toBeNull();
   });
 
   // Purpose (the status file's second way to try again, #727 review nit): after a failed swap, opening Gear from the
@@ -950,5 +961,13 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
     await new Promise((r) => setTimeout(r, 100));
     expect(stole()?.qty).toBe(2);
     expect(packOf()).toContain('Reed spear');
+  });
+});
+
+describe('the garb swap’s error words (tr-19, tr-20, tr-23)', () => {
+  // Purpose: the garb swap's error is the ruled sentence pair and stays inside the error toast's word limit (about 20).
+  it('is the ruled words, 20 words or fewer', () => {
+    expect(GARB_SWAP_FAILED).toBe("Couldn't swap your patron's garb. Check your connection and try again.");
+    expect(GARB_SWAP_FAILED.split(/\s+/).length).toBeLessThanOrEqual(20);
   });
 });

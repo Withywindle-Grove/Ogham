@@ -85,8 +85,8 @@ async function makeWitch(user: User) {
   await user.click(await screen.findByRole('button', { name: /^Guided/ }));
   await screen.findByRole('heading', { name: /^Scores/ });
   await next(user);
+  // The pick moves on to Class (ct-1); a Next there would only say "Pick a class first." from the button.
   await pick(user, 'Bog folk');
-  await next(user);
   await pick(user, 'Reed Witch');
   await next(user);
   if (heading() === 'Adjust scores') await next(user);

@@ -9,13 +9,14 @@
 //   * at 375, 834 and 1024 px, in light and dark. Each test saves its picture.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 async function openHarbour(page: Page, map: boolean, several = false) {
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
   await page.goto(`/layout.html?as=player&placePage=spots&session=running${map ? '&map=shown' : ''}${several ? '&lights=several' : ''}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   await expect(page.getByRole('group', { name: 'Scene facts' })).toBeVisible();
 }
 
@@ -49,7 +50,7 @@ for (const width of [375, 834, 1024] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (PL8): the Light pop-up ends with the player's "Light" button (the torch over the word) at the right, a
+      // Purpose (PL8): the Light pop-up ends with the player's "Light" button (the torch at the left of the word, #1130) at the right, a
       // 44 px target, nothing cut; with several lights it turns the same card to the pick (the next test).
       test('the Light pop-up’s Light button', async ({ page }) => {
         await openHarbour(page, false);
@@ -87,7 +88,7 @@ for (const width of [375, 834, 1024] as const) {
         await expect(pick.getByRole('button', { name: 'Close' })).toHaveCount(1);
         expect((await pick.getByRole('button', { name: 'Back' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
         expect(await pick.evaluate((el) => el.closest('.dialog__backdrop')?.classList.contains('book-faces'))).toBe(true);
-        for (const option of await pick.getByRole('button', { name: /^(Rushlights|Reed lamps)/ }).all()) expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        for (const option of await allOf(pick.getByRole('button', { name: /^(Rushlights|Reed lamps)/ }), { atLeast: 1 })) expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await page.waitForTimeout(400);
         await page.screenshot({ path: `test-results/layout-screens/players-fact-light-pick-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
@@ -103,8 +104,8 @@ for (const width of [375, 834, 1024] as const) {
       });
 
       // Purpose (pick 1, by keyboard): with one light, Enter on Light lights it, the pop-up closes, and focus is back on
-      // the Light fact, which names the lit light.
-      test('focus back on the Light fact once lit', async ({ page }) => {
+      // the Light fact, which names the lit light, with no toast (the fact is the answer).
+      test('focus back on the Light fact once lit, with no toast', async ({ page }) => {
         await openHarbour(page, false);
         const fact = page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Light:/ });
         await fact.focus();
@@ -112,8 +113,9 @@ for (const width of [375, 834, 1024] as const) {
         await expect(page.getByRole('dialog', { name: 'Light' }).getByRole('button', { name: 'Light', exact: true })).toBeFocused();
         await page.keyboard.press('Enter');
         await expect(page.getByRole('dialog')).toHaveCount(0);
-        await expect(page.getByText('Lit a rushlight.')).toBeVisible();
         await expect(page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Light:.*rushlight/i })).toBeFocused();
+        await expect(page.getByText('Lit a rushlight.')).toHaveCount(0);
+        await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);
       });
 
       // Purpose (P5; PL1, PL5b): the shared map stands first in the right column with its picture and title; a tap on

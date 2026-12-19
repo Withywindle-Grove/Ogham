@@ -4,12 +4,14 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { Root } from './App.tsx';
 import { weaponSkillsWhy } from './WeaponSkillsStep.tsx';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -187,7 +189,8 @@ describe('the weapon skills step in creation', () => {
     }
   });
 
-  it('the count stops picks at the start: the next pick toasts and is not added', async () => {
+  // Purpose: past the count a pick is refused from its row (the pop-up from the button, 92-8) and not added.
+  it('the count stops picks at the start: the next pick says why from its row and is not added', async () => {
     weaponWorld({ start: 2 });
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -197,7 +200,7 @@ describe('the weapon skills step in creation', () => {
     await user.click(row('Eel knife'));
     expect(hint()).toBe('2 of 2 picked');
     await user.click(row('Marsh club'));
-    expect(await screen.findByText('2 of 2 picked: take one off to pick another.')).toBeTruthy();
+    expect(await tipSays('2 of 2 picked: take one off to pick another.')).toBeTruthy();
     expect(row('Marsh club').getAttribute('aria-checked')).not.toBe('true');
     expect(hint()).toBe('2 of 2 picked');
   });
@@ -267,7 +270,7 @@ describe('the weapon skills step in creation', () => {
     render(<Root db={world.db} />);
     await toWeaponStep(user);
     await user.click(row('Reed spear'));
-    await user.click(screen.getByRole('button', { name: /Other…/ }));
+    await user.click(screen.getByRole('button', { name: /^Other/ }));
     await user.type(screen.getByLabelText("A weapon the list doesn't have"), 'Eel hook');
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(row('Eel hook').getAttribute('aria-checked')).toBe('true');
@@ -392,8 +395,10 @@ describe('weapon skills on the sheet', () => {
     const dialog = within(await screen.findByRole('dialog', { name: 'Weapon skills' }));
     // The earlier pick is locked for the owner: tapping it explains instead of removing it.
     await user.click(dialog.getByRole('checkbox', { name: 'Pick Reed spear' }));
-    expect(await screen.findByText('Only the GM can change a weapon skill once the character is approved.')).toBeTruthy();
+    expect(await tipSays('Only the GM can change a weapon skill once the character is approved.')).toBeTruthy();
     expect(dialog.getByRole('status', { name: 'Step status' }).textContent).toBe('1 of 2 picked');
+    // The pop-up from the row (92-8) takes the next tap: closed first.
+    await closeTip(user);
     await user.click(dialog.getByRole('checkbox', { name: 'Pick Eel knife' }));
     expect(dialog.getByRole('status', { name: 'Step status' }).textContent).toBe('2 of 2 picked');
     await user.click(dialog.getByRole('button', { name: 'Next' }));
@@ -437,7 +442,7 @@ describe('weapon skills on the sheet', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     const card = within(await screen.findByRole('group', { name: 'Needs your special approval: Bog sling' }));
     expect(card.getByText('Bog sling: Any other weapon is used at -2 to hit.')).toBeTruthy();
     expect(await card.findByText('If you allow it: usable at −2 to hit.')).toBeTruthy();
@@ -458,7 +463,7 @@ describe('weapon skills on the sheet', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     const card = within(await screen.findByRole('group', { name: 'Needs your special approval: Bog sling' }));
     expect(card.getByText('Bog sling, to specialise in: Any other weapon is used at -2 to hit.')).toBeTruthy();
     expect(await card.findByText('If you allow it: usable at −2 to hit.')).toBeTruthy();

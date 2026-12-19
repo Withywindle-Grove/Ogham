@@ -12,8 +12,11 @@ import { Portrait } from './Portrait.tsx';
 import { registry } from './services.ts';
 import './CompaniesEditor.css';
 import { useLogVersion } from './campaignLog.tsx';
-import { ErrorToast, NoticeToast } from '../ui/ToastHost.tsx';
+import { useToast } from '../ui/ToastHost.tsx';
+import { sayFailed } from '../ui/onScreen.ts';
+import { tappedButton } from '../ui/refusal.tsx';
 import { possessive } from '../core/nameWords.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 type Placed = { player: Player; character: PlayerCharacter };
 
@@ -28,13 +31,10 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
   const [editing, setEditing] = useState<Company | 'new' | null>(null);
   const [busy, setBusy] = useState(false);
   const blocked = useBlockedSheet();
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const reload = (message?: string) => {
-    setNotice(message ?? null);
-    setError(null);
-    setVersion((v) => v + 1);
-  };
+  const toast = useToast();
+  // A change says itself in place (the party's list, the character's row): no toast, Undo in the log (table 92-T;
+  // review Important 4). A refusal is the pop-up from the tapped button, else the error toast.
+  const reload = () => setVersion((v) => v + 1);
 
   useEffect(() => {
     let current = true;
@@ -56,41 +56,34 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
   const current = everyone.filter(({ character }) => !character.archived);
   const inCompany = (companyId: string | null) => everyone.filter(({ character }) => character.companyId === companyId);
 
-  async function run(action: () => Promise<CommandResult<unknown>>, message: string) {
+  async function run(action: () => Promise<CommandResult<unknown>>) {
+    const button = tappedButton();
     setBusy(true);
-    setError(null);
     const result = await action();
     setBusy(false);
-    if (result.ok) reload(message);
-    else setError(result.message);
+    if (result.ok) reload();
+    else sayFailed(blocked.explain, toast, result.message, button);
   }
 
   const move = (character: PlayerCharacter, companyId: string | null) => {
     // The busy guard covers buttons only: a choice made while the last one saves waits, and says so (review, #561).
-    if (busy) return blocked.explain('Still saving', `The last change is still saving. Choose ${possessive(character.name)} company again in a moment.`);
-    const name = Array.isArray(companies) ? companies.find((c) => c.id === companyId)?.name : undefined;
-    void run(
-      () => runCommand(registry, db, user, assignCompany, { character, companyId }),
-      name ? `${character.name} is now in ${name}.` : `${character.name} is in no company now.`,
-    );
+    if (busy) return blocked.explain('Still saving', `The last change is still saving. Choose ${possessive(character.name)} party again in a moment.`);
+    void run(() => runCommand(registry, db, user, assignCompany, { character, companyId }));
   };
 
   const remove = (company: Company) =>
-    void run(
-      () => runCommand(registry, db, user, deleteCompany, { campaignId: campaign.id, companyId: company.id }),
-      `${company.name} was deleted.`,
-    );
+    void run(() => runCommand(registry, db, user, deleteCompany, { campaignId: campaign.id, companyId: company.id }));
 
   return (
     <div className="companies">
       {blocked.sheet}
       <div className="gm__section-head">
-        <h2 className="gm__section-title">Companies</h2>
+        <h2 className="gm__section-title">Parties</h2>
         {editing === null && (
-          // Players found their own companies (ruled 2026-10-24); the GM's New company is fiat, behind ⋯.
-          <MoreMenu label="Companies options">
+          // Players found their own parties (ruled 2026-10-24); the GM's New party is fiat, behind ⋯.
+          <MoreMenu label="Parties options">
             <button type="button" className="button-secondary button-secondary--small" onClick={() => setEditing('new')}>
-              New company (GM)
+              New party (GM)
             </button>
           </MoreMenu>
         )}
@@ -105,17 +98,15 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
           company={null}
           onDone={(message) => {
             setEditing(null);
-            if (message) reload(message);
+            if (message) reload();
           }}
         />
       )}
-      <NoticeToast message={notice} />
-      <ErrorToast message={error} />
       {companies === null && <p role="status">Opening…</p>}
       {companies === 'error' && (
         <>
           <p className="form-error" role="alert">
-            Couldn't load the companies. Check your connection and try again.
+            Couldn't load the parties. Check your connection and try again.
           </p>
           <button type="button" className="button-secondary" onClick={() => reload()}>
             Try again
@@ -125,7 +116,7 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
 
       {Array.isArray(companies) && (
         <>
-          {companies.length === 0 && editing !== 'new' && <p className="gm__meta">No companies yet.</p>}
+          {companies.length === 0 && editing !== 'new' && <p className="gm__meta">No parties yet.</p>}
           <ul className="gm__list">
             {companies.map((company) =>
               editing !== 'new' && editing?.id === company.id ? (
@@ -137,7 +128,7 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
                     company={company}
                     onDone={(message) => {
                       setEditing(null);
-                      if (message) reload(message);
+                      if (message) reload();
                     }}
                   />
                 </li>
@@ -176,7 +167,7 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
             {companies.length > 0 && (
               <li className="companies__row gm__row">
                 <span className="gm__row-main">
-                  <span className="gm__row-name">No company</span>
+                  <span className="gm__row-name">No party</span>
                   <span className="gm__meta">{membersLine(inCompany(null).filter(({ character }) => !character.archived))}</span>
                 </span>
               </li>
@@ -185,7 +176,7 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
 
           {companies.length > 0 && current.length > 0 && (
             <div className="gm__block">
-              <h3 className="label">Who's in which company</h3>
+              <h3 className="label">Who's in which party</h3>
               <ul className="gm__list">
                 {current.map(({ player, character }) => (
                   <li key={character.id} className="companies__row gm__row">
@@ -207,11 +198,11 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
                     <select
                       id={`company-${character.id}`}
                       className="field__input companies__select"
-                      aria-label={`Company for ${character.name}`}
+                      aria-label={`Party for ${character.name}`}
                       value={character.companyId ?? ''}
                       onChange={(event) => move(character, event.target.value || null)}
                     >
-                      <option value="">No company</option>
+                      <option value="">No party</option>
                       {companies.map((company) => (
                         <option key={company.id} value={company.id}>
                           {company.name}
@@ -257,7 +248,7 @@ function CompanyForm({
   async function save(event: FormEvent) {
     event.preventDefault();
     const trimmed = name.trim();
-    if (!trimmed) return setError('Give the company a name.');
+    if (!trimmed) return setError('Give the party a name.');
     setBusy(true);
     setError(null);
     const result = company
@@ -271,13 +262,13 @@ function CompanyForm({
   return (
     <form
       className="gm__panel"
-      aria-label={company ? `Rename ${company.name}` : 'New company'}
+      aria-label={company ? `Rename ${company.name}` : 'New party'}
       onSubmit={(event) => void save(event)}
       noValidate
     >
       <div className="field">
         <label className="label" htmlFor={id}>
-          Company name
+          Party name
         </label>
         <input
           id={id}
@@ -293,12 +284,14 @@ function CompanyForm({
         </p>
       )}
       <div className="companies__form-actions">
-        <button type="submit" className="button-secondary" aria-busy={busy}>
-          {busy ? 'Saving…' : company ? 'Save' : 'Create company'}
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => onDone()}>
-          Cancel
-        </button>
+        <ButtonGroup>
+          <button type="submit" className="button-secondary" aria-busy={busy}>
+            {busy ? 'Saving…' : company ? 'Save' : 'Create party'}
+          </button>
+          <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => onDone()}>
+            Cancel
+          </button>
+        </ButtonGroup>
       </div>
     </form>
   );

@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { findLocalPaths, findPaperworkErrors, scanText } from './pr-text-scan.mjs';
+import { findLocalPaths, findPaperworkErrors, findUnfiledTickets, scanText } from './pr-text-scan.mjs';
 
 const SCRIPT = resolve(fileURLToPath(new URL('.', import.meta.url)), 'pr-text-scan.mjs');
 
@@ -254,5 +254,70 @@ describe('the pull request text scan', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('the [ticket] items under Not done (retro of the clock-step loop, finding 5)', () => {
+  // A [ticket] item names its filed issue first; one that only mentions another issue later is not filed.
+  it('finds the [ticket] items with no number first, bold or plain', () => {
+    const text = [
+      '### 4. Not done, fragile or a workaround',
+      '- [ticket] The trigger test, owed once #944 is on main.',
+      '- [ticket] #1130: the trigger test.',
+      '- **[ticket]** #1131 the other half.',
+      '- **[ticket]** The third.',
+      '> - [ticket] quoted from the ticket.',
+      '- [note] Nothing to file.',
+    ].join('\n');
+    expect(findUnfiledTickets(text)).toEqual([
+      { line: 2, kind: 'unfiled ticket' },
+      { line: 5, kind: 'unfiled ticket' },
+    ]);
+  });
+
+  // Only the Not done section counts: a heading ends it.
+  it('reads nothing outside Not done', () => {
+    const text = '### 4. Not done\n- [ticket] #12: filed.\n### 5. ⚑ for Francis\n- [ticket] outside the section.\n';
+    expect(findUnfiledTickets(text)).toEqual([]);
+  });
+});
+
+describe('the departures from a frame (retro of the Scene loop, finding 3)', () => {
+  // A Departures line that names a frame id with no ⚑ line naming the same id is refused: a departure written only as
+  // a note took three review rounds to reach Francis.
+  it('refuses a departure that names a frame no flag line names', () => {
+    const text = '## Departures\n- The filters sit above the list, not below as 84-H1 draws them.\n## Open flags\n- #915: none\n';
+    expect(findPaperworkErrors(text)).toEqual([{ line: 2, kind: 'departure without flag' }]);
+    expect(scanText(text, []).map((p) => p.kind)).toEqual(['departure without flag']);
+  });
+
+  // A line range, a decimal range and a date are not ids; on a page that marks its frames (84), an id it does not mark
+  // (`84-18 minutes`) is not a frame (review of PR 1295, finding 7).
+  it('asks no flag for a line range, a time range or a date that reads like a frame id', () => {
+    const text = '## Departures\n- Moved the check (src/app/Foo.tsx:41-56).\n- It takes 84-18 minutes, 0.26-0.6 s a tap, since 16-Dec.\n';
+    expect(findPaperworkErrors(text)).toEqual([]);
+  });
+
+  // On a page that marks no frame (81), every id still counts: the Scene loop's own case (review of PR 1295, delta
+  // finding 4).
+  it('still asks a flag for a frame of a page that marks no frame', () => {
+    const text = '## Departures\n- The words sit above Knowledge, not below as 81-1 draws them.\n';
+    expect(findPaperworkErrors(text)).toEqual([{ line: 2, kind: 'departure without flag' }]);
+  });
+
+  // The same id on a line with ⚑, or under an Open flags or ⚑ for Francis heading, answers it, before or after.
+  it('passes a departure whose frame a flag line names, wherever the flag stands', () => {
+    const flagged = [
+      '## Open flags\n- #915: build 84-H1 as drawn, or keep the built order?\n## Departures\n- Filters above the list (84-H1).\n',
+      '## Departures\n- Filters above the list (84-H1).\n### 5. ⚑ for Francis\n1. Keep the built order over 84-H1?\n',
+      '## Departures\n- Filters above the list (84-H1). ⚑ 84-H1: keep it?\n',
+    ];
+    for (const text of flagged) expect(findPaperworkErrors(text)).toEqual([]);
+  });
+
+  // A departure naming no frame, a frame id outside Departures, and a date are not asked for a flag.
+  it('asks nothing of a departure with no frame id, of ids elsewhere, or of dates', () => {
+    const text = '## What is built\nAs 81-2 draws it.\n## Departures\n- None.\n- The toast says "Saved" (ruled 2026-12-10).\n';
+    expect(findPaperworkErrors(text)).toEqual([]);
   });
 });

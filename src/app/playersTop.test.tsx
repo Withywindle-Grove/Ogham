@@ -6,8 +6,8 @@
 //     weather as its word, never its table (not even the table's name);
 //   * paused, today's words "Session paused, waiting for the GM" stand in the band, the heading has no turn count, and
 //     the facts and the strip stay as they were left (no "Show details" fold);
-//   * before the place is shown to them, the heading names the last place they were shown and the Encounter check is
-//     that place's; a place never shown is never named, and the session line names no region;
+//   * the heading names no place (la-14); before the place is shown to them the Encounter check is the last shown
+//     place's; a place never shown is never named, and the session line names no region;
 //   * the Encounter check is the shown place's own where it stands in (when it's rolled and its chance, never its
 //     table or note), the setting's when the GM switches the place's off, and without its chance when the player's
 //     copy of the rules set doesn't carry it;
@@ -15,7 +15,8 @@
 //   * hidden means hidden on what the client receives: the reads the top uses never send the weather table, a place
 //     not shown or the place's check table and note (the database's own test: supabase/tests/dec-9-s15-players-top-
 //     hidden.test.ts).
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -291,7 +292,7 @@ async function openScene(who: string) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: /Main|Campaign sections/ })).getByRole('button', { name: 'Scene' }));
+  await openTab(user, 'Scene');
   return user;
 }
 
@@ -301,13 +302,16 @@ async function openGmViewScene(gm: string) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await user.click(await screen.findByRole('button', { name: 'Open Wren’s scene' }));
   return user;
 }
 
 const time = () => within(screen.getByRole('region', { name: 'Time' }));
 const facts = async () => within(await screen.findByRole('group', { name: 'Scene facts' }));
+/** Waits until the players' page has taken the facts as its tiles (la-7, #902): the band's own row goes then, so a
+ * fact found before that would be the band's, gone by the tap. */
+const pageFactsIn = () => waitFor(() => expect(document.querySelector('.players-facts')).not.toBeNull());
 const factNamed = async (label: string) => (await facts()).findByRole('button', { name: new RegExp(`^${label}:`) });
 
 describe("the players' top (S15, T9a)", () => {
@@ -376,9 +380,9 @@ describe('paused, for a player (T9b, T9e)', () => {
 });
 
 describe('what has been shown to them (st-7, sf-1, mc-39b, mc-50; T9c)', () => {
-  // Purpose: before the place is shown, the heading names no place (none shown yet) and the check is the setting's;
-  // once the jetty is shown, the heading names it as players know it and the check is the harbour's own (on every
-  // move, 2 in 6); moved on to the grotto and not shown it, the heading keeps the jetty and its check.
+  // Purpose: the heading never names a place, shown or not (la-14: the place's card carries it); before the place is
+  // shown the check is the setting's; once the jetty is shown the check is the harbour's own (on every move, 2 in 6);
+  // moved on to the grotto and not shown it, the check stays the jetty's.
   it('names only the places shown, and the check follows the last one shown', async () => {
     const { sam, moveTo } = await table();
     await moveTo(JETTY, false);
@@ -389,13 +393,13 @@ describe('what has been shown to them (st-7, sf-1, mc-39b, mc-50; T9c)', () => {
 
     await moveTo(JETTY, true);
     await openScene(sam);
-    expect(await screen.findByRole('heading', { name: 'A jetty, turn 1' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Creeping, turn 1' })).toBeTruthy();
     expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: On every move. 2 in 6');
     cleanup();
 
     await moveTo(GROTTO, false);
     await openScene(sam);
-    expect(await screen.findByRole('heading', { name: 'A jetty, turn 1' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Creeping, turn 1' })).toBeTruthy();
     expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: On every move. 2 in 6');
     // Nothing unshown is named: not the grotto, not the region (the session line is the session alone), not the
     // jetty's own name, not the check's own name, table or note.
@@ -521,7 +525,7 @@ describe('a new expedition (#883’s review)', () => {
     const { gm, sam, campaign, trip, moveTo, tag } = await table();
     await moveTo(JETTY, true);
     await openScene(sam);
-    expect(await screen.findByRole('heading', { name: 'A jetty, turn 1' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Creeping, turn 1' })).toBeTruthy();
     expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: On every move. 2 in 6');
     const real = world.db.rpc.bind(world.db);
     // The GM ends that expedition and starts another.
@@ -530,8 +534,9 @@ describe('a new expedition (#883’s review)', () => {
     await real('end_expedition' as never, { expedition: trip, seen_version: Number(row.version) } as never).setHeader('x-grimoire-command', tag('expedition.end'));
     await real('start_expedition' as never, { campaign, mode_id: 'creep' } as never).setHeader('x-grimoire-command', tag('expedition.start'));
     world.signInAs(sam);
-    expect(await screen.findByRole('heading', { name: 'Creeping, turn 1' }, { timeout: 3000 })).toBeTruthy();
-    expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: Every 2 turns. 1 in 6');
+    // Both expeditions read "Creeping, turn 1" (la-15: the heading never names the place), so wait for the new check.
+    await waitFor(async () => expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: Every 2 turns. 1 in 6'), { timeout: 3000 });
+    expect(screen.getByRole('heading', { name: 'Creeping, turn 1' })).toBeTruthy();
     vi.restoreAllMocks();
   });
 });
@@ -676,15 +681,17 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
   });
 
   // Purpose (PL8): a player whose character has a light to light finds "Light" at the foot of the Light pop-up; a tap
-  // lights it at once, as the Pack does (its toast with Undo), and the pop-up closes.
-  it('lights the player’s own light from the Light pop-up', async () => {
+  // lights it at once, as the Pack does (no toast), and the pop-up closes.
+  it('lights the player’s own light from the Light pop-up, with no toast', async () => {
     const { sam } = await table({ rules: true, rushlights: true });
     const user = await openScene(sam);
     await user.click(await factNamed('Light'));
     const pop = await sheet('Light');
     await user.click(pop.getByRole('button', { name: 'Light' }));
-    expect(await screen.findByText('Lit a rushlight.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Light' })).toBeNull());
+    await waitFor(() => expect(world.tables.events.some((e) => e.type === 'light.light')).toBe(true));
+    expect(screen.queryByText('Lit a rushlight.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(world.tables.events.some((e) => e.type === 'light.light')).toBe(true);
   });
 
@@ -758,6 +765,7 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
   it('has the Light button in the GM’s view of the player’s Scene while the light reads', async () => {
     const { gm } = await table({ rules: true, rushlights: true });
     const user = await openGmViewScene(gm);
+    await pageFactsIn();
     await user.click(await factNamed('Light'));
     const pop = await sheet('Light');
     expect(pop.getByRole('button', { name: 'Light' })).toBeTruthy();
@@ -766,6 +774,7 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
     const { gm } = await table({ rules: true, rushlights: true });
     lightReadsFail();
     const user = await openGmViewScene(gm);
+    await pageFactsIn();
     await user.click(await factNamed('Light'));
     const pop = await sheet('Light');
     expect(pop.queryByRole('button', { name: 'Light' })).toBeNull();
@@ -790,24 +799,27 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
     vi.restoreAllMocks();
   });
 
-  // Purpose (the audit of #86, pick 6): the toast names the light in lower case with its article, as the voice guide
-  // asks ("Lit a rushlight."), built from the item's name, which stays as it is.
-  it('says "Lit a rushlight." once lit', async () => {
+  // Purpose (the audit of #86, pick 6, as the toast is gone): once lit, "Lit a rushlight." is not said anywhere, the
+  // Light fact names the rushlight, and the item's own name stays as it is.
+  it('says no "Lit a rushlight." once lit; the Light fact names the rushlight', async () => {
     const { sam } = await table({ rules: true, rushlights: true });
     const user = await openScene(sam);
     await user.click(await factNamed('Light'));
     await user.click((await sheet('Light')).getByRole('button', { name: 'Light' }));
-    expect(await screen.findByText('Lit a rushlight.')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Scene facts' }).querySelector('.scene-fact--light')?.getAttribute('aria-label')).toMatch(/rushlight/i));
+    expect(screen.queryByText('Lit a rushlight.')).toBeNull();
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')?.name).toBe('Rushlights');
   });
 
-  // Purpose (pick 6): a light whose name starts with a vowel takes "an" ("Lit an oil lamp.").
-  it('says "Lit an oil lamp." for a name starting with a vowel', async () => {
+  // Purpose (pick 6, as the toast is gone): a light whose name starts with a vowel is lit with no toast, and the Light
+  // fact names the oil lamp.
+  it('lights an oil lamp with no toast; the Light fact names it', async () => {
     const { sam } = await table({ rules: true, oilLamps: true });
     const user = await openScene(sam);
     await user.click(await factNamed('Light'));
     await user.click((await sheet('Light')).getByRole('button', { name: 'Light' }));
-    expect(await screen.findByText('Lit an oil lamp.')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Scene facts' }).querySelector('.scene-fact--light')?.getAttribute('aria-label')).toMatch(/oil lamp/i));
+    expect(screen.queryByText('Lit an oil lamp.')).toBeNull();
   });
 
   // Purpose (pick 1): after Light with one light, the pop-up closes and focus goes back to the Scene's Light fact, which
@@ -822,6 +834,22 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
     await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Light' })).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Scene facts' }).querySelector('.scene-fact--light')));
+    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toMatch(/rushlight/i));
+  });
+
+  // Purpose (nfg-review-fixes-4): the Scene itself puts focus on the Light fact once lit, wherever the fact stands (the
+  // band's row, or the players' page's tiles), not only the pop-up's way back to its opener: a tap that focused nothing
+  // (Safari doesn't focus a tapped button) leaves the pop-up no opener, and focus still comes back to the Light fact.
+  it('puts focus back on the Light fact once lit, though the pop-up knew no opener', async () => {
+    const { sam } = await table({ rules: true, rushlights: true });
+    await openScene(sam);
+    // A click with no pointer press and no focus: the pop-up opens with no opener to give focus back to.
+    fireEvent.click(await factNamed('Light'));
+    const pop = await sheet('Light');
+    fireEvent.click(pop.getByRole('button', { name: 'Light' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Light' })).toBeNull());
+    const fact = () => screen.getByRole('group', { name: 'Scene facts' }).querySelector('.scene-fact--light');
+    await waitFor(() => expect(document.activeElement).toBe(fact()));
     await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toMatch(/rushlight/i));
   });
 
@@ -866,16 +894,16 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
     await waitFor(() => expect(screen.queryAllByRole('dialog')).toHaveLength(0));
   });
 
-  // Purpose (pick 1): after a pick, the pop-up closes and focus goes back to the Scene's Light fact.
-  it('puts focus back on the Light fact after a pick', async () => {
+  // Purpose (pick 1): after a pick, the pop-up closes (no toast) and focus goes back to the Scene's Light fact.
+  it('puts focus back on the Light fact after a pick, with no toast', async () => {
     const { sam } = await table({ rules: true, rushlights: true, reedLamps: true });
     const user = await openScene(sam);
     await user.click(await factNamed('Light'));
     await user.click((await sheet('Light')).getByRole('button', { name: 'Light' }));
     const pick = await screen.findByRole('dialog', { name: 'Which light?' });
     await user.click(within(pick).getByRole('button', { name: /^Reed lamps/ }));
-    expect(await screen.findByText('Lit a reed lamp.')).toBeTruthy();
     await waitFor(() => expect(screen.queryAllByRole('dialog')).toHaveLength(0));
+    expect(screen.queryByText('Lit a reed lamp.')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Scene facts' }).querySelector('.scene-fact--light')));
   });
 });

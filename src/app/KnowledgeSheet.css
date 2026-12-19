@@ -142,3 +142,9 @@
 .knowledge__count {
   margin: 0;
 }
+
+/* The eye after its tap (page 92 part 2, 92-6): its wrapper carries the reveal glow once, with no toast. */
+.knowledge__eye {
+  display: inline-flex;
+  border-radius: var(--radius);
+}

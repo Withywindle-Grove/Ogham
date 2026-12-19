@@ -5,13 +5,14 @@
 //   2. With a long character's name and a long player's name (?view=long), at 375 px, ⋯ never sits alone on a line: it
 //      shares its line with the last door, Scene; and the name and the player's line wrap beside the portrait, never
 //      under it (M3b).
-//   3. ⋯ opens Edit, Give to a player… and Remove…; Remove… opens its panel under the long-named row; Give to a
+//   3. ⋯ opens Edit, Give to a player and Remove; Remove opens its panel under the long-named row; Give to a
 //      player… opens its sheet, which keeps its own form.
 //   4. The page has no sideways scrolling, no text under 14 px, no small targets and no serious accessibility problem,
 //      closed, with ⋯ open, and with the Remove panel open.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const LONG = 'Ashwin Thistlewood of the Long Stair, called the Lantern-Bearer';
 
@@ -20,7 +21,7 @@ async function openPlayers(page: Page, width: number, height: number, scheme: 'l
   await page.setViewportSize({ width, height });
   await page.goto('/layout.html?as=gm&magic=1&view=long&give=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: /^Players/ }).click();
+  await openTab(page, 'Players');
   await expect(page.getByRole('button', { name: 'Open Wren of the Lantern Wardens’ magic' })).toBeVisible();
 }
 
@@ -29,7 +30,7 @@ const rowOf = (page: Page, name: string) => page.locator('li.gm__character-row')
 /** Each button's box in a row, in order. */
 const boxes = async (row: Locator) => {
   const found = [];
-  for (const button of await row.getByRole('button').all()) found.push((await button.boundingBox())!);
+  for (const button of await allOf(row.getByRole('button'), { atLeast: 1 })) found.push((await button.boundingBox())!);
   return found;
 };
 
@@ -66,17 +67,17 @@ for (const size of [
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
 
-      // ⋯ open: Edit, Give to a player…, Remove….
+      // ⋯ open: Edit, Give to a player, Remove.
       await rowOf(page, LONG).getByRole('button', { name: `More for ${LONG}` }).click();
       const menu = page.locator('.more-menu__panel');
       await expect(menu).toBeVisible();
-      expect(await menu.getByRole('button').allTextContents()).toEqual(['Edit', 'Give to a player…', 'Remove…']);
+      expect(await menu.getByRole('button').allTextContents()).toEqual(['Edit', 'Give to a player', 'Remove']);
       await page.screenshot({ path: `test-results/layout-screens/gm-view-row-menu-${size.width}-${scheme}.png`, fullPage: true });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
 
-      // Remove… from ⋯: today's panel under the long-named row.
-      await menu.getByRole('button', { name: 'Remove…' }).click();
+      // Remove from ⋯: today's panel under the long-named row.
+      await menu.getByRole('button', { name: 'Remove' }).click();
       const panel = rowOf(page, LONG).getByRole('group', { name: `Remove ${LONG}` });
       await expect(panel).toBeVisible();
       await page.screenshot({ path: `test-results/layout-screens/gm-view-row-remove-${size.width}-${scheme}.png`, fullPage: true });
@@ -87,8 +88,8 @@ for (const size of [
       await rowOf(page, LONG).getByRole('button', { name: `More for ${LONG}` }).click();
       await expect(menu).toBeVisible();
 
-      // Give to a player… from ⋯: its sheet, in the form it had as a button of the row.
-      await menu.getByRole('button', { name: 'Give to a player…' }).click();
+      // Give to a player from ⋯: its sheet, in the form it had as a button of the row.
+      await menu.getByRole('button', { name: 'Give to a player' }).click();
       const sheet = page.getByRole('dialog', { name: /Give to a player$/ });
       await expect(sheet).toBeVisible();
       await expect(sheet).not.toHaveClass(/\bdialog--book\b/);

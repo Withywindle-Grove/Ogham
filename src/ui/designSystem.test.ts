@@ -63,10 +63,65 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       expect(short).toEqual([]);
     });
 
+    // The button fill (la-1, la-2; page 79's measured table): an ordinary button's words, and a danger word, are text on
+    // the fill; ink stays readable while pressed; and the fill stands a step apart from the sheet and the pop-up it sits
+    // on (light 1.22:1 on both, dark 1.42:1 and 1.28:1), so a button reads as something to press.
+    it(`${theme}: ink is at least 4.5:1 on the button fill and the pressed fill; the fill is a step apart from sheet and pop-up`, () => {
+      const short: string[] = [];
+      for (const bg of ['button-fill', 'button-press']) if (contrast(c.ink!, c[bg]!) < 4.5) short.push(`ink on ${bg}: ${contrast(c.ink!, c[bg]!).toFixed(2)}`);
+      for (const fg of ['muted', 'danger']) if (contrast(c[fg]!, c['button-fill']!) < 4.5) short.push(`${fg} on button-fill: ${contrast(c[fg]!, c['button-fill']!).toFixed(2)}`);
+      for (const bg of ['sheet', 'popup']) if (contrast(c['button-fill']!, c[bg]!) < 1.2) short.push(`button-fill on ${bg}: ${contrast(c['button-fill']!, c[bg]!).toFixed(2)}`);
+      expect(short).toEqual([]);
+    });
+
     // S12 (st-10, 2026-11-14): a light's ring on a party circle is a graphic on its rank's surface, inside the card's
     // sheet on the page: the lit-light glow reaches 3:1 on all three.
     it(`${theme}: the lit-light glow is at least 3:1 on page, surface and sheet (a light's ring is a graphic)`, () => {
       const short = ['page', 'surface', 'sheet'].filter((bg) => contrast(c['light-glow']!, c[bg]!) < 3).map((bg) => `light-glow on ${bg}: ${contrast(c['light-glow']!, c[bg]!).toFixed(2)}`);
+      expect(short).toEqual([]);
+    });
+
+    // K1 Rose, the leaving fill (pt-39; page 85, 85-K): Give, Use and Drop's words are ink on the fill, and the fill's
+    // edge marks the button out on the sheet and the pop-up it sits on.
+    it(`${theme}: ink is at least 4.5:1 on the leaving fill; its edge at least 3:1 on sheet and pop-up`, () => {
+      const short: string[] = [];
+      if (contrast(c.ink!, c['leaving-fill']!) < 4.5) short.push(`ink on leaving-fill: ${contrast(c.ink!, c['leaving-fill']!).toFixed(2)}`);
+      for (const bg of ['sheet', 'popup']) if (contrast(c['leaving-edge']!, c[bg]!) < 3) short.push(`leaving-edge on ${bg}: ${contrast(c['leaving-edge']!, c[bg]!).toFixed(2)}`);
+      expect(short).toEqual([]);
+    });
+
+    // J2, the track (pt-38; page 85, 85-J): its tokens name other colour tokens; the words of a button on the track are
+    // ink at least 4.5:1, and the chosen one's words at least 4.5:1 on its raised face (16 px bold is not large text).
+    it(`${theme}: the track's words are at least 4.5:1 on the track, the chosen one's on its raised face`, () => {
+      const darkAt = tokensCss.indexOf(":root[data-theme='dark'] {");
+      const block = theme === 'light' ? tokensCss.slice(tokensCss.indexOf(':root {'), tokensCss.indexOf('/* Spacing scale')) : tokensCss.slice(darkAt, tokensCss.indexOf('}', darkAt));
+      const named = (token: string) => {
+        const m = new RegExp(`--${token}:\\s*var\\(--([a-z0-9-]+)\\)`).exec(block);
+        expect(m, `--${token} names a colour token`).not.toBeNull();
+        return c[m![1]!]!;
+      };
+      const short: string[] = [];
+      if (contrast(c.ink!, named('track')) < 4.5) short.push(`ink on track: ${contrast(c.ink!, named('track')).toFixed(2)}`);
+      if (contrast(named('track-chosen-text'), named('track-chosen')) < 4.5) short.push(`track-chosen-text on track-chosen: ${contrast(named('track-chosen-text'), named('track-chosen')).toFixed(2)}`);
+      expect(short).toEqual([]);
+    });
+
+    // Rows of three's "here" (ruling 7b of sitting C on PR 1053; 85-B1): the place a thing is in has the chosen words'
+    // colour on the Selected wash, so those words are at least 4.5:1 on it.
+    it(`${theme}: the here look's words are at least 4.5:1 on the Selected wash`, () => {
+      const darkAt = tokensCss.indexOf(":root[data-theme='dark'] {");
+      const block = theme === 'light' ? tokensCss.slice(tokensCss.indexOf(':root {'), tokensCss.indexOf('/* Spacing scale')) : tokensCss.slice(darkAt, tokensCss.indexOf('}', darkAt));
+      const m = /--track-chosen-text:\s*var\(--([a-z0-9-]+)\)/.exec(block);
+      expect(m, '--track-chosen-text names a colour token').not.toBeNull();
+      expect(contrast(c[m![1]!]!, c.selected!)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    // Purpose (RC-5; 84-M): an ember's core is a graphic that says a casting is left, so each kind's core reaches 3:1
+    // on every surface a spell row, a tile or a pinned block sits on; the plain kind too, a use left (lsc-6).
+    it(`${theme}: each ember's core is at least 3:1 on page, surface, sheet and pop-up`, () => {
+      const short = ['ember-arcane', 'ember-divine', 'ember-plain'].flatMap((ember) =>
+        ['page', 'surface', 'sheet', 'popup'].filter((bg) => contrast(c[ember]!, c[bg]!) < 3).map((bg) => `${ember} on ${bg}: ${contrast(c[ember]!, c[bg]!).toFixed(2)}`),
+      );
       expect(short).toEqual([]);
     });
   }

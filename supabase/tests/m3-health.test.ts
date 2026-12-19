@@ -109,10 +109,12 @@ describe('4 and 8. every kind is shown to players or hidden, as PLAYER_FACING sa
     if (!attached.ok) throw new Error(attached.message);
   });
 
-  it('reading entries: players get only the player-facing kinds; the GM gets all of them', async () => {
+  // LR-10 (#1054, G-247): a GM reference panel not marked "gmOnly": true (as everyKind's is) is read by players too,
+  // though its kind is not player-facing; its log line and a patch on it stay the GM's (the tests below).
+  it('reading entries: players get only the player-facing kinds and an open GM reference panel; the GM gets all of them', async () => {
     const kinds = async (person: Person) =>
       must(await person.db.from('library_entries').select('kind').eq('pack_id', packId)).map((row) => row.kind as string).sort();
-    expect(await kinds(world.playerA)).toEqual(shown(KINDS));
+    expect(await kinds(world.playerA)).toEqual([...shown(KINDS), 'gmReferencePanel'].sort());
     expect(await kinds(world.gm)).toEqual([...KINDS].sort());
   });
 

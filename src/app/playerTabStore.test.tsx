@@ -6,7 +6,7 @@
 //      store's two reads (the Scene's and the Player tab's); the tab's read is made, and the Scene's tables are not read
 //      twice inside it.
 //   2. A change the GM makes to the character's sheet reaches the tab with the campaign's tick: the GM approves a
-//      waiting Max HP change, and the player gets the answer's toast and the new Max HP.
+//      waiting Max HP change, and the player gets the new Max HP in place (no toast: table 92-T).
 //   3. The GM's own screen never reads the Player tab's store (⚑ 17).
 //   4. A refused Player tab read is the screen's one error with Try again (C11, ⚑ 6), and Try again opens it.
 // Perf P3f (#759; the Scene's casting status and the log view's party):
@@ -26,6 +26,7 @@
 //      Scene's slice: the hosted sheet there is off the store, so the save itself asks for the read.
 import { useMemo } from 'react';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -130,7 +131,7 @@ describe('the Player tab on the campaign store (P4)', () => {
   });
 
   // Purpose 2.
-  it("brings the GM's answer to a sheet change with the tick", async () => {
+  it("brings the GM's answer to a sheet change with the tick, as the new Max HP and no toast", async () => {
     const campaign = String(world.tables.actors.find((a) => a.id === brannoch)!.campaign_id);
     const hpMax = Number(world.tables.actors.find((a) => a.id === brannoch)!.hp_max);
     world.tables.sheet_changes.push({
@@ -145,7 +146,9 @@ describe('the Player tab on the campaign store (P4)', () => {
       await world.db.rpc('answer_sheet_change', { change: 'change-hp', approve: true, seen_version: 1 });
     });
     world.signInAs(sam);
-    expect(await screen.findByText(`Your GM approved Max HP ${hpMax + 4}.`)).toBeTruthy();
+    // The new Max HP shows in place, with no toast (table 92-T).
+    await waitFor(() => expect(document.querySelector(`[aria-label*="of ${hpMax + 4}"]`)).not.toBeNull());
+    expect(screen.queryByText(`Your GM approved Max HP ${hpMax + 4}.`)).toBeNull();
     expect(reads.rpc('player_tab_for_players')).toBeGreaterThan(0);
     expect(reads.own).toEqual([]);
   });
@@ -284,7 +287,6 @@ async function caster(stopped: boolean) {
   if (stopped) data.spellcasting = { ...data.spellcasting, blockedBy: { armour: 'any' }, statusName: "Can't kindle" };
 }
 
-const tabButton = (name: RegExp) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name });
 const RING = "Can't kindle, while worn. Details";
 
 describe("the Scene's casting status and log on the campaign store (P3f)", () => {
@@ -294,7 +296,7 @@ describe("the Scene's casting status and log on the campaign store (P3f)", () =>
     const user = await open(sam);
     await opened();
     const names = tableReads();
-    await user.click(tabButton(/Scene/));
+    await openTab(user, /Scene/);
     await act(async () => new Promise((done) => setTimeout(done, 500)));
     expect(names.filter((t) => SCENE_OWN.includes(t))).toEqual([]);
   });
@@ -305,12 +307,12 @@ describe("the Scene's casting status and log on the campaign store (P3f)", () =>
     const user = await open(sam);
     await opened();
     expect(await screen.findByRole('button', { name: RING })).toBeTruthy();
-    await user.click(tabButton(/Scene/));
+    await openTab(user, /Scene/);
     await act(async () => new Promise((done) => setTimeout(done, 300)));
     expect(screen.queryByRole('button', { name: RING })).toBeNull();
-    await user.click(tabButton(/Pack/));
+    await openTab(user, /Pack/);
     await act(async () => new Promise((done) => setTimeout(done, 300)));
-    await user.click(tabButton(/Player/));
+    await openTab(user, /Player/);
     expect(await screen.findByRole('button', { name: RING })).toBeTruthy();
   });
 
@@ -319,9 +321,9 @@ describe("the Scene's casting status and log on the campaign store (P3f)", () =>
     await caster(false);
     const user = await open(sam);
     await opened();
-    await user.click(tabButton(/Scene/));
+    await openTab(user, /Scene/);
     await act(async () => new Promise((done) => setTimeout(done, 300)));
-    await user.click(tabButton(/Player/));
+    await openTab(user, /Player/);
     await opened();
     expect(screen.queryByRole('button', { name: /while worn/ })).toBeNull();
   });

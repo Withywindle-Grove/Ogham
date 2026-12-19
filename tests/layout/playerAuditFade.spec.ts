@@ -15,15 +15,22 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
 
-const SIDEWAYS = { width: 1180, height: 820 };
+/** Sideways, short enough that the left column is cut: since the light tile (lsc-1, lsc-4; page 91) holds the ring and
+ *  the name alone, with no line or Refill under them, the P1 character's column fits whole at 820 px high, so the
+ *  column is cut here at 760 px (the review of PR 1349: 5a to 5e and 5h went red at 820). */
+const SIDEWAYS = { width: 1180, height: 760 };
 /** Sideways, and tall enough that the whole left column fits. */
 const SIDEWAYS_TALL = { width: 1180, height: 2600 };
 const FADE = 16;
+/** Sideways and as short, so the cut column leaves a whole button below its foot (5g); kept apart from SIDEWAYS since
+ *  #1132, when the two first differed. */
+const SIDEWAYS_SHORT = { width: 1180, height: 760 };
 
 async function open(page: Page) {
   await page.goto('/layout.html?as=player&p1=1');
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await expect(page.locator('.player__pane--play > .player__opened')).not.toHaveAttribute('hidden');
+  // In the shown Player tab (each tab stays drawn in its own box with no box of its own: SB-5).
+  await expect(page.locator('.player__pane--play > .player__tab > .player__opened')).not.toHaveAttribute('hidden');
   await page.evaluate(() => document.fonts.ready);
   return page.locator('.player__pane--play');
 }
@@ -108,6 +115,7 @@ test.describe('the left column, sideways', () => {
   });
 
   test('5g. the fade never catches a tap: a button in the faded foot is what a tap there lands on', async ({ page }) => {
+    await page.setViewportSize(SIDEWAYS_SHORT);
     const column = await open(page);
     await expect.poll(() => fades(page)).toEqual({ above: false, below: true, mask: 'gradient' });
     // The page scrolled so the column stands in its stuck place, its foot on screen (at the page's top its foot sits
@@ -117,7 +125,8 @@ test.describe('the left column, sideways', () => {
     const hit = await column.evaluate((el, fade) => {
       const foot = el.getBoundingClientRect().bottom;
       if (foot > innerHeight) return { found: false, landsOnIt: false, inFade: false };
-      const button = [...el.querySelectorAll('button')].find((b) => b.getBoundingClientRect().top > foot + 40);
+      // A button wholly below the foot (at 760 px high about 70 px of this column lies below it).
+      const button = [...el.querySelectorAll('button')].find((b) => b.getBoundingClientRect().top > foot);
       if (!button) return { found: false, landsOnIt: false, inFade: false };
       const box = button.getBoundingClientRect();
       el.scrollTop += box.top + box.height / 2 - (foot - fade / 2);

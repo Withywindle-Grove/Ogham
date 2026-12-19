@@ -1,5 +1,5 @@
 // A thing's own button at the right of its row (dec-13 C6; sb-2, md-1, ic-3): on the Player screen the stacked button,
-// its ruled icon above its word, every one one size (`StackedButton`); elsewhere (the Pack tab's At hand group, whose
+// its ruled icon at the left of its word (#1130), every one one size (`StackedButton`); elsewhere (the Pack tab's At hand group, whose
 // stacked buttons wait for their own frame, K25) the small word button it always was. Drawn once here so At hand's rows
 // and the weapon in hand's block (C14) carry the same buttons: Wield, Attack, the mode buttons (Quiver, Pouch, Grip,
 // Stance), Use, Light, Put out, and use one up (Fire, Drink, Eat).
@@ -43,6 +43,7 @@ export function ItemAction({
   onClick,
   wordAsButton,
   opensSheet = false,
+  beside = false,
 }: {
   word: string;
   hidden: string;
@@ -50,6 +51,8 @@ export function ItemAction({
   onClick: () => void;
   wordAsButton?: string;
   opensSheet?: boolean;
+  /** The stacked button's beside variant: its icon at the left of its word (the weapon in hand's Attack and mode button, sitting C). */
+  beside?: boolean;
 }) {
   const full = wordAsButton ?? word;
   if (stacked) {
@@ -60,6 +63,7 @@ export function ItemAction({
         aria-label={`${full} ${hidden}`}
         {...(opensSheet ? { 'aria-haspopup': 'dialog' as const } : {})}
         className="pack__use"
+        beside={beside}
         onClick={onClick}
       />
     );

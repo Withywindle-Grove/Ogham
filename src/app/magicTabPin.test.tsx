@@ -2,16 +2,19 @@
 // The Pin star on a spell's sheet on the Magic tab (ticket #164; spec docs/specs/player-sitting.md, piece 3; pss-6,
 // psb-4, psb-7). Invented names only (hard rule 2). Purposes:
 //   A spell's sheet on the Magic tab carries the Pin star beside ✕, empty and not pressed while the spell isn't pinned.
-//   A tap pins the spell through `character.pin` (kind spell, keyed by the spell's id), says "<name> pinned to the top"
-//   with Undo, and the star fills; the Magic tab keeps listing the spell.
-//   Undo in that toast unpins it again.
-//   Tapped again, the star unpins the spell and says "<name> unpinned", with Undo that pins it back.
+//   A tap pins the spell through `character.pin` (kind spell, keyed by the spell's id) with no toast; the star fills
+//   and glows once; the Magic tab keeps listing the spell.
+//   The log's Undo unpins it again.
+//   Tapped again, the star unpins the spell with no toast; the log's Undo pins it back.
 //   A spell with no casting left still opens its sheet with the star (any spell in the book takes it, psb-4).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
+import type { CurrentUser } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -72,17 +75,19 @@ async function reedOnTheMagicTab() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Magic' }));
+  await openTab(user, 'Magic');
   const level = within(await screen.findByRole('region', { name: 'Level 1, 2 a day' }));
-  return { user, level };
+  return { user, level, campaign, me: { id: me, roles: { [campaign]: 'player' } } as CurrentUser };
 }
 
 const pins = () => world.tables.character_play[0]!.pins;
 const pinEvents = () => world.tables.events.filter((e) => e.type === 'character.pin').length;
 
 describe('the Pin star on a spell’s sheet (Magic tab; #164, pss-6)', () => {
-  it('shows the star beside ✕, pins with Undo, and the tab keeps listing the spell', async () => {
-    const { user, level } = await reedOnTheMagicTab();
+  // Purpose: the star shows beside ✕; a tap pins with no toast, the star fills and glows, the tab keeps listing the
+  // spell, and the log's Undo unpins it.
+  it('shows the star beside ✕, pins with no toast (the star fills and glows), and the tab keeps listing the spell', async () => {
+    const { user, level, campaign, me } = await reedOnTheMagicTab();
     await user.click(await level.findByRole('button', { name: /^Marsh light, / }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Marsh light' }));
     const star = sheet.getByRole('button', { name: 'Pin to top' });
@@ -90,28 +95,32 @@ describe('the Pin star on a spell’s sheet (Magic tab; #164, pss-6)', () => {
     expect(sheet.getByRole('button', { name: 'Close' })).toBeTruthy();
 
     await user.click(star);
-    expect(await screen.findByText('Marsh light pinned to the top')).toBeTruthy();
     await waitFor(() => expect(pins()).toEqual([{ kind: 'spell', key: 'marsh-light' }]));
     expect(pinEvents()).toBe(1);
-    expect((await sheet.findByRole('button', { name: 'Unpin' })).getAttribute('aria-pressed')).toBe('true');
+    const filled = await sheet.findByRole('button', { name: 'Unpin' });
+    expect(filled.getAttribute('aria-pressed')).toBe('true');
+    expect(filled.classList.contains('reveal-glow')).toBe(true);
+    expect(screen.queryByText('Marsh light pinned to the top')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     // psb-7: the Magic tab keeps listing the pinned spell.
     expect(level.getByRole('button', { name: /^Marsh light, / })).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(pins()).toEqual([]));
+    expect((await undoNewestFromLog(world, me, campaign, 'character.pin')).ok).toBe(true);
+    await waitFor(() => expect(pins() ?? []).toEqual([]));
     expect(await sheet.findByRole('button', { name: 'Pin to top' })).toBeTruthy();
   });
 
-  it('unpins when tapped again, with Undo that pins it back', async () => {
-    const { user, level } = await reedOnTheMagicTab();
+  // Purpose: tapped again, the star unpins the spell with no toast; the log's Undo pins it back.
+  it('unpins when tapped again, with no toast; the log’s Undo pins it back', async () => {
+    const { user, level, campaign, me } = await reedOnTheMagicTab();
     await user.click(await level.findByRole('button', { name: /^Marsh light, / }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Marsh light' }));
     await user.click(sheet.getByRole('button', { name: 'Pin to top' }));
     await user.click(await sheet.findByRole('button', { name: 'Unpin' }));
-    expect(await screen.findByText('Marsh light unpinned')).toBeTruthy();
     await waitFor(() => expect(pins()).toEqual([]));
-    const undos = screen.getAllByRole('button', { name: 'Undo' });
-    await user.click(undos[undos.length - 1]!);
+    expect(screen.queryByText('Marsh light unpinned')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect((await undoNewestFromLog(world, me, campaign, 'character.pin')).ok).toBe(true);
     await waitFor(() => expect(pins()).toEqual([{ kind: 'spell', key: 'marsh-light' }]));
   });
 
@@ -121,6 +130,6 @@ describe('the Pin star on a spell’s sheet (Magic tab; #164, pss-6)', () => {
     const sheet = within(await screen.findByRole('dialog', { name: 'Hush' }));
     await user.click(sheet.getByRole('button', { name: 'Pin to top' }));
     await waitFor(() => expect(pins()).toEqual([{ kind: 'spell', key: 'hush' }]));
-    expect(await screen.findByText('Hush pinned to the top')).toBeTruthy();
+    expect(screen.queryByText('Hush pinned to the top')).toBeNull();
   });
 });
