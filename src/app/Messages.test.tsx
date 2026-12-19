@@ -203,6 +203,23 @@ describe('messaging', () => {
     expect(screen.getByRole('button', { name: 'Handouts' })).toBeTruthy();
   });
 
+  // Purpose (#1430): the GM's Attach pop-up names no plan or later work: its note reads only "A picture from this
+  // device, up to 10 MB.", and Handouts refuses with "No handouts yet. Attach a file for now."
+  it('Attach reads "A picture from this device, up to 10 MB." and Handouts says "No handouts yet. Attach a file for now."', async () => {
+    const t = table();
+    open(t, 'gm');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Messages' }));
+    await user.click(await screen.findByRole('button', { name: /^Wren/ }));
+    await user.click(await screen.findByRole('button', { name: 'Attach' }));
+    const attach = await screen.findByRole('dialog', { name: 'Attach' });
+    expect(within(attach).getByText('A picture from this device, up to 10 MB.')).toBeTruthy();
+    expect(within(attach).queryByText(/M8b|From the adventure/)).toBeNull();
+    await user.click(within(attach).getByRole('button', { name: 'Handouts' }));
+    expect(await screen.findByText('No handouts yet. Attach a file for now.')).toBeTruthy();
+    expect(screen.queryByText(/M8b/)).toBeNull();
+  });
+
   /** The GM's thread with Wren open, and its file picker (the picker takes a HEIC from a device whose browser names it one). */
   async function gmPicker() {
     const t = table();
