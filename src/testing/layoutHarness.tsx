@@ -964,6 +964,22 @@ if (coinFlag) {
   world.tables.library_entries.push({ id: 'entry-reed-arrows', pack_id: 'pack-river', kind: 'item', pack_entry_id: 'reed-arrows', name: 'Reed arrows', data: { id: 'reed-arrows', name: 'Reed arrows', category: 'gear', weightCoin: 1, stack: 20, value: { bit: 1 } } });
   Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-arrows')!, { library_entry_id: 'entry-reed-arrows', source_pack_id: 'pack-river', source_entry_id: 'reed-arrows' });
 }
+// Divide the stash (MG-6, #1036; page 85, 85-E1), only with ?divide=…: the River rules mark Down at 0; Orrin and Pell
+// (Down, at 0 hit points) join Wren and Ash; `1` the stash holds 412 crowns and 30 herons and its things (with ?stash=1:
+// 999 beads with a long name); `empty` nothing at all in the stash, no coin and no thing. With &stashName=long, Wren's
+// name is 45 letters in every group.
+const divideFlag = new URLSearchParams(window.location.search).get('divide');
+if (divideFlag) {
+  Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>, { death: { at: 0 } });
+  world.addCharacter(campaign, 'Orrin', { ownerId: gm });
+  const pell = world.addCharacter(campaign, 'Pell', { ownerId: gm });
+  Object.assign(world.tables.actors.find((a) => a.id === pell)!, { hp_current: 0, hp_max: 6 });
+  const stashPurse = world.tables.purses.find((p) => p.location_id === `location-stash-${campaign}`);
+  const coins = divideFlag === 'empty' ? {} : { crown: 412, heron: 30 };
+  if (stashPurse) stashPurse.coins = coins;
+  else world.tables.purses.push({ id: 'purse-stash', campaign_id: campaign, actor_id: null, location_id: `location-stash-${campaign}`, coins, version: 1 });
+  if (divideFlag === 'empty') world.tables.inventory_lines = world.tables.inventory_lines.filter((l) => l.location_id !== `location-stash-${campaign}`);
+}
 void ash;
 // New until Got it (K20b), only with ?finds=…: what the GM sends to Wren from an invented place (K16b's send, a road
 // p45-21 names), each a log line the player's device reads; then helpers to send one or undo the last send while the

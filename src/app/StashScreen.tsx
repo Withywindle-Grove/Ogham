@@ -12,6 +12,7 @@
 // under the row and the button stays a button. Offline, Take stays a button and a tap opens the blocked-action pop-up
 // saying why it waits (⚑ 7, re-ruled "A" 25 Nov: `BlockedSheet`, not PK7b's box on a phone); so does the Take sheet's
 // accent when the network drops while it is open (26 Nov).
+// Divide (MG-6, #1036; page 85, 85-E1): the foot's Divide opens "Divide the stash" (`DivideSheet`).
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
@@ -25,11 +26,13 @@ import { loadStashHistory, whoWords, type StashHistory, type StashMove } from '.
 import { shownName } from '../modules/inventory/packView.ts';
 import { asksHowMany, readTake, TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY, takeLabel, takeRefusal } from '../modules/inventory/stashTake.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Chip, StackedButton, WarningLine, WarningSign } from '../ui/parts.tsx';
 import { useOnline } from '../ui/creation.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { itemCount } from './packHelpers.ts';
+import { DivideSheet } from './DivideSheet.tsx';
 import { PackDress } from './PackParts.tsx';
 import { factWords, putInWords, recentWhen, recentWords, thingCount, thingWords } from './stashWords.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -164,6 +167,8 @@ export function StashScreen({
   const [again, setAgain] = useState(0);
   // The stack whose "Take" sheet is open (PK4b).
   const [asking, setAsking] = useState<InventoryLine | null>(null);
+  // "Divide the stash" open (MG-6, 85-E1).
+  const [dividing, setDividing] = useState(false);
   const online = useOnline();
   const show = useToast();
   // Offline, Take's why opens under the button on a tablet, from the foot on a phone (⚑ 7, re-ruled "A" 25 Nov).
@@ -323,7 +328,10 @@ export function StashScreen({
       {lines.length > 0 ? list(rowNote, takeEnd) : <p className="stash__empty">Nothing in the Party stash yet.</p>}
       <div className="pack__foot">
         <span className="auth__meta">{itemCount(lines.length)}</span>
-        <StackedButton icon="open-chest" label="Put in" onClick={onPutIn} />
+        <ButtonGroup className="stash__foot-actions">
+          <StackedButton icon="split-arrows" label="Divide" aria-haspopup="dialog" onClick={() => setDividing(true)} />
+          <StackedButton icon="open-chest" label="Put in" onClick={onPutIn} />
+        </ButtonGroup>
       </div>
       {side ? createPortal(<PackDress>{beside}</PackDress>, side) : beside}
       {asking && (
@@ -333,6 +341,21 @@ export function StashScreen({
           onTake={(qty) => {
             setAsking(null);
             onTake(asking, qty);
+          }}
+        />
+      )}
+      {dividing && (
+        <DivideSheet
+          db={db}
+          user={user}
+          campaignId={campaign.id}
+          stash={stash}
+          lines={lines}
+          setting={setting}
+          onClose={() => setDividing(false)}
+          onDivided={() => {
+            setAgain((n) => n + 1);
+            onChanged();
           }}
         />
       )}
