@@ -5,7 +5,8 @@
 // Reads the players' ways (`campaign_ways_on` through `loadWaysOn`), which sends nothing a player may not have: no
 // hidden way, no unshown far end's name, no obstacle, no pack id, and no way at all before something of the place the
 // group is at has been shown to it (mc-28b). Move on beside the place's name opens the sheet of ways, the GM's sheet
-// less its two GM rows. A tap moves nothing: the caller's tap asks the GM (request.send, kind `moveOn`), with Undo;
+// less its two GM rows. A tap moves nothing: the caller's tap asks the GM (request.send, kind `moveOn`; no toast, the
+// player's "Sent to the GM" card shows it, with Cancel, and the log keeps its Undo: page 92 part 2, nfg-7h);
 // another player's tap says who the caller is; with no caller, that the GM chooses one (sb-1); in the GM's view as a
 // player it sends nothing.
 import { useEffect, useState } from 'react';
@@ -15,10 +16,10 @@ import { keyedName } from '../modules/expedition/placeTree.ts';
 import { playersDestinationsOf, WHERE_TO_WORDS, type PlayersDestination, type PlayersWay } from '../modules/expedition/playersWays.ts';
 import { loadWaysOn, type WayOn } from '../modules/library/waysOn.ts';
 import { moveOnPromptOf } from '../modules/requests/moveOnAsk.ts';
-import { sendRequest, withdrawRequest } from '../modules/requests/requests.ts';
+import { sendRequest } from '../modules/requests/requests.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { StepIcon } from '../ui/icons.tsx';
-import { AreaRows, DestinationRow, WayLine } from '../ui/MoveOnParts.tsx';
+import { AreaRows, DestinationRow } from '../ui/MoveOnParts.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { RefreshFailedRow } from '../ui/WhereToParts.tsx';
@@ -75,10 +76,6 @@ function useWaysRead(db: Db, campaignId: string, enabled: boolean): WaysRead {
 export const PLAYERS_MOVE_ON_WORDS = {
   /** The sheet with no way the player may read (SC2: before anything is shown too). */
   none: 'No way on from here that you know of.',
-  /** The caller's toast (81-3 A). */
-  asked: (place: string) => `Asked the GM: ${place}`,
-  /** Its second line: the way and its time, then who moves (81-3 A; a full stop for the frame's middle dot, words rule 11). */
-  askedLine: (way: PlayersWay) => `${way.word}, ${way.time}. The GM moves the party.`,
   /** Another player's tap (81-3 B): the caller's name over who taps for the party. */
   callerMoves: (name: string) => `${name} moves the party`,
   callerTaps: (name: string) => `${firstName(name)} is the caller. ${possessiveOf(firstName(name))} tap tells the GM where the party wants to go.`,
@@ -164,15 +161,9 @@ export function PlayersMoveOn({
       prompt,
       callerId: from.id,
     });
-    if (!sent.ok) return show({ text: sent.message, error: true });
-    show({
-      text: PLAYERS_MOVE_ON_WORDS.asked(place),
-      detail: PLAYERS_MOVE_ON_WORDS.askedLine(way),
-      onUndo: () =>
-        void runCommand(registry, db, user, withdrawRequest, { request: sent.value }).then((gone) => {
-          if (!gone.ok) show({ text: gone.message, error: true });
-        }),
-    });
+    // A refusal comes after the sheet shut: the error toast (92-10). Sent, no toast (page 92 part 2, 92-T: a
+    // confirmation; nfg-7h): the player's "Sent to the GM" card shows the ask, with Cancel; the log keeps its Undo.
+    if (!sent.ok) show({ text: sent.message, error: true });
   }
 
   function tap(destination: PlayersDestination, key: string) {
@@ -206,7 +197,7 @@ export function PlayersMoveOn({
               {destinations.length === 0 && <p className="move-sheet__none">{PLAYERS_MOVE_ON_WORDS.none}</p>}
               <div className="move-sheet__rows">
                 <AreaRows rows={destinations} level={3}>
-                  {(d) => <DestinationRow key={d.id} number={d.number} name={d.name} sub={d.wayLine ? <WayLine>{d.wayLine}</WayLine> : undefined} ways={d.ways} onWay={(key) => tap(d, key)} />}
+                  {(d) => <DestinationRow key={d.id} number={d.number} name={d.name} ways={d.ways} onWay={(key) => tap(d, key)} />}
                 </AreaRows>
               </div>
             </>

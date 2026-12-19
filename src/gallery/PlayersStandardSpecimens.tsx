@@ -10,6 +10,7 @@ import type { CharacterLight, LightOption } from '../modules/expedition/lightPla
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { BreakdownSheet } from '../ui/BreakdownSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
+import { Embers } from '../ui/Embers.tsx';
 import { MenuItem, MenuItems } from '../ui/MoreMenu.tsx';
 import { ListRow, RowList, SaveRow } from '../ui/parts.tsx';
 import { HpBox } from '../ui/HpBox.tsx';
@@ -22,8 +23,8 @@ type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactNode;
 const none = () => undefined;
 const nothing = async () => undefined;
 
-// The Player screen's light in At hand (the ring as its glyph, Francis's option B on #560; the ring as the tap, lt-1 to
-// lt-5, page 35): a light an hour long that warns at its last 10 minutes, on a clock standing at 3,600 s; a turn is 10
+// The Player screen's light tile (the 96 px ring with the time left inside it, glowing while lit; lsc-1 to lsc-4, page
+// 91, 91-L2b): a light an hour long that warns at its last 10 minutes, on a clock standing at 3,600 s; a turn is 10
 // minutes.
 const NOW = 3600;
 const TURN = { name: 'turn', seconds: 600 };
@@ -65,24 +66,24 @@ const lightView = (light: CharacterLight | null, fuelLeft = 0, options: LightOpt
   lightIt: async () => true,
   lightAnother: nothing,
   douse: nothing,
-  keepLit: nothing,
   refill: nothing,
   refillAndLight: async () => true,
   reload: none,
 });
 const STORM = lightLine('Storm lantern', 1, 'lamp-oil');
 /**
- * Lit just now (the full ring; a holder with 3 refills and Keep lit on, as frame P1 draws it), at its last sixth (the
- * warning sign), a light that never runs out (dashed); then one light not lit (35E1: "Light"), several (35E2: "No
- * light lit", "Light…"), and a holder burnt out with Refill and Light another (35E2).
+ * The light tile's states (91-L2b): lit just now (the full ring, glowing; a holder with 3 refills, which the tile no
+ * longer says), its last turn ("▲ Last turn"), a light that never runs out (dashed, "burns on"); one light not lit (no
+ * arc, no glow), several (the flame), a holder burnt out ("▲ Burnt out", no buttons); messy: a long name, 999 turns.
  */
 export const LIGHT_SPECIMENS: readonly CharacterLightView[] = [
-  lightView({ ...lantern('Storm lantern', NOW, 3600), fuelItem: 'lamp-oil', keepLit: true }, 3),
+  lightView({ ...lantern('Storm lantern', NOW, 3600), fuelItem: 'lamp-oil' }, 3),
   lightView(lantern('Rushlight', 600, 3600)),
   lightView(lantern('Glow-moss jar', 0, null)),
   lightView(null, 0, [lightLine('Torch', 4)]),
   lightView(null, 0, [lightLine('Torch', 4), STORM], [oil(3)]),
   lightView({ ...lantern('Storm lantern', null, 3600), id: 'light-burnt', fuelItem: 'lamp-oil', outAt: NOW }, 3, [STORM, lightLine('Torch', 4)], [oil(3)]),
+  lightView(lantern('Hooded lantern of the drowned bell', NOW, 999 * TURN.seconds)),
 ];
 /** The HP box's states (mockup players/04): full, hurt, at 0, a big figure (96 of 99: a 999 most would run the bar off the screen, a known HpBar limit), over the most, no most recorded, none set yet. */
 export const HP_SPECIMENS: readonly (readonly [number | null, number | null])[] = [
@@ -126,7 +127,7 @@ export function PlayersStandardSpecimens({ Specimen }: { Specimen: SpecimenPart 
           </div>
         </div>
       </Specimen>
-      <Specimen name="The Player screen's light in At hand: the ring as the tap, full; at its last sixth with the warning sign; never runs out, dashed; one light not lit; several; a holder burnt out">
+      <Specimen name="The Player tab's light tile: the 96 px ring, lit and glowing; the last turn; never runs out, dashed; one light not lit; several; a holder burnt out; messy, a long name and 999 turns">
         <div className="gallery__col">
           {LIGHT_SPECIMENS.map((view, i) => (
             <LightInAtHand key={i} view={view} />
@@ -143,9 +144,16 @@ export function PlayersStandardSpecimens({ Specimen }: { Specimen: SpecimenPart 
       <Specimen name="List rows: Traits with Use (one left, none left), Skills with their values and a chevron, a long name">
         <div className="gallery__col">
           <RowList>
-            <ListRow title="Steady flame" sub="1 of 1 left, back each day" onOpen={none} action="Use" actionLabel="Use Steady flame" onAction={none} />
-            <ListRow title="Ember ward" sub="None of 2 left, back each day" onOpen={none} action="Use" actionLabel="Use Ember ward" onAction={none} />
-            <ListRow title="The long patient listening of the reed-cutters at the edge of the drowned bells" sub="0 of 999 left" onOpen={none} action="Use" actionLabel="Use the long patient listening" onAction={none} />
+            {/* A trait's uses as plain embers beside its name, the words heard only (lsc-6; 91-E1, 91-E2 colour A). */}
+            <ListRow title={<span className="uses-title">Steady flame<Embers left={1} spent={0} kind="plain" said=", 1 of 1 left, back each day" /></span>} onOpen={none} action="Use" actionLabel="Use Steady flame" onAction={none} />
+            <ListRow title={<span className="uses-title">Ember ward<Embers left={0} spent={2} kind="plain" said=", None of 2 left, back each day" /></span>} onOpen={none} action="Use" actionLabel="Use Ember ward" onAction={none} />
+            <ListRow
+              title={<span className="uses-title">The long patient listening of the reed-cutters at the edge of the drowned bells<Embers left={0} spent={999} kind="plain" said=", None of 999 left" /></span>}
+              onOpen={none}
+              action="Use"
+              actionLabel="Use the long patient listening"
+              onAction={none}
+            />
           </RowList>
           <RowList>
             <ListRow title="Hark" value="6+" onOpen={none} />

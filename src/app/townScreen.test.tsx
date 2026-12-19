@@ -8,6 +8,7 @@
 //   still gets the town screen at a settlement place.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
+import { closePopUp, openWaiting } from '../testing/openWaiting.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -104,6 +105,9 @@ async function markSafe() {
 /** The GM's town on the place card (piece F: its places, things to do and Safety and encounters stand in the card). */
 const town = () => screen.getByRole('region', { name: 'Where the party is' });
 const events = (type: string) => world.tables.events.filter((e) => e.type === type);
+/** The town's place eyes, and those open (the "N of M shown" count went in #1133 B, G3). */
+const eyes = (checked?: boolean) =>
+  within(within(town()).getByRole('group', { name: 'Places in town' })).queryAllByRole('switch', { name: /^Shown to players:/, ...(checked === undefined ? {} : { checked }) });
 const placeRow = () => world.tables.places.find((p) => p.name === 'Quay Gate')!;
 
 /** Gives Quay Gate a description piece (hidden): a town's name reaches players once a piece of it is shown. */
@@ -151,7 +155,9 @@ describe('the town screen (M5b step 6c)', () => {
     expect(within(here).queryByRole('heading', { name: 'Shops' })).toBeNull();
     expect(within(here).getByText('Lodging, 2 sp a night')).toBeTruthy();
     expect(within(here).getByText('Shop, buys at 40% of the price')).toBeTruthy();
-    expect(within(here).getByText('0 of 3 shown')).toBeTruthy();
+    expect(eyes()).toHaveLength(3);
+    expect(eyes(true)).toHaveLength(0);
+    expect(within(here).queryByText(/ of \d+ shown/)).toBeNull();
     // Things to do: the setting's `other` services, each rule one tap away.
     expect(within(here).getByRole('heading', { name: 'Things to do' })).toBeTruthy();
     expect(within(here).getByText('An evening at the well.')).toBeTruthy();
@@ -180,9 +186,9 @@ describe('the town screen (M5b step 6c)', () => {
     expect(await within(town()).findByText('Closed today.')).toBeTruthy();
   });
 
-  // Purpose (step 6d, sw-2): the town screen's switch is the strip's own: On there is one Simple `town.outDay` line,
-  // the campaign keeps it, the strip shows its marker, and Undo on the toast turns it off again.
-  it("flips Out and about today from the town screen, as the strip's ⋯ does", async () => {
+  // Purpose (step 6d, sw-2; page 92 part 2, 92-6): the town screen's switch is the strip's own: On there is one Simple
+  // `town.outDay` line, the campaign keeps it, the strip shows its marker, no toast, and Off turns it off again.
+  it("flips Out and about today from the town screen, as the strip's ⋯ does, with no toast", async () => {
     const { gm, campaign } = table();
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
@@ -190,17 +196,19 @@ describe('the town screen (M5b step 6c)', () => {
     const row = () => world.tables.campaigns.find((c) => c.id === campaign)!;
     const switchRow = within((await openSafety(user)).getByRole('group', { name: 'Out and about today' }));
     await user.click(switchRow.getByRole('button', { name: 'On' }));
-    const undo = within((await screen.findByText('Out and about today: On')).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' });
-    expect(row().out_day).toBe(true);
+    await waitFor(() => expect(row().out_day).toBe(true));
     expect(events('town.outDay').map((e) => e.level)).toEqual(['simple']);
     expect(await within(screen.getByRole('region', { name: 'Time' })).findByText('Out and about today')).toBeTruthy();
-    await user.click(undo);
+    expect(screen.queryByText('Out and about today: On')).toBeNull();
+    await user.click(switchRow.getByRole('button', { name: 'Off' }));
     await waitFor(() => expect(row().out_day).toBe(false));
     await waitFor(() => expect(within(screen.getByRole('region', { name: 'Time' })).queryByText('Out and about today')).toBeNull());
   });
 
-  // Purpose (sm-1, the lead's words): lighting one half from the town screen while the other is lit says both in the toast, the tapped one first.
-  it('the town screen\'s toast names the half a turn-on put out', async () => {
+  // Purpose (sm-1; page 92 part 2, 92-6): lighting one half from the town screen while the other is lit puts the other
+  // out, with no toast: the sheet shows it in place (here no check needs Active tonight, so its switch leaves the sheet
+  // once off, as built).
+  it('a turn-on from the town screen puts the other half out, shown in the sheet with no toast', async () => {
     const { gm, campaign } = table();
     const row = () => world.tables.campaigns.find((c) => c.id === campaign)!;
     // Active tonight lit before the screen opens.
@@ -208,13 +216,17 @@ describe('the town screen (M5b step 6c)', () => {
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
     await markSafe();
-    const switchRow = within((await openSafety(user)).getByRole('group', { name: 'Out and about today' }));
-    await user.click(switchRow.getByRole('button', { name: 'On' }));
-    expect(await screen.findByText('Out and about today: On. Active tonight: Off.')).toBeTruthy();
-    expect(row()).toMatchObject({ out_day: true, active_night: false });
+    const sheet = await openSafety(user);
+    await user.click(within(sheet.getByRole('group', { name: 'Out and about today' })).getByRole('button', { name: 'On' }));
+    await waitFor(() => expect(row()).toMatchObject({ out_day: true, active_night: false }));
+    await waitFor(() => expect(sheet.queryByRole('group', { name: 'Active tonight' })).toBeNull());
+    expect(sheet.getByRole('group', { name: 'Out and about today' }).closest('.gm-town__switch')!.classList.contains('reveal-glow')).toBe(true);
+    expect(screen.queryByText('Out and about today: On. Active tonight: Off.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
   });
 
-  // Purpose: Show players reveals one place only (with Undo); Closed reaches players; a hidden place never shows to them.
+  // Purpose: Show players reveals one place only (no toast; a second tap on its eye hides it, page 92 part 2, 92-6);
+  // Closed reaches players; a hidden place never shows to them.
   it('shows players one place at a time; hidden places never reach them', async () => {
     const { gm, sam } = table();
     const user = await openAs(gm);
@@ -229,12 +241,13 @@ describe('the town screen (M5b step 6c)', () => {
     await closePlace(user, 'The Pelt Buyer');
     await waitFor(() => expect(events('town.openPlace')).toHaveLength(1));
     await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Pelt Buyer' }));
-    await screen.findByText('Shown to players: The Pelt Buyer');
-    // Undo on the toast hides the buyer again.
-    await user.click(within((await screen.findByText('Shown to players: The Pelt Buyer')).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect((placeRow().town as Record<string, { shown: boolean }>)['service:sell-pelts']?.shown).toBe(true));
+    // No toast (page 92 part 2, 92-6): a second tap on the eye hides the buyer again, a third shows it.
+    expect(screen.queryByText('Shown to players: The Pelt Buyer')).toBeNull();
+    await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Pelt Buyer' }));
     await waitFor(() => expect((placeRow().town as Record<string, { shown: boolean }>)['service:sell-pelts']?.shown).toBe(false));
     await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Pelt Buyer' }));
-    await screen.findByText('Shown to players: The Pelt Buyer');
+    await waitFor(() => expect((placeRow().town as Record<string, { shown: boolean }>)['service:sell-pelts']?.shown).toBe(true));
 
     // During an expedition a player reads them in "Places you know" (town-rest K1, TC14): each its name and its kind,
     // "Closed today." on a closed one (trb-2).
@@ -260,7 +273,9 @@ describe('the town screen (M5b step 6c)', () => {
     await screen.findByText('Shown: Quay Gate and The Lantern Rest');
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
-    await screen.findByText('Expedition ended');
+    // The end card waits in Notices (notices-for-the-gm, #1334), not on the page.
+    await waitFor(() => openWaiting(user, 'Expedition ended'));
+    await closePopUp(user);
     // Piece E of loop 5b (TC1): the GM's place page stays where the party stayed, its name on top and Safe in its
     // Overview; the town's places stand in its card.
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Where now?' })).toBeNull());
@@ -306,7 +321,8 @@ describe('the town screen (M5b step 6c)', () => {
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(descriptionShows()).toHaveLength(0));
     expect((placeRow().town as Record<string, { shown: boolean }>)['service:buy-gear']?.shown ?? false).toBe(false);
-    expect(await within(town()).findByText('0 of 3 shown')).toBeTruthy();
+    await waitFor(() => expect(eyes(true)).toHaveLength(0));
+    expect(eyes()).toHaveLength(3);
 
     // An entry marked shown in a town that isn't shown: a player's device gets nothing of it.
     Object.assign(placeRow(), { town: { 'service:buy-gear': { name: 'The Tinker’s Stall', kind: 'shop', shown: true, open: true } } });
@@ -373,7 +389,8 @@ describe("the town follows its entries' options and a rules overlay (fix-town-op
     expect(screen.getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe.');
     expect(within(town()).queryByText('The Glass-eyed Valuer')).toBeNull();
     expect(within(town()).getByText('The Tinker’s Stall')).toBeTruthy();
-    expect(within(town()).getByText('0 of 3 shown')).toBeTruthy();
+    expect(eyes()).toHaveLength(3);
+    expect(eyes(true)).toHaveLength(0);
 
     choose({ 'living-costs': 'on', valuing: 'on' });
     await openAs(gm);
@@ -381,7 +398,8 @@ describe("the town follows its entries' options and a rules overlay (fix-town-op
     // Piece E of loop 5b (TC1): the cost of living is read in the place page's Overview.
     expect(screen.getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe. Living: Threadbare, 1 sp a day.');
     expect(within(town()).getByText('The Glass-eyed Valuer')).toBeTruthy();
-    expect(within(town()).getByText('0 of 4 shown')).toBeTruthy();
+    expect(eyes()).toHaveLength(4);
+    expect(eyes(true)).toHaveLength(0);
   });
 
   // Purpose: a place the GM showed while its option was on leaves the player's town line once the option is off.
@@ -395,7 +413,7 @@ describe("the town follows its entries' options and a rules overlay (fix-town-op
     await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Glass-eyed Valuer' }));
     await screen.findByText('Shown: Quay Gate and The Glass-eyed Valuer');
     await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Tinker’s Stall' }));
-    await screen.findByText('Shown to players: The Tinker’s Stall');
+    await waitFor(() => expect(within(town()).getByRole('switch', { name: 'Shown to players: The Tinker’s Stall' }).getAttribute('aria-checked')).toBe('true'));
 
     choose({ valuing: 'off' });
     await playerScene(sam);

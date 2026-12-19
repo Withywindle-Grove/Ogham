@@ -198,19 +198,22 @@ describe('the Pack tab (LR-6, 85-A1)', () => {
     expect(box.querySelector('.load-bar--over')).not.toBeNull();
   });
 
-  it('every row has a pin star; a tap pins at once with an Undo toast, and Undo unpins', async () => {
+  // Purpose (page 92 part 2, 92-6): the pin star is an on/off control: a tap pins at once with no toast, the star
+  // glows once, and a second tap unpins; each tap is its own logged pin.
+  it('every row has a pin star; a tap pins at once with no toast and the star glows, and a second tap unpins', async () => {
     fenWorld(loose);
     const user = await openPack();
     const star = screen.getByRole('button', { name: 'Pin Copper kettle' });
     expect(star.getAttribute('aria-pressed')).toBe('false');
     await user.click(star);
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Copper kettle')!.pinned).toBe(true));
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    const pinned = await screen.findByRole('button', { name: 'Unpin Copper kettle' });
+    expect(pinned.classList.contains('reveal-glow')).toBe(true);
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await user.click(pinned);
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Copper kettle')!.pinned).toBe(false));
-    // The toast's Undo is the log's (cs-40): it reverts the pin's own event, never a second pin run the other way.
-    const pins = world.tables.events.filter((e) => e.type === 'inventory.pin');
-    expect(pins).toHaveLength(1);
-    expect(world.tables.events.some((e) => e.reverts_event_id === pins[0]!.id)).toBe(true);
+    expect(world.tables.events.filter((e) => e.type === 'inventory.pin')).toHaveLength(2);
   });
 
   it('the tiles: Load and movement, Heaviest opening its sheet, Party stash; no Made by you while nothing waits', async () => {
@@ -237,9 +240,9 @@ describe('the Pack tab (LR-6, 85-A1)', () => {
   });
 
   // Purpose (review of PR 1053, finding 6; pt-29, 85-A1): with a bow and two kinds of arrow in the quiver, the kind the
-  // bow fires reads "In use", the other offers "Fire these"; a tap makes the bow fire those at once, with an Undo toast
-  // that takes back that one change (the log's Undo, cs-40), and the marks swap and swap back.
-  it('the quiver: the kind in use reads In use, Fire these fires the other, and Undo takes it back', async () => {
+  // bow fires reads "In use", the other offers "Fire these"; a tap makes the bow fire those at once with no toast (a pick
+  // the screen shows, page 92 part 2, 92-7), the marks swap, and Fire these on the first kind swaps them back.
+  it('the quiver: the kind in use reads In use, Fire these fires the other with no toast, and back again', async () => {
     const mode = (id: string, name: string, itemId: string) => ({ id, name, draws: { itemId } });
     fenWorld([
       { name: 'Quiver', weight: 5, extra: { item_data: { container: { capacityCount: 24, holds: ['ammunition'] } } } },
@@ -256,21 +259,20 @@ describe('the Pack tab (LR-6, 85-A1)', () => {
 
     await user.click(within(quiver).getByRole('button', { name: 'Fire Silver-tipped arrows instead' }));
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Fen bow')!.mode_id).toBe('silver'));
-    expect(await screen.findByText('Fen bow fires Silver-tipped arrows')).toBeTruthy();
     await waitFor(() => expect(within(rowOf('Silver-tipped arrows')).getByText(/In use/)).toBeTruthy());
-    expect(within(quiver).getByRole('button', { name: 'Fire Heron-fletched arrows instead' })).toBeTruthy();
+    expect(screen.queryByText('Fen bow fires Silver-tipped arrows')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await user.click(within(quiver).getByRole('button', { name: 'Fire Heron-fletched arrows instead' }));
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Fen bow')!.mode_id).toBe('heron'));
-    const set = world.tables.events.filter((e) => e.type === 'item.setMode');
-    expect(set).toHaveLength(1);
-    expect(world.tables.events.some((e) => e.reverts_event_id === set[0]!.id)).toBe(true);
+    expect(world.tables.events.filter((e) => e.type === 'item.setMode')).toHaveLength(2);
   });
 
   it('an empty pack says so in the list', async () => {
     fenWorld([]);
     await openPack();
-    expect(screen.getByText('Nothing carried yet. Add what you take on the road.')).toBeTruthy();
+    // #1133 B, X5: the state alone; Add item says the rest.
+    expect(screen.getByText('Nothing carried yet.')).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Sort by' })).toBeNull();
   });
 });

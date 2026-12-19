@@ -8,7 +8,7 @@ import type { Db } from '../core/supabase.ts';
 import { changeWords, type SheetChange } from '../modules/characters/sheetChanges.ts';
 import type { PatronLadder } from '../modules/characters/patrons.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { ListRow, RowList, WarningSign } from '../ui/parts.tsx';
 import { registry } from './services.ts';
 
@@ -271,7 +271,7 @@ export function SheetNotes({ db, user, campaignId, characterId, sheetNotes, asRo
   const [members, setMembers] = useState<{ names: Map<string, string>; gms: Set<string> }>({ names: new Map(), gms: new Set() });
   const [open, setOpen] = useState(false);
   const [version, setVersion] = useState(0);
-  const toast = useToast();
+  const { tip, failed } = useRefusal();
   useEffect(() => {
     let live = true;
     void Promise.all([loadNotes(db, campaignId), loadNoteAuthors(db, campaignId)]).then(([found, people]) => {
@@ -288,14 +288,15 @@ export function SheetNotes({ db, user, campaignId, characterId, sheetNotes, asRo
     ...mine.map((n) => ({ id: n.id, when: whenWords(n.createdAt), who: noteAuthor(n, user.id, members.gms, members.names), text: n.text })),
     ...((sheetNotes ?? '').trim() ? [{ id: 'on-the-sheet', when: 'on the sheet', who: 'kept from before', text: (sheetNotes ?? '').trim() }] : []),
   ];
+  // Table 92-T: a refusal back while Add is on screen is the pop-up from it; the note shows in the list, so no toast.
   async function add(text: string): Promise<boolean> {
+    const button = tappedButton();
     const result = await runCommand(registry, db, user, addNote, { campaignId, text, aboutActorId: characterId });
     if (!result.ok) {
-      toast({ text: result.message, error: true });
+      failed(result.message, button);
       return false;
     }
     setVersion((v) => v + 1);
-    toast({ text: 'Note added.' });
     return true;
   }
   return (
@@ -313,6 +314,7 @@ export function SheetNotes({ db, user, campaignId, characterId, sheetNotes, asRo
       </div>
       )}
       {open && <NotesSheet notes={listed} onAdd={add} onClose={() => setOpen(false)} />}
+      {tip}
     </section>
   );
 }

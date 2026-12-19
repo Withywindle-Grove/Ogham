@@ -33,7 +33,6 @@ import {
   heldSendOf,
   heldSentWords,
   heldStates,
-  heldTakenBackWords,
   heldThingWords,
   missingWords,
   personHolds,
@@ -261,9 +260,8 @@ export function usePersonThings({
   const sendOne = (to: string | null, at: string, thing: HeldState) => runCommand(registry, db, user, giveFind, { campaignId: campaign.id, to, placeId: at, ...heldSendOf([thing]) });
 
   /**
-   * Take it back (TR1), here or from a "Sent before" line wherever she is now (dgc-5): the send's Undo, at once, with a
-   * toast whose Undo sends it to the same hands again, from the place it was first sent (#228); refused, the error toast
-   * with the reason.
+   * Take it back (TR1), here or from a "Sent before" line wherever she is now (dgc-5): the send's Undo, at once, with no
+   * toast (92-7): her sheet shows the thing back with her; refused, the error toast with the reason.
    */
   async function takeBack(thing: HeldState) {
     if (busy || !thing.sent) return;
@@ -272,15 +270,8 @@ export function usePersonThings({
     const undone = await runCommand(registry, db, user, undoFind, { campaignId: campaign.id, eventId: went.eventId });
     setBusy(false);
     if (!undone.ok) return show({ text: undone.message, error: true });
+    // No toast (page 92 part 2, nfg-7g, 92-7): her sheet shows the thing back with her, offering where to send it again.
     refresh();
-    show({
-      text: heldTakenBackWords(thing, went.to, nameOf),
-      onUndo: () =>
-        void sendOne(went.to, went.placeId, thing).then((again) => {
-          refresh();
-          if (!again.ok) show({ text: again.message, error: true });
-        }),
-    });
   }
 
   const states = open ? statesOf(open.piece) : null;

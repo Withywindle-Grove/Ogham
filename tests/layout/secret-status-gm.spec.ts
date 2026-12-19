@@ -6,7 +6,8 @@
 //   1. 83-1: the GM's + Status lists "Fen lure" with its effect, then the closed eye and "Players see “Restless”.".
 //   2. 83-3 / 83-P2: the GM's sheet shows the truth ("Fen lure", the time left), then "What players see": one row per
 //      secret part (Name, What it does, How long it lasts), each with its closed eye at the right, inside the screen.
-//   3. 83-4: one tap on the name's eye opens it, and the toast says "Shown to the party: Restless is Fen lure." with Undo.
+//   3. 83-4: one tap on the name's eye opens it, with no toast (the eye shows it; Undo in the log): spec row 92-7 of
+//      docs/specs/notices-for-the-gm.md dropped frame 83-4's toast, so the picture shows the open eye alone.
 //   4. Messy data (`secretmessy`): a long name players see, a long effect and 99 stacks: the sheet keeps to the screen,
 //      each eye at its row's right.
 // Each with the shared checks (no sideways scroll, 44 px targets, nothing under 14 px, axe). Named pictures go to
@@ -91,16 +92,13 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
       });
 
-      test(`83-4: one tap shows the name, with the toast and Undo (${size.name}, ${scheme})`, async ({ page }) => {
+      test(`83-4: one tap shows the name, with no toast (${size.name}, ${scheme})`, async ({ page }) => {
         const sheet = await openSheet(page, 'secret');
         await sheet.getByRole('switch', { name: 'Shown to players: Name' }).click();
-        const toast = page.locator('.toast').filter({ hasText: 'Shown to the party: Restless is Fen lure.' });
-        await expect(toast).toBeVisible();
-        await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
         await expect(sheet.getByRole('switch', { name: 'Shown to players: Name' })).toHaveAttribute('aria-checked', 'true');
         await expect(sheet.getByRole('switch', { name: 'Shown to players: What it does' })).toHaveAttribute('aria-checked', 'false');
-        const box = (await toast.boundingBox())!;
-        expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+        // 92-7: the open eye is the answer; no toast, and its Undo is the log's (src/app/statusSecretGm.test.tsx).
+        await expect(page.locator('.toast')).toHaveCount(0);
         await waitForSettled(page, '83-4 picture');
         await page.screenshot({ path: shot(`83-4-gm-secret-shown-${size.width}-${scheme}`) });
         expect(await layoutProblems(page)).toEqual([]);

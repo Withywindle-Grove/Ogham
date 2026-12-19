@@ -227,23 +227,28 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(await screen.findByRole('dialog', { name: 'Glow wand' })).toBeTruthy();
   });
 
-  it('the star toggles pinned; the line then starts with the filled star, heard as "pinned"; the toast’s Undo unpins', async () => {
+  // Purpose (page 92 part 2, 92-6): the sheet's star is an on/off control: no toast; the row shows the pin, and the
+  // star in the reopened sheet, Unpin, pressed, unpins it again.
+  it('the star toggles pinned; the line then starts with the filled star, heard as "pinned", with no toast; Unpin unpins', async () => {
     fenWorld([{ name: 'Coil of rope' }]);
     const user = await openPack();
-    await user.click(screen.getByRole('button', { name: /^Coil of rope/ }));
-    const star = within(await screen.findByRole('dialog', { name: 'Coil of rope' })).getByRole('button', { name: 'Pin to top' });
-    expect(star.getAttribute('aria-pressed')).toBe('false');
-    await user.click(star);
-    await waitFor(() => expect(line('Coil of rope')).toMatchObject({ pinned: true }));
-    expect(await screen.findByText('Coil of rope pinned to the top')).toBeTruthy();
+    const pin = async () => {
+      await user.click(screen.getByRole('button', { name: /^Coil of rope/ }));
+      const star = within(await screen.findByRole('dialog', { name: 'Coil of rope' })).getByRole('button', { name: 'Pin to top' });
+      expect(star.getAttribute('aria-pressed')).toBe('false');
+      await user.click(star);
+      await waitFor(() => expect(line('Coil of rope')).toMatchObject({ pinned: true }));
+    };
+    await pin();
     const row = await screen.findByRole('button', { name: /^Coil of rope 10 coins pinned/ });
+    expect(screen.queryByText('Coil of rope pinned to the top')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     // The star leads the line under the name, before anything else in it.
     expect(row.querySelector('.pack__sub')!.firstElementChild!.className).toBe('pinned-mark');
     await user.click(row);
     const unpin = within(await screen.findByRole('dialog', { name: 'Coil of rope' })).getByRole('button', { name: 'Unpin' });
     expect(unpin.getAttribute('aria-pressed')).toBe('true');
-    await user.click(screen.getByRole('button', { name: 'Close' }));
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await user.click(unpin);
     await waitFor(() => expect(line('Coil of rope')).toMatchObject({ pinned: false }));
     expect(await screen.findByRole('button', { name: /^Coil of rope/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Coil of rope 10 coins pinned/ })).toBeNull();
@@ -281,14 +286,14 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(line('Hooded lamp')).toBeUndefined();
   });
 
-  it('Add item is the only accent button on the Pack, in the foot with the count', async () => {
+  it('Add item is the only accent button on the Pack, in the foot with no count', async () => {
     fenWorld([{ name: 'Coil of rope' }, { name: 'Torch', extra: { qty: 6, stack: 6 } }]);
     await openPack();
     const accents = [...pack().querySelectorAll('.button-primary')];
     expect(accents.map((b) => b.textContent)).toEqual(['Add item']);
     const foot = pack().querySelector('.pack__foot') as HTMLElement;
-    // 85-A1: the count, Make an item (secondary; no "…", #1133 rule 2), then Add item.
-    expect(foot.textContent).toBe('7 itemsMake an itemAdd item');
+    // 85-A1: Make an item (secondary; no "…", #1133 rule 2), then Add item; no count ("7 items"; #1133 B, K5).
+    expect(foot.textContent).toBe('Make an itemAdd item');
   });
 
   it('the items waiting for the GM are the Made by you tile, which opens their list as a sheet (LR-6, 85-A1)', async () => {
@@ -344,7 +349,9 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(sheet.queryByText(/fight rules/)).toBeNull();
   });
 
-  it('use one up: Fire counts a stack down by one, logged, and the toast\u2019s Undo puts it back', async () => {
+  // Purpose (page 92 part 2, 92-7): Fire counts the stack down by one in its own logged command, and the row's count
+  // shows it, so no toast; the log keeps its Undo.
+  it('use one up: Fire counts a stack down by one, logged, and the row shows it with no toast', async () => {
     fenWorld([{ name: 'Reed arrows', extra: { pinned: true, category: 'ammunition', qty: 18, stack: 20 } }]);
     const user = await openPack();
     await user.click(within(screen.getByRole('region', { name: 'At hand' })).getByRole('button', { name: 'Fire Reed arrows' }));
@@ -352,20 +359,22 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     // Its own command, item.use (Design on #552), never a drop.
     expect(world.tables.events.some((e) => e.type === 'item.use')).toBe(true);
     expect(world.tables.events.some((e) => e.type === 'inventory.remove')).toBe(false);
-    expect(await screen.findByText('Fired Reed arrows, 17 left')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(line('Reed arrows')).toMatchObject({ qty: 18 }));
+    expect((await screen.findAllByText(/×17/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Fired Reed arrows, 17 left')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
-  // Purpose (#711): Fire's toast Undo puts back the arrow it used, not a dart used after it from another row.
-  it('Undo on the arrows’ use leaves a later use of the darts as it is', async () => {
+  // Purpose (#711): the toast's Undo after the last arrow puts back that arrow, not a dart used after it from another
+  // row (only the last of a stack keeps its toast, page 92 part 2, 92-9).
+  it('Undo on the last arrow’s use leaves a later use of the darts as it is', async () => {
     fenWorld([
-      { name: 'Reed arrows', extra: { pinned: true, category: 'ammunition', qty: 18, stack: 20 } },
+      { name: 'Reed arrows', extra: { pinned: true, category: 'ammunition', qty: 1, stack: 20 } },
       { name: 'Bog darts', extra: { pinned: true, category: 'ammunition', qty: 9, stack: 20 } },
     ]);
     const user = await openPack();
     await user.click(within(screen.getByRole('region', { name: 'At hand' })).getByRole('button', { name: 'Fire Reed arrows' }));
-    expect(await screen.findByText('Fired Reed arrows, 17 left')).toBeTruthy();
+    await waitFor(() => expect(line('Reed arrows')).toBeUndefined());
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeTruthy();
     // Meanwhile the same player uses a dart (another row, the same kind of change), after the arrow.
     const { runCommand } = await import('../core/commands.ts');
     const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -375,7 +384,7 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     const darts = line('Bog darts')!;
     expect(await runCommand(createAppRegistry(), world.db, { id: sam, roles: { [campaign]: 'player' } }, useItem, { line: { id: String(darts.id), carrier, version: Number(darts.version) }, of: 9, verb: 'Fire' })).toMatchObject({ ok: true });
     await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(line('Reed arrows')).toMatchObject({ qty: 18 }));
+    await waitFor(() => expect(line('Reed arrows')).toMatchObject({ qty: 1 }));
     expect(line('Bog darts')).toMatchObject({ qty: 8 });
   });
 

@@ -282,6 +282,22 @@ export const LOG_RECORD: LogRecordRow[] = [
   row('library.delete', priya, 'You deleted the setting rules Fenland Ways from your library, so they’re no longer in this campaign.',
     event('library.delete', 'campaign_packs', 'link-fen', { pack_name: 'Fenland Ways' }, null)),
 
+  // The dungeon maps (DM-C, #955): a level's grid, the players' view, the party's moves, reveals. Added when main (the
+  // log's record) met dungeon-maps (DM-E, #957); the sentences are describeEntry's at that merge, as
+  // src/core/events.dungeonMaps.test.ts has them.
+  row('place.addGrid', priya, 'You added the map file’s grid to Old mill.',
+    event('place.addGrid', 'level_grids', 'grid-mill', null, { place_id: 'place-mill', width: 10, height: 8, feet: 5 })),
+  row('map.setView', priya, 'You sent players a new view of a level’s map.',
+    event('map.setView', 'level_grids', 'grid-mill', { view_asset_id: null }, { view_asset_id: 'asset-view' })),
+  row('party.step', priya, 'You moved the party 10 ft on the map.',
+    event('party.step', 'grid_moves', 'move-1', null, { group_number: 1, grid_id: 'grid-mill', kind: 'step', path: [[1, 1], [2, 1]], at_col: 2, at_row: 1, feet: 10, explored: [[1, 1], [2, 1]] })),
+  row('party.place', priya, 'You placed the party on the map.',
+    event('party.place', 'grid_moves', 'move-2', null, { group_number: 1, grid_id: 'grid-mill', kind: 'place', path: [[4, 4]], at_col: 4, at_row: 4, feet: 0, explored: [[4, 4]] })),
+  row('map.reveal', priya, 'You revealed 3. The Larder to players.',
+    event('map.reveal', 'grid_reveals', 'reveal-1', null, { grid_id: 'grid-mill', label: '3. The Larder', squares: [[1, 1]], hidden: false })),
+  row('map.hide', priya, 'You hid a revealed part of the map from players again.',
+    event('map.hide', 'grid_reveals', 'reveal-1', { hidden: false }, { hidden: true })),
+
   // The dungeon turn (DT-A, #944): Player Actions, the familiar mark, a hidden way, a door's state. Added when main
   // (the log's record) met dungeon-turn; the sentences are describeEntry's at that merge.
   row('turnAction.set', priya, 'Sam chose Search for Wren this turn.',

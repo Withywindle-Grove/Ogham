@@ -22,7 +22,7 @@ import { allowedByRule, castingStoppedBy, classAllowsWeapon, equipBlocks } from 
 import { ItemRow } from './ItemRow.tsx';
 import { usePlayerView } from './playerView.ts';
 import { rollFace } from './WeaponInHand.tsx';
-import { lightFactsOf } from './AtHandSheets.tsx';
+import { lightActsOf, lightFactsOf } from './AtHandSheets.tsx';
 import { useFoldOpen } from './packOpen.ts';
 import { foldSummary, itemCount, type Run } from './packHelpers.ts';
 import { tinyCountsNothing } from '../modules/inventory/packView.ts';
@@ -249,7 +249,7 @@ export function CarrierItems({
   sheetOnly?: string | null;
   /**
    * The `sheetOnly` line never draws a row, whatever its actions: added only for its sheet (it isn't At hand itself),
-   * or lit with Use a charge, its row the light's (Player sitting piece 9, `LitLightUse`).
+   * or lit with Use a charge, its row the light's (Player sitting piece 9; its Use in the light's pop-up, lsc-4).
    */
   sheetAlone?: boolean;
   /** The character's light (the Player screen's), for a light's Light or Put out on its At hand row (Design on #552). */
@@ -344,7 +344,8 @@ export function CarrierItems({
   const firstOther = groups.findIndex((g) => 'other' in g && g.other);
   // Empty (words batch 1, ruled 2026-10-26): the pack invites the first item (Add item sits above); the stash says what it's for.
   if (groups.length === 0)
-    return <p className="auth__meta">{carrier.locationId ? 'Nothing in the Party stash yet. Things given to it show here.' : 'Nothing carried yet. Add what you take on the road.'}</p>;
+    // The state only (#1133 B, X5): Add item and Give say the rest.
+    return <p className="auth__meta">{carrier.locationId ? 'Nothing in the Party stash yet.' : 'Nothing carried yet.'}</p>;
   return (
     <>
       {groups.map((group, index) => {
@@ -468,6 +469,8 @@ export function CarrierItems({
                     lightAction={atHand ? lightFor(line) : null}
                     // The Player tab's At hand pop-up shows a burning light's time and refills (tfh-3; page M2, M2n).
                     lightFacts={atHand && playerAtHand ? lightFactsOf(light, line.id) : []}
+                    // The light's own pop-up's Refill and Use a charge, first (lsc-3; page 91, 91-R5).
+                    lightActs={atHand && playerAtHand ? lightActsOf(light, line.id) : null}
                     busy={busy}
                     run={run}
                     entry={entry}

@@ -7,7 +7,7 @@
 //   * once a piece of the jetty is shown (&ways=1): the sheet "From The jetty, where to?" lists a row a destination,
 //     each with its map number, each way a button with its picture, word and time, at least 44 px; the far end not shown
 //     reads "4. Unexplored", its way under it; the hidden way to the sea cave is nowhere; Wren's tap closes the sheet
-//     and puts up "Asked the GM: 2. The wreck" with Undo;
+//     and the "Sent to the GM" card shows the ask, with no toast (page 92 part 2);
 //   * a way into an Area nobody has been to (&ways=areas): "Elsewhere" over its row, last, "Unexplored" with no number;
 //   * before anything is shown: Move on still opens, and says there is no way on that the player knows of;
 //   * each way button the GM sheet's (81-2), at least 44 px, its word whole inside it;
@@ -59,13 +59,16 @@ for (const width of [375, 834, 1180] as const) {
       });
 
       // Purpose (81-2, 81-3 A; mc-28, mc-36; hard rule 5): the sheet's rows, each way a button of a tap's size; the
-      // unexplored far end said so; the hidden way nowhere; the caller's tap closes the sheet and says the GM was asked.
+      // unexplored far end said so; the hidden way nowhere; the caller's tap closes the sheet and the "Sent to the GM"
+      // card says the GM was asked, with no toast (page 92 part 2).
       test('the sheet with the jetty shown, and the caller’s tap', async ({ page }) => {
         await openScene(page, '1');
         const where = await sheet(page);
         const wreck = where.getByRole('group', { name: '2. The wreck' });
         await expect(wreck.getByRole('button', { name: 'Swimming, 3 turns, to 2. The wreck' })).toBeVisible();
-        await expect(where.getByRole('group', { name: '4. Unexplored' }).getByText('Walking.')).toBeVisible();
+        // #1133 B, S1: no "Walking." line under the row; its way's button says it.
+        await expect(where.getByRole('group', { name: '4. Unexplored' }).getByText('Walking.')).toHaveCount(0);
+        await expect(where.getByRole('group', { name: '4. Unexplored' }).locator('.way-button')).toHaveCount(1);
         await expect(page.locator('body')).not.toContainText(/sea cave|customs shed|Somewhere else|End expedition/i);
         for (const button of await allOf(where.locator('.way-button'), { atLeast: 1 })) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await page.screenshot({ path: `test-results/layout-screens/players-move-on-sheet-${width}-${scheme}.png` });
@@ -73,8 +76,9 @@ for (const width of [375, 834, 1180] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
         await wreck.getByRole('button', { name: 'Rowing, 1 turn, to 2. The wreck' }).click();
         await expect(where).toHaveCount(0);
-        await expect(page.getByText('Asked the GM: 2. The wreck')).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+        // No toast (page 92 part 2, 92-T): the player's "Sent to the GM" card shows the ask.
+        await expect(page.getByRole('article', { name: 'Sent to the GM' })).toBeVisible();
+        await expect(page.locator('.toast')).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/players-move-on-asked-${width}-${scheme}.png` });
       });
 
@@ -100,7 +104,9 @@ for (const width of [375, 834, 1180] as const) {
         await expect(where.getByRole('heading', { name: 'Elsewhere' })).toBeVisible();
         const labels = await where.locator('.destination-row').evaluateAll((rows) => rows.map((r) => r.getAttribute('aria-label')));
         expect(labels).toEqual(['2. The wreck', '3. The breakwater', '4. Unexplored', 'Unexplored']);
-        await expect(where.locator('.destination-row').last().getByText('Rowing.')).toBeVisible();
+        // #1133 B, S1: no "Rowing." line under the last row; its way's button names it.
+        await expect(where.locator('.destination-row').last().getByText('Rowing.')).toHaveCount(0);
+        await expect(where.locator('.destination-row').last().locator('.way-button')).toHaveCount(1);
         await expect(page.locator('body')).not.toContainText(/landing|shingle|sea cave/i);
         await page.screenshot({ path: `test-results/layout-screens/players-move-on-areas-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);

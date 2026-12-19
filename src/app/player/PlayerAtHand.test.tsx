@@ -4,16 +4,20 @@
 // hand. Against the shared P1-like character (Brannoch, the storm lantern lit with 4 of 6 turns left, three flasks of
 // lamp oil, the spear in hand, the eel knife pinned). Invented names only. Purposes:
 //   The light sits in its tile, and the Player screen has no "Light" heading and no Light section, lit or not (lt-4).
-//   The light's line carries the count of refills ("Lit, 4 turns left. 3 refills left"), its ring the tap "Put out"
-//   (lt-1; no lit toggle), Keep lit and Refill under it.
+//   The light's tile (lsc-1 to lsc-4; page 91, 91-P): the 96 px ring with the turns left inside it ("4 turns") is the
+//   tile's one control, "Put out Storm lantern", opening its pop-up; the name beside it; no "Lit" or refills words, no
+//   Refill and no Use on the tile (they are in the light's own pop-up, 91-R5), no Keep lit (#1132).
 //   The light's tile comes before At hand's own rows (the pinned knife), after the weapon in hand (79-11),
 //   and a pinned trait no longer joins At hand (euf-3, row P3 of plans/test-feedback-2026-11-19; page 28): it is a block
 //   in the right column's list instead.
 //   While the lantern burns its item row is left out, so the light's name opens the lantern's sheet (Unpin and all).
 //   A lit lantern held in hand shows once: the light's row, never a second row with Put out.
 //   With nothing else at hand, the light still shows in its tile, lit or not, and there is no At hand heading.
-//   Put out with its ring, the light stays in its tile, not lit, its ring over "Light" (page 35, 35B); its own item row
-//   is still left out and its name still opens its sheet. With another light, "No light lit" (⚑ 3).
+//   Put out from its ring's pop-up, the light stays in its tile, not lit, its ring "Light Storm lantern" holding its 4
+//   turns; its own item row is still left out and its name still opens its sheet. With another light, "No light lit"
+//   and the ring "Light: choose which" (⚑ 3).
+//   A lit light with charges that is At hand itself shows once, in its tile, with no Use there (lsc-3: Use a charge is
+//   in its own pop-up, 91-R5); put out, its item row comes back with Use, as built.
 //   A light that can't be read says so in its tile, with no "Light" heading, also with nothing else at hand (⚑ 6, B;
 //   page 37, 37C).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -110,6 +114,15 @@ function lightTile(): HTMLElement {
   return tile;
 }
 
+/** What the light ring shows inside it ("4 turns"). */
+const ringWords = (ring: Element) => [ring.querySelector('.light-ring__figure')?.textContent, ring.querySelector('.light-ring__word')?.textContent].filter(Boolean).join(' ');
+
+/** Puts the lit light out from its ring's pop-up (lsc-3, 91-R1). */
+async function putOut(user: ReturnType<typeof userEvent.setup>, light: HTMLElement) {
+  await user.click(within(light).getByRole('button', { name: /^Put out / }));
+  await user.click(within(await screen.findByRole('dialog', { name: /^Put out .*\?$/ })).getByRole('button', { name: 'Put out' }));
+}
+
 /** Where `el` stands in the left column's reading order. */
 const order = (el: Element) => [...document.querySelectorAll('*')].indexOf(el);
 
@@ -125,26 +138,25 @@ describe('the light on the Player tab (dec-13 C9; its tile, la-5)', () => {
       expect(screen.queryByRole('region', { name: 'Light' })).toBeNull();
       expect(screen.queryByRole('heading', { name: 'Light' })).toBeNull();
     };
-    expect(within(light).getByText('Lit, 4 turns left. 3 refills left')).toBeTruthy();
+    expect(ringWords(within(light).getByRole('button', { name: 'Put out Storm lantern' }))).toBe('4 turns');
     noHeading();
-    // Put out with a second light in the pack: "No light lit" and "Light…" in the tile (⚑ 3), still no heading.
-    await user.click(within(light).getByRole('button', { name: 'Put out Storm lantern' }));
+    // Put out with a second light in the pack: "No light lit" and "Light: choose which" in the tile (⚑ 3), still no heading.
+    await putOut(user, light);
     expect(await within(lightTile()).findByRole('button', { name: 'Light: choose which' })).toBeTruthy();
     expect(within(lightTile()).getByText('No light lit')).toBeTruthy();
     noHeading();
   });
 
-  // Purpose: the light's line carries the count of refills, with its ring the tap, Keep lit and Refill in its tile.
-  it('reads the refills in its line, with its ring the tap, Keep lit and Refill', async () => {
+  // Purpose (lsc-1, lsc-4): the tile holds the ring with the turns left and the name only: no refills words, no Refill,
+  // no switch; no Keep lit (#1132).
+  it('holds the ring with its turns and the name only: no refills words, no Refill, no Keep lit', async () => {
     const { light } = await brannoch();
     const inHand = within(light);
-    expect(inHand.getByText('Lit, 4 turns left. 3 refills left')).toBeTruthy();
-    expect(inHand.getByRole('button', { name: 'Put out Storm lantern' }).textContent).toBe('Put out');
-    expect(inHand.queryByRole('switch', { name: 'Storm lantern: lit' })).toBeNull();
-    expect(inHand.getByRole('switch', { name: 'Keep lit' })).toBeTruthy();
-    expect(inHand.getByRole('button', { name: 'Refill' })).toBeTruthy();
-    // Refill's button carries only its word: the count is in the line.
-    expect(inHand.queryByRole('button', { name: /Refill \(/ })).toBeNull();
+    expect(ringWords(inHand.getByRole('button', { name: 'Put out Storm lantern' }))).toBe('4 turns');
+    expect(inHand.queryByText(/refills? left|Lit,/)).toBeNull();
+    expect(inHand.queryByRole('switch')).toBeNull();
+    expect(inHand.queryByRole('button', { name: /Refill/ })).toBeNull();
+    expect(inHand.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Put out Storm lantern', 'Storm lantern']);
   });
 
   // Purpose: the light's tile comes after the weapon in hand and before At hand's own rows, the pinned knife (79-11).
@@ -163,7 +175,7 @@ describe('the light on the Player tab (dec-13 C9; its tile, la-5)', () => {
     const column = document.querySelector<HTMLElement>('.player__pane--play')!;
     expect(within(column).getAllByText('Storm lantern')).toHaveLength(1);
     // One Put out: the light's ring, never the item row's.
-    expect(within(column).getAllByRole('button', { name: /Put out/ }).map((b) => b.className)).toEqual(['status-ring-tap']);
+    expect(within(column).getAllByRole('button', { name: /Put out/ }).map((b) => b.className)).toEqual(['light-ring']);
   });
 
   // Purpose: with nothing else at hand, the light still shows in its tile, lit and then not lit, and At hand is gone.
@@ -174,9 +186,9 @@ describe('the light on the Player tab (dec-13 C9; its tile, la-5)', () => {
     });
     expect(screen.queryByRole('region', { name: 'At hand' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Reed spear|^Eel knife/ })).toBeNull();
-    expect(within(light).getByText('Lit, 4 turns left. 3 refills left')).toBeTruthy();
-    await user.click(within(light).getByRole('button', { name: 'Put out Storm lantern' }));
-    expect(await within(lightTile()).findByText('Not lit. 4 turns left. 3 refills left')).toBeTruthy();
+    expect(within(light).getByRole('button', { name: 'Put out Storm lantern' })).toBeTruthy();
+    await putOut(user, light);
+    expect(ringWords(await within(lightTile()).findByRole('button', { name: 'Light Storm lantern' }))).toBe('4 turns');
     expect(screen.queryByRole('region', { name: 'At hand' })).toBeNull();
   });
 
@@ -191,11 +203,10 @@ describe('the light on the Player tab (dec-13 C9; its tile, la-5)', () => {
       return [...block.parentElement!.children].indexOf(block);
     };
     const place = placeOf(light);
-    await user.click(within(light).getByRole('button', { name: 'Put out Storm lantern' }));
+    await putOut(user, light);
     const section = lightTile();
     const ring = await within(section).findByRole('button', { name: 'Light Storm lantern' });
-    expect(ring.textContent).toBe('Light');
-    expect(within(section).getByText('Not lit. 4 turns left. 3 refills left')).toBeTruthy();
+    expect(ringWords(ring)).toBe('4 turns');
     expect(placeOf(section)).toBe(place);
     // Once: no item row of its own, no Light button but the ring's.
     expect(within(section).getAllByText('Storm lantern')).toHaveLength(1);
@@ -259,10 +270,10 @@ describe('the light on the Player tab (dec-13 C9; its tile, la-5)', () => {
     expect(within(sheet).getByRole('button', { name: 'Unpin' })).toBeTruthy();
   });
 
-  // Purpose (Player sitting piece 9, frame 47-3, pss-17): a burning light that is At hand itself (pinned) and has charges
-  // shows once: the light's row, its ring with Use beside it, the charges at the end of its line (D1); no item row of
-  // its own, and the light still comes after At hand's own rows (the pinned Eel knife; pss-16).
-  it('draws a pinned lit light with charges as one row: the ring, its line with the charges, and Use', async () => {
+  // Purpose (lsc-3, 91-R5; was piece 9, frame 47-3): a burning light that is At hand itself (pinned) and has charges
+  // shows once, in its tile: the ring and its name, no Use and no charges words there (Use a charge is in the light's own
+  // pop-up); no item row of its own, and the light still comes before At hand's own rows (the pinned Eel knife).
+  it('draws a pinned lit light with charges once, in its tile, with no Use there', async () => {
     const { atHand } = await brannoch((lines) => {
       const lantern = lineOf(lines, 'line-p1-lantern');
       lantern.pinned = true;
@@ -271,50 +282,15 @@ describe('the light on the Player tab (dec-13 C9; its tile, la-5)', () => {
     });
     const left = column();
     expect(within(left).getAllByText('Storm lantern')).toHaveLength(1);
-    const use = within(left).getByRole('button', { name: 'Use a charge of Storm lantern' });
-    const light = use.closest('.light-block')!;
-    expect(light).not.toBeNull();
-    expect(within(light as HTMLElement).getByRole('button', { name: 'Put out Storm lantern' })).toBeTruthy();
-    expect(within(light as HTMLElement).getByText('Lit, 4 turns left. 3 refills left. 2 of 3 charges')).toBeTruthy();
-    // In the light's tile, before At hand's own rows (79-11).
-    expect(lightTile().contains(use)).toBe(true);
-    expect(order(use)).toBeLessThan(order(within(atHand()).getAllByRole('button', { name: /^Eel knife/ })[0]!));
-    // Its ring is the only Put out, and there's one Use.
-    expect(within(left).getAllByRole('button', { name: /^(Put out|Light) / }).map((b) => b.className)).toEqual(['status-ring-tap']);
-    expect(within(left).getAllByRole('button', { name: /^Use a charge/ })).toHaveLength(1);
+    const ring = within(lightTile()).getByRole('button', { name: 'Put out Storm lantern' });
+    expect(within(lightTile()).queryByText(/charges/)).toBeNull();
+    expect(order(ring)).toBeLessThan(order(within(atHand()).getAllByRole('button', { name: /^Eel knife/ })[0]!));
+    // Its ring is the only Put out, and there is no Use a charge on the Player tab's left column.
+    expect(within(left).getAllByRole('button', { name: /^(Put out|Light) / }).map((b) => b.className)).toEqual(['light-ring']);
+    expect(within(left).queryAllByRole('button', { name: /^Use a charge/ })).toHaveLength(0);
   });
 
-  // Purpose (piece 9; finding 9, ruled "A"): Use on the light's row spends a charge with its toast and Undo; with none
-  // left it stays a button and says why.
-  it("spends a charge from the light's row, with Undo", async () => {
-    const { user, left } = await brannoch((lines) => {
-      const lantern = lineOf(lines, 'line-p1-lantern');
-      lantern.pinned = true;
-      lantern.item_data = { lightTypeId: 'storm-lantern', charges: { initial: 3 } };
-      lantern.charges_left = 1;
-    });
-    const lantern = () => lineOf(world.tables.inventory_lines, 'line-p1-lantern');
-    await user.click(within(left).getByRole('button', { name: 'Use a charge of Storm lantern' }));
-    await waitFor(() => expect(lantern().charges_left).toBe(0));
-    expect(await screen.findByText('Used a charge of Storm lantern.')).toBeTruthy();
-    expect(await within(left).findByText('Lit, 4 turns left. 3 refills left. 0 left, spent')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(lantern().charges_left).toBe(1));
-  });
-
-  it("with no charge left, Use on the light's row stays a button and says why", async () => {
-    const { user, left } = await brannoch((lines) => {
-      const lantern = lineOf(lines, 'line-p1-lantern');
-      lantern.pinned = true;
-      lantern.item_data = { lightTypeId: 'storm-lantern', charges: { initial: 3 } };
-      lantern.charges_left = 0;
-    });
-    await user.click(within(left).getByRole('button', { name: 'Use a charge of Storm lantern' }));
-    expect(await screen.findByText('Storm lantern has no charges left.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
-  });
-
-  // Purpose (C2): put out, the light's row carries no Use, and the lantern keeps its own row with Use, as built.
+  // Purpose (C2): put out, the light's tile carries no Use, and the lantern keeps its own row with Use, as built.
   it('gives Use back to the item row once the light is put out', async () => {
     const { user, left } = await brannoch((lines) => {
       const lantern = lineOf(lines, 'line-p1-lantern');
@@ -322,7 +298,7 @@ describe('the light on the Player tab (dec-13 C9; its tile, la-5)', () => {
       lantern.item_data = { lightTypeId: 'storm-lantern', charges: { initial: 3 } };
       lantern.charges_left = 2;
     });
-    await user.click(within(left).getByRole('button', { name: 'Put out Storm lantern' }));
+    await putOut(user, lightTile());
     await within(left).findByRole('button', { name: /^Light / });
     const use = within(left).getByRole('button', { name: 'Use a charge of Storm lantern' });
     expect(use.closest('.light-block')).toBeNull();
@@ -396,7 +372,7 @@ describe('the light on the Player tab (dec-13 C9; its tile, la-5)', () => {
     });
     expect(within(left).getAllByText('Storm lantern')).toHaveLength(1);
     expect(within(left).queryByText('×3')).toBeNull();
-    expect(within(left).getAllByRole('button', { name: /^(Put out|Light) / }).map((b) => b.className)).toEqual(['status-ring-tap']);
+    expect(within(left).getAllByRole('button', { name: /^(Put out|Light) / }).map((b) => b.className)).toEqual(['light-ring']);
     await user.click(within(left).getByRole('button', { name: 'Storm lantern' }));
     expect(await screen.findByRole('dialog', { name: 'Storm lantern' })).toBeTruthy();
   });

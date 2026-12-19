@@ -24,6 +24,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rowBands, tableOf, typedRow } from '../modules/characters/kindredTables.ts';
 import { NameTableSheet, OneTableSheet } from './KindredTables.tsx';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 
 afterEach(cleanup);
@@ -322,8 +323,10 @@ describe('a short trinket table and a roll at a level (cts-8, "Yes, same format"
     expect(screen.queryByRole('textbox', { name: 'Or type your own' })).toBeNull();
     expect(screen.getByText('Roll d12, then mark your row.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Take it' }));
-    expect((await screen.findAllByText('Mark a row first.')).length).toBeGreaterThan(0);
+    // Said from Take it (92-8); its pop-up takes the next tap, so it is closed first.
+    expect(await tipSays('Mark a row first.')).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
+    await closeTip(user);
     await user.click(picks()[6]!);
     expect(onPick).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Take it' }));

@@ -12,11 +12,14 @@ import './RevealToPlayers.css';
 /** The most the database keeps of a reveal's words (`show_check_words`, sf-7a): the box takes no more. */
 export const REVEAL_WORDS_MAX = 2000;
 
-/** A send that fails (N5; page 44, EN7 C): nothing reached a player, and the way to try again. */
-export const REVEAL_FAILED = "Couldn't show the players. Nothing was sent. Tap Reveal to try again.";
+/**
+ * A send that fails (N5; page 44, EN7 C): nothing reached a player, and the way to try again: the eye beside the card's
+ * title since F-059 took the Reveal button away (words rule 20: a line names a button as it now reads).
+ */
+export const REVEAL_FAILED = "Couldn't show the players. Nothing was sent. Tap the eye to try again.";
 
 /** "Show players" while another change is still saving: nothing was sent, and the GM's words wait for the next try. */
-export const REVEAL_BUSY = 'Another change was still saving. Tap Reveal to try again.';
+export const REVEAL_BUSY = 'Another change was still saving. Tap the eye to try again.';
 
 /** The box's height in lines: three at least, growing with the words (EN6 D: a row of forty words grows the box). */
 export const revealRows = (words: string): number => Math.max(3, Math.min(12, Math.ceil(words.length / 40) + 1));

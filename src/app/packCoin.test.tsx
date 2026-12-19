@@ -196,7 +196,8 @@ describe('the coin’s sheet (K10)', () => {
     expect(sheet().querySelector('.button-primary')).toBeNull();
   });
 
-  it('Spend names the amount; spent, the sheet shuts, the line shows the new amount, the toast says the log line, and Undo puts it back', async () => {
+  // Purpose (page 92 part 2, 92-7): a spend is a result the coin line shows, so no toast; the log keeps its Undo.
+  it('Spend names the amount; spent, the sheet shuts, the line shows the new amount, with no toast', async () => {
     await coinWorld({ wren: { crown: 12, heron: 30, bit: 4 } });
     const user = await openPack();
     await user.click(await coinRow());
@@ -206,21 +207,20 @@ describe('the coin’s sheet (K10)', () => {
     expect(within(sheet()).getByText('Wren has 30.')).toBeTruthy();
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '2');
     await user.type(within(sheet()).getByRole('textbox', { name: 'What for' }), 'a room at the Eel and Lantern');
-    // Stacked: the set's coin icon over the words (ic-1; the lead, 2026-11-14).
+    // Stacked: the set's coin icon at the left of the words (#1130; ic-1; the lead, 2026-11-14).
     const spend = within(sheet()).getByRole('button', { name: 'Spend 2 herons' });
     expect(spend.classList.contains('stacked-button')).toBe(true);
     expect(spend.querySelector('svg')).toBeTruthy();
     await user.click(spend);
-    expect(await screen.findByText('Wren spent 2 herons: a room at the Eel and Lantern')).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(async () => expect(await coinWords()).toBe('12 crowns, 28 herons, 4 bits'));
     expect(purseOf(wren)).toEqual({ crown: 12, heron: 28, bit: 4 });
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(purseOf(wren)).toEqual({ crown: 12, heron: 30, bit: 4 }));
-    await waitFor(async () => expect(await coinWords()).toBe('12 crowns, 30 herons, 4 bits'));
+    expect(screen.queryByText('Wren spent 2 herons: a room at the Eel and Lantern')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
-  it('Spend with nothing said for what: the toast is "Wren spent 2 herons"; two coins at once are named in the setting’s order', async () => {
+  // Purpose: two coins at once are spent together and the line shows both, with no toast (page 92 part 2, 92-7).
+  it('Spend with nothing said for what: two coins at once leave the line, with no toast', async () => {
     await coinWorld({ wren: { crown: 12, heron: 30 } });
     const user = await openPack();
     await user.click(await coinRow());
@@ -228,7 +228,8 @@ describe('the coin’s sheet (K10)', () => {
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '2');
     await user.type(within(sheet()).getByRole('textbox', { name: 'Crowns' }), '1');
     await user.click(within(sheet()).getByRole('button', { name: 'Spend 1 crowns, 2 herons' }));
-    expect(await screen.findByText('Wren spent 1 crowns, 2 herons')).toBeTruthy();
+    await waitFor(async () => expect(await coinWords()).toBe('11 crowns, 28 herons'));
+    expect(screen.queryByText('Wren spent 1 crowns, 2 herons')).toBeNull();
   });
 
   it('refuses more than she has under that coin’s row, with the warning sign, the button still a button, nothing spent', async () => {
@@ -357,39 +358,17 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
     // Coins into a hand, Delapouite's receive-money (Francis, 2026-11-18); the player's Give to keeps the open hand.
     expect(give.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['receive-money'].d);
     await user.click(give);
-    // On the GM's own screen she reads "You" (#229, sb4-14).
-    expect(await screen.findByText('You gave Wren 40 herons')).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    // The coin line shows the GM's give: no toast (page 92 part 2, 92-7); the log keeps its Undo.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(purseOf(wren)).toEqual({ heron: 70 });
     await waitFor(async () => expect(await coinWords()).toBe('70 herons'));
     expect(purseEvents().map((e) => e.type)).toEqual(['purse.add']);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(purseOf(wren)).toEqual({ heron: 30 }));
-    await waitFor(async () => expect(await coinWords()).toBe('30 herons'));
+    expect(screen.queryByText('You gave Wren 40 herons')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
-  // Purpose (#711): the toast's Undo reverses the give on Wren's purse, not the GM's later give of the same kind to Moss.
-  it('Undo on Wren’s give leaves a later give of the same kind to Moss', async () => {
-    await coinWorld({ wren: { heron: 30 }, moss: { heron: 5 } });
-    const user = await openAsGm();
-    await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Give coin' }));
-    await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '40');
-    await user.click(within(sheet()).getByRole('button', { name: 'Give Wren 40 herons' }));
-    expect(await screen.findByText('You gave Wren 40 herons')).toBeTruthy();
-    // Meanwhile the GM gives Moss coin too (another screen, the same kind of change), after Wren's.
-    const { runCommand } = await import('../core/commands.ts');
-    const { createAppRegistry } = await import('./commandRegistry.ts');
-    const { addCoin } = await import('../modules/inventory/purse.ts');
-    const toMoss = { campaignId: campaign, actorId: moss, locationId: null, ownerUserId: tess, archived: false };
-    expect(await runCommand(createAppRegistry(), world.db, { id: gm, roles: { [campaign]: 'gm' } }, addCoin, { to: toMoss, coins: { heron: 7 } })).toMatchObject({ ok: true });
-    expect(purseOf(moss)).toEqual({ heron: 12 });
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(purseOf(wren)).toEqual({ heron: 30 }));
-    expect(purseOf(moss)).toEqual({ heron: 12 });
-  });
-
-  it('takes: "Take 10 herons", the toast "You took 10 herons from Wren" (⚑ 11), a log line, and Undo puts it back', async () => {
+  // Purpose (page 92 part 2, 92-7): the GM's take shows in the coin line, so no toast; the log keeps its Undo.
+  it('takes: "Take 10 herons", a log line, the line shows it, and no toast', async () => {
     await coinWorld({ wren: { heron: 30 } });
     const user = await openAsGm();
     await user.click(await coinRow());
@@ -401,13 +380,13 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
     const take = within(sheet()).getByRole('button', { name: 'Take 10 herons' });
     expect(take.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.grab.d);
     await user.click(take);
-    expect(await screen.findByText('You took 10 herons from Wren')).toBeTruthy();
-    expect(purseOf(wren)).toEqual({ heron: 20 });
+    await waitFor(() => expect(purseOf(wren)).toEqual({ heron: 20 }));
+    await waitFor(async () => expect(await coinWords()).toBe('20 herons'));
     // Out of play: no other purse gains it.
     expect(world.tables.purses.filter((p) => p.actor_id !== wren).every((p) => Object.keys(p.coins as object).length === 0)).toBe(true);
     expect(purseEvents().map((e) => e.type)).toEqual(['purse.remove']);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(purseOf(wren)).toEqual({ heron: 30 }));
+    expect(screen.queryByText('You took 10 herons from Wren')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   it('refuses taking more than she has under the row, "Wren has 30 herons.", the button still a button, nothing taken', async () => {
@@ -800,9 +779,9 @@ describe('a spend shown at once on the store (perf P7b, #730; page 71, A4, B1)',
     expect(document.querySelector('.toast')).toBeNull();
   });
 
-  // Purpose: the spend shows before the database answers: the sheet shuts, the line drops and the toast with Undo shows
-  // at once; after a second still waiting, the dashed "waiting" tag stands after the coin (pst-2); saved, it goes.
-  it('shows the spend at once, the waiting tag after a second, and nothing more once saved', async () => {
+  // Purpose: the spend shows before the database answers: the sheet shuts and the line drops at once, with no toast
+  // (page 92 part 2, 92-7); after a second still waiting, the dashed "waiting" tag stands after the coin (pst-2); saved, it goes.
+  it('shows the spend at once with no toast, the waiting tag after a second, and nothing more once saved', async () => {
     await coinWorld({ wren: { heron: 30 } });
     const user = await openPack();
     const held = holdSpend();
@@ -811,8 +790,8 @@ describe('a spend shown at once on the store (perf P7b, #730; page 71, A4, B1)',
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '4');
     await user.click(within(sheet()).getByRole('button', { name: 'Spend 4 herons' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByText('Wren spent 4 herons')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+    expect(screen.queryByText('Wren spent 4 herons')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     await waitFor(async () => expect((await coinFigure()).firstChild!.textContent).toBe('26 herons'));
     expect((await coinFigure()).querySelector('.sync-tag')).toBeNull();
     await waitFor(async () => expect((await coinFigure()).querySelector('.sync-tag--waiting')!.textContent).toBe('waiting'), { timeout: 2000 });
@@ -823,9 +802,9 @@ describe('a spend shown at once on the store (perf P7b, #730; page 71, A4, B1)',
     expect((await coinFigure()).querySelector('.value-return')).toBeNull();
   });
 
-  // Purpose (pst-1, pst-8; ⚑ 1 of P7b, C): refused because the purse holds less by then, the coin comes back with the
-  // fade, and the toast turns into the error toast saying so and what it holds now, with no Undo and no Try again.
-  it('turns the toast into "Someone changed this first. It’s 8 herons now." and brings the coin back with the fade', async () => {
+  // Purpose (pst-1, pst-8; ⚑ 1 of P7b, C; page 92 part 2, 92-10): refused because the purse holds less by then, the coin
+  // comes back with the fade, and the error toast says so and what it holds now, with no Undo and no Try again.
+  it('a refused spend shows the error toast "Someone changed this first. It’s 8 herons now." and brings the coin back with the fade', async () => {
     await coinWorld({ wren: { heron: 30 } });
     const user = await openPack();
     await user.click(await coinRow());

@@ -196,14 +196,6 @@ export function readyTitle(count: TurnReadiness): string {
   return count.total > 0 && count.ready === count.total ? EVERYONE_READY : `${count.ready} of ${count.total} ready`;
 }
 
-/** Under the tile's button (82-1): "Orrin is choosing.", two by name, more as "<a>, <b> and 2 more"; null when none. */
-export function choosingLine(names: readonly string[]): string | null {
-  if (names.length === 0) return null;
-  if (names.length === 1) return `${names[0]} is choosing.`;
-  if (names.length === 2) return `${names[0]} and ${names[1]} are choosing.`;
-  return `${names[0]}, ${names[1]} and ${names.length - 2} more are choosing.`;
-}
-
 /**
  * The campaign's live lines, under the reader's own rights (every member reads every line, sb-2). A store read: one
  * request with no tick, so its answer counts as tick 0 and every tick reads it again (as readGmClock). Null: no answer.

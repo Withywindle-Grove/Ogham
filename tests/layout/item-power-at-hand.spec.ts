@@ -4,7 +4,8 @@
 // pinned, carries the Thornhilt blade, whose power casts Unmake fear once a day, pinned after them. With itemPower=long
 // the block's title is 72 letters. At 1180 and 375 px, light and dark. Purposes, each a plain sentence:
 //   1. The pinned power shows At hand after Turn the undead, as 84-I1 draws it: its title "<item>: <power>", the line
-//      "Casts Unmake fear, 1 of 1 left today" (a comma for its middle dot, words rule 11), and Use at the right, a 44 px target inside the block.
+//      "Casts Unmake fear" with its use as a plain ember (lsc-6; heard "Casts Unmake fear, 1 of 1 left today", a comma
+//      for its middle dot, words rule 11), and Use at the right, a 44 px target inside the block.
 //   2. A 72-letter title stays inside its block; nothing spills sideways, and the layout and accessibility checks find
 //      nothing.
 // Each run saves the frame's picture (`layout-screens/84-I1-item-power-at-hand-<size>-<scheme>.png`).
@@ -37,7 +38,11 @@ for (const size of SIZES) {
         await open(page, scheme);
         const block = page.getByRole('list', { name: 'Pinned item powers' });
         await expect(block).toContainText(POWER);
+        // The line: the note on screen, its count words heard only; the count a plain ember beside the name (lsc-6).
         await expect(block).toContainText('Casts Unmake fear, 1 of 1 left today');
+        await expect(block.locator('.pack__name .embers--plain .embers__ember')).toHaveCount(1);
+        await expect(block.locator('.pack__sub .embers')).toHaveCount(0);
+        await expect(block.locator('.pack__sub .visually-hidden')).toHaveText(', 1 of 1 left today');
         const turning = (await page.getByRole('list', { name: 'Pinned turning' }).boundingBox())!;
         const b = (await block.boundingBox())!;
         expect(turning.y + turning.height, 'Turn the undead comes first').toBeLessThanOrEqual(b.y + 0.5);

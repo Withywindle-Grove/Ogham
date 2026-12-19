@@ -61,6 +61,13 @@ export const COPY_TABLES = [
   'encounter_answers',
   'check_dismissals',
   'way_states',
+  // The dungeon maps (DM-C, #955): a level's grid, the party's moves on it (its marker and explored squares) and
+  // the squares revealed; after places and assets, which a grid points at.
+  'level_grids',
+  'grid_moves',
+  'grid_reveals',
+  // HO-2: each group's players' copy of a level, after the grid and the asset it points at.
+  'level_grid_views',
   'way_reveals',
   'door_states',
   'turn_states',
@@ -71,6 +78,16 @@ export const COPY_TABLES = [
   'hook_sends',
   'calls_seen',
   'notes',
+  // The party XP not yet shared out, and each treasure's mark (LU2, #824): the pool the copy's GM shares next.
+  'party_xp_lines',
+  // How many units of which treasure each line counted (LU7b, #834), so the copy's treasure counts once too.
+  'party_xp_counts',
+  // The GM's mentors (LU7, #830), then the trainings that name them and the levels the GM gave and not yet taken:
+  // the copy's characters keep a training under way and a given level (a training's request is not copied: its link
+  // empties).
+  'mentors',
+  'trainings',
+  'given_levels',
 ];
 
 /** Written by hand: the GM's row and the sandbox player's row, nobody else's. */
@@ -78,7 +95,7 @@ export const HAND_TABLES = ['members'];
 
 /**
  * The tables left out: the history (the log, messages, sheet changes, rolls, check results and their reveals, place
- * moves, activity runs), the requests (Q4 = c: none copied), the invites (a code is unique, and the player is added directly) the
+ * moves, activity runs, share-out records), the requests (Q4 = c: none copied), the invites (a code is unique, and the player is added directly), the
  * campaign's tick (made again on the first change) and a turn's Player Actions (chosen afresh each turn).
  */
 export const SKIP_TABLES = [
@@ -95,6 +112,10 @@ export const SKIP_TABLES = [
   'requests',
   'invites',
   'campaign_ticks',
+  // The share-out records (LU2, #824): history; the XP they gave is already on the copied characters.
+  'xp_shares',
+  // The level-up records (LU7, #830): history; the levels they took are already on the copied characters.
+  'level_ups',
   // A turn's Player Actions: chosen afresh each turn, and the closed ones are history (#1079).
   'turn_actions',
 ];

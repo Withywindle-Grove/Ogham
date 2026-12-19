@@ -5,7 +5,7 @@ import type { Db } from '../core/supabase.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
 import './Retired.css';
-import { useErrorToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { StatusIcon } from '../ui/icons.tsx';
 import { StackedButton } from '../ui/parts.tsx';
@@ -22,7 +22,7 @@ function RetiredWords({ retiredAt }: { retiredAt: string }) {
   );
 }
 
-/** Bring back (ic-1: the sunrise above its word), the one button the banner and the rail's pop-up share. */
+/** Bring back (ic-1: the sunrise at the left of its word), the one button the banner and the rail's pop-up share. */
 function BringBack({
   db,
   user,
@@ -35,19 +35,26 @@ function BringBack({
   onChanged: (retiredAt: string | null) => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const setProblem = useErrorToast();
+  const { tip, failed } = useRefusal();
 
   async function bringBack() {
     // Never disabled (06): a second tap while it saves does nothing.
     if (busy) return;
+    const button = tappedButton();
     setBusy(true);
     const result = await runCommand(registry, db, user, restoreCampaign, { campaignId: campaign.id });
     setBusy(false);
     if (result.ok) onChanged(null);
-    else setProblem(result.message);
+    // Table 92-T: from the button while it is on screen, else an error toast.
+    else failed(result.message, button);
   }
 
-  return <StackedButton icon="sunrise" label="Bring back" onClick={() => void bringBack()} />;
+  return (
+    <>
+      <StackedButton icon="sunrise" label="Bring back" onClick={() => void bringBack()} />
+      {tip}
+    </>
+  );
 }
 
 // A retired campaign's banner: when it was retired and that nothing can change; the GM can bring it back.
@@ -149,14 +156,16 @@ export function RetireCampaign({
 }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const setProblem = useErrorToast();
+  const { tip, failed } = useRefusal();
 
   async function retire() {
+    const button = tappedButton();
     setBusy(true);
     const result = await runCommand(registry, db, user, retireCampaign, { campaignId: campaign.id });
     setBusy(false);
     if (result.ok) onRetired(new Date().toISOString());
-    else setProblem(result.message);
+    // Table 92-T: from Retire while it is on screen, else an error toast.
+    else failed(result.message, button);
   }
 
   return (
@@ -184,6 +193,7 @@ export function RetireCampaign({
           Retire campaign
         </button>
       )}
+      {tip}
     </div>
   );
 }

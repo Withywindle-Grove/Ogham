@@ -9,16 +9,17 @@
 //   2. C2, P3: still waiting after a second, the facts the move changes (the light, the rest) get the dashed "waiting"
 //      tag; the heading keeps the new turn.
 //   3. C3: answered, the tags go, the heading keeps the new turn, and the step's toast keeps its Undo.
-//   4. C4: no answer: at 10 s the turn goes back, with the fade on the heading (pst-8), and the error toast says
-//      "Not saved: the server didn't answer." (pst-9).
+//   4. C4: no answer: at 10 s the turn goes back, with the fade on the heading (pst-8), and the error says "Not saved:
+//      the server didn't answer." (pst-9) in the pop-up from Next turn, which is still on screen (92-8: an error back while
+//      the tapped button stands; #1342 sorted the advance's command errors there).
 //   5. Each frame at its size, light and dark: nothing runs past the screen, no target under 44 px, nothing too small
 //      (layoutProblems), and no serious accessibility problem.
 //   6. The frames' own case, Next day (review S4): on the invented Reed Camp's fen trek (a mode that steps by the day, a
-//      camp up, its night check answered Miss first), C1: the new day at the tap in the heading and the date line, with
-//      the toast in the heading's words and Undo (review ⚑ 3); C2, P3: after a second the Rest fact gets the "waiting"
-//      tag and the camp card none (review ⚑ 1, Francis 9 Dec: Light and Rest only); C4: no answer puts the day back
-//      with the fade and the error toast. Outdoors on the harbour (a lit torch, no rest rule), the Light fact gets the
-//      tag after Next day.
+//      camp up, its night check answered Miss first, in Notices, where a reminder waits since #1331), C1: the new day at
+//      the tap in the heading and the date line, with the toast in the heading's words and Undo (review ⚑ 3); C2, P3:
+//      after a second the Rest fact gets the "waiting" tag and the camp card none (review ⚑ 1, Francis 9 Dec: Light and
+//      Rest only); C4: no answer puts the day back with the fade and the error in the pop-up from Next day. Outdoors on
+//      the harbour (a lit torch, no rest rule), the Light fact gets the tag after Next day.
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -41,7 +42,8 @@ async function open(page: Page, size: Size, scheme: Scheme) {
 
 /**
  * The GM's Scene on the Reed Camp's fen trek (a mode that steps by the day, its camp up), with the night check that
- * Next day asks first answered Miss, so the next Next day moves the day on.
+ * Next day asks first answered Miss, so the next Next day moves the day on. The check is a reminder, so it waits in
+ * Notices (#1331), not on the page.
  */
 async function openCamp(page: Page, size: Size, scheme: Scheme) {
   await page.emulateMedia({ colorScheme: scheme });
@@ -49,10 +51,17 @@ async function openCamp(page: Page, size: Size, scheme: Scheme) {
   await page.goto('/layout.html?as=gm&placePage=spots&session=running&taps=live');
   await page.getByRole('button', { name: /The Reed Camp/ }).click();
   await page.getByRole('button', { name: 'Next day' }).click();
-  await page.getByRole('button', { name: 'Miss' }).click();
+  await page.getByRole('button', { name: 'Notices, 1 waiting' }).click();
+  const notices = page.getByRole('dialog', { name: 'Notices' });
+  await notices.getByRole('button', { name: 'Miss' }).click();
   await expect(page.locator('.toast')).toContainText('Prowlers: a miss');
+  await notices.getByRole('button', { name: 'Close' }).click();
+  await expect(notices).toHaveCount(0);
   await expect(heading(page)).toHaveText('Fen trek, day 1');
 }
+
+/** The pop-up from the button (92-8), standing at the page's foot of the DOM. */
+const buttonTip = (page: Page) => page.locator('body > .button-tip');
 
 /** From now on the advance's write answers as `mode` says (`hold`: never). */
 async function advanceFromNow(page: Page, mode: 'hold') {
@@ -108,13 +117,13 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     // Purpose 4 (C4).
-    test('no answer: the turn goes back with the fade and the error toast', async ({ page }) => {
+    test('no answer: the turn goes back with the fade and the error in the pop-up from Next turn', async ({ page }) => {
       await open(page, TABLET, scheme);
       const before = await turnShown(page);
       await advanceFromNow(page, 'hold');
       await page.getByRole('button', { name: 'Next turn' }).click();
       await expect(heading(page)).toContainText(`turn ${before + 1}`);
-      await expect(page.locator('.toast')).toContainText("Not saved: the server didn't answer.", { timeout: 15_000 });
+      await expect(buttonTip(page).getByRole('status')).toContainText("Not saved: the server didn't answer.", { timeout: 15_000 });
       await expect(heading(page)).toContainText(`turn ${before}`);
       await expect(heading(page).locator('.value-return')).toBeAttached();
       await checked(page, `80-C4-next-turn-no-answer-tablet-${scheme}`);
@@ -155,12 +164,12 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     // Purpose 6, C4.
-    test('no answer: the day goes back with the fade and the error toast', async ({ page }) => {
+    test('no answer: the day goes back with the fade and the error in the pop-up from Next day', async ({ page }) => {
       await openCamp(page, TABLET, scheme);
       await advanceFromNow(page, 'hold');
       await page.getByRole('button', { name: 'Next day' }).click();
       await expect(heading(page)).toHaveText('Fen trek, day 2');
-      await expect(page.locator('.toast')).toContainText("Not saved: the server didn't answer.", { timeout: 15_000 });
+      await expect(buttonTip(page).getByRole('status')).toContainText("Not saved: the server didn't answer.", { timeout: 15_000 });
       await expect(heading(page)).toHaveText('Fen trek, day 1');
       await expect(page.locator('.scene-band__date').first()).toHaveText('Day 1');
       await expect(heading(page).locator('.value-return')).toBeAttached();

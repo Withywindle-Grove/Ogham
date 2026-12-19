@@ -5,6 +5,7 @@
 // - A named picture identical to main's is refused, and then nothing at all is written or committed.
 // - A picture main has no copy of yet (a new one) is committed, and said to be new.
 // - A picture no shard kept, two shards holding it differently, an odd name, no names or no run id are refused.
+// - A picture whose section is on the waiting list is skipped, and the lines say so; the rest are committed.
 // - With --no-commit the pictures are written and staged but not committed, and the commit command is printed.
 // - The size is read from the picture's own PNG header; a file that isn't a PNG has no size.
 // - main's copy is read from git (the base, origin/main by default); a picture the base lacks reads as none.
@@ -37,7 +38,7 @@ afterEach(() => {
  * A run whose shards hold the given pictures ({ shard: { name: bytes } }), main's pictures (main: { name: bytes }),
  * and a baselines folder holding the branch's (branch: { name: bytes }). Returns the argv runner and what it did.
  */
-function setUp({ shards, main = {}, branch = {} }) {
+function setUp({ shards, main = {}, branch = {}, waiting = new Set() }) {
   const root = mkdtempSync(path.join(tmpdir(), 'gallery-from-run-'));
   dirs.push(root);
   const baselines = path.join(root, 'baselines');
@@ -63,6 +64,7 @@ function setUp({ shards, main = {}, branch = {} }) {
       return 0;
     },
     tmp: root,
+    waiting,
   };
   const go = (...argv) => run(['--baselines', baselines, ...argv], deps);
   return { go, did, baselines };
@@ -110,6 +112,29 @@ describe('pictures from a run', () => {
     expect(result.ok).toBe(true);
     expect(result.lines).toContain(`- phone-dark-new-part.png (shard 6): 375 x 400 px, ${drawn.length} bytes; new (main has none)`);
     expect(did.commits).toHaveLength(1);
+  });
+
+  // Retro of light, speed and charge, finding 1: a waiting section's picture committed alone fails `npm run check`.
+  it('skips a picture whose section is on the waiting list, says so, and commits the rest', () => {
+    const drawn = png(375, 400, 'n');
+    const { go, did } = setUp({
+      shards: { 2: { 'phone-dark-new-part.png': drawn, 'phone-dark-held-part.png': png(375, 300, 'w') } },
+      waiting: new Set(['phone-dark-held-part.png']),
+    });
+    const result = go('--run', '9', 'phone-dark-new-part.png', 'phone-dark-held-part.png');
+    expect(result.ok).toBe(true);
+    expect(result.lines.some((line) => line.startsWith('- phone-dark-held-part.png: skipped, its section is on the waiting list'))).toBe(true);
+    expect(did.commits.map((c) => c.files.map((f) => path.basename(f)))).toEqual([['phone-dark-new-part.png']]);
+  });
+
+  // With only waiting pictures named, nothing is fetched, written or committed.
+  it('fetches and commits nothing when every named picture is waiting', () => {
+    const { go, did } = setUp({ shards: {}, waiting: new Set(['phone-dark-held-part.png']) });
+    const result = go('--run', '9', 'phone-dark-held-part.png');
+    expect(result.ok).toBe(true);
+    expect(result.lines.at(-1)).toBe('Nothing else named: nothing was written or committed.');
+    expect(did.downloads).toEqual([]);
+    expect(did.commits).toEqual([]);
   });
 
   it('refuses a picture no shard kept, or one two shards hold differently', () => {

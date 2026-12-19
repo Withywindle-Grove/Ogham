@@ -214,7 +214,8 @@ async function openPlayerTab() {
 
 const GATED = ['Old lamp rite', 'Lamp lore', 'Reed whistle', 'Heron lamp'];
 /** The names in the Player tab's pinned list, one per box, in order. */
-const boxNames = () => [...document.querySelectorAll('.pinned-box')].map((b) => b.querySelector('.list-row__title')?.textContent?.replace(', pinned', ''));
+// The name alone: the title also holds ", pinned" and, after the embers, the uses heard ("…, 1 of 1 left"; lsc-6).
+const boxNames = () => [...document.querySelectorAll('.pinned-box')].map((b) => b.querySelector('.list-row__title')?.textContent?.replace(/, pinned[\s\S]*$/, ''));
 
 describe('an ability gated by its option, on the screens (plf-11)', () => {
   // Purpose: with the rule on, the gated abilities are on none of the Player tab's list, its pinned list, and the full
@@ -248,9 +249,10 @@ describe('an ability gated by its option, on the screens (plf-11)', () => {
     await openPlayerTab();
     await screen.findByRole('region', { name: 'Abilities and traits' });
     await waitFor(() => expect(boxNames()).toEqual(['Old lamp rite', 'Steady flame', 'Lamp lore', 'Heron lamp']));
-    const rite = document.querySelectorAll('.pinned-box')[0]!;
-    expect(rite.textContent).toContain('1 of 2 left');
-    expect(document.querySelectorAll('.pinned-box')[3]!.textContent).toContain('None of 1 left');
+    // The uses are embers on screen and words in the row's name (lsc-6).
+    const box = (n: number) => document.querySelectorAll('.pinned-box')[n]!.querySelector('.list-row__body')!.getAttribute('aria-label');
+    expect(box(0)).toContain('1 of 2 left');
+    expect(box(3)).toContain('None of 1 left');
     const play = world.tables.character_play.find((p) => p.actor_id === wren)!;
     expect(play.uses_spent).toEqual({ 'Old lamp rite': 1, 'Heron lamp': 1 });
   });

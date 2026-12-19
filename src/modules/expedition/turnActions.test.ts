@@ -6,7 +6,7 @@ import type { Db } from '../../core/supabase.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import { OTHER_ACTION, TALK_ACTION } from './dungeonTurn.ts';
 import { readPlayerActions, type PlayerAction } from './playerActions.ts';
-import { choosingLine, gmTurnRows, lineFor, liveTurnLines, partyThisTurn, readTurnActions, readyTitle, turnButton, turnChoices, turnReadiness, type TurnCharacter } from './turnActions.ts';
+import { gmTurnRows, lineFor, liveTurnLines, partyThisTurn, readTurnActions, readyTitle, turnButton, turnChoices, turnReadiness, type TurnCharacter } from './turnActions.ts';
 
 const rules = (actions: unknown[]) => ({ exploration: { playerActions: actions } });
 
@@ -213,17 +213,13 @@ describe("the GM's Player Actions (DT2; 82-1, 82-11; #948)", () => {
     ]);
   });
 
-  // Purpose: the tile counts who is ready in the group ("2 of 3 ready") and names who is still choosing; with everyone
+  // Purpose: the tile counts who is ready in the group ("2 of 3 ready") and knows who is still choosing; with everyone
   // ready the sheet's title reads "Everyone is ready".
-  it('counts who is ready and names who is choosing', () => {
+  it('counts who is ready and who is choosing', () => {
     const count = turnReadiness(lines, [wenna, tamsin, orrin, pell], 1);
     expect(count).toEqual({ ready: 2, total: 3, choosing: ['Orrin'] });
     expect(readyTitle(count)).toBe('2 of 3 ready');
-    expect(choosingLine(count.choosing)).toBe('Orrin is choosing.');
     expect(readyTitle({ ready: 3, total: 3, choosing: [] })).toBe('Everyone is ready');
-    expect(choosingLine([])).toBeNull();
-    expect(choosingLine(['Orrin', 'Pell'])).toBe('Orrin and Pell are choosing.');
-    expect(choosingLine(['Orrin', 'Pell', 'Ash', 'Bryn'])).toBe('Orrin, Pell and 2 more are choosing.');
   });
 
   // Purpose: a group with no character in play has nothing to be ready for, so it never reads as "Everyone is ready".

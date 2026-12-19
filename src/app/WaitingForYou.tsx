@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { readOnceThisMoment } from './Statuses.tsx';
 import { readDungeonExit } from '../modules/expedition/dungeonExit.ts';
 import { readTable, type ReadTable } from '../modules/expedition/tables.ts';
 import { approveItem, declineItem, loadCarriers, loadInventory, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
@@ -40,23 +41,25 @@ import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { TradeView } from './TownRequestCards.tsx';
-import { useErrorToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { Icon, StepIcon, type IconName } from '../ui/icons.tsx';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { isSetIconName } from '../ui/iconSet.ts';
 import { StackedButton } from '../ui/parts.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import type { WaitingKind, WaitingMark, WaitingRow } from '../modules/expedition/waitingModel.ts';
-import { CardHost, SceneWaitingProvider, useHasWaitingProvider, useWaitingPanel, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
+import { CardHost, SceneWaitingProvider, useHasWaitingProvider, useWaitingFeed, useWaitingPanel, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
+import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
+import { readTrainingPrompt, TrainingRequestCard, trainingTitle } from './TrainingRequestCard.tsx';
 
 /**
  * What waits for the GM in this list, by kind (for the Players tab's name and glow): one-offs to approve, worn
  * armour's bases to pick, and requests to answer.
  */
 export async function countWaiting(db: Db, campaignId: string): Promise<{ oneOffs: number; bases: number; requests: number; asks: number; read: boolean }> {
-  const [found, requests] = await Promise.all([loadInventory(db, campaignId), loadRequests(db, campaignId, { waiting: true })]);
+  const [found, requests] = await Promise.all([inventoryNow(db, campaignId), waitingRequestsNow(db, campaignId)]);
   const lines = found?.lines ?? [];
   return {
     oneOffs: lines.filter((l) => l.approval === 'pending').length,
@@ -69,6 +72,13 @@ export async function countWaiting(db: Db, campaignId: string): Promise<{ oneOff
     read: found !== null && requests !== null,
   };
 }
+
+// Reads of one moment, shared (the request count gate, gm-scene 47 on Next turn): on the GM's campaign screen the
+// players' items (PlayersWaitingSource), his count of what waits (countWaiting) and, on Scene, the caller's ask
+// (CallerAsks.tsx) read the inventory or the waiting requests again with the same log change, in the same run of effects; the Scene's database functions leave between
+// them, so the connection would send each twice (readFetch.ts). Equal answers, never changed by their readers.
+const inventoryNow = (db: Db, campaignId: string) => readOnceThisMoment(db, `inventory:${campaignId}`, () => loadInventory(db, campaignId));
+export const waitingRequestsNow = (db: Db, campaignId: string) => readOnceThisMoment(db, `waitingRequests:${campaignId}`, () => loadRequests(db, campaignId, { waiting: true }));
 
 export interface WaitingForYouProps {
   db: Db;
@@ -84,8 +94,10 @@ export interface WaitingForYouProps {
 }
 
 /**
- * The panel with its own list. Under the Scene's provider it draws everything waiting there; on its own (the Players
- * tab) it makes a provider of its own. One panel a provider: a split party's second place page draws none.
+ * The panel. Under a provider it draws everything waiting there; on its own it makes a provider of its own. One panel a
+ * provider: a split party's second place page draws none. On the GM's campaign screen the players' items are fed once,
+ * above every tab (`PlayersWaitingSource`, notices-for-the-gm "The provider"); elsewhere (a test, the gallery) the panel
+ * feeds its own, as before.
  */
 export function WaitingForYou(props: WaitingForYouProps) {
   return useHasWaitingProvider() ? (
@@ -99,11 +111,24 @@ export function WaitingForYou(props: WaitingForYouProps) {
 
 function HostedWaiting(props: WaitingForYouProps) {
   const panel = useWaitingPanel();
-  return panel?.hosting ? <PlayersWaiting {...props} /> : null;
+  const fed = useWaitingFeed()?.playersFed ?? false;
+  const reading = useWaitingState()?.playersReading ?? false;
+  if (!panel?.hosting) return null;
+  if (fed) return <WaitingPanel quiet={props.quiet ?? false} loading={reading} />;
+  return (
+    <>
+      <PlayersWaitingSource {...props} />
+      <WaitingPanel quiet={props.quiet ?? false} loading={reading} />
+    </>
+  );
 }
 
-/** This list's own items (players' items), fed to the panel as a source, and the panel. */
-function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: WaitingForYouProps) {
+/**
+ * The players' items (one-offs, armour bases, requests), fed to the provider as the source `players`: drawn by the
+ * panel that hosts them (the place page's, the Players tab's) or by the open Notices pop-up, nowhere else. It says
+ * while its lists are still being read (`setPlayersReading`).
+ */
+export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<WaitingForYouProps, 'quiet'>) {
   const [waiting, setWaiting] = useState<{ line: InventoryLine; carrier: NamedCarrier }[] | null>(null);
   // Worn magic armour waiting for its base (bq3-8), and the setting's item names for the bases.
   const [bases, setBases] = useState<{ list: { line: InventoryLine; carrier: NamedCarrier; choices: string[] }[]; names: Map<string, string> } | null>(null);
@@ -111,7 +136,7 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
   // The one-off the GM is editing before approving it, with what's typed.
   const [editing, setEditing] = useState<{ id: string; name: string; weight: string; slots: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const setProblem = useErrorToast();
+  const { tip, refuse, failed } = useRefusal();
   // Requests (M5 step 12): those waiting, whose they are, and the setting's tables (a failed escape roll's doom table).
   const [requests, setRequests] = useState<{
     list: Request[];
@@ -125,6 +150,8 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
     trades: Map<string, TradeView>;
     /** The campaign's time units, with a buy request waiting: its flip names the campaign day (TC13 piece B). */
     units: TimeUnits | null;
+    /** The setting's coins, for a training request's cost (LU10). */
+    coins: Denomination[];
   } | null>(null);
   // A failed escape roll just sent: the pack's table to roll on (held here, since the card leaves the list on Send).
   const [lost, setLost] = useState<{ table: ReadTable; who: string } | null>(null);
@@ -134,7 +161,7 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
   const logVersion = useLogVersion();
   // logVersion: an undo from the log reloads the list.
   const load = useCallback(async () => {
-    const [inventory, carriers] = await Promise.all([loadInventory(db, campaign.id), loadCarriers(db, campaign.id)]);
+    const [inventory, carriers] = await Promise.all([inventoryNow(db, campaign.id), loadCarriers(db, campaign.id)]);
     if (!inventory || !carriers) return null;
     return inventory.lines
       .filter((l) => l.approval === 'pending')
@@ -146,7 +173,7 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
   }, [db, campaign.id, logVersion]);
 
   const loadBases = useCallback(async () => {
-    const [inventory, carriers] = await Promise.all([loadInventory(db, campaign.id), loadCarriers(db, campaign.id)]);
+    const [inventory, carriers] = await Promise.all([inventoryNow(db, campaign.id), loadCarriers(db, campaign.id)]);
     const list = (inventory?.lines ?? []).filter(waitingForBase).flatMap((line) => {
       const carrier = (carriers ?? []).find((c) => c.actorId === line.actorId);
       const choices = baseArmourChoices(line.details.armour);
@@ -160,7 +187,7 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
 
   const loadWaitingRequests = useCallback(async () => {
     // The caller's ask is its own item, on Scene beside the time strip (CallerAsks.tsx; sl-1, #911), never a request card.
-    const list = ((await loadRequests(db, campaign.id, { waiting: true })) ?? []).filter((r) => r.kind !== 'moveOn');
+    const list = ((await waitingRequestsNow(db, campaign.id)) ?? []).filter((r) => r.kind !== 'moveOn');
     const ids = [...new Set(list.flatMap((r) => [r.actorId, ...(r.kind === 'secretActivity' ? (readSecretActivityPrompt(r.prompt)?.actorIds ?? []) : [])]).filter((id): id is string => id !== null))];
     const [names, setting] = await Promise.all([loadRequestNames(db, ids), list.length ? loadCampaignSetting(db, user.id, campaign.id) : Promise.resolve(null)]);
     // The doom table a failed escape roll opens: from the pack's rule, on the GM's side (never in the request).
@@ -181,7 +208,7 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
     }));
     const settings = setting && list.some((r) => r.kind === 'buy') ? await loadCampaignSettings(db, campaign.id) : null;
     const units = setting && settings ? campaignUnits(settings, setting.rulesSets) : null;
-    return { list, names, doomTable, hirelings, secrets: secret.views, budget: secret.budget, trades, units };
+    return { list, names, doomTable, hirelings, secrets: secret.views, budget: secret.budget, trades, units, coins: denominationsOf(setting?.rulesSets ?? []) };
   }, [db, user.id, campaign.id]);
 
   useEffect(() => {
@@ -194,15 +221,17 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
     };
   }, [load, loadWaitingRequests, loadBases, logVersion]);
 
+  // Table 92-T: a refusal (known at once, or back while the tapped button is on screen) is the pop-up from that button;
+  // an error back after the card has gone is an error toast.
   async function decide(line: InventoryLine, carrier: NamedCarrier, approve: boolean) {
+    const button = tappedButton();
     setBusy(true);
-    setProblem(null);
     const ref = { id: line.id, carrier, version: line.version };
     if (approve && also.includes(line.id)) {
       const saved = await runCommand(registry, db, user, saveHomebrewEntry, { campaignId: campaign.id, campaignName: campaign.name, kind: 'item', data: homebrewItem(line) });
       if (!saved.ok) {
         setBusy(false);
-        return setProblem(saved.message);
+        return failed(saved.message, button);
       }
     }
     let edits: { name: string; weightCoin: number | null; slots: number | null } | undefined;
@@ -212,7 +241,7 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
       const slots = number(editing.slots);
       if (Number.isNaN(weightCoin) || Number.isNaN(slots)) {
         setBusy(false);
-        return setProblem('Weight and slots must be whole numbers.');
+        return refuse('Weight and slots must be whole numbers.', button);
       }
       edits = { name: editing.name, weightCoin, slots };
     }
@@ -222,7 +251,7 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
     if (result.ok) setEditing(null);
     setBusy(false);
     if (!result.ok) {
-      setProblem(result.message);
+      failed(result.message, button);
       // Changed by its player since: show the latest, to decide again.
       if (result.reason === 'stale') setWaiting((await load()) ?? []);
       return;
@@ -242,6 +271,11 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
   }
 
   const loading = waiting === null || requests === null || bases === null;
+  const setReading = useWaitingFeed()?.setPlayersReading;
+  useEffect(() => {
+    setReading?.(loading);
+  }, [setReading, loading]);
+  useEffect(() => () => setReading?.(false), [setReading]);
   // Each of its own items, whole, as it always was: a one-off with its words, a base to pick, a request's card.
   const oneOff = (line: InventoryLine, carrier: NamedCarrier) => (
     <ul className="pack__rows">
@@ -317,6 +351,7 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
         ...waiting.map(({ line, carrier }): WaitingSourceItem => ({
           id: `oneOff:${line.id}`,
           kind: 'playerItem',
+          player: carrier.name,
           title: `${line.name}${line.qty > 1 ? ` ×${line.qty}` : ''}, ${carrier.name}`,
           actions: [],
           card: oneOff(line, carrier),
@@ -324,6 +359,7 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
         ...bases.list.map(({ line, carrier, choices }): WaitingSourceItem => ({
           id: `base:${line.id}`,
           kind: 'playerItem',
+          player: carrier.name,
           title: `Pick the base for ${line.name} (worn by ${carrier.name})`,
           actions: [],
           card: (
@@ -336,9 +372,24 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
           const who = request.actorId ? (requests.names.get(request.actorId) ?? 'A character') : 'The party';
           // A buy request (TC13 piece B, TW8g): the bag's mark and the card's own heading.
           const buying = request.kind === 'buy' ? readBuyPrompt(request.prompt) : null;
+          // A training request (LU10, #832; 75-D4): its own card, Not yet and Allow.
+          if (request.kind === 'training') {
+            return {
+              id: `request:${request.id}`,
+              kind: 'playerItem',
+              title: trainingTitle(who, readTrainingPrompt(request.prompt)),
+              actions: [],
+              card: (
+                <ul className="pack__rows">
+                  <TrainingRequestCard db={db} user={user} campaignId={campaign.id} request={request} who={who} coins={requests.coins} onChanged={() => void requestsChanged()} />
+                </ul>
+              ),
+            };
+          }
           return {
             id: `request:${request.id}`,
             kind: 'playerItem',
+            player: who,
             ...(buying ? { mark: 'bag' as const } : {}),
             title: buying ? `${who} asks for: ${buying.item}` : request.kind === 'escapeRoll' ? `${who}, escape roll` : request.text ? `${who} asks: ${request.text}` : `${who} asks`,
             actions: [],
@@ -366,11 +417,11 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
           };
         }),
       ];
-  const cards = useWaitingSource('players', items);
+  const cards = useWaitingSource('players', items, { inPlace: false });
   return (
     <>
-      <WaitingPanel quiet={quiet} loading={loading} />
       {cards}
+      {tip}
       {lost && <LostBelowDialog table={lost.table} who={lost.who} onClose={() => setLost(null)} />}
       {tableOpen && <TableDialog table={tableOpen.table} title={tableOpen.table.name} intro={`For ${possessive(tableOpen.who)} secret activity. Roll on the pack's table; tell them what comes of it.`} onClose={() => setTableOpen(null)} />}
     </>
@@ -389,6 +440,9 @@ const MARK: Record<Exclude<WaitingKind, 'encounter'>, string> = {
   decision: 'note',
   playerItem: 'note',
   way: 'travel',
+  light: 'light',
+  // The new version's item stands in the pop-ups only (notices-for-the-gm); the panel never draws it.
+  app: 'note',
 };
 
 /** An item's own mark, as the app's icons draw it: a buy request's bag is the Pack's tied sack (TW8g). */

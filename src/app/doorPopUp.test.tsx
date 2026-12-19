@@ -145,23 +145,27 @@ describe('the door pop-up (82-8)', () => {
     expect(door.queryAllByRole('button').filter((b) => b.className.includes('button-primary'))).toEqual([]);
   }, 30000);
 
+  // The toast's Undo is tapped while the toast stands (any tap elsewhere closes it, page 92 part 2, ⚑ 9); the door is
+  // then opened again to see the open door's pop-up.
   it('Opens keeps the door open for the campaign, logged with a toast naming who; its Undo shuts it again', async () => {
     const t = await table();
     render(<Page t={t} />);
     const user = userEvent.setup();
-    const door = await popUp(/A locked door/);
-    await user.click(door.getByRole('button', { name: 'Shoulder the door' }));
-    await user.click(door.getByRole('button', { name: 'Wenna' }));
-    await user.click(door.getByRole('button', { name: 'Opens' }));
-    await waitFor(() => expect(doorRows(t)).toEqual([['to-chapel', 'open']]));
+    const shoulder = async (door: Awaited<ReturnType<typeof popUp>>) => {
+      await user.click(door.getByRole('button', { name: 'Shoulder the door' }));
+      await user.click(door.getByRole('button', { name: 'Wenna' }));
+      await user.click(door.getByRole('button', { name: 'Opens' }));
+      await waitFor(() => expect(doorRows(t)).toEqual([['to-chapel', 'open']]));
+    };
+    await shoulder(await popUp(/A locked door/));
     expect(world.tables.events.some((e) => e.type === 'door.setState' && e.target_table === 'door_states')).toBe(true);
     expect(await screen.findByText('Wenna opened the door to 3. Chapel.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Open the door' }));
-    await user.click((await popUp(/An open door/)).getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(doorRows(t)).toEqual([]));
     await user.click(screen.getByRole('button', { name: 'Open the door' }));
-    await popUp(/A locked door/);
+    await shoulder(await popUp(/A locked door/));
+    await user.click(screen.getByRole('button', { name: 'Open the door' }));
+    await popUp(/An open door/);
   }, 30000);
 
   it('Stays shut writes nothing and closes the pop-up', async () => {

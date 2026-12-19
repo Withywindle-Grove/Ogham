@@ -2,9 +2,9 @@
 // hx-2; page 19 TW1b, approved ap-8; TW12, ap-12; TW1d, ap-21). Under the card's Overview:
 //   Places in town: a pack town's own places (one level under it) in the map key's order, each by its numbered name;
 //   a town with none lists the setting's services and lodgings, as before. A row: the name, its few words, "Closed
-//   today." when closed, and its eye (`town.showPlace`, at once, toast with Undo); the name opens the place's pop-up,
-//   in the wide sheet (piece G, `TownPlaceSheet`), where Open today is set. "N of M shown" counts what the players can see of the town's places, and
-//   Hide all (only while something is shown) hides exactly that, in one write: one log line, one Undo. Eight rows,
+//   today." when closed, and its eye (`town.showPlace`, at once; it glows, no toast, 92-6); the name opens the place's pop-up,
+//   in the wide sheet (piece G, `TownPlaceSheet`), where Open today is set. No count (#1133 B, G3): each eye says what players see;
+//   Hide all (only while something is shown) hides exactly what is shown, in one write: one log line, one Undo (the log's). Eight rows,
 //   then "Show all N" (three on a phone); a find field past twenty places. "Still shown from before" (TW1d): entries
 //   still shown that are not in the town's own list, as ordinary rows with their eyes, the label only while one is.
 //   Things to do: the setting's town activities, a row each; a note folds under its row.
@@ -22,13 +22,15 @@ import { placeOf, placesInTown, type PackPlace } from '../modules/expedition/pla
 import { changedPlace, entryOf, leftoversOf, packTownPlaces, shownOf, thingsToDoOf, townPlaceName, townPlacesOf, type TownPlace, type TownRules } from '../modules/expedition/town.ts';
 import { loadShopPlaces, openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { setActiveNight, setOutDay } from '../modules/expedition/townPlay.ts';
-import { ACTIVE_NIGHT, flipToastWords, OUT_DAY, type TownSwitches } from '../modules/expedition/townSwitches.ts';
+import { ACTIVE_NIGHT, OUT_DAY, type TownSwitches } from '../modules/expedition/townSwitches.ts';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ButtonRow, EyeToggle, ListRow, OpenCard, RowList, SkeletonRows, StackedButton } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
+import { useTapGlow } from './tapGlow.ts';
 import { useOneAtATime } from './useOneAtATime.ts';
 import { stockShopOf } from '../modules/requests/stockTable.ts';
 import { StockTable } from './StockTable.tsx';
@@ -106,6 +108,8 @@ async function makePackPlace(db: Db, user: CurrentUser, campaignId: string, pack
 
 export function GmTownParts({ db, user, campaign, place, visit, rules, checks, switches, offerSwitches, underWay, phone = false, onChanged }: GmTownPartsProps) {
   const show = useToast();
+  const blocked = useBlockedSheet();
+  const { glow, glowClass } = useTapGlow();
   const [tries, setTries] = useState(0);
   const read = useTownList(db, campaign.id, place, rules, tries);
   // The place opened in the wide sheet (piece G): its row's key, then each place opened inside it.
@@ -145,7 +149,7 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
     // The first place shown in a town players don't see yet shows the town with it, in the same tap; only during an
     // expedition: between them the visit has ended and the database refuses a piece shown on it.
     const withTown = on && underWay && visit !== null && !townShown;
-    if (withTown && !description) return show({ text: `Players see ${place.name} once a piece of it is shown: add a Description to the place first.`, error: true });
+    if (withTown && !description) return blocked.explain(`Players see ${place.name} once a piece of it is shown: add a Description to the place first.`, '');
     const alsoShow = withTown && description ? { visitId: visit.id, pieceId: description.id } : null;
     const done = await once(async () => {
       // A pack's shop shown is made a place of the campaign first (place.fromPack; nothing written when it is made
@@ -160,8 +164,9 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
     if (!done) return;
     onChanged();
     if (!done.ok) return show({ text: done.message, error: true });
-    const name = townPlaceName(entry);
-    show({ text: withTown ? `Shown: ${place.name} and ${name}` : `${on ? 'Shown to players' : 'Hidden from players'}: ${name}`, onUndo: () => void undoNewest(showTownPlace.name, done.target ?? null, entry) });
+    // Toasts (page 92 part 2, nfg-7h): on/off, the eye glows (92-6); the town shown too is elsewhere: its toast stays.
+    glow(entry.key);
+    if (withTown) show({ text: `Shown: ${place.name} and ${townPlaceName(entry)}`, onUndo: () => void undoNewest(showTownPlace.name, done.target ?? null, entry) });
   }
 
   // Hide all (hx-2): exactly the rows shown, in one write (one log line, one Undo).
@@ -171,8 +176,8 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
     const done = await once(() => runCommand(registry, db, user, showTownPlace, { campaignId: campaign.id, place, entry: first, others, shown: false }));
     if (!done) return;
     onChanged();
-    if (!done.ok) return show({ text: done.message, error: true });
-    show({ text: `Hidden from players: ${shown.length === 1 ? '1 place' : `${shown.length} places`}`, onUndo: () => void undoNewest(showTownPlace.name, done.target ?? null, first) });
+    // No toast (92-7): every eye shuts in place and the count says "0 of N shown"; one log line, its Undo the log's.
+    if (!done.ok) show({ text: done.message, error: true });
   }
 
   async function setOpen(entry: TownPlace, open: boolean) {
@@ -180,8 +185,8 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
     const done = await once(() => runCommand(registry, db, user, openTownPlace, { campaignId: campaign.id, place, entry, open }));
     if (!done) return;
     onChanged();
-    if (!done.ok) return show({ text: done.message, error: true });
-    show({ text: `${townPlaceName(entry)}: ${open ? 'Open' : 'Closed'}`, onUndo: () => void undoNewest(openTownPlace.name, done.target ?? null, entry) });
+    // On/off (92-6): no toast; the sheet's Open today and the row's "Closed today." change; the log keeps its Undo.
+    if (!done.ok) show({ text: done.message, error: true });
   }
 
   const row = (p: TownPlace) => {
@@ -202,7 +207,7 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
         }
         openLabel={`Open ${name}`}
         onOpen={() => setOpened({ key: p.key, inside: [] })}
-        control={<EyeToggle label={`Shown to players: ${name}`} shown={entryOf(place.town, p).shown} onChange={() => void toggleShown(p)} />}
+        control={<span className={glowClass('gm-town__eye', p.key)}><EyeToggle label={`Shown to players: ${name}`} shown={entryOf(place.town, p).shown} onChange={() => void toggleShown(p)} /></span>}
       />
     );
   };
@@ -218,13 +223,14 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
 
   return (
     <>
+      {blocked.sheet}
       <div className="place-page__section gm-town" role="group" aria-label="Places in town">
         <div className="gm-town__head">
           <h3 className="place-page__heading">Places in town</h3>
-          {read && read !== 'failed' && total > 0 && (
+          {/* No "N of M shown" count: each row's eye says it (#1133 B, G3; Francis, 2026-12-17, the town too). */}
+          {read && read !== 'failed' && total > 0 && shown.length > 0 && (
             <span className="place-page__foot-end">
-              <span className="place-page__count">{`${shown.length} of ${total} shown`}</span>
-              {shown.length > 0 && <StackedButton icon="eye-shut" label="Hide all" aria-label="Hide all places in town" onClick={() => void hideAll()} />}
+              <StackedButton icon="eye-shut" label="Hide all" aria-label="Hide all places in town" onClick={() => void hideAll()} />
             </span>
           )}
         </div>
@@ -330,6 +336,7 @@ function SafetyAndEncounters({
   onChanged,
 }: Pick<GmTownPartsProps, 'db' | 'user' | 'campaign' | 'place' | 'checks' | 'switches' | 'offerSwitches' | 'underWay' | 'onChanged'>) {
   const show = useToast();
+  const { glow, glowClass } = useTapGlow();
   const [sheet, setSheet] = useState(false);
   const uses = (which: 'outDay' | 'activeNight') => checks.some((c) => c.onlyWhen === which);
   const offered = (['outDay', 'activeNight'] as const).filter((w) => offerSwitches && (uses(w) || switches?.[w]));
@@ -340,16 +347,9 @@ function SafetyAndEncounters({
     const done = await runCommand(registry, db, user, command, { campaignId: campaign.id, on });
     onChanged();
     if (!done.ok) return show({ text: done.message, error: true });
-    show({
-      text: flipToastWords(switches, which, on),
-      onUndo: () =>
-        // The campaign's own row, as the flip answered it (FX3-15, #938): its two switches are fields of it.
-        void (done.target ? undoLatest(registry, db, user, campaign.id, command.name, done.target) : Promise.resolve({ kind: 'nothing' as const })).then((result) => {
-          onChanged();
-          const notUndone = whyNotUndone(result);
-          if (notUndone) show({ text: notUndone, error: true });
-        }),
-    });
+    // On/off (92-6): no toast; the row glows, and the other's too when a turn-on puts it out (sw-2).
+    glow(which);
+    if (on && switches?.[which === 'outDay' ? 'activeNight' : 'outDay']) glow(which === 'outDay' ? 'activeNight' : 'outDay');
   }
 
   const words = safetyWords(place, offered, switches);
@@ -369,7 +369,7 @@ function SafetyAndEncounters({
             )}
             {!underWay && checks.length > 0 && <p className="place-page__hint">They come due only during an expedition.</p>}
             {offered.map((w) => (
-              <div key={w} className="gm-town__switch">
+              <div key={w} className={glowClass('gm-town__switch', w)}>
                 <span className="gm-town__switch-name">{w === 'outDay' ? OUT_DAY : ACTIVE_NIGHT}</span>
                 <ButtonRow<'off' | 'on'>
                   label={w === 'outDay' ? OUT_DAY : ACTIVE_NIGHT}

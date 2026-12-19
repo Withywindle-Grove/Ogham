@@ -108,43 +108,31 @@ it('an Undo after someone saved the pack again writes nothing and says so', asyn
   expect(entries()).toContain('rope: Rope, mended');
 });
 
-// Purpose: an Undo tapped while another change is saving waits for it, then runs: neither is lost.
-it('an Undo tapped while another Update is saving waits for it, then runs', async () => {
+// Purpose: the tap that starts another Update closes the first Update's toast (any tap elsewhere closes it, page 92
+// part 2, ⚑ 9), so its Undo can no longer be tapped while the other saves; both Updates are kept.
+it('the tap that starts another Update closes the first one’s toast, and both are kept', async () => {
   const { world } = await opened();
   const tap = userEvent.setup();
   await update(tap, 'Mire Rules', mireRules('2', NEWER));
   await screen.findByText('Mire Rules was updated.');
-  // Fen Rules' Update is held while it saves.
-  const rpc = world.db.rpc.bind(world.db) as unknown as (...args: unknown[]) => Promise<unknown>;
-  const saved: string[] = [];
-  let release = () => {};
-  const held = new Promise<void>((go) => (release = go));
-  vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: { replace_pack_id?: string }) => {
-    if (name !== 'import_pack') return rpc(name, args);
-    saved.push(String(args.replace_pack_id));
-    return args.replace_pack_id === 'pack-fen' ? held.then(() => rpc(name, args)) : rpc(name, args);
-  }) as unknown as typeof world.db.rpc);
   await update(tap, 'Fen Rules', mireRules('2', NEWER, 'Fen Rules'));
-  await waitFor(() => expect(saved).toEqual(['pack-fen']));
-  await tap.click(screen.getByRole('button', { name: 'Undo' }));
-  await new Promise((later) => setTimeout(later, 250));
-  expect(saved).toEqual(['pack-fen']);
-  release();
-  await waitFor(() => expect(world.tables.packs[0]?.version).toBe('1'));
-  expect(world.tables.packs[1]?.version).toBe('2');
+  expect(screen.queryByText('Mire Rules was updated.')).toBeNull();
+  await waitFor(() => expect(world.tables.packs[1]?.version).toBe('2'));
+  expect(world.tables.packs[0]?.version).toBe('2');
 });
 
-// Purpose: an Undo closes a preview opened after the Update: its counts compared with the version just undone.
-it('an Undo closes a preview opened after the Update', async () => {
+// Purpose: the tap that opens a preview after the Update closes its toast (page 92 part 2, ⚑ 9), so its Undo is never
+// tapped under that preview; the preview stays open and the Update is kept.
+it('the tap that opens a preview after the Update closes its toast, and the preview stays', async () => {
   const { world } = await opened();
   const tap = userEvent.setup();
   await update(tap, 'Mire Rules', mireRules('2', NEWER));
   await screen.findByText('Mire Rules was updated.');
   await tap.upload(screen.getByLabelText('Update Mire Rules from a new file'), mireRules('3', NEWER));
   await screen.findByRole('heading', { name: 'Update Mire Rules' });
-  await tap.click(screen.getByRole('button', { name: 'Undo' }));
-  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Update Mire Rules' })).toBeNull());
-  expect(world.tables.packs[0]?.version).toBe('1');
+  expect(screen.queryByText('Mire Rules was updated.')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  expect(world.tables.packs[0]?.version).toBe('2');
 });
 
 /** A campaign's Setting rules, open for its GM: Mire Rules and Fen Rules, and Fen the character with a Bog bell. */

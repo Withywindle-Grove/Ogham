@@ -13,7 +13,7 @@
 //   3. The GM's marching order, drawing its status book from his Scene's slice, asks for no read of the slice of its
 //      own after his move: his Scene reads it after any command of this device.
 // Invented names only.
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../core/supabase.ts';
@@ -180,7 +180,8 @@ describe("the GM's marching order leaves the slice's read to his Scene", () => {
     const slider = screen.getAllByRole('slider', { name: /^Move (Wren|Ash)$/ }).at(-1)!;
     slider.focus();
     await user.keyboard('{ArrowUp}');
-    expect(await screen.findByText(/^Moved (Wren|Ash) to the front$/)).toBeTruthy();
+    // The move has no toast (the row shows it, #1342): wait for its event.
+    await waitFor(() => expect(world.tables.events.some((e) => e.type === 'marching.set')).toBe(true));
     await settle();
     await settle();
     // Two, as before the order drew from the slice: the Scene's read after a command of this device (onOwnWrite), and

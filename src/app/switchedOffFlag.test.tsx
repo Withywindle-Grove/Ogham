@@ -177,9 +177,10 @@ describe("the GM's flag on the Players page (56-4)", () => {
     expect(screen.getByRole('dialog', { name: 'Ash-kin is off in this campaign' })).toBeTruthy();
   });
 
-  // Purpose: when reading the campaign's rules throws (the connection drops mid-read), the toast says nothing changed
-  // and the button works again: a second tap turns Ash-kin back on (cs-22).
-  it('says so when the read throws, and the button works again', async () => {
+  // Purpose: when reading the campaign's rules throws (the connection drops mid-read), the pop-up from the button says
+  // nothing changed, the button still on screen (page 92 part 2, 92-8), and the button works again once it closes: a
+  // second tap turns Ash-kin back on (cs-22).
+  it('says so from the button when the read throws, and the button works again', async () => {
     await campaignWithAshKinOff();
     const user = await openPlayers();
     await user.click(await within(rowOf('Wren')).findByRole('button', { name: LINE }));
@@ -190,21 +191,23 @@ describe("the GM's flag on the Players page (56-4)", () => {
       return from(table as never);
     }) as unknown as typeof world.db.from);
     await user.click(screen.getByRole('button', { name: 'Turn Ash-kin back on' }));
-    expect(await screen.findByText("Couldn't read this campaign's rules, so nothing changed. Try again.")).toBeTruthy();
+    expect((await screen.findByText("Couldn't read this campaign's rules, so nothing changed. Try again.")).closest('.button-tip')).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
     spy.mockRestore();
     expect(stored()['$pick:ash-kin']).toBe('off');
+    await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Turn Ash-kin back on' }));
     await waitFor(() => expect(stored()['$pick:ash-kin']).toBe('on'));
   });
 
-  // Purpose: on a retired campaign the button stays tappable and says why; nothing changes.
-  it('says why on a retired campaign, changing nothing', async () => {
+  // Purpose: on a retired campaign the button stays tappable and says why, in the pop-up from the button; nothing changes.
+  it('says why from the button on a retired campaign, changing nothing', async () => {
     await campaignWithAshKinOff();
     Object.assign(world.tables.campaigns.find((c) => c.id === campaignId)!, { retired_at: '2026-12-02T13:00:00Z' });
     const user = await openPlayers();
     await user.click(await within(rowOf('Wren')).findByRole('button', { name: LINE }));
     await user.click(screen.getByRole('button', { name: 'Turn Ash-kin back on' }));
-    expect(await screen.findByText(/This campaign is retired: nothing in it can change/)).toBeTruthy();
+    expect((await screen.findByText(/This campaign is retired: nothing in it can change/)).closest('.button-tip')).toBeTruthy();
     expect(stored()['$pick:ash-kin']).toBe('off');
   });
 });

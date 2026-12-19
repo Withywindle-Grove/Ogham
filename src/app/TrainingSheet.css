@@ -1,0 +1,141 @@
+/* The training sheet and the mentors pop-up (LU10, #832; page 75, 75-D1 to D3, P3, P4). Tokens only (hard rule 7). */
+.training {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* The pack's own words, in italics (page 75's standard). */
+.training__quote {
+  margin: 0;
+  font-style: italic;
+}
+
+.training__who,
+.training__weeks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Alone and With a mentor (la-4; 75-D1, P3): one height and width. The grid's columns give the width; each button
+   stretches to the row's height, where a name that wraps at 375 px makes one taller. */
+.training__who .button-row--grid > button {
+  align-self: stretch;
+}
+
+/* "Who trains <name>" with its ⓘ beside it (page 75's redraw, 75-D1; #1330). */
+.training__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.training__hint,
+.training__sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+/* The mentor chosen (75-D3): a field-like button, the circle, the name over its line, the chevron. */
+.training__mentor {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap-step);
+  padding: var(--space-1) var(--pad);
+  border: var(--line-hair) solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.training__face {
+  flex: none;
+}
+
+.training__mentor-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.training__mentor-name {
+  font-weight: var(--weight-bold);
+}
+
+/* The cost (75-D3, P3): its working at the left, wrapping there; the sum in bold at the right of the same row, at
+   every width; a dotted rule under it. */
+.training__cost {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  padding-bottom: var(--space-2);
+  border-bottom: var(--line-hair) dotted var(--rule);
+  font-variant-numeric: tabular-nums;
+}
+
+.training__cost > span {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.training__cost > b {
+  flex: none;
+  white-space: nowrap;
+}
+
+.training__purse {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.training__missing {
+  margin: 0;
+  color: var(--danger);
+}
+
+/* The mentors (75-D2): a row a mentor, the circle, the words, Pick; a dotted rule under each. */
+.training__mentors {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.training__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+  border-bottom: var(--line-hair) dotted var(--rule);
+}
+
+/* The GM's training request, in Waiting for you and behind Notices (75-D4): the circle, the words, Not yet and
+   Allow; the buttons go under the words where the card is too narrow for them beside. */
+.training__request {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: none;
+}
+
+.training__request .training__mentor-words {
+  flex: 1 1 calc(var(--space-8) * 3);
+}
+
+/* Not yet · Allow, one button group on its own line under the words (la-4; page 75's redraw, 75-D4; #1330). */
+.training__answers {
+  flex: 1 1 100%;
+}

@@ -8,6 +8,8 @@ import { taggedDb } from '../../src/core/eventTags.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
 import { setHp } from '../../src/modules/characters/hp.ts';
+import { toPartyXpLine } from '../../src/modules/characters/partyXp.ts';
+import { toMentor, toTraining } from '../../src/modules/characters/levelUpData.ts';
 import { toClock, toExpedition, toSession } from '../../src/modules/expedition/play.ts';
 import { toCheckResult, toCheckReveal, toReminder } from '../../src/modules/expedition/reminderPlay.ts';
 import { toTablePin } from '../../src/modules/expedition/tablePins.ts';
@@ -22,8 +24,10 @@ import { loadSheetChanges } from '../../src/modules/characters/sheetChanges.ts';
 import { permissionCases, type CaseWorld, type Who } from '../../src/testing/permissionCases.ts';
 import { buildWorld, must, tearDownWorld, type World } from './world.ts';
 
-// Account-level changes (your own name) aren't campaign events.
-const UNLOGGED = new Set(['profile.rename', 'library.import', 'library.update', 'library.copyHomebrew', 'library.editEntry', 'roll.record', 'rule.skipped', 'library.addPicture']);
+// Account-level changes (your own name) aren't campaign events. Nor is the players' copy of a level's picture
+// (map.sendView, log 'none', as library.addPicture): the GM's device sends it again after each move or reveal, which the
+// log already holds; its asset row's line is the table's own (`assets.insert`), not the command's (fix-959-db-red).
+const UNLOGGED = new Set(['profile.rename', 'library.import', 'library.update', 'library.copyHomebrew', 'library.editEntry', 'roll.record', 'rule.skipped', 'library.addPicture', 'map.sendView']);
 
 let world: World;
 let cases: CaseWorld;
@@ -158,6 +162,29 @@ beforeAll(async () => {
       const hit = await this.freshCheckResult(campaignId);
       return toWaitingEncounter(must(await world.admin.from('waiting_encounters').insert({ campaign_id: campaignId, check_result_id: hit.id }).select().single()));
     },
+    async freshClassedCharacter(owner) {
+      const row = must(
+        await world.admin
+          .from('actors')
+          .insert({ campaign_id: world.campaignId, kind: 'pc', name: 'A fresh warden', owner_type: 'user', owner_user_id: person(owner).id, approval: 'approved', status: 'active', level: 1, classes: [{ classRef: 'lantern-warden', level: 1, xp: 0 }] })
+          .select()
+          .single(),
+      );
+      return toCharacterRef(row);
+    },
+    async freshTraining() {
+      const character = await this.freshClassedCharacter('playerA');
+      return toTraining(must(await world.playerA.db.rpc('ask_training', { campaign: world.campaignId, actor: character.id, to_level: 2, weeks_count: 2, coins: {} })));
+    },
+    async freshMentor(shown) {
+      const person = await this.freshCharacter('playerB', 'approved');
+      const words = { actorId: person.id, name: 'Dame Orrin', classes: ['lantern-warden'], level: 7, trainsTo: 6, place: 'The Fenwatch keep' };
+      const marked = toMentor(must(await world.gm.db.rpc('mark_mentor', { campaign: world.campaignId, mentor: words })));
+      return shown ? toMentor(must(await world.gm.db.rpc('show_mentor', { campaign: world.campaignId, mentor: words }))) : marked;
+    },
+    async freshPartyXpLine(campaignId) {
+      return toPartyXpLine(must(await world.admin.from('party_xp_lines').insert({ campaign_id: campaignId, source: 'foes', amount: 12, what: 'Bog lurker' }).select().single()));
+    },
     async freshTravel(group = 1) {
       const expedition = await this.freshExpedition(world.campaignId);
       return toTravelGroup(must(await world.admin.from('travel_groups').insert({ campaign_id: world.campaignId, expedition_id: expedition.id, group_number: group, day: 0, total: 8 }).select().single()));
@@ -289,6 +316,36 @@ beforeAll(async () => {
       const data = { id: route, from: 'lamp-quay', to: 'reed-gate', travel: { value: 1, unit: 'turn' }, onlyAfter: { note: 'when three lamps are lit' } };
       must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'route', pack_entry_id: route, name: 'The Reed Gate way', data }).select());
       return { packId, route };
+    },
+    async freshMapCopy() {
+      // DM3: a place of the campaign with the GM's copy of its map, not shown to players, and no grid yet.
+      const asset = must(await world.admin.from('assets').insert({ campaign_id: world.campaignId, kind: 'map', name: 'The cellar plan', visibility: 'gm' }).select('id').single()).id as string;
+      const place = must(await world.admin.from('places').insert({ campaign_id: world.campaignId, name: `The Lamp Cellar ${crypto.randomUUID().slice(0, 8)}`, map_asset_id: asset }).select('id').single()).id as string;
+      return { placeId: place, assetId: asset };
+    },
+    async freshLevelGrid() {
+      // DM3 and sb-1: a live 10 by 8 grid kept by the GM on a fresh map copy, and a players' copy of its picture.
+      const { placeId, assetId } = await this.freshMapCopy();
+      const made = await world.gm.db.rpc('add_level_grid', { place: placeId, asset: assetId, width: 10, height: 8, feet: 5, pixels: 70 });
+      if (made.error) throw made.error;
+      const view = must(await world.admin.from('assets').insert({ campaign_id: world.campaignId, kind: 'mapView', name: 'The cellar plan, as players see it', visibility: 'all' }).select('id').single()).id as string;
+      return { campaignId: world.campaignId, gridId: (made.data as { id: string }).id, viewAssetId: view };
+    },
+    async freshGridReveal() {
+      // DM6: a room of a fresh grid revealed to the players by the GM.
+      const { campaignId, gridId } = await this.freshLevelGrid();
+      const shown = await world.gm.db.rpc('reveal_grid', { grid: gridId, label: '3. The Lamp Cellar', squares: [[1, 1], [2, 1]] });
+      if (shown.error) throw shown.error;
+      return { campaignId, revealId: (shown.data as { id: string }).id };
+    },
+    async freshCallerGrid() {
+      // DM8: the caller's campaign, with a live 10 by 8 grid the GM kept there.
+      const { caller, other } = await this.freshCaller();
+      const asset = must(await world.admin.from('assets').insert({ campaign_id: caller.campaignId, kind: 'map', name: 'The cellar plan', visibility: 'gm' }).select('id').single()).id as string;
+      const place = must(await world.admin.from('places').insert({ campaign_id: caller.campaignId, name: 'The Lamp Cellar', map_asset_id: asset }).select('id').single()).id as string;
+      const made = await world.gm.db.rpc('add_level_grid', { place, asset, width: 10, height: 8, feet: 5, pixels: 70 });
+      if (made.error) throw made.error;
+      return { caller, other, gridId: (made.data as { id: string }).id };
     },
     async freshHiddenWay() {
       // DT3: a `hidden` route of an attached pack (invented words), never revealed.

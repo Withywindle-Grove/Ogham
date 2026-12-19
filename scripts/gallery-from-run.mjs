@@ -9,7 +9,10 @@
 // It refuses, writing and committing nothing at all, when a named picture is identical to the base's (main's) copy
 // (the run kept the approved picture rather than drawing a new one: delete the old picture and push for a fresh run,
 // or announce it for a redraw, docs/testing.md), when no shard kept it, when two shards hold it differently, or when a
-// name is not a gallery picture's. It prints each picture's size, in pixels and bytes, beside the base's. Run it from
+// name is not a gallery picture's. It skips, and says so, a picture whose section is on the waiting list
+// (scripts/gallery-waiting.mjs): committed alone, it fails `npm run check` (the list must hold only sections that
+// lack their pictures); those land together with the commit that takes the section off the list (retro of light,
+// speed and charge, finding 1). It prints each picture's size, in pixels and bytes, beside the base's. Run it from
 // the repository's root, on the branch the pictures are for; it fetches the base first. --no-commit only stages.
 // docs/testing.md, The component gallery, says when to use it.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -18,6 +21,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PICTURE } from './ci-redraws.mjs';
+import { waitingPictures } from './gallery-waiting.mjs';
 
 /** Where the approved pictures sit in the repository (the path read from the base). */
 const GALLERY = 'tests/layout/gallery-baselines';
@@ -80,6 +84,7 @@ const realDeps = {
   commit: (message, files) =>
     spawnSync('bash', ['scripts/check-slot.sh', 'git', 'commit', '-m', message, '--', ...files], { stdio: 'inherit' }).status ?? 1,
   tmp: null,
+  waiting: waitingPictures(),
 };
 
 /** The whole job. Returns { ok, lines } to print. */
@@ -90,8 +95,14 @@ export function run(argv, deps = realDeps) {
   if (odd.length) {
     return { ok: false, lines: odd.map((name) => `- ${name}: not a gallery picture name (lowercase words and dashes, then .png)`) };
   }
-  const names = [...new Set(args.names)];
+  const waiting = deps.waiting ?? waitingPictures();
+  const skipped = [...new Set(args.names)].filter((name) => waiting.has(name));
+  const names = [...new Set(args.names)].filter((name) => !waiting.has(name));
   const lines = [`Gallery pictures from run ${args.run}, against ${args.base}:`];
+  for (const name of skipped) {
+    lines.push(`- ${name}: skipped, its section is on the waiting list (scripts/gallery-waiting.mjs); commit its four pictures with the line that takes it off`);
+  }
+  if (!names.length) return { ok: true, lines: [...lines, 'Nothing else named: nothing was written or committed.'] };
   deps.fetchBase(args.base);
   const tmp = deps.tmp ?? mkdtempSync(path.join(tmpdir(), 'gallery-from-run-'));
   try {

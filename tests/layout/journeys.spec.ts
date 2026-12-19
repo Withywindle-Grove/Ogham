@@ -58,6 +58,15 @@ class Journey {
 
 const campaignRow = (page: Page) => page.getByRole('button', { name: /The Drowned Marches/ });
 
+/**
+ * The tap that opens Notices from the Menu bar, where a due check waits since the place page lost "Waiting for you"
+ * (notices-for-the-gm, #1334; neither pop-up opens by itself). It adds one tap to journey 3 (4) and the Combined GM
+ * turn (3 on a miss, 5 on a hit), as Francis ruled (nfg-1334-1; docs/06, Key journeys). On a phone Notices stands in
+ * the top row (#1336, frame 92-P5), so both journeys run at both sizes.
+ */
+const NOTICES_TAP = 1;
+const notices = (page: Page) => page.getByRole('button', { name: /^Notices, \d+ waiting$/ });
+
 async function playerScreen(page: Page) {
   await page.goto('/layout.html?as=player');
   await campaignRow(page).click();
@@ -117,9 +126,9 @@ for (const size of [
       journey.expectWithin({ taps: 1, screens: 0 });
     });
 
-    test('3. Turn, a check due (GM): 3 taps, 0 screen changes', async ({ page }) => {
-      // Next turn → a modifier → outcome on the reminder card (M5 step 6; ruled 2026-10-29: the ±1 chips sit on the
-      // check's line, one tap). The harness's GM reminder is a check every 2 turns, so the second turn brings it.
+    test('3. Turn, a check due (GM): 4 taps with Notices, 0 screen changes', async ({ page }) => {
+      // Next turn → Notices → a modifier → outcome on the reminder card (M5 step 6; ruled 2026-10-29: the ±1 chips sit
+      // on the check's line, one tap). The harness's GM reminder is a check every 2 turns, so the second turn brings it.
       await gmScene(page, true);
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
@@ -128,12 +137,13 @@ for (const size of [
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: 'Next turn' }));
-      const due = page.getByRole('region', { name: 'Due' });
+      await journey.tap(notices(page));
+      const due = page.getByRole('dialog', { name: 'Notices' }).getByRole('region', { name: 'Due' });
       await journey.tap(due.getByRole('button', { name: '+1 face, Wandering check' }));
       await expect(due.getByText('Roll 1d6, on 1–2')).toBeVisible();
       await journey.tap(due.getByRole('button', { name: 'Miss, Wandering check' }));
       await expect(page.getByText('Wandering check: a miss, next at turn 5')).toBeVisible();
-      journey.expectWithin({ taps: 3, screens: 0 });
+      journey.expectWithin({ taps: 3 + NOTICES_TAP, screens: 0 });
     });
 
     test.fixme('4. Take damage (player): 2 taps, 0 screen changes', async () => {
@@ -142,16 +152,19 @@ for (const size of [
     });
 
     test('5. Light a torch (player): 1–2 taps, 0 screen changes', async ({ page }) => {
-      // Light (→ pick if more than one light; M5 step 7). Wren carries one light, rushlights, so it's one tap: the
-      // light's ring over "Light", in the light's tile (lt-2, lt-4; page 35; 79-11, la-5).
+      // Light (M5 step 7; lsc-3, page 91, 91-R2): Wren carries one light, rushlights, so it's two taps: the light
+      // tile's ring, then the pop-up's Light row (the pop-up is no screen change).
       await playerScreen(page);
       const journey = new Journey(page);
       await journey.start();
       const tile = page.locator('.player-tiles__light');
       await journey.tap(tile.getByRole('button', { name: /^Light / }));
-      // Once lit, the light stays in its tile with no Light heading, its line there.
-      await expect(tile.locator('.light-block--at-hand').getByText('Lit, 6 turns left')).toBeVisible();
-      await expect(page.getByText('Lit a rushlight.')).toBeVisible();
+      await journey.tap(page.getByRole('dialog').getByRole('button', { name: 'Light', exact: true }));
+      // Once lit, the light stays in its tile with no Light heading, its 6 turns inside the ring.
+      await expect(tile.locator('.light-ring__figure')).toHaveText('6');
+      // No toast any more (#1337): the lit ring is the answer; Undo is the log's.
+      await expect(page.getByText('Lit a rushlight.')).toHaveCount(0);
+      await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);
       journey.expectWithin({ taps: 2, screens: 0 });
     });
 
@@ -245,13 +258,15 @@ for (const size of [
       await page.getByRole('button', { name: '+ Piece' }).click();
       await page.getByLabel('What players will see').fill('A low vaulted hall, knee-deep in black water');
       await page.getByRole('button', { name: 'Add', exact: true }).click();
-      await expect(page.getByText('0 of 1 shown')).toBeVisible();
+      // The new piece is on the page, with no count at the foot (#1133 B, G3).
+      await expect(page.getByRole('button', { name: 'Edit piece: A low vaulted hall, knee-deep in black water' })).toBeVisible();
+      await expect(page.locator('.place-page__foot').getByText(/of \d+ shown/)).toHaveCount(0);
       const eye = page.getByRole('button', { name: 'Show players' });
       const box = await eye.boundingBox();
       expect(box && Math.round(box.width) >= 44 && Math.round(box.height) >= 44).toBe(true);
       await eye.click();
       await expect(page.getByRole('button', { name: 'Hide from players' })).toBeVisible();
-      await expect(page.getByText('1 of 1 shown')).toBeVisible();
+      await expect(page.locator('.place-page__foot').getByRole('button', { name: 'Hide all' })).toBeVisible();
     });
 
     test('Places: a player sees the place the GM has shown on Scene (375 px phone, tablet)', async ({ page }) => {
@@ -267,7 +282,7 @@ for (const size of [
       await expect(page.getByText('Moth wings swept into one corner')).toHaveCount(0);
     });
 
-    test('Combined GM turn: 2 taps on a miss, 4 on a hit', async ({ page }) => {
+    test('Combined GM turn: 3 taps on a miss, 5 on a hit, each with Notices', async ({ page }) => {
       // Re-budgeted 2026-10-30 (06, Key journeys): Next turn (1) + the check's Hit or Miss (1) + on a hit the
       // table pick and row (2), on the Explore screen, never leaving it. No activity: Act… left turn modes (DG12).
       // M5b step 2: the hit queues its Encounter waiting card by itself (no extra tap). With ?tables=1 the harness's
@@ -282,25 +297,31 @@ for (const size of [
       const miss = new Journey(page);
       await miss.start();
       await miss.tap(page.getByRole('button', { name: 'Next turn' }));
-      await miss.tap(page.getByRole('region', { name: 'Due' }).getByRole('button', { name: 'Miss, Wandering check' }));
+      await miss.tap(notices(page));
+      await miss.tap(page.getByRole('dialog', { name: 'Notices' }).getByRole('region', { name: 'Due' }).getByRole('button', { name: 'Miss, Wandering check' }));
       await expect(page.getByText('Wandering check: a miss, next at turn 5')).toBeVisible();
-      miss.expectWithin({ taps: 2, screens: 0 });
+      miss.expectWithin({ taps: 2 + NOTICES_TAP, screens: 0 });
+      await page.getByRole('dialog', { name: 'Notices' }).getByRole('button', { name: /^Close/ }).click();
 
       await page.getByRole('button', { name: 'Next turn' }).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 4' })).toBeVisible();
       const hit = new Journey(page);
       await hit.start();
       await hit.tap(page.getByRole('button', { name: 'Next turn' }));
-      // Since S8b the check is a row of "Waiting for you" (its one button is Hit), the reminder's card the open item.
-      await hit.tap(page.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: 'Hit, Wandering check' }));
+      // The check's line is an item of Notices (notices-for-the-gm), its one button Hit.
+      await hit.tap(notices(page));
+      await hit.tap(page.getByRole('dialog', { name: 'Notices' }).getByRole('region', { name: 'Due' }).getByRole('button', { name: 'Hit, Wandering check' }));
       await hit.tap(page.getByRole('dialog', { name: 'Wandering check, Hit' }).getByRole('button', { name: /^Mortal/ }));
       await hit.tap(page.getByRole('dialog', { name: 'Mortal' }).getByRole('radio', { name: /Pilgrims lost/ }));
       await expect(page.getByText(/^1–4: Pilgrims lost/)).toBeVisible();
-      hit.expectWithin({ taps: 4, screens: 0 });
+      hit.expectWithin({ taps: 4 + NOTICES_TAP, screens: 0 });
       await page.getByRole('dialog', { name: 'Mortal' }).getByRole('button', { name: 'Back' }).click();
       await page.getByRole('dialog', { name: 'Wandering check, Hit' }).getByRole('button', { name: 'Close' }).click();
-      // Since sf-4 one encounter is one card: the panel's open card is "An encounter", reading the picked row's words.
-      const waiting = page.getByRole('region', { name: 'Waiting for you' });
+      // Since sf-4 one encounter is one card: it waits behind the "!" (notices-for-the-gm), reading the picked row's words.
+      const notice = page.getByRole('dialog', { name: 'Notices' });
+      if (await notice.count()) await notice.getByRole('button', { name: /^Close/ }).click();
+      await page.getByRole('button', { name: /^Urgent, \d+ waiting$/ }).click();
+      const waiting = page.getByRole('dialog', { name: 'Urgent' });
       await expect(waiting.getByRole('heading', { name: 'An encounter' })).toBeVisible();
       await expect(waiting.locator('.waiting-encounter__line')).toHaveText(/Pilgrims lost/);
     });

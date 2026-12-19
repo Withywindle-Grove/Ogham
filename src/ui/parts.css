@@ -495,23 +495,9 @@
   color: var(--ink);
 }
 
-/* The use dots inside a chip (tc-2): filled (accent) for a use left, a ring (muted) for a spent one, as Use dots. */
-.use-pips {
-  color: var(--accent);
-  letter-spacing: 0.1em;
-}
-
-.use-pips__spent {
-  color: var(--muted);
-}
-
-/* The ink pips (frame P1 of december/14): the Player screen's Traits rows draw both marks in ink, the rings too. */
-.use-pips--ink {
-  color: var(--ink);
-}
-
-.use-pips--ink .use-pips__spent {
-  color: var(--ink);
+/* A chip's uses (tc-2; lsc-6): the plain embers after the name, a small space before them. */
+.chip--trait .embers {
+  margin-inline-start: var(--space-1);
 }
 
 .chip__note--quiet {
@@ -1664,7 +1650,7 @@
   font-size: var(--text-14);
 }
 
-/* Use dots (ruled 2026-10-26): a filled dot is a use left; the words beside say how many. */
+/* Use dots (ruled 2026-10-26): an ember is a use left, a cold ring a spent one (lsc-b3); the words beside say how many. */
 .use-dots {
   display: flex;
   flex-wrap: wrap;
@@ -1673,19 +1659,15 @@
 }
 
 .use-dots__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: var(--tap);
   min-height: var(--tap);
   border: none;
   border-radius: 50%;
   background: none;
-  color: var(--accent);
-  font-size: var(--text-24);
-  line-height: 1;
   cursor: pointer;
-}
-
-.use-dots__dot--spent {
-  color: var(--muted);
 }
 
 .use-dots__left {
@@ -2151,17 +2133,6 @@ details[open] > summary > .disclosure::before {
     0 0 var(--space-3) var(--light-glow);
 }
 
-/* Keep lit and its ⓘ stay together when a row of actions wraps (B10). */
-.keep-lit {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.keep-lit__name {
-  font-size: var(--text-16);
-}
-
 /* The not-allowed line's sign (A4) sits in line with its bold word. */
 .option-row__not-allowed > strong {
   display: inline-flex;
@@ -2215,6 +2186,36 @@ details[open] > summary > .disclosure::before {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+}
+
+/* A trait's uses beside its name (lsc-6; 91-E2): the plain embers 8 px after the name, never squeezed as it wraps. */
+.uses-title > .embers {
+  margin-inline-start: var(--space-1);
+}
+
+/* The name's line of a trait with uses (Francis, 2026-12-17, option B): the name, its embers, then a roll's figure at
+   the right, in ink; where the row is narrow the embers and the figure wrap under the name, together. */
+.list-row__title:has(> .uses-title) {
+  display: flex;
+}
+
+.list-row__text:has(.uses-title) {
+  flex: 1;
+}
+
+.uses-title {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1;
+  align-items: center;
+  column-gap: var(--space-1);
+}
+
+.uses-title > .list-row__value {
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-3);
+  color: var(--ink);
 }
 
 .list-row__sub {
@@ -2437,15 +2438,16 @@ details[open] > summary > .disclosure::before {
   white-space: nowrap;
 }
 
-/* The stacked button (stk-1, st-6, stk-2; the shape of the shop's Buy, `StackedButton`): an icon from the set above its
-   word, at least a 44 px tap high and two taps (88 px) wide, the word in 14 px, centred and always on one line: there
-   is no widest, so a longer word widens the button (stk-2 replaces stk-1's two lines under two and a half taps). On a
+/* The stacked button (stk-2; the shape of the shop's Buy, `StackedButton`): an icon from the set at the left of its
+   word, 8 px between (Francis, sitting C of the look of the app, 11 Dec 2026, #1130: "move button icons to the left of
+   the text"; the button group's shape, la-4, frame 79-4 G2), at least a 44 px tap high and two taps (88 px) wide, the
+   word in 14 px, centred and always on one line: there is no widest, so a longer word widens the button. On a
    secondary or a primary button; the shop's Buy is one (`.stock-row__buy` adds nothing). */
 .stacked-button {
   display: inline-flex;
   flex: none;
-  flex-direction: column;
-  gap: 0;
+  flex-direction: row;
+  gap: var(--space-2);
   align-items: center;
   justify-content: center;
   min-inline-size: calc(var(--tap) * 2);
@@ -2466,14 +2468,6 @@ details[open] > summary > .disclosure::before {
 .stacked-button--wide,
 .button-primary.stacked-button--wide {
   inline-size: 100%;
-}
-
-/* Variant beside (Francis, sitting C of the look of the app, 11 Dec 2026): a button with its icon at the left of its
-   word, on one line, as the button group draws its buttons (la-4); still 44 px high and 88 px wide. Alone (Attack,
-   Refill) or in a stacked group (the weapon in hand's mode button and Attack). */
-.stacked-button--beside {
-  flex-direction: row;
-  gap: var(--space-2);
 }
 
 /* Variant Pressed (sf-4; page 44, EN1 C): an act that stands ("Revealed"), washed and edged as a pressed chip. */

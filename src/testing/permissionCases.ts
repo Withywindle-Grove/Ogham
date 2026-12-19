@@ -90,6 +90,8 @@ import { douseLight, keepLightLit, lightLight, refillLight, type LightOption } f
 import { pinTable, readTableByHand, unpinTable, type TablePin } from '../modules/expedition/tablePins.ts';
 import { dismissEncounter, meetEncounter, queueEncounter, setEncounterWatch, startEncounter, type WaitingEncounter } from '../modules/expedition/encounterPlay.ts';
 import { answerDistance, answerInitiative, answerReaction, answerSurprise, dismissCheck } from '../modules/expedition/encounterSteps.ts';
+import { addToPartyXp, editPartyXpLine, giveXp, removePartyXpLine, shareOutPartyXp, type PartyXpLine } from '../modules/characters/partyXp.ts';
+import { allowTraining, askTraining, confirmLevel, giveLevel, hideMentor, markMentor, notYetTraining, showMentor, unmarkMentor, type Mentor, type Training } from '../modules/characters/levelUpData.ts';
 import { applyActivity, undoActivity } from '../modules/expedition/activityPlay.ts';
 import { addCampFuel, applyCamps, campSleep, campTalk, cookAtCamp, eatAtCamp, openCamp, setCampWatches } from '../modules/expedition/campPlay.ts';
 import { enterLostRoll, forceMarch, resolveLost, setLost, setTravelBudget, spendTravelDay, startTravelDay, travelMove, type GroupLost, type TravelGroup } from '../modules/expedition/travelPlay.ts';
@@ -128,6 +130,7 @@ import { setCheckInForce, setRuleEye } from '../modules/expedition/placeRules.ts
 import { setKnowledgeShare } from '../modules/expedition/placeKnowledge.ts';
 import { setPlaceSafety } from '../modules/expedition/placeSafety.ts';
 import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
+import { addLevelGrid, hideGridReveal, placeParty, revealGrid, sendLevelView, setLevelView, stepParty } from '../modules/expedition/dungeonMaps.ts';
 import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
@@ -183,6 +186,16 @@ const gatherInput = (w: CaseWorld, group: number) => ({
 
 /** A tiny invented picture for the portrait and sigil cases. */
 const picture = () => new Blob(['an invented picture'], { type: 'image/jpeg' });
+
+/** An invented level's grid (DM3): 10 by 8 squares of 5 ft, one wall and one closed door, each with the squares it touches. */
+const SMALL_GRID = {
+  width: 10,
+  height: 8,
+  feet: 5,
+  pixels: 70,
+  walls: [{ line: [[0, 3], [4, 3]] as [number, number][], squares: [[0, 2], [1, 2], [2, 2], [3, 2]] as [number, number][] }],
+  doors: [{ line: [[4, 3], [5, 3]] as [number, number][], squares: [[4, 2], [4, 3]] as [number, number][], closed: true }],
+};
 
 export type Who = 'gm' | 'playerA' | 'playerB' | 'outsider' | 'newcomer';
 
@@ -254,6 +267,14 @@ export interface CaseWorld {
   freshTablePin(campaignId: string): Promise<TablePin>;
   /** A hit in the campaign queued as an Encounter waiting card, still waiting (M5b step 2). */
   freshWaitingEncounter(campaignId: string): Promise<WaitingEncounter>;
+  /** A line of party XP in the campaign, waiting to be shared (the level-up loop, LU2): 12 XP for a Bog lurker. */
+  freshPartyXpLine(campaignId: string): Promise<PartyXpLine>;
+  /** A new approved character of this player's in play, with one class at level 1 (the level-up loop, LU7). */
+  freshClassedCharacter(owner: 'playerA' | 'playerB'): Promise<CharacterRef>;
+  /** A training Player A just asked for a fresh classed character of theirs (alone, free, 2 weeks), waiting (LU7). */
+  freshTraining(): Promise<Training>;
+  /** A person (a fresh character of the campaign) the GM just marked a mentor, shown to players if asked (LU7). */
+  freshMentor(shown: boolean): Promise<Mentor>;
   /** The party's travel row (M5b step 1) in a fresh expedition under way in the campaign: day 0, 8 points, nothing spent. */
   freshTravel(group?: number): Promise<TravelGroup>;
   /**
@@ -327,6 +348,17 @@ export interface CaseWorld {
   freshPackPlace(): Promise<PackPlaceEntry>;
   /** A route of a pack attached to the campaign that waits for the GM to open it (EB8, `onlyAfter`), not opened yet. */
   freshClosedWay(): Promise<{ packId: string; route: string }>;
+  /** A place of the campaign with the GM's copy of its map (kind `map`, not shown to players) and no grid (DM3). */
+  freshMapCopy(): Promise<{ placeId: string; assetId: string }>;
+  /**
+   * A live 10 by 8 grid on a fresh place's map copy (DM3), and a players' copy of its picture (kind `mapView`, shown to
+   * every member, not tied yet; sb-1).
+   */
+  freshLevelGrid(): Promise<{ campaignId: string; gridId: string; viewAssetId: string }>;
+  /** A room of a fresh grid revealed to the players (DM6), not hidden. */
+  freshGridReveal(): Promise<{ campaignId: string; revealId: string }>;
+  /** As freshCaller, with a live 10 by 8 grid in that campaign (DM8, the caller's path). */
+  freshCallerGrid(): Promise<{ caller: CharacterRef; other: CharacterRef; gridId: string }>;
   /** A `hidden` route of a pack attached to the campaign (DT3, way.reveal), never revealed. */
   freshHiddenWay(): Promise<{ packId: string; route: string }>;
   /** A route of `type` "door" of a pack attached to the campaign (DT4, door.setState), its state never set. */
@@ -1376,6 +1408,32 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can open a way that waits for an event', 'gm', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), true),
   rule("a player can't open a way", 'playerA', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), false),
   rule("an outsider can't open a way", 'outsider', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), false),
+  // The dungeon maps (DM-C, #955; docs/specs/dungeon-maps.md, Seam 2): a level's grid, its players' copy, the party's
+  // moves on it and what is revealed are the GM's alone.
+  rule("the GM can keep a map file's grid", 'gm', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), true),
+  rule("a player can't keep a map file's grid", 'playerA', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), false),
+  rule("an outsider can't keep a map file's grid", 'outsider', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), false),
+  rule("the GM can send a group a level's fogged view", 'gm', setLevelView, async (w) => {
+    const { campaignId, gridId, viewAssetId } = await w.freshLevelGrid();
+    return { campaignId, gridId, group: 1, assetId: viewAssetId };
+  }, true),
+  rule("a player can't change a level's fogged view", 'playerA', setLevelView, async (w) => {
+    const { campaignId, gridId, viewAssetId } = await w.freshLevelGrid();
+    return { campaignId, gridId, group: 1, assetId: viewAssetId };
+  }, false),
+  // map.sendView (#959, sb-1): the players' copy of a level's picture is sent by the GM's device alone.
+  rule("the GM can send players a level's copy of its map", 'gm', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), true),
+  rule("a player can't send players a level's copy of its map", 'playerA', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), false),
+  rule('the GM can move the party along a path on the map', 'gm', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1], [2, 1], [3, 2]] as const, explored: [[4, 2]] as const }), true),
+  rule("a player can't move the party on the map", 'playerA', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1]] as const }), false),
+  rule("an outsider can't move the party on the map", 'outsider', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1]] as const }), false),
+  rule('the GM can place the party on any square', 'gm', placeParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, at: [5, 5] as const }), true),
+  rule("a player can't place the party on the map", 'playerB', placeParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, at: [5, 5] as const }), false),
+  rule('the GM can reveal a room to the players', 'gm', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '3. The Lamp Cellar', squares: [[1, 1], [2, 1]] as const }), true),
+  rule("a player can't reveal part of the map", 'playerA', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '', squares: null }), false),
+  rule("an outsider can't reveal part of the map", 'outsider', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '', squares: null }), false),
+  rule('the GM can hide a reveal again', 'gm', hideGridReveal, async (w) => w.freshGridReveal(), true),
+  rule("a player can't hide a reveal", 'playerB', hideGridReveal, async (w) => w.freshGridReveal(), false),
   // The dungeon turn (DT-A, #944; docs/specs/dungeon-turn.md, Seam 2). A Player Action: the character's player, or the
   // GM for any character (Set for); never another player, never an outsider (sb-2: every player reads every line, and
   // writes only their own).
@@ -1609,6 +1667,15 @@ export const permissionCases: PermissionCase[] = [
     const { caller } = await w.freshCaller();
     return { character: caller, kind: 'moveOn' as const, text: '3. Unexplored', prompt: { to: 'route-mill', place: '3. Unexplored', way: 'route-mill:boat', word: 'Rowing', time: '2 turns', by: 'boat' }, callerId: caller.id };
   }, true),
+  // The caller's path (DM-C, sb-2): the same ask, carrying a path on a level's grid; still the caller's player's alone.
+  rule("the caller's player can ask the GM to move along a path", 'playerA', sendRequest, async (w) => {
+    const { caller, gridId } = await w.freshCallerGrid();
+    return { character: caller, kind: 'moveOn' as const, text: 'Along the passage', prompt: { place: '3. Unexplored', grid: gridId, path: [[1, 1], [2, 2]], doors: [[2, 2]] }, callerId: caller.id };
+  }, true),
+  rule("a player whose character isn't the caller can't ask to move along a path", 'playerB', sendRequest, async (w) => {
+    const { caller, other, gridId } = await w.freshCallerGrid();
+    return { character: other, kind: 'moveOn' as const, text: 'Along the passage', prompt: { grid: gridId, path: [[1, 1]] }, callerId: caller.id };
+  }, false),
   rule("a player whose character isn't the caller can't ask the GM to move on", 'playerB', sendRequest, async (w) => {
     const { caller, other } = await w.freshCaller();
     return { character: other, kind: 'moveOn' as const, text: '3. Unexplored', callerId: caller.id };
@@ -1714,4 +1781,50 @@ export const permissionCases: PermissionCase[] = [
   // A fresh campaign has both off, so the reset changes nothing (supabase/tests/m5b-6-0-town-switches.test.ts logs one).
   quiet(rule('the GM can reset the town switches at the morning', 'gm', resetTownSwitches, async (w) => ({ campaignId: await w.freshCampaign(false) }), true)),
   rule("a player can't reset the town switches", 'playerA', resetTownSwitches, (w) => ({ campaignId: w.campaignId }), false),
+
+  // The level-up loop, LU2 (#824): party XP and the share-out are the GM's (03); players read party XP, never write it.
+  rule('the GM can add a line to party XP', 'gm', addToPartyXp, (w) => ({ campaignId: w.campaignId, source: 'foes', amount: 12, what: 'Bog lurker' }), true),
+  rule("a player can't add to party XP", 'playerA', addToPartyXp, (w) => ({ campaignId: w.campaignId, source: 'foes', amount: 12, what: 'Bog lurker' }), false),
+  rule("an outsider can't add to party XP", 'outsider', addToPartyXp, (w) => ({ campaignId: w.campaignId, source: 'gm', amount: 5, what: 'A clever plan' }), false),
+  rule('the GM can edit a line of party XP', 'gm', editPartyXpLine, async (w) => ({ campaignId: w.campaignId, lineId: (await w.freshPartyXpLine(w.campaignId)).id, amount: 15, what: 'Two bog lurkers' }), true),
+  rule("a player can't edit a line of party XP", 'playerA', editPartyXpLine, async (w) => ({ campaignId: w.campaignId, lineId: (await w.freshPartyXpLine(w.campaignId)).id, amount: 99, what: 'Bog lurker' }), false),
+  rule('the GM can take a line out of party XP', 'gm', removePartyXpLine, async (w) => ({ campaignId: w.campaignId, lineId: (await w.freshPartyXpLine(w.campaignId)).id }), true),
+  rule("a player can't take a line out of party XP", 'playerB', removePartyXpLine, async (w) => ({ campaignId: w.campaignId, lineId: (await w.freshPartyXpLine(w.campaignId)).id }), false),
+  rule('the GM can share out party XP', 'gm', shareOutPartyXp, async (w) => ({ campaignId: w.campaignId, lineIds: [(await w.freshPartyXpLine(w.campaignId)).id], shares: [{ actorId: w.wren.id, gains: [], parts: {} }] }), true),
+  rule("a player can't share out party XP", 'playerA', shareOutPartyXp, async (w) => ({ campaignId: w.campaignId, lineIds: [(await w.freshPartyXpLine(w.campaignId)).id], shares: [{ actorId: w.wren.id, gains: [], parts: {} }] }), false),
+  rule("an outsider can't share out party XP", 'outsider', shareOutPartyXp, async (w) => ({ campaignId: w.campaignId, lineIds: [(await w.freshPartyXpLine(w.campaignId)).id], shares: [{ actorId: w.wren.id, gains: [], parts: {} }] }), false),
+  rule('the GM can give XP into party XP', 'gm', giveXp, (w) => ({ campaignId: w.campaignId, to: 'party' as const, amount: 20, what: 'Held the keep door' }), true),
+  rule("a player can't give XP to a character", 'playerA', giveXp, (w) => ({ campaignId: w.campaignId, to: 'characters' as const, gives: [{ actorId: w.wren.id, gains: [50] }] }), false),
+  rule("an outsider can't give XP into party XP", 'outsider', giveXp, (w) => ({ campaignId: w.campaignId, to: 'party' as const, amount: 20, what: 'Held the keep door' }), false),
+
+  // The level-up loop, LU7 (#830): a given level, training, mentors and Confirm. Giving a level, answering a training
+  // and the mentor list are the GM's; a player asks for training and confirms a level for their own character (03).
+  rule('the GM can give a character a level', 'gm', giveLevel, async (w) => ({ character: await w.freshClassedCharacter('playerA'), classIndex: 0, level: 2, reason: 'Held the keep door', gains: [] }), true),
+  rule("a player can't give a level", 'playerA', giveLevel, async (w) => ({ character: await w.freshClassedCharacter('playerA'), classIndex: 0, level: 2, reason: 'Me', gains: [] }), false),
+  rule("an outsider can't give a level", 'outsider', giveLevel, async (w) => ({ character: await w.freshClassedCharacter('playerB'), classIndex: 0, level: 2, reason: 'Me', gains: [] }), false),
+  rule('a player can ask to train their own character', 'playerA', askTraining, async (w) => ({ character: await w.freshClassedCharacter('playerA'), level: 2, weeks: 2, cost: {} }), true),
+  rule("a player can't ask to train another player's character", 'playerB', askTraining, async (w) => ({ character: await w.freshClassedCharacter('playerA'), level: 2, weeks: 2, cost: {} }), false),
+  rule("the GM can't ask to train a player's character", 'gm', askTraining, async (w) => ({ character: await w.freshClassedCharacter('playerA'), level: 2, weeks: 2, cost: {} }), false),
+  rule('the GM can allow a training', 'gm', allowTraining, async (w) => ({ training: await w.freshTraining() }), true),
+  rule("a player can't allow their own training", 'playerA', allowTraining, async (w) => ({ training: await w.freshTraining() }), false),
+  rule('the GM can say not yet to a training', 'gm', notYetTraining, async (w) => ({ training: await w.freshTraining() }), true),
+  rule("a player can't say not yet to a training", 'playerB', notYetTraining, async (w) => ({ training: await w.freshTraining() }), false),
+  rule('the GM can mark a person a mentor', 'gm', markMentor, async (w) => ({ campaignId: w.campaignId, person: { actorId: (await w.freshCharacter('playerB', 'approved')).id }, words: { name: 'Dame Orrin', classes: ['lantern-warden'], level: 7, trainsTo: 6, place: 'The Fenwatch keep' } }), true),
+  rule("a player can't mark a person a mentor", 'playerA', markMentor, async (w) => ({ campaignId: w.campaignId, person: { actorId: (await w.freshCharacter('playerB', 'approved')).id }, words: { name: 'Me', classes: 'any' as const, level: 9, trainsTo: null, place: '' } }), false),
+  rule('the GM can take a mentor mark off', 'gm', unmarkMentor, async (w) => ({ mentor: await w.freshMentor(false) }), true),
+  rule("a player can't take a mentor mark off", 'playerA', unmarkMentor, async (w) => ({ mentor: await w.freshMentor(true) }), false),
+  rule('the GM can show a mentor to players', 'gm', showMentor, async (w) => {
+    const mentor = await w.freshMentor(false);
+    return { campaignId: mentor.campaignId, person: mentor.person, words: mentor };
+  }, true),
+  rule("a player can't show a mentor", 'playerA', showMentor, async (w) => {
+    const mentor = await w.freshMentor(false);
+    return { campaignId: mentor.campaignId, person: mentor.person, words: mentor };
+  }, false),
+  rule('the GM can hide a mentor from players', 'gm', hideMentor, async (w) => ({ mentor: await w.freshMentor(true) }), true),
+  rule("a player can't hide a mentor", 'playerB', hideMentor, async (w) => ({ mentor: await w.freshMentor(true) }), false),
+  rule('a player can take a level for their own character', 'playerA', confirmLevel, async (w) => ({ character: await w.freshClassedCharacter('playerA'), classIndex: 0, level: 2, hpGain: 4, hpRoll: 4, picks: {} }), true),
+  rule('the GM can take a level for a character', 'gm', confirmLevel, async (w) => ({ character: await w.freshClassedCharacter('playerB'), classIndex: 0, level: 2, hpGain: 3 }), true),
+  rule("a player can't take a level for another player's character", 'playerB', confirmLevel, async (w) => ({ character: await w.freshClassedCharacter('playerA'), classIndex: 0, level: 2, hpGain: 4 }), false),
+  rule("an outsider can't take a level", 'outsider', confirmLevel, async (w) => ({ character: await w.freshClassedCharacter('playerA'), classIndex: 0, level: 2, hpGain: 4 }), false),
 ];

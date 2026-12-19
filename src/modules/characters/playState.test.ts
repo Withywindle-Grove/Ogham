@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { itemPowerLine, itemPowersOf } from './itemPowers.ts';
-import { limitedAbilities, powersWithUses, preparedByLevel, preparedProblem, readPlay, shownAbove, slotsOf, spellLine, spellListOf, traitsWithUsesOf } from './playState.ts';
+import { itemPowerUsesWords, itemPowersOf } from './itemPowers.ts';
+import { limitedAbilities, powersWithUses, preparedByLevel, preparedProblem, readPlay, slotsOf, spellLine, spellListOf, traitsWithUsesOf } from './playState.ts';
 
 // Invented content only (hard rule 2).
 describe('what a character has prepared and spent (Player screen redesign, ruled 2026-10-26)', () => {
-  it('reads the stored row, dropping anything malformed; nothing stored reads as empty', () => {
-    expect(readPlay(null)).toEqual({ pins: [], prepared: [], usesSpent: {}, acOverride: null, formId: null, chosen: null, spellsCast: {}, restedOnce: false });
+  // Nothing stored also says there is no row yet (`noRow`), so a first Use or pin keeps its toast (review of #1337).
+  it('reads the stored row, dropping anything malformed; nothing stored reads as empty, with no row', () => {
+    expect(readPlay(null)).toEqual({ pins: [], prepared: [], usesSpent: {}, acOverride: null, formId: null, chosen: null, spellsCast: {}, restedOnce: false, noRow: true });
     expect(
       readPlay({
         prepared: [{ spell: 'glimmer', level: 1 }, { spell: 3, level: 1 }, { spell: 'mist', level: 1.5 }],
@@ -79,30 +80,14 @@ describe('what a character has prepared and spent (Player screen redesign, ruled
   });
 });
 
-describe('the foot leaves out only what the Traits rows show (dec-13 C12; the automatic review of #1021)', () => {
+describe('the Traits rows with uses (dec-13 C12; the automatic review of #1021)', () => {
   // Invented names (hard rule 2).
   const klass = { abilities: [{ name: 'Steady flame', uses: 1, per: 'day' }, { name: 'Late lamp', uses: 2, per: 'day', fromLevel: 5 }] };
-  const above = traitsWithUsesOf(klass, null, 3, powersWithUses([{ name: 'Reed whistle', note: '', uses: { count: 2, per: 'rest' } }, { name: 'Bog sense', note: '' }]));
-
-  // Purpose: the rows the foot leaves out are always a subset of the Traits rows with uses, so a trait never vanishes
-  // from both; a row with uses whose name has no Traits row (a later level's, here) stays in the foot.
-  it('leaves out a row with uses only when a Traits row of its name is above', () => {
-    const rows = [
-      { key: 'trait:steady', name: 'Steady flame', uses: 1 },
-      { key: 'trait:late', name: 'Late lamp', uses: 2 },
-      { key: 'trait-power:reed', name: 'Reed whistle', uses: 2 },
-      { key: 'trait-power:sense', name: 'Bog sense', uses: 0 },
-      { key: 'xp-bonus', name: 'Experience bonus', uses: 0 },
-    ];
-    const hidden = shownAbove(rows, above);
-    expect([...hidden]).toEqual(['trait:steady', 'trait-power:reed']);
-    const aboveNames = new Set(above.map((a) => a.name));
-    for (const key of hidden) expect(aboveNames.has(rows.find((r) => r.key === key)!.name)).toBe(true);
-  });
+  const rows = traitsWithUsesOf(klass, null, 3, powersWithUses([{ name: 'Reed whistle', note: '', uses: { count: 2, per: 'rest' } }, { name: 'Bog sense', note: '' }]));
 
   // Purpose: the picked entries' powers with uses read as Traits rows (from "trait"); one without uses is no row.
   it('reads the picked powers with uses as Traits rows', () => {
-    expect(above.map((a) => [a.name, a.from])).toEqual([
+    expect(rows.map((a) => [a.name, a.from])).toEqual([
       ['Steady flame', 'class'],
       ['Reed whistle', 'trait'],
     ]);
@@ -152,11 +137,12 @@ describe("an item's powers with uses (RC-10, #988; 07 items[].abilities {name, n
     expect(itemPowersOf([], 1)).toEqual([]);
   });
 
-  it('says what is left on the At hand line: today for a day’s uses, when they come back otherwise', () => {
-    // A comma where 84-I1 draws a middle dot (words rule 11, no middle dot).
-    expect(itemPowerLine({ note: 'Casts Unmake fear', uses: 1, refill: 'day' }, 0)).toBe('Casts Unmake fear, 1 of 1 left today');
-    expect(itemPowerLine({ note: 'Casts Unmake fear', uses: 1, refill: 'day' }, 1)).toBe('Casts Unmake fear, None of 1 left today');
-    expect(itemPowerLine({ note: '', uses: 3, refill: 'rest' }, 1)).toBe('2 of 3 left, back each rest');
-    expect(itemPowerLine({ note: '', uses: 2, refill: '' }, 0)).toBe('2 of 2 left');
+  // Purpose: the words a screen reader hears for a pinned item power's uses (lsc-6: on screen they are embers) say what
+  // is left, "today" for a day's uses, when they come back otherwise.
+  it('says what is left in the heard words: today for a day’s uses, when they come back otherwise', () => {
+    expect(itemPowerUsesWords({ uses: 1, refill: 'day' }, 0)).toBe('1 of 1 left today');
+    expect(itemPowerUsesWords({ uses: 1, refill: 'day' }, 1)).toBe('None of 1 left today');
+    expect(itemPowerUsesWords({ uses: 3, refill: 'rest' }, 1)).toBe('2 of 3 left, back each rest');
+    expect(itemPowerUsesWords({ uses: 2, refill: '' }, 0)).toBe('2 of 2 left');
   });
 });

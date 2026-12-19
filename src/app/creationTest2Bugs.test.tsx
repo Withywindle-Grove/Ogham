@@ -104,8 +104,8 @@ async function toKindred(user: User, nim = '9') {
 /** On to Who they are with Bog folk and the class named. */
 async function toWho(user: User, { nim = '9', klass = 'Lantern Warden' } = {}) {
   await toKindred(user, nim);
+  // The pick moves on to Class (ct-1); a Next there would only say "Pick a class first." from the button.
   await pick(user, 'Bog folk');
-  await next(user);
   await pick(user, klass);
   await next(user);
   if (heading() === 'Adjust scores') await next(user);
@@ -119,8 +119,8 @@ describe('each step opens at its top (the second test, 2026-11-02)', () => {
     await toKindred(user);
     const atKindred = toTop();
     expect(atKindred).toBeGreaterThanOrEqual(2); // Scores, then Kindred.
+    // The pick moves on to Class (ct-1); a Next there would only say "Pick a class first." from the button.
     await pick(user, 'Bog folk');
-    await next(user);
     expect(toTop()).toBe(atKindred + 1); // The class step.
     await pick(user, 'Lantern Warden');
     const beforeWho = toTop();

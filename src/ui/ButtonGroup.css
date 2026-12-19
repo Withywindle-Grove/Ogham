@@ -78,7 +78,7 @@
   font-size: var(--text-14);
 }
 
-/* A stacked button (`StackedButton`, its icon over its word) takes the group's one shape too (la-4: the icon beside the
+/* A stacked button (`StackedButton`, its icon at the left of its word since #1130) takes the group's one shape (la-4: the icon beside the
    word, never over it). Two classes, so it wins whichever stylesheet loads last. */
 .button-group > .stacked-button {
   flex-direction: row;

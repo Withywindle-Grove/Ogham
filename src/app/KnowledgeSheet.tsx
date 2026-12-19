@@ -20,16 +20,16 @@
 // The sheet is `Dialog wide`, as the Rules sheet is (frame 7's right-hand panel is a later change to the shared part
 // for every sheet). Wired to no screen yet: 5b adds the Knowledge button. The GM's device reads the pack's entry; a
 // player's device never receives any of it.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest, type ChangeTarget } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
 import type { PlaceFacts, PlaceSection } from '../modules/expedition/placeFacts.ts';
 import { knowledgeSections, loadKnowledgeShares, notSharedLine, setKnowledgeShare, shareOf, sharedCount, sharedWithLine, type KnowledgePart, type KnowledgeShare, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
+import { useTapGlow } from './tapGlow.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { EyeToggle, SourceLine } from '../ui/parts.tsx';
 import { KnowledgeFold, PlaceFactLines, type FactLinks } from './PlaceFacts.tsx';
@@ -51,6 +51,10 @@ export interface KnowledgeSharing {
   /** The same under an open section of the Area's, naming the Area (fxl-3); `notShared` where it is not given. */
   notSharedArea?: string | null;
   onEye: (section: PlaceSection, share: boolean, from: KnowledgeFrom) => void;
+  /** The eye's wrapper class: the reveal glow after its tap (page 92 part 2, 92-6); none given, no glow. */
+  eyeClass?: (section: PlaceSection, from: KnowledgeFrom) => string;
+  /** The pop-up "Still saving…" opens in (92-8), drawn with the sheet. */
+  tip?: ReactNode;
 }
 
 const NONE = 'The pack gives no knowledge for this place.';
@@ -99,7 +103,11 @@ export function KnowledgeSheet({
     const line = sharing.sharedLine(section, from);
     const what = section.heading || 'this section';
     // "the party", as the lines and the toast say it (sf-21; sitting C of loop 4, ⚑ 5).
-    const eye = <EyeToggle label={line ? `Shared with the party: ${what}` : `Share with the party: ${what}`} shown={line !== null} onChange={(on) => sharing.onEye(section, on, from)} />;
+    const eye = (
+      <span className={sharing.eyeClass?.(section, from) ?? 'knowledge__eye'}>
+        <EyeToggle label={line ? `Shared with the party: ${what}` : `Share with the party: ${what}`} shown={line !== null} onChange={(on) => sharing.onEye(section, on, from)} />
+      </span>
+    );
     return <KnowledgeFold key={key} section={section} startOpen={lone(from)} eye={eye} note={line} openNote={line ?? (from === 'area' ? sharing.notSharedArea : undefined) ?? sharing.notShared ?? null} />;
   };
   const list = (from: KnowledgeFrom) => {
@@ -137,6 +145,7 @@ export function KnowledgeSheet({
         {sharing && eyed.length > 0 && <p className="auth__meta knowledge__count">{sharedCount(shared, eyed.length)}</p>}
         {source && <SourceLine>{source}</SourceLine>}
       </div>
+      {sharing?.tip}
     </Dialog>
   );
 }
@@ -184,6 +193,8 @@ export function useKnowledgeSharing({
   explain?: () => void;
 }): KnowledgeSharing | null {
   const show = useToast();
+  const tip = useBlockedSheet();
+  const { glow, glowClass } = useTapGlow();
   const logVersion = useLogVersion();
   const [shares, setShares] = useState<KnowledgeShare[] | null>(null);
   const [version, setVersion] = useState(0);
@@ -201,12 +212,6 @@ export function useKnowledgeSharing({
   // An Area's section names the Area as its reach (sf-21), however deep the place sits in it (fxl-3).
   const reachOf = (from: KnowledgeFrom) => (from === 'area' && area ? area.name : reach);
   const at = (section: PlaceSection, from: KnowledgeFrom) => ({ group, packId: place.packId, entryId: holderOf(from).entryId, sectionAt: section.at ?? -1 });
-  /** Undo of one section's eye (#711): the change on its own share row, not another section's; the row the eye answered (FX3-15, #938). */
-  const undoShare = async (on: ChangeTarget | null) => {
-    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaignId, setKnowledgeShare.name, on) : { kind: 'nothing' });
-    setVersion((v) => v + 1);
-    if (notUndone) show({ text: notUndone, error: true });
-  };
   return {
     sharedLine: (section, from) => {
       const found = shares ? shareOf(shares, { ...at(section, from), oldIds: holderOf(from).oldIds ?? [] }) : null;
@@ -217,16 +222,18 @@ export function useKnowledgeSharing({
     onEye: (section, share, from) => {
       if (blocked?.(from)) return explain?.();
       // A tap while the last change is still being saved, or before the shares are read, says so (never does nothing).
-      if (busy || shares === null) return show({ text: shares === null ? 'Still reading what is shared…' : 'Still saving…' });
+      // A refusal known at once (page 92 part 2, 92-8): the pop-up; the switch gives no element, so centred.
+      if (busy || shares === null) return tip.explain(shares === null ? 'Still reading what is shared…' : 'Still saving…', '');
       setBusy(true);
       void runCommand(registry, db, user, setKnowledgeShare, { campaignId, ...at(section, from), share }).then((result) => {
         setBusy(false);
         setVersion((v) => v + 1);
         if (!result.ok) return show({ text: result.message, error: true });
-        const what = section.heading || 'A section';
-        const whom = groupLabel ?? 'the party';
-        show({ text: share ? `Shared with ${whom}: ${what}` : `Taken back from ${whom}: ${what}`, onUndo: () => void undoShare(result.target ?? null) });
+        // On/off (92-6): no toast; the eye glows once and its section's line says the share; the log keeps the Undo.
+        glow(`${from}:${section.at ?? -1}`);
       });
     },
+    eyeClass: (section, from) => glowClass('knowledge__eye', `${from}:${section.at ?? -1}`),
+    tip: tip.sheet,
   };
 }

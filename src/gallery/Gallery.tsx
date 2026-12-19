@@ -24,6 +24,7 @@ import { KnowledgeSpecimens } from './KnowledgeSpecimens.tsx';
 import { PlayersPlaceCardSpecimens } from './PlayersPlaceCardSpecimens.tsx';
 import { CallCardSpecimens } from './CallCardSpecimens.tsx';
 import { ButtonGroupSpecimens } from './ButtonGroupSpecimens.tsx';
+import { ButtonTipSpecimens } from './ButtonTipSpecimens.tsx';
 import { TileGridSpecimens } from './TileGridSpecimens.tsx';
 import { PackPicksSpecimens } from './PackPicksSpecimens.tsx';
 import { MenuBarSpecimens } from './MenuBarSpecimens.tsx';
@@ -471,7 +472,7 @@ export function Gallery() {
             <StatusSymbol name="Charmed" />
           </div>
         </Specimen>
-        <Specimen name="Toast with Undo (5 seconds, held under a pointer, a finger or focus; under reduced motion the bar holds still and fades)">
+        <Specimen name="Toast with Undo (3 seconds, held under a pointer, a finger or focus; under reduced motion the bar holds still and fades)">
           {toast ? (
             <Toast text={toast} onUndo={() => setToast(null)} onDone={() => setToast(null)} seconds={600} />
           ) : (
@@ -492,7 +493,7 @@ export function Gallery() {
         <Specimen name="Toast, error: the ✕ on a danger disc, Problem read first (tr-9, tr-13)">
           <Toast text="Couldn't mark it seen. Check your connection and try again." error onDone={() => undefined} seconds={600} />
         </Specimen>
-        <Specimen name="Toast, a long error: over two lines on a phone, one second more, never more (tr-15)">
+        <Specimen name="Toast, a long error: over two lines on a phone, twice its time, never more (tr-15)">
           <Toast
             text="Couldn't swap the Lantern Warden's garb for the Reed Mother's. Check your connection and try again."
             error
@@ -934,7 +935,7 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their approved pictures (stk-1, st-6: the shared stacked button); new pictures. */}
-      <Section id="stacked-button" title="The stacked button: the icon above its word, secondary and primary">
+      <Section id="stacked-button" title="The stacked button: the icon at the left of its word, secondary and primary">
         <StackedButtonSpecimens Specimen={Specimen} />
       </Section>
 
@@ -1044,6 +1045,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their approved pictures (LR-5, #1026; page 85, 85-J and 85-K). */}
       <Section id="pack-picks" title="The Pack tab's picks: J2, the track; K1 Rose, the leaving fill">
         <PackPicksSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (page 92 part 2, ⚑ 10; 92-8, 92-P3); new pictures. */}
+      <Section id="button-tip" title="The pop-up from the button: a refusal beside the tapped button, until the next tap">
+        <ButtonTipSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (

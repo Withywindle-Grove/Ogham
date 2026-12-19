@@ -69,6 +69,8 @@ The retro citations that once sat inside the rules of `.claude/agents/driver.md`
 - A main push brief names the migrations and the one command npm run db: … — retro of the speed batch, finding 3: a brief's own raw dry run, new worktree and auto mode stopped the push three times; dungeon turn retro, finding 4: a push prompt restated six commands and the push left out `db:types` and the advisors
 - Before and after: the backup is its own step (npm run db:backup); db:p … — retro of the performance loop, finding 4b
 - A push with --include-all (a migration stamped older than main's newes … — retro of the performance loop, finding 4a
+- Before the briefs, the open loops' shared files: … Before a migration brief … — retro of the keep pack gaps loop, finding 2: SB-3 replaced `campaign_library` from `main`'s copy over KG-2's change, and players read every secret condition on TEST
+- A hard rule 5 fix brief lists the whole set: every path the review n … — retro of the keep pack gaps loop, finding 1b: five rounds, five migrations, about 31 hours, one sibling per round
 
 ## .claude/README.md
 
@@ -81,3 +83,5 @@ The retro citations that once sat inside the rules of `.claude/agents/driver.md`
 - New 09 lines wait in docs/09-new/ (retro loop 7b, adventure-format): a … — retro loop 7b, adventure-format
 - On a branch named fix-…, the first commit adds the failing test marked … — retro of the reader faults loop, finding 3
 - Test files change only through the Edit or Write tool (the tools the t … — retro of encounter loop B, finding 7: #801 and #802 logged a breach for it
+- Sitting C waits for the loop's Pack Creator ticket … — retro of the dungeon maps loop, finding 4: PR 972 added pack fields and no step asked which packs needed them
+- A paste for Francis's PC is posted in full in the thread … — retro of the dungeon maps loop: Francis's MAIN push paste sat in the notes only

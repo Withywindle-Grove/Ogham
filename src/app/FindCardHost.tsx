@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { markFindsSeen } from '../modules/characters/findsSeen.ts';
-import { useToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { useOnline } from '../ui/creation.tsx';
 import { useLogChanged } from './campaignLog.tsx';
 import { FindCard } from './FindCard.tsx';
@@ -15,11 +15,12 @@ import { registry } from './services.ts';
 /**
  * "Got it" off the Pack: the mark once, with no toast and no Undo, then `onMarked` (the host empties its card) and the
  * log's reload, so the count, the Pack's tags and the other cards follow. Offline it writes nothing and asks for FD9's
- * box, which goes once she is back online (FD9b C); a refusal keeps the card under the error toast (p45-24).
+ * box, which goes once she is back online (FD9b C); a refusal keeps the card, and says why in the pop-up from Got it
+ * while it is on screen, else the error toast (p45-24; 92-8, review Important 5). Render `tip` beside the card.
  */
-export function useFindsGotIt(db: Db, user: CurrentUser, onMarked: () => void): { gotIt: (finds: PackFinds) => void; offlineBox: boolean } {
+export function useFindsGotIt(db: Db, user: CurrentUser, onMarked: () => void): { gotIt: (finds: PackFinds) => void; offlineBox: boolean; tip: ReactNode } {
   const logChanged = useLogChanged();
-  const show = useToast();
+  const { tip, failed } = useRefusal();
   const online = useOnline();
   const [boxAsked, setBoxAsked] = useState(false);
   const [wasOnline, setWasOnline] = useState(online);
@@ -33,13 +34,14 @@ export function useFindsGotIt(db: Db, user: CurrentUser, onMarked: () => void): 
     if (!online) return setBoxAsked(true);
     if (marking.current) return;
     marking.current = true;
+    const button = tappedButton();
     const done = await runCommand(registry, db, user, markFindsSeen, { character: finds.character });
     marking.current = false;
-    if (!done.ok) return show({ text: FINDS_NOT_MARKED, error: true });
+    if (!done.ok) return failed(FINDS_NOT_MARKED, button);
     onMarked();
     logChanged();
   }
-  return { gotIt: (finds) => void mark(finds), offlineBox: boxAsked && !online };
+  return { gotIt: (finds) => void mark(finds), offlineBox: boxAsked && !online, tip };
 }
 
 /** Whether the page, or a box that scrolls around `el`, has been scrolled down from its very top. */
@@ -95,7 +97,7 @@ export function useTabFindCard({
   /** "and N more" (p45-16): the Pack at its new rows. */
   onOpenPack: () => void;
 }): ReactNode {
-  const { gotIt, offlineBox } = useFindsGotIt(db, user, onSeen);
+  const { gotIt, offlineBox, tip } = useFindsGotIt(db, user, onSeen);
   const box = useRef<HTMLDivElement | null>(null);
   // The first row after the card with a box (the tab's own content) and where it stood, noted after each draw and each scroll; when the
   // card changes, that row is put back where it was. The browser's own anchoring (where it has it) may have done it
@@ -118,9 +120,10 @@ export function useTabFindCard({
     window.addEventListener('scroll', note, { passive: true, capture: true });
     return () => window.removeEventListener('scroll', note, { capture: true });
   }, [note]);
-  if (!finds) return null;
+  if (!finds) return tip;
   return (
     <div className="find-card-host" ref={box}>
+      {tip}
       <FindCard
         entries={finds.entries}
         words={{ names: finds.names, coinWords: finds.coinWords, when: finds.when, now: finds.readAt }}

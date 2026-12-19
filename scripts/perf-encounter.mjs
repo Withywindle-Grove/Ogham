@@ -1,6 +1,8 @@
 // The GM's encounter taps in the request counter's run (ST4, #1204; docs/specs/speed-table.md, ST4; spd-3): a hit's
 // card put on the GM's Scene, "Show players" and the take-back timed on it, a new reminder timed on the Reminders sheet
 // (#1237), and the ST4 commands the run does not time, each with why. Used by scripts/perf-run.mjs; the budgets and the gate are scripts/perf-count.mjs's.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { measure, SHOWN_LIMIT_MS, timeTap } from './perf-shown.mjs';
 
 /** A request's data, or the run stops with what it could not do. */
@@ -88,8 +90,11 @@ export async function timeGmReminder(page, quiet) {
     await form.getByLabel('What to remember').fill(REMINDER_LABEL, limit);
     const make = form.getByRole('button', { name: 'Make the reminder' });
     const row = sheet.getByRole('button', { name: new RegExp(`^${REMINDER_LABEL}: `) });
+    // The row shows before the database answers (ST4), and the tap has no toast since #1342 (92-T: the sheet shows
+    // it): the run waits for the database's answer to the tap's request itself before it goes on.
+    const answered = page.waitForResponse((response) => response.url().includes('/rpc/add_reminder'), { timeout: 30_000 });
     const shown = await timeTap(page, () => make.click(limit), [{ mark: row, step }]);
-    await page.getByText(`Made the reminder ${REMINDER_LABEL}`).first().waitFor({ timeout: 30_000 });
+    await answered;
     await page.keyboard.press('Escape');
     await quiet('a reminder made');
     return shown;
@@ -118,6 +123,21 @@ export async function encounterWaiting(world) {
 }
 
 /**
+ * Keeps a picture and the page's text of a step the run could not time, in `dir` (CI uploads the folder, so a cloud
+ * thread reads why with no local database; retro of speed at the table, finding 4, #1270). Never throws.
+ */
+export async function saveUntimed(page, name, dir) {
+  try {
+    mkdirSync(dir, { recursive: true });
+    const text = await page.locator('body').innerText({ timeout: 5_000 }).catch(() => '(its text could not be read)');
+    writeFileSync(join(dir, `untimed-${name}.txt`), `${page.url()}\n\n${text}\n`);
+    await page.screenshot({ path: join(dir, `untimed-${name}.png`), fullPage: true }).catch(() => undefined);
+  } catch {
+    // a picture that cannot be saved must not stop the run
+  }
+}
+
+/**
  * Opens the run's encounter in "Waiting for you" (S8a, S8b; st-1, wy-1): drawn whole only when it is the open item, it
  * is otherwise a row (a tap on its title opens it) or held in "N more" (tapped until the row shows), as the GM does.
  * Gives up after `limit` ms; the caller's wait for the card then says it did not show (review of PR 1208, finding 4).
@@ -142,12 +162,13 @@ export async function openEncounter(page, limit = 30_000) {
  * steps not timed, said why; both are owed under #1270, so the gate reports them and does not fail on them
  * (scripts/perf-count.mjs, `OWED_STEPS`, `timeGate`); the run's counted phases are over by then.
  */
-export async function timeGmEncounter(gm, world, quiet) {
+export async function timeGmEncounter(gm, world, quiet, dir) {
   await encounterWaiting(world);
   await gm.getByRole('button', { name: 'Next turn' }).click();
   const card = gm.locator('.waiting-encounter').filter({ hasText: ENCOUNTER_ROW });
   await openEncounter(gm).catch(() => undefined);
   const missing = await card.first().waitFor({ timeout: 30_000 }).then(() => null, (error) => error);
+  if (missing && dir) await saveUntimed(gm, 'encounter-card', dir);
   const taps = missing
     ? ['reveal', 'take-back'].map((step) => ({ ...measure({ step, words: `${step === 'reveal' ? 'Show players' : 'Take a reveal back'} (not timed: the encounter card did not show)`, kind: 'tap', device: 'gm', screen: 'gm-scene' }, 0, null), untimed: true }))
     : await quiet('the encounter card showing').then(() => timeEncounterTaps(gm, card.first(), quiet));

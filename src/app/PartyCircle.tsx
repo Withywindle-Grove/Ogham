@@ -6,7 +6,7 @@
 // the character overview, which shows them. No "You" tag (ds-12).
 import type { Db } from '../core/supabase.ts';
 import { ringArc } from '../modules/expedition/statusLook.ts';
-import { StatusIcon } from '../ui/icons.tsx';
+import { Icon, StatusIcon, type IconName } from '../ui/icons.tsx';
 import { Portrait } from './Portrait.tsx';
 import './PartyCircle.css';
 
@@ -31,6 +31,8 @@ export function PartyCircle({
   light,
   label,
   onOpen,
+  toggle,
+  icon,
 }: {
   db: Db;
   campaignId: string;
@@ -41,14 +43,37 @@ export function PartyCircle({
   /** What a screen reader hears for the whole circle: the name and the facts this viewer may see. */
   label: string;
   onOpen: () => void;
+  /**
+   * Variant **toggle** (LU4, #827; page 75, 75-B2): the circle as an on-off button (Who shares). Chosen: the 2 px
+   * selected edge and a tick on the badge; left out: a dashed edge and the name muted. `words` under the name ("Full
+   * share", "No share: a hireling"); `onOpen` toggles. Pressed for a screen reader when chosen.
+   */
+  toggle?: { chosen: boolean; words: string };
+  /**
+   * Variant **icon** (LU6, #829; page 75, 75-G2, P5): a symbol in the disc in place of a portrait or initials (Give to's
+   * Party XP, the sack). With `toggle`, as any toggle.
+   */
+  icon?: IconName;
 }) {
   const arc = light ? ringArc(light.fraction, RING_BOX, RING_STROKE) : null;
   return (
-    <button type="button" className={`party-circle${light ? ' party-circle--lit' : ''}${light?.low ? ' party-circle--low' : ''}`} onClick={onOpen} aria-label={label}>
+    <button
+      type="button"
+      className={`party-circle${light ? ' party-circle--lit' : ''}${light?.low ? ' party-circle--low' : ''}${toggle ? ` party-circle--toggle${toggle.chosen ? '' : ' party-circle--out'}` : ''}`}
+      onClick={onOpen}
+      aria-label={label}
+      aria-pressed={toggle ? toggle.chosen : undefined}
+    >
       <span className="party-circle__mark" aria-hidden="true">
         {light && <span className="party-circle__halo" />}
         <span className="party-circle__disc">
-          <Portrait db={db} campaignId={campaignId} assetId={portraitAssetId} name={name} initials={initials} size="large" />
+          {icon ? (
+            <span className="portrait portrait--large party-circle__icon">
+              <Icon name={icon} size={28} />
+            </span>
+          ) : (
+            <Portrait db={db} campaignId={campaignId} assetId={portraitAssetId} name={name} initials={initials} size="large" />
+          )}
         </span>
         {arc && (
           <svg className="party-circle__ring" viewBox={`0 0 ${RING_BOX} ${RING_BOX}`}>
@@ -61,7 +86,24 @@ export function PartyCircle({
             <StatusIcon name="flame" size={16} />
           </span>
         )}
+        {toggle?.chosen && (
+          <span className="party-circle__badge party-circle__badge--tick">
+            <Icon name="check-mark" size={16} />
+          </span>
+        )}
       </span>
+      {/* Variant toggle only (LU4; 75-B2): the name and the share in words under the circle. The marching order's
+          circles carry neither (#1128). */}
+      {toggle && (
+        <>
+          <span className={`party-circle__name${name.length > 20 ? ' party-circle__name--long' : ''}`} aria-hidden="true">
+            {name}
+          </span>
+          <span className="party-circle__line party-circle__share" aria-hidden="true">
+            {toggle.words}
+          </span>
+        </>
+      )}
     </button>
   );
 }

@@ -2,7 +2,7 @@
 // The GM's Player Actions (DT2 of docs/specs/dungeon-turn.md; #948; frames 82-1 and 82-11 of december/82, approved
 // 2026-12-10; stories 20 to 29). Invented campaign, people, places and actions (hard rule 2), on the stand-in database.
 // What it checks, in plain words:
-//   * the tile reads "Player Actions" with "2 of 3 ready ›" and who is still choosing;
+//   * the tile reads "Player Actions" with "2 of 3 ready ›", and no line naming who is still choosing (#1133 B, G7);
 //   * its sheet lists each character of the group: the action and the place, the chance as the GM rolls it ("1 on d6"
 //     with its die glyph) or "no roll", and "Choosing…" with "Set for <name>" for one still choosing;
 //   * the sheet opens by itself once per turn when the last player taps Ready, never on a first read;
@@ -13,6 +13,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { undoChange } from '../core/undo.ts';
 import { describeEntry, groupEntries, loadLog, loadLogNames, loadTurnLineNames, turnLineIds } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
 import { advanceTime } from '../modules/expedition/play.ts';
@@ -90,14 +91,15 @@ function draw(onNextTurn = vi.fn(), turnAt = 0) {
 }
 
 describe('the tile (82-1)', () => {
-  // Purpose: the GM sees at a glance how many of the group are ready and who is still choosing (stories 20, 21).
-  it('reads "2 of 3 ready ›" and names who is choosing', async () => {
+  // Purpose: the GM sees at a glance how many of the group are ready, on a button with no line under it (stories 20,
+  // 21; #1133 B, G7: the "is choosing." line is gone, the sheet names who).
+  it('reads "2 of 3 ready ›" and names no one under it', async () => {
     lineOf(wenna, 'search', 'Search');
     lineOf(tamsin, 'hark', 'Hark at a door');
     draw();
     expect(screen.getByText(GM_TURN_WORDS.tile)).toBeTruthy();
     expect(await screen.findByRole('button', { name: '2 of 3 ready' })).toBeTruthy();
-    expect(screen.getByText('Orrin is choosing.')).toBeTruthy();
+    expect(screen.queryByText('Orrin is choosing.')).toBeNull();
   });
 });
 
@@ -130,9 +132,9 @@ describe('the sheet (82-11)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  // Purpose: the GM sets a line for a player who is away or slow, through turnAction.set for that character, with Undo
-  // (story 26).
-  it('Set for runs turnAction.set for that character, with Undo', async () => {
+  // Purpose: the GM sets a line for a player who is away or slow, through turnAction.set for that character (story 26);
+  // the row shows it, so no toast (table 92-T), and the log's Undo takes it back.
+  it("Set for runs turnAction.set for that character, with no toast; the log's Undo takes it back", async () => {
     lineOf(wenna, 'search', 'Search');
     lineOf(tamsin, 'search', 'Search');
     draw();
@@ -142,8 +144,10 @@ describe('the sheet (82-11)', () => {
     await userEvent.click(within(pick).getByRole('button', { name: 'Hark at a door' }));
     await userEvent.click(within(pick).getByRole('button', { name: 'Set' }));
     await waitFor(() => expect(live().find((l) => l.actor_id === orrin)).toMatchObject({ action_id: 'hark', action_name: 'Hark at a door', group_number: 1, created_by: gmId }));
-    expect(await screen.findByText('Set for Orrin: Hark at a door')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Set for Orrin: Hark at a door')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    const line = world.tables.events.find((e) => e.type === 'turnAction.set')!;
+    expect((await runCommand(registry, world.db, gm(), undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: gmId })).ok).toBe(true);
     await waitFor(() => expect(live().find((l) => l.actor_id === orrin)).toBeUndefined());
   });
 });
