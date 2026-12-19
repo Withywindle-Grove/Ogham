@@ -55,7 +55,10 @@ for (const size of WIDTHS) {
       test(`gallery (${size.name}, ${theme}) matches the approved pictures`, async ({ page }) => {
         test.skip(!CI, 'compared in CI only: the approved pictures are drawn on Linux');
         test.skip(INTO_HELD_STACK, 'not compared on a pull request into a held stack: the stack is compared on its way to main');
-        test.setTimeout(120_000); // one picture per section; the gallery outgrew 30 s on a tablet (#567)
+        // One picture per section; the gallery outgrew 30 s on a tablet (#567). 300 s since #1414, as the check above: on
+        // run 50486535870 both tablet comparisons ran out at 120 s with no picture changed (the retries took 115 s and
+        // 120 s; the night run on main took 76 s and 78 s), the machine slower, not the gallery.
+        test.setTimeout(300_000);
         await page.goto(`/gallery.html?theme=${theme}`);
         await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
