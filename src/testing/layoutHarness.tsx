@@ -4396,6 +4396,14 @@ if (playersMap) {
       <MoveOnLayoutPage state={moveOn} />
     </StrictMode>,
   );
+} else if (new URLSearchParams(window.location.search).get('la1133cB')) {
+  // #1133 C, group b's pictures (la1133cB.spec.ts; review of PR 1446): its own block, so nothing else here changes.
+  const { La1133cBScene } = await import('./la1133cBScenes.tsx');
+  createRoot(root).render(
+    <StrictMode>
+      <La1133cBScene scene={new URLSearchParams(window.location.search).get('la1133cB')!} />
+    </StrictMode>,
+  );
 } else
 
 // A fixed stand-in for the version at the ⋯ menu's foot (F55), so nothing here changes with each build.

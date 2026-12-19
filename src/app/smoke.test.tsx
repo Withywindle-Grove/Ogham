@@ -4038,7 +4038,11 @@ describe('Campaign → Setting rules', () => {
     await user.keyboard('{Escape}');
     // Warn: it asks first, then changes.
     await user.click(rules.getByRole('switch', { name: 'Slow healing' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Change Slow healing?' })).getByRole('button', { name: 'Change to Yes' }));
+    // #1133 c, R3-20: Change to <choice> with the tick, Not now with the cross.
+    const change = within(await screen.findByRole('dialog', { name: 'Change Slow healing?' }));
+    expect(change.getByRole('button', { name: 'Change to Yes' }).querySelector('svg path')?.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
+    expect(change.getByRole('button', { name: 'Not now' }).querySelector('svg path')?.getAttribute('d')).toBe(ICON_SET.cancel.d);
+    await user.click(change.getByRole('button', { name: 'Change to Yes' }));
     await waitFor(() => expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'lantern-oil': 'off', 'slow-healing': 'on' }));
     expect(await rules.findByRole('button', { name: 'Optional rules: River Rules, 3 rules, 2 changed' })).toBeTruthy();
     // Allow: at once, logged, shown by the switch with no toast; a second tap puts it back.
@@ -4054,7 +4058,9 @@ describe('Campaign → Setting rules', () => {
     expect(await rules.findByRole('button', { name: 'Optional rules: River Rules, 3 rules, 2 changed' })).toBeTruthy();
   });
 
-  it('"Reset to the books\' defaults" asks first when it would change a rule that warns, then undoes', async () => {
+  // Purpose (#1133 c, R3-19, R3-21): also that Reset (at the foot and in its pop-up) draws the turned-back arrow, and
+  // Not now the cross, left of their words.
+  it('"Reset to the books\' defaults" asks first when it would change a rule that warns, then undoes; each button has its icon', async () => {
     const gm = gmWithLibrary();
     const campaign = world.tables.members.find((m) => m.user_id === gm)!.campaign_id;
     world.tables.campaign_packs.push({ id: 'link-river', campaign_id: campaign, pack_id: 'pack-river', pack_name: 'River Rules', option_choices: { 'slow-healing': 'on', 'lantern-oil': 'off' }, priority: 1 });
@@ -4065,6 +4071,10 @@ describe('Campaign → Setting rules', () => {
     await user.click(screen.getByRole('button', { name: "Reset to the books' defaults" }));
     const ask = within(screen.getByRole('dialog', { name: "Reset to the books' defaults?" }));
     expect(ask.getByText(/This changes Slow healing\./)).toBeTruthy();
+    const pathOf = (name: string, scope: Pick<typeof screen, 'getByRole'> = screen) => scope.getByRole('button', { name }).querySelector('svg path')?.getAttribute('d');
+    expect(pathOf("Reset to the books' defaults")).toBe(ICON_SET['anticlockwise-rotation'].d);
+    expect(pathOf('Reset', ask)).toBe(ICON_SET['anticlockwise-rotation'].d);
+    expect(pathOf('Not now', ask)).toBe(ICON_SET.cancel.d);
     await user.click(ask.getByRole('button', { name: 'Not now' }));
     expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'slow-healing': 'on', 'lantern-oil': 'off' });
     await user.click(screen.getByRole('button', { name: "Reset to the books' defaults" }));

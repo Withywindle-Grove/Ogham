@@ -1018,7 +1018,8 @@ const SCENES: Scene[] = [
       await form.getByLabel('Name', { exact: true }).fill('Mire hag');
       await form.getByRole('button', { name: '+ Add a line' }).click();
       await form.getByRole('button', { name: '+ Add a row' }).click();
-      await form.getByRole('button', { name: 'Save' }).click();
+      // Exact: the ⓘ beside Save is spoken "Saved in this campaign’s homebrew." (#1133 c, R4-25).
+      await form.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(form.getByRole('alert')).toBeVisible();
     },
   },
