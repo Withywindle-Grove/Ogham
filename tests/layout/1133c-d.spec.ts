@@ -2,17 +2,18 @@
 // built without a drawing under #1133's waiver and approved from these pictures). In a real browser, on the layout
 // page's invented campaign (src/testing/layoutHarness.tsx), at the tablet's 1180 × 820 and a phone's 375 × 812, light:
 //   * the GM's Parties: Rename and Delete draw their icons left of the words (R3-4);
-//   * the player's Party page (R3-6 to R3-8, where the harness draws them);
+//   * the player's Party page in a party: Invite (R3-7); in no party (`&partyless=1`): Accept and Decline on an
+//     invitation (R3-6), Ask to join and Take back the request (R3-8);
 //   * Share party XP, capped: the ⓘ beside the capped figure, no line under the split; Keep with its tick (R3-45, R4-43);
 //   * XP from the GM: the ⓘ at the form's right, no line (R4-44);
 //   * the GM's Mentors: the ⓘ beside the heading, no line (R4-40);
 //   * Share party XP with nothing waiting: "Nothing waiting." and its ⓘ (R4-42); the GM's New party form and an empty
 //     party's Rename and Delete (R3-5, R3-4); the player's Invite and Take back the invite (R3-7); the GM's town with
 //     no places, its ⓘ (R4-47) (review of #1436, finding 3);
+//   * the town's Safety and encounters sheet (R4-48, R4-49), the GM's stay and activity cards (R3-48, R4-51), the
+//     player's sale offer (R3-49), and the GM's empty Mentors list (`&mentors=none`, R4-41);
 //   * each ⓘ tapped opens its pop-up (the capped one is not under the row's tap: review of #1436, finding 1).
-//   (Not drawn here: the town's Safety and encounters sheet and the town request cards, which need new layout-page
-//   scenes in a file two open loops change; Ask to join and Accept / Decline, which need a player with no party. jsdom
-//   covers them, src/app/townScreen.test.tsx, src/app/townRequestCards.test.tsx and src/app/smoke.test.tsx.)
+// The scenes this spec adds to the layout page are in src/testing/layoutGroupD.ts.
 // It saves pictures in test-results/layout-screens for Francis; not compared pixel by pixel.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -89,7 +90,7 @@ for (const size of SIZES) {
       await sound(page);
     });
 
-    // Purpose (R3-6 to R3-8): the player's Party page draws its answer, invite and ask buttons with icons.
+    // Purpose (R3-7): the player's Party page, Wren in a party, draws each Invite button with its icon.
     test('the player’s Party page', async ({ page }) => {
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
@@ -97,10 +98,35 @@ for (const size of SIZES) {
       await page.getByRole('button', { name: 'Party', exact: true }).click();
       const party = page.getByRole('region', { name: 'Party' });
       await expect(party).toBeVisible();
-      const asks = party.getByRole('button', { name: /^(Accept|Decline|Invite |Ask to join |Take back the )/ });
-      if ((await asks.count()) > 0) await iconsFirst(asks);
+      await iconsFirst(party.getByRole('button', { name: /^Invite / }));
       await page.evaluate(() => document.fonts.ready);
       await picture(page, 'player-party', size.width);
+      await sound(page);
+    });
+
+    // Purpose (R3-6, R3-8; delta review of #1436, finding 1): Wren in no party, invited by the Reed Lanterns: Accept and
+    // Decline draw their icons; Ask to join draws its icon, and once tapped Take back the request draws its own.
+    test('the player’s Party page, in no party', async ({ page }) => {
+      await page.goto('/layout.html?as=player&partyless=1');
+      await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
+      await menu(page);
+      await page.getByRole('button', { name: 'Party', exact: true }).click();
+      const party = page.getByRole('region', { name: 'Party' });
+      const invitation = party.getByRole('group', { name: 'Invitation from The Reed Lanterns' });
+      await expect(invitation).toBeVisible();
+      await iconsFirst(invitation.getByRole('button', { name: /^(Accept|Decline)$/ }));
+      const ask = party.getByRole('button', { name: 'Ask to join The Sluice Gate Company' });
+      await iconsFirst(ask);
+      await page.evaluate(() => document.fonts.ready);
+      await picture(page, 'player-party-invited-in', size.width);
+      await sound(page);
+      await ask.click();
+      const takeBack = party.getByRole('button', { name: 'Take back the request' }).first();
+      await expect(takeBack).toBeVisible();
+      await iconsFirst(party.getByRole('button', { name: 'Take back the request' }));
+      await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
+      await takeBack.evaluate((b) => b.scrollIntoView({ block: 'center' }));
+      await picture(page, 'player-party-asked', size.width);
       await sound(page);
     });
 
@@ -122,6 +148,11 @@ for (const size of SIZES) {
       const why = page.getByRole('dialog', { name: 'Why it is capped' });
       await expect(why).toBeVisible();
       await expect(why.getByText(/^Capped: one level at a time\./)).toBeVisible();
+      // The ⓘ and Keep stand 8 px apart, one above the other (06: 8 px between targets; delta review of #1436, nit 5).
+      await page.keyboard.press('Escape');
+      const infoBox = await info.boundingBox();
+      const keepBox = await split.getByRole('button', { name: /^Keep: / }).first().boundingBox();
+      expect(keepBox!.y - (infoBox!.y + infoBox!.height)).toBeGreaterThanOrEqual(8);
     });
 
     // Purpose (R4-44): XP from the GM shows no line about where the XP goes; its ⓘ does.
@@ -254,7 +285,8 @@ for (const size of SIZES) {
         await iconsFirst(open.getByRole('button', { name: buttons }));
         await expect(open.getByText(/until purses/)).toHaveCount(0);
         await expect(open.getByText(/Tell them what comes of it/)).toHaveCount(0);
-        await open.scrollIntoViewIfNeeded();
+        // The answer buttons at the screen's middle, so a phone's picture shows them clear of the tab bar.
+        await open.getByRole('button', { name: /^Yes$/ }).evaluate((b) => b.scrollIntoView({ block: 'center' }));
         await page.evaluate(() => document.fonts.ready);
         await picture(page, screen, size.width);
         await sound(page);
@@ -291,6 +323,29 @@ for (const size of SIZES) {
       await page.evaluate(() => document.fonts.ready);
       await picture(page, 'gm-mentors', size.width);
       await sound(page);
+    });
+
+    // Purpose (R4-41; delta review of #1436, finding 1): an empty Mentors list says "No mentors yet." alone; the ⓘ beside
+    // Mark a person as a mentor, 8 px from it, opens "Who trains".
+    test('the GM’s Mentors, none yet', async ({ page }) => {
+      await page.goto('/layout.html?as=gm&p1=1&levelUp=downtime&training=gm&mentors=none');
+      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+      const mentors = page.getByRole('region', { name: 'Mentors' });
+      await expect(mentors.getByText('No mentors yet.', { exact: true })).toBeVisible();
+      await expect(mentors.getByText(/A pack names them/)).toHaveCount(0);
+      const info = mentors.getByRole('button', { name: 'A pack names them where its people train others.' });
+      await expect(info).toBeVisible();
+      const mark = await mentors.getByRole('button', { name: 'Mark a person as a mentor' }).boundingBox();
+      const infoBox = await info.boundingBox();
+      // Side by side, at least 8 px apart (06: 8 px between targets); wrapped under it, the row's gap keeps 8 px too.
+      if (Math.abs(infoBox!.y - mark!.y) < mark!.height / 2) expect(infoBox!.x - (mark!.x + mark!.width)).toBeGreaterThanOrEqual(8);
+      else expect(infoBox!.y - (mark!.y + mark!.height)).toBeGreaterThanOrEqual(8);
+      await mentors.scrollIntoViewIfNeeded();
+      await page.evaluate(() => document.fonts.ready);
+      await picture(page, 'gm-mentors-none', size.width);
+      await sound(page);
+      await info.click();
+      await expect(page.getByRole('dialog', { name: 'Who trains' })).toBeVisible();
     });
   });
 }
