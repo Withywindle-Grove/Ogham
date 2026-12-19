@@ -76,16 +76,35 @@
   margin-inline-start: 0;
 }
 
-/* A row glowing after its switch (92-6, #1360; review of PR 1452, finding 1): 8 px inside its fill and rounded corners, as
-   the frame draws it. The fill reaches 8 px past the row's edges on both sides, so its words and switch stay where they
-   were and nothing moves while it glows. */
-.setting-group .rule-row.reveal-glow {
-  padding-inline: var(--space-2);
-  margin-inline: calc(var(--space-2) * -1);
-  border-radius: var(--radius);
+/* The toolkit's row glowing after its switch (92-6, #1360; reviews of PR 1452, findings 1): 8 px inside its fill and
+   rounded corners, as the frame draws it. The fill and ring are a layer behind the row reaching 8 px past its edges, so
+   the row's box, its words, its switch and its dotted rule stay as they were while it glows. Only the toolkit's row: a
+   pick list's row and the Adventures' rows keep the glow `ruleRows.css` gives every row. */
+.setting-group .setting-group__row {
+  position: relative;
+  isolation: isolate;
 }
 
-/* A fold's own row keeps its step in (above), less the same 8 px. */
-.setting-group .supplement__topic > .rule-row.reveal-glow {
-  margin-inline-start: var(--space-4);
+.setting-group .rule-row.setting-group__row.reveal-glow {
+  animation: none;
+}
+
+.setting-group .rule-row.setting-group__row.reveal-glow::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(var(--space-2) * -1);
+  z-index: -1;
+  border-radius: var(--radius);
+  animation: reveal-glow var(--reveal-glow) ease-out;
+}
+
+:root[data-motion='reduced'] .setting-group .rule-row.setting-group__row.reveal-glow::before {
+  animation: reveal-glow-still var(--reveal-glow-still) linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setting-group .rule-row.setting-group__row.reveal-glow::before {
+    animation: reveal-glow-still var(--reveal-glow-still) linear;
+  }
 }

@@ -53,7 +53,10 @@ async function openSetUp(page: Page, ...settings: string[]) {
 async function picture(page: Page, part: Locator, frame: string, scheme: string) {
   const width = page.viewportSize()!.width;
   const height = page.viewportSize()!.height;
-  await page.setViewportSize({ width, height: 3000 });
+  // At least 3000 px, and taller for a part that is (the whole page at 375 px, review 10 of PR 1452, nit 3), so the
+  // page never scrolls and a sticky bar never lands on the part.
+  const tall = Math.ceil((await part.evaluate((el) => el.scrollHeight)) + 100);
+  await page.setViewportSize({ width, height: Math.max(3000, tall) });
   await part.screenshot({ path: `test-results/layout-screens/${frame}-built-${width}-${scheme}.png` });
   await page.setViewportSize({ width, height });
 }
@@ -83,23 +86,28 @@ async function glowsOnce(page: Page, group: Locator, around: Locator, name: stri
   const row = group.getByRole('group', { name, exact: true });
   await expect(row).not.toHaveClass(/reveal-glow/);
   const before = await row.getByRole('switch', { name }).boundingBox();
+  const rowBefore = await row.boundingBox();
   await row.getByRole('switch', { name }).click();
   await expect(row.getByText(/^GM toolkit, switched off\./)).toBeVisible();
   await expect(row).toHaveClass(/reveal-glow/, { timeout: 500 });
   await pauseClockNow(page);
   // The reduced-motion look is a 1 s animation on the browser's own clock, which `page.clock` does not stop: held
-  // where it is, so a slow run still pictures the glow (review of PR 1452, minor 1).
-  await row.evaluate((el) => el.getAnimations().forEach((a) => a.pause()));
+  // where it is, so a slow run still pictures the glow (review of PR 1452, minor 1). The fill is the row's layer
+  // behind it (its `::before`), so its animations are the subtree's.
+  await row.evaluate((el) => el.getAnimations({ subtree: true }).forEach((a) => a.pause()));
   await expect(page.locator('.toast')).toHaveCount(0);
-  // 92-6 (review of PR 1452, finding 1): 8 px inside the fill and rounded corners; the switch does not move; nothing
+  // 92-6 (reviews of PR 1452, findings 1): the fill reaches 8 px past the row on each side, so its words sit 8 px
+  // inside it, with rounded corners; the row's own box, its switch and its dotted rule do not move or widen; nothing
   // scrolls sideways while it glows.
   const look = await row.evaluate((el) => {
-    const css = getComputedStyle(el);
-    return { padding: [css.paddingInlineStart, css.paddingInlineEnd], radius: css.borderTopLeftRadius, animations: el.getAnimations().length };
+    const layer = getComputedStyle(el, '::before');
+    return { inset: [layer.left, layer.right], radius: layer.borderTopLeftRadius, animations: el.getAnimations({ subtree: true }).length };
   });
-  expect(look.padding).toEqual(['8px', '8px']);
+  expect(look.inset).toEqual(['-8px', '-8px']);
   expect(look.radius).not.toBe('0px');
   expect(look.animations, 'the glow is drawn').toBeGreaterThan(0);
+  const rowNow = await row.boundingBox();
+  expect([rowNow?.x, rowNow?.width], 'the row keeps its box').toEqual([rowBefore?.x, rowBefore?.width]);
   expect((await row.getByRole('switch', { name }).boundingBox())?.x, 'the switch stays where it was').toBe(before?.x);
   expect(await layoutProblems(page)).toEqual([]);
   // Pictured with what is around the group (the page, as the fill reaches past the screen's column), so the ring's sides
@@ -373,6 +381,22 @@ for (const size of [
         const group = await openSetting(page, 'Fen Rules, Advanced', ['Adventuring']);
         await glowsOnce(page, group, page.locator('body'), 'Advice for the party', '1360-toolkit-glow', scheme);
         await check(page, group, size.width);
+      });
+
+      // Purpose (#1360, review 10 of PR 1452, finding 1): the toolkit's new look stays on the toolkit's row: an
+      // adventure's row in a setting's chapters still glows as every part row does, with no inside space, square, and
+      // no layer behind it.
+      test('92-6: an adventure switched keeps the part rows’ own glow', async ({ page }) => {
+        const group = await openSetting(page, 'Fen Rules, Advanced', ['Adventures']);
+        const row = group.locator('.part-row').filter({ hasText: 'Up the Slow River' });
+        const before = await row.evaluate((el) => [getComputedStyle(el).paddingInlineStart, getComputedStyle(el).paddingInlineEnd]);
+        await row.getByRole('switch').click();
+        await expect(row).toHaveClass(/reveal-glow/, { timeout: 500 });
+        const look = await row.evaluate((el) => {
+          const css = getComputedStyle(el);
+          return { padding: [css.paddingInlineStart, css.paddingInlineEnd], radius: css.borderTopLeftRadius, layer: getComputedStyle(el, '::before').content };
+        });
+        expect(look).toEqual({ padding: before, radius: '0px', layer: 'none' });
       });
 
       // Purpose (#1360, review of PR 1447 finding 1): set-up step 3 draws the same toolkit row; there too its switch
