@@ -186,9 +186,17 @@ function gitLines(args) {
   return execFileSync('git', args, { encoding: 'utf8' });
 }
 
-function step(name, command, args) {
+/** Lint's heap: the same as `npm run lint` (package.json; 32652fd5), since eslint on many files outgrows node's default (#1417 item 3). */
+export const LINT_HEAP = '--max-old-space-size=6144';
+
+/** The env the quick check's eslint runs in: the given env with `LINT_HEAP` added to its NODE_OPTIONS, which npx hands on to eslint's node. */
+export function lintEnv(env) {
+  return { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS ?? ''} ${LINT_HEAP}`.trim() };
+}
+
+function step(name, command, args, env = process.env) {
   console.log(`\ncheck:quick: ${name}`);
-  return spawnSync(command, args, { stdio: 'inherit', shell: WINDOWS }).status === 0;
+  return spawnSync(command, args, { stdio: 'inherit', shell: WINDOWS, env }).status === 0;
 }
 
 /** Runs a command for at most `secs`; resolves 'passed', 'failed' or 'stopped' (the budget ran out). */
@@ -258,7 +266,7 @@ async function main() {
   if (lint.length === 0) console.log('\ncheck:quick: lint: no changed file to lint');
   const lintArgs = ['eslint', '--no-warn-ignored'];
   for (const { part, name } of inParts(`lint (${lint.length} changed files)`, lint, pathChars(limit, lintArgs))) {
-    if (!step(name, 'npx', [...lintArgs, ...part])) fail('lint');
+    if (!step(name, 'npx', [...lintArgs, ...part], lintEnv(process.env))) fail('lint');
   }
   const unitTests = [...filesWithText('src', UNIT_TEST), ...filesWithText('scripts', UNIT_TEST)];
   const direct = directTests(paths, unitTests);
