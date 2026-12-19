@@ -156,6 +156,19 @@ describe('a row', () => {
     expect(markerOf(line('Heron idol', { category: 'art', details: { treasure: true } }), rules)).toBe('treasure');
   });
 
+  // Purpose (FB-10, #1395): once one piece of an item's magic is told (its bonus, and with it "That it's magic"), a
+  // player's row shows the magic marker though its category is plain; nothing told, no marker; the GM's own row keeps
+  // the category's marker alone; treasure still wins over a told magic.
+  it('marks a plain item magic for a player once a piece of its magic is told, and not for the GM', () => {
+    const cutlass = line('Notched cutlass', { category: 'weapon', identified: false, revealedFields: ['magic', 'bonus'] });
+    expect(markerOf(cutlass, rules)).toBe('magic');
+    expect(markerOf({ ...cutlass, revealedFields: [] }, rules)).toBeNull();
+    expect(markerOf({ ...cutlass, revealedFields: ['bonus'] }, rules)).toBeNull();
+    expect(markerOf(cutlass, rules, { gm: true })).toBeNull();
+    expect(markerOf(line('Glow wand', { category: 'magic-wand' }), rules, { gm: true })).toBe('magic');
+    expect(markerOf({ ...cutlass, category: 'gem' }, rules)).toBe('treasure');
+  });
+
   it('shows weight or slots in the campaign’s mode, and a dash for nothing', () => {
     expect(amountText(line('Arrows', { weightCoin: 1, qty: 20, stack: 20 }), 'coin', rules)).toBe('20 coins');
     expect(amountText(line('Rations', { slots: 1, stack: 4, qty: 5 }), 'slot', rules)).toBe('2 slots');
@@ -197,14 +210,15 @@ describe('a row', () => {
   });
 
   // Purpose: the row's weight at the right (pir-1, pir-2) is the stack's weight; small gear, counted in the small-gear
-  // lump with no weight of its own, says "small"; a weightless tiny thing keeps "—", and so does a thing with no weight
-  // that is not small gear.
-  it('shows the stack’s weight at the right, "small" for small gear and "—" for a weightless tiny thing', () => {
+  // lump with no weight of its own, says "small"; a weightless tiny thing shows nothing, and so does a thing with no
+  // weight that is not small gear (F-068: only the dash rows go blank).
+  it('shows the stack’s weight at the right, "small" for small gear and nothing for a weightless tiny thing', () => {
     const coin = combineEncumbrance([{ coin: { maxLoadCoin: 1600, tiers: [], miscGearCoin: 80, miscGearCategories: ['gear'] } }]);
     expect(rowWeight(line('Arrows', { weightCoin: 1, qty: 20, stack: 20 }), 'coin', coin)).toEqual({ weight: '20 coins', holds: null });
     expect(rowWeight(line('Chalk'), 'coin', coin)).toEqual({ weight: 'small', holds: null });
-    expect(rowWeight(line('Chalk'), 'coin', coin, [], { tiny: true })).toEqual({ weight: '—', holds: null });
-    expect(rowWeight(line('Ring', { category: 'jewellery' }), 'coin', coin)).toEqual({ weight: '—', holds: null });
+    expect(rowWeight(line('Chalk'), 'coin', coin, [], { tiny: true })).toEqual({ weight: '', holds: null });
+    expect(rowWeight(line('Ring', { category: 'jewellery' }), 'coin', coin)).toEqual({ weight: '', holds: null });
+    expect(rowWeight(line('Rope'), 'slot', coin)).toEqual({ weight: '', holds: null });
     // A thing of a small-gear kind with its own weight shows that weight.
     expect(rowWeight(line('Grapnel', { weightCoin: 999, qty: 1 }), 'coin', coin)).toEqual({ weight: '999 coins', holds: null });
     // No small gear outside the coin mode.
@@ -224,10 +238,10 @@ describe('a row', () => {
   });
 
   // Purpose: treasure in the coin mode weighs what its own weight says (FX3-16); the coin mode gives a treasure with
-  // no weight of its own none, so it shows "—" (the departure in pr-text.md).
-  it('shows treasure’s own weight in the coin mode, and "—" where it has none', () => {
+  // no weight of its own none, so it shows nothing (F-068).
+  it('shows treasure’s own weight in the coin mode, and nothing where it has none', () => {
     expect(rowWeight(line('Pearls', { category: 'gem', weightCoin: 1, qty: 6 }), 'coin', rules)).toEqual({ weight: '6 coins', holds: null });
-    expect(rowWeight(line('Pearls', { category: 'gem', qty: 6 }), 'coin', rules)).toEqual({ weight: '—', holds: null });
+    expect(rowWeight(line('Pearls', { category: 'gem', qty: 6 }), 'coin', rules)).toEqual({ weight: '', holds: null });
   });
 
   it('says worn or in hand, and shows a count only for stackable things', () => {
