@@ -1,4 +1,4 @@
-// Tests for npm run migrations:clash (scripts/migrations-pending.mjs; retro of the takeover, 11 Dec 2026, finding 2).
+// Tests for npm run migrations:clash (scripts/migrations-clash.mjs; retro of the takeover, 11 Dec 2026, finding 2).
 // Purposes, as sentences:
 // - Two pending migrations on different branches that replace the same function are listed as a clash, and it exits 1.
 // - A migration that calls a function another branch's migration redefines is listed as a clash ("called").

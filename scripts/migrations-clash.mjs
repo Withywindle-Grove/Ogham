@@ -120,7 +120,7 @@ export function runClash(argv, { cwd = process.cwd(), log = console.log, error =
     return 0;
   }
   log('Clash: two pending migrations on different branches touch the same object, and no branch holds both.');
-  log('Whichever reaches the database second wins. Read each pair; merge one branch into the other or rule an order:');
+  log('Whichever reaches the database second wins. Read each pair. A merge of one branch into the other is not enough: the later migration must be rewritten on top of the earlier one and carry its change, and the Shared report of migrations:pending must list the pair as settled:');
   for (const { object, a, b } of found) {
     log(`${object}\n  ${a.file}  ${a.branches.join(', ')}\n  ${b.file}  ${b.branches.join(', ')}`);
   }

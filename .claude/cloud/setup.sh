@@ -55,7 +55,7 @@ cat > "$H/.claude/settings.json" <<EOF
   }
 }
 EOF
-# Checks (v2). Any failure exits 1, so the environment shows the setup failed.
+# Checks (v5). Any failure exits 1, so the environment shows the setup failed.
 for f in "$H/.claude/settings.json" "$G"; do
   LC_ALL=C sed -i 's/\xC2\xA0/ /g' "$f"
   if LC_ALL=C grep -n '[^[:print:][:space:]]' "$f" >/dev/null; then

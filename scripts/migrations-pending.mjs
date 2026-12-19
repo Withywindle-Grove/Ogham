@@ -15,15 +15,7 @@
 // Speed batch SB-3 replaced a function from main's copy after keep pack gaps' KG-2 had changed it on another branch;
 // loops:overlap compares files, so it missed it. The driver reads this after a builder's first push and before the TEST
 // and MAIN pushes, and runs --touches before a migration brief. It never fails.
-//
-// npm run migrations:clash [-- <branch> ...] (retro of the takeover, 11 Dec 2026, finding 2): the overlap report
-// above compares with main only, so two pending branches that each replace the same function passed every check
-// (speed batch and keep pack gaps both changed the read path of public.campaign_library). This compares pending
-// branches with each other: each pair of pending migrations, on different branches, that both touch one object
-// (objectsTouched), or where one redefines a function the other calls, and that no single branch holds together
-// (no branch "includes the other"). With no branch named it reads every remote branch, less each one whose pending
-// files another branch also holds (a ticket branch already merged into its integration branch). Exit 0: no clash;
-// exit 1: a clash is listed; exit 2: a bad argument or an unknown branch.
+// The clash check of pending branches against each other is scripts/migrations-clash.mjs (npm run migrations:clash).
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { withoutGitVariables } from './git-test-env.mjs';
@@ -322,6 +314,5 @@ export function run(argv, { cwd = process.cwd(), log = console.log, error = cons
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const argv = process.argv.slice(2);
-  process.exitCode = run(argv);
+  process.exitCode = run(process.argv.slice(2));
 }
