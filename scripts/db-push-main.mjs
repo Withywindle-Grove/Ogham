@@ -13,15 +13,18 @@
 //      has read it; every accepted pair is printed in the report;
 //   3. `npm run db:dry-run` (with `-- --include-all` when given): stops unless its list is exactly the named files;
 //   4. `npm run db:push -- [--include-all] --yes`;
-//   5. `npm run db:types`, then `npx supabase db advisors --linked`: each result is reported, a failure is not hidden;
-//   6. one report block: each step's result and the advisor count, to paste back to the driver.
+//   5. `npm run db:types`, then `npx supabase db advisors --linked`, then `npx supabase migration list --remote` (MAIN's
+//      applied migrations, one file name a line, for grimoire-notes memory/main-db.md: dungeon maps retro, finding 1);
+//      each result is reported, a failure is not hidden;
+//   6. one report block: each step's result, the advisor count and MAIN's list, to paste back to the driver.
 // Exit 0: every step passed. Exit 1: a step stopped or failed (the report says which). Exit 2: bad arguments.
 // No step runs a database command in a test: the runner is injected (scripts/db-push-main.test.mjs).
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { migrationListRows } from './db-push-test-lib.mjs';
 import { ACCEPT_ARG, freshBackup, MIGRATION_ARG } from './guard-db-push.mjs';
-import { NO_OVERLAP, NOTHING_PENDING, OVERLAP } from './migrations-pending.mjs';
+import { MIGRATIONS, NO_OVERLAP, NOTHING_PENDING, OVERLAP, timestampOf } from './migrations-pending.mjs';
 
 
 const USAGE = 'Usage: npm run db:push:main -- <migration file> [<migration file> ...] [--include-all] [--accept-overlap=<file>:<later file> ...]';
@@ -78,6 +81,23 @@ export function advisorCount(stdout) {
   return count;
 }
 
+/**
+ * The versions MAIN holds, from `supabase migration list` (its table, backticked or not, or its JSON line; the shared
+ * reader in db-push-test-lib.mjs), in order. Null when it cannot be read, or when it lacks a file this push just
+ * applied: that proves a misread, and an empty or partial list must never be saved as MAIN's (review of PR 1434, 1).
+ */
+export function appliedVersions(output, pushed = []) {
+  let rows;
+  try {
+    rows = migrationListRows(output ?? '');
+  } catch {
+    return null;
+  }
+  const versions = rows.filter(({ remote }) => remote !== '').map(({ remote }) => remote);
+  if (versions.length === 0 || pushed.some((file) => !versions.includes(timestampOf(file)))) return null;
+  return versions;
+}
+
 /** "3 (ERROR 1, WARN 2)" */
 const countWords = (c) => {
   const levels = Object.keys(c).filter((k) => k !== 'total').sort();
@@ -99,6 +119,14 @@ function runCommand(words, { interactive = false } = {}) {
   return { status: res.status ?? 1, stdout: res.stdout ?? '', output: `${res.stdout ?? ''}${res.stderr ? `\n${res.stderr}` : ''}` };
 }
 
+function migrationFiles() {
+  try {
+    return readdirSync(MIGRATIONS).filter((name) => name.endsWith('.sql'));
+  } catch {
+    return [];
+  }
+}
+
 function backupFiles() {
   try {
     return readdirSync('backups');
@@ -108,7 +136,10 @@ function backupFiles() {
 }
 
 /** Runs the push; returns the exit code. */
-export function run(argv, { runner = runCommand, listBackups = backupFiles, now = new Date(), log = console.log, lifecycle = process.env.npm_lifecycle_event } = {}) {
+export function run(
+  argv,
+  { runner = runCommand, listBackups = backupFiles, listMigrations = migrationFiles, now = new Date(), log = console.log, lifecycle = process.env.npm_lifecycle_event } = {},
+) {
   // Only `npm run db:push:main` may push: the push guard sees that command wherever it is typed, while a direct run of
   // this file can hide behind a launcher it does not know (third review of #1220).
   if (lifecycle !== 'db:push:main') {
@@ -238,6 +269,20 @@ export function run(argv, { runner = runCommand, listBackups = backupFiles, now 
   } else {
     const count = advisorCount(advisors.stdout ?? advisors.output);
     report.push(count ? `5b. Advisors (warn and above): ${countWords(count)}` : `5b. Advisors: ran, count not read: ${tail(advisors.output)}`);
+  }
+  // MAIN's applied list, named by the local files: no cloud thread can read it (dungeon maps retro, finding 1).
+  const list = runner(['npx', 'supabase', 'migration', 'list', '--remote']);
+  const versions = list.status === 0 ? appliedVersions(list.stdout ?? list.output, args.files) : null;
+  if (versions === null) {
+    failed = true;
+    show('migration list', list);
+    const why = list.status === 0 ? 'not read (or it lacks a file this push applied)' : `FAILED (exit ${list.status})`;
+    report.push(`5c. MAIN's applied migrations: ${why}, output above. Re-run: npx supabase migration list --remote`);
+  } else {
+    // Indented, not fenced: the report is pasted back inside a code block, which a fence would close.
+    const names = new Map(listMigrations().map((name) => [timestampOf(name), name]));
+    report.push(`5c. MAIN's applied migrations: ${versions.length}, one a line below. Save them to grimoire-notes memory/main-db.md:`);
+    for (const v of versions) report.push(`    ${names.get(v) ?? v}`);
   }
   // The push itself is done: a failure here is in what follows it, not in the push.
   return finish(failed ? 'The push is done. Re-run only the failed step above, never this command (its dry run now lists nothing).' : undefined);

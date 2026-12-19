@@ -2,7 +2,7 @@
 // stops at the first step that fails, and prints one report to paste back. The command runner is injected, so no
 // database command runs here.
 import { describe, expect, it } from 'vitest';
-import { advisorCount, dryRunFiles, parseArgs, run } from './db-push-main.mjs';
+import { advisorCount, appliedVersions, dryRunFiles, parseArgs, run } from './db-push-main.mjs';
 
 const NOW = new Date('2026-12-12T15:30:00Z');
 const FRESH = ['main-20261212-1520-structure.sql', 'main-20261212-1520-data.sql'];
@@ -28,19 +28,39 @@ function fakeRunner(answers) {
   return { runner, calls };
 }
 
+/** The Supabase CLI's `migration list` table: D and A applied on MAIN, B only local, one applied with no local file. */
+const MIGRATION_LIST = [
+  '',
+  '   Local          | Remote         | Time (UTC)          ',
+  '  ----------------|----------------|---------------------',
+  '   20261212090000 | 20261212090000 | 2026-12-12 09:00:00 ',
+  '                  | 20261212095000 | 2026-12-12 09:50:00 ',
+  '   20261212100000 | 20261212100000 | 2026-12-12 10:00:00 ',
+  '   20261212110000 |                | 2026-12-12 11:00:00 ',
+  '',
+].join('\n');
+
 const happy = (extra = {}) => ({
   'npm run --silent migrations:pending': { status: 0, output: PENDING_OK },
   'npm run --silent db:dry-run': { status: 0, output: dryRun(A) },
   'npm run db:push': { status: 0, output: '' },
   'npm run --silent db:types': { status: 0, output: '' },
   'npx supabase db advisors': { status: 0, output: ADVISORS },
+  'npx supabase migration list': { status: 0, output: MIGRATION_LIST, stdout: MIGRATION_LIST },
   ...extra,
 });
 
 const go = (argv, answers, backups = FRESH) => {
   const { runner, calls } = fakeRunner(answers);
   const lines = [];
-  const code = run(argv, { runner, listBackups: () => backups, now: NOW, log: (l) => lines.push(l), lifecycle: 'db:push:main' });
+  const code = run(argv, {
+    runner,
+    listBackups: () => backups,
+    listMigrations: () => [D, A, B],
+    now: NOW,
+    log: (l) => lines.push(l),
+    lifecycle: 'db:push:main',
+  });
   return { code, calls: calls.map((c) => c.key), interactive: calls.filter((c) => c.interactive).map((c) => c.key), out: lines.join('\n') };
 };
 
@@ -74,6 +94,41 @@ describe('dryRunFiles', () => {
   });
 });
 
+// The Remote column of `supabase migration list` is what MAIN holds, in each shape the CLI prints (the shared reader of
+// db:push:test). Anything it cannot read gives null, never [] (review of PR 1434, finding 1).
+describe('appliedVersions', () => {
+  // The plain table.
+  it('reads the Remote column of the table', () => {
+    expect(appliedVersions(MIGRATION_LIST)).toEqual(['20261212090000', '20261212095000', '20261212100000']);
+  });
+
+  // The table with each value in backticks (seen on the PC on 6 Dec, where every version was missed).
+  it('reads a table whose values are in backticks', () => {
+    const ticked = MIGRATION_LIST.replace(/(\d{14})/g, '`$1`').replace(/\| {16}\|/g, '| `` |');
+    expect(appliedVersions(ticked)).toEqual(['20261212090000', '20261212095000', '20261212100000']);
+  });
+
+  // The JSON line the CLI prints outside an interactive terminal.
+  it('reads the JSON line', () => {
+    const json = JSON.stringify({
+      migrations: [
+        { local: '20261212090000', remote: '20261212090000', time: 'x' },
+        { local: '20261212110000', remote: '', time: '' },
+      ],
+    });
+    expect(appliedVersions(`Connecting...\n${json}\n`)).toEqual(['20261212090000']);
+  });
+
+  // No table, a table with no applied row, a row it cannot read, or a list without a pushed file: null.
+  it('gives null for what it cannot read, an empty list, or one without a pushed file', () => {
+    expect(appliedVersions('Connecting to remote database...\nerror')).toBe(null);
+    expect(appliedVersions(MIGRATION_LIST.split('\n').slice(0, 3).join('\n'))).toBe(null);
+    expect(appliedVersions(`${MIGRATION_LIST}\n   soon | later | x`)).toBe(null);
+    expect(appliedVersions(MIGRATION_LIST, [B])).toBe(null);
+    expect(appliedVersions(MIGRATION_LIST, [A])).toHaveLength(3);
+  });
+});
+
 describe('advisorCount', () => {
   // The advisor's JSON line gives a count per level (CLI 3.4.0 prints `{"results":[…],"message":"db advisors"}` on
   // stdout); text it cannot read gives null, and the report says so.
@@ -104,6 +159,7 @@ describe('run', () => {
       'npm run db:push -- --yes',
       'npm run --silent db:types',
       'npx supabase db advisors --linked --output-format json',
+      'npx supabase migration list --remote',
     ]);
     // Francis's approval of the typed command is the push's one yes (his ruling, 12 Dec 2026).
     expect(interactive).toEqual(['npm run db:push -- --yes']);
@@ -248,7 +304,10 @@ describe('run', () => {
       expect(calls).not.toContain('npm run db:push -- --yes');
       expect(out).toContain('Stopped at step 3');
     }
-    expect(go([B, A], happy({ 'npm run --silent db:dry-run': { status: 0, output: dryRun(A, B) } })).code).toBe(0);
+    // After the push, MAIN's list holds B too (the list check below wants every pushed file in it).
+    const withB = MIGRATION_LIST.replace('   20261212110000 |                |', '   20261212110000 | 20261212110000 |');
+    const list = { status: 0, output: withB, stdout: withB };
+    expect(go([B, A], happy({ 'npm run --silent db:dry-run': { status: 0, output: dryRun(A, B) }, 'npx supabase migration list': list })).code).toBe(0);
   });
 
   // A failed dry run stops too.
@@ -272,10 +331,45 @@ describe('run', () => {
   it('reports a failed db:types and still runs the advisors', () => {
     const { code, calls, out } = go([A], happy({ 'npm run --silent db:types': { status: 1, output: 'error' } }));
     expect(code).toBe(1);
-    expect(calls.at(-1)).toContain('advisors');
+    expect(calls).toContainEqual(expect.stringContaining('advisors'));
     expect(out).toContain('db:types: FAILED');
     expect(out).toContain('git checkout -- src/core/database.types.ts');
     expect(out).toContain('The push is done');
     expect(out).toContain('--- end of report ---');
+  });
+
+  // After the push, the report lists the migrations MAIN holds, one file name a line, indented (not fenced: the report
+  // is pasted back inside a code block), so the driver saves it to grimoire-notes memory/main-db.md (dungeon maps
+  // retro, finding 1: no cloud thread could read MAIN's list, and STATUS said DM-C was on MAIN when it was not). A stamp
+  // with no local file is listed by its stamp; a file only local is left out.
+  it('lists the migrations MAIN holds after the push, one name a line', () => {
+    const { code, out } = go([A], happy());
+    expect(code).toBe(0);
+    expect(out).toContain("5c. MAIN's applied migrations: 3, one a line below. Save them to grimoire-notes memory/main-db.md:");
+    expect(out).toContain([`    ${D}`, '    20261212095000', `    ${A}`].join('\n'));
+    expect(out).not.toContain(B);
+    expect(out).not.toContain('```');
+    expect(out.indexOf('5c.')).toBeLessThan(out.indexOf('--- end of report ---'));
+  });
+
+  // A list that fails is reported FAILED with its exit; one it cannot read is reported "not read". Both name the
+  // command to re-run, and the push still counts as done.
+  it('reports a migration list that fails, or that it cannot read', () => {
+    const failed = go([A], happy({ 'npx supabase migration list': { status: 1, output: 'not linked' } }));
+    expect(failed.code).toBe(1);
+    expect(failed.out).toContain("5c. MAIN's applied migrations: FAILED (exit 1), output above. Re-run: npx supabase migration list --remote");
+    expect(failed.out).toContain('The push is done');
+    const unread = go([A], happy({ 'npx supabase migration list': { status: 0, output: 'something else', stdout: 'something else' } }));
+    expect(unread.code).toBe(1);
+    expect(unread.out).toContain("5c. MAIN's applied migrations: not read (or it lacks a file this push applied)");
+    expect(unread.out).toContain('The push is done');
+  });
+
+  // A list that lacks a file the push just applied is a misread: it is never saved as MAIN's (review of PR 1434, 1).
+  it('reports as not read a list that lacks a file this push applied', () => {
+    const { code, out } = go([B], happy({ 'npm run --silent db:dry-run': { status: 0, output: dryRun(B) } }));
+    expect(code).toBe(1);
+    expect(out).toContain('not read (or it lacks a file this push applied)');
+    expect(out).not.toContain('one a line below');
   });
 });
