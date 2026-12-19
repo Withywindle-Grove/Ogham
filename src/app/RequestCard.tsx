@@ -45,8 +45,9 @@ import {
 } from '../modules/requests/requests.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
-import { Chip, Switch } from '../ui/parts.tsx';
-import { useErrorToast, useToast } from '../ui/ToastHost.tsx';
+import { Chip, StackedButton, Switch } from '../ui/parts.tsx';
+import { useToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
 import { BaseArmourChoice } from './BaseArmour.tsx';
 import { pickBaseArmour } from './pickBase.ts';
@@ -76,6 +77,7 @@ import { entryByRef } from '../modules/library/stack.ts';
 export function PlayerRequests({ db, user, campaign, setting = null, player = user.id }: { db: Db; user: CurrentUser; campaign: OpenCampaign; setting?: CampaignSetting | null; player?: string }) {
   const logVersion = useLogVersion();
   const show = useToast();
+  const { tip, refuse, failed } = useRefusal();
   const [ownRequests, setRequests] = useState<Request[] | null>(null);
   const [version, setVersion] = useState(0);
   // A player's own Scene reads the requests from the campaign store (perf P3c, #733): the first 50 of its newest, as
@@ -104,17 +106,20 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
     };
   }, [db, campaign.id, logVersion, version, onStore]);
 
-  async function run<I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], input: I): Promise<O | null> {
-    const done = await runOn(command, input);
+  async function run<I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], input: I, button: Element | null = null): Promise<O | null> {
+    const done = await runOn(command, input, button);
     return done ? done.value : null;
   }
 
-  /** `run`, with the row the command answers it changed (FX3-15): its toast's Undo takes back that change, on that row. */
-  async function runOn<I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], input: I): Promise<{ value: O; on: ChangeTarget | null } | null> {
+  /**
+   * `run`, with the row the command answers it changed (FX3-15): its toast's Undo takes back that change, on that row. A
+   * refusal is the pop-up from `button` while it is on screen, else an error toast (table 92-T).
+   */
+  async function runOn<I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], input: I, button: Element | null = null): Promise<{ value: O; on: ChangeTarget | null } | null> {
     const result = await runCommand(registry, db, user, command, input);
     reread();
     if (!result.ok) {
-      show({ text: result.message, error: true });
+      failed(result.message, button);
       return null;
     }
     return { value: result.value, on: result.target ?? null };
@@ -126,6 +131,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
    */
   async function reply(request: Request, accept: boolean) {
     if (playerOnly.blocked('answerOffer')) return;
+    const button = tappedButton();
     const actorId = request.actorId;
     if (!actorId) return;
     const carrier = { campaignId: campaign.id, actorId, locationId: null, ownerUserId: user.id, archived: false };
@@ -139,10 +145,10 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
     if (accept && request.kind === 'sell') {
       const prompt = readSellPrompt(request.prompt);
       const line = prompt ? (await loadInventory(db, campaign.id))?.lines.find((l) => l.id === prompt.lineId) : undefined;
-      if (!prompt || !line) return show({ text: "That item isn't in your pack any more.", error: true });
+      if (!prompt || !line) return refuse("That item isn't in your pack any more.", button);
       input = { ...input, sell: { line: { id: line.id, carrier, version: line.version }, qty: Math.min(prompt.qty, line.qty), of: line.qty } };
     }
-    const done = await runOn(replyRequest, input);
+    const done = await runOn(replyRequest, input, button);
     if (!done) return;
     setSeen((s) => [...s, request.id]);
     if (accept && request.kind === 'buy') {
@@ -190,24 +196,29 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
     show({ text: words, onUndo: () => void undoReply() });
   }
 
-  /** Cancel on a waiting request: run() shows a failure, and the toast says it is cancelled otherwise. */
+  /** Cancel on a waiting request: run() shows a failure; the card goes, so no toast (table 92-T, a confirmation). */
   async function cancelRequest(request: Request) {
     if (playerOnly.blocked('takeBackRequest', { request: request.id })) return;
-    const gone = await run(withdrawRequest, { request });
-    if (gone) show({ text: 'Cancelled your request' });
+    await run(withdrawRequest, { request }, tappedButton());
   }
 
   // Drawn whatever the cards (outside a host only: PlayerScreen draws it above the tabs): once bought, the answer card
   // has gone, and the sheet stays open.
-  if (!requests) return spendSheet.sheet;
+  const sheets = (
+    <>
+      {spendSheet.sheet}
+      {tip}
+    </>
+  );
+  if (!requests) return sheets;
   // A listed lodging is answered at once (no GM): nothing to show for it here; Where you stay shows it.
   const shown = mine(requests, player).filter((r) => !(r.kind === 'lodging' && r.answer?.kind === 'stay')).filter((r) => r.status === 'waiting' || waitsForReply(r) || !seen.includes(r.id));
-  if (shown.length === 0) return spendSheet.sheet;
+  if (shown.length === 0) return sheets;
   // One accent on the screen (sitting C, C8; hard rule 7): only the first "For you" card's Buy it takes it.
   const accentBuy = shown.find((r) => waitsForReply(r) && r.answer?.kind === 'buy')?.id;
   return (
     <>
-    {spendSheet.sheet}
+    {sheets}
     <section className="requests" aria-label="Your requests" data-prompt-id={shown.map((r) => `${r.id}:${r.status}`).join(' ')}>
       {playerOnly.sheet}
       {shown.map((request) =>
@@ -245,10 +256,47 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
 }
 
 /**
+ * The rolls the GM asks this player for now (review Important 2, ⚑ 2; 92-11): the waiting `gmAsks` requests of theirs
+ * (their own, or the party's) with no roll entered yet, for the player's "!" on every tab.
+ */
+export function rollsAskedNow(requests: readonly Request[], player: string): Request[] {
+  return mine(requests, player).filter((r) => r.direction === 'gmAsks' && r.status === 'waiting' && r.entry === null);
+}
+
+/** The words of a roll the GM asks for, in the player's "!" ("Leave the dungeon: your escape roll"). */
+export function askedRollTitle(request: Request): string {
+  return `Leave the dungeon: ${request.requesterId === null ? "the party's" : 'your'} escape roll`;
+}
+
+/**
+ * A roll the GM asks for, as an item of the player's "!" (92-11): the escape roll's form without its heading (the item
+ * names it), its Enter roll sending it; a refusal is the pop-up from Enter roll (table 92-T). `onSent` reads again.
+ */
+export function AskedRollForm({ db, user, request, onSent }: { db: Db; user: CurrentUser; request: Request; onSent: () => void }) {
+  const { tip, failed } = useRefusal();
+  async function enter(entry: EscapeEntry) {
+    const button = tappedButton();
+    const result = await runCommand(registry, db, user, enterRequest, { request, entry });
+    if (!result.ok) {
+      failed(result.message, button);
+      return null;
+    }
+    onSent();
+    return result.value;
+  }
+  return (
+    <>
+      {tip}
+      <EscapeRollCard request={request} onEnter={enter} bare />
+    </>
+  );
+}
+
+/**
  * The player's escape roll: the prompt with its switches, and Enter roll; then what was sent. `forName` is the GM's
  * "Enter for <name>" (C7): the same form, worded for the character the GM enters it for.
  */
-function EscapeRollCard({ request, onEnter, forName }: { request: Request; onEnter: (entry: EscapeEntry) => Promise<unknown>; forName?: string }) {
+function EscapeRollCard({ request, onEnter, forName, bare = false }: { request: Request; onEnter: (entry: EscapeEntry) => Promise<unknown>; forName?: string; bare?: boolean }) {
   const id = useId();
   const prompt = readEscapePrompt(request.prompt);
   const entry = readEscapeEntry(request.entry);
@@ -277,7 +325,7 @@ function EscapeRollCard({ request, onEnter, forName }: { request: Request; onEnt
   }
   return (
     <article className="request request--waiting" aria-label={`Leave the dungeon: ${whose} escape roll`}>
-      <p className="request__title">{`Leave the dungeon: ${whose} escape roll`}</p>
+      {!bare && <p className="request__title">{`Leave the dungeon: ${whose} escape roll`}</p>}
       <p className="request__text">{escapeRollWords(prompt)}</p>
       {sent ? (
         <>
@@ -303,13 +351,15 @@ function EscapeRollCard({ request, onEnter, forName }: { request: Request; onEnt
               {problem}
             </p>
           )}
-          <button
-            type="button"
-            className="button-secondary"
-            onClick={() => void enterRoll()}
-          >
-            Enter roll
-          </button>
+          {bare ? (
+            // In the player's Urgent pop-up (92-11; review of c6ad5cef, P1, P2): one plain button with the dice, the
+            // card's whole width.
+            <StackedButton icon="rolling-dices" label="Enter roll" wide onClick={() => void enterRoll()} />
+          ) : (
+            <button type="button" className="button-secondary" onClick={() => void enterRoll()}>
+              Enter roll
+            </button>
+          )}
         </>
       )}
     </article>
@@ -318,7 +368,18 @@ function EscapeRollCard({ request, onEnter, forName }: { request: Request; onEnt
 
 // The GM's side -----------------------------------------------------------------------------------------------------
 
-export function GmRequestCard({
+/** The GM's card for one request, with the pop-up from its tapped button for a refusal (table 92-T). */
+export function GmRequestCard(props: Omit<Parameters<typeof GmRequestCardBody>[0], 'failed'>) {
+  const { tip, failed } = useRefusal();
+  return (
+    <>
+      {tip}
+      <GmRequestCardBody {...props} failed={failed} />
+    </>
+  );
+}
+
+function GmRequestCardBody({
   db,
   user,
   campaign,
@@ -334,7 +395,10 @@ export function GmRequestCard({
   onTable,
   trade = null,
   units = null,
+  failed,
 }: {
+  /** A refusal back from the server: from the tapped button while it is on screen, else an error toast (useRefusal). */
+  failed: (text: string, button: Element | null) => void;
   db: Db;
   user: CurrentUser;
   campaign: OpenCampaign;
@@ -378,14 +442,15 @@ export function GmRequestCard({
     return whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, command, row), on));
   }
 
+  // The card then shows the roll: no toast (table 92-T, a result the screen shows).
   async function enterFor(entry: EscapeEntry) {
+    const button = tappedButton();
     const result = await runCommand(registry, db, user, enterRequest, { request, entry });
     if (!result.ok) {
-      show({ text: result.message, error: true });
+      failed(result.message, button);
       return false;
     }
     setEntering(false);
-    show({ text: `Entered ${who === 'The party' ? "the party's" : possessive(who)} roll` });
     onChanged();
     return true;
   }
@@ -395,6 +460,7 @@ export function GmRequestCard({
 
   async function roll(outcome: 'hit' | 'miss') {
     if (busy || !secret) return;
+    const button = tappedButton();
     setBusy(true);
     const result = await runCommand(registry, db, user, recordCheck, {
       campaignId: campaign.id,
@@ -408,22 +474,14 @@ export function GmRequestCard({
       },
     });
     setBusy(false);
-    if (!result.ok) return show({ text: result.message, error: true });
+    if (!result.ok) return failed(result.message, button);
+    // The card shows Hit or Miss: no toast (table 92-T, a result the screen shows); Undo in the log (check.record).
     setRolled(outcome);
-    show({
-      text: `${outcome === 'hit' ? 'Hit' : 'Miss'} recorded for ${secret.activity.name}`,
-      onUndo: () => void undoRoll(result.target ?? null),
-    });
-  }
-
-  async function undoRoll(on: ChangeTarget | null) {
-    const notUndone = await undoNewest('check.record', on);
-    if (notUndone) show({ text: notUndone, error: true });
-    else setRolled(null);
   }
 
   async function answer(given: Answer, words: string, then?: () => void, costText?: string) {
     if (busy) return;
+    const button = tappedButton();
     setBusy(true);
     const result = await runCommand(registry, db, user, answerRequest, {
       request,
@@ -432,7 +490,7 @@ export function GmRequestCard({
       ...(request.kind === 'secretActivity' && secret ? { activity: { spend: secret.prompt.spend } } : {}),
     });
     setBusy(false);
-    if (!result.ok) return show({ text: result.message, error: true });
+    if (!result.ok) return failed(result.message, button);
     then?.();
     show({
       text: words,
@@ -443,8 +501,8 @@ export function GmRequestCard({
 
   async function undoAnswer(on: ChangeTarget | null) {
     const notUndone = await undoNewest(answerRequest.name, on);
+    // Put back, the card stands again: no toast (table 92-T, a result the screen shows).
     if (notUndone) show({ text: notUndone, error: true });
-    else show({ text: `Put ${possessive(who)} request back` });
     onChanged();
   }
 
@@ -458,7 +516,6 @@ export function GmRequestCard({
     }
     if (notUndone) show({ text: notUndone, error: true });
     else if (back && !back.ok) show({ text: back.message, error: true });
-    else show({ text: `Put ${possessive(who)} request back` });
     onChanged();
   }
 
@@ -476,6 +533,7 @@ export function GmRequestCard({
     if (busy) return false;
     const prompt = readBuyPrompt(request.prompt);
     const item = prompt?.item ?? request.text;
+    const button = tappedButton();
     setBusy(true);
     // The row the answer answers it changed (FX3-15): the toast's Undo takes back that answer, on that row.
     let answeredOn: ChangeTarget | null = null;
@@ -501,7 +559,7 @@ export function GmRequestCard({
     })();
     setBusy(false);
     if (done !== null) {
-      show({ text: done, error: true });
+      failed(done, button);
       return false;
     }
     const wrote = stockLines.current;
@@ -690,16 +748,16 @@ export function GmBasePickCard({
   onChanged: () => void;
 }) {
   const toast = useToast();
-  const setProblem = useErrorToast();
+  const { tip, failed } = useRefusal();
   const [busy, setBusy] = useState(false);
   async function pick(id: string) {
     if (busy) return;
+    const button = tappedButton();
     setBusy(true);
-    setProblem(null);
     const result = await pickBaseArmour(db, user, { line, carrier, baseId: id });
     setBusy(false);
     if (!result.ok) {
-      setProblem(result.message);
+      failed(result.message, button);
       return onChanged();
     }
     onChanged();
@@ -715,6 +773,7 @@ export function GmBasePickCard({
       <p className="pack__name">{`Pick the base for ${line.name} (worn by ${carrier.name})`}</p>
       <p className="auth__meta">Its armour class waits for the base. If their class can't wear the base you pick, the armour comes off.</p>
       <BaseArmourChoice choices={choices} nameOf={nameOf} selected={null} onPick={(id) => void pick(id)} />
+      {tip}
     </li>
   );
 }
@@ -725,12 +784,12 @@ export function LostBelowDialog({ table, who, onClose }: { table: ReadTable; who
 }
 
 /** A pack table the GM rolls on from the Waiting list (a secret activity's, S4-8: the table pops up for the GM). */
+// The roll's row shows under it in the pop-up: no toast (table 92-T, a result the screen shows).
 export function TableDialog({ table, title, intro, onClose }: { table: ReadTable; title: string; intro: string; onClose: () => void }) {
-  const show = useToast();
   return (
     <Dialog label={title} onClose={onClose}>
       <p className="auth__meta">{intro}</p>
-      <TableRoll table={table} column={null} onRead={(reading) => show({ text: reading.result })} />
+      <TableRoll table={table} column={null} onRead={() => undefined} />
     </Dialog>
   );
 }

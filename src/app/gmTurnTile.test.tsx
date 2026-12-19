@@ -7,8 +7,8 @@
 //     the slowest member's speed through the pack's formula, less the feet the group walked this turn on the big map;
 //   * a step on the map this turn counts down the figure; a step of an earlier turn, another group's or an undone one
 //     does not; while the moves can't be read, the figure is the turn's distance, "100 ft a turn";
-//   * the Familiar ground switch marks the turn at once, with the familiar rate, a toast and Undo; it is logged, and Undo
-//     takes the mark back; switched off, the ordinary rate returns;
+//   * the Familiar ground switch marks the turn at once, with the familiar rate; the switch glows and no toast tells it
+//     (92-T, on/off; #1342); it is logged, and a second tap takes the mark back; switched off, the ordinary rate returns;
 //   * a turn marked familiar on another device reads as marked, and a new turn reads the mark again;
 //   * with no member's speed, the tile says what is missing and how to fix it; a formula in words shows as written;
 //     0 ft and 999 ft show as they are;
@@ -109,31 +109,33 @@ describe("the GM's turn tile (DT1; 82-1)", () => {
     expect(world.tables.events.filter((e) => e.type === 'turn.setFamiliar')).toHaveLength(0);
   });
 
-  // Purpose: the switch marks this turn familiar at once, with the familiar rate, logged, and its Undo takes it back.
-  it('the switch marks the turn familiar, with a toast and Undo', async () => {
+  // Purpose: the switch marks this turn familiar at once, with the familiar rate, logged; the switch glows and no toast
+  // tells it (92-T, on/off; #1342); a second tap takes it back.
+  it('the switch marks the turn familiar, glowing with no toast, and a second tap takes it back', async () => {
     tile();
     const toggle = await screen.findByRole('switch', { name: 'Familiar ground' });
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
     await userEvent.click(toggle);
     expect(figure()).toBe('200 of 200 ft left');
-    expect(await screen.findByText('Familiar ground this turn')).toBeTruthy();
-    expect(await loadTurnFamiliar(db(), campaign, 1)).toBe(true);
+    await waitFor(() => expect(document.querySelector('.gm-turn__familiar.reveal-glow')).not.toBeNull());
+    expect(screen.queryByText('Familiar ground this turn')).toBeNull();
+    await waitFor(async () => expect(await loadTurnFamiliar(db(), campaign, 1)).toBe(true));
     expect(world.tables.events.filter((e) => e.type === 'turn.setFamiliar')).toHaveLength(1);
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Familiar ground' }));
     await waitFor(() => expect(figure()).toBe('100 of 100 ft left'));
     expect(screen.getByRole('switch', { name: 'Familiar ground' }).getAttribute('aria-checked')).toBe('false');
     expect(await loadTurnFamiliar(db(), campaign, 1)).toBe(false);
   });
 
-  // Purpose: a turn already marked reads as marked; switching it off brings back the ordinary rate.
-  it('reads a mark made elsewhere, and switching off clears it', async () => {
+  // Purpose: a turn already marked reads as marked; switching it off brings back the ordinary rate, with no toast (#1342).
+  it('reads a mark made elsewhere, and switching off clears it with no toast', async () => {
     await db().rpc('set_turn_familiar', { campaign, party_group: 1, familiar: true });
     tile();
     await waitFor(() => expect(figure()).toBe('200 of 200 ft left'));
     await userEvent.click(screen.getByRole('switch', { name: 'Familiar ground' }));
     expect(figure()).toBe('100 of 100 ft left');
-    expect(await screen.findByText('Familiar ground off')).toBeTruthy();
-    expect(await loadTurnFamiliar(db(), campaign, 1)).toBe(false);
+    await waitFor(async () => expect(await loadTurnFamiliar(db(), campaign, 1)).toBe(false));
+    expect(screen.queryByText('Familiar ground off')).toBeNull();
   });
 
   // Purpose: Next turn clears the mark and the feet, and the tile reads them again when the turn moves on.

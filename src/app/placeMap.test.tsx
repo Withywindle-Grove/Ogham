@@ -2,9 +2,9 @@
 // "Add this place's map" (dec-7 5m-2; mockup december/11, frames 2c and 4d): the row a place's page shows where the map
 // will stand while the campaign has no copy of the map its pack names. Invented place and map only. In plain words:
 //   * the row names the picture wanted (its title, the file's name under it) and has "+ Map";
-//   * a file from the device is uploaded as the campaign's map, the GM's alone, tied to the place; the toast says
-//     "Map added (hidden): <place>", and its Undo takes the map off again;
-//   * once the eye has shared the copy, Undo unties the place and hides the copy from the players again;
+//   * a file from the device is uploaded as the campaign's map, the GM's alone, tied to the place, with no toast (page
+//     92 part 2); the log's Undo (undoAddedMap) takes the map off again;
+//   * once the eye has shared the copy, the log's Undo unties the place and hides the copy from the players again;
 //   * a file over the limit is refused in the approved words, nothing is added, and the row stays as it was;
 //   * (B14 review, 2026-11-24) after the GM undoes the pack map's tie, the place isn't tied again on its own and "+ Map"
 //     takes the pack's picture with one tap; a tie that hangs or throws gives way to "+ Map".
@@ -19,7 +19,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { MAP_TOO_LARGE } from './image.ts';
 import { PACK_PICTURE_UNREAD_WORDS } from './packMapTie.ts';
-import { AddPlaceMap, PlaceMapPart, PlayersMapCard, TIE_WAIT_MS, UNDO_UNREAD_WORDS } from './PlaceMap.tsx';
+import { AddPlaceMap, MAP_HIDDEN_ONLY_WORDS, PlaceMapPart, PlayersMapCard, TIE_WAIT_MS, undoAddedMap, UNDO_UNREAD_WORDS } from './PlaceMap.tsx';
 
 const harbour = { id: 'p-harbour', name: 'The Drowned Harbour', version: 1 };
 const chart = { title: 'The Drowned Harbour, the harbour chart', file: 'harbour-chart.png' };
@@ -61,40 +61,52 @@ describe('+ Map on a place whose pack names a map', () => {
     expect(screen.getByRole('button', { name: '+ Map' })).toBeTruthy();
   });
 
-  // Purpose: the file from the device becomes the campaign's map, hidden and tied; the toast's Undo takes it off.
-  it('adds the map hidden, says so, and Undo takes it off', async () => {
-    const user = userEvent.setup();
+  // The log's Undo of "added a map" on a place (its `place.setMap` line): `undoAddedMap`, the path LogView takes.
+  const undoViaLog = (assetId: string, placeId = harbour.id) => {
+    const line = [...world.tables.events].reverse().find((e) => e.type === 'place.setMap' && e.target_id === placeId && !e.reverts_event_id);
+    return undoAddedMap(world.db, gm, campaign, assetId, line ? String(line.id) : null, gm.id);
+  };
+  /** Adds the map through the row, waits until the place is tied, and answers the copy's id. */
+  const addedMap = async (user: ReturnType<typeof userEvent.setup>) => {
     show();
     await user.upload(screen.getByLabelText("Choose the map's file: harbour-chart.png"), new File(['a chart'], 'harbour-chart.png', { type: 'image/png' }));
-    await screen.findByText('Map added (hidden): The Drowned Harbour');
+    await waitFor(() => expect(world.tables.places[0]?.map_asset_id).toBeTruthy());
+    expect(screen.queryByText('Map added (hidden): The Drowned Harbour')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    return String(world.tables.places[0]!.map_asset_id);
+  };
+
+  // Purpose (page 92 part 2, 92-7): the file from the device becomes the campaign's map, hidden and tied, with no
+  // toast; the log's Undo takes it off.
+  it('adds the map hidden with no toast, and the log’s Undo takes it off', async () => {
+    const user = userEvent.setup();
+    const assetId = await addedMap(user);
     const asset = world.tables.assets.find((a) => a.kind === 'map');
     expect(asset).toMatchObject({ visibility: 'gm', name: chart.title });
-    expect(world.tables.places[0]?.map_asset_id).toBe(asset?.id);
+    expect(assetId).toBe(asset?.id);
     expect(changed).toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await undoViaLog(assetId)).toBeNull();
     await waitFor(() => expect(world.tables.places[0]?.map_asset_id).toBeNull());
   });
 
-  // Purpose (retro of #651, item 3): the toast's Undo unties this place's map, even when the GM tied another place's
+  // Purpose (retro of #651, item 3): the log's Undo unties this place's map, even when the GM tied another place's
   // map after it; the other place keeps its map.
-  it("Undo unties this place's map, not another place's tied since", async () => {
+  it("the log’s Undo unties this place's map, not another place's tied since", async () => {
     const mill = { id: 'p-mill', name: 'The Sunken Mill', version: 1 };
     world.tables.places.push({ id: mill.id, campaign_id: campaign, name: mill.name, description: '', pack_id: 'pack-marsh', pack_entry_id: 'mill', map_asset_id: null, version: 1, undone: false });
     const user = userEvent.setup();
-    show();
-    await user.upload(screen.getByLabelText("Choose the map's file: harbour-chart.png"), new File(['a chart'], 'harbour-chart.png', { type: 'image/png' }));
-    await screen.findByText('Map added (hidden): The Drowned Harbour');
+    const harbourMap = await addedMap(user);
     const registry = createAppRegistry();
     const added = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: mill, title: 'The mill chart', image: new Blob(['a mill chart'], { type: 'image/png' }) });
     if (!added.ok) throw new Error(added.message);
     expect((await runCommand(registry, world.db, gm, setPlaceMap, { campaignId: campaign, place: mill, assetId: added.value })).ok).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await undoViaLog(harbourMap)).toBeNull();
     await waitFor(() => expect(world.tables.places.find((p) => p.id === harbour.id)?.map_asset_id).toBeNull());
     expect(world.tables.places.find((p) => p.id === mill.id)?.map_asset_id).toBe(added.value);
   });
 
   // Purpose (B14, p2p-27): when the place's own tie of the pack's picture failed, "+ Map" tries the pack's picture again
-  // with no file to pick: the same hidden copy, the same toast and Undo.
+  // with no file to pick: the same hidden copy, with no toast, and the log's Undo.
   it("after a failed tie, + Map tries the pack's picture again, with no file to pick", async () => {
     const user = userEvent.setup();
     world.tables.packs.push({ id: 'pack-marsh', owner_user_id: gm.id, campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 2, source: '', notes: '' });
@@ -105,12 +117,14 @@ describe('+ Map on a place whose pack names a map', () => {
       </ToastHost>,
     );
     await user.click(screen.getByRole('button', { name: '+ Map from the pack' }));
-    await screen.findByText('Map added (hidden): The Drowned Harbour');
+    await waitFor(() => expect(world.tables.places[0]?.map_asset_id).toBeTruthy());
+    expect(screen.queryByText('Map added (hidden): The Drowned Harbour')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     const asset = world.tables.assets.find((a) => a.kind === 'map');
     expect(asset).toMatchObject({ visibility: 'gm', name: chart.title });
     expect(world.tables.places[0]?.map_asset_id).toBe(asset?.id);
     expect(await world.files.get(`${campaign}/${String(asset?.id)}`)?.text()).toBe('a chart');
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await undoViaLog(String(asset?.id))).toBeNull();
     await waitFor(() => expect(world.tables.places[0]?.map_asset_id).toBeNull());
   });
 
@@ -132,15 +146,13 @@ describe('+ Map on a place whose pack names a map', () => {
   // back to the GM alone through place.shareMap's own logged change, and the place is untied. What the database sends
   // follows the copy's visibility: a "gm" copy is read by no player, row or file (supabase/tests/dec-7-5m-3-map-eye
   // test 1); this stand-in has no read rule for it, so the test checks the visibility the rule reads and the log line.
-  it('Undo after the copy was shown hides it from the players again and unties the place', async () => {
+  it("the log's Undo after the copy was shown hides it from the players again and unties the place", async () => {
     const user = userEvent.setup();
-    show();
-    await user.upload(screen.getByLabelText("Choose the map's file: harbour-chart.png"), new File(['a chart'], 'harbour-chart.png', { type: 'image/png' }));
-    await screen.findByText('Map added (hidden): The Drowned Harbour');
-    const asset = world.tables.assets.find((a) => a.kind === 'map')!;
+    const assetId = await addedMap(user);
+    const asset = world.tables.assets.find((a) => a.id === assetId)!;
     // What the eye's place.shareMap does to the copy.
     asset.visibility = 'all';
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await undoViaLog(assetId)).toBeNull();
     await waitFor(() => expect(world.tables.places[0]?.map_asset_id).toBeNull());
     expect(world.tables.assets.find((a) => a.id === asset.id)?.visibility).toBe('gm');
     expect(world.tables.events.filter((e) => e.type === 'place.shareMap').map((e) => e.target_id)).toEqual([asset.id]);
@@ -148,79 +160,57 @@ describe('+ Map on a place whose pack names a map', () => {
 
   // Purpose (#958 review): when Undo can't read whether the map is shown, it changes nothing (the place stays tied, no
   // share is written) and says so, so a shown copy is never left shown on an untied place.
-  it('Undo that cannot read whether the map is shown leaves the map tied and says so', async () => {
+  it('the log’s Undo that cannot read whether the map is shown leaves the map tied and says so', async () => {
     const user = userEvent.setup();
-    show();
-    await user.upload(screen.getByLabelText("Choose the map's file: harbour-chart.png"), new File(['a chart'], 'harbour-chart.png', { type: 'image/png' }));
-    await screen.findByText('Map added (hidden): The Drowned Harbour');
-    const assetId = world.tables.places[0]?.map_asset_id;
+    const assetId = await addedMap(user);
     // The copy's row can't be read (loadMapShown gives null).
     world.tables.assets.splice(world.tables.assets.findIndex((a) => a.id === assetId), 1);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(await screen.findByText("Couldn't check the map. Nothing was undone. Try again.")).toBeTruthy();
+    expect(await undoViaLog(assetId)).toEqual({ text: "Couldn't check the map. Nothing was undone. Try again.", error: true, retry: true });
     expect(world.tables.places[0]?.map_asset_id).toBe(assetId);
     expect(world.tables.events.filter((e) => e.type === 'place.shareMap')).toEqual([]);
   });
 
   // Purpose (#958 review): when Undo hides a shown map but finds no tie left to take back, its toast says the map was
   // hidden, not "Nothing to undo.".
-  it('Undo that hides the map with no tie left says the map was hidden', async () => {
+  it('the log’s Undo that hides the map with no tie left says the map was hidden', async () => {
     const user = userEvent.setup();
-    show();
-    await user.upload(screen.getByLabelText("Choose the map's file: harbour-chart.png"), new File(['a chart'], 'harbour-chart.png', { type: 'image/png' }));
-    await screen.findByText('Map added (hidden): The Drowned Harbour');
-    const asset = world.tables.assets.find((a) => a.kind === 'map')!;
+    const assetId = await addedMap(user);
+    const asset = world.tables.assets.find((a) => a.id === assetId)!;
     asset.visibility = 'all';
     // The tie's log line is gone (latestChange finds nothing).
     world.tables.events = world.tables.events.filter((e) => e.type !== 'place.setMap');
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(await screen.findByText('Map hidden from the players. Nothing else to undo.')).toBeTruthy();
+    expect(await undoViaLog(assetId)).toEqual({ text: MAP_HIDDEN_ONLY_WORDS, error: false });
     expect(asset.visibility).toBe('gm');
-    expect(screen.queryByText('Nothing to undo.')).toBeNull();
   });
 
-  // Purpose (#958 re-review): when Undo couldn't check the map, its "Try again." toast carries an Undo that tries
-  // again; once the map can be read, that Undo unties the place.
-  it("Undo's Try again toast has an Undo that tries again", async () => {
+  // Purpose (#958 re-review; page 92 part 2, the toast's retry Undo is gone): when the log's Undo couldn't check the
+  // map, nothing changed, so asking again once the map can be read unties the place.
+  it('the log’s Undo asked again once the map can be read unties the place', async () => {
     const user = userEvent.setup();
-    show();
-    await user.upload(screen.getByLabelText("Choose the map's file: harbour-chart.png"), new File(['a chart'], 'harbour-chart.png', { type: 'image/png' }));
-    await screen.findByText('Map added (hidden): The Drowned Harbour');
-    const assetId = world.tables.places[0]?.map_asset_id;
+    const assetId = await addedMap(user);
     const at = world.tables.assets.findIndex((a) => a.id === assetId);
     const [row] = world.tables.assets.splice(at, 1);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await screen.findByText(UNDO_UNREAD_WORDS);
+    expect(await undoViaLog(assetId)).toMatchObject({ text: UNDO_UNREAD_WORDS, retry: true });
     world.tables.assets.push(row!);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await undoViaLog(assetId)).toBeNull();
     await waitFor(() => expect(world.tables.places[0]?.map_asset_id).toBeNull());
   });
 
-  // Purpose (#958 re-review): when Undo hides a shown map but can't untie it, its toast says the map was hidden.
-  it('Undo that hides the map but cannot untie it says the map was hidden', async () => {
+  // Purpose (#958 re-review): when the log's Undo hides a shown map but can't untie it, its words say the map was hidden.
+  it('the log’s Undo that hides the map but cannot untie it says the map was hidden', async () => {
     const user = userEvent.setup();
-    show();
-    await user.upload(screen.getByLabelText("Choose the map's file: harbour-chart.png"), new File(['a chart'], 'harbour-chart.png', { type: 'image/png' }));
-    await screen.findByText('Map added (hidden): The Drowned Harbour');
-    const asset = world.tables.assets.find((a) => a.kind === 'map')!;
+    const assetId = await addedMap(user);
+    const asset = world.tables.assets.find((a) => a.id === assetId)!;
     asset.visibility = 'all';
     // The place changed since (another map tied by hand), so the untie is refused.
+    const line = [...world.tables.events].reverse().find((e) => e.type === 'place.setMap')!;
     world.tables.places[0]!.map_asset_id = 'another-map';
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(await screen.findByText(/^Map hidden from the players\. /)).toBeTruthy();
+    const outcome = await undoAddedMap(world.db, gm, campaign, assetId, String(line.id), gm.id);
+    expect(outcome?.text).toMatch(/^Map hidden from the players\. /);
     expect(asset.visibility).toBe('gm');
   });
 
-  // Purpose: a map never shown is untied by Undo with no share written (nothing to hide).
-  it('Undo of a map never shown writes no share', async () => {
-    const user = userEvent.setup();
-    show();
-    await user.upload(screen.getByLabelText("Choose the map's file: harbour-chart.png"), new File(['a chart'], 'harbour-chart.png', { type: 'image/png' }));
-    await screen.findByText('Map added (hidden): The Drowned Harbour');
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(world.tables.places[0]?.map_asset_id).toBeNull());
-    expect(world.tables.events.filter((e) => e.type === 'place.shareMap')).toEqual([]);
-  });
+  // (The "a map never shown is untied with no share written" case is placeMapLogUndo.test.tsx's 'a hidden map'.)
 
   // Purpose: a file over the limit is refused in the approved words; nothing is added and "+ Map" stays.
   it('refuses a map over the limit and leaves the row as it was', async () => {
@@ -416,7 +406,10 @@ describe("a place whose pack brought its map's picture (B14, p2p-27)", () => {
     );
     expect(screen.getByRole('button', { name: '+ Map' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: '+ Map from the pack' }));
-    await screen.findByText('Map added (hidden): The Drowned Harbour');
+    // Page 92 part 2 (92-7): the pack's picture is added with no toast.
+    await waitFor(() => expect(maps()).toHaveLength(1));
+    expect(screen.queryByText('Map added (hidden): The Drowned Harbour')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
   });
 
   // Purpose (review, finding 3): a tie that throws (here, the fetch) leaves "+ Map" and the toast, not an empty slot.

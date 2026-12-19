@@ -17,6 +17,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openTab } from '../testing/playerTabs.ts';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -176,7 +177,9 @@ describe('exceptions first on the approval card (final drafts D)', () => {
     });
   const hollis = () => world.tables.actors.find((a) => a.name === 'Hollis')!;
 
-  it('Approve asks to settle first; Allow it then Approve approves and logs what was allowed', async () => {
+  // Purpose (table 92-T): Approve with a thing to settle says so in the pop-up from the Approve button (a refusal);
+  // Allow it then Approve approves and logs what was allowed.
+  it('Approve asks to settle first in the pop-up from the button; Allow it then Approve approves and logs what was allowed', async () => {
     waitingGuided({ languages: 'Fen common, Deep croak, Old lantern' });
     flagged(hollis());
     const user = await openCard();
@@ -186,8 +189,9 @@ describe('exceptions first on the approval card (final drafts D)', () => {
     expect(screen.getAllByText(/Usually learnt only by stone kinds/)).toHaveLength(1);
     expect(screen.getByText('Old lantern', { selector: '.review__line' }).querySelector('.warning-sign')).not.toBeNull();
     await user.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(await screen.findByText('1 thing to settle: Allow it or Take it off first.')).toBeTruthy();
+    expect(await tipSays('1 thing to settle: Allow it or Take it off first.')).toBeTruthy();
     expect(hollis().approval).toBe('pending');
+    await closeTip(user);
     await user.click(card.getByRole('button', { name: 'Allow it' }));
     await user.click(screen.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(hollis().approval).toBe('approved'));

@@ -3,7 +3,7 @@
 // abbey…" ready at level 2, a name long enough to wrap in the sheet's head. Purposes, each a plain sentence:
 //   1. The spell's sheet carries the Pin star beside ✕, on the head's line, a 44 px target 8 px from ✕ at least, empty
 //      and not pressed; the long name wraps beside them, never under or over them.
-//   2. A tap pins the spell: the star is filled and pressed, the toast says "<name> pinned to the top".
+//   2. A tap pins the spell: the star is filled and pressed and glows once (class reveal-glow); no toast says so.
 //   3. Nothing spills sideways, and the page's layout and accessibility checks find nothing, pinned or not.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -48,7 +48,10 @@ for (const scheme of ['light', 'dark'] as const) {
       await star.click();
       const unpin = sheet.getByRole('button', { name: 'Unpin' });
       await expect(unpin).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.getByText(/^The long lantern.* pinned to the top$/)).toBeVisible();
+      // No toast any more (#1337): the star glows once, then stays pressed.
+      await expect(unpin).toHaveClass(/reveal-glow/);
+      await expect(page.getByText(/^The long lantern.* pinned to the top$/)).toHaveCount(0);
+      await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);

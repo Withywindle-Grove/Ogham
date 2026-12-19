@@ -5,15 +5,17 @@
 //   * the GM's pop-up lists the pack's hidden route from the party's place and the place's hazards, with the chance
 //     and its die glyph where the pack gives one, each with a bare eye, closed;
 //   * it says who searched here and on which turn, from Player Actions, and never a replaced choice or another action;
-//   * a tap on a route's eye shows the way to the players through way.reveal, and the toast's Undo hides it again;
-//   * a tap on a hazard's eye shows its look as the piece eye does, with Undo; a hazard with no look says why and
+//   * a tap on a route's eye shows the way to the players through way.reveal with no toast, and a second tap hides it;
+//   * a tap on a hazard's eye shows its look as the piece eye does, with no toast; a hazard with no look says why and
 //     changes nothing;
 //   * a place that hides nothing says so.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CurrentUser } from '../core/commands.ts';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { undoChange } from '../core/undo.ts';
+import { createAppRegistry } from './commandRegistry.ts';
 import { HIDDEN_HERE_WORDS } from '../modules/expedition/hiddenHere.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import { loadGroupPlaces, type GroupPlace } from '../modules/expedition/placePlay.ts';
@@ -142,27 +144,32 @@ describe('what is hidden here (82-3)', () => {
     expect(within(sheet).queryByText(/Wenna searched/)).toBeNull();
   });
 
-  // Purpose (stories 34, 35): one tap on the way's eye shows it to the players (way.reveal, the GM's, logged), and the
-  // toast's Undo hides it again.
-  it('shows the way to the players with one tap, and Undo hides it', async () => {
+  // Purpose (stories 34, 35): one tap on the way's eye shows it to the players (way.reveal, the GM's, logged), and a
+  // second tap hides it again. No toast (page 92 part 2, 92-6): the eye's wrapper glows once instead.
+  it('shows the way to the players with one tap and no toast, and a second tap hides it', async () => {
     const sheet = await draw();
     await userEvent.click(await within(sheet).findByRole('switch', { name: 'Show players: A secret door' }));
     await waitFor(() => expect(world.tables.way_reveals.filter((w) => !w.undone && w.shown === true).map((w) => w.route_entry_id)).toEqual(['gate-store']));
-    expect(await screen.findByText('Shown to the players: 5. Hidden store')).toBeTruthy();
     await waitFor(() => expect(within(sheet).getByRole('switch', { name: 'Show players: A secret door' }).getAttribute('aria-checked')).toBe('true'));
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Shown to the players: 5. Hidden store')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    await userEvent.click(within(sheet).getByRole('switch', { name: 'Show players: A secret door' }));
     await waitFor(() => expect(world.tables.way_reveals.filter((w) => !w.undone && w.shown === true)).toEqual([]));
   });
 
-  // Purpose (DT3): a hazard's eye shows its look to the group as the piece eye does, with Undo; one with no look says
-  // why under it and writes nothing.
-  it('shows a hazard’s look with Undo, and says why one with no look can’t be shown', async () => {
+  // Purpose (DT3; page 92 part 2): a hazard's eye shows its look to the group as the piece eye does, with no toast (the
+  // log's Undo hides it again); one with no look says why under it and writes nothing.
+  it('shows a hazard’s look with no toast, and says why one with no look can’t be shown', async () => {
     const sheet = await draw();
     const shows = () => world.tables.piece_shows.filter((s) => s.piece_id === 'piece-flag' && s.shown === true && !s.undone);
     await userEvent.click(await within(sheet).findByRole('switch', { name: 'Show players: The sinking flagstone' }));
     await waitFor(() => expect(shows()).toHaveLength(1));
-    expect(await screen.findByText('Shown to the players: The sinking flagstone')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Shown to the players: The sinking flagstone')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    // The log's Undo of that show's own line hides the look again.
+    const show = world.tables.piece_shows.find((s) => s.piece_id === 'piece-flag' && s.shown === true)!;
+    const line = [...world.tables.events].reverse().find((e) => e.target_table === 'piece_shows' && e.target_id === show.id)!;
+    expect(await runCommand(createAppRegistry(), world.db, gm(), undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: gmId })).toMatchObject({ ok: true });
     await waitFor(() => expect(shows()).toHaveLength(0));
     const before = world.tables.piece_shows.length;
     await userEvent.click(within(sheet).getByRole('switch', { name: 'Show players: A draught of bad air' }));

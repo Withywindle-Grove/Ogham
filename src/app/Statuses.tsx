@@ -5,7 +5,8 @@
 // and how it ends, with Step up / Step down for one with levels and Remove for whoever may (the GM, or the
 // character's owner). + Status picks one of the setting's conditions (a pop-up with a search bar) or takes a typed
 // name, with an optional timer in rounds, turns, hours or days; the GM can keep it secret (Hide time left). Every
-// change happens at once with an Undo toast and is logged. Derived statuses (B25, Can't cast) stay as they are.
+// change happens at once and is logged, its Undo in the log; only a status that leaves (removed, ended) keeps a toast
+// with Undo (page 92 part 2, table 92-T). Derived statuses (B25, Can't cast) stay as they are.
 // From the M5 gate (B6, ruled 2026-11-01; mockup design/mockups/m5-gate/b6-statuses.html): the pop-up is wide (the
 // whole screen on a phone) with the durations on one chip row (1 turn · 1 hour · Until rest · Until removed ·
 // Other…), every status row shows its brief effect under its name, conditions sharing a pack `family` sit behind one
@@ -70,7 +71,7 @@ import {
   type StatusPart,
   type StatusTruth,
 } from '../modules/expedition/statusPlay.ts';
-import { partToastWords, playersSeeWords, withTruths } from '../modules/expedition/statusTruth.ts';
+import { playersSeeWords, withTruths } from '../modules/expedition/statusTruth.ts';
 import { SecretPartsGroup } from './StatusSecretParts.tsx';
 import { saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
@@ -78,6 +79,8 @@ import { BookPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { ButtonRow, Chip, ListRow, RowList, StatusSymbol, Stepper, Switch, ToggleButton } from '../ui/parts.tsx';
 import { StatusRing, StatusRingMark, StatusRingMore, StatusRingRow, type RingLayout } from '../ui/StatusRing.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { Icon } from '../ui/icons.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -251,7 +254,7 @@ export function useStatusBook(
 
 /**
  * pp-16 (64-C3, 64-C6): one toast, with no Undo, when statuses of this character end on their own since this device's
- * last read, on the Player screen (the player's, and the GM's view of it), as the light's burnout toast: "Reed-pollen
+ * last read, on the Player screen (the player's, and the GM's view of it), as the light's burnout toast did: "Reed-pollen
  * sneeze ended for Bram.", several in one move "3 statuses ended: …". The ring has gone with the read; a status that
  * left it is read once more, and only an end by the clock (not removed, stepped off, rested off or undone) toasts. The
  * first read only notes what is on; a read that fails keeps the last one. pp-17 (`replaced`, the player's view): an
@@ -400,6 +403,8 @@ export function CharacterStatuses({
   // The GM's time-left taps, one after another, so quick taps land in the order they were made.
   const timeTaps = useRef<Promise<unknown>>(Promise.resolve());
   const show = useToast();
+  // A refusal or an error back while its button is on screen: the pop-up from that button (page 92 part 2, 92-8).
+  const blocked = useBlockedSheet();
   // In the GM's view as the player, the player's statuses and words (pg32-3); his acts there still run as his.
   const viewer = useSeesAsGm(user, character.campaignId) ? 'gm' : 'player';
   const may = mayChangeStatus(user, character);
@@ -422,14 +427,20 @@ export function CharacterStatuses({
   const mine = book.statuses.filter((s) => s.actorId === character.id);
   const opened = mine.find((s) => s.id === open) ?? null;
 
-  /** Runs a status command; on success an Undo toast (the same Undo as the log). */
-  async function act<I, T, O>(command: Command<I, T, O>, input: I, words: string): Promise<boolean> {
+  /**
+   * Runs a status command. Sorted by page 92 part 2 (table 92-T): `words` is the toast with Undo (the same Undo as the
+   * log) for a status that leaves the view (removed, ended by its last step); null for a change the screen shows (a
+   * level, a time, an eye, a status added), which has no toast and its Undo in the log. A refusal is the pop-up from
+   * the tapped `button` while it is on screen, else the error toast.
+   */
+  async function act<I, T, O>(command: Command<I, T, O>, input: I, words: string | null, button: Element | null = tappedButton()): Promise<boolean> {
     const result = await runCommand(registry, db, user, command, input);
     onChanged();
     if (!result.ok) {
-      show({ text: result.message, error: true });
+      sayFailed(blocked.explain, show, result.message, button);
       return false;
     }
+    if (words === null) return true;
     show({
       text: words,
       onUndo: async () => {
@@ -446,6 +457,7 @@ export function CharacterStatuses({
 
   const sheets = (
     <>
+      {blocked.sheet}
       {opened && (
         <StatusSheet
           status={opened}
@@ -466,20 +478,23 @@ export function CharacterStatuses({
           onClose={() => setOpen(null)}
           onStep={async (step) => {
             const last = step === -1 && (opened.level ?? 0) <= 0;
-            const next = opened.levels?.[(opened.level ?? 0) + step]?.name;
-            if (await act(stepStatus, { character, status: opened, step }, last ? `${shownName(opened)} ended on ${character.name}` : `${character.name} is ${next || 'changed'} now`)) {
+            // The last step down ends it (it leaves the view: toast with Undo); another level shows on the sheet (no toast).
+            if (await act(stepStatus, { character, status: opened, step }, last ? `${shownName(opened)} ended on ${character.name}` : null)) {
               if (last) setOpen(null);
             }
           }}
           onRemove={async () => {
             if (await act(removeStatus, { character, status: opened }, viewer === 'gm' ? `Ended ${shownName(opened)} on ${character.name}` : `Removed ${shownName(opened)} from ${character.name}`)) setOpen(null);
           }}
-          onSetTime={(secondsLeft, words) => {
-            const next = timeTaps.current.then(() => act(setStatusTime, { character, status: opened, secondsLeft }, `${shownName(opened)} on ${character.name}: ${words}`));
+          onSetTime={(secondsLeft) => {
+            // The time left shows on the sheet (92-7): no toast. The tapped button is taken now, before the queue's wait.
+            const button = tappedButton();
+            const next = timeTaps.current.then(() => act(setStatusTime, { character, status: opened, secondsLeft }, null, button));
             timeTaps.current = next;
             return next;
           }}
-          onEye={(truth, part, showing) => act(showing ? showStatusPart : hideStatusPart, { character, status: opened, part }, partToastWords(truth, part, showing))}
+          // An eye is an on/off control (92-6): no toast; the eye changes, a second tap undoes.
+          onEye={(_truth, part, showing) => act(showing ? showStatusPart : hideStatusPart, { character, status: opened, part }, null)}
         />
       )}
       {asking && (
@@ -508,6 +523,11 @@ export function CharacterStatuses({
           loadLast={(conditionId) => loadLastFigures(db, character.campaignId, conditionId, book.secrets)}
           onClose={() => setAdding(false)}
           onAdd={async (status) => {
+            // A status the character has already, that neither stacks nor steps up, changes nothing: the pop-up from Add
+            // says so and the sheet stays open (⚑ 3 of #1337's review, ruled "as recommended", 18 Dec).
+            const button = tappedButton();
+            const before = mine.find((s) => (status.condition ? s.conditionId === status.condition.id : s.conditionId === null && s.name.toLowerCase() === status.name.trim().toLowerCase()));
+            if (before && !before.stacking && !before.levels) return blocked.explain(`${character.name} has ${status.condition?.name ?? status.name.trim()} already`, '', button);
             // pp-17: at the cap, before anything changes, the caster is asked which running effect ends.
             const ask = capAsk(book.statuses, book.casters, { casterId: status.caster, conditionId: status.condition?.id, wearerId: character.id });
             if (ask) {
@@ -515,20 +535,19 @@ export function CharacterStatuses({
               setAsking({ ask, status });
               return;
             }
-            const before = mine.find((s) => (status.condition ? s.conditionId === status.condition.id : s.conditionId === null && s.name.toLowerCase() === status.name.trim().toLowerCase()));
-            const name = status.condition?.name ?? status.name.trim();
-            const words = before?.stacking ? `${name} ×${before.stacks + 1} on ${character.name}` : before?.levels ? `${character.name} steps up: ${name}` : before ? `${character.name} has ${name} already` : `Added ${name} to ${character.name}`;
-            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, words)) setAdding(false);
+            // The status shows in the list as the sheet shuts (92-7): no toast; Undo in the log.
+            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, null, button)) setAdding(false);
           }}
           onCustom={async (custom) => {
             // Kept in the campaign's homebrew as a condition (offered next time), then given like one.
             const data = customCondition(book.conditions, custom.name, custom.does, custom.stacks);
+            const button = tappedButton();
             const saved = await saveCustomStatus(db, user, character.campaignId, data);
-            if (!saved.ok) return show({ text: saved.message, error: true });
+            if (!saved.ok) return sayFailed(blocked.explain, show, saved.message, button);
             const condition = readCondition(saved.value, data);
-            if (!condition) return show({ text: "Couldn't keep that status. Try again.", error: true });
+            if (!condition) return sayFailed(blocked.explain, show, "Couldn't keep that status. Try again.", button);
             const status: NewStatus = { name: condition.name, condition, timer: custom.timer, secret: custom.secret, note: custom.does.trim() || null, untilRest: custom.untilRest };
-            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, `Added ${condition.name} to ${character.name}`)) setAdding(false);
+            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, null, button)) setAdding(false);
           }}
         />
       )}
@@ -834,7 +853,7 @@ const TIME_LEFT_MAX = 999;
 
 /**
  * The GM's time-left stepper (follow-up to the status rings; plan m5b-creation-retest-3 F): − N + in the status's own
- * unit ("turns left"), each tap at once with an Undo toast. Shown only for a timer the GM can read in a unit the clock
+ * unit ("turns left"), each tap at once, no toast (the time shows; Undo in the log; 92-7). Shown only for a timer the GM can read in a unit the clock
  * has (a secret one too: it stays in the GM's table). A tap at 1 or at the top stays tappable and says why: ending it
  * is End it now.
  */

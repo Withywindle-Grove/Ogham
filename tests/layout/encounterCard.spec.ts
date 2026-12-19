@@ -1,11 +1,15 @@
 // The GM's "An encounter" card with the encounter loop (EN4, #642; page 65, frames 65-1, 65-7 A and B, 65-8, 65-11 A
 // and B, 65-13 B, 65-14, approved 2026-12-05), in a real browser on the layout page's invented harbour (`&encounter=`).
+// The card waits behind the GM's "!" and is read in the Urgent pop-up (notices-for-the-gm, #1334), with its own tiers
+// (F-059; the place page's tile is checked by encounterTile.spec.ts).
+// The phone's "!" stands in its top row (#1336, 92-P5), so the card's checks and the logs run at all three sizes.
 // What it checks, in plain words:
-//   * before a run (65-1, 65-11 A): Start encounter, the horn at the left of its word (#1130), takes the card's width on a row of its own
-//     between the picked line and the three buttons, with the accent; Done is plain; a tap opens the first sheet;
+//   * before a run (65-1; F-059's tiers, 92-12b): the table line and Change above one row of Start encounter (the
+//     accent, the horn at the left of its word, #1130) and Done (plain), equal widths (on a phone, where the words don't
+//     fit half the card, one under the other, each the card's width); a tap opens the first sheet;
 //   * after a run (encounter steps, ES3: es-2; page 78, 78-4, 78-P4, approved 2026-12-09): the results one a line, the
-//     step's plain name in a column at the left and the result in ink at the right, the unit in full ("40 feet"); Again
-//     on the buttons' row between Reveal and Done, 44 px, the row one line; Done with the accent; no Message; with
+//     step's plain name in a column at the left and the result in ink at the right, the unit in full ("40 feet"); the
+//     table line under them (F-059), then Again (plain) and Done (the accent) on one row, 44 px; no Message; with
 //     steps skipped (78-5 D), only Surprise and Initiative; with a 45-letter name (78-5 C), the result wraps under its
 //     own column, inside the card;
 //   * the GM's log (65-8 A, 65-14): the four lines, the reaction's alone with the "Only you" mark, the closed eye and its
@@ -26,7 +30,13 @@ async function openScene(page: Page, state: 'before' | 'after' | 'skipped' | 'lo
   }
 }
 
-const card = (page: Page) => page.locator('.waiting-encounter');
+/** Opens the Urgent pop-up from the GM's "!", where the card waits (notices-for-the-gm). */
+async function openUrgent(page: Page) {
+  await page.getByRole('button', { name: /^Urgent, \d+ waiting$/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Urgent' })).toBeVisible();
+}
+
+const card = (page: Page) => page.getByRole('dialog', { name: 'Urgent' }).locator('.waiting-encounter');
 const FULL = ['Surprise: Lurkers surprised', 'Distance: 40 feet', 'Initiative: Party first', 'Reaction: Neutral'];
 
 /** The card's results as "<step>: <result>", one a line. */
@@ -65,23 +75,25 @@ for (const size of [
     test.describe(`The encounter card (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose (65-1, 65-11 A): Start encounter is the stacked button's wide variant with the horn, on a row of its
-      // own between the picked line and the three buttons, the card's width, with the accent; Done is plain; a tap
-      // opens the first sheet.
-      test('before: Start encounter with the accent, Done plain', async ({ page }) => {
+      // Purpose (65-1; F-059's tiers, 92-12b): in the Urgent pop-up too, the table line and Change stand above one row
+      // of Start encounter (the accent, the horn at the left of its word) and Done (plain), equal widths, 44 px (on a
+      // phone, one under the other, each the card's width); a tap on Start encounter opens the first sheet.
+      test('before: Start encounter the accent and Done plain on one row (a phone: one under the other) in the Urgent pop-up', async ({ page }) => {
         await openScene(page, 'before');
+        await openUrgent(page);
         const start = card(page).getByRole('button', { name: 'Start encounter' });
         await expect(start).toBeVisible();
         await expect(start).toHaveClass(/button-primary/);
         await expect(start.locator('svg')).toBeVisible();
         await expect(card(page).getByRole('button', { name: 'Done' })).not.toHaveClass(/button-primary/);
-        const s = await box(page, '.waiting-encounter .stacked-button--wide');
+        const s = await box(page, '.waiting-encounter .waiting-encounter__start');
+        const d = await box(page, '.waiting-encounter .waiting-encounter__done');
         const picked = await box(page, '.waiting-encounter .waiting-encounter__picked');
-        const group = await box(page, '.waiting-encounter > .waiting-encounter__answers');
         expect(s.height).toBeGreaterThanOrEqual(44);
-        expect(s.top).toBeGreaterThanOrEqual(picked.bottom + 8);
-        expect(group.top).toBeGreaterThanOrEqual(s.bottom + 8);
-        expect(Math.abs(s.width - group.width)).toBeLessThanOrEqual(1);
+        expect(s.top).toBeGreaterThanOrEqual(picked.bottom);
+        if (size.width === 375) expect(d.top).toBeGreaterThanOrEqual(s.top + s.height);
+        else expect(Math.abs(s.top - d.top)).toBeLessThanOrEqual(1);
+        expect(Math.abs(s.width - d.width)).toBeLessThanOrEqual(1);
         // Purpose (sitting C, C1; 65-1): the creature's row shows its stat line under its name, inside the card.
         const statLine = card(page).locator('.book-detail .stat-line');
         await expect(statLine).toBeVisible();
@@ -99,27 +111,26 @@ for (const size of [
       });
 
       // Purpose (es-2; 78-4, 78-P4): after a run the results stand where Start encounter stood, one a line, the names in
-      // one column at the left and the results in ink in one column at the right, inside the card; Again sits on the
-      // buttons' row between Reveal and Done, every button 44 px and on one line; Done has the accent; no Message. On a
-      // phone the three stand one under another, Reveal first, each the card's width (#1130: with each icon at the left
-      // of its word, "Revealed" no longer fits a third of a phone's card).
-      test('after: the results one a line, Again between Reveal and Done (one under another on a phone, each the card’s width), Done the accent', async ({ page }) => {
+      // one column at the left and the results in ink in one column at the right, inside the card; then the table line
+      // with Change, then one row of Again (plain) and Done (the accent), every button 44 px and on one line, on a phone
+      // too (F-059's tiers, 92-12, 92-P6; no Reveal button, its eye beside the title); no Message.
+      test('after: the results one a line, the table line under them, Again and Done on one row, Done the accent', async ({ page }) => {
         await openScene(page, 'after');
+        await openUrgent(page);
         await expect.poll(() => results(page)).toEqual(FULL);
         await expect(card(page).getByRole('button', { name: 'Start encounter' })).toHaveCount(0);
         await expect(card(page).getByRole('button', { name: /Message/ })).toHaveCount(0);
         await expect(card(page).getByRole('button', { name: 'Done' })).toHaveClass(/button-primary/);
+        await expect(card(page).getByRole('button', { name: /^Again/ })).not.toHaveClass(/button-primary/);
         const row = await card(page)
           .locator('.waiting-encounter__answers > button')
           .evaluateAll((els) => els.map((el) => ({ words: el.textContent, top: Math.round(el.getBoundingClientRect().top), height: Math.round(el.getBoundingClientRect().height) })));
-        expect(row.map((b) => b.words)).toEqual(['Reveal', 'Again', 'Done']);
-        if (size.width === 375) {
-          for (const [i, b] of row.entries()) if (i > 0) expect(b.top).toBeGreaterThanOrEqual(row[i - 1]!.top + row[i - 1]!.height);
-          // Each the card's width: the group's, which spans the card inside its padding.
-          const group = await box(page, '.waiting-encounter > .waiting-encounter__answers');
-          const widths = await card(page).locator('.waiting-encounter__answers > button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)));
-          for (const w of widths) expect(Math.abs(w - group.width)).toBeLessThanOrEqual(1);
-        } else expect(new Set(row.map((b) => b.top)).size).toBe(1);
+        expect(row.map((b) => b.words)).toEqual(['Again', 'Done']);
+        expect(new Set(row.map((b) => b.top)).size).toBe(1);
+        const listed = await box(page, '.waiting-encounter .waiting-encounter__results');
+        const picked = await box(page, '.waiting-encounter .waiting-encounter__picked');
+        expect(picked.top).toBeGreaterThanOrEqual(listed.bottom);
+        expect(row[0]!.top).toBeGreaterThanOrEqual(picked.bottom);
         for (const b of row) expect(b.height).toBeGreaterThanOrEqual(44);
         // Done is a plain button, its tick beside the word on one line, as tall as Again (78-4, 78-P4; sitting C fix 2).
         const done = await card(page).getByRole('button', { name: 'Done' }).evaluate((el) => {
@@ -155,6 +166,7 @@ for (const size of [
       // Purpose (78-5 D): steps closed by their ✕ are left out of the list.
       test('skipped: the list holds only what was logged', async ({ page }) => {
         await openScene(page, 'skipped');
+        await openUrgent(page);
         await expect.poll(() => results(page)).toEqual(['Surprise: Both surprised', 'Initiative: Tie']);
         await card(page).scrollIntoViewIfNeeded();
         await page.screenshot({ path: `test-results/layout-screens/encounter-card-skipped-${size.width}-${scheme}.png` });
@@ -165,6 +177,7 @@ for (const size of [
       // column stays lined up; 0 reads "0 feet".
       test('long: a 45-letter name wraps under its column', async ({ page }) => {
         await openScene(page, 'long');
+        await openUrgent(page);
         await expect.poll(() => results(page)).toEqual([
           'Surprise: No surprise',
           'Distance: 0 feet',

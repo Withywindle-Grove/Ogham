@@ -27,7 +27,7 @@ import { Icon } from './icons.tsx';
 import { MenuItem } from './MoreMenu.tsx';
 import { ButtonRow, CloseButton, GuidedInstruction, HelpMeChoose, OptionRow, SkeletonRows, StackedButton, StatTile, StepCounter, TapValue, TypedStepper, WarningLine } from './parts.tsx';
 import type { SetIconName } from './iconSet.ts';
-import { useToast } from './ToastHost.tsx';
+import { useRefusal } from './refusal.tsx';
 import { nameFromWords } from '../modules/library/namesakes.ts';
 import type { RuleTextBlocks } from '../modules/library/ruleText.ts';
 import type { TableOf } from '../modules/expedition/placeRules.ts';
@@ -286,7 +286,8 @@ export function CreationStep({
   const oneWayBack = fromReview && unchanged;
   const online = useOnline();
   const offline = waitsOnline && !online;
-  const toast = useToast();
+  // Offline, Next says why from the button (page 92 part 2, 92-8), not in a toast.
+  const { tip, refuse } = useRefusal();
   // Each step opens at its top (the second test, 2026-11-02): a long step scrolled down must not leave the next one
   // opening half-way. Runs when the step appears and whenever the shell is reused for another step.
   const at = counter?.at;
@@ -400,11 +401,12 @@ export function CreationStep({
               {leaveWord}
             </button>
           )}
-          <button type="button" className={`${nextAccent && !offline && !oneWayBack ? 'button-primary' : 'button-secondary'} creation-step__next`} onClick={offline ? () => toast({ text: OFFLINE_LINE }) : onNext}>
+          <button type="button" className={`${nextAccent && !offline && !oneWayBack ? 'button-primary' : 'button-secondary'} creation-step__next`} onClick={offline ? (e) => refuse(OFFLINE_LINE, e.currentTarget) : onNext}>
             {nextWords}
           </button>
         </div>
       </div>
+      {tip}
     </section>
   );
 }

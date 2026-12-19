@@ -4,8 +4,9 @@
 // Invented names only (hard rule 2): Wren, a Reed scout, carries the Thornhilt blade (once a day it casts Unmake fear)
 // and a Bone horn not yet known for what it is. Purposes:
 //   1. The holder's Abilities and traits list the blade's power, named "<item>: <power>", with Use; its sheet pins it.
-//   2. Pinned, the power shows At hand as the Weapon in hand block's ability variant: the name, the line "Casts Unmake
-//      fear, 1 of 1 left today" (a comma for 84-I1's middle dot, words rule 11) and Use. Use spends one through `character.useAbility`; the toast's Undo gives it back.
+//   2. Pinned, the power shows At hand as the Weapon in hand block's ability variant: the name with its uses as plain
+//      embers beside it (lsc-6; Francis 17 Dec: beside the name, even if they wrap), the line "Casts Unmake fear",
+//      heard "Casts Unmake fear, 1 of 1 left today" (a comma for 84-I1's middle dot, words rule 11), and Use. Use spends one through `character.useAbility` with no toast (the ember shows it); the log's Undo gives it back.
 //   3. With none left, Use stays a button, spends nothing and says why in a pop-up (hard rule 10).
 //   4. An unidentified item shows no power until the GM tells one; once told, its holder sees that one alone.
 //   5. The rest's read counts a carried item's power, so its uses come back by `uses.per` as a class ability's.
@@ -15,7 +16,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { tellItem } from '../modules/inventory/inventory.ts';
+import { tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { loadRestCharacters } from './NightRest.tsx';
@@ -105,26 +108,39 @@ describe("an item's power in Abilities and traits (RC-10; B2)", () => {
 });
 
 describe("an item's power pinned At hand (RC-10; 84-I1)", () => {
-  it('shows the name, "Casts Unmake fear, 1 of 1 left today" and Use; Use spends one, and Undo gives it back', async () => {
+  // Purpose: the block shows the name with a plain ember, "Casts Unmake fear" and Use; Use spends one with no toast (the
+  // ember shows it), and the log's Undo gives it back.
+  it('shows the name with a plain ember beside it, "Casts Unmake fear" (heard "…, 1 of 1 left today") and Use; Use spends one with no toast, and the log’s Undo gives it back', async () => {
     const user = (await wrenWith({ pins: [{ kind: 'trait', key: POWER }] }))!;
-    const block = within(await screen.findByRole('list', { name: 'Pinned item powers' }));
+    const list = await screen.findByRole('list', { name: 'Pinned item powers' });
+    const block = within(list);
+    const line = () => list.querySelector('.pack__sub')!;
+    const name = () => list.querySelector('.pack__name')!;
+    const marks = () => [...name().querySelectorAll('.embers--plain .embers__ember, .embers--plain .embers__spent')].map((m) => (m.classList.contains('embers__ember') ? 'ember' : 'ring'));
     expect(block.getByText(POWER)).toBeTruthy();
-    expect(block.getByText('Casts Unmake fear, 1 of 1 left today')).toBeTruthy();
+    // lsc-6: the count is embers beside the name; its words are heard only, right after the note.
+    expect(line().querySelector('.embers')).toBeNull();
+    expect(line().textContent).toBe('Casts Unmake fear, 1 of 1 left today');
+    expect(line().querySelector('.visually-hidden')!.textContent).toBe(', 1 of 1 left today');
+    expect(marks()).toEqual(['ember']);
     await user.click(block.getByRole('button', { name: `Use ${POWER}` }));
-    expect(await screen.findByText(`Used ${POWER}, 0 of 1 left`)).toBeTruthy();
     await waitFor(() => expect(world.tables.character_play[0]!.uses_spent).toEqual({ [POWER]: 1 }));
     expect(world.tables.events.filter((e) => e.type === 'character.useAbility')).toHaveLength(1);
-    expect(await block.findByText('Casts Unmake fear, None of 1 left today')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(line().textContent).toBe('Casts Unmake fear, None of 1 left today'));
+    expect(marks()).toEqual(['ring']);
+    expect(screen.queryByText(`Used ${POWER}, 0 of 1 left`)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect((await undoNewestFromLog(world, { id: player, roles: { [campaign]: 'player' } }, campaign, 'character.useAbility')).ok).toBe(true);
     await waitFor(() => expect(world.tables.character_play[0]!.uses_spent).toEqual({}));
   });
 
-  it('with none left, Use stays a button, spends nothing and says when the uses come back', async () => {
+  // Purpose: with none left, Use stays a button, spends nothing and says when the uses come back, in the pop-up from Use.
+  it('with none left, Use stays a button, spends nothing and the pop-up from Use says when the uses come back', async () => {
     const user = (await wrenWith({ pins: [{ kind: 'trait', key: POWER }], spent: 1 }))!;
     const block = within(await screen.findByRole('list', { name: 'Pinned item powers' }));
     await user.click(block.getByRole('button', { name: `Use ${POWER}` }));
-    const why = within(await screen.findByRole('dialog', { name: `Can't use ${POWER}` }));
-    expect(why.getByText(`There are no uses of ${POWER} left. They come back each day.`)).toBeTruthy();
+    const why = (await tipSays(`Can't use ${POWER}`)).closest('[role="status"]') as HTMLElement;
+    expect(why.textContent).toContain(`There are no uses of ${POWER} left. They come back each day.`);
     expect(world.tables.events.filter((e) => e.type === 'character.useAbility')).toHaveLength(0);
   });
 

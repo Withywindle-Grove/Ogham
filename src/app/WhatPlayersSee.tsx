@@ -7,12 +7,9 @@
 import { useId, useState, type FormEvent } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
-import { keepingRow, undoAnswered, undoRunResult } from './undoWords.ts';
+import { keepingRow } from './undoWords.ts';
 import { editItemLook, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
-import { shownName, withThe } from '../modules/inventory/packView.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import type { Run } from './packHelpers.ts';
 import { registry } from './services.ts';
@@ -32,7 +29,6 @@ export function WhatPlayersSee({
   singular,
   db,
   user,
-  campaign,
   run,
   busy,
   onClose,
@@ -51,24 +47,15 @@ export function WhatPlayersSee({
   const id = useId();
   const [appearsAs, setAppearsAs] = useState(line.appearsAs ?? '');
   const [noticed, setNoticed] = useState(line.noticed ?? '');
-  const toast = useToast();
 
   function save(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
     if (appearsAs.trim() === (line.appearsAs ?? '').trim() && noticed.trim() === (line.noticed ?? '').trim()) return onClose();
-    const words = `Changed what players see of ${withThe(shownName(line.name))}.`;
     const edited = keepingRow(() => runCommand(registry, db, user, editItemLook, { line: { id: line.id, carrier, version: line.version }, appearsAs, noticed }));
+    // No toast (page 92 part 2, nfg-7g, 92-7): the line reads its new look; the change's Undo is the log's.
     void run(edited.write).then((done) => {
-      if (!done) return;
-      onClose();
-      toast({
-        text: words,
-        onUndo: () =>
-          void run(async () => {
-            return undoRunResult(await undoAnswered((on) => undoLatest(registry, db, user, campaign.id, editItemLook.name, on), edited.row()));
-          }),
-      });
+      if (done) onClose();
     });
   }
 

@@ -8,10 +8,9 @@
 // players' turn tile is unchanged (DT1).
 // The mark is not live (`turn_states` is in no realtime publication): another GM device reads it on its next read.
 // The GM's place page in a dungeon (#952, DT6) places it, beside the encounter check.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
 import { leftFigure, loadGridMoves } from '../modules/expedition/bigMap.ts';
 import { setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
 import { turnFeet } from '../modules/expedition/gridFeet.ts';
@@ -22,10 +21,10 @@ import { loadTurnFamiliar } from '../modules/expedition/turnFamiliar.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { InfoButton, Switch } from '../ui/parts.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
-import { whyNotUndone } from './undoWords.ts';
+import { usePartRefusal } from './refusal.tsx';
+import { useTapGlow } from './tapGlow.ts';
 import './GmTurnTile.css';
 
 export const TURN_TILE_WORDS = {
@@ -66,6 +65,8 @@ export function TurnTileView({
   onFamiliar,
   spent = null,
   cols = 2,
+  familiarClass = 'gm-turn__familiar',
+  onClickCapture,
 }: {
   label: string;
   perStep: PerStepMovement;
@@ -75,6 +76,10 @@ export function TurnTileView({
   /** The group's feet walked this turn on the big map; null: not read, the turn's distance alone. */
   spent?: number | null;
   cols?: 1 | 2 | 3 | 4;
+  /** The switch's row's class: with the reveal glow once just after a switch (92-6), in place of a toast. */
+  familiarClass?: string;
+  /** Hears the tapped switch, for its refusal's pop-up (`usePartRefusal`). */
+  onClickCapture?: (event: SyntheticEvent) => void;
 }) {
   const [about, setAbout] = useState(false);
   const distance = turnDistance(perStep, members, familiar === true);
@@ -84,7 +89,7 @@ export function TurnTileView({
   return (
     <Tile cols={cols} phone="full" label={label} figure={figure ?? undefined} line={words ?? undefined} className="gm-turn">
       {perStep.familiarFormula !== null && (
-        <div className="gm-turn__familiar">
+        <div className={familiarClass} onClickCapture={onClickCapture}>
           {/* #1133 B, G10 (Francis, 2026-12-17): the pack holds no rule text for familiar ground to link to, so an ⓘ
               beside the switch says what it does. */}
           <span className="gm-turn__familiar-row">
@@ -131,10 +136,12 @@ export function GmTurnTile({
   turnAt: number;
   cols?: 1 | 2 | 3 | 4;
 }) {
-  const show = useToast();
+  // An on/off control (92-6; #1342): no toast, the row glows once and the figure changes; a second tap undoes, and the
+  // log keeps the Undo. A refusal or an error back while the switch stands is the pop-up from it (92-8).
+  const refusal = usePartRefusal();
+  const { glow, glowClass } = useTapGlow();
   // Undefined while reading; null when the read failed.
   const [familiar, setFamiliar] = useState<boolean | null | undefined>(undefined);
-  const [version, setVersion] = useState(0);
   const busy = useRef(false);
   useEffect(() => {
     let live = true;
@@ -142,7 +149,7 @@ export function GmTurnTile({
     return () => {
       live = false;
     };
-  }, [db, campaignId, group, turnAt, version]);
+  }, [db, campaignId, group, turnAt]);
 
   // The group’s feet this turn on the big map (DM4), read again with the log and the turn.
   const logVersion = useLogVersion();
@@ -155,9 +162,8 @@ export function GmTurnTile({
     };
   }, [db, campaignId, group, turnAt, logVersion]);
 
-  const ordinaryOrFamiliar = (on: boolean) => distanceFigure(turnDistance(perStep, members, on));
   const toggle = async (on: boolean) => {
-    if (busy.current) return show({ text: 'Still saving…' });
+    if (busy.current) return refusal.refuse('Still saving…');
     busy.current = true;
     const before = familiar;
     setFamiliar(on);
@@ -165,23 +171,15 @@ export function GmTurnTile({
     busy.current = false;
     if (!result.ok) {
       setFamiliar(before);
-      return show({ text: result.message, error: true });
+      return refusal.failed(result.message);
     }
-    const figure = ordinaryOrFamiliar(on);
-    show({
-      text: on ? TURN_TILE_WORDS.on : TURN_TILE_WORDS.off,
-      ...(figure ? { detail: figure } : {}),
-      onUndo: () =>
-        void (result.target ? undoLatest(registry, db, user, campaignId, setTurnFamiliar.name, result.target) : Promise.resolve({ kind: 'nothing' as const })).then((undone) => {
-          setVersion((v) => v + 1);
-          const why = whyNotUndone(undone);
-          if (why) show({ text: why, error: true });
-        }),
-    });
+    glow('familiar');
   };
 
   return (
-    <TurnTileView
+    <>
+      {refusal.sheet}
+      <TurnTileView
       label={turnLabel(modeName, step)}
       perStep={perStep}
       members={members}
@@ -189,6 +187,9 @@ export function GmTurnTile({
       onFamiliar={(on) => void toggle(on)}
       spent={spent}
       {...(cols ? { cols } : {})}
+      familiarClass={glowClass('gm-turn__familiar', 'familiar')}
+      onClickCapture={refusal.heard}
     />
+    </>
   );
 }

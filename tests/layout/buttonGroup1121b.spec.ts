@@ -131,7 +131,7 @@ for (const size of SIZES) {
       await expect(page.getByRole('group', { name: 'Lost' })).toHaveCount(0);
       oneShape(await group(day), ['Move', 'Spend the day looking', 'Set by hand', 'Mark lost'], `${size.name}, the day, not lost`);
       expect(await layoutProblems(page)).toEqual([]);
-      // The picture without the Undo toast over the group: wait for it to go (5 s, the pointer moved off it first).
+      // The picture without the Undo toast over the group: wait for it to go (3 s, the pointer moved off it first).
       await page.mouse.move(0, 0);
       await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
       await travel.scrollIntoViewIfNeeded();

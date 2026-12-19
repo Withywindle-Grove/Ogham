@@ -81,6 +81,7 @@ import { addSetting } from './layoutSetting.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import fullCreationFixture from '../../scripts/fixtures/creation-full.fixture.json?raw';
 import { BuildContext, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
+import { keepAppUpdated } from '../app/appUpdates.ts';
 import { EVENT_HEADER } from '../core/eventTags.ts';
 
 const world = createFakeDb();
@@ -444,10 +445,24 @@ if (new URLSearchParams(window.location.search).get('supplement') === '1') {
       created_at: '2026-12-02T12:00:00Z',
     });
 }
+// "A new version is ready" (#1340, table 92-T; review Important 7), only with ?appUpdate=held: a new version found
+// while a form is at stake is held, so the GM's Notices and the player's Notices box hold its item with Reload. The
+// stand-in form goes once the version is held (held stays until a reload). Never tap Reload here: it would reload.
+if (new URLSearchParams(window.location.search).get('appUpdate') === 'held') {
+  const atStake = document.createElement('form');
+  document.body.append(atStake);
+  keepAppUpdated((options) => {
+    options.onNeedRefresh?.();
+    return async () => undefined;
+  });
+  atStake.remove();
+}
 // An item a player made up, waiting for the GM (#1118, #1121), only with ?madeUp=1: Wren's "Lantern of the drowned
-// ferryman", 3 coins, so the GM's Waiting for you shows its Approve, Edit first and Decline as one group.
-if (new URLSearchParams(window.location.search).get('madeUp') === '1')
-  world.tables.inventory_lines.push({ id: 'line-made-up-lantern', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Lantern of the drowned ferryman', category: 'gear', qty: 1, stack: 1, weight_coin: 3, slots: null, approval: 'pending', item_data: {}, source_entry_id: null, version: 1 });
+// ferryman", 3 coins, so the GM's Waiting for you shows its Approve, Edit first and Decline as one group. &madeUp=999
+// (review of c6ad5cef; spec story 47): the same item at 999 coins, for a phone.
+const madeUpFlag = new URLSearchParams(window.location.search).get('madeUp');
+if (madeUpFlag === '1' || madeUpFlag === '999')
+  world.tables.inventory_lines.push({ id: 'line-made-up-lantern', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Lantern of the drowned ferryman', category: 'gear', qty: 1, stack: 1, weight_coin: madeUpFlag === '999' ? 999 : 3, slots: null, approval: 'pending', item_data: {}, source_entry_id: null, version: 1 });
 // A setting in the book's chapters (#378; mockup december/57), only with ?setting=1, off, setup, none or joined (layoutSetting.ts).
 const setting = new URLSearchParams(window.location.search).get('setting');
 if (setting) addSetting(world, { gm, campaign, carrier: wren, state: setting });
@@ -1222,6 +1237,26 @@ if (torchFlag === '1' || torchFlag === 'long') {
   });
   line('line-causeway-torches', bram, 'Reed torches', { category: 'light', qty: 3, stack: 10, item_data: { lightTypeId: 'torch' } });
   Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-causeway-torches')!, { campaign_id: causeway });
+}
+// &torch=low (review of c6ad5cef; 92-11): the same three torches, one of them lit with a turn and a half left, so the
+// player's "!" holds "Your torch goes out next turn", "Torches left: 2", with Light another.
+if (torchFlag === 'low') {
+  world.tables.library_entries.push({
+    id: 'entry-causeway-torch',
+    pack_id: 'pack-causeway',
+    kind: 'lightType',
+    pack_entry_id: 'torch',
+    name: 'Torch',
+    data: { id: 'torch', name: 'Torch', duration: 6, unit: 'turn', radius: '30 ft', warnAt: 1, consumed: true },
+  });
+  line('line-causeway-torches', bram, 'Reed torches', { category: 'light', qty: 3, stack: 10, item_data: { lightTypeId: 'torch' } });
+  Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-causeway-torches')!, { campaign_id: causeway });
+  const now = Number(world.tables.campaign_clocks.find((c) => c.campaign_id === causeway)?.seconds ?? 0);
+  world.tables.character_lights.push({
+    id: 'light-bram-low', actor_id: bram, campaign_id: causeway, line_id: 'line-causeway-torches', type_id: 'torch', name: 'Torch',
+    lit_at: now, burn_seconds: 900, full_seconds: 3600, warn_seconds: 600, left_seconds: null, consumed: true, fuel_item: null, keep_lit: false,
+    out_at: null, spell_id: null, before_cast: null, version: 1,
+  });
 }
 if (new URLSearchParams(window.location.search).get('crowd') === '1') {
   const names = ['Weary', 'Soaked through by the sluice-gate spray', 'Chilled', 'Heartened by the long causeway song', 'Watchful'];
@@ -2246,6 +2281,11 @@ if (p1Page && p1Head) {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
     (await import('./layoutTimedStatuses.ts')).exposeTimedEnds(world, gm, back);
   }
+  // ?p1=burnsout: the lantern burns out while the page is open, `window.__burnOut` (lsc-b1; layoutP1Lsc.ts).
+  if (p1Head === 'burnsout') {
+    const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
+    (await import('./layoutP1Lsc.ts')).exposeBurnOut(world, gm, back);
+  }
   // ?maxhp=none: no most hit points recorded, so the vitals offer "Set max" (N24) and its Max hit points pop-up (fb-7).
   if (new URLSearchParams(window.location.search).get('maxhp') === 'none') Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { hp_max: null });
   // &down=1: the rules mark Down at 0 (07 `death.at`) and the character is at 0, so the head leads with "Down" (#165);
@@ -2770,6 +2810,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   if (sessionFlag === 'running' || sessionFlag === 'paused') {
     const session = (await world.db.rpc('start_session' as never, { campaign } as never)) as unknown as { data: { id: string; version: number } | null };
     if (sessionFlag === 'paused' && session.data) await world.db.rpc('end_session' as never, { session: session.data.id, seen_version: session.data.version } as never);
+  }
+  // &lights=low (92-5; review Important 7): Wren's rushlight lit with two turns left, so the GM's "!" holds the light's
+  // item "Rushlight: Wren’s goes out next turn".
+  if (new URLSearchParams(window.location.search).get('lights') === 'low') {
+    await world.db.rpc('light_light' as never, { actor: wren, line: 'line-rushlights', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 1200, warn_seconds: 600, consumed: true, fuel_item: null } as never);
   }
   // &lights=rule (pp-15): Wren's rushlight lit, so the Light pop-up names its type and says its rule.
   if (new URLSearchParams(window.location.search).get('lights') === 'rule') {

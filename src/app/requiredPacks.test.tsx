@@ -2,7 +2,7 @@
 // rq-1 on the campaign's Rules page (Setting rules): a pack whose required pack isn't attached says so on its row,
 // with "Attach <Other>" when the GM's library has it (the same command as From your library, logged), and "Import it
 // into your library first." when it hasn't. It refuses nothing and hides nothing. Invented packs only.
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -51,14 +51,16 @@ async function openRules() {
 
 describe('Campaign → Setting rules: a pack that needs one not attached (rq-1)', () => {
   // Purpose: the conversion's row says what it needs, with one plain button that attaches the needed pack through the
-  // same command as From your library (a campaign_packs row and a log line); then the line goes.
-  it('says so on the row and attaches the needed pack from the library', async () => {
+  // same command as From your library (a campaign_packs row and a log line); then the line goes, and the quiet "Saved"
+  // says it, with no toast (page 92 part 2, ⚑ 11).
+  it('says so on the row and attaches the needed pack from the library, with the quiet "Saved"', async () => {
     const campaignId = setUp(true);
     const user = await openRules();
     const line = await screen.findByText("Fen to Moss conversion needs Moss Rules, which isn't attached to this campaign.");
     expect(line).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Attach Moss Rules' }));
-    expect(await screen.findByText('Moss Rules was added to this campaign.')).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('.setting-rules .quiet-saved__head .quiet-saved')?.textContent).toBe('Saved'));
+    expect(screen.queryByText('Moss Rules was added to this campaign.')).toBeNull();
     expect(world.tables.campaign_packs.some((l) => l.campaign_id === campaignId && l.pack_id === 'pack-moss')).toBe(true);
     expect(world.tables.events.some((e) => e.type === 'rules.attach')).toBe(true);
     expect(screen.queryByText(/which isn't attached to this campaign/)).toBeNull();
