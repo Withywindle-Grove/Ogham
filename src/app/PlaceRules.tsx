@@ -245,7 +245,7 @@ export function PlaceRulesSheet({
         {!switches && !failed && <p className="auth__meta">Loading the rules…</p>}
         {switches && (
           <div className="place-rules">
-            {standIn?.none && <NoEncountersCard standIn={standIn} setting={setting} glow={checkGlow('', 'check') !== ''} onChange={(on) => (onBlocked ? onBlocked() : void toggleCheck(on))} />}
+            {standIn?.none && <NoEncountersCard standIn={standIn} setting={setting} glow={checkGlow('', 'check') !== ''} onChange={(on) => (onBlocked ? onBlocked() : void toggleCheck(on))} onAbout={() => setCheckAbout(true)} />}
             {standIn && !standIn.none && (
               <div className={checkGlow('place-rules__stand-in', 'check')}>
                 <Switch label={standIn.name} on={standIn.inForce} onChange={(on) => (onBlocked ? onBlocked() : void toggleCheck(on))} />
