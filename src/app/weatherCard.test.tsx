@@ -182,9 +182,9 @@ describe("the players' weather roll (M5b)", () => {
   });
 
   // Purpose (pp93-1, gpp-5; #1385): during an expedition, running or paused, the GM's band has no facts row, so no
-  // Weather fact stands on the GM's Scene; a setting's weather rule then has no door to the GM's Weather sheet (to enter
-  // the roll, change it later, or say which season it is): ⚑ 1 of #1385's pr-text. Before #1385 these were two tests:
-  // the GM entering and changing the weather from the Weather fact, and the fact staying while paused.
+  // Weather fact stands on the GM's Scene. The door to the GM's Weather sheet is the band's ⋯ since gpp-12 (#1416;
+  // sceneBandMenu.test.tsx). Before #1385 these were two tests: the GM entering and changing the weather from the
+  // Weather fact, and the fact staying while paused.
   it("during an expedition, running or paused, the GM's band has no Weather fact", async () => {
     const { gm } = await table();
     const user = await open(gm, 'Scene');

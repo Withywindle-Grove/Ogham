@@ -7,7 +7,9 @@
 //   * the date: "Day 1 · 14 Thawmonth", the season said to a screen reader, the light after it; unset, one button
 //     "Day 1. Set the date", with no light;
 //   * the phone's one line: the session line, " · ", the date, each tap kept;
-//   * SendSceneTop sends the two parts, sends again when the words change, and sends null when it goes.
+//   * SendSceneTop sends the two parts, sends again when the words change, and sends null when it goes;
+//   * before the first session (gpp-13) there is no session line: SendSceneTop sends none for it and the phone's line
+//     is the date alone; the line returns once a session starts.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SceneBandTopLine, SceneBarDate, SceneBarSession, SendSceneTop, type SceneTopWords } from './SceneBarWords.tsx';
@@ -96,5 +98,30 @@ describe('SendSceneTop (gpp-3)', () => {
     expect(sent).toHaveLength(2);
     act(() => unmount());
     expect(sent.at(-1)).toBeNull();
+  });
+});
+
+describe('no session line before the first session (gpp-13)', () => {
+  // Purpose (gpp-13): before the first session the Menu bar has no session line (it no longer repeats the campaign's
+  // name); once a session starts the line returns.
+  it('sends no session line before the first session, and one once a session starts', () => {
+    const sent: (SceneTopWords | null)[] = [];
+    const to = (words: SceneTopWords | null) => {
+      sent.push(words);
+    };
+    const date = { icon: null, day: 'Day 1', date: null, season: null, light: null };
+    const { rerender } = render(<SendSceneTop to={to} session={{ session: null, rest: '' }} date={date} />);
+    expect(sent.at(-1)!.session).toBeNull();
+    expect(sent.at(-1)!.date).toBeTruthy();
+    rerender(<SendSceneTop to={to} session={{ session: 'Session 1.', rest: '', onNumber: vi.fn() }} date={date} />);
+    render(<>{sent.at(-1)!.session}</>);
+    expect(screen.getByRole('button', { name: 'Session 1. Change the number' })).toBeTruthy();
+  });
+
+  // Purpose (gpp-13, 93-P8): on a phone, before the first session, the band's one small line is the date alone.
+  it("draws the phone's line as the date alone before the first session", () => {
+    const { container } = render(<SceneBandTopLine session={{ session: null, rest: '' }} date={{ icon: null, day: 'Day 1', date: null, season: null, light: null }} />);
+    expect(container.textContent).toBe('Day 1');
+    expect(container.querySelector('.scene-bar__session')).toBeNull();
   });
 });
