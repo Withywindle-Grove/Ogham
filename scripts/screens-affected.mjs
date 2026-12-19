@@ -16,6 +16,10 @@
 // imports lists that file, src/main.tsx aside. A changed .ts file (logic, words) starts no walk: it would list most
 // screens; its builder names the screens it shows on. A changed file that reaches no screen (App.css) is listed
 // itself. The list is a floor, not the whole truth.
+// A changed file whose added lines open something a tap shows (a refusal tip, a toast, a glow, an alert line, a new
+// class) marks each screen it reaches: its line names what the file adds, and pr-text:scan refuses "no visible change"
+// on a marked line (retro of the level-up loop, finding 1: fixes E and F wrote "no visible change" for a new tip and a
+// glow, and each needed one more review round for its pictures). A state that a tap opens is a visible change.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -34,6 +38,59 @@ const ROOT_LEFT_OUT = 'src/main.tsx';
 const TEST = /\.test\.(?:ts|tsx)$/;
 const START = /^src\/(?:app|ui)\//;
 const IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g;
+
+/** The words a marked line holds; pr-text:scan refuses "no visible change" on a line that holds them. */
+export const ADDS_MARK = 'adds what a tap shows';
+
+/** What an added line opens on screen, by the words that open it. */
+const VISIBLE_ADDS = [
+  { what: 'a refusal tip', test: /\buseRefusal\s*\(|\brefuse\s*\(/ },
+  { what: 'a toast', test: /\buseToast\s*\(|\bshow\s*\(\s*\{|\btoast\s*\(\s*\{/ },
+  { what: 'a glow', test: /\buseTapGlow\s*\(|\bglow(?:Class)?\s*\(/ },
+  { what: 'an alert line', test: /\brole=["'{](?:alert|status)\b/ },
+];
+const CLASS_ATTR = /\bclassName=(?:"([^"]*)"|\{([^}]*)\})/g;
+const QUOTED = /['"`]([^'"`]*)['"`]/g;
+const CSS_CLASS = /\.(-?[A-Za-z_][\w-]*)/g;
+
+/** The class names a line of a .tsx file sets (className="a b", or the quoted words inside className={…}). */
+function classNamesIn(line) {
+  const names = [];
+  for (const match of line.matchAll(CLASS_ATTR)) {
+    const words = match[1] ?? [...match[2].matchAll(QUOTED)].map((q) => q[1]).join(' ');
+    names.push(...words.split(/\s+/).filter((w) => /^[A-Za-z_][\w-]*$/.test(w)));
+  }
+  return names;
+}
+
+/**
+ * What a file's diff adds that a tap shows: { added, removed } are its added and removed lines; `file` tells a style
+ * sheet (a new selector's class) from a component (a tip, a toast, a glow, an alert, a new className). Returns the
+ * kinds found, in a fixed order, each once.
+ */
+export function visibleAdds(file, { added, removed }) {
+  const found = new Set();
+  const classesOf = file.endsWith('.css')
+    ? (line) => (line.trim().startsWith('/*') ? [] : [...line.replace(/\{.*$/, '').matchAll(CSS_CLASS)].map((m) => m[1]))
+    : classNamesIn;
+  if (!file.endsWith('.css')) for (const line of added) for (const { what, test } of VISIBLE_ADDS) if (test.test(line)) found.add(what);
+  const before = new Set(removed.flatMap(classesOf));
+  if (added.flatMap(classesOf).some((name) => !before.has(name))) found.add('a new class');
+  const order = [...VISIBLE_ADDS.map(({ what }) => what), 'a new class'];
+  return order.filter((what) => found.has(what));
+}
+
+/** A diff's added and removed lines, without the +++ and --- file lines. */
+export function diffLines(diff) {
+  const added = [];
+  const removed = [];
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('+++') || line.startsWith('---')) continue;
+    if (line.startsWith('+')) added.push(line.slice(1));
+    else if (line.startsWith('-')) removed.push(line.slice(1));
+  }
+  return { added, removed };
+}
 
 /** Whether a repo-relative path is a screen by its name. */
 export const isScreen = (file) => SCREEN.test(file);
@@ -123,8 +180,13 @@ export const FOLD_AT = 8;
  * A shared file that reaches more than FOLD_AT screens, and no other changed file reaches them, is one line with the
  * count; `all` (the `--all` flag) lists every screen.
  */
-export function section(screens, { all = false } = {}) {
+export function section(screens, { all = false, adds = new Map() } = {}) {
   const name = (file) => path.posix.basename(file).replace(/\.tsx?$/, '');
+  // A line reached from a file that adds what a tap shows says so, and still waits for its picture.
+  const marked = (from) => {
+    const parts = from.filter((f) => (adds.get(f) ?? []).length > 0).map((f) => `${adds.get(f).join(', ')} in ${name(f)}`);
+    return parts.length > 0 ? ` (${ADDS_MARK}: ${parts.join('; ')}; it needs a picture)` : '';
+  };
   const only = new Map();
   if (!all) {
     for (const { screen, from } of screens) {
@@ -136,10 +198,10 @@ export function section(screens, { all = false } = {}) {
     .filter(({ screen, from }) => !(from.length === 1 && from[0] !== screen && folded.has(from[0])))
     .map(({ screen, from }) => {
       const via = from.filter((f) => f !== screen).map(name);
-      return `- ${name(screen)}${via.length > 0 ? ` (through ${via.join(', ')})` : ''}: ?`;
+      return `- ${name(screen)}${via.length > 0 ? ` (through ${via.join(', ')})` : ''}: ?${marked(from)}`;
     });
   for (const file of [...folded].sort()) {
-    lines.push(`- ${only.get(file).length} screens through ${name(file)} alone (\`npm run screens:affected -- <base> --all\` names them): ?`);
+    lines.push(`- ${only.get(file).length} screens through ${name(file)} alone (\`npm run screens:affected -- <base> --all\` names them): ?${marked([file])}`);
   }
   return [`### ${SECTION}`, '', ...lines].join('\n');
 }
@@ -168,13 +230,26 @@ export function run(argv, { cwd = process.cwd(), log = console.log } = {}) {
     ...git(['diff', '--name-only', base, '--', 'src/'], cwd).split('\n'),
     ...git(['ls-files', '--others', '--exclude-standard', '--', 'src/'], cwd).split('\n'),
   ].filter((f) => f && existsSync(path.join(cwd, f)));
-  const screens = affectedScreens([...new Set(changed)], sourceFiles(cwd));
+  const unique = [...new Set(changed)];
+  const screens = affectedScreens(unique, sourceFiles(cwd));
+  const tracked = new Set(git(['diff', '--name-only', base, '--', 'src/'], cwd).split('\n'));
+  const adds = new Map(
+    unique
+      .filter((f) => START.test(f) && DRAWN.test(f) && !TEST.test(f))
+      .map((f) => {
+        const lines = tracked.has(f)
+          ? diffLines(git(['diff', '-U0', base, '--', f], cwd))
+          : { added: readFileSync(path.join(cwd, f), 'utf8').split('\n'), removed: [] };
+        return [f, visibleAdds(f, lines)];
+      }),
+  );
   if (screens.length === 0) {
     log(`### ${SECTION}\n\nNone: no changed .tsx or .css file under src/app/ or src/ui/ reaches a screen (since ${base}).`);
     return 0;
   }
-  log(section(screens, { all }));
+  log(section(screens, { all, adds }));
   log(`\nReplace each "?" with the picture's name (layout-screens/<name>.png) or "no visible change". pr-text:scan refuses a line with neither.`);
+  log(`A state that a tap opens (a tip, a toast, a glow) is a visible change: a line that says "${ADDS_MARK}" needs its picture.`);
   return 0;
 }
 
