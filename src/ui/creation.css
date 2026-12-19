@@ -247,9 +247,9 @@ body:has(.creation-step__bar--app) .top-row {
   align-self: stretch;
 }
 
-/* #1133 R3-11 on a phone: with their icons, Decide later, Back and Next no longer fit one line (X1), so there Back shows
-   its icon alone (its name stays in its aria-label), the foot's gap is 8 px and Next's sides 12 px: WebKit's wider
-   words fit too. */
+/* #1133 R3-11 on a phone: with their icons, Decide later, Back and Next no longer fit one line (X1), so there Back
+   shows its icon alone (its name stays in its aria-label; "Back to review" too, with "From the review" above), the
+   foot's gap is 8 px and Next's sides 12 px: WebKit's wider words fit too. */
 @media (max-width: 699px) {
   .creation-step__foot:has(> .creation-step__later) {
     column-gap: var(--space-2);

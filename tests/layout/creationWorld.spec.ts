@@ -248,6 +248,41 @@ test.describe('the creation world (?creation=full) and the send and slow flags',
     });
   }
 
+  // #1133 R3-11 on a phone (review 14 of PR 1439, the driver's ruling): a step opened from the review says where its
+  // Back goes (P22). At 820 and 1180 the Back reads "Back to review". Under 700 px, in a foot with Decide later, its
+  // arrow shows alone (even "Review" overflowed the 343 px foot by 20 px), its name stays "Back to review", and "From
+  // the review" stands where the step counter would be. Pictured at 375 and 1180, light.
+  for (const width of [375, 820, 1180] as const) {
+    test(`#1133 group c: a step opened from the review says where its Back goes (${width} px, light)`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 820 });
+      await page.emulateMedia({ colorScheme: 'light' });
+      await page.goto('/layout.html?as=new&creation=full');
+      await walkToReview(page);
+      await page.getByRole('button', { name: 'Change Gear' }).click();
+      await expect(h1(page)).toHaveText('Gear');
+      // A change on the step: the foot's Back comes back beside the forward button (while nothing changed, the forward
+      // button alone reads "Back to review", 22-G4).
+      await page.getByRole('button', { name: 'Raise Starting coin' }).click();
+      const foot = page.locator('.creation-step__foot');
+      await expect(foot.getByRole('button', { name: /^Decide later/ })).toBeVisible();
+      const back = foot.locator('.creation-step__foot-back');
+      await expect(back).toHaveAccessibleName('Back to review');
+      await expect(back.locator('svg.icon:first-child')).toHaveCount(1);
+      // What the Back shows: the arrow alone on a phone, the whole words wider; "From the review" at the top either way.
+      const word = back.locator('.creation-step__foot-word');
+      if (width === 375) await expect(word).toBeHidden();
+      else await expect(word).toHaveText('Back to review');
+      await expect(page.getByText('From the review', { exact: true })).toBeVisible();
+      // Decide later, Back and the forward button on one line through their middles.
+      const middles = await foot.locator(':scope > .creation-step__later, .creation-step__actions > button').evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return (r.top + r.bottom) / 2; }));
+      expect(middles.length).toBe(3);
+      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2);
+      await foot.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      if (width !== 820) await page.screenshot({ path: `test-results/layout-screens/1133c-c-creation-from-review-${width}-light.png` });
+    });
+  }
+
   test('slow=1: creation shows its loading line', async ({ page }) => {
     test.setTimeout(50_000); // about twice its measured run (23.5 s)
     await page.goto('/layout.html?as=new&creation=full&slow=1');
