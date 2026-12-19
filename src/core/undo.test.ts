@@ -34,6 +34,12 @@ describe('mayUndo', () => {
     expect(mayUndo('inventory.add', [made('b')])).toBe(false);
   });
 
+  // Purpose (LU12a, #1329; deletion exception 5, Francis 17 Dec 2026): a level's log line, which changes the character
+  // and makes the record and the garb's lines, offers Undo (the database takes the garb out while untouched).
+  it("a level taken with its garb can be undone (private.undo_body's level.confirm branch)", () => {
+    expect(mayUndo('level.confirm', [change('wren'), made('record'), made('garb-line')])).toBe(true);
+  });
+
   it('starting a session or an expedition can be undone (the record is marked undone, M5 step 5); deleting one cannot', () => {
     expect(mayUndo('session.start', [made('s')])).toBe(true);
     expect(mayUndo('expedition.start', [made('x'), change('campaign')])).toBe(true);

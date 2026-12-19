@@ -108,6 +108,12 @@ export interface Command<Input, Target, Output> {
    * (describeEntry's own cases). Left out, core words the line as before.
    */
   describe?: LogSentence;
+  /**
+   * The line of an Undo of one of its changes, in words (an `event.undo` line, review of #1049, nit 7): the sentence
+   * when the line's changes are its own (its table's row marked undone, say), else null. Asked before core's own
+   * cases, in the order the commands were registered.
+   */
+  describeUndo?: LogSentence;
 }
 
 /** Helps TypeScript infer a command's types from its definition. */
@@ -149,6 +155,8 @@ export function createRegistry(): CommandRegistry {
   const kinds = new Map<string, KindParts>();
   // Kinds named by registerKind: a command registered later under one of these names would take its parts unseen.
   const namedKinds = new Set<string>();
+  // The commands' Undo sentences (describeUndo), in the order they were registered.
+  const undoSentences: LogSentence[] = [];
   const claimSentence = (kind: string, sentence: LogSentence) => {
     const parts = kinds.get(kind) ?? {};
     if (parts.sentence) throw new Error(`The kind "${kind}" already has a log sentence.`);
@@ -159,6 +167,7 @@ export function createRegistry(): CommandRegistry {
       if (commands.has(command.name)) throw new Error(`Command "${command.name}" is already registered.`);
       if (namedKinds.has(command.name)) throw new Error(`The kind "${command.name}" was registered as one no command is named for.`);
       if (command.describe) claimSentence(command.name, command.describe);
+      if (command.describeUndo) undoSentences.push(command.describeUndo);
       commands.set(command.name, command);
     },
     registerKind(kind, parts) {
@@ -167,6 +176,7 @@ export function createRegistry(): CommandRegistry {
       if (parts.describe) claimSentence(kind, parts.describe);
     },
     sentenceOf: (kind) => kinds.get(kind)?.sentence,
+    undoSentences: () => undoSentences,
     has: (name) => commands.has(name),
     names: () => [...commands.keys()].sort(),
     logLevel: (name) => (commands.has(name) ? (commands.get(name)!.log ?? 'simple') : undefined),

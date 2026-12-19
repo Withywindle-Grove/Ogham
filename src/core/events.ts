@@ -580,7 +580,6 @@ function listWords(words: string[]): string {
 const isObj = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const listOf = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
 const signedWords = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
-
 /** The facts in `more` and not in `less` (what a tell added, or an Undo took away), "magic" first. */
 function factsBetween(more: unknown, less: unknown): string[] {
   const had = new Set(listOf(less));
@@ -763,6 +762,8 @@ export type LogSentence = (entry: LogEntry, words: LogWords) => string | null;
 /** Where describeEntry finds a kind's sentence: the registry, passed in by the caller (core imports no module). */
 export interface LogSentences {
   sentenceOf(kind: string): LogSentence | undefined;
+  /** The commands' own sentences for an Undo's line (`describeUndo`), each null where the line isn't theirs. */
+  undoSentences?(): readonly LogSentence[];
 }
 
 /**
@@ -1052,6 +1053,11 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       return to === 'the stash' ? `${giver} put ${coinAmount()} in the stash` : `${giver} gave ${to} ${coinAmount()}`;
     }
     case 'event.undo': {
+      // A command's own words for an Undo of its change (describeUndo; review of #1049, nit 7), before core's cases.
+      for (const sentence of sentences?.undoSentences?.() ?? []) {
+        const said = sentence(entry, { names, who, by, gm, named });
+        if (typeof said === 'string') return said;
+      }
       // A move between linked places undone (Move on; ruled by the lead, 2026-11-11): the line says the party is back,
       // and where. The GM's copy has the move's record in it; a player's has the clock's part alone, and names a place
       // only when it has been shown to their group (public.party_moves).
