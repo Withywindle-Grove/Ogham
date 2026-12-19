@@ -17,7 +17,8 @@
 //      applied migrations, one file name a line, for grimoire-notes memory/main-db.md: dungeon maps retro, finding 1);
 //      each result is reported, a failure is not hidden;
 //      The advisor findings are compared with the known list, scripts/advisors-known.json (scripts/advisor-findings.mjs): only the new ones are
-//      named, by name and object (dungeon maps retro, finding 7: 108 became 118 and nobody read the 10 new names);
+//      named, by name and object, and the known entries held more often than found as spare (dungeon maps retro, finding 7:
+//      108 became 118 and nobody read the 10 new names);
 //      while the list is empty, every finding is named;
 //   6. one report block: each step's result, the advisor count and its new findings, and MAIN's list, to paste back.
 // Exit 0: every step passed. Exit 1: a step stopped or failed (the report says which). Exit 2: bad arguments.

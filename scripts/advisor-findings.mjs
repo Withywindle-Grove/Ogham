@@ -75,14 +75,22 @@ export function newFindings(findings, known) {
 }
 
 /**
- * One indented report line for a finding: its level, name and object; when some of its key are known, the counts and
- * its detail, so two findings on one object can be told apart (delta review of PR 1449, nit 3).
+ * One indented report line for a finding: its level, name and object; the counts when some of its key are known; and
+ * its detail when more than one shares its key, so two findings on one object can be told apart (delta reviews of PR
+ * 1449). A detail that is already the object is not repeated.
  */
 const findingLine = ({ item, found, known }) => {
   const { name, object } = findingKey(item);
-  const detail = known > 0 && item?.detail && oneLine(item.detail) !== object ? `: ${oneLine(item.detail)}` : '';
-  const counts = known > 0 ? ` (${found} found, ${known} known)${detail}` : '';
-  return `    ${String(item?.level ?? 'UNKNOWN').toUpperCase()} ${name}${object ? ` ${object}` : ''}${counts}`;
+  const counts = known > 0 ? ` (${found} found, ${known} known)` : '';
+  const detail = (known > 0 || found > 1) && item?.detail && oneLine(item.detail) !== object ? `: ${oneLine(item.detail)}` : '';
+  return `    ${String(item?.level ?? 'UNKNOWN').toUpperCase()} ${name}${object ? ` ${object}` : ''}${counts}${detail}`;
+};
+
+/** Each finding with how many share its key, and none known: for a list that is empty or was not read. */
+const unknownAll = (findings) => {
+  const found = new Map();
+  for (const item of findings) found.set(keyOf(findingKey(item)), (found.get(keyOf(findingKey(item))) ?? 0) + 1);
+  return findings.map((item) => ({ item, found: found.get(keyOf(findingKey(item))), known: 0 }));
 };
 
 /** Reads the known list from `file`; throws a plain message when it is not a list of { name, object } strings. */
@@ -96,11 +104,11 @@ export function readKnownAdvisors(file = KNOWN_ADVISORS) {
 
 /**
  * The report lines naming the advisor findings not on the known list (all of them while it is empty, or when it cannot
- * be read: a finding is never hidden on a guess), then the known entries no longer found. The driver reads each new one,
+ * be read: a finding is never hidden on a guess), then the known entries held more often than found. The driver reads each new one,
  * then adds the accepted ones to the list.
  */
 export function newFindingLines(findings, readKnown) {
-  const all = findings.map((item) => ({ item, found: 1, known: 0 }));
+  const all = unknownAll(findings);
   let known;
   try {
     known = readKnown();

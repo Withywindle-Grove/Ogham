@@ -216,14 +216,31 @@ describe('new advisor findings', () => {
     expect(newFindingLines([bog], () => [{ name: ' function_search_path_mutable', object: 'public.bog_lurker  ' }])).toEqual(['    New since the known list: none.']);
   });
 
-  // While the known list is empty (until the next push fills it), every finding is named, and the line says why; with
-  // no finding at all it says so; with no finding and a known list, every entry is named as spare.
-  it('names every finding while the known list is empty', () => {
+  // With no finding at all and a known list, every entry is named as spare.
+  it('names every known entry as spare when nothing is found', () => {
+    expect(newFindingLines([], () => [findingKey(bog)])).toContain('    function_search_path_mutable public.bog_lurker (0 found, 1 known): take 1 off');
+  });
+
+  // While the known list is empty (until the next push fills it), every finding is named, and the line says why; two on
+  // one key carry their details, so the first push can tell them apart (delta review of PR 1449, round 2, nit 1). With
+  // no finding at all, it says so.
+  it('names every finding while the known list is empty, with details where two share a key', () => {
     const lines = newFindingLines([bog, project], () => []);
     expect(lines[0]).toBe('    The known list (scripts/advisors-known.json) is empty: all 2 below. Add the accepted ones after reading them.');
     expect(lines.slice(1)).toEqual(['    WARN function_search_path_mutable public.bog_lurker', '    WARN auth_leaked_password_protection Leaked password protection is off']);
+    const twins = newFindingLines([{ ...bog, detail: 'bog_lurker(a)' }, { ...bog, detail: 'bog_lurker(a, b)' }], () => []);
+    expect(twins.slice(1)).toEqual([
+      '    WARN function_search_path_mutable public.bog_lurker: bog_lurker(a)',
+      '    WARN function_search_path_mutable public.bog_lurker: bog_lurker(a, b)',
+    ]);
     expect(newFindingLines([], () => [])).toEqual(['    No finding to read, and the known list is empty.']);
-    expect(newFindingLines([], () => [findingKey(bog)])).toContain('    function_search_path_mutable public.bog_lurker (0 found, 1 known): take 1 off');
+  });
+
+  // A finding keyed by its detail does not print the detail twice (delta review of PR 1449, round 2, nit 5).
+  it('does not repeat a detail that is already the object', () => {
+    expect(newFindingLines([project, project], () => [findingKey(project)])).toContain(
+      '    WARN auth_leaked_password_protection Leaked password protection is off (2 found, 1 known)',
+    );
   });
 
   // A known list that cannot be read hides nothing: every finding is named, with the reason.
