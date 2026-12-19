@@ -101,3 +101,9 @@
     grid-column: 3;
   }
 }
+
+/* The answer's toggle after its tap (page 92 part 2, 92-6): its wrapper carries the reveal glow once, with no toast. */
+.stock-table__toggle {
+  display: inline-flex;
+  border-radius: var(--radius);
+}

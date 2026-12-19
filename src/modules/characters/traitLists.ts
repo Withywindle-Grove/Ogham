@@ -484,18 +484,20 @@ export function traitValues(step: TraitStep, picks: readonly TraitPick[]): strin
 }
 
 /**
- * The picks a saved value holds (pf-16): a list rolled once holds one, as before; a list rolled more often holds them
- * joined by "; ". A value that is one entry as a whole (an id, or a name with "; " in it) is one pick, so a single
- * pick saved before the list rolled twice still reads as one.
+ * The picks a saved value holds (pf-16): one pick, or several joined by "; " (a list rolled more often, or a list rolled
+ * once with a later level's pick after it, #1352). A value that is one entry as a whole (an id, or a name with "; " in
+ * it) is one pick, so a single pick saved before still reads as one. On a list rolled once a typed Other… may hold "; "
+ * (it is kept as typed), so there the value is split only when one of its parts is an entry of the list.
  */
 export function traitPicksOf(step: TraitStep, saved: unknown): TraitPick[] {
   const whole = traitPickOf(step, saved);
   if (!whole) return [];
-  if (step.list.rolls <= 1 || 'entryId' in whole) return [whole];
-  return (saved as string).split(TRAIT_PICKS_JOIN).flatMap((part) => {
+  if ('entryId' in whole) return [whole];
+  const parts = (saved as string).split(TRAIT_PICKS_JOIN).flatMap((part) => {
     const pick = traitPickOf(step, part);
     return pick ? [pick] : [];
   });
+  return step.list.rolls > 1 || parts.some((p) => 'entryId' in p) ? parts : [whole];
 }
 
 /** How many times each entry is picked (a list without `distinct` may take one twice). */
@@ -604,12 +606,12 @@ export function traitLookup(lists: readonly TraitList[]): TraitLookup {
   return (field, value) => {
     const list = lists.find((l) => l.id === field.from);
     const one = list?.entries.find((e) => e.id === value)?.name;
-    if (one || !list || list.rolls <= 1 || !value.includes(TRAIT_PICKS_JOIN)) return one ?? null;
-    // N picks (pf-16): each by its name, "Eel catcher, Reed cutter".
-    return value
-      .split(TRAIT_PICKS_JOIN)
-      .map((part) => list.entries.find((e) => e.id === part)?.name ?? part)
-      .join(', ');
+    if (one || !list || !value.includes(TRAIT_PICKS_JOIN)) return one ?? null;
+    // N picks (pf-16; a later level's pick after the first, #1352): each by its name, "Eel catcher, Reed cutter". On a
+    // list rolled once, only when a part is an entry (a typed Other… there may hold "; ", `traitPicksOf`).
+    const parts = value.split(TRAIT_PICKS_JOIN).map((part) => ({ part, name: list.entries.find((e) => e.id === part)?.name }));
+    if (list.rolls <= 1 && !parts.some((p) => p.name)) return null;
+    return parts.map((p) => p.name ?? p.part).join(', ');
   };
 }
 

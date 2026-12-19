@@ -13,6 +13,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { undoChange } from '../core/undo.ts';
 import { describeEntry, groupEntries, loadLog, loadLogNames, loadTurnLineNames, turnLineIds } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
 import { advanceTime } from '../modules/expedition/play.ts';
@@ -131,9 +132,9 @@ describe('the sheet (82-11)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  // Purpose: the GM sets a line for a player who is away or slow, through turnAction.set for that character, with Undo
-  // (story 26).
-  it('Set for runs turnAction.set for that character, with Undo', async () => {
+  // Purpose: the GM sets a line for a player who is away or slow, through turnAction.set for that character (story 26);
+  // the row shows it, so no toast (table 92-T), and the log's Undo takes it back.
+  it("Set for runs turnAction.set for that character, with no toast; the log's Undo takes it back", async () => {
     lineOf(wenna, 'search', 'Search');
     lineOf(tamsin, 'search', 'Search');
     draw();
@@ -143,8 +144,10 @@ describe('the sheet (82-11)', () => {
     await userEvent.click(within(pick).getByRole('button', { name: 'Hark at a door' }));
     await userEvent.click(within(pick).getByRole('button', { name: 'Set' }));
     await waitFor(() => expect(live().find((l) => l.actor_id === orrin)).toMatchObject({ action_id: 'hark', action_name: 'Hark at a door', group_number: 1, created_by: gmId }));
-    expect(await screen.findByText('Set for Orrin: Hark at a door')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Set for Orrin: Hark at a door')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    const line = world.tables.events.find((e) => e.type === 'turnAction.set')!;
+    expect((await runCommand(registry, world.db, gm(), undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: gmId })).ok).toBe(true);
     await waitFor(() => expect(live().find((l) => l.actor_id === orrin)).toBeUndefined());
   });
 });

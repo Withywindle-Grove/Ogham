@@ -16,6 +16,7 @@ import { picksUsed, weaponLine, type Proficiency, type WeaponSkill } from '../mo
 import { CreationStep, FoldedGroup, OtherRow, PickGroup, PickRow } from '../ui/creation.tsx';
 import { ItemEntry, itemEntryContent } from './ItemEntry.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { useRefusal } from '../ui/refusal.tsx';
 import { idsOfEntry, ofKindByRef } from '../modules/library/stack.ts';
 
 interface Weapon {
@@ -107,6 +108,8 @@ export function WeaponSkillsStep({
   onBack: () => void;
 }) {
   const toast = useToast();
+  // A refusal says why from the tapped button, until the next tap (page 92 part 2, 92-8), not in a toast.
+  const { tip, refuse } = useRefusal();
   const [picks, setLocal] = useState<WeaponSkill[]>(chosen);
   const [openedWith] = useState(chosen);
   const setPicks = (next: WeaponSkill[]) => {
@@ -139,17 +142,17 @@ export function WeaponSkillsStep({
     const picked = picks.find((p) => p.itemId === itemId);
     if (!picked) {
       // More than the count can't be picked: the row says why, never greyed.
-      if (left < 1) return toast({ text: `${used} of ${allowed} picked: take one off to pick another.` });
+      if (left < 1) return refuse(`${used} of ${allowed} picked: take one off to pick another.`);
       return setPicks([...picks, other ? { itemId, other: true as const } : { itemId }]);
     }
-    if (locked.includes(itemId)) return toast({ text: lockedWords });
+    if (locked.includes(itemId)) return refuse(lockedWords);
     if (!sp || picked.specialised) return setPicks(picks.filter((p) => p !== picked));
     // One weapon at most: specialising this one moves it from another.
     const plain = (p: WeaponSkill): WeaponSkill => (p.other ? { itemId: p.itemId, other: true as const } : { itemId: p.itemId });
     const others = picks.map((p) => (p.specialised ? plain(p) : p));
     if (allowed - picksUsed(others, proficiency) < sp.cost - 1) {
       setPicks(picks.filter((p) => p !== picked));
-      return toast({ text: `${name} unpicked. Specialising spends ${sp.cost} of your ${allowed} picks, so unpick another first.` });
+      return refuse(`${name} unpicked. Specialising spends ${sp.cost} of your ${allowed} picks, so unpick another first.`);
     }
     const moved = picks.find((p) => p.specialised);
     setPicks(others.map((p) => (p.itemId === itemId ? { ...p, specialised: true as const } : p)));
@@ -159,7 +162,7 @@ export function WeaponSkillsStep({
   async function next() {
     if (busy) return;
     // Next stays tappable and says what's missing (cr-2).
-    if (left > 0) return toast({ text: `Pick ${left} more${onLater ? ', or Decide later' : ''}.` });
+    if (left > 0) return refuse(`Pick ${left} more${onLater ? ', or Decide later' : ''}.`);
     setBusy(true);
     await onSave(picks);
     setBusy(false);
@@ -239,10 +242,10 @@ export function WeaponSkillsStep({
         onAdd={(name) => {
           const listed = all.find((w) => w.name.toLowerCase() === name.toLowerCase());
           const id = listed?.packEntryId ?? name;
-          if (picks.some((p) => p.itemId.toLowerCase() === id.toLowerCase())) return toast({ text: `${listed?.name ?? name} is picked already.` });
+          if (picks.some((p) => p.itemId.toLowerCase() === id.toLowerCase())) return refuse(`${listed?.name ?? name} is picked already.`);
           tap(id, listed?.name ?? name, !listed);
         }}
-        onEmpty={() => toast({ text: 'Type a name first, then tap Add.' })}
+        onEmpty={() => refuse('Type a name first, then tap Add.')}
       />
       {proficiency.restricted && restricted.length > 0 && (
         // Collapsed under its fold row, the pack's rule text its line (R3-5); each row pickable with the sign.
@@ -267,6 +270,7 @@ export function WeaponSkillsStep({
         </FoldedGroup>
       )}
       {panel}
+      {tip}
     </CreationStep>
   );
 }

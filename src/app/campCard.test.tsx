@@ -238,9 +238,10 @@ describe('the camp card at night (M5b step 4, part 2)', () => {
 });
 
 describe("a good rest's heal refused (P7b ⚑4, Francis: A)", () => {
-  // Purpose: a heal the database refuses (no row matched: the access rules) says ruling 1's sentence in the error toast,
-  // once the answer is in, not the command's own words.
-  it("says the refusal in ruling 1's sentence", async () => {
+  // Purpose: a heal the database refuses (no row matched: the access rules) says ruling 1's sentence, once the answer
+  // is in, not the command's own words; Heal is still on screen, so it is the pop-up from that button, not an error
+  // toast (92-T, an error back while the button stands; #1342).
+  it("says the refusal in ruling 1's sentence, in the pop-up from Heal", async () => {
     const refusing = () => {
       const chain = table();
       chain.update = () => chain;
@@ -249,7 +250,13 @@ describe("a good rest's heal refused (P7b ⚑4, Francis: A)", () => {
     };
     showNight([entry('sleep', { actorId: 'reed', outcome: 'good' })], gmUser, false, refusing);
     await userEvent.click(screen.getByRole('button', { name: 'Heal 1' }));
-    expect((await screen.findByRole('alert')).textContent).toBe("Problem: You can't change this now.");
+    const tip = await waitFor(() => {
+      const found = document.querySelector('.button-tip');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(tip.textContent).toContain("You can't change this now.");
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 
@@ -405,12 +412,12 @@ describe('why Make camp is blocked (B18)', () => {
 
   // Purpose: while an encounter waits the pop-up is titled as the button and says so, and where to deal with it.
   it('one encounter waiting: says so and where to answer it', () => {
-    expect(whyNoCamp({ encountersWaiting: 1, noCampAt: null })).toEqual({ title: 'Make camp', words: 'An encounter is waiting. Start it or dismiss it under Waiting for you, then make camp.' });
+    expect(whyNoCamp({ encountersWaiting: 1, noCampAt: null })).toEqual({ title: 'Make camp', words: 'An encounter is waiting. Start it or dismiss it behind the "!", then make camp.' });
   });
 
   // Purpose: with several waiting, the count is given and the words agree with it.
   it('several waiting: the count, in the plural', () => {
-    expect(whyNoCamp({ encountersWaiting: 3, noCampAt: null })?.words).toBe('3 encounters are waiting. Start or dismiss them under Waiting for you, then make camp.');
+    expect(whyNoCamp({ encountersWaiting: 3, noCampAt: null })?.words).toBe('3 encounters are waiting. Start or dismiss them behind the "!", then make camp.');
   });
 
   // Purpose: at a Location the pack marks "no camp here" the pop-up has its own words, naming the place and what to do.

@@ -38,7 +38,7 @@ import { AVERAGE_LINE, BookTapHead, CreationStep, rangeWidthOf, DetailRow, LongR
 import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
 import { DiceWords, DieGlyph, dieOf, RollRow } from '../ui/dice.tsx';
 import { ButtonRow, CloseButton, OptionRow, TypedStepper } from '../ui/parts.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
+import { useRefusal } from '../ui/refusal.tsx';
 import { raceAsPlayed } from '../modules/characters/creation.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { entryByRef, type ResolvedEntry, stackOrder } from '../modules/library/stack.ts';
@@ -132,7 +132,8 @@ export function OneTableSheet({
   preview?: boolean;
   startRolled?: string;
 }) {
-  const toast = useToast();
+  // Take it with nothing marked says what to do from the button, until the next tap (page 92 part 2, 92-8).
+  const { tip, refuse } = useRefusal();
   const at = rowOf(table, picked);
   // What was taken as typed words (no row holds them): the box starts with them, marked (cts-4, frame TS6).
   const takenWords = own && at < 0 ? (picked ?? '') : '';
@@ -170,47 +171,50 @@ export function OneTableSheet({
     }
     const row = marked >= 0 ? table.rows[marked] : undefined;
     // Never a disabled Take it: with nothing marked it says what to do (cts-5 b).
-    if (!row) return toast({ text: own ? 'Mark a row or type your own first.' : 'Mark a row first.' });
+    if (!row) return refuse(own ? 'Mark a row or type your own first.' : 'Mark a row first.');
     // The row already taken: nothing to take again, so no event (#786's review); the sheet closes.
     if (marked !== at) onPick(row.text, row.min);
     onClose();
   };
   return (
-    <TableSheet
-      // The title is what is picked (or the table alone); the Roll row under it owns the die (Design on #571).
-      label={label}
-      meta={metaOf(table)}
-      lead={table.description || undefined}
-      groups={[{ rows }]}
-      long={longOf(table, (n) => rows[n] ?? null, startRolled)}
-      preview={preview}
-      // Always a Roll row (retest 2's audit): a table without a die reads "Roll on the table", with no glyph. The
-      // pack's own prompt when it has one (R3-2).
-      roll={{ die: table.die, words: table.rollPrompt ?? `${rollWords(table)}, then mark your row.${own ? ' Or type your own below.' : ''}` }}
-      own={
-        own
-          ? {
-              value: typed,
-              marked: ownMarked,
-              // Typing marks the words; tapping the box marks them again when it holds any (cts-9: latest wins).
-              onChange: (text) => {
-                setTyped(text);
-                setMarked(OWN);
-              },
-              onMark: () => {
-                if (words) setMarked(OWN);
-              },
-            }
-          : undefined
-      }
-      // The book's tapped table (dec-10 E's part): the table's name on its bar, the die over what is picked.
-      head={<BookTapHead title={table.name} die={table.die} column={table.columns[table.columns.length - 1] || label} />}
-      rowOf={(row: TableSheetRow) => <OptionRow key={row.key} compact range={(row.range ?? '').replace('–', ' to ')} rangeWidth={rangeWidth} name={row.text} summary="" selected={row.picked} onPick={row.onPick} />}
-      take={{ marked: marked >= 0 || ownMarked, onTake: take }}
-      // Clear only takes off what was taken before, a row or typed words; with nothing taken the X is the way out.
-      onClear={at >= 0 || takenWords ? () => onPick(null) : undefined}
-      onDone={onClose}
-    />
+    <>
+      <TableSheet
+        // The title is what is picked (or the table alone); the Roll row under it owns the die (Design on #571).
+        label={label}
+        meta={metaOf(table)}
+        lead={table.description || undefined}
+        groups={[{ rows }]}
+        long={longOf(table, (n) => rows[n] ?? null, startRolled)}
+        preview={preview}
+        // Always a Roll row (retest 2's audit): a table without a die reads "Roll on the table", with no glyph. The
+        // pack's own prompt when it has one (R3-2).
+        roll={{ die: table.die, words: table.rollPrompt ?? `${rollWords(table)}, then mark your row.${own ? ' Or type your own below.' : ''}` }}
+        own={
+          own
+            ? {
+                value: typed,
+                marked: ownMarked,
+                // Typing marks the words; tapping the box marks them again when it holds any (cts-9: latest wins).
+                onChange: (text) => {
+                  setTyped(text);
+                  setMarked(OWN);
+                },
+                onMark: () => {
+                  if (words) setMarked(OWN);
+                },
+              }
+            : undefined
+        }
+        // The book's tapped table (dec-10 E's part): the table's name on its bar, the die over what is picked.
+        head={<BookTapHead title={table.name} die={table.die} column={table.columns[table.columns.length - 1] || label} />}
+        rowOf={(row: TableSheetRow) => <OptionRow key={row.key} compact range={(row.range ?? '').replace('–', ' to ')} rangeWidth={rangeWidth} name={row.text} summary="" selected={row.picked} onPick={row.onPick} />}
+        take={{ marked: marked >= 0 || ownMarked, onTake: take }}
+        // Clear only takes off what was taken before, a row or typed words; with nothing taken the X is the way out.
+        onClear={at >= 0 || takenWords ? () => onPick(null) : undefined}
+        onDone={onClose}
+      />
+      {tip}
+    </>
   );
 }
 
@@ -437,7 +441,8 @@ export function usualCaption(diceLine: string, touched: boolean): string {
  * in the unit; the pack's words are its caption. Below the step the − explains instead of going on.
  */
 function UsualStepper({ field, value, touched, onChange }: { field: PhysicalField & { usual: Usual }; value: string; touched: boolean; onChange: (text: string) => void }) {
-  const toast = useToast();
+  // The − below the step says why from the button (page 92 part 2, 92-8), not in a toast.
+  const { tip, refuse } = useRefusal();
   const [typing, setTyping] = useState<string | null>(null);
   const kept = readUsual(field.key, value);
   const { step } = field.usual;
@@ -474,7 +479,7 @@ function UsualStepper({ field, value, touched, onChange }: { field: PhysicalFiel
             setTyping(null);
             const from = kept ?? field.usual.start;
             const next = kept === null ? from : from + by * step;
-            if (next < step) return toast({ text: `${field.label} can't go below ${usualWords(field.key, step)}.` });
+            if (next < step) return refuse(`${field.label} can't go below ${usualWords(field.key, step)}.`);
             onChange(String(next));
           }}
         />
@@ -483,6 +488,7 @@ function UsualStepper({ field, value, touched, onChange }: { field: PhysicalFiel
           {field.key === 'height' ? '' : field.usual.unit}
         </span>
       </span>
+      {tip}
     </div>
   );
 }

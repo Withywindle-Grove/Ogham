@@ -85,7 +85,9 @@ for (const scheme of ['light', 'dark'] as const) {
           await screenshot(page, `68-B-prepared-tab-${size.name}-${scheme}`);
         });
 
-        test(`5. uses a day: the dots, Cast's toast with Undo, nothing crossed out, fits (68-A4, ${size.name}, ${scheme})`, async ({ page }) => {
+        // Purpose: a glimmer with uses a day shows its embers; a Cast spends one ember in place, with no toast
+        // (the count is the answer; Undo is the log's), nothing is crossed out, and the screen fits.
+        test(`5. uses a day: the embers, Cast shows in place with no toast, nothing crossed out, fits (68-A4, ${size.name}, ${scheme})`, async ({ page }) => {
           await magicTab(page, 'uses', scheme);
           // Headed as a level is, with its uses a day (sitting C, M4), never "at will".
           const group = page.getByRole('region', { name: 'Glimmers, 3 a day' });
@@ -93,9 +95,10 @@ for (const scheme of ['light', 'dark'] as const) {
           // Embers in place of the use pips since RC-5 (#983, mt-23): one set a glimmer with uses a day.
           await expect(group.locator('.embers')).toHaveCount(3);
           await group.getByRole('button', { name: 'Cast Spark of the Fen' }).click();
-          await expect(page.getByText('Spark of the Fen cast')).toBeVisible();
-          await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
           await expect(group.getByRole('button', { name: /^Spark of the Fen, 2 of 3 left today/ })).toBeVisible();
+          // No toast: the old words are gone and no toast carries an Undo.
+          await expect(page.getByText('Spark of the Fen cast')).toHaveCount(0);
+          await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);
           await expect(group.getByRole('button', { name: /, cast$/ })).toHaveCount(0);
           await oneCastSize(page);
           await fits(page, size.width);

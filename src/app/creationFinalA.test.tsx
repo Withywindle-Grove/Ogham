@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
+import { closeTip } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -168,14 +169,16 @@ async function walk(user: User, klass: string): Promise<string[]> {
     }
     const was = title;
     await user.click(screen.getByRole('button', { name: /^(Next|Done)$/ }));
-    // On, or Next said what it needs (the status line, or a toast).
-    await waitFor(() => expect(heading() !== was || !!screen.queryByRole('button', { name: 'Send to the GM' }) || !!document.querySelector('[role="status"][aria-label="Step status"] .warning-sign') || !!document.querySelector('.toast')).toBe(true)).catch(() => {
+    // On, or Next said what it needs (the status line, or the pop-up from the button, 92-8).
+    await waitFor(() => expect(heading() !== was || !!screen.queryByRole('button', { name: 'Send to the GM' }) || !!document.querySelector('[role="status"][aria-label="Step status"] .warning-sign') || !!document.querySelector('[role="status"] > strong')).toBe(true)).catch(() => {
       throw new Error(`Stuck on ${was}: ${screen.queryByRole('status', { name: 'Step status' })?.textContent ?? ''}`);
     });
     if (heading() === was) {
       // Next said what it needs: Decide later where it's offered, else this walk can't go on.
       const later = screen.queryByRole('button', { name: /Decide later|Skip/ });
       if (!later) throw new Error(`Stuck on ${was}: ${screen.getByRole('status', { name: 'Step status' }).textContent}`);
+      // The pop-up from Next takes the next tap: close it first.
+      await closeTip(user);
       await user.click(later);
     }
   }
@@ -351,8 +354,8 @@ describe('one bar in creation (final draft 9)', () => {
   });
 
   // Purpose: leaving creation through an item of the app's menu (Setting rules) keeps the picks first, through the
-  // same path as Save and leave, and opens that screen.
-  it('Setting rules from ⋯ keeps the picks, then opens Setting rules', async () => {
+  // same path as Save and leave, and opens that screen, quietly (92-T: a confirmation gets no toast).
+  it('Setting rules from ⋯ keeps the picks quietly, then opens Setting rules', async () => {
     const { me, campaign } = fenWorld();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -368,7 +371,7 @@ describe('one bar in creation (final draft 9)', () => {
     expect(await screen.findByRole('heading', { name: 'Setting rules' })).toBeTruthy();
     expect(document.querySelector('[data-creation]')).toBeNull();
     expect(readKept(me, campaign)).toMatchObject({ step: 'class', race: { name: 'Bog folk' } });
-    expect((await screen.findAllByText('Kept on this device. Pick it up again from Create.')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Kept on this device. Pick it up again from Create.')).toBeNull();
   });
 
   // Purpose: Theme and text size change on the spot: the sheet stays open and creation stays on screen.

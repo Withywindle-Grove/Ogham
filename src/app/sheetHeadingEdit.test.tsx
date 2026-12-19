@@ -211,8 +211,9 @@ describe('Edit, with the quill, on the cards of Your characters (tfr-4; M1, seco
     expect(screen.getByRole('button', { name: 'Edit Odo' })).toBeTruthy();
   });
 
-  it('Save comes back to Your characters with its line, and the change is kept', async () => {
-    // Purpose: the line shown after an Edit is saved (it sat on the sheet) shows on the list the player came back to.
+  it('Save comes back to Your characters showing the change, with no "Saved." toast', async () => {
+    // Purpose (table 92-T): after an Edit is saved, the list the player came back to shows the change itself (the new
+    // name on the card), with no "Saved." toast.
     fenWorld();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -226,13 +227,14 @@ describe('Edit, with the quill, on the cards of Your characters (tfr-4; M1, seco
     await user.click(within(sheet).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Name' })).toBeNull());
     await user.click(screen.getByRole('button', { name: 'Done' }));
-    expect(await screen.findByText('Saved.')).toBeTruthy();
     await waitFor(() => expect(cardOf('Odo Fenwick')).toBeTruthy());
+    expect(screen.queryByText('Saved.')).toBeNull();
     expect(within(cardOf('Odo Fenwick')).getByRole('button', { name: 'Edit Odo Fenwick' })).toBeTruthy();
   });
 
-  it('Edit on an approved character sends a max HP change to the GM and comes back with "Sent to your GM."', async () => {
-    // Purpose: an approved character's max HP change is a request, as from the Player tab's Edit; the list says it was sent.
+  it('Edit on an approved character sends a max HP change to the GM and comes back with no toast', async () => {
+    // Purpose (table 92-T): an approved character's max HP change is a request, as from the Player tab's Edit; the list
+    // the player comes back to keeps the card, with no "Sent to your GM." toast.
     fenWorld();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -243,8 +245,8 @@ describe('Edit, with the quill, on the cards of Your characters (tfr-4; M1, seco
     await user.click(form.getByRole('button', { name: 'More Max HP' }));
     await user.click(form.getByRole('button', { name: 'Send to the GM' }));
     await screen.findByText("Level 1, waiting for your GM's approval.");
-    expect(await screen.findByText('Sent to your GM.')).toBeTruthy();
     await waitFor(() => expect(world.tables.sheet_changes).toHaveLength(1));
+    expect(screen.queryByText('Sent to your GM.')).toBeNull();
     expect(world.tables.sheet_changes[0]).toMatchObject({ from_value: 9, to_value: 10, status: 'waiting' });
     expect(within(cardOf(name)).getByRole('button', { name: `Edit ${name}` })).toBeTruthy();
   });

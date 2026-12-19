@@ -2,7 +2,7 @@
 // F55 (ruled 2026-11-10): the version and Check for a new version at the ⋯ menu's foot (au-1), and the notice when a
 // new version is held back (au-2). registerSW and navigator.onLine are stand-ins: this proves the words and the rule,
 // not that an installed app on a real iPad reloads (that is a manual check).
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEffect, useState, type ReactNode } from 'react';
 
@@ -14,7 +14,7 @@ const registerSW = (options: Options) => {
   return pwa.updateSW;
 };
 const { keepAppUpdated, resetAppUpdatesForTests } = await import('./appUpdates.ts');
-const { AppUpdateProvider, AppVersionSection, BuildContext } = await import('./AppUpdate.tsx');
+const { AppUpdateProvider, AppVersionSection, BuildContext, useAppUpdateNotice } = await import('./AppUpdate.tsx');
 const { ToastHost, useToast } = await import('../ui/ToastHost.tsx');
 const { MoreSheet } = await import('../ui/MoreMenu.tsx');
 const { ShellDrawer } = await import('./shellMenu.tsx');
@@ -299,36 +299,54 @@ describe('Check from inside the menus that hold it (review 2 on #613)', () => {
   });
 });
 
-describe('the notice (au-2)', () => {
-  // Purpose: a new version that arrives while nothing is at risk switches at once, with no notice.
+/** The player's Notices box as it reads the item (PlayerNotices): its words and its Reload, while a version is held. */
+function NoticeProbe() {
+  const notice = useAppUpdateNotice();
+  return notice ? (
+    <section aria-label="Notices">
+      <p>{notice.title}</p>
+      {notice.action}
+    </section>
+  ) : null;
+}
+
+describe('the notice (au-2), an item in Notices (notices-for-the-gm, table 92-T)', () => {
+  // Purpose: a new version that arrives while nothing is at risk switches at once, with no item in Notices.
   it('does not appear when the version switched at once', () => {
     start();
-    render(<Frame />);
+    render(
+      <Frame>
+        <NoticeProbe />
+      </Frame>,
+    );
     act(() => pwa.options!.onNeedRefresh!());
     expect(pwa.updateSW).toHaveBeenCalledWith(true);
     expect(screen.queryByText('A new version is ready.')).toBeNull();
   });
 
-  // Purpose: a version held back by an open form brings the notice; its Reload, with the form still open, brings the
-  // pop-up and doesn't reload.
-  it('appears only when the version is held, and its Reload obeys the rule', async () => {
+  // Purpose: a version held back by an open form brings the item in Notices, never a toast; its Reload, with the form
+  // still open, brings the pop-up and doesn't reload.
+  it('appears in Notices only when the version is held, never as a toast, and its Reload obeys the rule', async () => {
     start();
     render(
       <Frame>
         <form>
           <input aria-label="Name" />
         </form>
+        <NoticeProbe />
       </Frame>,
     );
     expect(screen.queryByText('A new version is ready.')).toBeNull();
     act(() => pwa.options!.onNeedRefresh!());
-    expect(await screen.findByText('A new version is ready.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    const notices = await screen.findByRole('region', { name: 'Notices' });
+    expect(within(notices).getByText('A new version is ready.')).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
+    fireEvent.click(within(notices).getByRole('button', { name: 'Reload' }));
     expect(await screen.findByRole('dialog', { name: 'A new version is ready' })).toBeTruthy();
     expect(pwa.updateSW).not.toHaveBeenCalled();
   });
 
-  // Purpose: once the form is gone, the notice's Reload switches to the new version.
+  // Purpose: once the form is gone, the item's Reload switches to the new version.
   it('Reload switches once nothing is at risk', async () => {
     start();
     const { rerender } = render(
@@ -336,17 +354,23 @@ describe('the notice (au-2)', () => {
         <form>
           <input aria-label="Name" />
         </form>
+        <NoticeProbe />
       </Frame>,
     );
     act(() => pwa.options!.onNeedRefresh!());
     await screen.findByText('A new version is ready.');
-    rerender(<Frame />);
+    rerender(
+      <Frame>
+        <NoticeProbe />
+      </Frame>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
     expect(pwa.updateSW).toHaveBeenCalledWith(true);
   });
 
-  // Purpose: the notice never covers a toast already showing; it waits for that toast to go.
-  it('waits for a showing toast to go first', () => {
+  // Purpose: the item stands beside a toast, a pop-up and creation, and stays past any toast's time while the version
+  // is held (it waits in Notices for a calm moment; it never goes by itself).
+  it('stays in Notices while held, beside a toast, a pop-up and creation', () => {
     vi.useFakeTimers();
     start();
     function Dropped() {
@@ -357,74 +381,16 @@ describe('the notice (au-2)', () => {
     render(
       <Frame>
         <Dropped />
+        <section data-creation="open" />
+        <div role="dialog" aria-label="Give" />
+        <NoticeProbe />
       </Frame>,
     );
     act(() => pwa.options!.onNeedRefresh!());
     expect(screen.getByText('Dropped 3 torches')).toBeTruthy();
-    expect(screen.queryByText('A new version is ready.')).toBeNull();
-    act(() => vi.advanceTimersByTime(8_000));
     expect(screen.getByText('A new version is ready.')).toBeTruthy();
-  });
-
-  // Purpose: after Keep working on the at-risk pop-up, the notice doesn't follow at once (the pop-up has said it).
-  it('does not follow the pop-up with the same news', async () => {
-    start(fakeRegistration(true));
-    render(
-      <Frame>
-        <form />
-      </Frame>,
-    );
-    check();
-    await screen.findByRole('dialog', { name: 'A new version is ready' });
-    expect(screen.queryByText('A new version is ready.')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Keep working' }));
-    await act(async () => undefined);
-    expect(screen.queryByText('A new version is ready.')).toBeNull();
-  });
-
-  // Purpose: the notice comes back each time the app returns to the screen while the version is still held (creation
-  // open holds it even off screen), shows once creation closes, and goes again with the toast's time (never stays).
-  it('comes back on each return to the screen while held, and never stays', () => {
-    vi.useFakeTimers();
-    start();
-    const creation = <section data-creation="open" />;
-    const { rerender } = render(<Frame>{creation}</Frame>);
-    act(() => pwa.options!.onNeedRefresh!());
-    for (let pass = 0; pass < 3; pass += 1) {
-      rerender(<Frame>{creation}</Frame>);
-      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
-      act(() => document.dispatchEvent(new Event('visibilitychange')));
-      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
-      act(() => document.dispatchEvent(new Event('visibilitychange')));
-      // Creation still open: held, and the notice waits.
-      expect(pwa.updateSW).not.toHaveBeenCalled();
-      expect(screen.queryByText('A new version is ready.')).toBeNull();
-      rerender(<Frame />);
-      act(() => vi.advanceTimersByTime(1_000));
-      expect(screen.getByText('A new version is ready.')).toBeTruthy();
-      act(() => vi.advanceTimersByTime(8_000));
-      expect(screen.queryByText('A new version is ready.')).toBeNull();
-    }
-  });
-
-  // Purpose: the notice waits while a pop-up or creation is open (it would sit over their foot buttons).
-  it('waits while a pop-up is open', () => {
-    vi.useFakeTimers();
-    start();
-    const { rerender } = render(
-      <Frame>
-        <form />
-        <div role="dialog" aria-label="Give" />
-      </Frame>,
-    );
-    act(() => pwa.options!.onNeedRefresh!());
-    expect(screen.queryByText('A new version is ready.')).toBeNull();
-    rerender(
-      <Frame>
-        <form />
-      </Frame>,
-    );
-    act(() => vi.advanceTimersByTime(1_000));
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(pwa.updateSW).not.toHaveBeenCalled();
     expect(screen.getByText('A new version is ready.')).toBeTruthy();
   });
 });

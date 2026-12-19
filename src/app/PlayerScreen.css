@@ -175,11 +175,6 @@
   display: none;
 }
 
-/* The head's rings over their names level at the top (mpd-4). */
-.player-head__row .status-ring-row {
-  align-items: flex-start;
-}
-
 /* In one column (frames M1c, M1f; a phone on its side): the line and the notices box beside the portrait; the rings
    their own row under. */
 .player-head__notices {
@@ -238,14 +233,7 @@
 }
 
 .char-statuses--head .status-ring-row {
-  align-items: center;
   gap: var(--space-2);
-}
-
-/* On their own row (one column: a phone, a tablet held upright), three or more are tiles with their words under the
-   ring (64-C1, pp-16): the tiles, their rings and "+N" level at the top. */
-.player-head__rings .char-statuses--head .status-ring-row {
-  align-items: flex-start;
 }
 
 .player__later {

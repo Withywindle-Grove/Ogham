@@ -23,7 +23,7 @@
 // location view opens as a sheet. Both PlaceCard and PlaceLine take `phone`: the card is then an Open card (the place's
 // name and a summary line) whose tap opens the same card in a sheet (Dialog, variant Wide: the whole screen, ✕ at the
 // top right). The empty state is "Where are we? · Set place" (not "Somewhere unnamed"); Set place opens Where now?.
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { couldNotRead, loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadStatBlockName } from '../modules/expedition/placePlay.ts';
 import type { WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
 import { idsInFacts, namedFacts, pieceNamesFrom, type HandRow, type PieceNames } from '../modules/expedition/pieceNames.ts';
@@ -67,14 +67,17 @@ import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon, StepIcon } from '../ui/icons.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Chip, OpenCard, SourceLine, StackedButton, WarningLine } from '../ui/parts.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
+import { useTapGlow } from './tapGlow.ts';
 import { PhotoError, shrinkImage } from './image.ts';
 import { isEncounterCheck } from '../modules/expedition/checks.ts';
 import { loadPlaceChain, placeCheckOf, readPlaceRules, type ChainEntry, type PlayersRule } from '../modules/expedition/placeRules.ts';
 import { PlaceRuleButtons, PlaceRulesSheet } from './PlaceRules.tsx';
 import './PlaceCard.css';
+import { sayFailed } from '../ui/onScreen.ts';
 
 /** What the GM's card needs around the group's place. */
 export interface PlaceCardProps {
@@ -173,7 +176,9 @@ export function PlaceCard({ db, user, campaign, group, groupLabel, row, checks, 
   const hasRules = placeChain.some((e) => readPlaceRules(e.data).length > 0) || placeCheckOf(placeChain, [])?.replaces === true;
   const settingCheck = checks.find((c) => isEncounterCheck(c, 'dot'))?.name ?? null;
 
-  const { editing, setEditing, togglePiece, hideAll, add, edit, remove, move: moveTo, save } = usePlaceActions({ db, user, campaign, group, groupLabel, row, regionalTables, packPlaces, onChanged });
+  // The pop-up from the tapped button (page 92 part 2, 92-8), for the refusals that were toasts.
+  const blocked = useBlockedSheet();
+  const { editing, setEditing, togglePiece, hideAll, add, edit, remove, move: moveTo, save, eyeGlow } = usePlaceActions({ db, user, campaign, group, groupLabel, row, regionalTables, onChanged, explain: blocked.explain });
   const move = (picked: PickedPlace) => {
     setMoving(false);
     void moveTo(picked);
@@ -244,7 +249,7 @@ export function PlaceCard({ db, user, campaign, group, groupLabel, row, checks, 
           {pieces.length > 0 && (
             <ul className="place-card__piece-list">
               {pieces.map((piece) => (
-                <PieceRow key={piece.id} piece={piece} names={names} onToggle={() => void togglePiece(piece)} onEdit={() => setEditing(piece)} />
+                <PieceRow key={piece.id} piece={piece} names={names} onToggle={(e) => void togglePiece(piece, e.currentTarget)} eyeClass={eyeGlow(piece.id)} onEdit={() => setEditing(piece)} />
               ))}
             </ul>
           )}
@@ -269,7 +274,7 @@ export function PlaceCard({ db, user, campaign, group, groupLabel, row, checks, 
         <ButtonGroup>
           {/* hx-2: offered only while something is shown (a piece or the picture). */}
           {place && (shownCount(pieces) > 0 || !!row?.picture?.shown) && (
-            <button type="button" className="button-secondary" onClick={() => void hideAll()}>
+            <button type="button" className="button-secondary" onClick={(e) => void hideAll(e.currentTarget)}>
               <Icon name="eye-shut" size={20} />
               Hide all
             </button>
@@ -314,6 +319,7 @@ export function PlaceCard({ db, user, campaign, group, groupLabel, row, checks, 
       <>
         {card}
         {whereNow}
+        {blocked.sheet}
       </>
     );
   }
@@ -332,6 +338,7 @@ export function PlaceCard({ db, user, campaign, group, groupLabel, row, checks, 
         </Dialog>
       )}
       {whereNow}
+      {blocked.sheet}
     </>
   );
 }
@@ -497,6 +504,8 @@ export function PictureSection({
   page?: 'row' | 'add';
 }) {
   const show = useToast();
+  const blocked = useBlockedSheet();
+  const { glow, glowClass } = useTapGlow();
   const picker = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -534,8 +543,8 @@ export function PictureSection({
     setUploading(false);
     onChanged();
     if (!linked.ok) return show({ text: linked.message, error: true });
+    // No toast (page 92 part 2, 92-7): the picture stands in its row, hidden; its Undo is the log's.
     setOpened(false);
-    show({ text: `${picture ? 'Picture changed (hidden)' : 'Picture added (hidden)'}: ${short(place.name || 'this place')}`, onUndo: () => void undoNewest(setPlacePicture.name, linked.target ?? null) });
   }
 
   async function takeOff() {
@@ -550,7 +559,9 @@ export function PictureSection({
     show({ text: page === 'row' ? 'Picture taken off.' : `Picture taken off: ${short(place.name || 'this place')}`, onUndo: () => void undoNewest(setPlacePicture.name, result.target ?? null) });
   }
 
-  async function toggle() {
+  // The eye (92-6): no toast; it glows once and a second tap hides it again. Refused while it is on the page: the
+  // pop-up from it (92-8).
+  async function toggle(button: Element) {
     if (onEyeBlocked) return onEyeBlocked();
     if (!picture || busy) return;
     setBusy(true);
@@ -558,9 +569,8 @@ export function PictureSection({
     const result = await runCommand(registry, db, user, command, { campaignId: campaign.id, row, piece: { id: picture.id } });
     setBusy(false);
     onChanged();
-    if (!result.ok) return show({ text: result.message, error: true });
-    // The picture's show on this visit (#711): Undo on it leaves another piece's show.
-    show({ text: `${picture.shown ? `Hidden from ${who}` : `Shown to ${who}`}: the picture`, onUndo: () => void undoNewest(command.name, result.target ?? null) });
+    if (!result.ok) return sayFailed(blocked.explain, show, result.message, button);
+    glow(picture.id);
   }
 
   const input = (
@@ -617,8 +627,9 @@ export function PictureSection({
             <span className="book-label">Picture.</span>
           </button>
         )}
-        <EyeButton shown={picture.shown} show="Show players the picture" hide="Hide the picture from players" onToggle={() => void toggle()} />
+        <EyeButton shown={picture.shown} show="Show players the picture" hide="Hide the picture from players" onToggle={(e) => void toggle(e.currentTarget)} className={glowClass('', picture.id).trim()} />
         {input}
+        {blocked.sheet}
         {opened && (
           <Dialog label="Picture" onClose={() => setOpened(false)}>
             <PlacePicture large db={db} campaignId={campaign.id} assetId={picture.assetId} name={place.name} />
@@ -649,10 +660,10 @@ export function PictureSection({
           <PlacePicture db={db} campaignId={campaign.id} assetId={picture.assetId} name={place.name} />
           <button
             type="button"
-            className={`button-secondary place-card__eye${picture.shown ? ' place-card__eye--shown' : ''}`}
+            className={glowClass(`button-secondary place-card__eye${picture.shown ? ' place-card__eye--shown' : ''}`, picture.id)}
             aria-label={picture.shown ? 'Hide the picture from players' : 'Show players the picture'}
             title={picture.shown ? 'Players see it' : 'Hidden'}
-            onClick={() => void toggle()}
+            onClick={(e) => void toggle(e.currentTarget)}
           >
             <Icon name={picture.shown ? 'eye' : 'eye-off'} />
           </button>
@@ -696,9 +707,10 @@ export function PictureSection({
  * The bare eye (ds-2; page 11): the open eye while players see it, the closed eye while they don't, no word beside it;
  * its spoken label says what a tap does and `aria-pressed` says the state. 44 x 44.
  */
-export function EyeButton({ shown, show, hide, onToggle }: { shown: boolean; show: string; hide: string; onToggle: () => void }) {
+/** A piece's eye. `className`: added to its own, the reveal glow after its tap (page 92 part 2, 92-6). */
+export function EyeButton({ shown, show, hide, onToggle, className = '' }: { shown: boolean; show: string; hide: string; onToggle: (event: MouseEvent<HTMLButtonElement>) => void; className?: string }) {
   return (
-    <button type="button" className={`place-page__eye${shown ? ' place-page__eye--shown' : ''}`} aria-label={shown ? hide : show} aria-pressed={shown} onClick={onToggle}>
+    <button type="button" className={`place-page__eye${shown ? ' place-page__eye--shown' : ''}${className ? ` ${className}` : ''}`} aria-label={shown ? hide : show} aria-pressed={shown} onClick={onToggle}>
       <Icon name={shown ? 'eye' : 'eye-shut'} />
     </button>
   );
@@ -833,9 +845,13 @@ export function PieceRow({
   carries,
   details = null,
   names = NO_NAMES,
+  eyeClass = '',
 }: {
   piece: Piece;
-  onToggle: () => void;
+  /** The eye's tap; `event.currentTarget` is the eye, for the pop-up from the button (92-8). */
+  onToggle: (event: MouseEvent<HTMLButtonElement>) => void;
+  /** Added to the eye's class: the reveal glow after its tap (92-6). */
+  eyeClass?: string;
   onEdit: () => void;
   page?: boolean;
   named?: readonly string[];
@@ -945,7 +961,7 @@ export function PieceRow({
             <Icon name="chevron" size={20} />
           </button>
         )}
-        <EyeButton shown={piece.shown} show="Show players" hide="Hide from players" onToggle={onToggle} />
+        <EyeButton shown={piece.shown} show="Show players" hide="Hide from players" onToggle={onToggle} className={eyeClass} />
       </li>
     );
     if (rows.length === 0) return pieceRow;

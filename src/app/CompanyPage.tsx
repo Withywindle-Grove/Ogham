@@ -14,14 +14,14 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
 import { useLogVersion } from './campaignLog.tsx';
 import './PackScreen.css';
-import { useErrorToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 
 export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db; user: CurrentUser; campaign: OpenCampaign; character: MyCharacter; onDone: () => void }) {
   const id = useId();
   const blocked = useBlockedSheet();
   const [board, setBoard] = useState<CompanyBoard | null | 'error'>(null);
   const [busy, setBusy] = useState(false);
-  const setProblem = useErrorToast();
+  const { tip, failed } = useRefusal();
   const [name, setName] = useState('');
   const [cofounders, setCofounders] = useState<string[]>([]);
   const logVersion = useLogVersion();
@@ -35,12 +35,13 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
     };
   }, [load, logVersion]);
 
+  // Table 92-T: a refusal back while the tapped button is on screen is the pop-up from it, else an error toast.
   async function act(write: () => Promise<{ ok: boolean; message?: string }>) {
+    const button = tappedButton();
     setBusy(true);
-    setProblem(null);
     const result = await write();
     setBusy(false);
-    if (!result.ok) return setProblem(result.message ?? 'Something went wrong.');
+    if (!result.ok) return failed(result.message ?? 'Something went wrong.', button);
     setBoard((await load()) ?? 'error');
   }
 
@@ -193,7 +194,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
               onClick={(event) => {
                 if (name.trim()) return;
                 event.preventDefault();
-                blocked.explain("Can't found it yet", 'The party needs a name. Type one above, then found it.');
+                blocked.explain("Can't found it yet", 'The party needs a name. Type one above, then found it.', event.currentTarget);
               }}
             >
               Found it
@@ -230,6 +231,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
           )}
         </>
       )}
+      {tip}
     </section>
   );
 }

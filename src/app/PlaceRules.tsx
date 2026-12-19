@@ -43,9 +43,12 @@ import { Icon } from '../ui/icons.tsx';
 import { OpenCard, Switch } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { REVEAL_GLOW } from './revealGlow.ts';
 import { registry } from './services.ts';
+import { useTapGlow } from './tapGlow.ts';
 import './PlaceRules.css';
 import { possessive } from '../core/nameWords.ts';
+import { sayFailed } from '../ui/onScreen.ts';
 
 /**
  * One rule opened (mc-49a): its name, the place it belongs to, its words. Nothing on it runs anything. `line` stands in
@@ -213,23 +216,26 @@ export function PlaceRulesSheet({
   const show = useToast();
   const blocked = useBlockedSheet();
   const [opened, setOpened] = useState<PlaceRuleRow | null>(null);
-  const { switches, failed, busy, setBusy, reread, undoNewest, stillSaving, standIn, toggleCheck, setting } = useStandInCheck({ db, user, campaignId, chain, settingCheck, onChanged });
+  const { switches, failed, busy, setBusy, reread, stillSaving, standIn, toggleCheck, setting, glowClass: checkGlow, tip } = useStandInCheck({ db, user, campaignId, chain, settingCheck, onChanged });
+  const { glow, glowClass } = useTapGlow();
 
   const here = chain[0]?.name ?? '';
   const rows = switches ? placeRulesOf(chain, switches) : [];
   const owners = new Set(rows.map((r) => r.owner.entryId));
 
-  async function toggleEye(row: PlaceRuleRow) {
+  // A rule's eye (page 92 part 2, nfg-7g): no toast, it glows once and a second tap closes it again (92-6); the log keeps
+  // its Undo. Refused, or still saving: the pop-up from the eye (92-8).
+  async function toggleEye(row: PlaceRuleRow, button: Element) {
     // A rule the pack keeps for the GM can't be opened: the tap explains (never a disabled button).
     if (row.rule.gmOnly) return blocked.explain(row.rule.name, GM_ONLY_RULE_WHY);
     if (onBlocked) return onBlocked();
-    if (busy) return stillSaving();
+    if (busy) return stillSaving(button);
     setBusy(true);
     const result = await runCommand(registry, db, user, setRuleEye, { campaignId, packId: row.owner.packId, entryId: row.owner.entryId, ruleId: row.rule.id, open: !row.open });
     setBusy(false);
     reread();
-    if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `${row.open ? 'Closed to players' : 'Open to players'}: ${row.rule.name}`, onUndo: () => void undoNewest(setRuleEye.name, result.target ?? null) });
+    if (!result.ok) return sayFailed(blocked.explain, show, result.message, button);
+    glow(`${row.owner.entryId}/${row.rule.id}`);
   }
 
   return (
@@ -240,9 +246,9 @@ export function PlaceRulesSheet({
         {!switches && !failed && <p className="auth__meta">Loading the rules…</p>}
         {switches && (
           <div className="place-rules">
-            {standIn?.none && <NoEncountersCard home="sheet" standIn={standIn} setting={setting} onChange={(on) => (onBlocked ? onBlocked() : void toggleCheck(on))} />}
+            {standIn?.none && <NoEncountersCard home="sheet" standIn={standIn} setting={setting} glow={checkGlow('', 'check') !== ''} onChange={(on) => (onBlocked ? onBlocked() : void toggleCheck(on))} />}
             {standIn && !standIn.none && (
-              <div className="place-rules__stand-in">
+              <div className={checkGlow('place-rules__stand-in', 'check')}>
                 <Switch label={standIn.name} on={standIn.inForce} onChange={(on) => (onBlocked ? onBlocked() : void toggleCheck(on))} />
                 <StandInSentence standIn={standIn} setting={setting} />
               </div>
@@ -259,10 +265,10 @@ export function PlaceRulesSheet({
                     </button>
                     <button
                       type="button"
-                      className={`button-secondary place-card__eye${row.open ? ' place-card__eye--shown' : ''}`}
+                      className={glowClass(`button-secondary place-card__eye${row.open ? ' place-card__eye--shown' : ''}`, `${row.owner.entryId}/${row.rule.id}`)}
                       aria-label={row.rule.gmOnly ? `The GM's alone: ${row.rule.name}` : row.open ? `Close to players: ${row.rule.name}` : `Open to players: ${row.rule.name}`}
                       aria-pressed={row.open}
-                      onClick={() => void toggleEye(row)}
+                      onClick={(e) => void toggleEye(row, e.currentTarget)}
                     >
                       <Icon name={row.open ? 'eye' : 'eye-off'} />
                     </button>
@@ -275,6 +281,7 @@ export function PlaceRulesSheet({
         )}
       </Dialog>
       {blocked.sheet}
+      {tip}
       {opened && <RuleSheet placeName={opened.owner.name} name={opened.rule.name} blocks={opened.rule.blocks} onClose={() => setOpened(null)} />}
     </>
   );
@@ -306,6 +313,8 @@ export function useStandInCheck({
   outside?: number;
 }) {
   const show = useToast();
+  const blocked = useBlockedSheet();
+  const { glow, glowClass } = useTapGlow();
   const [switches, setSwitches] = useState<RuleSwitch[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
@@ -335,15 +344,13 @@ export function useStandInCheck({
     reread();
     if (notUndone) show({ text: notUndone, error: true });
   };
-  // A tap while the last change is still being saved says so, rather than doing nothing (review of a5e54923).
-  const stillSaving = () => show({ text: 'Still saving…' });
+  // A tap while the last change is still being saved says so, rather than doing nothing (review of a5e54923): the pop-up
+  // from the tapped button, else centred (page 92 part 2, 92-8; render `tip`).
+  const stillSaving = (button?: Element | null) => blocked.explain('Still saving…', '', button);
 
   const check = switches ? placeCheckOf(chain, switches) : null;
   const standIn = check?.replaces ? check : null;
   const setting = settingCheck ? `the setting's ${settingCheck}` : "the setting's encounter check";
-  // The pack's own name for its check as written; only the app's default is lowered inside a sentence; a "none" check's
-  // name in quotes (G-27, page 48: The Quay’s “No encounters here” is off.).
-  const checkWords = (name: string) => (standIn?.none ? `“${name}”` : name === 'Encounter check' ? 'encounter check' : name);
 
   async function toggleCheck(on: boolean) {
     if (!standIn) return;
@@ -353,24 +360,22 @@ export function useStandInCheck({
     setBusy(false);
     reread();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({
-      text: on ? `${possessive(standIn.owner.name)} ${checkWords(standIn.name)} is in force again.` : `${possessive(standIn.owner.name)} ${checkWords(standIn.name)} is off. ${capital(setting)} applies here.`,
-      onUndo: () => void undoNewest(setCheckInForce.name, result.target ?? null),
-    });
+    // On/off (page 92 part 2, 92-6): no toast; the switch's row glows once and its sentence changes; the log keeps the Undo.
+    glow('check');
   }
 
-  return { switches, failed, busy, setBusy, reread, undoNewest, stillSaving, check, standIn, setting, toggleCheck };
+  return { switches, failed, busy, setBusy, reread, undoNewest, stillSaving, check, standIn, setting, toggleCheck, glowClass, tip: blocked.sheet };
 }
 
 /**
  * A "none" check's card (G-27, dg-3, dg-17; page 48): its words and the switch, on the place page's "Checks here" and
  * the Rules sheet alike. The same switch as any stand-in check (rg-5), at once, with Undo.
  */
-export function NoEncountersCard({ standIn, setting, onChange, home }: { standIn: Pick<PlaceCheck, 'owner' | 'inForce' | 'sentence'>; setting: string; onChange: (on: boolean) => void; home: 'page' | 'sheet' }) {
+export function NoEncountersCard({ standIn, setting, onChange, home, glow = false }: { standIn: Pick<PlaceCheck, 'owner' | 'inForce' | 'sentence'>; setting: string; onChange: (on: boolean) => void; home: 'page' | 'sheet'; /** After its switch's tap: the reveal glow, once (92-6). */ glow?: boolean }) {
   const words = noEncountersWords(standIn, setting);
   // Each home keeps its own stand-in card's look: the place page's box (LA1) or the Rules sheet's.
   return (
-    <div className={home === 'page' ? 'place-page__check' : 'place-rules__stand-in'}>
+    <div className={`${home === 'page' ? 'place-page__check' : 'place-rules__stand-in'}${glow ? ` ${REVEAL_GLOW}` : ''}`}>
       <Switch label={words.title} on={standIn.inForce} onChange={onChange} />
       <p className={home === 'page' ? 'place-page__check-sentence' : 'place-rules__sentence'}>{words.line}</p>
     </div>

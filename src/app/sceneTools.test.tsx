@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import type { WayOut } from '../modules/expedition/dungeonWayOut.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -241,21 +242,23 @@ describe("the band's icon buttons (S2)", () => {
     expect(tools()).toBeNull();
   });
 
-  // Purpose: with one way to camp the tent makes camp at once, with its toast and Undo, and no sheet.
-  it('makes camp at once where the setting has one way', async () => {
+  // Purpose: with one way to camp the tent makes camp at once, with no sheet and no toast: the camp card shows the
+  // camp, and its Undo is in the log (92-7; #1342).
+  it('makes camp at once where the setting has one way, with no toast', async () => {
     const t = table();
     await underWay(t.gm, t.campaign);
     const user = await openGm(t.gm);
     const tent = await screen.findByRole('button', { name: 'Make camp' });
     await campReadsLanded();
     await user.click(tent);
-    expect(await screen.findByText('Camp made')).toBeTruthy();
+    await waitFor(() => expect(world.tables.camps.filter((c) => !c.undone)).toHaveLength(1));
     expect(screen.queryByRole('dialog', { name: SHEET_CAMP })).toBeNull();
-    expect(world.tables.camps.filter((c) => !c.undone)).toHaveLength(1);
+    expect(screen.queryByText('Camp made')).toBeNull();
   });
 
-  // Purpose: where the setting has Quick camp the tent opens a sheet with Make camp and Quick camp; Quick camp makes a quick camp.
-  it('opens a sheet with Make camp and Quick camp where the setting has two ways', async () => {
+  // Purpose: where the setting has Quick camp the tent opens a sheet with Make camp and Quick camp; Quick camp makes a
+  // quick camp, with no toast (#1342).
+  it('opens a sheet with Make camp and Quick camp where the setting has two ways; Quick camp makes one with no toast', async () => {
     const t = table({ quick: true });
     await underWay(t.gm, t.campaign);
     const user = await openGm(t.gm);
@@ -265,8 +268,8 @@ describe("the band's icon buttons (S2)", () => {
     const sheet = within(await screen.findByRole('dialog', { name: SHEET_CAMP }));
     expect(sheet.getByRole('button', { name: 'Make camp' }).className).toContain('button-primary');
     await user.click(sheet.getByRole('button', { name: 'Quick camp' }));
-    expect(await screen.findByText('Quick camp made')).toBeTruthy();
-    expect(world.tables.camps.filter((c) => !c.undone).map((c) => c.quick)).toEqual([true]);
+    await waitFor(() => expect(world.tables.camps.filter((c) => !c.undone).map((c) => c.quick)).toEqual([true]));
+    expect(screen.queryByText('Quick camp made')).toBeNull();
   });
 
   // Purpose (B18, p2p-23): while an encounter waits, the tent explains in a pop-up and makes no camp; once the
@@ -279,10 +282,11 @@ describe("the band's icon buttons (S2)", () => {
     const tent = await screen.findByRole('button', { name: 'Make camp' });
     expect(tent.hasAttribute('disabled')).toBe(false);
     await campReadsLanded();
-    await waitFor(() => expect(screen.getAllByText(/Bog lurkers/).length).toBeGreaterThan(0));
+    // The card waits behind the "!" (notices-for-the-gm), which is on.
+    await screen.findByRole('button', { name: 'Urgent, 1 waiting' });
     await user.click(tent);
     const why = within(await screen.findByRole('dialog', { name: 'Make camp' }));
-    expect(why.getByText('An encounter is waiting. Start it or dismiss it under Waiting for you, then make camp.')).toBeTruthy();
+    expect(why.getByText('An encounter is waiting. Start it or dismiss it behind the "!", then make camp.')).toBeTruthy();
     expect(screen.queryByText('Camp made')).toBeNull();
     expect(world.tables.camps).toHaveLength(0);
     await user.click(why.getByRole('button', { name: 'Close' }));
@@ -343,7 +347,7 @@ describe("the band's icon buttons (S2)", () => {
     encounterWaits(t.gm, t.campaign);
     const user = await openGm(t.gm);
     await user.click(await screen.findByRole('button', { name: 'Make camp' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Make camp' })).getByText('An encounter is waiting. Start it or dismiss it under Waiting for you, then make camp.')).toBeTruthy();
+    expect(within(await screen.findByRole('dialog', { name: 'Make camp' })).getByText('An encounter is waiting. Start it or dismiss it behind the "!", then make camp.')).toBeTruthy();
     expect(world.tables.camps).toHaveLength(0);
   });
 
@@ -381,14 +385,13 @@ describe("the band's icon buttons (S2)", () => {
     const tent = await screen.findByRole('button', { name: 'Make camp' });
     await campReadsLanded();
     await user.click(tent);
-    expect(await screen.findByText('Camp made')).toBeTruthy();
+    await waitFor(() => expect(world.tables.camps.filter((c) => !c.undone)).toHaveLength(1));
     expect(screen.queryByRole('dialog', { name: 'Make camp' })).toBeNull();
-    expect(world.tables.camps.filter((c) => !c.undone)).toHaveLength(1);
   });
 
-  // Purpose (FX3-15, #939): Undo in Make camp's toast takes back the camp just made, on the row its command answered;
-  // an older camp of the same expedition, still open, stays.
-  it("Make camp's Undo takes back the camp just made, and leaves an older one", async () => {
+  // Purpose (FX3-15, #939): the log's Undo of Make camp (its toast went, #1342) takes back the camp just made, on the
+  // row its command answered; an older camp of the same expedition, still open, stays.
+  it("the log's Undo of Make camp takes back the camp just made, and leaves an older one", async () => {
     const t = table();
     await underWay(t.gm, t.campaign);
     partyAt(t.gm, t.campaign, 'the-jetty');
@@ -401,8 +404,8 @@ describe("the band's icon buttons (S2)", () => {
     const tent = await screen.findByRole('button', { name: 'Make camp' });
     await campReadsLanded();
     await user.click(tent);
-    const toast = (await screen.findByText('Camp made')).closest('[role="status"], .toast') as HTMLElement;
-    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.camps.filter((c) => !c.undone)).toHaveLength(2));
+    expect((await undoNewestFromLog(world, { id: t.gm, roles: { [t.campaign]: 'gm' } }, t.campaign, 'camp.open')).ok).toBe(true);
     await waitFor(() => expect(world.tables.camps.filter((c) => !c.undone).map((c) => c.id)).toEqual(['camp-older']));
   });
 
@@ -521,8 +524,9 @@ describe("the band's menu (S3)", () => {
     await screen.findByRole('group', { name: 'Quick actions' });
     const panel = await openMenu(user);
     expect(within(panel).getByRole('switch', { name: /Travelling in darkness/ }).getAttribute('aria-checked')).toBe('false');
-    // "Encounter tables" first during an expedition (sf-3, ⚑ 4; page 44, EN7 A); "Exploration method" (EB7, elb-13 A).
-    expect(menuWords(panel)).toEqual(['Encounter tables', 'Travelling in darkness', 'Exploration method', 'Advance by', 'Reminders', 'End expedition', 'End session']);
+    // "Encounter tables" first during an expedition (sf-3, ⚑ 4; page 44, EN7 A); "Exploration method" (EB7, elb-13 A);
+    // "Give XP or a level" last, always (lu-28, LU6), with no "…" (06, words rule 20; #1330).
+    expect(menuWords(panel)).toEqual(['Encounter tables', 'Travelling in darkness', 'Exploration method', 'Advance by', 'Reminders', 'End expedition', 'End session', 'Give XP or a level']);
     for (const b of panel.querySelectorAll('button')) expect(b.querySelector('svg')).toBeTruthy();
   });
 
@@ -537,7 +541,8 @@ describe("the band's menu (S3)", () => {
     expect(await screen.findByText('Travelling in darkness: players without a light see the dark')).toBeTruthy();
   });
 
-  // Purpose: in downtime the menu has Advance by, +1 week, To day, Reminders, End downtime and End session.
+  // Purpose: in downtime the menu has Advance by, +1 week, To day, Reminders, End downtime and End session, then Give
+  // XP or a level… as always (LU6).
   it('in downtime lists +1 week, To day and End downtime', async () => {
     const t = table();
     world.signInAs(t.gm);
@@ -545,7 +550,7 @@ describe("the band's menu (S3)", () => {
     const user = await openGm(t.gm);
     await band().findByRole('button', { name: 'Next day' });
     const panel = await openMenu(user);
-    expect(menuWords(panel)).toEqual(['Advance by', '+1 week', 'To day', 'Reminders', 'End downtime', 'End session']);
+    expect(menuWords(panel)).toEqual(['Advance by', '+1 week', 'To day', 'Reminders', 'End downtime', 'End session', 'Give XP or a level']);
   });
 
   // Purpose: Reminders opens the Reminders sheet (+ Reminder; S10); nothing of the reminders or the

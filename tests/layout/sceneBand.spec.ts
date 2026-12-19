@@ -202,8 +202,10 @@ for (const size of [
       // Purpose (p2p-20; page 24, TF1 and TF1b, approved 2026-11-18 with the fix; Q3, F3 a): the fold mark is a plain
       // framed 52 px square, 8 px before the menu button, which is the band's last (on a phone at the heading's right); a tap folds away
       // the facts and the strip and keeps the band whole (the heading, Next turn, the icon buttons); a fact that needs
-      // the GM (here the dark Light) stays as one line in the band under the date; "Waiting for you" never folds; a
-      // second tap brings the top back. No encounter tables' row stands on the Scene, open or folded (sf-3, ⚑ 4).
+      // the GM (here the dark Light) stays as one line in the band under the date; what waits is behind the "!", which
+      // never folds (no "Waiting for you" on the Scene since #1334; the phone's "!" is in its top row, #1336); a second tap
+      // brings the top back. No encounter tables' row stands on the Scene, open or folded (sf-3, ⚑ 4). The fold mark is
+      // no accent: Move on is the page's, and each waiting encounter's tile keeps its Done beside it (92-12, #1362).
       test('the top folds', async ({ page }) => {
         await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=4');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
@@ -211,14 +213,19 @@ for (const size of [
         const strip = page.getByRole('group', { name: 'Sequence of play' });
         const tablesRow = page.locator('.encounter-row, .encounter-row__none');
         const waiting = page.getByRole('region', { name: 'Waiting for you' });
+        const urgent = page.getByRole('button', { name: 'Urgent, 4 waiting' });
         await expect(facts).toBeVisible();
         await expect(strip).toBeVisible();
         await expect(tablesRow).toHaveCount(0);
-        await expect(waiting).toBeVisible();
+        await expect(waiting).toHaveCount(0);
+        if (size.name !== 'phone') await expect(urgent).toBeVisible();
         const fold = page.getByRole('button', { name: 'Fold the top away' });
         await expect(fold).toHaveAttribute('aria-expanded', 'true');
         await expect(fold).not.toHaveClass(/button-primary/);
-        await expect(accents(page)).toHaveCount(1);
+        // The page's own accent is Move on alone; each waiting encounter's tile keeps its Done as its accent beside it
+        // (F-059's tiers, 92-12; ⚑ 13 and 15, taken as drawn; #1362), so the four tiles' Dones are counted apart.
+        await expect(page.locator('.button-primary:visible:not(.waiting-encounter__done)')).toHaveText(['Move on']);
+        await expect(page.locator('.waiting-encounter__done.button-primary:visible')).toHaveCount(4);
         const band = page.locator('.scene-band');
         const [mark, menu, heading, whole] = await Promise.all([fold.boundingBox(), page.getByRole('button', { name: 'Time options' }).boundingBox(), band.getByRole('heading').boundingBox(), band.boundingBox()]);
         await page.screenshot({ path: `test-results/layout-screens/scene-band-fold-open-${size.width}-${scheme}.png` });
@@ -245,11 +252,12 @@ for (const size of [
         await expect(facts).toHaveCount(0);
         await expect(strip).toHaveCount(0);
         await expect(tablesRow).toHaveCount(0);
-        // The band stays whole, and Waiting for you never folds.
+        // The band stays whole, and the "!" never folds.
         await expect(band.getByRole('heading', { name: /, turn 1$/ })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Next turn' })).toBeVisible();
         await expect(page.getByRole('group', { name: 'Quick actions' })).toBeVisible();
-        await expect(waiting).toBeVisible();
+        await expect(waiting).toHaveCount(0);
+        if (size.name !== 'phone') await expect(urgent).toBeVisible();
         // The dark Light stays as one line in the band, with its warning sign, under the date (and over the icon buttons
         // on a phone).
         const due = band.locator('.scene-band__due-line');
@@ -443,6 +451,8 @@ for (const size of [
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         const fold = page.getByRole('button', { name: 'Fold the top away' });
         await expect(fold).toBeVisible();
+        // The band is drawn again once the page's read lands (the marching order's still rows give way): measure after it.
+        await expect(page.getByRole('status', { name: 'Loading the marching order' })).toHaveCount(0);
         const rule = page.locator('.scene-band__rule');
         if (size.width < 600) {
           await expect(rule).toBeHidden();

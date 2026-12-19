@@ -18,6 +18,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { tipSays } from '../testing/buttonTip.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -142,11 +143,12 @@ describe('Turn the undead on the Magic tab (RC-9; 84-B1)', () => {
     await waitFor(() => expect(world.tables.character_play[0]!.uses_spent).toEqual({}));
   });
 
-  it('with no use left, Turn spends nothing and says why', async () => {
+  // Purpose: with no use left, Turn spends nothing and says why in the pop-up from the Turn button (a status card).
+  it('with no use left, Turn spends nothing and says why in the pop-up from the button', async () => {
     const user = await aldo({ spent: 2 });
     await user.click(within(turnTile()).getByRole('button', { name: 'Turn' }));
-    const why = within(await screen.findByRole('dialog', { name: "Can't turn now" }));
-    expect(why.getByText(`No uses of ${SEND} left. They come back each day.`)).toBeTruthy();
+    const why = (await tipSays("Can't turn now")).closest('[role="status"]') as HTMLElement;
+    expect(why.textContent).toContain(`No uses of ${SEND} left. They come back each day.`);
     expect(world.tables.character_play[0]!.uses_spent).toEqual({ [SEND]: 2 });
     expect(world.tables.events.filter((e) => e.type === 'character.useAbility')).toHaveLength(0);
   });
@@ -166,13 +168,14 @@ describe('Turn the undead on the Magic tab (RC-9; 84-B1)', () => {
   });
 
   // Purpose: a table kept the GM's (no `"gmOnly": false`) never reaches the player's device: the tile falls back to the
-  // ability's words, and Turn, with no die in them, says why it can't roll rather than guess (RC-9's ⚑ 1).
-  it('a turning table kept the GM’s: the ability’s words, and Turn says why it can’t roll', async () => {
+  // ability's words, and Turn, with no die in them, says why it can't roll rather than guess, in the pop-up from the
+  // Turn button (RC-9's ⚑ 1).
+  it('a turning table kept the GM’s: the ability’s words, and the pop-up from Turn says why it can’t roll', async () => {
     const user = await aldo({ tableOpen: false });
     expect(within(turnTile()).getByText('By a roll')).toBeTruthy();
     expect(turnTile().querySelector('.turn-targets')!.textContent).toBe('Hold up the lantern and roll.');
     await user.click(within(turnTile()).getByRole('button', { name: 'Turn' }));
-    expect(await screen.findByRole('dialog', { name: `Can't roll ${SEND}` })).toBeTruthy();
+    expect(await tipSays(`Can't roll ${SEND}`)).toBeTruthy();
     expect(world.tables.events.filter((e) => e.type === 'character.useAbility')).toHaveLength(0);
   });
 

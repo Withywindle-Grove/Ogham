@@ -4,6 +4,7 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { forgetFileLinks } from '../core/files.ts';
@@ -188,7 +189,8 @@ describe('the weapon skills step in creation', () => {
     }
   });
 
-  it('the count stops picks at the start: the next pick toasts and is not added', async () => {
+  // Purpose: past the count a pick is refused from its row (the pop-up from the button, 92-8) and not added.
+  it('the count stops picks at the start: the next pick says why from its row and is not added', async () => {
     weaponWorld({ start: 2 });
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -198,7 +200,7 @@ describe('the weapon skills step in creation', () => {
     await user.click(row('Eel knife'));
     expect(hint()).toBe('2 of 2 picked');
     await user.click(row('Marsh club'));
-    expect(await screen.findByText('2 of 2 picked: take one off to pick another.')).toBeTruthy();
+    expect(await tipSays('2 of 2 picked: take one off to pick another.')).toBeTruthy();
     expect(row('Marsh club').getAttribute('aria-checked')).not.toBe('true');
     expect(hint()).toBe('2 of 2 picked');
   });
@@ -393,8 +395,10 @@ describe('weapon skills on the sheet', () => {
     const dialog = within(await screen.findByRole('dialog', { name: 'Weapon skills' }));
     // The earlier pick is locked for the owner: tapping it explains instead of removing it.
     await user.click(dialog.getByRole('checkbox', { name: 'Pick Reed spear' }));
-    expect(await screen.findByText('Only the GM can change a weapon skill once the character is approved.')).toBeTruthy();
+    expect(await tipSays('Only the GM can change a weapon skill once the character is approved.')).toBeTruthy();
     expect(dialog.getByRole('status', { name: 'Step status' }).textContent).toBe('1 of 2 picked');
+    // The pop-up from the row (92-8) takes the next tap: closed first.
+    await closeTip(user);
     await user.click(dialog.getByRole('checkbox', { name: 'Pick Eel knife' }));
     expect(dialog.getByRole('status', { name: 'Step status' }).textContent).toBe('2 of 2 picked');
     await user.click(dialog.getByRole('button', { name: 'Next' }));
