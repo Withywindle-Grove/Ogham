@@ -2,7 +2,7 @@
 // stops at the first step that fails, and prints one report to paste back. The command runner is injected, so no
 // database command runs here.
 import { describe, expect, it } from 'vitest';
-import { advisorCount, dryRunFiles, parseArgs, run } from './db-push-main.mjs';
+import { advisorCount, appliedVersions, dryRunFiles, parseArgs, run } from './db-push-main.mjs';
 
 const NOW = new Date('2026-12-12T15:30:00Z');
 const FRESH = ['main-20261212-1520-structure.sql', 'main-20261212-1520-data.sql'];
@@ -28,19 +28,39 @@ function fakeRunner(answers) {
   return { runner, calls };
 }
 
+/** The Supabase CLI's `migration list` table: D and A applied on MAIN, B only local, one applied with no local file. */
+const MIGRATION_LIST = [
+  '',
+  '   Local          | Remote         | Time (UTC)          ',
+  '  ----------------|----------------|---------------------',
+  '   20261212090000 | 20261212090000 | 2026-12-12 09:00:00 ',
+  '                  | 20261212095000 | 2026-12-12 09:50:00 ',
+  '   20261212100000 | 20261212100000 | 2026-12-12 10:00:00 ',
+  '   20261212110000 |                | 2026-12-12 11:00:00 ',
+  '',
+].join('\n');
+
 const happy = (extra = {}) => ({
   'npm run --silent migrations:pending': { status: 0, output: PENDING_OK },
   'npm run --silent db:dry-run': { status: 0, output: dryRun(A) },
   'npm run db:push': { status: 0, output: '' },
   'npm run --silent db:types': { status: 0, output: '' },
   'npx supabase db advisors': { status: 0, output: ADVISORS },
+  'npx supabase migration list': { status: 0, output: MIGRATION_LIST, stdout: MIGRATION_LIST },
   ...extra,
 });
 
 const go = (argv, answers, backups = FRESH) => {
   const { runner, calls } = fakeRunner(answers);
   const lines = [];
-  const code = run(argv, { runner, listBackups: () => backups, now: NOW, log: (l) => lines.push(l), lifecycle: 'db:push:main' });
+  const code = run(argv, {
+    runner,
+    listBackups: () => backups,
+    listMigrations: () => [D, A, B],
+    now: NOW,
+    log: (l) => lines.push(l),
+    lifecycle: 'db:push:main',
+  });
   return { code, calls: calls.map((c) => c.key), interactive: calls.filter((c) => c.interactive).map((c) => c.key), out: lines.join('\n') };
 };
 
@@ -74,6 +94,14 @@ describe('dryRunFiles', () => {
   });
 });
 
+// The Remote column of `supabase migration list` is what MAIN holds; a table it cannot find gives null, never [].
+describe('appliedVersions', () => {
+  it('reads the Remote column, and null when there is no table', () => {
+    expect(appliedVersions(MIGRATION_LIST)).toEqual(['20261212090000', '20261212095000', '20261212100000']);
+    expect(appliedVersions('Connecting to remote database...\nerror')).toBe(null);
+  });
+});
+
 describe('advisorCount', () => {
   // The advisor's JSON line gives a count per level (CLI 3.4.0 prints `{"results":[…],"message":"db advisors"}` on
   // stdout); text it cannot read gives null, and the report says so.
@@ -104,6 +132,7 @@ describe('run', () => {
       'npm run db:push -- --yes',
       'npm run --silent db:types',
       'npx supabase db advisors --linked --output-format json',
+      'npx supabase migration list --remote',
     ]);
     // Francis's approval of the typed command is the push's one yes (his ruling, 12 Dec 2026).
     expect(interactive).toEqual(['npm run db:push -- --yes']);
@@ -269,10 +298,32 @@ describe('run', () => {
   });
 
   // Step 5: after the push, a failed db:types or advisor run is reported, not hidden, and the other still runs.
+  // After the push, the report lists the migrations MAIN holds, one file name a line in a fenced block, so the driver
+  // saves it to grimoire-notes memory/main-db.md (dungeon maps retro, finding 1: no cloud thread could read MAIN's list,
+  // and STATUS said DM-C was on MAIN when it was not). A stamp with no local file is listed by its stamp.
+  it('lists the migrations MAIN holds after the push, one name a line', () => {
+    const { code, out } = go([A], happy());
+    expect(code).toBe(0);
+    expect(out).toContain("5c. MAIN's applied migrations: 3. Save the list below to grimoire-notes memory/main-db.md:");
+    expect(out).toContain(['```', D, '20261212095000', A, '```'].join('\n'));
+    expect(out).not.toContain(B);
+    expect(out.indexOf('5c.')).toBeLessThan(out.indexOf('--- end of report ---'));
+  });
+
+  // A list that fails or cannot be read is reported, never hidden, and the push still counts as done.
+  it('reports a migration list that fails or cannot be read', () => {
+    for (const answer of [{ status: 1, output: 'not linked' }, { status: 0, output: 'something else', stdout: 'something else' }]) {
+      const { code, out } = go([A], happy({ 'npx supabase migration list': answer }));
+      expect(code).toBe(1);
+      expect(out).toMatch(/5c\. MAIN's applied migrations: (FAILED|not read)/);
+      expect(out).toContain('The push is done');
+    }
+  });
+
   it('reports a failed db:types and still runs the advisors', () => {
     const { code, calls, out } = go([A], happy({ 'npm run --silent db:types': { status: 1, output: 'error' } }));
     expect(code).toBe(1);
-    expect(calls.at(-1)).toContain('advisors');
+    expect(calls).toContainEqual(expect.stringContaining('advisors'));
     expect(out).toContain('db:types: FAILED');
     expect(out).toContain('git checkout -- src/core/database.types.ts');
     expect(out).toContain('The push is done');
