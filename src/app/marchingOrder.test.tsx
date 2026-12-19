@@ -11,7 +11,8 @@
 //   No lock (B11; p2p-21 and flag 5, ruled 2026-11-18): no lock switch for the GM or a player; in a campaign locked
 //   before the lock went, a player still moves it, logged, with Undo. "Players can reorder marching order" off still
 //   stops players: the rows stay holdable and a hold says why in a pop-up; the GM always may.
-//   Saved orders: Save as… keeps the order; using it puts the party back in it; Delete removes one (Undo brings it back).
+//   No saved orders (FB-9 #1379; Francis, 18 Dec 2026): neither the GM's card nor a player's offers Saved orders,
+//   even where the campaign still holds one.
 //   As circles (S12; circles only, #1128): each circle shows its initials alone; its label says the hit points, a
 //   player hearing another's only where "Show each other's HP" is on (the GM always); a tap opens the overview with
 //   the hit points and their bar on the same terms; a hold still moves a rank; no "You" tag; the lights lit over the ranks.
@@ -21,7 +22,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import { ICON_SET } from '../ui/iconSet.ts';
 import { MarchingOrder } from './MarchingOrder.tsx';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 
@@ -226,33 +226,21 @@ describe('marching order', () => {
     expect(world.tables.marching_orders.find((m) => m.campaign_id === t.campaign)!.rows).toEqual([]);
   });
 
-  // Purpose (92-7, 92-9; #1342): Save keeps its toast with Undo (the saved order is out of sight); using one has no
-  // toast, as the rows show it.
-  it('Save as… keeps the order, with its toast; using it later puts the party back in it, with no toast', async () => {
+  // FB-9 (#1379; Francis, 18 Dec 2026: saved marching orders leave the app): a campaign that still holds a saved
+  // order shows no Saved orders, nor its name, on the GM's card or a player's, down and across; the order stays stored.
+  it('offers no Saved orders on any card, though the campaign still holds one', async () => {
     const t = table();
-    show(t, 'jo');
-    const user = userEvent.setup();
-    await waitFor(() => expect(rowsShown()).toEqual([['Ash'], ['Wren']]));
-    screen.getByRole('slider', { name: 'Move Wren' }).focus();
-    await user.keyboard('{ArrowUp}');
-    await waitFor(() => expect(rowsShown()).toEqual([['Wren'], ['Ash']]));
-    // ic-4 (S17): Saved orders is a stacked button with the unrolled scroll.
-    const savedButton = screen.getByRole('button', { name: 'Saved orders' });
-    expect(savedButton.className).toContain('stacked-button');
-    expect(savedButton.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['scroll-unfurled'].d);
-    await user.click(savedButton);
-    let saved = await screen.findByRole('dialog', { name: 'Saved orders' });
-    await user.type(within(saved).getByRole('textbox', { name: 'Save as…' }), 'Tunnel');
-    await user.click(within(saved).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Saved as “Tunnel”')).toBeTruthy();
-    screen.getByRole('slider', { name: 'Move Ash' }).focus();
-    await user.keyboard('{ArrowUp}');
-    await waitFor(() => expect(rowsShown()).toEqual([['Ash'], ['Wren']]));
-    await user.click(screen.getByRole('button', { name: 'Saved orders' }));
-    saved = await screen.findByRole('dialog', { name: 'Saved orders' });
-    await user.click(within(saved).getByRole('button', { name: 'Tunnel' }));
-    await waitFor(() => expect(rowsShown()).toEqual([['Wren'], ['Ash']]));
-    expect(screen.queryByText('Marching as “Tunnel”')).toBeNull();
+    world.signInAs(t.jo);
+    await world.db.rpc('set_marching_order', { campaign: t.campaign, new_rows: [[t.wren], [t.ash]] });
+    await world.db.rpc('save_marching_preset', { campaign: t.campaign, preset_name: 'Ford' });
+    for (const [who, across] of [['gm', false], ['gm', true], ['sam', false], ['jo', true]] as const) {
+      const shown = show(t, who, across);
+      await waitFor(() => expect(rowsShown()).toEqual([['Wren'], ['Ash']]));
+      expect(screen.queryByRole('button', { name: 'Saved orders' })).toBeNull();
+      expect(screen.queryByText(/Saved orders|Save as…|Ford/)).toBeNull();
+      shown.unmount();
+    }
+    expect(world.tables.marching_orders.find((o) => o.campaign_id === t.campaign)?.presets).toEqual([{ name: 'Ford', rows: [[t.wren], [t.ash]] }]);
   });
 
   // As circles (S12, page 16 T10; circles only, #1128): each circle's label says its hit points by "Show each other's
@@ -397,22 +385,6 @@ describe('marching order', () => {
     expect(world.tables.events.some((e) => e.type === 'campaign.update')).toBe(false);
   });
 
-  it('a saved order can be deleted at once, and Undo puts it back', async () => {
-    const t = table();
-    world.signInAs(t.jo);
-    await world.db.rpc('set_marching_order', { campaign: t.campaign, new_rows: [[t.wren], [t.ash]] });
-    await world.db.rpc('save_marching_preset', { campaign: t.campaign, preset_name: 'Ford' });
-    show(t, 'jo');
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Saved orders' }));
-    const saved = await screen.findByRole('dialog', { name: 'Saved orders' });
-    await user.click(within(saved).getByRole('button', { name: 'Delete Ford' }));
-    expect(await screen.findByText('Deleted “Ford”')).toBeTruthy();
-    await waitFor(() => expect(within(saved).queryByRole('button', { name: 'Ford' })).toBeNull());
-    expect(world.tables.events.some((e) => e.type === 'marching.deletePreset')).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(await within(saved).findByRole('button', { name: 'Ford' })).toBeTruthy();
-  });
 });
 
 // The players' marching order as ranks left to right (LA-T7 #899; la-13, frame 79-12): one column per rank, front

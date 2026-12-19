@@ -1,0 +1,1 @@
+- 2026-12-19 — [ui] The GM's folded header is built on Scene only, where the session band is; on other tabs the Compact time strip keeps Next turn in reach (FB-6, #1372; ff-4, ff-5; 94-3 to 94-6, 94-P2) — the band lives on Scene, and the other tabs already keep the turn under the bar.

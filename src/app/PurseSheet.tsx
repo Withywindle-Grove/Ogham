@@ -1,7 +1,8 @@
 // The coin's sheets on the Pack tab (K10; December step 6, piece c; rulings pu-2, pu-4, pu-5, pu-8; mockup pack/07
 // frames PC3, PC4 and PC5, approved by Francis 2026-11-13). One sheet at a time (psw-6), opened from the coin line:
 //   "<Name>'s coin": every coin the setting names, a 0 shown as 0 (and any coin held under a key it doesn't list, as
-//     written, pu-6), then the rows Spend… and Give to…, with no sentence under them.
+//     written, pu-6), then Spend and Give to as the Pack's leaving buttons, side by side (FB-12, F-087), with no
+//     sentence under them.
 //   "Spend" and "Give to": the way back to the coin's sheet at the top; a row a coin with what the character has under
 //     it and a box for how much (a quiet 0 until typed); Spend's "What for" ("If you like"); Give's Party and People
 //     (names only: no player reads another's purse); one accent naming the amount ("Spend 2 herons", "Give Moss 5
@@ -29,6 +30,8 @@ import type { NamedCarrier } from '../modules/inventory/inventory.ts';
 import { addCoin, AMOUNT, coinKey, giveCoin, heldNow, purseKey, removeCoin, spendCoin, takeCoin, type CoinNames, type Coins } from '../modules/inventory/purse.ts';
 import { TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY } from '../modules/inventory/stashTake.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { useOnline } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { DestinationList, ListRow, RowList, StackedButton, WarningLine } from '../ui/parts.tsx';
@@ -37,7 +40,11 @@ import { registry } from './services.ts';
 import { AtOnce, useTapToast, wentBackSilently, wentBackWords } from './tapShown.tsx';
 import './PurseSheet.css';
 import { possessive } from '../core/nameWords.ts';
+import { gaveWords, gmGaveWords, gmTookWords, spentWords, tookWords } from './purseWords.ts';
 import { tappedButton } from '../ui/onScreen.ts';
+
+/** The Pack's leaving buttons (the item sheet's Give to and Drop): the small secondary in the leaving fill. */
+const LEAVING = 'button-secondary button-secondary--small button-secondary--leaving';
 
 /** One coin's row in a sheet: the setting's coin (or a key it doesn't list, as written) and how many are held. */
 export interface PurseRow {
@@ -87,21 +94,8 @@ const amountIn = (rows: readonly PurseRow[], coins: Coins) => coinLine(rows.map(
 /** The row a tap shown at once answers (FX3-15), once its answer is in; null when it was refused or not answered. */
 const answeredOf = (tap: Promise<{ ok: boolean; target?: ChangeTarget | null }>) => tap.then(answeredRow);
 
-/** The toast after a spend, in the log line's words: "Wren spent 2 herons: a room at the inn". */
 /** When a tap is made, for `wentBackSilently` (read in the tap's handler, never in render). */
 const tapTime = () => Date.now();
-
-export const spentWords = (name: string, amount: string, whatFor: string) => `${name} spent ${amount}${whatFor.trim() ? `: ${whatFor.trim()}` : ''}`;
-/** The toast after a give, in the log line's words: "Wren gave Moss 5 herons"; to the stash, "Wren put 10 herons in the stash". */
-export const gaveWords = (name: string, to: NamedCarrier, amount: string) => (to.locationId !== null ? `${name} put ${amount} in the stash` : `${name} gave ${to.name} ${amount}`);
-
-/** The toast after the GM gives, in her own log line's words: "You gave Wren 40 herons" (events.ts, purse.add; sb4-14). */
-export const gmGaveWords = (name: string, amount: string) => `You gave ${name} ${amount}`;
-/** The toast after the GM takes, on the GM's own screen: "You took 10 herons from Wren" (pu-7; sitting C of loop 4, ⚑ 11). */
-export const gmTookWords = (name: string, amount: string) => `You took ${amount} from ${name}`;
-
-/** The toast after a player takes from the stash, in the log line's words: "Wren took 10 herons from the stash" (K13). */
-export const tookWords = (name: string, amount: string) => `${name} took ${amount} from the stash`;
 
 /** The player's pages (spend, give; take, from the stash) and the GM's (add: "Give coin", remove: "Take coin"). */
 type Page = 'coin' | 'spend' | 'give' | 'take' | 'add' | 'remove';
@@ -320,10 +314,17 @@ export function PurseSheet({
             </RowList>
           )
         ) : (
-          <RowList>
-            <ListRow title="Spend" onOpen={() => go('spend')} />
-            <ListRow title="Give to" onOpen={() => go('give')} />
-          </RowList>
+          // The Pack's leaving buttons, as the item sheet's Give to and Drop: half the row each (FB-12, F-087).
+          <ButtonGroup>
+            <button type="button" className={LEAVING} onClick={() => go('spend')}>
+              <Icon name="two-coins" size={24} />
+              Spend
+            </button>
+            <button type="button" className={LEAVING} onClick={() => go('give')}>
+              <Icon name="open-palm" size={24} />
+              Give to
+            </button>
+          </ButtonGroup>
         )}
         {blocked.sheet}
       </Dialog>
