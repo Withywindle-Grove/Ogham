@@ -64,6 +64,7 @@ import { useLogVersion } from "./campaignLog.tsx";
 import type { CharacterPlay } from "../modules/characters/playState.ts";
 import type { InventoryLine } from "../modules/inventory/inventory.ts";
 import type { TreasureSwitch } from "../modules/inventory/treasureSwitch.ts";
+import type { Coins } from "../modules/inventory/purse.ts";
 import { loadCampaignSetting } from "./campaignSetting.ts";
 import type { CampaignSetting } from "../modules/library/settingInPlay.ts";
 import {
@@ -495,6 +496,8 @@ export interface StoredSheet {
   /** The campaign's lines. */
   lines: readonly InventoryLine[];
   treasureSwitch: TreasureSwitch;
+  /** The character's coin as the Pack tab's slice holds it (FB-11): weighed in the load, with no read of its own. */
+  purse?: Coins | null;
   /** Reads the store again (after a change made here). */
   retry: () => void;
 }
@@ -597,7 +600,7 @@ export function CharacterSheet({
       stored === undefined
         ? undefined
         : stored
-          ? { lines: stored.lines, treasureSwitch: stored.treasureSwitch }
+          ? { lines: stored.lines, treasureSwitch: stored.treasureSwitch, purse: stored.purse ?? null }
           : null,
     [stored],
   );

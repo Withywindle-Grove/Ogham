@@ -32,31 +32,27 @@ export function useCarriedLoad(
   actorId: string,
   rules: EncumbranceRules | null,
   refresh: unknown = 0,
-  stored?: { lines: readonly InventoryLine[]; treasureSwitch: TreasureSwitch } | null,
+  stored?: { lines: readonly InventoryLine[]; treasureSwitch: TreasureSwitch; purse?: Coins | null } | null,
 ): Carried | null | 'error' {
   const [carried, setCarried] = useState<Carried | null | 'error'>(null);
   // On the store: the settings read again with each answer of its lines (a change of them ticks), not of the switch.
   const storedLines = stored?.lines;
   const [mode, setMode] = useState<EncumbranceMode | 'error' | null>(null);
-  // The character's own coin (FB-11), one weight a coin: the store holds no purse for the sheet, so it is read here with
-  // the settings; a purse the reader can't see (or a failed read) is no coin.
-  const [purse, setPurse] = useState<Coins | null>(null);
   useEffect(() => {
     if (!campaignId || !rules || !storedLines) return;
     let live = true;
-    Promise.all([loadInventorySettings(db, campaignId), loadPurse(db, campaignId, actorId).catch(() => null)]).then(
-      ([settings, coins]) => {
-        if (!live) return;
-        setPurse(coins);
-        setMode(settings ? settings.mode : 'error');
-      },
+    loadInventorySettings(db, campaignId).then(
+      (settings) => live && setMode(settings ? settings.mode : 'error'),
       () => live && setMode('error'),
     );
     return () => {
       live = false;
     };
-  }, [db, campaignId, actorId, rules, refresh, storedLines]);
+  }, [db, campaignId, rules, refresh, storedLines]);
   const treasureSwitch = stored ? stored.treasureSwitch : null;
+  // On the store, the character's own coin (FB-11) comes with it (the Pack tab's slice), not from a read here: a read on
+  // each answer put one more request on every tap (the perf gate). A purse the reader can't see is no coin.
+  const purse = stored?.purse ?? null;
   const fromStore = useMemo((): Carried | null | 'error' => {
     if (!rules || !storedLines || mode === null) return null;
     if (mode === 'error') return 'error';

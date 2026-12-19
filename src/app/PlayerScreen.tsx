@@ -63,7 +63,7 @@ import { CampaignGone, CatchingUpSay, PlayerStateLine } from './player/PlayerSta
 import { usePlayerView } from './playerView.ts';
 import { usePackFinds } from './packFinds.ts';
 import { useTabFindCard } from './FindCardHost.tsx';
-import { useCatchingUp, useNoAnswerAt, usePack, usePlayersScene, usePlayerTab } from './useCampaignStore.ts';
+import { packSlicePurse, useCatchingUp, useNoAnswerAt, usePack, usePlayersScene, usePlayerTab } from './useCampaignStore.ts';
 import { useStashToast } from './stashToast.ts';
 import { findsCount } from '../modules/characters/findsSeen.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
@@ -523,9 +523,11 @@ export function PlayerScreen({
       play: storePlay,
       lines: shared.inventory?.lines ?? [],
       treasureSwitch: playerTab.treasure.get(character.id) ?? null,
+      // Their coin for Movement's load (FB-11): the Pack tab's slice as it stands, with no read of its own.
+      purse: packSlicePurse(db, user.id, campaign.id, character.id),
       retry,
     };
-  }, [onTab, tab, tabFailed, playerTab, shared, storePlay, character.id, tabRetry, storeRetry]);
+  }, [onTab, tab, tabFailed, playerTab, shared, storePlay, character.id, tabRetry, storeRetry, db, user.id, campaign.id]);
   // At hand's reads from the store (P4): the Scene's lines and carriers, the tab's switches. The Pack tab's (P5): the
   // Scene's lines, carriers, what is new, the clock and the GMs, the Pack's switches and coin; the screen's character as
   // the equip checks' sheet (as the casting status's, P3f).

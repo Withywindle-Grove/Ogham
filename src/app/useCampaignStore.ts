@@ -10,6 +10,7 @@ import { readPackForPlayers, type PackForPlayers } from '../modules/inventory/pa
 import { readGmClock, type GmClock } from '../modules/expedition/play.ts';
 import { readSceneForGm, type GmScene } from '../modules/expedition/sceneForGm.ts';
 import type { MoveOnFrom } from '../modules/expedition/wayStates.ts';
+import type { Coins } from '../modules/inventory/purse.ts';
 import { readTurnActions, type TurnLine } from '../modules/expedition/turnActions.ts';
 import { registerStoreCopy } from '../core/storeCopy.ts';
 import { deviceCopy } from './packCache.ts';
@@ -132,6 +133,17 @@ export function usePlayerTab(db: Db, userId: string | null, campaignId: string):
  */
 export function usePack(db: Db, userId: string | null, campaignId: string): StoreRead<PackForPlayers> {
   return useCampaignStore(db, userId, campaignId, PACK_SLICE, readPackForPlayers);
+}
+
+/**
+ * A character's coin as the Pack tab's slice holds it now (FB-11, #1399), looked at without showing the slice (nothing
+ * is read): the Player tab's Movement weighs it without a read of its own on each tap (perf gate). Null while the slice
+ * holds no answer, or holds no purse the reader can see. The slice is read beside the Scene at the open, and again when
+ * the Pack tab shows.
+ */
+export function packSlicePurse(db: Db, userId: string, campaignId: string, actorId: string): Coins | null {
+  const state = campaignStore(db, userId, campaignId).snapshot<PackForPlayers>(PACK_SLICE);
+  return state.status === 'read' ? (state.value?.purses.get(actorId) ?? null) : null;
 }
 
 /**
