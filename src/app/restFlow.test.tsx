@@ -169,9 +169,11 @@ describe('rest as a shared flow (B5)', () => {
     expect(weary(t.moss).map((s) => s.stacks)).toEqual([2]);
     expect([t.wren, t.reed, t.ash, t.moss].map((id) => restOf(id).period_from)).toEqual([3 * TURN, 3 * TURN, 3 * TURN, 3 * TURN]);
     expect([t.ash, t.moss].map((id) => restOf(id).pushed_on_at)).toEqual([3 * TURN, 3 * TURN]);
-    // The countdown restarted: the next rest is three turns after this one.
-    // The GM's head has no rest marker now (st-1): the Rest fact in the facts row counts it ("Rest, In 2 turns").
-    expect(await screen.findByRole('button', { name: /^Rest:\s*In 2 turns/ })).toBeTruthy();
+    // The countdown restarted: the next rest is three turns after this one (period_from above). The GM's band has no
+    // Rest fact during an expedition since gpp-5 (#1385; 93-18C), so nothing on his Scene counts it; the players' Rest
+    // fact does (the next test but one).
+    expect(screen.queryByRole('group', { name: 'Scene facts' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Rest:/ })).toBeNull();
     expect(screen.queryByRole('region', { name: /^Rest due/ })).toBeNull();
     expect(world.tables.events.filter((e) => e.type === 'rest.applied' && e.target_table === 'character_rests')).toHaveLength(4);
 

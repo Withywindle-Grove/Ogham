@@ -158,6 +158,7 @@ import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_L
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { BandTool, BandTools, DepartButton, FactSheet, FactsRow, NextTurnButton, SceneBand, SessionButton, type DateLine } from './SceneBand.tsx';
 import { useSceneTopOpen } from './sceneTopOpen.ts';
+import { SceneBandTopLine, SendSceneTop, type BarDate, type BarSession, type SceneTopWords } from './SceneBarWords.tsx';
 import { loadWayOut } from '../modules/expedition/dungeonWayOut.ts';
 import { applyNightRest, loadRestCharacters, NightRestSheet, REST_READ_FAILED, restListed, type Rester } from './NightRest.tsx';
 import { endCardFor, endCardRows, healingWithSource, restLeftOut, restLine } from '../modules/expedition/endCard.ts';
@@ -264,8 +265,12 @@ export function SceneTime({
   db: Db;
   user: CurrentUser;
   campaign: OpenCampaign;
-  /** The GM console's top-row buttons for Scene, or null for none (none since the M5 gate: Procedure moved to the strip). */
-  onTopActions?: (actions: ReactNode) => void;
+  /**
+   * The Menu bar's share of the GM's Scene (gpp-3; 93-18C, 93-22): the session line and the date, drawn, or null when
+   * the Scene goes. Given only where the Menu bar shows (a tablet, a PC); without it the GM's band keeps them as one
+   * small line at its top (93-P8).
+   */
+  onTopActions?: (words: SceneTopWords | null) => void;
   /** The Compact time strip (DG2), for every GM screen but Scene: shown only during an expedition. */
   compact?: boolean;
   /** The compact strip's way to Scene, when something waits on the reminder card. */
@@ -442,10 +447,9 @@ export function SceneTime({
   const [shownRead, setShownRead] = useState<{ trip: string | null; places: ReadonlyMap<number, string>; checks: readonly PlayersCheck[] }>({ trip: null, places: new Map(), checks: [] });
   // The strip's step whose text is open (S7, mc-55).
   const [stepOpen, setStepOpen] = useState<StripStep | null>(null);
-  // The top's fold (p2p-20; page 24, TF1, TF1b): the GM's, during an expedition. Open the first time on this device,
-  // then as the GM left it, remembered on the device (B12b; "Yes, remember it", 2026-11-19; d5-10). The players' top
-  // (sf-11) keeps its own memory, so a device used both ways keeps each as it was left.
-  const [topOpen, setTopOpen] = useSceneTopOpen(gm ? 'gm' : 'players');
+  // The players' top's fold (sf-11; page 44, PS2 A), remembered on the device with its own memory. The GM's band has no
+  // fold since gpp-5 (93-18C: nothing is left in it to fold), so the GM's Scene reads no fold.
+  const [topOpen, setTopOpen] = useSceneTopOpen('players');
   // What survives going to another GM screen and back (DG2: the compact strip and Scene share one card).
   const sticky = (name: string) => `${user.id}:${campaign.id}:time:${name}`;
   // "Which season?" (ruled 2026-10-29): the advance waiting for the answer, and the clock time it lands on (the
@@ -734,7 +738,6 @@ export function SceneTime({
   // Whether an escape roll is asked: from the GM's Scene's slice (ST3b, #1202), below.
   // C5's "N waiting, Players ›" line went with the band (st-1, plan dec-9-the-whole-scene S1): the Players tab says it.
   // The top-row Procedure button went at the M5 gate (B5, B14): the procedure opens from the strip's mode and turn.
-  useEffect(() => () => onTopActions?.(null), [onTopActions]);
   // The compact strip between expeditions shows nothing, so it reads nothing more than the scene.
   const idle = compact && !underWay;
   // On the players' store or the GM's Scene's slice (ST3c, #1203), these come with each answer: no read of their own.
@@ -3159,26 +3162,35 @@ export function SceneTime({
   const numberSheet = numberOpen && gm && shownNumber !== null && (
     <SessionNumberSheet db={db} campaignId={campaign.id} sessionId={session?.id ?? null} number={shownNumber} onSet={(to) => void setNumber(shownNumber, to)} onClose={() => setNumberOpen(false)} />
   );
+  // The session line and the date leave the GM's band (pp93-1, gpp-3; 93-18C): to the Menu bar where it shows, else one
+  // small line at the band's top (93-P8). No "No light" with them: the place page's Light tile carries it.
+  const barSession: BarSession = { session: gmLine.session, rest: gmLine.rest, onNumber: gmLine.session ? () => setNumberOpen(true) : null };
+  const barDate: BarDate = {
+    icon: bandDate.icon,
+    day: `Day ${campaignDay(headingNow, units)}`,
+    date: date ? bandDate.words : null,
+    season: bandDate.season ?? null,
+    light: bandDate.light,
+    onSet: bandDate.onSet ?? null,
+    returnedAt: clockTap.returnedAt,
+  };
   const gmBand = (
     <BookFaces>
+      {onTopActions ? <SendSceneTop to={onTopActions} session={barSession} date={barDate} /> : <SceneBandTopLine session={barSession} date={barDate} />}
+      {/* One row (pp93-1; 93-18C): the turn title and its buttons. During an expedition no facts, no strip and no fold
+          mark (gpp-5); in town and downtime the facts stay under it, with the tap that moves the day on (gpp-4). */}
       <SceneBand
-        over={gmLine.rest}
-        overLink={gmLine.session ? { words: gmLine.session, label: `${gmLine.session} Change the number`, onTap: () => setNumberOpen(true) } : null}
         heading={bandTitleNow}
         onHeading={procedureOpen && sessionNow !== 'none' ? () => setAsking('checklist') : undefined}
-        date={bandDate}
         returnedAt={clockTap.returnedAt}
         under={resumed ? `${resumed}.` : null}
         actions={bandActions}
         menu={menu}
-        // p2p-20 (TF1, TF1b): during an expedition the facts, the strip and the encounter tables' row fold away behind
-        // one mark; the band stays whole, a due fact one line in it. "Waiting for you" never folds.
-        fold={expedition ? { open: topOpen, onToggle: () => setTopOpen(!topOpen), due: bandFacts } : null}
       />
       {/* Between expeditions the few facts stand centred (ap-8; T4, T5), never stretched. */}
-      {topShown && <FactsRow facts={bandFacts} onOpen={openFact} centred={!expedition} waiting={followingLate ? MOVE_BRINGS : undefined} />}
-      {/* The strip, in every state of the Scene (S7, mc-53; page 16, T1 to T5, T8), unless the GM folded the top away. */}
-      {topShown && <ProcedureStrip steps={strip.steps} onOpen={setStepOpen} />}
+      {!expedition && <FactsRow facts={bandFacts} onOpen={openFact} centred waiting={followingLate ? MOVE_BRINGS : undefined} />}
+      {/* The strip between expeditions (S7, mc-53; page 16, T4, T5); during one it left the band (pp93-1). */}
+      {!expedition && <ProcedureStrip steps={strip.steps} onOpen={setStepOpen} />}
       {stepOpen && <RuleSheet placeName="" name={stepOpen.name} blocks={blocksOfRead(stepOpen.text)} onClose={() => setStepOpen(null)} />}
       {/* The band's own sheets, inside the book's faces with it (bs-1). */}
       {campDialog}

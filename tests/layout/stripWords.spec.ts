@@ -1,7 +1,8 @@
 // The words under the strip's circles (scene-test-small-fixes; Francis's test of the live Scene, 18 Nov 2026: he saw
 // "Wanderin / g / monsters" under a circle on a tablet). In a real browser on the layout page's invented harbour, with
-// its procedure of seven steps (`&strip=words`): one named in two words, "Wandering monsters", which is also a tap,
-// and one named in a single 14-letter word, "Lanternkeeping". What it checks, in plain words:
+// its procedure of seven steps (`&strip=words`, with `&stripAt=setting` for the players' strip): one named in two words, "Wandering monsters", which is also a tap,
+// and one named in a single 14-letter word, "Lanternkeeping". On the players' Scene since gpp-5 (#1385: the GM's band
+// has no strip during an expedition). What it checks, in plain words:
 //   * on a tablet a label wraps only between words: no word is cut in two, at Standard and at Large text;
 //   * a word too long for its step makes that step wider, and the label stays inside its step;
 //   * nothing else moves the circles: the dotted links are all one length, and a step is wider than the narrowest one
@@ -10,16 +11,21 @@
 //   * the tap is 44 px at least, nothing scrolls sideways, and axe finds no serious problem, in light and dark.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 type Size = 'standard' | 'large';
 
+/**
+ * The players' Scene at the harbour, with the strip of seven. The strip was the GM's band's until gpp-5 (#1385;
+ * 93-18C): during an expedition the GM's band has no strip, and the players' band, unchanged, draws the same part.
+ */
 async function openStrip(page: Page, size: Size) {
   // The device's text size, as the personal menu saves it (src/ui/textSize.ts).
   await page.addInitScript((saved) => localStorage.setItem('grimoire.textSize', saved), size);
-  await page.goto('/layout.html?as=gm&placePage=spots&session=running&strip=words');
+  await page.goto('/layout.html?as=player&placePage=spots&session=running&strip=words&stripAt=setting');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.getByRole('region', { name: 'Locations' })).toBeVisible();
+  await openTab(page, 'Scene');
   await page.evaluate(() => document.fonts.ready);
   const strip = page.getByRole('group', { name: 'Sequence of play' });
   await expect(strip.locator('.procedure-strip__step')).toHaveCount(7);
@@ -153,9 +159,10 @@ for (const size of ['standard', 'large'] as const) {
 test('a strip wider than its box keeps its first step reachable (600 px, Larger text)', async ({ page }) => {
   await page.setViewportSize({ width: 600, height: 900 });
   await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
-  await page.goto('/layout.html?as=gm&placePage=spots&session=running&strip=words');
+  // The players' Scene, as openStrip (gpp-5: the GM's band has no strip during an expedition).
+  await page.goto('/layout.html?as=player&placePage=spots&session=running&strip=words&stripAt=setting');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.getByRole('region', { name: 'Locations' })).toBeVisible();
+  await openTab(page, 'Scene');
   await page.evaluate(() => document.fonts.ready);
   await expect(page.getByRole('group', { name: 'Sequence of play' }).locator('.procedure-strip__step')).toHaveCount(7);
   const drawn = await page.evaluate(() => {

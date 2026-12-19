@@ -1356,16 +1356,8 @@ const SCENES: Scene[] = [
       await expect(page.getByRole('dialog', { name: /Weather$/ }).getByText('Mired.', { exact: true })).toBeVisible();
     },
   },
-  {
-    // The GM's weather while it's due: the players roll it, the GM can enter it instead (S10: in the Weather fact's sheet).
-    name: 'weather-gm',
-    open: async (page) => {
-      await page.goto('/layout.html?as=gm');
-      await page.getByRole('button', { name: /The Wet Road/ }).click();
-      await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Weather/ }).click();
-      await expect(page.getByText('The players roll it; you can enter it instead.')).toBeVisible();
-    },
-  },
+  // (weather-gm, the GM's Weather sheet from his band's Weather fact, went with that fact: since gpp-5 (#1385; 93-18C)
+  // the GM's band has no facts during an expedition; ⚑ 1 of #1385's pr-text. The gallery's weather-sheet draws it.)
   // The wilderness (M5b gate, plan m5b-5 build order 2), on the fixture pack's Fen trek (layoutHarness.tsx).
   ...(['light', 'dark'] as const).flatMap((theme): Scene[] => [
     {

@@ -71,15 +71,8 @@ const screens: Screen[] = [
     fact: (page) => page.getByText('Where the bog road gives out.'),
     ready: (page) => page.getByText('What the tide left').first(),
   },
-  {
-    picture: 'rules-strip',
-    // The rule's button left the card's head in pp93-1 (the rule is read in the Rules sheet).
-    title: "the place's rules strip: its own procedure",
-    url: '/layout.html?as=gm&placePage=spots&session=running&strip=long&hidden=location:procedure,location:rules',
-    part: 'main',
-    fact: (page) => page.getByText('Look across the water'),
-    ready: (page) => page.locator('.place-page__name'),
-  },
+  // (rules-strip, the place's own procedure and its rule's button from the hidden part, went in pp93-1: the rule's
+  // button left the card's head (#1386), and the strip left the GM's band during an expedition (gpp-5, #1385; 93-18C).)
   {
     picture: 'move-on',
     title: "Move on (GM): the far places' numbers",

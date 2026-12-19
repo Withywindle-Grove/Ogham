@@ -1,18 +1,25 @@
 // The Scene's strip (plan dec-9-the-whole-scene S7; page 16, T1, T2, T8; frame R1), in a real browser on the layout
 // page's invented harbour (`?placePage=spots&session=running`; `&strip=long` gives the harbour its own procedure of
-// seven long-named steps, the longest in the harness). What it checks, in plain words:
+// seven long-named steps, the longest in the harness; `&stripAt=setting` the setting's too, as the players' strip reads), on the players' Scene since gpp-5 (#1385: the GM's band has no
+// strip during an expedition). What it checks, in plain words:
 //   * the strip has no heading and shows its steps in one row, centred;
 //   * on a tablet the words show under each circle, on a phone they don't (each circle is still named);
 //   * a step with its pack's text is a tap of 44 px at least that opens the text; the others are not buttons;
 //   * nothing scrolls sideways, at 375, 680, 834 and 1024 px, and axe finds no serious problem, in light and dark.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
+/**
+ * The players' Scene at the harbour. The strip was the GM's band's until gpp-5 (#1385; 93-18C): during an expedition
+ * the GM's band has no strip, and the players' band, unchanged, still draws the same part, so it is measured there.
+ */
 async function openScene(page: Page, strip: '' | 'long') {
-  await page.goto(`/layout.html?as=gm&placePage=spots&session=running${strip ? `&strip=${strip}` : ''}`);
+  await page.goto(`/layout.html?as=player&placePage=spots&session=running${strip ? `&strip=${strip}&stripAt=setting` : ''}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.getByRole('region', { name: 'Locations' })).toBeVisible();
+  await openTab(page, 'Scene');
+  await expect(page.getByRole('group', { name: 'Sequence of play' })).toBeVisible();
 }
 
 const WIDTHS = [375, 680, 834, 1024] as const;
