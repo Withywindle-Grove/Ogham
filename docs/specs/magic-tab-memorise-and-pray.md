@@ -191,6 +191,11 @@ A player memorising spells reads the rule from the book: when spells come back, 
 - **B2, who sees the standing.** Lean: the GM and the owner only (hard rule 5), as written above.
 - **B3, the masks' art.** Lean: the builder draws both masks in the icon set's style and shows them to Francis as a picture before the ticket closes.
 
+**Owed from 9a's sitting C** (Francis, 16 Dec 2026; `magic-tab-read-and-cast.md`, "Built, with departures"):
+
+- **The rest time is a pack field.** 9a's Next rest tile shows the recovery in words and no time, because the pack has no field for it (`src/app/MagicTiles.tsx:21`, `RECOVER_WORDS`; `src/modules/characters/magicTabView.ts:157`, `recover` read from `spellcasting.recover`). This loop adds an optional rest-time field to `spellcasting` (07), the Memorise and Pray sheets' rule line reads it, and the Next rest tile shows the time beside the recovery words. With no field, no time is shown (the app never invents one). The pack checker and 07 gain the field in the same ticket.
+- **The buttons say "Memorise" and "Pray", with no "…".** Next rest's button already reads so (`src/app/MagicTiles.tsx:135`, `label={tile.button === 'pray' ? 'Pray' : 'Memorise'}`), by Francis's app-wide rule of 11 Dec 2026. This spec's words follow it; the sheets keep their names, Memorise and Pray.
+
 **Meets another loop** (the designer's search of open specs, 18 Dec): loop 9c (`magic-tab-spell-books`, PR 1010) changes what the Spell book tile's Spellbook opens and counts every book in Spell lists' "In your book"; 84-R changes the tile's place and button size only, and "a list it holds a spell from" counts every book once 9c lands. No clash in words; the later of the two merges the other's tile.
 
 **Order** (for `/to-tickets`): the migration and the standing's commands first (Home One); the readers; Memorise and Pray; the patron pop-ups and masks; the rest.
