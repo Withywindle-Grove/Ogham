@@ -105,6 +105,15 @@ describe('the item fields reader', () => {
     ]);
   });
 
+  // Purpose: a made thing's value (MG-2, B2: kept apart as `madeValue`, so no total counts it) reads "Value" on its sheet, a weapon's too.
+  it('reads a made thing’s value as Value, whatever its kind', () => {
+    const whistle = { name: 'Bone whistle', data: { category: 'weapon', weapon: { damage: '1d2' }, madeValue: { heron: 2 }, weightCoin: 1 } };
+    expect(itemFields(whistle, { rulesSets }).figures).toEqual([
+      { label: 'Value', value: '2 herons' },
+      { label: 'Weight', value: '1 coin' },
+    ]);
+  });
+
   // Purpose: an unidentified weapon's face tells no more than its copy holds: no bonus until it is told, and no figure the copy lacks.
   it('tells an unidentified line nothing it does not hold, and its bonus only once told', () => {
     const face = { name: 'Old bronze sword', data: { category: 'weapon', weapon: { damage: '1d8', magicBonus: 1 }, looks: 'Green with age.' } };

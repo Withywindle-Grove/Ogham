@@ -6251,11 +6251,12 @@ describe('the Pack tab (M4 step 4)', () => {
     const { gm } = packWorld('coin');
     const user = openApp();
     await openPack(user);
-    // The foot's Make an item opens the built one-off (85-A1, LR-8): it never pays.
+    // The foot's Make an item opens the make sheet (85-D1, MG-2): it never pays; a player's goes to the GM.
     await user.click(screen.getByRole('button', { name: 'Make an item' }));
     await user.type(await screen.findByLabelText('Name'), 'Mossy idol');
-    await user.type(screen.getByLabelText('Weight in coins (optional)'), '15');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.clear(screen.getByLabelText('Weight in coins'));
+    await user.type(screen.getByLabelText('Weight in coins'), '15');
+    await user.click(screen.getByRole('button', { name: 'Send to the GM' }));
     await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Mossy idol', approval: 'pending', how_got: 'found', cost: '' }]));
     // It isn't in the pack and counts for nothing until approved; the player is told, and sees it waiting.
     expect(await screen.findByText('Sent to the GM for approval.')).toBeTruthy();
@@ -6314,13 +6315,15 @@ describe('the Pack tab (M4 step 4)', () => {
     Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!.settings as object, { oneOffApproval: false });
     const user = openApp();
     await openPack(user);
-    // Add item's "Not here? Make an item" opens the same one-off, the search's words as its name (85-C1, LR-8).
+    // Add item's "Not here? Make an item" opens the same make sheet, the search's words as its name (85-C1, 85-D1);
+    // with approval off nothing waits, so the accent is Add, not Send to the GM.
     await user.click(screen.getByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'Mossy idol');
     await user.click(screen.getByRole('button', { name: 'Not here? Make an item' }));
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Mossy idol');
-    await user.type(screen.getByLabelText('Weight in coins (optional)'), '15');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.clear(screen.getByLabelText('Weight in coins'));
+    await user.type(screen.getByLabelText('Weight in coins'), '15');
+    await user.click(await screen.findByRole('button', { name: 'Add' }));
     await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Mossy idol', approval: 'approved' }]));
     expect(await screen.findByText(/^15 of 1,000 coins/, { ignore: 'script, style, [hidden] *' })).toBeTruthy();
   });
