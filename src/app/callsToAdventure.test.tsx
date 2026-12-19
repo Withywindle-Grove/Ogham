@@ -348,12 +348,13 @@ describe('where the line shows (B19; p2p-15, ⚑ 8)', () => {
       );
     }
 
-    // Purpose: at the Location where the ferryman gives his call, the page draws the line after Knowledge and Rules.
-    it('shows the line at the Location where a person there gives a call', async () => {
+    // Purpose: at the Location where the ferryman gives his call, the page draws the line; it stays under the head, so
+    // it now comes before Knowledge and Rules, which moved to the card's foot (GP3, #1387; 93-22).
+    it('shows the line at the Location where a person there gives a call, before the foot row', async () => {
       await pageAt(JETTY);
       const line = await screen.findByRole('button', { name: 'Calls to adventure, 0 of 2 sent' });
       const knowledge = screen.getByRole('button', { name: 'Knowledge' });
-      expect(knowledge.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(line.compareDocumentPosition(knowledge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     // Purpose: at another Location of the same adventure there is no line.

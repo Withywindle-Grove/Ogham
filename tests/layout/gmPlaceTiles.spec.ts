@@ -3,13 +3,14 @@
 // (`?as=gm&placePage=spot&session=running`; src/testing/layoutHarness.tsx). What it checks, in plain words:
 //   1. The card's top as 93-22 draws it (pp93-1; GP2, #1386): the name with the book button (the scroll icon, the
 //      height of Move on) at Move on's left, and no rule icon; no Checks here, no turn tile and no book fold, so no tiles
-//      in the card; then Knowledge and Rules as one group of equal buttons, the foot. On a phone (93-P8) the book button
+//      in the card; Knowledge and Rules as one group of equal buttons at the card's foot, above Notes (GP3, #1387).
+//      On a phone (93-P8) the book button
 //      stands in the foot's bar at Move on's right, the same height.
 //   2. Book mode (93-16): a tap on the book button presses it (the Selected look) and shows the book's text in place of
 //      the place rows; Knowledge, Rules and Notes stay; a second tap brings the rows back.
 //   3. The right column (92-1, notices-for-the-gm, #1334): the map first where there is one, then the party across
 //      ("N here", who is hurt), no Waiting for you; on a phone the same, after the card.
-//   4. The states: no map with pieces (the pieces under the buttons, Start encounter 8 px under them), no pieces,
+//   4. The states: no map with pieces (the buttons under the pieces, Start encounter the third of their row), no pieces,
 //      nothing waiting, something waiting (still no Waiting for you, the party across, Move on the accent: 92-1's
 //      pictures, also at 1440), nobody hurt (no line), a day-by-day mode and a walk with its own check (still no Checks
 //      here), a split party (the party tile counts this group), the day view's one column on a tablet, a phone's head
@@ -78,8 +79,9 @@ for (const size of SIZES) {
         // The place card's own Rules button, not a tab: the open-tab rule's name match is a false positive here.
         // eslint-disable-next-line tome/layout-open-tab
         const rules = card.getByRole('button', { name: 'Rules', exact: true });
-        const foot = card.locator('.place-page__foot');
-        const order = [name, knowledge, foot];
+        // Knowledge and Rules in the foot row, straight above Notes (GP3, #1387; 93-22).
+        const notes = card.locator('.place-page__notes');
+        const order = [name, knowledge, notes];
         for (let i = 1; i < order.length; i++) expect((await box(order[i]!)).y).toBeGreaterThan((await box(order[i - 1]!)).y - 1);
         // The book button the height of Move on (pp93-1, round 2, ruling 1), an icon button no wider than it is tall and
         // a full tap wide (93-16 draws it a little narrower than tall): at Move on's left in the head (93-16), at its
@@ -141,8 +143,8 @@ for (const size of SIZES) {
         const pressed = await bookButton.evaluate((el) => getComputedStyle(el).backgroundColor);
         expect(pressed).toBe(await tokenColour(page, '--selected'));
         expect(pressed).not.toBe(plain);
-        // The text stands where the rows stood: under the buttons, above Notes.
-        expect((await box(text)).y).toBeGreaterThan((await box(page.getByRole('button', { name: 'Knowledge' }))).y);
+        // The text stands where the rows stood: above the foot row's buttons and Notes (GP3, #1387; 93-22).
+        expect((await box(text)).y).toBeLessThan((await box(page.getByRole('button', { name: 'Knowledge' }))).y);
         if (size.width >= 600) await page.screenshot({ path: `test-results/layout-screens/93-16-book-mode-${size.name}-${scheme}.png`, fullPage: true });
         else {
           await text.evaluate((el) => el.scrollIntoView({ block: 'start' }));
@@ -156,21 +158,22 @@ for (const size of SIZES) {
         await expect(text).toHaveCount(0);
       });
 
-      // Purpose 4: no map, with pieces; the pieces stand under the buttons, and the right column starts with the party.
-      test('no map, with pieces: the pieces under the buttons, the party first on the right', async ({ page }) => {
+      // Purpose 4 (GP3, #1387; 93-22): no map, with pieces; the foot row's buttons stand under the pieces, and the right
+      // column starts with the party.
+      test('no map, with pieces: the buttons under the pieces, the party first on the right', async ({ page }) => {
         await openPage(page);
         await expect(page.locator('.map-card')).toHaveCount(0);
         const pieces = page.locator('.place-page__pieces');
         await expect(pieces).toBeVisible();
         // Both read in one go, polled until the card settles: measured one after the other, a part drawn above them in
         // between (WebKit, Home One's rerun on ffbc6ded) moved Knowledge down after the pieces were measured.
-        const piecesUnder = () =>
+        const buttonsUnder = () =>
           page.evaluate(() => {
             const list = document.querySelector('.place-page__pieces')?.getBoundingClientRect();
             const knowledge = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Knowledge' || b.getAttribute('aria-label') === 'Knowledge')?.getBoundingClientRect();
-            return !!list && !!knowledge && list.y > knowledge.y;
+            return !!list && !!knowledge && knowledge.y >= list.y + list.height - 0.5;
           });
-        await expect.poll(piecesUnder).toBe(true);
+        await expect.poll(buttonsUnder).toBe(true);
         await page.screenshot({ path: `test-results/layout-screens/903-place-tiles-pieces-${size.name}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -193,15 +196,23 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose 4 (79-9 B; review of #1280, Important 7 and nit 4): with someone to meet (`&ids=1`: a ferryman and bog
-      // lurkers at the jetty), Start encounter stands 8 px under Knowledge and Rules, before the pieces.
-      test('Start encounter 8 px under Knowledge and Rules', async ({ page }) => {
+      // Purpose 4 (GP3, #1387; pp93-1; 93-22, 93-P8): with someone to meet (`&ids=1`: a ferryman and bog lurkers at the
+      // jetty), Start encounter is the third of the foot row with Knowledge and Rules, after the pieces: one row of
+      // equal widths at 1180 and on a PC, the list on a phone.
+      test('Start encounter the third of the foot row, after the pieces', async ({ page }) => {
         await openPage(page, '&ids=1');
-        const meet = page.locator('.place-page__meet').getByRole('button', { name: 'Start encounter' });
+        const card = page.locator('.place-page__card');
+        const meet = card.getByRole('button', { name: 'Start encounter' });
         await expect(meet).toBeVisible();
-        const group = await box(page.locator('.place-page__book-actions > .button-group'));
-        expect(Math.abs((await box(meet)).y - (group.y + group.height) - 8)).toBeLessThan(1.5);
-        expect((await box(page.locator('.place-page__pieces'))).y).toBeGreaterThan((await box(meet)).y);
+        // The `has` locator is read inside each group, so it starts from the page, not the card.
+        const group = card.locator('.button-group', { has: page.getByRole('button', { name: 'Start encounter' }) });
+        await expect(group.locator('> button')).toHaveText(['Knowledge', 'Rules', 'Start encounter']);
+        const [k, m] = [await box(card.getByRole('button', { name: 'Knowledge' })), await box(meet)];
+        expect(Math.abs(k.width - m.width)).toBeLessThan(1.5);
+        // One row from 1180 (93-22); the list on a phone (93-P8). At 1024 no frame draws it: either, as the words fit.
+        if (size.width >= 1180) expect(Math.abs(k.y - m.y)).toBeLessThan(1.5);
+        else if (size.width < 600) expect(m.y).toBeGreaterThan(k.y);
+        expect(k.y).toBeGreaterThan((await box(page.locator('.place-page__pieces'))).y);
         await meet.scrollIntoViewIfNeeded();
         await page.screenshot({ path: `test-results/layout-screens/903-place-tiles-meet-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);

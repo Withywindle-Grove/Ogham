@@ -2,8 +2,9 @@
 // the layout page's invented harbour (`?as=gm&placePage=spot&session=running&check=none&dungeon=1`, `&dungeon=long` for a room
 // named in 45 letters; src/testing/layoutHarness.tsx). What it checks, in plain words:
 //   1. The card: the turn ("Dungeon, turn 1", the distance, Familiar ground), with no encounter check tile (pp93-1, gpp-2:
-//      the check is in Rules), then Knowledge and Area Rules, Start encounter naming the room's creature ("Start
-//      encounter: Bog lurker ×3"), Hidden here, then "From the book" with "Read aloud." and the words.
+//      the check is in Rules), then Hidden here, then "From the book" with "Read aloud." and the words, then the pieces,
+//      then the foot row (GP3, #1387; 93-22): Knowledge, Area Rules and Start encounter naming the room's creature
+//      ("Start encounter: Bog lurker ×3"), one group of equal widths, the list where a word does not fit (B19).
 //   2. The right column (two columns): the map first where there is one, then Player Actions across, with no Waiting for
 //      you beside it (92-1, notices-for-the-gm, #1334); the marching order across ("Front → Rear").
 //   3. The 45-letter name breaks only between words and nothing runs past the card.
@@ -60,14 +61,21 @@ for (const size of SIZES) {
         const book = card.locator('.dungeon-book');
         await expect(book).toContainText('Read aloud.');
         await expect(book).toContainText('The corridor runs east from the gate hall.');
-        const order = [turn, card.getByRole('button', { name: 'Knowledge' }), card.getByRole('button', { name: 'Hidden here' }), book];
+        // Knowledge, Area Rules and Start encounter in the foot row after the pieces (GP3, #1387; 93-22).
+        const knowledge = card.getByRole('button', { name: 'Knowledge' });
+        const order = [turn, card.getByRole('button', { name: 'Hidden here' }), book, card.locator('.place-page__pieces'), knowledge];
         for (let i = 1; i < order.length; i++) expect((await box(order[i]!)).y).toBeGreaterThan((await box(order[i - 1]!)).y - 1);
-        // Each row's buttons stand one height, the tallest's (Francis, 2026-12-17, on #1133 B's pictures): Knowledge,
-        // Area Rules and a two-line Start encounter; the book button (where the room has book text) and Move on in the head.
-        const threeHeights = await card.locator('.place-page__pair--three > button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
-        expect(threeHeights.length).toBe(3);
-        if (size.width >= 600) expect(new Set(threeHeights).size, `Knowledge, Area Rules, Start encounter: ${threeHeights}`).toBe(1);
-        else expect(threeHeights[0]).toBe(threeHeights[1]);
+        // The foot row is one button group of equal widths (la-4); a word that does not fit its third turns it into the
+        // list (B19), never a cut or an overflow. In a row its buttons stand one height, the tallest's; the book button
+        // (where the room has book text) and Move on in the head.
+        // The `has` locator is read inside each group, so it starts from the page, not the card.
+        const group = card.locator('.button-group', { has: page.getByRole('button', { name: 'Knowledge' }) });
+        const three = await group.locator('> button').evaluateAll((els) => els.map((el) => ({ w: Math.round(el.getBoundingClientRect().width), h: Math.round(el.getBoundingClientRect().height), cut: el.scrollWidth > el.clientWidth + 1 })));
+        expect(three.map((b) => b.w).length).toBe(3);
+        expect(new Set(three.map((b) => b.w)).size, `Knowledge, Area Rules, Start encounter widths: ${three.map((b) => b.w)}`).toBe(1);
+        for (const b of three) expect(b.h).toBeGreaterThanOrEqual(44);
+        expect(three.filter((b) => b.cut)).toEqual([]);
+        if (!(await group.getAttribute('class'))!.includes('button-group--list')) expect(new Set(three.map((b) => b.h)).size, `heights: ${three.map((b) => b.h)}`).toBe(1);
         const headHeights = await page.locator('.place-page__head-actions button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
         // A phone has Move on in its bar above the tabs, not in the head.
         if (size.width >= 600) {

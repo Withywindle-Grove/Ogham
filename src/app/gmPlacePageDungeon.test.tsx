@@ -2,8 +2,9 @@
 // The GM's place page in a dungeon (DT6 of docs/specs/dungeon-turn.md; #952; frame 82-1, approved 2026-12-10), on the
 // stand-in database. Invented places, creatures and words only (hard rule 2). In plain words:
 //   * the card holds, in 82-1's order, the turn tile (no encounter check tile beside it since pp93-1, gpp-2), then
-//     Knowledge and Rules, Hidden here, then "From the book" with "Read aloud." and the room's words, its source line
-//     behind the ⓘ (#1133 B, G9); the room's words come before any other of the card's words;
+//     Hidden here, then "From the book" with "Read aloud." and the room's words, its source line behind the ⓘ
+//     (#1133 B, G9); the room's words come before any other of the card's words; Knowledge, Rules and Start encounter
+//     in one row after the pieces (GP3, #1387; 93-22);
 //   * the book's text for the GM is the book button's (pp93-1; 93-16), beside Move on, as outside a dungeon;
 //   * "From the book" shows only where the place has read-aloud words;
 //   * a room's one creature is named on its button, "Start encounter: Bog lurker ×3";
@@ -126,10 +127,10 @@ const card = () => document.querySelector<HTMLElement>('.place-page__card')!;
 const side = () => document.querySelector<HTMLElement>('.place-page__side')!;
 
 describe('the GM’s place page in a dungeon', () => {
-  // Purpose (82-1; DT6, stories 48, 49, 52; pp93-1, gpp-2, story 18): the card's tiles in the frame's order with no
-  // encounter check tile (the check is in Rules), the turn tile with its distance kept, and the room's read-aloud words
-  // before any other of its words.
-  it('draws the turn with no encounter check tile, the buttons, Hidden here and From the book, in 82-1’s order', async () => {
+  // Purpose (82-1; DT6, stories 48, 49, 52; pp93-1, gpp-2, stories 18, 26): the card's tiles in the frame's order with
+  // no encounter check tile (the check is in Rules), the turn tile with its distance kept, the room's read-aloud words
+  // before any other of its words, and Knowledge and Rules in the foot row after the pieces (93-22).
+  it('draws the turn with no encounter check tile, Hidden here, From the book, the pieces, then the buttons', async () => {
     const t = await table({ playerView: { text: ROOM_WORDS } });
     page(t);
     const turn = await within(card()).findByText('Dungeon, turn 14');
@@ -146,13 +147,12 @@ describe('the GM’s place page in a dungeon', () => {
     await userEvent.click(within(book).getByRole('button', { name: 'About From the book' }));
     expect((await screen.findByRole('dialog', { name: 'From the book' })).textContent).toContain('p. 14');
     await userEvent.click(within(screen.getByRole('dialog', { name: 'From the book' })).getByRole('button', { name: /close/i }));
-    // In order down the card.
-    const order = [turn, knowledge, hidden, book];
-    for (let i = 1; i < order.length; i++) expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // The room's words first among its words: before the pieces' list (which holds them again as its description).
-    const pieces = card().querySelector('.place-page__pieces');
+    // In order down the card; the room's words first among its words, before the pieces' list (which holds them again
+    // as its description); Knowledge in the foot row after the pieces (GP3, #1387; 93-22).
+    const pieces = card().querySelector<HTMLElement>('.place-page__pieces');
     expect(pieces).not.toBeNull();
-    expect(book.compareDocumentPosition(pieces!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const order = [turn, hidden, book, pieces!, knowledge];
+    for (let i = 1; i < order.length; i++) expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   // Purpose (DT6): "From the book" only where the place has read-aloud words.
@@ -170,7 +170,7 @@ describe('the GM’s place page in a dungeon', () => {
     const one = await table({ playerView: { text: ROOM_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' }] });
     page(one);
     const start = await within(card()).findByRole('button', { name: 'Start encounter: Bog lurker ×3' });
-    // 82-1: the third of one group with Knowledge and Rules, not a row of its own.
+    // 82-1, 93-22: the third of one group with Knowledge and Rules, not a row of its own.
     expect(within(start.parentElement!).getByRole('button', { name: 'Knowledge' })).toBeTruthy();
     expect(start.parentElement!.children).toHaveLength(3);
     cleanup();

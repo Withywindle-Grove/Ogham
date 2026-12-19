@@ -61,8 +61,9 @@ for (const size of SIZES) {
           const name = await box(page.locator('.place-page__name'));
           const t = await box(tile(page));
           expect(t.y).toBeGreaterThanOrEqual(name.y + name.height);
-          // Below it: the turn's tile in a dungeon; elsewhere Knowledge and Rules (the card's own tiles went in pp93-1).
-          const below = page.locator(dungeon ? '.place-page__card .tile-grid[aria-label="The turn"]' : '.place-page__card .place-page__book-actions');
+          // Below it: the turn's tile in a dungeon; elsewhere the foot row of Knowledge and Rules (the card's own tiles
+          // went in pp93-1; the row to the card's foot in GP3, #1387).
+          const below = page.locator(dungeon ? '.place-page__card .tile-grid[aria-label="The turn"]' : '.place-page__card > .button-group');
           if (await below.count()) expect((await box(below.first())).y).toBeGreaterThanOrEqual(t.y + t.height);
           expect(t.x - card.x).toBeLessThan(40);
           expect(card.x + card.width - (t.x + t.width)).toBeLessThan(40);

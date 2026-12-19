@@ -23,19 +23,3 @@
 .dungeon-book__source {
   margin: 0;
 }
-
-/* Knowledge, Rules and Start encounter as one group of three equal buttons (82-1); a long creature's name wraps inside
-   its button. On a phone Knowledge and Rules side by side, Start encounter across under them. */
-.place-page__pair.place-page__pair--three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-@media (max-width: 599px) {
-  .place-page__pair.place-page__pair--three {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .place-page__pair--three > :nth-child(3) {
-    grid-column: 1 / -1;
-  }
-}
