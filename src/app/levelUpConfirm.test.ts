@@ -119,6 +119,12 @@ describe("the toast's gains (75-F1; #1378)", () => {
     expect(levelToastGains(withPatron('The Heron Mother’s tier 2 garb'), ['Fen knack: Reed-step', null])).toEqual(['Beacon call', 'The Heron Mother’s tier 2 garb', 'Reed-step']);
   });
 
+  // Purpose (review of PR 1440, nit 2): a choice made is cut by its own name, so a pick whose words hold ": " keeps them
+  // whole ("Fen knack: Ward: lesser" → "Ward: lesser", not "lesser").
+  it('cuts a choice made by its own name, so a pick holding “: ” stays whole', () => {
+    expect(levelToastGains(withPatron('The Heron Mother’s tier 2 garb'), ['Fen knack: Ward: lesser'])).toEqual(['Beacon call', 'The Heron Mother’s tier 2 garb', 'Ward: lesser']);
+  });
+
   // Purpose (#1378): a patron whose name holds ": " keeps its whole name in the toast; only a choice made is shortened.
   it('keeps a patron’s whole name when it holds “: ”', () => {
     expect(levelToastGains(withPatron('The Heron: Mother of the Fen’s tier 2 garb'), [])).toEqual(['Beacon call', 'The Heron: Mother of the Fen’s tier 2 garb']);
