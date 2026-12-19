@@ -166,6 +166,25 @@ describe('the pull request text scan', () => {
     ]);
   });
 
+  // Purpose (retro of the level-up loop, finding 1): fixes E and F wrote "no visible change" for a new tip and a glow.
+  // A line screens:affected marked as adding what a tap shows is refused when it says "no visible change" and names
+  // no picture; the same line with its picture passes, and an unmarked "no visible change" still passes.
+  it('refuses "no visible change" on a line marked as adding what a tap shows, and passes it with a picture', () => {
+    const mark = '(adds what a tap shows: a refusal tip in LevelUpPreview; it needs a picture)';
+    const text = [
+      '### Screens affected',
+      '',
+      `- PlayerScreen (through LevelUpPreview): no visible change ${mark}`,
+      `- GmPlacePage (through GmMentors): layout-screens/75-D4-tablet-light.png ${mark}`,
+      `- LanternPage (through LevelUpPreview): ? ${mark}`,
+      '- BogScreen: no visible change',
+    ].join('\n');
+    expect(findPaperworkErrors(text)).toEqual([
+      { line: 3, kind: 'visible change called none' },
+      { line: 5, kind: 'screen without picture' },
+    ]);
+  });
+
   // A clean status text, with one announcing line and pictures named in ordinary words, has no paperwork error.
   it('passes a clean text', () => {
     const text = ['## 6. Manual checks', '1. Open the Update preview; the picture is in layout-screens/.', '', 'Gallery pictures expected to change: phone-light-atoms.png'].join('\n');
