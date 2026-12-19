@@ -345,7 +345,7 @@ export function CarrierItems({
   // Empty (words batch 1, ruled 2026-10-26): the pack invites the first item (Add item sits above); the stash says what it's for.
   if (groups.length === 0)
     // The state only (#1133 B, X5): Add item and Give say the rest.
-    return <p className="auth__meta">{carrier.locationId ? 'Nothing in the Party stash yet.' : 'Nothing carried yet.'}</p>;
+    return <p className="auth__meta">{carrier.locationId ? 'Nothing in the Party Stash yet.' : 'Nothing carried yet.'}</p>;
   return (
     <>
       {groups.map((group, index) => {

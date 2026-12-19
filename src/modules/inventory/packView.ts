@@ -134,7 +134,7 @@ export function amountText(
  * The Pack row's weight at the right of the name's line (pir-1, pir-2; page 76): the stack's weight as `amountText`
  * gives it, but "small" for small gear (a line the coin mode counts in the small-gear lump, with no weight of its own)
  * and, for a bag whose weight changes as it fills, what it weighs now, with "Holds 300 of 600, half full" for the row's
- * line (`holds`). A weightless tiny thing keeps "—". Pure.
+ * line (`holds`). Any other weightless row, a tiny thing too, shows nothing (F-068). Pure.
  */
 export function rowWeight(
   line: InventoryLine,
@@ -154,7 +154,9 @@ export function rowWeight(
   // Small gear as the load counts it (carriedLoad's `misc`): no weight of its own, a small-gear kind, not a sealed bag.
   const small =
     mode === 'coin' && !tiny && line.weightCoin === null && (rules.coin?.miscGearCategories ?? []).includes(line.category) && toLoadLine(line).container?.fixedWeightCoin === undefined;
-  return { weight: small ? 'small' : amountText(line, mode, rules, lines, { tiny }), holds: null };
+  // A weightless row shows no weight at all (F-068, ruled 18 Dec 02:30 UTC: only the dash rows go blank; small gear keeps "small").
+  const amount = amountText(line, mode, rules, lines, { tiny });
+  return { weight: small ? 'small' : amount === '—' ? '' : amount, holds: null };
 }
 
 /**

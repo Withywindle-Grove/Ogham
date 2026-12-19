@@ -125,6 +125,13 @@
   }
 }
 
+/* The leaving row's buttons share its whole width, equal parts (F-070: Give to and Drop half each), on every width. */
+.pack__leaving .button-group--threes:not(.button-group--list) {
+  grid-template-columns: none;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
 .pack__fact {
   white-space: nowrap;
 }

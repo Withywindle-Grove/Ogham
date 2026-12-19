@@ -174,11 +174,11 @@ for (const size of [
       await journey.start();
       await journey.tap(page.getByRole('button', { name: /^Chalk/ }));
       await journey.tap(page.getByRole('button', { name: 'Give to' }));
-      // The Party stash is first and chosen (ruled 2026-10-23), so choosing the person is already done.
-      await journey.tap(page.getByRole('dialog', { name: 'Give Chalk' }).getByRole('button', { name: 'Give to Party stash' }));
-      // It's left the pack; the Pack's Party stash tile (K11; LR-6) counts one more.
+      // The Party Stash is first and chosen (ruled 2026-10-23), so choosing the person is already done.
+      await journey.tap(page.getByRole('dialog', { name: 'Give Chalk' }).getByRole('button', { name: 'Give to Party Stash' }));
+      // It's left the pack; the Pack's Party Stash tile (K11; LR-6) counts one more.
       await expect(page.getByRole('button', { name: /^Chalk/ })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /^Party stash: 2 things/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Party Stash: 2 things/ })).toBeVisible();
       journey.expectWithin({ taps: 4, screens: 1 });
     });
 
@@ -190,9 +190,9 @@ for (const size of [
       await journey.tap(page.getByRole('button', { name: 'Give to' }));
       const give = page.getByRole('dialog', { name: 'Give Reed arrows' });
       await journey.tap(give.getByRole('button', { name: 'Less how many' }));
-      await journey.tap(give.getByRole('radio', { name: /^Party stash/ }));
-      await journey.tap(give.getByRole('button', { name: 'Give 17 to Party stash' }));
-      await expect(page.getByText('Gave Reed arrows ×17 to Party stash')).toBeVisible();
+      await journey.tap(give.getByRole('radio', { name: /^Party Stash/ }));
+      await journey.tap(give.getByRole('button', { name: 'Give 17 to Party Stash' }));
+      await expect(page.getByText('Gave Reed arrows ×17 to Party Stash')).toBeVisible();
       journey.expectWithin({ taps: 5, screens: 1 });
     });
 

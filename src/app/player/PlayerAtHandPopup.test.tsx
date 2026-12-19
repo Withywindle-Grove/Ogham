@@ -209,7 +209,8 @@ describe('the Player tab’s At hand pop-up (C2: tfh-1 to tfh-5)', () => {
     await user.click(within(screen.getByRole('region', { name: 'Worn and in hand' })).getByRole('button', { name: /^Reed spear/ }));
     const spear = await screen.findByRole('dialog', { name: 'Reed spear' });
     expect(spear.querySelector('.at-hand-popup')).toBeNull();
-    expect(within(spear).getByRole('button', { name: 'Hide from At hand' })).toBeTruthy();
+    // Hide from At hand left the Pack tab's sheet (F-071): the Player tab's pop-up keeps it.
+    expect(within(spear).queryByRole('button', { name: 'Hide from At hand' })).toBeNull();
     // In hand on the Pack tab it still has no star (06, Item sheet): only the Player tab's pop-up gives it one.
     expect(within(spear).queryByRole('button', { name: /^(Pin to top|Unpin)$/ })).toBeNull();
   });
