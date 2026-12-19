@@ -248,6 +248,16 @@ describe("the item's sheet: FB-4's removals", () => {
     expect(screen.getByRole('button', { name: /^Attack/ })).toBeTruthy();
   });
 
+  // Purpose (review of PR 1381, nit 4): only the bare number the Attack line holds leaves; a bonus in words stays.
+  it('keeps a bonus in words beside the Attack row, and drops only the bare number', () => {
+    const charmed = line('Charmed cutlass', { weightCoin: 30, details: { category: 'weapon', slot: 'hand', bonus: '+1 to saves', weapon: { damage: '1d6', magicBonus: 1 } } });
+    render(<ToastHost>{<Sheet item={charmed} attack="+1, 1d6+1" />}</ToastHost>);
+    const sheet = screen.getByRole('region', { name: 'Charmed cutlass' });
+    expect(sheet.textContent).toContain('+1 to saves');
+    const bonusRows = [...sheet.querySelectorAll('.book-label')].filter((l) => l.textContent?.trim() === 'Bonus');
+    expect(bonusRows).toHaveLength(1);
+  });
+
   it('keeps the Bonus row on a weapon whose sheet draws no Attack row', () => {
     draw(cutlass);
     const sheet = screen.getByRole('region', { name: 'Sea cutlass' });

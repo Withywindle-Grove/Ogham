@@ -768,10 +768,15 @@ describe('how long Move on’s read waits (FB-3)', () => {
   // entry the strip would read from the pack, so the move waits for no read of its own.
   it('gives the move the pack entry the strip would read', async () => {
     const t = await deep();
+    // The cave has a GM-only field (review of PR 1381, nit 7): the move's entry, like the strip's, leaves it out.
+    const cave = t.world.tables.library_entries.find((e) => e.pack_id === 'pack-mere' && e.pack_entry_id === 'cave')!;
+    cave.data = { ...(cave.data as Record<string, unknown>), gmOnly: ['lair'], lair: 'A drowned bell under the shingle.' };
     const db = t.world.db as unknown as Db;
     const read = (await loadMoveOn(db, t.campaign, t.expedition))!;
     expect(read.farEnds.get('cave')!.placeId).toBeNull();
     for (const id of ['cave', 'vault']) expect(farEntryOf(read, id)).toEqual(await loadReadablePlaceEntry(db, 'pack-mere', id));
+    expect(farEntryOf(read, 'cave')!.data).not.toHaveProperty('lair');
+    expect(farEntryOf(read, 'cave')!.data).not.toHaveProperty('gmOnly');
     expect(farEntryOf(read, 'nowhere')).toBeNull();
   });
 });

@@ -103,7 +103,9 @@ for (const size of [
         await checkLinks(line);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '.place-page')).toEqual([]);
-        await shot(page, `watch-${size.width}-${scheme}`);
+        // The watch's own group, not the whole page: scrolled to the line, a full-page picture drew the folded strip
+        // mid-page (review of PR 1381, nit 11).
+        await watch.screenshot({ path: `test-results/layout-screens/link-in-text-watch-${size.width}-${scheme}.png` });
         await line.getByRole('link', { name: 'Bog lurker' }).click();
         await expect(page.getByRole('dialog', { name: 'Bog lurker' })).toBeVisible();
       });

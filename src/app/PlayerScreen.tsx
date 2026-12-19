@@ -64,7 +64,7 @@ import { CampaignGone, CatchingUpSay, PlayerStateLine } from './player/PlayerSta
 import { usePlayerView } from './playerView.ts';
 import { usePackFinds } from './packFinds.ts';
 import { useTabFindCard } from './FindCardHost.tsx';
-import { packSlicePurse, useCatchingUp, useNoAnswerAt, usePack, usePlayersScene, usePlayerTab } from './useCampaignStore.ts';
+import { useCatchingUp, useNoAnswerAt, usePack, usePackSlicePurse, usePlayersScene, usePlayerTab } from './useCampaignStore.ts';
 import { useStashToast } from './stashToast.ts';
 import { findsCount } from '../modules/characters/findsSeen.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
@@ -528,6 +528,8 @@ export function PlayerScreen({
     if (tabFailed) return { lines: storeLines, play, sheet: null };
     return playerTab ? { lines: storeLines, play, sheet: playerTab.sheets.get(character.id) ?? null } : null;
   }, [storeLines, play, onTab, tabFailed, playerTab, character]);
+  // Movement's coin (FB-11), watched: drawn again when the Pack tab's slice answers, though nothing reads it here.
+  const slicePurse = usePackSlicePurse(db, onTab ? user.id : null, campaign.id, character.id);
   // The hosted sheet's reads from the store (P4): its own parts and the Scene's; a refused read is the sheet's error.
   const storedSheet = useMemo((): StoredSheet | null | undefined => {
     if (!onTab || tab !== 'player') return undefined;
@@ -545,11 +547,11 @@ export function PlayerScreen({
       play: storePlay,
       lines: shared.inventory?.lines ?? [],
       treasureSwitch: playerTab.treasure.get(character.id) ?? null,
-      // Their coin for Movement's load (FB-11): the Pack tab's slice as it stands, with no read of its own.
-      purse: packSlicePurse(db, user.id, campaign.id, character.id),
+      // Their coin for Movement's load (FB-11): the Pack tab's slice, watched with no read of its own.
+      purse: slicePurse,
       retry,
     };
-  }, [onTab, tab, tabFailed, playerTab, shared, storePlay, character.id, tabRetry, storeRetry, db, user.id, campaign.id]);
+  }, [onTab, tab, tabFailed, playerTab, shared, storePlay, character.id, tabRetry, storeRetry, slicePurse]);
   // At hand's reads from the store (P4): the Scene's lines and carriers, the tab's switches. The Pack tab's (P5): the
   // Scene's lines, carriers, what is new, the clock and the GMs, the Pack's switches and coin; the screen's character as
   // the equip checks' sheet (as the casting status's, P3f).
@@ -1025,6 +1027,7 @@ export function PlayerScreen({
             weaponBreakdown={weaponParts}
             weaponRolls={weaponRollsOf}
             stored={storedPack}
+            player={scenePlayer}
           />
           </KeptTab>
         )}

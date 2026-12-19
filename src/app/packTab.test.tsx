@@ -236,6 +236,28 @@ describe('the Pack tab (LR-6, 85-A1)', () => {
     expect(await within(await screen.findByRole('group', { name: 'Pack at a glance' })).findByRole('button', { name: /^Party Stash: / })).toBeTruthy();
   });
 
+  // Purpose (review of PR 1381, finding 1; cs-41): in the GM's view of Wren, with a character of the GM's own in the
+  // campaign, the stash's screen takes for Wren only: Wren's room shows, never the GM's character's, there is no
+  // "You are taking for" choice, and Take sends the thing to Wren.
+  it("the GM's view of Wren's stash takes for Wren, not for the GM's own character", async () => {
+    fenWorld([...loose, { name: 'Silver ewer', stash: true }]);
+    world.addCharacter(campaign, 'Ash', { ownerId: gmId });
+    world.signInAs(gmId);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openTab(user, /^Players/);
+    await user.click(await screen.findByRole('button', { name: 'Open Wren’s pack' }));
+    const tiles = within(await screen.findByRole('group', { name: 'Pack at a glance' }));
+    await user.click(await tiles.findByRole('button', { name: /^Party Stash: 1 thing/ }));
+    const stash = await screen.findByRole('region', { name: 'Party Stash' });
+    expect(await screen.findByRole('region', { name: 'Wren’s room' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Ash’s room' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'You are taking for' })).toBeNull();
+    await user.click(within(stash).getByRole('button', { name: 'Take Silver ewer' }));
+    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Silver ewer')!.actor_id).toBe(wren));
+  });
+
   it('the tiles: Load and movement, Heaviest opening its sheet, Party Stash; no Made by you while nothing waits', async () => {
     fenWorld([...loose, { name: 'Silver ewer', stash: true }]);
     const user = await openPack();
