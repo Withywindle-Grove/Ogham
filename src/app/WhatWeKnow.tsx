@@ -9,11 +9,17 @@ import type { Db } from '../core/supabase.ts';
 import { leadWords } from '../modules/expedition/placeFacts.ts';
 import { loadRevealedImages, loadShownPlaces, type RevealedImage, type ShownPlace, type ShownPlaces } from '../modules/expedition/placePlay.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { OpenCard } from '../ui/parts.tsx';
+import { InfoButton, OpenCard } from '../ui/parts.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { usePlayersScene } from './useCampaignStore.ts';
 import { REVEAL_GLOW, useRevealGlow, withRevealGlow } from './revealGlow.ts';
 import './WhatWeKnow.css';
+
+/** The empty sheet's words (#1133 R4-60, Francis 2026-12-19): the fact on the face, what gathers here behind the ⓘ. */
+export const KNOWN_WORDS = {
+  nothing: 'Nothing shared yet.',
+  gathers: 'Places and maps the GM shows you gather here.',
+} as const;
 
 /** The card's line: "2 places · 1 map or handout · 3 earlier", or "Nothing shared yet". Pure. */
 export function knownSummary(places: number, images: number, earlier = 0): string {
@@ -63,6 +69,7 @@ export function WhatWeKnow({ db, campaignId, asPlayer, storeUser = null }: { db:
   const logVersion = useLogVersion();
   const [known, setKnown] = useState<{ places: ShownPlaces; images: RevealedImage[] } | null>(null);
   const [open, setOpen] = useState(false);
+  const [about, setAbout] = useState(false);
   const onStore = storeUser !== null;
   const stored = usePlayersScene(db, storeUser, campaignId).value?.shown;
   const readKey = onStore ? 0 : logVersion;
@@ -85,8 +92,14 @@ export function WhatWeKnow({ db, campaignId, asPlayer, storeUser = null }: { db:
     <>
       <OpenCard title="What we know" summary={summary} label={`What we know: ${summary}`} onOpen={() => setOpen(true)} className={glowing.size > 0 ? REVEAL_GLOW : undefined} />
       {open && (
-        <Dialog label="What we know" onClose={() => setOpen(false)}>
-          {nothing && <p className="auth__meta">Nothing shared yet. Places and maps the GM shows you gather here.</p>}
+        // #1133 R4-60 (Francis, 2026-12-19): what gathers here went behind an ⓘ beside the title, while nothing is shared.
+        <Dialog label="What we know" onClose={() => setOpen(false)} headAction={nothing ? <InfoButton label="What we know" onOpen={() => setAbout(true)} /> : undefined}>
+          {nothing && <p className="auth__meta">{KNOWN_WORDS.nothing}</p>}
+          {about && (
+            <Dialog label="What we know" onClose={() => setAbout(false)}>
+              <p className="reading">{KNOWN_WORDS.gathers}</p>
+            </Dialog>
+          )}
           {known && known.places.current.length > 0 && (
             <section className="known__section" aria-label="Places">
               <h3 className="known__heading">Places</h3>

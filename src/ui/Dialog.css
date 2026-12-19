@@ -408,10 +408,6 @@
   font-size: var(--text-14);
 }
 
-.dialog__back--step > span {
-  font-size: var(--text-24);
-}
-
 /* A head a swipe down leaves by (`onLeave`): the finger's drag is the pop-up's, never the page's scroll. */
 .dialog__head--swipe {
   touch-action: none;

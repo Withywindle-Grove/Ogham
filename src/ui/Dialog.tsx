@@ -6,6 +6,7 @@
 // scrolls on its own (the Player screen in landscape) never clips or covers it (M5 gate fix).
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { Icon } from './icons.tsx';
 import { CloseButton } from './parts.tsx';
 import { useTabShown } from './tabShown.ts';
 import './Dialog.css';
@@ -470,7 +471,8 @@ export function Dialog({
           <div className="dialog__bar">
             {onBack && (
               <button type="button" className="dialog__back" aria-label="Back" onClick={onBack}>
-                <span aria-hidden="true">‹</span>
+                {/* #1133 R3-52 (Francis, 2026-12-19): the back icon, not the "‹" character. */}
+                <Icon name="back" size={20} />
               </button>
             )}
             <h2 className="dialog__title dialog__title--bar">{label}</h2>
@@ -545,12 +547,13 @@ export function Dialog({
         >
           {onBack && backTo !== undefined ? (
             <button type="button" className="dialog__back dialog__back--step" aria-label={`Back to ${backTo}`} onClick={onBack}>
-              <span aria-hidden="true">‹</span> Back
+              <Icon name="back" size={20} />
+              Back
             </button>
           ) : (
             onBack && (
               <button type="button" className="dialog__back" aria-label="Back" onClick={onBack}>
-                <span aria-hidden="true">‹</span>
+                <Icon name="back" size={20} />
               </button>
             )
           )}
