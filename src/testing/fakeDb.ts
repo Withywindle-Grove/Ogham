@@ -119,7 +119,14 @@ export interface FakeWorld {
     | 'finds_seen'
     | 'calls_seen'
     | 'shop_stock'
-    | 'check_reveals',
+    | 'check_reveals'
+    | 'party_xp_lines'
+    | 'party_xp_counts'
+    | 'xp_shares'
+    | 'given_levels'
+    | 'level_ups'
+    | 'trainings'
+    | 'mentors',
     Row[]
   >;
   /** Stored files by path (<campaign id>/<asset id>). */
@@ -237,6 +244,20 @@ export function createFakeDb(): FakeWorld {
     waiting_encounters: [],
     // Due encounter checks the GM dismissed (G-225, EN2's check_dismissals), the GM's alone.
     check_dismissals: [],
+    // Party XP (the level-up loop, LU2's …_lu2_824_party_xp.sql): one row a line; every member reads them.
+    party_xp_lines: [],
+    // A treasure's count (LU7b): how many units each line of party XP counted, on which inventory line they are now.
+    party_xp_counts: [],
+    // The share-out record (LU2): one row a character a share-out; the GM and the character's owner read it.
+    xp_shares: [],
+    // A level the GM gave (LU7's …_lu7_830_training_data.sql, LU9): the GM and the character's owner read it.
+    given_levels: [],
+    // Trainings (LU7): read by the GM and the character's owner; LU9 reads them, LU10 writes them.
+    trainings: [],
+    // The GM's mentor list (LU7; LU10 reads and writes it): the GM reads every row, a member a mentor shown (lu-16).
+    mentors: [],
+    // The level-up record (LU7; level.confirm writes it, LU12a): read by the GM and the character's owner.
+    level_ups: [],
     // A way's state for the campaign (EB8, …_eb8_805_way_states.sql): a lock left open, a way opened; the GM's alone.
     way_states: [],
     // The dungeon maps (DM-C, …_dm_c_955_dungeon_maps.sql): a level's grid, a group's moves on it (its marker and the
@@ -463,6 +484,13 @@ export function createFakeDb(): FakeWorld {
         : // Like the database (P7): a call's seen mark's lines are its player's alone, even for a call to the party.
           table === 'calls_seen'
           ? 'owner'
+        : // Like the database (LU2, private.log_audience_xp_shares): a share-out record's lines are its character's
+          // owner's (the GM reads every line); a character no person owns, the GM's alone. So are a given level's and a
+          // training's (LU7, private.log_audience_given_levels and log_audience_trainings).
+          table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups'
+          ? markOwner(row)
+            ? 'owner'
+            : 'gm'
         : // Like the database (K20): a seen mark's lines are its character's player's (the GM reads every line).
           table === 'finds_seen'
           ? markOwner(row)
@@ -481,6 +509,8 @@ export function createFakeDb(): FakeWorld {
             table === 'inventory_line_secrets' ||
             // Like the database (M5 step 9): a secret timer's lines are the GM's alone.
             table === 'status_secrets' ||
+            // Like the database (LU7, private.log_audience_mentors): a mentor's lines are the GM's alone (hard rule 5).
+            table === 'mentors' ||
             // Like the database (KG-2): a secret condition's truth is the GM's alone.
             table === 'status_hidden_parts' ||
             // Like the database (M5 step 10): where an expedition started is the GM's alone (DG9).
@@ -558,7 +588,7 @@ export function createFakeDb(): FakeWorld {
       audience,
       owner_user_id:
         audience === 'owner'
-          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? row.player_user_id)) ?? null)
+          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? row.player_user_id)) ?? null)
           : null,
       // Like the database (fm-1): a group's line keeps its group and who was in it then; a note's copies its entry's.
       group_number: groupLine ? Number(row.group_number) : null,
@@ -859,12 +889,23 @@ export function createFakeDb(): FakeWorld {
     }
     if (mergedChanges.some((change) => rowOf(change))) return refused("That's changed since. Undo the later change first.");
     changes = changes.filter((e) => !joinChanges.includes(e) && !mergedChanges.includes(e));
+    // Like private.undo_body and private.undo_check_garb (LU12a, deletion exception 5): a level's garb lines come out
+    // while untouched (version 1, no later change from another request, nothing inside); once touched, nothing is undone.
+    const garbMade = picked.type === 'level.confirm' ? changes.filter((e) => !e.before && e.after && e.target_table === 'inventory_lines') : [];
+    const garbIds = new Set(garbMade.map((e) => e.target_id));
+    for (const change of garbMade) {
+      if (tables.events.some((e) => e.reverts_event_id === change.id)) return refused('That was already undone.');
+      const row = rowOf(change);
+      const later = tables.events.some((e) => ['inventory_lines', 'inventory_line_secrets'].includes(String(e.target_table)) && e.target_id === change.target_id && Number(e.seq) > Number(change.seq) && e.request_id !== change.request_id);
+      if (!row || Number(row.version ?? 1) !== 1 || later || tables.inventory_lines.some((l) => l.container_line_id === change.target_id)) return refused('The garb has been used since. Put it back first.');
+    }
+    changes = changes.filter((e) => !(['inventory_lines', 'inventory_line_secrets'].includes(String(e.target_table)) && garbIds.has(e.target_id)));
     const splitParts = changes.filter((e) => e.target_table === 'inventory_lines' && splits.has(e.target_id) && !e.before);
     // Like the database (M5 step 5): a session or an expedition the action started is marked undone, never removed,
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = UNDOABLE_MAKINGS.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -993,6 +1034,11 @@ export function createFakeDb(): FakeWorld {
       tables[change.target_table as 'inventory_lines' | 'inventory_line_secrets'].push(row);
       log(change.target_table as (typeof LOGGED)[number], null, structuredClone(row), tag, change);
     }
+    for (const change of garbMade) {
+      const row = rowOf(change)!;
+      tables.inventory_lines.splice(tables.inventory_lines.indexOf(row), 1);
+      log('inventory_lines', structuredClone(row), null, tag, change);
+    }
     for (const change of splitParts) {
       const row = rowOf(change)!;
       tables.inventory_lines.splice(tables.inventory_lines.indexOf(row), 1);
@@ -1007,6 +1053,7 @@ export function createFakeDb(): FakeWorld {
     for (const change of mergedChanges) {
       const row: Row = { ...structuredClone(change.before as Row), qty: unjoins.at(-1)?.left ?? (change.before as Row).qty, version: 1 };
       tables.inventory_lines.push(row);
+      countedBack(change, Number(row.qty));
       log('inventory_lines', null, structuredClone(row), tag, change);
     }
     for (const change of madeRows) {
@@ -1023,6 +1070,7 @@ export function createFakeDb(): FakeWorld {
       // The stack a used split-off part came from gets back only what's left (5b).
       if (used > 0 && 'qty' in before) before.qty = Number(before.qty) - used;
       Object.assign(row, before);
+      if (change.target_table === 'inventory_lines' && Number(row.qty) > Number(was.qty)) countedBack(change, Number(row.qty) - Number(was.qty));
       // Like the database (…_magic_loop_cast_undo.sql, the trigger light_given_back_on_undo): a spell's light going
       // back past its cast gives the light before it back as the cast's own Undo does.
       if (change.target_table === 'character_lights' && was.spell_id && was.line_id === null && was.before_cast && JSON.stringify(row.before_cast ?? null) !== JSON.stringify(was.before_cast)) {
@@ -1034,6 +1082,30 @@ export function createFakeDb(): FakeWorld {
       log(change.target_table as (typeof LOGGED)[number], was, structuredClone(row), tag, change);
     }
     return { data: cameBack, error: null };
+  };
+  // Like private.units_counted, private.move_counted and the trigger counted_with_units (LU7b): the units of an inventory
+  // line that standing lines of party XP counted; what leaves a line is what was counted first; an Undo that gives a line
+  // its units back (`gave`: its own log entry) brings them back from the lines that took them in the same request.
+  const unitsCounted = (lineId: unknown) => tables.party_xp_counts.filter((c) => c.line_id === lineId && tables.party_xp_lines.some((l) => l.id === c.xp_line_id && !l.undone));
+  const moveCounted = (from: unknown, to: unknown, howMany: number): number => {
+    let moved = 0;
+    for (const c of unitsCounted(from)) {
+      const part = Math.min(Number(c.units), howMany - moved);
+      if (part < 1) continue;
+      c.units = Number(c.units) - part;
+      const there = tables.party_xp_counts.find((o) => o.xp_line_id === c.xp_line_id && o.line_id === to);
+      if (there) there.units = Number(there.units) + part;
+      else tables.party_xp_counts.push({ ...c, line_id: to, units: part });
+      moved += part;
+    }
+    return moved;
+  };
+  const countedBack = (gave: Row, gained: number) => {
+    const qtyOf = (row: unknown) => Number((row as Row | null)?.qty ?? NaN);
+    if (gave.target_table !== 'inventory_lines' || !gave.request_id || (gave.after && !(qtyOf(gave.after) < qtyOf(gave.before)))) return;
+    const took = tables.events.filter((e) => e.request_id === gave.request_id && e.actor_user_id === gave.actor_user_id && e.target_table === 'inventory_lines' && e.target_id !== gave.target_id && (!e.before || qtyOf(e.after) > qtyOf(e.before)));
+    let left = gained;
+    for (const taker of new Set(took.map((e) => e.target_id))) left -= moveCounted(taker, gave.target_id, left);
   };
   const people = new Map<string, string>(); // email → user id
   const codesSentTo: string[] = [];
@@ -1286,7 +1358,8 @@ export function createFakeDb(): FakeWorld {
       | 'messages'
       | 'hook_sends'
       | 'shop_stock'
-      | 'purses',
+      | 'purses'
+      | 'party_xp_lines',
     row: Row,
     patch: Row,
     tag: Tag,
@@ -4488,6 +4561,325 @@ export function createFakeDb(): FakeWorld {
       log('check_dismissals', null, structuredClone(row), tag);
       return copy(row);
     },
+    // Like public.add_party_xp (LU2, …_lu2_824_party_xp.sql): one line of party XP, the GM's alone; a treasure counted
+    // once (the unique index on a standing treasure line's from_kind and from_ref).
+    add_party_xp: ({ campaign, source, amount, what, from_kind, from_ref }, tag) => {
+      const made = madeBy('party_xp_lines', tag);
+      if (made) return copy(tables.party_xp_lines.find((l) => l.id === made.target_id));
+      if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      if (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 0 || amount > 10000000) return raised('Party XP is a whole number from 0 to 10,000,000.');
+      const said = typeof what === 'string' ? what.trim() : '';
+      if (!said) return raised('Say what the XP is for.');
+      const kind = typeof from_kind === 'string' ? from_kind : null;
+      let ref = typeof from_ref === 'string' ? from_ref : null;
+      // Like the database (LU7b, …_lu7b_834_spell_book_guard.sql): a treasure carried is counted by its units not
+      // counted yet, the line's second count named "<line>#2".
+      const treasure = source === 'treasure' && kind === 'inventory_line' ? tables.inventory_lines.find((l) => l.id === ref && l.campaign_id === campaign) : undefined;
+      const units = treasure ? Number(treasure.qty) - unitsCounted(treasure.id).reduce((sum, c) => sum + Number(c.units), 0) : 0;
+      if (treasure) {
+        if (units < 1) return raised('That treasure has been counted already.');
+        const earlier = tables.party_xp_lines.filter((l) => l.campaign_id === campaign && l.source === 'treasure' && l.from_kind === kind && String(l.from_ref).split('#')[0] === ref).length;
+        if (earlier > 0) ref = `${ref}#${earlier + 1}`;
+      }
+      if (source === 'treasure' && kind && tables.party_xp_lines.some((l) => l.campaign_id === campaign && l.source === 'treasure' && l.from_kind === kind && l.from_ref === ref && !l.undone)) {
+        return { data: null, error: { message: 'duplicate key value violates unique constraint "party_xp_lines_treasure_once"', code: '23505' } };
+      }
+      const row: Row = { id: newId('party-xp'), campaign_id: campaign, source, amount, what: said, from_kind: kind, from_ref: ref, shared_in: null, removed: false, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString() };
+      tables.party_xp_lines.push(row);
+      if (treasure) tables.party_xp_counts.push({ xp_line_id: row.id, line_id: treasure.id, campaign_id: campaign, units });
+      log('party_xp_lines', null, structuredClone(row), tag);
+      return copy(row);
+    },
+    // Like public.edit_party_xp_line and public.remove_party_xp_line (LU2): a waiting line's amount and words, or taken
+    // out; the GM's alone, refused once it is shared, taken out or undone, or from an older copy.
+    edit_party_xp_line: ({ line, amount, what, seen_version }, tag) => {
+      const row = tables.party_xp_lines.find((l) => l.id === line);
+      if (!row || !isGmOf(row.campaign_id)) return refused("You don't have permission to do that.");
+      if (repeated(tag, row.id)) return copy(row);
+      if (row.shared_in !== null || row.removed || row.undone) return raised('That party XP has been shared out or taken out already.');
+      if (isStale(row, seen_version)) return staleResult;
+      if (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 0 || amount > 10000000) return raised('Party XP is a whole number from 0 to 10,000,000.');
+      const said = typeof what === 'string' ? what.trim() : '';
+      if (!said) return raised('Say what the XP is for.');
+      changeRow('party_xp_lines', row, { amount, what: said }, tag);
+      return copy(row);
+    },
+    remove_party_xp_line: ({ line, seen_version }, tag) => {
+      const row = tables.party_xp_lines.find((l) => l.id === line);
+      if (!row || !isGmOf(row.campaign_id)) return refused("You don't have permission to do that.");
+      if (repeated(tag, row.id)) return copy(row);
+      if (row.shared_in !== null || row.removed || row.undone) return raised('That party XP has been shared out or taken out already.');
+      if (isStale(row, seen_version)) return staleResult;
+      changeRow('party_xp_lines', row, { removed: true }, tag);
+      return copy(row);
+    },
+    // Like public.share_out_party_xp (LU2): the waiting lines the GM saw go out in one share-out; one record a character,
+    // its XP raised class by class (private.add_class_xp); refused whole when a line changed since. A repeat gives back
+    // the share-out's records.
+    share_out_party_xp: ({ campaign, lines, shares }, tag) => {
+      const made = madeBy('xp_shares', tag);
+      if (made) {
+        const first = tables.xp_shares.find((r) => r.id === made.target_id);
+        return { data: tables.xp_shares.filter((r) => r.share_out === first?.share_out).map((r) => ({ ...r })), error: null };
+      }
+      if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      const ids = Array.isArray(lines) ? [...new Set(lines.map(String))] : [];
+      if (ids.length === 0) return raised("There's no party XP to share out.");
+      const waiting = tables.party_xp_lines.filter((l) => ids.includes(String(l.id)) && l.campaign_id === campaign && l.shared_in === null && !l.removed && !l.undone);
+      if (waiting.length !== ids.length) return { data: null, error: { message: "That party XP has changed since. Here's the latest.", code: 'GR409' } };
+      const each = Array.isArray(shares) ? (shares as Row[]) : [];
+      if (each.length === 0) return raised('Choose who shares the party XP.');
+      // Checked whole before anything is written, as the database's one transaction refuses it whole.
+      for (const share of each) {
+        const actor = tables.actors.find((a) => a.id === share.actor && a.campaign_id === campaign);
+        if (!actor || actor.approval !== 'approved' || actor.status === 'archived') return raised("That character isn't in play in this campaign.");
+        const gains = Array.isArray(share.gains) ? share.gains : [];
+        if (gains.length > (Array.isArray(actor.classes) ? actor.classes.length : 0)) return raised("That's more XP lines than the character has classes.");
+        if (gains.some((g) => typeof g !== 'number' || !Number.isInteger(g) || g < 0)) return raised('XP is a whole number, 0 or more.');
+      }
+      const shareOut = newId('share-out');
+      for (const line of waiting) changeRow('party_xp_lines', line, { shared_in: shareOut }, tag);
+      const made_: Row[] = [];
+      for (const share of each) {
+        const actor = tables.actors.find((a) => a.id === share.actor)!;
+        const gains = share.gains as number[];
+        const classes = structuredClone(actor.classes as Row[]);
+        gains.forEach((g, i) => {
+          if (g > 0) classes[i] = { ...classes[i], xp: Math.floor(Number(classes[i]!.xp ?? 0)) + g };
+        });
+        if (JSON.stringify(classes) !== JSON.stringify(actor.classes)) {
+          const was = structuredClone(actor);
+          actor.classes = classes;
+          log('actors', was, structuredClone(actor), tag);
+        }
+        const parts = share.parts && typeof share.parts === 'object' && !Array.isArray(share.parts) ? share.parts : {};
+        const row: Row = { id: newId('xp-share'), campaign_id: campaign, share_out: shareOut, actor_id: actor.id, given: gains.reduce((a, b) => a + b, 0), parts, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString() };
+        tables.xp_shares.push(row);
+        log('xp_shares', null, structuredClone(row), tag);
+        made_.push(row);
+      }
+      return { data: made_.map((r) => ({ ...r })), error: null };
+    },
+    // Like public.give_level (LU7, …_lu7_830_training_data.sql; level.give, lu-28 to lu-30): the GM's next level for one
+    // class, kept with its reason, and the XP raised class by class (private.add_class_xp). A repeat gives back its row.
+    give_level: ({ campaign, actor, class_at, to_level, why, gains }, tag) => {
+      const made = madeBy('given_levels', tag);
+      if (made) return copy(tables.given_levels.find((g) => g.id === made.target_id));
+      if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      const said = typeof why === 'string' ? why.trim() : '';
+      if (!said) return raised('Say why you give the level.');
+      const hero = tables.actors.find((a) => a.id === actor && a.campaign_id === campaign);
+      if (!hero || hero.approval !== 'approved' || (hero.status ?? 'active') !== 'active') return raised("That character isn't in play in this campaign.");
+      const classes = Array.isArray(hero.classes) ? (hero.classes as Row[]) : [];
+      const at = Number(class_at);
+      if (!classes[at]) return raised('That character has no such class.');
+      const was = typeof classes[at]!.level === 'number' ? Number(classes[at]!.level) : Number(hero.level);
+      if (to_level !== was + 1) return raised(`A level is given one at a time: the next is level ${was + 1}.`);
+      if (tables.given_levels.some((g) => g.actor_id === actor && g.class_index === at && g.level === to_level && !g.undone)) return raised(`Level ${String(to_level)} is given already.`);
+      const row: Row = { id: newId('given-level'), campaign_id: campaign, actor_id: actor, class_index: at, level: to_level, reason: said, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString() };
+      tables.given_levels.push(row);
+      log('given_levels', null, structuredClone(row), tag);
+      const each = Array.isArray(gains) ? (gains as number[]) : [];
+      if (each.some((g) => g > 0)) {
+        const now = structuredClone(classes);
+        each.forEach((g, i) => {
+          if (g > 0 && now[i]) now[i] = { ...now[i], xp: Math.floor(Number(now[i]!.xp ?? 0)) + g };
+        });
+        const before = structuredClone(hero);
+        hero.classes = now;
+        log('actors', before, structuredClone(hero), tag);
+      }
+      return copy(row);
+    },
+    // Like public.confirm_level (LU12a, …_lu12a_1329_confirm_garb.sql; level.confirm, lu-25 to lu-27): the owner or the
+    // GM takes the next level of one class, its hit points, figures and learned spells, its record, and the garb the
+    // level reaches (`picks.garb`, library entries a patron's holy garb names) as lines of their own, in one request.
+    // An allowed training for that level is marked done (LU12b, #834). A repeat gives back its record. The stand-in skips
+    // the score and trait-spell parts.
+    confirm_level: ({ campaign, actor, class_at, to_level, hp_gain, hp_roll, figures, picks, training }, tag) => {
+      const made = madeBy('level_ups', tag);
+      if (made) return copy(tables.level_ups.find((l) => l.id === made.target_id));
+      const hero = tables.actors.find((a) => a.id === actor && a.campaign_id === campaign);
+      if (!isGmOf(campaign) && !(isMemberOf(campaign) && hero?.owner_user_id === me())) return refused("You don't have permission to do that.");
+      if (!hero || hero.approval !== 'approved' || (hero.status ?? 'active') !== 'active') return raised("That character isn't in play in this campaign.");
+      const classes = Array.isArray(hero.classes) ? (hero.classes as Row[]) : [];
+      const at = Number(class_at);
+      if (!classes[at]) return raised('That character has no such class.');
+      const was = typeof classes[at]!.level === 'number' ? Number(classes[at]!.level) : Number(hero.level);
+      if (to_level !== was + 1 || Number(to_level) > 100) return raised(`A level is taken one at a time: the next is level ${was + 1}.`);
+      if (typeof hp_gain !== 'number' || !Number.isInteger(hp_gain) || hp_gain < 0 || hp_gain > 999) return raised('Hit points are a whole number from 0 to 999.');
+      const chosen = (picks ?? {}) as Row;
+      const garb = chosen.garb;
+      if (garb !== undefined && garb !== null && (!Array.isArray(garb) || garb.length > 20 || garb.some((g) => typeof g !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(g)))) return raised("The level's picks don't fit.");
+      const garbEntries = ((garb ?? []) as string[]).map((id) => tables.library_entries.find((e) => e.id === id));
+      const isGarb = (entry: Row | undefined) =>
+        !!entry &&
+        entry.kind === 'item' &&
+        tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === entry.pack_id) &&
+        tables.library_entries.some(
+          (p) =>
+            p.kind === 'patron' &&
+            tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === p.pack_id) &&
+            (Array.isArray((p.data as Row)?.holyGarb) ? ((p.data as Row).holyGarb as Row[]) : []).some((tier) => Array.isArray(tier?.itemIds) && (tier.itemIds as unknown[]).includes(entry.pack_entry_id)),
+        );
+      if (!garbEntries.every(isGarb)) return raised("That item isn't in this campaign's setting rules.");
+      const learned = ['spells', 'cantrips'].flatMap((list) => (Array.isArray(chosen[list]) ? (chosen[list] as unknown[]).map(String) : []));
+      const trained = training ? tables.trainings.find((t) => t.id === training) : undefined;
+      if (training && (!trained || trained.actor_id !== actor || trained.undone || trained.level !== to_level || trained.state !== 'allowed')) return raised("That training isn't for this level.");
+      const before = structuredClone(hero);
+      const now = structuredClone(classes);
+      now[at] = { ...now[at], level: to_level };
+      hero.level = Number(hero.level ?? 0) + 1;
+      hero.classes = now;
+      if (typeof hero.hp_max === 'number') hero.hp_max = hero.hp_max + hp_gain;
+      if (typeof hero.hp_current === 'number') hero.hp_current = hero.hp_current + hp_gain;
+      if (figures && typeof figures === 'object' && Object.keys(figures).length > 0) hero.fields = { ...((hero.fields ?? {}) as Row), ...(figures as Row) };
+      if (learned.length > 0) hero.spell_book = [...(Array.isArray(hero.spell_book) ? hero.spell_book : []), ...learned];
+      if (chosen.expertise && typeof chosen.expertise === 'object') hero.expertise = chosen.expertise;
+      log('actors', before, structuredClone(hero), tag);
+      const row: Row = {
+        id: newId('level-up'), campaign_id: campaign, actor_id: actor, class_index: at, level: to_level, hp_roll: typeof hp_roll === 'number' ? hp_roll : null, hp_gain, picks: chosen,
+        mentor_id: trained?.mentor_id ?? null, mentor_name: trained?.mentor_name ?? null, training_id: trained?.id ?? null, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(),
+      };
+      tables.level_ups.push(row);
+      log('level_ups', null, structuredClone(row), tag);
+      for (const entry of garbEntries as Row[]) {
+        const data = (entry.data ?? {}) as Row;
+        const line: Row = {
+          id: newId('line'), campaign_id: campaign, location_id: null, actor_id: actor, library_entry_id: entry.id, name: String(entry.name),
+          category: typeof data.category === 'string' ? data.category : '', weight_coin: typeof data.weightCoin === 'number' ? data.weightCoin : null, slots: typeof data.slots === 'number' ? data.slots : null,
+          stack: Math.max(1, Number(data.stack ?? 1)), container_line_id: null, equipped: false, cost: '', notes: '', item_data: data,
+          source_pack_id: entry.pack_id, source_entry_id: entry.pack_entry_id, charges_left: null, charges_hidden: false, charges_used: 0,
+          spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, qty: 1, how_got: 'found',
+          created_at: new Date().toISOString(), version: 1,
+        };
+        tables.inventory_lines.push(line);
+        log('inventory_lines', null, structuredClone(line), tag);
+      }
+      // Training done stays done after the level's Undo (lu-31): the stand-in marks it without a line to undo.
+      if (trained) trained.state = 'done';
+      return copy(row);
+    },
+    // Like public.ask_training (LU7, …_lu7_830_training_data.sql; training.ask, lu-17): the owner asks to train for a
+    // level, alone or with a mentor the GM has shown; the training (asked) and its request (kind `training`) in one go.
+    ask_training: ({ campaign, actor, to_level, weeks_count, coins, mentor, body }, tag) => {
+      const made = madeBy('trainings', tag);
+      if (made) return copy(tables.trainings.find((t) => t.id === made.target_id));
+      const hero = tables.actors.find((a) => a.id === actor && a.campaign_id === campaign);
+      if (!hero || !isMemberOf(campaign) || hero.owner_user_id !== me()) return refused("You don't have permission to do that.");
+      if (hero.approval !== 'approved' || hero.status === 'archived') return raised('Only a character in play can ask.');
+      if (typeof weeks_count !== 'number' || weeks_count < 1 || weeks_count > 520) return raised('Training takes 1 to 520 weeks.');
+      const chosen = mentor ? tables.mentors.find((m) => m.id === mentor && m.campaign_id === campaign && m.shown && !m.undone) : undefined;
+      if (mentor && !chosen) return raised("That mentor isn't one your GM has shown.");
+      const busy = tables.trainings.some((t) => {
+        if (t.actor_id !== actor || t.undone) return false;
+        const r = tables.requests.find((q) => q.id === t.request_id);
+        return t.state === 'allowed' || (t.state === 'asked' && r?.status === 'waiting' && !r.undone);
+      });
+      if (busy) return raised('A training is already asked for or under way.');
+      const trainingId = newId('training');
+      const request: Row = {
+        id: newId('request'), campaign_id: campaign, expedition_id: null, group_number: null, requester_id: me(), actor_id: actor, kind: 'training', direction: 'playerAsks',
+        text: typeof body === 'string' ? body.trim() : '', cost_text: '',
+        prompt: { training: trainingId, level: to_level, weeks: weeks_count, cost: coins ?? {}, mentor: chosen?.id ?? null, mentorName: chosen?.name ?? null },
+        entry: null, status: 'waiting', answer_kind: 'yesNo', answer: null, answered_at: null, reply: null, undone: false, version: 1, created_by: me(), created_at: new Date(Date.now() + nextId).toISOString(),
+      };
+      tables.requests.push(request);
+      log('requests', null, structuredClone(request), tag);
+      const row: Row = { id: trainingId, campaign_id: campaign, actor_id: actor, level: to_level, mentor_id: chosen?.id ?? null, mentor_name: chosen?.name ?? null, weeks: weeks_count, cost: coins ?? {}, started_clock: null, state: 'asked', request_id: request.id, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString() };
+      tables.trainings.push(row);
+      log('trainings', null, structuredClone(row), tag);
+      return copy(row);
+    },
+    // Like public.allow_training (LU7): the GM allows it; the cost leaves the purse on a purse.remove line of its own
+    // (its own request id, "Training for level N"), the weeks start on the campaign clock, the request is answered Yes.
+    allow_training: ({ training, seen_version }, tag) => {
+      const found = tables.trainings.find((t) => t.id === training);
+      if (!found || !isGmOf(found.campaign_id)) return refused("You don't have permission to do that.");
+      if (found.state !== 'asked' && !found.undone) return copy(found);
+      if (found.undone) return raised('That training was undone.');
+      const asked = tables.requests.find((r) => r.id === found.request_id);
+      if (!asked || asked.undone || asked.status !== 'waiting') return raised('That request was already answered.');
+      if (isStale(found, seen_version)) return staleResult;
+      const cost = (found.cost ?? {}) as Record<string, number>;
+      if (Object.keys(cost).length > 0) {
+        const p = purseOf(found.campaign_id, found.actor_id, null);
+        if (!p) return raised('That character has no purse.');
+        const next = changedCoins(p, cost, -1);
+        if ('refusal' in next) return next.refusal;
+        writePurse(p, next.coins, { type: 'purse.remove', level: 'simple', requestId: crypto.randomUUID() }, `Training for level ${String(found.level)}`);
+      }
+      const clock = Number(tables.campaign_clocks.find((c) => c.campaign_id === found.campaign_id)?.seconds ?? 0);
+      const was = structuredClone(found);
+      Object.assign(found, { state: 'allowed', started_clock: clock, version: Number(found.version) + 1 });
+      log('trainings', was, structuredClone(found), tag);
+      const before = structuredClone(asked);
+      Object.assign(asked, { status: 'answered', answer: { kind: 'yesNo', yes: true, turns: 0, note: '' }, answered_at: new Date().toISOString(), version: Number(asked.version) + 1 });
+      log('requests', before, structuredClone(asked), tag);
+      return copy(found);
+    },
+    // Like public.not_yet_training (LU7): the GM says Not yet; the request is answered No; the training stays asked.
+    not_yet_training: ({ training, note, seen_version }, tag) => {
+      const found = tables.trainings.find((t) => t.id === training);
+      if (!found || !isGmOf(found.campaign_id)) return refused("You don't have permission to do that.");
+      const asked = tables.requests.find((r) => r.id === found.request_id);
+      if (found.state !== 'asked' || !asked || asked.undone || asked.status !== 'waiting') return raised('That request was already answered.');
+      if (isStale(found, seen_version)) return staleResult;
+      const before = structuredClone(asked);
+      Object.assign(asked, { status: 'answered', answer: { kind: 'yesNo', yes: false, turns: 0, note: typeof note === 'string' ? note.trim() : '' }, answered_at: new Date().toISOString(), version: Number(asked.version) + 1 });
+      log('requests', before, structuredClone(asked), tag);
+      return copy(asked);
+    },
+    // Like public.shown_mentors (LU7b): a member reads the shown mentors' words, never who each is.
+    shown_mentors: ({ campaign }) => ({
+      data: tables.mentors
+        .filter((m) => m.campaign_id === campaign && m.shown === true && m.undone !== true && isMemberOf(campaign))
+        .map(({ id, name, classes, level, trains_to, place, shown }) => ({ id, name, classes, level, trains_to: trains_to ?? null, place, shown })),
+      error: null,
+    }),
+    // Like public.show_mentor and public.mark_mentor (LU7, lu-16, lu-19): the GM's mentor for a person, made if new
+    // (with its words), then shown or marked. A repeat changes nothing.
+    show_mentor: (args, tag) => mentorOn(args, tag, { shown: true }),
+    mark_mentor: (args, tag) => mentorOn(args, tag, { marked: true }),
+    // Like public.hide_mentor and public.unmark_mentor: the GM takes the show or the mark off (a mark off hides a person
+    // the GM marked too; a pack's mentor shown from the pack stays shown).
+    hide_mentor: (args, tag) => mentorOff(args, tag, { shown: false }),
+    unmark_mentor: (args, tag) => {
+      const found = tables.mentors.find((r) => r.id === args.mentor);
+      return mentorOff(args, tag, { marked: false, shown: found?.shown === true && found.from_pack === true });
+    },
+    // Like public.give_xp (LU2; xp.give to characters, lu-29): each character's XP raised class by class at once, with no
+    // gate (private.add_class_xp); checked whole first. A repeat of the request gives back the characters it raised.
+    give_xp: ({ campaign, gives }, tag) => {
+      if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      const each = Array.isArray(gives) ? (gives as Row[]) : [];
+      if (each.length === 0) return raised('Choose who gets the XP.');
+      if (tag?.requestId && tables.events.some((e) => e.request_id === tag.requestId && e.target_table === 'actors')) {
+        return { data: [...new Set(tables.events.filter((e) => e.request_id === tag.requestId && e.target_table === 'actors').map((e) => e.target_id))], error: null };
+      }
+      for (const give of each) {
+        const actor = tables.actors.find((a) => a.id === give.actor && a.campaign_id === campaign);
+        if (!actor || actor.approval !== 'approved' || actor.status === 'archived') return raised("That character isn't in play in this campaign.");
+        const gains = Array.isArray(give.gains) ? give.gains : [];
+        if (gains.length > (Array.isArray(actor.classes) ? actor.classes.length : 0)) return raised("That's more XP lines than the character has classes.");
+        if (gains.some((g) => typeof g !== 'number' || !Number.isInteger(g) || g < 0)) return raised('XP is a whole number, 0 or more.');
+      }
+      const raisedIds: unknown[] = [];
+      for (const give of each) {
+        const actor = tables.actors.find((a) => a.id === give.actor)!;
+        const classes = structuredClone(actor.classes as Row[]);
+        (give.gains as number[]).forEach((g, i) => {
+          if (g > 0) classes[i] = { ...classes[i], xp: Math.floor(Number(classes[i]!.xp ?? 0)) + g };
+        });
+        if (JSON.stringify(classes) !== JSON.stringify(actor.classes)) {
+          const was = structuredClone(actor);
+          actor.classes = classes;
+          log('actors', was, structuredClone(actor), tag);
+        }
+        raisedIds.push(actor.id);
+      }
+      return { data: raisedIds, error: null };
+    },
     // Like public.answer_encounter (EN2, …_en2_encounter_answers.sql): one record a step answered in a run, refused for
     // a card undone or dismissed, an answer that isn't the step's, or a step already answered in that run.
     answer_encounter: ({ encounter, run, kind, answer, other_name, distance, unit }, tag) => {
@@ -5583,6 +5975,40 @@ export function createFakeDb(): FakeWorld {
     }
     return { data: null, error: null };
   };
+  // The GM's mentor list (LU7's mentor functions, LU10): a person (a pack's, or a character of the campaign) and words.
+  const mentorOn = ({ campaign, mentor }: Row, tag: Tag, patch: Row): Result => {
+    if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+    const m = (mentor ?? {}) as Row;
+    const same = (r: Row) => r.campaign_id === campaign && !r.undone && (r.actor_id ?? null) === (m.actorId ?? null) && (r.pack_id ?? null) === (m.packId ?? null) && (r.entry_id ?? null) === (m.entryId ?? null);
+    const standing = tables.mentors.find(same);
+    if (standing) {
+      if (Object.entries(patch).every(([k, v]) => standing[k] === v)) return copy(standing);
+      const was = structuredClone(standing);
+      Object.assign(standing, patch, { version: Number(standing.version) + 1 });
+      log('mentors', was, structuredClone(standing), tag);
+      return copy(standing);
+    }
+    const name = typeof m.name === 'string' ? m.name.trim() : '';
+    if (!name) return raised("Say the mentor's name, in 200 characters or fewer.");
+    const row: Row = {
+      // Like the database: only a pack's mentor the GM shows joins the list as the pack's (`from_pack`); one marked first does not.
+      id: newId('mentor'), campaign_id: campaign, pack_id: m.packId ?? null, entry_id: m.entryId ?? null, actor_id: m.actorId ?? null, from_pack: !!m.packId && patch.shown === true, marked: false, shown: false,
+      name, classes: m.classes ?? 'any', level: m.level ?? 1, trains_to: m.trainsTo ?? null, place: m.place ?? '', undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), ...patch,
+    };
+    tables.mentors.push(row);
+    log('mentors', null, structuredClone(row), tag);
+    return copy(row);
+  };
+  const mentorOff = ({ mentor, seen_version }: Row, tag: Tag, patch: Row): Result => {
+    const found = tables.mentors.find((r) => r.id === mentor);
+    if (!found || !isGmOf(found.campaign_id)) return refused("You don't have permission to do that.");
+    if (isStale(found, seen_version)) return staleResult;
+    if (Object.entries(patch).every(([k, v]) => found[k] === v)) return copy(found);
+    const was = structuredClone(found);
+    Object.assign(found, patch, { version: Number(found.version) + 1 });
+    log('mentors', was, structuredClone(found), tag);
+    return copy(found);
+  };
   const purseRpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     give_find: giveFind,
     undo_find: undoFind,
@@ -5887,6 +6313,7 @@ export function createFakeDb(): FakeWorld {
       if (!target) return { data: null, error: null };
       if (howMany < Number(source.qty)) countOn(source, Number(source.qty) - howMany, tag);
       countOn(target, Number(target.qty) + howMany, tag);
+      moveCounted(source.id, target.id, howMany);
       if (howMany === Number(source.qty)) {
         const was = structuredClone(source);
         tables.inventory_lines.splice(tables.inventory_lines.indexOf(source), 1);
@@ -5938,6 +6365,7 @@ export function createFakeDb(): FakeWorld {
     splittingLine = null;
     if (made.error) return made;
     const row = (Array.isArray(made.data) ? made.data[0] : made.data) as Row;
+    moveCounted(lineId, row.id, howMany);
     return { data: row.id, error: null };
   }
 
@@ -7234,6 +7662,18 @@ class Query implements PromiseLike<Result> {
     this.filters.push((row) => row[column] !== value);
     return this;
   }
+  /** As PostgREST's `or`, for the forms the app sends: `column.is.null` and `column.eq.value`, comma-separated. */
+  or(filters: string) {
+    const tests = filters.split(',').map((part) => {
+      const [column, op, ...rest] = part.split('.');
+      const value = rest.join('.');
+      if (op === 'is' && value === 'null') return (row: Row) => (row[column!] ?? null) === null;
+      if (op === 'eq') return (row: Row) => String(row[column!]) === value;
+      throw new Error(`The stand-in's or() doesn't know "${part}".`);
+    });
+    this.filters.push((row) => tests.some((test) => test(row)));
+    return this;
+  }
   in(column: string, values: unknown[]) {
     this.filters.push((row) => values.includes(row[column]));
     return this;
@@ -7573,6 +8013,25 @@ class Query implements PromiseLike<Result> {
       }
     }
     if (this.table === 'locations') rows = rows.filter((place) => this.isMember(place.campaign_id));
+    // Like the access rule (lu-1): every member reads party XP; it changes only through its functions.
+    if (this.table === 'party_xp_lines') rows = rows.filter((row) => this.isMember(row.campaign_id));
+    // Like the access rules (LU7): a given level and a training are read by the GM and the character's owner.
+    if (this.table === 'given_levels' || this.table === 'trainings' || this.table === 'level_ups') {
+      rows = rows.filter((row) => {
+        const actor = this.tables.actors.find((a) => a.id === row.actor_id);
+        return this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && actor?.owner_type === 'user' && actor.owner_user_id === this.me());
+      });
+    }
+    // Like the access rule (LU7b; hard rule 5): the mentors are the GM's; a member reads those shown through shown_mentors.
+    if (this.table === 'mentors') rows = rows.filter((row) => this.isGm(row.campaign_id));
+    if (this.table === 'party_xp_counts') rows = rows.filter((row) => this.isMember(row.campaign_id));
+    // Like the access rule (LU2): the GM reads every share-out record; a member, those of the characters they own.
+    if (this.table === 'xp_shares') {
+      rows = rows.filter((row) => {
+        const actor = this.tables.actors.find((a) => a.id === row.actor_id);
+        return this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && actor?.owner_type === 'user' && actor.owner_user_id === this.me());
+      });
+    }
     if (this.table === 'inventory_line_secrets') rows = rows.filter((row) => this.isGm(row.campaign_id));
     if (this.table === 'character_layouts' && this.patch) rows = rows.filter((row) => this.mayArrange(row));
     if (this.table === 'character_play' && this.patch) rows = rows.filter((row) => this.mayPlay(row));
@@ -7941,6 +8400,9 @@ class Query implements PromiseLike<Result> {
         const pack = this.tables.packs.find((p) => p.id === row.pack_id);
         copy.packs = pack ? { name: pack.name, version: pack.version, kind: pack.kind, campaign_id: pack.campaign_id ?? null, extra_meta: pack.extra_meta ?? {}, content_rev: pack.content_rev ?? 0, format_version: pack.format_version ?? 1 } : null;
       }
+      if (this.columns.includes('party_xp_counts(')) {
+        copy.party_xp_counts = this.tables.party_xp_counts.filter((c) => c.xp_line_id === row.id).map(({ line_id, units }) => ({ line_id, units }));
+      }
       if (this.columns.includes('campaigns(')) {
         const campaign = this.tables.campaigns.find((c) => c.id === row.campaign_id);
         copy.campaigns = campaign
@@ -7971,7 +8433,11 @@ const LOGGED = [
   'turn_actions', 'turn_states', 'way_reveals', 'door_states',
   'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'place_moves', 'purses',
-  'finds_seen', 'calls_seen', 'shop_stock',
+  'finds_seen', 'calls_seen', 'shop_stock', 'party_xp_lines', 'xp_shares', 'given_levels',
+  // LU10 (#832): the trainings and the GM's mentor list (LU7's tables), so their changes are logged and undone here too.
+  'trainings', 'mentors',
+  // LU12a (#1329), LU12b (#834): the level-up record, so level.confirm's Undo marks it undone here too.
+  'level_ups',
 ] as const;
 
 /**

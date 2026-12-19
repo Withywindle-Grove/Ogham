@@ -22,6 +22,7 @@ import { loadScene, turnClockOf, type Expedition } from '../modules/expedition/p
 import { loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { PlaceLine } from './PlaceCard.tsx';
+import { GmMentors } from './GmMentors.tsx';
 import { GmPlacePage } from './GmPlacePage.tsx';
 import { useExpectPanel } from './sceneWaiting.tsx';
 import { TownLine } from './TownScreen.tsx';
@@ -72,6 +73,8 @@ import { PlayersAreaCard, PlayersLocationCard, usePlayersPlaceCards } from './Pl
 import { usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
 import './PartyGroups.css';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
@@ -576,6 +579,9 @@ export function PartyGroups({
   // The GM's place page (dec-7 piece 5b): wherever the party is during an expedition, and in a town between them, where
   // the party stayed, its town's parts in the page's card (GmTownParts). The marching order is the last thing in its
   // right column.
+  // The GM's Mentors list (LU10, #832; 75-D4): in downtime, once, under the party on the first group's place page
+  // (Waiting for you left the place page, 92-1), else under its marching order.
+  const mentorsOf = (n: number) => (gm && !adventure && n === shown[0] ? <GmMentors db={db} user={user} campaignId={campaign.id} setting={setting ?? null} /> : null);
   const pageOf = (n: number) => {
     if (!gm) return null;
     const last = lastPlaces.get(n) ?? null;
@@ -625,6 +631,7 @@ export function PartyGroups({
         turns={turns}
         townRules={townRules}
         town={townOf(row)}
+        belowParty={mentorsOf(n)}
         dungeon={dungeon}
         tiles={tiles}
         onChanged={() => setVersion((v) => v + 1)}
@@ -636,6 +643,7 @@ export function PartyGroups({
     <>
       {/* B18: the players' table view puts the marching order (with Rest under it) above the place. */}
       {marchingOf(n)}
+      {mentorsOf(n)}
       {expedition && !gm && <PlaceLine place={scene.get(n) ?? null} db={db} campaignId={campaign.id} phone={sheet} rules={placeRules.filter((r) => r.group === n)} />}
       {!gm && <TownLine town={towns.get(n) ?? null} rules={townRules} named={!expedition || !placeLineShows(scene.get(n))} />}
       {!gm && actor && adventure && towns.get(n) && mine.some((g) => g.number === n && g.ids.includes(actor.id)) && (
@@ -672,12 +680,21 @@ export function PartyGroups({
     <>
       {marchers.length > 0 && (
         <div className="groups__actions">
-          {/* "Split party" with the parting arrows (ic-4, S17); split, the same button reads "Change groups". */}
-          <StackedButton icon="split-arrows" label={split ? 'Change groups' : 'Split party'} onClick={() => setSplitting(true)} />
-          {split && pairs.length > 0 && (
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => (pairs.length === 1 ? void join(pairs[0]!.from, pairs[0]!.into) : setJoining(true))}>
-              Join up
-            </button>
+          {/* "Split party" with the parting arrows (ic-4, S17); split, the same button reads "Change groups". With Join up
+              beside it, the two are one button group, each with its icon (la-4, #1121 held for the level-up loop; #1330). */}
+          {split && pairs.length > 0 ? (
+            <ButtonGroup>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => setSplitting(true)}>
+                <Icon name="split-arrows" size={20} />
+                Change groups
+              </button>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => (pairs.length === 1 ? void join(pairs[0]!.from, pairs[0]!.into) : setJoining(true))}>
+                <Icon name="campfire" size={20} />
+                Join up
+              </button>
+            </ButtonGroup>
+          ) : (
+            <StackedButton icon="split-arrows" label={split ? 'Change groups' : 'Split party'} onClick={() => setSplitting(true)} />
           )}
         </div>
       )}

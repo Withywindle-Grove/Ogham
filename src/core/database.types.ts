@@ -2438,6 +2438,70 @@ export type Database = {
           },
         ]
       }
+      given_levels: {
+        Row: {
+          actor_id: string
+          campaign_id: string
+          class_index: number
+          created_at: string
+          created_by: string | null
+          id: string
+          level: number
+          reason: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          actor_id: string
+          campaign_id: string
+          class_index: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          level: number
+          reason: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          actor_id?: string
+          campaign_id?: string
+          class_index?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          level?: number
+          reason?: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "given_levels_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "given_levels_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "given_levels_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gm_messages: {
         Row: {
           body: string
@@ -3170,6 +3234,88 @@ export type Database = {
           },
         ]
       }
+      level_ups: {
+        Row: {
+          actor_event_id: string | null
+          actor_id: string
+          campaign_id: string
+          class_index: number
+          created_at: string
+          created_by: string | null
+          hp_gain: number
+          hp_roll: number | null
+          id: string
+          level: number
+          mentor_id: string | null
+          mentor_name: string | null
+          picks: Json
+          training_id: string | null
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          actor_event_id?: string | null
+          actor_id: string
+          campaign_id: string
+          class_index: number
+          created_at?: string
+          created_by?: string | null
+          hp_gain: number
+          hp_roll?: number | null
+          id?: string
+          level: number
+          mentor_id?: string | null
+          mentor_name?: string | null
+          picks?: Json
+          training_id?: string | null
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          actor_event_id?: string | null
+          actor_id?: string
+          campaign_id?: string
+          class_index?: number
+          created_at?: string
+          created_by?: string | null
+          hp_gain?: number
+          hp_roll?: number | null
+          id?: string
+          level?: number
+          mentor_id?: string | null
+          mentor_name?: string | null
+          picks?: Json
+          training_id?: string | null
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "level_ups_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "level_ups_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "level_ups_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       library_entries: {
         Row: {
           data: Json
@@ -3406,6 +3552,98 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mentors: {
+        Row: {
+          actor_id: string | null
+          campaign_id: string
+          classes: Json
+          created_at: string
+          created_by: string | null
+          entry_id: string | null
+          from_pack: boolean
+          id: string
+          level: number
+          marked: boolean
+          name: string
+          pack_id: string | null
+          place: string
+          shown: boolean
+          trains_to: number | null
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          actor_id?: string | null
+          campaign_id: string
+          classes: Json
+          created_at?: string
+          created_by?: string | null
+          entry_id?: string | null
+          from_pack?: boolean
+          id?: string
+          level: number
+          marked?: boolean
+          name: string
+          pack_id?: string | null
+          place?: string
+          shown?: boolean
+          trains_to?: number | null
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          actor_id?: string | null
+          campaign_id?: string
+          classes?: Json
+          created_at?: string
+          created_by?: string | null
+          entry_id?: string | null
+          from_pack?: boolean
+          id?: string
+          level?: number
+          marked?: boolean
+          name?: string
+          pack_id?: string | null
+          place?: string
+          shown?: boolean
+          trains_to?: number | null
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mentors_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mentors_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mentors_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mentors_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "packs"
             referencedColumns: ["id"]
           },
         ]
@@ -3782,6 +4020,108 @@ export type Database = {
             columns: ["campaign_id"]
             isOneToOne: false
             referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      party_xp_counts: {
+        Row: {
+          campaign_id: string
+          line_id: string
+          units: number
+          xp_line_id: string
+        }
+        Insert: {
+          campaign_id: string
+          line_id: string
+          units: number
+          xp_line_id: string
+        }
+        Update: {
+          campaign_id?: string
+          line_id?: string
+          units?: number
+          xp_line_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "party_xp_counts_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "party_xp_counts_xp_line_id_fkey"
+            columns: ["xp_line_id"]
+            isOneToOne: false
+            referencedRelation: "party_xp_lines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      party_xp_lines: {
+        Row: {
+          amount: number
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          from_kind: string | null
+          from_ref: string | null
+          id: string
+          removed: boolean
+          shared_in: string | null
+          source: string
+          undone: boolean
+          updated_at: string
+          version: number
+          what: string
+        }
+        Insert: {
+          amount: number
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          from_kind?: string | null
+          from_ref?: string | null
+          id?: string
+          removed?: boolean
+          shared_in?: string | null
+          source: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+          what: string
+        }
+        Update: {
+          amount?: number
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          from_kind?: string | null
+          from_ref?: string | null
+          id?: string
+          removed?: boolean
+          shared_in?: string | null
+          source?: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+          what?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "party_xp_lines_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "party_xp_lines_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -5141,6 +5481,85 @@ export type Database = {
           },
         ]
       }
+      trainings: {
+        Row: {
+          actor_id: string
+          campaign_id: string
+          cost: Json
+          created_at: string
+          created_by: string | null
+          id: string
+          level: number
+          mentor_id: string | null
+          mentor_name: string | null
+          request_id: string | null
+          started_clock: number | null
+          state: string
+          undone: boolean
+          updated_at: string
+          version: number
+          weeks: number
+        }
+        Insert: {
+          actor_id: string
+          campaign_id: string
+          cost?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          level: number
+          mentor_id?: string | null
+          mentor_name?: string | null
+          request_id?: string | null
+          started_clock?: number | null
+          state?: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+          weeks: number
+        }
+        Update: {
+          actor_id?: string
+          campaign_id?: string
+          cost?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          level?: number
+          mentor_id?: string | null
+          mentor_name?: string | null
+          request_id?: string | null
+          started_clock?: number | null
+          state?: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+          weeks?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trainings_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trainings_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trainings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       travel_group_secrets: {
         Row: {
           campaign_id: string
@@ -5770,6 +6189,70 @@ export type Database = {
           },
         ]
       }
+      xp_shares: {
+        Row: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          given: number
+          id: string
+          parts: Json
+          share_out: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          actor_id: string
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          given: number
+          id?: string
+          parts?: Json
+          share_out: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          actor_id?: string
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          given?: number
+          id?: string
+          parts?: Json
+          share_out?: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "xp_shares_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "xp_shares_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "xp_shares_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -6004,6 +6487,38 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      add_party_xp: {
+        Args: {
+          amount: number
+          campaign: string
+          from_kind?: string
+          from_ref?: string
+          source: string
+          what: string
+        }
+        Returns: {
+          amount: number
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          from_kind: string | null
+          from_ref: string | null
+          id: string
+          removed: boolean
+          shared_in: string | null
+          source: string
+          undone: boolean
+          updated_at: string
+          version: number
+          what: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "party_xp_lines"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       add_place_piece: {
         Args: { body: string; kind: string; place: string }
         Returns: {
@@ -6145,6 +6660,36 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "campaign_clocks"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      allow_training: {
+        Args: {
+          seen_version?: number
+          training: string
+        }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          cost: Json
+          created_at: string
+          created_by: string | null
+          id: string
+          level: number
+          mentor_id: string | null
+          mentor_name: string | null
+          request_id: string | null
+          started_clock: number | null
+          state: string
+          undone: boolean
+          updated_at: string
+          version: number
+          weeks: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "trainings"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -6515,6 +7060,41 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      ask_training: {
+        Args: {
+          actor: string
+          body?: string
+          campaign: string
+          coins: Json
+          mentor?: string
+          to_level: number
+          weeks_count: number
+        }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          cost: Json
+          created_at: string
+          created_by: string | null
+          id: string
+          level: number
+          mentor_id: string | null
+          mentor_name: string | null
+          request_id: string | null
+          started_clock: number | null
+          state: string
+          undone: boolean
+          updated_at: string
+          version: number
+          weeks: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "trainings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       back_at_place: { Args: { visit: string }; Returns: number }
       call_rest: {
         Args: { actor: string }
@@ -6787,6 +7367,44 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      confirm_level: {
+        Args: {
+          actor: string
+          campaign: string
+          class_at: number
+          figures?: Json
+          hp_gain: number
+          hp_roll?: number
+          picks?: Json
+          to_level: number
+          training?: string
+        }
+        Returns: {
+          actor_event_id: string | null
+          actor_id: string
+          campaign_id: string
+          class_index: number
+          created_at: string
+          created_by: string | null
+          hp_gain: number
+          hp_roll: number | null
+          id: string
+          level: number
+          mentor_id: string | null
+          mentor_name: string | null
+          picks: Json
+          training_id: string | null
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "level_ups"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       cook_at_camp: {
         Args: {
           camp: string
@@ -6996,6 +7614,36 @@ export type Database = {
           seen_version?: number
         }
         Returns: undefined
+      }
+      edit_party_xp_line: {
+        Args: {
+          amount: number
+          line: string
+          seen_version?: number
+          what: string
+        }
+        Returns: {
+          amount: number
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          from_kind: string | null
+          from_ref: string | null
+          id: string
+          removed: boolean
+          shared_in: string | null
+          source: string
+          undone: boolean
+          updated_at: string
+          version: number
+          what: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "party_xp_lines"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       edit_place_piece: {
         Args: { body: string; kind: string; piece: string; seen?: number }
@@ -7295,6 +7943,35 @@ export type Database = {
         }
         Returns: string
       }
+      give_level: {
+        Args: {
+          actor: string
+          campaign: string
+          class_at: number
+          gains?: Json
+          to_level: number
+          why: string
+        }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          class_index: number
+          created_at: string
+          created_by: string | null
+          id: string
+          level: number
+          reason: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "given_levels"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       give_rumour: {
         Args: {
           campaign: string
@@ -7329,6 +8006,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      give_xp: {
+        Args: { campaign: string; gives: Json }
+        Returns: string[]
+      }
       groups_meeting: {
         Args: { campaign: string }
         Returns: {
@@ -7337,6 +8018,38 @@ export type Database = {
         }[]
       }
       hide_all_pieces: { Args: { visit: string }; Returns: number }
+      hide_mentor: {
+        Args: {
+          mentor: string
+          seen_version?: number
+        }
+        Returns: {
+          actor_id: string | null
+          campaign_id: string
+          classes: Json
+          created_at: string
+          created_by: string | null
+          entry_id: string | null
+          from_pack: boolean
+          id: string
+          level: number
+          marked: boolean
+          name: string
+          pack_id: string | null
+          place: string
+          shown: boolean
+          trains_to: number | null
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "mentors"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       hide_status_part: {
         Args: { part: string; status: string }
         Returns: {
@@ -7652,6 +8365,38 @@ export type Database = {
           }
       mark_call_seen: { Args: { send: string }; Returns: string }
       mark_finds_seen: { Args: { character: string }; Returns: string }
+      mark_mentor: {
+        Args: {
+          campaign: string
+          mentor: Json
+        }
+        Returns: {
+          actor_id: string | null
+          campaign_id: string
+          classes: Json
+          created_at: string
+          created_by: string | null
+          entry_id: string | null
+          from_pack: boolean
+          id: string
+          level: number
+          marked: boolean
+          name: string
+          pack_id: string | null
+          place: string
+          shown: boolean
+          trains_to: number | null
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "mentors"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       meet_encounter: {
         Args: { party_group?: number; pieces: Json; place: string }
         Returns: {
@@ -7769,6 +8514,45 @@ export type Database = {
       name_item_truth: {
         Args: { lines: string[]; piece: string }
         Returns: number
+      }
+      not_yet_training: {
+        Args: {
+          note?: string
+          seen_version?: number
+          training: string
+        }
+        Returns: {
+          actor_id: string | null
+          answer: Json | null
+          answer_kind: string
+          answered_at: string | null
+          answered_by: string | null
+          campaign_id: string
+          cost_text: string
+          created_at: string
+          created_by: string | null
+          direction: string
+          entry: Json | null
+          expedition_id: string | null
+          group_number: number | null
+          id: string
+          kind: string
+          prompt: Json
+          replied_at: string | null
+          reply: string | null
+          requester_id: string | null
+          status: string
+          text: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       note_rule_skipped: {
         Args: { campaign: string; hook: string }
@@ -8125,6 +8909,31 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "character_lights"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      remove_party_xp_line: {
+        Args: { line: string; seen_version?: number }
+        Returns: {
+          amount: number
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          from_kind: string | null
+          from_ref: string | null
+          id: string
+          removed: boolean
+          shared_in: string | null
+          source: string
+          undone: boolean
+          updated_at: string
+          version: number
+          what: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "party_xp_lines"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -9151,6 +9960,28 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      share_out_party_xp: {
+        Args: { campaign: string; lines: string[]; shares: Json }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          given: number
+          id: string
+          parts: Json
+          share_out: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "xp_shares"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       shop_stock_default_check: {
         Args: { availability: Json; town_size?: string }
         Returns: string
@@ -9188,6 +10019,38 @@ export type Database = {
       show_item_truth: {
         Args: { lines: string[]; piece: string; visit: string }
         Returns: number
+      }
+      show_mentor: {
+        Args: {
+          campaign: string
+          mentor: Json
+        }
+        Returns: {
+          actor_id: string | null
+          campaign_id: string
+          classes: Json
+          created_at: string
+          created_by: string | null
+          entry_id: string | null
+          from_pack: boolean
+          id: string
+          level: number
+          marked: boolean
+          name: string
+          pack_id: string | null
+          place: string
+          shown: boolean
+          trains_to: number | null
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "mentors"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       show_place_piece: {
         Args: { piece: string; show_it: boolean; visit: string }
@@ -9304,6 +10167,18 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      shown_mentors: {
+        Args: { campaign: string }
+        Returns: {
+          classes: Json
+          id: string
+          level: number
+          name: string
+          place: string
+          shown: boolean
+          trains_to: number
+        }[]
       }
       split_inventory_line: {
         Args: { how_many: number; line: string; seen_version?: number }
@@ -9684,6 +10559,38 @@ export type Database = {
       undo_find: { Args: { event_id: string }; Returns: undefined }
       undo_request: { Args: { event_id: string }; Returns: undefined }
       undo_request_said: { Args: { event_id: string }; Returns: Json }
+      unmark_mentor: {
+        Args: {
+          mentor: string
+          seen_version?: number
+        }
+        Returns: {
+          actor_id: string | null
+          campaign_id: string
+          classes: Json
+          created_at: string
+          created_by: string | null
+          entry_id: string | null
+          from_pack: boolean
+          id: string
+          level: number
+          marked: boolean
+          name: string
+          pack_id: string | null
+          place: string
+          shown: boolean
+          trains_to: number | null
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "mentors"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       unpin_table: {
         Args: { pin: string; seen_version?: number }
         Returns: {

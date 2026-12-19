@@ -247,6 +247,19 @@ describe('the icon set (ds-6)', () => {
     }
   });
 
+  // Purpose (#1330; page 75's redraw of 17 Dec, 75-D1 to D3): training's Alone and With a mentor icons, walk and
+  // three-friends, are in the table, each by Delapouite under the plain name the Credits show, resolving to its own path.
+  it('holds training’s walk and three-friends, by Delapouite, resolving', () => {
+    const picked = { walk: 'Walking figure', 'three-friends': 'Three friends' } as const;
+    for (const [name, plain] of Object.entries(picked) as [keyof typeof picked, string][]) {
+      expect(ICON_SET[name].author.name).toBe('Delapouite');
+      expect(ICON_SET[name].plain).toBe(plain);
+      const { container, unmount } = render(<Icon name={name} />);
+      expect(container.querySelector('path')!.getAttribute('d')).toBe(ICON_SET[name].d);
+      unmount();
+    }
+  });
+
   // Purpose (enc-17; the encounter loop, EN4; frame 65-1, approved 2026-12-05): Start encounter's hunting horn is in the
   // table, by Lorc, under the plain name the Credits show, resolving to its own path.
   it('holds Start encounter’s hunting horn, by Lorc, resolving', () => {

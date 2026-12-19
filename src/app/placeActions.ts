@@ -34,6 +34,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import type { PickedPlace } from './PlacePicker.tsx';
 import { useTapGlow } from './tapGlow.ts';
 import { registry } from './services.ts';
+import { countTreasureOnArrival } from './partyXpFeed.ts';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 
 /** A piece's words in a toast: its first 60 characters. */
@@ -198,6 +199,8 @@ export function usePlaceActions({
     // first by the same Undo.
     const after = then ? await then(picked) : null;
     if (after) onChanged();
+    // Arrived at a settlement: the group's treasure counts for party XP, once each (LU3, lu-3), in its own logged lines.
+    if (result.value.placeId) void countTreasureOnArrival(registry, db, user, { campaignId: campaign.id, placeId: result.value.placeId, group });
     // No toast (92-7): the page is the new place's; the Undo is the log's. But pieces shown again to the players is an
     // effect the GM can't see from here: "N shown again", with Undo, as Depart says it (review ⚑ 5). Its Undo takes back
     // the step after the move first (a step with no row to take back leaves the move's own Undo to run; PR 972, nit 9).

@@ -98,7 +98,7 @@ export function radiusFeet(text: string | null): number | null {
 
 /** How far the party sees, in whole squares: the brightest of the lit lights the group carries (each light type's
  *  `radius` text), its feet over a square's feet, rounded down (dm-f-2). Null with no lit light or none with a radius
- *  read in feet. Dark sight has no pack field yet, so only light counts (11, G-300). */
+ *  read in feet. Dark sight has no pack field yet, so only light counts (11, G-302). */
 export function sightRadius(litRadii: readonly (string | null)[], squareFeet: number): number | null {
   const feet = litRadii.map(radiusFeet).filter((f): f is number => f !== null && f > 0);
   if (!feet.length || !(squareFeet > 0)) return null;
