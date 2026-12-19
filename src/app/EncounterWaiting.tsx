@@ -25,6 +25,7 @@ import type { EncounterResult } from '../modules/expedition/encounterResults.ts'
 import { missingWords } from '../modules/expedition/rowLinks.ts';
 import { rowCountShown, rowLabel, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import { Dialog } from '../ui/Dialog.tsx';
+import { FoesXpPopUp, type FoesXpAsk } from './FoesXp.tsx';
 import type { StatBlockShown } from '../modules/library/statBlockLayout.ts';
 import { creatureLines, CreatureRows } from './EncounterCreatures.tsx';
 import { TableRollPopUp, type TableTap } from './EncounterTables.tsx';
@@ -36,7 +37,8 @@ import { RevealToPlayers } from './RevealToPlayers.tsx';
 import './SceneExplore.css';
 import './EncounterCard.css';
 import { useWaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
-export { shownWatch, watchChipWords };
+import { pickedWords, rowWordsOf, startWords } from './encounterWords.ts';
+export { pickedWords, rowWordsOf, shownWatch, startWords, watchChipWords };
 export { creatureDetail, creatureLines, CreatureRows, encounterPiecesOf, type CreatureLine } from './EncounterCreatures.tsx';
 
 export interface StatBlockRef {
@@ -57,6 +59,8 @@ export interface EncounterCardLoop {
   results: readonly EncounterResult[] | null;
   onStart: () => void;
   onAgain: () => void;
+  /** What Done asks (LU13, lu-34; 86-A2): the foes' XP; null or absent, Done closes the card as built (lu-36). */
+  foes?: FoesXpAsk | null;
 }
 
 /** The encounters waiting (EncounterWaitingSource's props). */
@@ -72,8 +76,10 @@ export interface EncounterWaitingProps {
   met?: readonly MetCard[] | null;
   /** A place's card's Detail rows: each piece met (EN5; `metCardParts`). */
   metDetails?: (card: MetCard) => BookDetail[];
-  /** Done (⚑ 2): the card closes. */
+  /** Done (⚑ 2): the card closes. Where the card's loop asks for the foes' XP (LU13), No XP in its pop-up does this. */
   onDone: (card: WaitingCard) => void;
+  /** Add N XP in Foes' XP (LU13, lu-35): the card closes as Done does and one line of the foes' XP goes into party XP. */
+  onAddFoesXp?: (card: WaitingCard, amount: number, what: string) => void;
   /** "Change…" (sf-4, sf-5): another row tapped in the table's pop-up; the caller records it (check.setRoll). */
   onChange?: (card: EncounterCard, tap: TableTap) => void;
   /**
@@ -110,22 +116,6 @@ export interface EncounterWaitingProps {
 }
 
 const CardsUnread = () => <p className="scene-card__note">Couldn't load the waiting encounters. They'll show when the connection is back.</p>;
-
-/**
- * The row's own words, as the card's body reads them (finding 14: at body size, under the heading): the words the
- * tapped row recorded after its tables' names ("Shallow things: Bog lurkers, 1d4" reads "Bog lurkers, 1d4"); the whole
- * line where its table can't be found.
- */
-export function rowWordsOf(rowText: string, table: ReadTable | null): string {
-  if (!table) return rowText;
-  const lead = `${table.name}: `;
-  const at = rowText.indexOf(lead);
-  return at >= 0 ? rowText.slice(at + lead.length) : rowText;
-}
-
-/** What the card's picked line says (sf-4, EN1 B): the table and the row's range, "Encounters in the harbour, 15–16." */
-export const pickedWords = (table: ReadTable, roll: string): string => `${table.name}, ${roll}.`;
-
 /**
  * The encounter's one card, whole (sf-4; page 44, EN1 B and D, EN4 C): "An encounter"; the row's words; its count and
  * note; each creature a detail row (sf-6a); the results once an answer stands; the picked line with "Change ›"; then
@@ -262,6 +252,7 @@ export function EncounterWaitingSource({
   statBlock,
   describe = () => null,
   onDone,
+  onAddFoesXp,
   onChange,
   onShow,
   shownFor,
@@ -281,6 +272,15 @@ export function EncounterWaitingSource({
   // for the next "Reveal…" (N5), by the card's hit.
   const [revealing, setRevealing] = useState<{ card: EncounterCard; start: string } | null>(null);
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());
+  // Foes' XP open over a card (LU13): Done asked, once an answer stands and a foe has XP in the pack (lu-34).
+  const [foesOf, setFoesOf] = useState<{ card: WaitingCard; ask: FoesXpAsk } | null>(null);
+  // Done, from the card or from its row in "Waiting for you": the foes' XP first where the card's loop asks (lu-34);
+  // else the card closes as built (lu-36).
+  const done = (card: WaitingCard) => {
+    const ask = onAddFoesXp ? (loopFor?.(card)?.foes ?? null) : null;
+    if (ask) setFoesOf({ card, ask });
+    else onDone(card);
+  };
   const unread: WaitingSourceItem[] = cards === null ? [{ id: 'encounter:unread', kind: 'encounter', title: "Couldn't load the waiting encounters", actions: [], card: <CardsUnread /> }] : [];
   const items: WaitingSourceItem[] = [...lead, ...unread, ...(cards ?? []).map((card): WaitingSourceItem => {
     const id = `encounter:${card.encounter.id}`;
@@ -292,7 +292,7 @@ export function EncounterWaitingSource({
       // (its line on the card may wait beside it under that name).
       title: card.hit.rowText ? rowWordsOf(card.hit.rowText, table) : `An encounter: ${card.hit.name}`,
       actions: [{ id: 'done', label: 'Done', icon: 'check-mark' }],
-      onAction: (action) => (action === 'done' ? onDone(card) : undefined),
+      onAction: (action) => (action === 'done' ? done(card) : undefined),
       card: (
         <CardReturn taps={taps} card={card}>
         <EncounterOneCard
@@ -306,7 +306,7 @@ export function EncounterWaitingSource({
           shown={shownFor?.(card) ?? null}
           onTakeBack={onTakeBack ? () => onTakeBack(card) : undefined}
           onRoll={rollFor?.(card) ?? null}
-          onDone={() => onDone(card)}
+          onDone={() => done(card)}
           note={noteFor?.(card) ?? null}
           loop={loopFor?.(card) ?? null}
         />
@@ -321,13 +321,13 @@ export function EncounterWaitingSource({
       kind: 'encounter',
       title: `An encounter: ${metWords(details) || card.placeName || 'at a place'}`,
       actions: [{ id: 'done', label: 'Done', icon: 'check-mark' }],
-      onAction: (action) => (action === 'done' ? onDone(card) : undefined),
+      onAction: (action) => (action === 'done' ? done(card) : undefined),
       card: (
         <MetEncounterCard
           card={card}
           details={details}
           loop={loopFor?.(card) ?? null}
-          onDone={() => onDone(card)}
+          onDone={() => done(card)}
         />
       ),
     };
@@ -353,6 +353,20 @@ export function EncounterWaitingSource({
           onClose={() => setChanging(null)}
         />
       )}
+      {foesOf && onAddFoesXp && (
+        <FoesXpPopUp
+          ask={foesOf.ask}
+          onClose={() => setFoesOf(null)}
+          onNoXp={() => {
+            setFoesOf(null);
+            onDone(foesOf.card);
+          }}
+          onAdd={(amount, what) => {
+            setFoesOf(null);
+            onAddFoesXp(foesOf.card, amount, what);
+          }}
+        />
+      )}
       {revealing && onShow && (
         <RevealToPlayers
           start={revealing.start}
@@ -373,13 +387,4 @@ export function EncounterWaitingSource({
       )}
     </>
   );
-}
-
-/**
- * What "Reveal to players"'s box starts from (sf-4; EN6 A): the row's words as the card shows them; with no row picked,
- * the check's own words for a hit where the card shows them; else nothing, for the GM to write.
- */
-export function startWords(card: EncounterCard, tables: ReadonlyMap<string, ReadTable>, note: string | null): string {
-  const found = rowOfHit(card.hit, tables);
-  return card.hit.rowText ? rowWordsOf(card.hit.rowText, found?.table ?? null) : (note ?? '');
 }

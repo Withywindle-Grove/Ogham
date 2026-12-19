@@ -649,6 +649,8 @@ const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user,
 export interface Moved {
   id: string;
   backShown: number;
+  /** The place the group is now at (null: somewhere unnamed). */
+  placeId?: string | null;
 }
 
 /**
@@ -696,12 +698,12 @@ export const setPlace = defineCommand({
     if (closing) return failed(`${groupWord(input.group)} moved, but the caller's ask to move on couldn't be closed: ${closing.message}`);
     const row = (Array.isArray(data) ? data[0] : data) as { id?: string; place_id?: string | null } | null;
     const id = String(row?.id ?? '');
-    if (!id || !row?.place_id) return ok({ id, backShown: 0 });
+    if (!id || !row?.place_id) return ok({ id, backShown: 0, placeId: null });
     // Its own request (a new id and name): the shows it makes are one line of their own, undone on their own.
     const back = await backAtPlace.run(taggedDb(db, { type: backAtPlace.name, level: 'verbose' }), user, { campaignId: input.campaignId, row: { id } });
     // The move stands either way; a failed seeding says so rather than hiding the move.
     if (!back.ok) return failed(`${groupWord(input.group)} moved, but the pieces shown last time couldn't be brought back: ${back.message}`);
-    return ok({ id, backShown: back.value });
+    return ok({ id, backShown: back.value, placeId: row.place_id });
   },
 });
 
