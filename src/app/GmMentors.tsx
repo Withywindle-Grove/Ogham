@@ -1,9 +1,10 @@
-// The GM's Mentors list (the level-up loop, LU10, #832; page 75, frame 75-D4, approved 2026-12-08; lu-16, lu-19):
-// every loaded pack's people with a mentor block, then the people the GM marked, each with their class and level,
+// The GM's Mentors list (the level-up loop, LU10, #832; page 75, frame 75-D4, redrawn and approved 2026-12-17; lu-16,
+// lu-19): every loaded pack's people with a mentor block, then the people the GM marked, each with their class and level,
 // where to find them and where they come from (the pack's name, or "You marked them"), and Shown or Show players. A tap
 // shows the mentor to players (mentor.show) or hides them again (mentor.hide): no toast, the button glows once (92-6)
-// and its Undo is in the log. The list stands under the party on the GM's place page in downtime. "Mark a person as a
-// mentor" stays tappable and says why it waits: its pop-up has no approved picture yet (⚑ in the ticket's status).
+// and its Undo is in the log. The list stands under the party on the GM's place page in downtime (75-D4 draws it
+// alone, full width, under the Scene band: Francis's ⚑). "Mark a person as a mentor" stays tappable and says why it
+// waits: its pop-up has no approved picture yet (⚑ in the ticket's status).
 import { useCallback, useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -57,7 +58,7 @@ export function GmMentors({ db, user, campaignId, setting }: { db: Db; user: Cur
   const [busy, setBusy] = useState<string | null>(null);
   const logVersion = useLogVersion();
   const blocked = useBlockedSheet();
-  const { tip, failed } = useRefusal();
+  const { tip, refuse, failed } = useRefusal();
   const { glow, glowClass } = useTapGlow();
   const load = useCallback(async () => (await loadMentors(db, campaignId)) ?? ('failed' as const), [db, campaignId]);
   useEffect(() => {
@@ -73,10 +74,11 @@ export function GmMentors({ db, user, campaignId, setting }: { db: Db; user: Cur
   const classNames = new Map((setting?.all ?? []).filter((e) => e.kind === 'class').map((e) => [e.packEntryId, e.name] as const));
 
   // Toasts (page 92 part 2, 92-6, 92-T): Show players and Shown is an on/off control, so no toast: the button glows once
-  // and its words change; a second tap undoes, and the log keeps the Undo. A refusal back is said from the button.
+  // and its words change; a second tap undoes, and the log keeps the Undo. A refusal back, or a tap while the last one
+  // is still saving, is said from the button (92-8).
   async function toggle(item: MentorRow) {
-    if (busy) return;
     const button = tappedButton();
+    if (busy) return refuse('Still saving…', button);
     setBusy(item.key);
     const shown = item.row?.shown === true;
     const done = shown && item.row

@@ -147,13 +147,14 @@ for (const size of SIZES) {
       await checked(page, `75-D5-training-running-${shot(size.width)}-${scheme}`);
     });
 
-    // Purpose (75-D4): in downtime the GM sees the Mentors list with Shown and Show players on his place page, and
-    // Wren's training request (mentor, weeks, cost from her purse, Not yet and Allow) on the Players tab.
+    // Purpose (75-D4): in downtime the GM sees the Mentors list on his place page, each of the three mentors the
+    // layout page shows marked Shown, and Wren's training request (Not yet and Allow) on the Players tab.
     test(`the GM's training request and Mentors list (${at})`, async ({ page }) => {
       await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm');
       const mentors = page.getByRole('region', { name: 'Mentors' });
       await expect(mentors).toBeVisible();
       await expect(mentors).toContainText('Dame Orrin');
+      await expect(mentors.getByRole('button', { name: /^Shown: .+\. Tap to hide from players$/ })).toHaveCount(3);
       await mentors.scrollIntoViewIfNeeded();
       await checked(page, `75-D4-gm-mentors-${shot(size.width)}-${scheme}`);
       await openTab(page, 'Players');

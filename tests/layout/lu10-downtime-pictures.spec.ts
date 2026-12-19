@@ -1,6 +1,8 @@
 // Two pictures the level-up loop owed (review of #1049, Important 7): the GM's place page in downtime, the Mentors list
-// under the party, since Waiting for you left the place page (92-1) (LU10, #832; frame 75-D4 of
-// docs/design/mockups/december/75-level-up-loop-sitting-a.html, approved 2026-12-08:`layout.html?as=gm&p1=1&levelUp=downtime&training=gm-town`), and the Share party XP sheet with a
+// under the party tile, since Waiting for you left the place page (92-1) (LU10, #832; frame 75-D4 of
+// docs/design/mockups/december/75-level-up-loop-sitting-a.html, redrawn for Notices and approved 2026-12-17, draws the
+// Mentors card alone, full width, under the Scene band, the request in the Notices pop-up: the placement is Francis's ⚑;
+// `layout.html?as=gm&p1=1&levelUp=downtime&training=gm-town`), and the Share party XP sheet with a
 // person in training whose share is lost (LU10, lu-18; no frame draws it: LU10's ⚑ 3; `layout.html?as=gm&share=training`);
 // src/testing/layoutHarness.tsx. Tablet 1180 × 820, the PC 1440 × 900 and a phone 375 × 812, light and dark.
 // It saves pictures in test-results/layout-screens to set beside the frames; they show what is built and approve
@@ -36,7 +38,7 @@ for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`${size.name} ${size.width}, ${scheme}`, () => {
       // Purpose (75-D4): in downtime with the party back at a safe place, the GM's place page shows, and the Mentors
-      // list (Dame Orrin among them) stands under the party.
+      // list (Dame Orrin among them) stands under the party tile: its top at or below the tile's foot.
       test('the GM’s place page in downtime, with the Mentors list', async ({ page }) => {
         await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm-town');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
@@ -45,8 +47,34 @@ for (const size of SIZES) {
         const mentors = page.locator('.place-page').getByRole('region', { name: 'Mentors' });
         await expect(mentors).toBeVisible();
         await expect(mentors).toContainText('Dame Orrin');
+        const party = await page.locator('.place-page .place-page__party-tile').boundingBox();
+        const list = await mentors.boundingBox();
+        expect(party).not.toBeNull();
+        expect(list!.y).toBeGreaterThanOrEqual(party!.y + party!.height);
         await mentors.scrollIntoViewIfNeeded();
         await checked(page, `75-D4-gm-place-mentors-${shot(size.width)}-${scheme}`);
+      });
+
+      // Purpose (review 5 of the level-up loop, Important 2; 92-6): Shown and Show players on the place page's Mentors
+      // list are an on/off control: a tap either way shows no toast, the button glows once and its words change (the
+      // layout page shows every mentor, so the tap hides Brother Fenn, then shows him again). A picture of the glow at 1180.
+      test('Shown and Show players glow once on the button, with no toast', async ({ page }) => {
+        await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm-town');
+        await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+        await page.evaluate(() => document.fonts.ready);
+        const mentors = page.locator('.place-page').getByRole('region', { name: 'Mentors' });
+        await mentors.getByRole('button', { name: 'Shown: Brother Fenn. Tap to hide from players' }).click();
+        const show = mentors.getByRole('button', { name: 'Show players: Brother Fenn' });
+        await expect(show).toHaveClass(/reveal-glow/);
+        await expect(page.locator('.toast')).toHaveCount(0);
+        await show.scrollIntoViewIfNeeded();
+        await show.click();
+        const shown = mentors.getByRole('button', { name: 'Shown: Brother Fenn. Tap to hide from players' });
+        await expect(shown).toHaveClass(/reveal-glow/);
+        // The glow lasts a second: the picture first.
+        if (size.width === 1180) await page.screenshot({ path: `test-results/layout-screens/75-D4-gm-mentors-glow-${shot(size.width)}-${scheme}.png` });
+        await expect(page.locator('.toast')).toHaveCount(0);
+        expect(await layoutProblems(page)).toEqual([]);
       });
 
       // Purpose (lu-18, LU10): with the setting's training losing XP, the person in training reads "In training, N

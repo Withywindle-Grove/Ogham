@@ -104,6 +104,24 @@ for (const size of SIZES) {
       expect(await layoutProblems(page)).toEqual([]);
     });
 
+    // Purpose (review 5 of the level-up loop, Important 2; 92-8): − past the die's lowest face says the die's range in
+    // the pop-up from − (inside the view, over the sheet), the value stays 1, and no toast shows. Pictures at 1180 and 375.
+    test(`the stepper's limit, said from − (${at})`, async ({ page }) => {
+      const sheet = await openPreview(page, size.width, size.height, scheme, 'preview');
+      const field = sheet.getByRole('textbox', { name: 'Hit points rolled' });
+      const lower = sheet.getByRole('button', { name: 'Lower Hit points rolled' });
+      for (let i = 0; i < 10 && (await field.inputValue()) !== '1'; i++) await lower.click();
+      await expect(field).toHaveValue('1');
+      await lower.click();
+      const tip = page.locator('body > .button-tip');
+      await expect(tip).toBeVisible();
+      await expect(tip).toContainText(/^d8 gives 1–8\./);
+      await expect(tip).toBeInViewport({ ratio: 1 });
+      await expect(field).toHaveValue('1');
+      await expect(page.locator('.toast')).toHaveCount(0);
+      if (size.width === 1180 || size.width === 375) await checked(page, `75-RA-stepper-limit-${shot(size.width)}-${scheme}`);
+    });
+
     // Purpose (75-E3): a set gain: no roll, the reason said, nothing to choose; the foot Ready.
     test(`the preview with a set gain (${at})`, async ({ page }) => {
       const sheet = await openPreview(page, size.width, size.height, scheme, 'previewset');

@@ -123,8 +123,8 @@
   border-bottom: var(--line-hair) dotted var(--rule);
 }
 
-/* The GM's training request in Waiting for you (75-D4): the circle, the words, Not yet and Allow; the buttons go under
-   the words where the card is too narrow for them beside. */
+/* The GM's training request, in Waiting for you and behind Notices (75-D4): the circle, the words, Not yet and
+   Allow; the buttons go under the words where the card is too narrow for them beside. */
 .training__request {
   display: flex;
   flex-wrap: wrap;

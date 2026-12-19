@@ -7,9 +7,9 @@
 //   2. Not yet answers No and leaves the purse.
 //   3. The Mentors list: every pack's mentor and every person the GM marked, with where to find them and where they come
 //      from; Show players shows one (a player then reads it), Shown hides it again, each with a glow and no toast, a
-//      refusal said from the button (92-6, 92-8); "Mark a person as a mentor…" stays
+//      refusal and a tap while still saving said from the button (92-6, 92-8); "Mark a person as a mentor" stays
 //      tappable and says why it waits.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
@@ -19,6 +19,7 @@ import { loadShownMentors } from '../modules/characters/trainingData.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { toRequest } from '../modules/requests/requests.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
+import { tipSays } from '../testing/buttonTip.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { GmMentors } from './GmMentors.tsx';
@@ -158,9 +159,9 @@ describe('the GM’s Mentors list (75-D4)', () => {
     expect(await screen.findByText('Mark a person as a mentor', { selector: 'h2, h3, [role=dialog] *' })).toBeTruthy();
   });
 
-  // Purpose (review 4 of the level-up loop, Important 2; 92-6): Show players is an on/off control, so a tap shows no
-  // toast: the button glows once and its words change.
-  it('shows a mentor with a glow on the button and no toast', async () => {
+  // Purpose (review 4 of the level-up loop, Important 2; review 5, nit 5; 92-6): Show players and Shown are an on/off
+  // control, so a tap either way shows no toast: the button glows once and its words change.
+  it('shows and hides a mentor with a glow on the button and no toast', async () => {
     const w = world();
     const user = userEvent.setup();
     render(
@@ -172,6 +173,32 @@ describe('the GM’s Mentors list (75-D4)', () => {
     await user.click(await within(list).findByRole('button', { name: 'Show players: Dame Orrin' }));
     const shown = await within(list).findByRole('button', { name: /^Shown: Dame Orrin/ });
     expect(shown.className).toContain('reveal-glow');
+    expect(document.querySelector('.toast-host')).toBeNull();
+    await user.click(shown);
+    const hidden = await within(list).findByRole('button', { name: 'Show players: Dame Orrin' });
+    expect(hidden.className).toContain('reveal-glow');
+    expect(document.querySelector('.toast-host')).toBeNull();
+  });
+
+  // Purpose (review 5 of the level-up loop, Important 3; hard rule 10; 92-8): a tap on another mentor's button while the
+  // first is still saving is never silent: "Still saving…" in the pop-up from that button, the first mentor is shown,
+  // and the second is left as it was. (A second tap on the busy button itself is the busy guard's, 06 Buttons.)
+  it('says Still saving… from another mentor’s button while one saves, and changes only the first', async () => {
+    const w = world();
+    w.fake.tables.mentors.push({ id: 'm9', campaign_id: w.camp, actor_id: 'someone', pack_id: null, entry_id: null, from_pack: false, marked: true, shown: true, name: 'Brother Fenn', classes: 'any', level: 5, trains_to: null, place: 'The Mill House', undone: false, version: 1 });
+    render(
+      <ToastHost>
+        <GmMentors db={w.db} user={w.gm} campaignId={w.camp} setting={setting} />
+      </ToastHost>,
+    );
+    const list = await screen.findByRole('region', { name: 'Mentors' });
+    const fenn = await within(list).findByRole('button', { name: /^Shown: Brother Fenn/ });
+    fireEvent.click(within(list).getByRole('button', { name: 'Show players: Dame Orrin' }));
+    fireEvent.click(fenn);
+    expect(await tipSays('Still saving…')).toBeTruthy();
+    await within(list).findByRole('button', { name: /^Shown: Dame Orrin/ });
+    expect(within(list).getByRole('button', { name: /^Shown: Brother Fenn/ })).toBeTruthy();
+    expect(w.fake.tables.events.filter((e) => e.type === 'mentor.hide')).toHaveLength(0);
     expect(document.querySelector('.toast-host')).toBeNull();
   });
 
