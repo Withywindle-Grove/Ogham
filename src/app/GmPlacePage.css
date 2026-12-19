@@ -42,7 +42,7 @@
   gap: var(--space-2);
 }
 
-/* The book's sub-heading: "Locations", "Checks here", "Tables" (page 11; no "Pieces" since p2p-10). */
+/* The book's sub-heading: "Locations", "Tables" (page 11; no "Pieces" since p2p-10). */
 .place-page__heading {
   margin: 0;
   color: var(--book-subhead);
@@ -203,16 +203,10 @@
   gap: var(--space-2);
 }
 
-.place-page__head-actions .place-rule-buttons {
-  flex-wrap: nowrap;
-}
-
-/* The rule's icon buttons and Move on stand the same height (Francis, 2026-12-17, picture comment on #1133 B):
-   a plain button's own `align-self: flex-start` (buttons.css) would leave the icon button shorter. */
+/* The book button and Move on stand the same height (Francis, 2026-12-17, picture comment on #1133 B; pp93-1): a
+   plain button's own `align-self: flex-start` (buttons.css) would leave the icon button shorter. */
 .place-page__head-actions > .button-primary,
-.place-page__head-actions > .button-secondary,
-.place-page__head-actions > .place-rule-buttons,
-.place-page__head-actions .place-rule-buttons > .button-secondary {
+.place-page__head-actions > .button-secondary {
   align-self: stretch;
 }
 
@@ -233,6 +227,16 @@
 
 .place-page__move {
   white-space: nowrap;
+}
+
+/* The book button (pp93-1; 93-16, 93-P8): the scroll icon alone, square, the height of Move on beside it (in the head
+   the row stretches it; in the phone's bar it takes the bar's step height); pressed, the Selected look of every
+   `aria-pressed` secondary button (buttons.css). Its words are its spoken name, "From the book". */
+.place-page__book {
+  flex: none;
+  inline-size: var(--tap-step);
+  min-block-size: var(--tap-step);
+  padding: 0;
 }
 
 /* Knowledge and Rules, a pair across the card (01-01). */
@@ -283,45 +287,6 @@
   color: var(--muted);
   font-size: var(--text-14);
   line-height: var(--line-body);
-}
-
-/* The place's own check with its toggle (rg-5a), boxed as drawn. */
-.place-page__check {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  border: var(--line-hair) solid var(--control);
-  border-radius: var(--radius-card);
-}
-
-.place-page__check .switch {
-  inline-size: 100%;
-}
-
-/* The switch and its ⓘ on one row (#1133 B, G1): the switch takes the width, the ⓘ at its right. */
-.place-page__check-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.place-page__check-row .switch {
-  flex: 1;
-  min-inline-size: 0;
-}
-
-/* The check's line in bold; the pack's sentence opens from the ⓘ (LA1; #1133 B, G1). */
-.place-page__check .switch__name {
-  font-weight: var(--weight-book-name);
-}
-
-/* The pack's own sentence under the check's line (p2p-14; LA1): running text at body size, its die drawn before it. */
-.place-page__check-sentence {
-  margin: 0;
-  font-size: var(--text-16);
-  line-height: var(--line-body);
-  overflow-wrap: break-word;
 }
 
 /* A word of the description that names another piece (p2p-10; LA1): bold and underlined. */
@@ -392,12 +357,6 @@
 
 .place-page__notes-body > .field {
   align-self: stretch;
-}
-
-.place-page__check-line {
-  padding-block: var(--space-2);
-  font-size: var(--text-16);
-  line-height: var(--line-body);
 }
 
 /* A piece: its words (the tap that edits it) and the bare eye at the right (ds-2). */
@@ -633,58 +592,6 @@ body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
    one line as Knowledge and Rules have them; plain, so Move on keeps the card's one accent. */
 .place-page__meet > .button-secondary {
   inline-size: 100%;
-}
-
-/* The page in tiles outside a dungeon (LA7, #903; la-8; 79-9 B, 79-10 C, 79-10 P-place).
-   "From the book, for the GM" across: the fold keeps its own row, without the rules it draws on a card; its heading is
-   the tile's small muted label and its first line the book's words (79-9 B). */
-.place-page__book-tile > .book-text {
-  margin: 0;
-  border-block: none;
-  padding-inline: var(--space-3);
-}
-
-.place-page__book-tile .book-text__heading {
-  color: var(--muted);
-  font-size: var(--text-14);
-  font-weight: normal;
-}
-
-.place-page__book-tile .book-text__first {
-  color: var(--ink);
-  font-size: var(--text-16);
-}
-
-/* The card's tiles (review of #1280, round 2 and round 3): in dark a static tile takes the bar track's ground, since
-   the surface is the card's sheet's near twin there; light keeps the tile's own surface (79-9 B's tint), where the
-   book's brick labels (--book-label, cr-c2) keep their contrast. */
-:root[data-theme='dark'] .place-page__card-tiles > .tile:not(.tile--outlined) {
-  background: var(--bar-track);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .place-page__card-tiles > .tile:not(.tile--outlined) {
-    background: var(--bar-track);
-  }
-}
-
-/* Knowledge and Rules 12 px under the tiles, as 79-9 B draws them, not the card's 16 px: the negative margin takes
-   back the card's own --space-4 gap (`.place-page__card`), so it depends on that gap. The two are not wrapped in one
-   box because the map stands between them in two columns at a place with Locations (`mapInCard`), and there this
-   rule does not apply. */
-.place-page__card-tiles + .place-page__book-actions {
-  margin-block-start: calc(var(--space-3) - var(--space-4));
-}
-
-/* Checks here in its tile: the check's own card loses its box inside the tile. */
-.place-page__checks-tile .place-page__check {
-  padding: 0;
-  border: none;
-}
-
-/* The turn's count at 24 px (79-9 B draws "Turn 14" so), not the tile's 30 px figure. */
-.place-page__turn-tile .tile__figure {
-  font-size: var(--text-24);
 }
 
 /* Knowledge and Rules, then Start encounter 8 px under them (79-9 B). */

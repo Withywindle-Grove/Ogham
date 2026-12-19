@@ -63,30 +63,21 @@ interface Screen {
 const screens: Screen[] = [
   {
     picture: 'place-page-harbour',
-    title: "the GM's place page: Locations' one lines and the harbour's own check",
-    url: '/layout.html?as=gm&placePage=spots&session=running&hidden=location:identity,location:encounterCheck',
+    // The harbour's own check and the jetty's stand-in check left the card with "Checks here" (pp93-1), and their
+    // pack sentence with it (#1133 B, G1's ⓘ): no GM screen the layout page reaches reads it now (#1386's ⚑).
+    title: "the GM's place page: Locations' one lines",
+    url: '/layout.html?as=gm&placePage=spots&session=running&hidden=location:identity',
     part: 'main',
     fact: (page) => page.getByText('Where the bog road gives out.'),
-    // The pack's sentence is behind the check's ⓘ since #1133 B, G1: the ⓘ stands only where the sentence is read.
-    more: [(page) => page.locator('.place-page__check').getByRole('button', { name: /^About / })],
     ready: (page) => page.getByText('What the tide left').first(),
   },
   {
-    picture: 'place-page-jetty',
-    title: "the GM's place page at the jetty: the check of the place it sits in",
-    url: '/layout.html?as=gm&placePage=spot&session=running&hidden=location:identity,location:encounterCheck',
-    part: 'main',
-    // The pack's sentence is behind the check's ⓘ since #1133 B, G1: the ⓘ stands only where the sentence is read.
-    fact: (page) => page.locator('.place-page__check').getByRole('button', { name: /^About / }),
-    ready: (page) => page.locator('.place-page__name'),
-  },
-  {
     picture: 'rules-strip',
-    title: "the place's rules strip: its own procedure and its rule's button",
+    // The rule's button left the card's head in pp93-1 (the rule is read in the Rules sheet).
+    title: "the place's rules strip: its own procedure",
     url: '/layout.html?as=gm&placePage=spots&session=running&strip=long&hidden=location:procedure,location:rules',
     part: 'main',
     fact: (page) => page.getByText('Look across the water'),
-    more: [(page) => page.getByRole('button', { name: /Someone fell in/ })],
     ready: (page) => page.locator('.place-page__name'),
   },
   {

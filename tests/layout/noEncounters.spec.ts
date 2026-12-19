@@ -3,7 +3,8 @@
 // pack says `"encounterCheck": { "none": true, "note": … }`, the party at a spot inside it. What it checks, in plain
 // words, at 375 px and on a tablet, light and dark, with a long harbour name too (&name=long):
 //   * the Encounter check tile reads "None here" with the small line "Its own rule.", neither cut (finding 1);
-//   * "Checks here" reads "No encounters here." with its switch on, then the pack's sentence and whose rule it is;
+//   * the card holds no check switch (pp93-1); the Rules sheet reads "No encounters here." with its switch on, then
+//     the pack's sentence and whose rule it is;
 //   * a tap on the switch reads "Encounters as usual here." with the switch off;
 //   * nothing scrolls sideways, every tap is 44 px, and axe finds no serious problem.
 // And a player's side (G-27 piece B, #190; page 48, 48-2 B), at 375 px, light and dark, with a long name too
@@ -34,23 +35,28 @@ for (const size of [
       test.describe(`a place with no encounters (${size.width}, ${scheme}${name ? ', a long name' : ''})`, () => {
         test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-        // Purpose (dg-3, dg-17 findings 1, 2 and 4): the tile says "None here", "Its own rule.", whole at 375 px
-        // whatever the place's name; the card says no encounters here with the pack's sentence and whose rule it is,
-        // and switched off, encounters as usual.
-        test('the tile says None here and the card says No encounters here', async ({ page }) => {
+        // Purpose (dg-3, dg-17 findings 1, 2 and 4; pp93-1): the tile says "None here", "Its own rule.", whole at
+        // 375 px whatever the place's name; the card holds no "No encounters here." switch, and the Rules sheet does,
+        // with the pack's sentence and whose rule it is, and switched off, encounters as usual.
+        test('the tile says None here and the Rules sheet says No encounters here', async ({ page }) => {
           await openQuiet(page, name);
           const tile = page.getByRole('button', { name: /^Encounter check:/ });
           await expect(tile).toHaveAttribute('aria-label', 'Encounter check: None here. Its own rule.');
           expect(await cut(page, '.scene-fact__value-text')).toBe(false);
           expect(await cut(page, '.scene-fact__sub-text')).toBe(false);
-          const toggle = page.getByRole('switch', { name: 'No encounters here.' });
+          await expect(page.getByRole('switch', { name: 'No encounters here.' })).toHaveCount(0);
+          // The place card's own Rules button, not a tab: the open-tab rule's name match is a false positive here.
+          // eslint-disable-next-line tome/layout-open-tab
+          await page.locator('.place-page__card').first().getByRole('button', { name: 'Rules', exact: true }).click();
+          const sheet = page.getByRole('dialog', { name: /Rules/ });
+          const toggle = sheet.getByRole('switch', { name: 'No encounters here.' });
           await expect(toggle).toHaveAttribute('aria-checked', 'true');
-          await expect(page.getByText(/^The harbour watch keeps the quay quiet\. .+’s? own rule\.$/)).toBeVisible();
+          await expect(sheet.getByText(/^The harbour watch keeps the quay quiet\. .+’s? own rule\.$/)).toBeVisible();
           await page.screenshot({ path: `test-results/layout-screens/no-encounters-${size.width}-${scheme}${name ? '-long' : ''}.png`, fullPage: true });
           expect(await layoutProblems(page)).toEqual([]);
           expect(await accessibilityProblems(page)).toEqual([]);
           await toggle.click();
-          await expect(page.getByRole('switch', { name: 'Encounters as usual here.' })).toHaveAttribute('aria-checked', 'false');
+          await expect(sheet.getByRole('switch', { name: 'Encounters as usual here.' })).toHaveAttribute('aria-checked', 'false');
           await page.screenshot({ path: `test-results/layout-screens/no-encounters-off-${size.width}-${scheme}${name ? '-long' : ''}.png`, fullPage: true });
           expect(await layoutProblems(page)).toEqual([]);
         });

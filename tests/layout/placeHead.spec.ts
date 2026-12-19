@@ -5,7 +5,7 @@
 //     2026-11-14), so nothing runs past the card and the page never scrolls sideways;
 //   * with the campaign menu folded to its rail (mn-1, Francis 2026-11-14: folded by default, now in this stack; set
 //     here through the stored choice either way), the page has two columns from 680 px (ap-16); the card's
-//     own width decides the head: where the name's column keeps its floor (13 rem) the rule's button and Move on sit at
+//     own width decides the head: where the name's column keeps its floor (13 rem) the book button and Move on sit at
 //     its right (p2p-10; page 23's LA1; page 11's frames 1a and 6, page 16's T1), as on a tablet (1024 px); else on a
 //     line of their own straight under the name, at the right (page 16, T12 A), as on an upright iPad (834 px) and at
 //     680 px. There is no line under the name any more (B3), so they never stand under a description. (B3's plan asks
@@ -62,8 +62,8 @@ for (const size of [
     // right, never in a bar; on a phone they are in the bar with the name the card's whole width.
     test('the longest name: whole words, the actions beside, under or in the bar', async ({ page }) => {
       await openPlace(page, 'long');
-      // The rule's button loads after the name: wait for it, so the head is measured whole.
-      await expect(page.getByRole('button', { name: 'Someone fell in' }).first()).toBeVisible();
+      // Move on is the head's (no rule's button since pp93-1): wait for it, so the head is measured whole.
+      await expect(page.getByRole('button', { name: 'Move on' }).first()).toBeVisible();
       expect(await wordSplit(page)).toBeNull();
       const words = (await page.locator('.place-page__title-words').boundingBox())!;
       const row = (await page.locator('.place-page__title-row').boundingBox())!;
@@ -119,7 +119,7 @@ test.describe('the longest name (1024 px)', () => {
   test.use({ viewport: { width: 1024, height: 768 } });
   test('the buttons and the name, words unbroken', async ({ page }) => {
     await openPlace(page, 'long');
-    await expect(page.getByRole('button', { name: 'Someone fell in' }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Move on' }).first()).toBeVisible();
     expect(await wordSplit(page)).toBeNull();
     await page.screenshot({ path: 'test-results/layout-screens/place-head-long-1024-menu-open.png', fullPage: true });
   });
@@ -135,7 +135,7 @@ for (const size of [
     test.use({ viewport: { width: size.width, height: size.height } });
     test('breaks inside the line; nothing runs past the card', async ({ page }) => {
       await openPlace(page, 'word');
-      await expect(page.getByRole('button', { name: 'Someone fell in' }).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Move on' }).first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       const card = (await page.locator('.place-page__card').first().boundingBox())!;
       const name = (await page.locator('.place-page__name').boundingBox())!;
@@ -153,8 +153,8 @@ for (const size of [
 // The Location's card redrawn (plan scene-point-to-point B3; p2p-10 to p2p-12, p2p-14; page 23, LA1 and LA4 B,
 // approved 2026-11-18), at the jetty (`?placePage=spot&session=running`) with two of its five pieces shown, as LA1.
 // Purpose, in plain words: on a phone and on a tablet the card has no "Pieces" heading, no "Players see", no Rename
-// and no calls line; the description comes first with the words naming other pieces bold and underlined; the check's
-// card gives the pack's sentence with its die behind the ⓘ beside the switch (#1133 B, G1); Hide all stands at the
+// and no calls line; the description comes first with the words naming other pieces bold and underlined; there is no
+// check's card (pp93-1: Checks here went, its switch is in Rules); Hide all stands at the
 // foot beside Piece and Picture (no "+", #1133 B, I1), with no count (#1133 B, G3), every one of them 44 px tall and in one row on
 // the tablet; Notes is one folded row of 44 px with nothing of the notes showing,
 // and opened it holds the source line; Move on carries the footprints; nothing scrolls sideways, and axe finds no
@@ -194,16 +194,9 @@ for (const size of [
       const look = await marked.first().evaluate((el) => ({ weight: Number(getComputedStyle(el).fontWeight), line: getComputedStyle(el).textDecorationLine }));
       expect(look.weight).toBeGreaterThanOrEqual(700);
       expect(look.line).toContain('underline');
-      // The check's card: the pack's sentence behind the ⓘ beside the switch (#1133 B, G1), its die drawn.
-      await expect(card.locator('.place-page__check-sentence')).toHaveCount(0);
-      const info = card.locator('.place-page__check').getByRole('button', { name: 'About Encounter check' });
-      expect(Math.round((await info.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
-      await info.click();
-      const sentence = page.getByRole('dialog', { name: 'Encounter check' }).locator('.place-page__check-sentence');
-      await expect(sentence).toHaveText('Roll d6 for an encounter each time the party rows to a new Location.');
-      await expect(sentence.locator('.die-glyph--d6')).toHaveCount(1);
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('dialog', { name: 'Encounter check' })).toHaveCount(0);
+      // No check's card on the page (pp93-1; story 15): the check's switch is the Rules sheet's.
+      await expect(card.getByRole('switch', { name: /Encounter check/ })).toHaveCount(0);
+      await expect(card.getByText('Checks here')).toHaveCount(0);
       // The foot: Piece at the left, Hide all at the right, each control 44 px tall; one row on a tablet.
       const foot = card.locator('.place-page__foot');
       const [add, hide, f] = await Promise.all([
