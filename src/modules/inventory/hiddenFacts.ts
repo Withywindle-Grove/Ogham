@@ -165,3 +165,31 @@ export function hiddenFacts(line: LineFacts, whole: Record<string, unknown> | nu
   }
   return facts;
 }
+
+/** One of the GM's eye rows (MG-5, 85-F2): a fact the item hides, and whether the players are shown it now. */
+export interface RevealRow {
+  fact: HiddenFact;
+  shown: boolean;
+}
+
+/**
+ * The GM's eye rows (MG-5, #1035; 85-F2): every fact the item hid, in the fact list's order, each shown when the line's
+ * `revealedFields` holds it and hidden while `hiddenFacts` still lists it. The told ones are read from the line as it
+ * was before any tell (an item that started unidentified, its copy with nothing told), so a told fact keeps its place.
+ */
+export function revealRows(line: LineFacts, whole: Record<string, unknown> | null, trueName = ''): RevealRow[] {
+  const hidden = hiddenFacts(line, whole, trueName);
+  const told = new Set(line.revealedFields);
+  const before = hiddenFacts(
+    { identified: line.identified && !told.has('name'), revealedFields: [], details: {}, chargesHidden: line.chargesHidden || told.has('charges'), category: line.category },
+    whole,
+    trueName,
+  );
+  const rows = before.flatMap((fact): RevealRow[] => {
+    const still = hidden.find((h) => h.id === fact.id);
+    return still ? [{ fact: still, shown: false }] : told.has(fact.id) ? [{ fact, shown: true }] : [];
+  });
+  // A fact still hidden that the untold copy does not list (none known): kept, at the end, so no hidden fact is lost.
+  const listed = new Set(rows.map((r) => r.fact.id));
+  return [...rows, ...hidden.filter((h) => !listed.has(h.id)).map((fact) => ({ fact, shown: false }))];
+}

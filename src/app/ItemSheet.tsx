@@ -70,7 +70,8 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { GmLine } from '../ui/GmLine.tsx';
 import type { Line } from '../modules/library/describe.ts';
 import { usePlayerView } from './playerView.ts';
-import { factsOf, RevealPopup } from './RevealPopup.tsx';
+import { RevealEyeRows } from './RevealEyeRows.tsx';
+import { factsOf } from './RevealPopup.tsx';
 import { WhatPlayersSee } from './WhatPlayersSee.tsx';
 import { LinkedNote, useLinkDetails } from './LinkedNote.tsx';
 
@@ -245,12 +246,11 @@ export function ItemSheet(props: ItemSheetProps) {
   const blocked = useBlockedSheet();
   const { figure, setFigure, recharging, setRecharging, alsoHomebrew, setAlsoHomebrew, moving, setMoving, warned, setWarned, rechargeBy, setRechargeBy } = state;
   // The GM's view as the player (pg32-3, pg32-4; M3g, M3g2): the sheet is the player's, with no GM tool and no hidden
-  // figure, plus the GM's line. "Reveal" opens the Reveal pop-up (k22-8, replacing ⚑ 40's reading for G3), in the view
+  // figure, plus the GM's line. The eye rows tell or hide each fact (MG-5, 85-F2; once "Reveal"'s pop-up, k22-8), in the view
   // and out of it; "Edit what players see" its form, on an unidentified item (K22c).
   const view = usePlayerView();
   const gmTruth = isGm(user, campaign.id);
   const gmHere = gmTruth && view === null;
-  const [revealing, setRevealing] = useState(false);
   const [editingLook, setEditingLook] = useState(false);
   const unidentified = line.identified === false;
   // The GM's own sheet outside the view reads the true name, "Players see: …" under it (K22g, 4; ⚑ 10, the driver's call).
@@ -344,7 +344,7 @@ export function ItemSheet(props: ItemSheetProps) {
   // "What you notice" (k22-7): on the player's sheet until the true name is told; an empty one shows no line (k22-3).
   const notice = unidentified && !gmHere && line.noticed?.trim() ? line.noticed.trim() : null;
   // For the GM: the entry's hidden fields this line doesn't show yet (outside the view, the "Hidden from players" group's
-  // lines, pick 13), and the facts still hidden (K22b's list) for the GM's line and "Reveal".
+  // lines, pick 13), and the facts still hidden (K22b's list) for the GM's line and the eye rows.
   const gm = gmHere;
   const unrevealed = gmTruth && entry && Array.isArray(entry.data.gmOnly) ? entry.data.gmOnly.map(String).filter((key) => key in entry.data && !(key in line.details)) : [];
   const hiddenOf = (keys: string[]) => (entry && keys.length > 0 ? describeEntry({ ...entry, data: Object.fromEntries(keys.map((key) => [key, entry.data[key]])) }, () => undefined, { gm: true, categoryWord: categoryOf }).lines : []);
@@ -358,9 +358,11 @@ export function ItemSheet(props: ItemSheetProps) {
   const gmLine = view && gmTruth ? gmLineWords([...factLines(facts), ...hiddenOf(unrevealed.filter((key) => !FACT_KEYS.has(key))), ...valueLines], line.chargesHidden && secret ? { ...secret, used: line.chargesUsed } : null, gmFacts, gmUnit) : null;
   // "Reveal" above the player's own rows (M3g), on every item with a fact still hidden (k22-8; pg32-4: none, no row);
   // "Edit what players see" under it while the item is unidentified (pick 1). Both the GM's alone.
-  const revealRow = gmTruth && (facts.length > 0 || unidentified) && (
+  // MG-5 (85-F2): the eye rows stand where "Reveal" stood, one a fact still hidden or told (the Reveal pop-up's place).
+  const toldAny = (line.revealedFields ?? []).length > 0;
+  const revealRow = gmTruth && (facts.length > 0 || toldAny || unidentified) && (
     <>
-      {facts.length > 0 && <ListRow icon={<Icon name="eye" size={24} />} title="Reveal" onOpen={() => (busy ? undefined : setRevealing(true))} />}
+      {(facts.length > 0 || toldAny) && <RevealEyeRows line={line} entry={entry} secret={secret} carrier={carrier} db={db} user={user} run={run} busy={busy} />}
       {unidentified && <ListRow icon={<Icon name="quill-ink" size={24} />} title="Edit what players see" onOpen={() => (busy ? undefined : setEditingLook(true))} />}
     </>
   );
@@ -687,7 +689,7 @@ export function ItemSheet(props: ItemSheetProps) {
               // Recharge is a button that opens a prompt (ruled 2026-10-24); where the item can't be recharged,
               // the GM still can, by fiat, from a quiet "Recharge (fiat)".
               <div className="pack__actions">
-                {/* The count is told from "Reveal"'s pop-up, "Its charges" (k22-8). */}
+                {/* The count is told from its eye row, "Its charges" (MG-5; once Reveal's pop-up, k22-8). */}
                 <button type="button" className={charged.rechargeable ? 'button-secondary' : 'button-secondary button-secondary--small'} aria-busy={busy} onClick={() => setRecharging(true)}>
                   {charged.rechargeable ? 'Recharge' : 'Recharge (fiat)'}
                 </button>
@@ -739,14 +741,13 @@ export function ItemSheet(props: ItemSheetProps) {
           </div>
         )}
         {hiddenLines.length > 0 && (
-          // Outside the view the group keeps its lines; its buttons are "Reveal"'s pop-up now (pick 13, k22-8).
+          // Outside the view the group keeps its lines; its buttons are the eye rows now (MG-5; pick 13, k22-8).
           <div className="pack__hidden" role="group" aria-label="Hidden from players">
             <span className="label">Hidden from players</span>
             <Lines lines={hiddenLines} kv />
           </div>
         )}
         {revealRow && (!may || waiting) && <RowList label="Item actions">{revealRow}</RowList>}
-        {revealing && <RevealPopup line={line} entry={entry} secret={secret} carrier={carrier} db={db} user={user} campaign={campaign} run={run} busy={busy} onClose={() => setRevealing(false)} />}
         {editingLook && (
           <WhatPlayersSee line={line} carrier={carrier} singular={categorySingular} db={db} user={user} campaign={campaign} run={run} busy={busy} onClose={() => setEditingLook(false)} />
         )}
@@ -793,7 +794,7 @@ export function ItemSheet(props: ItemSheetProps) {
         )}
         {may && !waiting && (
           <>
-            {/* The rows that stay (plan C): Reveal, the count, Hide from At hand, homebrew. Moving and what takes it out
+            {/* The rows that stay (plan C): the eye rows, the count, Hide from At hand, homebrew. Moving and what takes it out
                 of the pack are the groups under them (85-B1). */}
             <RowList label="Item actions">
               {revealRow}
