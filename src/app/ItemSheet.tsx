@@ -273,9 +273,6 @@ export function ItemSheet(props: ItemSheetProps) {
   const inside = isContainer(line) ? lines.filter((l) => l.containerLineId === line.id && !l.equipped) : [];
   const room = isContainer(line) ? heldIn(line, lines, mode) : null;
   const weighsEmpty = isContainer(line) ? (toLoadLine(line).container?.weightEmpty ?? (mode === 'slot' ? line.slots : line.weightCoin)) : null;
-  // Move to (pt-8, finding 4; 85-B1, 85-B2): this character's places, the one it is in first; the Party stash is
-  // `others`' (Give to's list has it first).
-  const stash = others.find((o) => o.locationId !== null) ?? null;
   const toast = useToast();
   // The player's own Pack on the campaign store: Give to shows at once (perf P7b).
   const atOnce = useContext(AtOnce);
@@ -324,11 +321,15 @@ export function ItemSheet(props: ItemSheetProps) {
       ]
     : [];
   // A container's "weighs 20 empty" says its weight, so its sheet leaves the Weight line out (85-B2).
+  // A weapon's Bonus rows go where its Attack row shows (F-038, ruled 17 Dec, "Fold into the Attack line"): the Attack
+  // line already holds both numbers.
+  const attackShown = !!weapon && (weaponRolls.length > 0 || weaponRows.length > 0);
+  const shownFields = attackShown ? { ...fields, lines: fields.lines.filter((l) => l.label !== 'Bonus') } : fields;
   const fieldLines = factsFirst
-    ? { ...fields, figures: [], lines: fields.lines.filter((l) => l.label !== 'Gear' && l.label !== 'Treasure') }
+    ? { ...shownFields, figures: [], lines: shownFields.lines.filter((l) => l.label !== 'Gear' && l.label !== 'Treasure') }
     : dressed && room && weighsEmpty != null
-      ? { ...fields, figures: fields.figures.filter((f) => f.label !== 'Weight') }
-      : fields;
+      ? { ...shownFields, figures: shownFields.figures.filter((f) => f.label !== 'Weight') }
+      : shownFields;
   // The item's own words for the At hand pop-up, as built (its description and notes).
   const ownNotes = ['description', 'notes'].map((key) => detailData[key]).filter((v): v is string => typeof v === 'string' && v.trim() !== '');
   // Once everything is told the item's own description stands where its look stood (pick 11, his fix).
@@ -478,7 +479,9 @@ export function ItemSheet(props: ItemSheetProps) {
   const star = pinnable ? <PinStar pinned={line.pinned} onToggle={togglePin} /> : undefined;
   const source = packShortName ? sourceLine(line.details.source, packShortName, () => undefined, undefined, sourceTitles) : null;
   const counted = charged && may && (line.chargesHidden || line.chargesLeft !== null);
-  const places = may && !waiting ? moveToPlaces(line, lines, mode, { carrier, stash, rules }) : [];
+  // Move to (pt-8, finding 4; 85-B1, 85-B2): this character's places, the one it is in first; no Party Stash (F-070):
+  // Give to lists it first.
+  const places = may && !waiting ? moveToPlaces(line, lines, mode, { carrier, rules }) : [];
   /**
    * A tap on a Move to place (pt-8): the place it is in does nothing; one that cannot take it says why in the pop-up from
    * the tapped button (hard rule 10; page 92 part 2, 92-8); any other moves all of it there at once, with Undo in the toast (the built commands: put-on, move, give).
@@ -487,7 +490,6 @@ export function ItemSheet(props: ItemSheetProps) {
     if (busy || place.current) return;
     if (place.kind === 'equip') return blockedEquip ? blocked.explain(blockedEquip, '', button) : void putOnOrOff();
     if (place.kind === 'loose') return onMove(line.qty, { kind: 'carried' }, 'put');
-    if (place.kind === 'stash') return onMove(line.qty, { kind: 'give', to: place.to }, 'give');
     const there = withTheStart(place.line.name);
     if (place.why === 'full') return blocked.explain(`${there} is full`, 'Make room in it, or choose another place.', button);
     if (place.why === 'kind') return blocked.explain(`${there} can’t take ${shownName(line.name)}`, 'It holds only its own kind of thing.', button);
@@ -628,7 +630,7 @@ export function ItemSheet(props: ItemSheetProps) {
         {/* The GM's line under the item's figures, after its details (M3g2; audit fix 7, 2026-11-24). */}
         {gmLine && <GmLine>{gmLine}</GmLine>}
         {patchLines.length > 0 && <p className="auth__meta">Changed by your rules: {patchLines.join('; ')}.</p>}
-        {weapon && (weaponRolls.length > 0 || weaponRows.length > 0) && (
+        {attackShown && (
           // The weapon's figure (C3) opens where it comes from (sq-4), as every figure does.
           <RowList>
             <ListRow title="Attack" sub={weapon} onOpen={() => setFigure(true)} />
@@ -814,11 +816,12 @@ export function ItemSheet(props: ItemSheetProps) {
                   </span>
                 </div>
               )}
-              {/* What shows At hand by itself can be hidden and shown again (ruled 2026-10-23); a pin is the star above. */}
-              {carrier.actorId && !pinnable && (
+              {/* Hide from At hand left the item sheet (F-071): At hand's own pop-up hides a thing. What is hidden keeps
+                  Show in At hand here, its one way back (ruled 2026-10-23); a pin is the star above. */}
+              {carrier.actorId && !pinnable && line.atHandHidden && (
                 <ListRow
-                  title={line.atHandHidden ? 'Show in At hand' : 'Hide from At hand'}
-                  onOpen={() => (held ? undefined : void tapRun(() => runCommand(registry, db, user, hideFromAtHand, { line: ref, hidden: !line.atHandHidden }), true))}
+                  title="Show in At hand"
+                  onOpen={() => (held ? undefined : void tapRun(() => runCommand(registry, db, user, hideFromAtHand, { line: ref, hidden: false }), true))}
                   chevron={false}
                 />
               )}
@@ -935,15 +938,13 @@ const PLACE_ICON = {
   'In hand': 'grab',
   loose: 'open-palm',
   container: 'swap-bag',
-  stash: 'open-chest',
 } as const;
 
-/** A place's words on its button: the container's name, "Worn" or "In hand", "Carried loose", the stash's name. */
+/** A place's words on its button: the container's name, "Worn" or "In hand", "Carried loose". */
 function placeWords(place: MovePlace): string {
   if (place.kind === 'container') return shownName(place.line.name);
   if (place.kind === 'equip') return place.words;
-  if (place.kind === 'loose') return 'Carried loose';
-  return place.to.name;
+  return 'Carried loose';
 }
 
 /**

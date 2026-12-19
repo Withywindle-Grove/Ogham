@@ -125,7 +125,8 @@ export function PackTabTiles({
     <TileGrid label="Pack at a glance" className="pack-tiles">
       <LoadTile load={view.tiles.load} rules={rules} from={from} move={view.tiles.move} treasure={treasure} />
       {heaviest.length > 0 && (
-        <Tile cols={2} label="Heaviest" className="pack-tiles__heaviest">
+        // Heaviest across the column, so Purse and Party Stash stand side by side under it (ff-10; 94-10B).
+        <Tile cols={4} label="Heaviest" className="pack-tiles__heaviest">
           <ul className="pack-tiles__heavy">
             {heaviest.map((row) => (
               <li key={row.line.id}>
@@ -156,7 +157,7 @@ export function PackTabTiles({
       {stash && (
         <ButtonTile
           className="pack-tiles__stash"
-          label="Party stash"
+          label="Party Stash"
           figure={
             <>
               <ValueReturn at={stash.returnedAt ?? 0}>{stash.things}</ValueReturn>
@@ -164,7 +165,7 @@ export function PackTabTiles({
             </>
           }
           line={stash.coin ?? undefined}
-          button={<StackedButton icon="open-chest" label="Stash" beside aria-label={`Party stash: ${stash.things}${stash.waiting ? ', waiting' : ''}`} onClick={stash.onOpen} />}
+          button={<StackedButton icon="open-chest" label="Stash" beside aria-label={`Party Stash: ${stash.things}${stash.waiting ? ', waiting' : ''}`} onClick={stash.onOpen} />}
         />
       )}
       {waiting && (

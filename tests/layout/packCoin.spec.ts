@@ -75,7 +75,7 @@ for (const size of SIZES) {
           await coinLine(page).click();
           await page.getByRole('button', { name: 'Give to' }).click();
           await page.getByRole('textbox', { name: 'Herons' }).fill('10');
-          await page.getByRole('radio', { name: 'Party stash' }).click();
+          await page.getByRole('radio', { name: 'Party Stash' }).click();
           await expect(page.getByRole('button', { name: 'Put in 10 herons' })).toBeVisible();
         },
       },

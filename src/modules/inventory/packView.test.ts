@@ -197,14 +197,15 @@ describe('a row', () => {
   });
 
   // Purpose: the row's weight at the right (pir-1, pir-2) is the stack's weight; small gear, counted in the small-gear
-  // lump with no weight of its own, says "small"; a weightless tiny thing keeps "—", and so does a thing with no weight
-  // that is not small gear.
-  it('shows the stack’s weight at the right, "small" for small gear and "—" for a weightless tiny thing', () => {
+  // lump with no weight of its own, says "small"; a weightless tiny thing shows nothing, and so does a thing with no
+  // weight that is not small gear (F-068: only the dash rows go blank).
+  it('shows the stack’s weight at the right, "small" for small gear and nothing for a weightless tiny thing', () => {
     const coin = combineEncumbrance([{ coin: { maxLoadCoin: 1600, tiers: [], miscGearCoin: 80, miscGearCategories: ['gear'] } }]);
     expect(rowWeight(line('Arrows', { weightCoin: 1, qty: 20, stack: 20 }), 'coin', coin)).toEqual({ weight: '20 coins', holds: null });
     expect(rowWeight(line('Chalk'), 'coin', coin)).toEqual({ weight: 'small', holds: null });
-    expect(rowWeight(line('Chalk'), 'coin', coin, [], { tiny: true })).toEqual({ weight: '—', holds: null });
-    expect(rowWeight(line('Ring', { category: 'jewellery' }), 'coin', coin)).toEqual({ weight: '—', holds: null });
+    expect(rowWeight(line('Chalk'), 'coin', coin, [], { tiny: true })).toEqual({ weight: '', holds: null });
+    expect(rowWeight(line('Ring', { category: 'jewellery' }), 'coin', coin)).toEqual({ weight: '', holds: null });
+    expect(rowWeight(line('Rope'), 'slot', coin)).toEqual({ weight: '', holds: null });
     // A thing of a small-gear kind with its own weight shows that weight.
     expect(rowWeight(line('Grapnel', { weightCoin: 999, qty: 1 }), 'coin', coin)).toEqual({ weight: '999 coins', holds: null });
     // No small gear outside the coin mode.
@@ -224,10 +225,10 @@ describe('a row', () => {
   });
 
   // Purpose: treasure in the coin mode weighs what its own weight says (FX3-16); the coin mode gives a treasure with
-  // no weight of its own none, so it shows "—" (the departure in pr-text.md).
-  it('shows treasure’s own weight in the coin mode, and "—" where it has none', () => {
+  // no weight of its own none, so it shows nothing (F-068).
+  it('shows treasure’s own weight in the coin mode, and nothing where it has none', () => {
     expect(rowWeight(line('Pearls', { category: 'gem', weightCoin: 1, qty: 6 }), 'coin', rules)).toEqual({ weight: '6 coins', holds: null });
-    expect(rowWeight(line('Pearls', { category: 'gem', qty: 6 }), 'coin', rules)).toEqual({ weight: '—', holds: null });
+    expect(rowWeight(line('Pearls', { category: 'gem', qty: 6 }), 'coin', rules)).toEqual({ weight: '', holds: null });
   });
 
   it('says worn or in hand, and shows a count only for stackable things', () => {

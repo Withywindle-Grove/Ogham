@@ -272,7 +272,7 @@ describe('the coin’s sheet (K10)', () => {
     await user.click(within(sheet()).getByRole('button', { name: 'Give to' }));
     expect(within(sheet()).getByRole('heading', { name: 'Give to' })).toBeTruthy();
     const choices = within(sheet()).getAllByRole('radio').map((r) => r.textContent);
-    expect(choices).toEqual(['Party stash', 'Moss']);
+    expect(choices).toEqual(['Party Stash', 'Moss']);
     // Nothing of Moss's coin is shown.
     expect(sheet().textContent).not.toMatch(/7|crowns?\s*7/);
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '5');
@@ -292,7 +292,7 @@ describe('the coin’s sheet (K10)', () => {
     await user.click(await coinRow());
     await user.click(within(sheet()).getByRole('button', { name: 'Give to' }));
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '10');
-    await user.click(within(sheet()).getByRole('radio', { name: 'Party stash' }));
+    await user.click(within(sheet()).getByRole('radio', { name: 'Party Stash' }));
     await user.click(within(sheet()).getByRole('button', { name: 'Put in 10 herons' }));
     expect(await screen.findByText('Wren put 10 herons in the stash')).toBeTruthy();
     expect(world.tables.purses.find((p) => p.location_id !== null)!.coins).toEqual({ heron: 10 });
@@ -466,11 +466,11 @@ describe('hidden means hidden, and coin weighs one a coin', () => {
   });
 });
 
-/** Sam opens Wren's Pack, then the Party stash's own screen (K11) from its row. */
+/** Sam opens Wren's Pack, then the Party Stash's own screen (K11) from its row. */
 async function openStashCoin(): Promise<User> {
   const user = await openPack();
-  await user.click(await screen.findByRole('button', { name: /^Party stash/ }));
-  await screen.findByRole('region', { name: 'Party stash' });
+  await user.click(await screen.findByRole('button', { name: /^Party Stash/ }));
+  await screen.findByRole('region', { name: 'Party Stash' });
   return user;
 }
 
@@ -494,7 +494,7 @@ describe('coin in the stash (K13, PC6, PC6b, PK4)', () => {
     await openStashCoin();
     const line = await coinRow();
     expect(line.textContent).toBe('40 herons, 12 bits');
-    const stash = screen.getByRole('region', { name: 'Party stash' });
+    const stash = screen.getByRole('region', { name: 'Party Stash' });
     expect(line.compareDocumentPosition(stash.querySelector('.pack__group')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(stash.querySelector('.stash__facts')!.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(line.querySelectorAll('button')).toHaveLength(0);
@@ -505,12 +505,12 @@ describe('coin in the stash (K13, PC6, PC6b, PK4)', () => {
     expect(await coinWords()).toBe('No coin');
   });
 
-  // Purpose: its sheet is "Party stash's coin": every coin the setting names, nought as 0, then one row, Take.
-  it('opens "Party stash’s coin": every coin the setting names, a 0 shown as 0, and one row Take, no accent', async () => {
+  // Purpose: its sheet is "Party Stash's coin": every coin the setting names, nought as 0, then one row, Take.
+  it('opens "Party Stash’s coin": every coin the setting names, a 0 shown as 0, and one row Take, no accent', async () => {
     await coinWorld({ stash: { heron: 40, bit: 12 } });
     const user = await openStashCoin();
     await user.click(await coinRow());
-    expect(within(sheet()).getByRole('heading', { name: 'Party stash’s coin' })).toBeTruthy();
+    expect(within(sheet()).getByRole('heading', { name: 'Party Stash’s coin' })).toBeTruthy();
     expect([...sheet().querySelectorAll('.book-line')].map((l) => l.textContent)).toEqual(['Crowns 0', 'Herons 40', 'Bits 12']);
     expect([...sheet().querySelectorAll('.list-row')].map((r) => r.textContent)).toEqual(['Take']);
     expect(sheet().querySelector('.button-primary')).toBeNull();
@@ -524,7 +524,7 @@ describe('coin in the stash (K13, PC6, PC6b, PK4)', () => {
     await user.click(await coinRow());
     await user.click(within(sheet()).getByRole('button', { name: 'Take' }));
     expect(within(sheet()).getByRole('heading', { name: 'Take coin' })).toBeTruthy();
-    expect(within(sheet()).getByRole('button', { name: '‹ Party stash’s coin' })).toBeTruthy();
+    expect(within(sheet()).getByRole('button', { name: '‹ Party Stash’s coin' })).toBeTruthy();
     expect(within(sheet()).getByText('The stash has 40.')).toBeTruthy();
     expect(within(sheet()).getByText('The stash has 0.')).toBeTruthy();
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '10');
@@ -577,7 +577,7 @@ describe('coin in the stash (K13, PC6, PC6b, PK4)', () => {
       const why = within(await screen.findByRole('dialog', { name: 'You’re offline' }));
       expect(why.getByText('Taking from the stash needs the party’s latest, so it waits until you’re back.')).toBeTruthy();
       expect(document.querySelector('.toast')).toBeNull();
-      expect(screen.getByRole('dialog', { name: 'Party stash’s coin' })).toBeTruthy();
+      expect(screen.getByRole('dialog', { name: 'Party Stash’s coin' })).toBeTruthy();
       expect(stashPurse()).toEqual({ heron: 40 });
     } finally {
       offline.mockRestore();
@@ -616,7 +616,7 @@ describe('the Pack tab in its approved dress (K29)', () => {
     await coinWorld({ wren: { crown: 12 } });
     await openPack();
     const pack = screen.getByRole('region', { name: 'Wren’s pack' });
-    for (const part of [pack, document.querySelector('.pack-tiles__load')!, await coinRow(), screen.getByRole('button', { name: /^Party stash/ }), pack.querySelector('.pack__group-title')!]) {
+    for (const part of [pack, document.querySelector('.pack-tiles__load')!, await coinRow(), screen.getByRole('button', { name: /^Party Stash/ }), pack.querySelector('.pack__group-title')!]) {
       expect(part.closest('.book-type')).not.toBeNull();
       expect(part.closest('.pack-dress')).not.toBeNull();
     }
@@ -645,11 +645,11 @@ describe('the Pack tab in its approved dress (K29)', () => {
     await coinWorld({ stash: { heron: 40 } });
     ewerInStash();
     const user = await openStashCoin();
-    const stash = screen.getByRole('region', { name: 'Party stash' });
+    const stash = screen.getByRole('region', { name: 'Party Stash' });
     expect(stash.closest('.book-type')).not.toBeNull();
     expect(stash.closest('.pack-dress')).not.toBeNull();
     await user.click(await screen.findByRole('button', { name: /^Coin: / }));
-    expect(within(sheet()).getByRole('heading', { name: 'Party stash’s coin' }).closest('.book-type')).not.toBeNull();
+    expect(within(sheet()).getByRole('heading', { name: 'Party Stash’s coin' }).closest('.book-type')).not.toBeNull();
   });
 });
 
@@ -696,8 +696,8 @@ describe('the Pack tab’s dress on a landscape tablet (K29’s review, finding 
     // The stash's screen: the taker's room in the side column, and a stack's Take sheet.
     cleanup();
     const again = await openPack();
-    await again.click(await screen.findByRole('button', { name: /^Party stash/ }));
-    const stash = await screen.findByRole('region', { name: 'Party stash' });
+    await again.click(await screen.findByRole('button', { name: /^Party Stash/ }));
+    const stash = await screen.findByRole('region', { name: 'Party Stash' });
     const room = screen.getByRole('region', { name: 'Wren’s room' });
     expect(stash.contains(room)).toBe(false);
     dressed(room);
@@ -720,25 +720,25 @@ describe('a name ending in s takes the mark alone (Home Two audit of #50, findin
     expect(back.textContent).toBe('‹ Lantern Wardens’ coin');
   });
 
-  // Purpose: a character whose name ends in s gets the mark alone on the Party stash's way back to the pack.
-  it('the Party stash’s way back reads "Lantern Wardens’ pack"', async () => {
+  // Purpose: a character whose name ends in s gets the mark alone on the Party Stash's way back to the pack.
+  it('the Party Stash’s way back reads "Lantern Wardens’ pack"', async () => {
     await coinWorld();
     world.tables.actors.find((a) => a.id === wren)!.name = 'Lantern Wardens';
     const user = await openPack('Lantern Wardens');
-    await user.click(await screen.findByRole('button', { name: /^Party stash/ }));
-    await screen.findByRole('region', { name: 'Party stash' });
+    await user.click(await screen.findByRole('button', { name: /^Party Stash/ }));
+    await screen.findByRole('region', { name: 'Party Stash' });
     const back = screen.getByRole('button', { name: /^Back to / });
     expect(back.getAttribute('aria-label') ?? back.textContent).toBe('Back to Lantern Wardens’ pack');
   });
 
   // Purpose: a character whose name ends in s gets the mark alone on the stash's room for the taker, its region and
   // its heading.
-  it('the Party stash’s room reads "Lantern Wardens’ room"', async () => {
+  it('the Party Stash’s room reads "Lantern Wardens’ room"', async () => {
     await coinWorld();
     world.tables.actors.find((a) => a.id === wren)!.name = 'Lantern Wardens';
     const user = await openPack('Lantern Wardens');
-    await user.click(await screen.findByRole('button', { name: /^Party stash/ }));
-    await screen.findByRole('region', { name: 'Party stash' });
+    await user.click(await screen.findByRole('button', { name: /^Party Stash/ }));
+    await screen.findByRole('region', { name: 'Party Stash' });
     const room = screen.getByRole('region', { name: 'Lantern Wardens’ room' });
     expect(within(room).getByRole('heading', { name: 'Lantern Wardens’ room' })).toBeTruthy();
   });
@@ -824,8 +824,8 @@ describe('a spend shown at once on the store (perf P7b, #730; page 71, A4, B1)',
     expect(line.closest('.tile')!.querySelector('.value-return')).toBeTruthy();
     expect(purseOf(wren)).toEqual({ heron: 8 });
     // The fade is once: the coin line drawn again later (after the stash's screen) does not fade again.
-    await user.click(screen.getByRole('button', { name: /^Party stash/ }));
-    await screen.findByRole('region', { name: 'Party stash' });
+    await user.click(screen.getByRole('button', { name: /^Party Stash/ }));
+    await screen.findByRole('region', { name: 'Party Stash' });
     // The stash's screen keeps its way back in words (mpd-6): back to the pack.
     await user.click(screen.getByRole('button', { name: /’s pack$/ }));
     expect((await coinFigure()).querySelector('.value-return')).toBeNull();
@@ -860,7 +860,7 @@ describe('a give shown at once on the store (DC7, #892)', () => {
     await user.click(await coinRow());
     await user.click(within(sheet()).getByRole('button', { name: 'Give to' }));
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '10');
-    await user.click(within(sheet()).getByRole('radio', { name: 'Party stash' }));
+    await user.click(within(sheet()).getByRole('radio', { name: 'Party Stash' }));
     await user.click(within(sheet()).getByRole('button', { name: 'Put in 10 herons' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('Wren put 10 herons in the stash')).toBeTruthy();

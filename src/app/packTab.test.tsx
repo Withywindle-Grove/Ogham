@@ -7,8 +7,9 @@
 //   Each container is its own box, open at first, with "Holds X of Y" and a › that opens its sheet; its fold is kept on
 //   this device under one key per container ("box:<line id>"), and a folded box shows its summary line.
 //   Every row has a pin star; a tap pins the item at once with an Undo toast, and Undo unpins it.
-//   The tiles: Load and movement, Heaviest (the heaviest things, each opening its sheet) and Party stash (the Purse tile
-//   is in packCoin.test.tsx); Made by you shows only while something waits for the GM.
+//   The tiles: Load and movement, Heaviest (the heaviest things, each opening its sheet) and Party Stash (the Purse tile
+//   is in packCoin.test.tsx); Made by you shows only while something waits for the GM. The GM's view of a character has
+//   the Party Stash tile too, and the stash's screen comes back to that character's pack (ff-10).
 //   The load row, the stash row and the waiting card are no longer in the list: their tiles carry them.
 //   An empty pack says so in the list.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -27,6 +28,7 @@ vi.mock('./services.ts', async () => {
 let world: FakeWorld;
 let campaign = '';
 let wren = '';
+let gmId = '';
 type User = ReturnType<typeof userEvent.setup>;
 
 beforeEach(() => {
@@ -49,6 +51,7 @@ const idOf = (name: string) => `line-${name.toLowerCase().replace(/\W+/g, '-')}`
 /** Wren in coin mode with invented tiers, and the given lines (a stash line has no actor). */
 function fenWorld(lines: { name: string; weight?: number; stash?: boolean; extra?: Record<string, unknown> }[]) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
+  gmId = gm;
   const sam = world.addPerson('wren@lantern.example', 'Sam');
   campaign = world.addCampaign('The Ash Barrows', gm);
   wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
@@ -216,12 +219,29 @@ describe('the Pack tab (LR-6, 85-A1)', () => {
     expect(world.tables.events.filter((e) => e.type === 'inventory.pin')).toHaveLength(2);
   });
 
-  it('the tiles: Load and movement, Heaviest opening its sheet, Party stash; no Made by you while nothing waits', async () => {
+  // Purpose (ff-10, F-085; 94-10B): the GM's view of a character has the Party Stash tile too; it opens the stash's
+  // screen, whose bar reads "Party Stash" and whose way back returns to the character's pack, not to Players.
+  it("the GM's view of Wren's Pack has the Party Stash tile, and the stash's screen comes back to Wren's pack", async () => {
+    fenWorld([...loose, { name: 'Silver ewer', stash: true }]);
+    world.signInAs(gmId);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openTab(user, /^Players/);
+    await user.click(await screen.findByRole('button', { name: 'Open Wren’s pack' }));
+    const tiles = within(await screen.findByRole('group', { name: 'Pack at a glance' }));
+    await user.click(await tiles.findByRole('button', { name: /^Party Stash: 1 thing/ }));
+    expect(await screen.findByRole('region', { name: 'Party Stash' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /Wren’s pack/ }));
+    expect(await within(await screen.findByRole('group', { name: 'Pack at a glance' })).findByRole('button', { name: /^Party Stash: / })).toBeTruthy();
+  });
+
+  it('the tiles: Load and movement, Heaviest opening its sheet, Party Stash; no Made by you while nothing waits', async () => {
     fenWorld([...loose, { name: 'Silver ewer', stash: true }]);
     const user = await openPack();
     const tiles = within(screen.getByRole('group', { name: 'Pack at a glance' }));
     expect(tiles.getByRole('button', { name: /^Load and movement: Light, 40 ft a turn, 115 of 1,000 coins’ weight/ })).toBeTruthy();
-    expect(tiles.getByRole('button', { name: /^Party stash: / })).toBeTruthy();
+    expect(tiles.getByRole('button', { name: /^Party Stash: / })).toBeTruthy();
     expect(tiles.queryByRole('button', { name: /^Made by you/ })).toBeNull();
     const heaviest = tiles.getAllByRole('button', { name: /^Heaviest: / }).map((b) => b.getAttribute('aria-label'));
     expect(heaviest[0]).toMatch(/^Heaviest: Anvil stone, /);

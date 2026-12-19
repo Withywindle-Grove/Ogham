@@ -457,7 +457,9 @@ function PackTab({
   // The stash's screen is drawn only on its own player's pack with the stash read (below). Read, and it can't be (a
   // failed read, the stash or the character gone), the screen that holds it open is told, so its bar stops saying
   // "Party stash" over the pack (review of #66, nit 2).
-  const stashDrawable = !!(mine && stash && own);
+  // The GM's view of a character has the way too (ff-10, F-085; 94-10B): Move to has no stash since F-070.
+  const stashWay = own || (isGm(user, campaign.id) && !!main?.actorId);
+  const stashDrawable = !!(mine && stash && stashWay);
   useEffect(() => {
     if (view === 'pack' && stashShown && loaded !== null && !stashDrawable) setStash(false);
   }, [view, stashShown, loaded, stashDrawable, setStash]);
@@ -500,7 +502,7 @@ function PackTab({
   const tapToast = useTapToast();
   // The stash's coin (K13, pu-3): read while its own screen is open (every member may read it). Offline, the last read
   // stays, as the rest of the stash does.
-  const stashCoinOf = stashShown && stash && own ? stash.locationId : null;
+  const stashCoinOf = stashShown && stash && stashWay ? stash.locationId : null;
   const [stashCoin, setStashCoin] = useState<{ of: string; coins: Coins } | null>(null);
   const [stashCoinOpen, setStashCoinOpen] = useState(false);
   useEffect(() => {
@@ -873,9 +875,9 @@ function PackTab({
       offlineBox={boxAsked && !online}
     />
   );
-  // The "Party stash" row (K11, PK1, PK6): a player's way to the stash's own screen, under the coin line. The GM has
-  // the stash on the console (K15 brings its own frame).
-  const stashRow = mine && stash && own && view === 'pack' && (
+  // The "Party Stash" row (K11, PK1, PK6): a player's way to the stash's own screen, under the coin line; the GM's in
+  // his view of a character too (ff-10). The GM also has the stash on the console (K15 brings its own frame).
+  const stashRow = mine && stash && stashWay && view === 'pack' && (
     <StashRow
       name={stash.name}
       note={online ? thingCount(stashLines.length) : `${thingCount(stashLines.length)}, as last seen`}
@@ -1068,7 +1070,7 @@ function PackTab({
       {spendSheet.sheet}
     </div>
   );
-  if (stashShown && mine && stash && own) {
+  if (stashShown && mine && stash && stashWay) {
     // The party stash's own screen (K11), in place of the pack; Put in adds to it (today's Add item, the PR's ⚑).
     const takers = carriers.filter((c) => c.actorId !== null && c.ownerUserId === user.id);
     const taker = takers.find((c) => c.actorId === takerId) ?? mine;
@@ -1212,7 +1214,7 @@ function PackTab({
   return (
     // Every pop-up on the Pack is a Sheet (plan m5b-players-screens-standard A4): up from the bottom on a phone.
     <SheetScope.Provider value>
-    <section className={layout} aria-label={mine ? `${possessive(mine.name)} pack` : 'Party stash'}>
+    <section className={layout} aria-label={mine ? `${possessive(mine.name)} pack` : 'Party Stash'}>
       {/* Got it's and Carrying treasure's refusals: the pop-up from the tapped button (92-8; review Important 5). */}
       {blocked.sheet}
       {carrierId === null && (
@@ -1234,7 +1236,7 @@ function PackTab({
           ))}
         </div>
       )}
-      <h1 className={inBar ? 'visually-hidden' : 'pack__title'}>{mine ? `${possessive(mine.name)} pack` : 'Party stash'}</h1>
+      <h1 className={inBar ? 'visually-hidden' : 'pack__title'}>{mine ? `${possessive(mine.name)} pack` : 'Party Stash'}</h1>
       {!side && summary}
       <div className="pack__list" ref={listRef}>
       <ErrorToast message={problem} />

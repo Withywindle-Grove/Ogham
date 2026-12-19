@@ -4,10 +4,10 @@
 //   1. 85-B1: the rope's sheet leads with its facts in the body face at 16 px, Type the pack's name for its category
 //      ("Adventuring gear"); Move to is separate buttons three a row (on a phone two), not the J2 track, the backpack
 //      first and pressed in the "here" look (the Selected wash, the selected edge, the chosen accent words), every place
-//      a 44 px tap, then Give to and Drop in the leaving fill, whose colour is not the plain button's (ruling 7b and 8 of
-//      sitting C on PR 1053).
+//      a 44 px tap, no Party Stash (F-070), then Give to and Drop in the leaving fill, half the row each (F-070), whose
+//      colour is not the plain button's (ruling 7b and 8 of sitting C on PR 1053).
 //   2. 85-B2: the backpack's sheet shows its bag before its name (ruling 14), says what it holds and weighs empty, draws
-//      the fill bar, lists its three things, moves only to Worn and the Party stash, and has Empty beside Give to and Drop.
+//      the fill bar, lists its three things, moves only to Worn (F-070), and has Empty beside Give to and Drop.
 //   3. A tap on a container that cannot take the thing opens a pop-up saying why.
 //   4. The messy case: a 45-letter thing and 999 rations in the backpack (past its most) keep the sheet inside a 375 px
 //      phone; an empty belt pouch's sheet has no Empty and no "In it".
@@ -62,7 +62,8 @@ for (const size of SIZES) {
     test(`85-B1: the rope's sheet, Move to and the leaving fill (${size.name}, ${scheme})`, async ({ page }) => {
       const sheet = await openItem(page, 'Coil of rope', size, scheme);
       const move = sheet.getByRole('group', { name: 'Move to' });
-      expect(await words(move)).toEqual(['Backpack', 'Carried loose', 'Sack', 'Belt pouch', 'Quiver', 'Party stash']);
+      // No Party Stash in Move to (F-070): Give to lists it.
+      expect(await words(move)).toEqual(['Backpack', 'Carried loose', 'Sack', 'Belt pouch', 'Quiver']);
       const here = move.getByRole('button', { name: 'Backpack' });
       await expect(here).toHaveAttribute('aria-pressed', 'true');
       // Separate buttons, not the J2 track (ruling 7b): three a row on a tablet, two on a phone.
@@ -103,6 +104,11 @@ for (const size of SIZES) {
       expect(icons.every((w) => w === 24)).toBe(true);
       const leaving = sheet.getByRole('group', { name: 'Out of the pack' });
       expect(await words(leaving)).toEqual(['Give to', 'Drop']);
+      // Give to and Drop share the row's whole width, half each (F-070).
+      const halves = await leaving.getByRole('button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().width));
+      const across = await leaving.locator('.button-group').evaluate((el) => el.getBoundingClientRect().width);
+      expect(Math.abs(halves[0]! - halves[1]!)).toBeLessThanOrEqual(1);
+      expect(halves[0]! + halves[1]!).toBeGreaterThan(across * 0.9);
       // The leaving row's icons are 24 px too, and the thing's own words are in the facts line's face (85-B1's `.bline`).
       const leavingIcons = await leaving.locator('svg').evaluateAll((ss) => ss.map((s) => Math.round(s.getBoundingClientRect().width)));
       expect(leavingIcons).toEqual([24, 24]);
@@ -145,7 +151,7 @@ for (const size of SIZES) {
       await expect(inIt.locator('.pack__chevron')).toHaveCount(3);
       await targetsOk(inIt);
       const move = sheet.getByRole('group', { name: 'Move the Backpack and all in it to' });
-      expect(await words(move)).toEqual(['Worn', 'Party stash']);
+      expect(await words(move)).toEqual(['Worn']);
       const leaving = sheet.getByRole('group', { name: 'Out of the pack' });
       expect(await words(leaving)).toEqual(['Empty', 'Give to', 'Drop']);
       await targetsOk(move);
