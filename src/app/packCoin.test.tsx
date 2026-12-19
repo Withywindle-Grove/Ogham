@@ -4,8 +4,8 @@
 //   1. The coin sits on the Purse tile, after the load and above the lists (LR-6, 85-A1; it was the coin line): the
 //      amounts in the setting's own coin names, in its order, a coin at none left out; its Purse button names them.
 //   2. With nothing in the purse the line reads "No coin" and still opens the sheet.
-//   3. The coin's sheet is "Wren's coin": every coin the setting names (a 0 shown as 0), then Spend and Give to,
-//      with no sentence under them.
+//   3. The coin's sheet is "Wren's coin": every coin the setting names (a 0 shown as 0), then Spend and Give to as
+//      the Pack's leaving buttons in one group (FB-12, #1400), with no sentence under them.
 //   4. Spend names the amount on its one accent; spent, the sheet shuts, the line shows the new amount, and the toast
 //      says it in the log line's words, with Undo putting the coin back.
 //   5. More than she has is refused under that coin's row with the warning sign, nothing spent, the button still a
@@ -183,14 +183,16 @@ describe('the coin on its Purse tile (K9; LR-6, 85-A1)', () => {
 });
 
 describe('the coin’s sheet (K10)', () => {
-  it('is "Wren’s coin": every coin the setting names, a 0 shown as 0, then Spend and Give to with no sentence under them', async () => {
+  it('is "Wren’s coin": every coin the setting names, a 0 shown as 0, then the buttons Spend and Give to with no sentence under them', async () => {
     await coinWorld({ wren: { crown: 12, bit: 4 } });
     const user = await openPack();
     await user.click(await coinRow());
     const lines = [...sheet().querySelectorAll('.book-line')].map((l) => l.textContent);
     expect(lines).toEqual(['Crowns 12', 'Herons 0', 'Bits 4']);
-    const rows = [...sheet().querySelectorAll('.list-row')].map((r) => r.textContent);
-    expect(rows).toEqual(['Spend', 'Give to']);
+    // The Pack's leaving buttons in one group, no longer list rows (FB-12, #1400).
+    const buttons = [...sheet().querySelectorAll('.button-group > .button-secondary--leaving')].map((b) => b.textContent?.trim());
+    expect(buttons).toEqual(['Spend', 'Give to']);
+    expect(sheet().querySelector('.list-row')).toBeNull();
     expect(sheet().querySelector('.list-row__sub')).toBeNull();
     // No accent: the sheet only leads on.
     expect(sheet().querySelector('.button-primary')).toBeNull();
@@ -408,7 +410,7 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
     await coinWorld({ wren: { heron: 30 } });
     const user = await openPack();
     await user.click(await coinRow());
-    expect([...sheet().querySelectorAll('.list-row')].map((r) => r.textContent)).toEqual(['Spend', 'Give to']);
+    expect([...sheet().querySelectorAll('.button-group > button')].map((b) => b.textContent?.trim())).toEqual(['Spend', 'Give to']);
   });
 });
 
