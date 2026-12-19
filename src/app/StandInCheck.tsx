@@ -2,21 +2,25 @@
 // sentence under a stand-in check's switch. Moved out of PlaceRules.tsx (cs-10) with gpp-7 (#1416).
 import { possessive } from '../core/nameWords.ts';
 import { noEncountersWords, type PlaceCheck } from '../modules/expedition/placeRules.ts';
-import { Switch } from '../ui/parts.tsx';
+import { InfoButton, Switch } from '../ui/parts.tsx';
 import { REVEAL_GLOW } from './revealGlow.ts';
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
  * A "none" check's card (G-27, dg-3, dg-17; page 48): its words and the switch, in the Rules sheet (the place page's
- * "Checks here" went in pp93-1). The same switch as any stand-in check (rg-5), at once, with Undo.
+ * "Checks here" went in pp93-1). The same switch as any stand-in check (rg-5), at once, with Undo. The pack's sentence is
+ * behind an ⓘ at the line's right, as a stand-in check's (gpp-15, gpp-7): `onAbout` opens it; no ⓘ where it has none.
  */
-export function NoEncountersCard({ standIn, setting, onChange, glow = false }: { standIn: Pick<PlaceCheck, 'owner' | 'inForce' | 'sentence'>; setting: string; onChange: (on: boolean) => void; /** After its switch's tap: the reveal glow, once (92-6). */ glow?: boolean }) {
+export function NoEncountersCard({ standIn, setting, onChange, onAbout, glow = false }: { standIn: Pick<PlaceCheck, 'owner' | 'inForce' | 'sentence' | 'name'>; setting: string; onChange: (on: boolean) => void; /** The ⓘ's tap: the pack's sentence in its pop-up. */ onAbout: () => void; /** After its switch's tap: the reveal glow, once (92-6). */ glow?: boolean }) {
   const words = noEncountersWords(standIn, setting);
   return (
     <div className={`place-rules__stand-in${glow ? ` ${REVEAL_GLOW}` : ''}`}>
       <Switch label={words.title} on={standIn.inForce} onChange={onChange} />
-      <p className="place-rules__sentence">{words.line}</p>
+      <div className="place-rules__sentence-row">
+        <p className="place-rules__sentence">{words.line}</p>
+        {standIn.sentence && <InfoButton label={standIn.name} onOpen={onAbout} />}
+      </div>
     </div>
   );
 }
