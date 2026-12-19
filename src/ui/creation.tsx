@@ -23,7 +23,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { BookPopUpScope, BookTypeScope, Dialog, SheetScope } from './Dialog.tsx';
 import { DiceWords, DieGlyph, dieOf, RollRow } from './dice.tsx';
-import { Icon } from './icons.tsx';
+import { Icon, type IconName } from './icons.tsx';
 import { MenuItem } from './MoreMenu.tsx';
 import { ButtonRow, CloseButton, GuidedInstruction, HelpMeChoose, OptionRow, SkeletonRows, StackedButton, StatTile, StepCounter, TapValue, TypedStepper, WarningLine } from './parts.tsx';
 import type { SetIconName } from './iconSet.ts';
@@ -280,6 +280,7 @@ export function CreationStep({
     <StepCounter>From the review</StepCounter>
   ) : null;
   const nextWords = fromReview && unchanged ? 'Back to review' : nextLabel;
+  const nextIcon = nextIconOf(nextWords);
   // Opened from the review and nothing changed (22-G4, a fix): one "Back to review", not two; it is Next's (the step
   // finishes as it always did, then the review), and the bar's arrow is still the way back without it. The foot says
   // "Nothing changed".
@@ -390,6 +391,8 @@ export function CreationStep({
         <div className="creation-step__actions">
           {footBack && !oneWayBack && (
             <button type="button" className="button-secondary creation-step__foot-back" aria-label={backWord ?? (backInFoot && !leave ? 'Back' : 'Back to the step before')} onClick={onBack}>
+              {/* #1133 R3-11 (Francis, 2026-12-19): icon left of each word in the foot. */}
+              <Icon name="back" size={20} />
               {backWord ?? 'Back'}
             </button>
           )}
@@ -398,10 +401,12 @@ export function CreationStep({
           {/* The first step's Back reads Leave and does what Leave does (final drafts A1, cw-13). */}
           {!footBack && !footQuiet && leave && (
             <button type="button" className="button-secondary creation-step__foot-back creation-step__foot-leave" onClick={leave}>
+              <Icon name="exit-door" size={20} />
               {leaveWord}
             </button>
           )}
           <button type="button" className={`${nextAccent && !offline && !oneWayBack ? 'button-primary' : 'button-secondary'} creation-step__next`} onClick={offline ? (e) => refuse(OFFLINE_LINE, e.currentTarget) : onNext}>
+            {nextIcon && <Icon name={nextIcon} size={20} />}
             {nextWords}
           </button>
         </div>
@@ -409,6 +414,17 @@ export function CreationStep({
       {tip}
     </section>
   );
+}
+
+/**
+ * The foot's forward button's icon, by its words (#1133 R3-11, Francis 2026-12-19): Next goes on (chevron), Done ends
+ * (check-mark), Back to review goes back. Other words (Send to the GM, Create campaign) have none in the advice: none.
+ */
+export function nextIconOf(words: string): IconName | SetIconName | null {
+  if (words === 'Done') return 'check-mark';
+  if (words === 'Back to review') return 'back';
+  if (words === 'Next' || words.startsWith('Next:')) return 'chevron';
+  return null;
 }
 
 /** What being offline means on a step that saves (final drafts F, mockup creation/final/08). */
@@ -1540,10 +1556,13 @@ export function StartOverCallout({
         {source && <span className="creation-callout__meta"> {source}</span>}
       </p>
       <div className="creation-callout__actions">
+        {/* #1133 R3-12 (Francis, 2026-12-19): icon left of each word. */}
         <button type="button" className="button-secondary" onClick={onStartOver}>
+          <Icon name="anticlockwise-rotation" size={20} />
           {startOverLabel}
         </button>
         <button type="button" className="button-secondary button-secondary--small" onClick={onKeep}>
+          <Icon name="check-mark" size={20} />
           {keepLabel}
         </button>
       </div>
@@ -1661,12 +1680,14 @@ export function ApprovalFold({ count, more = true, holdsPick = false, label, chi
 }
 
 /** A group of pick rows: its heading and count (never colour alone: the ✓ plus the words), then its rows. */
-export function PickGroup({ title, meta, children }: { title: string; meta?: string; children: ReactNode }) {
+export function PickGroup({ title, meta, info, children }: { title: string; meta?: string; /** An ⓘ after the title (#1133 R4-57). */ info?: ReactNode; children: ReactNode }) {
   const id = useId();
   return (
     <div className="pick-group" role="group" aria-labelledby={id}>
       <h2 id={id} className="pick-group__head">
         <span className="pick-group__title">{title}</span>
+        {/* The ⓘ right after the title, so it stays beside it when the meta wraps at 375 (review of PR 1439, round 2). */}
+        {info}
         {/* The meta beside the title, set apart by space and type (no middle dot, final drafts A9); a reader hears a comma. */}
         {meta && <span className="visually-hidden">,</span>}
         {meta && ' '}
@@ -2461,16 +2482,20 @@ export function TableSheet({
       <div className="dialog__actions">
         {take ? (
           // Plain until a row is marked, and always a tap: with none marked it says so (cs-15).
+          // #1133 R3-13 (Francis, 2026-12-19): icon left of each word.
           <button type="button" className={take.marked ? 'button-primary' : 'button-secondary'} onClick={take.onTake}>
+            <Icon name="grab" size={20} />
             Take it
           </button>
         ) : (
           <button type="button" className="button-primary" onClick={onDone}>
+            <Icon name="check-mark" size={20} />
             Done
           </button>
         )}
         {onClear && (
           <button type="button" className="button-secondary" onClick={onClear}>
+            <Icon name="cancel" size={20} />
             Clear
           </button>
         )}
@@ -2613,10 +2638,13 @@ export function RollSequence({
           {status}
         </p>
         <div className="creation-step__actions">
+          {/* #1133 R3-11 (Francis, 2026-12-19): icon left of each word. */}
           <button type="button" className="button-secondary creation-step__foot-back" onClick={onBack}>
+            <Icon name="back" size={20} />
             Back
           </button>
           <button type="button" className="button-primary creation-step__next" onClick={onNext}>
+            <Icon name={last ? 'check-mark' : 'chevron'} size={20} />
             {last ? 'Done' : 'Next'}
           </button>
         </div>
