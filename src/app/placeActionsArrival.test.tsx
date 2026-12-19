@@ -41,37 +41,6 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('Where now? with a step after the move (#1417 item 2)', () => {
-  // Purpose: the move stands and its treasure is counted even when the step after it (the marker set down on the level)
-  // throws.
-  it.fails('counts the treasure when the step after the move throws', async () => {
-    const user = { id: gmId, roles: { [campaign]: 'gm' } } as CurrentUser;
-    const wrapper = ({ children }: { children: ReactNode }) => <ToastHost>{children}</ToastHost>;
-    const { result } = renderHook(
-      () =>
-        usePlaceActions({
-          db: world.db as unknown as Db,
-          user,
-          campaign: { id: campaign } as OpenCampaign,
-          group: 1,
-          groupLabel: null,
-          row: null,
-          onChanged: () => undefined,
-          explain: () => undefined,
-        }),
-      { wrapper },
-    );
-    const picked = { kind: 'place', place: { id: 'p-hall', name: 'Gate hall' } } as unknown as PickedPlace;
-    const thrown = vi.fn(async () => {
-      throw new Error('The level could not be read.');
-    });
-    await act(async () => {
-      await result.current.move(picked, thrown).catch(() => undefined);
-    });
-    expect(thrown).toHaveBeenCalledTimes(1);
-    expect(world.tables.group_places.filter((g) => !g.undone).map((g) => g.place_id)).toEqual(['p-hall']);
-    expect(vi.mocked(countTreasureOnArrival).mock.calls.map(([, , , input]) => input)).toEqual([{ campaignId: campaign, placeId: 'p-hall', group: 1 }]);
-  });
-
   // Purpose: on an expedition (Where now? moves only then), the move stands and its treasure is counted even when the
   // step after it (the marker set down on the level) throws.
   it('counts the treasure on an expedition when the step after the move throws', async () => {

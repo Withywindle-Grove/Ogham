@@ -28,15 +28,6 @@ describe('a level’s place in the pack (#1417 item 6)', () => {
     expect(['gt', 'gt-cellar', 'gt-ground', 'gt-1'].map(orderOf)).toEqual([undefined, 1, 2, undefined]);
   });
 
-  // Purpose: the exported file gives the levels as the pack wrote them, without the importer's `order`.
-  it.fails('leaves the importer’s `order` out of an exported file', () => {
-    const read = readPackJson(JSON.stringify(pack));
-    if (!read.ok) throw new Error(read.message);
-    const { file } = packFile({ name: 'The Gull Tower', version: '0.1', kind: 'adventure' }, read.pack.entries);
-    expect(file.locations).toEqual(pack.locations);
-    expect(read.pack.entries.some((e) => (e.data as { order?: unknown }).order !== undefined)).toBe(true);
-  });
-
   // Purpose: the importer keeps the levels' `order`, and no place in the exported file carries it.
   it('keeps the levels’ `order` and writes none of it to an exported file', () => {
     const read = readPackJson(JSON.stringify(pack));
