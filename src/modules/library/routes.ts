@@ -2,6 +2,8 @@
 // December step 4, piece a (docs/plans/dec-4-point-travel.md; ruled pt-f1, 2026-11-11): a route's `travel` is one
 // amount, as before, or a list of ways of moving, each with its own time. Pure: reads an entry's data, never guesses.
 
+import { readDoorPoint, readSquare } from '../expedition/levelMap.ts';
+import type { SquarePoint } from '../expedition/vttReader.ts';
 import { REMIND_UNITS } from './hooks.ts';
 
 /** One way of moving along a route: `by` a short id, `name` its words (both on the link), and its time. */
@@ -61,6 +63,15 @@ export interface Route {
    * none). Absent: as built (`hidden`, `opensAfter`). Closed until opened (`routeOpen`); the opening is EB8's.
    */
   onlyAfter?: { note: string };
+  /**
+   * A secret door's place on its level's map (07 `door`, DM2): the door's middle in squares from the grid's top-left,
+   * on the level of the route's `from`; `doorOfRoute` finds the file's door there. Absent when the pack writes none.
+   */
+  door?: SquarePoint;
+  /** A way between levels (07 `fromSquare`, `toSquare`, DM2): its whole square on the `from` level's map. */
+  fromSquare?: SquarePoint;
+  /** Its whole square on the `to` level's map. */
+  toSquare?: SquarePoint;
 }
 
 /** A route's lock as the app reads it (07 `locked`, G-173's shape `{ keyItemId?, note? }`). */
@@ -112,6 +123,9 @@ export function readRoute(id: string, data: Record<string, unknown>): Route | nu
   const opensAfter = words(data.opensAfter);
   const locked = isRecord(data.locked) ? { keyItemId: words(data.locked.keyItemId) || null, note: words(data.locked.note) } : null;
   const onlyAfter = isRecord(data.onlyAfter) ? { note: words(data.onlyAfter.note) } : null;
+  const door = readDoorPoint(data.door);
+  const fromSquare = readSquare(data.fromSquare);
+  const toSquare = readSquare(data.toSquare);
   return {
     id,
     from,
@@ -123,6 +137,9 @@ export function readRoute(id: string, data: Record<string, unknown>): Route | nu
     ...(data.added === true ? { added: true as const } : {}),
     ...(locked ? { locked } : {}),
     ...(onlyAfter ? { onlyAfter } : {}),
+    ...(door ? { door } : {}),
+    ...(fromSquare ? { fromSquare } : {}),
+    ...(toSquare ? { toSquare } : {}),
   };
 }
 

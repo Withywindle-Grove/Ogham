@@ -30,3 +30,36 @@ export function readMoveOnPrompt(prompt: Record<string, unknown>): MoveOnPrompt 
   const read = Object.fromEntries(MOVE_ON_KEYS.map((k) => [k, typeof prompt[k] === 'string' ? prompt[k] : ''])) as unknown as MoveOnPrompt;
   return read.to && read.way ? read : null;
 }
+
+/**
+ * The caller's path (DM8, sb-2): the same `moveOn` ask carrying a path on a level's grid instead of a way. `grid`: the
+ * level's grid; `path`: the squares moved into, the start left out, each next to the one before; `doors`: the squares
+ * of the path that hold a door. The database checks it against the grid, refuses a malformed one, and works out its
+ * feet (20261211180000_dm_c_955_dungeon_maps.sql): `feet` is read back, never sent.
+ */
+export type PathAsk = {
+  grid: string;
+  path: [number, number][];
+  doors: [number, number][];
+};
+
+/** A square as sent: two whole numbers from 0. */
+const isSquare = (value: unknown): value is [number, number] =>
+  Array.isArray(value) && value.length === 2 && value.every((n) => Number.isInteger(n) && (n as number) >= 0);
+
+/** The ask's path part from what the caller dragged: the three fields, nothing more. Pure. */
+export function pathAskOf(ask: PathAsk): PathAsk {
+  return { grid: ask.grid, path: ask.path.map(([x, y]) => [x, y]), doors: ask.doors.map(([x, y]) => [x, y]) };
+}
+
+/** A stored `moveOn` prompt's path, with the feet the database worked out; null when it carries none. Pure. */
+export function readPathAsk(prompt: Record<string, unknown>): (PathAsk & { feet: number }) | null {
+  const { grid, path, doors, feet } = prompt;
+  if (typeof grid !== 'string' || !Array.isArray(path) || path.length === 0 || !path.every(isSquare)) return null;
+  return {
+    grid,
+    path: path.map(([x, y]) => [x, y]),
+    doors: Array.isArray(doors) ? doors.filter(isSquare).map(([x, y]) => [x, y]) : [],
+    feet: typeof feet === 'number' && Number.isInteger(feet) ? feet : 0,
+  };
+}

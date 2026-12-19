@@ -61,6 +61,13 @@ export const COPY_TABLES = [
   'encounter_answers',
   'check_dismissals',
   'way_states',
+  // The dungeon maps (DM-C, #955): a level's grid, the party's moves on it (its marker and explored squares) and
+  // the squares revealed; after places and assets, which a grid points at.
+  'level_grids',
+  'grid_moves',
+  'grid_reveals',
+  // HO-2: each group's players' copy of a level, after the grid and the asset it points at.
+  'level_grid_views',
   'way_reveals',
   'door_states',
   'turn_states',

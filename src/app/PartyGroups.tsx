@@ -32,6 +32,7 @@ import { loadLastPlaces, loadSceneTowns, type SceneTown } from '../modules/exped
 import { loadTownSwitches } from '../modules/expedition/townPlay.ts';
 import type { TownSwitches } from '../modules/expedition/townSwitches.ts';
 import { MAP_UNREAD_WORDS, PlayersMapCard, usePlayersMaps } from './PlaceMap.tsx';
+import { PlayersDungeonCard, usePlayersDungeons } from './PlayersDungeonMap.tsx';
 import { WhatWeKnow } from './WhatWeKnow.tsx';
 import { TownActions } from './TownActions.tsx';
 import { PlacesYouKnow } from './PlayersTown.tsx';
@@ -314,6 +315,11 @@ export function PartyGroups({
   // stuck skeleton, and never "No map shared yet." on a guess: the player may still see the last place's map).
   const mapsUnread = readAs !== undefined;
   const playersMaps = usePlayersMaps(db, campaign.id, !gm && !mapsUnread, storeUser);
+  // The players' map in a dungeon (#959, 82-6): a group whose marker stands on a level with a players' copy sees it in
+  // the map's place.
+  // Read again with a change of the groups' places only while the reader knows no level (fix-959-db-red).
+  const placesKey = loaded && loaded !== 'error' ? [...loaded.scene.values()].map((p) => `${p.group}:${p.placeId ?? p.name}`).join('|') : null;
+  const dungeons = usePlayersDungeons(db, campaign.id, !gm && !mapsUnread, placesKey);
 
   // On the store the page reads again with each answer of the store (a change of any of its reads ticks), not with the
   // log; until its first answer, nothing (`withStore` says loading, or the error).
@@ -828,7 +834,13 @@ export function PartyGroups({
             // failed: says so with Try again (PL9), never "No map shared yet." on a guess. Not read at all (the GM's
             // view as another player): false, so neither a map nor the dashed frame.
             // Under the host's Error line a failed read shows no card of its own (P8 #731 ⚑2).
-            const card = mapsUnread ? false : map ? (
+            const dungeon = dungeons?.get(n);
+            const here = scene.get(n);
+            const card = mapsUnread ? false : dungeon ? (
+              <PlayersSceneCard key={`map-${n}`} rows={2} className="players-page__map">
+                <PlayersDungeonCard db={db} campaignId={campaign.id} dungeon={dungeon} label={label} who={cardGroup(n) ?? 'The party'} where={here && placeLineShows(here) ? here.name : null} />
+              </PlayersSceneCard>
+            ) : map ? (
               <PlayersSceneCard key={`map-${n}`} rows={2} className="players-page__map">
                 <PlayersMapCard db={db} campaignId={campaign.id} map={map} label={label} />
               </PlayersSceneCard>

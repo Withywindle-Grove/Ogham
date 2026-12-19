@@ -90,6 +90,10 @@ export interface FakeWorld {
     | 'waiting_encounters'
     | 'check_dismissals'
     | 'way_states'
+    | 'level_grids'
+    | 'grid_moves'
+    | 'grid_reveals'
+    | 'level_grid_views'
     | 'turn_actions'
     | 'turn_states'
     | 'way_reveals'
@@ -256,6 +260,14 @@ export function createFakeDb(): FakeWorld {
     level_ups: [],
     // A way's state for the campaign (EB8, …_eb8_805_way_states.sql): a lock left open, a way opened; the GM's alone.
     way_states: [],
+    // The dungeon maps (DM-C, …_dm_c_955_dungeon_maps.sql): a level's grid, a group's moves on it (its marker and the
+    // squares it explored) and the squares revealed; the GM's alone (players read them through level_for_players).
+    level_grids: [],
+    grid_moves: [],
+    grid_reveals: [],
+    // HO-2 (…_ho2_dm_copy_per_group.sql): each group's players' copy of a level (the GM's rows; players read their
+    // copy through level_for_players, and its file only while it is tied to one of their groups).
+    level_grid_views: [],
     // The dungeon turn (DT-A, …_dt_a_944_dungeon_turn.sql): Player Actions (every member's), the turn's familiar mark,
     // a hidden way's reveal and a door's state (the GM's alone).
     turn_actions: [],
@@ -377,7 +389,35 @@ export function createFakeDb(): FakeWorld {
   };
   // TC12: the answer ask_for_thing gives the request it is making (the database's `grimoire.stock_answer`).
   let stockAnswer: { campaign: string; actor: string; item: string; answer: Row } | null = null;
+  // Like the trigger private.hide_players_copy (HO-1, …_ho1_dm_copy_take_back.sql): a change that shrinks what players
+  // see on a grid (a move undone, a reveal hidden or undone, a grid replaced or undone) holds the grid's players' copy
+  // back (visibility `gm`), unlogged. Every write of those rows passes through the log, so it is watched here.
+  const holdCopyOnTakeBack = (table: string, before: Row, after: Row) => {
+    const hold = (asset: unknown) => {
+      const copyRow = tables.assets.find((a) => a.id === asset && a.kind === 'mapView');
+      if (copyRow) copyRow.visibility = 'gm';
+    };
+    // A copy untied from its grid, or from its group (HO-2: a later tie, or the tie undone), is held back too.
+    if (table === 'level_grids' && before.view_asset_id && before.view_asset_id !== after.view_asset_id) hold(before.view_asset_id);
+    if (table === 'level_grid_views' && before.asset_id && (before.asset_id !== after.asset_id || (after.undone === true && before.undone !== true))) hold(before.asset_id);
+    const flipped = (key: string) => after[key] === true && before[key] !== true;
+    const gridId =
+      table === 'grid_moves' && flipped('undone')
+        ? after.grid_id
+        : table === 'grid_reveals' && (flipped('undone') || flipped('hidden'))
+          ? after.grid_id
+          : table === 'level_grids' && (flipped('undone') || flipped('replaced'))
+            ? after.id
+            : null;
+    if (gridId === null || gridId === undefined) return;
+    const level = tables.level_grids.find((g) => g.id === gridId);
+    if (level?.view_asset_id) hold(level.view_asset_id);
+    // HO-2: each group's copy of the grid; a move's own group's only.
+    const group = table === 'grid_moves' ? Number(after.group_number) : null;
+    for (const v of tables.level_grid_views) if (v.grid_id === gridId && !v.undone && v.asset_id && (group === null || Number(v.group_number) === group)) hold(v.asset_id);
+  };
   const log: EventLog = (table, before, after, tag, reverting) => {
+    if (before && after) holdCopyOnTakeBack(table, before, after);
     const row = after ?? before!;
     // Like the database: a library entry is logged only in the campaign whose own homebrew holds it.
     const campaignId =
@@ -498,6 +538,11 @@ export function createFakeDb(): FakeWorld {
             table === 'check_dismissals' ||
             // Like the database (EB8): a way's state, its line included, is the GM's alone.
             table === 'way_states' ||
+            // Like the database (DM-C): a grid, a move and a reveal hold squares; their lines are the GM's alone.
+            table === 'level_grids' ||
+            table === 'grid_moves' ||
+            table === 'grid_reveals' ||
+            table === 'level_grid_views' ||
             // Like the database (DT-A): the familiar mark, a way's reveal and a door's state are the GM's alone.
             table === 'turn_states' ||
             table === 'way_reveals' ||
@@ -860,7 +905,7 @@ export function createFakeDb(): FakeWorld {
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = UNDOABLE_MAKINGS.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -1279,6 +1324,10 @@ export function createFakeDb(): FakeWorld {
       | 'waiting_encounters'
       | 'check_dismissals'
     | 'way_states'
+      | 'level_grids'
+      | 'grid_moves'
+      | 'grid_reveals'
+      | 'level_grid_views'
       | 'turn_actions'
       | 'turn_states'
       | 'way_reveals'
@@ -1690,6 +1739,22 @@ export function createFakeDb(): FakeWorld {
   // shortfall owed is paid first and the group arrives (its place moves on) when it's paid in full.
   const inMyGroup = (campaign: unknown, group: number) =>
     tables.actors.some((a) => a.campaign_id === campaign && a.owner_user_id === me() && groupNumberOf(a.id) === group) && isMemberOf(campaign);
+  // Like the DM-C helpers (…_dm_c_955_dungeon_maps.sql): the reader's groups (the GM: group 1, or the one named), a
+  // level a group visited (shown its place, or a live move on it), a level known (visited, or anything revealed).
+  const gridReadersGroups = (campaign: unknown, group: unknown): number[] => {
+    const numbers = [...new Set([1, ...tables.party_group_members.filter((m) => m.campaign_id === campaign).map((m) => Number(m.group_number))])];
+    if (isGmOf(campaign)) return [group == null ? 1 : Number(group)];
+    return numbers.filter((n) => inMyGroup(campaign, n) && (group == null || n === Number(group)));
+  };
+  const liveReveals = (gridId: unknown) => tables.grid_reveals.filter((r) => r.grid_id === gridId && !r.hidden && !r.undone);
+  const gridVisited = (grid: Row, group: unknown) => {
+    const groups = gridReadersGroups(grid.campaign_id, group);
+    return (
+      tables.group_places.some((gp) => gp.campaign_id === grid.campaign_id && gp.place_id === grid.place_id && !gp.undone && groups.includes(Number(gp.group_number)) && visitShown(gp.id)) ||
+      tables.grid_moves.some((m) => m.grid_id === grid.id && !m.undone && groups.includes(Number(m.group_number)))
+    );
+  };
+  const gridKnown = (grid: Row, group: unknown) => !grid.replaced && !grid.undone && isMemberOf(grid.campaign_id) && (liveReveals(grid.id).length > 0 || gridVisited(grid, group));
   // Like private.group_readers (fm-1): the players with an approved, active character of their own in the group now.
   const groupReaders = (campaign: unknown, group: number): string[] => [
     ...new Set(activeIn(campaign).filter((a) => groupNumberOf(a.id) === group && (a.owner_type ?? 'user') === 'user' && typeof a.owner_user_id === 'string').map((a) => String(a.owner_user_id))),
@@ -1917,6 +1982,42 @@ export function createFakeDb(): FakeWorld {
     tables.way_states.push(row);
     log('way_states', null, structuredClone(row), tag);
     return row;
+  };
+  // Like private.grid_squares_ok and private.grid_squares_union (DM-C): squares inside the grid, each once, sorted by
+  // row then column; undefined when one isn't a square of it.
+  const gridSquares = (value: unknown, level: Row): [number, number][] | undefined => {
+    if (!Array.isArray(value)) return undefined;
+    const keys = new Map<string, [number, number]>();
+    for (const s of value) {
+      if (!Array.isArray(s) || s.length !== 2 || !s.every((n) => Number.isInteger(n) && n >= 0)) return undefined;
+      if (s[0] >= Number(level.width) || s[1] >= Number(level.height)) return undefined;
+      keys.set(`${s[0]},${s[1]}`, [s[0], s[1]]);
+    }
+    return [...keys.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  };
+  // Like private.add_grid_move (DM-C): a move on a live grid of the campaign, by the GM.
+  const gridMove = (args: Row, kind: 'step' | 'place', path: unknown, tag: Tag): Result => {
+    const made = madeBy('grid_moves', tag);
+    if (made) return copy(tables.grid_moves.find((m) => m.id === made.target_id));
+    if (!isGmOf(args.campaign)) return refused("You don't have permission to do that.");
+    const level = tables.level_grids.find((g) => g.id === args.grid);
+    if (!level || level.campaign_id !== args.campaign || level.replaced || level.undone) return raised("That map isn't in this campaign.");
+    withGroupRows();
+    if (!tables.party_groups.some((g) => g.campaign_id === args.campaign && g.number === Number(args.party_group))) return raised("That group isn't in this campaign.");
+    const squares = Array.isArray(path) && path.length >= 1 && path.length <= 500 ? gridSquares(path, level) : undefined;
+    const steps = path as [number, number][];
+    if (!squares || steps.some((s, i) => i > 0 && Math.max(Math.abs(s[0] - steps[i - 1]![0]), Math.abs(s[1] - steps[i - 1]![1])) !== 1)) return raised("That path isn't on this map.");
+    const cleared = gridSquares(args.explored ?? [], level);
+    if (!cleared) return raised("Those squares aren't on this map.");
+    const last = steps[steps.length - 1]!;
+    const row: Row = {
+      id: newId('grid-move'), campaign_id: args.campaign, group_number: Number(args.party_group), grid_id: level.id, kind, path: steps, at_col: last[0], at_row: last[1],
+      feet: kind === 'step' ? steps.length * Number(level.feet) : 0, clock_seconds: Number(tables.campaign_clocks.find((c) => c.campaign_id === args.campaign)?.seconds ?? 0),
+      explored: gridSquares([...steps, ...cleared], level), undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    };
+    tables.grid_moves.push(row);
+    log('grid_moves', null, structuredClone(row), tag);
+    return copy(row);
   };
   const groupRpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     choose_party_group: (args, tag) => {
@@ -4180,6 +4281,160 @@ export function createFakeDb(): FakeWorld {
       if (!isPlainObject(whole.onlyAfter)) return plain("That way doesn't wait to be opened.");
       if (tables.way_states.some((w) => w.campaign_id === campaign && w.pack_id === pack && w.route_entry_id === said && w.state === 'opened' && !w.undone)) return plain('That way is open already.');
       return copy(addWayState(campaign, String(pack), said, 'opened', label, tag));
+    },
+    // Like the database (DM-C, …_dm_c_955_dungeon_maps.sql): a level's grid beside the place's map copy, the GM's; a
+    // new one replaces the place's live one in the same request.
+    add_level_grid: ({ place, asset, width, height, feet, pixels, walls, doors }, tag) => {
+      const made = madeBy('level_grids', tag);
+      if (made) return copy(tables.level_grids.find((g) => g.id === made.target_id));
+      const here = tables.places.find((p) => p.id === place);
+      if (!here || !isGmOf(here.campaign_id)) return refused("You don't have permission to do that.");
+      const map = tables.assets.find((a) => a.id === asset);
+      if (!map || map.campaign_id !== here.campaign_id || map.kind !== 'map') return raised("That map isn't in this campaign.");
+      if (map.visibility !== 'gm') return raised("Players see this map. Hide it from them first: they see a level's map through its fog.");
+      const size = (n: unknown, most: number) => Number.isInteger(n) && Number(n) >= 1 && Number(n) <= most;
+      if (!size(width, 500) || !size(height, 500)) return raised("A map's grid is 1 to 500 squares each way.");
+      if (!size(feet, 1000)) return raised('A square is 1 to 1000 feet.');
+      if (!size(pixels, 10000)) return raised("That file's grid can't be read.");
+      for (const live of tables.level_grids.filter((g) => g.place_id === here.id && !g.replaced && !g.undone)) changeRow('level_grids', live, { replaced: true }, tag);
+      const row: Row = { id: newId('level-grid'), campaign_id: here.campaign_id, place_id: here.id, asset_id: map.id, width, height, feet, pixels, walls: walls ?? [], doors: doors ?? [], view_asset_id: null, replaced: false, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+      tables.level_grids.push(row);
+      log('level_grids', null, structuredClone(row), tag);
+      return copy(row);
+    },
+    // Like public.set_level_view (DM-C): the players' copy (kind `mapView`, shown to all) tied to the grid.
+    set_level_view: ({ grid, asset }, tag) => {
+      const level = tables.level_grids.find((g) => g.id === grid);
+      if (!level || !isGmOf(level.campaign_id)) return refused("You don't have permission to do that.");
+      if (level.replaced || level.undone) return raised('That map has changed since.');
+      if (asset !== null && asset !== undefined && !tables.assets.some((a) => a.id === asset && a.campaign_id === level.campaign_id && a.kind === 'mapView' && a.visibility === 'all')) return raised("That isn't the players' copy of this map.");
+      if ((level.view_asset_id ?? null) === (asset ?? null)) return copy(level);
+      changeRow('level_grids', level, { view_asset_id: asset ?? null }, tag);
+      return copy(level);
+    },
+    // Like public.send_level_view (HO-1, HO-2): a copy sent over a group's tied one (or the grid's one copy of before) is
+    // shown again (`users`: the group it is tied to reads it), unlogged.
+    send_level_view: ({ grid, asset }) => {
+      const level = tables.level_grids.find((g) => g.id === grid);
+      if (!level || !isGmOf(level.campaign_id)) return refused("You don't have permission to do that.");
+      if (level.replaced || level.undone) return raised('That map has changed since.');
+      const tied = level.view_asset_id === asset || tables.level_grid_views.some((v) => v.grid_id === level.id && v.asset_id === asset && !v.undone);
+      if (!asset || !tied) return raised("That isn't the players' copy of this map.");
+      const copyRow = tables.assets.find((a) => a.id === asset && a.kind === 'mapView');
+      if (copyRow) copyRow.visibility = 'users';
+      return { data: null, error: null };
+    },
+    // Like public.set_level_group_view (HO-2, …_ho2_dm_copy_per_group.sql): a group's players' copy tied to the grid
+    // (map.setView): the first tie makes the group's row, a later one changes it.
+    set_level_group_view: ({ grid, party_group, asset }, tag) => {
+      const made = madeBy('level_grid_views', tag);
+      if (made) return copy(tables.level_grid_views.find((v) => v.id === made.target_id));
+      const level = tables.level_grids.find((g) => g.id === grid);
+      if (!level || !isGmOf(level.campaign_id)) return refused("You don't have permission to do that.");
+      if (level.replaced || level.undone) return raised('That map has changed since.');
+      const group = Number(party_group);
+      if (group !== 1 && !tables.party_groups.some((g) => g.campaign_id === level.campaign_id && Number(g.number) === group)) return raised("That group isn't in this campaign.");
+      if (asset !== null && asset !== undefined) {
+        const isCopy = tables.assets.some((a) => a.id === asset && a.campaign_id === level.campaign_id && a.kind === 'mapView');
+        const elsewhere = tables.level_grid_views.some((v) => v.asset_id === asset && !v.undone && (v.grid_id !== level.id || Number(v.group_number) !== group)) || tables.level_grids.some((g) => g.view_asset_id === asset);
+        if (!isCopy || elsewhere) return raised("That isn't the players' copy of this map.");
+      }
+      const live = tables.level_grid_views.find((v) => v.grid_id === level.id && Number(v.group_number) === group && !v.undone);
+      if (!live) {
+        const at = new Date().toISOString();
+        const row: Row = { id: newId('level-grid-view'), campaign_id: level.campaign_id, grid_id: level.id, group_number: group, asset_id: asset ?? null, undone: false, version: 1, created_by: me(), created_at: at, updated_at: at };
+        tables.level_grid_views.push(row);
+        log('level_grid_views', null, structuredClone(row), tag);
+        return copy(row);
+      }
+      if ((live.asset_id ?? null) === (asset ?? null)) return copy(live);
+      changeRow('level_grid_views', live, { asset_id: asset ?? null }, tag);
+      return copy(live);
+    },
+    // Like public.step_party and public.place_party (DM-C): a group's move on a live grid, the GM's; its feet, the
+    // clock's seconds and every square it cleared (the path's own included).
+    step_party: (args, tag) => gridMove(args, 'step', args.path, tag),
+    place_party: (args, tag) => gridMove(args, 'place', [[args.x, args.y]], tag),
+    // Like public.reveal_grid (DM-C): a room's outline or, with no squares, the whole level, shown to every player.
+    reveal_grid: ({ grid, label, squares }, tag) => {
+      const made = madeBy('grid_reveals', tag);
+      if (made) return copy(tables.grid_reveals.find((r) => r.id === made.target_id));
+      const level = tables.level_grids.find((g) => g.id === grid);
+      if (!level || !isGmOf(level.campaign_id)) return refused("You don't have permission to do that.");
+      if (level.replaced || level.undone) return raised('That map has changed since.');
+      const outline = squares === undefined || squares === null ? null : gridSquares(squares, level);
+      if (outline === undefined || (outline !== null && outline.length === 0)) return raised("Those squares aren't on this map.");
+      const key = outline === null ? null : JSON.stringify(outline);
+      if (tables.grid_reveals.some((r) => r.grid_id === level.id && !r.hidden && !r.undone && (r.squares === null ? null : JSON.stringify(r.squares)) === key)) return raised(outline === null ? 'That level is shown already.' : 'That room is shown already.');
+      const words = typeof label === 'string' ? label.trim().slice(0, 200) : '';
+      const row: Row = { id: newId('grid-reveal'), campaign_id: level.campaign_id, grid_id: level.id, label: words || null, squares: outline, hidden: false, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+      tables.grid_reveals.push(row);
+      log('grid_reveals', null, structuredClone(row), tag);
+      return copy(row);
+    },
+    // Like public.hide_grid_reveal (DM-C): a reveal hidden again, the GM's.
+    hide_grid_reveal: ({ reveal }, tag) => {
+      const row = tables.grid_reveals.find((r) => r.id === reveal);
+      if (!row || !isGmOf(row.campaign_id)) return refused("You don't have permission to do that.");
+      if (row.undone || row.hidden) return row.hidden && !row.undone && repeated(tag, row.id) ? copy(row) : raised('That is hidden already.');
+      changeRow('grid_reveals', row, { hidden: true }, tag);
+      return copy(row);
+    },
+    // Like public.levels_for_players (DM-C): the levels the reader knows (visited by their groups, or with anything
+    // revealed): the grid, its place, visited and revealed. For the GM, as group 1 (or `party_group`) knows them.
+    levels_for_players: ({ campaign, party_group }) => ({
+      data: tables.level_grids
+        .filter((g) => g.campaign_id === campaign && gridKnown(g, party_group))
+        .sort((a, b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')) || String(a.id).localeCompare(String(b.id)))
+        .map((g) => ({ grid_id: g.id, place_id: g.place_id, visited: gridVisited(g, party_group), revealed: liveReveals(g.id).length > 0 })),
+      error: null,
+    }),
+    // Like public.level_for_players (DM-C): a level as players see it, or null when the reader doesn't know it: the
+    // explored (the reader's groups') and revealed squares, the walls and doors touching one (never a secret door),
+    // the reader's groups' markers, and the players' copy of the picture.
+    level_for_players: ({ grid, party_group }) => {
+      const level = tables.level_grids.find((g) => g.id === grid);
+      if (!level || !gridKnown(level, party_group)) return { data: null, error: null };
+      const groups = gridReadersGroups(level.campaign_id, party_group);
+      const reveals = liveReveals(level.id);
+      const whole = reveals.some((r) => r.squares === null);
+      const seen = new Map<string, [number, number]>();
+      const lists = [
+        ...tables.grid_moves.filter((m) => m.grid_id === level.id && !m.undone && groups.includes(Number(m.group_number))).map((m) => m.explored),
+        ...reveals.filter((r) => r.squares !== null).map((r) => r.squares),
+      ];
+      for (const list of lists) for (const s of (list as [number, number][]) ?? []) seen.set(`${s[0]},${s[1]}`, [s[0], s[1]]);
+      const touches = (piece: Row) => whole || ((piece.squares as [number, number][]) ?? []).some((s) => seen.has(`${s[0]},${s[1]}`));
+      const newest = new Map<number, Row>();
+      for (const m of tables.grid_moves.filter((m) => m.campaign_id === level.campaign_id && !m.undone && groups.includes(Number(m.group_number))).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))))
+        newest.set(Number(m.group_number), m);
+      // HO-2: each of the reader's groups' own copy, shown or held back.
+      const views = tables.level_grid_views
+        .filter((v) => v.grid_id === level.id && !v.undone && groups.includes(Number(v.group_number)))
+        .flatMap((v) => {
+          const asset = tables.assets.find((a) => a.id === v.asset_id);
+          return asset ? [{ group: Number(v.group_number), view: asset.visibility !== 'gm' ? String(asset.id) : null, held: asset.visibility === 'gm' }] : [];
+        })
+        .sort((a, b) => a.group - b.group);
+      const shownCopy = views[0]?.view ?? null;
+      const data = {
+        grid: level.id,
+        place: level.place_id,
+        width: level.width,
+        height: level.height,
+        feet: level.feet,
+        pixels: level.pixels,
+        // HO-1, HO-2: the reader's (first) group's copy only while it is shown; held back after a take-back.
+        view: shownCopy,
+        held: views[0]?.held ?? false,
+        views,
+        whole,
+        squares: whole ? [] : [...seen.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]),
+        walls: ((level.walls as Row[]) ?? []).filter(touches).map((w) => ({ line: w.line, squares: w.squares })),
+        doors: ((level.doors as Row[]) ?? []).filter((d) => d.secret !== true && touches(d)).map((d) => ({ line: d.line, squares: d.squares, closed: d.closed ?? true })),
+        markers: [...newest.values()].filter((m) => m.grid_id === level.id).sort((a, b) => Number(a.group_number) - Number(b.group_number)).map((m) => ({ group: m.group_number, col: m.at_col, row: m.at_row })),
+      };
+      return { data, error: null };
     },
     // Like public.set_turn_action (DT-A, …_dt_a_944_dungeon_turn.sql): a character's action for the turn, by its player
     // or the GM, while its group stands at a place; a new choice closes the live line; the same choice writes nothing.
@@ -6940,7 +7195,14 @@ export function createFakeDb(): FakeWorld {
                 files.has(path) &&
                 (isGmOf(asset.campaign_id) ||
                   (isMemberOf(asset.campaign_id) &&
-                    (asset.kind !== 'place' ||
+                    // Like private.can_read_file: any other asset by its visibility (#959: a gridded map stays the GM's).
+                    ((asset.kind !== 'place' && asset.kind !== 'mapView' && asset.visibility !== 'gm' && (asset.visibility !== 'users' || ((asset.visible_to as unknown[] | undefined) ?? []).includes(me()))) ||
+                      // HO-2: a players' copy while shown and tied, on a live grid, to a group the reader is in now.
+                      (asset.kind === 'mapView' &&
+                        asset.visibility !== 'gm' &&
+                        tables.level_grid_views.some(
+                          (v) => v.asset_id === asset.id && !v.undone && inMyGroup(v.campaign_id, Number(v.group_number)) && tables.level_grids.some((g) => g.id === v.grid_id && !g.replaced && !g.undone),
+                        )) ||
                       shownPlacePictures(asset.campaign_id).some((p) => p.assetId === asset.id) ||
                       townPartsFor(asset.campaign_id, null).some((t) => t.piece.kind === 'picture' && t.piece.asset_id === asset.id))));
               return visible
@@ -7806,7 +8068,7 @@ class Query implements PromiseLike<Result> {
         return this.tables.group_places.some((g) => g.place_id === row.id && g.shown === true && !g.undone && !g.moved_on && groups.includes(Number(g.group_number)));
       });
     }
-    if (this.table === 'status_secrets' || this.table === 'status_hidden_parts' || this.table === 'travel_group_secrets' || this.table === 'expedition_places' || this.table === 'table_pins' || this.table === 'table_reads' || this.table === 'waiting_encounters' || this.table === 'check_dismissals' || this.table === 'way_states' || this.table === 'encounter_answers' || this.table === 'place_moves' || this.table === 'turn_states' || this.table === 'way_reveals' || this.table === 'door_states') rows = rows.filter((row) => this.isGm(row.campaign_id));
+    if (this.table === 'status_secrets' || this.table === 'status_hidden_parts' || this.table === 'travel_group_secrets' || this.table === 'expedition_places' || this.table === 'table_pins' || this.table === 'table_reads' || this.table === 'waiting_encounters' || this.table === 'check_dismissals' || this.table === 'way_states' || this.table === 'encounter_answers' || this.table === 'place_moves' || this.table === 'level_grids' || this.table === 'grid_moves' || this.table === 'grid_reveals' || this.table === 'level_grid_views' || this.table === 'turn_states' || this.table === 'way_reveals' || this.table === 'door_states') rows = rows.filter((row) => this.isGm(row.campaign_id));
     // Like the access rules (M5b step 1): the GM reads all travel and Lost rows; a player their own group's travel, and
     // its Lost only while the campaign's Getting lost is Open.
     if (this.table === 'travel_groups' || this.table === 'group_lost') {
@@ -8169,6 +8431,7 @@ const LOGGED = [
   'reminders', 'check_results', 'character_lights', 'marching_orders', 'party_group_members', 'weather_rolls', 'character_statuses', 'status_secrets', 'status_hidden_parts', 'character_rests',
   'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
   'turn_actions', 'turn_states', 'way_reveals', 'door_states',
+  'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock', 'party_xp_lines', 'xp_shares', 'given_levels',
   // LU10 (#832): the trainings and the GM's mentor list (LU7's tables), so their changes are logged and undone here too.

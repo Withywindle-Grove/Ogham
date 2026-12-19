@@ -2,7 +2,7 @@
 // the layout page's invented harbour (`?as=gm&placePage=spot&session=running&check=none&dungeon=1`, `&dungeon=long` for a room
 // named in 45 letters; src/testing/layoutHarness.tsx). What it checks, in plain words:
 //   1. The card: the encounter check ("Every 2 turns", "1 in 8" with the d8's glyph; #1133 B, G6) beside the turn
-//      ("Dungeon, turn 1", the distance, Familiar ground), then Knowledge and Area Rules, Start encounter naming the room's
+//      ("Dungeon, turn 1", the feet left this turn, "120 of 120 ft left", Familiar ground), then Knowledge and Area Rules, Start encounter naming the room's
 //      creature ("Start encounter: Bog lurker ×3"), Hidden here, then "From the book" with "Read aloud." and the words.
 //   2. The right column (two columns): the map first where there is one, then Player Actions across, with no Waiting for
 //      you beside it (92-1, notices-for-the-gm, #1334); the marching order across ("Front → Rear").
@@ -54,8 +54,9 @@ for (const size of SIZES) {
         await expect(check.locator('.die-glyph--d8')).toHaveCount(1);
         const turn = card.locator('.gm-turn');
         await expect(turn).toContainText('Dungeon, turn 1');
-        // The turn's distance from the setting's speed, and the Familiar ground switch (82-1; review of #973, Important 2).
-        await expect(turn).toContainText('120 ft a turn');
+        // The turn's distance from the setting's speed, as the feet left this turn (#957: nothing moved yet, so all of
+        // it), and the Familiar ground switch (82-1; review of #973, Important 2).
+        await expect(turn).toContainText('120 of 120 ft left');
         await expect(turn.getByRole('switch', { name: 'Familiar ground' })).toBeVisible();
         // The rules button reads as 82-1 writes it (sitting C of PR 973, 12 Dec).
         await expect(card.getByRole('button', { name: 'Area Rules' })).toBeVisible(); // words: names

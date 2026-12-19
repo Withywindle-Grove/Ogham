@@ -70,7 +70,7 @@ describe('the log’s record', () => {
     expect(gaps).toEqual({
       missing: [],
       unknown: [],
-      givenByModule: ['check.record', 'message.send', 'message.close', 'message.read', 'xp.addToParty', 'xp.editPartyLine', 'xp.removePartyLine', 'xp.shareOut', 'xp.give', 'level.give'],
+      givenByModule: ['check.record', 'message.send', 'message.close', 'message.read', 'place.addGrid', 'map.setView', 'party.step', 'party.place', 'map.reveal', 'map.hide', 'xp.addToParty', 'xp.editPartyLine', 'xp.removePartyLine', 'xp.shareOut', 'xp.give', 'level.give'],
       inBoth: [],
       fallbacks: 1,
     });
