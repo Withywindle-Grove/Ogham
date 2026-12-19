@@ -356,7 +356,12 @@ describe('the Details step (cs-1)', () => {
     // Body and Looks and manner (final drafts D); each Body card names its dice, from the pack's usual.
     expect(screen.getByRole('heading', { name: 'Body' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Looks and manner' })).toBeTruthy();
-    expect(screen.getByText('Roll for each at the table, or type them.')).toBeTruthy();
+    // #1133 c, R4-54: the roll line is gone from the face; it opens from the ⓘ on Body's Roll row.
+    expect(screen.queryByText('Roll for each at the table, or type them.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'About rolling for Body' }));
+    const about = await screen.findByRole('dialog', { name: 'Body' });
+    expect(within(about).getByText('Roll for each at the table, or type them.')).toBeTruthy();
+    await user.click(within(about).getByRole('button', { name: 'Close' }));
     await next(user);
     await screen.findAllByRole('button', { name: 'Send to the GM' });
     expect((tam().fields as { _details?: unknown })._details).toEqual({ tables: {}, age: '120', height: '67', weight: '165' });
@@ -603,10 +608,12 @@ describe('Details shows every describing table (T1b; Francis, 2026-11-18, in #99
     expect(screen.getByRole('status', { name: 'Step status' }).textContent).toBe('1 of 12 filled');
   });
 
-  // Purpose: with no describing table the step reads as before: its one line, no Looks and manner, nothing folded.
-  it('no table: the step says so, with no rows and no fold', () => {
+  // Purpose: with no describing table the step reads as before: its one line (without "Next goes on.", #1133 c, R4-54),
+  // no Looks and manner, nothing folded.
+  it('no table: the step says so in one sentence, with no rows and no fold', () => {
     renderDetails([]);
-    expect(screen.getByText('Your setting has no detail tables for stone kin. Next goes on.')).toBeTruthy();
+    expect(screen.getByText('Your setting has no detail tables for stone kin.')).toBeTruthy();
+    expect(screen.queryByText(/Next goes on/)).toBeNull();
     expect(screen.queryByRole('group', { name: 'Detail tables' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Looks and manner' })).toBeNull();
     expect(document.querySelector('details')).toBeNull();

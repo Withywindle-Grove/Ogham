@@ -4,6 +4,7 @@ import { changeRule, type Choices, type OptionalRule } from '../modules/library/
 import { ownChoice } from '../modules/library/renamedChoices.ts';
 import './OptionalRules.css';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
 
 // Optional rules, as in the design: each rule's choices as buttons (the default marked), and "Use all defaults".
 // While attaching (a new campaign, or newly attached rules) every rule is open; afterwards locked rules can't
@@ -152,10 +153,13 @@ function Ask({ label, children, onChange, onKeep }: { label: string; children: R
       <p>{children}</p>
       <div className="optional-rules__ask-actions">
         <ButtonGroup>
+          {/* Icons left of the words (#1133 c, R3-22). */}
           <button type="button" className="button-secondary" autoFocus onClick={onChange}>
+            <Icon name="edit" size={20} />
             Change it
           </button>
           <button type="button" className="button-secondary button-secondary--small" onClick={onKeep}>
+            <Icon name="check-mark" size={20} />
             Keep
           </button>
         </ButtonGroup>

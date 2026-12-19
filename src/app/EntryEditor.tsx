@@ -20,11 +20,46 @@ import { fieldWords } from '../modules/library/situational.ts';
 import { KIND_WORDS } from './PackPreview.tsx';
 import './EntryEditor.css';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Dialog } from '../ui/Dialog.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { InfoButton } from '../ui/parts.tsx';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 /** What a number box holds: a whole number, nothing, or the text as typed (so checking can say what's wrong). */
 const wholeOf = (text: string): unknown => (text.trim() === '' ? undefined : /^-?\d+$/.test(text.trim()) ? Number(text.trim()) : text);
 const textOf = (value: unknown) => (value === undefined || value === null ? '' : String(value));
+
+/** The form's explainer words (#1133 c, R4-25, R4-27): each opens from an ⓘ, never on the form's face. */
+export const ENTRY_EDITOR_WORDS = {
+  saved: (wins: boolean) => `Saved in this campaign’s homebrew${wins ? ', where it wins over other setting rules' : ''}.`,
+  detailed: 'More detailed than this form allows (for example, different for each class); kept as it is.',
+  perClass: 'Different for each class; kept as it is.',
+} as const;
+
+/**
+ * A field's ⓘ (#1133 c, R4-26, R4-27; Francis's pick of 2026-12-19, rule 4: no explainer text on a screen): the field's
+ * hint, or why it is kept as it is, opens from the ⓘ beside its label, as part B's ⓘ does (InfoButton and Dialog).
+ * Nothing when there are no words.
+ */
+function AboutField({ label, words, said }: { label: string; words: readonly (string | undefined)[]; said?: string }) {
+  const [open, setOpen] = useState(false);
+  const shown = words.filter((w): w is string => !!w);
+  if (shown.length === 0) return null;
+  return (
+    <>
+      <InfoButton label={label} said={said} onOpen={() => setOpen(true)} />
+      {open && (
+        <Dialog label={label} onClose={() => setOpen(false)}>
+          {shown.map((w) => (
+            <p key={w} className="reading">
+              {w}
+            </p>
+          ))}
+        </Dialog>
+      )}
+    </>
+  );
+}
 
 // One entry's simple form (docs/07-content-packs.md, In-app editor): the kind's fields, drawn from the editor
 // model, writing the pack format itself. Anything the form doesn't show is kept. Checked before saving, with
@@ -84,17 +119,14 @@ export function EntryEditor({
 
   function input(field: Field) {
     const fieldId = `${id}-${field.key}`;
-    const hint = field.hint ? `${fieldId}-hint` : undefined;
-    const common = { id: fieldId, 'aria-describedby': hint, className: 'field__input' };
+    const common = { id: fieldId, className: 'field__input' };
     let control;
     const current = valueAt(data, field.key);
-    // Text that differs by class (or is more detailed than a box) is kept as it is, not flattened.
-    if ((field.type === 'text' || field.type === 'longText') && current !== undefined && typeof current !== 'string') {
-      control = (
-        <p id={fieldId} className="entry-editor__hint">
-          More detailed than this form allows (for example, different for each class); kept as it is.
-        </p>
-      );
+    // Text that differs by class (or is more detailed than a box) is kept as it is, not flattened: no box, and why
+    // opens from the label's ⓘ (#1133 c, R4-27).
+    const detailed = (field.type === 'text' || field.type === 'longText') && current !== undefined && typeof current !== 'string';
+    if (detailed) {
+      control = null;
     } else switch (field.type) {
       case 'text':
         control = <input {...common} type="text" autoComplete="off" value={textOf(valueAt(data, field.key))} onChange={(e) => put(field.key, e.target.value)} />;
@@ -178,15 +210,13 @@ export function EntryEditor({
         // A short dropdown becomes buttons (ruled 2026-10-24): Yes or No; tapping the chosen one again leaves it
         // unset ("—", the usual rule).
         return (
-          <div key={field.key} className="field" role="group" aria-labelledby={`${fieldId}-label`} aria-describedby={field.hint ? hint : undefined}>
-            <span id={`${fieldId}-label`} className="label">
-              {field.label}
+          <div key={field.key} className="field" role="group" aria-labelledby={`${fieldId}-label`}>
+            <span className="entry-editor__label-row">
+              <span id={`${fieldId}-label`} className="label">
+                {field.label}
+              </span>
+              <AboutField label={field.label} words={[field.hint]} />
             </span>
-            {field.hint && (
-              <p id={hint} className="entry-editor__hint">
-                {field.hint}
-              </p>
-            )}
             <div className="entry-editor__yes-no">
               {([true, false] as const).map((answer) => (
                 <button
@@ -215,26 +245,30 @@ export function EntryEditor({
         break;
       }
       case 'duration':
-        return <Duration key={field.key} field={field} value={current} hintId={hint} onChange={(value) => put(field.key, value)} />;
+        return <Duration key={field.key} field={field} value={current} onChange={(value) => put(field.key, value)} />;
       case 'refMap':
-        return <RefMap key={field.key} field={field} value={current} entries={entries} hintId={hint} onChange={(value) => put(field.key, value)} />;
+        return <RefMap key={field.key} field={field} value={current} entries={entries} onChange={(value) => put(field.key, value)} />;
       case 'wholeLabels':
-        return <Labels key={field.key} field={field} value={current} numbers hintId={hint} onChange={(value) => put(field.key, value)} />;
+        return <Labels key={field.key} field={field} value={current} numbers onChange={(value) => put(field.key, value)} />;
       case 'labels':
-        return <Labels key={field.key} field={field} value={valueAt(data, field.key)} hintId={hint} onChange={(value) => put(field.key, value)} />;
+        return <Labels key={field.key} field={field} value={valueAt(data, field.key)} onChange={(value) => put(field.key, value)} />;
       case 'rows':
-        return <Rows key={field.key} field={field} value={valueAt(data, field.key)} entries={entries} hintId={hint} onChange={(value) => put(field.key, value)} />;
+        return <Rows key={field.key} field={field} value={valueAt(data, field.key)} entries={entries} onChange={(value) => put(field.key, value)} />;
     }
     return (
       <div key={field.key} className="field">
-        <label className="label" htmlFor={fieldId}>
-          {field.label}
-        </label>
-        {field.hint && (
-          <p id={hint} className="entry-editor__hint">
-            {field.hint}
-          </p>
-        )}
+        <span className="entry-editor__label-row">
+          {detailed ? (
+            <span id={fieldId} className="label">
+              {field.label}
+            </span>
+          ) : (
+            <label className="label" htmlFor={fieldId}>
+              {field.label}
+            </label>
+          )}
+          <AboutField label={field.label} words={[field.hint, detailed ? ENTRY_EDITOR_WORDS.detailed : undefined]} />
+        </span>
         {control}
       </div>
     );
@@ -243,7 +277,6 @@ export function EntryEditor({
   return (
     <form className="entry-editor" onSubmit={(event) => void save(event)} noValidate aria-label={entry ? `Edit ${entry.name}` : `New ${word}`}>
       <h3 className="fields__title">{entry ? `Edit ${entry.name}` : `New ${word}`}</h3>
-      <p className="gm__meta">Saved in this campaign’s homebrew{entry ? ', where it wins over other setting rules' : ''}.</p>
       {kept.length > 0 && <p className="entry-editor__hint">Kept as it is (not in this form yet): {kept.join(', ')}.</p>}
       {fieldsOf(kind, data).map(input)}
       {problems.length > 0 && (
@@ -254,14 +287,19 @@ export function EntryEditor({
         </div>
       )}
       <div className="entry-editor__actions">
+        {/* Icons left of the words (#1133 c, R3-15); where it is saved opens from the ⓘ beside Save (R4-25). */}
         <ButtonGroup>
           <button type="submit" className="button-secondary" aria-busy={busy}>
+            <Icon name="check-mark" size={20} />
             {busy ? 'Saving…' : 'Save'}
           </button>
           <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
+            <Icon name="cancel" size={20} />
             Cancel
           </button>
         </ButtonGroup>
+        {/* Named "About saving", so a search for the Save button by its name finds only Save. */}
+        <AboutField label="Save" said="About saving" words={[ENTRY_EDITOR_WORDS.saved(!!entry)]} />
       </div>
     </form>
   );
@@ -272,13 +310,11 @@ function Labels({
   field,
   value,
   numbers = false,
-  hintId,
   onChange,
 }: {
   field: Field;
   value: unknown;
   numbers?: boolean;
-  hintId?: string;
   onChange: (value: Record<string, unknown> | undefined) => void;
 }) {
   // A figure that depends on the situation, or any other object, shows as its words ("7, 10 in its lair", A-D6; review
@@ -297,13 +333,13 @@ function Labels({
     onChange(Object.keys(written).length > 0 ? written : undefined);
   };
   return (
-    <fieldset className="entry-editor__group">
-      <legend className="label">{field.label}</legend>
-      {field.hint && (
-        <p id={hintId} className="entry-editor__hint">
-          {field.hint}
-        </p>
-      )}
+    <fieldset className="entry-editor__group" aria-label={field.label}>
+      <legend className="label">
+        <span className="entry-editor__label-row">
+          {field.label}
+          <AboutField label={field.label} words={[field.hint]} />
+        </span>
+      </legend>
       {pairs.map(([label, v], index) => (
         <div key={index} className="entry-editor__row">
           <input className="field__input" type="text" aria-label={`${field.label} ${index + 1}: label`} value={label} onChange={(e) => update(pairs.map((p, i) => (i === index ? [e.target.value, p[1], p[2]] : p)))} />
@@ -332,13 +368,11 @@ function RefMap({
   field,
   value,
   entries,
-  hintId,
   onChange,
 }: {
   field: Field;
   value: unknown;
   entries: PackEntry[];
-  hintId?: string;
   onChange: (value: Record<string, unknown> | undefined) => void;
 }) {
   const kind = field.type === 'refMap' ? field.kind : 'class';
@@ -351,13 +385,13 @@ function RefMap({
     onChange(Object.keys(written).length > 0 ? written : undefined);
   };
   return (
-    <fieldset className="entry-editor__group">
-      <legend className="label">{field.label}</legend>
-      {field.hint && (
-        <p id={hintId} className="entry-editor__hint">
-          {field.hint}
-        </p>
-      )}
+    <fieldset className="entry-editor__group" aria-label={field.label}>
+      <legend className="label">
+        <span className="entry-editor__label-row">
+          {field.label}
+          <AboutField label={field.label} words={[field.hint]} />
+        </span>
+      </legend>
       {pairs.map(([id, n], index) => (
         <div key={index} className="entry-editor__row">
           <select className="field__input" aria-label={`${field.label} ${index + 1}`} value={id} onChange={(e) => update(pairs.map((p, i) => (i === index ? [e.target.value, p[1]] : p)))}>
@@ -391,7 +425,7 @@ function RefMap({
 }
 
 /** How long: a number or a formula using level, and its unit ({ value, unit } or { formula, unit }). */
-function Duration({ field, value, hintId, onChange }: { field: Field; value: unknown; hintId?: string; onChange: (value: unknown) => void }) {
+function Duration({ field, value, onChange }: { field: Field; value: unknown; onChange: (value: unknown) => void }) {
   const units = field.type === 'duration' ? field.units : [];
   const record = isRecord(value) ? value : {};
   const [amount, setAmount] = useState(() => textOf(record.formula ?? record.value ?? record.roll));
@@ -401,8 +435,12 @@ function Duration({ field, value, hintId, onChange }: { field: Field; value: unk
   if ((value !== undefined && !isRecord(value)) || perClass) {
     return (
       <div className="field">
-        <p className="label">{field.label}</p>
-        <p className="entry-editor__hint">{perClass ? 'Different for each class; kept as it is.' : `“${textOf(value)}”, kept as it is.`}</p>
+        {/* Different for each class: why it is kept opens from the ⓘ (#1133 c, R4-27); a single value keeps its words. */}
+        <span className="entry-editor__label-row">
+          <span className="label">{field.label}</span>
+          <AboutField label={field.label} words={[field.hint, perClass ? ENTRY_EDITOR_WORDS.perClass : undefined]} />
+        </span>
+        {!perClass && <p className="entry-editor__hint">{`“${textOf(value)}”, kept as it is.`}</p>}
       </div>
     );
   }
@@ -418,16 +456,14 @@ function Duration({ field, value, hintId, onChange }: { field: Field; value: unk
   };
   return (
     <div className="field">
-      <label className="label" htmlFor={id}>
-        {field.label}
-      </label>
-      {field.hint && (
-        <p id={hintId} className="entry-editor__hint">
-          {field.hint}
-        </p>
-      )}
+      <span className="entry-editor__label-row">
+        <label className="label" htmlFor={id}>
+          {field.label}
+        </label>
+        <AboutField label={field.label} words={[field.hint]} />
+      </span>
       <div className="entry-editor__row">
-        <input id={id} className="field__input" type="text" autoComplete="off" aria-describedby={hintId} value={amount} onChange={(e) => write(e.target.value, unit)} />
+        <input id={id} className="field__input" type="text" autoComplete="off" value={amount} onChange={(e) => write(e.target.value, unit)} />
         <select className="field__input entry-editor__number" aria-label={`${field.label}: counted in`} value={unit} onChange={(e) => write(amount, e.target.value)}>
           <option value="">—</option>
           {units.map((u) => (
@@ -482,13 +518,11 @@ function Rows({
   field,
   value,
   entries,
-  hintId,
   onChange,
 }: {
   field: Field;
   value: unknown;
   entries: PackEntry[];
-  hintId?: string;
   onChange: (value: Record<string, unknown>[] | undefined) => void;
 }) {
   const columns = field.type === 'rows' ? field.columns : [];
@@ -496,13 +530,13 @@ function Rows({
   const update = (next: Record<string, unknown>[]) => onChange(next.length > 0 ? next : undefined);
   const setCell = (index: number, key: string, cell: unknown) => update(rows.map((r, i) => (i === index ? setAt(r, key, cell) : r)));
   return (
-    <fieldset className="entry-editor__group">
-      <legend className="label">{field.label}</legend>
-      {field.hint && (
-        <p id={hintId} className="entry-editor__hint">
-          {field.hint}
-        </p>
-      )}
+    <fieldset className="entry-editor__group" aria-label={field.label}>
+      <legend className="label">
+        <span className="entry-editor__label-row">
+          {field.label}
+          <AboutField label={field.label} words={[field.hint]} />
+        </span>
+      </legend>
       {rows.length > 0 && (
         <div className="entry-editor__row entry-editor__columns" aria-hidden="true">
           {columns.map((column) => (
@@ -565,10 +599,15 @@ function Rows({
             const cell = row[column.key];
             if (column.type === 'text' && cell !== undefined && cell !== null && typeof cell !== 'string') {
               const words = traitNoteWords(cell);
-              return (
+              // Words the form can't show: why it is kept opens from the cell's ⓘ (#1133 c, R4-27).
+              return words ? (
                 <p key={column.key} className="entry-editor__hint" aria-label={label}>
-                  {words ? `“${words}”, kept as it is.` : 'More detailed than this form allows (for example, different for each class); kept as it is.'}
+                  {`“${words}”, kept as it is.`}
                 </p>
+              ) : (
+                <span key={column.key} className="entry-editor__kept">
+                  <AboutField label={label} words={[ENTRY_EDITOR_WORDS.detailed]} />
+                </span>
               );
             }
             return (

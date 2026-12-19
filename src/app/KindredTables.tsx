@@ -37,7 +37,7 @@ import {
 import { AVERAGE_LINE, BookTapHead, CreationStep, rangeWidthOf, DetailRow, LongRows, PickGroup, StepField, TableSheet, type LongTable, type TableSheetRow } from '../ui/creation.tsx';
 import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
 import { DiceWords, DieGlyph, dieOf, RollRow } from '../ui/dice.tsx';
-import { ButtonRow, CloseButton, OptionRow, TypedStepper } from '../ui/parts.tsx';
+import { ButtonRow, CloseButton, InfoButton, OptionRow, TypedStepper } from '../ui/parts.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { raceAsPlayed } from '../modules/characters/creation.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -376,7 +376,6 @@ export function useNameRoll({ tables, name, onName }: { tables: readonly Creatio
   const list =
     openId === 'list' ? (
       <Dialog label="Roll for a name" onClose={() => setOpenId(null)}>
-        <p className="creation-group__line">{`${countWord(tables.length)} tables give names: open one.`}</p>
         <div role="group" aria-label="Name tables">
           {tables.map((t) => (
             <DetailRow key={t.id} label={t.name} note={nameTableLine(t)} action="Open" onOpen={() => setOpenId(t.id)} />
@@ -408,7 +407,6 @@ export function useNameRoll({ tables, name, onName }: { tables: readonly Creatio
 }
 
 /** "Two", "Three" … "Ten" (Design on #564: a number word at the start of a line); past ten, the figure. */
-const countWord = (n: number) => ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][n] ?? String(n);
 
 /** A table's die glyph in the Roll for a name button; none when the pack names no die the app draws. */
 function DieGlyphOf({ die }: { die: string }) {
@@ -501,6 +499,9 @@ function UsualStepper({ field, value, touched, onChange }: { field: PhysicalFiel
  * displayed together, no need to divide by two"; this overrules mockup creation/12's "6 more tables"). Optional: Next
  * (or Done from the sheet) saves what's filled in. Never blocks anything.
  */
+/** The details step's roll line, behind the ⓘ on Body's Roll row (#1133 c, R4-54; Francis's pick of 2026-12-19). */
+export const KINDRED_TABLES_WORDS = { rollBody: 'Roll for each at the table, or type them.' } as const;
+
 export function DetailsStep({
   tables,
   kindred,
@@ -548,6 +549,7 @@ export function DetailsStep({
   const [openedWith] = useState(draft);
   // A save that failed (after-test A11): on the foot's ▲ line, not a toast, until the next try.
   const [failed, setFailed] = useState<string | null>(null);
+  const [rollAbout, setRollAbout] = useState(false);
   /** Age, height or weight stepped or typed: no longer the average (a flag, never a comparison of values). */
   const touch = (key: PhysicalKey, text: string) => setDraft((d) => ({ ...d, [key]: text, averaged: (d.averaged ?? []).filter((k) => k !== key) }));
   const pick = (id: string, words: string | null) =>
@@ -596,11 +598,20 @@ export function DetailsStep({
         });
       }}
     >
-      {count.of === 0 && <p className="creation-group__line">Your setting has no detail tables for {kindred.toLowerCase()}. Next goes on.</p>}
+      {/* #1133 c, R4-54: "Next goes on." removed; Next says it. */}
+      {count.of === 0 && <p className="creation-group__line">Your setting has no detail tables for {kindred.toLowerCase()}.</p>}
       {physical.length > 0 && (
         <PickGroup title="Body">
         {/* One Roll row for Body (final drafts D); each card names its own dice. */}
-        <RollRow die={dieOf(bodyDie)}>Roll for each at the table, or type them.</RollRow>
+        {/* #1133 c, R4-54: the roll line opens from the ⓘ beside the Roll row's die. */}
+        <RollRow die={dieOf(bodyDie)}>
+          <InfoButton label="rolling for Body" onOpen={() => setRollAbout(true)} />
+        </RollRow>
+        {rollAbout && (
+          <Dialog label="Body" onClose={() => setRollAbout(false)}>
+            <p className="reading">{KINDRED_TABLES_WORDS.rollBody}</p>
+          </Dialog>
+        )}
         <div className={physical.some((p) => p.usual && !typedBox.has(p.key)) ? 'details-physical details-physical--rows' : 'details-physical'} role="group" aria-label={physical.map((p) => p.label).join(', ')}>
           {physical.map((p) =>
             p.usual && !typedBox.has(p.key) ? (

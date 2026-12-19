@@ -47,3 +47,22 @@
   width: auto;
   min-width: 12em;
 }
+
+/* A label, or + Add a field, with its ⓘ just after it (#1133 c, R4-21, R4-23, R4-24). */
+.fields__label-row,
+.fields__add-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.fields__label-row .info-button {
+  flex: none;
+  margin-block: calc(var(--space-3) * -1);
+}
+
+/* The Hidden fields heading's ⓘ (#1133 c, R4-22): inside the summary, after its words. */
+.fields .archived__summary .info-button {
+  margin-block: calc(var(--space-3) * -1);
+  vertical-align: middle;
+}

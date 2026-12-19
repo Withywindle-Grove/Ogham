@@ -567,7 +567,7 @@ export function EncounterTables({
   return (
     <Dialog key="list" full label={title} meta={meta} onClose={onClose}>
       {tables.size === 0 ? (
-        <p className="table-rows__lead">No encounter tables in this setting. A pack with tables adds them here.</p>
+        <p className="table-rows__lead">No encounter tables in this setting.</p>
       ) : (
         <div className="table-list">
           {list.map((row) => {
@@ -651,7 +651,7 @@ export function TablesLibrary({
       {open && !table && (
         <Dialog key="library" full label="Table library" meta={list.length === 1 ? '1 in this setting' : `${list.length} in this setting`} onClose={close}>
           {list.length === 0 ? (
-            <p className="table-rows__lead">No tables in your setting rules yet. A pack with tables adds them here.</p>
+            <p className="table-rows__lead">No tables in your setting rules yet.</p>
           ) : (
             <div className="table-list">
               {list.length > 8 && (
