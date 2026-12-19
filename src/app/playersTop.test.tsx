@@ -15,7 +15,7 @@
 //   * hidden means hidden on what the client receives: the reads the top uses never send the weather table, a place
 //     not shown or the place's check table and note (the database's own test: supabase/tests/dec-9-s15-players-top-
 //     hidden.test.ts).
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -834,6 +834,22 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
     await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Light' })).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Scene facts' }).querySelector('.scene-fact--light')));
+    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toMatch(/rushlight/i));
+  });
+
+  // Purpose (nfg-review-fixes-4): the Scene itself puts focus on the Light fact once lit, wherever the fact stands (the
+  // band's row, or the players' page's tiles), not only the pop-up's way back to its opener: a tap that focused nothing
+  // (Safari doesn't focus a tapped button) leaves the pop-up no opener, and focus still comes back to the Light fact.
+  it('puts focus back on the Light fact once lit, though the pop-up knew no opener', async () => {
+    const { sam } = await table({ rules: true, rushlights: true });
+    await openScene(sam);
+    // A click with no pointer press and no focus: the pop-up opens with no opener to give focus back to.
+    fireEvent.click(await factNamed('Light'));
+    const pop = await sheet('Light');
+    fireEvent.click(pop.getByRole('button', { name: 'Light' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Light' })).toBeNull());
+    const fact = () => screen.getByRole('group', { name: 'Scene facts' }).querySelector('.scene-fact--light');
+    await waitFor(() => expect(document.activeElement).toBe(fact()));
     await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toMatch(/rushlight/i));
   });
 

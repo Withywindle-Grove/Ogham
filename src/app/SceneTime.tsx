@@ -373,12 +373,14 @@ export function SceneTime({
   // FX2-14 (72-G2): the session number's pop-up, opened from "Session 4." in the GM's head.
   const [numberOpen, setNumberOpen] = useState(false);
   // Once a player lights their light from the Light pop-up, focus goes back to the Light fact, which then names the
-  // light (the audit of #86, pick 1).
+  // light (the audit of #86, pick 1). The fact stands in the band's row or in the players' page's tiles (la-7): both are
+  // the group "Scene facts". The band's class alone missed the page's tiles, so focus came back only through the
+  // pop-up's opener, which a tap Safari never focused can lack (nfg-review-fixes-4).
   const refocusLight = useRef(false);
   useEffect(() => {
     if (asking === 'light' || !refocusLight.current) return;
     refocusLight.current = false;
-    document.querySelector<HTMLElement>('.scene-facts .scene-fact--light')?.focus({ preventScroll: true });
+    document.querySelector<HTMLElement>('[role="group"][aria-label="Scene facts"] .scene-fact--light')?.focus({ preventScroll: true });
   }, [asking]);
   // A blocked band button's reason (S2: it stays tappable and says why), shown in the 'why' pop-up.
   const [whyBlocked, setWhyBlocked] = useState<{ title: string; words: string } | null>(null);
