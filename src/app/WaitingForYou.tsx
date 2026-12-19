@@ -51,6 +51,8 @@ import type { WaitingKind, WaitingMark, WaitingRow } from '../modules/expedition
 import { CardHost, SceneWaitingProvider, useHasWaitingProvider, useWaitingFeed, useWaitingPanel, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
+import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
+import { readTrainingPrompt, TrainingRequestCard, trainingTitle } from './TrainingRequestCard.tsx';
 
 /**
  * What waits for the GM in this list, by kind (for the Players tab's name and glow): one-offs to approve, worn
@@ -148,6 +150,8 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
     trades: Map<string, TradeView>;
     /** The campaign's time units, with a buy request waiting: its flip names the campaign day (TC13 piece B). */
     units: TimeUnits | null;
+    /** The setting's coins, for a training request's cost (LU10). */
+    coins: Denomination[];
   } | null>(null);
   // A failed escape roll just sent: the pack's table to roll on (held here, since the card leaves the list on Send).
   const [lost, setLost] = useState<{ table: ReadTable; who: string } | null>(null);
@@ -204,7 +208,7 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
     }));
     const settings = setting && list.some((r) => r.kind === 'buy') ? await loadCampaignSettings(db, campaign.id) : null;
     const units = setting && settings ? campaignUnits(settings, setting.rulesSets) : null;
-    return { list, names, doomTable, hirelings, secrets: secret.views, budget: secret.budget, trades, units };
+    return { list, names, doomTable, hirelings, secrets: secret.views, budget: secret.budget, trades, units, coins: denominationsOf(setting?.rulesSets ?? []) };
   }, [db, user.id, campaign.id]);
 
   useEffect(() => {
@@ -368,6 +372,20 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
           const who = request.actorId ? (requests.names.get(request.actorId) ?? 'A character') : 'The party';
           // A buy request (TC13 piece B, TW8g): the bag's mark and the card's own heading.
           const buying = request.kind === 'buy' ? readBuyPrompt(request.prompt) : null;
+          // A training request (LU10, #832; 75-D4): its own card, Not yet and Allow.
+          if (request.kind === 'training') {
+            return {
+              id: `request:${request.id}`,
+              kind: 'playerItem',
+              title: trainingTitle(who, readTrainingPrompt(request.prompt)),
+              actions: [],
+              card: (
+                <ul className="pack__rows">
+                  <TrainingRequestCard db={db} user={user} campaignId={campaign.id} request={request} who={who} coins={requests.coins} onChanged={() => void requestsChanged()} />
+                </ul>
+              ),
+            };
+          }
           return {
             id: `request:${request.id}`,
             kind: 'playerItem',

@@ -1,0 +1,6 @@
+/* ⓘ, variant "words" (`InfoWords`): on its own line, at the right, where a source line stood (page 75's redraw). */
+.info-words--end {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0;
+}
