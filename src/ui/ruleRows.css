@@ -530,3 +530,15 @@
     flex: 1 1 0;
   }
 }
+
+/* A rule two packs offer (#1133 C, R4-30): its fold row with the ⓘ beside it, the row taking the rest of the line. */
+.rule-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rule-card__head > .campaign-rules__toggle {
+  flex: 1;
+  min-inline-size: 0;
+}

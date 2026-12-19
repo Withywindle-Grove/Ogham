@@ -8,6 +8,8 @@ import { updateButtonWords, type ChangedCharacter } from '../modules/library/upd
 import type { ChangelogEntry } from '../modules/library/keptParts.ts';
 import type { UpdatePlaces } from '../modules/expedition/updatePlaces.ts';
 import { UpdateChanges } from './UpdateChanges.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import './LibraryScreen.css';
 
 export { KIND_WORDS };
@@ -114,13 +116,16 @@ export function PackPreview({
       )}
       {clashes.length > 0 && (
         <div className="library__notes">
-          <p className="label">Same item id as an attached pack</p>
+          {/* #1133 C, R4-11 (Francis, 2026-12-19: "take your advice"): which copy counts, behind the ⓘ beside the heading. */}
+          <p className="label">
+            Same item id as an attached pack
+            <InfoWords title="Same item id as an attached pack" words="The pack on top wins; the other copy stays one tap away in Rules." />
+          </p>
           <ul>
             {clashes.map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
-          <p className="auth__meta">The pack on top wins; the other copy stays one tap away in Rules.</p>
         </div>
       )}
       {goodToKnow.length > 0 && (
@@ -147,7 +152,9 @@ export function PackPreview({
         <button type="button" className="button-primary" aria-busy={busy} onClick={onSave}>
           {busy ? 'Saving…' : preview.mode === 'import' ? 'Save to your library' : updateButtonWords(preview.campaigns)}
         </button>
+        {/* #1133 C, R3-37: Cancel with its icon, as Save to your library has its own. */}
         <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
+          <Icon name="cancel" size={20} />
           Cancel
         </button>
       </div>

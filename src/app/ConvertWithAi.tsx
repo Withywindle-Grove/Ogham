@@ -3,6 +3,7 @@ import packSpec from '../../docs/07-content-packs.md?raw';
 import { convertInstructions } from '../modules/library/convertInstructions.ts';
 import { copyText } from './clipboard.ts';
 import { TopRow } from './TopRow.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 
 // Rules library → Convert with an AI: the instructions to paste into an AI chat with your own book, so it
 // writes a pack to import here. The app itself never calls an AI.
@@ -30,6 +31,8 @@ export function ConvertWithAi({ onBack }: { onBack: () => void }) {
             >
               Copy the instructions
             </button>
+            {/* #1133 C, R4-13 (Francis, 2026-12-19: "take your advice"): the privacy line, behind the ⓘ beside Copy. */}
+            <InfoWords title="Your packs" words="Packs stay private to your account. Keep to what your table needs: names, numbers and short notes." />
           </div>
           {message && (
             <p className="library__notice" role="status">
@@ -45,7 +48,6 @@ export function ConvertWithAi({ onBack }: { onBack: () => void }) {
           The instructions are missing from this version of the app.
         </p>
       )}
-      <p className="auth__meta">Packs stay private to your account. Keep to what your table needs: names, numbers and short notes.</p>
     </section>
   );
 }

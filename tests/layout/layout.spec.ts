@@ -2439,14 +2439,14 @@ test.describe('phone (390px): Rules tab consistency', () => {
     await openTab(page, 'Rules');
     await expect(page.getByRole('button', { name: 'Browse these rules' })).toBeVisible();
     // A pack's row (What's in it, Optional rules, Update from a new file, Sheet layout, Remove) and the list's
-    // foot (Browse these rules, + New homebrew entry).
+    // foot (Browse these rules, New homebrew entry: its plus is an icon since #1133 C, R3-27).
     const sizes = await page.locator('.setting-rules__actions').evaluateAll((rows) =>
       rows
         .filter((row) => row.querySelector('[aria-label^="Remove "]') || /Browse these rules|New homebrew entry/.test(row.textContent ?? ''))
         .flatMap((row) => [...row.querySelectorAll('button, label')].map((el) => `${el.textContent?.trim()}: ${getComputedStyle(el).fontSize}`)),
     );
     expect(sizes.some((s) => s.startsWith('Browse these rules'))).toBe(true);
-    expect(sizes.some((s) => s.startsWith('+ New homebrew entry'))).toBe(true);
+    expect(sizes.some((s) => s.startsWith('New homebrew entry'))).toBe(true);
     for (const size of sizes) expect(size).toMatch(/: 16px$/);
   });
 
