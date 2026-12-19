@@ -3736,6 +3736,31 @@ if (new URLSearchParams(window.location.search).get('k22') === '1') {
   const unset = new URLSearchParams(window.location.search).get('k22charges') === 'unset';
   world.tables.inventory_line_secrets.push({ id: 'line-hooded-lantern', campaign_id: campaign, charges_total: unset ? null : 999, spent: false });
 }
+// The spark after the GM tells it (MG-4, #1034; page 85, frames 85-F1 and 85-F1b), only with ?mg4=hidden or ?mg4=told:
+// on Wren, worn, the Plain silver ring that is truly the Ring of the still pool (a magic ring), untold (85-F1) or with
+// "magic" and its true name told (85-F1b); and a magic vial never hidden, with a 45-letter name and 999 of it.
+const mg4Scene = new URLSearchParams(window.location.search).get('mg4');
+if (mg4Scene === 'hidden' || mg4Scene === 'told') {
+  const rules = world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>;
+  rules.itemCategories = [
+    { id: 'magic-ring', name: 'Magic rings', singular: 'Ring', unidentified: true },
+    { id: 'magic-misc', name: 'Wondrous items', singular: 'Wondrous item' },
+  ];
+  const still = {
+    id: 'still-pool', name: 'Ring of the still pool', category: 'magic-ring', slot: 'ring', appearsAs: 'Plain silver ring',
+    looks: 'A thin band of tarnished silver, cool to the touch.', description: 'The wearer walks on calm water as on wet sand.',
+  };
+  world.tables.library_entries.push({ id: 'entry-still-pool', pack_id: 'pack-river', kind: 'item', pack_entry_id: still.id, name: still.name, data: still });
+  const told = mg4Scene === 'told';
+  line('line-still-pool', wren, told ? still.name : still.appearsAs, {
+    category: still.category, library_entry_id: 'entry-still-pool', source_pack_id: 'pack-river', source_entry_id: still.id, equipped: true,
+    identified: told, appears_as: still.appearsAs, revealed_fields: told ? ['magic', 'name'] : [],
+    item_data: told ? { id: still.id, category: still.category, slot: still.slot, description: still.description } : { id: still.id, category: still.category, slot: still.slot, looks: still.looks },
+  });
+  line('line-still-air', wren, 'Lantern Warden’s green glass vial of calm air', {
+    category: 'magic-misc', weight_coin: 1, stack: 999, qty: 999, item_data: { description: 'Unstopped, it holds a breath of calm air for a short while.' },
+  });
+}
 // An item's details in words (fixes loop FX3, #657; fxl-5; page 67, frames 67-7 B and C, 67-12 D), only with ?fx3=1: on
 // Wren, a Reed cutter whose copy carries the pack's `part` and `replaces` ids, its slot "hand" and its category "weapon";
 // and a bell with a long name whose two-word category ("magic-misc") the setting calls "Wondrous item", worn, of no weight.
