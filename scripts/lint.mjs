@@ -8,8 +8,10 @@
 // Usage (from any folder; each group runs at the top of the repository):
 //   node scripts/lint.mjs              every file, group by group
 //   node scripts/lint.mjs <options>    the same, with ESLint options added to each group (for example --fix, or
-//                                      --prune-suppressions after fixing a known case: docs/testing.md). An output file
-//                                      (-o) would hold only the last group's results.
+//                                      --prune-suppressions after fixing a known case: docs/testing.md). An option's
+//                                      value goes after `=` (--suppress-rule=<rule>): a word on its own is taken for
+//                                      a path and refused. An output file (--output-file=…) would hold only the last
+//                                      group's results.
 // It takes no paths: to lint a few files, use `npx eslint <files>`. scripts/check-quick.mjs lints changed files group by
 // group (`byGroup`), each under HEAP_MB.
 import { spawn } from 'node:child_process';
@@ -31,7 +33,8 @@ const APP_TESTS = 'src/app/**/*.test.{ts,tsx}';
  * names the same files for the ESLint command line. The last group is everything the others leave, so a new folder
  * is linted without a change here. Measured on 19 Dec 2026 in a cloud container (live heap from
  * scripts/lint-peak.mjs, under the 4 GB cap): src/app's code 2.7 GB, src/app's tests 1.9 GB, src/modules 2.0 GB, the
- * test folders 2.1 GB, the rest 1.8 GB. With the test folders still in the rest, the rest read 2.4 GB.
+ * test folders 2.1 GB, the rest 1.8 GB. With the test folders still in the rest, the rest
+ * read 3.1 GB once by an older, rougher measure, and the warning fired; so the test folders became a group.
  */
 export const LINT_GROUPS = [
   {
@@ -80,7 +83,7 @@ export function byGroup(paths) {
 
 /** The live heap and peak memory, in MB, from the line scripts/lint-peak.mjs prints; null when there is none. */
 export function readPeak(text) {
-  const match = /LINT_PEAK live=(\d+) rss=(\d+)/.exec(text);
+  const match = /^LINT_PEAK live=(\d+) rss=(\d+)/m.exec(text);
   return match ? { live: Number(match[1]), rss: Number(match[2]) } : null;
 }
 
@@ -127,7 +130,9 @@ export function runGroup(nodeArgs, write = (text) => process.stderr.write(text))
 async function main(options) {
   const bad = badOptions(options);
   if (bad.length > 0) {
-    console.error(`lint: takes no paths (${bad.join(' ')}); to lint a few files, use npx eslint <files>.`);
+    console.error(
+      `lint: takes no paths (${bad.join(' ')}); give an option's value after = (--suppress-rule=<rule>), and lint a few files with npx eslint <files>.`,
+    );
     return 1;
   }
   const failed = [];

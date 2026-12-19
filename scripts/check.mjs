@@ -76,7 +76,14 @@ function runAlone(command) {
 
 async function main(args) {
   const started = Date.now();
+  const warnings = [];
+  // A lint group near its heap cap, repeated by the last line so it is read on a passing check too (lint prints it
+  // twice).
+  const repeatWarnings = () => {
+    for (const warning of new Set(warnings)) console.log(`\n${warning}`);
+  };
   const fail = (names) => {
+    repeatWarnings();
     console.error(`\ncheck: FAILED after ${seconds(started)} s: ${names}.`);
     return 1;
   };
@@ -84,15 +91,13 @@ async function main(args) {
   if (unknown.length > 0) return fail(`unknown option ${unknown.join(' ')}`);
   const staticOnly = args.includes('--static');
 
-  const warnings = [];
   const failed = await runTogether(STATIC_PARTS, undefined, warnings);
-  // A lint group near its heap cap, repeated here so it is read on a passing check too (lint prints it twice).
-  for (const warning of new Set(warnings)) console.log(`\n${warning}`);
   if (failed.length > 0) return fail(`${failed.join(', ')}${staticOnly ? '' : ' (the unit tests were not run)'}`);
   if (!staticOnly) {
     if (!(await runAlone('npm test'))) return fail('unit tests');
     await runAlone('node scripts/slow-tests.mjs');
   }
+  repeatWarnings();
   console.log(`\ncheck: passed after ${seconds(started)} s.`);
   return 0;
 }

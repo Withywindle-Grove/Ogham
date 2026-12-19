@@ -16,6 +16,6 @@ const mb = (bytes) => Math.round(bytes / 1024 / 1024);
 process.on('exit', () => {
   const full = (profiler.stop()?.statistics ?? []).filter((gc) => gc.gcType === 'MarkSweepCompact');
   // A run so short that it never collected in full has its heap at the end as its live heap.
-  const live = full.length > 0 ? Math.max(...full.map((gc) => gc.afterGC.heapStatistics.usedHeapSize)) : getHeapStatistics().used_heap_size;
+  const live = full.length > 0 ? full.reduce((most, gc) => Math.max(most, gc.afterGC.heapStatistics.usedHeapSize), 0) : getHeapStatistics().used_heap_size;
   process.stderr.write(`LINT_PEAK live=${mb(live)} rss=${Math.round(process.resourceUsage().maxRSS / 1024)}\n`);
 });

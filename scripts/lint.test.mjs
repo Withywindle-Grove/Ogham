@@ -44,6 +44,27 @@ describe('the lint in groups', () => {
   it('refuses a path among its options', () => {
     expect(badOptions(['--fix', '--prune-suppressions'])).toEqual([]);
     expect(badOptions(['--fix', 'src/core/x.ts'])).toEqual(['src/core/x.ts']);
+    // An option's value goes after `=` (docs/testing.md, Known old lint breaks); a spaced value reads as a path.
+    expect(badOptions(['--suppress-rule=no-console'])).toEqual([]);
+    expect(badOptions(['--suppress-rule', 'no-console'])).toEqual(['no-console']);
+  });
+
+  // Purpose: after a full garbage collection the live heap comes from V8's record of it, and is read.
+  it('reads the live heap after a full collection', () => {
+    const run = spawnSync(process.execPath, ['--expose-gc', '--import', './scripts/lint-peak.mjs', '-e', 'globalThis.gc()'], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    expect(run.status).toBe(0);
+    expect(readPeak(run.stderr)?.live).toBeGreaterThan(0);
+  });
+
+  // Purpose: a memory line is read only at the start of a line, so error text before it on the same line is still
+  // shown.
+  it('shows error text that shares a line with the memory line', async () => {
+    const shown = [];
+    await runGroup(['-e', "process.stderr.write('bog lurker LINT_PEAK live=1 rss=2\\n')"], (text) => shown.push(text));
+    expect(shown.join('')).toBe('bog lurker LINT_PEAK live=1 rss=2\n');
   });
 
   // Purpose: the memory line is read and kept out of what is shown even when it arrives in two pieces, and the other
