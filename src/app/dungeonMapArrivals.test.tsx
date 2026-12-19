@@ -182,4 +182,20 @@ describe('the levels’ order is the app’s own (#1417 item 6; dmr-r1)', () => 
     const stairs = await screen.findByRole('dialog', STAIRS);
     expect(within(stairs).getAllByRole('button').map((b) => b.textContent).filter((t) => t?.includes(' to '))).toEqual(['Down to Cellar']);
   });
+
+  // Purpose (rules tried in order): a level with no `order` (a pack imported before it was kept) comes after the levels
+  // with one, though it is read first, and the levels with one keep their `order` against the order read.
+  it.fails('puts a level with no `order` after those with one', async () => {
+    const levels = world.tables.library_entries.filter((e) => ['gt-cellar', 'gt-ground', 'gt-roof'].includes(String(e.pack_entry_id)));
+    const roof = levels.find((e) => e.pack_entry_id === 'gt-roof')!;
+    const unordered = { ...(roof.data as Record<string, unknown>) };
+    delete unordered.order;
+    roof.data = unordered;
+    const rest = world.tables.library_entries.filter((e) => !levels.includes(e));
+    world.tables.library_entries.splice(0, world.tables.library_entries.length, ...rest, ...[...levels].reverse());
+    open();
+    await loaded();
+    const heads = screen.getAllByRole('button').map((b) => b.textContent ?? '');
+    expect(heads.filter((t) => ['Cellar', 'Ground floor', 'Roof'].includes(t))).toEqual(['Cellar', 'Ground floor', 'Roof']);
+  });
 });

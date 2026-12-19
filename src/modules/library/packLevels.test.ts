@@ -36,4 +36,19 @@ describe('a level’s place in the pack (#1417 item 6)', () => {
     expect(file.locations).toEqual(pack.locations);
     expect(read.pack.entries.some((e) => (e.data as { order?: unknown }).order !== undefined)).toBe(true);
   });
+
+  // Purpose: the importer keeps the levels' `order`, and no place in the exported file carries it.
+  it.fails('keeps the levels’ `order` and writes none of it to an exported file', () => {
+    const read = readPackJson(JSON.stringify(pack));
+    if (!read.ok) throw new Error(read.message);
+    const kept = read.pack.entries.filter((e) => (e.data as { order?: unknown }).order !== undefined).map((e) => e.packEntryId);
+    expect(kept).toEqual(['gt-cellar', 'gt-ground']);
+    const { file } = packFile({ name: 'The Gull Tower', version: '0.1', kind: 'adventure' }, read.pack.entries);
+    expect((file.locations as Record<string, unknown>[]).map((place) => [place.id, 'order' in place])).toEqual([
+      ['gt', false],
+      ['gt-cellar', false],
+      ['gt-ground', false],
+      ['gt-1', false],
+    ]);
+  });
 });
