@@ -1,10 +1,10 @@
 // Tests for the lint in groups (scripts/lint.mjs) and its memory line (scripts/lint-peak.mjs).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { matchesGlob } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, matchesGlob } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { byGroup, groupLine, groupOf, HEAP_MB, LINT_GROUPS, lintCommand, readPeak, WARN_MB } from './lint.mjs';
+import { badOptions, byGroup, groupLine, groupOf, HEAP_MB, LINT_GROUPS, lintCommand, readPeak, runGroup, WARN_MB } from './lint.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const scripts = JSON.parse(readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8')).scripts;
@@ -29,13 +29,35 @@ describe('the lint in groups', () => {
     expect(scripts.lint).toBe('node scripts/lint.mjs');
     expect(scripts.lint).not.toContain('max-old-space-size');
     expect(HEAP_MB).toBe(4096);
+    // The two files are named from the repository's top, so the lint runs from any folder.
     expect(lintCommand(['src/modules'])).toEqual([
       '--max-old-space-size=4096',
       '--import',
-      './scripts/lint-peak.mjs',
-      'node_modules/eslint/bin/eslint.js',
+      pathToFileURL(join(root, 'scripts', 'lint-peak.mjs')).href,
+      join(root, 'node_modules', 'eslint', 'bin', 'eslint.js'),
       'src/modules',
     ]);
+  });
+
+  // Purpose: the lint takes ESLint options only; a path would be linted once per group on top of every file, so it is
+  // refused.
+  it('refuses a path among its options', () => {
+    expect(badOptions(['--fix', '--prune-suppressions'])).toEqual([]);
+    expect(badOptions(['--fix', 'src/core/x.ts'])).toEqual(['src/core/x.ts']);
+  });
+
+  // Purpose: the memory line is read and kept out of what is shown even when it arrives in two pieces, and the other
+  // error lines, a last one with no line end included, are shown whole.
+  it('reads a memory line that arrives in pieces, and shows the other lines', async () => {
+    const child = [
+      "process.stderr.write('bog lurker\\nLINT_PEAK li');",
+      "setTimeout(() => { process.stderr.write('ve=12 rss=34\\nlantern warden'); process.exitCode = 3; }, 50);",
+    ].join(' ');
+    const shown = [];
+    const { ok, peak } = await runGroup(['-e', child], (text) => shown.push(text));
+    expect(ok).toBe(false);
+    expect(peak).toEqual({ live: 12, rss: 34 });
+    expect(shown.join('')).toBe('bog lurker\nlantern warden');
   });
 
   // Purpose: a file is taken by the first group that has it. A file of src/app's code is in both src/app groups' reach

@@ -32,8 +32,12 @@ export const STATIC_PARTS = [
 
 const seconds = (since) => Math.round((Date.now() - since) / 1000);
 
-/** Runs every part at once, prints each one's output as it ends, and resolves the names of those that failed. */
-export async function runTogether(parts, print = (text) => process.stdout.write(text)) {
+/**
+ * Runs every part at once, prints each one's output as it ends, and resolves the names of those that failed. Lines
+ * that start `lint: WARNING` (scripts/lint.mjs: a lint group near its heap cap) are also added to `warnings`, for the
+ * check to repeat by its last line.
+ */
+export async function runTogether(parts, print = (text) => process.stdout.write(text), warnings = []) {
   const results = await Promise.all(
     parts.map(
       ({ name, command }) =>
@@ -44,7 +48,9 @@ export async function runTogether(parts, print = (text) => process.stdout.write(
           const end = (ok, why) => {
             if (ended) return;
             ended = true;
-            print(`\n== ${name}: ${ok ? 'passed' : `FAILED (${why})`} after ${seconds(started)} s\n${Buffer.concat(output)}`);
+            const text = Buffer.concat(output).toString();
+            warnings.push(...text.split(/\r?\n/).filter((line) => line.startsWith('lint: WARNING')));
+            print(`\n== ${name}: ${ok ? 'passed' : `FAILED (${why})`} after ${seconds(started)} s\n${text}`);
             resolve(ok ? null : name);
           };
           const child = spawn(command, { shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -78,7 +84,10 @@ async function main(args) {
   if (unknown.length > 0) return fail(`unknown option ${unknown.join(' ')}`);
   const staticOnly = args.includes('--static');
 
-  const failed = await runTogether(STATIC_PARTS);
+  const warnings = [];
+  const failed = await runTogether(STATIC_PARTS, undefined, warnings);
+  // A lint group near its heap cap, repeated here so it is read on a passing check too (lint prints it twice).
+  for (const warning of new Set(warnings)) console.log(`\n${warning}`);
   if (failed.length > 0) return fail(`${failed.join(', ')}${staticOnly ? '' : ' (the unit tests were not run)'}`);
   if (!staticOnly) {
     if (!(await runAlone('npm test'))) return fail('unit tests');

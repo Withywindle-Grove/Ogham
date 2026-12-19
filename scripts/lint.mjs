@@ -5,13 +5,19 @@
 // After each group it prints the group's live heap and peak memory (scripts/lint-peak.mjs), and a warning when the live
 // heap passes WARN_MB, so growth shows before a group runs out of memory. Then split that group in LINT_GROUPS.
 //
-// Usage:
+// Usage (from any folder; each group runs at the top of the repository):
 //   node scripts/lint.mjs              every file, group by group
-//   node scripts/lint.mjs <options>    the same, with ESLint options added to each group (for example --fix)
-// To lint a few files, use `npx eslint <files>`; scripts/check-quick.mjs lints changed files group by group (`byGroup`), each under HEAP_MB.
+//   node scripts/lint.mjs <options>    the same, with ESLint options added to each group (for example --fix, or
+//                                      --prune-suppressions after fixing a known case: docs/testing.md). An output file
+//                                      (-o) would hold only the last group's results.
+// It takes no paths: to lint a few files, use `npx eslint <files>`. scripts/check-quick.mjs lints changed files group by
+// group (`byGroup`), each under HEAP_MB.
 import { spawn } from 'node:child_process';
-import { posix } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join, posix } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+/** The top of the repository: each group runs there, where ESLint finds its config and suppressions file. */
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 /** The heap cap of each group's process, in MB: Node's usual 4 GB, set so every machine stops at the same size. */
 export const HEAP_MB = 4096;
@@ -24,7 +30,8 @@ const APP_TESTS = 'src/app/**/*.test.{ts,tsx}';
  * The groups, in order. Each file ESLint lints falls in exactly one: the first group whose `has` takes it. `args`
  * names the same files for the ESLint command line. The last group is everything the others leave, so a new folder
  * is linted without a change here. Measured on 19 Dec 2026 in a cloud container, each passed with a 3 GB heap, and
- * their live heaps were 1.8 GB (src/app's code), 2.0 GB (src/app's tests), 1.9 GB (src/modules) and 2.4 GB (the rest).
+ * their live heaps were 1.8 to 2.5 GB (src/app's code), 2.0 to 2.2 GB (src/app's tests and src/modules) and 2.4 to
+ * 2.5 GB (the rest), over three runs.
  */
 export const LINT_GROUPS = [
   {
@@ -49,7 +56,14 @@ export function groupOf(path) {
 
 /** The Node arguments that lint `targets` (ESLint arguments) in one process under HEAP_MB, its memory printed at its end. */
 export function lintCommand(targets) {
-  return [`--max-old-space-size=${HEAP_MB}`, '--import', './scripts/lint-peak.mjs', 'node_modules/eslint/bin/eslint.js', ...targets];
+  // --import takes a URL: a bare Windows path (C:\…) is refused.
+  const peak = pathToFileURL(join(ROOT, 'scripts', 'lint-peak.mjs')).href;
+  return [`--max-old-space-size=${HEAP_MB}`, '--import', peak, join(ROOT, 'node_modules', 'eslint', 'bin', 'eslint.js'), ...targets];
+}
+
+/** The options the lint takes: ESLint options only. A path would be linted once per group, on top of every file. */
+export function badOptions(options) {
+  return options.filter((option) => !option.startsWith('-'));
 }
 
 /** Paths sorted into their groups, in group order, leaving out empty groups: one lint process per group. */
@@ -74,36 +88,56 @@ export function groupLine(name, ok, secs, peak) {
 }
 
 /**
- * Runs one lint process with its output shown as it comes. Resolves whether it passed and its memory. The memory
- * line is taken out of what is shown, and printed in words by the caller.
+ * Runs one Node process at the top of the repository, its standard output shown as it comes and its errors passed to
+ * `write` line by line. Resolves whether it passed and its memory. The memory line is kept out of what is written: the
+ * caller prints it in words. A line may arrive in pieces, so the unfinished end waits for the rest.
  */
-export function runGroup(nodeArgs) {
+export function runGroup(nodeArgs, write = (text) => process.stderr.write(text)) {
   return new Promise((resolve) => {
     let peak = null;
-    const child = spawn(process.execPath, nodeArgs, { stdio: ['ignore', 'inherit', 'pipe'] });
-    child.stderr.on('data', (data) => {
-      const text = String(data);
-      peak = readPeak(text) ?? peak;
-      const shown = text.replace(/^LINT_PEAK .*\r?\n?/m, '');
-      if (shown) process.stderr.write(shown);
+    let pending = '';
+    const pass = (line) => {
+      const read = readPeak(line);
+      if (read) peak = read;
+      else write(line);
+    };
+    const child = spawn(process.execPath, nodeArgs, { cwd: ROOT, stdio: ['ignore', 'inherit', 'pipe'] });
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (text) => {
+      const lines = (pending + text).split(/(?<=\n)/);
+      pending = lines.at(-1)?.endsWith('\n') ? '' : (lines.pop() ?? '');
+      for (const line of lines) pass(line);
     });
     child.on('error', (error) => {
-      process.stderr.write(`${error.message}\n`);
+      write(`${error.message}\n`);
       resolve({ ok: false, peak });
     });
-    child.on('close', (code) => resolve({ ok: code === 0, peak }));
+    child.on('close', (code) => {
+      if (pending) pass(pending);
+      resolve({ ok: code === 0, peak });
+    });
   });
 }
 
 async function main(options) {
+  const bad = badOptions(options);
+  if (bad.length > 0) {
+    console.error(`lint: takes no paths (${bad.join(' ')}); to lint a few files, use npx eslint <files>.`);
+    return 1;
+  }
   const failed = [];
+  const warnings = [];
   for (const group of LINT_GROUPS) {
     console.log(`lint: ${group.name}`);
     const started = Date.now();
     const { ok, peak } = await runGroup(lintCommand([...group.args, ...options]));
-    console.log(groupLine(group.name, ok, Math.round((Date.now() - started) / 1000), peak));
+    const line = groupLine(group.name, ok, Math.round((Date.now() - started) / 1000), peak);
+    console.log(line);
+    warnings.push(...line.split('\n').filter((text) => text.startsWith('lint: WARNING')));
     if (!ok) failed.push(group.name);
   }
+  // Again at the end, where a reader of the output looks (scripts/check.mjs also repeats them below its last part).
+  for (const warning of warnings) console.log(warning);
   if (failed.length > 0) {
     console.error(`lint: FAILED in ${failed.join(', ')}.`);
     return 1;
