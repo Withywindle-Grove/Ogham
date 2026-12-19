@@ -2345,3 +2345,9 @@ body:has(.creation-step__bar--app) .top-row {
 .gear-coin--over .average-stepper__line {
   color: var(--warning);
 }
+
+/* Body's Roll row when its words are behind an ⓘ (#1133 c, R4-54): the die and the ⓘ on one centre line (review 10 of
+   PR 1446, nit 3). */
+.roll-row:has(> .roll-row__words > .info-button:only-child) {
+  align-items: center;
+}

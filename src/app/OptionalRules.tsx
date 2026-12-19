@@ -153,8 +153,8 @@ function Ask({ label, children, onChange, onKeep }: { label: string; children: R
       <p>{children}</p>
       <div className="optional-rules__ask-actions">
         <ButtonGroup>
-          {/* Icons left of the words (#1133 c, R3-22). */}
-          <button type="button" className="button-secondary" autoFocus onClick={onChange}>
+          {/* Icons left of the words (#1133 c, R3-22); one size of words in the group (review 10 of PR 1446, nit 6). */}
+          <button type="button" className="button-secondary button-secondary--small" autoFocus onClick={onChange}>
             <Icon name="edit" size={20} />
             Change it
           </button>

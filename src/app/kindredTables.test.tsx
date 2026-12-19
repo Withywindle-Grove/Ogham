@@ -622,6 +622,22 @@ describe('Details shows every describing table (T1b; Francis, 2026-11-18, in #99
     expect(screen.queryByRole('heading', { name: 'Looks and manner' })).toBeNull();
     expect(document.querySelector('details')).toBeNull();
   });
+
+  // Purpose: when Body's measures come only as words (no usual, so no die the app draws), Body's Roll row shows 06's
+  // words alone, never a lone ⓘ (#1133 c, R4-54; the driver's ruling on review 10 of PR 1446).
+  it('Body with no die: the Roll row is its words, with no ⓘ', () => {
+    render(
+      <ToastHost>
+        <CreationLeave onLeave={() => {}}>
+          <DetailsStep tables={{ names: null, trinket: null, details: [], growth: null }} kindred="Stone kin" physical={[{ key: 'age', label: 'Age', dice: '2d6 + 10 years' }]} details={{ tables: {} }} title="Details" why="None of this changes the rules." help={null} counter={{ at: 8, of: 9 }} onBack={() => {}} onSave={() => {}} />
+        </CreationLeave>
+      </ToastHost>,
+    );
+    const row = screen.getByText('Roll for each at the table, or type them.').closest('.roll-row')!;
+    expect(row).toBeTruthy();
+    expect(row.querySelector('svg')).toBeNull();
+    expect(within(row as HTMLElement).queryByRole('button')).toBeNull();
+  });
 });
 
 describe('Looks and manner in one format (cts-2, cts-4, cts-5, cts-9; frames TS5, TS6)', () => {

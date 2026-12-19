@@ -602,16 +602,17 @@ export function DetailsStep({
         <PickGroup title="Body">
         {/* One Roll row for Body (final drafts D); each card names its own dice. */}
         {/* #1133 c, R4-54: the roll line opens from an ⓘ right after the Roll row's die (06's ⓘ, variant words; the
-            driver's ruling on PR 1446's flag, a departure from 06's Roll row, whose words stood there). */}
+            driver's ruling on PR 1446's flag, a departure from 06's Roll row, whose words stood there). With no die
+            the app draws, 06's words alone (line 625; the driver's ruling, review 10 of PR 1446), never a lone ⓘ. */}
         <RollRow die={dieOf(bodyDie)}>
-          <InfoWords title="Rolling at the table" words={KINDRED_TABLES_WORDS.rollBody} />
+          {dieOf(bodyDie) ? <InfoWords title="Rolling at the table" words={KINDRED_TABLES_WORDS.rollBody} /> : KINDRED_TABLES_WORDS.rollBody}
         </RollRow>
         <div className={physical.some((p) => p.usual && !typedBox.has(p.key)) ? 'details-physical details-physical--rows' : 'details-physical'} role="group" aria-label={physical.map((p) => p.label).join(', ')}>
           {physical.map((p) =>
             p.usual && !typedBox.has(p.key) ? (
               <UsualStepper key={p.key} field={{ ...p, usual: p.usual }} value={draft[p.key] ?? ''} touched={!(draft.averaged ?? []).includes(p.key)} onChange={(text) => touch(p.key, text)} />
             ) : (
-              // The dice under the box, never "Roll …" outside a Roll row (retest 4 S1): Body's Roll row says to roll.
+              // The dice under the box, never "Roll …" outside a Roll row (retest 4 S1): Body's Roll row (or its ⓘ) says to roll.
               <StepField key={p.key} id={`details-${p.key}`} label={p.label} hint={`${p.dice} at the table`}>
                 <input
                   id={`details-${p.key}`}

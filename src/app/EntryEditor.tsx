@@ -40,11 +40,11 @@ export const ENTRY_EDITOR_WORDS = {
  * hint, or why it is kept as it is, opens from the ⓘ beside its label: 06's ⓘ, variant words (`InfoWords`), its first
  * line the ⓘ's spoken name, the rest under it in the reading pop-up. Nothing when there are no words.
  */
-function AboutField({ title, words, said }: { title: string; words: readonly (string | undefined)[]; said?: string }) {
+function AboutField({ title, words }: { title: string; words: readonly (string | undefined)[] }) {
   const [first, ...rest] = words.filter((w): w is string => !!w);
   if (!first) return null;
   return (
-    <InfoWords title={title} words={first} said={said}>
+    <InfoWords title={title} words={first}>
       {rest.map((w) => (
         <p key={w} className="reading">
           {w}
@@ -280,9 +280,9 @@ export function EntryEditor({
         </div>
       )}
       <div className="entry-editor__actions">
-        {/* Icons left of the words (#1133 c, R3-15); where it is saved opens from the ⓘ beside Save (R4-25). */}
+        {/* Icons left of the words (#1133 c, R3-15), one size of words (review 10 of PR 1446, nit 6); where it is saved opens from the ⓘ beside Save (R4-25). */}
         <ButtonGroup>
-          <button type="submit" className="button-secondary" aria-busy={busy}>
+          <button type="submit" className="button-secondary button-secondary--small" aria-busy={busy}>
             <Icon name="check-mark" size={20} />
             {busy ? 'Saving…' : 'Save'}
           </button>
@@ -291,8 +291,7 @@ export function EntryEditor({
             Cancel
           </button>
         </ButtonGroup>
-        {/* Spoken "About saving", so a search for the Save button by its name finds only Save. */}
-        <AboutField title="Where this is saved" said="About saving" words={[ENTRY_EDITOR_WORDS.saved(!!entry)]} />
+        <AboutField title="Where this is saved" words={[ENTRY_EDITOR_WORDS.saved(!!entry)]} />
       </div>
     </form>
   );

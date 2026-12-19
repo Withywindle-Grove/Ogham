@@ -61,7 +61,8 @@ describe('the entry editor (R3-15, R4-25 to R4-27)', () => {
     expect(screen.queryByText(/Saved in this campaign/)).toBeNull();
     expect(screen.queryByText('For example gear, weapon, armour.')).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'About saving' }));
+    // The saved line is the ⓘ's spoken name, as every InfoWords ⓘ (06, ⓘ variant words).
+    await user.click(screen.getByRole('button', { name: ENTRY_EDITOR_WORDS.saved(true) }));
     const saved = await screen.findByRole('dialog', { name: 'Where this is saved' });
     expect(within(saved).getByText(ENTRY_EDITOR_WORDS.saved(true))).toBeTruthy();
     await user.click(within(saved).getByRole('button', { name: 'Got it' }));
@@ -74,7 +75,7 @@ describe('the entry editor (R3-15, R4-25 to R4-27)', () => {
   it('says a new entry is saved in the homebrew, with no "wins over" half', async () => {
     const user = userEvent.setup();
     render(<EntryEditor kind="item" entries={[]} usedIds={new Set()} onSave={async () => null} onCancel={() => {}} />);
-    await user.click(screen.getByRole('button', { name: 'About saving' }));
+    await user.click(screen.getByRole('button', { name: 'Saved in this campaign’s homebrew.' }));
     expect(within(await screen.findByRole('dialog', { name: 'Where this is saved' })).getByText('Saved in this campaign’s homebrew.')).toBeTruthy();
   });
 

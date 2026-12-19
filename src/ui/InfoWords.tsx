@@ -10,23 +10,18 @@ import './InfoWords.css';
 /** The title of the ⓘ a rule sheet's source line moved behind (page 75's redraw, D6). */
 export const RULE_SOURCE_TITLE = 'Where this rule comes from';
 
-export function InfoWords({ title, words, said, end = false, children }: {
+export function InfoWords({ title, words, end = false, children }: {
   /** The pop-up's title: what the line is about ("Who trains", "Where this rule comes from"). */
   title: string;
   /** The line, as the screen showed it: the ⓘ's spoken name and the pop-up's words. */
   words: string;
-  /**
-   * The ⓘ's spoken name, where the line can't be (it would share a word with a button beside it: the entry editor's
-   * "Saved in …" beside Save, #1133 c R4-25). Default: the line.
-   */
-  said?: string;
   /** The ⓘ on its own line at the right (a source line's place). */
   end?: boolean;
   /** More in the pop-up, under the line (a rules sheet's lines). */
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const button = <InfoButton label={title} said={said ?? words} onOpen={() => setOpen(true)} />;
+  const button = <InfoButton label={title} said={words} onOpen={() => setOpen(true)} />;
   return (
     <>
       {end ? <p className="info-words--end">{button}</p> : button}

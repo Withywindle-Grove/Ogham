@@ -97,6 +97,15 @@
   margin-block: calc(var(--space-3) * -1);
 }
 
+/* Inside a legend (Labels, RefMap, Rows) the ⓘ keeps the ⓘ's own face, not the label's small capitals (review 10 of
+   PR 1446, nit 4), so every ⓘ on the form looks the same. */
+.entry-editor__label-row .info-button {
+  font-family: var(--font-body);
+  font-variant: normal;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
 /* A row's cell the form can't show: only its ⓘ, at the cell's start (#1133 c, R4-27). */
 .entry-editor__kept {
   display: inline-flex;

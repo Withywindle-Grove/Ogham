@@ -17,7 +17,8 @@
 //      and a row's cell that is only an ⓘ (R4-27).
 //   9. Roll for a name over two tables: the list with no "tables give names" line (R4-53).
 //  10. Creation's Details step: Body's Roll row with its die and the ⓘ right after it, the roll line behind it (R4-54,
-//      the driver's ruling on PR 1446), the ⓘ 44 px and on the die's line; with no describing table its one sentence.
+//      the driver's ruling on PR 1446), the ⓘ 44 px and centred on the die's line; with Body's measures as words only
+//      (no die), 06's words alone and no ⓘ; with no describing table its one sentence.
 //  11. The Table library with no table: its one sentence (R4-58).
 // Named pictures go to test-results/layout-screens for Francis to look at. Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -93,7 +94,7 @@ for (const size of SIZES) {
       await page.getByRole('button', { name: 'Item', exact: true }).click();
       const form = page.getByRole('form', { name: 'New item' });
       await expect(form).toBeVisible();
-      await expect(form.getByRole('button', { name: 'About saving' })).toBeVisible();
+      await expect(form.getByRole('button', { name: 'Saved in this campaign’s homebrew.' })).toBeVisible();
       // The hint is the ⓘ's spoken name (06, ⓘ variant words), never a line on the form's face.
       const category = form.getByRole('button', { name: 'For example gear, weapon, armour.' });
       await expect(category).toBeVisible();
@@ -210,16 +211,27 @@ for (const size of SIZES) {
       const m = await roll.evaluate((b) => {
         const die = b.closest('.roll-row')!.querySelector('svg')!.getBoundingClientRect();
         const own = b.getBoundingClientRect();
-        return { after: own.left >= die.right - 0.5, sameLine: own.top < die.bottom && own.bottom > die.top, height: own.height, width: own.width };
+        const centre = (r: DOMRect) => r.top + r.height / 2;
+        return { after: own.left >= die.right - 0.5, offCentre: Math.abs(centre(own) - centre(die)), height: own.height, width: own.width };
       });
       expect(m.after, 'the ⓘ right after the die').toBe(true);
-      expect(m.sameLine, 'the ⓘ on the die’s line').toBe(true);
+      // The die and the ⓘ on one centre line (review 10 of PR 1446, nit 3).
+      expect(m.offCentre, 'the ⓘ centred on the die’s line').toBeLessThanOrEqual(1);
       expect(Math.min(m.height, m.width)).toBeGreaterThanOrEqual(44);
       expect(await layoutProblems(page)).toEqual([]);
       await shot(page, 'details', size.name);
       await roll.click();
       await expect(page.getByRole('dialog', { name: 'Rolling at the table' })).toContainText('Roll for each at the table, or type them.');
       await shot(page, 'details-roll', size.name);
+
+      // Body's measures as words only (no die the app draws): 06's words alone on the Roll row, never a lone ⓘ.
+      await page.goto('/layout.html?la1133cB=nodie');
+      const body = page.locator('.roll-row', { hasText: 'Roll for each at the table, or type them.' });
+      await expect(body).toBeVisible();
+      await expect(body.locator('svg')).toHaveCount(0);
+      await expect(body.getByRole('button')).toHaveCount(0);
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'details-nodie', size.name);
 
       await page.goto('/layout.html?la1133cB=nodetail');
       await expect(page.getByText('Your setting has no detail tables for stone kin.', { exact: true })).toBeVisible();

@@ -6,7 +6,8 @@
 //            that is only an ⓘ)
 //   ask      an optional rule that warns: its other choice tapped asks "Change it" or "Keep" (R3-22)
 //   names    Roll for a name over two name tables: the list with no "tables give names" line (R4-53)
-//   details  creation's Details step: Body's Roll row with its die and words, and two describing tables (R4-54)
+//   details  creation's Details step: Body's Roll row with its die and its ⓘ, and two describing tables (R4-54)
+//   nodie    the same with Body's measures as words only (no die the app draws): the Roll row's words alone
 //   nodetail creation's Details step with no describing table and no Body: its one sentence (R4-54)
 import { useState } from 'react';
 import { tableOf, physicalOf, type CreationTable } from '../modules/characters/kindredTables.ts';
@@ -79,15 +80,16 @@ function Ask() {
 }
 
 export function La1133cBScene({ scene }: { scene: string }) {
-  if (scene === 'details' || scene === 'nodetail') {
+  if (scene === 'details' || scene === 'nodie' || scene === 'nodetail') {
     const none = scene === 'nodetail';
+    const physical = scene === 'nodie' ? physicalOf({ data: { age: '2d6 + 10 years', weight: '90 + 2d10 lb' } }) : physicalOf(stoneKin);
     return (
       <ToastHost>
         <CreationLeave onLeave={nothing}>
           <DetailsStep
             tables={{ names: null, trinket: null, details: none ? [] : [describing('face', 'Face'), describing('manner', 'Manner')], growth: null }}
             kindred="Stone kin"
-            physical={none ? [] : physicalOf(stoneKin)}
+            physical={none ? [] : physical}
             details={{ tables: {} }}
             title="Details"
             why="None of this changes the rules."
