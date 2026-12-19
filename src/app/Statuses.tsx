@@ -856,10 +856,10 @@ function StatusSheet({
         {viewer === 'gm' && may && onSetTime && <TimeLeftStepper status={status} book={book} onSetTime={onSetTime} />}
         <div className="dialog__actions status-sheet__actions">
           {/* #1133 C-24 (Francis, 2026-12-19): plus, minus and the cross at the left of the words. With levels, the three
-              are one button group (la-4; #1133 rule 3), one height and one width, as the list too (`even`); alone, End
+              are one button group (la-4; #1133 rule 3), one height and one width, as the list too (`evenRows`); alone, End
               it now (or Remove) keeps its own width at the foot's right (ft-1). */}
           {may && levels && (
-            <ButtonGroup className="button-group--even">
+            <ButtonGroup evenRows>
               <button type="button" className="button-secondary" onClick={() => onStep(1)}>
                 <Icon name="plus" size={20} />
                 Step up
@@ -1052,8 +1052,8 @@ function LengthAsk({
       )}
       <div className="dialog__actions">
         {/* #1133 C-25 (Francis, 2026-12-19): the back arrow and the plus at the left of the words. */}
-        {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`even`). */}
-        <ButtonGroup className="button-group--even">
+        {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`evenRows`). */}
+        <ButtonGroup evenRows>
           <button type="button" className="button-secondary" onClick={onBack}>
             <Icon name="back" size={20} />
             Back
@@ -1377,8 +1377,8 @@ function AddStatus({
           {errorLine}
           <div className="dialog__actions">
             {/* #1133 C-25 (Francis, 2026-12-19): the plus and the cross at the left of the words. */}
-            {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`even`). */}
-            <ButtonGroup className="button-group--even">
+            {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`evenRows`). */}
+            <ButtonGroup evenRows>
               <button type="submit" className="button-primary">
                 <Icon name="plus" size={20} />
                 {busy ? 'Saving…' : `Add to ${who}`}

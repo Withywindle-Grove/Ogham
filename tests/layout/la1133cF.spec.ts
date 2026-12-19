@@ -6,7 +6,7 @@
 //      (layoutProblems), and no serious accessibility problem.
 //   2. The moved line is not on the face, and its ⓘ is drawn (the spell's To cast, the picture-only file, "Whose?").
 //   3. The icons stand at the left of their words: each named button's first child is its icon.
-//   4. A foot's pair (or more) given icons is one button group: one height, one width, 44 px or more (review of PR 1448).
+//   4. A foot's pair (or more) given icons is one button group: one height, one width, 44 px or more (Even rows).
 // Named pictures go to test-results/layout-screens as 1133c-f-<screen>-<width>-light.png for Francis.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -155,8 +155,8 @@ for (const size of SIZES) {
 
     // C-23 (the charges roll), C-30 (the wear warning: the item sheet opens this same card, and no layout state reaches
     // one), C-65 (Send to with no character), C-29 (the notices' Next): sheets no other scene opens, drawn alone
-    // (`?la1133c=`). The roll prompt's pair and the wear warning's ways out are one button group (review of PR 1448,
-    // finding 4).
+    // (`?la1133c=`). The roll prompt's pair and the wear warning's ways out are one button group with
+    // Even rows (#1133 rule 3).
     test('the charges roll: Save and Cancel, one group with their icons', async ({ page }) => {
       await page.goto('/layout.html?la1133c=charges');
       const dialog = page.getByRole('dialog', { name: /of Wand of reed light$/ });
@@ -191,7 +191,7 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page)).toEqual([]);
     });
 
-    // C-21 on the screen that draws it (review of PR 1448, finding 1): the GM's place page's + Piece form, its Add with
+    // C-21 on the screen that draws it: the GM's place page's + Piece form, its Add with
     // the plus. C-54 and C-55 were already done on the place page (#1133 B), so nothing else of the card is pictured.
     test("the place page's + Piece form: Add with the plus", async ({ page }) => {
       await page.goto('/layout.html?as=gm&placePage=spot&session=running');
@@ -208,9 +208,9 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page)).toEqual([]);
     });
 
-    // C-24: a status's sheet, the GM's: Step up, Step down and End it now (a status with levels), and End it now under
-    // the time-left stepper.
-    test("a status's sheet: Step up, Step down and End it now with their icons", async ({ page }) => {
+    // C-24: a status's sheet, the GM's: Step up, Step down and End it now (a status with levels) with their icons, one
+    // button group with Even rows; and a lone End it now under the time-left stepper.
+    test("a status's sheet: Step up, Step down and End it now with their icons, one group", async ({ page }) => {
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await openTab(page, 'Scene');
@@ -245,6 +245,8 @@ for (const size of SIZES) {
       await page.getByRole('dialog', { name: 'Ash' }).getByRole('button', { name: 'Add a status to Ash' }).click();
       const add = page.getByRole('dialog', { name: 'Add a status to Ash' });
       await expect(add.getByText('A name, what it does, how long.')).toHaveCount(0);
+      // The list's Cancel carries the cross, as the custom step's does.
+      await iconFirst(add.getByRole('button', { name: 'Cancel' }));
       await settled(page, 'status list');
       await page.screenshot({ path: shot('status-list', size.width) });
       expect(await layoutProblems(page)).toEqual([]);
@@ -336,7 +338,7 @@ for (const size of SIZES) {
     });
 
     // C-31 and C-73: Add item's accent with the plus ("Add 1" on a phone, 85-P2); the one-off's ⓘ and its Add with the
-    // plus (review of PR 1448, finding 5).
+    // plus.
     test("Add item's accent, and the one-off's ⓘ and Add, with the plus", async ({ page }) => {
       await page.goto('/layout.html?as=player&lr7=1&lr8=1');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();

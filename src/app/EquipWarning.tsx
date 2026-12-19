@@ -204,8 +204,8 @@ export function EquipWarningCard({
         <p key={w.id}>{w.message || 'Your setting warns about this.'}</p>
       ))}
       <div className="dialog__actions">
-        {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`even`). */}
-        <ButtonGroup className="button-group--even">
+        {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`evenRows`). */}
+        <ButtonGroup evenRows>
           {offers.map((o, i) => (
             <button key={o.key} type="button" className={i === 0 ? 'button-primary' : 'button-secondary'} aria-busy={busy} onClick={() => onOffer(o.first)}>
               <Icon name={o.icon} size={20} />

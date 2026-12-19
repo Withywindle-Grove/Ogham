@@ -1,6 +1,6 @@
 // The layout page's scenes for #1133 part C, group f (`?la1133c=<scene>`): sheets no other scene opens, drawn alone so
 // their icons and ⓘ can be pictured for Francis (tests/layout/la1133cF.spec.ts). Invented names only. The old place card
-// is not drawn here: the GM's place page (`?placePage=spot`) is the screen that shows its parts (review of PR 1448).
+// is not drawn here: the GM's place page (`?placePage=spot`) is the screen that shows its parts.
 //   charges  the GM's charges roll (ChargesDialog: the roll prompt's Save and Cancel)
 //   wear     the wear warning with a Stow and a Swap offer (EquipWarningCard)
 //   sendto   the hoard's Send to with no character in play (WhichCharacter)

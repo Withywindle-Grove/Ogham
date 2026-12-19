@@ -65,7 +65,7 @@ export function RollPrompt({
         {/* #1133 C-23 (Francis, 2026-12-19): the tick and the cross at the left of the words. With Cancel beside it, the
             pair is one button group (la-4; #1133 rule 3), one height as the list too; a lone Save keeps its own width. */}
         {onCancel ? (
-          <ButtonGroup className="button-group--even">
+          <ButtonGroup evenRows>
             {save}
             <button type="button" className="button-secondary button-secondary--small" onClick={onCancel}>
               <Icon name="cancel" size={20} />

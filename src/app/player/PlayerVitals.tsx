@@ -283,8 +283,8 @@ export function PlayerVitals({
             )}
             <div className="hp__keypad-actions">
               {/* #1133 C-26 (Francis, 2026-12-19): the tick and the cross at the left of the words. */}
-              {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`even`). */}
-              <ButtonGroup className="button-group--even">
+              {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`evenRows`). */}
+              <ButtonGroup evenRows>
                 <button type="submit" className="button-primary">
                   <Icon name="check-mark" size={20} />
                   Set
