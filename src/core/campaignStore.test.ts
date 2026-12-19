@@ -262,6 +262,26 @@ describe('the campaign store (seam 2)', () => {
     stopSam();
   });
 
+  it('tells a watcher of what a screen shows at each answer, and the watch sends no read of its own', async () => {
+    // Purpose (review of PR 1381, finding 2): a part that only looks at another tab's slice is drawn again when that
+    // slice answers, and looking at it never adds a read (the perf gate).
+    vi.useFakeTimers();
+    const { db } = tickingDb();
+    const read = handRead<string>();
+    const store = storeOn(db);
+    let told = 0;
+    const stopWatch = store.watchShown('pack', () => (told += 1));
+    expect(read.calls).toHaveLength(0);
+    const stop = store.subscribe('pack', read.reader, () => undefined);
+    expect(read.calls).toHaveLength(1);
+    await read.answer(0, { value: 'two crowns', tick: 1 });
+    expect(told).toBe(1);
+    expect(store.snapshot<string>('pack').value).toBe('two crowns');
+    stop();
+    stopWatch();
+    expect(read.calls).toHaveLength(1);
+  });
+
   describe('catching up after 1 s (pst-3, P8)', () => {
     it('says a screen is catching up only once a read with last content has been out for 1 s, and not after its answer', async () => {
       // Purpose: a quick read shows nothing; a read still out after 1 s marks the screen catching up, until it answers.

@@ -107,6 +107,13 @@ describe('db:push:test with migrations from other pull requests on TEST', () => 
     ], message: 'Migrations listed' })].join('\n');
     expect(remoteOnlyVersions(json)).toEqual(['20261105130000']);
   });
+
+  // A JSON row with a value that is neither empty nor a version stops the reader, as a table row does (review of PR
+  // 1434, delta nit 1: it was read as empty, so a partial list could pass).
+  it('stops on a JSON row it cannot read, as on a table row', () => {
+    const json = JSON.stringify({ migrations: [{ local: '2026110512000', remote: '20261105120000', time: 'x' }] });
+    expect(() => remoteOnlyVersions(json)).toThrow(/could not read the migration list/);
+  });
 });
 
 // The shape `supabase db push --dry-run --output-format json` prints on stdout (CLI 2.119), with invented names.

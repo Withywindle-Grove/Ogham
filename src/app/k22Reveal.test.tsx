@@ -13,7 +13,7 @@
 //   5. "Tell them everything" tells every row, the foot reads "Nothing is left hidden." with no accent; closed, the
 //      sheet has no GM line, no "Reveal" and no edit row (K22d, pick 7).
 //   6. Opened again after the curse was told, only what is still hidden is listed (K22e, 5).
-//   7. A list of one keeps "Tell them everything"; in the Party stash the pop-up's line names "the party" (no toast).
+//   7. A list of one keeps "Tell them everything"; in the Party Stash the pop-up's line names "the party" (no toast).
 //   8. A failed tell says "Couldn't tell Wren. Try again." above the foot, and the row stays a button (K22j).
 //   9. No "Reveal the count" and no "Reveal <field>" button is left on the GM's own sheet (k22-8).
 //  10. Sam's sheet of the untold ring shows its face, its look and "What you notice", and none of the truth; then each
@@ -397,12 +397,12 @@ describe('K22d: the Reveal pop-up', () => {
     expect(popup.queryByText('Told')).toBeNull();
   });
 
-  it('a list of one keeps "Tell them everything"; in the Party stash the line names "the party" and a tell has no toast', async () => {
+  it('a list of one keeps "Tell them everything"; in the Party Stash the line names "the party" and a tell has no toast', async () => {
     Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-wand')!, { actor_id: null, location_id: `location-stash-${campaign}` });
     const user = await openOutside();
-    await user.click(within(screen.getByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Party stash' }));
+    await user.click(within(screen.getByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Party Stash' }));
     const popup = await openReveal(user, /^Ash wand/);
-    expect(popup.getByText('Ash wand, in the Party stash')).toBeTruthy();
+    expect(popup.getByText('Ash wand, in the Party Stash')).toBeTruthy();
     expect(popup.getAllByRole('button', { name: /^Tell (?!them)/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Tell Its charges: 3 of 5 left']);
     expect(popup.getByRole('button', { name: 'Tell them everything' })).toBeTruthy();
     await user.click(popup.getByRole('button', { name: 'Tell Its charges: 3 of 5 left' }));

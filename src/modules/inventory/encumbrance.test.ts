@@ -404,3 +404,68 @@ describe('the speed’s unit (dec-13 C10, the Player screen’s Movement card)',
     expect(speedUnitOf(armoured('30'))).toBe('');
   });
 });
+
+// FB-11 (#1399, F-086): carried coins count toward the load. Francis, 18 Dec: "The whole point of measuring weight in
+// coins is so that one coin = one coin weight": in coin mode one coin weighs one, every coin alike, no other rate.
+const withPurse = carriedLoad;
+
+describe('carried coins in the load (FB-11)', () => {
+  const sword = line('Reed sword', { weightCoin: 60 });
+
+  // Purpose: in coin mode each coin in the carrier's purse weighs one, so a purse of 0, 1, 999 and 2,500 coins adds exactly that.
+  it('in coin mode each coin weighs one: a purse of 0, 1, 999 and 2,500 coins adds that much', () => {
+    for (const n of [0, 1, 999, 2500]) expect(loadOf(withPurse([sword], coinRules, 'coin', { armour: 'none' }, { heron: n }))).toBe(60 + n);
+  });
+
+  // Purpose: every coin weighs the same, whatever its kind, so a purse of mixed coins adds their count.
+  it('every kind of coin weighs one: 2,000 herons and 500 bits add 2,500', () => {
+    expect(loadOf(withPurse([sword], coinRules, 'coin', { armour: 'none' }, { heron: 2000, bit: 500 }))).toBe(2560);
+  });
+
+  // Purpose: the load says how much of it is coin, so the load line can say "2,500 of them coin"; with no coin it says nothing.
+  it('the load says how many of it are coins, and nothing when the purse is empty', () => {
+    expect(withPurse([sword], coinRules, 'coin', { armour: 'none' }, { heron: 2500 })).toMatchObject({ load: 2560, coins: 2500, over: true });
+    expect(withPurse([sword], coinRules, 'coin', { armour: 'none' }, {})).not.toHaveProperty('coins');
+    expect(withPurse([sword], coinRules, 'coin', { armour: 'none' }, null)).not.toHaveProperty('coins');
+  });
+
+  // Purpose: coins move the carrier into a heavier tier, as any other weight does.
+  it('coins move the load into a heavier tier', () => {
+    expect(withPurse([sword], coinRules, 'coin', { armour: 'none' }, { heron: 300 })).toMatchObject({ load: 360, tier: { label: 'Loaded' } });
+  });
+
+  const armourRules = combineEncumbrance([
+    {
+      mode: 'armour',
+      armour: { maxLoadCoin: 500, movement: [{ armour: 'none', withoutTreasure: '100 ft', withTreasure: '70 ft' }] },
+      treasureWeights: { gem: 1 },
+    },
+  ]);
+
+  // Purpose: in armour mode carried coins are treasure: they count in the treasure load whether the GM's switch is on or off,
+  // as a treasure line does; the switch still decides the movement.
+  it('in armour mode coins count as treasure, the switch on or off; the switch decides the movement', () => {
+    const pearl = line('Marsh pearl', { category: 'gem', qty: 10 });
+    expect(withPurse([pearl], armourRules, 'armour', { armour: 'none', carryingTreasure: true }, { heron: 999 })).toMatchObject({ load: 1009, coins: 999, over: true, movement: '70 ft' });
+    expect(withPurse([pearl], armourRules, 'armour', { armour: 'none', carryingTreasure: false }, { heron: 999 })).toMatchObject({ load: 1009, coins: 999, movement: '100 ft' });
+  });
+
+  // Purpose: in armour mode coins are treasure (FB-13; Francis, 19 Dec: "Coins are treasure"), so a purse with no treasure
+  // line suggests Carrying treasure and the move is the "with treasure" one; an empty purse suggests nothing.
+  it('in armour mode coin alone suggests Carrying treasure; an empty purse does not', () => {
+    const rope = line('Reed rope', { weightCoin: 10 });
+    expect(withPurse([rope], armourRules, 'armour', { armour: 'none' }, { heron: 1 })).toMatchObject({ load: 1, treasureSuggested: true, carriesTreasure: true, movement: '70 ft' });
+    expect(withPurse([rope], armourRules, 'armour', { armour: 'none' }, {})).toMatchObject({ load: 0, treasureSuggested: false, carriesTreasure: false, movement: '100 ft' });
+    expect(withPurse([rope], armourRules, 'armour', { armour: 'none' }, null)).toMatchObject({ treasureSuggested: false, movement: '100 ft' });
+  });
+
+  // Purpose: the GM's switch, set, still wins over the coins' suggestion (eq-3): off means the "without treasure" move.
+  it("in armour mode the GM's switch off still wins over coin", () => {
+    expect(withPurse([], armourRules, 'armour', { armour: 'none', carryingTreasure: false }, { heron: 50 })).toMatchObject({ treasureSuggested: true, carriesTreasure: false, movement: '100 ft' });
+  });
+
+  // Purpose: coin mode is unchanged by FB-13: coin has no treasure move there.
+  it('coin mode carries no treasure suggestion from coin', () => {
+    expect(withPurse([sword], coinRules, 'coin', { armour: 'none' }, { heron: 50 })).not.toHaveProperty('treasureSuggested');
+  });
+});
