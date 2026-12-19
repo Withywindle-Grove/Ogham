@@ -239,6 +239,18 @@ describe('the Rules tab: a GM toolkit (57-1, 57-5)', () => {
     expect(row().queryByText(/Used by/)).toBeNull();
   });
 
+  // Purpose (#1360; page 92 part 2, 92-6): the toolkit's row glows once after its switch, in place of the toast that
+  // went, and the glow fades; the row stays unlit before the tap.
+  it.fails('lights the toolkit’s row once after its switch, then lets the glow fade', async () => {
+    fenRules();
+    const { user, setting } = await openRules('Fen Rules', 'Adventuring');
+    const row = () => setting.getByRole('group', { name: 'Advice for the party' });
+    expect(row().classList.contains('reveal-glow')).toBe(false);
+    await user.click(within(row()).getByRole('switch', { name: 'Advice for the party', checked: true }));
+    await waitFor(() => expect(row().classList.contains('reveal-glow')).toBe(true));
+    await waitFor(() => expect(row().classList.contains('reveal-glow')).toBe(false), { timeout: 2000 });
+  });
+
   // Purpose: the toolkit's ⓘ says what off does before the GM switches it.
   it('says what off does behind its ⓘ', async () => {
     fenRules();
