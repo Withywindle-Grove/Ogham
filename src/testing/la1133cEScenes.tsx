@@ -16,6 +16,7 @@
 //   move-noterrain   Move the party with a pack that names no terrain (C-47)
 //   reminder-foot    a due card of six lines: {n} more and All done in its foot (C-6; review 5 of PR 1443)
 //   weather-roll     the players' weather roll: Enter roll with the dice (C-15)
+//   force-march-owed the players' travel card with a move still owed: Force march beside the line (C-12; review 11)
 //   rest-minimise    the rest panel where it stands in the page: Minimise with its icon (C-10)
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import type { CurrentUser } from '../core/commands.ts';
@@ -27,7 +28,8 @@ import { campaignUnits } from '../modules/expedition/play.ts';
 import type { WeatherNow } from '../modules/expedition/procedure.ts';
 import type { RestFlow } from '../modules/expedition/restFlow.ts';
 import { readTable } from '../modules/expedition/tables.ts';
-import { toTravelGroup } from '../modules/expedition/travelPlay.ts';
+import { weatherTagsFor } from '../modules/expedition/travel.ts';
+import { gettingLostOf, toTravelGroup } from '../modules/expedition/travelPlay.ts';
 import { SWITCHES_OFF } from '../modules/expedition/townSwitches.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
 import type { Request } from '../modules/requests/requests.ts';
@@ -39,7 +41,7 @@ import { HitPanel, ReminderCard } from '../app/ReminderCard.tsx';
 import { RestPanel } from '../app/RestPrompt.tsx';
 import { EscapeRollCard, GmBasePickCard, GmRequestCard } from '../app/RequestCard.tsx';
 import type { SecretView } from '../app/secretActivity.ts';
-import { MoveDialog } from '../app/TravelCard.tsx';
+import { MoveDialog, TravelCard } from '../app/TravelCard.tsx';
 import type { TravelView } from '../app/travelView.ts';
 import { RollForm, type WeatherView } from '../app/WeatherCard.tsx';
 import { WeatherSheet } from '../app/WeatherSheet.tsx';
@@ -109,6 +111,13 @@ function SceneAlone({ scene, db, gm, campaignId }: { scene: string; db: Db; gm: 
       { id: 'actor-moss', name: 'Moss', answer: 'waiting' },
     ] as Parameters<typeof RestPanel>[0]['lines'];
     return <RestPanel flow={flow} lines={lines} group={null} day={false} called={null} onFlip={nothing} onAll={nothing} onMinimise={nothing} onRule={nothing} />;
+  }
+  if (scene === 'force-march-owed') {
+    // A player's card (Moss's owner) after the GM's move that cost more than was left: 4 more tomorrow.
+    const row = toTravelGroup({ id: 'travel-la1133c-e', campaign_id: campaignId, expedition_id: 'e-la1133c-e', group_number: 1, day: 0, total: 9, gm_per_day: null, pace: 'foot', spent: 9, forced: 0, terrain_id: null, route_id: null, pending_owed: 4, pending_place_name: null, pending_place_id: null, version: 1 });
+    const view = { ...fenView, day: 0, rows: new Map([[1, row]]), lost: new Map(), travellers: new Map([[1, []]]) } as unknown as TravelView;
+    const player: CurrentUser = { id: gm, roles: { [campaignId]: 'player' } };
+    return <TravelCard db={db} user={player} campaign={{ ...campaign, role: 'player' }} group={1} groupLabel={null} view={view} gm={false} mine recent={[]} onChanged={nothing} />;
   }
   return <p>No such scene: {scene}</p>;
 }
@@ -195,6 +204,24 @@ const campMembers = [
   { id: 'actor-reed', name: 'Reed of the Long Sedge Causeway', ownerUserId: 'sam', hpCurrent: 3, hpMax: 8 },
   { id: 'actor-moss', name: 'Moss', ownerUserId: null, hpCurrent: 5, hpMax: 6 },
 ];
+
+/** The fixture pack's Fen trek as it is, for a player's travel card. */
+const fullExploration = readExploration((JSON.parse(fenFixture) as { rulesSets: Record<string, unknown>[] }).rulesSets);
+const fullMode = fullExploration.modes.find((m) => m.id === 'fen-trek')!;
+const fenView = {
+  expeditionId: 'e-la1133c-e',
+  mode: fullMode,
+  rules: fullExploration,
+  travel: fullMode.wild.travel!,
+  weatherTags: [],
+  tags: weatherTagsFor(fullMode, fullExploration),
+  gettingLost: gettingLostOf(null),
+  units: campaignUnits(null, []),
+  season: null,
+  switches: SWITCHES_OFF,
+  party: new Map(),
+  choices: {},
+};
 
 /** The fixture pack's Fen trek with its terrain taken out: a pack that names none. */
 const fenRules = (JSON.parse(fenFixture) as { rulesSets: Record<string, unknown>[] }).rulesSets.map((r) => {

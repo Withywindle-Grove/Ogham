@@ -28,19 +28,22 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
       await openFenTrek(page, 'gm', /The Reed Camp/);
       await expect(page.getByText('Set watches').first()).toBeVisible();
       await expect(page.getByText(/Next day asks it first/)).toHaveCount(0);
-      // The talk's pair keeps room to spare in its halves (WebKit draws the words wider than Chromium and turned the
-      // pair into the list at 375 px: the labelled run of ef562b72): at least 8 px in each button.
+      // The talk's pair fits its halves: no button's words overflow it (the group's own measure, ButtonGroup.tsx). In
+      // Chromium, where they once filled a half to the pixel at 375 px, each keeps at least 8 px to spare, the room
+      // WebKit's wider words need (the labelled run of ef562b72 turned the pair into the list there). The pair side by
+      // side in every engine is buttonGroup1121a.spec.ts's check.
       await page.evaluate(() => document.fonts.ready);
-      const room = await page.locator('.camp__talk .button-group').evaluate((g) =>
+      const fits = await page.locator('.camp__talk .button-group').evaluate((g) =>
         [...g.children].map((b) => {
           const range = document.createRange();
           range.selectNodeContents(b);
           const cs = getComputedStyle(b);
           const inner = b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-          return Math.floor(inner - range.getBoundingClientRect().width);
+          return { over: b.scrollWidth - b.clientWidth, spare: Math.floor(inner - range.getBoundingClientRect().width) };
         }),
       );
-      for (const spare of room) expect(spare).toBeGreaterThanOrEqual(8);
+      for (const { over } of fits) expect(over).toBeLessThanOrEqual(1);
+      if (page.context().browser()?.browserType().name() === 'chromium') for (const { spare } of fits) expect(spare).toBeGreaterThanOrEqual(8);
     },
   },
   {
@@ -293,6 +296,11 @@ const LONE: Lone[] = [
   }],
   // The players' weather roll (C-15): Enter roll with the dice.
   ['weather-roll', async (page) => iconOn(page, 'Enter roll')],
+  // A player's travel card with a move still owed (C-12; review 11 of PR 1443): Force march beside the line, its icon.
+  ['force-march-owed', async (page) => {
+    await expect(page.getByText(/4 more tomorrow$/)).toBeVisible();
+    await iconOn(page, 'Force march');
+  }],
   // The rest panel (C-10): Minimise with its icon.
   ['rest-minimise', async (page) => iconOn(page, 'Minimise')],
 ];

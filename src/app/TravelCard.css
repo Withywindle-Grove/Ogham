@@ -139,6 +139,12 @@
   flex: 1 1 auto;
 }
 
+/* The ⓘ keeps its own 44 px: the button's width above is Force march's, not the ⓘ's (review 9 of PR 1443, nit 2). */
+.travel__buttons--group > .travel__button-with-info > .info-button {
+  flex: none;
+  width: auto;
+}
+
 .travel__buttons--group > :last-child:nth-child(odd) {
   grid-column: 1 / -1;
   justify-self: center;
@@ -146,12 +152,19 @@
 }
 
 /* On a phone, Force march and its ⓘ take the row's whole width (review 5 of PR 1443, Important 1): in half a row, with
-   the run icon (#1133 C-12), its words broke inside a word. :nth-child(n) outranks the odd-last-button rule above. */
+   the run icon (#1133 C-12), its words broke inside a word. :nth-child(n) ties with the odd-last-button rule above and
+   wins by coming after it. An activity left alone on the row before it stands centred, as an odd last button does. */
 @media (max-width: 719.98px) {
   .travel__buttons--group > .travel__button-with-info:nth-child(n) {
     grid-column: 1 / -1;
     justify-self: stretch;
     width: auto;
+  }
+
+  .travel__buttons--group > :nth-child(odd):has(+ .travel__button-with-info:last-child) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - var(--space-1));
   }
 }
 
