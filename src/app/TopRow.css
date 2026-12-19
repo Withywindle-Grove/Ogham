@@ -332,8 +332,20 @@ span.top-row__title-tap {
 /* A tap on the bar's own buttons never scrolls the page (FB-6: the strip's Next turn). The page's scroll padding
    (base.css) keeps what it scrolls to below this row; the row's own buttons sit inside that padding, so focusing one
    scrolled the page up about 260 px. A negative margin of the row's height puts them back in view for that rule. What
-   hangs under the row (the Compact strip, the folded band) is already below it and keeps none. */
-.top-row > :not(.top-row__below, .top-row__fold-band),
-.top-row > :not(.top-row__below, .top-row__fold-band) * {
+   hangs under the row (the Compact strip, the folded band) is already below it and keeps none. Not while the strip
+   shows: there the page has no scroll padding (below), and this margin would itself scroll the page up in WebKit. */
+html:not(:has(.top-row__fold-next)) .top-row > :not(.top-row__below, .top-row__fold-band),
+html:not(:has(.top-row__fold-next)) .top-row > :not(.top-row__below, .top-row__fold-band) * {
   scroll-margin-top: calc(-1 * var(--top-row-h, 0px));
+}
+
+/* While the strip shows, the room for the row is a margin on the page's own content, not padding on the page: some
+   scrolls into view (WebKit's, as a test taps the strip's Next turn) read the page's padding but not a button's
+   negative margin, and moved the page up 49 px. What is scrolled to in the page still lands below the strip. */
+html:has(.top-row__fold-next) {
+  scroll-padding-top: 0;
+}
+
+html:has(.top-row__fold-next) .gm__main :not(dialog, dialog *) {
+  scroll-margin-top: var(--top-row-h, 0px);
 }
