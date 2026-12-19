@@ -180,6 +180,12 @@
   gap: var(--space-1);
 }
 
+/* A capped figure with its ⓘ before it, on one line (#1133 rule 4, R4-43). */
+.share-xp__gets-line {
+  display: inline-flex;
+  align-items: center;
+}
+
 .share-xp__keep {
   position: relative;
   z-index: 1;

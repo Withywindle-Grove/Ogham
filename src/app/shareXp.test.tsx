@@ -10,6 +10,8 @@
 //      Give out stays tappable and says why.
 //   4. With nothing waiting (75-M2), the sheet says what fills it, keeps + XP from the GM…, and closes by its ✕ alone (tf-8), no accent.
 //   5. A long name and a five-digit figure are drawn whole.
+//   6. #1133 rules 3 and 4: the empty sheet's second sentence, a capped row's words and XP from the GM's line open
+//      from an ⓘ, and Keep draws its tick.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -20,7 +22,7 @@ import { partyXpOf } from '../modules/characters/partyXpRead.ts';
 import { splitOf, type SharePerson, type SplitRules } from '../modules/characters/split.ts';
 import { xpSourcesOf } from '../modules/library/levelUpRules.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { SharePartyXp } from './SharePartyXp.tsx';
+import { SharePartyXp, XpFromGm } from './SharePartyXp.tsx';
 import { offersShare, sourcesInWords } from './shareXp.ts';
 
 afterEach(cleanup);
@@ -163,11 +165,18 @@ describe('the Share party XP sheet (75-B2, M2, P1)', () => {
     expect(onGiveOut).not.toHaveBeenCalled();
   });
 
-  // Purpose (story 33; 75-M2): an empty sheet says what fills it, keeps XP from the GM, and closes plainly.
-  it('says what fills it when nothing waits', () => {
+  // Purpose (story 33; 75-M2; #1133 rule 4, R4-42): an empty sheet says "Nothing waiting.", what fills it opens from
+  // the ⓘ beside it (gone from the face), keeps XP from the GM, and closes plainly.
+  it('says nothing waits, with what fills it behind ⓘ', async () => {
+    const user = userEvent.setup();
     render(<Sheet view={partyXpOf([], xpSourcesOf(RULES_SETS))} />);
     const sheet = screen.getByRole('dialog', { name: 'Share party XP' });
-    expect(within(sheet).getByText('Nothing waiting. XP from foes, finds and treasure gathers here until the party is back in a safe place.')).toBeTruthy();
+    expect(sheet.querySelector('.share-xp__nothing')?.textContent).toBe('Nothing waiting. ⓘ');
+    expect(within(sheet).queryByText(/until the party is back in a safe place/)).toBeNull();
+    await user.click(within(sheet).getByRole('button', { name: 'XP from foes, finds and treasure gathers here until the party is back in a safe place.' }));
+    const pop = screen.getByRole('dialog', { name: 'Where party XP comes from' });
+    expect(within(pop).getByText('XP from foes, finds and treasure gathers here until the party is back in a safe place.')).toBeTruthy();
+    await user.click(within(pop).getByRole('button', { name: 'Close' }));
     expect(within(sheet).getByRole('button', { name: 'XP from the GM' })).toBeTruthy();
     expect(within(sheet).getByText('Nothing to give out')).toBeTruthy();
     // Closed by the bar's ✕ alone: every Close is the ✕ part (tf-8), so the foot has no Close of its own.
@@ -208,20 +217,27 @@ describe('where-from and the one-level cap (LU5, #828; 75-B3, 75-M1)', () => {
     expect(within(table).getAllByRole('row').map((r) => r.textContent)).toEqual(['FromXP', 'Foes: share of 3510', 'Treasure: share of 20057', 'Exploration: share of 206', 'Steady hand: +5%4', 'Wren gets77']);
   });
 
-  // Purpose (story 29; 75-M1): a share past the one-level limit reads "Capped, 1,781 lost" under the name, says where
-  // it stops under the sum, and counts the loss in the foot; a long name and five-digit figures stay whole.
-  it('caps a big share-out and says what is lost', () => {
+  // Purpose (story 29; 75-M1; #1133 rules 3 and 4, R3-45, R4-43): a share past the one-level limit reads "Capped,
+  // 1,781 lost" under the name, says where it stops behind the ⓘ beside its figure (not as a line on the face), Keep
+  // draws its tick, and the foot counts the loss; a long name and five-digit figures stay whole.
+  it('caps a big share-out, says where it stops behind ⓘ, and what is lost', async () => {
+    const user = userEvent.setup();
     render(<Sheet rules={CAPPED} people={BIG_PARTY} view={BIG} />);
     const split = screen.getByRole('region', { name: 'The split' });
     expect(within(split).getAllByRole('row').map((r) => r.textContent)).toEqual([
       'WhoShareBonusGets',
-      'WrenCapped, 1,781 lost8,000+4006,619Keep',
+      'WrenCapped, 1,781 lost8,000+400ⓘ6,619Keep',
       'Odo8,0008,000',
       `${LONG}8,0008,000`,
       'Pip, half4,0004,000',
       'All28,000+40026,619',
     ]);
-    expect(screen.getByText('Capped: one level at a time. Wren stops at 12,999, one short of level 5.')).toBeTruthy();
+    expect(screen.queryByText('Capped: one level at a time. Wren stops at 12,999, one short of level 5.')).toBeNull();
+    expect(within(split).getByRole('button', { name: /^Keep: Wren keeps/ }).querySelector('svg')).toBeTruthy();
+    await user.click(within(split).getByRole('button', { name: 'Capped: one level at a time. Wren stops at 12,999, one short of level 5.' }));
+    const pop = screen.getByRole('dialog', { name: 'Why it is capped' });
+    expect(within(pop).getByText('Capped: one level at a time. Wren stops at 12,999, one short of level 5.')).toBeTruthy();
+    await user.click(within(pop).getByRole('button', { name: 'Close' }));
     expect(screen.getByText('28,000 party XP, 400 from bonuses, 1,781 lost')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Give out 26,619 XP' })).toBeTruthy();
   });
@@ -263,5 +279,18 @@ describe('where-from and the one-level cap (LU5, #828; 75-B3, 75-M1)', () => {
     render(<Sheet rules={{ ...CAPPED, excess: 'kept' }} people={BIG_PARTY} view={BIG} />);
     expect(screen.queryByRole('button', { name: /^Keep/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Give out 28,400 XP' })).toBeTruthy();
+  });
+});
+
+describe('XP from the GM (#1133 rule 4, R4-44)', () => {
+  // Purpose (#1133 rule 4, R4-44): where the GM's XP goes is not a line on the form any more; it opens from the ⓘ.
+  it('keeps where the XP goes behind ⓘ', async () => {
+    const user = userEvent.setup();
+    render(<XpFromGm onClose={() => {}} onAdd={() => {}} />);
+    const form = screen.getByRole('dialog', { name: 'XP from the GM' });
+    expect(within(form).queryByText('Joins party XP and is shared out with the rest. The log says why.')).toBeNull();
+    await user.click(within(form).getByRole('button', { name: 'Joins party XP and is shared out with the rest. The log says why.' }));
+    const pop = screen.getByRole('dialog', { name: 'Where this XP goes' });
+    expect(within(pop).getByText('Joins party XP and is shared out with the rest. The log says why.')).toBeTruthy();
   });
 });
