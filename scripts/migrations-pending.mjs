@@ -267,17 +267,20 @@ export function parseArgs(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i += 2) {
     const [flag, value] = [argv[i], argv[i + 1]];
-    const key = { '--before': 'before', '--main': 'main' }[flag];
-    if (!key || key in args || value === undefined) return { error: USAGE };
+    const key = new Map([['--before', 'before'], ['--main', 'main']]).get(flag);
+    if (!key || Object.hasOwn(args, key) || value === undefined) return { error: USAGE };
     if (key === 'before' ? !timestampOf(value) : !value.trim()) return { error: USAGE };
     args[key] = value;
   }
   return args;
 }
 
-/** The timestamps in MAIN's applied list (each line's 14-digit stamp; fences and blank lines hold none). */
+/**
+ * The timestamps in MAIN's applied list: only lines that are wholly a stamp or `<stamp>_<name>.sql` (indent allowed),
+ * so a prose line naming a file not yet pushed never marks it "on MAIN" (review of PR 1434, nit 2).
+ */
 export function mainStamps(text) {
-  return new Set(text.split(/\r?\n/).flatMap((line) => /\d{14}/.exec(line) ?? []));
+  return new Set(text.split(/\r?\n/).flatMap((line) => /^\s*(\d{14})(?:_\S+\.sql)?\s*$/.exec(line)?.[1] ?? []));
 }
 
 /** The report's lines that scripts/db-push-main.mjs reads: an overlap stops a push; only a "none" line lets it on. */

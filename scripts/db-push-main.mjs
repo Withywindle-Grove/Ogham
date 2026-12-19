@@ -21,10 +21,10 @@
 // No step runs a database command in a test: the runner is injected (scripts/db-push-main.test.mjs).
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
-import { MIGRATIONS, timestampOf } from './migrations-pending.mjs';
 import { pathToFileURL } from 'node:url';
+import { migrationListRows } from './db-push-test-lib.mjs';
 import { ACCEPT_ARG, freshBackup, MIGRATION_ARG } from './guard-db-push.mjs';
-import { NO_OVERLAP, NOTHING_PENDING, OVERLAP } from './migrations-pending.mjs';
+import { MIGRATIONS, NO_OVERLAP, NOTHING_PENDING, OVERLAP, timestampOf } from './migrations-pending.mjs';
 
 
 const USAGE = 'Usage: npm run db:push:main -- <migration file> [<migration file> ...] [--include-all] [--accept-overlap=<file>:<later file> ...]';
@@ -82,18 +82,20 @@ export function advisorCount(stdout) {
 }
 
 /**
- * The versions MAIN holds, from `supabase migration list`'s table: the Remote column of each row, in order. Null when
- * no table with a Remote column is there, so a reworded output is never read as an empty list.
+ * The versions MAIN holds, from `supabase migration list` (its table, backticked or not, or its JSON line; the shared
+ * reader in db-push-test-lib.mjs), in order. Null when it cannot be read, or when it lacks a file this push just
+ * applied: that proves a misread, and an empty or partial list must never be saved as MAIN's (review of PR 1434, 1).
  */
-export function appliedVersions(output) {
-  const lines = (output ?? '').split('\n');
-  const header = lines.findIndex((line) => line.split('|').map((cell) => cell.trim()).includes('Remote'));
-  if (header < 0) return null;
-  const column = lines[header].split('|').map((cell) => cell.trim()).indexOf('Remote');
-  return lines
-    .slice(header + 1)
-    .map((line) => line.split('|')[column]?.trim() ?? '')
-    .filter((cell) => /^\d+$/.test(cell));
+export function appliedVersions(output, pushed = []) {
+  let rows;
+  try {
+    rows = migrationListRows(output ?? '');
+  } catch {
+    return null;
+  }
+  const versions = rows.filter(({ remote }) => remote !== '').map(({ remote }) => remote);
+  if (versions.length === 0 || pushed.some((file) => !versions.includes(timestampOf(file)))) return null;
+  return versions;
 }
 
 /** "3 (ERROR 1, WARN 2)" */
@@ -270,15 +272,17 @@ export function run(
   }
   // MAIN's applied list, named by the local files: no cloud thread can read it (dungeon maps retro, finding 1).
   const list = runner(['npx', 'supabase', 'migration', 'list', '--remote']);
-  const versions = list.status === 0 ? appliedVersions(list.stdout ?? list.output) : null;
+  const versions = list.status === 0 ? appliedVersions(list.stdout ?? list.output, args.files) : null;
   if (versions === null) {
     failed = true;
     show('migration list', list);
-    report.push(`5c. MAIN's applied migrations: ${list.status === 0 ? 'not read' : `FAILED (exit ${list.status})`}, output above.`);
+    const why = list.status === 0 ? 'not read (or it lacks a file this push applied)' : `FAILED (exit ${list.status})`;
+    report.push(`5c. MAIN's applied migrations: ${why}, output above. Re-run: npx supabase migration list --remote`);
   } else {
+    // Indented, not fenced: the report is pasted back inside a code block, which a fence would close.
     const names = new Map(listMigrations().map((name) => [timestampOf(name), name]));
-    report.push(`5c. MAIN's applied migrations: ${versions.length}. Save the list below to grimoire-notes memory/main-db.md:`);
-    report.push(['```', ...versions.map((v) => names.get(v) ?? v), '```'].join('\n'));
+    report.push(`5c. MAIN's applied migrations: ${versions.length}, one a line below. Save them to grimoire-notes memory/main-db.md:`);
+    for (const v of versions) report.push(`    ${names.get(v) ?? v}`);
   }
   // The push itself is done: a failure here is in what follows it, not in the push.
   return finish(failed ? 'The push is done. Re-run only the failed step above, never this command (its dry run now lists nothing).' : undefined);

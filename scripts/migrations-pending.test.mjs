@@ -121,10 +121,11 @@ describe('run', () => {
 
   // With --main <file> (MAIN's applied list, one name a line, as db:push:main reports it), each pending line says
   // whether MAIN holds it (dungeon maps retro, finding 1: DM-C was pending on a branch and taken to be on MAIN). Two
-  // invented pending files, one in the list; the list may hold the fence lines of the report.
+  // invented pending files, one in the list, as a bare stamp (how the report names a file MAIN holds with no local
+  // copy). A prose line that names the other file is not a list line, so it stays "not on MAIN" (review of PR 1434).
   it('marks each pending file on MAIN or not on MAIN with --main', () => {
     const list = path.join(repo, 'main-db.txt');
-    writeFileSync(list, '```\n20261101000000_lantern_wardens.sql\n20261110000000_mossy_tower.sql\n```\n');
+    writeFileSync(list, "# MAIN, 19 Dec\nNot yet pushed: 20261120000000_bog_lurker.sql\n    20261101000000_lantern_wardens.sql\n    20261110000000\n");
     const lines = [];
     expect(run(['--before', '20261121000000', '--main', list], { cwd: repo, log: (l) => lines.push(l) })).toBe(0);
     expect(lines[0]).toBe('20261110000000_mossy_tower.sql  mossy-tower  on MAIN');
@@ -347,6 +348,7 @@ describe('parseArgs and timestampOf', () => {
     expect(parseArgs(['--main'])).toHaveProperty('error');
     expect(parseArgs(['--main', 'a.txt', '--main', 'b.txt'])).toHaveProperty('error');
     expect(parseArgs(['--touches', 'x', '--main', 'a.txt'])).toHaveProperty('error');
+    for (const inherited of ['constructor', 'toString', '__proto__']) expect(parseArgs([inherited, 'x'])).toHaveProperty('error');
     expect(parseArgs(['--touches', 'public.x'])).toEqual({ touches: 'public.x' });
     expect(timestampOf('supabase/migrations/20261203100000_x.sql')).toBe('20261203100000');
   });
