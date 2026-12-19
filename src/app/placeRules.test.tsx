@@ -165,9 +165,10 @@ describe("the GM's Rules sheet (01-04, 02-23)", () => {
   });
 
   // Purpose (G-27, dg-3, user story 24): at a place whose pack says "none" and has no rules of its own, the place card
-  // still has Rules (the "none" counts as a stand-in), and the sheet shows the same card as "Checks here": "No
-  // encounters here." with its switch on, the pack's sentence and whose rule it is; switched off, encounters as usual.
-  it('a “none” place: Rules opens the same card as “Checks here”, and its switch works the same way', async () => {
+  // still has Rules (the "none" counts as a stand-in), and the sheet shows the "none" check's card (the place page's
+  // "Checks here" went in pp93-1): "No encounters here." with its switch on, the pack's sentence and whose rule it is;
+  // switched off, encounters as usual.
+  it('a “none” place: Rules opens the “No encounters here.” card, and its switch works', async () => {
     const QUAY = { id: 'the-quay', name: '1. The Quay', type: 'area', encounterCheck: { none: true, note: 'The harbour watch keeps the quay quiet.' } };
     world.tables.library_entries.push({ id: 'entry-the-quay', pack_id: 'pack-reed', kind: 'location', pack_entry_id: QUAY.id, name: QUAY.name, data: QUAY });
     await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);

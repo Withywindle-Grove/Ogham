@@ -13,13 +13,13 @@
 //      the block has none (SB-6), then `description`, else `notes`; a range set out in bands is one figure, its bands'
 //      far ends and its unit (FX1 ⚑ 1, ruled 2026-12-06).
 //   8. An item's row says its bonus first (fx3-9; 77-G1): a bonus, a hidden bonus (cursed, or starting unidentified), none, "+999".
-//   9. The book fold (fx3-10; 77-H1; #1299): on a place with pieces it keeps the book's words no piece says and the rows
-//      no piece names, folded to their names ("Eel, Old Harl"), else to the first words left; with neither, no fold; a
-//      place with no pieces keeps the book's words. The rule's own cases are in bookFold.test.ts.
+//   9. The book fold (fx3-10; 77-H1; #1299; book mode's text since pp93-1, which has no folded line): on a place with
+//      pieces it keeps the book's words no piece says and the rows no piece names; with neither, no fold; a place with
+//      no pieces keeps the book's words. The rule's own cases are in bookFold.test.ts.
 import { describe, expect, it } from 'vitest';
 import type { Piece } from '../modules/expedition/placePlay.ts';
 import { itemFields } from '../modules/library/itemFields.ts';
-import { bookFoldOf, foldNamesLine } from './bookFold.ts';
+import { bookFoldOf } from './bookFold.ts';
 import { cardLinesAtHand, itemRowParts, linkDetail, linkDetailsOf, type AtHandRead } from './placeLinesAtHand.ts';
 
 const PACK = 'pack-reed';
@@ -442,13 +442,12 @@ describe('9. the book fold (fx3-10; page 77, 77-H1; #1299)', () => {
   };
 
   // Purpose: on the Wreck, whose pieces say all the book's words, the fold keeps the Eel, Old Harl and the Bronze ring,
-  // not the words, and folded it names them in the order drawn.
-  it('keeps only the rows no piece names when the pieces say every word, folded to their names', () => {
+  // in the order drawn, and not the words.
+  it('keeps only the rows no piece names when the pieces say every word', () => {
     const book = bookFoldOf(said, text, fold);
     expect(book?.words).toBeNull();
     expect(book?.statLines.map((r) => r.form !== 'missing' && r.name)).toEqual(['Eel', 'Old Harl']);
     expect(book?.items.map((r) => r.form !== 'missing' && r.name)).toEqual(['Bronze ring']);
-    expect(book?.folded).toBe('Eel, Old Harl, Bronze ring');
   });
 
   // Purpose: on a place with pieces, the book's lines no piece says stay in the fold (a person's "Wants" and "Fears",
@@ -460,7 +459,7 @@ describe('9. the book fold (fx3-10; page 77, 77-H1; #1299)', () => {
       { kind: 'list', items: ['Wants: The eel dead.', 'Fears: The bar at low tide.'] },
       { kind: 'source', text: 'p. 4' },
     ]);
-    expect(book?.folded).toBe('Eel, Old Harl, Bronze ring');
+    expect(book?.statLines).toHaveLength(2);
   });
 
   // Purpose: a list keeps only its lines no piece says; a piece with the lead-in "Wants" says "Wants: …" as the book
@@ -471,13 +470,6 @@ describe('9. the book fold (fx3-10; page 77, 77-H1; #1299)', () => {
     expect(list).toEqual({ kind: 'list', items: ['Fears: The bar at low tide.'] });
   });
 
-  // Purpose: with book words left and no rows, the folded line is the first of the words left, not the book's first line.
-  it('folds to the first words left when no row is left', () => {
-    const book = bookFoldOf([{ text: 'Old Harl, mending a net.' }], harlBook, null);
-    expect(book?.statLines).toEqual([]);
-    expect(book?.folded).toBe('Wants: The eel dead.');
-  });
-
   // Purpose: on a place with pieces that say every word and no row left for the fold, no fold is drawn.
   it('draws no fold when every word is said and no row is left', () => {
     expect(bookFoldOf(said, text, { statLines: [], items: [] })).toBeNull();
@@ -485,20 +477,12 @@ describe('9. the book fold (fx3-10; page 77, 77-H1; #1299)', () => {
     expect(bookFoldOf(said, null, null)).toBeNull();
   });
 
-  // Purpose: a place with no pieces keeps the book's words, folded to their first line, and any rows after them.
+  // Purpose: a place with no pieces keeps the book's words whole, and any rows after them.
   it('keeps the book words on a place with no pieces', () => {
-    expect(bookFoldOf([], text, null)).toEqual({ words: text, statLines: [], items: [], folded: 'A cog on her side on the bar.' });
+    expect(bookFoldOf([], text, null)).toEqual({ words: text, statLines: [], items: [] });
     const book = bookFoldOf([], text, fold);
     expect(book?.words).toBe(text);
-    expect(book?.folded).toBe('A cog on her side on the bar.');
     expect(book?.statLines).toHaveLength(2);
     expect(bookFoldOf([], null, { statLines: [], items: [] })).toBeNull();
-  });
-
-  // Purpose: a row the packs lack has no name to give, so the names line leaves it out and never shows an id.
-  it('leaves a row with no name out of the names line', () => {
-    const named = fold.statLines;
-    expect(foldNamesLine([{ form: 'missing', kind: 'statBlock', count: '2', words: 'Not in your packs: a creature' }, ...named])).toBe('Eel, Old Harl');
-    expect(foldNamesLine([])).toBe('');
   });
 });

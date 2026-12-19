@@ -246,7 +246,7 @@ export function PlaceRulesSheet({
         {!switches && !failed && <p className="auth__meta">Loading the rules…</p>}
         {switches && (
           <div className="place-rules">
-            {standIn?.none && <NoEncountersCard home="sheet" standIn={standIn} setting={setting} glow={checkGlow('', 'check') !== ''} onChange={(on) => (onBlocked ? onBlocked() : void toggleCheck(on))} />}
+            {standIn?.none && <NoEncountersCard standIn={standIn} setting={setting} glow={checkGlow('', 'check') !== ''} onChange={(on) => (onBlocked ? onBlocked() : void toggleCheck(on))} />}
             {standIn && !standIn.none && (
               <div className={checkGlow('place-rules__stand-in', 'check')}>
                 <Switch label={standIn.name} on={standIn.inForce} onChange={(on) => (onBlocked ? onBlocked() : void toggleCheck(on))} />
@@ -291,8 +291,8 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
  * The place's own check that stands in for the setting's (rg-5), and its toggle: read with the GM's switches, and read
- * again after each change. Shared by the Rules sheet and the place page's "Checks here" line (5b), so both switch it
- * the same way: at once, with Undo.
+ * again after each change. Read by the Rules sheet (the place page's "Checks here" line went in pp93-1): it switches at
+ * once, with Undo.
  */
 export function useStandInCheck({
   db,
@@ -368,16 +368,15 @@ export function useStandInCheck({
 }
 
 /**
- * A "none" check's card (G-27, dg-3, dg-17; page 48): its words and the switch, on the place page's "Checks here" and
- * the Rules sheet alike. The same switch as any stand-in check (rg-5), at once, with Undo.
+ * A "none" check's card (G-27, dg-3, dg-17; page 48): its words and the switch, in the Rules sheet (the place page's
+ * "Checks here" went in pp93-1). The same switch as any stand-in check (rg-5), at once, with Undo.
  */
-export function NoEncountersCard({ standIn, setting, onChange, home, glow = false }: { standIn: Pick<PlaceCheck, 'owner' | 'inForce' | 'sentence'>; setting: string; onChange: (on: boolean) => void; home: 'page' | 'sheet'; /** After its switch's tap: the reveal glow, once (92-6). */ glow?: boolean }) {
+export function NoEncountersCard({ standIn, setting, onChange, glow = false }: { standIn: Pick<PlaceCheck, 'owner' | 'inForce' | 'sentence'>; setting: string; onChange: (on: boolean) => void; /** After its switch's tap: the reveal glow, once (92-6). */ glow?: boolean }) {
   const words = noEncountersWords(standIn, setting);
-  // Each home keeps its own stand-in card's look: the place page's box (LA1) or the Rules sheet's.
   return (
-    <div className={`${home === 'page' ? 'place-page__check' : 'place-rules__stand-in'}${glow ? ` ${REVEAL_GLOW}` : ''}`}>
+    <div className={`place-rules__stand-in${glow ? ` ${REVEAL_GLOW}` : ''}`}>
       <Switch label={words.title} on={standIn.inForce} onChange={onChange} />
-      <p className={home === 'page' ? 'place-page__check-sentence' : 'place-rules__sentence'}>{words.line}</p>
+      <p className="place-rules__sentence">{words.line}</p>
     </div>
   );
 }
