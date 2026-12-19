@@ -26,6 +26,7 @@ import { bookView } from '../modules/library/settingInPlay.ts';
 import { useLogUserId } from './campaignLog.tsx';
 import { withThe, withTheStart } from '../core/nameWords.ts';
 import { Icon } from '../ui/icons.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 export type BrowsedEntry = PackEntry & { packId?: string };
 type Shown = BrowsedEntry & { alsoIn: string[]; preferred: boolean };
@@ -374,28 +375,31 @@ function EntryDetail({
                 : `Also in ${entry.alsoIn.map(packName).join(', ')}.${byOrder ? ` ${packName(entry.packId)} wins: it's higher in the stack.` : ''}`
               : `${withTheStart(packName(entry.packId))} version is the one used.`}
           </p>
+          {/* One button group (la-4; the delta review of PR 1435, finding 2): one height, 8 px apart. */}
           <div className="rules-browser__version-actions">
-            {[entry.packId, ...entry.alsoIn]
-              .filter((packId) => packId !== shown.packId)
-              .map((packId) => (
-                <button key={packId} type="button" className="button-secondary button-secondary--small" onClick={() => setReading(packId === entry.packId ? undefined : packId)}>
-                  {/* #1133 C, R3-33 (Francis, 2026-12-19: "take your advice"): back, the tick, back. */}
-                  <Icon name="back" size={20} />
-                  {packId === entry.packId ? 'Back to the one used' : `See ${withThe(packName(packId))} version`}
+            <ButtonGroup>
+              {[entry.packId, ...entry.alsoIn]
+                .filter((packId) => packId !== shown.packId)
+                .map((packId) => (
+                  <button key={packId} type="button" className="button-secondary button-secondary--small" onClick={() => setReading(packId === entry.packId ? undefined : packId)}>
+                    {/* #1133 C, R3-33 (Francis, 2026-12-19: "take your advice"): back, the tick, back. */}
+                    <Icon name="back" size={20} />
+                    {packId === entry.packId ? 'Back to the one used' : `See ${withThe(packName(packId))} version`}
+                  </button>
+                ))}
+              {gm && onPrefer && !winning && (
+                <button type="button" className="button-secondary" aria-busy={busy} onClick={() => (whyNot ? blocked.explain(NOT_IN_CAMPAIGN, whyNot) : void prefer(shown.packId ?? null))}>
+                  <Icon name="check-mark" size={20} />
+                  Use this version
                 </button>
-              ))}
-            {gm && onPrefer && !winning && (
-              <button type="button" className="button-secondary" aria-busy={busy} onClick={() => (whyNot ? blocked.explain(NOT_IN_CAMPAIGN, whyNot) : void prefer(shown.packId ?? null))}>
-                <Icon name="check-mark" size={20} />
-                Use this version
-              </button>
-            )}
-            {gm && onPrefer && winning && entry.preferred && (
-              <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void prefer(null)}>
-                <Icon name="back" size={20} />
-                Back to the stack order
-              </button>
-            )}
+              )}
+              {gm && onPrefer && winning && entry.preferred && (
+                <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void prefer(null)}>
+                  <Icon name="back" size={20} />
+                  Back to the stack order
+                </button>
+              )}
+            </ButtonGroup>
           </div>
           <ErrorToast message={problem} />
         </div>
@@ -425,30 +429,34 @@ function EntryDetail({
               {otherVersion ? ` ${withTheStart(packName(otherVersion))} version applies again.` : ''} The log keeps a copy.
             </p>
             <div className="rules-browser__version-actions">
-              {/* #1133 C, R3-35: the bin and the cancel at the left of their words. */}
-              <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void remove()}>
-                <Icon name="delete" size={20} />
-                Delete
-              </button>
-              <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => setDeleting(false)}>
-                <Icon name="cancel" size={20} />
-                Cancel
-              </button>
+              <ButtonGroup>
+                {/* #1133 C, R3-35: the bin and the cancel at the left of their words. */}
+                <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void remove()}>
+                  <Icon name="delete" size={20} />
+                  Delete
+                </button>
+                <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => setDeleting(false)}>
+                  <Icon name="cancel" size={20} />
+                  Cancel
+                </button>
+              </ButtonGroup>
             </div>
           </div>
         ) : (
           <div className="rules-browser__version-actions">
-            {/* #1133 C, R3-35: Edit takes the edit icon too (the list thought it had one), so the pair both have one. */}
-            <button type="button" className="button-secondary" onClick={() => editing.onEdit(shown)}>
-              <Icon name="edit" size={20} />
-              {homebrewHere ? 'Edit' : 'Edit as homebrew'}
-            </button>
-            {homebrewHere && editing.onDelete && (
-              <button type="button" className="button-secondary button-secondary--small" onClick={() => setDeleting(true)}>
-                <Icon name="delete" size={20} />
-                Delete from homebrew
+            <ButtonGroup>
+              {/* #1133 C, R3-35: Edit takes the edit icon too (the list thought it had one), so the pair both have one. */}
+              <button type="button" className="button-secondary" onClick={() => editing.onEdit(shown)}>
+                <Icon name="edit" size={20} />
+                {homebrewHere ? 'Edit' : 'Edit as homebrew'}
               </button>
-            )}
+              {homebrewHere && editing.onDelete && (
+                <button type="button" className="button-secondary button-secondary--small" onClick={() => setDeleting(true)}>
+                  <Icon name="delete" size={20} />
+                  Delete from homebrew
+                </button>
+              )}
+            </ButtonGroup>
           </div>
         ))}
       {problem && !entry.alsoIn.length && (

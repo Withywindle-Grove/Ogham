@@ -531,7 +531,8 @@
   }
 }
 
-/* A rule two packs offer (#1133 C, R4-30): its fold row with the ⓘ beside it, the row taking the rest of the line. */
+/* A rule two packs offer (#1133 C, R4-30): its fold row with the ⓘ beside the rule's words, not at the line's far end
+   (the delta review of PR 1435, nit 3); long words wrap before the ⓘ. */
 .rule-card__head {
   display: flex;
   align-items: center;
@@ -539,6 +540,10 @@
 }
 
 .rule-card__head > .campaign-rules__toggle {
-  flex: 1;
+  flex: 0 1 auto;
   min-inline-size: 0;
+}
+
+.rule-card__head > .info-button {
+  flex: none;
 }

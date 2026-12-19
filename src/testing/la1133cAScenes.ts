@@ -5,12 +5,15 @@
 //   homebrew  The Drowned Marches has its own homebrew, with its own Rope, 50 ft, and River Rules a sheet layout:
 //             What's in it, Edit character fields, Use this sheet layout and its offer (R3-30, R3-32); in the rules
 //             browser the homebrew's Edit, Delete from homebrew and its confirm, and the other version's (R3-33, R3-35)
+//   options   River Rules' preset Lamplit river changes a rule, so its pop-up offers Use and Not now (R3-24); The Reed
+//             Almanac, in the library only, has an optional rule, so adding it asks first (R3-29)
 //   edit      an empty homebrew under the library's The Reed Zine, which has Rope, 50 ft, and an exception that uses
 //             River Rules' rope: an edit of the rope asks "Make your edit count?" both ways (R3-25, R3-26)
 import type { FakeWorld } from './fakeDb.ts';
 
 const HOME = 'pack-la1133ca-home';
 const ZINE = 'pack-la1133ca-zine';
+const ALMANAC = 'pack-la1133ca-almanac';
 
 const pack = (gm: string, id: string, name: string, campaignId: string | null) => ({
   id,
@@ -65,6 +68,24 @@ export function addLa1133cAScene(world: FakeWorld, { gm, campaign }: { gm: strin
       pack_entry_id: 'river-sheet',
       name: 'river-sheet',
       data: { id: 'river-sheet', appliesTo: 'pc', fields: [{ key: 'LUCK', label: 'Luck', type: 'number', group: 'Abilities' }] },
+    });
+    return;
+  }
+  if (scene === 'options') {
+    // River Rules' preset Lamplit river turns Lanterns need oil back on (the campaign has it off).
+    const rules = tables.library_entries.find((e) => e.id === 'entry-river-rules');
+    if (rules) rules.data = { ...(rules.data as Record<string, unknown>), optionPresets: [{ id: 'la-lamplit', name: 'Lamplit river', notes: 'Every lantern burns oil.' }] };
+    const oil = tables.library_entries.find((e) => e.id === 'entry-lantern-oil');
+    if (oil) oil.data = { ...(oil.data as Record<string, unknown>), presets: { 'la-lamplit': 'on' } };
+    // A setting pack in the library, in no campaign, with an optional rule: adding it asks for its choices first.
+    tables.packs.push({ ...pack(gm, ALMANAC, 'The Reed Almanac', null), kind: 'setting' });
+    tables.library_entries.push({
+      id: 'entry-la1133ca-almanac-ferry',
+      pack_id: ALMANAC,
+      kind: 'option',
+      pack_entry_id: 'night-ferries',
+      name: 'Ferries run at night',
+      data: { id: 'night-ferries', name: 'Ferries run at night', default: 'off', changeLater: 'allow', choices: [{ id: 'on', name: 'Yes' }, { id: 'off', name: 'No' }] },
     });
     return;
   }

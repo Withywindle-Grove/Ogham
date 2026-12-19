@@ -11,7 +11,7 @@
 //   Finding 3: on a phone, Convert's ⓘ stays on Copy the instructions' row.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { openTab } from './playerTabs.ts';
 
 // Node's own bytes, as Playwright takes a picked file. (Declared here so the project needn't add Node's type definitions.)
@@ -90,6 +90,25 @@ async function openInfo(page: Page, words: string, title: string, picture: strin
   await dialog.getByRole('button', { name: 'Got it' }).click();
   await expect(dialog).toHaveCount(0);
 }
+
+/**
+ * A row of buttons drawn as one group (la-4): the problems found, none when its visible buttons stand at least 8 px
+ * apart and, side by side, share one height (as the group's list, one under another, each keeps its own, as
+ * ButtonGroup.css draws every list).
+ */
+const oneGroup = (row: Locator) =>
+  row.evaluate((el) => {
+    const boxes = [...el.querySelectorAll('button')].filter((b) => b.getClientRects().length > 0).map((b) => b.getBoundingClientRect());
+    const problems: string[] = [];
+    const sideBySide = boxes.every((b) => Math.abs(b.top - boxes[0]!.top) < 1);
+    if (sideBySide && new Set(boxes.map((b) => Math.round(b.height))).size > 1) problems.push(`heights ${boxes.map((b) => Math.round(b.height)).join(', ')}`);
+    for (let i = 1; i < boxes.length; i++) {
+      const [a, b] = [boxes[i - 1]!, boxes[i]!];
+      const gap = Math.abs(b.top - a.top) < 1 ? b.left - a.right : b.top - a.bottom;
+      if (gap < 7.5) problems.push(`gap ${Math.round(gap)} px`);
+    }
+    return problems;
+  });
 
 /** The ⓘ's drawn glyph: its form (small caps or not) and its height, to compare two ⓘ on one screen. */
 const glyph = (info: Locator) =>
@@ -181,6 +200,9 @@ for (const size of [
       const card = page.locator('.rule-card', { has: page.getByRole('button', { name: /^Initiative ties/ }) });
       await expect(card.getByRole('button', { name: TWO })).toBeVisible();
       await expect(page.getByText(TWO)).toHaveCount(0);
+      // The ⓘ beside the rule's words, not at the line's far end (the delta review, nit 3).
+      const [row, info] = await Promise.all([card.getByRole('button', { name: /^Initiative ties/ }).boundingBox(), card.getByRole('button', { name: TWO }).boundingBox()]);
+      expect(info!.x - (row!.x + row!.width), 'beside the words').toBeLessThanOrEqual(9);
       await check(page, 'rule-card', card);
       await openInfo(page, TWO, 'Initiative ties between two lantern wardens on the same count', 'rule-card-info', card);
     });
@@ -250,8 +272,33 @@ for (const size of [
       await page.getByRole('button', { name: RULES_LIBRARY }).click();
       await expect(page.getByText('Nothing in your library yet.')).toBeVisible();
       await expect(page.getByText(EMPTY)).toHaveCount(0);
+      // The ⓘ at the right of Import a file (the delta review, nit 5).
+      const [file, info] = await Promise.all([page.locator('.library__file-button').boundingBox(), page.getByRole('button', { name: EMPTY }).boundingBox()]);
+      expect(info!.x, 'at the right').toBeGreaterThanOrEqual(file!.x + file!.width);
       await check(page, 'library-empty');
       await openInfo(page, EMPTY, 'Import a file', 'library-empty-info');
+    });
+
+    test('a preset’s Use and Not now, and adding a pack with an optional rule', async ({ page }) => {
+      await page.goto('/layout.html?as=gm&la1133cA=options');
+      await campaignRow(page).click();
+      await openTab(page, 'Rules');
+      // R3-24: Lamplit river turns Lanterns need oil back on, so its pop-up offers Use and Not now.
+      await page.getByRole('button', { name: 'Optional rules, 1 changed' }).click();
+      await page.getByRole('button', { name: 'Change rules for this campaign' }).click();
+      await page.getByRole('group', { name: 'Presets' }).getByRole('button', { name: 'Lamplit river' }).click();
+      const preset = page.getByRole('dialog', { name: 'Use Lamplit river?' });
+      await expect(preset).toBeVisible();
+      expect(await iconless(page, preset, ['Use Lamplit river', 'Not now'])).toEqual([]);
+      await check(page, 'preset', preset);
+      await preset.getByRole('button', { name: 'Not now' }).click();
+      // R3-29: The Reed Almanac asks for its optional rule before it is added.
+      await page.getByRole('button', { name: 'From your library', exact: true }).click();
+      await page.getByRole('button', { name: 'Add The Reed Almanac to this campaign' }).click();
+      await expect(page.getByRole('heading', { name: 'Optional rules for The Reed Almanac' })).toBeVisible();
+      const choose = page.locator('.setting-rules', { has: page.getByRole('heading', { name: 'Optional rules for The Reed Almanac' }) });
+      expect(await iconless(page, choose, ['Add to this campaign', 'Cancel'])).toEqual([]);
+      await check(page, 'choose-options', choose.getByRole('button', { name: 'Add to this campaign' }));
     });
 
     test('the campaign’s homebrew: its buttons, the sheet layout offer, and its entry in the rules browser', async ({ page }) => {
@@ -262,7 +309,8 @@ for (const size of [
       const panel = page.getByRole('region', { name: "What's in The Drowned Marches homebrew" });
       await expect(panel).toBeVisible();
       expect(await iconless(page, '.setting-rules', ["What's in it", 'Edit character fields', 'Use this sheet layout'])).toEqual([]);
-      await check(page, 'homebrew-contents', panel);
+      // The whole page: the window cut River Rules' Sheet layout off (the delta review of PR 1435, finding 1).
+      await check(page, 'homebrew-contents');
       await panel.getByRole('button', { name: 'Use this sheet layout' }).click();
       const offer = panel.getByRole('group', { name: 'Sheet layout of River Rules' });
       await expect(offer).toBeVisible();
@@ -289,15 +337,24 @@ for (const size of [
       const other = article.getByRole('button', { name: /^See .* version$/ });
       await expect(other.locator('svg')).toHaveCount(1);
       expect(await iconless(page, article, ['Edit', 'Delete from homebrew'])).toEqual([]);
+      // Two rows: the other version's, and Edit with Delete from homebrew.
+      for (const row of await allOf(article.locator('.rules-browser__version-actions'), { atLeast: 2 })) expect(await oneGroup(row)).toEqual([]);
       await check(page, 'rules-browser-homebrew', article);
       await article.getByRole('button', { name: 'Delete from homebrew' }).click();
       const confirm = article.getByRole('group', { name: 'Delete Rope, 50 ft from the homebrew' });
       expect(await iconless(page, confirm, ['Delete', 'Cancel'])).toEqual([]);
+      expect(await oneGroup(confirm.locator('.rules-browser__version-actions'))).toEqual([]);
       await check(page, 'rules-browser-delete', confirm);
       await confirm.getByRole('button', { name: 'Cancel' }).click();
       await other.click();
       expect(await iconless(page, article, ['Back to the one used', 'Use this version'])).toEqual([]);
+      expect(await oneGroup(article.locator('.rules-browser__version-actions').first())).toEqual([]);
       await check(page, 'rules-browser-other-version', article);
+      // R3-33's Back to the stack order (the delta review, nit 7): once River Rules' version is used by choice.
+      await article.getByRole('button', { name: 'Use this version' }).click();
+      await expect(article.getByRole('button', { name: 'Back to the stack order' })).toBeVisible();
+      expect(await iconless(page, article, ['Back to the stack order'])).toEqual([]);
+      await check(page, 'rules-browser-stack-order', article);
     });
 
     test('after an edit: “Make your edit count?” both ways', async ({ page }) => {

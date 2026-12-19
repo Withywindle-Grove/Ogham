@@ -504,10 +504,6 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
         {!preview && (
           // One accent (lr-1): top right on a tablet, the phone's bottom bar on a phone (06).
           <ActionBar>
-            {/* #1133 C, R4-10: what a pack file is, behind the ⓘ beside Import a file, while the library is empty. */}
-            {Array.isArray(packs) && packs.length === 0 && (
-              <InfoWords title="Import a file" words="Import a pack file (JSON or Markdown, made with the converter skill or by hand), or convert a book with an AI." />
-            )}
             {/* Not the accent while the import's card shows (B30, 72-H1), and one import at a time: a tap while one runs is
                 answered from the button (page 92 part 2, 92-8), never a disabled button. */}
             <label
@@ -532,6 +528,11 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
                 if (pack) openPreview({ mode: 'import', pack });
               }}
             />
+            {/* #1133 C, R4-10: what a pack file is, behind the ⓘ at the right of Import a file, while the library is empty
+                (the delta review of PR 1435, nit 5: it stood at the left). */}
+            {Array.isArray(packs) && packs.length === 0 && (
+              <InfoWords title="Import a file" words="Import a pack file (JSON or Markdown, made with the converter skill or by hand), or convert a book with an AI." />
+            )}
           </ActionBar>
         )}
       </div>
