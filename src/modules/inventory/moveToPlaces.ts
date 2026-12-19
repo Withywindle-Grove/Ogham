@@ -44,3 +44,15 @@ export function moveToPlaces(
   const here = places.filter((p) => p.current);
   return [...here, ...places.filter((p) => !p.current)];
 }
+
+/**
+ * What a Move to place holds, as a count of things (ff-7; 94-7C: "what it holds at the right"): Worn (or In hand)
+ * counts the things worn or in hand, Carried loose the things neither worn nor in a container, and neither counts a
+ * container, which the Pack list draws as its own box (so the counts read as the list's "Worn and in hand" and
+ * "Carried loose"); a container counts the things in it. The thing on the sheet counts where it is.
+ */
+export function placeHolds(place: MovePlace, lines: readonly InventoryLine[]): number {
+  if (place.kind === 'container') return lines.filter((l) => !l.equipped && l.containerLineId === place.line.id).length;
+  const loose = place.kind === 'loose';
+  return lines.filter((l) => !isContainer(l) && (loose ? !l.equipped && l.containerLineId === null : l.equipped)).length;
+}
