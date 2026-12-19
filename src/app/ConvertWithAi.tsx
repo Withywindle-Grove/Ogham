@@ -4,6 +4,7 @@ import { convertInstructions } from '../modules/library/convertInstructions.ts';
 import { copyText } from './clipboard.ts';
 import { TopRow } from './TopRow.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+import './LibraryScreen.css';
 
 // Rules library → Convert with an AI: the instructions to paste into an AI chat with your own book, so it
 // writes a pack to import here. The app itself never calls an AI.
@@ -21,7 +22,8 @@ export function ConvertWithAi({ onBack }: { onBack: () => void }) {
       </p>
       {INSTRUCTIONS ? (
         <>
-          <div className="library__actions">
+          {/* One row on a phone too: the ⓘ stays beside Copy, never wrapped under it (PR 1435 review, finding 3). */}
+          <div className="library__actions library__actions--info">
             <button
               type="button"
               className="button-primary"
