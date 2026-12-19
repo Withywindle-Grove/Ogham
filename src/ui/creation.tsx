@@ -1686,11 +1686,12 @@ export function PickGroup({ title, meta, info, children }: { title: string; meta
     <div className="pick-group" role="group" aria-labelledby={id}>
       <h2 id={id} className="pick-group__head">
         <span className="pick-group__title">{title}</span>
+        {/* The ⓘ right after the title, so it stays beside it when the meta wraps at 375 (review of PR 1439, round 2). */}
+        {info}
         {/* The meta beside the title, set apart by space and type (no middle dot, final drafts A9); a reader hears a comma. */}
         {meta && <span className="visually-hidden">,</span>}
         {meta && ' '}
         {meta && <span className="pick-group__meta">{meta}</span>}
-        {info}
       </h2>
       {children}
     </div>

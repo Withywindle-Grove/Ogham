@@ -13,8 +13,8 @@
 //   4. With &slow=1, the database's answers wait long enough that creation's loading state shows its line (the
 //      review's "Opening the review…", whose loads are never kept from earlier), and the walk still reaches the review.
 //   5. #1133 group c: the Not sent sheet's Try again and Save and leave, and Start over?'s Start over, draw their icons
-//      left of the words (R3-9, R3-10); the steppers, the foot and the class pick's Undo toast do too (R3-11, R3-50,
-//      R3-51), pictured at 375 and 1180 (1133c-c-creation-<at>-<width>-light.png, 1133c-c-not-sent-375-light.png).
+//      left of the words (R3-9, R3-10); the steppers, the foot, the class pick's Undo toast and the Looks sheet's Take it
+//      do too (R3-11, R3-50, R3-51, R3-13), pictured at 375 and 1180 (1133c-c-creation-<at>-<width>-light.png, 1133c-c-not-sent-375-light.png).
 // Every name is invented (hard rule 2).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -45,7 +45,7 @@ async function openSheet(page: Page, button: RegExp, sheet: RegExp) {
 }
 
 /** From the campaign list to the review, through every step; each step's heading checked as it opens. */
-async function walkToReview(page: Page, { slow = false, snap }: { slow?: boolean; snap?: (at: 'scores' | 'toast-undo' | 'who') => Promise<void> } = {}) {
+async function walkToReview(page: Page, { slow = false, snap }: { slow?: boolean; snap?: (at: 'scores' | 'toast-undo' | 'who' | 'looks') => Promise<void> } = {}) {
   await page.getByRole('button', { name: /The Fen Census/ }).click();
   await page.getByRole('button', { name: 'Create your character' }).click();
   await page.getByRole('button', { name: /^Guided/ }).click();
@@ -116,7 +116,15 @@ async function walkToReview(page: Page, { slow = false, snap }: { slow?: boolean
 
   // Details: one of its tables as a sheet.
   await expect(h1(page)).toHaveText('Details');
-  await openSheet(page, /^Open Looks/, /Looks/);
+  if (snap) {
+    // The Looks table's sheet, open for its picture (#1133 R3-13), then closed as openSheet closes it.
+    await page.getByRole('button', { name: /^Open Looks/ }).click();
+    const looks = page.getByRole('dialog', { name: /Looks/ });
+    await expect(looks).toBeVisible();
+    await snap('looks');
+    await looks.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(looks).toHaveCount(0);
+  } else await openSheet(page, /^Open Looks/, /Looks/);
   await next(page);
   // With &slow=1 the review's four loads each wait 600 ms: past 300 ms, its loading line shows first.
   if (slow) await expect(page.locator('.creation-loading__line')).toHaveText('Opening the review…');
@@ -207,7 +215,7 @@ test.describe('the creation world (?creation=full) and the send and slow flags',
   // #1133 group c (review of PR 1439, finding 1): the walk's faces that group c changed, pictured at 375 and 1180, light.
   // Scores: each score's − and + are icons (R3-51), and the foot's Back and Next draw their icons left of the words
   // (R3-11). The class pick's Undo toast: Undo draws its icon left of the word (R3-50). Who they are: the hit points
-  // stepper's − and + are icons (R3-51).
+  // stepper's − and + are icons (R3-51). The Looks table's sheet: Take it draws its icon left of the word (R3-13).
   for (const width of [375, 1180] as const) {
     test(`#1133 group c: the steppers, the foot and the toast's Undo draw their icons (${width} px, light)`, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 375 ? 812 : 820 });
@@ -227,6 +235,7 @@ test.describe('the creation world (?creation=full) and the send and slow flags',
           }
           if (at === 'toast-undo') await expect(page.locator('.toast').getByRole('button', { name: 'Undo' }).locator('svg.icon:first-child')).toHaveCount(1);
           if (at === 'who') for (const name of ['Lower Hit points', 'Raise Hit points']) await iconFirst(name);
+          if (at === 'looks') await iconFirst('Take it');
           await shot(at);
         },
       });
