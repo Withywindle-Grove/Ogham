@@ -7,6 +7,7 @@
 // later tickets of the spec.
 import { defineCommand, failed, isGm, isMember, ok, type ChangeTarget, type CommandResult } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
+import type { Db } from '../../core/supabase.ts';
 import { purseResult, type CoinNames, type Coins, type PurseRef } from './purse.ts';
 
 /** One thing given in a division: its line, and the character it goes to (one of those who share). */
@@ -56,3 +57,12 @@ export const divideStash = defineCommand({
     return ok(first ? { table: 'inventory_lines', id: first.lineId } : null);
   },
 });
+
+/**
+ * The party's characters who may share (MG-6, "Who shares"): player characters, approved, not archived, by name, with
+ * their hit points (for Down); as public.divide_stash takes them. Null when the read failed.
+ */
+export async function loadSharerRows(db: Db, campaignId: string): Promise<{ id: string; name: string; hp_current: number | null }[] | null> {
+  const { data, error } = await db.from('actors').select('id, name, hp_current').eq('campaign_id', campaignId).eq('kind', 'pc').eq('approval', 'approved').neq('status', 'archived').order('name');
+  return error || !data ? null : data;
+}

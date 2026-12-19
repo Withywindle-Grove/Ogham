@@ -1031,8 +1031,10 @@ export function createFakeDb(): FakeWorld {
     // Like the database (private.undo_put_back is security invoker, so row-level security decides each put-back; review
     // of #1337, Important 5; supabase/tests/magic-loop-cast-undo.test.ts, "handed on with the time the cast kept on
     // it"): a player's Undo that would change a line another now carries is refused. A move's put-back goes through
-    // private.unmove_line instead, so it is left to the move's own rules above.
-    if (!gm && picked.type !== 'inventory.move') {
+    // private.unmove_line instead, so it is left to the move's own rules above. A division's put-back runs as the
+    // database (private.undo_divide, MG-1), so its divider undoes it though another player's character now holds a
+    // thing it gave (supabase/tests/mg1-divide-hide.test.ts, "a division of things only").
+    if (!gm && picked.type !== 'inventory.move' && picked.type !== 'stash.divide') {
       for (const change of changes.filter((e) => e.before && e.after && e.target_table === 'inventory_lines')) {
         const row = rowOf(change);
         if (!row?.actor_id) continue;
