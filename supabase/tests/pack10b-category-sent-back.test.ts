@@ -19,6 +19,10 @@
 //   A8 The hoard hand-out (find.give): the ring sent to Wren from a place arrives with the face's category.
 //   A9 Hiding the true name again on a line whose spark is still told keeps its true category, and its face's name is
 //      the appearsAs words as before.
+//   A10 The hidden arrows added twice to one carrier still join one stack (the face's category on both).
+//   A11 A part split off after "magic" was told keeps the true category.
+//   A12 No whole answer of a player's reads (scene_for_players, pack_for_players, player_tab_for_players, log_names)
+//      holds the true category or name while nothing is told (the setting's category list left out).
 //   B. Send back's word, the owner and the GM only (MG-3 #1033, B1).
 //   B1 The GM sends back Wenna's Bone whistle with a word: the line is gone, logged as inventory.decline; the owner reads
 //      the word (trimmed); the GM reads it; the other player does not, by the function or by the log, and no log line
@@ -150,6 +154,23 @@ describe('A. the true category stays hidden until "magic" is told (MG-4 ⚑ 1)',
     expect(leaksIn(library.filter((r) => r.kind === 'item'))).toEqual([]);
   });
 
+  // Runs before any test tells a fact, so every line in the campaign is still its face.
+  it("A12: no whole answer of a player's reads (the Scene, the Pack, the Player tab, the log's names) holds the truth", async () => {
+    const ring = await pack('ring-07');
+    // The rules set's category list is the setting's, read by every player: left out of the scan.
+    const withoutCategoryList = (value: unknown) => JSON.stringify(value, (key, v) => (key === 'itemCategories' ? undefined : v));
+    for (const [fn, args] of [
+      ['scene_for_players', { campaign: world.campaignId }],
+      ['pack_for_players', { campaign: world.campaignId }],
+      ['player_tab_for_players', { campaign: world.campaignId }],
+      ['log_names', { campaign: world.campaignId }],
+    ] as const) {
+      const answer = must(await world.playerA.db.rpc(fn, args));
+      expect(leaksIn(withoutCategoryList(answer)), fn).toEqual([]);
+    }
+    expect(JSON.stringify(must(await world.playerA.db.rpc('scene_for_players', { campaign: world.campaignId })))).toContain(ring.id);
+  });
+
   it('A3: telling "magic" puts the true category on the line; its Undo puts the face back exactly', async () => {
     const ring = await pack('ring-07');
     const before = await lineRow(world.gm, ring.id);
@@ -207,6 +228,21 @@ describe('A. the true category stays hidden until "magic" is told (MG-4 ⚑ 1)',
     expect(made).toHaveLength(1);
     expect(await categoryOf(world.playerA, made[0]!.target_id)).toEqual({ column: 'ring', copy: 'ring' });
     expect(leaksIn(await sees(world.playerA, made[0]!.target_id))).toEqual([]);
+  });
+
+  it('A10: the hidden arrows added twice to one carrier join one stack, its face kept', async () => {
+    const first = await pack('arrows-03', ash(), 6);
+    const had = (await lineRow(world.gm, first.id)).qty as number;
+    const second = await pack('arrows-03', ash(), 6);
+    expect(second.id).toBe(first.id);
+    expect(await lineRow(world.gm, first.id)).toMatchObject({ qty: had + 6, category: 'arrows' });
+  });
+
+  it('A11: "magic" told on six arrows, two handed to Ash: the part keeps the true category', async () => {
+    const arrows = await pack('arrows-03', wren(), 6);
+    await ok(as(world.gm, tellItem, { line: refOf(arrows, wren()), fact: 'magic' }));
+    const part = (await ok(as(world.playerA, moveItem, { line: refOf(await lineRow(world.gm, arrows.id), wren()), to: ash(), qty: 2, of: 6 }))) as InventoryLine;
+    expect(await categoryOf(world.playerB, part.id)).toEqual({ column: 'magic-arrows', copy: 'magic-arrows' });
   });
 
   it('A9: hiding the true name again with the spark told keeps the true category and the face\'s words', async () => {

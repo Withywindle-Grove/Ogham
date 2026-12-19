@@ -6,7 +6,8 @@
 //   1. Telling "That it's magic" puts the true category on the line (column and copy); hiding it again puts the face back.
 //   2. With the true name told and the spark shut, the line carries the face's category; telling the spark again brings
 //      the true one back.
-//   3. The GM's own read of the pack lays the true category over the face; a player's read keeps the face.
+//   3. The GM's own read of the pack lays the true category over the face (so the GM's spark shows, FB-10); a player's
+//      read keeps the face.
 //   4. A word sent back is read by the line's owner and the GM, never by another player; the line is gone.
 //   5. An empty word keeps no word; a player can't send a line back.
 //   6. Undo of the decline brings the line back, and its word is no longer read.
@@ -14,6 +15,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { runCommand } from '../core/commands.ts';
 import { loadInventory, tellItem, untellItem } from '../modules/inventory/inventory.ts';
+import { sparkShown } from '../modules/inventory/packView.ts';
 import { createFakeDb, type FakeWorld } from './fakeDb.ts';
 
 const registry = createAppRegistry();
@@ -82,7 +84,10 @@ describe('the stand-in moves a hidden magic item’s category with "magic" (#103
 
   it('the GM’s read of the pack lays the true category over the face; a player’s keeps the face', async () => {
     const gmLines = await loadInventory(world.db, campaign);
-    expect(gmLines?.lines.find((l) => l.id === 'line-band')?.category).toBe('magic-ring');
+    const gmBand = gmLines?.lines.find((l) => l.id === 'line-band');
+    expect(gmBand?.category).toBe('magic-ring');
+    // The GM's own view keeps the category's spark (FB-10), as before the face.
+    expect(gmBand && sparkShown(gmBand, true)).toBe(true);
     world.signInAs(playerA);
     const theirs = await loadInventory(world.db, campaign);
     const line = theirs?.lines.find((l) => l.id === 'line-band');
