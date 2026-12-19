@@ -34,6 +34,13 @@
 //   Hide 4d (B6): with the spark shut and the true name told, telling another fact (the curse) brings the spark back too
 //     (pick 6); its Undo takes off exactly those two, and no read of the player's holds either.
 //   Hide 4e (B6): an item never hidden (identified from the start) has no spark to tell, even with a fact told on it.
+//   Hide 4f (#1066 fix-forward, RC-10a with MG-1c): on an unidentified whistle with two abilities, both told, hiding
+//     "ability:0" takes that one ability, and only it, off the holder's line, and no read of the player's holds its words;
+//     the GM's Undo of the hide tells it again.
+//   Hide 4g: after "Tell them everything" on the whistle, hiding "everything" leaves no ability on the line, and every
+//     ability is a hidden fact again (a tell of both tells them, and the spark with them).
+//   Hide 4h (both rules in one body): with the true name told, the spark shut and one ability untold, the facts still
+//     hidden are "magic" then "ability:0", in that order ("Tell them everything" tells them in that order).
 //   Hide 5: only the GM hides; a player is refused, even on their own item; a fact not told changes nothing.
 //   Hide 6: a part split off before the hide keeps what was told (the hide is on one line); the line hidden loses it.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -116,6 +123,10 @@ const divideRequestOf = async (answered: { id: string } | null) => {
 };
 
 const RING_TRUTH = /Ring of the still pool|Water stills around it|Mill notes|Calm water|"cursed"/;
+const WHEEL = { name: 'Turn the wheel', note: 'The mill wheel turns by itself for a turn.', uses: { count: 1, per: 'day' } };
+const HUSH = { name: 'Hush the race', note: 'The mill race runs silent until dawn.', uses: { count: 2, per: 'day' } };
+const WHEEL_WORDS = /Turn the wheel|turns by itself/;
+const WHISTLE_TRUTH = /Whistle of the mill race|Turn the wheel|turns by itself|Hush the race|runs silent/;
 
 beforeAll(async () => {
   world = await buildWorld();
@@ -160,6 +171,8 @@ beforeAll(async () => {
         { id: 'pond-arrows', name: 'Pond arrows', category: 'magic-arrows', stack: 20, appearsAs: 'Arrows', weapon: { magicBonus: 1 } },
         // Never hidden: its category doesn't start unidentified, so it is known by name from the start.
         { id: 'weir-lamp', name: 'Weir lamp', category: 'lamp', bonus: '+1 against the cold', gmOnly: ['bonus'] },
+        // Two abilities with uses (RC-10a), each a fact of its own.
+        { id: 'race-whistle', name: 'Whistle of the mill race', category: 'ring', appearsAs: 'Bone whistle', abilities: [WHEEL, HUSH] },
       ],
     }),
   );
@@ -441,6 +454,45 @@ describe('Hide a told fact again (B3; hard rule 5)', () => {
     const spark = await world.gm.db.rpc('tell_item', { line: lamp.id, facts: ['magic'] });
     expect([spark.error, spark.data]).toEqual([null, 0]);
     expect((await lineRow(world.gm, lamp.id)).revealed_fields).toEqual(['bonus']);
+  });
+
+  it("hiding one told ability takes that one alone off the line, and no read of the player's holds it; Undo tells it again", async () => {
+    const whistle = await pack('race-whistle');
+    await ok(as(world.gm, tellItem, { line: refOf(whistle, wren()), fact: ['ability:0', 'ability:1'] }));
+    const told = await lineRow(world.gm, whistle.id);
+    expect(told).toMatchObject({ identified: false, revealed_fields: ['magic', 'ability:0', 'ability:1'], item_data: { abilities: [WHEEL, HUSH] } });
+    const hidden = await ok(as(world.gm, untellItem, { line: refOf(whistle, wren()), fact: 'ability:0' }));
+    expect(hidden.revealedFields).toEqual(['magic', 'ability:1']);
+    const row = await lineRow(world.playerA, whistle.id);
+    expect((row.item_data as { abilities?: unknown }).abilities).toEqual([HUSH]);
+    expect(await playerSees(world.playerA, whistle.id)).not.toMatch(WHEEL_WORDS);
+    // The GM's Undo of the hide tells it again: the line as it was told.
+    const hide = await newestOf(whistle.id, 'inventory.untell');
+    await ok(as(world.gm, undoChange, { campaignId: world.campaignId, eventId: hide.id, authorUserId: world.gm.id }));
+    expect(await lineRow(world.gm, whistle.id)).toMatchObject({ revealed_fields: told.revealed_fields, item_data: told.item_data });
+  });
+
+  it('hiding "everything" after everything was told leaves no ability on the line, and each is a hidden fact again', async () => {
+    const whistle = await pack('race-whistle');
+    await ok(as(world.gm, tellItem, { line: refOf(whistle, wren()), fact: 'everything' }));
+    expect(await lineRow(world.playerA, whistle.id)).toMatchObject({ identified: true, item_data: { abilities: [WHEEL, HUSH] } });
+    expect(await ok(as(world.gm, untellItem, { line: refOf(whistle, wren()), fact: 'everything' }))).toMatchObject({ identified: false, revealedFields: [] });
+    expect((await lineRow(world.playerA, whistle.id)).item_data).not.toHaveProperty('abilities');
+    expect(await playerSees(world.playerA, whistle.id)).not.toMatch(WHISTLE_TRUTH);
+    // Each ability is a fact still hidden: a tell of both tells them, and the spark with them (pick 6).
+    const again = await world.gm.db.rpc('tell_item', { line: whistle.id, facts: ['ability:0', 'ability:1'] });
+    expect([again.error, again.data]).toEqual([null, 3]);
+  });
+
+  it('with the true name told, the spark shut and one ability untold, the facts still hidden are the spark, then that ability', async () => {
+    const whistle = await pack('race-whistle');
+    await ok(as(world.gm, tellItem, { line: refOf(whistle, wren()), fact: ['name', 'ability:1'] }));
+    await ok(as(world.gm, untellItem, { line: refOf(whistle, wren()), fact: 'magic' }));
+    expect(await lineRow(world.gm, whistle.id)).toMatchObject({ identified: true, revealed_fields: ['name', 'ability:1'] });
+    // "Tell them everything" tells the facts still hidden, in their order.
+    const all = await world.gm.db.rpc('tell_item', { line: whistle.id, facts: ['everything'] });
+    expect([all.error, all.data]).toEqual([null, 2]);
+    expect((await lineRow(world.gm, whistle.id)).revealed_fields).toEqual(['name', 'ability:1', 'magic', 'ability:0']);
   });
 
   it('hiding "everything" after everything was told makes the line its face again, charges hidden with the uses counted', async () => {

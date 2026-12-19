@@ -3,8 +3,9 @@
 // told) and its entry as the GM has it (its visible part with its hidden part laid over). The database's twin,
 // private.hidden_facts (supabase/migrations/20261122100000_k22_unidentified_face.sql; an item's abilities added by
 // 20261213090000_rc10a_988_item_abilities_hidden.sql; the spark shut again added by
-// 20261211060000_mg1c_1066_spark_eye_opens.sql; one fix-forward migration is owed to join the two), decides what a
-// tell may tell; the two must give the same ids in the same order.
+// 20261211060000_mg1c_1066_spark_eye_opens.sql; both rules in one body from
+// 20261217040000_pack10b_1066_hidden_facts_both_rules.sql), decides what a tell may tell; the two must give the same
+// ids in the same order.
 
 import { gmChargeUnitOf } from '../../core/chargeUnit.ts';
 
