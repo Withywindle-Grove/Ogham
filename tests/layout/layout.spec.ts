@@ -1815,8 +1815,9 @@ for (const size of SIZES) {
     });
 
     // Hit points in place (ruled 2026-11-08, mockup players/04 C): the figure at the left, − and + together at the right,
-    // 56 px squares 8 px apart; a tap applies at once with the toast; the figure's tap opens the typing Sheet.
-    test('hit points in place: the figure left, − and + at the right, 56 px and 8 px apart', async ({ page }) => {
+    // 56 px squares 8 px apart; a tap applies at once with no toast (the figure shows it; Undo in the log, 92-7, #1337,
+    // which src/app/hpInPlace.test.tsx checks); the figure's tap opens the typing Sheet.
+    test('hit points in place: the figure left, − and + at the right, 56 px and 8 px apart; a tap moves the figure with no toast', async ({ page }) => {
       await page.goto('/layout.html?as=player');
       await campaignRow(page).click();
       const box = page.getByRole('group', { name: 'Hit points' });
@@ -1831,8 +1832,11 @@ for (const size of SIZES) {
       expect(minus.x).toBeGreaterThanOrEqual(figure.x + figure.width);
       expect(plus.x - (minus.x + minus.width)).toBeGreaterThanOrEqual(7.5);
       expect(Math.abs(minus.y - plus.y)).toBeLessThan(1);
+      const before = await box.getByRole('button', { name: /^Hit points .*Type a value$/ }).getAttribute('aria-label');
       await box.getByRole('button', { name: 'Take 1 damage' }).click();
-      await expect(page.getByText(/^Took 1 damage, /)).toBeVisible();
+      // The figure moves at once; no toast says it.
+      await expect(box.getByRole('button', { name: /^Hit points .*Type a value$/ })).not.toHaveAttribute('aria-label', before!);
+      await expect(page.locator('.toast')).toHaveCount(0);
       expect(await layoutProblems(page)).toEqual([]);
       await box.getByRole('button', { name: /^Hit points .*Type a value$/ }).click();
       await expect(page.getByRole('dialog', { name: 'Hit points' })).toBeVisible();
