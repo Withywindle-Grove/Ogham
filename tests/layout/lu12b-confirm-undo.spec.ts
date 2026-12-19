@@ -43,7 +43,16 @@ async function confirmLevel(page: Page) {
   else {
     await box.click();
     const sheet = page.getByRole('dialog', { name: 'Notices' });
-    for (let i = 0; i < 10 && !(await sheet.getByText('Ready for level 4', { exact: true }).isVisible()); i++) await sheet.getByRole('button', { name: 'Next' }).click();
+    // Wait for the sheet's notice to be drawn before asking whether it is the level's: isVisible does not wait, so a
+    // check made while the sheet still opens read "not yet" and clicked a Next that a lone notice never has (CI WebKit,
+    // 19 Dec).
+    const ready = sheet.getByText('Ready for level 4', { exact: true });
+    const next = sheet.getByRole('button', { name: 'Next' });
+    for (let i = 0; i < 10; i++) {
+      await expect(ready.or(next).first()).toBeVisible();
+      if (await ready.isVisible()) break;
+      await next.click();
+    }
     await sheet.getByRole('button', { name: 'Level up', exact: true }).click();
   }
   await page.getByRole('dialog', { name: 'Ready for level 4' }).getByRole('button', { name: 'Level up' }).click();
