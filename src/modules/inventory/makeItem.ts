@@ -7,7 +7,7 @@
 // stock table and treasure's XP read, and a made thing's counts in no total until the money loop.
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
 import { priceWords, readCost, type Denomination } from './coinWords.ts';
-import type { ItemCopy } from './inventory.ts';
+import type { ApproveEdits, ItemCopy } from './inventory.ts';
 
 /** The make form's types (85-D1, as a J2 group): the screen gives each its icon. */
 export type MakeType = 'gear' | 'weapon' | 'armour' | 'container' | 'treasure' | 'other';
@@ -168,4 +168,55 @@ export function copyFrom(entry: { name: string; data: Record<string, unknown> },
 /** A made line's values back in the form (the GM's Edit on the made-thing sheet, MG-3). */
 export function valuesOfLine(line: Pick<ItemCopy, 'name' | 'category' | 'weightCoin' | 'slots'> & { qty: number; details: Record<string, unknown> }, rules: MakeRules): MakeValues {
   return { ...valuesOf(line.name, line.details, line.category, rules.mode === 'slot' ? line.slots : line.weightCoin, rules), qty: String(line.qty) };
+}
+
+/** A made thing's facts (85-D2's "Type Gear, Weight 1 coin, Value 2 silver"; 92-2's line): each '' when it has none. */
+export interface MadeFacts {
+  type: string;
+  weight: string;
+  value: string;
+}
+
+/** A line's facts as the GM's made-thing sheet and its card in Notices show them (MG-3). */
+export function madeFacts(line: Parameters<typeof valuesOfLine>[0], rules: MakeRules): MadeFacts {
+  const values = valuesOfLine(line, rules);
+  const type = MAKE_TYPES.find((t) => t.id === values.type)?.name ?? '';
+  let weight = '';
+  if (rules.mode !== 'none') {
+    const amount = Number(values.weight);
+    const unit = rules.mode === 'slot' ? (amount === 1 ? 'slot' : 'slots') : amount === 1 ? 'coin' : 'coins';
+    weight = values.small ? 'small' : `${amount.toLocaleString('en')} ${unit}`;
+  }
+  return { type, weight, value: values.value };
+}
+
+/** "Made by Wenna Rook, today.", the date on another day, or no day when none is known (85-D2). */
+export function madeByWords(who: string, madeAt: string | null, now: Date = new Date()): string {
+  if (!madeAt) return `Made by ${who}.`;
+  const at = new Date(madeAt);
+  const sameDay = at.getFullYear() === now.getFullYear() && at.getMonth() === now.getMonth() && at.getDate() === now.getDate();
+  return `Made by ${who}, ${sameDay ? 'today' : at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}.`;
+}
+
+/** The keys of an item's data the make form writes: its words, its type's block and its value. */
+const FORM_KEYS = new Set(['description', 'weapon', 'armour', 'container', 'treasure', 'madeValue']);
+
+/**
+ * The GM's Edit as Approve's edits (MG-3): the form's name, type, weight, how many, value and words; the line's other
+ * data kept; the weight of the mode not in play (or both, without encumbrance) left as it was.
+ */
+export function madeEdits(
+  line: { weightCoin: number | null; slots: number | null; details: Record<string, unknown> },
+  made: Extract<Made, { ok: true }>,
+  rules: Pick<MakeRules, 'mode'>,
+): ApproveEdits {
+  const kept = Object.fromEntries(Object.entries(line.details).filter(([key]) => !FORM_KEYS.has(key)));
+  return {
+    name: made.item.name,
+    weightCoin: rules.mode === 'coin' ? made.item.weightCoin : line.weightCoin,
+    slots: rules.mode === 'slot' ? made.item.slots : line.slots,
+    category: made.item.category,
+    qty: made.qty,
+    details: { ...kept, ...made.item.details },
+  };
 }

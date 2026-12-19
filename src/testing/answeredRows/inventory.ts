@@ -6,6 +6,8 @@ import {
   emptyContainer,
   equipAnyway,
   equipItem,
+  approveItem,
+  declineItem,
   giveAway,
   moveItem,
   pinItem,
@@ -52,6 +54,12 @@ export const INVENTORY_ROW_CASES: RowCase[] = [
   rowCase('a player puts part of a stack in the Party stash (it splits)', moveItem, 'player', (w) => ({ line: w.line(w.wren), to: w.stash, qty: 1, of: 3 })),
   rowCase('a player gives a whole stack away', giveAway, 'player', (w) => ({ line: w.line(w.wren), qty: 3, of: 3, to: 'The ferryman' })),
   rowCase('a player gives part of a stack away', giveAway, 'player', (w) => ({ line: w.line(w.wren), qty: 1, of: 3, to: 'The ferryman' })),
+  rowCase("the GM approves a player's made thing (MG-3)", approveItem, 'gm', (w) => ({ line: w.line(w.wren, { qty: 1, approval: 'pending' }) })),
+  rowCase("the GM approves a made thing with Edit's changes (MG-3)", approveItem, 'gm', (w) => ({
+    line: w.line(w.wren, { qty: 1, approval: 'pending' }),
+    edits: { name: 'Bone whistle of the fen', weightCoin: 2, slots: null, category: 'gear', qty: 2, details: { description: 'Shrill.' } },
+  })),
+  rowCase("the GM sends a player's made thing back (MG-3; the line goes)", declineItem, 'gm', (w) => ({ line: w.line(w.wren, { qty: 1, approval: 'pending' }) })),
   rowCase("a player empties a bag's things out (dropped)", emptyContainer, 'player', (w) => {
     const bag = w.line(w.wren, { name: 'Sack', qty: 1 });
     w.line(w.wren, { container_line_id: bag.id });
