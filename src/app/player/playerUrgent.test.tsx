@@ -10,12 +10,14 @@
 //      waiting" and a tap opens the Urgent pop-up ("Urgent", "N waiting", each item's source line, words and action).
 //   6. The pop-up closes by itself once nothing urgent is left; it never opens by itself.
 //   7. Light another lights the other line at once; with only the same stack it stays tappable and says why beside it.
+//   8. A light that burnt out (no toast since sitting C, 19 Dec: 92-T) is "Your rushlight burnt out" (a spell's light,
+//      "ended"), while something can light it again; its Light another shuts the pop-up and opens the light ring's.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CharacterLight, LightOption } from '../../modules/expedition/lightPlay.ts';
 import type { CharacterLightView } from '../LightSection.tsx';
-import { anotherWhileLit, goingOut, goingOutWords, PlayerUrgentDoor, playerUrgentItems, spareWords, type PlayerUrgentItem } from './PlayerUrgent.tsx';
+import { anotherWhileLit, burntOut, burntOutWords, goingOut, goingOutWords, PlayerUrgentDoor, playerUrgentItems, spareWords, type PlayerUrgentItem } from './PlayerUrgent.tsx';
 
 afterEach(cleanup);
 
@@ -173,6 +175,49 @@ describe('Light another in the pop-up (7)', () => {
     await user.click(screen.getByRole('button', { name: 'Urgent, 1 waiting' }));
     await user.click(within(screen.getByRole('dialog', { name: 'Urgent' })).getByRole('button', { name: 'Light another' }));
     expect(await screen.findByText('Your rushlight is still lit.')).toBeTruthy();
+    expect(lightIt).not.toHaveBeenCalled();
+  });
+});
+
+describe('a light burnt out (8; no toast, 92-T over lsc-b1, sitting C 19 Dec)', () => {
+  /** The rushlight lit at 0 for 6 turns, burnt out at 6 turns; the clock at 7 turns. */
+  const out = (extra: Partial<CharacterLight> = {}) => rushlight({ litAt: null, outAt: 6 * TURN, ...extra });
+  const ringOf = () => ({ open: false, show: vi.fn(), close: vi.fn() });
+
+  it('is "Your rushlight burnt out" with what is left under it, while something can light it again, step or none', () => {
+    // Purpose: the "!" says the burnout once, in place of the toast; with no expedition step it still says it, as the
+    // toast did; a spell's light "ended", in its own capitals.
+    const options = [option('line-rush', 'rushlight', 2)];
+    for (const step of [TURN, null]) {
+      const items = playerUrgentItems({ view: viewOf(out(), 7 * TURN, options), noLight: null, roll: null, step });
+      expect(items.map((i) => [i.key, i.source, i.title, i.sub])).toEqual([['light-out', 'Your light', 'Your rushlight burnt out', 'Rushlights left: 2']]);
+    }
+    expect(burntOutWords(out({ lineId: null, spellId: 'spark', name: 'Spark of the Fen' }))).toBe('Your Spark of the Fen ended');
+  });
+
+  it('is nothing with nothing to light again, nor while lit or only put out', () => {
+    // Purpose: no urgent item with nothing to do; a light put out (no burnout) or lit is not "burnt out".
+    expect(burntOut(viewOf(out(), 7 * TURN, []))).toBeNull();
+    expect(burntOut(viewOf(rushlight({ litAt: null }), 7 * TURN, [option('line-rush', 'rushlight', 2)]))).toBeNull();
+    expect(burntOut(viewOf(rushlight(), 2 * TURN, [option('line-rush', 'rushlight', 2)]))).toBeNull();
+  });
+
+  it('comes before No light when both show, each with its own action', () => {
+    // Purpose: the order of the list where both rules hold: the player's own light first, then the dark.
+    const items = playerUrgentItems({ view: viewOf(out(), 7 * TURN, [option('line-rush', 'rushlight', 2)]), noLight: { option: null, words: null, lightIt: () => undefined }, roll: null, step: TURN });
+    expect(items.map((i) => i.key)).toEqual(['light-out', 'no-light']);
+  });
+
+  it('its Light another shuts the Urgent pop-up and opens the light ring\'s pop-up as one begun away from the tile', async () => {
+    // Purpose: lsc-b1 kept: the ring's pop-up is the one door to the light's ways; it never lights by itself.
+    const lightIt = vi.fn(async () => true);
+    const view = { ...viewOf(out(), 7 * TURN, [option('line-rush', 'rushlight', 2)], lightIt), ring: ringOf() } as CharacterLightView;
+    render(<PlayerUrgentDoor items={playerUrgentItems({ view, noLight: null, roll: null, step: TURN })} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Urgent, 1 waiting' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Urgent' })).getByRole('button', { name: 'Light another' }));
+    expect(view.ring!.show).toHaveBeenCalledWith(true);
+    expect(screen.queryByRole('dialog', { name: 'Urgent' })).toBeNull();
     expect(lightIt).not.toHaveBeenCalled();
   });
 });

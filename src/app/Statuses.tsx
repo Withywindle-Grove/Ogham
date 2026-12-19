@@ -254,7 +254,7 @@ export function useStatusBook(
 
 /**
  * pp-16 (64-C3, 64-C6): one toast, with no Undo, when statuses of this character end on their own since this device's
- * last read, on the Player screen (the player's, and the GM's view of it), as the light's burnout toast: "Reed-pollen
+ * last read, on the Player screen (the player's, and the GM's view of it), as the light's burnout toast did: "Reed-pollen
  * sneeze ended for Bram.", several in one move "3 statuses ended: …". The ring has gone with the read; a status that
  * left it is read once more, and only an end by the clock (not removed, stepped off, rested off or undone) toasts. The
  * first read only notes what is on; a read that fails keeps the last one. pp-17 (`replaced`, the player's view): an

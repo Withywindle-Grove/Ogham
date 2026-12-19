@@ -477,7 +477,7 @@ export function PlayerScreen({
   const worn = useWornGear(db, campaign.id, character.id, `${logVersion}:${tab}`, setting, storeLines);
   // A rule that sets every weapon's die (of-8): At hand names it after the damage ("d6 · All weapons d6").
   const damageReason = setting ? (weaponDamageRule(setting.rulesSets, setting.all, settledChoices(setting))?.reason ?? null) : null;
-  // The character's light (M5 step 7): read for the whole screen, so its burnout toast reaches the player on any tab.
+  // The character's light (M5 step 7): read for the whole screen, so the player's "!" (its light going out or burnt out) reads it on any tab.
   const lightView = useCharacterLight({
     db,
     user,
@@ -515,7 +515,7 @@ export function PlayerScreen({
 
   // The character's statuses (M5 step 9): symbols beside the name, each with its details; + Status for its player.
   const statuses = useStatusBook(db, user, campaign.id, onStore ? 0 : logVersion, onStore ? storeTime : undefined);
-  // A status that ends on its own (pp-16, 64-C3): one toast, with no Undo, on any tab, as the light's burnout toast.
+  // A status that ends on its own (pp-16, 64-C3): one toast, with no Undo, on any tab.
   // pp-17: and an effect "Which ward ends?" ended, for the wearer's player (the GM, who chose it, has the choice's toast).
   useStatusEndToast(db, statuses.book, character, { replaced: !isGm(user, campaign.id) });
   // The derived casting status (B25) joins the Statuses row as a ring (plan m5b-creation-retest-3 F).
@@ -640,9 +640,9 @@ export function PlayerScreen({
   // here and handed to the box (PlayerVitals), so the head's Down ring follows it (pss-7).
   const hpShown = useShownHp(character);
 
-  // The light ring's pop-up (lsc-b1): opened by the tile's ring or the burnout toast's Light another, on every tab and on
+  // The light ring's pop-up (lsc-b1): opened by the tile's ring or the "!"'s Light another, on every tab and on
   // the Company page, in the Player tab's form wherever it opens (91-R1 to 91-R4; 91-RP on a phone). One element for
-  // both returns, so a toast tapped on the Company page opens it there too. Drawn only while open: the form's wrapper is
+  // both returns, so the "!" tapped on the Company page opens it there too. Drawn only while open: the form's wrapper is
   // no part of the screen's grid. The character's figures are worked out once, above the early returns, for the pop-up's
   // casts and the tabs alike.
   const figures = characterFigures(setting, character, fieldDefs);

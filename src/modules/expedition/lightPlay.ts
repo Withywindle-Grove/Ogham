@@ -3,7 +3,7 @@
 // now, lit on the campaign clock. Light (journey 5: one tap, or a pick when there's more than one light) and Put out
 // are the player's (or the GM's); the database burns lights down as the clock moves, uses up a burnt-out torch (its
 // stack loses one, the line goes with the last) and never lights another by itself (Keep lit went, #1132).
-// "Light another" (the burnout toast's action) and Refill (a lantern: one flask, the timer starts again) are Light
+// "Light another" (the "!"'s action on a burnt-out light) and Refill (a lantern: one flask, the timer starts again) are Light
 // and Refill again. light.ts beside this is the engine (burning down, warnings); this file is what's stored.
 import { defineCommand, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -258,7 +258,7 @@ export function pluralName(name: string): string {
 }
 
 /**
- * What the burnout toast says (D29, ruled 2026-10-26 and 2026-10-29): "Torch burnt out", then its one action ("Light
+ * The burnt-out light's words (D29, ruled 2026-10-26 and 2026-10-29; no toast since 19 Dec, 92-T: the ring's pop-up and its error say them): "Torch burnt out", then its one action ("Light
  * another", or a holder's "Refill (2 left)") or, with nothing to relight from, the plain words ("No torches left",
  * "Out of oil").
  */
