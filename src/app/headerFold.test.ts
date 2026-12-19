@@ -1,7 +1,7 @@
 // The GM's header fold rules (FB-6, #1372; ff-4, ff-5; page 94, 94-3 to 94-6, 94-P2), as pure steps: what a scroll or a
 // new alert does to the fold. The layout spec (tests/layout/headerFold.spec.ts) checks them on the real screen.
 import { describe, expect, it } from 'vitest';
-import { BAND_BACK_AFTER, FOLD_AGAIN_AFTER, FOLD_START, foldOnAlert, foldOnScroll, newArrived, shortTurn, type FoldState } from './headerFoldRules.ts';
+import { BAND_BACK_AFTER, FOLD_AGAIN_AFTER, FOLD_START, foldOnAlert, foldOnIdle, foldOnScroll, IDLE_AFTER_MS, newArrived, shortTurn, type FoldState } from './headerFoldRules.ts';
 
 const at = (mode: FoldState['mode'], lastY: number, peak = lastY): FoldState => ({ mode, lastY, peak });
 
@@ -67,6 +67,26 @@ describe('foldOnAlert', () => {
   it('changes nothing at the top or on a phone', () => {
     expect(foldOnAlert(at('top', 0), false)).toEqual(at('top', 0));
     expect(foldOnAlert(at('strip', 900), true)).toEqual(at('strip', 900));
+  });
+});
+
+describe('foldOnIdle', () => {
+  // Purpose: with the GM's switch on, the idle minute folds the band back over the page to the strip, as a scroll down
+  // does (FB-14, ff-6), and the next scroll up is measured from where the page stands.
+  it('folds the band back over the page to the strip', () => {
+    expect(foldOnIdle(at('band', 700, 640))).toEqual(at('strip', 700));
+  });
+
+  // Purpose: at the top of the page the header is as built (94-3), and a strip is already folded: the minute changes
+  // neither.
+  it('changes nothing at the top or in the strip', () => {
+    expect(foldOnIdle(at('top', 0))).toEqual(at('top', 0));
+    expect(foldOnIdle(at('strip', 900, 1000))).toEqual(at('strip', 900, 1000));
+  });
+
+  // Purpose: "idle" is about a minute (page 94 ⚑6).
+  it('waits a minute', () => {
+    expect(IDLE_AFTER_MS).toBe(60_000);
   });
 });
 

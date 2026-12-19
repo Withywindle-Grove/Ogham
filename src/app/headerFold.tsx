@@ -10,10 +10,11 @@
 // The rules are `foldOnScroll` and `foldOnAlert` (headerFoldRules.ts); the host (`useHeaderFold`) reads the scroll, and
 // SceneTime draws the turn, its Next turn and the band into the slots the Menu bar leaves for them (portals), so one
 // Scene owns them all.
-// Folding when idle (ff-6) is a setting, off: not built here (a ⚑ of #1372: the switch has no frame).
+//   - folding when idle (ff-6; FB-14, #1412): with the GM's switch on (This device, idleFold.ts), a minute with no tap,
+//     scroll or key folds the band back over the page to the strip (`foldOnIdle`); any of them starts the minute again.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useWaitingPopUps } from './sceneWaiting.tsx';
-import { FOLD_START, foldOnAlert, foldOnScroll, newArrived, type FoldMode, type FoldState } from './headerFoldRules.ts';
+import { FOLD_START, foldOnAlert, foldOnIdle, foldOnScroll, IDLE_AFTER_MS, newArrived, type FoldMode, type FoldState } from './headerFoldRules.ts';
 
 export interface HeaderFold {
   mode: FoldMode;
@@ -47,8 +48,11 @@ function reducedMotion(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-/** The host, on the GM's campaign screen: `on` while Scene shows; `phone` where the phone's row stands (no Menu bar). */
-export function useHeaderFold(on: boolean, phone: boolean): HeaderFold {
+/**
+ * The host, on the GM's campaign screen: `on` while Scene shows; `phone` where the phone's row stands (no Menu bar);
+ * `idle` the GM's "Fold the header when idle" switch (FB-14).
+ */
+export function useHeaderFold(on: boolean, phone: boolean, idle = false): HeaderFold {
   const [mode, setMode] = useState<FoldMode>('top');
   const state = useRef<FoldState>(FOLD_START);
   const [band, setBand] = useState<HTMLElement | null>(null);
@@ -82,6 +86,22 @@ export function useHeaderFold(on: boolean, phone: boolean): HeaderFold {
       setMode('top');
     };
   }, [on, band, phone, apply]);
+  // Folding when idle (FB-14, ff-6): while the band is back over the page, a minute with no tap, scroll or key folds it
+  // to the strip; each of them starts the minute again. Its own listeners: the scroll's reading above is unchanged.
+  useEffect(() => {
+    if (!on || !idle || phone || mode !== 'band') return;
+    let timer = window.setTimeout(() => apply(foldOnIdle(state.current)), IDLE_AFTER_MS);
+    const again = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => apply(foldOnIdle(state.current)), IDLE_AFTER_MS);
+    };
+    const events = ['pointerdown', 'keydown', 'scroll', 'wheel'] as const;
+    events.forEach((name) => window.addEventListener(name, again, { passive: true, capture: true }));
+    return () => {
+      window.clearTimeout(timer);
+      events.forEach((name) => window.removeEventListener(name, again, { capture: true }));
+    };
+  }, [on, idle, phone, mode, apply]);
   // Keep the focus sane: a band folding away with the focus in it hands the focus to the strip's Next turn, else ≡.
   useEffect(() => {
     if (mode === 'band' || !bandSlot?.contains(document.activeElement)) return;

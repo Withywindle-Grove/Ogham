@@ -58,3 +58,14 @@ export function shortTurn(step: string | null, heading: string): string {
   const words = step?.trim();
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : heading;
 }
+
+/** How long with no tap, scroll or key before the header folds when idle (FB-14; page 94 ⚑6: about a minute). */
+export const IDLE_AFTER_MS = 60_000;
+
+/**
+ * The idle minute has passed (FB-14, ff-6; the GM's switch on): the band back over the page folds to the strip, as a
+ * scroll down folds it. At the top of the page the band is in the page, as built (94-3), and the strip stays as it is.
+ */
+export function foldOnIdle(state: FoldState): FoldState {
+  return state.mode === 'band' ? { mode: 'strip', lastY: state.lastY, peak: state.lastY } : state;
+}
