@@ -68,7 +68,9 @@ describe('the lint in groups', () => {
     expect(groupOf('src/app/player/Bog.test.ts').name).toBe("src/app's tests");
     expect(groupOf('src/modules/bog/lurker.test.ts').name).toBe('src/modules');
     expect(groupOf('src/core/commands.ts').name).toBe('the rest');
-    expect(groupOf('tests/layout/x.spec.ts').name).toBe('the rest');
+    expect(groupOf('tests/layout/x.spec.ts').name).toBe('the test folders');
+    expect(groupOf('supabase/tests/bog.test.ts').name).toBe('the test folders');
+    expect(groupOf('supabase/migrations/x.sql.ts').name).toBe('the rest');
     expect(groupOf('eslint.config.js').name).toBe('the rest');
     expect(groupOf('.\\src\\app\\Lantern.tsx').name).toBe("src/app's code");
   });

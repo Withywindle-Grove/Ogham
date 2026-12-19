@@ -29,9 +29,9 @@ const APP_TESTS = 'src/app/**/*.test.{ts,tsx}';
 /**
  * The groups, in order. Each file ESLint lints falls in exactly one: the first group whose `has` takes it. `args`
  * names the same files for the ESLint command line. The last group is everything the others leave, so a new folder
- * is linted without a change here. Measured on 19 Dec 2026 in a cloud container, each passed with a 3 GB heap, and
- * their live heaps were 1.8 to 2.5 GB (src/app's code), 2.0 to 2.2 GB (src/app's tests and src/modules) and 2.4 to
- * 2.5 GB (the rest), over three runs.
+ * is linted without a change here. Measured on 19 Dec 2026 in a cloud container (live heap from
+ * scripts/lint-peak.mjs, under the 4 GB cap): src/app's code 2.7 GB, src/app's tests 1.9 GB, src/modules 2.0 GB, the
+ * test folders 2.1 GB, the rest 1.8 GB. With the test folders still in the rest, the rest read 2.4 GB.
  */
 export const LINT_GROUPS = [
   {
@@ -42,8 +42,13 @@ export const LINT_GROUPS = [
   { name: "src/app's tests", args: [APP_TESTS], has: (path) => path.startsWith('src/app/') },
   { name: 'src/modules', args: ['src/modules'], has: (path) => path.startsWith('src/modules/') },
   {
+    name: 'the test folders',
+    args: ['tests', 'supabase/tests'],
+    has: (path) => path.startsWith('tests/') || path.startsWith('supabase/tests/'),
+  },
+  {
     name: 'the rest',
-    args: ['.', '--ignore-pattern', 'src/app/', '--ignore-pattern', 'src/modules/'],
+    args: ['.', ...['src/app/', 'src/modules/', 'tests/', 'supabase/tests/'].flatMap((folder) => ['--ignore-pattern', folder])],
     has: () => true,
   },
 ];
