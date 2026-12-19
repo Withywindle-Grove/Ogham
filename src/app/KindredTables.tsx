@@ -39,6 +39,7 @@ import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
 import { DiceWords, DieGlyph, dieOf, RollRow } from '../ui/dice.tsx';
 import { ButtonRow, CloseButton, OptionRow, TypedStepper } from '../ui/parts.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+import './KindredTables.css';
 import { useRefusal } from '../ui/refusal.tsx';
 import { raceAsPlayed } from '../modules/characters/creation.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -604,9 +605,15 @@ export function DetailsStep({
         {/* #1133 c, R4-54: the roll line opens from an ⓘ right after the Roll row's die (06's ⓘ, variant words; the
             driver's ruling on PR 1446's flag, a departure from 06's Roll row, whose words stood there). With no die
             the app draws, 06's words alone (line 625; the driver's ruling, review 10 of PR 1446), never a lone ⓘ. */}
-        <RollRow die={dieOf(bodyDie)}>
-          {dieOf(bodyDie) ? <InfoWords title="Rolling at the table" words={KINDRED_TABLES_WORDS.rollBody} /> : KINDRED_TABLES_WORDS.rollBody}
-        </RollRow>
+        {dieOf(bodyDie) ? (
+          <div className="details-roll--info">
+            <RollRow die={dieOf(bodyDie)}>
+              <InfoWords title="Rolling at the table" words={KINDRED_TABLES_WORDS.rollBody} />
+            </RollRow>
+          </div>
+        ) : (
+          <RollRow die={null}>{KINDRED_TABLES_WORDS.rollBody}</RollRow>
+        )}
         <div className={physical.some((p) => p.usual && !typedBox.has(p.key)) ? 'details-physical details-physical--rows' : 'details-physical'} role="group" aria-label={physical.map((p) => p.label).join(', ')}>
           {physical.map((p) =>
             p.usual && !typedBox.has(p.key) ? (

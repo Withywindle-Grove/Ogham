@@ -95,12 +95,10 @@
 .entry-editor__label-row .info-button {
   flex: none;
   margin-block: calc(var(--space-3) * -1);
-}
-
-/* Inside a legend (Labels, RefMap, Rows) the ⓘ keeps the ⓘ's own face, not the label's small capitals (review 10 of
-   PR 1446, nit 4), so every ⓘ on the form looks the same. */
-.entry-editor__label-row .info-button {
+  /* Inside a legend (Labels, RefMap, Rows) the ⓘ keeps the ⓘ's own face, not the label's small capitals and weight
+     (reviews 10 and 12 of PR 1446), so every ⓘ on the form looks the same. */
   font-family: var(--font-body);
+  font-weight: normal;
   font-variant: normal;
   text-transform: none;
   letter-spacing: normal;
