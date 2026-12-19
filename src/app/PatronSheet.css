@@ -1,0 +1,41 @@
+/* The patron's pop-up (loop 9b, MP-5 #993; 84-N1, 84-N1b), in the book format at the larger reading size (mt-35): the
+   labelled facts on one line where there is room, each fact whole, 16 px apart (no middle dot, words rule 11); the
+   penalty a labelled line; Why and To atone the book's sub-headings; the foot's quiet line and links in a row that
+   wraps. */
+.patron-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  font-size: var(--text-16);
+  overflow-wrap: anywhere;
+}
+
+.patron-sheet .book-line {
+  margin: 0;
+}
+
+.patron-sheet__facts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+  row-gap: var(--space-1);
+}
+
+.patron-sheet__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  margin-block-start: var(--space-2);
+  color: var(--muted);
+}
+
+.patron-sheet__set-by {
+  font-size: var(--text-16);
+}
+
+.patron-sheet__link {
+  align-self: center;
+  text-align: start;
+}

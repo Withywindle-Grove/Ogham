@@ -666,6 +666,15 @@ if (magicFlag === '1' || magicFlag === 'empty') {
         if (prayFlag === 'displeased') {
           world.tables.patron_standings.push({ actor_id: wren, campaign_id: campaign, favoured: false, since: 0, rolls: 1, spells_a_day: [{ level: 2, count: 0 }], other: null, why: 'Left the shrine burning.', atone: null });
         }
+        // The patron's pop-up (loop 9b, MP-5 #993; 84-N1, 84-N1b), with &patron=displeased too: the saint is displeased
+        // since the clock's start, −1 to rolls, level 2 withheld, the GM's why and how to atone (a long line); with no
+        // flag the saint is favoured (no row). Invented words.
+        if (new URLSearchParams(window.location.search).get('patron') === 'displeased') {
+          world.tables.patron_standings.push({
+            actor_id: wren, campaign_id: campaign, favoured: false, since: 0, rolls: 1, spells_a_day: [{ level: 2, count: 0 }], other: null,
+            why: 'Left the shrine burning.', atone: 'Rekindle the shrine lamp at Saltmere, and keep a night’s vigil beside the drowned abbey’s last bell.',
+          });
+        }
         // The patron's whole entry (loop 9a, RC-8 #986; 84-N4), with &patronEntry=1 too: the saint's title, depiction,
         // holy symbol, garb by tier, strictures, prayer, two swapped spells and a mark, in the pack's words; no source of
         // its own, so the source line names the pack. Invented words.

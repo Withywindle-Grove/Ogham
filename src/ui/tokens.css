@@ -44,6 +44,11 @@
   --book-band: #efefef; /* a book table's alternate rows (ds-8, dec-10 S3): ink 7% over the pop-up */
   --scrim: rgb(0 0 0 / 35%);
   --fog: #3b332b; /* the players' map's fog (82-2 P, 82-6; #959): the same in light and dark, it is painted on the map's picture */
+  /* the patron's masks (loop 9b, MP-5; 84-N1, 84-N1b): the face and its glow, gold favoured, violet disfavoured; the
+     features in the mask's own ink. The same in light and dark: they are painted on the mask */
+  --glow-favoured: #e6ba66;
+  --glow-disfavoured: #9c8beb;
+  --mask-ink: #2a2118;
   /* accent ramp: 1–2 quiet fills, 3 the token, 4–5 stronger */
   --accent-1: #e9e1dd;
   --accent-2: #d0bcb6;
