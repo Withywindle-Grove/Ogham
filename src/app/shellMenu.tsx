@@ -84,7 +84,8 @@ export function ShellMenuItems() {
           {campaign.gm}
         </MenuItems>
       )}
-      <DeviceMenuSection extra={campaign?.device} />
+      {/* The device rows a screen adds (the GM's idle fold switch, FB-14) show in the drawer's foot only, as approved. */}
+      <DeviceMenuSection />
       {(library || account) && (
         <MenuItems>
           {library}

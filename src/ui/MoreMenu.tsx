@@ -202,7 +202,7 @@ export function MenuItems({ children }: { children: ReactNode }) {
 
 /**
  * This device: the theme and text size, below a divider in every ⋯ menu; `extra`, a screen's own device rows after
- * them (the GM's "Fold the header when idle", FB-14).
+ * them, given in the drawer's foot only (the GM's "Fold the header when idle", FB-14).
  */
 export function DeviceMenuSection({ extra }: { extra?: ReactNode } = {}) {
   return (

@@ -128,9 +128,9 @@ export function toldTraits(line: Pick<InventoryLine, 'revealedFields' | 'details
   return traits ? `${traits.charAt(0).toUpperCase()}${traits.slice(1)}.` : null;
 }
 
-/** The gmOnly keys a fact speaks for (K22b's list): the GM's line says them as facts, not again as hidden fields. */
 /** A bonus that is a bare signed number ("+1", "−2"): the one the Attack line holds (F-038). */
 const BARE_BONUS = /^[+−-]\d+$/;
+/** The gmOnly keys a fact speaks for (K22b's list): the GM's line says them as facts, not again as hidden fields. */
 const FACT_KEYS = new Set(['name', 'bonus', 'cursed', 'properties', 'abilities', 'fields', 'weapon', 'armour']);
 
 interface ItemSheetProps {
