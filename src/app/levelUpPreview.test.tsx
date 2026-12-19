@@ -161,3 +161,37 @@ describe('the level-up preview (75-E1 to E3)', () => {
     expect(confirmed).toEqual([4]);
   });
 });
+
+describe('the preview’s refusals are said from the tapped button (92-8)', () => {
+  // Purpose (review 4 of the level-up loop, Important 2): − past the die's lowest face says the die's range in the
+  // pop-up from that − (as creation's stepper does), and no toast shows.
+  it('says the hit point stepper’s limit from the tapped −, with no toast', async () => {
+    const user = userEvent.setup();
+    open();
+    const sheet = screen.getByRole('dialog', { name: 'Wren reaches level 4' });
+    const lower = within(sheet).getByRole('button', { name: 'Lower Hit points rolled' });
+    await user.click(lower);
+    await user.click(lower);
+    expect(within(sheet).getByRole('textbox', { name: 'Hit points rolled' })).toHaveProperty('value', '1');
+    await user.click(lower);
+    const words = await screen.findByText(/gives 1–6\.$/, { selector: '.button-tip strong' });
+    expect(words.closest('[role="status"]')).not.toBeNull();
+    expect(document.querySelector('.toast-host')).toBeNull();
+    expect(within(sheet).getByRole('textbox', { name: 'Hit points rolled' })).toHaveProperty('value', '1');
+  });
+
+  // Purpose (review 4 of the level-up loop, nit 4): a choice's picker opened from the preview, Done with nothing picked,
+  // says why in the pop-up from Done and keeps the picker open, with no toast.
+  it('says why from Done when a picker is closed with nothing picked, with no toast', async () => {
+    const user = userEvent.setup();
+    open();
+    const sheet = screen.getByRole('dialog', { name: 'Wren reaches level 4' });
+    await user.click(within(sheet).getByRole('button', { name: 'Fen knack, choose' }));
+    const picker = screen.getByRole('dialog', { name: 'Fen knack' });
+    await user.click(within(picker).getByRole('button', { name: 'Done' }));
+    const words = await screen.findByText('Pick one to go on.', { selector: '.button-tip strong' });
+    expect(words.closest('[role="status"]')).not.toBeNull();
+    expect(document.querySelector('.toast-host')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Fen knack' })).toBeTruthy();
+  });
+});
