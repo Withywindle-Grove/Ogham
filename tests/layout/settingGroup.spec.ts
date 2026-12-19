@@ -308,6 +308,20 @@ for (const size of [
         await picture(page, group.getByRole('group', { name: 'Player characters', exact: true }), 'nothing-allowed', scheme);
       });
 
+      // Purpose (#1360; page 92 part 2, 92-6): a toolkit's switch gives no toast; its row glows once, its line changes,
+      // and the glow goes. The picture is the row as it glows, for the built screen beside 92-6.
+      test.fails('92-6: a toolkit switched, its row glows once', async ({ page }) => {
+        const group = await openSetting(page, 'Fen Rules, Advanced', ['Adventuring']);
+        const row = group.getByRole('group', { name: 'Advice for the party', exact: true });
+        await row.getByRole('switch', { name: 'Advice for the party' }).click();
+        await expect(row.getByText(/^GM toolkit, switched off\./)).toBeVisible();
+        await expect(row).toHaveClass(/reveal-glow/, { timeout: 500 });
+        await expect(page.locator('.toast')).toHaveCount(0);
+        await row.screenshot({ path: `test-results/layout-screens/1360-toolkit-glow-${size.width}-${scheme}.png` });
+        await expect(row).not.toHaveClass(/reveal-glow/, { timeout: 3000 });
+        await check(page, group, size.width);
+      });
+
       test('57-5: a toolkit off and in use; a rule run by hand', async ({ page }) => {
         const group = await openSetting(page, 'Fen Rules, Basic', [], 'off');
         await expect(group.getByText('GM toolkit, switched off. 214 creatures, 999 items')).toBeVisible();
