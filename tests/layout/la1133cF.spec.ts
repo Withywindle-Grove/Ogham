@@ -138,6 +138,66 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page)).toEqual([]);
     });
 
+    // C-23 (the charges roll), C-30 (the wear warning), C-65 (Send to with no character), C-55 (the place card's + Piece
+    // and + Picture), C-29 (the notices' Next): sheets no other scene opens, drawn alone (`?la1133c=`).
+    test('the charges roll: Save and Cancel with their icons', async ({ page }) => {
+      await page.goto('/layout.html?la1133c=charges');
+      const dialog = page.getByRole('dialog', { name: /of Wand of reed light$/ });
+      await iconFirst(dialog.getByRole('button', { name: 'Save' }));
+      await iconFirst(dialog.getByRole('button', { name: 'Cancel' }));
+      await settled(page, 'charges');
+      await page.screenshot({ path: shot('charges', size.width) });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+    });
+
+    test('the wear warning: each way out with its icon', async ({ page }) => {
+      await page.goto('/layout.html?la1133c=wear');
+      const dialog = page.getByRole('dialog', { name: 'Put on Long pike?' });
+      for (const name of ['Stow the Reed shield', 'Swap for the Bog-iron coat', 'Do it anyway', 'Keep things as they are']) await iconFirst(dialog.getByRole('button', { name }));
+      await settled(page, 'wear');
+      await page.screenshot({ path: shot('wear-warning', size.width) });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+    });
+
+    test('Send to with no character: one sentence', async ({ page }) => {
+      await page.goto('/layout.html?la1133c=sendto');
+      const dialog = page.getByRole('dialog', { name: 'Send to' });
+      await expect(dialog.getByText('No character can take it yet.')).toBeVisible();
+      await expect(dialog.getByText(/party stash/)).toHaveCount(0);
+      await settled(page, 'send to');
+      await page.screenshot({ path: shot('send-to-empty', size.width) });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+    });
+
+    test('the place card: + Piece and + Picture each with an ⓘ; the piece form’s Add with the plus', async ({ page }) => {
+      await page.goto('/layout.html?la1133c=place');
+      await expect(page.getByRole('button', { name: '+ Piece' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'One line players will see; show it when you say it.' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'From this device; hidden until you show it.' })).toBeVisible();
+      await settled(page, 'place card');
+      await page.screenshot({ path: shot('place-card', size.width), fullPage: true });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+      await page.getByRole('button', { name: '+ Piece' }).click();
+      await iconFirst(page.getByRole('button', { name: 'Add', exact: true }));
+      await settled(page, 'piece form');
+      await page.screenshot({ path: shot('place-card-piece-form', size.width), fullPage: true });
+      expect(await layoutProblems(page)).toEqual([]);
+    });
+
+    test('the notices sheet: Next with its chevron', async ({ page }) => {
+      await page.goto('/layout.html?la1133c=notices');
+      const dialog = page.getByRole('dialog', { name: 'Notices' });
+      await iconFirst(dialog.getByRole('button', { name: 'Next' }));
+      await settled(page, 'notices');
+      await page.screenshot({ path: shot('notices', size.width) });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+    });
+
     // C-32: the Pack's foot: Add item with the plus.
     test("the Pack's foot: Add item with the plus", async ({ page }) => {
       await openPlayer(page);
