@@ -74,8 +74,9 @@ export function GmMentors({ db, user, campaignId, setting }: { db: Db; user: Cur
   const classNames = new Map((setting?.all ?? []).filter((e) => e.kind === 'class').map((e) => [e.packEntryId, e.name] as const));
 
   // Toasts (page 92 part 2, 92-6, 92-T): Show players and Shown is an on/off control, so no toast: the button glows once
-  // and its words change; a second tap undoes, and the log keeps the Undo. A refusal back, or a tap while the last one
-  // is still saving, is said from the button (92-8).
+  // and its words change; a second tap undoes, and the log keeps the Undo. A refusal back, or a tap on another mentor's
+  // button while one is still saving, is said from the button (92-8). The one exception: a tap on the busy button
+  // itself stays quiet behind its busy look (aria-busy), as the busy guard does app-wide (busyGuard.ts; 06, Buttons).
   async function toggle(item: MentorRow) {
     const button = tappedButton();
     if (busy) return refuse('Still saving…', button);

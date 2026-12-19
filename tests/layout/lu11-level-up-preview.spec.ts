@@ -105,7 +105,7 @@ for (const size of SIZES) {
     });
 
     // Purpose (review 5 of the level-up loop, Important 2; 92-8): − past the die's lowest face says the die's range in
-    // the pop-up from − (inside the view, over the sheet), the value stays 1, and no toast shows. Pictures at 1180 and 375.
+    // a pop-up wholly in view, the value stays 1, and no toast shows. Pictures at 1180 and 375.
     test(`the stepper's limit, said from − (${at})`, async ({ page }) => {
       const sheet = await openPreview(page, size.width, size.height, scheme, 'preview');
       const field = sheet.getByRole('textbox', { name: 'Hit points rolled' });

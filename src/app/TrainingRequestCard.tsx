@@ -1,6 +1,6 @@
 // A training request in Waiting for you on the Players tab and behind the GM's Notices (the level-up loop, LU10, #832;
-// page 75, frame 75-D4, approved 2026-12-08, redrawn with the request in Notices and approved 2026-12-17; lu-17): "Wren asks to train for level 4", with whom, how long and what it costs from the purse, then
-// Not yet and Allow. Allow takes the cost from the purse and starts the weeks (training.allow); Not yet answers No and
+// page 75, frame 75-D4, approved 2026-12-08, redrawn with the request in Notices and approved 2026-12-17; lu-17):
+// "Wren asks to train for level 4", with whom, how long and what it costs from the purse, then Not yet and Allow. Allow takes the cost from the purse and starts the weeks (training.allow); Not yet answers No and
 // leaves the purse (training.notYet). Each shows a toast with Undo; Allow's Undo returns the coin too, in one Undo
 // (Francis, 11 Dec; trainingUndo.ts), as the log's Undo of the same line does.
 import { useState } from 'react';

@@ -147,8 +147,8 @@ for (const size of SIZES) {
       await checked(page, `75-D5-training-running-${shot(size.width)}-${scheme}`);
     });
 
-    // Purpose (75-D4): in downtime the GM sees the Mentors list on his place page, each of the three mentors the
-    // layout page shows marked Shown, and Wren's training request (Not yet and Allow) on the Players tab.
+    // Purpose (75-D4): in downtime the GM sees the Mentors list with Dame Orrin and three Shown buttons, and on the
+    // Players tab Wren's request to train for level 4 with Allow.
     test(`the GM's training request and Mentors list (${at})`, async ({ page }) => {
       await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm');
       const mentors = page.getByRole('region', { name: 'Mentors' });

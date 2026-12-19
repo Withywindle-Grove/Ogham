@@ -55,9 +55,11 @@ for (const size of SIZES) {
         await checked(page, `75-D4-gm-place-mentors-${shot(size.width)}-${scheme}`);
       });
 
-      // Purpose (review 5 of the level-up loop, Important 2; 92-6): Shown and Show players on the place page's Mentors
-      // list are an on/off control: a tap either way shows no toast, the button glows once and its words change (the
-      // layout page shows every mentor, so the tap hides Brother Fenn, then shows him again). A picture of the glow at 1180.
+      // Purpose (review 5 of the level-up loop, Important 2; review 6, nits 2 and 3; 92-6): Shown and Show players on
+      // the place page's Mentors list are an on/off control: a tap either way shows no toast, the button glows and its
+      // words change (the layout page shows every mentor, so the tap hides Brother Fenn, then shows him again); the
+      // second tap comes after the first glow has gone, so its glow is its own. Pictures of the glow at 1180 and 375,
+      // the list's foot in view.
       test('Shown and Show players glow once on the button, with no toast', async ({ page }) => {
         await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm-town');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
@@ -67,13 +69,42 @@ for (const size of SIZES) {
         const show = mentors.getByRole('button', { name: 'Show players: Brother Fenn' });
         await expect(show).toHaveClass(/reveal-glow/);
         await expect(page.locator('.toast')).toHaveCount(0);
-        await show.scrollIntoViewIfNeeded();
+        await expect(show).not.toHaveClass(/reveal-glow/, { timeout: 3000 });
+        await mentors.getByRole('button', { name: 'Mark a person as a mentor' }).scrollIntoViewIfNeeded();
         await show.click();
         const shown = mentors.getByRole('button', { name: 'Shown: Brother Fenn. Tap to hide from players' });
         await expect(shown).toHaveClass(/reveal-glow/);
         // The glow lasts a second: the picture first.
-        if (size.width === 1180) await page.screenshot({ path: `test-results/layout-screens/75-D4-gm-mentors-glow-${shot(size.width)}-${scheme}.png` });
+        if (size.width === 1180 || size.width === 375) await page.screenshot({ path: `test-results/layout-screens/75-D4-gm-mentors-glow-${shot(size.width)}-${scheme}.png` });
         await expect(page.locator('.toast')).toHaveCount(0);
+        expect(await layoutProblems(page)).toEqual([]);
+      });
+
+      // Purpose (review 6 of the level-up loop, Important 1; 92-8): while one mentor's save runs (held by the layout
+      // page's `net`), a tap on another mentor's button says "Still saving…" in the pop-up from that button, wholly in
+      // view, with no toast. Pictures at 1180 and 375, light.
+      test('a tap on another mentor while one saves says Still saving… from its button', async ({ page }) => {
+        await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm-town&net=live');
+        await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+        await page.evaluate(() => document.fonts.ready);
+        const mentors = page.locator('.place-page').getByRole('region', { name: 'Mentors' });
+        const fenn = mentors.getByRole('button', { name: 'Shown: Brother Fenn. Tap to hide from players' });
+        await expect(fenn).toBeVisible();
+        await mentors.getByRole('button', { name: 'Mark a person as a mentor' }).scrollIntoViewIfNeeded();
+        // From here every database call waits, so Dame Orrin's save is still running when Brother Fenn is tapped.
+        await page.evaluate(() => {
+          (window as unknown as { harnessNet?: string }).harnessNet = 'hold';
+        });
+        const orrin = mentors.getByRole('button', { name: 'Shown: Dame Orrin. Tap to hide from players' });
+        await orrin.click();
+        await expect(orrin).toHaveAttribute('aria-busy', 'true');
+        await fenn.click();
+        const tip = page.locator('body > .button-tip');
+        await expect(tip).toBeVisible();
+        await expect(tip).toContainText('Still saving…');
+        await expect(tip).toBeInViewport({ ratio: 1 });
+        await expect(page.locator('.toast')).toHaveCount(0);
+        if ((size.width === 1180 || size.width === 375) && scheme === 'light') await page.screenshot({ path: `test-results/layout-screens/75-D4-gm-mentors-still-saving-${shot(size.width)}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
       });
 

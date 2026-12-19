@@ -160,7 +160,8 @@ describe('the GM’s Mentors list (75-D4)', () => {
   });
 
   // Purpose (review 4 of the level-up loop, Important 2; review 5, nit 5; 92-6): Show players and Shown are an on/off
-  // control, so a tap either way shows no toast: the button glows once and its words change.
+  // control, so a tap either way shows no toast: the button glows once and its words change, and the second tap glows
+  // again after the first glow has gone (review 6, nit 2).
   it('shows and hides a mentor with a glow on the button and no toast', async () => {
     const w = world();
     const user = userEvent.setup();
@@ -174,6 +175,8 @@ describe('the GM’s Mentors list (75-D4)', () => {
     const shown = await within(list).findByRole('button', { name: /^Shown: Dame Orrin/ });
     expect(shown.className).toContain('reveal-glow');
     expect(document.querySelector('.toast-host')).toBeNull();
+    // The first glow leaves before the second tap, so the glow after it is the second tap's own.
+    await waitFor(() => expect(shown.className).not.toContain('reveal-glow'), { timeout: 3000 });
     await user.click(shown);
     const hidden = await within(list).findByRole('button', { name: 'Show players: Dame Orrin' });
     expect(hidden.className).toContain('reveal-glow');
