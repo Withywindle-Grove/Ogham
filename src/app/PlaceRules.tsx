@@ -6,7 +6,7 @@
 //     The ✕ closes it; it runs, proposes and sends nothing (mc-49a).
 //   PlaceRulesSheet (the GM's): the stand-in check first, with its toggle (rg-5: on by default; off puts the setting's
 //     check back in force here, at once, with Undo) and the sentence saying whose rule it is and what it stands in
-//     for; then the place's other rules, each a tap that opens it, each with its eye (mc-51: open to players unless the
+//     for, the pack's own sentence for the check behind an ⓘ at its right (gpp-7); then the place's other rules, each a tap that opens it, each with its eye (mc-51: open to players unless the
 //     pack marks it the GM's alone, which says "The book keeps this for the GM."; a tap opens or closes it, at once,
 //     with Undo).
 //   PlaceRuleButtons (a player's): the open rules that carry a button of their own, at the left under the place's
@@ -22,13 +22,11 @@ import { whyNotUndone } from './undoWords.ts';
 import {
   GM_ONLY_RULE_WHY,
   loadRuleSwitches,
-  noEncountersWords,
   placeCheckOf,
   placeRulesOf,
   setCheckInForce,
   setRuleEye,
   type ChainEntry,
-  type PlaceCheck,
   type PlaceRuleRow,
   type PlayersRule,
   type RuleBlock,
@@ -37,17 +35,17 @@ import {
 } from '../modules/expedition/placeRules.ts';
 import { rulesByPlace } from '../modules/expedition/placeKnowledge.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { Dialog } from '../ui/Dialog.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { DiceWords } from '../ui/dice.tsx';
 import { isSetIconName, type SetIconName } from '../ui/iconSet.ts';
 import { Icon } from '../ui/icons.tsx';
-import { OpenCard, Switch } from '../ui/parts.tsx';
+import { InfoButton, OpenCard, Switch } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { REVEAL_GLOW } from './revealGlow.ts';
 import { registry } from './services.ts';
+import { NoEncountersCard, StandInSentence } from './StandInCheck.tsx';
 import { useTapGlow } from './tapGlow.ts';
 import './PlaceRules.css';
-import { possessive } from '../core/nameWords.ts';
 import { sayFailed } from '../ui/onScreen.ts';
 
 /**
@@ -216,6 +214,7 @@ export function PlaceRulesSheet({
   const show = useToast();
   const blocked = useBlockedSheet();
   const [opened, setOpened] = useState<PlaceRuleRow | null>(null);
+  const [checkAbout, setCheckAbout] = useState(false);
   const { switches, failed, busy, setBusy, reread, stillSaving, standIn, toggleCheck, setting, glowClass: checkGlow, tip } = useStandInCheck({ db, user, campaignId, chain, settingCheck, onChanged });
   const { glow, glowClass } = useTapGlow();
 
@@ -250,7 +249,13 @@ export function PlaceRulesSheet({
             {standIn && !standIn.none && (
               <div className={checkGlow('place-rules__stand-in', 'check')}>
                 <Switch label={standIn.name} on={standIn.inForce} onChange={(on) => (onBlocked ? onBlocked() : void toggleCheck(on))} />
-                <StandInSentence standIn={standIn} setting={setting} />
+                {/* gpp-7 (Francis, sitting C, 19 Dec): the place's own check sentence from the pack (#1133 B, G1) under
+                    the switch, behind an ⓘ at the app's line's right; only where the pack gives one. The GM's sheet
+                    alone: a player's Rules has neither. */}
+                <div className="place-rules__sentence-row">
+                  <StandInSentence standIn={standIn} setting={setting} />
+                  {standIn.sentence && <InfoButton label={standIn.name} onOpen={() => setCheckAbout(true)} />}
+                </div>
               </div>
             )}
             {rows.length > 0 && standIn && <h4 className="label place-rules__heading">This place's other rules</h4>}
@@ -283,11 +288,19 @@ export function PlaceRulesSheet({
       {blocked.sheet}
       {tip}
       {opened && <RuleSheet placeName={opened.owner.name} name={opened.rule.name} blocks={opened.rule.blocks} onClose={() => setOpened(null)} />}
+      {checkAbout && standIn?.sentence && (
+        // A pop-up from inside the Rules sheet keeps its own card form.
+        <SheetScope.Provider value={false}>
+          <Dialog label={standIn.name} onClose={() => setCheckAbout(false)}>
+            <p className="place-rules__check-sentence">
+              <DiceWords>{standIn.sentence}</DiceWords>
+            </p>
+          </Dialog>
+        </SheetScope.Provider>
+      )}
     </>
   );
 }
-
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
  * The place's own check that stands in for the setting's (rg-5), and its toggle: read with the GM's switches, and read
@@ -366,34 +379,3 @@ export function useStandInCheck({
 
   return { switches, failed, busy, setBusy, reread, undoNewest, stillSaving, check, standIn, setting, toggleCheck, glowClass, tip: blocked.sheet };
 }
-
-/**
- * A "none" check's card (G-27, dg-3, dg-17; page 48): its words and the switch, in the Rules sheet (the place page's
- * "Checks here" went in pp93-1). The same switch as any stand-in check (rg-5), at once, with Undo.
- */
-export function NoEncountersCard({ standIn, setting, onChange, glow = false }: { standIn: Pick<PlaceCheck, 'owner' | 'inForce' | 'sentence'>; setting: string; onChange: (on: boolean) => void; /** After its switch's tap: the reveal glow, once (92-6). */ glow?: boolean }) {
-  const words = noEncountersWords(standIn, setting);
-  return (
-    <div className={`place-rules__stand-in${glow ? ` ${REVEAL_GLOW}` : ''}`}>
-      <Switch label={words.title} on={standIn.inForce} onChange={onChange} />
-      <p className="place-rules__sentence">{words.line}</p>
-    </div>
-  );
-}
-
-/** The sentence under the stand-in check: whose rule it is and what it stands in for, or that it is not in force. */
-export function StandInSentence({ standIn, setting }: { standIn: { owner: { name: string }; inForce: boolean }; setting: string }) {
-  return (
-    <p className="place-rules__sentence">
-      {standIn.inForce ? (
-        `${possessive(standIn.owner.name)} own rule. It stands in for ${setting} while the party is here.`
-      ) : (
-        <>
-          <strong>Not in force.</strong>
-          {` ${capital(setting)} applies here again, until you switch this back.`}
-        </>
-      )}
-    </p>
-  );
-}
-

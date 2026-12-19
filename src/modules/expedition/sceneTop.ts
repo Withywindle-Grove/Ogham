@@ -26,16 +26,18 @@ export function sessionStateOf(scene: { session: unknown; played?: boolean }): S
 
 /** The line above the heading: "Session 1. Saltwick Island."; with no session yet, the campaign's name (st-2). */
 export function sessionLine(input: { state: SessionState; campaignName: string; sessionNumber: number | null; region: string | null }): string {
+  if (input.state === 'none') return input.campaignName;
   const { session, rest } = sessionLineParts(input);
   return [session, rest].filter(Boolean).join(' ');
 }
 
 /**
- * The same line in its two parts (FX2-14; 72-G2): "Session 4." (the GM's link to the number, fx2-2), null with no
- * session yet or no number; and the rest ("Saltwick Island.", or the campaign's name when there is nothing else).
+ * The GM's line in its two parts (FX2-14; 72-G2), for the Menu bar: "Session 4." (the GM's link to the number, fx2-2),
+ * null with no number; and the rest ("Saltwick Island.", or the campaign's name when there is nothing else). Before the
+ * first session there is no line at all, both parts empty (gpp-13: the Menu bar no longer repeats the campaign's name).
  */
 export function sessionLineParts(input: { state: SessionState; campaignName: string; sessionNumber: number | null; region: string | null }): { session: string | null; rest: string } {
-  if (input.state === 'none') return { session: null, rest: input.campaignName };
+  if (input.state === 'none') return { session: null, rest: '' };
   const session = input.sessionNumber !== null ? `Session ${input.sessionNumber}.` : null;
   const region = input.region ? `${input.region}.` : '';
   return { session, rest: session || region ? region : input.campaignName };

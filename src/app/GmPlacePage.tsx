@@ -842,9 +842,10 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     if (!mover) blocked.explain(NEXT_TURN_HELD, '', onScreen(event?.currentTarget) ? event.currentTarget : null);
     else mover.next();
   };
+  // The turn tile with Familiar ground runs across the card's whole width, not half (gpp-9).
   const turnTiles = turn && !reading && turn.perStep && (
     <TileGrid label="The turn">
-      <GmTurnTile db={db} user={user} campaignId={campaign.id} group={group} modeName={turn.modeName} step={turn.step} perStep={turn.perStep} members={turn.members} turnAt={turn.turnAt} />
+      <GmTurnTile db={db} user={user} campaignId={campaign.id} group={group} modeName={turn.modeName} step={turn.step} perStep={turn.perStep} members={turn.members} turnAt={turn.turnAt} cols={4} />
     </TileGrid>
   );
   const hiddenHere = turn && !reading && row && place?.pack && (

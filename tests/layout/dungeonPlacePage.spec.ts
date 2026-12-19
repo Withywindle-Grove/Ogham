@@ -2,7 +2,7 @@
 // the layout page's invented harbour (`?as=gm&placePage=spot&session=running&check=none&dungeon=1`, `&dungeon=long` for a room
 // named in 45 letters; src/testing/layoutHarness.tsx). What it checks, in plain words:
 //   1. The card: the turn ("Dungeon, turn 1", the feet left this turn, "120 of 120 ft left" (#957), Familiar ground),
-//      with no encounter check tile (pp93-1, gpp-2: the check is in Rules), then Hidden here, then "From the book" with
+//      across the card's whole width (gpp-9; picture gpp-9-dungeon-turn-across-*), with no encounter check tile (pp93-1, gpp-2: the check is in Rules), then Hidden here, then "From the book" with
 //      "Read aloud." and the words, then the pieces, then the foot row (GP3, #1387; 93-22): Knowledge, Area Rules and
 //      Start encounter naming the room's creature ("Start encounter: Bog lurker ×3"), one group of equal widths, the list
 //      where a word does not fit (B19).
@@ -58,6 +58,11 @@ for (const size of SIZES) {
         // it), and the Familiar ground switch (82-1; review of #973, Important 2).
         await expect(turn).toContainText('120 of 120 ft left');
         await expect(turn.getByRole('switch', { name: 'Familiar ground' })).toBeVisible();
+        // gpp-9 (Francis, sitting C, 19 Dec): the turn tile with Familiar ground runs across the card's whole width, not
+        // half: as wide as its row (the tile grid "The turn"), at every width.
+        const turnRow = card.getByRole('group', { name: 'The turn' });
+        expect(Math.abs((await box(turn)).width - (await box(turnRow)).width)).toBeLessThan(2);
+        await turnRow.screenshot({ path: `test-results/layout-screens/gpp-9-dungeon-turn-across-${size.name}-${scheme}.png` });
         // The rules button reads as 82-1 writes it (sitting C of PR 973, 12 Dec).
         await expect(card.getByRole('button', { name: 'Area Rules' })).toBeVisible(); // words: names
         const book = card.locator('.dungeon-book');

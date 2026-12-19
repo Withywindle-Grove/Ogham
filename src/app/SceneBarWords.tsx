@@ -1,7 +1,7 @@
 // The GM Scene's session line and date, out of the band (pp93-1, gpp-3; page 93, 93-18C, 93-22, 93-P8, approved
 // 2026-12-18). Parts only: SceneTime decides the words (sceneTop.ts) and hands them up through `onTopActions`.
 //   SceneBarSession: the session line in small capitals, its "Session 4." the quiet link to the number (FX2-14), on
-//     the Menu bar's left after Notices.
+//     the Menu bar's left after Notices; none before the first session (gpp-13), not the campaign's name again.
 //   SceneBarDate: the season's icon, "Day 1, 14 Thawmonth" and the light left (or the town's part of the day), on the
 //     Menu bar's right before "!" and ✉; while the date is unset the whole of it is the tap that sets it (st-2).
 //   SceneBandTopLine: on a phone, where the bar has no room, the two as one small line at the top of the band, in that
@@ -15,14 +15,16 @@ import './SceneBarWords.css';
 
 /** What the GM's Scene hands the Menu bar (through `onTopActions`): its session line and its date, drawn. */
 export interface SceneTopWords {
-  session: ReactNode;
+  /** None before the first session (gpp-13): the bar then has no session line. */
+  session: ReactNode | null;
   date: ReactNode;
 }
 
 export interface BarSession {
   /** "Session 4.", or none (no session yet, or no number). */
   session: string | null;
-  /** The rest of the line: "The Drowned Harbour.", or the campaign's name when there is nothing else. */
+  /** The rest of the line: "The Drowned Harbour.", or the campaign's name when there is nothing else; '' with the
+   * session's also none before the first session, when there is no line at all (gpp-13). */
   rest: string;
   /** Opens the session's number (FX2-14); none where there is no number to change. */
   onNumber?: (() => void) | null;
@@ -92,11 +94,19 @@ export function SceneBarDate({ icon, day, date, season, light, onSet = null, ret
 export function SceneBandTopLine({ session, date }: { session: BarSession; date: BarDate }) {
   return (
     <p className="scene-bar scene-bar--band">
-      <SceneBarSession {...session} />
-      {' '}
+      {hasSessionLine(session) && (
+        <>
+          <SceneBarSession {...session} />{' '}
+        </>
+      )}
       <SceneBarDate {...date} />
     </p>
   );
+}
+
+/** Whether there is a session line to draw: none before the first session (gpp-13). */
+export function hasSessionLine(session: Pick<BarSession, 'session' | 'rest'>): boolean {
+  return Boolean(session.session || session.rest);
 }
 
 /**
@@ -115,7 +125,7 @@ export function SendSceneTop({ to, session, date }: { to: (words: SceneTopWords 
   const { icon, day, date: calendar, season, light, returnedAt } = date;
   useEffect(() => {
     to({
-      session: <SceneBarSession session={number} rest={rest} onNumber={hasNumber ? () => taps.current.onNumber?.() : null} />,
+      session: hasSessionLine({ session: number, rest }) ? <SceneBarSession session={number} rest={rest} onNumber={hasNumber ? () => taps.current.onNumber?.() : null} /> : null,
       date: <SceneBarDate icon={icon} day={day} date={calendar} season={season} light={light} onSet={hasSet ? () => taps.current.onSet?.() : null} returnedAt={returnedAt ?? 0} />,
     });
   }, [to, number, rest, hasNumber, icon, day, calendar, season, light, hasSet, returnedAt]);

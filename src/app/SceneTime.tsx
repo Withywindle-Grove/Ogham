@@ -171,7 +171,7 @@ import { dayStartWords, loadTravelView, travelDayStarts } from './travelView.ts'
 import { ordinal, watchesOf } from '../modules/expedition/camp.ts';
 import type { NightAsked } from '../modules/expedition/nightCheck.ts';
 import { readsNightResults, stepPlan, type AdvanceStep, type StepScene } from '../modules/expedition/stepPlan.ts';
-import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup, Stepper, Switch } from '../ui/parts.tsx';
+import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup, Stepper, Switch, SyncTag } from '../ui/parts.tsx';
 import { Icon as UiIcon, StepIcon } from '../ui/icons.tsx';
 import { PlacePicker, placeWords, type PickedPlace } from './PlacePicker.tsx';
 import { loadLastShownPlaces, loadPackPlaces, loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
@@ -575,6 +575,8 @@ export function SceneTime({
   const weather = useWeather(db, user, campaign.id, gmOnStore ? 0 : version, onStore ? storeTime : gmOnStore ? gmWeather : undefined);
   const weatherFold = useWeatherFold(weather.view);
   const [weatherOpen, setWeatherOpen] = useState(false);
+  // The place's procedure strip in a pop-up, from the band's ⋯ during an expedition (gpp-12).
+  const [procedureShown, setProcedureShown] = useState(false);
   // The calls to adventure and rumours sent to this player (P7; page 40): read again with the log, last in the slot;
   // read only while the players' slot is drawn (its table view, once the time has loaded).
   const playerCalls = usePlayerCalls(db, user, campaign.id, !gm && !compact && !!tableView && scene !== null && scene !== 'error', logVersion + version, storeTime?.calls);
@@ -2254,105 +2256,6 @@ export function SceneTime({
   const headingAt = (at: number, line = titleAt(at), place = startPlace?.name ?? null) => bandHeading({ state: sessionNow, place, modeName: expedition && mode ? mode.name : null, step: expedition && mode ? stepOfLine(line, mode.name) : null, fallback: line });
   const bandHeadingNow = headingAt(headingNow, headingTitle);
   const bandTitleNow = headingAt(headingNow, headingTitle, null);
-  // The band's menu (S3, st-4; page 16, T6b and T5): what the band's icon buttons don't hold, each with its icon. Make
-  // camp, Quick camp and Encounter check went to the band (S2). The town's two switches and Start downtime stay until
-  // their own rows (S6's tile; the town's top) give them a home.
-  const menu = gm && (
-    <MoreMenu label="Time options">
-      <MenuItems>
-        {/* sf-3, ⚑ 4 (page 44, EN7 A): during an expedition the way to the tables is the menu's first item; no row for
-            them stands on the Scene. The screen says so where the setting has none. */}
-        {expedition && (
-          <MenuItem icon={ENCOUNTER_MARK} onClick={() => setTablesOpen('explore')}>
-            Encounter tables
-          </MenuItem>
-        )}
-        {expedition && mode?.pace === 'day' && (
-          <Switch
-            label={
-              <span className="scene-menu__switch">
-                <span className="more-menu__symbol">
-                  <UiIcon name="night-vision" />
-                </span>
-                Travelling in darkness
-              </span>
-            }
-            on={travellingInDarkness}
-            onChange={(on) => void travelInDarkness(on)}
-          />
-        )}
-        {/* The town switches (sw-2): while the mode has a check that reads one, or while it's on (so it can be turned off). Interim until S6's tile. */}
-        {(expedition || inTown) && (switches?.outDay || usesSwitch('outDay')) && (
-          <MenuItem icon="scene" onClick={() => void flipSwitch('outDay', !switches?.outDay)}>
-            {switches?.outDay ? `${OUT_DAY}: On` : `${OUT_DAY}: Off`}
-          </MenuItem>
-        )}
-        {(expedition || inTown) && (switches?.activeNight || usesSwitch('activeNight')) && (
-          <MenuItem icon="darkness" onClick={() => void flipSwitch('activeNight', !switches?.activeNight)}>
-            {switches?.activeNight ? `${ACTIVE_NIGHT}: On` : `${ACTIVE_NIGHT}: Off`}
-          </MenuItem>
-        )}
-        {/* The method by hand (EB7, elb-13 A; 69-18 E, 69-19 D): its own pop-up, a pick acts at once with Undo. */}
-        {expedition && (
-          <MenuItem icon="journey" onClick={() => setAsking('method')}>
-            Exploration method
-          </MenuItem>
-        )}
-        {/* Set time… folded into Advance by… (B12): forward by an amount, or a chosen time as a correction. */}
-        <MenuItem icon="fast-forward-button" onClick={() => setAsking('by')}>
-          Advance by
-        </MenuItem>
-        {/* Downtime's other moves (page 16, T5: with Advance by…). Downtime's top is provisional (dw-1). */}
-        {inDowntime && (
-          <MenuItem icon="fast-forward-button" onClick={() => void downtime(units.week!, '1 week')}>
-            +1 week
-          </MenuItem>
-        )}
-        {inDowntime && (
-          <MenuItem icon="calendar" onClick={() => setAsking('day')}>
-            To day
-          </MenuItem>
-        )}
-        {/* Reminders (st-3): the Reminders sheet (S10, T6). */}
-        {sessionNow === 'running' && (
-          <MenuItem icon="ringing-bell" onClick={() => setAsking('reminders')}>
-            Reminders
-          </MenuItem>
-        )}
-        {expedition && (
-          <MenuItem icon="flag-objective" sub="You'll be asked whether the party is somewhere safe" onClick={askEnd}>
-            End expedition
-          </MenuItem>
-        )}
-        {inTown && (
-          <MenuItem icon="scene" sub="A full rest for everyone, then time passes by the day" onClick={() => void beginDowntime()}>
-            Start downtime
-          </MenuItem>
-        )}
-        {inDowntime && (
-          <MenuItem icon="flag-objective" sub="Back to adventure time; the party stays where it is" onClick={() => void finishDowntime()}>
-            End downtime
-          </MenuItem>
-        )}
-        {session && (
-          <MenuItem
-            icon="power-button"
-            sub="Stop playing for today; the clock keeps its place"
-            onClick={async () => {
-              // No toast: the band offers Resume session (92-7); the Undo is in the log.
-              await actOn(endSession, { campaignId: campaign.id, session });
-            }}
-          >
-            End session
-          </MenuItem>
-        )}
-        {/* The GM's exception (lu-28, LU6; page 75, 75-G1): rare, so last and out of the way. */}
-        <MenuItem icon="crown" onClick={() => setAsking('giveXp')}>
-          Give XP or a level
-        </MenuItem>
-      </MenuItems>
-    </MoreMenu>
-  );
 
   // The dialog both strips use: "Which season?" before a step that needs it. (The long press's "How many?" went
   // at the M5 gate, A6: tapping Next turn again is how several turns pass.)
@@ -2640,6 +2543,129 @@ export function SceneTime({
     else if (id === 'part') setAsking(gm ? 'by' : 'part');
     else setAsking('check');
   };
+  // gpp-12: the ⋯'s Weather stands where the setting has weather; Rest's waiting tag, on its item and on ⋯, while the
+  // rest the move brings waits for the Scene's read (DC4, MOVE_BRINGS).
+  const menuWeather = gm && expedition ? bandWeather() !== null : false;
+  const restWaiting = followingLate && bandRest !== null && MOVE_BRINGS.has('rest');
+  // The band's menu (S3, st-4; page 16, T6b and T5): what the band's icon buttons don't hold, each with its icon. Make
+  // camp, Quick camp and Encounter check went to the band (S2). The town's two switches and Start downtime stay until
+  // their own rows (S6's tile; the town's top) give them a home.
+  const menu = gm && (
+    <MoreMenu label="Time options">
+      <MenuItems>
+        {/* sf-3, ⚑ 4 (page 44, EN7 A): during an expedition the way to the tables is the menu's first item; no row for
+            them stands on the Scene. The screen says so where the setting has none. */}
+        {expedition && (
+          <MenuItem icon={ENCOUNTER_MARK} onClick={() => setTablesOpen('explore')}>
+            Encounter tables
+          </MenuItem>
+        )}
+        {/* gpp-12 (Francis, sitting C, 19 Dec): during an expedition the band has no facts (gpp-5), so what the GM's
+            Weather and Rest facts opened, and the place's procedure strip, open from here. Weather: the setting's
+            Weather sheet (roll, change, season), where the setting has weather. Rest: the Rest pop-up, where the mode
+            has a rest rule, with the waiting tag while the move's read is out (DC4). Procedure: the strip in a pop-up. */}
+        {expedition && menuWeather && (
+          <MenuItem icon="fluffy-cloud" onClick={() => setWeatherOpen(true)}>
+            Weather
+          </MenuItem>
+        )}
+        {expedition && bandRest && (
+          <MenuItem icon="night-sleep" onClick={() => setRestAbout(true)}>
+            Rest
+            <SyncTag waiting={restWaiting} />
+          </MenuItem>
+        )}
+        {expedition && strip.steps.length > 0 && (
+          <MenuItem icon="trail" onClick={() => setProcedureShown(true)}>
+            Procedure
+          </MenuItem>
+        )}
+        {expedition && mode?.pace === 'day' && (
+          <Switch
+            label={
+              <span className="scene-menu__switch">
+                <span className="more-menu__symbol">
+                  <UiIcon name="night-vision" />
+                </span>
+                Travelling in darkness
+              </span>
+            }
+            on={travellingInDarkness}
+            onChange={(on) => void travelInDarkness(on)}
+          />
+        )}
+        {/* The town switches (sw-2): while the mode has a check that reads one, or while it's on (so it can be turned off). Interim until S6's tile. */}
+        {(expedition || inTown) && (switches?.outDay || usesSwitch('outDay')) && (
+          <MenuItem icon="scene" onClick={() => void flipSwitch('outDay', !switches?.outDay)}>
+            {switches?.outDay ? `${OUT_DAY}: On` : `${OUT_DAY}: Off`}
+          </MenuItem>
+        )}
+        {(expedition || inTown) && (switches?.activeNight || usesSwitch('activeNight')) && (
+          <MenuItem icon="darkness" onClick={() => void flipSwitch('activeNight', !switches?.activeNight)}>
+            {switches?.activeNight ? `${ACTIVE_NIGHT}: On` : `${ACTIVE_NIGHT}: Off`}
+          </MenuItem>
+        )}
+        {/* The method by hand (EB7, elb-13 A; 69-18 E, 69-19 D): its own pop-up, a pick acts at once with Undo. */}
+        {expedition && (
+          <MenuItem icon="journey" onClick={() => setAsking('method')}>
+            Exploration method
+          </MenuItem>
+        )}
+        {/* Set time… folded into Advance by… (B12): forward by an amount, or a chosen time as a correction. */}
+        <MenuItem icon="fast-forward-button" onClick={() => setAsking('by')}>
+          Advance by
+        </MenuItem>
+        {/* Downtime's other moves (page 16, T5: with Advance by…). Downtime's top is provisional (dw-1). */}
+        {inDowntime && (
+          <MenuItem icon="fast-forward-button" onClick={() => void downtime(units.week!, '1 week')}>
+            +1 week
+          </MenuItem>
+        )}
+        {inDowntime && (
+          <MenuItem icon="calendar" onClick={() => setAsking('day')}>
+            To day
+          </MenuItem>
+        )}
+        {/* Reminders (st-3): the Reminders sheet (S10, T6). */}
+        {sessionNow === 'running' && (
+          <MenuItem icon="ringing-bell" onClick={() => setAsking('reminders')}>
+            Reminders
+          </MenuItem>
+        )}
+        {expedition && (
+          <MenuItem icon="flag-objective" sub="You'll be asked whether the party is somewhere safe" onClick={askEnd}>
+            End expedition
+          </MenuItem>
+        )}
+        {inTown && (
+          <MenuItem icon="scene" sub="A full rest for everyone, then time passes by the day" onClick={() => void beginDowntime()}>
+            Start downtime
+          </MenuItem>
+        )}
+        {inDowntime && (
+          <MenuItem icon="flag-objective" sub="Back to adventure time; the party stays where it is" onClick={() => void finishDowntime()}>
+            End downtime
+          </MenuItem>
+        )}
+        {session && (
+          <MenuItem
+            icon="power-button"
+            sub="Stop playing for today; the clock keeps its place"
+            onClick={async () => {
+              // No toast: the band offers Resume session (92-7); the Undo is in the log.
+              await actOn(endSession, { campaignId: campaign.id, session });
+            }}
+          >
+            End session
+          </MenuItem>
+        )}
+        {/* The GM's exception (lu-28, LU6; page 75, 75-G1): rare, so last and out of the way. */}
+        <MenuItem icon="crown" onClick={() => setAsking('giveXp')}>
+          Give XP or a level
+        </MenuItem>
+      </MenuItems>
+    </MoreMenu>
+  );
   const advanceNow = () => void withSeason((engine) => nextStep(engine), advanceLabel(mode!, units), isPartOfDay(mode!.step.unit) ? nextPartOfDay : advanceTime);
   const bandActions = (
     <>
@@ -3185,12 +3211,26 @@ export function SceneTime({
         returnedAt={clockTap.returnedAt}
         under={resumed ? `${resumed}.` : null}
         actions={bandActions}
-        menu={menu}
+        // Rest's waiting tag stands beside ⋯ too (gpp-12); one box always, so an open menu never closes as it comes.
+        menu={
+          menu && (
+            <span className="scene-band__menu-waiting">
+              {menu}
+              <SyncTag waiting={restWaiting} />
+            </span>
+          )
+        }
       />
       {/* Between expeditions the few facts stand centred (ap-8; T4, T5), never stretched. */}
       {!expedition && <FactsRow facts={bandFacts} onOpen={openFact} centred waiting={followingLate ? MOVE_BRINGS : undefined} />}
       {/* The strip between expeditions (S7, mc-53; page 16, T4, T5); during one it left the band (pp93-1). */}
       {!expedition && <ProcedureStrip steps={strip.steps} onOpen={setStepOpen} />}
+      {/* During one, the ⋯'s Procedure opens it in a pop-up (gpp-12); a step's text opens over it. */}
+      {procedureShown && expedition && (
+        <Dialog label="Procedure" onClose={() => setProcedureShown(false)}>
+          <ProcedureStrip steps={strip.steps} onOpen={setStepOpen} />
+        </Dialog>
+      )}
       {stepOpen && <RuleSheet placeName="" name={stepOpen.name} blocks={blocksOfRead(stepOpen.text)} onClose={() => setStepOpen(null)} />}
       {/* The band's own sheets, inside the book's faces with it (bs-1). */}
       {campDialog}
