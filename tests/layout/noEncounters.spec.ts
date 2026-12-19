@@ -2,7 +2,8 @@
 // dg-1 to dg-4, dg-17). On the layout page's invented harbour (`?placePage=spot&session=running&check=quiet`), whose
 // pack says `"encounterCheck": { "none": true, "note": … }`, the party at a spot inside it. What it checks, in plain
 // words, at 375 px and on a tablet, light and dark, with a long harbour name too (&name=long):
-//   * the Encounter check tile reads "None here" with the small line "Its own rule.", neither cut (finding 1);
+//   * the GM's band has no Encounter check tile during an expedition (gpp-5, #1385; until then it read "None here"
+//     with "Its own rule.", finding 1, which the players' tile below still checks);
 //   * the card holds no check switch (pp93-1); the Rules sheet reads "No encounters here." with its switch on, then
 //     the pack's sentence and whose rule it is;
 //   * a tap on the switch reads "Encounters as usual here." with the switch off;
@@ -22,10 +23,6 @@ async function openQuiet(page: Page, name: '' | 'long') {
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** True when the element's words overrun it (cut with an ellipsis). */
-const cut = (page: Page, part: string) =>
-  page.getByRole('button', { name: /^Encounter check:/ }).locator(part).first().evaluate((el) => el.scrollWidth > el.clientWidth + 1);
-
 for (const size of [
   { name: 'phone', width: 375, height: 812 },
   { name: 'tablet', width: 1024, height: 768 },
@@ -35,15 +32,12 @@ for (const size of [
       test.describe(`a place with no encounters (${size.width}, ${scheme}${name ? ', a long name' : ''})`, () => {
         test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-        // Purpose (dg-3, dg-17 findings 1, 2 and 4; pp93-1): the tile says "None here", "Its own rule.", whole at
-        // 375 px whatever the place's name; the card holds no "No encounters here." switch, and the Rules sheet does,
-        // with the pack's sentence and whose rule it is, and switched off, encounters as usual.
-        test('the tile says None here and the Rules sheet says No encounters here', async ({ page }) => {
+        // Purpose (dg-3, dg-17 findings 2 and 4; pp93-1, gpp-5): the GM's band has no Encounter check tile during an
+        // expedition (it left with the facts row, #1385; 93-18C); the card holds no "No encounters here." switch, and
+        // the Rules sheet does, with the pack's sentence and whose rule it is, and switched off, encounters as usual.
+        test('no band tile, and the Rules sheet says No encounters here', async ({ page }) => {
           await openQuiet(page, name);
-          const tile = page.getByRole('button', { name: /^Encounter check:/ });
-          await expect(tile).toHaveAttribute('aria-label', 'Encounter check: None here. Its own rule.');
-          expect(await cut(page, '.scene-fact__value-text')).toBe(false);
-          expect(await cut(page, '.scene-fact__sub-text')).toBe(false);
+          await expect(page.getByRole('button', { name: /^Encounter check:/ })).toHaveCount(0);
           await expect(page.getByRole('switch', { name: 'No encounters here.' })).toHaveCount(0);
           // The place card's own Rules button, not a tab: the open-tab rule's name match is a false positive here.
           // eslint-disable-next-line tome/layout-open-tab
