@@ -2,8 +2,7 @@
 // measured in a real browser on a phone (375 px) and a landscape tablet (1180 px). Purposes, in plain words:
 //   1. The place page's picture pop-up: Change and Take it off are one group in the foot's own box, one height, one
 //      width, the icon beside the word, the group filling the foot.
-//   2. The place page's + Piece form: Cancel and Add are one group at the form's foot, one height, one width, keeping
-//      the foot's right at its own width (it does not fill the foot).
+//   2. (Gone: the place page's + Piece form left with its "+ Piece", gpp-1; gm-place-page GP3, #1387.)
 //   3. The GM's wilderness day while the party is lost: Move, Spend the day looking and Set by hand are one group (side
 //      by side, or the list where the words don't fit), one height, one width, filling the card's row; the Lost card's
 //      Found the way and Still lost are one group, one height, one width.
@@ -89,24 +88,6 @@ for (const size of SIZES) {
       oneShape(await group(pop.locator('.dialog__actions > .button-group')), ['Change', 'Take it off'], size.name);
       expect(await layoutProblems(page)).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/1121b-picture-pop-${size.name}-light.png` });
-    });
-
-    test("the + Piece form's Cancel and Add: one group at the form's foot", async ({ page }) => {
-      await openPlacePage(page, '');
-      await page.locator('.place-page__foot').getByRole('button', { name: '+ Piece' }).click();
-      const end = page.locator('.place-page__form-end');
-      await expect(end.getByRole('button', { name: 'Add' })).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
-      const m = await group(end.locator('.button-group'));
-      oneShape(m, ['Cancel', 'Add'], size.name, false);
-      // Measured against the form's foot: the group keeps the foot's right, at its own width, narrower than the foot.
-      const foot = (await page.locator('.place-page__form-foot').boundingBox())!;
-      expect(Math.abs(m.group.right - (foot.x + foot.width)), `at the foot's right (${size.name})`).toBeLessThanOrEqual(1);
-      expect(m.group.width, `at its own width, not the foot's (${size.name})`).toBeLessThan(foot.width - 1);
-      expect(await layoutProblems(page)).toEqual([]);
-      // The foot in the middle of the screen, drawn with what stands around it (the phone's bars stay over its edges).
-      await end.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-      await page.screenshot({ path: `test-results/layout-screens/1121b-piece-form-${size.name}-light.png` });
     });
 
     test("the GM's wilderness day and the Lost card: one group each, lost and not lost", async ({ page }) => {

@@ -212,12 +212,12 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
     expect(document.querySelectorAll('.button-primary')).toHaveLength(0);
   });
 
-  // Purpose (story 8): between expeditions a piece's eye, the picture's eye and Hide all each open "Not shown yet" and
-  // write nothing.
-  it('between expeditions, an eye opens "Not shown yet" and writes nothing', async () => {
+  // Purpose (story 8; gpp-1): between expeditions a piece's eye and the picture's eye each open "Not shown yet" and
+  // write nothing; with a piece shown there is no Hide all for the pieces (the foot row went, gm-place-page GP3).
+  it('between expeditions, an eye opens "Not shown yet" and writes nothing; no Hide all', async () => {
     const user = userEvent.setup();
     const { row } = await inTown(REEDMOUTH, 'safe', true);
-    // One piece shown before the expedition ended, so Hide all stands.
+    // One piece shown before the expedition ended (Hide all stood for it until gpp-1).
     const shown = { ...row, pieces: row.pieces.map((p, at) => (at === 0 ? { ...p, shown: true } : p)) };
     page(null, shown);
     const events = world.tables.events.length;
@@ -232,8 +232,7 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
     await closeWhy();
     await user.click(screen.getByRole('button', { name: 'Show players the picture' }));
     await closeWhy();
-    await user.click(screen.getByRole('button', { name: 'Hide all' }));
-    await closeWhy();
+    expect(screen.queryByRole('button', { name: 'Hide all' })).toBeNull();
     expect(world.tables.events.length).toBe(events);
     expect(world.tables.piece_shows.length).toBe(shows);
   });

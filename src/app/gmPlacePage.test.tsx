@@ -9,8 +9,9 @@
 //     holds spots too; notices-for-the-gm, #1334); no "Checks here" on the card (pp93-1: the check's switch is in Rules);
 //   * the Location's card in the book's format (B3; p2p-10 to p2p-12, p2p-15; page 23, LA1): no "Pieces" heading, no
 //     kind words, no "Players see" or Rename, no calls line; the description first, its words naming other pieces
-//     marked; each further piece led by its own word, with a bare eye; Hide all at the foot beside "+ Piece", no count
-//     (#1133 B, G3); Notes folded whole, the source line inside;
+//     marked; each further piece led by its own word, with a bare eye; no "+ Piece" and no "Hide all" (gpp-1), no count
+//     (#1133 B, G3); Knowledge and Rules as one group after the pieces (GP3, #1387); Notes folded whole, the source
+//     line inside;
 //   * Knowledge opens the place's Knowledge sheet; the Rules sheet opens from Rules;
 //   * a place made by hand has no Knowledge, no Rules and no foot line; its Move on offers Somewhere else… alone, which
 //     opens the picker; with no place yet the card asks "Where are we?" and its button is Set place;
@@ -302,10 +303,10 @@ describe('the GM’s place page', () => {
 
   // Purpose (B3; p2p-10, p2p-11; page 23, LA1): the pieces stand in the book’s format with no "Pieces" heading: the
   // description once, first, the words in it that name another piece bold and underlined; each further piece led by
-  // its own word in bold, a piece with none by its words alone, and no kind word anywhere; each with its bare eye. Hide
-  // all stands at the foot, beside "+ Piece" (hx-2: Hide all only while something is shown), with no count (#1133 B,
-  // G3). No "Players see" and no Rename for players.
-  it('the pieces in the book’s format: the description first with its named words marked, lead words, no kinds, no count at the foot', async () => {
+  // its own word in bold, a piece with none by its words alone, and no kind word anywhere; each with its bare eye. No
+  // "+ Piece" and no "Hide all", with a piece shown or not (gpp-1), and no count (#1133 B, G3). No "Players see" and
+  // no Rename for players.
+  it('the pieces in the book’s format: the description first with its named words marked, lead words, no kinds, no + Piece or Hide all', async () => {
     const user = userEvent.setup();
     const { trip, row } = await at('jetty');
     const view = page(trip, row);
@@ -328,11 +329,9 @@ describe('the GM’s place page', () => {
     // The description is the first row, the others in the pack's order.
     const rows = [...document.querySelectorAll('.place-page__pieces .place-page__opens')].map((b) => b.getAttribute('aria-label'));
     expect(rows).toEqual([`Edit piece: ${JETTY_SAYS}`, 'Edit piece: Green copper; the fourth is new iron.', 'Edit piece: It goes down to a tarred skiff.', 'Edit piece: A plank walk to the wreck.']);
-    // The foot, with "+ Piece", after the last piece; no count (#1133 B, G3).
-    const foot = document.querySelector('.place-page__foot') as HTMLElement;
-    expect(within(foot).getByRole('button', { name: '+ Piece' })).toBeTruthy();
-    expect(within(foot).queryByText(/of \d+ shown/)).toBeNull();
-    expect(document.querySelector('.place-page__pieces')!.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // No "+ Piece" and no "Hide all" (gpp-1); no count (#1133 B, G3).
+    expect(screen.queryByRole('button', { name: '+ Piece' })).toBeNull();
+    expect(screen.queryByText(/of \d+ shown/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Hide all' })).toBeNull();
     const eye = within(description.closest('li') as HTMLElement).getByRole('button', { name: 'Show players' });
     expect(eye.getAttribute('aria-pressed')).toBe('false');
@@ -341,57 +340,13 @@ describe('the GM’s place page', () => {
     // Page 92 part 2 (92-6): the eye glows once and there is no toast.
     await waitFor(() => expect(world.tables.piece_shows.filter((s) => s.shown === true)).toHaveLength(1));
     expect(document.querySelector('.toast')).toBeNull();
-    // Drawn again with the description shown: Hide all stands at the foot, with no count (#1133 B, G3).
+    // Drawn again with the description shown: still no Hide all (gpp-1), and no count (#1133 B, G3).
     const shown = (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!;
     view.unmount();
     page(trip, shown);
-    const after = await waitFor(() => {
-      const found = document.querySelector('.place-page__foot') as HTMLElement | null;
-      if (!found || !within(found).queryByRole('button', { name: 'Hide all' })) throw new Error('no Hide all yet');
-      return found;
-    });
-    expect(within(after).queryByText(/of \d+ shown/)).toBeNull();
-    const hide = within(after).getByRole('button', { name: 'Hide all' });
-    // Hide all is the stacked button, the closed eye at the left of its word since #1130 (LA1, LA4).
-    expect(hide.classList.contains('stacked-button')).toBe(true);
-    const shut = render(<Icon name="eye-shut" />);
-    expect(hide.querySelector('svg')!.innerHTML).toBe(shut.container.querySelector('svg')!.innerHTML);
-    shut.unmount();
-    expect(hide.querySelector('span')!.textContent).toBe('Hide all');
-    expect(screen.getAllByRole('button', { name: 'Hide from players' })[0]!.getAttribute('aria-pressed')).toBe('true');
-  });
-
-  // Purpose (page 23, LA1 and LA4; Francis 2026-11-19: "Yes, as the frame"; #1133 B, I1, 2026-12-17): "Piece" at the
-  // foot is the stacked button, the jigsaw at the left of its word, no "+"; "Picture", while there is no picture, is the
-  // stacked button beside it with the easel, no "+". Their names for a screen reader stay "+ Piece" and "+ Picture".
-  it('"Piece" and "Picture" at the foot are stacked buttons with the jigsaw and the easel, no "+"', async () => {
-    const { trip, row } = await at('jetty');
-    page(trip, row);
-    await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` });
-    const foot = document.querySelector('.place-page__foot') as HTMLElement;
-    const add = within(foot).getByRole('button', { name: '+ Piece' });
-    expect(add.classList.contains('stacked-button')).toBe(true);
-    expect(add.querySelector('svg path')!.getAttribute('d')).toBe(ICON_SET['jigsaw-piece'].d);
-    expect(add.querySelector('span')!.textContent).toBe('Piece');
-    const picture = within(foot).getByRole('button', { name: '+ Picture' });
-    expect(picture.classList.contains('stacked-button')).toBe(true);
-    expect(picture.querySelector('svg path')!.getAttribute('d')).toBe(ICON_SET['easel'].d);
-    expect(picture.querySelector('span')!.textContent).toBe('Picture');
-    expect(picture.closest('.place-page__adds')).toBe(add.closest('.place-page__adds'));
-  });
-
-  // Purpose (la-4; 79-4 G2; #1121): the + Piece form's Cancel (the cross) and Add are one button group at the form's
-  // foot, in that order.
-  it("the + Piece form's Cancel and Add are one button group", async () => {
-    const { trip, row } = await at('jetty');
-    page(trip, row);
-    await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` });
-    await userEvent.click(within(document.querySelector('.place-page__foot') as HTMLElement).getByRole('button', { name: '+ Piece' }));
-    const cancel = await screen.findByRole('button', { name: 'Cancel' });
-    const group = cancel.closest('.button-group')!;
-    expect(group.parentElement?.className).toBe('place-page__form-end');
-    expect([...group.children].map((b) => b.textContent)).toEqual(['Cancel', 'Add']);
-    expect(cancel.querySelector('svg path')!.getAttribute('d')).toBe(ICON_SET['cancel'].d);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Hide from players' })[0]!.getAttribute('aria-pressed')).toBe('true'));
+    expect(screen.queryByRole('button', { name: 'Hide all' })).toBeNull();
+    expect(screen.queryByText(/of \d+ shown/)).toBeNull();
   });
 
   // Purpose (p2p-10: "as the first piece"): a description the GM added after other pieces still stands first.
@@ -864,8 +819,9 @@ describe('the page in tiles outside a dungeon (LA7, #903; 79-9 B)', () => {
   const TILES: PlaceTiles = { party: { here: 4, hurt: [{ name: 'Pell', hp: 3, max: 9 }] } };
 
   // Purpose (pp93-1; 93-22; stories 15, 16): the card's top holds no Checks here and no turn tile (the turn is in the
-  // band's title): the name, then Knowledge and Rules as one group, then the foot; no tiles grid in the card.
-  it('no Checks here and no turn tile: the name, then Knowledge and Rules, then the foot', async () => {
+  // band's title): the name, then the pieces, then Knowledge and Rules as one group at the card's foot (GP3, #1387),
+  // then Notes; no tiles grid in the card.
+  it('no Checks here and no turn tile: the name, the pieces, then Knowledge and Rules, then Notes', async () => {
     const { trip, row } = await at('jetty');
     page(trip, row, { tiles: TILES });
     const card = await screen.findByRole('region', { name: 'Where the party is' });
@@ -873,8 +829,8 @@ describe('the page in tiles outside a dungeon (LA7, #903; 79-9 B)', () => {
     expect(within(card).queryByText('Checks here')).toBeNull();
     expect(within(card).queryByText(/^Turn \d/)).toBeNull();
     expect(card.querySelector('.tile-grid')).toBeNull();
-    const parts = [...card.querySelectorAll('.place-page__name, .button-group, .place-page__foot')].map((n) => n.className.split(' ').find((c) => c.startsWith('place-page__') || c === 'button-group'));
-    expect(parts).toEqual(['place-page__name', 'button-group', 'place-page__foot']);
+    const parts = [...card.querySelectorAll('.place-page__name, .place-page__pieces, .button-group, .place-page__notes')].map((n) => n.className.split(' ').find((c) => c.startsWith('place-page__') || c === 'button-group'));
+    expect(parts).toEqual(['place-page__name', 'place-page__rows', 'button-group', 'place-page__notes']);
     expect(within(card.querySelector('.button-group') as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(['Knowledge', 'Rules']);
   });
 
@@ -1345,9 +1301,9 @@ describe('the trail and reading ahead (B2)', () => {
   });
 
   // Purpose (the driver's ruling "A", 2026-11-19): while reading ahead the eyes are drawn as LA3 draws them, and a tap
-  // on one opens a pop-up that says the party isn't there (never a disabled button); so do a tap on a piece and on
-  // "+ Piece". Nothing is written.
-  it('reading ahead, a tap on an eye, a piece or + Piece explains in a pop-up and writes nothing', async () => {
+  // on one opens a pop-up that says the party isn't there (never a disabled button); so does a tap on a piece. There is
+  // no "+ Piece" (gpp-1). Nothing is written.
+  it('reading ahead, a tap on an eye or a piece explains in a pop-up and writes nothing; no + Piece', async () => {
     const user = userEvent.setup();
     const { trip, row } = await partyAt(ANCHORAGE);
     const before = { places: world.tables.places.length, shows: world.tables.piece_shows.length, pieces: world.tables.place_pieces.length };
@@ -1358,7 +1314,6 @@ describe('the trail and reading ahead (B2)', () => {
     for (const tap of [
       within(description.closest('li') as HTMLElement).getByRole('button', { name: 'Show players' }),
       description,
-      within(card.querySelector('.place-page__foot') as HTMLElement).getByRole('button', { name: '+ Piece' }),
     ]) {
       await user.click(tap);
       const why = await screen.findByRole('dialog', { name: "The party isn't here" });
@@ -1366,7 +1321,8 @@ describe('the trail and reading ahead (B2)', () => {
       await user.click(within(why).getByRole('button', { name: /Close/ }));
       await waitFor(() => expect(screen.queryByRole('dialog', { name: "The party isn't here" })).toBeNull());
     }
-    // No form opened, nothing shown, nothing made.
+    // No "+ Piece"; no form opened, nothing shown, nothing made.
+    expect(within(card).queryByRole('button', { name: '+ Piece' })).toBeNull();
     expect(within(card).queryByRole('group', { name: /Edit piece|\+ Piece/ })).toBeNull();
     expect({ places: world.tables.places.length, shows: world.tables.piece_shows.length, pieces: world.tables.place_pieces.length }).toEqual(before);
   });

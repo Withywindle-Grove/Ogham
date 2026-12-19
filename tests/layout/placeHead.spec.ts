@@ -154,9 +154,9 @@ for (const size of [
 // approved 2026-11-18), at the jetty (`?placePage=spot&session=running`) with two of its five pieces shown, as LA1.
 // Purpose, in plain words: on a phone and on a tablet the card has no "Pieces" heading, no "Players see", no Rename
 // and no calls line; the description comes first with the words naming other pieces bold and underlined; there is no
-// check's card (pp93-1: Checks here went, its switch is in Rules); Hide all stands at the
-// foot beside Piece and Picture (no "+", #1133 B, I1), with no count (#1133 B, G3), every one of them 44 px tall and in one row on
-// the tablet; Notes is one folded row of 44 px with nothing of the notes showing,
+// check's card (pp93-1: Checks here went, its switch is in Rules); no "+ Piece", "+ Picture" or "Hide all" (gpp-1), and
+// no count (#1133 B, G3); Knowledge and Rules one group after the pieces, 44 px tall, straight above Notes (GP3, #1387;
+// 93-22); Notes is one folded row of 44 px with nothing of the notes showing,
 // and opened it holds the source line; Move on carries the footprints; nothing scrolls sideways, and axe finds no
 // serious problem.
 for (const size of [
@@ -165,7 +165,7 @@ for (const size of [
 ] as const) {
   test.describe(`the Location's card (${size.name}, ${size.width} px)`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
-    test('the book’s format, no count at the foot, Notes folded whole', async ({ page }) => {
+    test('the book’s format, no + Piece row or Hide all, Knowledge above Notes folded whole', async ({ page }) => {
       // Two shows and a wait for their toast to go before the picture: more than the default 30 s under load.
       test.setTimeout(60_000);
       await page.goto('/layout.html?as=gm&placePage=spot&session=running');
@@ -180,9 +180,9 @@ for (const size of [
         await page.locator('.place-page__piece').filter({ has: page.getByRole('button', { name: `Edit piece: ${words}` }) }).getByRole('button', { name: 'Show players' }).click();
       }
       await expect(card.getByRole('button', { name: 'Hide from players' })).toHaveCount(2);
-      // No count at the foot (#1133 B, G3).
+      // No count (#1133 B, G3), and no Hide all with two pieces shown (gpp-1).
       await expect(card.getByText(/of \d+ shown/)).toHaveCount(0);
-      await expect(card.getByRole('button', { name: 'Hide all' })).toBeVisible();
+      await expect(card.getByRole('button', { name: 'Hide all' })).toHaveCount(0);
       // No heading "Pieces", no Players see, no Rename, no calls line, no kind word.
       await expect(card.getByRole('heading', { name: 'Pieces' })).toHaveCount(0);
       await expect(card.getByText(/Players see|Rename for players|Calls to adventure/)).toHaveCount(0);
@@ -197,32 +197,19 @@ for (const size of [
       // No check's card on the page (pp93-1; story 15): the check's switch is the Rules sheet's.
       await expect(card.getByRole('switch', { name: /Encounter check/ })).toHaveCount(0);
       await expect(card.getByText('Checks here')).toHaveCount(0);
-      // The foot: Piece at the left, Hide all at the right, each control 44 px tall; one row on a tablet.
-      const foot = card.locator('.place-page__foot');
-      const [add, hide, f] = await Promise.all([
-        foot.getByRole('button', { name: '+ Piece' }).boundingBox(),
-        foot.getByRole('button', { name: 'Hide all' }).boundingBox(),
-        foot.boundingBox(),
+      // No "+ Piece" row (gpp-1); the foot row's Knowledge and Rules, 44 px tall, after the last piece and above Notes
+      // (GP3, #1387; 93-22).
+      for (const name of ['+ Piece', '+ Picture']) await expect(card.getByRole('button', { name })).toHaveCount(0);
+      await expect(card.locator('.place-page__foot')).toHaveCount(0);
+      const [knowledge, lastPiece, notesRow] = await Promise.all([
+        card.getByRole('button', { name: 'Knowledge' }).boundingBox(),
+        card.locator('.place-page__piece').last().boundingBox(),
+        card.locator('.place-page__notes').boundingBox(),
       ]);
-      if (!add || !hide || !f) throw new Error('not drawn');
-      for (const box of [add, hide]) expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
-      expect(Math.abs(add.x - f.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(hide.x + hide.width - (f.x + f.width))).toBeLessThanOrEqual(1);
-      if (size.name === 'tablet') expect(Math.abs(add.y + add.height / 2 - (hide.y + hide.height / 2))).toBeLessThanOrEqual(1);
-      // Piece, Picture (no picture yet) and Hide all are the stacked button, an icon at the left of the word (#1130;
-      // Piece and Picture with no "+" since #1133 B, I1), at one height.
-      for (const name of ['+ Piece', '+ Picture', 'Hide all']) {
-        const button = foot.getByRole('button', { name });
-        await expect(button).toHaveClass(/stacked-button/);
-        const [icon, word] = await Promise.all([button.locator('svg').boundingBox(), button.locator('span').boundingBox()]);
-        if (!icon || !word) throw new Error('not drawn');
-        expect(icon.x + icon.width).toBeLessThanOrEqual(word.x + 0.5);
-      }
-      expect(Math.abs(add.height - hide.height)).toBeLessThanOrEqual(1);
-      const picture = await foot.getByRole('button', { name: '+ Picture' }).boundingBox();
-      if (!picture) throw new Error('not drawn');
-      expect(Math.abs(picture.height - add.height)).toBeLessThanOrEqual(1);
-      expect(Math.abs(picture.y - add.y)).toBeLessThanOrEqual(1);
+      if (!knowledge || !lastPiece || !notesRow) throw new Error('not drawn');
+      expect(Math.round(knowledge.height)).toBeGreaterThanOrEqual(44);
+      expect(knowledge.y).toBeGreaterThanOrEqual(lastPiece.y + lastPiece.height - 0.5);
+      expect(notesRow.y).toBeGreaterThanOrEqual(knowledge.y + knowledge.height - 0.5);
       // Notes: one folded row, 44 px, the word alone; opened, the source line inside.
       const notes = card.getByRole('button', { name: 'Notes' });
       await expect(notes).toHaveText('Notes');
