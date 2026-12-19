@@ -467,14 +467,17 @@ export function toRuleSwitch(r: Record<string, unknown>): RuleSwitch {
  * own, where it loads more than one chain.
  */
 export async function loadPlaceChain(db: Db, packId: string, entryId: string, oldIdsReads: PackLocationReads = new Map()): Promise<ChainEntry[] | null> {
+  const location = (id: string) => readEntry(db, { packId, kind: 'location', entryId: id, hidden: true });
+  // The pack's format version and the place itself are asked for at once (FB-3, #1369: one round trip fewer).
+  let first: ReturnType<typeof location> | null = entryId ? location(entryId) : null;
   const versions = await loadFormatVersions(db, [packId]);
   if (!versions) return null;
   const version = versions.get(packId) ?? 1;
   const chain: ChainEntry[] = [];
-  const location = (id: string) => readEntry(db, { packId, kind: 'location', entryId: id, hidden: true });
   let next = entryId;
   while (next && chain.length < CHAIN_MAX && !chain.some((c) => c.entryId === next)) {
-    let read = await location(next);
+    let read = await (first ?? location(next));
+    first = null;
     if (read.kind === 'couldNotRead') return null;
     if (read.kind === 'nothing') {
       // An id the pack no longer has: the entry that replaced it, when one did (#315 part c; the stored id stays).

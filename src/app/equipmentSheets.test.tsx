@@ -10,6 +10,7 @@
 //      "You have 1" where the character has it; the search, the packs and the type narrow it; nothing found says so.
 //   5. A row opens the item's entry to read, with no Move to; ✕ comes back to the lists.
 //   6. A player's lists hold what is for sale only, as Add item's do (ruled 2026-10-23).
+//   7. Equipment lists' type is chips, the chosen one pressed with ✓ (F-074, 94-8B); 8. on a phone, one picker (94-P4).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -42,6 +43,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const entry = (pack: string, kind: string, id: string, name: string, data: Record<string, unknown>) => ({ id: `entry-${id}`, pack_id: pack, kind, pack_entry_id: id, name, data: { id, name, ...data } });
@@ -133,6 +135,39 @@ describe('Equipment rules (85-G1)', () => {
     expect(within(rules.getByRole('article')).getByText('Mire Zine, Item loads')).toBeTruthy();
   });
 
+  // Purpose (F-072, #1367): a rule a pack writes as plain words, a line each, with bare heading lines and a table
+  // whose cells are split by "|", reads as the book sets it out: each heading a heading, each line a paragraph, the
+  // table a real table with its head row; never one run of words with the bars in it.
+  it('sets out plain words’ lines, heading lines and a “|” table', async () => {
+    gearWorld();
+    world.tables.library_entries.push(
+      entry('pack-fen', 'gmReferencePanel', 'fen-burden', 'Burden', {
+        title: 'Burden',
+        rulesFor: 'gear',
+        entries: [
+          {
+            heading: 'Carrying',
+            text: 'Tracking the load\nCount every coin a walker carries.\nTreasure weights\nTreasure | Weight in coins\nCoin (any kind) | 1\nRing | 10\nThe table is for treasure only.',
+          },
+        ],
+      }),
+    );
+    const user = await openSheet('Equipment rules');
+    const rules = sheet('Equipment rules');
+    await user.click(within(rules.getByRole('navigation', { name: 'Contents' })).getByRole('button', { name: 'Burden' }));
+    const page = within(rules.getByRole('article'));
+    expect(page.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['Carrying', 'Tracking the load', 'Treasure weights']);
+    expect(page.getByText('Count every coin a walker carries.').tagName).toBe('P');
+    expect(page.getByText('The table is for treasure only.').tagName).toBe('P');
+    const table = within(page.getByRole('table'));
+    expect(table.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Treasure', 'Weight in coins']);
+    expect(table.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent))).toEqual([
+      ['Coin (any kind)', '1'],
+      ['Ring', '10'],
+    ]);
+    expect(page.queryByText(/\|/)).toBeNull();
+  });
+
   it('never shows a player the GM’s panel', async () => {
     gearWorld();
     await openSheet('Equipment rules');
@@ -214,6 +249,38 @@ describe('Equipment lists (85-G2)', () => {
     await user.click(read.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Eel knife' })).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Equipment lists' })).toBeTruthy();
+  });
+
+  // 7. F-074 (ff-8; 94-8B; #1374): the type is chips, All first, every type in view; the chosen chip is pressed and
+  //    says ✓ before its name, so the choice never leans on colour alone.
+  it('shows the type as chips, the chosen one pressed with ✓', async () => {
+    gearWorld();
+    const user = await openSheet('Equipment lists');
+    const group = within(sheet('Equipment lists').getByRole('group', { name: 'Type' }));
+    const chips = () => group.getAllByRole('button');
+    expect(chips().map((c) => c.textContent)).toEqual(['✓ All', 'Weapons', 'Gear']);
+    expect(chips().every((c) => c.classList.contains('chip'))).toBe(true);
+    await user.click(group.getByRole('button', { name: 'Gear' }));
+    expect(chips().map((c) => c.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
+    expect(group.getByRole('button', { name: 'Gear' }).textContent).toBe('✓ Gear');
+    expect(tableNames()).toEqual(['Gear']);
+  });
+
+  // 8. F-074 (ff-8; 94-P4; #1374): on a phone the type is one picker, "Type: All ▾"; a type picked from it narrows the
+  //    lists, and the face then names it.
+  it('shows the type as one picker on a phone', async () => {
+    // A phone's width: the pretend browser has no matchMedia, so the test gives one that matches the phone's query only.
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 599px)', media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    gearWorld();
+    const user = await openSheet('Equipment lists');
+    const lists = sheet('Equipment lists');
+    expect(lists.queryByRole('group', { name: 'Type' })).toBeNull();
+    const picker = lists.getByRole('combobox', { name: 'Type' });
+    expect(within(picker).getAllByRole('option').map((o) => o.textContent)).toEqual(['All', 'Weapons', 'Gear']);
+    expect(picker.parentElement!.textContent).toContain('Type: All▾');
+    await user.selectOptions(picker, 'Weapons');
+    expect(tableNames()).toEqual(['Weapons']);
+    expect(picker.parentElement!.textContent).toContain('Type: Weapons▾');
   });
 
   it('holds what is for sale only, for a player', async () => {

@@ -136,7 +136,7 @@ describe("the item's pop-up and the item's entry read alike (FX2-8)", () => {
     const rows = within(screen.getByRole('region', { name: 'Storm lantern' }))
       .getAllByRole('button')
       .map((b) => b.textContent ?? '');
-    expect(within(screen.getByRole('group', { name: 'Move to' })).getByRole('button', { name: 'Reed basket' })).toBeTruthy();
+    expect(within(screen.getByRole('radiogroup', { name: 'Move to' })).getByRole('radio', { name: 'Reed basket' })).toBeTruthy();
     expect(rows.some((r) => r === 'Give to')).toBe(true);
     expect(rows.at(-1)).toMatch(/^Drop/);
   });

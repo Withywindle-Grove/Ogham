@@ -182,7 +182,13 @@ function PackTab({
   onToNew,
   stored,
   apart = null,
+  player,
 }: {
+  /**
+   * In the GM's view of a character (pg32-3), the user id of the character's player, passed by the host until the
+   * view's context carries it (cs-41, ap5-10): whose characters the stash's screen takes for. Left out elsewhere.
+   */
+  player?: string;
   /**
    * At hand only (la-5; page 79, 79-11): places outside At hand for the weapon in hand and the light, given by the
    * Player tab, which draws them as tiles above At hand. `inHand` takes the weapon in hand's block; `light` the
@@ -366,7 +372,7 @@ function PackTab({
   // The GM's view as the player (pg32-3): set inside the view, null outside it.
   const playerView = usePlayerView();
   // Who is looking (cs-41, ap5-10): the equipment sheets' GM reading reads the viewer value.
-  const viewer = useViewer(user, campaign.id);
+  const viewer = useViewer(user, campaign.id, player);
   // What is new is read on the whole Pack tab only, never At hand's, the GM's console or the GM's view (⚑ F5's lean).
   const findsOf = view === 'pack' && carrierId !== null && playerView === null ? carrierId : null;
 
@@ -430,10 +436,13 @@ function PackTab({
    * A character's load from what they carry (the pack's own, and a taker's room on the stash's screen, K11). A one-off
    * waiting for the GM counts for nothing until approved; what isn't carried ("Other") never counts.
    */
+  // The carrier's own coin (FB-11), one weight a coin: as the store holds it, else this screen's own read; none when the
+  // reader can't see it. Never the stash's coin: that is nobody's load.
+  const coinOf = (actorId: string): Coins | null => (stored !== undefined ? (stored?.pack?.purses.get(actorId) ?? null) : read?.of === actorId ? read.coins : null);
   const loadOf = (carrier: NamedCarrier | null, from = loaded): CarriedLoad => {
     if (!rules || !carrier?.actorId) return { mode: 'none' } as CarriedLoad;
     const treasureOf: TreasureSwitch = from && from !== 'error' ? (from.treasure.get(carrier.actorId) ?? null) : null;
-    return carrierLoad(linesOf(carrier, from), carrier.actorId, rules, mode, treasureOf);
+    return carrierLoad(linesOf(carrier, from), carrier.actorId, rules, mode, treasureOf, coinOf(carrier.actorId));
   };
   const carried = loadOf(main);
   const treasureSuggested = carried.mode === 'armour' ? (carried.treasureSuggested ?? carried.carriesTreasure) : false;
@@ -454,7 +463,11 @@ function PackTab({
   // The stash's screen is drawn only on its own player's pack with the stash read (below). Read, and it can't be (a
   // failed read, the stash or the character gone), the screen that holds it open is told, so its bar stops saying
   // "Party stash" over the pack (review of #66, nit 2).
-  const stashDrawable = !!(mine && stash && own);
+  // The GM's view of a character has the way too (ff-10, F-085; 94-10B): Move to has no stash since F-070.
+  // Who is looking reads the viewer value (cs-41): the character's own player (or the GM in his view of it), or the GM.
+  const ownsMain = !!main && main.ownerUserId === viewer.readsAs;
+  const stashWay = ownsMain || (viewer.seesAsGm && !!main?.actorId);
+  const stashDrawable = !!(mine && stash && stashWay);
   useEffect(() => {
     if (view === 'pack' && stashShown && loaded !== null && !stashDrawable) setStash(false);
   }, [view, stashShown, loaded, stashDrawable, setStash]);
@@ -497,7 +510,7 @@ function PackTab({
   const tapToast = useTapToast();
   // The stash's coin (K13, pu-3): read while its own screen is open (every member may read it). Offline, the last read
   // stays, as the rest of the stash does.
-  const stashCoinOf = stashShown && stash && own ? stash.locationId : null;
+  const stashCoinOf = stashShown && stash && stashWay ? stash.locationId : null;
   const [stashCoin, setStashCoin] = useState<{ of: string; coins: Coins } | null>(null);
   const [stashCoinOpen, setStashCoinOpen] = useState(false);
   useEffect(() => {
@@ -870,9 +883,9 @@ function PackTab({
       offlineBox={boxAsked && !online}
     />
   );
-  // The "Party stash" row (K11, PK1, PK6): a player's way to the stash's own screen, under the coin line. The GM has
-  // the stash on the console (K15 brings its own frame).
-  const stashRow = mine && stash && own && view === 'pack' && (
+  // The "Party Stash" row (K11, PK1, PK6): a player's way to the stash's own screen, under the coin line; the GM's in
+  // his view of a character too (ff-10). The GM also has the stash on the console (K15 brings its own frame).
+  const stashRow = mine && stash && stashWay && view === 'pack' && (
     <StashRow
       name={stash.name}
       note={online ? thingCount(stashLines.length) : `${thingCount(stashLines.length)}, as last seen`}
@@ -899,6 +912,7 @@ function PackTab({
           treasureSwitch,
           sort,
           stashLines,
+          purse: coinOf(mine.actorId),
         })
       : null;
   // The stash's coin on its tile (85-A1, "5 things, 412 gold"): as the campaign store holds it; off the store, none.
@@ -1064,9 +1078,12 @@ function PackTab({
       {spendSheet.sheet}
     </div>
   );
-  if (stashShown && mine && stash && own) {
+  if (stashShown && mine && stash && stashWay) {
     // The party stash's own screen (K11), in place of the pack; Put in adds to it (today's Add item, the PR's ⚑).
-    const takers = carriers.filter((c) => c.actorId !== null && c.ownerUserId === user.id);
+    // Whom it takes for (PK9b): the characters of whoever reads this pack as its own (cs-41: in the GM's view of a
+    // character, its player's); a pack read as nobody's own (the GM's console on a player's character) takes for that
+    // character only, never for the GM's own (review of PR 1381, finding 1).
+    const takers = mine.ownerUserId === viewer.readsAs ? carriers.filter((c) => c.actorId !== null && c.ownerUserId === viewer.readsAs) : [mine];
     const taker = takers.find((c) => c.actorId === takerId) ?? mine;
     /**
      * Take (K12; pk-2, pk-3, PK4b): this many of the line goes loose to the taker (inventory.move, logged), then the toast
@@ -1208,7 +1225,7 @@ function PackTab({
   return (
     // Every pop-up on the Pack is a Sheet (plan m5b-players-screens-standard A4): up from the bottom on a phone.
     <SheetScope.Provider value>
-    <section className={layout} aria-label={mine ? `${possessive(mine.name)} pack` : 'Party stash'}>
+    <section className={layout} aria-label={mine ? `${possessive(mine.name)} pack` : 'Party Stash'}>
       {/* Got it's and Carrying treasure's refusals: the pop-up from the tapped button (92-8; review Important 5). */}
       {blocked.sheet}
       {carrierId === null && (
@@ -1230,7 +1247,7 @@ function PackTab({
           ))}
         </div>
       )}
-      <h1 className={inBar ? 'visually-hidden' : 'pack__title'}>{mine ? `${possessive(mine.name)} pack` : 'Party stash'}</h1>
+      <h1 className={inBar ? 'visually-hidden' : 'pack__title'}>{mine ? `${possessive(mine.name)} pack` : 'Party Stash'}</h1>
       {!side && summary}
       <div className="pack__list" ref={listRef}>
       <ErrorToast message={problem} />
