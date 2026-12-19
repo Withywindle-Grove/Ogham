@@ -63,33 +63,16 @@ interface Screen {
 const screens: Screen[] = [
   {
     picture: 'place-page-harbour',
-    title: "the GM's place page: Locations' one lines and the harbour's own check",
-    url: '/layout.html?as=gm&placePage=spots&session=running&hidden=location:identity,location:encounterCheck',
+    // The harbour's own check and the jetty's stand-in check left the card with "Checks here" (pp93-1), and their
+    // pack sentence with it (#1133 B, G1's ⓘ): no GM screen the layout page reaches reads it now (#1386's ⚑).
+    title: "the GM's place page: Locations' one lines",
+    url: '/layout.html?as=gm&placePage=spots&session=running&hidden=location:identity',
     part: 'main',
     fact: (page) => page.getByText('Where the bog road gives out.'),
-    // The pack's sentence is behind the check's ⓘ since #1133 B, G1: the ⓘ stands only where the sentence is read.
-    more: [(page) => page.locator('.place-page__check').getByRole('button', { name: /^About / })],
     ready: (page) => page.getByText('What the tide left').first(),
   },
-  {
-    picture: 'place-page-jetty',
-    title: "the GM's place page at the jetty: the check of the place it sits in",
-    url: '/layout.html?as=gm&placePage=spot&session=running&hidden=location:identity,location:encounterCheck',
-    part: 'main',
-    // The pack's sentence is behind the check's ⓘ since #1133 B, G1: the ⓘ stands only where the sentence is read.
-    fact: (page) => page.locator('.place-page__check').getByRole('button', { name: /^About / }),
-    ready: (page) => page.locator('.place-page__name'),
-  },
-  {
-    picture: 'rules-strip',
-    // Its own procedure stood in the GM's strip until gpp-5 (#1385; 93-18C): during an expedition the GM's band has no
-    // strip, so only the rule's button is left to show here.
-    title: "the place's rules strip: its rule's button",
-    url: '/layout.html?as=gm&placePage=spots&session=running&hidden=location:rules',
-    part: 'main',
-    fact: (page) => page.getByRole('button', { name: /Someone fell in/ }),
-    ready: (page) => page.locator('.place-page__name'),
-  },
+  // (rules-strip, the place's own procedure and its rule's button from the hidden part, went in pp93-1: the rule's
+  // button left the card's head (#1386), and the strip left the GM's band during an expedition (gpp-5, #1385; 93-18C).)
   {
     picture: 'move-on',
     title: "Move on (GM): the far places' numbers",

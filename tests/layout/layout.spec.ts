@@ -1480,15 +1480,15 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The jetty's book text for the GM opened in place (gt-1; page 15 BT1, home B; the whole Scene's S14): its list and
-    // its boxed aside, under the row, above Knowledge and Rules; the jetty with no pieces (`&bare=1`), as a place with
-    // pieces drops the book's words (fx3-10).
+    // The jetty's book text for the GM in book mode (gt-1; page 15 BT1, home B; the whole Scene's S14; pp93-1, 93-16):
+    // its list and its boxed aside in place of the place rows, above Knowledge and Rules; the jetty with no pieces
+    // (`&bare=1`), as a place with pieces drops the book's words (fx3-10).
     name: 'gm-place-page-book-text',
     open: async (page) => {
       await page.goto('/layout.html?as=gm&placePage=spot&bare=1');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      await page.getByRole('button', { name: /From the book, for the GM/ }).click();
-      await expect(page.getByRole('region', { name: 'From the book, for the GM' }).getByText('If the party asks the ferrymen about the ring.')).toBeVisible();
+      await page.getByRole('button', { name: 'From the book', exact: true }).click();
+      await expect(page.getByRole('region', { name: 'From the book', exact: true }).getByText('If the party asks the ferrymen about the ring.')).toBeVisible();
     },
   },
   {
