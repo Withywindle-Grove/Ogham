@@ -200,8 +200,11 @@ export function MenuItems({ children }: { children: ReactNode }) {
   return <div className="more-menu__section more-menu__section--items">{children}</div>;
 }
 
-/** This device: the theme and text size, below a divider in every ⋯ menu. */
-export function DeviceMenuSection() {
+/**
+ * This device: the theme and text size, below a divider in every ⋯ menu; `extra`, a screen's own device rows after
+ * them (the GM's "Fold the header when idle", FB-14).
+ */
+export function DeviceMenuSection({ extra }: { extra?: ReactNode } = {}) {
   return (
     <div className="more-menu__section">
       <p className="label">This device</p>
@@ -209,6 +212,7 @@ export function DeviceMenuSection() {
       <ThemeToggle />
       <p className="auth__meta">Text size</p>
       <TextSizeToggle />
+      {extra}
     </div>
   );
 }

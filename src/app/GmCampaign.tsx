@@ -64,7 +64,7 @@ import { coinsOf } from '../modules/characters/startingGear.ts';
 import { addTypedToHomebrew, typedOnCharacter } from './homebrewAdds.ts';
 import { CastingStatus } from './EquipWarning.tsx';
 import { ReviewScreen } from '../ui/organisms.tsx';
-import { Chip, StackedButton } from '../ui/parts.tsx';
+import { Chip, StackedButton, Switch } from '../ui/parts.tsx';
 import { GmException } from './GmException.tsx';
 import { reviewSections } from './reviewSections.ts';
 import { abilityNames } from '../modules/characters/creation.ts';
@@ -86,6 +86,7 @@ import { SceneMoveProvider } from './sceneMove.tsx';
 import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
 import { foldParts, HeaderFoldAlerts, HeaderFoldProvider, useHeaderFold } from './headerFold.tsx';
+import { useIdleFold } from './idleFold.ts';
 import { useGmSceneStates } from './gmSceneStates.tsx';
 import { CatchingUpSay, PlayerStateLine } from './player/PlayerStates.tsx';
 import { BookType } from '../ui/creation.tsx';
@@ -192,7 +193,11 @@ export function GmCampaign({
   const bar = !phone && !sideways;
   // The header folds on Scene as the page scrolls (FB-6, #1372; ff-4, ff-5; 94-3 to 94-6, 94-P2): the phone's row (no
   // Menu bar) shows the strip only.
-  const fold = useHeaderFold(section === 'scene' && !stashOpen && !viewing && !sheetFor && !editFor, !bar);
+  // Folding when idle (FB-14, ff-6): the GM's switch in This device, off unless turned on; shown with the Menu bar only,
+  // as a phone shows the strip and never the band back (ff-5), so there it would change nothing.
+  const [idleFold, setIdleFold] = useIdleFold();
+  const fold = useHeaderFold(section === 'scene' && !stashOpen && !viewing && !sheetFor && !editFor, !bar, idleFold);
+  const deviceRows = bar ? <Switch label="Fold the header when idle" on={idleFold} onChange={setIdleFold} /> : undefined;
   // The campaign's name and sigil for the Menu bar (mpd-7), read again after a save from its pop-up. Read only with the
   // bar: a phone's `CampaignHeading` reads its own (PR 1182 review, nit).
   const [headingVersion, setHeadingVersion] = useState(0);
@@ -428,7 +433,7 @@ export function GmCampaign({
 
   if (stashOpen) {
     return (
-      <CampaignMenuProvider gm={campaignItems}>
+      <CampaignMenuProvider gm={campaignItems} device={deviceRows}>
       <BelowTopRowProvider below={compactStrip}>
         <section className="gm gm--sub">
           <TopRow back="Players" onBack={() => setStashOpen(false)} />
@@ -443,7 +448,7 @@ export function GmCampaign({
   if (viewing) {
     // The GM's view as the player (tfg-1; page 32): the character's Player screen, the band under its top row.
     return (
-      <CampaignMenuProvider gm={campaignItems}>
+      <CampaignMenuProvider gm={campaignItems} device={deviceRows}>
         <CharacterView
           db={db}
           user={user}
@@ -482,7 +487,7 @@ export function GmCampaign({
       reload();
     };
     return (
-      <CampaignMenuProvider gm={campaignItems}>
+      <CampaignMenuProvider gm={campaignItems} device={deviceRows}>
         <BelowTopRowProvider below={compactStrip}>
           <CharacterSheet key={editFor} db={db} user={user} characterId={editFor} backLabel="Players" onBack={back} onEdited={back} />
         </BelowTopRowProvider>
@@ -492,7 +497,7 @@ export function GmCampaign({
 
   if (sheetFor) {
     return (
-      <CampaignMenuProvider gm={campaignItems}>
+      <CampaignMenuProvider gm={campaignItems} device={deviceRows}>
       <BelowTopRowProvider below={compactStrip}>
         <CharacterSheet
           db={db}
@@ -589,7 +594,7 @@ export function GmCampaign({
     <WaitingPopUps playersRead={playersCount.read} />
     <HeaderFoldAlerts fold={fold} />
     {/* The drawer's gear opens the campaign's settings, Rules for this campaign (Design on #549). */}
-    <CampaignMenuProvider gm={campaignItems} settings={() => setSection('rules')}>
+    <CampaignMenuProvider gm={campaignItems} device={deviceRows} settings={() => setSection('rules')}>
       <HeaderFoldProvider fold={fold}>
       <BelowTopRowProvider below={compactStrip}>
     <section className={bar ? 'gm gm--bar' : 'gm'}>

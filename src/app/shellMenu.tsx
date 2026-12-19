@@ -34,6 +34,8 @@ type CampaignMenu = {
    * where no player's menu stands (the GM's, and the GM's view as a player).
    */
   rules?: () => void;
+  /** This device's rows of the screen's own, after the theme and the text size (the GM's idle fold switch, FB-14). */
+  device?: ReactNode;
 };
 
 /**
@@ -58,8 +60,8 @@ export function PersonProvider({ name, children }: { name: string; children: Rea
  * player's Full character sheet, Company, Setting rules), `characters` the way to Your characters, `gm` the GM's
  * (Companies). `characterRows` show in the phone's drawer only.
  */
-export function CampaignMenuProvider({ items, characters, characterRows, gm, settings, rules, children }: CampaignMenu & { children: ReactNode }) {
-  return <CampaignItems.Provider value={{ items, characters, characterRows, gm, settings, rules }}>{children}</CampaignItems.Provider>;
+export function CampaignMenuProvider({ items, characters, characterRows, gm, settings, rules, device, children }: CampaignMenu & { children: ReactNode }) {
+  return <CampaignItems.Provider value={{ items, characters, characterRows, gm, settings, rules, device }}>{children}</CampaignItems.Provider>;
 }
 
 /** The way to a player's Setting rules screen, as the ⋯'s item goes there; null where the menu has none (sl-12). */
@@ -82,7 +84,7 @@ export function ShellMenuItems() {
           {campaign.gm}
         </MenuItems>
       )}
-      <DeviceMenuSection />
+      <DeviceMenuSection extra={campaign?.device} />
       {(library || account) && (
         <MenuItems>
           {library}
@@ -140,7 +142,7 @@ export function DrawerSections<T extends string>({ tabs, current, onSelect }: { 
  * screen: the campaign's name (with the GM's gear, which opens Rules for this campaign; Design on #549), then **This campaign**, **Your characters**, **As the GM** (the GM's items) and
  * **Elsewhere** (Your campaigns, then Rules library: F-037, #1296), each left out when empty; the person at the foot,
  * whose row unfolds This device and the account's items (About this app, Sign out). Every item is the ⋯'s own (`CampaignMenuProvider`,
- * `ShellMenuProvider`), never a copy. Choosing an item closes it; a switch (theme, text size) or the foot's fold
+ * `ShellMenuProvider`), never a copy. Choosing an item closes it; a setting (theme, text size, a switch) or the foot's fold
  * doesn't. On a tablet and a PC (the Menu bar, mpd-2) it opens from ≡ too, and takes a first group, **Sections**:
  * `sections` (`DrawerSections`), then **Log** (`onLog`); and `reference`, the GM's Reference, first in As the GM.
  */
@@ -212,7 +214,7 @@ export function ShellDrawer({
         aria-label="Menu"
         onClick={(event) => {
           const chosen = (event.target as HTMLElement).closest('button');
-          if (chosen && !chosen.hasAttribute('aria-pressed') && !chosen.hasAttribute('aria-expanded')) onClose();
+          if (chosen && !chosen.hasAttribute('aria-pressed') && !chosen.hasAttribute('aria-checked') && !chosen.hasAttribute('aria-expanded')) onClose();
         }}
       >
         <DrawerGroup title="Sections" sections>
@@ -239,7 +241,7 @@ export function ShellDrawer({
           </button>
           {footOpen && (
             <div className="nav-drawer__settings">
-              <DeviceMenuSection />
+              <DeviceMenuSection extra={campaign?.device} />
               {account && <MenuItems>{account}</MenuItems>}
               <AppVersionSection />
             </div>
