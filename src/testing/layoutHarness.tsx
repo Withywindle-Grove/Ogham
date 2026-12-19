@@ -4174,7 +4174,7 @@ if (hiddenFlag) {
   }
 }
 
-// #1133 C, group a: `?la1133cA=empty|homebrew|options|edit` sets the data for its pictures, in its own
+// #1133 C, group a: `?la1133cA=empty|homebrew|options|rival|edit` sets the data for its pictures, in its own
 // file (src/testing/la1133cAScenes.ts), so nothing else on this page changes.
 const la1133cA = new URLSearchParams(window.location.search).get('la1133cA');
 if (la1133cA) (await import('./la1133cAScenes.ts')).addLa1133cAScene(world, { gm, campaign }, la1133cA);

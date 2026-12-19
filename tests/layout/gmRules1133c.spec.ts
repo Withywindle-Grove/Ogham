@@ -111,6 +111,30 @@ const oneGroup = (row: Locator) =>
     return problems;
   });
 
+/**
+ * Whether the card's ⓘ stands 0 to 12 px after the end of its fold row's drawn words. The words are measured by their
+ * text nodes only: a range over the whole button also returns the boxes of its spans, and the label's span stretches
+ * across its grid column, so it would measure the row, not the words.
+ */
+async function infoAfterWords(card: Locator, row: RegExp, words: string) {
+  const [wordsEnd, info] = await Promise.all([
+    card.getByRole('button', { name: row }).evaluate((el) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let end = -Infinity;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) end = Math.max(end, rect.right);
+      }
+      return end;
+    }),
+    card.getByRole('button', { name: words }).boundingBox(),
+  ]);
+  const gap = info!.x - wordsEnd;
+  return gap >= 0 && gap <= 12 ? true : `the ⓘ is ${Math.round(gap)} px after the words`;
+}
+
 /** The ⓘ's drawn glyph: its form (small caps or not) and its height, to compare two ⓘ on one screen. */
 const glyph = (info: Locator) =>
   info.locator('span').evaluate((el) => ({ variant: getComputedStyle(el).fontVariantCaps, height: Math.round(el.getBoundingClientRect().height) }));
@@ -204,18 +228,25 @@ for (const size of [
       // The ⓘ beside the rule's words, as the optional rules' ⓘ beside their names: measured from the end of the drawn
       // words (not the fold row's box) on the short card, whose words fit one line at both widths.
       const short = page.locator('.rule-card', { has: page.getByRole('button', { name: /^Ac style/ }) });
-      const [wordsEnd, info] = await Promise.all([
-        short.getByRole('button', { name: /^Ac style/ }).evaluate((el) => {
-          const range = document.createRange();
-          range.selectNodeContents(el);
-          return Math.max(...[...range.getClientRects()].map((r) => r.right));
-        }),
-        short.getByRole('button', { name: TWO }).boundingBox(),
-      ]);
-      expect(info!.x - wordsEnd, 'beside the words').toBeGreaterThanOrEqual(0);
-      expect(info!.x - wordsEnd, 'beside the words').toBeLessThanOrEqual(12);
+      expect(await infoAfterWords(short, /^Ac style/, TWO)).toBe(true);
       await check(page, 'rule-card', card);
       await openInfo(page, TWO, 'Initiative ties between two lantern wardens on the same count', 'rule-card-info', card);
+    });
+
+    test('Setting rules: the New choice card a newly added pack offers, its ⓘ beside the rule’s words', async ({ page }) => {
+      await page.goto('/layout.html?as=gm&la1133cA=rival');
+      await campaignRow(page).click();
+      await openTab(page, 'Rules');
+      await page.getByRole('button', { name: 'From your library', exact: true }).click();
+      await page.getByRole('button', { name: 'Add The Marsh Ledger to this campaign' }).click();
+      // The ledger has an optional rule, so its choices come first.
+      await page.getByRole('button', { name: 'Add to this campaign' }).click();
+      const words = 'Two packs offer it; one choice counts for the campaign.';
+      const card = page.locator('.rule-card', { has: page.getByRole('button', { name: words }) });
+      await expect(card).toBeVisible();
+      expect(await infoAfterWords(card, /^New choice for/, words)).toBe(true);
+      await check(page, 'new-choice-card', card);
+      await openInfo(page, words, 'New choice for ac style', 'new-choice-card-info', card);
     });
 
     test('a new campaign’s step 3: the rule card’s ⓘ beside its row', async ({ page }) => {

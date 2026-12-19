@@ -7,6 +7,8 @@
 //             browser the homebrew's Edit, Delete from homebrew and its confirm, and the other version's (R3-33, R3-35)
 //   options   River Rules' preset Lamplit river changes a rule, so its pop-up offers Use and Not now (R3-24); The Reed
 //             Almanac, in the library only, has an optional rule, so adding it asks first (R3-29)
+//   rival     The Marsh Ledger, in the library only, answers River Rules' Armour class rule another way: adding it
+//             offers Setting rules' "New choice" card, its ⓘ beside the rule's words (R4-30)
 //   edit      an empty homebrew under the library's The Reed Zine, which has Rope, 50 ft, and an exception that uses
 //             River Rules' rope: an edit of the rope asks "Make your edit count?" both ways (R3-25, R3-26)
 import type { FakeWorld } from './fakeDb.ts';
@@ -14,6 +16,7 @@ import type { FakeWorld } from './fakeDb.ts';
 const HOME = 'pack-la1133ca-home';
 const ZINE = 'pack-la1133ca-zine';
 const ALMANAC = 'pack-la1133ca-almanac';
+const LEDGER = 'pack-la1133ca-ledger';
 
 const pack = (gm: string, id: string, name: string, campaignId: string | null) => ({
   id,
@@ -86,6 +89,22 @@ export function addLa1133cAScene(world: FakeWorld, { gm, campaign }: { gm: strin
       pack_entry_id: 'night-ferries',
       name: 'Ferries run at night',
       data: { id: 'night-ferries', name: 'Ferries run at night', default: 'off', changeLater: 'allow', choices: [{ id: 'on', name: 'Yes' }, { id: 'off', name: 'No' }] },
+    });
+    return;
+  }
+  if (scene === 'rival') {
+    // River Rules' Armour class and The Marsh Ledger's (library only) answer one rule: adding the ledger offers
+    // "New choice for ac style" on Setting rules.
+    const ac = tables.library_entries.find((e) => e.id === 'entry-ac-style');
+    if (ac) ac.data = { ...(ac.data as Record<string, unknown>), ruleKey: 'ac-style' };
+    tables.packs.push({ ...pack(gm, LEDGER, 'The Marsh Ledger', null), kind: 'setting' });
+    tables.library_entries.push({
+      id: 'entry-la1133ca-ledger-ac',
+      pack_id: LEDGER,
+      kind: 'option',
+      pack_entry_id: 'ledger-ac',
+      name: 'Armour class',
+      data: { id: 'ledger-ac', name: 'Armour class', ruleKey: 'ac-style', default: 'up', changeLater: 'never', choices: [{ id: 'up', name: 'Upwards' }, { id: 'down', name: 'Downwards' }] },
     });
     return;
   }
