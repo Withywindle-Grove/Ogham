@@ -110,6 +110,8 @@ for (const size of SIZES) {
         const toast = page.locator('.toast').filter({ hasText: /reached level 4\. Hit points/ });
         await expect(toast).toBeVisible();
         await expect(toast).toContainText('Beacon call, The Heron Mother’s tier 2 garb.');
+        // The Player tab behind the toast has caught up (review 2 of PR 1440, nit 3), as the 75-F1 test waits.
+        await expect(page.locator('.player-level')).toContainText('level 4');
         await checked(page, `1378-toast-garb-${shot(size.width)}-light`);
       });
     }

@@ -138,8 +138,12 @@ for (const size of SIZES) {
     if (scheme === 'light' && (size.width === 1180 || size.width === 375)) {
       test(`the preview with a garb tier, and its Read (${at})`, async ({ page }) => {
         const sheet = await openPreview(page, size.width, size.height, scheme, 'previewgarb');
-        await expect(sheet.getByText('The Heron Mother’s tier 2 garb. Given free, into your pack', { exact: true })).toBeVisible();
+        const line = sheet.getByText('The Heron Mother’s tier 2 garb. Given free, into your pack', { exact: true });
+        await expect(line).toBeVisible();
         await targetsAndAccent(sheet);
+        // At 375 the garb's row is below the fold: bring it into the picture (review 2 of PR 1440, nit 2).
+        await line.scrollIntoViewIfNeeded();
+        await expect(line).toBeInViewport({ ratio: 1 });
         await checked(page, `1378-preview-garb-${shot(size.width)}-light`);
         await sheet.getByRole('button', { name: 'Read Reed mantle' }).click();
         const read = page.getByRole('dialog', { name: 'Reed mantle' });
