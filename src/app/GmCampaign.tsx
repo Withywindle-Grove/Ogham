@@ -85,6 +85,7 @@ import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
 import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
+import { foldParts, HeaderFoldAlerts, HeaderFoldProvider, useHeaderFold } from './headerFold.tsx';
 import { useGmSceneStates } from './gmSceneStates.tsx';
 import { CatchingUpSay, PlayerStateLine } from './player/PlayerStates.tsx';
 import { BookType } from '../ui/creation.tsx';
@@ -189,6 +190,9 @@ export function GmCampaign({
   // as two queries, as the Player screen asks them (#1168), so a test's window that reads widths only is never one.
   const sideways = useMedia(SHORT) && !wide;
   const bar = !phone && !sideways;
+  // The header folds on Scene as the page scrolls (FB-6, #1372; ff-4, ff-5; 94-3 to 94-6, 94-P2): the phone's row (no
+  // Menu bar) shows the strip only.
+  const fold = useHeaderFold(section === 'scene' && !stashOpen && !viewing && !sheetFor && !editFor, !bar);
   // The campaign's name and sigil for the Menu bar (mpd-7), read again after a save from its pop-up. Read only with the
   // bar: a phone's `CampaignHeading` reads its own (PR 1182 review, nit).
   const [headingVersion, setHeadingVersion] = useState(0);
@@ -541,6 +545,7 @@ export function GmCampaign({
         ...(retired ? {} : { titleTap: { label: `Rename ${heading.name} and change its sigil`, onOpen: () => setRenaming(true) } }),
       }}
       catchingUp={pill}
+      fold={foldParts(fold, heading.name)}
     />
   ) : (
     // A phone and a phone on its side (#1336; 92-P5, 92-P5s): ≡, Notices, the name, the "!" and ✉; Reference in the drawer.
@@ -552,6 +557,7 @@ export function GmCampaign({
       drawer={campaign.name}
       logTab
       catchingUp={pill}
+      fold={foldParts(fold, campaign.name)}
       phoneRow={{
         notices: <GmNoticesDoor players={playersCount} onScene={section === 'scene'} toScene={() => select('scene')} />,
         urgent: <GmUrgentDoor onScene={section === 'scene'} toScene={() => select('scene')} />,
@@ -581,8 +587,10 @@ export function GmCampaign({
       }
     />
     <WaitingPopUps playersRead={playersCount.read} />
+    <HeaderFoldAlerts fold={fold} />
     {/* The drawer's gear opens the campaign's settings, Rules for this campaign (Design on #549). */}
     <CampaignMenuProvider gm={campaignItems} settings={() => setSection('rules')}>
+      <HeaderFoldProvider fold={fold}>
       <BelowTopRowProvider below={compactStrip}>
     <section className={bar ? 'gm gm--bar' : 'gm'}>
       {top}
@@ -799,6 +807,7 @@ export function GmCampaign({
       </div>
     </section>
           </BelowTopRowProvider>
+      </HeaderFoldProvider>
     </CampaignMenuProvider>
     </SceneWaitingProvider>
   );
