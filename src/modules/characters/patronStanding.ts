@@ -3,9 +3,10 @@
 // why and how to atone. Kept in its own table (public.patron_standings,
 // supabase/migrations/20261217060000_mp1_989_patron_standing.sql) that only the GM writes and only the GM and the
 // character's player read (hard rule 5). One command sets the whole standing; Undo is the log's reversing event. No
-// screen here: the readers are MP-2, the pop-ups MP-5 and MP-6.
+// screen here: the readers are MP-2 and Pray (MP-4, `loadStanding`), the pop-ups MP-5 and MP-6.
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
+import type { Db } from '../../core/supabase.ts';
 
 type Target = { id: string; campaignId: string };
 
@@ -55,6 +56,12 @@ export function readStanding(row: unknown): PatronStanding {
     why: wordsOrNull(r.why),
     atone: wordsOrNull(r.atone),
   };
+}
+
+/** One character's standing, read (no row: favoured, nothing set); null if unreadable. Pray reads it (MP-4, 84-D2). */
+export async function loadStanding(db: Db, actorId: string): Promise<PatronStanding | null> {
+  const { data, error } = await db.from('patron_standings').select('favoured, since, rolls, spells_a_day, other, why, atone').eq('actor_id', actorId).maybeSingle();
+  return error ? null : readStanding(data);
 }
 
 /**

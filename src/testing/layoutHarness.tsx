@@ -658,6 +658,14 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       if (embersFlag === 'divine') {
         world.tables.library_entries.push({ id: 'entry-lantern-saint', pack_id: 'pack-fen', kind: 'patron', pack_entry_id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells', data: { id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells', blurb: 'Keeper of the marsh lights.' } });
         Object.assign(wrenRow, { creation: { patron: { id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells' } } });
+        // Pray (loop 9b, MP-4 #992; 84-D1, 84-D2), with &pray=1 too: the warden prays for any spell of the whole list;
+        // with &pray=displeased, the saint is displeased since the clock's start (−1 to rolls, level 2 withheld, the
+        // GM's why). Invented words.
+        const prayFlag = new URLSearchParams(window.location.search).get('pray');
+        if (prayFlag === '1' || prayFlag === 'displeased') warden.spellcasting.type = 'divine';
+        if (prayFlag === 'displeased') {
+          world.tables.patron_standings.push({ actor_id: wren, campaign_id: campaign, favoured: false, since: 0, rolls: 1, spells_a_day: [{ level: 2, count: 0 }], other: null, why: 'Left the shrine burning.', atone: null });
+        }
         // The patron's whole entry (loop 9a, RC-8 #986; 84-N4), with &patronEntry=1 too: the saint's title, depiction,
         // holy symbol, garb by tier, strictures, prayer, two swapped spells and a mark, in the pack's words; no source of
         // its own, so the source line names the pack. Invented words.

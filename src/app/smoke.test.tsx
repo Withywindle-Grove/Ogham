@@ -1740,7 +1740,8 @@ describe('invites', () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
-      spellcasting: { listId: 'warden-list', type: 'divine', castingType: 'divine' },
+      // No casting kind, so Next rest still opens Prepare (MP-4 #992 moved a divine caster to Pray: praySheet.test.tsx).
+      spellcasting: { listId: 'warden-list', type: 'divine' },
       progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [1] }],
     });
     (world.tables.library_entries.find((e) => e.pack_entry_id === 'fill-level')!.data as Record<string, unknown>).target = ['hitDice', 'attack', 'saves', 'spellSlots'];
@@ -1941,7 +1942,7 @@ describe('invites', () => {
   //   * its head reads as the book writes a spell's: Level, Range and Duration each a labelled line, no "Rules" label;
   //   * its whole description shows as the pack sets it out: the paragraph, the bold lead-in, every item of the list;
   //   * its page is the last line, and Cast stays at its foot;
-  //   * the tab's own content (Prepare, the spells) is in the book's faces, and so is Prepare's own screen (dec-8 C);
+  //   * the tab's own content (Next rest, the spells) is in the book's faces, and so is the Pray sheet it opens (MP-4);
   //   * Prepare shows the spell book before its word with its chevron; Cast at the foot is the magic palm before its
   //     word, and a spent spell's "Got it" the tick before its word (ic-2; at the left since #1130).
   it('the Magic tab: the opened spell reads in the book’s format, its whole description set out as the pack gives it', async () => {
@@ -1966,7 +1967,7 @@ describe('invites', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Magic');
 
-    // The tab's own content is in the book's faces (the lead's rule under pq-1), and so is Prepare's screen (piece C).
+    // The tab's own content is in the book's faces (the lead's rule under pq-1), and so is the Pray sheet (MP-4).
     expect((await screen.findByRole('region', { name: 'Spells' })).closest('.book-type')).not.toBeNull();
     expect(screen.getByRole('button', { name: /^(Memorise|Pray)$/ }).closest('.book-type')).not.toBeNull();
     // Next rest's Pray (RC-6, 84-B1): the sunrise left of its word (the button's Beside shape; Francis, 11 Dec 2026).
@@ -1975,8 +1976,9 @@ describe('invites', () => {
     expect(prepareIcons).toHaveLength(1);
     expect(prepareIcons[0]!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.sunrise.d);
     expect(prepareRow.classList.contains('stacked-button--beside')).toBe(true);
+    // A divine caster's Pray (MP-4 #992) opens in the book's faces, as Prepare did.
     await user.click(prepareRow);
-    const prepare = await screen.findByRole('dialog', { name: 'Prepare' });
+    const prepare = await screen.findByRole('dialog', { name: 'Pray' });
     expect(prepare.closest('.book-type')).not.toBeNull();
     await user.click(within(prepare).getByRole('button', { name: 'Close' }));
 
