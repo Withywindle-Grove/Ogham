@@ -348,6 +348,8 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
           <span>{text.shortfall}</span>
           {!gm && forcedNow && (
             <button type="button" className="button-secondary button-secondary--small" onClick={() => void forced()}>
+              {/* The same act as the group's Force march, the same icon (#1133 C-12; review 9 of PR 1443). */}
+              <Icon name="run" size={20} />
               Force march
             </button>
           )}

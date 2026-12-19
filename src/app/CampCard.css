@@ -86,6 +86,13 @@
   align-self: stretch;
 }
 
+/* With their icons (#1133 C-3), "It didn't work" filled its half at 375 px to the pixel in Chromium and overflowed in
+   WebKit, which turned the pair into the list: a closer icon and a narrower edge give the words 12 px of room. */
+.camp__talk .button-group > .button-secondary {
+  column-gap: var(--space-1);
+  padding-inline: var(--space-2);
+}
+
 .camp__sheet {
   display: flex;
   flex-direction: column;

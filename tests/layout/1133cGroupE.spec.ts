@@ -28,6 +28,19 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
       await openFenTrek(page, 'gm', /The Reed Camp/);
       await expect(page.getByText('Set watches').first()).toBeVisible();
       await expect(page.getByText(/Next day asks it first/)).toHaveCount(0);
+      // The talk's pair keeps room to spare in its halves (WebKit draws the words wider than Chromium and turned the
+      // pair into the list at 375 px: the labelled run of ef562b72): at least 8 px in each button.
+      await page.evaluate(() => document.fonts.ready);
+      const room = await page.locator('.camp__talk .button-group').evaluate((g) =>
+        [...g.children].map((b) => {
+          const range = document.createRange();
+          range.selectNodeContents(b);
+          const cs = getComputedStyle(b);
+          const inner = b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+          return Math.floor(inner - range.getBoundingClientRect().width);
+        }),
+      );
+      for (const spare of room) expect(spare).toBeGreaterThanOrEqual(8);
     },
   },
   {

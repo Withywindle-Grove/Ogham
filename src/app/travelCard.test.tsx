@@ -168,7 +168,8 @@ describe('The travel card (M5b step 1)', () => {
   });
 
   // Purpose: a move that costs more than what is left spends what is left, shows "Entering <place> · N more tomorrow"
-  // on the card, and keeps the group where it was until the rest is paid.
+  // on the card, and keeps the group where it was until the rest is paid; the player's Force march beside that line
+  // draws its icon (#1133 C-12).
   it('a cost above what is left shows "Entering <place>, N more tomorrow" on the card', async () => {
     const { gm, campaign, wren, ash } = table();
     withRules(campaign, gm);
@@ -202,6 +203,8 @@ describe('The travel card (M5b step 1)', () => {
     const theirs = await card();
     expect(await theirs.findByText('Entering the next place, 4 more tomorrow')).toBeTruthy();
     expect(screen.queryByText(/Reed Hollow/)).toBeNull();
+    // Force march beside the line draws the group's icon at the left of the word (#1133 C-12; review 9 of PR 1443).
+    expect(theirs.getByRole('button', { name: 'Force march' }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
   });
 
   // Purpose: a player sees the points left and the ground around them after the GM's move, can Force march (the pack's

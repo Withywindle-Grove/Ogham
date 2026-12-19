@@ -99,7 +99,7 @@ function SceneAlone({ scene, db, gm, campaignId }: { scene: string; db: Db; gm: 
   if (scene === 'reminder-foot') {
     const lines = ['Eat a ration', 'Check the lamps', 'Count the arrows', 'Mind the tide', 'Feed the mule', 'Mend the net'].map((name, i) => ({ ...wanderingCheck, key: `done:${i}`, decision: 'done', name }) as CardLine);
     const actions = { onHit: nothing, onMiss: nothing, onDone: nothing, onAllDone: nothing, onModifier: nothing, onRecharge: nothing, onRoll: nothing, onCheckAgain: nothing };
-    return <ReminderCard title="Due now" card={lines} stepSeconds={null} startedAt={null} stepWord="turn" pace="turn" single={{ accent: true, clearable: true }} {...actions} />;
+    return <ReminderCard title="Due now" card={lines} stepSeconds={null} startedAt={null} stepWord="turn" pace="turn" {...actions} />;
   }
   if (scene === 'weather-roll') return <RollForm label="Roll d6 for the weather" die="d6" onEnter={async () => false} />;
   if (scene === 'rest-minimise') {
