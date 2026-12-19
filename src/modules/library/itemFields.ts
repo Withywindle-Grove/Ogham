@@ -174,6 +174,9 @@ export function magicBonus(data: Record<string, unknown>, block: Record<string, 
   return magicBonusShown(data, shown) && whole(block.magicBonus) && block.magicBonus !== 0 ? signed(block.magicBonus) : null;
 }
 
+/** An armour's one bonus row's label (F-038): what the bonus adds to, so it never reads as a bare "Bonus". */
+const ARMOUR_BONUS = 'Armour bonus';
+
 /** The item's fields as the pop-ups read them (the table in the spec's Solution, "An item's pop-up"). */
 export function itemFields(item: { name: string; data: Record<string, unknown> }, options: ItemFieldsOptions = {}): ItemFields {
   const { rulesSets = [], damageRule = null, told = [], unidentified = false } = options;
@@ -203,7 +206,9 @@ export function itemFields(item: { name: string; data: Record<string, unknown> }
     if (word) lines.push({ label: 'Armour', value: word });
     const ac = armour ? armourClass(armour, rulesSets) : '';
     if (ac) lines.push({ label: 'Armour class', value: ac });
-    lines.push(...bonusOf(armour));
+    // One "Armour bonus" row (F-038, ruled 17 Dec: "Fold into the Attack line"; armour keeps one row, named for what it
+    // adds to): the block's magic bonus, else the item's own bonus words below.
+    lines.push(...bonusOf(armour).map((l) => ({ ...l, label: ARMOUR_BONUS })));
   } else {
     // "Gear: Light"; a category whose word is the kind's own ("Gear: Gear") says nothing, so no line.
     const label = kind === 'treasure' ? 'Treasure' : 'Gear';
@@ -211,7 +216,9 @@ export function itemFields(item: { name: string; data: Record<string, unknown> }
   }
   // A bonus in words on the item itself ("+1 to saves"; K22b's bonus fact): once told, or where the copy shows it.
   const ownBonus = typeof d.bonus === 'string' ? d.bonus.trim() : whole(d.bonus) ? signed(d.bonus) : '';
-  if (ownBonus && (told.includes('bonus') || (bonusShown && !hidden.has('bonus')))) lines.push({ label: 'Bonus', value: ownBonus });
+  if (ownBonus && (told.includes('bonus') || (bonusShown && !hidden.has('bonus'))) && !lines.some((l) => l.label === ARMOUR_BONUS)) {
+    lines.push({ label: kind === 'armour' ? ARMOUR_BONUS : 'Bonus', value: ownBonus });
+  }
   lines.push(...ownLines(d, hidden));
 
   const qualities = qualitiesOf(d).map((q) => qualityLine(q, rulesSets));

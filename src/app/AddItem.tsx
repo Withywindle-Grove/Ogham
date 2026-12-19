@@ -121,7 +121,7 @@ export function AddItem({
   // Where it goes (B19): the place list for an item with this slot; it starts on the last place used for that kind.
   const placesFor = (itemSlot: string): Destination[] => [
     ...(carrier.actorId ? [{ id: 'equipped', name: isWornSlot(itemSlot) ? 'Worn' : 'In hand', group: 'Equipped' as const }] : []),
-    { id: 'carried', name: carrier.actorId ? 'Carried' : 'Party stash', group: 'Containers' as const },
+    { id: 'carried', name: carrier.actorId ? 'Carried' : 'Party Stash', group: 'Containers' as const },
     ...containers.map((c) => {
       const room = roomLeft(c, lines, mode);
       return { id: c.id, name: c.name, group: 'Containers' as const, room: room ? `${room.left} of ${room.of} left` : undefined, blocked: room && room.left === 0 ? 'Full' : undefined };

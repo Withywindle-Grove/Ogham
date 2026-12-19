@@ -121,17 +121,13 @@ export async function loadKeysHeld(db: Db, campaignId: string, packId: string, k
   if (lines.error) return null;
   const held = (lines.data ?? []).filter((l) => l.actor_id && itemOf.get(String(l.source_entry_id))?.packId === String(l.source_pack_id));
   const actorIds = [...new Set(held.map((l) => String(l.actor_id)))];
-  const actors =
-    actorIds.length === 0
-      ? { data: [], error: null }
-      : await db.from('actors').select('id, name').eq('campaign_id', campaignId).in('id', actorIds).in('kind', ['pc', 'hireling', 'animal', 'vehicle']).eq('approval', 'approved').eq('status', 'active');
-  if (actors.error) return null;
-  let members: GroupOf = new Map();
-  if (groupsHere && actorIds.length > 0) {
-    const found = await db.from('party_group_members').select('actor_id, group_number').eq('campaign_id', campaignId).in('actor_id', actorIds);
-    if (found.error) return null;
-    members = new Map((found.data ?? []).map((m) => [String(m.actor_id), Number(m.group_number)]));
-  }
+  // Who they are and which group each is in, asked for at once (FB-3, #1369: one round trip fewer).
+  const [actors, groupRows] = await Promise.all([
+    actorIds.length === 0 ? { data: [], error: null } : db.from('actors').select('id, name').eq('campaign_id', campaignId).in('id', actorIds).in('kind', ['pc', 'hireling', 'animal', 'vehicle']).eq('approval', 'approved').eq('status', 'active'),
+    groupsHere && actorIds.length > 0 ? db.from('party_group_members').select('actor_id, group_number').eq('campaign_id', campaignId).in('actor_id', actorIds) : { data: [], error: null },
+  ]);
+  if (actors.error || groupRows.error) return null;
+  const members: GroupOf = new Map((groupRows.data ?? []).map((m) => [String(m.actor_id), Number(m.group_number)]));
   const inParty = (id: string) => !groupsHere || groupsHere.has(groupOf(members, id));
   const nameOf = new Map((actors.data ?? []).filter((a) => inParty(String(a.id))).map((a) => [String(a.id), text(a.name)]));
   for (const id of ids) {

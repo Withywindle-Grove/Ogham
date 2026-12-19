@@ -13,7 +13,7 @@ import { isJoin } from './undo.ts';
 import { oneUpVerb, usedWords } from './useWords.ts';
 import { aUnit, chargeUnitOf, countOf } from './chargeUnit.ts';
 import { ENCUMBRANCE_WORDS, isEncumbranceMode } from './campaignSettings.ts';
-import { possessive, withThe } from './nameWords.ts';
+import { possessive, shownPlaceName, STASH_NAME, withThe } from './nameWords.ts';
 import { APP_HELD_ID, APP_HELD_NAME, APP_THROWN_ID, APP_THROWN_NAME } from './appGrip.ts';
 
 export interface LogEvent {
@@ -305,7 +305,7 @@ export async function loadLogNames(db: Db, campaignId: string, me: string): Prom
       lines.map((i) => [i.id, { category: String(i.category ?? ''), details: (i.item_data && typeof i.item_data === 'object' ? i.item_data : {}) as Record<string, unknown>, stack: Number(i.stack ?? 1), qty: Number(i.qty ?? 1) }]),
     ),
     itemPlaces: new Map(lines.map((i) => [i.id, { actor_id: i.actor_id, location_id: i.location_id, container_line_id: i.container_line_id }])),
-    places: new Map(rows('locations').map((l) => [l.id, l.name])),
+    places: new Map(rows('locations').map((l) => [l.id, shownPlaceName(l.name)])),
     stashIds: new Set(rows('locations').filter((l) => l.kind === 'stash').map((l) => l.id)),
     lights: new Map(rows('character_lights').map((l) => [l.id, { who: characters.get(l.actor_id) ?? '', name: l.name }])),
     statuses: new Map(rows('character_statuses').map((st) => [st.id, { who: characters.get(st.actor_id) ?? '', name: statusRowName(st) }])),
@@ -500,6 +500,19 @@ export async function undoTarget(db: Db, campaignId: string, entry: LogEntry): P
   const found = await db.from('events').select('id, type, target_table, seq').eq('campaign_id', campaignId).eq('request_id', main.requestId).order('seq', { ascending: true });
   const others = ((found.data ?? []) as { id: string; type: string; target_table: string }[]).filter((e) => !OWN_LINE_TYPES.has(e.type));
   return (others.find((e) => e.target_table === 'campaign_clocks') ?? others[0])?.id ?? main.id;
+}
+
+/**
+ * Kinds of line the log no longer shows (FB-9, #1379; Francis, 18 Dec 2026: saved marching orders leave the app, past
+ * log lines too). The events stay stored (hard rule 4); only the log's lines are left out.
+ */
+const RETIRED_LOG_TYPES: ReadonlySet<string> = new Set(['marching.usePreset', 'marching.savePreset', 'marching.deletePreset']);
+
+/** Whether the log shows a line: not one of a retired kind, nor the Undo of one (its kind read from `eventTypes`). */
+export function shownInLog(entry: LogEntry, eventTypes: ReadonlyMap<string, string>): boolean {
+  if (RETIRED_LOG_TYPES.has(entry.main.type)) return false;
+  const undone = entry.main.revertsEventId ? eventTypes.get(entry.main.revertsEventId) : undefined;
+  return !(undone && RETIRED_LOG_TYPES.has(undone));
 }
 
 /** Groups events into lines (one per action), newest first. */
@@ -833,7 +846,7 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     return many ? `${n} ${many}` : `${name} ×${n}`;
   };
   const carrier = (row: Record<string, unknown>) =>
-    row.location_id ? withThe(named(names.places, row.location_id, 'Party stash')) : named(names.characters, row.actor_id, 'a character');
+    row.location_id ? withThe(named(names.places, row.location_id, STASH_NAME)) : named(names.characters, row.actor_id, 'a character');
   // Where a line was or is: "Wren's pack", or "the Party stash".
   const packOf = (row: Record<string, unknown>) => (row.location_id ? carrier(row) : `${possessive(carrier(row))} pack`);
   const backWith = (row: Record<string, unknown>) => (row.location_id ? `back in ${carrier(row)}` : `back with ${carrier(row)}`);
