@@ -7,7 +7,7 @@
 //     no choices says so in one line, its toolkit's row under it.
 //   CoreRuleRow: a core rule, "Always on" in words where a switch would sit; only its ⓘ can be tapped (lb-11).
 //   ToolkitRow: a GM toolkit part, the bare Switch beside its ⓘ (C6). Off and in use, it says so as any article (#328).
-//     A tap glows its row once, no toast (92-6, #1360).
+//     Its switch's change taken, its row glows once, no toast (92-6, #1360).
 //   A pick list: the built `PickListRow` under the core rule it limits, its line and its ⓘ (page 62, 62-1 and 62-3,
 //     approved 2026-12-04; critique finding 2); with none of it allowed, the tree's Warning line (62-4, ds4-words). The Adventures: one fold after the last chapter, the built `PartRows`
 //     as a supplement draws them, an adventure's own rules one indent in, at its row's edge (critique finding 6).
@@ -85,8 +85,9 @@ function CoreRuleRow({ row }: { row: CoreRow }) {
   );
 }
 
-// A switch tapped: no toast (page 92 part 2, 92-6; #1360); its row glows once when its switch and line change, as
-// `PartRows`' rows. A tap the caller refuses (a retired campaign) or fails to save changes nothing, so nothing glows.
+// A switch tapped: no toast (page 92 part 2, 92-6; #1360); its row glows once when its switch and line change (the glow
+// `PartRows`' rows use, which still light on the tap itself). A tap the caller refuses (a retired campaign) or fails to
+// save changes nothing, so nothing glows.
 function ToolkitRow({ row, used, onAllow }: { row: Toolkit; used: number; onAllow: (allowed: boolean) => void }) {
   const [glowing, glow] = useRowGlow();
   // What the last tap asked for, until the row shows it; a later tap replaces it.

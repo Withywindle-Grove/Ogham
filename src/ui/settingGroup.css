@@ -75,3 +75,17 @@
 .setting-group .supplement__own {
   margin-inline-start: 0;
 }
+
+/* A row glowing after its switch (92-6, #1360; review of PR 1452, finding 1): 8 px inside its fill and rounded corners, as
+   the frame draws it. The fill reaches 8 px past the row's edges on both sides, so its words and switch stay where they
+   were and nothing moves while it glows. */
+.setting-group .rule-row.reveal-glow {
+  padding-inline: var(--space-2);
+  margin-inline: calc(var(--space-2) * -1);
+  border-radius: var(--radius);
+}
+
+/* A fold's own row keeps its step in (above), less the same 8 px. */
+.setting-group .supplement__topic > .rule-row.reveal-glow {
+  margin-inline-start: var(--space-4);
+}

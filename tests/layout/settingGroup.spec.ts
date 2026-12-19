@@ -79,15 +79,32 @@ async function pauseClockNow(page: Page) {
  * the group is pictured with the row glowing (checked after the picture), then run past the glow's 1 s and it goes.
  * The page needs `page.clock.install()` before it opens.
  */
-async function glowsOnce(page: Page, group: Locator, name: string, frame: string, scheme: string) {
+async function glowsOnce(page: Page, group: Locator, around: Locator, name: string, frame: string, scheme: string) {
   const row = group.getByRole('group', { name, exact: true });
   await expect(row).not.toHaveClass(/reveal-glow/);
+  const before = await row.getByRole('switch', { name }).boundingBox();
   await row.getByRole('switch', { name }).click();
   await expect(row.getByText(/^GM toolkit, switched off\./)).toBeVisible();
   await expect(row).toHaveClass(/reveal-glow/, { timeout: 500 });
   await pauseClockNow(page);
+  // The reduced-motion look is a 1 s animation on the browser's own clock, which `page.clock` does not stop: held
+  // where it is, so a slow run still pictures the glow (review of PR 1452, minor 1).
+  await row.evaluate((el) => el.getAnimations().forEach((a) => a.pause()));
   await expect(page.locator('.toast')).toHaveCount(0);
-  await picture(page, group, frame, scheme);
+  // 92-6 (review of PR 1452, finding 1): 8 px inside the fill and rounded corners; the switch does not move; nothing
+  // scrolls sideways while it glows.
+  const look = await row.evaluate((el) => {
+    const css = getComputedStyle(el);
+    return { padding: [css.paddingInlineStart, css.paddingInlineEnd], radius: css.borderTopLeftRadius, animations: el.getAnimations().length };
+  });
+  expect(look.padding).toEqual(['8px', '8px']);
+  expect(look.radius).not.toBe('0px');
+  expect(look.animations, 'the glow is drawn').toBeGreaterThan(0);
+  expect((await row.getByRole('switch', { name }).boundingBox())?.x, 'the switch stays where it was').toBe(before?.x);
+  expect(await layoutProblems(page)).toEqual([]);
+  // Pictured with what is around the group (the page, as the fill reaches past the screen's column), so the ring's sides
+  // show too (review of PR 1452, minor 2).
+  await picture(page, around, frame, scheme);
   await expect(row, 'the row still glows as pictured').toHaveClass(/reveal-glow/);
   await page.clock.runFor(1100);
   await expect(row).not.toHaveClass(/reveal-glow/);
@@ -354,7 +371,7 @@ for (const size of [
       test('92-6: a toolkit switched, its row glows once', async ({ page }) => {
         await page.clock.install();
         const group = await openSetting(page, 'Fen Rules, Advanced', ['Adventuring']);
-        await glowsOnce(page, group, 'Advice for the party', '1360-toolkit-glow', scheme);
+        await glowsOnce(page, group, page.locator('body'), 'Advice for the party', '1360-toolkit-glow', scheme);
         await check(page, group, size.width);
       });
 
@@ -365,7 +382,7 @@ for (const size of [
         await openSetUp(page, 'Fen Rules, Advanced', 'Fen Rules, Basic');
         const basic = page.getByRole('region', { name: 'Fen Rules, Basic' });
         await expect(basic.getByText('GM toolkit, on from the start. 214 creatures, 999 items')).toBeVisible();
-        await glowsOnce(page, basic, 'Monsters, treasure and tables', '1360-toolkit-glow-setup', scheme);
+        await glowsOnce(page, basic, page.locator('body'), 'Monsters, treasure and tables', '1360-toolkit-glow-setup', scheme);
         await check(page, basic, size.width);
       });
 
