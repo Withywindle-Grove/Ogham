@@ -7,6 +7,7 @@
 //     no choices says so in one line, its toolkit's row under it.
 //   CoreRuleRow: a core rule, "Always on" in words where a switch would sit; only its ⓘ can be tapped (lb-11).
 //   ToolkitRow: a GM toolkit part, the bare Switch beside its ⓘ (C6). Off and in use, it says so as any article (#328).
+//     A tap glows its row once, no toast (92-6, #1360).
 //   A pick list: the built `PickListRow` under the core rule it limits, its line and its ⓘ (page 62, 62-1 and 62-3,
 //     approved 2026-12-04; critique finding 2); with none of it allowed, the tree's Warning line (62-4, ds4-words). The Adventures: one fold after the last chapter, the built `PartRows`
 //     as a supplement draws them, an adventure's own rules one indent in, at its row's edge (critique finding 6).
@@ -17,7 +18,7 @@ import type { PickMember, SupplementItem } from '../modules/library/supplementLi
 import type { SupplementPart } from '../modules/library/supplementParts.ts';
 import { Dialog } from './Dialog.tsx';
 import { InfoButton, Switch, WarningLine } from './parts.tsx';
-import { GroupToggle, PartRows, PickListRow, type PickChange } from './ruleRows.tsx';
+import { GroupToggle, PartRows, PickListRow, ROW_GLOW, useRowGlow, type PickChange } from './ruleRows.tsx';
 import './settingGroup.css';
 
 /** What a toolkit's ⓘ says (57-1, C6). */
@@ -39,10 +40,10 @@ export interface PickList {
 }
 
 /** A part's row: its name with its ⓘ (none when there is nothing to say), its line, and what stands at the right. */
-function PartRow({ name, line, about, used = 0, children }: { name: string; line: string; about: readonly string[]; used?: number; children: ReactNode }) {
+function PartRow({ name, line, about, used = 0, glowing = false, children }: { name: string; line: string; about: readonly string[]; used?: number; glowing?: boolean; children: ReactNode }) {
   const [info, setInfo] = useState(false);
   return (
-    <div className="rule-row setting-group__row" role="group" aria-label={name}>
+    <div className={glowing ? `rule-row setting-group__row ${ROW_GLOW}` : 'rule-row setting-group__row'} role="group" aria-label={name}>
       <div className="rule-row__text">
         <span className="rule-row__name">
           {name}
@@ -84,10 +85,20 @@ function CoreRuleRow({ row }: { row: CoreRow }) {
   );
 }
 
+// A switch tapped: no toast (page 92 part 2, 92-6; #1360); its row glows once and its line changes, as `PartRows`' rows.
 function ToolkitRow({ row, used, onAllow }: { row: Toolkit; used: number; onAllow: (allowed: boolean) => void }) {
+  const [glowing, glow] = useRowGlow();
   return (
-    <PartRow name={row.part.name} line={row.line} about={[TOOLKIT_OFF_WORDS]} used={row.on ? 0 : used}>
-      <Switch bare label={row.part.name} on={row.on} onChange={onAllow} />
+    <PartRow name={row.part.name} line={row.line} about={[TOOLKIT_OFF_WORDS]} used={row.on ? 0 : used} glowing={glowing !== null}>
+      <Switch
+        bare
+        label={row.part.name}
+        on={row.on}
+        onChange={(allowed) => {
+          glow(row.part.id);
+          onAllow(allowed);
+        }}
+      />
     </PartRow>
   );
 }

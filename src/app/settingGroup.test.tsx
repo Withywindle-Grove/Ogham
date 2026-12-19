@@ -241,7 +241,7 @@ describe('the Rules tab: a GM toolkit (57-1, 57-5)', () => {
 
   // Purpose (#1360; page 92 part 2, 92-6): the toolkit's row glows once after its switch, in place of the toast that
   // went, and the glow fades; the row stays unlit before the tap.
-  it.fails('lights the toolkit’s row once after its switch, then lets the glow fade', async () => {
+  it('lights the toolkit’s row once after its switch, then lets the glow fade', async () => {
     fenRules();
     const { user, setting } = await openRules('Fen Rules', 'Adventuring');
     const row = () => setting.getByRole('group', { name: 'Advice for the party' });

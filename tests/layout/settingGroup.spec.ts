@@ -310,7 +310,7 @@ for (const size of [
 
       // Purpose (#1360; page 92 part 2, 92-6): a toolkit's switch gives no toast; its row glows once, its line changes,
       // and the glow goes. The picture is the row as it glows, for the built screen beside 92-6.
-      test.fails('92-6: a toolkit switched, its row glows once', async ({ page }) => {
+      test('92-6: a toolkit switched, its row glows once', async ({ page }) => {
         const group = await openSetting(page, 'Fen Rules, Advanced', ['Adventuring']);
         const row = group.getByRole('group', { name: 'Advice for the party', exact: true });
         await row.getByRole('switch', { name: 'Advice for the party' }).click();
