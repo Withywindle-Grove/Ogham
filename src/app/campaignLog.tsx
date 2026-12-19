@@ -9,7 +9,7 @@
 // kept copy of them.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
-import { watchLog, watchRows } from '../core/events.ts';
+import { watchLog, watchRows, type LoggedChange } from '../core/events.ts';
 import { isOwnRequest, onOwnWrite } from '../core/ownWrites.ts';
 import type { Db } from '../core/supabase.ts';
 import { Icon } from '../ui/icons.tsx';
@@ -32,13 +32,50 @@ const RULES_TABLES = new Set(['library_entries', 'library_entry_secrets', 'campa
 const LIVE_ROWS = ['group_place_signals', 'places', 'message_recipients', 'messages'] as const;
 // How long to wait after a log entry before reloading, so one action's several entries reload once (ms).
 const SETTLE = 400;
+// Party XP's lines change only by a log line about them (the level-up loop, LU3 fix, #826): an xp.* command, a treasure
+// counted at a settlement, an Undo of one. The Player tab reads them again only then (`usePartyXpVersion`), not on
+// every log line, so a tap there stays within its read target (scripts/perf-count.mjs).
+const PARTY_XP_TABLES = new Set(['party_xp_lines']);
+// The rows the level notice's gate reads (LU9; review of #1049, nit 3): a character's given levels, trainings and level
+// records, the mentors, the requests a training is asked in, and the campaign's mode and clock (an expedition or a
+// session starting or ending moves the mode). The notice reads again only after one of these (`useLevelVersion`).
+const LEVEL_TABLES = new Set(['given_levels', 'trainings', 'level_ups', 'mentors', 'requests', 'campaigns', 'campaign_clocks', 'expeditions', 'sessions']);
 
-type CampaignLogValue = { db: Db; user: CurrentUser; campaignId: string; version: number; changed: () => void };
+/** A share-out record of a character, as its log line brought it (LU4, story 32): the player's "+N XP". */
+export interface HeardShare {
+  id: string;
+  actorId: string;
+  given: number;
+}
+
+/** A new xp_shares row in a log line (an insert holds the whole row), or null. */
+function heardShareOf(event: LoggedChange | undefined): HeardShare | null {
+  const row = event?.targetTable === 'xp_shares' && !event.before ? event.after : null;
+  if (!row || typeof row.id !== 'string' || typeof row.actor_id !== 'string' || typeof row.given !== 'number' || row.undone === true) return null;
+  return { id: row.id, actorId: row.actor_id, given: row.given };
+}
+
+type CampaignLogValue = {
+  db: Db;
+  user: CurrentUser;
+  campaignId: string;
+  version: number;
+  xpVersion: number;
+  levelVersion: number;
+  heardShares: readonly HeardShare[];
+  /** The share-outs whose "+N XP" this visit has shown (review of #1049 delta, Important 4): once per visit, not per mount. */
+  shownShares: Set<string>;
+  changed: () => void;
+};
 
 const Context = createContext<CampaignLogValue | null>(null);
 
 export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: CurrentUser; campaignId: string; children: ReactNode }) {
   const [version, setVersion] = useState(0);
+  const [xpVersion, setXpVersion] = useState(0);
+  const [levelVersion, setLevelVersion] = useState(0);
+  const [heardShares, setHeardShares] = useState<readonly HeardShare[]>([]);
+  const [shownShares] = useState(() => new Set<string>());
   const userId = user.id;
   // The GM reads every item of the campaign's packs: a find changes nothing in the GM's rules.
   const player = user.roles[campaignId] !== 'gm';
@@ -46,15 +83,30 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
   // Changes made on other devices (and this one) show without reloading the page.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let xpTimer: ReturnType<typeof setTimeout> | null = null;
+    let levelTimer: ReturnType<typeof setTimeout> | null = null;
+    const bumpLevel = () => {
+      if (levelTimer) clearTimeout(levelTimer);
+      levelTimer = setTimeout(() => setLevelVersion((v) => v + 1), SETTLE);
+    };
     const bump = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => setVersion((v) => v + 1), SETTLE);
+    };
+    // A line about party XP, this device's own included (its command's answer says nothing of which table it wrote).
+    const bumpXp = () => {
+      if (xpTimer) clearTimeout(xpTimer);
+      xpTimer = setTimeout(() => setXpVersion((v) => v + 1), SETTLE);
     };
     const listen = () => {
       const stopLog = watchLog(db, campaignId, (event) => {
         const rules = Boolean(event?.targetTable && RULES_TABLES.has(event.targetTable));
         if (rules) forgetCampaignSetting(campaignId);
         else if (player && mayMakeItemKnown(event)) void checkKnownItems(db, userId, campaignId, event?.requestId).then((forgot) => forgot && bump());
+        if (event?.targetTable && PARTY_XP_TABLES.has(event.targetTable)) bumpXp();
+        if (event?.targetTable && LEVEL_TABLES.has(event.targetTable)) bumpLevel();
+        const share = heardShareOf(event);
+        if (share) setHeardShares((heard) => [...heard.slice(-19), share]);
         // A line of this device's own command: the screens reload for the command's answer (below), so not for it.
         // A change to the setting rules still reloads: the kept copy was forgotten only now.
         if (!rules && isOwnRequest(event?.requestId)) return;
@@ -83,6 +135,8 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       // and the screens read again for them.
       void checkCampaignSetting(db, userId, campaignId).then((forgot) => forgot && setVersion((v) => v + 1));
       setVersion((v) => v + 1);
+      setXpVersion((v) => v + 1);
+      setLevelVersion((v) => v + 1);
     };
     document.addEventListener('visibilitychange', back);
     window.addEventListener('focus', back);
@@ -91,12 +145,17 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       stop();
       stopOwn();
       if (timer) clearTimeout(timer);
+      if (xpTimer) clearTimeout(xpTimer);
+      if (levelTimer) clearTimeout(levelTimer);
       document.removeEventListener('visibilitychange', back);
       window.removeEventListener('focus', back);
       window.removeEventListener('online', back);
     };
   }, [db, userId, campaignId, player]);
-  const value = useMemo(() => ({ db, user, campaignId, version, changed }), [db, user, campaignId, version, changed]);
+  const value = useMemo(
+    () => ({ db, user, campaignId, version, xpVersion, levelVersion, heardShares, shownShares, changed }),
+    [db, user, campaignId, version, xpVersion, levelVersion, heardShares, shownShares, changed],
+  );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
@@ -106,6 +165,33 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
  */
 export function useLogVersion(): number {
   return useHeldWhileHidden(useContext(Context)?.version ?? 0);
+}
+
+/** Goes up by one after a log line about party XP (from any device), or on coming back to the page: when to read it again. */
+export function usePartyXpVersion(): number {
+  return useContext(Context)?.xpVersion ?? 0;
+}
+
+/**
+ * Goes up by one after a log line about levels, trainings, mentors, requests or the campaign's time (from any device),
+ * or on coming back to the page: when the level notice reads its gate's facts again (review of #1049, nit 3).
+ */
+export function useLevelVersion(): number {
+  return useContext(Context)?.levelVersion ?? 0;
+}
+
+/**
+ * The share-out records this screen has heard of since it opened, newest last (at most 20): each a log line's own row,
+ * with the server's figures, so no clock is compared (LU4, story 32; review of #1049, nit 9).
+ */
+export function useHeardShares(): readonly HeardShare[] {
+  return useContext(Context)?.heardShares ?? NO_SHARES;
+}
+const NO_SHARES: readonly HeardShare[] = [];
+
+/** The share-outs whose "+N XP" has been shown this visit (kept beside `useHeardShares`); null outside a campaign. */
+export function useShownShares(): Set<string> | null {
+  return useContext(Context)?.shownShares ?? null;
 }
 
 /** Who is signed in, inside a campaign's screens (null outside them): what the kept setting rules are keyed by. */

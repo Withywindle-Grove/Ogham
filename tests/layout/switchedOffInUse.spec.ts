@@ -5,13 +5,13 @@
 // Purposes:
 //   Switching the kin-class off in its pick list: its own row says "Used by 3 characters" at once, the line wrapping
 //   inside the pop-up (Wide on a tablet, the sheet on a phone), every target 44 px and 8 px from the others. Closing
-//   gives the toast naming who, "Wren of the Lantern Wardens, Hollis and 1 more use it.", with Undo; the list's row
-//   says "<kin-class> is off and used by 3 characters", wrapping under its name, its button still 44 px. Switching the
-//   article off says "Used by 1 character" in its row. Nothing scrolls sideways and axe finds no serious problem, in
-//   light and dark at 1180 × 820 and 375 px. Each run saves named pictures into layout-screens, for the built screen
-//   beside the approved one (56-3):
-//   switched-off-in-use-<width>-<scheme>.png (the toast over the list), -list- (the pick list after), -row- (the list's
-//   row once the toast has gone) and -article- (the toolkit row).
+//   gives no toast (#1341; page 92 part 2, 92-6: an on/off control): the list's row glows once and says
+//   "<kin-class> is off and used by 3 characters", wrapping under its name, its button still 44 px. Switching the
+//   article off gives no toast either and says "Used by 1 character" in its row. Nothing scrolls sideways and axe finds
+//   no serious problem, in light and dark at 1180 × 820 and 375 px. Each run saves named pictures into layout-screens,
+//   for the built screen beside the approved one (56-3, 92-6):
+//   switched-off-in-use-<width>-<scheme>.png (the list as the pop-up closes, its row glowing), -list- (the pick list
+//   after), -row- (the list's row once the glow has gone) and -article- (the toolkit row).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -63,7 +63,7 @@ for (const size of [
     test.describe(`switching off a piece in use (${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      test('a kin-class: its own row, the toast naming who, the list row after', async ({ page }) => {
+      test('a kin-class: its own row, no toast on close, the list row after', async ({ page }) => {
         const group = await openRulesTab(page, [/^Optional rules, 9/]);
         const pick = group.getByRole('group', { name: 'Kin-classes' });
         await expect(pick.getByText(/is off and used by/)).toHaveCount(0);
@@ -86,11 +86,10 @@ for (const size of [
         await page.screenshot({ path: `test-results/layout-screens/switched-off-in-use-list-${size.width}-${scheme}.png` });
 
         await dialog.getByRole('button', { name: 'Close' }).click();
-        await expect(page.getByText(`Switched off ${KIN}. Wren of the Lantern Wardens, Hollis and 1 more use it.`)).toBeVisible();
         const line = pick.getByText(`${KIN} is off and used by 3 characters`);
         await expect(line).toBeVisible();
-        // The picture while the toast shows (56-3's first pair), the row mid-screen, clear of the toast at the foot;
-        // Undo itself is the unit tests'.
+        await expect(page.locator('.toast')).toHaveCount(0);
+        // The picture as the pop-up closes (56-3's first pair, 92-6), the row mid-screen and glowing once.
         await pick.evaluate((row) => row.scrollIntoView({ block: 'center' }));
         await page.screenshot({ path: `test-results/layout-screens/switched-off-in-use-${size.width}-${scheme}.png` });
         expect(await lineFits(line, pick), 'the list row’s line wraps inside it').toBe(true);
@@ -99,18 +98,18 @@ for (const size of [
         expect((await targets(group)).close, 'every target 8 px from the others').toEqual([]);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
-        // The list's row alone once the toast has gone, its line in full.
-        await expect(page.getByText(/^Switched off /)).toBeHidden({ timeout: 15000 });
+        // The list's row alone once the glow has gone, its line in full.
+        await expect(page.locator('.reveal-glow')).toHaveCount(0, { timeout: 15000 });
         await pick.screenshot({ path: `test-results/layout-screens/switched-off-in-use-row-${size.width}-${scheme}.png` });
       });
 
-      test('a toolkit article: the toast names who, its row says so', async ({ page }) => {
+      test('a toolkit article: no toast, its row says who uses it', async ({ page }) => {
         const group = await openRulesTab(page, [/^GM toolkit, /]);
         const herbs = group.getByRole('switch', { name: /^Fen herbs and remedies ?\./ });
         await herbs.click();
-        await expect(page.getByText('Switched off Fen herbs and remedies. Wren of the Lantern Wardens uses it.')).toBeVisible();
         const used = herbs.getByText('Used by 1 character');
         await expect(used).toBeVisible();
+        await expect(page.locator('.toast')).toHaveCount(0);
         await herbs.evaluate((row) => row.scrollIntoView({ block: 'center' }));
         await page.screenshot({ path: `test-results/layout-screens/switched-off-in-use-article-${size.width}-${scheme}.png` });
         expect(await lineFits(used, herbs), 'the line wraps inside the row').toBe(true);

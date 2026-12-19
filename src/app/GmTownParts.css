@@ -105,7 +105,14 @@ details[open] > .gm-town__todo-name .gm-town__chevron .icon {
   overflow-wrap: anywhere;
 }
 
+/* The row's eye after its tap (page 92 part 2, 92-6): its wrapper carries the reveal glow once. */
+.gm-town__eye {
+  display: inline-flex;
+  border-radius: var(--radius);
+}
+
 .gm-town__switch {
+  border-radius: var(--radius);
   display: flex;
   flex-wrap: wrap;
   align-items: center;

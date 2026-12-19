@@ -127,8 +127,8 @@ for (const size of [
         await picture(page, group, '57-2-off', scheme);
         await group.getByRole('switch', { name: 'Open every calling to every kindred' }).click();
         await expect(group.getByText('Follows Open every calling to every kindred')).toBeVisible();
-        // The toast has gone, so the picture is the group's alone.
-        await expect(page.getByText('Open every calling to every kindred: On')).toBeHidden({ timeout: 15000 });
+        // No toast (#1341; page 92 part 2, 92-6), so the picture is the group's alone.
+        await expect(page.locator('.toast')).toHaveCount(0);
         await check(page, group, size.width);
         await picture(page, group, '57-2-on', scheme);
       });

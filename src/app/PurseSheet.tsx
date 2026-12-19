@@ -34,9 +34,10 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { DestinationList, ListRow, RowList, StackedButton, WarningLine } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
-import { AtOnce, useTapToast } from './tapShown.tsx';
+import { AtOnce, useTapToast, wentBackSilently, wentBackWords } from './tapShown.tsx';
 import './PurseSheet.css';
 import { possessive } from '../core/nameWords.ts';
+import { tappedButton } from '../ui/onScreen.ts';
 
 /** One coin's row in a sheet: the setting's coin (or a key it doesn't list, as written) and how many are held. */
 export interface PurseRow {
@@ -87,6 +88,9 @@ const amountIn = (rows: readonly PurseRow[], coins: Coins) => coinLine(rows.map(
 const answeredOf = (tap: Promise<{ ok: boolean; target?: ChangeTarget | null }>) => tap.then(answeredRow);
 
 /** The toast after a spend, in the log line's words: "Wren spent 2 herons: a room at the inn". */
+/** When a tap is made, for `wentBackSilently` (read in the tap's handler, never in render). */
+const tapTime = () => Date.now();
+
 export const spentWords = (name: string, amount: string, whatFor: string) => `${name} spent ${amount}${whatFor.trim() ? `: ${whatFor.trim()}` : ''}`;
 /** The toast after a give, in the log line's words: "Wren gave Moss 5 herons"; to the stash, "Wren put 10 herons in the stash". */
 export const gaveWords = (name: string, to: NamedCarrier, amount: string) => (to.locationId !== null ? `${name} put ${amount} in the stash` : `${name} gave ${to.name} ${amount}`);
@@ -219,7 +223,8 @@ export function PurseSheet({
       const n = wanted[row.coin.key] ?? 0;
       if (n > row.has) return setRefusal({ key: row.coin.key, text: `${holder} has ${amountWords(row.coin, row.has) ?? `${count(row.has)} ${row.coin.label}`}.` });
     }
-    if (page === 'give' && !chosen) return show({ text: 'Choose who gets it.' });
+    // A refusal the app knows at once: a pop-up, not a toast (page 92 part 2, 92-T).
+    if (page === 'give' && !chosen) return blocked.explain('Choose who gets it.', '', tappedButton());
     if (page === 'spend' && atOnce && carrier.actorId !== null) return spendAtOnce(carrier.actorId, wanted);
     if (page === 'give' && atOnce && carrier.actorId !== null && chosen) return moveAtOnce(runCommand(registry, db, user, giveCoin, { from: carrier, to: chosen, coins: wanted, names: namesOf(rows) }), gaveWords(name, chosen, amount), giveCoin.name, [purseKey(carrier), purseKey(chosen)]);
     if (page === 'take' && atOnce && taker) return moveAtOnce(runCommand(registry, db, user, takeCoin, { from: { ...carrier, downOrDead: false }, to: taker, coins: wanted, names: namesOf(rows) }), tookWords(taker.name, amount), takeCoin.name, [purseKey(carrier), purseKey(taker)]);
@@ -242,26 +247,29 @@ export function PurseSheet({
     const type = page === 'add' ? addCoin.name : page === 'remove' ? removeCoin.name : page === 'take' ? takeCoin.name : page === 'spend' ? spendCoin.name : giveCoin.name;
     onClose();
     onChanged();
+    // A give or a take moves coin out of this purse's view: its toast with Undo (page 92 part 2, 92-9). A spend, and the
+    // GM's add or remove, show in the coin line where the sheet shuts: no toast, the log keeps the Undo (92-7).
+    if (page !== 'give' && page !== 'take') return;
     // The stash's Take: Undo with the turned-back arrow at the left of the word (#1130), as a thing's take (⚑ 6, ruled 24 Nov).
     show({ text: words, onUndo: () => void undo(type, done.target) });
   }
 
   /**
-   * A spend shown at once (perf P7b; frames 71-A4, B1, P2): the coin line drops as the sheet shuts, with the toast and
-   * Undo; refused, the toast turns into the error toast and the coin comes back (pst-1). The typed amount was checked
-   * above and stays the sheet's inline alert (⚑ 16, sitting B); a purse short of coin by then is "someone changed this
-   * first", with what it holds now.
+   * A spend shown at once (perf P7b; frames 71-A4, B1, P2): the coin line drops as the sheet shuts; the line shows it, so
+   * no toast (page 92 part 2, 92-7), and the log keeps the Undo. Refused or unanswered, the coin comes back and the error
+   * toast says so (pst-1; 92-10, the sheet has gone). The typed amount was checked above and stays the sheet's inline
+   * alert (⚑ 16, sitting B); a purse short of coin by then is "someone changed this first", with what it holds now.
    */
   function spendAtOnce(actorId: string, wanted: Record<string, number>) {
+    const at = tapTime();
+    const keys = [coinKey(actorId)];
     const tap = runCommand(registry, db, user, spendCoin, { from: carrier, coins: wanted, whatFor, names: namesOf(rows) });
     onClose();
-    const short = (result: { reason: string; message: string }) => {
+    void tap.then((result) => {
+      if (result.ok) return onChanged();
+      if (wentBackSilently(db, carrier.campaignId, keys, at)) return;
       const now = heldNow(result.message, name);
-      return now ? { reason: 'stale', now } : { reason: result.reason, now: null };
-    };
-    // Its Undo shows at once; the row it undoes on is the one the tap's answer names (FX3-15), once it is in.
-    void tapToast(tap, { text: spentWords(name, amount, whatFor), onUndo: () => void undo(spendCoin.name, answeredOf(tap)) }, { db, campaignId: carrier.campaignId, keys: [coinKey(actorId)], undoAtOnce: true }, short).then((result) => {
-      if (result.ok) onChanged();
+      show({ text: wentBackWords(now ? { reason: 'stale', message: result.message } : result, now), error: true });
     });
   }
 
@@ -372,7 +380,7 @@ export function PurseSheet({
           destinations={others.map((r) => ({ id: keyOf(r), name: r.name, group: r.locationId ? 'Party' : 'People' }))}
           selected={to}
           onSelect={setTo}
-          onBlocked={(why) => show({ text: why })}
+          onBlocked={(why) => blocked.explain(why, '', tappedButton())}
         />
       ) : null}
       <div className="dialog__actions purse-sheet__foot">

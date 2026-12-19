@@ -165,7 +165,7 @@ async function open(tab: RegExp): Promise<User> {
   return user;
 }
 
-/** The GM's waiting change of Max HP, asked by Sam; returns the answer toast's words. */
+/** The GM's waiting change of Max HP, asked by Sam (its answer shows in place, with no toast: table 92-T). */
 function askMaxHp() {
   const row = actor();
   const hpMax = Number(row.hp_max);
@@ -173,7 +173,6 @@ function askMaxHp() {
     id: 'change-hp', campaign_id: String(row.campaign_id), actor_id: brannoch, requester_id: sam, field: 'hpMax', label: 'Max HP', from_value: hpMax, to_value: hpMax + 4,
     status: 'waiting', reason: '', answered_by: null, answered_at: null, undone: false, version: 1, created_by: sam, created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z',
   });
-  return `Your GM approved Max HP ${hpMax + 4}.`;
 }
 
 /** The Menu bar's Notices: the screen's own button, drawn outside the Player tab (mpd-3, mpd-8). */
@@ -220,13 +219,9 @@ type Row = {
   hidden: (user: User) => Promise<void>;
   /** Words the tab must show on return, so the row is seen to have changed something. */
   shows?: string[];
-  /** Where a kept tab rightly differs from a fresh draw: why, and the toast the return shows that a fresh draw does not. */
-  toastOnReturn?: { why: string; words: () => string };
   /** A row that fails today: the follow-up issue, and the known way it fails (true when kept and fresh differ so). */
   fails?: { issue: string; knownWay: (kept: Seen, fresh: Seen) => boolean };
 };
-
-let answerWords = '';
 
 /** Each row, for `tab` kept drawn while `away` shows. */
 function keptTabTable(tab: RegExp, away: RegExp, rows: Row[]) {
@@ -245,7 +240,6 @@ function keptTabTable(tab: RegExp, away: RegExp, rows: Row[]) {
         if (!row.fails) {
           await waitFor(() => {
             for (const word of row.shows ?? []) expect(seen().words).toContain(word);
-            if (row.toastOnReturn) expect(seen().toasts).toContain(row.toastOnReturn.words());
           });
         }
         await settle();
@@ -263,11 +257,7 @@ function keptTabTable(tab: RegExp, away: RegExp, rows: Row[]) {
         for (const word of row.shows ?? []) expect(kept.words).toContain(word);
         expect(kept.words).toEqual(fresh.words);
         expect(kept.popUps).toEqual(fresh.popUps);
-        if (row.toastOnReturn) {
-          // Told once, never twice.
-          expect(kept.toasts.filter((toast) => toast === row.toastOnReturn?.words())).toHaveLength(1);
-          expect(fresh.toasts).not.toContain(row.toastOnReturn.words());
-        } else expect(kept.toasts).toEqual(fresh.toasts);
+        expect(kept.toasts).toEqual(fresh.toasts);
       });
     }
   });
@@ -282,13 +272,11 @@ keptTabTable(/^Player\b/, /^Pack\b/, [
   {
     name: 'a sheet change is answered',
     setUp: () => {
-      answerWords = askMaxHp();
+      askMaxHp();
     },
     hidden: () => asGm(() => world.db.rpc('answer_sheet_change', { change: 'change-hp', approve: true, seen_version: 1 })),
     shows: ['20'],
-    // Main's Player tab, drawn again by a tab change, opened on the store's last answer and then read the new one, so
-    // it said so; an app opened cold has no last answer and says nothing (src/app/keptTabMemory.test.tsx, purpose 3).
-    toastOnReturn: { why: 'a tab change on main told the answer; a cold app does not', words: () => answerWords },
+    // The answer shows in place, with no toast (table 92-T), so the return draws what a cold app draws, toasts too.
   },
   {
     name: 'a pop-up open before the hide: the hit points entry',
@@ -320,16 +308,15 @@ keptTabTable(/^Player\b/, /^Pack\b/, [
   {
     name: 'a sheet change is answered, then the tablet turns from upright to landscape',
     setUp: () => {
-      answerWords = askMaxHp();
+      askMaxHp();
     },
     hidden: async () => {
       await asGm(() => world.db.rpc('answer_sheet_change', { change: 'change-hp', approve: true, seen_version: 1 }));
       await turnTo(LANDSCAPE);
     },
-    // The turn lets the hidden tab's draw go (#1187), and the answer is told once, as row 2 tells it: not twice, once
-    // at the turn and again on the return (the speed batch review of #1187, finding 1).
+    // The turn lets the hidden tab's draw go (#1187); the answer shows in place, with no toast at the turn or on the
+    // return (table 92-T; the speed batch review of #1187, finding 1, guarded against two).
     shows: ['20', 'Armour class', 'Scores'],
-    toastOnReturn: { why: 'as row 2: a tab change on main told the answer, once; a cold app does not', words: () => answerWords },
   },
   {
     name: 'the tablet turns from upright to landscape while the Player tab shows',

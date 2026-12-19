@@ -14,7 +14,9 @@ import { pathToFileURL } from 'node:url';
 
 /**
  * Step 1. The build part is `npm run build` without its type check, which the types part already does. Lint keeps to
- * one thread: each more (eslint --concurrency) takes about 2.7 GB, and the PC's seats share its memory.
+ * one thread: each more (eslint --concurrency) takes about 2.7 GB, and the PC's seats share its memory. Its one thread
+ * needs more than Node's usual 4 GB heap (19 Dec 2026: it ran out of memory on GitHub at about 4 GB and passed with
+ * 5 GB), so `npm run lint` gives it 6 GB.
  */
 export const STATIC_PARTS = [
   { name: 'types', command: 'npm run typecheck' },

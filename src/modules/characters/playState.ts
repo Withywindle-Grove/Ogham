@@ -59,9 +59,18 @@ export interface CharacterPlay {
    * False with no row yet: until then, and while nothing is cast, a choice is ready at once (`firstSpellsOpen`).
    */
   restedOnce: boolean;
+  /**
+   * Set only when the character has no play row yet (`readPlay(null)`): its first Use or first pin makes the row, and
+   * the log offers no Undo on a line that made a row (`mayUndo`), so those keep their toast with Undo (review of #1337,
+   * Important 1).
+   */
+  noRow?: true;
 }
 
-const EMPTY: CharacterPlay = { pins: [], prepared: [], usesSpent: {}, acOverride: null, formId: null, chosen: null, spellsCast: {}, restedOnce: false };
+const EMPTY: CharacterPlay = { pins: [], prepared: [], usesSpent: {}, acOverride: null, formId: null, chosen: null, spellsCast: {}, restedOnce: false, noRow: true };
+
+/** Whether the character has no play row yet, so a change that makes it has no Undo in the log (see `noRow`). */
+export const noPlayRow = (play: Pick<CharacterPlay, 'noRow'>): boolean => play.noRow === true;
 
 /** The most an AC set by hand may be, either way (the database checks the same). */
 export const AC_LIMIT = 999;
@@ -246,21 +255,10 @@ export function powersWithUses(picked: readonly { name: string; note: string; us
 
 /**
  * Every trait with uses, each a row with Use in the Player screen's Traits section (or At hand, pinned): the class's
- * and the race's, then the picked entries' powers (`more`). The one list the Traits rows are drawn from, and the one the
- * full sheet's foot reads to leave them out (`shownAbove`). Pure.
+ * and the race's, then the picked entries' powers (`more`). The one list the Traits rows are drawn from. Pure.
  */
 export function traitsWithUsesOf(klass: Record<string, unknown> | null, race: Record<string, unknown> | null, level: number, more: readonly LimitedAbility[] = []): LimitedAbility[] {
   return [...limitedAbilities(klass, race, level), ...more];
-}
-
-/**
- * The foot's rows the Player screen leaves out (dec-13 C12; Francis's fix 9 of 19 Nov 2026), by key: a row with uses
- * whose name has its own row above (`above`, from `traitsWithUsesOf`). Only those, so the rows left out are always a
- * subset of the Traits rows with uses: a trait with uses never vanishes from both. Pure.
- */
-export function shownAbove(rows: readonly { key: string; name: string; uses: number }[], above: readonly LimitedAbility[]): Set<string> {
-  const names = new Set(above.map((a) => a.name));
-  return new Set(rows.filter((r) => r.uses > 0 && names.has(r.name)).map((r) => r.key));
 }
 
 type Target = { id: string; campaignId: string; ownerUserId: string | null };

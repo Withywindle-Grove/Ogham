@@ -12,6 +12,7 @@
 //     is sent none of the GM's Overview.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
+import { closePopUp, openWaiting } from '../testing/openWaiting.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
@@ -300,7 +301,9 @@ describe("the GM's town on the whole Scene (piece E, TC1)", () => {
 
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
-    await screen.findByText('Expedition ended');
+    // The end card waits in Notices (notices-for-the-gm, #1334), not on the page.
+    await waitFor(() => openWaiting(user, 'Expedition ended'));
+    await closePopUp(user);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Move on' }).className).not.toContain('button-primary'));
     expect(within(card()).getByRole('heading', { name: 'Quay Gate', level: 2 })).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe. Living: Comfortable, 2 sp a day.');

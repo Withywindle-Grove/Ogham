@@ -38,6 +38,7 @@ import { registry } from './services.ts';
 import './PackScreen.css';
 import './PurseSheet.css';
 import { possessive } from '../core/nameWords.ts';
+import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 
 /** How many of the stash's recent lines show (PK4 draws three, PK9b four). */
 const RECENT = 4;
@@ -232,8 +233,9 @@ export function StashScreen({
     .slice(0, RECENT);
 
   async function undo(move: StashMove) {
+    const button = tappedButton();
     const done = await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId: move.eventId, authorUserId: user.id });
-    if (!done.ok) return show({ text: done.message, error: true });
+    if (!done.ok) return sayFailed(blocked.explain, show, done.message, button);
     setAgain((n) => n + 1);
     onChanged();
   }

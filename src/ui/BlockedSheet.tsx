@@ -1,4 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
+import { ButtonTip } from './ButtonTip.tsx';
+import { onScreen } from './onScreen.ts';
 import { Dialog, SheetScope } from './Dialog.tsx';
 
 /**
@@ -22,11 +24,21 @@ export function BlockedSheet({ title, why, onClose, reading = false, action }: {
   );
 }
 
-/** A screen's blocked-action Sheet: `explain(title, why)` opens it; render `sheet` once in the screen. */
-export function useBlockedSheet(): { sheet: ReactNode; explain: (title: string, why: string) => void } {
-  const [open, setOpen] = useState<{ title: string; why: string } | null>(null);
+/**
+ * A screen's blocked action: `explain(title, why, button)` says why. Given the tapped button (`event.currentTarget`,
+ * or `tappedButton()` where a shared part passes no event, #1357), it is the pop-up from the button (`ButtonTip`;
+ * page 92 part 2, ⚑ 10, 92-8), until the next tap; with none, or a button no longer on screen, the centred pop-up above
+ * (kept for "Nothing waits for you." and "Nothing urgent."). Render `sheet` once in the screen.
+ */
+export function useBlockedSheet(): { sheet: ReactNode; explain: (title: string, why: string, button?: Element | null) => void } {
+  const [open, setOpen] = useState<{ title: string; why: string; button: Element | null } | null>(null);
+  const close = useCallback(() => setOpen(null), []);
   return {
-    sheet: open ? <BlockedSheet title={open.title} why={open.why} onClose={() => setOpen(null)} /> : null,
-    explain: (title, why) => setOpen({ title, why }),
+    sheet: !open ? null : open.button && onScreen(open.button) ? (
+      <ButtonTip title={open.title} why={open.why} anchor={open.button} onClose={close} />
+    ) : (
+      <BlockedSheet title={open.title} why={open.why} onClose={close} />
+    ),
+    explain: (title, why, button) => setOpen({ title, why, button: button ?? null }),
   };
 }

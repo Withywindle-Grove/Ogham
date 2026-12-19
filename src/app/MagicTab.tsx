@@ -14,12 +14,14 @@ import { saveShortLine } from '../modules/library/rolls.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import type { Patron } from '../modules/characters/patrons.ts';
 import { magicTabLevels, prepareView, type MagicTabRow } from '../modules/characters/magicView.ts';
-import { slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
+import { noPlayRow, slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
 import { turnsAt } from '../modules/characters/turning.ts';
 import { BookType } from '../ui/creation.tsx';
 import { MAGIC_FOLD } from '../ui/MagicBlock.tsx';
 import { ListRow, RowList, SpellLevel, type ReadySpellRow } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { CastLight } from '../modules/expedition/spellLight.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -60,9 +62,12 @@ export const castToastText = (name: string, closesFirstSpells: boolean) =>
   closesFirstSpells ? `${name} cast. From now, what you choose is ready after you rest.` : `${name} cast`;
 
 /**
- * Cast, as the Magic tab casts (mp-6, fsr-8): spends one casting of `spell` at `level` at once, then the toast
- * (`castToastText`) with Undo, which gives it back. Shared by the tab's rows and sheet and the pinned spell's block At
- * hand (Player sitting piece 2), so the two places agree.
+ * Cast, as the Magic tab casts (mp-6, fsr-8): spends one casting of `spell` at `level` at once. The spell's embers show
+ * it, so no toast (page 92 part 2, 92-7) and Undo is the log's; the cast that closes the first spells changes what is
+ * ready after a rest, a change elsewhere, so its warning toast with Undo stays (`castToastText`). Shared by the tab's
+ * rows and sheet and the pinned spell's block At hand (Player sitting piece 2), so the two places agree. `explain`: the
+ * caller's pop-up (`useBlockedSheet`), so an error back while the tapped Cast is on screen is its pop-up (92-8); left
+ * out, the error toast.
  */
 export function useCast({
   db,
@@ -71,12 +76,14 @@ export function useCast({
   play,
   onChanged,
   lightOf,
+  explain,
 }: {
   db: Db;
   user: CurrentUser;
   character: MyCharacter;
   play: CharacterPlay;
   onChanged: () => void;
+  explain?: (title: string, why: string, button?: Element | null) => void;
   /** The light a cast of the spell starts (MG6, SB-8: `spellFacts`' `lightOf`), or null; left out, a cast lights nothing. */
   lightOf?: ((spell: string) => CastLight | null) | undefined;
 }) {
@@ -97,10 +104,11 @@ export function useCast({
     const closes = castClosesFirstSpells(play, spell, level);
     // A spell that brings light lights the caster's light with the cast (MG6); its Undo gives the light before back.
     const light = reversed ? null : (lightOf?.(spell) ?? null);
+    const button = tappedButton();
     const result = await runCommand(registry, db, user, castSpell, { character, spell, level, name, usesPerDay, light });
-    if (!result.ok) return toast({ text: result.message, error: true });
+    if (!result.ok) return explain ? sayFailed(explain, toast, result.message, button) : toast({ text: result.message, error: true });
     onChanged();
-    toast({ text: castToastText(name, closes), onUndo: () => void uncast(spell, level, name, usesPerDay) });
+    if (closes) toast({ text: castToastText(name, closes), onUndo: () => void uncast(spell, level, name, usesPerDay) });
   };
 }
 
@@ -120,7 +128,7 @@ export function hasSpells(figures: Pick<Figures, 'klass' | 'filled'>, play: Pick
  * In memory today, Next rest with Memorise or Pray, Spell book or Serves, Casting, Running now, then Magic rules and
  * Spell lists), its top level with the first spell level at the right; at the right the spells ready today by level
  * (`magicTabLevels`), a row a spell with its pin star, its embers, its other way and Cast. On a phone the bento goes two
- * across, then the spells (84-P1). Cast spends one casting at once, with Undo in the toast (mp-6); a reversible spell
+ * across, then the spells (84-P1). Cast spends one casting at once, with no toast (the embers show it; Undo in the log; page 92 part 2, 92-7); a reversible spell
  * chosen at the cast asks which way on its sheet (84-F1). Next rest's button takes the Prepare row's place and opens
  * the built Prepare screen until loop 9b. A turner gets Turn the undead after Running now (RC-9, 84-B1), a turner with no
  * spells that tile alone beside the rule buttons. Above both columns the head (`MagicHead`, 84-Q1 to 84-Q4): the caster chip and the
@@ -213,10 +221,11 @@ export function MagicTab({
     onChanged();
   }
 
-  const castSpellNow = useCast({ db, user, character, play, onChanged, lightOf: lightUnits ? (spell) => facts.lightOf(spell, lightUnits) : undefined });
+  const blocked = useBlockedSheet();
+  const castSpellNow = useCast({ db, user, character, play, onChanged, lightOf: lightUnits ? (spell) => facts.lightOf(spell, lightUnits) : undefined, explain: blocked.explain });
   function cast(row: MagicTabRow, reversed = false) {
     setOpen(null);
-    // The reversed way is cast under its own name (RC-7): the toast says it; the casting spent is the spell's own.
+    // The reversed way is cast under its own name (RC-7); the casting spent is the spell's own.
     const way = reversed ? facts.reversedOf(choiceOf(row)) : null;
     const name = way ? way.name || `${choiceOf(row).name}, reversed` : choiceOf(row).name;
     // An always-ready glimmer's uses a day go with the cast (MG3, SB-5): the database can't read the pack.
@@ -253,7 +262,7 @@ export function MagicTab({
   const byRowKey = new Map(rows.map((r) => [keyOf(r), r]));
   const starOf = (key: string) => {
     const row = byRowKey.get(key);
-    return row ? <EntryPinStar db={db} user={user} character={character} name={choiceOf(row).name} kind="spell" pinKey={row.spell} pins={play.pins} onChanged={onChanged} named /> : null;
+    return row ? <EntryPinStar db={db} user={user} character={character} name={choiceOf(row).name} kind="spell" pinKey={row.spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} named /> : null;
   };
   const readyRow = (row: MagicTabRow): ReadySpellRow => {
     const choice = choiceOf(row);
@@ -353,6 +362,7 @@ export function MagicTab({
       {sheet?.kind === 'save' && saveTile && saveSheet && <SaveSheet save={saveTile.save} {...saveSheet} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'patron' && <PatronEntrySheet patron={sheet.patron} setting={setting} onClose={() => setSheet(null)} />}
       {turnNow.sheet}
+      {blocked.sheet}
       {preparing && <PrepareScreen db={db} user={user} character={character} setting={setting} figures={figures} play={play} onClose={() => setPreparing(false)} onChanged={onChanged} />}
     </>
   );

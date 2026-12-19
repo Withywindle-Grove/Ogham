@@ -22,6 +22,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { startExpedition } from '../testing/depart.ts';
+import { closePopUp, notWaiting, openDue, openWaiting } from '../testing/openWaiting.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -127,19 +128,23 @@ describe('the reminder card (M5 step 6)', () => {
     for (let turn = 1; turn <= 6; turn += 1) {
       await user.click(screen.getByRole('button', { name: 'Next turn' }));
       await screen.findByRole('heading', { name: `Dungeon, turn ${turn + 1}` });
-      const due = card();
-      if (due && within(due).queryByRole('button', { name: 'Hit, Wandering check' })) {
+      // The check is an item in Notices (notices-for-the-gm), when it is due.
+      if (!(await notWaiting(user, 'Wandering check'))) {
+        const due = await openDue(user, 'Wandering check');
         prompted.push(turn);
-        expect(within(due).getByRole('button', { name: 'Miss, Wandering check' })).toBeTruthy();
-        await user.click(within(due).getByRole('button', { name: 'Miss, Wandering check' }));
+        expect(due.getByRole('button', { name: 'Hit, Wandering check' })).toBeTruthy();
+        await user.click(due.getByRole('button', { name: 'Miss, Wandering check' }));
         await waitFor(() => expect(card()).toBeNull());
+        await closePopUp(user);
       }
     }
     expect(prompted).toEqual([2, 4, 6]);
     expect(world.tables.check_results.map((r) => r.outcome)).toEqual(['miss', 'miss', 'miss']);
   });
 
-  it('the GM makes a reminder in a few taps; it comes due with Done', async () => {
+  // Purpose: the GM makes a reminder in a few taps, shown on the Reminders sheet with no toast (#1342); it comes due
+  // with Done.
+  it('the GM makes a reminder in a few taps, with no toast; it comes due with Done', async () => {
     const { gm } = table();
     const user = await openScene(gm, true);
     // S2/S3 (page 16, T6b): "+ Reminder" lives in the Reminders dialog opened from ⋯, not under the band.
@@ -152,7 +157,8 @@ describe('the reminder card (M5 step 6)', () => {
     await user.type(dialog.getByLabelText('What to remember'), 'Eat a ration');
     await user.click(dialog.getByRole('button', { name: 'days' }));
     await user.click(dialog.getByRole('button', { name: 'Make the reminder' }));
-    expect(await screen.findByText('Made the reminder Eat a ration')).toBeTruthy();
+    await waitFor(() => expect(world.tables.reminders).toHaveLength(1));
+    expect(screen.queryByText('Made the reminder Eat a ration')).toBeNull();
     expect(world.tables.reminders[0]).toMatchObject({ label: 'Eat a ration', kind: 'reminder', every_value: 1, every_unit: 'day', is_public: false });
     // S10 (T6): one row per reminder in the Reminders sheet, saying when it next falls due; it opens the reminder's sheet.
     expect(screen.getByRole('button', { name: /^Eat a ration: Every day\. Next in \d+ days?\. GM only\.$/ })).toBeTruthy();
@@ -160,7 +166,7 @@ describe('the reminder card (M5 step 6)', () => {
     // "+1 week" is an item in the ⋯ menu now (st-1).
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: '+1 week' }));
-    const due = within(await screen.findByRole('region', { name: 'Due' }));
+    const due = await openDue(user, /^Eat a ration/);
     expect(due.getByText('Eat a ration ×7')).toBeTruthy();
     await user.click(due.getByRole('button', { name: 'Done, Eat a ration' }));
     expect(due.getByText('Eat a ration ×6')).toBeTruthy();
@@ -177,13 +183,13 @@ describe('the reminder card (M5 step 6)', () => {
     await screen.findByRole('heading', { name: 'Dungeon, turn 2' });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     await screen.findByRole('heading', { name: 'Dungeon, turn 3' });
-    const due = within(await screen.findByRole('region', { name: 'Due' }));
+    const due = await openDue(user, 'Wandering check');
     expect(due.getByText('Roll 1d6, on 1')).toBeTruthy();
     // Counted as the strip counts (m5b-2 Departures item 9): due on turn 3, every 2 turns, so next on the strip's turn 5.
     expect(due.getByText('next at turn 5')).toBeTruthy();
     await user.click(due.getByRole('button', { name: 'Miss, Wandering check' }));
     await user.click(await toastUndo('Wandering check: a miss, next at turn 5'));
-    expect(await screen.findByRole('button', { name: 'Hit, Wandering check' })).toBeTruthy();
+    expect((await openDue(user, 'Wandering check')).getByRole('button', { name: 'Hit, Wandering check' })).toBeTruthy();
     expect(world.tables.check_results[0]!.undone).toBe(true);
   });
 
@@ -195,15 +201,17 @@ describe('the reminder card (M5 step 6)', () => {
     await startExpedition(user);
     await user.click(await screen.findByRole('button', { name: 'Next turn' }));
     await user.click(await screen.findByRole('button', { name: 'Next turn' }));
-    const due = within(await screen.findByRole('region', { name: 'Due' }));
+    await screen.findByRole('heading', { name: 'Dungeon, turn 3' });
+    const due = await openDue(user, 'Wandering check');
     expect(due.getByText('next at turn 5')).toBeTruthy();
     await user.click(due.getByRole('button', { name: 'Miss, Wandering check' }));
+    await closePopUp(user);
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     await screen.findByRole('heading', { name: 'Dungeon, turn 4' });
-    expect(screen.queryByRole('button', { name: 'Hit, Wandering check' })).toBeNull();
+    expect(await notWaiting(user, 'Wandering check')).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     await screen.findByRole('heading', { name: 'Dungeon, turn 5' });
-    expect(await screen.findByRole('button', { name: 'Hit, Wandering check' })).toBeTruthy();
+    expect((await openDue(user, 'Wandering check')).getByRole('button', { name: 'Hit, Wandering check' })).toBeTruthy();
   });
 
   it('+ Modifier counts into the chance and is kept with the result; Hit reads the row from the table typed', async () => {
@@ -217,7 +225,8 @@ describe('the reminder card (M5 step 6)', () => {
     // Its words lead with the heading's new time (review ⚑ 3, Francis, 9 Dec).
     await screen.findByText('The Mustering Field, turn 2, nothing due.');
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    const due = within(await screen.findByRole('region', { name: 'Due' }));
+    await screen.findByRole('heading', { name: 'Creeping, turn 3' });
+    const due = await openDue(user, 'Wandering things');
     expect(due.getByText('Roll 1d6, on 1')).toBeTruthy();
 
     await user.click(due.getByRole('button', { name: '+ Modifier, Wandering things' }));
@@ -255,12 +264,15 @@ describe('the reminder card (M5 step 6)', () => {
     // Back to the list, then back to the console: one encounter, one card (sf-4, F5 a), the hit's own item gone.
     await user.click(shallows.getByRole('button', { name: 'Back' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Wandering things, Hit' })).getByRole('button', { name: 'Close' }));
+    // The card is urgent: behind the "!" (notices-for-the-gm).
+    await openWaiting(user, /^Bog lurkers/);
     const card = within(await screen.findByRole('region', { name: 'Encounter waiting, Wandering things, Shallow things: Bog lurkers, 1d4' }));
     expect(screen.queryByRole('region', { name: 'Wandering things: hit' })).toBeNull();
     expect(card.getByText('Bog lurkers, 1d4')).toBeTruthy();
     // A secret result: the GM shows the players the words in "Reveal to players" (sf-4, EN6), and nothing of the check:
     // the result itself stays unrevealed (sf-7a; its own lines open at the next Downtime, sf-22).
-    await user.click(card.getByRole('button', { name: 'Reveal' }));
+    // The reveal is the eye beside the card's title (F-059).
+    await user.click(card.getByRole('switch', { name: 'An encounter shown to the players' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'An encounter: Reveal to players' })).getByRole('button', { name: 'Show players' }));
     expect(await screen.findByText('Shown to the players.')).toBeTruthy();
     expect(world.tables.check_reveals[0]).toMatchObject({ words: 'Bog lurkers, 1d4', taken_back: false });
@@ -402,23 +414,24 @@ describe('the reminder card (M5 step 6)', () => {
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await nextTurn(user, 'Creeping', 2);
     await nextTurn(user, 'Creeping', 3);
-    // S8b: each line of the card is its own item of "Waiting for you" (both named "Wandering things"): the check is
-    // open, its Hit the one Hit on the page; the second look is the row after it, its button Check again.
+    // S8b: each line of the card is its own item (both named "Wandering things"), both drawn whole in Notices
+    // (notices-for-the-gm): the check with its Hit, the one Hit there, and the second look with Check again.
     // One prompt for the check, and the optional second look (05, Once per period; ruled 2026-10-29).
+    await openWaiting(user, 'Wandering things');
+    const dues = () => screen.getAllByRole('region', { name: 'Due' });
+    expect(dues()).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: /^Hit, / })).toHaveLength(1);
-    await user.click(within(await screen.findByRole('region', { name: 'Waiting for you' })).getByRole('button', { name: 'Open: Wandering things' }));
-    const due = within(await screen.findByRole('region', { name: 'Due' }));
-    expect(due.getByText('Checked this turn')).toBeTruthy();
-    await user.click(due.getByRole('button', { name: 'Check again, Wandering things' }));
-    // Tapped, it is a check with Hit / Miss: two checks now, the open one's Miss and Hit, the other's Hit on its row.
-    expect(within(await screen.findByRole('region', { name: 'Due' })).getAllByRole('button', { name: 'Miss, Wandering things' })).toHaveLength(1);
+    const again = dues().find((d) => within(d).queryByText('Checked this turn'))!;
+    await user.click(within(again).getByRole('button', { name: 'Check again, Wandering things' }));
+    // Tapped, it is a check with Hit / Miss: two checks now, each with its Miss and its Hit.
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Miss, Wandering things' })).toHaveLength(2));
     expect(screen.getAllByRole('button', { name: 'Hit, Wandering things' })).toHaveLength(2);
-    await user.click(within(screen.getByRole('region', { name: 'Due' })).getByRole('button', { name: 'Miss, Wandering things' }));
+    await user.click(screen.getAllByRole('button', { name: 'Miss, Wandering things' })[1]!);
     await screen.findByText(/Wandering things: a miss/);
     const logged = world.tables.events.filter((e) => e.type === 'check.again');
     expect(logged.map((e) => e.level)).toEqual(['verbose']);
     // The first run is still on the card, as a check.
-    expect(within(card()!).getAllByRole('button', { name: 'Miss, Wandering things' })).toHaveLength(1);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Miss, Wandering things' })).toHaveLength(1));
   });
 });
 

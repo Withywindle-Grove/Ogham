@@ -2,7 +2,7 @@ import { moved, SortableList } from '../ui/SortableList.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { asOfWords, forgetCampaignSetting, loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { ruleSourcesOf } from '../modules/library/settingInPlay.ts';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import { ruleGroupPicksOf, withRuleGroupPick } from '../core/campaignSettings.ts';
 import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
@@ -41,6 +41,7 @@ import { SettingRulesPack, type LayoutOffer, type Layouts, type PackNeeds } from
 import './SettingRules.css';
 import { useLogVersion } from './campaignLog.tsx';
 import { ErrorToast, NoticeToast, useToast } from '../ui/ToastHost.tsx';
+import { SavedBeside, useQuietSaved } from './QuietSaved.tsx';
 import { possessive } from '../core/nameWords.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
@@ -56,6 +57,7 @@ export function SettingRules({
   onFieldsChanged,
   onChangeOptions,
   onEditFields,
+  heading,
 }: {
   db: Db;
   user: CurrentUser;
@@ -66,6 +68,9 @@ export function SettingRules({
   onChangeOptions?: () => void;
   /** The homebrew's "Edit character fields": opens Character fields in Rules for this campaign (N20). */
   onEditFields?: () => void;
+  /** The screen's heading: the quiet "Saved" stands beside it (⚑ 11; review Important 8). Without one (a test's bare
+   * screen), "Saved" stands alone at the top. */
+  heading?: ReactNode;
 }) {
   const [attached, setAttached] = useState<CampaignPack[] | null | 'error'>(null);
   // When the device's stored copy served offline (perf fix 2b): when it was saved; null online.
@@ -91,6 +96,9 @@ export function SettingRules({
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const toast = useToast();
+  // A save whose result shows in the list (a pack added, a rule group's pick): a quiet "Saved" at the top, under the
+  // Setting rules heading, no toast (page 92 part 2, ⚑ 11). What leaves the view or lands elsewhere keeps its toast.
+  const quiet = useQuietSaved();
   const [preview, setPreview] = useState<Preview | null>(null);
   // Counts the GM's finished changes: a pack's open optional rules or remove confirm, and the library list, close.
   const [settled, setSettled] = useState(0);
@@ -147,12 +155,16 @@ export function SettingRules({
     setChoosing(null);
     setVersion((v) => v + 1);
   };
-  const run = async (action: () => Promise<{ ok: boolean; message?: string }>, message: string): Promise<boolean> => {
+  // `message` null: the result shows in place, so the quiet "Saved" says it.
+  const run = async (action: () => Promise<{ ok: boolean; message?: string }>, message: string | null): Promise<boolean> => {
     setBusy(true);
     setNotice(null);
     const result = await action();
     setBusy(false);
-    if (result.ok) done(message);
+    if (result.ok) {
+      done(message);
+      if (message === null) quiet.saved();
+    }
     else setProblem(result.message ?? 'Something went wrong.');
     return result.ok;
   };
@@ -165,16 +177,16 @@ export function SettingRules({
   };
 
   /** The GM's answer to "New choice for <topic>": that pack's rule now counts for the group (logged as a settings change). */
-  async function pickGroup(ruleKey: string, topic: string, packId: string, packName: string, already: boolean) {
-    // The choice that already counts: nothing to write, the offer is answered.
+  async function pickGroup(ruleKey: string, packId: string, already: boolean) {
+    // The choice that already counts: nothing to write, the offer is answered and goes (no toast, page 92 part 2).
     if (already) {
       setNewChoices((all) => all.filter((c) => c.ruleKey !== ruleKey));
-      setNotice(`${packName} keeps deciding ${topic} for this campaign.`);
       return;
     }
+    // Saved: the offer goes and the rule's row says which pack decides; the quiet "Saved", no toast.
     const saved = await run(
       () => runCommand(registry, db, user, updateCampaign, { campaignId: campaign.id, settings: withRuleGroupPick(settings, ruleKey, packId) as Json }),
-      `${packName} now decides ${topic} for this campaign.`,
+      null,
     );
     if (saved) setNewChoices((all) => all.filter((c) => c.ruleKey !== ruleKey));
   }
@@ -224,7 +236,9 @@ export function SettingRules({
       setPreview(null);
       return setChoosing({ packId, name, options, choices: defaultChoices(options), imported });
     }
-    const added = await run(attach(packId), imported ? `${name} was added to your library and this campaign.` : `${name} was added to this campaign.`);
+    // Added to the campaign only: its row shows in the list (the quiet "Saved"); from a file, the library's copy is out
+    // of sight, so the toast stays.
+    const added = await run(attach(packId), imported ? `${name} was added to your library and this campaign.` : null);
     if (added) await offerLayout(packId, name, found);
   }
 
@@ -281,7 +295,7 @@ export function SettingRules({
           const { packId, name } = choosing;
           const added = await run(
             attach(packId, choosing.choices),
-            choosing.imported ? `${name} was added to your library and this campaign.` : `${name} was added to this campaign.`,
+            choosing.imported ? `${name} was added to your library and this campaign.` : null,
           );
           const found = added ? await loadPackEntries(db, packId) : null;
           if (found) await offerLayout(packId, name, found);
@@ -515,6 +529,8 @@ export function SettingRules({
 
   return (
     <div className="setting-rules">
+      {/* The quiet "Saved" beside the Setting rules heading (⚑ 11); always in the page, heard when it comes. */}
+      <SavedBeside heading={heading} shown={quiet.shown} />
       {followUp}
       {blocked.sheet}
       {/* The result as a toast where the eye is (T1, retest 4), not a line at the top of a long list. */}
@@ -545,7 +561,7 @@ export function SettingRules({
           nowNote={clash.picked ? 'kept' : 'on top'}
           offers={clash.offers.map((offer) => ({
             label: `${offer.source.shortName}, ${offer.choiceName}`,
-            onOpen: () => void pickGroup(clash.ruleKey, clash.topic, offer.source.packId, offer.source.name, offer === clash.winner && clash.picked),
+            onOpen: () => void pickGroup(clash.ruleKey, offer.source.packId, offer === clash.winner && clash.picked),
           }))}
         />
       ))}

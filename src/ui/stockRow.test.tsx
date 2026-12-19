@@ -109,6 +109,18 @@ describe('the stacked button (stk-1, st-6)', () => {
     expect(buy.classList.contains('stock-row__buy')).toBe(true);
   });
 
+  it('says it is busy while its request is on its way', () => {
+    // Purpose (review of #1049, nit 8): the log's Undo, a stacked button, tells a screen reader it is working, as before.
+    render(
+      <>
+        <StackedButton icon="anticlockwise-rotation" label="Undo" busy onClick={() => {}} />
+        <StackedButton icon="check-mark" label="Done" onClick={() => {}} />
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'Undo' }).getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Done' }).hasAttribute('aria-busy')).toBe(false);
+  });
+
   it('is 44 px high and 88 px wide at least, its icon at the left of its word, on one line however long, with no widest (stk-2, #1130)', () => {
     // Purpose: the part's own style holds a 44 px tap high and two taps (88 px) wide, 8 px at its sides, the icon at the
     // left of the 14 px word with 8 px between (#1130), the word centred and never wrapped, and no cap on its width, so a

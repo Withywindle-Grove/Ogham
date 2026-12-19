@@ -6,9 +6,179 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { githubRepo, judgeTip, run } from './tip-green.mjs';
+import { excuseShard, githubRepo, judgeTip, run, shardPictures } from './tip-green.mjs';
 
 const done = (id, name, conclusion) => ({ id, name, status: 'completed', conclusion });
+
+const STAMP = '2026-12-18T12:43:57.7052100Z ';
+const GALLERY_TEST = (view) => `[webkit] › tests/layout/gallery.spec.ts:55:7 › ${view} › gallery (${view.replace(' ', ', ')}) matches the approved pictures`;
+
+/**
+ * A layout shard's job log as GitHub keeps it: each [view, picture] failure as an `##[error]` line with its error
+ * lines unstamped, then the plain report (every line stamped), then the "N failed" summary. A picture whose name has
+ * "menu-bar" fails as a missing snapshot; the rest as a changed picture.
+ */
+function shardLog(failures, { extraFailed = [] } = {}) {
+  const lines = [`${STAMP}Running 414 tests using 1 worker`];
+  failures.forEach(([view, picture], i) => {
+    lines.push(`${STAMP}##[error]  ${i + 1}) ${GALLERY_TEST(view)} `);
+    if (picture.includes('menu-bar')) {
+      lines.push(`    Error: A snapshot doesn't exist at /__w/Ogham/Ogham/tests/layout/gallery-baselines/${picture}, writing actual.`);
+    } else {
+      lines.push('    Error: expect(locator).toHaveScreenshot(expected) failed', '', `      Snapshot: ${picture}`, '');
+    }
+  });
+  failures.forEach(([view], i) => lines.push(`${STAMP}  ${i + 1}) ${GALLERY_TEST(view)} `, `${STAMP}    Error: (the plain report)`));
+  const failed = [...new Set([...failures.map(([view]) => GALLERY_TEST(view)), ...extraFailed])];
+  lines.push(`${STAMP}  ${failed.length} failed`, ...failed.map((test) => `${STAMP}    ${test} `), `${STAMP}  410 passed (19.6m)`);
+  lines.push(`${STAMP}##[error]Process completed with exit code 1.`);
+  return lines.join('\n');
+}
+
+describe('shardPictures', () => {
+  // The pictures come from the `##[error]` blocks only: changed ones by their Snapshot line, missing ones by path.
+  it('reads the changed and the missing pictures of a gallery failure', () => {
+    const log = shardLog([['phone light', 'phone-light-sheet-magic.png'], ['tablet dark', 'tablet-dark-menu-bar.png']]);
+    expect(shardPictures(log)).toEqual({ pictures: ['phone-light-sheet-magic.png', 'tablet-dark-menu-bar.png'], problems: [] });
+  });
+
+  // A failed test that is not a gallery comparison keeps the shard red, even with every picture announced.
+  it('names a failure that is not a gallery comparison as a problem', () => {
+    const log = shardLog([['phone light', 'phone-light-sheet-magic.png']], { extraFailed: ['[webkit] › tests/layout/sheet.spec.ts:12:3 › the sheet opens'] });
+    const verdict = excuseShard(log, { announced: new Set(['phone-light-sheet-magic.png']) });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.words).toContain('tests/layout/sheet.spec.ts');
+  });
+
+  // A shard that stopped before its summary (a crash, a time-out of the job) cannot be read, so it stays red: the
+  // missing summary and the missing picture are its two problems, and nothing else.
+  it('names a log with no summary as a problem', () => {
+    expect(shardPictures(`${STAMP}npm ERR! code 1`).problems).toEqual([
+      'its log has no "N failed" summary (it stopped before its tests ended, or failed outside them)',
+      'no picture was read from its failures',
+    ]);
+  });
+});
+
+// The reader fails closed (review of PR 1396, finding 1): each way a log can hide a failure is its own problem, so the
+// shard stays red. Each test starts from a log that reads clean and changes one thing.
+describe('shardPictures fails closed', () => {
+  const PICTURE = [['phone light', 'phone-light-sheet-magic.png']];
+  const clean = () => shardLog(PICTURE);
+  const problemsOf = (log) => shardPictures(log).problems;
+
+  // The starting log reads clean, so each problem below comes from its one change.
+  it('reads the starting log with no problem', () => {
+    expect(shardPictures(clean())).toEqual({ pictures: ['phone-light-sheet-magic.png'], problems: [] });
+  });
+
+  // A summary of gallery comparisons whose failure header is in a form the reader does not know (the reporter changed
+  // its header) gave no picture and no problem, and so counted green: now the unknown error line is a problem, the
+  // test has no block, and no picture was read.
+  it('keeps red a log whose failure header it does not know', () => {
+    const problems = problemsOf(clean().replace('##[error]  1) [webkit] › ', '##[error]  1) [webkit] :: '));
+    expect(problems.some((p) => p.startsWith("an error line that is not a test's failure"))).toBe(true);
+    expect(problems.some((p) => p.endsWith('no error block for it'))).toBe(true);
+    expect(problems).toContain('no picture was read from its failures');
+  });
+
+  // An `##[error]` line that is neither a failure header nor the job's exit line is a problem.
+  it('names any other error line as a problem', () => {
+    const log = `${clean()}\n${STAMP}##[error]The runner lost its connection.`;
+    expect(problemsOf(log)).toContain("an error line that is not a test's failure: The runner lost its connection.");
+  });
+
+  // The job's own exit line is not a problem (it is in every red shard's log).
+  it('reads the exit line as no problem', () => {
+    expect(clean()).toContain('##[error]Process completed with exit code 1.');
+    expect(problemsOf(clean())).toEqual([]);
+  });
+
+  // With no failure at all, no picture is read: a red shard with nothing to excuse it stays red.
+  it('names a log that reads no picture as a problem', () => {
+    expect(problemsOf(shardLog([]))).toContain('no picture was read from its failures');
+  });
+
+  // A failed test the summary lists with no error block of its own is a problem, even when N matches the items listed.
+  it('names a summary item with no error block as a problem', () => {
+    const second = `${STAMP}    ${GALLERY_TEST('tablet dark')} `;
+    const log = clean().replace(`${STAMP}  1 failed`, `${STAMP}  2 failed\n${second}`);
+    expect(problemsOf(log)).toContain(`${GALLERY_TEST('tablet dark')}: no error block for it`);
+  });
+
+  // An error block for a test the summary does not list is a problem.
+  it('names an error block whose test the summary does not list as a problem', () => {
+    const log = clean().replace(`${STAMP}    ${GALLERY_TEST('phone light')} \n`, '').replace(`${STAMP}  1 failed`, `${STAMP}  0 failed`);
+    expect(problemsOf(log).some((p) => p.endsWith('an error block for a test the summary does not list as a failed gallery comparison'))).toBe(true);
+  });
+
+  // The count N must equal the items listed and the failed tests that have a block.
+  it('names a summary count that differs from its items and blocks as a problem', () => {
+    const problems = problemsOf(clean().replace(`${STAMP}  1 failed`, `${STAMP}  2 failed`));
+    expect(problems).toContain('its summary says 2 failed but lists 1');
+    expect(problems).toContain('its summary says 2 failed but 1 failed tests have an error block');
+  });
+
+  // Two "N failed" lines that differ (the plain report and the notice) are a problem: the first is not taken on trust.
+  it('names two summary counts that differ as a problem', () => {
+    const log = `${clean()}\n${STAMP}##[notice]  3 failed`;
+    expect(problemsOf(log)).toContain('its "N failed" lines differ (1, 3)');
+  });
+
+  // An error outside any test, an interrupted test, and tests that did not run are each a problem.
+  it.each([
+    ['Error: a fixture failed, not a part of any test', 'an error outside any test ("not a part of any test")'],
+    ['  1 interrupted', 'a test was interrupted'],
+    ['  12 did not run', 'some tests did not run'],
+  ])('names "%s" as a problem', (line, problem) => {
+    expect(problemsOf(`${clean()}\n${STAMP}${line}`)).toContain(problem);
+  });
+
+  // A log with no time stamps cannot be cut into blocks for sure, so it is a problem on its own.
+  it('names a log with no time stamps as a problem', () => {
+    const log = clean().split('\n').map((line) => line.replace(STAMP, '')).join('\n');
+    expect(problemsOf(log)).toEqual(['its log has no time stamps, so its failures cannot be told apart']);
+  });
+
+  // One block that holds two errors is a problem, even when both are pictures.
+  it('names a block with two errors as a problem', () => {
+    const log = clean().replace('      Snapshot: phone-light-sheet-magic.png', '      Snapshot: phone-light-sheet-magic.png\n    Error: expect(locator).toHaveScreenshot(expected) failed');
+    expect(problemsOf(log)).toContain('"phone light › gallery (phone, light) matches the approved pictures": a failure with 2 errors in one block');
+  });
+
+  // An error in a gallery test that is not a picture error is a problem.
+  it('names a non-picture error inside a gallery test as a problem', () => {
+    const log = clean().replace('Error: expect(locator).toHaveScreenshot(expected) failed', 'Error: locator.click: Target closed');
+    expect(problemsOf(log)).toContain('"phone light › gallery (phone, light) matches the approved pictures": failed on something other than a picture');
+  });
+
+  // A picture that never held still (a time-out with the sizes the same, or Playwright's stable-screenshot words).
+  it.each(['    Timeout: 5000ms', '    Failed to take two consecutive stable screenshots.'])('names "%s" as a picture that never held still', (line) => {
+    const log = clean().replace('      Snapshot: phone-light-sheet-magic.png', `      Snapshot: phone-light-sheet-magic.png\n${line}`);
+    expect(problemsOf(log)).toContain('"phone light › gallery (phone, light) matches the approved pictures": a picture never held still');
+  });
+
+  // A picture failure that names two pictures in one block is a problem.
+  it('names a block that names two pictures as a problem', () => {
+    const log = clean().replace('      Snapshot: phone-light-sheet-magic.png', '      Snapshot: phone-light-sheet-magic.png\n      Snapshot: phone-light-atoms.png');
+    expect(problemsOf(log)).toContain('"phone light › gallery (phone, light) matches the approved pictures": a failure that names more than one picture');
+  });
+
+  // A Snapshot line outside every block (here a stamped line, which ends a block) names a picture no block read: a
+  // problem, so the shard stays red. A Snapshot line for a picture a block read (the plain report's repeat) is none.
+  it.each([
+    [`${STAMP}      Snapshot: phone-light-atoms.png`, ['a Snapshot line names phone-light-atoms.png, which no failure\'s block read']],
+    [`${STAMP}      Snapshot: phone-light-sheet-magic.png`, []],
+  ])('reads the Snapshot line %s outside a block', (line, problems) => {
+    expect(problemsOf(`${clean()}\n${line}`)).toEqual(problems);
+  });
+
+  // A picture failure that names no picture is a problem.
+  it('names a picture failure that names no picture as a problem', () => {
+    const log = clean().replace('      Snapshot: phone-light-sheet-magic.png', '');
+    expect(problemsOf(log)).toContain('"phone light › gallery (phone, light) matches the approved pictures": a failure that names no picture');
+  });
+});
 
 describe('judgeTip', () => {
   // Both watched jobs green (a skipped one counts as green) is green; other jobs do not matter.
@@ -122,6 +292,58 @@ describe('the tip:green command', () => {
     const docs = setUp({ check_runs: green, changes_src: false, layout_full_runs: 0 });
     docs.code();
     expect(docs.lines.join('\n')).not.toContain('no full layout run');
+  });
+
+  // A tip whose only red is a layout shard that failed on announced pictures, or on pictures of a section on the
+  // waiting list, is green (retro of light, speed and charge, finding 1: such a tip blocked every merge). The test
+  // gives its own waiting list, so it does not rest on the real one (review of PR 1396, nit 3).
+  it('counts a tip green when its red shard failed only on announced or waiting pictures', () => {
+    const runs = [done(1, 'check', 'success'), done(2, 'database', 'success'), done(7, 'layout shard 3/12', 'failure')];
+    const log = shardLog([['phone light', 'phone-light-sheet-magic.png'], ['tablet dark', 'tablet-dark-menu-bar.png']]);
+    const tip = setUp({
+      check_runs: runs,
+      pr_open: true,
+      pr_body: 'Gallery pictures expected to change: phone-light-sheet-magic.png',
+      shard_logs: { 7: log },
+      waiting: ['tablet-dark-menu-bar.png'],
+    });
+    expect(tip.code()).toBe(0);
+    expect(tip.lines.join('\n')).toContain('only on announced or waiting pictures (counted green): phone-light-sheet-magic.png, tablet-dark-menu-bar.png');
+  });
+
+  // The same tip with an empty waiting list is red: the waiting picture was what excused it.
+  it('keeps the tip red when the waiting list does not hold the picture', () => {
+    const runs = [done(1, 'check', 'success'), done(2, 'database', 'success'), done(7, 'layout shard 3/12', 'failure')];
+    const log = shardLog([['phone light', 'phone-light-sheet-magic.png'], ['tablet dark', 'tablet-dark-menu-bar.png']]);
+    const tip = setUp({ check_runs: runs, pr_open: true, pr_body: 'Gallery pictures expected to change: phone-light-sheet-magic.png', shard_logs: { 7: log }, waiting: [] });
+    expect(tip.code()).toBe(1);
+    expect(tip.lines.join('\n')).toContain('tablet-dark-menu-bar.png differs and is not announced or waiting');
+  });
+
+  // One unannounced picture, not on the waiting list, keeps the shard and the tip red, and names the picture.
+  it('keeps a tip red when its shard failed on one unannounced picture', () => {
+    const runs = [done(1, 'check', 'success'), done(2, 'database', 'success'), done(7, 'layout shard 3/12', 'failure')];
+    const log = shardLog([['phone light', 'phone-light-sheet-magic.png'], ['phone light', 'phone-light-atoms.png']]);
+    const tip = setUp({ check_runs: runs, pr_open: true, pr_body: 'Gallery pictures expected to change: phone-light-sheet-magic.png', shard_logs: { 7: log }, waiting: [] });
+    expect(tip.code()).toBe(1);
+    expect(tip.lines.join('\n')).toContain('phone-light-atoms.png differs and is not announced or waiting');
+  });
+
+  // A red shard whose log cannot be read stays red, and says so.
+  it('keeps a tip red when its red shard has no log to read', () => {
+    const runs = [done(1, 'check', 'success'), done(2, 'database', 'success'), done(7, 'layout shard 3/12', 'failure')];
+    const tip = setUp({ check_runs: runs, pr_open: true, pr_body: '', shard_logs: {}, waiting: [] });
+    expect(tip.code()).toBe(1);
+    expect(tip.lines.join('\n')).toContain('its log could not be read, so it stays red');
+  });
+
+  // A red shard whose log reads with a problem stays red, and names the problem on its line.
+  it('keeps a tip red when its red shard log has a problem, and names it', () => {
+    const runs = [done(1, 'check', 'success'), done(2, 'database', 'success'), done(7, 'layout shard 3/12', 'failure')];
+    const log = `${shardLog([['phone light', 'phone-light-sheet-magic.png']])}\n${STAMP}  2 did not run`;
+    const tip = setUp({ check_runs: runs, pr_open: true, pr_body: 'Gallery pictures expected to change: phone-light-sheet-magic.png', shard_logs: { 7: log }, waiting: [] });
+    expect(tip.code()).toBe(1);
+    expect(tip.lines.join('\n')).toContain('red: some tests did not run');
   });
 
   // A branch not on GitHub has nothing to read; a GitHub that cannot be read stops with 3, never a guess.

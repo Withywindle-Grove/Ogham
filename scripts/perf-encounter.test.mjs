@@ -5,7 +5,9 @@
 //   3. A take-back that cannot be driven leaves only that step not timed.
 //   4. Each of ST4's 20 commands is timed by a step of the gate or listed as not timed, with why; the list is written out
 //      here in full, so it cannot grow unseen.
-//   5. With the Reminders sheet there, the run times "Make the reminder" as a tap on the GM's Scene (#1237).
+//   5. With the Reminders sheet there, the run times "Make the reminder" as a tap on the GM's Scene (#1237), and goes on
+//      once the database has answered the tap's request, with no toast to wait for (#1342 dropped it).
+//   5b. A request the database never answers leaves the step not timed, saying why.
 //   6. A Reminders sheet that cannot be opened leaves the step not timed, saying why, and stops nothing else (#1237).
 //   7. A step left untimed keeps a picture and the page's text for CI to upload; a page that fails does not stop the run.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -127,7 +129,14 @@ function reminderStage(broken = []) {
     ...area,
     evaluate: async () => undefined,
     locator: () => area,
-    getByText: () => locator(),
+    // No toast says the reminder is made (#1342): a page that would wait for one never goes on.
+    getByText: () => locator({ clicks: false, shows: false }),
+    // The database's answer to Make's request; "add_reminder" in `broken` is one that never comes.
+    waitForResponse: async (matches) => {
+      const response = { url: () => 'http://db.example/rest/v1/rpc/add_reminder' };
+      if (broken.includes('add_reminder') || !matches(response)) throw new Error('Timeout 30000ms exceeded.');
+      return response;
+    },
     keyboard: { press: async () => undefined },
   };
   return { page, quiet: async () => undefined };
@@ -135,13 +144,20 @@ function reminderStage(broken = []) {
 
 describe('a new reminder in the run (ST4, #1237)', () => {
   // Purpose 5.
-  it('times Make the reminder as a tap on the GM’s Scene', async () => {
+  it('times Make the reminder as a tap on the GM’s Scene, and goes on at the database’s answer, with no toast', async () => {
     const { page, quiet } = reminderStage();
     const shown = await timeGmReminder(page, quiet);
     expect(shown.map(({ step, kind, device, screen, untimed }) => ({ step, kind, device, screen, untimed }))).toEqual([
       { step: 'reminder', kind: 'tap', device: 'gm', screen: 'gm-scene', untimed: undefined },
     ]);
     expect(typeof shown[0].ms).toBe('number');
+  });
+
+  // Purpose 5b.
+  it('says the step is not timed, with why, when the database never answers Make', async () => {
+    const { page, quiet } = reminderStage(['add_reminder']);
+    const shown = await timeGmReminder(page, quiet);
+    expect(shown).toEqual([{ step: 'reminder', words: 'Make a reminder (not timed: Timeout 30000ms exceeded.)', kind: 'tap', device: 'gm', screen: 'gm-scene', ms: null, untimed: true }]);
   });
 
   // Purpose 6.

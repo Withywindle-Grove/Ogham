@@ -46,8 +46,6 @@ import {
   tradeChips,
   tradedScores,
   tradesHint,
-  tradeToast,
-  loweredToast,
   withoutChip,
   type Fit,
   type SpecialApproval,
@@ -66,6 +64,7 @@ import { useBackWord, useCreationLeave, useLeaveWord } from '../ui/creation.tsx'
 import { Note, WarningLine } from '../ui/parts.tsx';
 import { AdjustTile, ApprovalFold, BookTable, CreationStep, EntryPanel, PickRow, PrimeXpTable, ScoresStrip, ScoreTile, ScoreTiles, StartOverCallout, TradeChips } from '../ui/creation.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { useRefusal } from '../ui/refusal.tsx';
 import { groupChoice, settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { offeredPatronApproval, patronClosedEntry, patronClosedPickLine, patronEntry, patronFitTo, patronNotOpen, patronRowLine, patronsFor } from '../modules/characters/patrons.ts';
 import { useCreationSplit } from './useWide.ts';
@@ -232,6 +231,16 @@ export function GuidedCreation({
   // The entry beside the list from 700 px (final drafts A10).
   const wide = useCreationSplit();
   const toast = useToast();
+  // Every refusal here is said from the tapped button, until the next tap (page 92 part 2, 92-8); the toasts left are
+  // the changes that leave the view (92-9).
+  const { tip, refuse } = useRefusal();
+  /** A step with the pop-up from the button beside it. */
+  const withTip = (step: ReactNode) => (
+    <>
+      {step}
+      {tip}
+    </>
+  );
   const picks = methodsOf(setting);
   const races = entriesInPlay(setting.all).filter((e) => e.kind === 'race');
   // The spell lists, for a minor-only caster's casting type on its class entry (pp-13).
@@ -313,7 +322,8 @@ export function GuidedCreation({
   /** Leave (cw-13): the picks so far stay on this device, keyed by player and campaign; then out, as the host says. */
   const leaveHere = keep
     ? () => {
-        const saved = keepPicks(keep.userId, keep.campaignId, {
+        // Kept quietly (92-T: a confirmation gets no toast); Create offers the kept picks again.
+        keepPicks(keep.userId, keep.campaignId, {
           step,
           method: method?.id ?? null,
           typed,
@@ -323,7 +333,6 @@ export function GuidedCreation({
           touched,
           ...keptPatron(),
         });
-        if (saved) toast({ text: 'Kept on this device. Pick it up again from Create.' });
         hostLeave?.();
       }
     : undefined;
@@ -502,7 +511,7 @@ export function GuidedCreation({
     };
     // A method's entry (its row's ⓘ reads the same, cef-9): what it means, always one line.
     const methodHeadings = (m: CreationMethod) => [{ label: 'What it means', text: typeof optionData(m.id).notes === 'string' ? String(optionData(m.id).notes) : blurbOf(optionData(m.id)) || `${stepsWith(m)} steps.` }];
-    return (
+    return withTip(
       <CreationStep
         onLeave={leaveHere}
         title={stepTitle(setting.rulesSets, 'method', STEP_TITLES.method)}
@@ -513,7 +522,7 @@ export function GuidedCreation({
         onBack={onBack}
         backOnFirst={backOnFirst}
         hint={methodHint(method, method ? stepsWith(method) : 0)}
-        onNext={() => (method ? setStep('scores') : toast({ text: 'Pick one first.' }))}
+        onNext={() => (method ? setStep('scores') : refuse('Pick one first.'))}
       >
         <div role="group" aria-label="Methods">
           {picks.map((m) => {
@@ -571,7 +580,7 @@ export function GuidedCreation({
     // (P4, 2026-11-06: the "No change" label is dropped, on a tablet tile as on a phone row).
     const wordsOf = (key: string) => modifierWords(setting.rulesSets, key, values[key] ?? null);
     const explainedKey = explained && keys.includes(explained) ? explained : null;
-    return (
+    return withTip(
       <CreationStep
         onLeave={leaveHere}
         title={stepTitle(setting.rulesSets, 'scores', STEP_TITLES.scores)}
@@ -588,7 +597,7 @@ export function GuidedCreation({
         hint={problem ?? (keys.length === 0 ? 'Nothing to enter' : `${rolledCount} of ${keys.length} rolled`)}
         stop={!!problem}
         onNext={() => {
-          if (problem) return toast({ text: problem });
+          if (problem) return refuse(problem);
           setStep(raceMode === 'none' ? 'class' : 'race');
         }}
       >
@@ -754,7 +763,7 @@ export function GuidedCreation({
         entry={{ lead: blurbOf(r.data), description: descriptionOf(r.data), headings: raceHeadings(r, rolled, fullName, classNameOf, classOffered, setting.rulesSets) }}
       />
     );
-    return (
+    return withTip(
       <CreationStep
         onLeave={leaveHere}
         title={stepTitle(setting.rulesSets, 'race', STEP_TITLES.race)}
@@ -769,7 +778,7 @@ export function GuidedCreation({
         hint={race ? `${race.name} picked${pickedFit?.fit.problem ? ': needs the GM’s special approval' : ''}` : (problem ?? `Pick one, or use ${usual?.name ?? 'the default'}`)}
         stop={!race && !!problem}
         onNext={() => {
-          if (problem) return toast({ text: problem });
+          if (problem) return refuse(problem);
           if (!race && usual) setRace(usual);
           setStep('class');
         }}
@@ -811,7 +820,7 @@ export function GuidedCreation({
       if (klass?.packEntryId === c.packEntryId) return setKlass(null);
       // A hard limit (cs-3): only asking takes it; a stray tap says why instead of picking it.
       const blocked = fitOf(c).blocked;
-      if (blocked && !asked) return toast({ text: blocked });
+      if (blocked && !asked) return refuse(blocked);
       const was = { klass, trades, patronId, patronLater, patronClass };
       setKlass(c);
       setTrades([]);
@@ -900,7 +909,7 @@ export function GuidedCreation({
         />
       );
     };
-    return (
+    return withTip(
       <CreationStep
         onLeave={leaveHere}
         title={stepTitle(setting.rulesSets, 'class', STEP_TITLES.class)}
@@ -916,7 +925,7 @@ export function GuidedCreation({
         hint={klass ? `${klass.name} picked${pickedFit?.fit.problem ? ': needs the GM’s special approval' : ''}` : (problem ?? '')}
         stop={!klass && !!problem}
         onNext={() => {
-          if (problem) return toast({ text: problem });
+          if (problem) return refuse(problem);
           if (!klass) return;
           if (reopensKindred(klass)) return reopenKindred(klass);
           if (patronStepShown(setting, klass.packEntryId, alignmentNames)) setStep('patron');
@@ -969,23 +978,15 @@ export function GuidedCreation({
     const onward = (later = patronLater) => (adjustStepExists(adjust, klass, keys, afterRace, label) && !(!finishOnPick && opened0.step === 'patron') ? setStep('adjust') : finish(trades, later));
     const pickPatron = (id: string) => {
       setPatronOpen(null);
-      const was = { id: patronId, later: patronLater };
-      const undo = () => {
-        setPatronId(was.id);
-        setPatronLater(was.later);
-      };
-      if (picked?.id === id) {
-        // Picked ✓ tapped: taken off, with Undo.
-        setPatronId(null);
-        return toast({ text: 'Patron taken off.', onUndo: undo });
-      }
+      // A pick and Picked ✓ (taken off) stay on this step and show in place (92-T: a result the screen shows): no toast;
+      // the other tap undoes it.
+      if (picked?.id === id) return setPatronId(null);
       const o = offered.find((x) => x.patron.id === id);
       // A closed patron has no Pick (its row and its entry say why); nothing picks it.
       if (!o || o.fit === 'closed') return;
       setPatronId(id);
       setPatronClass(klass.packEntryId);
       setPatronLater(false);
-      pickedToast(o.patron.name, special(o), undo);
     };
     const row = (o: (typeof offered)[number]) => {
       const { patron: p, label: name } = o;
@@ -1012,7 +1013,7 @@ export function GuidedCreation({
     // The ⓘ entry as #636 built it (picture 15; Francis, 2026-11-12: it stays as built).
     const entryOf = (p: (typeof offered)[number]['patron']) => patronEntry(p, names, setting.packs.find((pk) => pk.packId === p.packId)?.name ?? '');
     const entry = open ? entryOf(open.patron) : null;
-    return (
+    return withTip(
       <CreationStep
         onLeave={leaveHere}
         title={STEP_TITLES.patron}
@@ -1035,7 +1036,7 @@ export function GuidedCreation({
         hint={keptClosed ?? (picked ? `${picked.name} picked${pickedOffer && special(pickedOffer) ? '. Your GM decides on the review' : ''}` : patronLater ? 'Put off: on your To finish list' : 'No patron yet')}
         stop={!!keptClosed}
         // Nothing open to pick (every patron closed, a kept one taken off): on, with no pop-up asking for one.
-        onNext={() => (keptClosed ? toast({ text: keptClosed }) : picked || patronLater || !anyOpen ? onward() : setPatronAsk(true))}
+        onNext={() => (keptClosed ? refuse(keptClosed) : picked || patronLater || !anyOpen ? onward() : setPatronAsk(true))}
       >
         {/* Every patron needs the GM's approval (14-07): their rows under one line, no fold. */}
         <div role="group" aria-label="Patrons">
@@ -1096,7 +1097,7 @@ export function GuidedCreation({
   // Adjust scores (cr-11): the rule's buttons only, the bank, Undo per trade; a forbidden tap answers in a line.
   if (!adjust || !klass) {
     // Without the rule as data (or a class) there's no step: back to the class.
-    return (
+    return withTip(
       <CreationStep onLeave={leaveHere} title={STEP_TITLES.adjust} counter={counter} why={guideOf('adjust').why} help={null} onBack={() => setStep('class')} hint="Your setting has no trade rule as data" onNext={() => (klass ? finish([]) : setStep('class'))}>
         <p className="auth__meta">Your setting has no adjustment rule as data, so there’s nothing to trade here.</p>
       </CreationStep>
@@ -1106,7 +1107,7 @@ export function GuidedCreation({
   const bank = bankOf(trades);
   const primes = primesOf(klass);
   const problem = adjustProblem(trades);
-  const answer = (why: string) => toast({ text: why });
+  const answer = (why: string) => refuse(why);
   // Option C (ct-3): only the tradeable scores have tiles; a line names the ones kept as rolled.
   const tradeable = tradeableScores(adjust, keys, klass, label);
   const keptAsRolled = keptLine(tradeable.kept, fullName);
@@ -1114,24 +1115,11 @@ export function GuidedCreation({
   const lead = adjustLead(adjust, klass, setting.rulesSets, fullName);
   // The rule's own note moves behind Help me choose, with its source.
   const ruleNote = adjust.note ? `${adjust.note}${adjust.source ? ` ${adjust.source}` : ''}` : null;
-  /**
-   * A lowering (Design on #544, 2026-11-07): reversible at once, so its own toast with Undo, "Charm 11 → 9: now raise
-   * Might by 1"; the raise's toast replaces it.
-   */
-  const lowerScore = (key: string) => {
-    const next = [...trades, { kind: 'lower' as const, key }];
-    setTrades(next);
-    toast({ text: loweredToast(key, tradedScores(afterRace, next, adjust), primes, adjust, fullName), onUndo: () => setTrades(trades) });
-  };
-  /** A trade's raise (final draft 1): the toast names both scores; Undo takes that lowering and this raise back. */
-  const raise = (key: string) => {
-    const next = [...trades, { kind: 'raise' as const, key }];
-    const index = next.filter((t) => t.kind === 'raise').length - 1;
-    const lowered = next.filter((t) => t.kind === 'lower')[index]?.key;
-    setTrades(next);
-    if (lowered) toast({ text: tradeToast(lowered, key, tradedScores(afterRace, next, adjust), adjust, fullName), onUndo: () => setTrades(withoutChip(next, index)) });
-  };
-  return (
+  // A lowering and a raise show in place (92-T: a result the screen shows; was a toast with Undo, Design on #544): the
+  // tiles say what they were, the foot says what is left to spend, and each trade's chip ✕ undoes it. No toast.
+  const lowerScore = (key: string) => setTrades([...trades, { kind: 'lower' as const, key }]);
+  const raise = (key: string) => setTrades([...trades, { kind: 'raise' as const, key }]);
+  return withTip(
     <CreationStep
       onLeave={leaveHere}
       title={STEP_TITLES.adjust}
@@ -1159,7 +1147,7 @@ export function GuidedCreation({
       // Kindred and Class (cr-10).
       hint={problem ?? tradesHint(trades)}
       stop={!!problem}
-      onNext={() => (problem ? toast({ text: problem }) : finish(trades))}
+      onNext={() => (problem ? refuse(problem) : finish(trades))}
     >
       {keptAsRolled && <p className="creation-group__line">{keptAsRolled}, so it isn’t shown here</p>}
       <ScoreTiles adjust>

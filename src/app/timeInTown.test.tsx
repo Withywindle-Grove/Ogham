@@ -183,8 +183,9 @@ describe('time in town (M5b step 6a)', () => {
     expect(await screen.findByRole('heading', { name: 'Market town, morning' })).toBeTruthy();
   });
 
-  // Purpose: End downtime returns to Adventure.
-  it('End downtime (⋯) returns to Adventure, with no expedition, Undo on its toast', async () => {
+  // Purpose: End downtime returns to Adventure, with no toast: the band's heading shows it, the Undo is in the log
+  // (92-T; #1342).
+  it('End downtime (⋯) returns to Adventure, with no expedition and no toast', async () => {
     const { gm, row } = table();
     const user = await openGm(gm);
     // A new campaign starts in Downtime; Start downtime isn't offered there, End downtime is.
@@ -193,10 +194,10 @@ describe('time in town (M5b step 6a)', () => {
     const end = screen.getByRole('button', { name: /End downtime/ });
     expect(end.textContent).toContain('Back to adventure time; the party stays where it is');
     await user.click(end);
-    expect(await screen.findByText('Downtime ended, back to adventure time')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Market town, morning' })).toBeTruthy();
     expect(row().mode).toBe('adventure');
     expect(tripsUnderWay()).toHaveLength(0);
-    expect(await screen.findByRole('heading', { name: 'Market town, morning' })).toBeTruthy();
+    expect(screen.queryByText('Downtime ended, back to adventure time')).toBeNull();
     expect(world.tables.events.filter((e) => e.type === 'downtime.end').map((e) => e.level)).toEqual(['simple']);
   });
 

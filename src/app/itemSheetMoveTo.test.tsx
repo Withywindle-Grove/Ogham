@@ -168,23 +168,27 @@ describe("the item's sheet: Move to (85-B1)", () => {
     expect(await screen.findByText('Moved all Dry rations ×3 to Carried loose')).toBeTruthy();
   });
 
-  it('keeps the quiver tappable for a rope and says why in a pop-up; nothing is sent', async () => {
+  // Purpose (page 92 part 2, 92-8): a place that cannot take it says why in the pop-up from the tapped button, not a
+  // centred pop-up; nothing is sent.
+  it('keeps the quiver tappable for a rope and says why in the pop-up from the button; nothing is sent', async () => {
     draw(rope);
     const q = within(moveTo()).getByRole('button', { name: 'Quiver' });
     expect(q.hasAttribute('disabled')).toBe(false);
     await userEvent.click(q);
-    expect(await screen.findByRole('dialog', { name: 'The Quiver can’t take Coil of rope' })).toBeTruthy();
+    expect((await screen.findByRole('status')).textContent).toContain('The Quiver can’t take Coil of rope');
+    expect(screen.queryByRole('dialog', { name: 'The Quiver can’t take Coil of rope' })).toBeNull();
     expect(sent).toEqual([]);
   });
 
-  it('puts the coat on from Worn, with Undo in the toast', async () => {
+  // Purpose (page 92 part 2, 92-7): put on with nothing put away and no casting stopped is a result the row shows, so
+  // no toast; the log keeps its Undo.
+  it('puts the coat on from Worn, with no toast', async () => {
     draw(coat);
     expect(buttonWords(moveTo())).toEqual(['Carried loose', 'Worn', 'Backpack', 'Belt pouch', 'Quiver', 'Party stash']);
     await userEvent.click(within(moveTo()).getByRole('button', { name: 'Worn' }));
     await vi.waitFor(() => expect(sent.map((s) => s.name)).toContain('inventory.equip'));
-    expect(await screen.findByText('Quilted coat worn')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: /Undo/ }));
-    expect(undone).toEqual([{ type: 'inventory.equip', row: { key: 'answered-inventory.equip', version: 2 } }]);
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: /Undo/ })).toBeNull());
+    expect(screen.queryByText('Quilted coat worn')).toBeNull();
   });
 
   it('sends the rope to the Party stash with Undo in the toast', async () => {
@@ -247,5 +251,36 @@ describe("the container's sheet (85-B2)", () => {
     expect(await screen.findByText('Emptied the Backpack: 3 things to Carried loose')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: /Undo/ }));
     expect(undone.map((u) => u.type)).toEqual(['inventory.empty']);
+  });
+});
+
+// The fewer toasts of the Pack (page 92 part 2, 92-T; ticket #1338). Purposes, in plain words:
+//   8. "One fewer" at one says why in the pop-up from that button, not a toast; nothing is sent.
+//   9. The move sheet's main button with nothing chosen says why in the pop-up from that button, not a toast; nothing
+//      is confirmed.
+describe('refusals as the pop-up from the button (page 92 part 2, 92-8)', () => {
+  it('One fewer at one says "One is the fewest." in the pop-up from the button, with no toast and nothing sent', async () => {
+    draw(line('Dry rations', { weightCoin: 20, qty: 1, stack: 7, containerLineId: backpack.id }));
+    await userEvent.click(screen.getByRole('button', { name: 'One fewer Dry rations' }));
+    const tip = await screen.findByRole('status');
+    expect(tip.textContent).toContain('One is the fewest.');
+    expect(tip.textContent).toContain('To be rid of it, Drop it.');
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(sent).toEqual([]);
+  });
+
+  it('Give with nothing chosen says "Choose where it goes." in the pop-up from the button, with no toast', async () => {
+    const { MoveSheet } = await import('./ItemMoves.tsx');
+    const confirmed = vi.fn();
+    render(
+      <ToastHost>
+        <MoveSheet action="give" line={rope} lines={PACK} recipients={[]} mode="coin" busy={false} onClose={() => undefined} onConfirm={confirmed} />
+      </ToastHost>,
+    );
+    const give = screen.getAllByRole('button', { name: /^Give/ })[0]!;
+    await userEvent.click(give);
+    expect((await screen.findByRole('status')).textContent).toContain('Choose where it goes.');
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(confirmed).not.toHaveBeenCalled();
   });
 });

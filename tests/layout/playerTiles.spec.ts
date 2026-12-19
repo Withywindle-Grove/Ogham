@@ -15,8 +15,9 @@
 //   6. At 1024 px landscape the hit points tile takes three fifths of the row (Armour class and Attack the rest), so the
 //      − and + stand on the figure's row, at its right and inside the tile, each 44 px or more (mpa-6, #1170, frame
 //      89-R3); saved as a picture for the status text.
-//   7. The weapon in hand's Attack and the lit light's Refill carry their icon at the left of their word, on one line,
-//      still 44 px high and 88 px wide, on a tablet and a phone (the stacked button's Beside variant; sitting C).
+//   7. The weapon in hand's Attack carries its icon at the left of its word, on one line, still 44 px high and 88 px
+//      wide, on a tablet and a phone (the stacked button's Beside variant; sitting C). The light's tile has no Refill
+//      of its own any more: it is a row in the ring's pop-up (lsc-4, #1325).
 //   8. On an upright 820 px tablet, where the halves already hold "11 of 16" and both buttons, the hit points tile stays
 //      half the vitals' width, as 79-11 draws it, and the − and + stand on the figure's row, at its right, inside the
 //      tile (the share applies only where the halves do not hold the row; review of round 3, B1); saved as a picture.
@@ -202,12 +203,12 @@ for (const theme of ['light', 'dark'] as const) {
 
     // Purpose 7.
     for (const [size, viewport] of [['tablet', TABLET], ['phone', PHONE]] as const) {
-      test(`the weapon's Attack and the light's Refill carry their icon at the left of the word, one line (${size})`, async ({ page }) => {
+      test(`the weapon's Attack carries its icon at the left of the word, one line; the light's tile has no Refill (${size})`, async ({ page }) => {
         await page.setViewportSize(viewport);
         await openPlayer(page, '1', theme);
         const attack = page.locator('.player-tiles__in-hand').getByRole('button', { name: /^Attack with / });
-        const refill = page.locator('.player-tiles__light').getByRole('button', { name: 'Refill' });
-        for (const button of [attack, refill]) {
+        await expect(page.locator('.player-tiles__light').getByRole('button', { name: 'Refill' })).toHaveCount(0);
+        for (const button of [attack]) {
           await expect(button).toHaveClass(/stacked-button--beside/);
           const icon = (await button.locator('svg').boundingBox())!;
           const word = (await button.locator('span').first().boundingBox())!;

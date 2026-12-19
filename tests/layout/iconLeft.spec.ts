@@ -6,25 +6,27 @@
 //     44 px tap and 88 px wide at least, nothing cut, nothing scrolling sideways: the gallery's stacked buttons, a
 //     sheet's foot and the At hand rows' actions; the shop's Buy on creation's Gear step; the players' place card
 //     (Knowledge, Area Rules, Campaign Rules) and Split party on their Scene; the Player tab's At hand (Attack, Refill,
-//     Wield, Quiver, Grip, Use) and a burnt-out light's Light another;
+//     Wield, Quiver, Grip, Use); a burnt-out light's tile holds no stacked button since the light tile (lsc-4), only
+//     its ring, inside the tile;
 //   * each screen saves its picture as test-results/layout-screens/icon-left-<screen>-<width>-<scheme>.png, to set
 //     beside the same picture drawn before the change.
 // The review of #1130 (fix round 1) adds, in plain words:
-//   * a burnt-out light's Refill and Light another each lie wholly inside the light's tile, never cut by it (I1);
-//   * the lit light's Use, on the light's own tile, keeps the part's 88 px, while At hand's own rows take 110 px (I2);
+//   * a burnt-out light's buttons each lie wholly inside the light's tile, never cut by it (I1; since lsc-4 its ring
+//     and its name only);
+//   * (I2, the lit light's Use at 88 px on its tile, went with the tile's Use, lsc-4);
 //   * the screens with stacked buttons in a fixed-width place carry the icon left, nothing cut, nothing sideways: the
-//     GM's encounter card (Reveal, Again, Done; and Revealed), Make camp's sheet, the picture pop-up's foot, the
+//     GM's encounter card (Again and Done, before and after a reveal), Make camp's sheet, the picture pop-up's foot, the
 //     reminder card's answers, the purse's accent that wraps, Move on's Cancel and the hoard's sheet (I3);
 //   * Start downtime · Not yet, as the list, are each the row's width (nit 1).
 // The second review of #1130 (fix round 2) adds, in plain words:
 //   * widened from a phone to a tablet, Start downtime · Not yet stand side by side again (nit 4);
-//   * at the Larger text, at 1180 and 1024 px, the GM's encounter card's answers (Reveal or Revealed, Again, Done)
+//   * at the Larger text, at 1180 and 1024 px, the GM's encounter card's answers (Again and Done, before and after a reveal)
 //     keep each word and icon whole, on one row where they fit, else as the button group's list (nit 1).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { departStart } from './depart.ts';
 import { expectTab, openTab } from './playerTabs.ts';
-import { allOf, layoutProblems } from './checks.ts';
+import { layoutProblems } from './checks.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -96,6 +98,14 @@ async function noSideways(page: Page) {
 }
 
 const shotPath = (screen: string, width: number, scheme: string) => `test-results/layout-screens/icon-left-${screen}-${width}-${scheme}.png`;
+
+/** The harbour with an encounter run waiting; opens the "!" (#1334) and gives the encounter's card in its pop-up. */
+async function openEncounterCard(page: Page) {
+  await page.goto('/layout.html?as=gm&placePage=spot&session=running&encounter=after');
+  await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+  await page.getByRole('button', { name: /^Urgent, \d+ waiting$/ }).click();
+  return page.getByRole('dialog', { name: 'Urgent' }).locator('.waiting-encounter');
+}
 
 /** Guided creation in The Fen Muster to the Gear step (as tests/layout/creationAuditGear.spec.ts does). */
 async function toGear(page: Page) {
@@ -180,26 +190,30 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(await layoutProblems(page)).toEqual([]);
       });
 
-      // Purpose: a burnt-out light's Light another (the light's own tile) carries the icon left, beside Refill.
-      test('the Player tab’s burnt-out light', async ({ page }) => {
+      // Purpose: a burnt-out light's tile holds no stacked button since the light tile (lsc-4; page 91, 91-L2b): Refill
+      // and Light another went to the ring's pop-up. Its one button, the ring, lies wholly inside the tile (I1's point,
+      // a tile's clip would hide a cut), and every stacked button left on the page still carries its icon left.
+      test('the Player tab’s burnt-out light: only its ring, inside the tile', async ({ page }) => {
         await page.goto('/layout.html?as=player&p1=burnt');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-        await expect(page.getByRole('button', { name: /^Light another/ })).toBeVisible();
+        const tile = page.locator('.player-tiles__light');
+        await expect(tile.getByText('Burnt out', { exact: true })).toBeVisible();
         await settle(page);
         await page.screenshot({ path: shotPath('player-burnt-light', size.width, scheme), fullPage: true });
         await page.locator('.light-block').first().screenshot({ path: shotPath('burnt-light-tile', size.width, scheme) });
-        // I1: each of the light's buttons lies wholly inside the light's tile (a tile's clip would hide the cut from the
-        // word's own check).
-        const inTile = await page.locator('.player-tiles__light .light-block .stacked-button').evaluateAll((els) =>
+        await expect(tile.locator('.light-block .stacked-button')).toHaveCount(0);
+        const inTile = await tile.locator('.light-block').getByRole('button').evaluateAll((els) =>
           els.map((el) => {
             const b = el.getBoundingClientRect();
             const t = el.closest('.player-tiles__light')!.getBoundingClientRect();
-            return { words: el.textContent, inside: b.left >= t.left - 0.5 && b.right <= t.right + 0.5 && b.top >= t.top - 0.5 && b.bottom <= t.bottom + 0.5 };
+            return { words: el.getAttribute('aria-label') ?? el.textContent, inside: b.left >= t.left - 0.5 && b.right <= t.right + 0.5 && b.top >= t.top - 0.5 && b.bottom <= t.bottom + 0.5 };
           }),
         );
-        expect(inTile.map((b) => b.words)).toEqual(['Refill', 'Light another']);
+        expect(inTile.map((b) => b.words)).toEqual(['Light Storm lantern', 'Storm lantern']);
         for (const b of inTile) expect(b.inside, `"${b.words}" inside the light's tile`).toBe(true);
-        await expectIconLeft(page.locator('body'), 5);
+        // The page's three stacked buttons (the weapon's Attack, the knife's Wield, Steady flame's Use), so the check
+        // cannot pass on none (delta review of PR 1349, nit 5).
+        await expectIconLeft(page.locator('body'), 3);
         await noSideways(page);
         expect(await layoutProblems(page)).toEqual([]);
       });
@@ -244,43 +258,26 @@ for (const scheme of ['light', 'dark'] as const) {
         await noSideways(page);
       });
 
-      // Purpose (I2): the lit light's Use, beside its ring on the light's own tile, keeps the part's 88 px (two taps),
-      // a long name too; the 110 px is At hand's own rows' alone.
-      for (const p1 of ['lituse', 'lituselong'] as const) {
-        test(`the lit light’s Use keeps 88 px (${p1})`, async ({ page }) => {
-          await page.goto(`/layout.html?as=player&p1=${p1}`);
-          await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-          const use = page.locator('.light-block .pack__use.stacked-button').first();
-          await expect(use).toBeVisible();
-          await settle(page);
-          await page.screenshot({ path: shotPath(p1, size.width, scheme), fullPage: true });
-          expect(await use.evaluate((el) => getComputedStyle(el).minInlineSize)).toBe('88px');
-          const rows = page.locator('.pack__item .pack__use.stacked-button');
-          // At hand may hold no other row with an action here; any that is there takes the 110 px.
-          for (const row of await allOf(rows, { atLeast: 0 })) expect(await row.evaluate((el) => getComputedStyle(el).minInlineSize)).toBe('110px');
-          await expectIconLeft(page.locator('.light-block').first(), 1);
-          await noSideways(page);
-          expect(await layoutProblems(page)).toEqual([]);
-        });
-      }
+      // I2's case (the lit light's Use at 88 px beside its ring) is gone: the tile draws no Use since the light tile
+      // (lsc-4; page 91); the item's Use a charge is a row of the light's own pop-up (91-R5), not a stacked button.
 
-      // Purpose (I3, nit 5): the GM's encounter card, Reveal, Again and Done in one row on a tablet (one under another on
-      // a phone), then Revealed in Reveal's place, each icon whole and left of its word and nothing cut, at 375 px too.
-      test('the GM’s encounter card: Reveal, Again, Done, then Revealed', async ({ page }) => {
-        await page.goto('/layout.html?as=gm&placePage=spot&session=running&encounter=after');
-        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        const card = page.locator('.waiting-encounter');
+      // Purpose (I3, nit 5; F-059): the GM's encounter card, Again and Done in one row, on a phone too (no Reveal button:
+      // the reveal is the eye beside the title), before and after a reveal, each icon whole and left of its word and
+      // nothing cut, at 375 px too.
+      test('the GM’s encounter card: Again and Done, before and after a reveal', async ({ page }) => {
+        // The card waits behind the "!" (notices-for-the-gm, #1334), on a phone in its top row (#1336).
+        const card = await openEncounterCard(page);
         await expect(card.getByRole('button', { name: 'Done' })).toBeVisible();
         await settle(page);
         if (size.width === 375) await page.setViewportSize({ width: size.width, height: 1600 });
         await card.screenshot({ path: shotPath('encounter-reveal', size.width, scheme) });
-        await expectIconLeft(card, 1);
-        await card.getByRole('button', { name: 'Reveal' }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Show players' }).click();
-        await expect(card.getByRole('button', { name: /^Revealed/ })).toBeVisible();
+        // No stacked button is left on the card (F-059: the eye took Reveal's place); the row below is measured whole.
+        const eye = card.getByRole('switch', { name: 'An encounter shown to the players' });
+        await eye.click();
+        await page.getByRole('dialog', { name: /Reveal to players$/ }).getByRole('button', { name: 'Show players' }).click();
+        await expect(eye).toHaveAttribute('aria-checked', 'true');
         await settle(page);
         await card.screenshot({ path: shotPath('encounter-revealed', size.width, scheme) });
-        await expectIconLeft(card, 1);
         // The whole row (Again and Done are plain buttons with their icons, not stacked ones): one row, each word whole
         // and at the right of its icon.
         const row = await card.locator('.waiting-encounter__answers > button').evaluateAll((els) =>
@@ -296,11 +293,9 @@ for (const scheme of ['light', 'dark'] as const) {
             return { words: el.textContent, top: Math.round(box.top), whole: el.scrollWidth <= el.clientWidth + 0.5 && word.right <= box.right + 0.5, left: !icon || icon.right <= word.left + 0.5, iconWhole: !icon || icon.width >= 16 };
           }),
         );
-        expect(row.map((b) => b.words)).toEqual(['Revealed', 'Again', 'Done']);
-        // One row on a tablet; on a phone one under another (a third of the card is too narrow for "Revealed" beside
-        // its eye, nit 5).
-        if (size.width === 375) expect(new Set(row.map((b) => b.top)).size, 'Revealed, Again and Done one under another').toBe(3);
-        else expect(new Set(row.map((b) => b.top)).size, 'Revealed, Again and Done on one row').toBe(1);
+        expect(row.map((b) => b.words)).toEqual(['Again', 'Done']);
+        // One row (F-059's tiers, 92-12 and 92-P6: Again and Done side by side, on a phone too).
+        expect(new Set(row.map((b) => b.top)).size, 'Again and Done on one row').toBe(1);
         for (const b of row) expect(b, `"${b.words}" whole, its icon whole and at the left`).toMatchObject({ whole: true, left: true, iconWhole: true });
         await noSideways(page);
         expect(await layoutProblems(page)).toEqual([]);
@@ -337,6 +332,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
       // Purpose (I3): the reminder card's answers (Hit, Miss) on a check that is due, icons left.
       test('the reminder card’s answers', async ({ page }) => {
+        // The check waits in Notices (notices-for-the-gm, #1334), on a phone in its top row (#1336).
         await page.goto('/layout.html?as=gm');
         await page.getByRole('button', { name: /The Drowned Marches/ }).click();
         await expectTab(page, 'Scene');
@@ -346,7 +342,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.getByRole('button', { name: 'Next turn' }).click();
         await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
         await page.getByRole('button', { name: 'Next turn' }).click();
-        const due = page.getByRole('region', { name: 'Due' });
+        await page.getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
+        const due = page.getByRole('dialog', { name: 'Notices' }).getByRole('region', { name: 'Due' });
         await due.getByRole('button', { name: '+1 face, Wandering check' }).click();
         await expect(page.getByText('Roll 1d6, on 1–2')).toBeVisible();
         await settle(page);
@@ -437,17 +434,15 @@ for (const scheme of ['light', 'dark'] as const) {
 }
 
 // Purpose (the second review of #1130, nit 1): at the Larger text on a landscape tablet (1180) and a portrait one
-// (1024), the GM's encounter card's answers, before and after a reveal (Reveal, then Revealed, with Again and Done),
-// each keep their word whole beside a whole icon, nothing squeezed or cut and nothing sideways: on one row where the
-// three fit a third of the card each, else as the button group's list, each the group's width. The text size scales
+// (1024), the GM's encounter card's answers, before and after a reveal (Again and Done; the reveal is the eye beside
+// the title since F-059), each keep their word whole beside a whole icon, nothing squeezed or cut and nothing sideways:
+// on one row where the two fit half the card each, else as the button group's list, each the group's width. The text size scales
 // only the text tokens, never the rem, so the group's own measure, not a width in the stylesheet, makes the list.
 for (const width of [1180, 1024] as const) {
   test(`the GM’s encounter card at the Larger text (${width} px)`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
     await page.setViewportSize({ width, height: 820 });
-    await page.goto('/layout.html?as=gm&placePage=spot&session=running&encounter=after');
-    await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-    const card = page.locator('.waiting-encounter');
+    const card = await openEncounterCard(page);
     const group = card.locator('.waiting-encounter__answers');
     const answers = () =>
       group.locator('> button').evaluateAll((els) =>
@@ -463,11 +458,12 @@ for (const width of [1180, 1024] as const) {
           return { words: el.textContent, top: Math.round(box.top), width: Math.round(box.width), whole, left: !icon || icon.right <= word.left + 0.5, iconWhole: !icon || icon.width >= 16 };
         }),
       );
-    for (const [shown, words] of [['reveal', ['Reveal', 'Again', 'Done']], ['revealed', ['Revealed', 'Again', 'Done']]] as const) {
+    for (const [shown, words] of [['reveal', ['Again', 'Done']], ['revealed', ['Again', 'Done']]] as const) {
       if (shown === 'revealed') {
-        await card.getByRole('button', { name: 'Reveal' }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Show players' }).click();
-        await expect(card.getByRole('button', { name: /^Revealed/ })).toBeVisible();
+        const eye = card.getByRole('switch', { name: 'An encounter shown to the players' });
+        await eye.click();
+        await page.getByRole('dialog', { name: /Reveal to players$/ }).getByRole('button', { name: 'Show players' }).click();
+        await expect(eye).toHaveAttribute('aria-checked', 'true');
       }
       await settle(page);
       await card.screenshot({ path: shotPath(`encounter-${shown}-larger`, width, 'light') });

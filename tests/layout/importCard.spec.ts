@@ -77,9 +77,9 @@ for (const size of [
     test.describe(`the import's card (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      // Purpose (72-H1, B11, 10a): while the maps save, the card stands at the screen's top with the step line and its
-      // bar; Import a file is not the accent; a second import is answered by the toast.
-      test('running: the step, the bar, one import at a time', async ({ page }) => {
+      // Purpose (72-H1, B11, 10a; #1341): while the maps save, the card stands at the screen's top with the step line
+      // and its bar; Import a file is not the accent; a second import is refused in the pop-up from Import a file.
+      test('running: the step, the bar, one import at a time (said from Import a file)', async ({ page }) => {
         // The browser's picture reader answers the first three pictures, then waits: the card is read mid-run.
         await page.addInitScript(() => {
           const real = window.createImageBitmap.bind(window);
@@ -99,7 +99,8 @@ for (const size of [
         expect(Math.abs(fill.width / bar.width - 0.6)).toBeLessThan(0.02);
         await expect(page.locator('.button-primary')).toHaveCount(0);
         await page.getByText('Import a file', { exact: true }).click();
-        await expect(page.locator('.toast').filter({ hasText: 'One import at a time: The Sunken Mill is still saving its maps.' })).toBeVisible();
+        await expect(page.locator('.button-tip').filter({ hasText: 'One import at a time: The Sunken Mill is still saving its maps.' })).toBeVisible();
+        await expect(page.locator('.toast')).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/72-H1-importing-${size.width}-${scheme}.png` });
       });

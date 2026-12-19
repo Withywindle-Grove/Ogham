@@ -5,7 +5,7 @@
 //   Taking damage down to `death.at` brings the ring at once; healing above it takes the ring away.
 //   With no `death.at` in the rules, 0 hit points shows no Down ring.
 //   With many statuses, Down counts among the rings in view and the "+N": three in view on a phone, four on a tablet.
-//   The "Down" toast stays as built.
+//   No toast says "Down": the ring does (page 92 part 2).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -107,13 +107,15 @@ describe('Down in the head', () => {
     expect(ringsInView()).toBe(1);
   });
 
-  it('damage down to death.at brings the ring at once; healing above it takes it away; the toast still says Down', async () => {
+  // Purpose: damage down to death.at brings the ring at once and healing above it takes it away; no toast says Down (the
+  // ring does).
+  it('damage down to death.at brings the ring at once with no toast; healing above it takes it away', async () => {
     const user = await openPlayer(table({ current: 2, downAt: 0 }));
     expect(downRing()).toBeNull();
     await damage(user);
     expect(downRing()).toBeNull();
     await damage(user);
-    expect(screen.getByText('Took 2 damage, 0 of 9: Down')).toBeTruthy();
+    expect(screen.queryByText('Took 2 damage, 0 of 9: Down')).toBeNull();
     expect(downRing()).not.toBeNull();
     // After the burst is sent and the character read again, it stays.
     await vi.waitFor(() => expect(world.tables.actors.find((a) => a.name === 'Wren')?.hp_current).toBe(0), { timeout: 4000 });

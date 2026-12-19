@@ -37,7 +37,8 @@ import { registry } from './services.ts';
 import { appRuleGroups, appRuleSetting, CompaniesAbout } from './appRules.tsx';
 import { loadMethodOf, loadSwitchesOf, modesOfferedBy } from './loadMethod.ts';
 import './NewCampaign.css';
-import { ErrorToast, useToast } from '../ui/ToastHost.tsx';
+import { useToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 
 const STEPS = ['Name', 'Setting rules', 'Optional rules'] as const;
 type Typed = { roundSeconds: string; turnMinutes: string; dayHours: string };
@@ -72,7 +73,6 @@ export function NewCampaign({
   const [aboutCompanies, setAboutCompanies] = useState(false);
   const [importing, setImporting] = useState<ReadPack | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   // "Use this sheet layout" for picked setting rules that have one: offered on the last step, on by default there.
   const [useLayout, setUseLayout] = useState(true);
   const [halfDone, setHalfDone] = useState<{ campaign: OpenCampaign; message: string } | null>(null);
@@ -84,7 +84,10 @@ export function NewCampaign({
   // Packs imported here from a file that was not a .zip, with the maps whose pictures did not come (fxl-9; page 67,
   // frame 67-9): each shows the warning row under its row until a .zip of it is read here, or this screen is left (SB-4).
   const [leftBehind, setLeftBehind] = useState<Record<string, { pack: ReadPack; maps: PackMap[] }>>({});
+  // The name step's own problem, said in place under the field (step 1); every other step's goes by useRefusal.
+  const [error, setError] = useState<string | null>(null);
   const toast = useToast();
+  const { tip, refuse, failed } = useRefusal();
 
   useEffect(() => {
     let current = true;
@@ -197,12 +200,13 @@ export function NewCampaign({
       setPicked(picked.filter((id) => id !== pack.id));
       return;
     }
-    if (busy) return toast({ text: 'One moment: the last pack is still opening.', error: true });
-    setError(null);
+    // Table 92-T: a refusal known at once, or back while the tapped pack is on screen, is the pop-up from it.
+    const button = tappedButton();
+    if (busy) return refuse('One moment: the last pack is still opening.', button);
     setBusy(true);
     const loaded = await entriesOf(pack);
     setBusy(false);
-    if (!loaded) return toast({ text: `Couldn't open ${pack.name}. Check your connection and try again.`, error: true });
+    if (!loaded) return failed(`Couldn't open ${pack.name}. Check your connection and try again.`, button);
     setChoices((all) => ({ ...all, [pack.id]: all[pack.id] ?? defaultChoices(readOptions(loaded)) }));
     setPicked((now) => (now.includes(pack.id) ? now : [...now, pack.id]));
   }
@@ -211,7 +215,7 @@ export function NewCampaign({
   function nextFromPacks() {
     if (busy) return;
     const first = missing[0];
-    if (first) return toast({ text: missingWords(first), error: true });
+    if (first) return refuse(missingWords(first));
     go(2);
   }
 
@@ -229,7 +233,7 @@ export function NewCampaign({
         const now = withKeptBack(choices[id] ?? {});
         return Object.entries(reset[id] ?? {}).every(([rule, choice]) => (now[rule] ?? choice) === choice);
       });
-    if (same) return toast({ text: "Every rule is already at the books' defaults." });
+    if (same) return refuse("Every rule is already at the books' defaults.");
     setChoices((all) => ({ ...all, ...Object.fromEntries(Object.entries(reset).map(([id, rules]) => [id, withRulesAtDefaults(all[id] ?? {}, rules)])) }));
     setEncumbrance(null);
     setGroupPicks({});
@@ -246,20 +250,21 @@ export function NewCampaign({
   async function readFile(event: ChangeEvent<HTMLInputElement>) {
     const read = await readChosenPack(event);
     if (!read) return;
-    if (!read.ok) return setError(read.message);
-    setError(null);
+    // A file read after the picker closed: no button to point from, so an error toast (table 92-T, a late error).
+    if (!read.ok) return failed(read.message, null);
     bundle.current = read.bundle;
     setImporting(await withReplacedNotes(db, Array.isArray(library) ? library : [], read.pack));
   }
 
   async function saveImport() {
     if (!importing) return;
+    const button = tappedButton();
     setBusy(true);
     const made = await runCommand(registry, db, user, importPack, { pack: importing });
     // A bundle's pictures are kept with the pack (B14); one that is missing is asked for at its place, as before.
     if (made.ok && bundle.current) await savePackPictures(db, user, { id: made.value, ownerUserId: user.id }, importing, bundle.current);
     setBusy(false);
-    if (!made.ok) return setError(made.message);
+    if (!made.ok) return failed(made.message, button);
     const packId = made.value;
     // A file that was not a .zip keeps no picture yet: the maps it names are left behind (SB-1).
     const maps = picturesLeftBehind(importing, new Set(), !!bundle.current);
@@ -282,31 +287,30 @@ export function NewCampaign({
     event.target.value = '';
     const left = leftBehind[packId];
     if (!file || !left) return;
-    if (busy) return toast({ text: 'One moment: the last pack is still opening.', error: true });
+    if (busy) return refuse('One moment: the last pack is still opening.');
     setBusy(true);
     const read = await readPackZip(file, left.pack);
     if (read.ok) await savePackPictures(db, user, { id: packId, ownerUserId: user.id }, onlyMaps(left.pack, left.maps), read.bundle);
     setBusy(false);
-    if (!read.ok) return setError(read.message);
-    setError(null);
+    if (!read.ok) return failed(read.message, null);
     setLeftBehind((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== packId)));
   }
 
   async function create(event?: FormEvent) {
     event?.preventDefault();
     if (busy) return;
+    const button = tappedButton();
     const trimmed = name.trim();
     if (!trimmed) {
       setStep(0);
       return setError('Give the campaign a name.');
     }
-    if (!time.ok) return setError(time.message);
+    if (!time.ok) return refuse(time.message, button);
     setBusy(true);
-    setError(null);
     const made = await runCommand(registry, db, user, createCampaign, { name: trimmed });
     if (!made.ok) {
       setBusy(false);
-      return setError(made.message);
+      return failed(made.message, button);
     }
     const campaign: OpenCampaign = { id: made.value, name: trimmed, role: 'gm', line: 'GM, No players yet' };
     // The new campaign's GM role isn't in the roles loaded at sign-in; the commands below need it.
@@ -369,7 +373,7 @@ export function NewCampaign({
             return pack ? [{ name: pack.name, entries: entries[id] ?? [] }] : [];
           })}
         />
-        <ErrorToast message={error} />
+        {tip}
       </section>
     );
   }
@@ -403,7 +407,7 @@ export function NewCampaign({
           busy={busy}
           counter={counter(2)}
         />
-        <ErrorToast message={error} />
+        {tip}
       </div>
     );
   }
@@ -458,7 +462,7 @@ export function NewCampaign({
           }
         />
         {aboutCompanies && <CompaniesAbout onClose={() => setAboutCompanies(false)} />}
-        <ErrorToast message={error} />
+        {tip}
       </div>
     );
   }
@@ -495,7 +499,7 @@ export function NewCampaign({
       )}
 
       <div className="footer-buttons">
-        <button type="button" className="button-secondary" onClick={() => (busy ? toast({ text: 'One moment: the campaign is being made.', error: true }) : onCancel())}>
+        <button type="button" className="button-secondary" onClick={(event) => (busy ? refuse('One moment: the campaign is being made.', event.currentTarget) : onCancel())}>
           Cancel
         </button>
         <button type="submit" className="button-primary">

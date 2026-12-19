@@ -6,8 +6,9 @@
 //   on a phone (sp-23). Each list opens the choices' pop-up in its pick-many variant: the Wide pop-up with two columns
 //   at 1180 × 820, the sheet with one column at 375 px; its rows are 44 px targets 8 px apart, Allow all and Allow none
 //   among them; nothing scrolls sideways, long names wrap, and axe finds no serious problem, in light and dark. A
-//   member's ⓘ, opened from inside the sheet, keeps its own form, the card. Closing after three switches shows one
-//   toast. The 999-member list's head fits and its pop-up scrolls. Each run saves named pictures into layout-screens,
+//   member's ⓘ, opened from inside the sheet, keeps its own form, the card. Closing after three switches shows no
+//   toast: the list's count says it and its row glows once (#1341; page 92 part 2, 92-6). The 999-member list's head
+//   fits and its pop-up scrolls. Each run saves named pictures into layout-screens,
 //   for the built screen beside the approved one (56-1, 56-2).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -73,7 +74,7 @@ for (const size of [
         await picks.screenshot({ path: `test-results/layout-screens/pick-list-rows-${size.width}-${scheme}.png` });
       });
 
-      test('the pop-up: Wide with two columns on a tablet, the sheet with one on a phone; its ⓘ a card; one toast on close', async ({ page }) => {
+      test('the pop-up: Wide with two columns on a tablet, the sheet with one on a phone; its ⓘ a card; no toast on close, the row glows', async ({ page }) => {
         const group = await openSetupStep(page);
         await group.getByRole('button', { name: 'Kin-classes: 0 of 16 allowed. Change' }).click();
         const dialog = page.getByRole('dialog', { name: 'Kin-classes' });
@@ -99,10 +100,11 @@ for (const size of [
         await about.getByRole('button', { name: 'Close' }).click();
 
         await dialog.getByRole('button', { name: 'Close' }).click();
-        await expect(page.getByText('Allowed 3 kin-classes.')).toBeVisible();
         await expect(group.getByRole('button', { name: 'Kin-classes: 3 of 16 allowed. Change' })).toBeVisible();
+        await expect(group.locator('.reveal-glow')).toHaveCount(1);
+        await expect(page.locator('.toast')).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
-        await page.screenshot({ path: `test-results/layout-screens/pick-list-toast-${size.width}-${scheme}.png` });
+        await page.screenshot({ path: `test-results/layout-screens/pick-list-closed-${size.width}-${scheme}.png` });
       });
     });
   }
@@ -131,7 +133,8 @@ test.describe('the Rules tab: a pick list', () => {
     { width: 1180, height: 820, form: /dialog--wide/ },
     { width: 375, height: 812, form: /dialog--sheet/ },
   ]) {
-    test(`opens its pop-up and saves a switch (${size.width} px)`, async ({ page }) => {
+    // Purpose: on the Rules tab the pop-up saves a switch; closed, the count says it, with no toast (#1341; 92-6).
+    test(`opens its pop-up and saves a switch, no toast on close (${size.width} px)`, async ({ page }) => {
       await page.setViewportSize({ width: size.width, height: size.height });
       await page.goto('/layout.html?as=gm&supplement=1');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
@@ -147,8 +150,8 @@ test.describe('the Rules tab: a pick list', () => {
       await expect(dialog.getByRole('switch', { name: 'Lantern Warden' })).toHaveAttribute('aria-checked', 'true');
       expect(await layoutProblems(page)).toEqual([]);
       await dialog.getByRole('button', { name: 'Close' }).click();
-      await expect(page.getByText('Allowed Lantern Warden.')).toBeVisible();
       await expect(group.getByRole('button', { name: 'Kin-classes: 1 of 16 allowed. Change' })).toBeVisible();
+      await expect(page.locator('.toast')).toHaveCount(0);
     });
   }
 });

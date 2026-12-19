@@ -87,7 +87,8 @@ async function plusStatus(user: ReturnType<typeof userEvent.setup>, who: string)
 }
 
 describe("+ Status reads a condition's length (pp-16)", () => {
-  it('a number sets the timer at once; outside a fight `duration` wins over `defaultRounds`', async () => {
+  // Purpose: a number sets the timer at once, with no toast; outside a fight `duration` wins over `defaultRounds`.
+  it('a number sets the timer at once with no toast; outside a fight `duration` wins over `defaultRounds`', async () => {
     const t = table();
     marching(t, 'gm');
     const user = userEvent.setup();
@@ -95,18 +96,22 @@ describe("+ Status reads a condition's length (pp-16)", () => {
     const card = first.card;
     let add = first.add;
     await user.click(within(add).getByRole('button', { name: 'Add Fen chill' }));
-    expect(await screen.findByText('Added Fen chill to Ash')).toBeTruthy();
+    await vi.waitFor(() => expect(statusesOn(t.ash)).toHaveLength(1));
+    expect(screen.queryByText('Added Fen chill to Ash')).toBeNull();
     await user.click(within(card).getByRole('button', { name: 'Close' }));
     ({ add } = await plusStatus(user, 'Ash'));
     await user.click(within(add).getByRole('button', { name: 'Add Quick step' }));
-    expect(await screen.findByText('Added Quick step to Ash')).toBeTruthy();
+    await vi.waitFor(() => expect(statusesOn(t.ash)).toHaveLength(2));
+    expect(screen.queryByText('Added Quick step to Ash')).toBeNull();
     expect(statusesOn(t.ash).map((s) => [s.name, s.total_seconds, s.unit, s.length_figures])).toEqual([
       ['Fen chill', 3 * TURN, 'turn', null],
       ['Quick step', 2 * TURN, 'turn', null],
     ]);
   });
 
-  it("a formula with the level asks for it, keeps the figure, says how the length was worked out, and remembers the answer", async () => {
+  // Purpose: a formula with the level asks for it, keeps the figure, says how the length was worked out on the sheet,
+  // remembers the answer, and shows no toast when added.
+  it("a formula with the level asks for it, keeps the figure with no toast, says how the length was worked out, and remembers the answer", async () => {
     const t = table();
     marching(t, 'gm');
     const user = userEvent.setup();
@@ -122,7 +127,8 @@ describe("+ Status reads a condition's length (pp-16)", () => {
     for (let i = 0; i < 3; i++) await user.click(within(stepper).getByRole('button', { name: "More Caster's level" }));
     expect(within(add).getByText('4 days.')).toBeTruthy();
     await user.click(within(add).getByRole('button', { name: 'Add Mire-sleep' }));
-    expect(await screen.findByText('Added Mire-sleep to Ash')).toBeTruthy();
+    await vi.waitFor(() => expect(statusesOn(t.ash)).toHaveLength(1));
+    expect(screen.queryByText('Added Mire-sleep to Ash')).toBeNull();
     expect(statusesOn(t.ash).map((s) => [s.total_seconds, s.unit, s.length_figures])).toEqual([[4 * DAY, 'day', { level: 4 }]]);
     // The sheet (64-C2): how the length was worked out.
     await user.click(await within(card).findByRole('button', { name: /^Mire-sleep/ }));
@@ -139,7 +145,8 @@ describe("+ Status reads a condition's length (pp-16)", () => {
     expect(within(add).getByText('4 days. Last time: 4.')).toBeTruthy();
   });
 
-  it('a roll asks for it, the dice named, and keeps the roll as its figure', async () => {
+  // Purpose: a roll asks for it, the dice named, keeps the roll as its figure, and shows no toast when added.
+  it('a roll asks for it, the dice named, and keeps the roll as its figure with no toast', async () => {
     const t = table();
     marching(t, 'gm');
     const user = userEvent.setup();
@@ -151,7 +158,8 @@ describe("+ Status reads a condition's length (pp-16)", () => {
     await user.click(within(roll).getByRole('button', { name: 'More Roll 1d6' }));
     expect(within(add).getByText('3 turns.')).toBeTruthy();
     await user.click(within(add).getByRole('button', { name: 'Add Reed-pollen sneeze' }));
-    expect(await screen.findByText('Added Reed-pollen sneeze to Ash')).toBeTruthy();
+    await vi.waitFor(() => expect(statusesOn(t.ash)).toHaveLength(1));
+    expect(screen.queryByText('Added Reed-pollen sneeze to Ash')).toBeNull();
     expect(statusesOn(t.ash).map((s) => [s.total_seconds, s.unit, s.length_figures])).toEqual([[3 * TURN, 'turn', { roll: 3 }]]);
   });
 
@@ -166,17 +174,21 @@ describe("+ Status reads a condition's length (pp-16)", () => {
     expect(statusesOn(t.ash)).toEqual([]);
   });
 
-  it('a rest gives the until-rest mark and no timer; words set no timer and show as its length', async () => {
+  // Purpose: a rest gives the until-rest mark and no timer; words set no timer and show as its length; neither shows a
+  // toast when added.
+  it('a rest gives the until-rest mark and no timer; words set no timer and show as its length; no toast', async () => {
     const t = table();
     marching(t, 'gm');
     const user = userEvent.setup();
     let { card, add } = await plusStatus(user, 'Ash');
     await user.click(within(add).getByRole('button', { name: 'Add Lamp-dazzle' }));
-    expect(await screen.findByText('Added Lamp-dazzle to Ash')).toBeTruthy();
+    await vi.waitFor(() => expect(statusesOn(t.ash)).toHaveLength(1));
+    expect(screen.queryByText('Added Lamp-dazzle to Ash')).toBeNull();
     await user.click(within(card).getByRole('button', { name: 'Close' }));
     ({ card, add } = await plusStatus(user, 'Ash'));
     await user.click(within(add).getByRole('button', { name: 'Add Old curse' }));
-    expect(await screen.findByText('Added Old curse to Ash')).toBeTruthy();
+    await vi.waitFor(() => expect(statusesOn(t.ash)).toHaveLength(2));
+    expect(screen.queryByText('Added Old curse to Ash')).toBeNull();
     expect(statusesOn(t.ash).map((s) => [s.name, s.until_rest, s.ends_at, s.total_seconds])).toEqual([
       ['Lamp-dazzle', true, null, null],
       ['Old curse', false, null, null],
@@ -186,7 +198,8 @@ describe("+ Status reads a condition's length (pp-16)", () => {
     expect(within(sheet).getByText('Lasts until the moon sets.')).toBeTruthy();
   });
 
-  it("a secret length keeps its timer and figure in the GM's table; the player's device gets neither", async () => {
+  // Purpose: a secret length keeps its timer and figure in the GM's table with no toast; the player's device gets neither.
+  it("a secret length keeps its timer and figure in the GM's table with no toast; the player's device gets neither", async () => {
     const t = table();
     marching(t, 'gm');
     const user = userEvent.setup();
@@ -195,7 +208,8 @@ describe("+ Status reads a condition's length (pp-16)", () => {
     const stepper = await within(add).findByRole('group', { name: "Caster's level" });
     await user.click(within(stepper).getByRole('button', { name: "More Caster's level" }));
     await user.click(within(add).getByRole('button', { name: 'Add Mist veil' }));
-    expect(await screen.findByText('Added Mist veil to Wren')).toBeTruthy();
+    await vi.waitFor(() => expect(statusesOn(t.wren)).toHaveLength(1));
+    expect(screen.queryByText('Added Mist veil to Wren')).toBeNull();
     const made = statusesOn(t.wren)[0]!;
     expect(made).toMatchObject({ secret: true, ends_at: null, total_seconds: null, length_figures: null });
     expect(world.tables.status_secrets).toEqual([expect.objectContaining({ id: made.id, total_seconds: 2 * TURN, length_figures: { level: 2 } })]);

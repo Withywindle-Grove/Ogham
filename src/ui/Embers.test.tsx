@@ -7,6 +7,8 @@
 //   3. The marks are hidden from a screen reader: the row's or tile's own words say what is left.
 //   4. Past five castings, one ember and one ring carry the counts ("×98", "×1"), so 999 never spills a row.
 //   5. The tile's embers are the large size; a row's are the small one.
+//   6. A count of uses that is neither arcane nor divine takes the plain kind, verdigris green (lsc-6); past five as
+//      every kind; where the words left the row, `said` gives them to a screen reader alone.
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Embers } from './Embers.tsx';
@@ -57,5 +59,34 @@ describe('the embers (mt-23, mt-25)', () => {
     cleanup();
     const row = render(<Embers left={1} spent={0} kind="arcane" />);
     expect(row.container.querySelector('.embers--large')).toBeNull();
+  });
+});
+
+describe('the plain ember, the one mark for uses (lsc-6; 91-E1, 91-E2 colour A)', () => {
+  it('draws a use that is neither arcane nor divine in the plain kind, its rings as every kind’s', () => {
+    const { container } = render(<Embers left={2} spent={1} kind="plain" />);
+    expect(container.querySelector('.embers')!.classList.contains('embers--plain')).toBe(true);
+    expect(container.querySelector('.embers--none')).toBeNull();
+    expect(marks(container)).toEqual(['ember', 'ember', 'ring']);
+  });
+
+  it('counts past five in the plain kind as in the others', () => {
+    const { container } = render(<Embers left={98} spent={1} kind="plain" />);
+    expect(marks(container)).toEqual(['ember', 'ring']);
+    expect(container.textContent).toBe('×98×1');
+  });
+
+  // The words come just before the marks: after the marks' inline box a browser puts a space before their comma.
+  it('says the words the row no longer shows to a screen reader only, just before the hidden marks', () => {
+    const { container } = render(<Embers left={1} spent={0} kind="plain" said=", 1 of 1 left, back each day" />);
+    expect(container.querySelector('.embers')!.getAttribute('aria-hidden')).toBe('true');
+    const said = container.querySelector('.visually-hidden')!;
+    expect(said.textContent).toBe(', 1 of 1 left, back each day');
+    expect(said.nextElementSibling).toBe(container.querySelector('.embers'));
+  });
+
+  it('adds no hidden words without `said`', () => {
+    const { container } = render(<Embers left={1} spent={0} kind="plain" />);
+    expect(container.querySelector('.visually-hidden')).toBeNull();
   });
 });
