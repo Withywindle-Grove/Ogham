@@ -222,8 +222,9 @@ describe('The eyes on a place’s sheet (piece I, TC5)', () => {
     await waitFor(() => expect(shownIds()).toEqual([description.id]));
   });
 
-  // Purpose (tri-4): if the part's show fails after the row was shown, the row is put back and the toast says why.
-  it('puts the row back when the part can’t be shown', async () => {
+  // Purpose (tri-4; #1393): if the part's show fails after the row was shown, the row is put back, the toast says why,
+  // and no row glows (the change never landed).
+  it('puts the row back when the part can’t be shown, and lights no row', async () => {
     show(await inTown());
     const rpc = world.db.rpc.bind(world.db);
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
@@ -233,6 +234,7 @@ describe('The eyes on a place’s sheet (piece I, TC5)', () => {
     await screen.findByText('That group has moved on from there.');
     await waitFor(() => expect(chapelRow()?.shown ?? false).toBe(false));
     expect(shownNow()).toBe(0);
+    expect(document.querySelector('.reveal-glow')).toBeNull();
   });
 
   // Purpose (#1393; page 92 part 2, 92-6): a part's row on the sheet glows once after its eye's tap, in place of a

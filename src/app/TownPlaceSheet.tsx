@@ -45,8 +45,9 @@ export interface EyePart {
   index: number;
 }
 
-/** The key a row glows by after its eye's tap (#1393): its place among the parts, -1 for the picture. */
-const glowKey = (index: number) => `part:${index}`;
+/** The key a row glows by after its eye's tap (#1393): the place's entry and the row's place among its parts (-1 for
+ *  the picture), so a step to another place on the same sheet lights none of its rows. */
+const glowKey = (entryId: string | null, index: number) => `${entryId ?? ''}:${index}`;
 
 /** The sheet's eyes (piece I): the group's visit to the town, whether it is between expeditions, and the tap. */
 export interface SheetEyes {
@@ -179,8 +180,9 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
   const flip = (part: EyePart, show: boolean) => {
     if (!eyes) return;
     if (eyes.between) return blocked.explain(NOT_SHOWN_YET.title, NOT_SHOWN_YET.why);
+    const at = entryId;
     void eyes.onFlip(part, show).then((landed) => {
-      if (landed) glow(glowKey(part.index));
+      if (landed) glow(glowKey(at, part.index));
     });
   };
   const eyeOf = (part: EyePart) => {
@@ -229,7 +231,7 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
           <div ref={body} className={`town-sheet${picture || withPeople ? ' town-sheet--two' : ''}`}>
             {picture && (
               <div className="town-sheet__left">
-                <div className={glowClass('town-sheet__picture', glowKey(-1))}>
+                <div className={glowClass('town-sheet__picture', glowKey(entryId, -1))}>
                   <PlacePicture db={db} campaignId={campaignId} assetId={picture} name={title} />
                   {words && words !== 'failed' && words.picturePieceId && eyeOf({ id: words.picturePieceId, kind: 'picture', text: '', index: -1 })}
                 </div>
@@ -264,7 +266,7 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
                     </li>
                   )}
                   {words.pieces.map((piece, index) => (
-                    <li key={piece.id} className={glowClass(`town-sheet__part${eyes ? ' town-sheet__part--eye' : ''}`, glowKey(index))}>
+                    <li key={piece.id} className={glowClass(`town-sheet__part${eyes ? ' town-sheet__part--eye' : ''}`, glowKey(entryId, index))}>
                       <span className="town-sheet__words">
                         {piece.lead && <strong className="town-sheet__lead">{`${leadWords(piece.lead)} `}</strong>}
                         {piece.text}
