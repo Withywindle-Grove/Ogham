@@ -35,8 +35,9 @@ on:
     types: [opened, synchronize, reopened, labeled]
   # Started by hand (Actions -> Check -> Run workflow, or gh workflow run check.yml --ref <branch>): the full
   # regression run. Everything runs on the branch as it is (not merged with main); nothing deploys.
-  # With pictures=skip, the layout shards are left out: a builder's run on its ticket branch for the database result
-  # (#1419: gh api -X POST repos/<repo>/actions/workflows/check.yml/dispatches -f ref=<branch> -f 'inputs[pictures]=skip').
+  # With pictures=skip, the layout shards are left out and layout ends red ("Pictures not checked", so a ready label
+  # added later never reuses it): a builder's run on its ticket branch for the database result (#1419:
+  # gh api -X POST repos/<repo>/actions/workflows/check.yml/dispatches -f ref=<branch> -f 'inputs[pictures]=skip').
   workflow_dispatch:
     inputs:
       pictures:
@@ -234,7 +235,6 @@ jobs:
       - id: what
         env:
           GH_TOKEN: ${{ github.token }}
-          PICTURES: ${{ inputs.pictures }}
         run: |
           # Started by hand (the full regression run): an empty list, which runs everything (below).
           # --no-renames lists a rename as its deletion and its addition, so moving code into docs/ counts as code.
@@ -281,10 +281,7 @@ jobs:
             echo "package.json changed only its scripts: not a screen change." | tee -a "$GITHUB_STEP_SUMMARY"
             screen_files=$(echo "$files" | grep -vx 'package.json' || true)
           fi
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$PICTURES" = "skip" ]; then
-            echo "Started by hand with pictures=skip: layout is skipped." | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "screens=false" >> "$GITHUB_OUTPUT"
-          elif [ -z "$files" ] || echo "$screen_files" | grep -qE '^(src/|tests/layout/|public/|index\.html|gallery\.html|package(-lock)?\.json|vite\.config\.|playwright\.config\.|tsconfig|\.nvmrc|\.github/)'; then
+          if [ -z "$files" ] || echo "$screen_files" | grep -qE '^(src/|tests/layout/|public/|index\.html|gallery\.html|package(-lock)?\.json|vite\.config\.|playwright\.config\.|tsconfig|\.nvmrc|\.github/)'; then
             echo "screens=true" >> "$GITHUB_OUTPUT"
           else
             echo "No screen files changed: layout is skipped." | tee -a "$GITHUB_STEP_SUMMARY"
@@ -314,6 +311,7 @@ jobs:
           KIND: ${{ steps.what.outputs.kind }}
           SCREENS: ${{ steps.what.outputs.screens }}
           DATABASE: ${{ steps.what.outputs.database }}
+          PICTURES: ${{ inputs.pictures }}
         run: |
           # Only when a label was just added: which checks already succeeded for this same commit (GitHub Actions'
           # own results). If the lookup fails, nothing counts as passed and the work runs again, to be safe.
@@ -716,6 +714,10 @@ jobs:
             reuse) echo "A label was added; layout already passed for this commit, so it isn't run again." | tee -a "$GITHUB_STEP_SUMMARY" ;;
             deferred) echo "Deferred to the night run (cq-3): the pictures and browser checks run at 07:00 UTC." | tee -a "$GITHUB_STEP_SUMMARY" ;;
             night) echo "Main's pictures are checked by the night run (07:00 UTC), not after each merge." | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            unchecked)
+              echo "::error::Pictures not checked: this run was started by hand with pictures=skip. Read the check and database jobs."
+              echo "Pictures not checked: this run was started by hand with pictures=skip (#1419). Check and database ran; layout is red so that no ready label reuses it." >> "$GITHUB_STEP_SUMMARY"
+              exit 1 ;;
             wait)
               echo "::error::Pictures not checked yet: add the ready label when this pull request is finished."
               echo "Pictures not checked yet: add the **ready** label when this pull request is finished (\`gh pr edit $PR --add-label ready\`). Adding it runs the picture check on this commit; check and database aren't run again if they passed." >> "$GITHUB_STEP_SUMMARY"

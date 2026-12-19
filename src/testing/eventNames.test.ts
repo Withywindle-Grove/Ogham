@@ -5,7 +5,9 @@
 // The database names a line after the command only when the command is in public.logged_commands, which
 // supabase/tests/m3-health.test.ts keeps equal to the commands whose log level isn't 'none'; anything else is named
 // after its table ("assets.insert"). The fake database names every tagged write after its tag, so running the cases on
-// it would not show this: the rule is read from the registry instead.
+// it would not show this: the rule is read from the registry instead. Left to the database test on CI: a logged command
+// whose tables write no line ("no event was written"), a database function that sets another name
+// (grimoire.event_type), a GM-only command a player runs, and log_change's own carve-out for library.delete.
 import { describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import type { LogLevel } from '../core/eventTags.ts';
@@ -21,7 +23,9 @@ function eventNameFaults(logLevel: (name: string) => LogLevel | 'none' | undefin
     const level = logLevel(c.commandName);
     if (level === undefined) faults.add(`${c.commandName} has a case but isn't a registered command.`);
     else if (level === 'none')
-      faults.add(`${c.commandName} logs nothing, so the database names its lines after their tables; add it to UNLOGGED_COMMANDS with the reason.`);
+      faults.add(
+        `${c.commandName} logs nothing, so the database names its lines after their tables; give it a log level and its public.logged_commands row, or add it to UNLOGGED_COMMANDS with the reason.`,
+      );
   }
   for (const name of unlogged) if (logLevel(name) === undefined) faults.add(`${name} is on UNLOGGED_COMMANDS but isn't a registered command.`);
   return [...faults];
@@ -34,7 +38,7 @@ describe('the event-name rule, on invented commands', () => {
   it('finds a command that logs nothing and is not on the unlogged list', () => {
     const cases = [{ commandName: 'chest.peek', allowed: true }];
     expect(eventNameFaults(logLevel, cases, new Set())).toEqual([
-      'chest.peek logs nothing, so the database names its lines after their tables; add it to UNLOGGED_COMMANDS with the reason.',
+      'chest.peek logs nothing, so the database names its lines after their tables; give it a log level and its public.logged_commands row, or add it to UNLOGGED_COMMANDS with the reason.',
     ]);
   });
 

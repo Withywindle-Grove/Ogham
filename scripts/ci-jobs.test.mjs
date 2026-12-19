@@ -89,6 +89,25 @@ describe('by day, database only; the night run does everything (cq-3)', () => {
     expect(planJobs({ event: 'workflow_dispatch', ...screenChange })).toEqual({ check: 'run', database: 'run', layout: 'run' });
   });
 
+  // #1419: a builder's run by hand on its ticket branch, for the database result, leaves the pictures out; layout's
+  // plan says so, never "skip" (green), so a ready label added later on the same commit can't reuse it as passed.
+  it('leaves the pictures out of a run by hand with pictures=skip, and marks layout unchecked, not skipped', () => {
+    expect(planJobs({ event: 'workflow_dispatch', ...screenChange, pictures: 'skip' })).toEqual({ check: 'run', database: 'run', layout: 'unchecked' });
+    expect(planJobs({ event: 'workflow_dispatch', ...screenChange, pictures: 'run' })).toEqual({ check: 'run', database: 'run', layout: 'run' });
+    // Only a run by hand reads it: the night run and a pull request ignore it.
+    expect(planJobs({ event: 'schedule', ...screenChange, pictures: 'skip' }).layout).toBe('run');
+    expect(switchedOff({ event: 'pull_request', action: 'labeled', labels: ['ready'], ...screenChange, pictures: 'skip' }).layout).toBe('run');
+    expect(inputFromEnv({ PICTURES: 'skip' }).pictures).toBe('skip');
+  });
+
+  // #1419: the layout job ends red on "unchecked", and the plan step passes the input on.
+  it('fails layout on an unchecked plan, and passes the pictures input to the plan', () => {
+    const layout = workflow.slice(workflow.indexOf('\n  layout:\n'), workflow.indexOf('\n  triage:\n'));
+    expect(layout).toMatch(/\n {12}unchecked\)\n {14}echo "::error::Pictures not checked: this run was started by hand with pictures=skip\.[^\n]*\n[^\n]*\n {14}exit 1 ;;\n/);
+    expect(workflow).toMatch(/\n {6}pictures:\n {8}description: [^\n]+\n {8}type: choice\n {8}options: \[run, skip\]\n {8}default: run\n/);
+    expect(workflow).toContain('          PICTURES: ${{ inputs.pictures }}\n');
+  });
+
   // An empty or odd kind isn't deferred: unexpected values stay on the safe side and run the work.
   it("doesn't defer when the kind of change is unknown", () => {
     expect(planJobs({ event: 'pull_request', action: 'synchronize', labels: [] }).check).toBe('run');
