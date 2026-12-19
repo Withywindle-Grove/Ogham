@@ -4,7 +4,8 @@
 // database. In plain words:
 //   * the first tap on a place nobody has touched shows the part and its row in one tap, writes three lines (the row,
 //     the place made, the part), says both in one toast, and its Undo hides both; the place stays made;
-//   * on a place already shown and made, a tap writes one line; a second tap hides it; each has its Undo;
+//   * on a place already shown and made, a tap writes one line; a second tap hides it; neither has a toast (the log's
+//     Undo is the way back);
 //   * the town too, when players don't see it yet, named in the same toast;
 //   * if the part's show fails, the row's show is put back and the toast says why;
 //   * the picture's row has its eye;
@@ -16,6 +17,7 @@ import userEvent from '@testing-library/user-event';
 import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { undoChange } from '../core/undo.ts';
 import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
 import { setPlacePicture } from '../modules/expedition/placePicture.ts';
 import { forgetPackPlaces, loadGroupPlaces, setPlace, showPiece, type GroupPlace } from '../modules/expedition/placePlay.ts';
@@ -176,41 +178,47 @@ describe('The eyes on a place’s sheet (piece I, TC5)', () => {
     expect(shownNow()).toBe(1);
   });
 
-  // Purpose: on a place already shown and made, a tap writes one line ("Shown to players: …"); a second tap hides it
-  // ("Hidden from players: …"); the hide's Undo shows it again.
-  it('shows and hides a part of a shown place, one line each, with Undo', async () => {
+  // Purpose (page 92 part 2, 92-6): on a place already shown and made, a tap writes one line and has no toast (the eye
+  // reads open); a second tap hides it, again with no toast; a third shows it again.
+  it('shows and hides a part of a shown place, one line each, with no toast', async () => {
     const at = await inTown();
     await chapelMadeAndShown();
     show(at);
     const user = await openChapel();
     await user.click(await eye('The lantern'));
-    await screen.findByText('Shown to players: The lantern');
-    expect([lines('town.showPlace'), lines('place.fromPack'), lines('town.showPiece')]).toEqual([0, 1, 1]);
     await waitFor(async () => expect((await eye('The lantern')).getAttribute('aria-checked')).toBe('true'));
+    expect([lines('town.showPlace'), lines('place.fromPack'), lines('town.showPiece')]).toEqual([0, 1, 1]);
+    expect(screen.queryByText('Shown to players: The lantern')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     await user.click(await eye('The lantern'));
-    await screen.findByText('Hidden from players: The lantern');
+    await waitFor(async () => expect((await eye('The lantern')).getAttribute('aria-checked')).toBe('false'));
     expect(shownNow()).toBe(0);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Hidden from players: The lantern')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    await user.click(await eye('The lantern'));
     await waitFor(() => expect(shownNow()).toBe(1));
     await waitFor(async () => expect((await eye('The lantern')).getAttribute('aria-checked')).toBe('true'));
   });
 
-  // Purpose (seam 2, #711; review of #784, finding 4): Undo on one part's show hides that part again and leaves another
-  // part of the same place shown after it.
-  it('Undo on one part’s show leaves a later show of another part', async () => {
+  // Purpose (seam 2, #711; review of #784, finding 4; page 92 part 2): the log's Undo on one part's show hides that
+  // part again and leaves another part of the same place shown after it.
+  it('the log’s Undo on one part’s show leaves a later show of another part', async () => {
     const at = await inTown();
     await chapelMadeAndShown();
     show(at);
     const user = await openChapel();
     await user.click(await eye('The lantern'));
-    await screen.findByText('Shown to players: The lantern');
+    await waitFor(() => expect(shownNow()).toBe(1));
+    expect(document.querySelector('.toast')).toBeNull();
+    const lanternShow = world.tables.town_piece_shows.find((s) => s.shown === true)!;
     // Meanwhile the GM shows the chapel's description (another part, the same kind of change), after the lantern.
     const visit = (await loadGroupPlaces(world.db, campaign, at.trip))!.get(1)!;
     const description = world.tables.place_pieces.find((pc) => String(pc.body).startsWith('A squat stone chapel'))!;
     expect(await runCommand(registry, world.db, gm(), showTownPiece, { campaignId: campaign, visitId: visit.id, pieceId: String(description.id) })).toMatchObject({ ok: true });
     const shownIds = () => world.tables.town_piece_shows.filter((s) => s.shown === true && !s.undone).map((s) => s.piece_id);
     expect(shownIds()).toHaveLength(2);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    const line = [...world.tables.events].reverse().find((e) => e.target_table === 'town_piece_shows' && e.target_id === lanternShow.id && !e.reverts_event_id)!;
+    expect(await runCommand(registry, world.db, gm(), undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: gmId })).toMatchObject({ ok: true });
     await waitFor(() => expect(shownIds()).toEqual([description.id]));
   });
 
@@ -234,7 +242,9 @@ describe('The eyes on a place’s sheet (piece I, TC5)', () => {
     show(at);
     const user = await openChapel();
     await user.click(await eye('the picture'));
-    await screen.findByText('Shown to players: the picture');
+    await waitFor(() => expect(world.tables.town_piece_shows).toHaveLength(1));
+    expect(screen.queryByText('Shown to players: the picture')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     const picture = world.tables.place_pieces.find((pc) => pc.kind === 'picture' && !pc.undone)!;
     expect(world.tables.town_piece_shows.map((s) => s.piece_id)).toEqual([picture.id]);
   });

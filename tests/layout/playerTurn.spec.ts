@@ -4,7 +4,7 @@
 //   1. 82-13 C: the turn tile holds "What do you do?" across it, at least 44 px tall, ringed in the lit-light glow; the
 //      weather tile beside it shows its icon; after Ready the button reads "Search, ready" with no ring.
 //   2. 82-3: the sheet's title, counter, actions, line, Ready (the one accent) and "The party this turn"; a tap on
-//      Ready with nothing chosen opens the blocked pop-up over the sheet.
+//      Ready with nothing chosen opens its pop-up from Ready (92-T).
 //   3. Messy data: a long activity, a long name and the player's own words wrap inside the sheet; two characters of one
 //      player each have a button; each weather icon draws in its tile.
 //   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
@@ -74,7 +74,8 @@ for (const size of SIZES) {
         await page.goto('/layout.html?playerTurn=tile');
         await page.locator('[data-column="left"]').getByRole('button', { name: 'What do you do?' }).click();
         await page.getByRole('dialog', { name: /What do you do\?/ }).getByRole('button', { name: 'Ready' }).click();
-        await expect(page.getByRole('dialog', { name: 'Pick an action first' })).toBeVisible();
+        // The refusal opens from Ready itself (92-T, a refusal while its button shows), not a centred pop-up.
+        await expect(page.locator('.button-tip').getByText('Pick an action first')).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/82-3-turn-sheet-blocked-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
       });

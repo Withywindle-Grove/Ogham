@@ -183,17 +183,20 @@ describe('Adjust scores (final draft 1)', () => {
     expect(within(tile('Charm')).queryAllByRole('button', { name: /^(Lower|Raise) Charm/ })).toHaveLength(0);
     expect(words('Charm')).toBe("Already under 7: can't be lowered");
     expect(tile('Charm').querySelector('.score-tile__words svg')).not.toBeNull();
-    // A lowering alone is reversible at once (Design on #544): its own toast with Undo.
+    // A lowering alone shows in place, with no toast (92-T: a result the screen shows): the tile, the foot's "to spend"
+    // and its chip, whose ✕ undoes it.
     await user.click(wit.getByRole('button', { name: 'Lower Wit by 2' }));
-    expect(await screen.findByText('Wit 16 → 14: now raise Muscle by 1')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(wit.getByText('14')).toBeTruthy();
+    expect(hint()).toMatch(/to spend: raise a prime, or undo the lowering/);
+    expect(screen.queryByText('Wit 16 → 14: now raise Muscle by 1')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Undo the trade / }));
     expect(wit.getByText('16')).toBeTruthy();
     expect(hint()).toBe('No trades yet');
-    // A trade: the raise's toast replaces the lowering's; the thresholds move live.
+    // A trade shows in place too, with no toast; the thresholds move live.
     await user.click(wit.getByRole('button', { name: 'Lower Wit by 2' }));
     await user.click(mus.getByRole('button', { name: 'Raise Muscle by 1' }));
-    expect(await screen.findByText('Wit 16 → 14, Muscle 12 → 13')).toBeTruthy();
-    expect(screen.queryByText('Wit 16 → 14: now raise Muscle by 1')).toBeNull();
+    expect(mus.getByText('13')).toBeTruthy();
+    expect(screen.queryByText('Wit 16 → 14, Muscle 12 → 13')).toBeNull();
     expect(words('Wit')).toBe('+2 now, +1 at 11');
   });
 

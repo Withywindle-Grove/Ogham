@@ -95,7 +95,9 @@ describe('the Player tab’s At hand pop-up (C2: tfh-1 to tfh-5)', () => {
     expect(within(dialog).queryByRole('button', { name: /^Attack/ })).toBeNull();
   });
 
-  it('shows the star on a weapon in hand, and a tap pins it, logged', async () => {
+  // Purpose (page 92 part 2, 92-6): the star is an on/off control, so its pin has no toast; the reopened pop-up's Unpin
+  // shows it.
+  it('shows the star on a weapon in hand, and a tap pins it, logged, with no toast', async () => {
     const { user } = await brannoch();
     const block = within(await screen.findByRole('region', { name: 'Weapon in hand' }));
     await user.click(block.getByRole('button', { name: /^Reed spear/ }));
@@ -105,7 +107,7 @@ describe('the Player tab’s At hand pop-up (C2: tfh-1 to tfh-5)', () => {
     await user.click(star);
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.id === 'line-p1-spear')).toMatchObject({ pinned: true }));
     expect(world.tables.events.some((e) => e.type === 'inventory.pin')).toBe(true);
-    expect(await screen.findByText('Reed spear pinned to the top')).toBeTruthy();
+    expect(screen.queryByText('Reed spear pinned to the top')).toBeNull();
     // Pinned while in hand, it stays At hand when put away (tfh-4). A pin closes the sheet (as on the Pack tab), so the
     // pop-up is opened again from the weapon in hand: Put in → Carried, and its row is in At hand.
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reed spear' })).toBeNull());
@@ -183,8 +185,9 @@ describe('the Player tab’s At hand pop-up (C2: tfh-1 to tfh-5)', () => {
     expect(dialog.textContent).toMatch(/Light Lit, \d+ turns? left/);
     expect(within(dialog).getByRole('button', { name: 'Pin to top' })).toBeTruthy();
     expect(dialog.textContent).not.toMatch(PACK_FACTS);
-    // Not pinned, and not At hand by itself: nothing to hide it from (and nowhere to put it in).
-    expect(quickRows(dialog)).toEqual(['Give to', 'Drop']);
+    // Not pinned, and not At hand by itself: nothing to hide it from (and nowhere to put it in). Its oil gives it Refill
+    // first (LSC-2, #1322; 91-R5: PlayerLightPopupRows.test.tsx holds its cases).
+    expect(quickRows(dialog)).toEqual(['Refill (3 left)', 'Give to', 'Drop']);
   });
 
   it('leaves the Pack tab’s item sheet as it was', async () => {

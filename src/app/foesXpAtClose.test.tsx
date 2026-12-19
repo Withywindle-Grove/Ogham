@@ -16,6 +16,7 @@ import { forgetCampaignSetting } from './campaignSetting.ts';
 import { EncounterWaitingSource } from './EncounterWaiting.tsx';
 import { foesOnCard, foesXpAskOf, FoesXpPopUp, type FoesXpAsk } from './FoesXp.tsx';
 import { openTab } from '../testing/playerTabs.ts';
+import { openDue, openWaiting } from '../testing/openWaiting.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -277,7 +278,8 @@ describe("Foes' XP on the GM's Scene (lu-35)", () => {
     await startExpedition(user);
     await screen.findByRole('heading', { name: /, turn 1$/ });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Hit, Wandering things' }));
+    // The due check is in Notices (notices-for-the-gm: the place page has no Waiting for you).
+    await user.click((await openDue(user, 'Wandering things')).getByRole('button', { name: 'Hit, Wandering things' }));
     await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
     // The run's answer, as the Reaction sheet records it (the run itself is EncounterRun's, tested there).
     const encounter = world.tables.waiting_encounters[0]!;
@@ -287,6 +289,8 @@ describe("Foes' XP on the GM's Scene (lu-35)", () => {
     await user.click(within(await screen.findByRole('dialog', { name: 'Shallow things' })).getByRole('radio', { name: /Bog lurkers/ }));
     await user.click(within(screen.getByRole('dialog', { name: 'Shallow things' })).getByRole('button', { name: 'Back' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Wandering things, Hit' })).getByRole('button', { name: 'Close' }));
+    // The card the hit queued is urgent: behind the "!" (92-3b).
+    await openWaiting(user, /^Bog lurkers/);
 
     const card = within(await screen.findByRole('region', { name: /^Encounter waiting, / }));
     await card.findByText('Hostile, attacks');
@@ -323,7 +327,7 @@ describe("Foes' XP on the GM's Scene (lu-35)", () => {
     await startExpedition(user);
     await screen.findByRole('heading', { name: /, turn 1$/ });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Hit, Wandering things' }));
+    await user.click((await openDue(user, 'Wandering things')).getByRole('button', { name: 'Hit, Wandering things' }));
     await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
     const encounter = world.tables.waiting_encounters[0]!;
     world.tables.encounter_answers.push({ id: 'answer-1', campaign_id: campaign, encounter_id: encounter.id, run: 1, kind: 'reaction', answer: 'Hostile, attacks', other_name: 'Bog lurker', distance: null, unit: null, undone: false, created_at: '2026-12-11T10:00:00Z', version: 1 });
@@ -332,6 +336,7 @@ describe("Foes' XP on the GM's Scene (lu-35)", () => {
     await user.click(within(await screen.findByRole('dialog', { name: 'Shallow things' })).getByRole('radio', { name: /Bog lurkers/ }));
     await user.click(within(screen.getByRole('dialog', { name: 'Shallow things' })).getByRole('button', { name: 'Back' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Wandering things, Hit' })).getByRole('button', { name: 'Close' }));
+    await openWaiting(user, /^Bog lurkers/);
 
     const card = within(await screen.findByRole('region', { name: /^Encounter waiting, / }));
     await card.findByText('Hostile, attacks');

@@ -15,6 +15,7 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { DieGlyph, dieOf } from '../ui/dice.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { registry } from './services.ts';
 import { rollOn, sidesOf, targetsWords, turnToastText } from './turnWords.ts';
@@ -64,10 +65,11 @@ export function useTurn({ db, user, character, play, onChanged }: { db: Db; user
   const toast = useToast();
   const blocked = useBlockedSheet();
 
-  async function mark(name: string, spent: number, of: number): Promise<boolean> {
+  async function mark(name: string, spent: number, of: number, button: Element | null): Promise<boolean> {
     const result = await runCommand(registry, db, user, useAbility, { character, ability: name, spent, of });
     if (!result.ok) {
-      toast({ text: result.message, error: true });
+      // An error back while Turn is on screen: its pop-up (page 92 part 2, 92-8); else the error toast (92-10).
+      sayFailed(blocked.explain, toast, result.message, button);
       return false;
     }
     onChanged();
@@ -75,16 +77,19 @@ export function useTurn({ db, user, character, play, onChanged }: { db: Db; user
   }
 
   async function turn(turning: Turning) {
+    const button = tappedButton();
     const sides = sidesOf(turning.die);
-    if (sides === null) return blocked.explain(`Can't roll ${turning.name}`, 'Your setting doesn’t name the die for turning. Roll as your book says, and tell your GM.');
+    if (sides === null) return blocked.explain(`Can't roll ${turning.name}`, 'Your setting doesn’t name the die for turning. Roll as your book says, and tell your GM.', button);
     const uses = turning.uses;
     const spent = uses ? Math.min(uses.count, play.usesSpent[turning.name] ?? 0) : 0;
     if (uses && spent >= uses.count) {
-      return blocked.explain(`Can't turn now`, `No uses of ${turning.name} left. ${uses.per ? `They come back each ${uses.per}.` : 'Your GM says when they come back.'}`);
+      return blocked.explain(`Can't turn now`, `No uses of ${turning.name} left. ${uses.per ? `They come back each ${uses.per}.` : 'Your GM says when they come back.'}`, button);
     }
+    // The roll and the targets met are said nowhere else, so the toast stays (page 92 part 2: an effect the screen does
+    // not show), its Undo giving the use back.
     const text = turnToastText(rollOn(sides), turning);
     if (!uses) return toast({ text });
-    if (await mark(turning.name, spent + 1, uses.count)) toast({ text, onUndo: () => void mark(turning.name, spent, uses.count) });
+    if (await mark(turning.name, spent + 1, uses.count, button)) toast({ text, onUndo: () => void mark(turning.name, spent, uses.count, null) });
   }
 
   return { turn: (turning) => void turn(turning), sheet: blocked.sheet };

@@ -9,7 +9,7 @@
 //   * a pack file picked there (fxl-11; 67-17): the error toast in its own words, the row kept; the toast covers
 //     nothing of the card;
 //   * after an Update (fxl-12, kept by B3): Undo at the top's start, a 44 px target, its middle level with the accent's
-//     after it, 8 px apart at least; tapped, the card closes and the toast says so;
+//     after it, 8 px apart at least; tapped, the card closes with no toast (#1341; 92-7);
 //   * New campaign (67-9 right, the row and its button): the row under the pack, "Import the .zip" a 44 px target;
 //     Next keeps the accent; nothing scrolls sideways.
 // A long pack name keeps everything inside at 375. Saves `test-results/layout-screens/fx5-*.png`.
@@ -110,7 +110,7 @@ for (const size of [
 
       // Purpose (fxl-12, kept by B3 at the card's top; 72-H2's added part): after an Update whose maps stayed behind, the
       // card carries Undo at its top's start, a 44 px target level with the accent after it and apart from it; tapped,
-      // the Update is undone, the card closes and the toast says so.
+      // the Update is undone and the card closes, with no toast: the library's row shows the result (#1341; 92-7).
       test("after an Update: Undo on the card's top", async ({ page }) => {
         await importInLibrary(page);
         await page.locator('.import-card').getByRole('button', { name: 'Close' }).click();
@@ -132,9 +132,8 @@ for (const size of [
         expect(await accessibilityProblems(page, '.import-card')).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/fx5-update-undo-${size.width}-${scheme}.png` });
         await undo.click();
-        await expect(page.getByText("The Sunken Mill's update was undone.")).toBeVisible();
         await expect(page.locator('.import-card')).toHaveCount(0);
-        await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);
+        await expect(page.locator('.toast')).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/fx5-undone-${size.width}-${scheme}.png` });
       });

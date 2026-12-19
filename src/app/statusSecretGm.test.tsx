@@ -2,9 +2,9 @@
 // The GM's side of a status from a secret condition (KG-5, #971; rulings P-4 to P-6; frames 83-1, 83-3, 83-4),
 // clicked through against the stand-in database. Invented condition: "Fen lure", which players see as "Restless".
 //   + Status says what players will read under a secret condition. The GM's sheet shows the truth, then "What players
-//   see": one row and eye per secret part, none for a readable part. A tap shows the part to the table, with a toast
-//   and Undo (the toast's and the log's leave the same state); a tap on an open eye hides it again. A tap while saving
-//   says "Still saving…"; a refused tap says why and leaves the eye. Put on again, it starts hidden. A condition with
+//   see": one row and eye per secret part, none for a readable part. A tap shows the part to the table, with no toast
+//   (the eye shows it) and the log's Undo; a tap on an open eye hides it again. A tap while saving
+//   says "Still saving…" in the pop-up from the eye; a refused tap says why and leaves the eye. Put on again, it starts hidden. A condition with
 //   no secret part: the GM's sheet as today. The GM's readers show the truth; the GM's view as the player does not.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -15,6 +15,8 @@ import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { MarchingOrder } from './MarchingOrder.tsx';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
+import { tipSays } from '../testing/buttonTip.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -88,7 +90,6 @@ async function putOn(t: Table, id = 'fen-lure') {
 
 const on = (t: Table) => world.tables.character_statuses.filter((s) => s.actor_id === t.wren && s.ended_at === null && !s.undone);
 const truthOf = (id: unknown) => world.tables.status_hidden_parts.find((h) => h.id === id)!;
-const toastUndo = async (text: string) => within((await screen.findByText(text)).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' });
 
 /** The GM opens Wren's card from the marching order, then the status's sheet. */
 async function gmSheet(user: ReturnType<typeof userEvent.setup>, rowName: RegExp, title: string) {
@@ -157,9 +158,9 @@ describe("the GM's status sheet: what players see, one eye per secret part (83-3
     expect(sheet.querySelector('.status-sheet__count')?.textContent).toBe('3 of 3 turns left');
   });
 
-  // Purpose: one tap shows the name to the whole table at once, with the toast and Undo; a tap on the open eye hides
-  // it again, with its own toast and Undo (P-6; frame 83-4).
-  it('show and hide, each with its toast and Undo', async () => {
+  // Purpose: one tap shows the name to the whole table at once, with no toast (the eye shows it) and the log's Undo; a
+  // tap on the open eye hides it again, also with no toast and the log's Undo (P-6; frame 83-4).
+  it('show and hide, each with no toast and the log’s Undo', async () => {
     const t = table();
     await putOn(t);
     const id = on(t)[0]!.id;
@@ -167,49 +168,53 @@ describe("the GM's status sheet: what players see, one eye per secret part (83-3
     const user = userEvent.setup();
     let sheet = await gmSheet(user, /^Fen lure, 3 turns left/, 'Fen lure');
     await user.click(within(sheet).getByRole('switch', { name: 'Shown to players: Name' }));
-    expect(await screen.findByText('Shown to the party: Restless is Fen lure.')).toBeTruthy();
-    expect(on(t)[0]).toMatchObject({ name: 'Fen lure', condition_id: null });
     await waitFor(() => expect(within(sheet).getByRole('switch', { name: 'Shown to players: Name' }).getAttribute('aria-checked')).toBe('true'));
+    expect(screen.queryByText('Shown to the party: Restless is Fen lure.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(on(t)[0]).toMatchObject({ name: 'Fen lure', condition_id: null });
     expect(within(sheet).getByText('Fen lure', { selector: '.list-row__sub' })).toBeTruthy();
-    await user.click(await toastUndo('Shown to the party: Restless is Fen lure.'));
+    expect(await undoNewestFromLog(world, t.users.gm, t.campaign, 'status.show')).toMatchObject({ ok: true });
     await waitFor(() => expect(on(t)[0]).toMatchObject({ name: 'Restless' }));
     expect(truthOf(id).shown).toEqual([]);
     await waitFor(() => expect(within(sheet).getByRole('switch', { name: 'Shown to players: Name' }).getAttribute('aria-checked')).toBe('false'));
 
     // Shown again, then hidden with a tap on the open eye.
     await user.click(within(sheet).getByRole('switch', { name: 'Shown to players: What it does' }));
-    expect(await screen.findByText('Shown to the party: what Restless does.')).toBeTruthy();
     sheet = await screen.findByRole('dialog', { name: 'Fen lure' });
     await waitFor(() => expect(within(sheet).getByRole('switch', { name: 'Shown to players: What it does' }).getAttribute('aria-checked')).toBe('true'));
+    expect(screen.queryByText('Shown to the party: what Restless does.')).toBeNull();
     expect(on(t)[0]!.note).toBe('Must follow the marsh lights at night.');
     await user.click(within(sheet).getByRole('switch', { name: 'Shown to players: What it does' }));
-    expect(await screen.findByText('Hidden from the party: what Restless does.')).toBeTruthy();
-    expect(on(t)[0]!.note).toBeNull();
-    await user.click(await toastUndo('Hidden from the party: what Restless does.'));
+    await waitFor(() => expect(on(t)[0]!.note).toBeNull());
+    expect(screen.queryByText('Hidden from the party: what Restless does.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(await undoNewestFromLog(world, t.users.gm, t.campaign, 'status.hide')).toMatchObject({ ok: true });
     await waitFor(() => expect(on(t)[0]!.note).toBe('Must follow the marsh lights at night.'));
     expect(truthOf(id).shown).toEqual(['notes']);
   });
 
-  // Purpose: the toast's Undo and the log's Undo of a show leave the same state (the status and the GM's truth).
-  it("the toast's Undo and the log's leave the same state", async () => {
+  // Purpose: the log's Undo of a show tapped on the eye and of a show made by the command alone leave the same state
+  // (the status and the GM's truth); the toast's door is gone.
+  it("the log's Undo of an eye's show and of the command's show leave the same state", async () => {
     const { runCommand } = await import('../core/commands.ts');
     const { createAppRegistry } = await import('./commandRegistry.ts');
     const { showStatusPart, toCharacterStatus } = await import('../modules/expedition/statusPlay.ts');
     const { undoEvent } = await import('../core/undo.ts');
     const states: unknown[] = [];
-    for (const door of ['toast', 'log'] as const) {
+    for (const door of ['eye', 'log'] as const) {
       cleanup();
       world = createFakeDb();
       forgetCampaignSetting();
       const t = table();
       await putOn(t);
       const row = on(t)[0]!;
-      if (door === 'toast') {
+      if (door === 'eye') {
         marching(t, 'gm');
         const user = userEvent.setup();
         const sheet = await gmSheet(user, /^Fen lure, 3 turns left/, 'Fen lure');
         await user.click(within(sheet).getByRole('switch', { name: 'Shown to players: Name' }));
-        await user.click(await toastUndo('Shown to the party: Restless is Fen lure.'));
+        await waitFor(() => expect(on(t)[0]!.name).toBe('Fen lure'));
+        expect(await undoNewestFromLog(world, t.users.gm, t.campaign, 'status.show')).toMatchObject({ ok: true });
         await waitFor(() => expect(on(t)[0]!.name).toBe('Restless'));
       } else {
         const character = { id: t.wren, campaignId: t.campaign, ownerUserId: t.sam, name: 'Wren' };
@@ -225,8 +230,9 @@ describe("the GM's status sheet: what players see, one eye per secret part (83-3
     expect(states[0]).toMatchObject({ status: { name: 'Restless', condition_id: null }, truth: { shown: [] } });
   });
 
-  // Purpose: a second tap while the first is still saving says so, and shows the part once (P-6, "Still saving…").
-  it('a tap while saving says Still saving…', async () => {
+  // Purpose: a second tap while the first is still saving says so in the pop-up from the eye, and shows the part once
+  // (P-6, "Still saving…"), with no toast for the show.
+  it('a tap while saving says Still saving… from the eye, and shows once with no toast', async () => {
     const t = table();
     await putOn(t);
     marching(t, 'gm');
@@ -235,8 +241,9 @@ describe("the GM's status sheet: what players see, one eye per secret part (83-3
     const eye = within(sheet).getByRole('switch', { name: 'Shown to players: Name' });
     fireEvent.click(eye);
     fireEvent.click(within(sheet).getByRole('switch', { name: 'Shown to players: What it does' }));
-    expect(await screen.findByText('Still saving…')).toBeTruthy();
-    expect(await screen.findByText('Shown to the party: Restless is Fen lure.')).toBeTruthy();
+    expect(await tipSays('Still saving…')).toBeTruthy();
+    await waitFor(() => expect(truthOf(on(t)[0]!.id).shown).toEqual(['name']));
+    expect(screen.queryByText('Shown to the party: Restless is Fen lure.')).toBeNull();
     expect(world.tables.events.filter((e) => e.type === 'status.show' && e.target_table === 'status_hidden_parts')).toHaveLength(1);
     expect(truthOf(on(t)[0]!.id).shown).toEqual(['name']);
   });
@@ -265,7 +272,7 @@ describe("the GM's status sheet: what players see, one eye per secret part (83-3
     const user = userEvent.setup();
     const sheet = await gmSheet(user, /^Fen lure, 3 turns left/, 'Fen lure');
     await user.click(within(sheet).getByRole('switch', { name: 'Shown to players: Name' }));
-    expect(await screen.findByText('Shown to the party: Restless is Fen lure.')).toBeTruthy();
+    await waitFor(() => expect(truthOf(first.id).shown).toEqual(['name']));
     await user.click(within(sheet).getByRole('button', { name: 'End it now' }));
     await waitFor(() => expect(on(t)).toEqual([]));
     await putOn(t);

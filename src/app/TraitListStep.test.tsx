@@ -9,6 +9,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { traitListsOf, traitLines, type TraitPick } from '../modules/characters/traitLists.ts';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { TraitListStep } from './TraitListStep.tsx';
 
@@ -121,12 +122,15 @@ describe('the trait-list step', () => {
     }
   });
 
-  it('Other… takes a typed name and a note; Next saves them', async () => {
+  // Purpose: Add with nothing typed says what to do from the button (92-8); a typed name and note are then added and
+  // saved by Next.
+  it('Other… says from Add to type a name first, then takes a typed name and a note; Next saves them', async () => {
     const user = userEvent.setup();
     const onSave = renderStep({ onLater: () => undefined });
     await user.click(screen.getByRole('button', { name: /^Other/ }));
     await user.click(screen.getByRole('button', { name: 'Add' }));
-    expect(await screen.findByText('Type a name first, then tap Add.')).toBeTruthy();
+    expect(await tipSays('Type a name first, then tap Add.')).toBeTruthy();
+    await closeTip(user);
     await user.type(screen.getByLabelText('Your own fen backgrounds'), 'Basket weaver');
     await user.type(screen.getByLabelText('A note (optional)'), 'learned from an aunt');
     await user.click(screen.getByRole('button', { name: 'Add' }));

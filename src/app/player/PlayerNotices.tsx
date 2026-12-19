@@ -6,6 +6,8 @@ import { urgentItems, type UrgentItem } from '../../core/urgent.ts';
 import { Icon } from '../../ui/icons.tsx';
 import { WarningSign } from '../../ui/parts.tsx';
 import type { NoLightView } from '../Darkness.tsx';
+import { useAppUpdateNotice } from '../AppUpdate.tsx';
+import { usePlayerView } from '../playerView.ts';
 import { useWeatherNotice, type HeldRoll } from '../WeatherCard.tsx';
 import { NoticesSheet, type Notice } from './NoticesSheet.tsx';
 import './PlayerNotices.css';
@@ -37,7 +39,11 @@ export function noticesBoxOf(notices: readonly Notice[]): NoticesBox {
   }
   const one = notices[0]!;
   const words = typeof one.title === 'string' ? one.title : (one.said ?? noticesWords(1));
-  if (one.quick) return { kind: 'do', words, action: one.quick.words, heard: `${words}. ${one.quick.heard}`, run: one.quick.run };
+  // The notice and its action, "No light, Light a torch": a notice's own full stop goes (review: "ready.. Reload").
+  if (one.quick) {
+    const bare = words.replace(/\.$/, '');
+    return { kind: 'do', words: bare, action: one.quick.words, heard: `${bare}. ${one.quick.heard}`, run: one.quick.run };
+  }
   return { kind: 'say', words, heard: `${words}, open it` };
 }
 
@@ -127,7 +133,8 @@ export type NoticesInBar = { strip: HTMLElement | null; onCount: (count: number)
  * cut; its spoken name gives the count ("No light. Light a torch, 3 left").
  */
 export function NoticeStrip({ notice }: { notice: Notice & { quick: NonNullable<Notice['quick']> } }) {
-  const words = typeof notice.title === 'string' ? notice.title : (notice.said ?? '');
+  // A notice's own full stop goes before its action (review: "ready.. Reload").
+  const words = (typeof notice.title === 'string' ? notice.title : (notice.said ?? '')).replace(/\.$/, '');
   return (
     <button type="button" className="notice-strip" aria-label={`${words}. ${notice.quick.heard}`} onClick={notice.quick.run}>
       <span className="notice-strip__sign" aria-hidden="true">
@@ -180,9 +187,16 @@ export function PlayerNotices({
   const setOpen = held ? held.setOpen : setOwnOpen;
   const close = useCallback(() => setOpen(false), [setOpen]);
   // The weather is read here, so only while the Player tab shows (as the urgent strip did).
-  const weather = useWeatherNotice(db, user, campaignId, held && { roll: held.roll, onRoll: held.setRoll });
+  const asked = useWeatherNotice(db, user, campaignId, held && { roll: held.roll, onRoll: held.setRoll });
+  // The weather due is a roll the GM asks for now: it is the player's "!"'s (notices-for-the-gm); "no season set yet" stays.
+  // The GM's view of a player draws no "!", so there the box keeps it, and his roll is his (pg32-3).
+  const inView = usePlayerView() !== null;
+  const weather = asked && (inView || !asked.act) ? asked : null;
   const urgent = useUrgentNotices(characterId, campaignId);
-  const all = orderNotices([...notices, ...(weather ? [weather] : []), ...sheetNotices, ...urgent]);
+  // "A new version is ready" with Reload (notices-for-the-gm, table 92-T: no toast); the GM's view of a player leaves it
+  // to the GM's own Notices.
+  const app = useAppUpdateNotice();
+  const all = orderNotices([...notices, ...(weather ? [weather] : []), ...sheetNotices, ...urgent, ...(app && !inView ? [app] : [])]);
   const box = noticesBoxOf(all);
   const onCount = bar?.onCount;
   useEffect(() => {

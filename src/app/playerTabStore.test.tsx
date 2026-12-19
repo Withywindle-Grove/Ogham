@@ -6,7 +6,7 @@
 //      store's two reads (the Scene's and the Player tab's); the tab's read is made, and the Scene's tables are not read
 //      twice inside it.
 //   2. A change the GM makes to the character's sheet reaches the tab with the campaign's tick: the GM approves a
-//      waiting Max HP change, and the player gets the answer's toast and the new Max HP.
+//      waiting Max HP change, and the player gets the new Max HP in place (no toast: table 92-T).
 //   3. The GM's own screen never reads the Player tab's store (⚑ 17).
 //   4. A refused Player tab read is the screen's one error with Try again (C11, ⚑ 6), and Try again opens it.
 // Perf P3f (#759; the Scene's casting status and the log view's party):
@@ -131,7 +131,7 @@ describe('the Player tab on the campaign store (P4)', () => {
   });
 
   // Purpose 2.
-  it("brings the GM's answer to a sheet change with the tick", async () => {
+  it("brings the GM's answer to a sheet change with the tick, as the new Max HP and no toast", async () => {
     const campaign = String(world.tables.actors.find((a) => a.id === brannoch)!.campaign_id);
     const hpMax = Number(world.tables.actors.find((a) => a.id === brannoch)!.hp_max);
     world.tables.sheet_changes.push({
@@ -146,7 +146,9 @@ describe('the Player tab on the campaign store (P4)', () => {
       await world.db.rpc('answer_sheet_change', { change: 'change-hp', approve: true, seen_version: 1 });
     });
     world.signInAs(sam);
-    expect(await screen.findByText(`Your GM approved Max HP ${hpMax + 4}.`)).toBeTruthy();
+    // The new Max HP shows in place, with no toast (table 92-T).
+    await waitFor(() => expect(document.querySelector(`[aria-label*="of ${hpMax + 4}"]`)).not.toBeNull());
+    expect(screen.queryByText(`Your GM approved Max HP ${hpMax + 4}.`)).toBeNull();
     expect(reads.rpc('player_tab_for_players')).toBeGreaterThan(0);
     expect(reads.own).toEqual([]);
   });

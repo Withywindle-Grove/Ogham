@@ -455,8 +455,8 @@ export interface TraitChipItem {
 /**
  * The traits as chips (tc-1 … tc-4, 2026-11-04): a small heading per source, then its chips wrapping several to a row
  * (8 px apart, 44 px tall, left-aligned; a chip wider than the panel takes its own row). Inside a chip, after the name:
- * a dot per use, ", drawback", and ", lv N" in the quiet colour for a level not reached yet (words, never colour
- * alone). Each opens its entry. A group past `fold` chips shows "+ N more", which shows them all. One component for the
+ * its uses as plain embers (lsc-6; the chip's label says "1 of 3 left"), ", drawback", and ", lv N" in the quiet colour
+ * for a level not reached yet (words, never colour alone). Each opens its entry. A group past `fold` chips shows "+ N more", which shows them all. One component for the
  * full sheet and the sheet beside the Player screen (tc-4).
  */
 export function TraitChips({
@@ -482,7 +482,7 @@ export function TraitChips({
               {shown.map((chip) => (
                 <Chip key={chip.key} className="chip--trait" label={`${chip.label}: open its entry`} onClick={() => onOpen(chip.key)}>
                   {chip.name}
-                  {chip.uses > 0 && <UsePips uses={chip.uses} spent={chip.spent ?? 0} />}
+                  {chip.uses > 0 && <Embers left={chip.uses - Math.min(chip.uses, chip.spent ?? 0)} spent={Math.min(chip.uses, chip.spent ?? 0)} kind="plain" />}
                   {chip.drawback && <span className="chip__note">, drawback</span>}
                   {chip.laterLevel !== null && <span className="chip__note chip__note--quiet">{`, lv ${chip.laterLevel}`}</span>}
                 </Chip>
@@ -1128,16 +1128,23 @@ export function ValueReturn({ at, className, children }: { at: number; /** The v
   );
 }
 
-/** How long a toast lasts, app-wide (tr-2, 2026-11-25; was 6, mm-6). Keep `--toast-time` in tokens.css the same. */
-export const TOAST_SECONDS = 5;
+/**
+ * How long a toast lasts, app-wide (page 92 part 2, ⚑ 8, 2026-12-17; was 5, tr-2; was 6, mm-6). Keep `--toast-time` in
+ * tokens.css the same.
+ */
+export const TOAST_SECONDS = 3;
 
 /**
- * An error toast's seconds (tr-8 capped by tr-15): its ordinary time, and one second more when its words take more than
- * two lines, never more. Every other toast keeps its time whatever its length. `lines` is read once, when it appears (tr-16).
+ * An error toast's seconds (tr-15, page 92 part 2, ⚑ 8): its ordinary time, and twice that when its words take more
+ * than two lines (3 and 6), never more. Every other toast keeps its time whatever its length. `lines` is read once,
+ * when it appears (tr-16). A caller's own time (the gallery's still specimens, 600) doubles the same way.
  */
 export function toastSeconds({ lines, error, seconds = TOAST_SECONDS }: { lines: number; error: boolean; seconds?: number }): number {
-  return error && lines > 2 ? seconds + 1 : seconds;
+  return error && lines > 2 ? seconds * 2 : seconds;
 }
+
+/** How far a press on the toast moves, any way, before it is a swipe that closes it: one tap's width (`--tap`). */
+const SWIPE_PX = 44;
 
 /** How many lines the toast's words take as laid out now: their height over their line height (0 where nothing is laid out). */
 function linesOf(words: HTMLElement): number {
@@ -1151,10 +1158,11 @@ type Hold = 'pointer' | 'finger' | 'focus';
 
 /**
  * The toast (one at a time, above the tab bar; la-6, 79-8 T1): a light card, a mark in a small disc, what happened in
- * bold and a muted line under it, Undo or the toast's action as a small button, and a draining bar. It lasts 5 seconds
+ * bold and a muted line under it, Undo or the toast's action as a small button, and a draining bar. It lasts 3 seconds
  * (an error over two lines 6, never more) and holds while a mouse pointer is over it, a finger is down on its body, or
- * focus is inside it, going on with the time left (tr-2, tr-15, tr-22). No close ✕ (tr-8). Under reduced motion the
- * bar holds still and fades over the toast's time (tr-10).
+ * focus is inside it, going on with the time left (page 92 part 2, ⚑ 8; tr-15, tr-22). Any tap elsewhere, or a swipe
+ * on it, closes it at once (⚑ 9); the tap elsewhere still does what it does. No close ✕ (tr-8). Under reduced motion
+ * the bar holds still and fades over the toast's time (tr-10).
  */
 export function Toast({
   text,
@@ -1184,6 +1192,17 @@ export function Toast({
   error?: boolean;
 }) {
   const words = useRef<HTMLSpanElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const pressedAt = useRef<{ x: number; y: number } | null>(null);
+  // Any tap elsewhere closes it (page 92 part 2, ⚑ 9); the tap is not taken from the page.
+  useEffect(() => {
+    const press = (e: PointerEvent) => {
+      if (e.target instanceof Node && card.current?.contains(e.target)) return;
+      onDone();
+    };
+    document.addEventListener('pointerdown', press, true);
+    return () => document.removeEventListener('pointerdown', press, true);
+  }, [onDone]);
   // The seconds are fixed when the toast appears (tr-16): the lines are counted once, before the timer starts.
   const [time, setTime] = useState<number | null>(null);
   const [holds, setHolds] = useState<ReadonlySet<Hold>>(() => new Set());
@@ -1220,6 +1239,7 @@ export function Toast({
   const button = 'button-secondary button-secondary--small toast__undo';
   return (
     <div
+      ref={card}
       className={`toast${error ? ' toast--error' : ''}${held ? ' toast--held' : ''}`}
       role={error ? 'alert' : 'status'}
       style={style}
@@ -1229,9 +1249,26 @@ export function Toast({
         hold('finger', false);
       }}
       // A finger on the toast's body holds it (tr-15); on Undo or the action it is that button's own press (tr-22).
-      onPointerDown={(e) => e.pointerType !== 'mouse' && !onButton(e.target) && hold('finger', true)}
-      onPointerUp={() => hold('finger', false)}
-      onPointerCancel={() => hold('finger', false)}
+      onPointerDown={(e) => {
+        pressedAt.current = onButton(e.target) ? null : { x: e.clientX, y: e.clientY };
+        if (e.pointerType !== 'mouse' && !onButton(e.target)) hold('finger', true);
+      }}
+      // A swipe on it (a press moved a tap's width or more, any way) closes it (page 92 part 2, ⚑ 9).
+      onPointerMove={(e) => {
+        const from = pressedAt.current;
+        if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) >= SWIPE_PX) {
+          pressedAt.current = null;
+          onDone();
+        }
+      }}
+      onPointerUp={() => {
+        pressedAt.current = null;
+        hold('finger', false);
+      }}
+      onPointerCancel={() => {
+        pressedAt.current = null;
+        hold('finger', false);
+      }}
       onFocus={() => hold('focus', true)}
       onBlur={(e) => {
         if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) hold('focus', false);
@@ -1819,35 +1856,10 @@ export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string
   );
 }
 
-/** The use dots' two marks (ruled 2026-10-26): filled for a use left, a ring for a spent one (shape, never colour alone). */
-const PIP_LEFT = '●';
-const PIP_SPENT = '○';
-/** The most pips a Pinned block draws (pg28-8): past it, the words alone ("999 of 999 left"). */
-const BLOCK_PIPS = 10;
-
 /**
- * The use dots as marks only, inside a trait chip (tc-2): a filled dot per use left, then a ring per spent one, as
- * `UseDots` draws them; past five, "●×4 ○×3". Hidden from screen readers: the chip's label says "1 of 3 left".
- * `ink`: the **ink pips** (frame P1 of december/14): both marks in ink, as the Player screen's Traits rows draw them.
- */
-export function UsePips({ uses, spent, ink = false, block = false }: { uses: number; spent: number; ink?: boolean; block?: boolean }) {
-  const used = Math.max(0, Math.min(uses, spent));
-  const left = uses - used;
-  // The **block** variant (a Pinned block; pg28-8, frame M4d): each pip up to ten; past ten no pips, the words alone count.
-  if (block && uses > BLOCK_PIPS) return null;
-  const many = !block && uses > 5;
-  return (
-    <span className={ink ? 'use-pips use-pips--ink' : 'use-pips'} aria-hidden="true">
-      {' '}
-      {many ? (left > 0 ? `${PIP_LEFT}×${left}` : '') : PIP_LEFT.repeat(left)}
-      {used > 0 && <span className="use-pips__spent">{many ? `${left > 0 ? ' ' : ''}${PIP_SPENT}×${used}` : PIP_SPENT.repeat(used)}</span>}
-    </span>
-  );
-}
-
-/**
- * Use dots for a limited-use power (ruled 2026-10-26): one dot per use, filled while it's left. Tap a filled dot
- * to mark a use; tap a spent one to give it back. Each dot is a 44 px target; the words say what's left.
+ * Use dots for a limited-use power (ruled 2026-10-26): one mark per use, an ember while it's left, a cold ring once
+ * spent (lsc-b3: the plain `Embers`, the app's one uses mark, lsc-6). Tap an ember to mark a use; tap a ring to give it
+ * back. Each mark is a 44 px target; the words say what's left.
  */
 export function UseDots({ name, uses, spent, onChange }: { name: string; uses: number; spent: number; onChange: (spent: number) => void }) {
   const left = Math.max(0, uses - spent);
@@ -1863,7 +1875,7 @@ export function UseDots({ name, uses, spent, onChange }: { name: string; uses: n
             aria-label={isLeft ? `Use ${name}` : `Give back a use of ${name}`}
             onClick={() => onChange(isLeft ? spent + 1 : spent - 1)}
           >
-            <span aria-hidden="true">{isLeft ? PIP_LEFT : PIP_SPENT}</span>
+            <Embers left={isLeft ? 1 : 0} spent={isLeft ? 0 : 1} kind="plain" />
           </button>
         );
       })}

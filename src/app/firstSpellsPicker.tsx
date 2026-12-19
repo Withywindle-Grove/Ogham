@@ -38,6 +38,7 @@ import {
 import { BookTapTable, EntryPanel, PickGroup, PickRow, type BookTapRow } from '../ui/creation.tsx';
 import { dieOf, RollRow as DieRoll } from '../ui/dice.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { useRefusal } from '../ui/refusal.tsx';
 import { tablesOf } from '../modules/expedition/placeRules.ts';
 import { listChangeWords, listTapped } from '../modules/characters/spellListPick.ts';
 
@@ -79,6 +80,8 @@ export type FirstSpellsPicker = { body: ReactNode; hint: ReactNode; busy: boolea
 export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDone, onLater, onReturn, tables }: FirstSpellsPickerProps): FirstSpellsPicker {
   const id = useId();
   const toast = useToast();
+  // A refusal says why from the tapped button, until the next tap (page 92 part 2, 92-8), not in a toast.
+  const { tip, refuse } = useRefusal();
   const [busy, setBusy] = useState(false);
   // The open entry; `spell`: one spell of a roll row's book, opened from the book's rows (ct-7).
   const [opened, setOpened] = useState<{ group: Group; key: string; spell?: string } | null>(null);
@@ -101,7 +104,7 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
 
   function tap(group: Group, key: string) {
     const problem = tapProblem(plan, picks, group, key);
-    if (problem) return toast({ text: problem });
+    if (problem) return refuse(problem);
     if (group === 'given') return;
     const next = tapped(picks, group, key);
     onPicks(next);
@@ -137,7 +140,7 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
   async function done() {
     if (busy) return;
     const problem = firstSpellsProblem(plan, picks);
-    if (problem) return toast({ text: onLater ? `${problem}, or Decide later` : problem });
+    if (problem) return refuse(onLater ? `${problem}, or Decide later` : problem);
     setBusy(true);
     await onDone(bookOf(plan, picks));
     setBusy(false);
@@ -339,6 +342,7 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
         })}
         {panel}
         {listPanel}
+        {tip}
       </>
     ),
     hint: firstSpellsHint(plan, picks),

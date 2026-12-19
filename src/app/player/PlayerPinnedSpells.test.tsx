@@ -8,7 +8,7 @@
 //   nothing.
 //   A block reads the star and the name, the state ("Ready, 1 of 2 left"), the roll ("d6 +2 turns") and the range
 //   ("30 paces range"), with Cast; a spell with no roll and no range has neither line.
-//   Cast spends a casting with the Magic tab's toast and Undo, and the state follows; Undo gives it back.
+//   Cast spends a casting with no toast, and the state follows; the log's Undo gives it back.
 //   With no casting left, Cast stays a button and opens a pop-up that says why; nothing is spent.
 //   A spell in the book but not ready today keeps its block, "Not ready today", and Cast says why in a pop-up.
 //   The name opens the spell's sheet, its Pin star filled.
@@ -17,7 +17,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../../core/files.ts';
+import type { CurrentUser } from '../../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../../testing/logUndo.ts';
 import { addP1Character, P1_CAMPAIGN, P1_LONG_SPELL } from '../../testing/layoutP1Character.ts';
 import { Root } from '../App.tsx';
 import { forgetCampaignSetting } from '../campaignSetting.ts';
@@ -57,7 +59,8 @@ async function caster() {
   await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
   const atHand = await screen.findByRole('region', { name: 'At hand' });
   await within(atHand).findByRole('button', { name: /^Marsh light/ });
-  return { user, atHand };
+  const campaign = String(world.tables.campaigns[0]!.id);
+  return { user, atHand, campaign, me: { id: sam, roles: { [campaign]: 'player' } } as CurrentUser };
 }
 
 const order = (el: Element) => [...document.querySelectorAll('*')].indexOf(el);
@@ -94,13 +97,15 @@ describe('the pinned spell At hand (Player sitting piece 2)', () => {
     expect(lines(hush)).toEqual([]);
   });
 
-  it('casts with the Magic tab’s toast and Undo, the state following', async () => {
-    const { user } = await caster();
+  // Purpose: Cast spends a casting with no toast, as on the Magic tab; the state follows in place, and the log's Undo gives it back.
+  it('casts with no toast, the state following, and the log’s Undo gives it back', async () => {
+    const { user, campaign, me } = await caster();
     await user.click(within(block('Marsh light')).getByRole('button', { name: 'Cast Marsh light' }));
-    const toast = await screen.findByText('Marsh light cast');
-    expect(cast()['1:marsh-light']).toBe(2);
+    await waitFor(() => expect(cast()['1:marsh-light']).toBe(2));
     await waitFor(() => expect(block('Marsh light').textContent).toContain('Ready, 0 of 2 left'));
-    await user.click(within(toast.closest('[role="status"]') ?? document.body).getByRole('button', { name: /Undo/ }));
+    expect(screen.queryByText('Marsh light cast')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Undo/ })).toBeNull();
+    expect((await undoNewestFromLog(world, me, campaign, 'character.castSpell')).ok).toBe(true);
     await waitFor(() => expect(cast()['1:marsh-light']).toBe(1));
     await waitFor(() => expect(block('Marsh light').textContent).toContain('Ready, 1 of 2 left'));
   });

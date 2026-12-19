@@ -33,7 +33,8 @@ import { AVERAGE_LINE, AverageStepper, BookTable, EntryPanel } from '../ui/creat
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
-import { ListRow, RowList, UsePips } from '../ui/parts.tsx';
+import { ListRow, RowList } from '../ui/parts.tsx';
+import { Embers } from '../ui/Embers.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { loadLevelTaking, NO_TAKING, type LevelTaking } from '../modules/characters/levelTaking.ts';
 import { hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelGarbOf, levelToastWords, picksOfRecord, traitFields } from './levelUpConfirm.ts';
@@ -172,7 +173,7 @@ export function LevelUpSheet({
         sub={
           a.uses && !a.sub ? (
             <>
-              <UsePips uses={a.uses.count} spent={0} ink /> {sub}
+              <Embers left={a.uses.count} spent={0} kind="plain" /> {sub}
             </>
           ) : (
             sub

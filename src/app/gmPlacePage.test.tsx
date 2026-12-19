@@ -5,7 +5,8 @@
 //     as the key writes them with their own lines, as plain rows: no eye and no count (frame 8); Knowledge and Rules sit
 //     side by side; Move on is the accent, with the footprints (⚑ 2); no foot line; "Change place" is gone;
 //   * at a spot, the trail names the place it sits in, and never moves the party (B2: a Region is plain words; an Area
-//     opens its Locations panel, below); there is no spots list; "Waiting for you" says "Nothing waits." (at a place that holds spots too); the place's own check stands in "Checks here" with its
+//     opens its Locations panel, below); there is no spots list; the page has no "Waiting for you" (at a place that
+//     holds spots too; notices-for-the-gm, #1334); the place's own check stands in "Checks here" with its
 //     toggle on and the pack's own sentence with its die (p2p-14);
 //   * the Location's card in the book's format (B3; p2p-10 to p2p-12, p2p-15; page 23, LA1): no "Pieces" heading, no
 //     kind words, no "Players see" or Rename, no calls line; the description first, its words naming other pieces
@@ -15,9 +16,9 @@
 //   * a place made by hand has no Knowledge, no Rules and no foot line; its Move on offers Somewhere else… alone, which
 //     opens the picker; with no place yet the card asks "Where are we?" and its button is Set place;
 //   * a place's own tables stand in a Tables card at a spot too;
-//   * while an encounter card waits, it stands in the page's "Waiting for you" and Move on is plain;
-//   * on a phone Move on sits in its own bar, the spots come before "Checks here", and an empty "Waiting for you" is
-//     left out;
+//   * while an encounter card waits, the page draws no "Waiting for you" and Move on keeps the accent (it waits behind
+//     the "!"; notices-for-the-gm, "Move on");
+//   * on a phone Move on sits in its own bar, the spots come before "Checks here", and there is no "Waiting for you";
 //   * the page and the pop-ups it opens are drawn in the book's faces, and the faces' scope is not creation's (it changes
 //     no part's behaviour);
 //   * waiting proposals: one names who and where with the way and "An obstacle."; several are numbered under "N ways
@@ -28,6 +29,7 @@ import { useContext, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { runCommand } from '../core/commands.ts';
+import { undoChange } from '../core/undo.ts';
 import { addPiece, forgetPackPlaces, loadGroupPlaces, setPlace, showPiece, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import type { Check } from '../modules/expedition/modes.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -55,6 +57,11 @@ let campaign: string;
 const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } }) as CurrentUser;
 /** A piece's words, from its arrow ("Edit piece: …"; sf-16, the words open nothing). */
 const wordsOf = (arrow: HTMLElement): HTMLElement => arrow.closest('li')!.querySelector('.place-page__piece-words') as HTMLElement;
+/** The log's Undo (the door LogView uses) on the newest change written to one row: `undoChange` on that line's id. */
+async function logUndoOf(table: string, rowId: unknown) {
+  const line = [...world.tables.events].reverse().find((e) => e.target_table === table && e.target_id === rowId && !e.reverts_event_id)!;
+  return runCommand(registry, world.db, gm(), undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: gmId });
+}
 
 const HARBOUR = {
   id: 'drowned-harbour',
@@ -216,8 +223,9 @@ describe('the GM’s place page', () => {
     expect(await within(await screen.findByRole('region', { name: 'Tables' })).findByText('What the tide left')).toBeTruthy();
     expect(screen.queryByText('A silted harbour of five spots, crossed by boat or by swimming.')).toBeNull();
     expect(screen.queryByText(/Region\. From your adventure/)).toBeNull();
-    // Nothing waiting: "Waiting for you" collapses to "Nothing waits." here too (S8; the approval's fix 5, 2026-11-18).
-    expect(within(await screen.findByRole('region', { name: 'Waiting for you' })).getByText('Nothing waits.')).toBeTruthy();
+    // No "Waiting for you" on the page: what waits is behind Notices and the "!" (notices-for-the-gm, #1334).
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
+    expect(screen.queryByText('Nothing waits.')).toBeNull();
   });
 
   // Purpose (Q1, F1 a): where a place's spots include Locations, those come after the other kinds (still by the key), the
@@ -232,12 +240,12 @@ describe('the GM’s place page', () => {
     await within(spots).findByText('10. The sluice');
     expect([...spots.querySelectorAll('.place-page__spot-name')].map((n) => n.textContent)).toEqual(['1. The jetty', '2. The wreck', 'The mud flat', '10. The sluice']);
   });
-  it('at a spot: a Region in the trail is plain words that move nobody; no spots list; Nothing waits; the own check with its toggle', async () => {
+  it('at a spot: a Region in the trail is plain words that move nobody; no spots list; no Waiting for you; the own check with its toggle', async () => {
     const { trip, row } = await at('jetty');
     const { onChanged, container } = page(trip, row);
     expect(await screen.findByRole('heading', { name: '1. The jetty', level: 2 })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Locations' })).toBeNull();
-    expect(within(await screen.findByRole('region', { name: 'Waiting for you' })).getByText('Nothing waits.')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
     // The harbour's check stands in here (the chain), on, with the pack's own sentence (p2p-14) behind the ⓘ beside the
     // switch (#1133 B, G1): word for word, its die drawn, and no sentence of the app's.
     const toggle = await screen.findByRole('switch', { name: 'Encounter check: on every move, 1 in 6.' });
@@ -259,20 +267,23 @@ describe('the GM’s place page', () => {
     expect(onChanged).not.toHaveBeenCalled();
   });
 
-  // Purpose (#711): a piece's eye toast Undo hides that piece again, not another piece shown after it.
-  it('Undo on one piece’s show leaves a later show of another piece', async () => {
+  // Purpose (#711; page 92 part 2, 92-6): a piece's eye shows it with no toast, and the log's Undo on that show hides
+  // that piece again, not another piece shown after it.
+  it('the log’s Undo on one piece’s show leaves a later show of another piece (no toast)', async () => {
     const user = userEvent.setup();
     const { trip, row } = await at('jetty');
     page(trip, row);
     const description = wordsOf(await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` }));
     await user.click(within(description.closest('li') as HTMLElement).getByRole('button', { name: 'Show players' }));
-    expect(await screen.findByText(/Shown to the party: Black piles/)).toBeTruthy();
+    await waitFor(() => expect(world.tables.piece_shows.filter((s) => s.shown === true)).toHaveLength(1));
+    expect(document.querySelector('.toast')).toBeNull();
+    const firstShow = world.tables.piece_shows.find((s) => s.shown === true)!;
     // Meanwhile the GM shows the ring (another piece, the same kind of change), after the description.
     const ring = world.tables.place_pieces.find((p) => String(p.body).startsWith('Green copper'))!;
     expect(await runCommand(registry, world.db, gm(), showPiece, { campaignId: campaign, row, piece: { id: String(ring.id) } })).toMatchObject({ ok: true });
     const shownIds = () => world.tables.piece_shows.filter((s) => s.shown === true && !s.undone).map((s) => s.piece_id);
     expect(shownIds()).toHaveLength(2);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await logUndoOf('piece_shows', firstShow.id)).toMatchObject({ ok: true });
     await vi.waitFor(() => expect(shownIds()).toEqual([ring.id]));
   });
 
@@ -314,7 +325,9 @@ describe('the GM’s place page', () => {
     expect(eye.getAttribute('aria-pressed')).toBe('false');
     expect(eye.textContent).toBe('');
     await user.click(eye);
-    expect(await screen.findByText(/Shown to the party: Black piles/)).toBeTruthy();
+    // Page 92 part 2 (92-6): the eye glows once and there is no toast.
+    await waitFor(() => expect(world.tables.piece_shows.filter((s) => s.shown === true)).toHaveLength(1));
+    expect(document.querySelector('.toast')).toBeNull();
     // Drawn again with the description shown: Hide all stands at the foot, with no count (#1133 B, G3).
     const shown = (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!;
     view.unmount();
@@ -446,9 +459,9 @@ describe('the GM’s place page', () => {
     expect(await screen.findByRole('dialog', { name: /Rules/ })).toBeTruthy();
   });
 
-  // Purpose (P4, p4s-2; frame 7b): the eye on a section shares it with the party at once, with an Undo toast; the
-  // section then says so and the foot counts it; Undo takes the share away again.
-  it("Knowledge's eye shares a section at once, and Undo takes it back", async () => {
+  // Purpose (P4, p4s-2; frame 7b; page 92 part 2, 92-6): the eye on a section shares it with the party at once, with no
+  // toast, its wrapper glowing; the section then says so and the foot counts it; the log's Undo takes the share away.
+  it("Knowledge's eye shares a section at once with no toast, and the log's Undo takes it back", async () => {
     const user = userEvent.setup();
     const { trip, row } = await at('harbour');
     page(trip, row);
@@ -460,12 +473,14 @@ describe('the GM’s place page', () => {
     expect(await within(sheet).findByText('1 of 1 section shared.')).toBeTruthy();
     expect(within(sheet).getByText(/^Shared with the party/)).toBeTruthy();
     expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone)).toHaveLength(1);
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(await logUndoOf('knowledge_shares', world.tables.knowledge_shares.find((k) => k.shared === true)!.id)).toMatchObject({ ok: true });
     await vi.waitFor(() => expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone)).toHaveLength(0));
   });
 
-  // Purpose (#711): the eye's toast Undo takes back its own section's share, not a later share of another section.
-  it("Undo on one section's share leaves a later share of another section", async () => {
+  // Purpose (#711; page 92 part 2): the log's Undo on one section's share takes back its own section's share, not a
+  // later share of another section.
+  it("the log's Undo on one section's share leaves a later share of another section", async () => {
     const entry = world.tables.library_entries.find((e) => e.id === `entry-${HARBOUR.id}`)!;
     entry.data = { ...HARBOUR, gm: { sections: [...HARBOUR.gm.sections, { heading: 'What the ferrymen say', text: 'The bar moves every spring.' }] } };
     const user = userEvent.setup();
@@ -483,7 +498,8 @@ describe('the GM’s place page', () => {
     expect(await runCommand(registry, world.db, gm(), setKnowledgeShare, { campaignId: campaign, group: 1, packId: 'pack-reed', entryId: HARBOUR.id, sectionAt: 1, share: true })).toMatchObject({ ok: true });
     const shared = () => world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone).map((k) => Number(k.section_at));
     expect(shared().sort()).toEqual([0, 1]);
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    const first = world.tables.knowledge_shares.find((k) => Number(k.section_at) === 0 && k.shared === true)!;
+    expect(await logUndoOf('knowledge_shares', first.id)).toMatchObject({ ok: true });
     await vi.waitFor(() => expect(shared()).toEqual([1]));
   });
 
@@ -548,18 +564,35 @@ describe('the GM’s place page', () => {
     expect(await within(tables).findByText('What the tide left')).toBeTruthy();
   });
 
-  it('a waiting encounter card stands in the page’s Waiting for you, and Move on is then plain', async () => {
+  // Purpose (notices-for-the-gm, "Move on", 92-1; F-059, "The waiting encounter tile", 92-12): while an encounter card
+  // waits, the page draws no Waiting for you, but the card whole as an outlined tile right under the title row, before
+  // the place's own tiles; Move on keeps the accent (⚑ 13, taken as drawn).
+  it('while an encounter card waits, draws it as a tile under the title, no Waiting for you, and Move on keeps the accent', async () => {
     const { trip, row } = await at('jetty');
-    page(trip, row, { waiting: 1 });
-    const waiting = await screen.findByRole('region', { name: 'Waiting for you' });
-    await waitFor(() => expect(within(waiting).getByRole('region', { name: 'Encounter waiting: Bog lurker' })).toBeTruthy());
-    expect(within(waiting).queryByText('Nothing waits.')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Move on' }).className).toContain('button-secondary');
+    const { container } = page(trip, row, { waiting: 1 });
+    await screen.findByRole('heading', { name: '1. The jetty', level: 2 });
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
+    const placePage = container.querySelector('.place-page') as HTMLElement;
+    const encounter = await within(placePage).findByRole('region', { name: 'Encounter waiting: Bog lurker' });
+    const tile = encounter.closest('.encounter-tile')!;
+    expect(tile.className).toContain('tile--outlined');
+    // The first thing in the card after its head: nothing of the place's own between the title and the tile.
+    const card = placePage.querySelector('.place-page__card')!;
+    expect(tile.closest('.encounter-tiles')!.previousElementSibling).toBe(card.querySelector('h2')!.closest('.place-page__card > *'));
+    expect(screen.getByRole('button', { name: 'Move on' }).className).toContain('button-primary');
+  });
+
+  // Purpose (F-059, 92-14): with no encounter waiting, the place page draws no tile and its text moves up.
+  it('draws no encounter tile with nothing waiting', async () => {
+    const { trip, row } = await at('jetty');
+    const { container } = page(trip, row);
+    await screen.findByRole('heading', { name: '1. The jetty', level: 2 });
+    expect(container.querySelector('.encounter-tiles')).toBeNull();
   });
 
   // Purpose (79-10 P-place; LA7, #903): on a phone Checks here stands in its tile under the book's words, before the
-  // Locations, as on a wider screen; Move on keeps its bar; an empty Waiting for you stays out.
-  it('on a phone: Move on in its own bar, Checks here before the spots, no empty Waiting for you', async () => {
+  // Locations, as on a wider screen; Move on keeps its bar; no Waiting for you (notices-for-the-gm).
+  it('on a phone: Move on in its own bar, Checks here before the spots, no Waiting for you', async () => {
     const { trip, row } = await at('harbour');
     const { container } = page(trip, row, { phone: true });
     await screen.findByRole('region', { name: 'Locations' });
@@ -571,9 +604,9 @@ describe('the GM’s place page', () => {
     expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
   });
 
-  // Purpose (review of #1280, round 2, nit 4): on a phone with no Scene's waiting provider above it, the page cannot
-  // know that nothing waits, so it never hides Waiting for you's cell (the panel decides for itself).
-  it('on a phone with no waiting provider above it, Waiting for you’s cell is not hidden', async () => {
+  // Purpose (notices-for-the-gm, #1334; was review of #1280, round 2, nit 4): on a phone with no Scene's waiting
+  // provider above it, the page still draws no Waiting for you cell.
+  it('on a phone with no waiting provider above it, draws no Waiting for you cell', async () => {
     const { trip, row } = await at('harbour');
     const { container } = render(
       <ToastHost>
@@ -593,13 +626,13 @@ describe('the GM’s place page', () => {
       </ToastHost>,
     );
     await screen.findByRole('region', { name: 'Locations' });
-    expect(container.querySelector('.place-page__waiting-cell')).not.toBeNull();
-    expect(container.querySelector('.place-page__waiting-cell--hidden')).toBeNull();
+    expect(container.querySelector('.place-page__waiting-cell')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
   });
 
-  // Purpose (#958 review; the plan's fix 5): only a phone leaves the empty panel out, so in one column on a wider
-  // screen (the day view) "Waiting for you" still says "Nothing waits.".
-  it('in one column (the day view), an empty Waiting for you says Nothing waits.', async () => {
+  // Purpose (notices-for-the-gm, #1334; was #958 review, the plan's fix 5): in one column on a wider screen (the day
+  // view) the page draws no Waiting for you either.
+  it('in one column (the day view), draws no Waiting for you', async () => {
     const { trip, row } = await at('harbour');
     render(
       <ToastHost>
@@ -621,7 +654,8 @@ describe('the GM’s place page', () => {
       </ToastHost>,
     );
     await screen.findByRole('region', { name: 'Locations' });
-    expect(within(await screen.findByRole('region', { name: 'Waiting for you' })).getByText('Nothing waits.')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
+    expect(screen.queryByText('Nothing waits.')).toBeNull();
   });
 });
 
@@ -802,15 +836,19 @@ describe('the page in tiles outside a dungeon (LA7, #903; 79-9 B)', () => {
     expect(within(card.querySelector('.button-group') as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(['Knowledge', 'Rules']);
   });
 
-  // Purpose: Waiting for you and the party tile stand side by side in the right column: how many are here, who is hurt.
-  it('Waiting for you beside the party: “4 here” and “Pell at 3 of 9 HP”', async () => {
+  // Purpose (92-1; notices-for-the-gm, #1334): the party tile stands across in the right column, alone (no Waiting for
+  // you beside it): how many are here, who is hurt.
+  it('the party tile across in the right column: “4 here” and “Pell at 3 of 9 HP”', async () => {
     const { trip, row } = await at('jetty');
-    page(trip, row, { tiles: TILES });
-    const waiting = await screen.findByRole('region', { name: 'Waiting for you' });
-    const grid = waiting.closest('.place-page__side-tiles') as HTMLElement;
+    const { container } = page(trip, row, { tiles: TILES });
+    await screen.findByRole('switch', { name: 'Encounter check: on every move, 1 in 6.' });
+    const grid = container.querySelector('.place-page__side-tiles') as HTMLElement;
     expect(grid.closest('.place-page__side')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
     const party = grid.querySelector('.place-page__party-tile') as HTMLElement;
     expect(party.textContent).toBe('Party4 herePell at 3 of 9 HP');
+    expect(party.className).toContain('tile--cols-4');
+    expect(grid.children).toHaveLength(1);
   });
 
   // Purpose: nobody hurt leaves the party tile's line out; no count (a day, a town) leaves the turn tile out, and Checks
@@ -847,26 +885,26 @@ describe('the page in tiles outside a dungeon (LA7, #903; 79-9 B)', () => {
     expect(container.querySelector('.place-page__checks-tile')?.className).not.toContain('tile--outlined');
   });
 
-  // Purpose (review of #1280, nit 1): where Waiting for you stands comes from what waits, not from the panel's drawing:
-  // beside the party while nothing waits, across with the party across under it while something waits.
-  it('Waiting for you beside the party while nothing waits, across while something waits', async () => {
+  // Purpose (notices-for-the-gm, #1334; was review of #1280, nit 1): what waits no longer moves the right column: the
+  // party tile stands across whether nothing waits or something does.
+  it('the party tile across whether nothing waits or something does', async () => {
     const { trip, row } = await at('jetty');
     const first = page(trip, row, { tiles: TILES });
-    await screen.findByText('Nothing waits.');
+    await screen.findByRole('switch', { name: 'Encounter check: on every move, 1 in 6.' });
     const quiet = first.container.querySelector('.place-page__side-tiles') as HTMLElement;
-    expect(quiet.className).toContain('place-page__side-tiles--beside');
-    expect(quiet.querySelector('.place-page__party-tile')?.className).toContain('tile--cols-2');
+    expect(quiet.className).not.toContain('--beside');
+    expect(quiet.querySelector('.place-page__party-tile')?.className).toContain('tile--cols-4');
     cleanup();
     const second = page(trip, row, { tiles: TILES, waiting: 1 });
-    await screen.findByRole('region', { name: 'Encounter waiting: Bog lurker' });
+    await screen.findByRole('switch', { name: 'Encounter check: on every move, 1 in 6.' });
     const busy = second.container.querySelector('.place-page__side-tiles') as HTMLElement;
-    expect(busy.className).not.toContain('place-page__side-tiles--beside');
+    expect(busy.className).not.toContain('--beside');
     expect(busy.querySelector('.place-page__party-tile')?.className).toContain('tile--cols-4');
   });
 
-  // Purpose (review of #1280, Important 1): in the day view's one column on a wider screen Waiting for you stays first,
-  // before the card, as before LA7; the party tile follows the card, across.
-  it('in one column (the day view): Waiting for you first, the party after the card', async () => {
+  // Purpose (notices-for-the-gm, #1334; was review of #1280, Important 1): in the day view's one column on a wider
+  // screen the card comes first, with no Waiting for you before it; the party tile follows the card, across.
+  it('in one column (the day view): the card first, the party after it', async () => {
     const { trip, row } = await at('jetty');
     const { container } = render(
       <ToastHost>
@@ -888,10 +926,9 @@ describe('the page in tiles outside a dungeon (LA7, #903; 79-9 B)', () => {
         </SceneWaitingProvider>
       </ToastHost>,
     );
-    const waiting = await screen.findByRole('region', { name: 'Waiting for you' });
-    const pageNode = container.querySelector('.place-page') as HTMLElement;
-    const card = screen.getByRole('region', { name: 'Where the party is' });
-    expect(pageNode.firstElementChild).toBe(waiting);
+    const card = await screen.findByRole('region', { name: 'Where the party is' });
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
+    await screen.findByRole('switch', { name: 'Encounter check: on every move, 1 in 6.' });
     const party = container.querySelector('.place-page__party-tile') as HTMLElement;
     expect(card.compareDocumentPosition(party) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(party.className).toContain('tile--cols-4');
@@ -968,8 +1005,8 @@ describe('proposals that wait (page 12)', () => {
 // position on a map; page 11's frames 1a, 1b, 2c, 4a, 4b, 4d; the eye, 5m-3). In plain words:
 //   * where the pack names a map the campaign hasn't added, a place that holds spots asks for it in its card, under
 //     "Players see": the map's title, the file's name and "+ Map";
-//   * at a spot, the place's map stands in the right column under "Waiting for you", with the zoom buttons and the eye,
-//     and no locate button;
+//   * at a spot, the place's map stands first in the right column (no "Waiting for you" there; notices-for-the-gm), with
+//     the zoom buttons and the eye, and no locate button;
 //   * a tap on the map opens it whole, the place's name over "The map", the eye beside the ✕;
 //   * the eye shares the map at once, with Undo in the toast; Undo makes it the GM's alone again;
 //   * on a phone, "The map" is a button in the card that opens the pop-up; where the map is wanted, its row stands there;
@@ -1008,8 +1045,9 @@ describe('the map on the GM’s place page (S13, 5m-3)', () => {
     expect(order).toEqual(['place-page__title-row', 'map-wanted', 'button-group']);
   });
 
-  // Purpose (S13; 79-9 B, la-8): at a spot the map is the right column's first, big tile, above Waiting for you.
-  it('at a spot, the place’s map stands first in the right column, above Waiting for you, with the zoom and the eye, no locate', async () => {
+  // Purpose (S13; 79-9 B, la-8; 92-1): at a spot the map is the right column's first, big tile, above the marching
+  // order, and no Waiting for you stands there.
+  it('at a spot, the place’s map stands first in the right column, no Waiting for you, with the zoom and the eye, no locate', async () => {
     mapEntry();
     const { trip, row } = await at('jetty');
     await added(row);
@@ -1019,7 +1057,7 @@ describe('the map on the GM’s place page (S13, 5m-3)', () => {
     expect(side).toBeTruthy();
     const parts = [...side.children].map((n) => n.getAttribute('aria-label') ?? n.querySelector('[aria-label]')?.getAttribute('aria-label'));
     expect(parts.indexOf('The map')).toBe(0);
-    expect(parts.indexOf('The map')).toBeLessThan(parts.indexOf('Waiting for you'));
+    expect(parts).not.toContain('Waiting for you');
     expect(parts.indexOf('The map')).toBeLessThan(parts.indexOf('Marching order'));
     await pictureCame(card);
     expect(within(card).getByRole('button', { name: 'Zoom in' })).toBeTruthy();
@@ -1042,7 +1080,9 @@ describe('the map on the GM’s place page (S13, 5m-3)', () => {
     expect(within(popup).getByRole('button', { name: 'Close' })).toBeTruthy();
   });
 
-  it('the eye shares the map at once with Undo in the toast; Undo makes it the GM’s alone again', async () => {
+  // Purpose (page 92 part 2, 92-6): the map's eye shares it at once with no toast (its wrapper glows); a second tap makes
+  // it the GM's alone again.
+  it('the eye shares the map at once with no toast; a second tap makes it the GM’s alone again', async () => {
     const user = userEvent.setup();
     mapEntry();
     const { trip, row } = await at('jetty');
@@ -1051,10 +1091,11 @@ describe('the map on the GM’s place page (S13, 5m-3)', () => {
     const card = await mapCard();
     await pictureCame(card);
     await user.click(within(card).getByRole('switch', { name: 'The map shown to the players' }));
-    expect(await screen.findByText(`Shown to the players: ${CHART.title}`)).toBeTruthy();
-    expect(world.tables.assets.find((a) => a.id === 'asset-chart')?.visibility).toBe('all');
     await waitFor(() => expect(within(card).getByRole('switch', { name: 'The map shown to the players' }).getAttribute('aria-checked')).toBe('true'));
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(world.tables.assets.find((a) => a.id === 'asset-chart')?.visibility).toBe('all');
+    expect(screen.queryByText(`Shown to the players: ${CHART.title}`)).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    await user.click(within(card).getByRole('switch', { name: 'The map shown to the players' }));
     await waitFor(() => expect(world.tables.assets.find((a) => a.id === 'asset-chart')?.visibility).toBe('gm'));
   });
 
@@ -1344,7 +1385,8 @@ describe('the trail and reading ahead (B2)', () => {
   });
 
   // Purpose (sf-13, sf-21; KN1; seam 2): at a Location with nothing of its own the sheet says so, then its Area's
-  // knowledge; the eye on the Area's section, unfolded, shares it once under the Area, with Undo, and the lines say how
+  // knowledge; the eye on the Area's section, unfolded, shares it once under the Area, with no toast (the log's Undo
+  // takes it back; page 92 part 2), and the lines say how
   // far it reaches; read from another Location of the Area the same section reads as shared there (one share).
   it("shares an Area's section once for the whole Area, wherever the GM stands", async () => {
     const user = userEvent.setup();
@@ -1361,9 +1403,13 @@ describe('the trail and reading ahead (B2)', () => {
     expect(await within(sheet).findByText('1 of 1 section shared.')).toBeTruthy();
     expect(within(sheet).getByText('Shared with the party: all of The Drowned Cove.')).toBeTruthy();
     expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone).map((k) => [k.group_number, k.entry_id, k.section_at])).toEqual([[1, 'drowned-cove', 0]]);
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(await logUndoOf('knowledge_shares', world.tables.knowledge_shares.find((k) => k.shared === true && !k.undone)!.id)).toMatchObject({ ok: true });
     await vi.waitFor(() => expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone)).toHaveLength(0));
-    // The sheet reads the shares again after the Undo; the eye is shut once it has.
+    // The log's Undo is made outside the sheet: opened again, it reads the shares afresh and the eye is shut.
+    await user.click(within(sheet).getByRole('button', { name: /Close/ }));
+    await user.click(await screen.findByRole('button', { name: 'Knowledge' }));
+    sheet = await screen.findByRole('dialog', { name: /Knowledge/ });
     await user.click(await within(sheet).findByRole('switch', { name: 'Share with the party: What the cove knows' }));
     await vi.waitFor(() => expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone)).toHaveLength(1));
     await user.click(within(sheet).getByRole('button', { name: /Close/ }));
@@ -1398,8 +1444,8 @@ describe('the trail and reading ahead (B2)', () => {
   });
 
   // Purpose (sitting C of loop 4, ⚑ 7): reading ahead another Location of the party's own Area, the eye on that Area's
-  // section shares it, the same one share under the Area as at the party's place, with no pop-up; the toast says "the
-  // party" (⚑ 5); the Location's own section still explains (B2) and shares nothing.
+  // section shares it, the same one share under the Area as at the party's place, with no pop-up and no toast (page 92
+  // part 2: the section reads as shared in place); the Location's own section still explains (B2) and shares nothing.
   it("reading ahead another Location of the party's Area, the Area's eye shares, the place's own explains", async () => {
     const user = userEvent.setup();
     const { trip, row } = await partyAt(ANCHORAGE);
@@ -1410,8 +1456,9 @@ describe('the trail and reading ahead (B2)', () => {
     const sheet = await screen.findByRole('dialog', { name: /Knowledge/ });
     expect(await within(sheet).findByText('0 of 2 sections shared.')).toBeTruthy();
     await user.click(await within(sheet).findByRole('switch', { name: 'Share with the party: What the cove knows' }));
-    expect(await screen.findByText('Shared with the party: What the cove knows')).toBeTruthy();
     expect(await within(sheet).findByText('1 of 2 sections shared.')).toBeTruthy();
+    expect(screen.queryByText('Shared with the party: What the cove knows')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(screen.queryByRole('dialog', { name: "The party isn't here" })).toBeNull();
     expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone).map((k) => [k.group_number, k.entry_id, k.section_at])).toEqual([[1, 'drowned-cove', 0]]);
     await user.click(within(sheet).getByRole('switch', { name: 'Share with the party: The new ring' }));
@@ -1619,20 +1666,21 @@ describe('the GM’s place page at a place with no encounters (G-27)', () => {
   });
 
   // Purpose (dg-2, dg-17 finding 4; user story 14): the switch puts the setting's check back at once, logged, with the
-  // built toast naming the check "No encounters here"; the card then reads "Encounters as usual here." and the setting's
-  // line returns; Undo puts it back.
-  it('switched off: encounters as usual, the setting’s line back, the toast, and Undo', async () => {
+  // no toast (page 92 part 2, 92-6: the card glows and reads it itself); the card then reads "Encounters as usual here."
+  // and the setting's line returns; a second tap puts it back.
+  it('switched off: encounters as usual, the setting’s line back, no toast, and a second tap puts it back', async () => {
     const user = userEvent.setup();
     const { trip, row } = await atQuay();
     page(trip, row);
     await user.click(await screen.findByRole('switch', { name: 'No encounters here.' }));
-    expect(await screen.findByText("The Quay’s “No encounters here” is off. The setting's Wandering encounters applies here.")).toBeTruthy();
     const off = await screen.findByRole('switch', { name: 'Encounters as usual here.' });
     expect(off.getAttribute('aria-checked')).toBe('false');
     expect(screen.getByText("The setting's Wandering encounters applies here again, until you switch this back.")).toBeTruthy();
     expect([...document.querySelectorAll('.place-page__check-line')].map((l) => l.textContent)).toEqual([expect.stringContaining('Wandering encounters, ')]);
     expect(world.tables.events.filter((e) => e.type === 'placeRule.inForce')).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText("The Quay’s “No encounters here” is off. The setting's Wandering encounters applies here.")).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    await user.click(off);
     await waitFor(() => expect(screen.getByRole('switch', { name: 'No encounters here.' }).getAttribute('aria-checked')).toBe('true'));
   });
 });

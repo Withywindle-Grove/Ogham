@@ -13,6 +13,8 @@
 //   5. 66-D1, D3: six taps of − with +4 held: the toast's two lines, "Took 6 damage, 9 of 16" and "4 from bonus HP, 2
 //      from HP", and Undo; the band gone.
 //   6. 66-D4: the Hit points pop-up says "+4 bonus stays as it is."
+//   8. 92-8: − at 0 says so in the pop-up from the tapped −, never the centred sheet (1180 and 375, light).
+//   9. 92-8: a step past what the dice roll says so in the pop-up from the stepper, over the ask (1180, light).
 //   7. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
 //      serious accessibility problem; light and dark.
 // Named pictures go to test-results/layout-screens for sitting C.
@@ -94,6 +96,54 @@ for (const size of SIZES) {
       expect(await layoutProblems(page)).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/66-B2-ask-replaces-${size.name}-${scheme}.png` });
     });
+
+    if (scheme === 'light') {
+      // Purpose 8 (92-8; review of #1337, Important 6): − at 0 says so in the pop-up from the tapped −, beside it and
+      // inside the screen, never the centred sheet; its picture for sitting C, at 1180 and 375.
+      test(`92-8: − at 0 says so in the pop-up from the − (${size.name}, ${scheme})`, async ({ page }) => {
+        await openHead(page, 'bonushp', size.width, size.height, scheme);
+        const typed = box(page).getByRole('button', { name: /^Hit points .* Type a value$/ });
+        await typed.click();
+        const sheet = page.getByRole('dialog', { name: 'Hit points' });
+        await sheet.getByRole('spinbutton').fill('0');
+        await sheet.getByRole('button', { name: 'Set' }).click();
+        await expect(box(page).getByRole('button', { name: 'Hit points 0 of 16. Type a value' })).toBeVisible();
+        const minus = box(page).getByRole('button', { name: 'Take 1 damage' });
+        await minus.click();
+        const tip = page.locator('.button-tip__words');
+        await expect(tip.locator('strong')).toHaveText(/^Brannoch Fenward is at the lowest already, 0 of 16/);
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        const [at, from] = [await tip.boundingBox(), await minus.boundingBox()];
+        expect(at!.x).toBeGreaterThanOrEqual(0);
+        expect(at!.x + at!.width).toBeLessThanOrEqual(size.width);
+        expect(Math.abs(at!.y - from!.y)).toBeLessThan(size.height / 2);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/92-8-hp-minus-at-0-${size.name}-${scheme}.png` });
+      });
+    }
+
+    if (tablet && scheme === 'light') {
+      // Purpose 9 (92-8; review of #1337, Important 6): a step past what the dice roll says so in the pop-up from the
+      // stepper's button, over the ask, which stays open; its picture for sitting C.
+      test(`92-8: the stepper's pop-up over the bonus ask (${size.name}, ${scheme})`, async ({ page }) => {
+        await openHead(page, 'bonushp', size.width, size.height, scheme);
+        await (await openBarkHide(page)).getByRole('button', { name: 'Take bonus hit points' }).click();
+        const ask = page.getByRole('dialog', { name: 'Take bonus hit points' });
+        const more = ask.getByRole('button', { name: 'More Roll 2d4' });
+        for (let i = 0; i < 4; i += 1) await more.click();
+        await expect(ask.getByRole('button', { name: 'Take 8 bonus hit points' })).toBeVisible();
+        const tip = page.locator('.button-tip__words');
+        await expect(tip.locator('strong')).toHaveText('2d4 rolls 2 to 8.');
+        await expect(ask).toBeVisible();
+        const at = await tip.boundingBox();
+        expect(at!.x).toBeGreaterThanOrEqual(0);
+        expect(at!.x + at!.width).toBeLessThanOrEqual(size.width);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/92-8-bonus-stepper-tip-${size.name}-${scheme}.png` });
+      });
+    }
 
     test(`${tablet ? '66-C1' : '66-C4'}: the band at 4 under the bar (${size.name}, ${scheme})`, async ({ page }) => {
       await openHead(page, 'bonushpheld', size.width, size.height, scheme);

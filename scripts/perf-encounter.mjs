@@ -90,8 +90,11 @@ export async function timeGmReminder(page, quiet) {
     await form.getByLabel('What to remember').fill(REMINDER_LABEL, limit);
     const make = form.getByRole('button', { name: 'Make the reminder' });
     const row = sheet.getByRole('button', { name: new RegExp(`^${REMINDER_LABEL}: `) });
+    // The row shows before the database answers (ST4), and the tap has no toast since #1342 (92-T: the sheet shows
+    // it): the run waits for the database's answer to the tap's request itself before it goes on.
+    const answered = page.waitForResponse((response) => response.url().includes('/rpc/add_reminder'), { timeout: 30_000 });
     const shown = await timeTap(page, () => make.click(limit), [{ mark: row, step }]);
-    await page.getByText(`Made the reminder ${REMINDER_LABEL}`).first().waitFor({ timeout: 30_000 });
+    await answered;
     await page.keyboard.press('Escape');
     await quiet('a reminder made');
     return shown;

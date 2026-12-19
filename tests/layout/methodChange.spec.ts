@@ -5,7 +5,8 @@
 //   1. 69-18 A, 69-19 B (on the row since sl-9, 81-4: a plain way has no step): the row's "Changes" line stands under
 //      "Then", its words inside the row (a long Area's name wraps).
 //   2. 69-18 E, 69-19 D: the method switch is Depart's grid in its own pop-up, each method a 44 px target, 8 px from the
-//      next across and down; the method in force is pressed; a pick closes it and the toast says "Now exploring by …".
+//      next across and down; the method in force is pressed; a pick closes it, and the band names the new method with
+//      no toast (92-T, a result shown in place; #1342).
 //   3. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
 //      serious accessibility problem; at 1180 × 820, the PC and 375 px, in light and dark.
 // Named pictures go to test-results/layout-screens for sitting C.
@@ -83,13 +84,13 @@ for (const size of SIZES) {
         await page.screenshot({ path: `test-results/layout-screens/${frame}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
-        // A pick: the pop-up closes and the toast says the new method, with Undo.
+        // A pick: the pop-up closes and the band names the new method, with no toast (#1342).
         const other = how.locator('[aria-pressed="false"]').first();
         const name = (await other.textContent())!.trim();
         await other.click();
         await expect(pop).toHaveCount(0);
-        await expect(page.getByText(`Now exploring by ${name}.`)).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Undo' }).last()).toBeVisible();
+        await expect(page.locator('h1, h2, h3').filter({ hasText: name }).first()).toBeVisible();
+        await expect(page.getByText(`Now exploring by ${name}.`)).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/69-18E-method-toast-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
       });

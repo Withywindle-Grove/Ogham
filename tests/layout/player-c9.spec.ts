@@ -3,9 +3,10 @@
 // Purposes:
 //   The lit storm lantern sits in its own tile beside the level, above At hand (79-11, la-5; it replaces P1's place
 //   inside At hand), and the screen has no "Light" heading.
-//   Its line reads "Lit, 4 turns left. 3 refills left"; its name (it opens the lantern's sheet), its ring (the tap,
-//   "Put out"; lt-1) and Refill are 44 px targets (no Keep lit, #1132)
-//   at least, and the light's block stays inside its tile's width at 375 px (no sideways scroll).
+//   Since the light tile (lsc-1, lsc-3, lsc-4; page 91): its ring shows "4" over "turns", with no "Lit" or refills
+//   line; its name (it opens the lantern's pop-up, whose "Refill (3 left)" row is a 44 px target) and its ring ("Put
+//   out Storm lantern") are 44 px targets at least, no Refill and no Keep lit on the tile (#1132), and the light's
+//   block stays inside its tile's width at 375 px (no sideways scroll).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 
@@ -28,7 +29,10 @@ for (const size of SIZES) {
     const atHand = page.locator('.player-tiles__light');
     const light = atHand.locator('.light-block--at-hand');
     await expect(light).toBeVisible();
-    await expect(light.getByText('Lit, 4 turns left. 3 refills left')).toBeVisible();
+    // The light tile (lsc-1; 91-P): the time left inside the ring, "4" over "turns"; no "Lit" or refills line.
+    await expect(light.locator('.light-ring__figure')).toHaveText('4');
+    await expect(light.locator('.light-ring__word')).toHaveText('turns');
+    await expect(light.getByText(/^Lit,|refills left/)).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Light', exact: true })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'At hand' }).locator('.light-block--at-hand')).toHaveCount(0);
 
@@ -37,15 +41,22 @@ for (const size of SIZES) {
     const rest = (await page.getByRole('region', { name: 'At hand' }).boundingBox())!;
     expect(rest.y).toBeGreaterThanOrEqual(tile.y + tile.height - 0.5);
 
-    // 44 px targets (t44-1): the name, the ring, Refill; no Keep lit (#1132).
+    // 44 px targets (t44-1): the name and the ring, the tile's only buttons; no Keep lit (#1132), no Refill on the
+    // tile (lsc-4).
     await expect(light.getByRole('switch')).toHaveCount(0);
+    await expect(light.getByRole('button', { name: /^Refill/ })).toHaveCount(0);
     const name = light.getByRole('button', { name: 'Storm lantern', exact: true });
     expect((await name.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    for (const target of [light.getByRole('button', { name: 'Put out Storm lantern' }), light.getByRole('button', { name: 'Refill' })]) {
-      const box = await target.boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-    }
+    const ring = await light.getByRole('button', { name: 'Put out Storm lantern' }).boundingBox();
+    expect(ring?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(ring?.width ?? 0).toBeGreaterThanOrEqual(44);
+    // Its refills are in the light's own pop-up, from its name (lsc-3; 91-R5): "Refill (3 left)", a 44 px row.
+    await name.click();
+    const refill = page.getByRole('dialog').getByRole('button', { name: 'Refill (3 left)' });
+    await expect(refill).toBeVisible();
+    expect((await refill.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     // Inside its tile's width, and no sideways scroll on the page.
     const [outer, inner] = await Promise.all([atHand.boundingBox(), light.boundingBox()]);

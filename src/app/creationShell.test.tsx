@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -98,7 +99,10 @@ describe('the step shell: titles, counters and which steps exist (cr-1, cr-3, cr
     expect(rowOf('Calling as kindred').querySelector('.warning-line')?.textContent).toBe('3 classes then need the GM’s special approval');
     expect(rowOf('Kindred, then calling').querySelector('.warning-line')).toBeNull();
     await next(user);
+    // Next says it from the button (92-8) and in the foot's hint; the pop-up takes the next tap, so close it first.
+    expect(await tipSays('Pick one first.')).toBeTruthy();
     expect((await screen.findAllByText('Pick one first.')).length).toBeGreaterThan(1);
+    await closeTip(user);
     await pick(user, 'Calling as kindred');
     expect(hint()).toBe('Calling as kindred picked: about 7 steps');
     await pick(user, 'Kindred, then calling');
@@ -455,10 +459,10 @@ describe('Adjust scores (cr-11)', () => {
     expect(within(await screen.findByRole('dialog', { name: 'Muscle' })).getByText('Lifting, hitting and holding a line.')).toBeTruthy();
   });
 
-  // Purpose (final draft 1): only the tradeable scores have tiles, each with only the control the rule allows; a trade
-  // shows a toast naming both scores with Undo; each trade's chip ✕ undoes only it; Next explains unspent points; Back
-  // to Class resets with Undo.
-  it('only the tradeable scores have tiles with the rule\'s button; the rest are named as kept; a trade toasts with Undo and each chip ✕ undoes only it; Next explains unspent points; Back to Class resets with Undo (ct-3)', async () => {
+  // Purpose (final draft 1; 92-T): only the tradeable scores have tiles, each with only the control the rule allows; a
+  // refused tap and Next's unspent points say why from the button (92-8); a trade shows in place with no toast, and each
+  // trade's chip ✕ undoes only it; Back to Class resets with Undo.
+  it('only the tradeable scores have tiles with the rule\'s button; the rest are named as kept; a trade shows in place with no toast and each chip ✕ undoes only it; Next explains unspent points from the button; Back to Class resets with Undo (ct-3)', async () => {
     fenWorld({ method: false });
     const user = openApp();
     await toAdjust(user);
@@ -474,19 +478,21 @@ describe('Adjust scores (cr-11)', () => {
     expect(screen.getByText('Grit stays as rolled in these rules, so it isn’t shown here')).toBeTruthy();
     // Nothing banked yet: the raise answers instead.
     await user.click(mus.getByRole('button', { name: 'Raise Muscle by 1' }));
-    expect(await screen.findByText('Nothing banked. Lower a score by 2 first, then raise Muscle.')).toBeTruthy();
+    expect(await tipSays('Nothing banked. Lower a score by 2 first, then raise Muscle.')).toBeTruthy();
+    await closeTip(user);
     await user.click(within(screen.getByRole('group', { name: 'Wit score' })).getByRole('button', { name: 'Lower Wit by 2' }));
     expect(hint()).toMatch(/1 to spend: raise a prime, or undo the lowering$/);
     expect(screen.getByRole('button', { name: 'Undo the trade WIT −2' })).toBeTruthy();
     await next(user);
-    expect((await screen.findAllByText(/^(▲ )?1 to spend: raise a prime, or undo the lowering$/)).length).toBeGreaterThanOrEqual(2);
+    expect(await tipSays('1 to spend: raise a prime, or undo the lowering')).toBeTruthy();
     expect(heading()).toBe('Adjust scores');
+    await closeTip(user);
     await user.click(mus.getByRole('button', { name: 'Raise Muscle by 1' }));
-    // The trade's toast names both scores, with Undo; Undo takes the whole trade back (final draft 1).
-    expect(await screen.findByText('Wit 16 → 14, Muscle 9 → 10')).toBeTruthy();
+    // The trade shows in place, with no toast; its chip's ✕ takes the whole trade back (final draft 1).
+    expect(screen.queryByText('Wit 16 → 14, Muscle 9 → 10')).toBeNull();
     expect(hint()).toBe('1 trade made');
     expect(mus.getByText('10')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await user.click(screen.getByRole('button', { name: 'Undo the trade WIT −2 → MUS +1' }));
     expect(mus.getByText('9')).toBeTruthy();
     expect(within(screen.getByRole('group', { name: 'Wit score' })).getByText('16')).toBeTruthy();
     expect(hint()).toBe('No trades yet');

@@ -965,6 +965,20 @@ export function createFakeDb(): FakeWorld {
       const stillPlayer = tables.members.some((m) => m.campaign_id === picked.campaign_id && m.user_id === was.owner_user_id && m.base_role === 'player');
       if (!stillPlayer) return { data: null, error: { message: 'A character can only be given to a player of this campaign.', code: '42501' } };
     }
+    // Like the database (private.undo_put_back is security invoker, so row-level security decides each put-back; review
+    // of #1337, Important 5; supabase/tests/magic-loop-cast-undo.test.ts, "handed on with the time the cast kept on
+    // it"): a player's Undo that would change a line another now carries is refused. A move's put-back goes through
+    // private.unmove_line instead, so it is left to the move's own rules above.
+    if (!gm && picked.type !== 'inventory.move') {
+      for (const change of changes.filter((e) => e.before && e.after && e.target_table === 'inventory_lines')) {
+        const row = rowOf(change);
+        if (!row?.actor_id) continue;
+        const carrier = tables.actors.find((a) => a.id === row.actor_id);
+        if (!carrier || (typeof carrier.owner_user_id === 'string' && carrier.owner_user_id !== user)) {
+          return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
+        }
+      }
+    }
     // The dropped lines come back first (containers before what was in them), then their GM-only rows.
     const comeBack = [
       ...dropped.filter((e) => !mergedChanges.includes(e)).sort((a, b) => Number(!!(a.before as Row).container_line_id) - Number(!!(b.before as Row).container_line_id) || Number(a.seq) - Number(b.seq)),

@@ -34,6 +34,7 @@
     "tooling:behind": "node scripts/tooling-behind.mjs",
     "tip:green": "node scripts/tip-green.mjs",
     "review:covers": "node scripts/review-covers.mjs",
+    "review:delta": "node scripts/review-delta.mjs",
     "test:repeat": "node scripts/test-repeat.mjs",
     "loops:overlap": "node scripts/loops-overlap.mjs",
     "frames": "node scripts/frames.mjs",

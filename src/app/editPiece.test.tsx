@@ -5,7 +5,7 @@
 //   * on a piece with nothing to send, the arrow opens Edit piece at once: the words first, then Kind, then "Remove
 //     this piece", and "Save" alone in the foot, the one accent; a Treasure piece's sheet opens it from its edit row;
 //   * "Kind" unfolds its seven kinds in place, the picked one ticked, and a pick folds them again;
-//   * "Remove this piece" takes the piece off with an Undo toast; Save changes it with an Undo toast;
+//   * "Remove this piece" takes the piece off with an Undo toast; Save changes it with no toast;
 //   * the X with something changed closes and says "Changes dropped.", whose Undo opens the form again with the words as
 //     typed; the X with nothing changed only closes.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -131,8 +131,8 @@ describe('Edit piece behind the arrow (sf-16)', () => {
   });
 
   // Purpose: Kind unfolds its seven kinds in place under its row, the picked one ticked; a pick folds them and is the
-  // row's new word; Save stores it with an Undo toast.
-  it('Kind unfolds its seven kinds in place; a pick folds them; Save keeps it', async () => {
+  // row's new word; Save stores it with no toast (page 92 part 2, 92-7: the change shows in place).
+  it('Kind unfolds its seven kinds in place; a pick folds them; Save keeps it with no toast', async () => {
     await page();
     await userEvent.click(within(piece(SAYS)).getByRole('button', { name: `Edit piece: ${SAYS}` }));
     const kind = within(form()).getByRole('button', { name: 'Kind Description' });
@@ -152,9 +152,10 @@ describe('Edit piece behind the arrow (sf-16)', () => {
     expect(form().querySelector('.edit-piece__option')).toBeNull();
     expect(within(form()).getByRole('button', { name: 'Kind Clue' }).getAttribute('aria-expanded')).toBe('false');
     await userEvent.click(within(form()).getByRole('button', { name: 'Save' }));
-    await screen.findByText(`Piece changed: ${SAYS}`);
-    expect(world.tables.place_pieces.find((p) => p.body === SAYS)?.kind).toBe('clue');
+    await waitFor(() => expect(world.tables.place_pieces.find((p) => p.body === SAYS)?.kind).toBe('clue'));
     expect(screen.queryByRole('dialog', { name: 'Edit piece' })).toBeNull();
+    expect(screen.queryByText(`Piece changed: ${SAYS}`)).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
   });
 
   // Purpose: Remove this piece takes the piece off the card with an Undo toast, and Undo brings it back.
@@ -192,19 +193,21 @@ describe('Edit piece behind the arrow (sf-16)', () => {
     expect(field().value).toBe(SAYS);
   });
 
-  // Purpose: "Changes dropped."'s Undo, tapped while another piece's form is open, leaves that form open with the words
-  // typed in it: nothing typed is lost (the local review of #120, finding 6).
-  it("the Undo with another piece's form open keeps that form's words", async () => {
+  // Purpose: "Changes dropped."'s Undo can never put the dropped words over another piece's form: the tap that opens
+  // that form closes the toast (any tap elsewhere, page 92 part 2, ⚑ 9), and the form keeps the words typed in it
+  // (the local review of #120, finding 6).
+  it("the tap that opens another piece's form closes the toast, and that form keeps its words", async () => {
     await page();
     await userEvent.click(within(piece(SAYS)).getByRole('button', { name: `Edit piece: ${SAYS}` }));
     await userEvent.type(field(), ' And gulls.');
     await userEvent.click(within(form()).getByRole('button', { name: /Close/ }));
     await screen.findByText('Changes dropped.');
     await userEvent.click(within(piece('Bronze ring')).getByRole('button', { name: GIVE }));
+    expect(screen.queryByText('Changes dropped.')).toBeNull();
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: "Edit the piece's words" }));
     await userEvent.clear(field());
     await userEvent.type(field(), 'A green bronze ring');
-    await userEvent.click(screen.getByRole('button', { name: 'Undo', hidden: true }));
+    expect(screen.queryByRole('button', { name: 'Undo', hidden: true })).toBeNull();
     expect(field().value).toBe('A green bronze ring');
     expect(within(form()).getByRole('button', { name: 'Kind Treasure' })).toBeTruthy();
   });
