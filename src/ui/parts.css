@@ -2506,6 +2506,14 @@ details[open] > summary > .disclosure::before {
   color: var(--ink);
 }
 
+/* Spark (MG-4; 85-A1, 85-F1b): the blue crystal before a magic item's name, in the info colour (light and dark). */
+.spark {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-inline-end: var(--space-1);
+  color: var(--info);
+}
+
 /* Pin star (plan C; dec-13 C8): pressed, it is filled and washed. */
 .pin-star[aria-pressed='true'] {
   background: var(--selected);

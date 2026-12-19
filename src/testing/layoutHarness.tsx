@@ -964,6 +964,22 @@ if (coinFlag) {
   world.tables.library_entries.push({ id: 'entry-reed-arrows', pack_id: 'pack-river', kind: 'item', pack_entry_id: 'reed-arrows', name: 'Reed arrows', data: { id: 'reed-arrows', name: 'Reed arrows', category: 'gear', weightCoin: 1, stack: 20, value: { bit: 1 } } });
   Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-arrows')!, { library_entry_id: 'entry-reed-arrows', source_pack_id: 'pack-river', source_entry_id: 'reed-arrows' });
 }
+// Divide the stash (MG-6, #1036; page 85, 85-E1), only with ?divide=…: the River rules mark Down at 0; Orrin and Pell
+// (Down, at 0 hit points) join Wren and Ash; `1` the stash holds 412 crowns and 30 herons and its things (with ?stash=1:
+// 999 beads with a long name); `empty` nothing at all in the stash, no coin and no thing. With &stashName=long, Wren's
+// name is 45 letters in every group.
+const divideFlag = new URLSearchParams(window.location.search).get('divide');
+if (divideFlag) {
+  Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>, { death: { at: 0 } });
+  world.addCharacter(campaign, 'Orrin', { ownerId: gm });
+  const pell = world.addCharacter(campaign, 'Pell', { ownerId: gm });
+  Object.assign(world.tables.actors.find((a) => a.id === pell)!, { hp_current: 0, hp_max: 6 });
+  const stashPurse = world.tables.purses.find((p) => p.location_id === `location-stash-${campaign}`);
+  const coins = divideFlag === 'empty' ? {} : { crown: 412, heron: 30 };
+  if (stashPurse) stashPurse.coins = coins;
+  else world.tables.purses.push({ id: 'purse-stash', campaign_id: campaign, actor_id: null, location_id: `location-stash-${campaign}`, coins, version: 1 });
+  if (divideFlag === 'empty') world.tables.inventory_lines = world.tables.inventory_lines.filter((l) => l.location_id !== `location-stash-${campaign}`);
+}
 void ash;
 // New until Got it (K20b), only with ?finds=…: what the GM sends to Wren from an invented place (K16b's send, a road
 // p45-21 names), each a log line the player's device reads; then helpers to send one or undo the last send while the
@@ -3719,6 +3735,31 @@ if (new URLSearchParams(window.location.search).get('k22') === '1') {
   // With &k22charges=unset its hidden count was never rolled (Home Two's audit of #50, findings 4 and 5).
   const unset = new URLSearchParams(window.location.search).get('k22charges') === 'unset';
   world.tables.inventory_line_secrets.push({ id: 'line-hooded-lantern', campaign_id: campaign, charges_total: unset ? null : 999, spent: false });
+}
+// The spark after the GM tells it (MG-4, #1034; page 85, frames 85-F1 and 85-F1b), only with ?mg4=hidden or ?mg4=told:
+// on Wren, worn, the Plain silver ring that is truly the Ring of the still pool (a magic ring), untold (85-F1) or with
+// "magic" and its true name told (85-F1b); and a magic vial never hidden, with a 45-letter name and 999 of it.
+const mg4Scene = new URLSearchParams(window.location.search).get('mg4');
+if (mg4Scene === 'hidden' || mg4Scene === 'told') {
+  const rules = world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>;
+  rules.itemCategories = [
+    { id: 'magic-ring', name: 'Magic rings', singular: 'Ring', unidentified: true },
+    { id: 'magic-misc', name: 'Wondrous items', singular: 'Wondrous item' },
+  ];
+  const still = {
+    id: 'still-pool', name: 'Ring of the still pool', category: 'magic-ring', slot: 'ring', appearsAs: 'Plain silver ring',
+    looks: 'A thin band of tarnished silver, cool to the touch.', description: 'The wearer walks on calm water as on wet sand.',
+  };
+  world.tables.library_entries.push({ id: 'entry-still-pool', pack_id: 'pack-river', kind: 'item', pack_entry_id: still.id, name: still.name, data: still });
+  const told = mg4Scene === 'told';
+  line('line-still-pool', wren, told ? still.name : still.appearsAs, {
+    category: still.category, library_entry_id: 'entry-still-pool', source_pack_id: 'pack-river', source_entry_id: still.id, equipped: true,
+    identified: told, appears_as: still.appearsAs, revealed_fields: told ? ['magic', 'name'] : [],
+    item_data: told ? { id: still.id, category: still.category, slot: still.slot, description: still.description } : { id: still.id, category: still.category, slot: still.slot, looks: still.looks },
+  });
+  line('line-still-air', wren, 'Lantern Warden’s green glass vial of calm air', {
+    category: 'magic-misc', weight_coin: 1, stack: 999, qty: 999, item_data: { description: 'Unstopped, it holds a breath of calm air for a short while.' },
+  });
 }
 // An item's details in words (fixes loop FX3, #657; fxl-5; page 67, frames 67-7 B and C, 67-12 D), only with ?fx3=1: on
 // Wren, a Reed cutter whose copy carries the pack's `part` and `replaces` ids, its slot "hand" and its category "weapon";

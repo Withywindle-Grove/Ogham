@@ -3,16 +3,18 @@
 // sheet: the search with "All packs ▾" at its right end (pt-44), the type as a J2 group, one book table of every
 // loaded pack's items that match (Item with its words, Cost as reference, Weight, Pack, "You have N", + that becomes a
 // stepper once chosen). The foot: where it goes as one button, "Into the Backpack ▾", which opens the places, At hand
-// first (pt-21, pt-48 finding 3); "Not here? Make an item", which opens the built one-off until loop 10b's make sheet;
-// and "Add 1 Storm lantern", the accent. On a phone (85-P2) the table's rows stack: the name with its pack and "You
+// first (pt-21, pt-48 finding 3); "Not here? Make an item", which opens the make sheet (MG-2, #1032; 85-D1,
+// `MakeItemSheet`), the search's words as its name; and "Add 1 Storm lantern", the accent. On a phone (85-P2) the table's rows stack: the name with its pack and "You
 // have N" under it, the weight and the + at the right. The creation shop (`AddItem`'s `shop`) is not this.
 import { useId, useState } from 'react';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { baseArmourChoices } from '../modules/characters/play.ts';
+import { acDirection, baseArmourChoices } from '../modules/characters/play.ts';
 import { addItemRows, addItemTypes, addPlaces, packChoices, type AddPlace } from '../modules/inventory/addItemTable.ts';
 import { chargesOf } from '../modules/inventory/charges.ts';
+import { denominationsOf } from '../modules/inventory/coinWords.ts';
+import { blankMake, checkMake, copyFrom, type MakeRules, type MakeValues } from '../modules/inventory/makeItem.ts';
 import type { CastingStop } from '../modules/inventory/equipWarnings.ts';
 import { addItem, equipItem, type InventoryLine, type ItemCopy, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { shownName } from '../modules/inventory/packView.ts';
@@ -25,12 +27,14 @@ import { BookTable } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Stepper } from '../ui/parts.tsx';
+import { useOnline } from '../ui/creation.tsx';
 import { useErrorToast, useToast } from '../ui/ToastHost.tsx';
 import { forSale } from './AddItem.tsx';
 import { useStuckUnderHead } from './stuckUnderHead.ts';
 import { BaseArmourChoice } from './BaseArmour.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { checkEquip, EquipWarningCard, type EquipCheck, type EquipLine } from './EquipWarning.tsx';
+import { MakeItemFields, MakeItemSheet, useMadeWaits } from './MakeItemSheet.tsx';
 import { PacksButton, PacksSheet, TypeGroup } from './EquipmentFilters.tsx';
 import { PLACE_ICON, placeKey, placeName, PlacesSheet, placeWords } from './AddItemPlaces.tsx';
 import { bundleOf, copyOf } from './itemCopy.ts';
@@ -69,7 +73,7 @@ export function PackAddItem({
   mode: EncumbranceMode;
   /** Everything the carrier has: "You have N", the places, and the equip checks when it goes straight on. */
   lines: InventoryLine[];
-  /** Opened from the tab's Make an item (85-A1): the built one-off first, ✕ closing it all. */
+  /** Opened from the tab's Make an item (85-A1): the make sheet first (85-D1), ✕ closing it all. */
   making?: boolean;
   onClose: () => void;
   /** Added; `made` (a player's add, K7): how many things it added, and whether it joined a stack already carried. */
@@ -88,14 +92,17 @@ export function PackAddItem({
   const [placesOpen, setPlacesOpen] = useState(false);
   const [chosen, setChosen] = useState<{ entry: ResolvedEntry; qty: number } | null>(null);
   const [chosenPlace, setChosenPlace] = useState<string | null>(null);
-  const [oneOff, setOneOff] = useState<{ name: string; amount: string } | null>(making ? { name: '', amount: '' } : null);
+  // The make sheet's form (85-D1), open from the foot's Make an item or from "Not here? Make an item".
+  const [draft, setDraft] = useState<MakeValues | null>(making ? blankMake() : null);
+  // Whether a player's made thing waits for the GM (the campaign's "One-off items need approval").
+  const approval = useMadeWaits(db, campaign.id, draft !== null && !gm);
+  const online = useOnline();
   // Magic armour whose base is picked when it's found (ruled 2026-10-29): asked once, here; optional.
   const [baseArmour, setBaseArmour] = useState<string | null>(null);
   // What the GM adds is given, with an optional note (05, Add an item).
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const [warned, setWarned] = useState<{ check: EquipCheck; item: ItemCopy; place: AddPlace } | null>(null);
-  const bySlots = mode === 'slot';
+  const [warned, setWarned] = useState<{ check: EquipCheck; item: ItemCopy; qty: number; place: AddPlace } | null>(null);
 
   // Players see what's for sale; the GM sees everything (ruled 2026-10-23). Only what exists under the options (of-3).
   const inPlay = entriesInPlay(setting.items);
@@ -106,11 +113,20 @@ export function PackAddItem({
   const rows = addItemRows(offered, packs, { search: query, packs: ticked, type }, lines, setting);
   const searched = query.trim();
 
+  const makeRules: MakeRules = { mode, denominations: denominationsOf(setting.rulesSets), ascending: acDirection(setting.rulesSets) === 'ascending', categories: setting.itemCategories };
+  const drafted = draft ? checkMake(draft, makeRules) : null;
+
   // Where it goes (B5): the first place LR-2's reader chooses, until the person picks another that the thing can take.
-  const thing = chosen ? copyOf(chosen.entry) : null;
+  // A thing being made counts as what the form makes so far.
+  const thing = chosen ? copyOf(chosen.entry) : drafted?.ok ? drafted.item : null;
   const slot = chosen && typeof chosen.entry.data.slot === 'string' ? chosen.entry.data.slot : '';
   // What is being added counts against a container's room (F1): the count chosen and the thing's own weight.
-  const adding = thing && chosen ? { qty: chosen.qty * bundleOf(chosen.entry), weightCoin: thing.weightCoin, perUnits: bundleOf(chosen.entry), slots: thing.slots, stack: thing.stack, details: thing.details } : {};
+  const adding =
+    thing && chosen
+      ? { qty: chosen.qty * bundleOf(chosen.entry), weightCoin: thing.weightCoin, perUnits: bundleOf(chosen.entry), slots: thing.slots, stack: thing.stack, details: thing.details }
+      : thing && drafted?.ok
+        ? { qty: drafted.qty, weightCoin: thing.weightCoin, slots: thing.slots, stack: thing.stack, details: thing.details }
+        : {};
   const { places, first } = addPlaces({ category: thing?.category ?? 'gear', slot, ...adding }, lines, mode, { character: carrier.actorId !== null, rules: setting.encumbrance });
   const place = places.find((p) => placeKey(p) === chosenPlace) ?? first;
   const bases = chosen ? baseArmourChoices(chosen.entry.data.armour) : null;
@@ -126,14 +142,13 @@ export function PackAddItem({
     if (busy) return;
     setProblem(null);
     let item: ItemCopy;
-    let qty = 1;
-    if (oneOff) {
-      const name = oneOff.name.trim();
-      if (!name) return setProblem('Give the item a name.');
-      const amount = oneOff.amount.trim();
-      if (amount && !/^\d+$/.test(amount)) return setProblem(bySlots ? 'Slots must be a whole number.' : 'Weight must be a whole number of coins.');
-      const number = amount ? Number(amount) : null;
-      item = { libraryEntryId: null, name, category: 'gear', weightCoin: bySlots ? null : number, slots: bySlots ? number : null, stack: 1, details: {} };
+    let qty: number;
+    if (drafted) {
+      if (!drafted.ok) return setProblem(drafted.problem);
+      // Offline the accent stays a button and says why it waits, as Take does (spec, The commands: Offline).
+      if (!online) return blocked.explain('You’re offline', gm ? 'Making an item waits until you’re back.' : 'Sending it to the GM waits until you’re back.');
+      item = drafted.item;
+      qty = drafted.qty;
     } else if (chosen) {
       item = copyOf(chosen.entry);
       qty = chosen.qty * bundleOf(chosen.entry);
@@ -144,7 +159,7 @@ export function PackAddItem({
       const going: EquipLine = { id: 'new', name: item.name, category: item.category, details: chosen?.entry.data ?? {}, sourceEntryId: chosen?.entry.packEntryId ?? null, baseArmourId: null, equipped: true };
       const check = await checkEquip(db, user.id, campaign.id, carrier.actorId, going, lines);
       setBusy(false);
-      if (check.blocked.length > 0 || check.warnings.length > 0) return setWarned({ check, item, place });
+      if (check.blocked.length > 0 || check.warnings.length > 0) return setWarned({ check, item, qty, place });
       return finish(item, qty, place, [], check.stopsCasting);
     }
     return finish(item, qty, place);
@@ -163,8 +178,8 @@ export function PackAddItem({
       }
     }
     // The GM's own one-offs go into the campaign's homebrew first, so they show in search from then on.
-    if (oneOff && gm) {
-      const saved = await runCommand(registry, db, user, saveHomebrewEntry, { campaignId: campaign.id, campaignName: campaign.name, kind: 'item', data: homebrewItem({ ...item, details: {} }) });
+    if (draft && gm) {
+      const saved = await runCommand(registry, db, user, saveHomebrewEntry, { campaignId: campaign.id, campaignName: campaign.name, kind: 'item', data: homebrewItem({ ...item, details: item.details ?? {} }) });
       if (!saved.ok) {
         setBusy(false);
         return setProblem(saved.message);
@@ -186,7 +201,7 @@ export function PackAddItem({
       // which has no Undo, as any new line).
       pinned: to.pinned,
       // The setting rules hide this kind of item's charges: its total will be the GM's.
-      chargesHidden: setting.charges.hidden && chargesOf({ category: item.category, details: chosen?.entry.data ?? {} }, setting.charges) !== null,
+      chargesHidden: setting.charges.hidden && chargesOf({ category: item.category, details: chosen?.entry.data ?? item.details ?? {} }, setting.charges) !== null,
       baseArmourId: bases ? baseArmour : null,
     });
     if (!added.ok) {
@@ -227,8 +242,8 @@ export function PackAddItem({
       check={warned.check}
       busy={busy}
       onKeep={() => setWarned(null)}
-      onAnyway={() => void finish(warned.item, chosen ? chosen.qty * bundleOf(chosen.entry) : 1, warned.place, [], warned.check.stopsCasting)}
-      onOffer={(off) => void finish(warned.item, chosen ? chosen.qty * bundleOf(chosen.entry) : 1, warned.place, off, warned.check.stopsCasting)}
+      onAnyway={() => void finish(warned.item, warned.qty, warned.place, [], warned.check.stopsCasting)}
+      onOffer={(off) => void finish(warned.item, warned.qty, warned.place, off, warned.check.stopsCasting)}
     />
   );
 
@@ -241,48 +256,25 @@ export function PackAddItem({
     </div>
   );
 
-  // The built one-off (until loop 10b's make sheet): its name and weight, where it goes, Add. A player's waits for the GM.
-  if (oneOff) {
+  // The make sheet (85-D1; MG-2): the form, Copy from over it, then where it goes and the accent. A player's thing
+  // waits for the GM where the campaign says so: the accent reads Send to the GM and ⓘ says what that means.
+  if (draft) {
     return (
-      <Dialog
-        label="Make an item"
+      <MakeItemSheet
+        sends={!gm && approval}
+        busy={busy}
+        onSend={() => void add()}
+        place={placeButton}
         onClose={onClose}
-        onBack={making ? undefined : () => setOneOff(null)}
-        backTo={making ? undefined : 'Add item'}
-        onEscape={making ? undefined : () => setOneOff(null)}
+        onBack={making ? undefined : () => setDraft(null)}
+        lists={{ setting, gm, lines, onPick: (entry) => setDraft({ ...copyFrom(entry, makeRules), qty: draft.qty }) }}
       >
-        <div className="field">
-          <label className="label" htmlFor={`${id}-name`}>
-            Name
-          </label>
-          <input id={`${id}-name`} className="field__input" value={oneOff.name} onChange={(event) => setOneOff({ ...oneOff, name: event.target.value })} />
-        </div>
-        {mode !== 'none' && (
-          <div className="field">
-            <label className="label" htmlFor={`${id}-amount`}>
-              {bySlots ? 'Slots (optional)' : 'Weight in coins (optional)'}
-            </label>
-            <input
-              id={`${id}-amount`}
-              className="field__input field__input--short"
-              inputMode="numeric"
-              value={oneOff.amount}
-              onChange={(event) => setOneOff({ ...oneOff, amount: event.target.value })}
-            />
-          </div>
-        )}
-        {!gm && <p className="auth__meta">The GM approves it.</p>}
+        <MakeItemFields values={draft} onChange={setDraft} mode={mode} coins={makeRules.denominations.length > 0} />
         {gmNote}
         {warning}
         {placesSheet}
         {blocked.sheet}
-        <div className="dialog__actions">
-          {placeButton}
-          <button type="button" className="button-primary" aria-busy={busy} onClick={() => void add()}>
-            {busy ? 'Adding…' : 'Add'}
-          </button>
-        </div>
-      </Dialog>
+      </MakeItemSheet>
     );
   }
 
@@ -374,7 +366,7 @@ export function PackAddItem({
       {blocked.sheet}
       <div className="dialog__actions add-item__foot">
         {placeButton}
-        <button type="button" className="button-secondary button-secondary--small add-item__make" onClick={() => setOneOff({ name: searched, amount: '' })}>
+        <button type="button" className="button-secondary button-secondary--small add-item__make" onClick={() => setDraft(blankMake(searched))}>
           <Icon name="quill-ink" size={20} />
           Not here? Make an item
         </button>

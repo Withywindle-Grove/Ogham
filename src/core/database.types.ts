@@ -7544,6 +7544,16 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      divide_stash: {
+        Args: {
+          campaign: string
+          seen_coins?: Json
+          sharers: string[]
+          stash: string
+          things?: Json
+        }
+        Returns: string
+      }
       douse_light: {
         Args: { actor: string; seen_version?: number }
         Returns: {
@@ -10611,6 +10621,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      untell_item: {
+        Args: { facts: string[]; line: string; seen_version?: number }
+        Returns: number
       }
       use_ability: {
         Args: { ability: string; actor: string; spent: number }

@@ -2,8 +2,10 @@
 // in the Reveal pop-up's order, duplicates merged, GM notes never. Read from the line (what it already says, what was
 // told) and its entry as the GM has it (its visible part with its hidden part laid over). The database's twin,
 // private.hidden_facts (supabase/migrations/20261122100000_k22_unidentified_face.sql; an item's abilities added by
-// 20261213090000_rc10a_988_item_abilities_hidden.sql), decides what a tell may tell; the two must give the same ids in
-// the same order.
+// 20261213090000_rc10a_988_item_abilities_hidden.sql; the spark shut again added by
+// 20261211060000_mg1c_1066_spark_eye_opens.sql; both rules in one body from
+// 20261217040000_pack10b_1066_hidden_facts_both_rules.sql), decides what a tell may tell; the two must give the same
+// ids in the same order.
 
 import { gmChargeUnitOf } from '../../core/chargeUnit.ts';
 
@@ -125,7 +127,10 @@ const text = (value: unknown) => (typeof value === 'string' ? value : typeof val
 export function hiddenFacts(line: LineFacts, whole: Record<string, unknown> | null, trueName = ''): HiddenFact[] {
   const facts: HiddenFact[] = [];
   const data = line.details;
-  if (!line.identified && whole && isMagicItem(whole, line.category) && !line.revealedFields.includes('magic')) {
+  // The spark: on an unidentified magic item until told, and again once shut while the true name stays told (B6, MG-1c;
+  // an item never hidden has no "name" told, so no spark to tell).
+  const sparkCanHide = !line.identified || line.revealedFields.includes('name');
+  if (sparkCanHide && whole && isMagicItem(whole, line.category) && !line.revealedFields.includes('magic')) {
     facts.push({ id: 'magic', label: 'That it’s magic', detail: '' });
   }
   if (!line.identified) facts.push({ id: 'name', label: 'Its true name', detail: trueName });
@@ -159,4 +164,32 @@ export function hiddenFacts(line: LineFacts, whole: Record<string, unknown> | nu
     }
   }
   return facts;
+}
+
+/** One of the GM's eye rows (MG-5, 85-F2): a fact the item hides, and whether the players are shown it now. */
+export interface RevealRow {
+  fact: HiddenFact;
+  shown: boolean;
+}
+
+/**
+ * The GM's eye rows (MG-5, #1035; 85-F2): every fact the item hid, in the fact list's order, each shown when the line's
+ * `revealedFields` holds it and hidden while `hiddenFacts` still lists it. The told ones are read from the line as it
+ * was before any tell (an item that started unidentified, its copy with nothing told), so a told fact keeps its place.
+ */
+export function revealRows(line: LineFacts, whole: Record<string, unknown> | null, trueName = ''): RevealRow[] {
+  const hidden = hiddenFacts(line, whole, trueName);
+  const told = new Set(line.revealedFields);
+  const before = hiddenFacts(
+    { identified: line.identified && !told.has('name'), revealedFields: [], details: {}, chargesHidden: line.chargesHidden || told.has('charges'), category: line.category },
+    whole,
+    trueName,
+  );
+  const rows = before.flatMap((fact): RevealRow[] => {
+    const still = hidden.find((h) => h.id === fact.id);
+    return still ? [{ fact: still, shown: false }] : told.has(fact.id) ? [{ fact, shown: true }] : [];
+  });
+  // A fact still hidden that the untold copy does not list (none known): kept, at the end, so no hidden fact is lost.
+  const listed = new Set(rows.map((r) => r.fact.id));
+  return [...rows, ...hidden.filter((h) => !listed.has(h.id)).map((fact) => ({ fact, shown: false }))];
 }

@@ -6,7 +6,7 @@
 //   The holder's At hand row says "2 of 3 charges" on an unidentified flask whose pack names its unit "dose".
 //   After the GM tells its true name, the holder's row says "2 of 3 doses".
 //   An unidentified flask whose count is hidden reads "Charges: ?"; after the GM tells its charges, "2 of 3 doses".
-//   The GM's own screens read the GM's copy's unit on that flask (#197's review P3; piece C): the Reveal row "Its doses",
+//   The GM's own screens read the GM's copy's unit on that flask (#197's review P3; piece C): the eye row "Its doses",
 //   the GM's line "…, 2 doses left.", and the roll prompts "Doses".
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -146,19 +146,17 @@ async function outsideAsGm() {
 }
 
 describe('the GM reads the unit from the GM’s copy (dec5-gaps C; #197’s review P3)', () => {
-  // Purpose: on an unidentified flask whose line's copy has no unit, the GM's Reveal row says "Its doses", from the GM's
-  // copy of the entry (the holder's "Charges: ?" is the test above); telling it shows no toast (page 92 part 2, 92-7:
-  // the row reads Told in place, the tell's Undo is the log's).
-  it('the Reveal row says "doses", and telling it shows no toast', async () => {
+  // Purpose: on an unidentified flask whose line's copy has no unit, the GM's eye row says "Its doses", from the GM's
+  // copy of the entry (the holder's "Charges: ?" is the test above); telling it shows no toast (page 92 part 2, 92-6:
+  // the eye opens in place, the tell's Undo is the log's; MG-5).
+  it('the eye row says "doses", and telling it shows no toast', async () => {
     flaskLine({ charges_hidden: true, charges_left: null });
     world.tables.inventory_line_secrets.push({ id: 'line-flask', campaign_id: campaign, charges_total: 3, spent: false });
     const user = await inViewAsGm();
     await user.click(await screen.findByRole('button', { name: /^Grey flask/ }));
-    await user.click(screen.getByRole('button', { name: 'Reveal' }));
-    const popup = within(await screen.findByRole('dialog', { name: 'Reveal' }));
-    await user.click(popup.getByRole('button', { name: 'Tell Its doses: 2 of 3 left' }));
-    await waitFor(() => expect(popup.queryByRole('button', { name: 'Tell Its doses: 2 of 3 left' })).toBeNull());
-    expect(popup.getByText(/Its doses/)).toBeTruthy();
+    expect(screen.getByText('2 of 3 left')).toBeTruthy();
+    await user.click(screen.getByRole('switch', { name: 'Shown to players: Its doses' }));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Shown to players: Its doses' }).getAttribute('aria-checked')).toBe('true'));
     expect(document.querySelector('.toast')).toBeNull();
   });
 
