@@ -89,10 +89,15 @@ function stashGroups(all: InventoryLine[], byName: (a: InventoryLine, b: Invento
   return groups.filter((g) => g.lines.length > 0).map((g) => ({ ...g, lines: [...g.lines].sort(byName) }));
 }
 
-/** A small marker for magic or treasure: treasure by isTreasure (bq3-9), magic from the category. */
-export function markerOf(line: InventoryLine, rules: EncumbranceRules): 'magic' | 'treasure' | null {
+/**
+ * A small marker for magic or treasure: treasure by isTreasure (bq3-9), magic from the category; for a player, also once
+ * any piece of its magic is told ("That it's magic" is told with it: tell_item, pick 6; FB-10, #1395, Francis 19 Dec
+ * 05:18 UTC). `gm`: the GM's own view keeps the category's marker alone, as before (the ruling's scope).
+ */
+export function markerOf(line: InventoryLine, rules: EncumbranceRules, { gm = false }: { gm?: boolean } = {}): 'magic' | 'treasure' | null {
   if (isTreasure(line, rules)) return 'treasure';
-  return /(^|-)magic(-|$)/.test(line.category) ? 'magic' : null;
+  if (/(^|-)magic(-|$)/.test(line.category)) return 'magic';
+  return !gm && (line.revealedFields ?? []).includes('magic') ? 'magic' : null;
 }
 
 // A figure with its thousands mark ("4,995 coins", review of PR 1053), as the load line writes it.

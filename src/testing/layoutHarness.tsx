@@ -3482,6 +3482,26 @@ if (pirScene === '1' || pirScene === 'messy') {
   }
 }
 
+// The magic marker on a told piece (FB-10, #1395; Francis 19 Dec 05:18 UTC), only with ?fb10=1: on Wren, a Notched cutlass
+// in the plain weapon category, still unidentified, whose bonus the GM has told (and with it "That it's magic", pick 6);
+// and a Dented horn whose magic is untold. Invented names and figures.
+if (new URLSearchParams(window.location.search).get('fb10') === '1') {
+  line('line-notched-cutlass', wren, 'Notched cutlass', {
+    category: 'weapon',
+    weight_coin: 30,
+    identified: false,
+    revealed_fields: ['magic', 'bonus'],
+    item_data: { id: 'notched-cutlass', category: 'weapon', description: 'A sailor’s cutlass, its edge nicked in a dozen places.', weapon: { damage: '1d6', magicBonus: 1 } },
+  });
+  line('line-dented-horn', wren, 'Dented horn', {
+    category: 'misc',
+    weight_coin: 10,
+    identified: false,
+    revealed_fields: [],
+    item_data: { id: 'dented-horn', category: 'misc', description: 'A brass horn with a dent in its bell.' },
+  });
+}
+
 // The item's pop-up (FX2-8, #749; fx2-6, fx2-7; page 72, frames 72-B4, B5, B5b, B5c and P2), only with ?fx2item=1: on
 // Wren, the four kinds as the frames draw them (a reed sling with its pouch of 12 sling stones, a reed-plate coat, a storm
 // lantern and a silver heron brooch), and the messy case, a 45-letter spear with eight qualities, three of them with no

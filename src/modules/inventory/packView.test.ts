@@ -156,6 +156,19 @@ describe('a row', () => {
     expect(markerOf(line('Heron idol', { category: 'art', details: { treasure: true } }), rules)).toBe('treasure');
   });
 
+  // Purpose (FB-10, #1395): once one piece of an item's magic is told (its bonus, and with it "That it's magic"), a
+  // player's row shows the magic marker though its category is plain; nothing told, no marker; the GM's own row keeps
+  // the category's marker alone; treasure still wins over a told magic.
+  it('marks a plain item magic for a player once a piece of its magic is told, and not for the GM', () => {
+    const cutlass = line('Notched cutlass', { category: 'weapon', identified: false, revealedFields: ['magic', 'bonus'] });
+    expect(markerOf(cutlass, rules)).toBe('magic');
+    expect(markerOf({ ...cutlass, revealedFields: [] }, rules)).toBeNull();
+    expect(markerOf({ ...cutlass, revealedFields: ['bonus'] }, rules)).toBeNull();
+    expect(markerOf(cutlass, rules, { gm: true })).toBeNull();
+    expect(markerOf(line('Glow wand', { category: 'magic-wand' }), rules, { gm: true })).toBe('magic');
+    expect(markerOf({ ...cutlass, category: 'gem' }, rules)).toBe('treasure');
+  });
+
   it('shows weight or slots in the campaign’s mode, and a dash for nothing', () => {
     expect(amountText(line('Arrows', { weightCoin: 1, qty: 20, stack: 20 }), 'coin', rules)).toBe('20 coins');
     expect(amountText(line('Rations', { slots: 1, stack: 4, qty: 5 }), 'slot', rules)).toBe('2 slots');
