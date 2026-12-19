@@ -105,6 +105,16 @@
   border-bottom: 0;
 }
 
+/* One width for every run sheet off the phone (ff-3; page 94, 94-2, approved 2026-12-18): 560 px on a tablet and the PC
+   in place of the Wide pop-up's 720, never wider than the screen less its margins, so the sheet keeps one size from
+   step to step and holds no empty space beside its words. A phone keeps the sheet from the foot (below). */
+@media (min-width: 700px) {
+  .dialog--wide:has(> .encounter-run) {
+    --encounter-run-width: 560px;
+    width: min(var(--encounter-run-width), 100%);
+  }
+}
+
 /* The phone (65-12): the question and the answers pinned at the sheet's foot, the words scrolling above them. More than
    six reaction rows are not pinned. */
 @media (max-width: 699px) {

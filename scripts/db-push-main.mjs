@@ -16,12 +16,17 @@
 //   5. `npm run db:types`, then `npx supabase db advisors --linked`, then `npx supabase migration list --remote` (MAIN's
 //      applied migrations, one file name a line, for grimoire-notes memory/main-db.md: dungeon maps retro, finding 1);
 //      each result is reported, a failure is not hidden;
-//   6. one report block: each step's result, the advisor count and MAIN's list, to paste back to the driver.
+//      The advisor findings are compared with the known list, scripts/advisors-known.json (scripts/advisor-findings.mjs): only the new ones are
+//      named, by name and object, and the known entries held more often than found as spare (dungeon maps retro, finding 7:
+//      108 became 118 and nobody read the 10 new names);
+//      while the list is empty, every finding is named;
+//   6. one report block: each step's result, the advisor count and its new findings, and MAIN's list, to paste back.
 // Exit 0: every step passed. Exit 1: a step stopped or failed (the report says which). Exit 2: bad arguments.
 // No step runs a database command in a test: the runner is injected (scripts/db-push-main.test.mjs).
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { advisorCount, advisorFindings, newFindingLines, readKnownAdvisors } from './advisor-findings.mjs';
 import { migrationListRows } from './db-push-test-lib.mjs';
 import { ACCEPT_ARG, freshBackup, MIGRATION_ARG } from './guard-db-push.mjs';
 import { MIGRATIONS, NO_OVERLAP, NOTHING_PENDING, OVERLAP, timestampOf } from './migrations-pending.mjs';
@@ -55,30 +60,6 @@ export function dryRunFiles(output) {
   if (/up to date/i.test(output)) return [];
   if (!/would apply \d+ migration/.test(output)) return null;
   return [...output.matchAll(/^\s+(\S+\.sql)\s*$/gm)].map((m) => m[1]);
-}
-
-/**
- * The advisor findings counted by level, from the JSON line it prints on stdout (CLI 3.4.0:
- * `{"results":[…],"message":"db advisors"}`), or null when no such line is there.
- */
-export function advisorCount(stdout) {
-  let list;
-  for (const line of (stdout ?? '').split('\n').reverse()) {
-    try {
-      const data = JSON.parse(line);
-      list = Array.isArray(data) ? data : Array.isArray(data?.results) ? data.results : undefined;
-    } catch {
-      continue;
-    }
-    if (list) break;
-  }
-  if (!list) return null;
-  const count = { total: list.length };
-  for (const item of list) {
-    const level = String(item?.level ?? 'UNKNOWN').toUpperCase();
-    count[level] = (count[level] ?? 0) + 1;
-  }
-  return count;
 }
 
 /**
@@ -138,7 +119,15 @@ function backupFiles() {
 /** Runs the push; returns the exit code. */
 export function run(
   argv,
-  { runner = runCommand, listBackups = backupFiles, listMigrations = migrationFiles, now = new Date(), log = console.log, lifecycle = process.env.npm_lifecycle_event } = {},
+  {
+    runner = runCommand,
+    listBackups = backupFiles,
+    listMigrations = migrationFiles,
+    readKnown = readKnownAdvisors,
+    now = new Date(),
+    log = console.log,
+    lifecycle = process.env.npm_lifecycle_event,
+  } = {},
 ) {
   // Only `npm run db:push:main` may push: the push guard sees that command wherever it is typed, while a direct run of
   // this file can hide behind a launcher it does not know (third review of #1220).
@@ -269,6 +258,7 @@ export function run(
   } else {
     const count = advisorCount(advisors.stdout ?? advisors.output);
     report.push(count ? `5b. Advisors (warn and above): ${countWords(count)}` : `5b. Advisors: ran, count not read: ${tail(advisors.output)}`);
+    if (count) report.push(...newFindingLines(advisorFindings(advisors.stdout ?? advisors.output), readKnown));
   }
   // MAIN's applied list, named by the local files: no cloud thread can read it (dungeon maps retro, finding 1).
   const list = runner(['npx', 'supabase', 'migration', 'list', '--remote']);

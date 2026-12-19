@@ -16,18 +16,21 @@ import { Icon } from '../ui/icons.tsx';
 import { OfflinePill } from '../ui/parts.tsx';
 import './TopRow.css';
 import { usePhone } from './useWide.ts';
+import { useTitleCut } from './useTitleCut.ts';
+import type { FoldParts } from './headerFold.tsx';
 
-// The one row at the top of every screen but sign-in and Your campaigns (2026-10-23): a back link on the left, the GM's Reference (open book, M5 gate B4), Log and ⋯ on the right (Log inside a campaign only). At a campaign screen's top level the back link shows the campaign's sigil and name
-// ("‹ The Ash Barrows"); sub-screens name where they go back to ("‹ Players"). The ⋯ holds the
-// screen's own options, then This device, Rules library and Sign out. It stays at the top as you scroll (2026-10-23).
-// Below it, on every screen inside a provider: what the screen's owner puts there (the GM's Compact time strip during an adventure, DG2), so it stays in view as you scroll too.
+// The one row at the top of every screen but sign-in and Your campaigns (2026-10-23): a back link on the left, the GM's
+// Reference (open book, M5 gate B4), Log and ⋯ on the right (Log inside a campaign only). At a campaign screen's top
+// level the back link shows the campaign's sigil and name ("‹ The Ash Barrows"); sub-screens name where they go back to
+// ("‹ Players"). The ⋯ holds the screen's own options, then This device, Rules library and Sign out. It stays at the top
+// as you scroll (2026-10-23). Below it, on every screen inside a provider: what the screen's owner puts there (the GM's
+// Compact time strip during an adventure, DG2), so it stays in view as you scroll too.
 const BelowTopRow = createContext<ReactNode>(null);
 
 /** What shows under the top row on every screen below this (DG2: the GM's Compact time strip). */
 export function BelowTopRowProvider({ below, children }: { below: ReactNode; children: ReactNode }) {
   return <BelowTopRow.Provider value={below}>{children}</BelowTopRow.Provider>;
 }
-
 export { DrawerStart };
 
 /** The "Catching up…" pill's sentence, tapped (pst-6, reworded by dc-4). */
@@ -51,6 +54,7 @@ export function TopRow({
   bare = false,
   menuBar,
   phoneRow,
+  fold,
 }: {
   /** Where the back link goes, in words: "Your campaigns", "Players". */
   back?: string;
@@ -132,6 +136,8 @@ export function TopRow({
   };
   /** The GM's phone row (#1336; 92-P5, 92-P5s): ≡, `notices`, the name, `urgent`, ✉; Reference in the drawer. Given on a phone and on its side (≡ there too). */
   phoneRow?: { notices: ReactNode; urgent: ReactNode };
+  /** The GM's header folded on Scene (FB-6; 94-4, 94-5, 94-P2): the strip's title and Next turn, the band over the page. */
+  fold?: FoldParts;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const phone = usePhone();
@@ -158,29 +164,10 @@ export function TopRow({
     if (at === null || at === document.body) heading.current?.focus({ preventScroll: true });
     // Again when the view's row turns into the Menu bar once the screen has opened (a new title element).
   }, [named, inBar]);
-  // Whether the standard bar's title is cut, ending in "…" (dec-14 row 3, ruled 2026-11-24, 2 and 8): a screen whose
-  // head can carry the name (the Player tab on a tablet held upright, PlayerScreen.css) then takes it out of the bar,
-  // so the name shows once. Measured, not guessed: the span keeps its box while hidden, so the reading stays steady.
-  // Not in the GM's view (`named`), whose title takes the focus as the view opens.
+  // Whether the standard bar's title is cut (useTitleCut): a screen whose head can carry the name (the Player tab on a
+  // tablet held upright, PlayerScreen.css) then takes it out of the bar, so the name shows once. Not in the GM's view.
   const shownTitle = menuBar ? (title ?? drawer) : standard ? (title ?? (withDrawer ? drawer : undefined)) : undefined;
-  const [cut, setCut] = useState(false);
-  useEffect(() => {
-    const el = heading.current;
-    if (!el || named || !shownTitle) {
-      setCut(false);
-      return;
-    }
-    let current = true;
-    const measure = () => current && setCut(el.scrollWidth > el.clientWidth + 1);
-    measure();
-    void document.fonts?.ready.then(measure);
-    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
-    watch?.observe(el);
-    return () => {
-      current = false;
-      watch?.disconnect();
-    };
-  }, [named, shownTitle]);
+  const cut = useTitleCut(heading, !named && Boolean(shownTitle), shownTitle);
   // Its height, for what sticks below it (the landscape tabs, Add item's search). It grows with the text size.
   useEffect(() => {
     const el = row.current;
@@ -195,7 +182,6 @@ export function TopRow({
       root.removeProperty('--top-row-h');
     };
   }, []);
-
   if (bare) {
     return (
       <div ref={row} className="top-row top-row--standard">
@@ -209,7 +195,6 @@ export function TopRow({
       </div>
     );
   }
-
   const pill = catchingUp && <OfflinePill kind="catching-up" onOpen={catchingUp.onToggle} />;
   const pillAtEnd = pill && (
     <span className="top-row__pill">
@@ -226,9 +211,12 @@ export function TopRow({
       <div ref={row} className="top-row top-row--standard top-row--menu-bar">
         <div className="top-row__lead top-row__lead--menu-bar">
           <MenuBarStart drawerTitle={drawer ?? shownTitle ?? ''} onYourCampaigns={onBack} {...menuBar} />
-          {menuBar.session && <span className="top-row__words">{menuBar.session}</span>}
+          {/* The Scene's session line and date (gpp-3; 93-22) leave while the header is folded to its strip (ff-5; 94-4). */}
+          {menuBar.session && !fold?.title && <span className="top-row__words">{menuBar.session}</span>}
         </div>
-        {shownTitle ? (
+        {fold?.title ? (
+          <span className="top-row__title top-row__title--centred">{fold.title}</span>
+        ) : shownTitle ? (
           <MenuBarTitle sigil={menuBar.sigil} tap={menuBar.titleTap}>
             {/* The GM's view (`named`) puts focus on the title as it opens (audit fix 3), on the Menu bar too. */}
             <span ref={heading} className={`top-row__title top-row__title--centred${cut ? ' top-row__title--cut' : ''}`} {...(named ? { tabIndex: -1 } : {})}>
@@ -239,14 +227,16 @@ export function TopRow({
           <span />
         )}
         <div className="top-row__end">
-          {menuBar.date && <span className="top-row__words">{menuBar.date}</span>}
+          {menuBar.date && !fold?.title && <span className="top-row__words">{menuBar.date}</span>}
           {pillAtEnd}
           <span className="top-row__group top-row__group--end">
+            {fold?.next}
             {menuBar.urgent}
             <MessagesButton />
           </span>
         </div>
         {below && <div className="top-row__below">{below}</div>}
+        {fold?.band}
       </div>
     );
   }
@@ -316,7 +306,7 @@ export function TopRow({
   return (
     <div ref={row} className="top-row">
       {withDrawer ? (
-        <DrawerStart title={title ?? drawer} drawerTitle={drawer} onYourCampaigns={onBack} after={phoneRow?.notices} />
+        <DrawerStart title={title ?? drawer} drawerTitle={drawer} onYourCampaigns={onBack} after={fold?.title ? undefined : phoneRow?.notices} named={fold?.title} />
       ) : (
         <button type="button" className="button-quiet top-row__back" onClick={onBack}>
           {campaign ? <CampaignBack {...campaign} /> : `‹ ${phone && backShort ? backShort : back}`}
@@ -336,6 +326,7 @@ export function TopRow({
           </span>
         )}
         {actions}
+        {fold?.next}
         {phoneRow?.urgent}
         {/* ✉ Messages (M5 gate B3): the GM and players, with the unread count. */}
         <MessagesButton />
@@ -355,14 +346,12 @@ export function TopRow({
         )}
       </div>
       {below && <div className="top-row__below">{below}</div>}
+      {fold?.band}
     </div>
   );
 }
 
-/**
- * The heading from the campaign store (perf P3b, #727; a player's own screen): the name and the sigil's id as read
- * there; null until its first read (the campaign's name as opened shows, and nothing is read here).
- */
+/** The heading from the campaign store (perf P3b, #727): the name and the sigil's id; null until its first read. */
 export type StoredHeading = { name: string; sigilAssetId: string | null } | null;
 
 // "‹ [sigil] The Ash Barrows": the sigil only when the campaign has a picture; a long name ends in "…" on

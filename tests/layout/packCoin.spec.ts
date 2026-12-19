@@ -75,7 +75,7 @@ for (const size of SIZES) {
           await coinLine(page).click();
           await page.getByRole('button', { name: 'Give to' }).click();
           await page.getByRole('textbox', { name: 'Herons' }).fill('10');
-          await page.getByRole('radio', { name: 'Party stash' }).click();
+          await page.getByRole('radio', { name: 'Party Stash' }).click();
           await expect(page.getByRole('button', { name: 'Put in 10 herons' })).toBeVisible();
         },
       },
@@ -90,6 +90,15 @@ for (const size of SIZES) {
       });
     }
 
+    // Purpose (FB-11, #1399): her 12 crowns and 30 herons weigh one a coin, so the load line says 42 of the load is coin,
+    // and the line still fits its tile with no sideways scrolling.
+    test('the load line counts her coin, one weight a coin', async ({ page }) => {
+      await openPack(page);
+      await expect(page.locator('.pack-tiles__load .tile__line')).toContainText('42 of them coin');
+      await page.screenshot({ path: `test-results/layout-screens/fb11-load-coins-${size.width}.png`, fullPage: true });
+      expect(await layoutProblems(page)).toEqual([]);
+    });
+
     test(`the Purse tile sits ${size.name === 'phone' ? 'under the load, above the lists' : 'in the right column, under the load'}`, async ({ page }) => {
       await openPack(page);
       const line = (await purseTile(page).boundingBox())!;
@@ -99,6 +108,40 @@ for (const size of SIZES) {
       if (size.name === 'phone') expect(line.y + line.height).toBeLessThanOrEqual(list.y + 1);
       else expect(line.x).toBeGreaterThanOrEqual(list.x + list.width);
     });
+
+    // Purpose (FB-12, #1400; F-087): the coin's sheet shows Spend and Give to as the Pack's leaving buttons (the item
+    // sheet's Give to and Drop), side by side in one group that fills the row, half each, one height, each with its icon
+    // at the left of its word; light and dark.
+    for (const scheme of ['light', 'dark'] as const) {
+      test(`the coin's sheet: Spend and Give to share the row as the Pack's buttons (${scheme})`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await openPack(page);
+        await coinLine(page).click();
+        const sheet = page.getByRole('dialog', { name: 'Wren of the Lantern Wardens’ coin' });
+        const group = sheet.locator('.button-group');
+        const spend = group.getByRole('button', { name: 'Spend' });
+        const give = group.getByRole('button', { name: 'Give to' });
+        await expect(spend).toHaveClass(/button-secondary--leaving/);
+        await expect(give).toHaveClass(/button-secondary--leaving/);
+        const row = (await group.boundingBox())!;
+        const a = (await spend.boundingBox())!;
+        const b = (await give.boundingBox())!;
+        // Side by side on one line, Spend first, one height, half the row each (the 8 px gap between them).
+        expect(Math.abs(a.y - b.y)).toBeLessThan(1);
+        expect(a.x).toBeLessThan(b.x);
+        expect(Math.abs(a.height - b.height)).toBeLessThan(1);
+        expect(Math.abs(a.width - b.width)).toBeLessThan(1);
+        expect(a.width + b.width).toBeGreaterThan(row.width - 12);
+        for (const button of [spend, give]) {
+          const icon = (await button.locator('svg').boundingBox())!;
+          const box = (await button.boundingBox())!;
+          expect(icon.x).toBeLessThan(box.x + box.width / 2);
+        }
+        await page.screenshot({ path: `test-results/layout-screens/fb12-purse-buttons-${size.width}-${scheme}.png`, fullPage: true });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+    }
 
     // Purpose (the lead, 2026-11-14): the accent is a stacked button, its icon at the left of words (#1130) that keep the amount on one
     // line, and at least 88 px wide.
