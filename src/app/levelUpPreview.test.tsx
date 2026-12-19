@@ -3,9 +3,9 @@
 // invented class and setting only (hard rule 2). In plain words:
 //   1. 75-E1: the sheet for Wren at level 4: the roll on the average and saying so, What changes as a book table with
 //      its source, a New ability and a Changed one each with Read, one choice to make, and the foot saying what is
-//      left; Confirm stays tappable and says what is left.
+//      left; Confirm stays tappable and says what is left, in the pop-up from Confirm (#1406, 92-8).
 //   2. 75-E2: the roll typed and the knack picked in creation's picker: the hit points follow the roll, the choice row
-//      keeps the pick and reads Change, the foot says Ready, and Confirm says it comes next.
+//      keeps the pick and reads Change, the foot says Ready, and Confirm says from itself that it comes next.
 //   3. 75-E3: a set gain (no roll, and why), the score's modifier stopping as a What changes row, nothing to choose.
 //   4. Read on an ability opens its words in a pop-up of its own; Read your class's level rules opens the class.
 //   5. Two levels waiting give two previews in turn; closing keeps the level waiting (nothing is handed on).
@@ -13,6 +13,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { tipSays } from '../testing/buttonTip.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { LevelUpPreview, type LevelUpCharacter } from './LevelUpPreview.tsx';
 
@@ -70,8 +71,8 @@ function open({ setting = settingWith(), character = wren(), levels = [4], onCon
 
 describe('the level-up preview (75-E1 to E3)', () => {
   // Purpose (stories 56, 57, 59 to 61, 66; 75-E1, RA; #1330 D6): everything level 4 brings on one sheet, its source
-  // line behind ⓘ as the ⓘ's name, and Confirm says what is left.
-  it('draws E1: the roll on the average, What changes, the source behind ⓘ, New and Changed, one choice, the foot', async () => {
+  // line behind ⓘ as the ⓘ's name, and Confirm says what is left in the pop-up from Confirm, with no toast (#1406, 92-8).
+  it('draws E1: the roll on the average, What changes, the source behind ⓘ, New and Changed, one choice, the foot; Confirm says Not ready yet from itself', async () => {
     const user = userEvent.setup();
     open();
     const sheet = screen.getByRole('dialog', { name: 'Wren reaches level 4' });
@@ -89,12 +90,15 @@ describe('the level-up preview (75-E1 to E3)', () => {
     expect(within(sheet).getByText('Pick 1 of 2. You pick at levels 1, 4 and 8')).toBeTruthy();
     expect(within(sheet).getByText('Still to do: your roll and 1 choice')).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
-    expect(await screen.findByRole('dialog', { name: 'Not ready yet' })).toBeTruthy();
+    expect(await tipSays('Not ready yet')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Not ready yet' })).toBeNull();
+    expect(document.querySelector('.toast-host')).toBeNull();
   });
 
   // Purpose (stories 57, 63, 66; 75-E2): the roll typed and the choice made in creation's picker, the made choice
-  // keeping a description line (the pick's own words); the foot says Ready.
-  it('draws E2: the roll typed, the knack picked and kept with its words, Ready, and Confirm comes next', async () => {
+  // keeping a description line (the pick's own words); the foot says Ready; Confirm says it comes next in the pop-up
+  // from Confirm (#1406, 92-8).
+  it('draws E2: the roll typed, the knack picked and kept with its words, Ready, and Confirm comes next from itself', async () => {
     const user = userEvent.setup();
     open();
     const sheet = screen.getByRole('dialog', { name: 'Wren reaches level 4' });
@@ -114,7 +118,8 @@ describe('the level-up preview (75-E1 to E3)', () => {
     expect(within(screen.getByRole('dialog', { name: 'Fen knack' })).getByRole('checkbox', { name: /Reed-step/ }).getAttribute('aria-checked')).toBe('true');
     await user.click(within(screen.getByRole('dialog', { name: 'Fen knack' })).getByRole('button', { name: 'Done' }));
     await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
-    expect(await screen.findByRole('dialog', { name: 'Confirm comes next' })).toBeTruthy();
+    expect(await tipSays('Confirm comes next')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Confirm comes next' })).toBeNull();
   });
 
   // Purpose (story 58; E44, 75-E3): a set gain needs no roll and says why; the score's modifier stops; nothing to choose.

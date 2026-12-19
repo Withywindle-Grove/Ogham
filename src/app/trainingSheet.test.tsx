@@ -7,7 +7,8 @@
 //   3. The weeks as dice entry A open on the average and say so; the cost is worked out (weeks × level × rate) against
 //      the purse; a typed roll changes both.
 //   4. A cost above the purse says how short, and Ask the GM stays tappable (critique finding 4).
-//   5. Alone doubles the weeks where the pack says so; where the pack asks for a mentor, Alone says why.
+//   5. Alone doubles the weeks where the pack says so; where the pack asks for a mentor, Alone says why from itself;
+//      − at one week says from itself that training takes a week or more (#1406, 92-8).
 //   6. Ask the GM (through the host) asks the GM: the request waits in Waiting for you, the purse untouched.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -15,6 +16,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../core/supabase.ts';
 import type { RequirementGate } from '../modules/library/levelUpRules.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { TrainingPlanHost } from './TrainingPlan.tsx';
@@ -134,12 +136,27 @@ describe('the training sheet (75-D1 to D3)', () => {
     expect(onAsk).toHaveBeenCalledWith({ mentorId: null, weeks: 6, cost: { heron: 1200 }, text: 'Wren asks to train for level 4' });
   });
 
-  // Purpose (hard rule 10): where the pack asks for a mentor, Alone stays tappable and says why.
-  it('says why Alone can’t be chosen where the pack asks for a mentor', async () => {
+  // Purpose (hard rule 10; #1406, 92-8): where the pack asks for a mentor, Alone stays tappable and says why in the
+  // pop-up from Alone, not a centred pop-up.
+  it('says why Alone can’t be chosen where the pack asks for a mentor, from Alone', async () => {
     const user = userEvent.setup();
     render(<TrainingSheet plan={{ ...PLAN, rule: { ...RULE, alone: null } }} onClose={() => {}} onAsk={async () => null} />);
     await user.click(screen.getByRole('button', { name: 'Alone' }));
-    expect(await screen.findByText('Your setting asks for a mentor to train a Lantern Warden. Pick one the GM has shown you.')).toBeTruthy();
+    expect(await tipSays('Training alone')).toBeTruthy();
+    expect(screen.getByText('Your setting asks for a mentor to train a Lantern Warden. Pick one the GM has shown you.')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Training alone' })).toBeNull();
+  });
+
+  // Purpose (#1406, 92-8): at one week, − says "Training takes a week or more." in the pop-up from −, not a centred
+  // pop-up, and the weeks stay at 1.
+  it('says from − that training takes a week or more', async () => {
+    const user = userEvent.setup();
+    render(<TrainingSheet plan={PLAN} onClose={() => {}} onAsk={async () => null} start={{ mentorId: 'm1', weeks: '1' }} />);
+    await user.click(screen.getByRole('button', { name: 'Lower Weeks' }));
+    expect(await tipSays('How many weeks')).toBeTruthy();
+    expect(screen.getByText('Training takes a week or more.')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'How many weeks' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Weeks' })).toHaveProperty('value', '1');
   });
 
   // Purpose (75-D2's empty state): with no mentor who qualifies, the pop-up says so and how else to go on.

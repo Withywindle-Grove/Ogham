@@ -122,6 +122,21 @@ for (const size of SIZES) {
       if (size.width === 1180 || size.width === 375) await checked(page, `75-RA-stepper-limit-${shot(size.width)}-${scheme}`);
     });
 
+    // Purpose (#1406; 92-T, 92-8): Confirm with something left says "Not ready yet" in the pop-up from Confirm, wholly
+    // in view, with no centred pop-up and no toast. Pictures at 1180 and 375.
+    test(`Not ready yet, said from Confirm (${at})`, async ({ page }) => {
+      const sheet = await openPreview(page, size.width, size.height, scheme, 'preview');
+      await sheet.getByRole('button', { name: 'Confirm level 4' }).click();
+      const tip = page.locator('body > .button-tip');
+      await expect(tip).toBeVisible();
+      await expect(tip).toContainText(/^Not ready yet/);
+      await expect(tip).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('dialog', { name: 'Not ready yet' })).toHaveCount(0);
+      await expect(page.locator('.toast')).toHaveCount(0);
+      await expect(sheet).toBeVisible();
+      if (size.width === 1180 || size.width === 375) await checked(page, `1406-not-ready-from-confirm-${shot(size.width)}-${scheme}`);
+    });
+
     // Purpose (75-E3): a set gain: no roll, the reason said, nothing to choose; the foot Ready.
     test(`the preview with a set gain (${at})`, async ({ page }) => {
       const sheet = await openPreview(page, size.width, size.height, scheme, 'previewset');

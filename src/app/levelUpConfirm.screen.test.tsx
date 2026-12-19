@@ -6,7 +6,7 @@
 //      picks, the training done); the sheet closes and the toast says the level, the hit points and the gains (75-F1).
 //   2. The toast's Undo and the GM's log Undo each take everything back and leave the same state: level 3, the hit
 //      points as before, the record marked undone, the training still done (lu-31).
-//   3. A refusal keeps the sheet open and says the database's reason.
+//   3. A refusal keeps the sheet open and says the database's reason in the pop-up from Confirm, with no toast (#1406).
 //   4. A level undone opens again with its earlier picks (lu-31): the roll as typed and the knack chosen.
 //   5. A player is refused on another player's character.
 //   6. A trait-list pick goes into the sheet field that keeps its list, after what it holds; Undo takes it off (#1352).
@@ -14,7 +14,7 @@
 //   8. The preview closes when the character's level moves while it is open.
 //   9. The GM taking a level names its garb by patron and tier in the record and the toast, never by the item, as
 //      "The Heron Mother’s tier 2 garb" (#1378); a patron whose name holds ": " keeps its whole name in both.
-//  10. With the gate's needs unmet, Confirm is refused and nothing is taken.
+//  10. With the gate's needs unmet, Confirm is refused from itself and nothing is taken.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -23,6 +23,7 @@ import type { Db } from '../core/supabase.ts';
 import { confirmLevel } from '../modules/characters/levelUpData.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { LevelUpPreview, type LevelUpCharacter } from './LevelUpPreview.tsx';
@@ -190,14 +191,16 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
     expect(stateOf(w)).toEqual({ level: 3, classLevel: 3, hp: [19, 22], records: [{ level: 4, undone: true, picks: TAKEN_PICKS }], training: 'done' });
   });
 
-  // Purpose (lu-25; hard rule 10): a refusal keeps the sheet and says the reason.
-  it('keeps the sheet open with the reason when refused', async () => {
+  // Purpose (lu-25; hard rule 10; #1406, 92-8): a refusal keeps the sheet and says the reason in the pop-up from
+  // Confirm, with no toast.
+  it('keeps the sheet open with the reason from Confirm when refused, with no toast', async () => {
     const w = world({ refuse: 'A level is taken one at a time: the next is level 3.' });
     const user = userEvent.setup();
     const { onClose } = open(w);
     const sheet = await makeEverything(user);
     await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
-    expect(await screen.findByText('A level is taken one at a time: the next is level 3.')).toBeTruthy();
+    expect(await tipSays('A level is taken one at a time: the next is level 3.')).toBeTruthy();
+    expect(document.querySelector('.toast-host')).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: 'Wren reaches level 4' })).toBeTruthy();
   });
@@ -292,14 +295,16 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
   });
 
   // Purpose (lu-25; review of #1049 delta 2, nit 2): the gate's needs unmet, Confirm is refused with the foot's words,
-  // the sheet stays open and no record is made (so a Confirm that stopped sending what is left fails here).
-  it('refuses while the gate’s needs are unmet, and takes nothing', async () => {
+  // the sheet stays open and no record is made (so a Confirm that stopped sending what is left fails here); the reason
+  // is said from Confirm, with no toast (#1406, 92-8).
+  it('refuses from Confirm while the gate’s needs are unmet, and takes nothing', async () => {
     const w = world();
     const user = userEvent.setup();
     const { onClose } = open(w, { needsMet: false });
     const sheet = await makeEverything(user);
     await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
-    expect(await screen.findByText("This level's needs aren't met yet.")).toBeTruthy();
+    expect(await tipSays("This level's needs aren't met yet.")).toBeTruthy();
+    expect(document.querySelector('.toast-host')).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
     expect(w.fake.tables.level_ups).toEqual([]);
     expect(w.hero.level).toBe(3);
