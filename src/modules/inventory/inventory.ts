@@ -736,30 +736,58 @@ export const giveAway = defineCommand({
   },
 });
 
+/**
+ * What the GM may change in a waiting one-off as they approve it (ruled 2026-10-24): its name and weight, and from MG-3
+ * (#1033) the make form's other fields: its category, how many and its item data (the type's block, the words, the
+ * made value), as `madeEdits` (makeItem.ts) gives them.
+ */
+export interface ApproveEdits {
+  name: string;
+  weightCoin: number | null;
+  slots: number | null;
+  category?: string;
+  qty?: number;
+  details?: Record<string, unknown>;
+}
+
 /** The GM approves a player's one-off: it counts from now on (logged). The GM may edit it first (ruled 2026-10-24). */
 export const approveItem = defineCommand({
   name: 'inventory.approve',
-  target: (input: { line: LineRef; edits?: { name: string; weightCoin: number | null; slots: number | null } }) => input.line.carrier,
+  target: (input: { line: LineRef; edits?: ApproveEdits }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
+  // The line approved: its toast's Undo (MG-3).
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input, meta): Promise<CommandResult<InventoryLine>> => {
-    const patch: { approval: 'approved'; name?: string; weight_coin?: number | null; slots?: number | null } = { approval: 'approved' };
+    const patch: { approval: 'approved'; name?: string; weight_coin?: number | null; slots?: number | null; category?: string; qty?: number; item_data?: Json } = { approval: 'approved' };
     if (input.edits) {
-      const name = input.edits.name.trim();
+      const edits = input.edits;
+      const name = edits.name.trim();
       if (!name) return failed('The item needs a name.');
       const whole = (n: number | null) => n === null || (Number.isInteger(n) && n >= 0);
-      if (!whole(input.edits.weightCoin) || !whole(input.edits.slots)) return failed('Weight and slots must be whole numbers.');
-      Object.assign(patch, { name, weight_coin: input.edits.weightCoin, slots: input.edits.slots });
+      if (!whole(edits.weightCoin) || !whole(edits.slots)) return failed('Weight and slots must be whole numbers.');
+      if (edits.qty !== undefined && !isWholeCount(edits.qty)) return failed('How many must be a whole number, 1 or more.');
+      if (edits.details !== undefined && (typeof edits.details !== 'object' || edits.details === null || Array.isArray(edits.details))) return failed('That item can’t be saved.');
+      Object.assign(patch, {
+        name,
+        weight_coin: edits.weightCoin,
+        slots: edits.slots,
+        ...(edits.category !== undefined ? { category: edits.category } : {}),
+        ...(edits.qty !== undefined ? { qty: edits.qty } : {}),
+        ...(edits.details !== undefined ? { item_data: edits.details as Json } : {}),
+      });
     }
     const saved = await changeLine<LineRow>(db, input.line, patch, COLUMNS, requestIdOf(meta));
     return saved.ok ? ok(toLine(saved.value)) : saved;
   },
 });
 
-/** The GM declines a player's one-off: it goes (logged, with a full copy in the log). */
+/** The GM declines a player's one-off (Send back, B1): it goes (logged, with a full copy in the log). */
 export const declineItem = defineCommand({
   name: 'inventory.decline',
   target: (input: { line: LineRef }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
+  // The line sent back: its toast's Undo (MG-3).
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input, meta): Promise<CommandResult<null>> => removeLine(db, input.line, requestIdOf(meta)),
 });
 
@@ -998,6 +1026,14 @@ export const editItemLook = defineCommand({
 });
 
 /** Everything carried in a campaign that this person may see, and the campaign's Party stash. */
+/** When each of these lines was made (`created_at`), by id: the GM's made-thing sheet's "today" (MG-3). Empty if unread. */
+export async function loadLineDays(db: Db, ids: readonly string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await db.from('inventory_lines').select('id, created_at').in('id', [...ids]);
+  if (error) return new Map();
+  return new Map((data ?? []).map((row) => [String(row.id), String(row.created_at)] as const));
+}
+
 export async function loadInventory(db: Db, campaignId: string): Promise<{ lines: InventoryLine[]; stashId: string | null } | null> {
   const [lines, stash] = await Promise.all([
     db.from('inventory_lines').select(COLUMNS).eq('campaign_id', campaignId).order('created_at'),

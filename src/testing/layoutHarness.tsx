@@ -458,11 +458,28 @@ if (new URLSearchParams(window.location.search).get('appUpdate') === 'held') {
   atStake.remove();
 }
 // An item a player made up, waiting for the GM (#1118, #1121), only with ?madeUp=1: Wren's "Lantern of the drowned
-// ferryman", 3 coins, so the GM's Waiting for you shows its Approve, Edit first and Decline as one group. &madeUp=999
-// (review of c6ad5cef; spec story 47): the same item at 999 coins, for a phone.
+// ferryman", 3 coins, so the GM's Waiting for you shows its card, Edit, Send back and Approve as one group (MG-3; was Approve, Edit first and Decline). &madeUp=999
+// (review of c6ad5cef; spec story 47): the same item at 999 coins, for a phone. &madeUp=messy (MG-3, #1033; 85-D2): a
+// 45-letter name, 999 of them at 999 coins, for the GM's made-thing sheet. Each has its words, made today.
 const madeUpFlag = new URLSearchParams(window.location.search).get('madeUp');
-if (madeUpFlag === '1' || madeUpFlag === '999')
-  world.tables.inventory_lines.push({ id: 'line-made-up-lantern', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Lantern of the drowned ferryman', category: 'gear', qty: 1, stack: 1, weight_coin: madeUpFlag === '999' ? 999 : 3, slots: null, approval: 'pending', item_data: {}, source_entry_id: null, version: 1 });
+if (madeUpFlag === '1' || madeUpFlag === '999' || madeUpFlag === 'messy')
+  world.tables.inventory_lines.push({
+    id: 'line-made-up-lantern',
+    campaign_id: campaign,
+    actor_id: wren,
+    location_id: null,
+    name: madeUpFlag === 'messy' ? 'Lantern of the drowned ferryman, Saltmere Fen' : 'Lantern of the drowned ferryman',
+    category: 'gear',
+    qty: madeUpFlag === 'messy' ? 999 : 1,
+    stack: 1,
+    weight_coin: madeUpFlag === '1' ? 3 : 999,
+    slots: null,
+    approval: 'pending',
+    item_data: { description: 'Hooded, its glass green with river weed. It burns without oil on the night of a drowning.' },
+    source_entry_id: null,
+    created_at: new Date().toISOString(),
+    version: 1,
+  });
 // A setting in the book's chapters (#378; mockup december/57), only with ?setting=1, off, setup, none or joined (layoutSetting.ts).
 const setting = new URLSearchParams(window.location.search).get('setting');
 if (setting) addSetting(world, { gm, campaign, carrier: wren, state: setting });
