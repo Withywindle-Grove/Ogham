@@ -5,7 +5,7 @@
 import { describeEntry, groupEntries, type LogEntry, type LogEvent } from '../core/events.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { countWords, stackable } from '../modules/inventory/packView.ts';
-import { whenWords, type StashMove } from '../modules/inventory/stashHistory.ts';
+import { DIVIDE, whenWords, type StashMove } from '../modules/inventory/stashHistory.ts';
 
 const capital = (text: string) => (text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : text);
 
@@ -39,12 +39,15 @@ export function putInWords(line: InventoryLine, who: string | null, move: StashM
 }
 
 /**
- * One of the stash's recent lines (frame PK4, PK9b): "Tam put in Silver ewer.", "Ash took Torches ×2." A thing that
+ * One of the stash's recent lines (frame PK4, PK9b): "Tam put in Silver ewer.", "Ash took Torches ×2.", "Sam divided the
+ * stash." (one line a division, #1437; the screen keeps one a request). A thing that
  * left play from the stash (dropped, used up) has no line here: the log says how it went. "Someone" where the log
  * can't say who (as the log's own lines).
  */
 export function recentWords(move: StashMove, who: string | null, thing: string): string | null {
   if (move.leftPlay) return null;
+  // A division reads as one division, not a take by each who got a thing (#1437): "Sam divided the stash."
+  if (move.type === DIVIDE) return `${who ?? 'Someone'} divided the stash.`;
   return `${who ?? 'Someone'} ${move.direction === 'in' ? 'put in' : 'took'} ${thing}.`;
 }
 

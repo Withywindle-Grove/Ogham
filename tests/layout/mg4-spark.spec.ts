@@ -2,7 +2,8 @@
 // frames 85-F1 and 85-F1b, approved 2026-12-10, pt-25), on Wren's Pack with ?mg4=hidden or ?mg4=told (the Plain silver
 // ring that is truly the Ring of the still pool, worn; a magic vial never hidden, with a 45-letter name and 999 of it).
 // In a real browser at 1180 × 820 and 375 px, light and dark. Purposes, in plain words:
-//   1. 85-F1: the untold ring's row and sheet show no spark to its player; the vial, never hidden, shows its spark.
+//   1. 85-F1: the untold ring's row and sheet show no spark to its player, and the sheet no type ("Magic rings"); the
+//      vial, never hidden, shows its spark.
 //   2. 85-F1b: with "magic" and the true name told, the ring's row and sheet show the spark before the name.
 //   3. The spark sits on the name's line and inside the screen; the 45-letter name and 999 wrap with nothing cut; rows
 //      stay at least 44 px; no sideways scrolling, no serious accessibility problem.
@@ -60,6 +61,9 @@ for (const size of SIZES) {
       const sheet = page.getByRole('dialog', { name: 'Plain silver ring' });
       await expect(sheet).toBeVisible();
       expect(await sparkIn(size.width, sheet.getByRole('heading').first())).toBe(false);
+      // Nor its type: no "Magic rings" and no Type line on the untold ring's sheet (review of PR 1060, finding 1).
+      await expect(sheet).not.toContainText('Magic rings');
+      await expect(sheet).not.toContainText(/\bType\b/);
       await page.screenshot({ path: `test-results/layout-screens/mg4-85-F1-${size.width}-${scheme}.png` });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);

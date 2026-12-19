@@ -22,7 +22,7 @@ import { undoChange } from '../core/undo.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
-import { loadStashHistory, whoWords, type StashHistory, type StashMove } from '../modules/inventory/stashHistory.ts';
+import { DIVIDE, loadStashHistory, whoWords, type StashHistory, type StashMove } from '../modules/inventory/stashHistory.ts';
 import { shownName } from '../modules/inventory/packView.ts';
 import { asksHowMany, readTake, TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY, takeLabel, takeRefusal } from '../modules/inventory/stashTake.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -227,9 +227,17 @@ export function StashScreen({
     const move = history?.rows.get(line.id);
     return move ? putInWords(line, who(move), move) : null;
   };
+  // A division's things are one line, its newest (#1437): its Undo takes back the whole division.
+  const divisions = new Set<string>();
   const recent = (history?.moves ?? [])
     .slice()
     .reverse()
+    .filter((move) => {
+      if (move.type !== DIVIDE || move.requestId === null) return true;
+      if (divisions.has(move.requestId)) return false;
+      divisions.add(move.requestId);
+      return true;
+    })
     .flatMap((move) => {
       const named = thing(move);
       const words = named ? recentWords(move, who(move), named) : null;
@@ -294,7 +302,7 @@ export function StashScreen({
                     take may, a Put in may not; the database still says when the thing has moved on since. The turned-back
                     arrow at the left of the word (#1130; ic-2; ⚑ 4, ruled 24 Nov). */}
                 {move.userId === user.id && move.undoable && (
-                  <StackedButton icon="anticlockwise-rotation" label="Undo" className="stash__undo" aria-label={`Undo: ${words}`} onClick={() => void undo(move)} />
+                  <StackedButton icon="anticlockwise-rotation" label="Undo" className="stash__undo" aria-label={move.type === DIVIDE ? 'Undo the whole division' : `Undo: ${words}`} onClick={() => void undo(move)} />
                 )}
               </li>
             ))}

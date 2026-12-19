@@ -1,7 +1,7 @@
 // The GM's sheet for a made thing (MG-3, #1033; page 85, 85-D2, approved 2026-12-10, redrawn and approved 17 Dec 2026;
 // its card in Notices, page 92, 92-2), read in a real browser at 1180 and 375 px, light and dark. Purposes, in plain
 // words:
-//   1. A tap on the made thing's card in Notices ("Made: …") opens its sheet: the name, "Made by …, today. Waiting in
+//   1. A tap on the made thing's card in Notices ("Made: …") opens its sheet: the name in the book's heading, "Made by …, today. Waiting in
 //      Notices.", Type and Weight, its words, and Edit, Send back and Approve as one group of one height and width,
 //      44 px targets, Approve the one accent.
 //   2. Edit turns the sheet into the make form, the same form the make sheet shows (MG-2's `MakeItemFields`).
@@ -38,6 +38,8 @@ for (const size of SIZES) {
       test('85-D2: the made thing’s sheet from its card in Notices', async ({ page }) => {
         const sheet = await openSheet(page, '1', 'Lantern of the drowned ferryman');
         await expect(sheet.getByText('Made by Wren of the Lantern Wardens, today. Waiting in Notices.')).toBeVisible();
+        // The name in the book's heading, as the item sheet's (review of PR 1060, finding 4).
+        await expect(sheet.getByRole('heading', { name: /^Lantern of the drowned ferryman/ })).toHaveClass(/book-heading/);
         await expect(sheet.getByText('Type')).toBeVisible();
         await expect(sheet.getByText(/Hooded, its glass green/)).toBeVisible();
         const buttons = sheet.locator('.dialog__actions .button-group > button');

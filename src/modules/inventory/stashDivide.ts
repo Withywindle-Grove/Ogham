@@ -7,6 +7,7 @@
 // later tickets of the spec.
 import { defineCommand, failed, isGm, isMember, ok, type ChangeTarget, type CommandResult } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
+import type { LogSentence } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
 import { purseResult, type CoinNames, type Coins, type PurseRef } from './purse.ts';
 
@@ -31,8 +32,18 @@ export interface DivideInput {
 /** The plain words for a division with nobody chosen. */
 export const NOBODY_SHARES = 'Choose who shares.';
 
+/**
+ * A division's log line (#1438): "Sam divided the party stash and gave out 2 things.", or "… divided the party stash."
+ * when only coin moved. The things are its lines whose carrier changed off the stash.
+ */
+export const divideSentence: LogSentence = (entry, { by }) => {
+  const given = new Set(entry.events.filter((e) => e.targetTable === 'inventory_lines' && e.after && ('actor_id' in e.after || 'location_id' in e.after)).map((e) => e.targetId)).size;
+  return by(given === 0 ? 'divided the party stash' : `divided the party stash and gave out ${given.toLocaleString('en')} ${given === 1 ? 'thing' : 'things'}`);
+};
+
 export const divideStash = defineCommand({
   name: 'stash.divide',
+  describe: divideSentence,
   target: (input: DivideInput) => input.stash,
   allowed: (user, stash) => stash.locationId !== null && (isGm(user, stash.campaignId) || isMember(user, stash.campaignId)),
   // A row that holds the division's event: the stash's purse when coin moved (every member reads it), else the first
