@@ -71,11 +71,16 @@
   stroke: var(--ring-tone, var(--ink));
 }
 
-/* #1272 (kpgc-1; frames 83-2, 83-P1): a secret condition's ring as a player sees it has no arc, so the whole track is
-   drawn in its tone; with no symbol, its letter in the app's own sans face, bold, as the frames draw it (the book's
-   faces repoint --font-body, so the folio's face is named). */
+/* #1272 (kpgc-1; frames 83-2, 83-P1): a secret condition's ring in a player's status sheet has no arc, so the whole
+   track is drawn in its tone; with no symbol, its letter in the app's own sans face, bold, as the frames draw it (the
+   book's faces repoint --font-body, so the folio's face is named). A ring with no tone (neutral, ink) keeps the rule
+   track: no frame draws a whole ring in ink. */
 .status-ring__mark--secret .status-ring__track {
   stroke: var(--ring-tone, var(--ink));
+}
+
+.status-ring__mark--secret[data-tone='neutral'] .status-ring__track {
+  stroke: var(--rule);
 }
 
 .status-ring__mark--secret .status-ring__letter {

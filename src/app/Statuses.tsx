@@ -571,7 +571,6 @@ export function CharacterStatuses({
         tone={view.tone}
         fraction={view.fraction}
         endless={view.endless}
-        secret={view.secret}
         words={view.words}
         label={`${statusLabel(s, statusTime(s, book.secrets, book.now, book.units, viewer))}. Details`}
         onOpen={onOpen}

@@ -21,7 +21,8 @@ export interface RingLook {
   fraction: number | null;
   /** No end: the track dashed, no arc. */
   endless?: boolean;
-  /** #1272 (kpgc-1; frames 83-2, 83-P1): a secret condition's ring with no arc, as a player sees it. */
+  /** #1272 (kpgc-1; frames 83-2, 83-P1): a secret condition's secret length, in a player's status sheet: the whole
+   * track in the tone (the rule track kept for a neutral tone), the letter in the app's sans face, bold. */
   secret?: boolean;
 }
 
@@ -54,6 +55,8 @@ const BARE_SYMBOL = 18;
  * The ring alone (with its symbol): the tile's, or the sheet's big one. Decorative: the words beside it say it all.
  * Variant **bare** (S12, the party circle): the symbol alone in its tone, no ring, fitted the same way; with no symbol
  * named, its letter in ink (text, so never in a tone under 4.5:1).
+ * Variant **secret length** (#1272, kpgc-1; frames 83-2, 83-P1; `secret`, the status sheet only): no arc, the
+ * whole track in the tone, a letter in the app's sans face, bold (`.status-ring__mark--secret`).
  */
 export function StatusRingMark({
   name,

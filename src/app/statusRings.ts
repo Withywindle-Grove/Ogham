@@ -4,7 +4,8 @@
 // viewer doesn't get (a secret timer, for a player), the track with no arc; a clock unit the ring can't read (⚑ 1,
 // the proposed answer used): dashed, with the words the app has. The symbol and tone come from the condition (07
 // `icon`, `tone`), the stored icon standing in for a condition the setting no longer has, and the stored tone for a
-// secret condition players can't read (KG-4, kpg-5); its secret length shows a player the track with no words (P-3).
+// secret condition players can't read (KG-4, kpg-5); its secret length shows a player the track with no arc and no
+// words (P-3), marked `secret` so the status sheet draws that track whole in the tone (#1272).
 import { inUnit, type TimeUnits } from '../modules/expedition/clock.ts';
 import { fromSecretCondition, shownName, timerOf, type CharacterStatus, type Condition, type StatusSecret } from '../modules/expedition/statusPlay.ts';
 import { ringFraction } from '../modules/expedition/statusLook.ts';
@@ -25,7 +26,8 @@ export interface RingView {
   words: string;
   /** The sheet's count ("4 of 6 turns left"), or null when there is none to give. */
   count: string | null;
-  /** #1272 (frame 83-2): a secret condition's secret length, seen by a player: the whole track in the tone. */
+  /** #1272 (frame 83-2): a secret condition's secret length, seen by a player; the status sheet draws its whole track in
+   * the tone (not the head's rings, which no frame redraws). */
   secret: boolean;
 }
 
@@ -55,7 +57,7 @@ export function ringView(
     return { ...base, fraction: null, endless: true, words, count: null };
   }
   // KG-4 (P-3; frame 83-2): a secret condition's secret length, seen by a player: the track with no arc, and no words;
-  // #1272 (kpgc-1): that track drawn whole in the condition's tone, as frames 83-2 and 83-P1 draw it.
+  // #1272 (kpgc-1): in the status sheet, that track drawn whole in the condition's tone, as frames 83-2 and 83-P1 draw it.
   if (viewer === 'player' && timer.secret && fromSecretCondition(status)) return { ...base, fraction: null, endless: false, words: '', count: null, secret: true };
   // A secret timer seen by a player (or one this device doesn't hold): it has an end, but not one they get.
   if (timer.remaining === null || (timer.secret && viewer === 'player')) return { ...base, fraction: null, endless: false, words: 'time hidden', count: "Time left is the GM's" };
