@@ -6,7 +6,8 @@
 //      coin weighing one, and travel reads that level's speed, the sheet's.
 //   2. Coin moved by the real commands settles the word at once, for both sides of a give, with its "is now" line; Undo
 //      brings the coin and both words back (the new line never blocks Undo).
-//   3. Armour mode: the coins are in the treasure load whatever the GM's switch says, and don't turn the treasure move on.
+//   3. Armour mode: the coins are in the treasure load whatever the GM's switch says, and coin alone turns the treasure
+//      move on (FB-13, #1411); the GM's switch still wins when set.
 //   4. The Party stash's coin is nobody's load; slot mode and no tracking count no coin.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadCampaignSetting } from '../../src/app/campaignSetting.ts';
@@ -168,24 +169,24 @@ describe('2. coin on the move, and Undo', () => {
   });
 });
 
-describe('3. armour mode: coins are treasure by weight', () => {
+describe('3. armour mode: coins are treasure, by weight and for the move', () => {
   const carry = async (id: string, on: boolean | null) => must(await world.admin.from('actors').update({ carrying_treasure: on }).eq('id', id).select('id'));
 
   it.each([
-    { coins: 0, word: 'Move 120 ft' },
-    { coins: 1, word: 'Move 120 ft' },
-    { coins: 999, word: 'Move 120 ft' },
-    { coins: 2500, word: 'Over the limit' },
-  ])('a purse of $coins coins alone reads $word, as in the app', async ({ coins, word }) => {
+    { coins: 0, word: 'Move 120 ft', movement: '120 ft' },
+    { coins: 1, word: 'Move 90 ft', movement: '90 ft' },
+    { coins: 999, word: 'Move 90 ft', movement: '90 ft' },
+    { coins: 2500, word: 'Over the limit', movement: '90 ft' },
+  ])('a purse of $coins coins alone reads $word, as in the app ($movement)', async ({ coins, word, movement }) => {
     await setMode('armour');
     const id = await newCharacter(`Coot ${coins}`);
     if (coins > 0) await add(id, { heron: coins });
     expect(await keptOf(id)).toBe(word);
     const { load } = await appLoad(id, 'armour');
-    expect(load).toMatchObject({ mode: 'armour', load: coins, over: coins > 2000, movement: '120 ft' });
+    expect(load).toMatchObject({ mode: 'armour', load: coins, over: coins > 2000, movement });
   });
 
-  it("the GM's switch decides the move, never whether the coins weigh", async () => {
+  it("the GM's switch wins over the coins for the move when set, never whether the coins weigh", async () => {
     await setMode('armour');
     const id = await newCharacter('Grebe');
     await add(id, { heron: 999 });
@@ -193,6 +194,9 @@ describe('3. armour mode: coins are treasure by weight', () => {
     expect(await keptOf(id)).toBe('Move 90 ft');
     await carry(id, false);
     expect(await keptOf(id)).toBe('Move 120 ft');
+    // Set back to unset, the coins alone turn the treasure move on again.
+    await carry(id, null);
+    expect(await keptOf(id)).toBe('Move 90 ft');
     await add(id, { heron: 1501 });
     expect(await keptOf(id)).toBe('Over the limit');
     expect((await appLoad(id, 'armour', false)).load).toMatchObject({ load: 2500, over: true });

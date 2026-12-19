@@ -449,4 +449,23 @@ describe('carried coins in the load (FB-11)', () => {
     expect(withPurse([pearl], armourRules, 'armour', { armour: 'none', carryingTreasure: true }, { heron: 999 })).toMatchObject({ load: 1009, coins: 999, over: true, movement: '70 ft' });
     expect(withPurse([pearl], armourRules, 'armour', { armour: 'none', carryingTreasure: false }, { heron: 999 })).toMatchObject({ load: 1009, coins: 999, movement: '100 ft' });
   });
+
+  // Purpose: in armour mode coins are treasure (FB-13; Francis, 19 Dec: "Coins are treasure"), so a purse with no treasure
+  // line suggests Carrying treasure and the move is the "with treasure" one; an empty purse suggests nothing.
+  it('in armour mode coin alone suggests Carrying treasure; an empty purse does not', () => {
+    const rope = line('Reed rope', { weightCoin: 10 });
+    expect(withPurse([rope], armourRules, 'armour', { armour: 'none' }, { heron: 1 })).toMatchObject({ load: 1, treasureSuggested: true, carriesTreasure: true, movement: '70 ft' });
+    expect(withPurse([rope], armourRules, 'armour', { armour: 'none' }, {})).toMatchObject({ load: 0, treasureSuggested: false, carriesTreasure: false, movement: '100 ft' });
+    expect(withPurse([rope], armourRules, 'armour', { armour: 'none' }, null)).toMatchObject({ treasureSuggested: false, movement: '100 ft' });
+  });
+
+  // Purpose: the GM's switch, set, still wins over the coins' suggestion (eq-3): off means the "without treasure" move.
+  it("in armour mode the GM's switch off still wins over coin", () => {
+    expect(withPurse([], armourRules, 'armour', { armour: 'none', carryingTreasure: false }, { heron: 50 })).toMatchObject({ treasureSuggested: true, carriesTreasure: false, movement: '100 ft' });
+  });
+
+  // Purpose: coin mode is unchanged by FB-13: coin has no treasure move there.
+  it('coin mode carries no treasure suggestion from coin', () => {
+    expect(withPurse([sword], coinRules, 'coin', { armour: 'none' }, { heron: 50 })).not.toHaveProperty('treasureSuggested');
+  });
 });
