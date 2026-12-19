@@ -145,6 +145,15 @@ describe('the facts still hidden on an item', () => {
     expect(hiddenFacts(face({ category: 'horn', details: {} }), horn).map((f) => f.id)).toEqual(['magic', 'name', 'ability:0']);
   });
 
+  // Purpose (MG-4 ⚑ 1, #1034): a hidden magic item's line carries its category's face ("ring" for "magic-ring"), and the
+  // item is still magic by its entry's own category, so "That it's magic" stays a hidden fact of it.
+  it('counts an item as magic by its entry’s category when the line carries the face’s', () => {
+    const band = { category: 'magic-ring', appearsAs: 'Tarnished band' };
+    expect(isMagicItem(band, 'ring')).toBe(true);
+    expect(isMagicItem({ category: 'ring' }, 'ring')).toBe(false);
+    expect(hiddenFacts(face({ category: 'ring', details: {} }), band).map((f) => f.id)).toEqual(['magic', 'name']);
+  });
+
   // Purpose (#1066 fix-forward; the twin of mg1-divide-hide's Hide 4h): with the true name told, the spark shut and one
   // of two abilities untold, the facts still hidden are the spark, then that ability, in the database's order.
   it('lists the shut spark, then the untold ability, when both rules apply', () => {

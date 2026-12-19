@@ -7616,6 +7616,24 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      decline_item: {
+        Args: { line: string; seen_version?: number; word?: string }
+        Returns: undefined
+      }
+      line_true_categories: {
+        Args: { campaign: string }
+        Returns: {
+          category: string
+          line_id: string
+        }[]
+      }
+      sent_back_words: {
+        Args: { campaign: string }
+        Returns: {
+          event_id: string
+          word: string
+        }[]
+      }
       edit_item_look: {
         Args: {
           appears_as: string

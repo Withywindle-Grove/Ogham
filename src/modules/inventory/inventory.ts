@@ -957,7 +957,30 @@ export function withTruths(lines: readonly InventoryLine[], truths: readonly Ite
 /** The line as this person now sees it, read back after a database function changed it. */
 async function lineNow(db: Db, lineId: string): Promise<CommandResult<InventoryLine>> {
   const read = fromWrite(await db.from('inventory_lines').select(COLUMNS).eq('id', lineId));
-  return read.ok ? ok(toLine(read.value as unknown as LineRow)) : read;
+  if (!read.ok) return read;
+  const line = toLine(read.value as unknown as LineRow);
+  return ok((await withTrueCategories(db, line.campaignId, [line]))[0] ?? line);
+}
+
+/** A line whose copy may carry a face's category (MG-4 ⚑ 1, #1034): not identified, or its true name told. */
+const mayCarryFace = (line: InventoryLine) => line.identified === false || (line.revealedFields ?? []).includes('name');
+
+/**
+ * The GM's own read of the true category (public.line_true_categories; MG-4 ⚑ 1, #1034): while "That it's magic" is
+ * hidden, a line's copy carries its category's face ("ring" for "magic-ring") for everyone, and the GM's device lays the
+ * true one back over it. Anyone else's read gets no row, so their lines stay as the database sent them. A failed read
+ * changes nothing.
+ */
+export async function withTrueCategories(db: Db, campaignId: string, lines: InventoryLine[]): Promise<InventoryLine[]> {
+  if (!lines.some(mayCarryFace)) return lines;
+  const read = await db.rpc('line_true_categories', { campaign: campaignId });
+  if (read.error || !Array.isArray(read.data) || read.data.length === 0) return lines;
+  const byLine = new Map((read.data as { line_id: unknown; category: unknown }[]).map((r) => [String(r.line_id), String(r.category ?? '')]));
+  return lines.map((line) => {
+    const category = byLine.get(line.id);
+    if (category === undefined) return line;
+    return { ...line, category, details: 'category' in line.details ? { ...line.details, category } : line.details };
+  });
 }
 
 /** The version the person's copy showed, as the database functions take it. */
@@ -1041,7 +1064,7 @@ export async function loadInventory(db: Db, campaignId: string): Promise<{ lines
     db.from('locations').select('id').eq('campaign_id', campaignId).eq('kind', 'stash').maybeSingle(),
   ]);
   if (lines.error || stash.error) return null;
-  const read = (lines.data as LineRow[]).map(toLine);
+  const read = await withTrueCategories(db, campaignId, (lines.data as LineRow[]).map(toLine));
   // B15: only a line a truth was shown for carries the pointer (itemData.truthPiece); without one, nothing more is read.
   // No truths read (the read failed): every item as its plain self, never an error for the Pack.
   let shown: ItemTruth[] = [];

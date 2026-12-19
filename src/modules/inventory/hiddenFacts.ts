@@ -70,10 +70,14 @@ export function factFields(whole: Record<string, unknown>): { label: string; fac
   });
 }
 
-/** Whether an item is magic, for "That it's magic" (⚑ 6): a magic category, or any item with a bonus, powers or abilities. */
+/**
+ * Whether an item is magic, for "That it's magic" (⚑ 6): a magic category (the line's, or the entry's own: a hidden magic
+ * item's line carries its category's face, MG-4 ⚑ 1, #1034), or any item with a bonus, powers or abilities.
+ */
 export function isMagicItem(whole: Record<string, unknown>, category: string): boolean {
   return (
     /^magic(-|$)/.test(category) ||
+    /^magic(-|$)/.test(typeof whole.category === 'string' ? whole.category : '') ||
     'bonus' in whole ||
     (isRecord(whole.weapon) && ('magicBonus' in whole.weapon || 'bonusVs' in whole.weapon)) ||
     (isRecord(whole.armour) && ('magicBonus' in whole.armour || 'bonusVs' in whole.armour)) ||
