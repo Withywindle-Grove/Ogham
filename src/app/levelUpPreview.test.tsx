@@ -120,6 +120,7 @@ describe('the level-up preview (75-E1 to E3)', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
     expect(await tipSays('Confirm comes next')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Confirm comes next' })).toBeNull();
+    expect(document.querySelector('.toast-host')).toBeNull();
   });
 
   // Purpose (story 58; E44, 75-E3): a set gain needs no roll and says why; the score's modifier stops; nothing to choose.

@@ -145,6 +145,7 @@ describe('the training sheet (75-D1 to D3)', () => {
     expect(await tipSays('Training alone')).toBeTruthy();
     expect(screen.getByText('Your setting asks for a mentor to train a Lantern Warden. Pick one the GM has shown you.')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Training alone' })).toBeNull();
+    expect(document.querySelector('.toast-host')).toBeNull();
   });
 
   // Purpose (#1406, 92-8): at one week, − says "Training takes a week or more." in the pop-up from −, not a centred
@@ -156,6 +157,7 @@ describe('the training sheet (75-D1 to D3)', () => {
     expect(await tipSays('How many weeks')).toBeTruthy();
     expect(screen.getByText('Training takes a week or more.')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'How many weeks' })).toBeNull();
+    expect(document.querySelector('.toast-host')).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Weeks' })).toHaveProperty('value', '1');
   });
 

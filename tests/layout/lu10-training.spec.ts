@@ -185,5 +185,25 @@ for (const size of SIZES) {
       await ask.scrollIntoViewIfNeeded();
       await checked(page, `75-D4-gm-request-${shot(size.width)}-${scheme}`);
     });
+
+    // Purpose (#1406; 92-8; review of PR 1441, Important 1): Allow refused while the card is still on screen (the purse
+    // holds 210 herons of the 600) is said in the pop-up from Allow, wholly in view, with no toast; the card stays.
+    if (scheme === 'light' && (size.width === 1180 || size.width === 375)) {
+      test(`the GM's Allow refused, said from Allow (${at})`, async ({ page }) => {
+        await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm-short');
+        await openTab(page, 'Players');
+        const ask = page.getByText(/asks to train for level 4/).first();
+        await expect(ask).toBeVisible();
+        await ask.scrollIntoViewIfNeeded();
+        const allow = page.getByRole('button', { name: 'Allow' }).first();
+        await allow.click();
+        const tip = page.locator('body > .button-tip');
+        await expect(tip).toBeVisible();
+        await expect(tip).toBeInViewport({ ratio: 1 });
+        await expect(page.locator('.toast')).toHaveCount(0);
+        await expect(allow).toBeVisible();
+        await checked(page, `1406-allow-refused-${shot(size.width)}-light`);
+      });
+    }
   }
 }

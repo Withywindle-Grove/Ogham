@@ -2439,7 +2439,7 @@ if (p1Page && p1Head) {
     line(9003, 'event.undo', gm, 'level_ups', record.id, record, { ...record, undone: true }, 'request-level-4-undo', 'event-9002', 5);
     line(9004, 'event.undo', gm, 'actors', p1Id, { id: p1Id, level: 4, hp_max: 25 }, { id: p1Id, level: 3, hp_max: 22 }, 'request-level-4-undo', 'event-9001', 5);
   }
-  // &training=plan|short|running|gm (LU10, #832; page 75, 75-D1 to D5, P3, P4), with &levelUp=downtime: the training is
+  // &training=plan|short|running|gm|gm-short (LU10, #832; page 75, 75-D1 to D5, P3, P4), with &levelUp=downtime: the training is
   // rolled (1d4 weeks), costs 50 herons a week times the level, and may be done alone (twice the weeks); three mentors
   // shown, one with a long name and one who trains another class; 840 herons in the purse. `short`: 210 herons, so the
   // cost is short (75-P4). `running`: the GM allowed it with Dame Orrin, week 1 of 3 (75-D5). `gm`: Wren asks the GM to
@@ -2462,7 +2462,7 @@ if (p1Page && p1Head) {
       currency: Array.isArray(data.currency) ? data.currency : [{ key: 'heron', label: 'herons', valueInBase: 1 }],
       levelUp: { gates: [{ kind: 'time', note: 'Wardens rise only between journeys, in downtime.', source: 'p. 40' }, training] },
     };
-    world.tables.purses.push({ id: 'purse-p1-training', campaign_id: campaignId, actor_id: p1Id, location_id: null, coins: { heron: trainingFlag === 'short' ? 210 : 840 }, version: 1 });
+    world.tables.purses.push({ id: 'purse-p1-training', campaign_id: campaignId, actor_id: p1Id, location_id: null, coins: { heron: trainingFlag === 'short' || trainingFlag === 'gm-short' ? 210 : 840 }, version: 1 });
     const mentor = (id: string, name: string, classes: string[], level: number, place: string) => ({
       // A marked mentor is a person (actor), as the database keeps one, so Shown and Show players find the row again.
       id, campaign_id: campaignId, actor_id: `actor-${id}`, pack_id: null, entry_id: null, from_pack: false, marked: true, shown: true, name, classes, level, trains_to: null, place, undone: false, version: 1, created_by: gm, created_at: '2026-12-11T07:00:00Z',
@@ -2477,7 +2477,9 @@ if (p1Page && p1Head) {
       world.tables.places.push({ id: 'place-p1-inn', campaign_id: campaignId, name: 'The Heron Inn', description: '', terrain_id: null, image_asset_id: null, safety: 'safe', settlement: null, version: 1, undone: false, created_by: gm, created_at: '2026-12-10T12:00:00Z', updated_at: '2026-12-10T12:00:00Z' });
       world.tables.group_places.push({ id: 'group-place-p1-inn', campaign_id: campaignId, expedition_id: 'expedition-p1-done', group_number: 1, place_id: 'place-p1-inn', shown: true, moved_on: false, undone: false, created_at: '2026-12-10T12:00:00Z' });
     }
-    if (trainingFlag === 'running' || trainingFlag === 'gm' || trainingFlag === 'gm-town') {
+    // `gm-short` (review of PR 1441, Important 1): as `gm`, with 210 herons in the purse, so the GM's Allow is refused
+    // while the card is still on screen (the cost is 600) and says so from Allow (92-8).
+    if (trainingFlag === 'running' || trainingFlag === 'gm' || trainingFlag === 'gm-town' || trainingFlag === 'gm-short') {
       const requestId = 'request-p1-training';
       const allowed = trainingFlag === 'running';
       world.tables.requests.push({

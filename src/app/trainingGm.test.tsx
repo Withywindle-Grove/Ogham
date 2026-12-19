@@ -120,7 +120,8 @@ describe('the GM’s training request card (75-D4)', () => {
     expect(herons(w)).toBe(840);
   });
 
-  // Purpose (#1406; 92-T, 92-8): Allow and Not yet keep their toast with Undo, since the card leaves the list (92-9).
+  // Purpose (#1406; 92-T, 92-9): Not yet keeps its toast with Undo, since the card leaves the list (Allow's toast with
+  // Undo is case 1's test). The stand-in card stays drawn (its onChanged does nothing); the toast is what is checked.
   it('keeps the toast with Undo after Not yet, as the card leaves', async () => {
     const w = world();
     const user = userEvent.setup();
