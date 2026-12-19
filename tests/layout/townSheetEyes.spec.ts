@@ -70,6 +70,22 @@ for (const size of [
         await expect(eyes(page).nth(1)).toHaveAttribute('aria-checked', 'true');
       });
 
+      // Purpose (#1393; page 92 part 2, 92-6): on a place already shown, an eye's tap gives no toast; the part's row
+      // glows once, the eye opens, and the glow goes. The picture is the row as it glows, beside 92-6.
+      test.fails('92-6: an eye tapped, its row glows once', async ({ page }) => {
+        await openTown(page, '&eyes=some');
+        await openRow(page, '1. The Lantern Chapel');
+        const tally = sheet(page).getByRole('switch', { name: 'Shown to players: The tally' });
+        await tally.click();
+        await expect(tally).toHaveAttribute('aria-checked', 'true');
+        const row = sheet(page).locator('li', { has: tally });
+        await expect(row).toHaveClass(/reveal-glow/, { timeout: 500 });
+        await expect(page.locator('.toast')).toHaveCount(0);
+        await shot(page, `92-6-glow-${size.name}-${scheme}`);
+        await expect(row).not.toHaveClass(/reveal-glow/, { timeout: 3000 });
+        expect(await layoutProblems(page)).toEqual([]);
+      });
+
       // Purpose (TW2): some shown, with the picture's eye at its right; the shown eyes read open, the rest closed.
       test('some shown, with the picture', async ({ page }) => {
         await openTown(page, '&eyes=some&placePicture=1');
