@@ -164,7 +164,6 @@ for (const size of [
       await page.getByRole('button', { name: 'More for Wren of the Lantern Wardens' }).click();
       await page.getByRole('button', { name: 'Remove', exact: true }).click();
       const panel = page.getByRole('group', { name: /^Remove Wren of the Lantern Wardens/ });
-      if (!(await panel.isVisible())) await page.getByRole('button', { name: 'Remove Wren of the Lantern Wardens' }).click();
       await expect(panel).toBeVisible();
       for (const name of [/^Download a copy/, /^Remove/, /^Cancel$/]) await expect(panel.getByRole('button', { name }).locator('svg.icon:first-child')).toHaveCount(1);
       await clean(page);

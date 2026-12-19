@@ -14,7 +14,7 @@
 //      review's "Opening the review…", whose loads are never kept from earlier), and the walk still reaches the review.
 //   5. #1133 group c: the Not sent sheet's Try again and Save and leave, and Start over?'s Start over, draw their icons
 //      left of the words (R3-9, R3-10); the steppers, the foot, the class pick's Undo toast and the Looks sheet's Take it
-//      do too (R3-11, R3-50, R3-51, R3-13), pictured at 375 and 1180 (1133c-c-creation-<at>-<width>-light.png, 1133c-c-not-sent-375-light.png).
+//      do too (R3-11, R3-50, R3-51, R3-13), pictured at 375 and 1180 (1133c-c-creation-<at>-<width>-light.png, 1133c-c-not-sent-<375|1180>-light.png).
 // Every name is invented (hard rule 2).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -202,6 +202,12 @@ test.describe('the creation world (?creation=full) and the send and slow flags',
       if (flag === 'refuse') {
         await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
         await page.screenshot({ path: 'test-results/layout-screens/1133c-c-not-sent-375-light.png' });
+        // The same sheet on the tablet held sideways (review 5, nit 5).
+        const phone = page.viewportSize()!;
+        await page.setViewportSize({ width: 1180, height: 820 });
+        await expect(sheet).toBeVisible();
+        await page.screenshot({ path: 'test-results/layout-screens/1133c-c-not-sent-1180-light.png' });
+        await page.setViewportSize(phone);
       }
       await sheet.getByRole('button', { name: 'Close', exact: true }).click();
       await expect(sheet).toHaveCount(0);

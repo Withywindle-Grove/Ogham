@@ -9,7 +9,14 @@
 //   * guided creation's Class step with no class open says the fact only (R4-52);
 //   * the Languages step with no language in the setting says the fact only (R4-55);
 //   * First spells with the class's table kept for the GM: its group holds no line, and the ⓘ beside its title, on the
-//     title's row at 375 too, opens the how-to (R4-57).
+//     title's row at 375 too, opens the how-to (R4-57);
+//   * the Languages search with no match says the fact only (R4-55);
+//   * low scores offer Start over and Keep them, each with its icon (R3-12);
+//   * a kit's roll at the table, in its own pop-up: Back and Done with their icons (R3-11);
+//   * "Which season?" from the Weather sheet: the seasons and Not now, and its ⓘ opens what picking does (R4-6);
+//   * What we know with nothing shared: the fact, and the ⓘ beside the title (R4-60);
+//   * the step back: the back icon in a full pop-up's bar (a table from the Table library), and the back icon in a
+//     sheet's head (a town place's part) (R3-52, both forms).
 // Every ⓘ is a 44 px target; nothing scrolls sideways; axe finds no serious problem. Saves
 // `test-results/layout-screens/1133c-c-<screen>-<width>-light.png`.
 import { expect, type Page } from '@playwright/test';
@@ -166,6 +173,127 @@ for (const size of [
       await noToast(page);
       await clean(page);
       await shot(page, 'creation-no-languages', size.width);
+    });
+
+    // Purpose: a search that finds no language says the fact only, under the search (R4-55).
+    test('the Languages search with no match: the fact only', async ({ page }) => {
+      test.setTimeout(60_000);
+      await page.goto('/layout.html?as=new&creation=full&g1133c=manyLanguages');
+      await walk(page, 'Languages');
+      await page.getByRole('searchbox', { name: 'Search languages' }).fill('Gull speech');
+      await expect(page.getByText('No language by that name.', { exact: true })).toBeVisible();
+      await noToast(page);
+      await clean(page);
+      await shot(page, 'creation-language-no-match', size.width);
+    });
+
+    // Purpose: low scores offer Start over and Keep them, each with its icon left of the words (R3-12).
+    test('a weak roll: Start over and Keep them', async ({ page }) => {
+      await page.goto('/layout.html?as=new&creation=full&g1133c=weakRoll');
+      await page.getByRole('button', { name: /The Fen Census/ }).click();
+      await page.getByRole('button', { name: 'Create your character' }).click();
+      await page.getByRole('button', { name: /^Guided/ }).click();
+      await page.getByRole('checkbox', { name: 'Pick Kindred, then calling' }).click();
+      await next(page);
+      await expect(h1(page)).toHaveText(/^Scores/);
+      for (const score of ['Muscle', 'Nimbleness', 'Grit', 'Wit', 'Lore', 'Charm']) await page.getByLabel(score, { exact: true }).fill('4');
+      await expect(page.getByText(/^Weak roll\./)).toBeVisible();
+      await iconFirst(page, 'Start over');
+      await iconFirst(page, 'Keep them');
+      await page.getByRole('button', { name: 'Start over', exact: true }).evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      await clean(page);
+      await shot(page, 'creation-weak-roll', size.width);
+    });
+
+    // Purpose: a kit's roll at the table, in its own pop-up: Back and Done each draw their icon left of the word (R3-11).
+    test("a kit's roll sequence: Back and Done", async ({ page }) => {
+      test.setTimeout(60_000);
+      await page.goto('/layout.html?as=new&creation=full&g1133c=quickKit');
+      await walk(page, 'First spells');
+      await page.getByRole('checkbox', { name: 'Pick Reed whisper' }).click();
+      await page.getByRole('checkbox', { name: 'Pick Mire grip' }).click();
+      await page.getByRole('radio', { name: /Damp wick/ }).click();
+      await page.getByRole('checkbox', { name: 'Pick Frog chorus' }).click();
+      await page.getByRole('checkbox', { name: 'Pick Dry boots' }).click();
+      await next(page);
+      await expect(h1(page)).toHaveText('Gear');
+      await page.getByRole('button', { name: 'Quick bundle', exact: true }).click();
+      await page.getByRole('dialog', { name: 'Quick bundle' }).getByRole('button', { name: 'Pick Quick bundle' }).click();
+      const rolls = page.getByRole('dialog', { name: 'Quick bundle' });
+      await expect(rolls.getByText('Roll 1 of 1')).toBeVisible();
+      await iconFirst(rolls, 'Back');
+      await iconFirst(rolls, 'Done');
+      await noToast(page);
+      await clean(page);
+      await shot(page, 'creation-kit-rolls', size.width);
+    });
+
+    // Purpose: "Which season?" from the Weather sheet shows the seasons and Not now; its ⓘ opens what picking does (R4-6).
+    test('Which season? and its ⓘ', async ({ page }) => {
+      await page.goto('/layout.html?as=gm&date=1&g1133c=season');
+      await page.getByRole('button', { name: /The Wet Road/ }).click();
+      await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Weather/ }).click();
+      await page.getByRole('button', { name: 'Which season?', exact: true }).click();
+      const ask = page.getByRole('dialog', { name: 'Which season?' });
+      await expect(ask.getByRole('button', { name: 'autumn', exact: true })).toBeVisible();
+      await expect(ask.getByRole('button', { name: 'Not now', exact: true })).toBeVisible();
+      const info = ask.getByRole('button', { name: 'About picking the season' });
+      const box = (await info.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      await clean(page);
+      await shot(page, 'which-season', size.width);
+      await info.click();
+      await expect(page.getByRole('dialog').last()).toBeVisible();
+      await shot(page, 'which-season-info', size.width);
+    });
+
+    // Purpose: What we know with nothing shared says the fact only, its ⓘ beside the title (R4-60).
+    test('What we know with nothing shared: the fact, and the ⓘ', async ({ page }) => {
+      await page.goto('/layout.html?as=player&g1133c=unshown');
+      await page.getByRole('button', { name: /The Long Fen Road/ }).click();
+      await openTab(page, 'Scene');
+      await page.getByRole('button', { name: /^What we know/ }).click();
+      const known = page.getByRole('dialog', { name: 'What we know' });
+      await expect(known.getByText('Nothing shared yet.', { exact: true })).toBeVisible();
+      const info = known.getByRole('button', { name: 'About What we know' });
+      const box = (await info.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      await clean(page);
+      await shot(page, 'what-we-know-empty', size.width);
+      await info.click();
+      await expect(page.getByRole('dialog', { name: 'What we know' })).toHaveCount(2);
+      await shot(page, 'what-we-know-info', size.width);
+    });
+
+    // Purpose: a full pop-up's bar draws its back mark as the back icon, not "‹" (R3-52, the bar form): a table opened
+    // from the Table library.
+    test("the step back in a full pop-up's bar: the back icon", async ({ page }) => {
+      await page.goto('/layout.html?as=gm&tables=1');
+      await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
+      await page.getByRole('button', { name: 'Table library ›' }).click();
+      await page.getByRole('button', { name: /^Mortal, d4/ }).click();
+      const table = page.getByRole('dialog', { name: 'Mortal' });
+      await expect(table.getByRole('button', { name: 'Back', exact: true }).locator('svg.icon:first-child')).toHaveCount(1);
+      await expect(table.getByText('‹')).toHaveCount(0);
+      await clean(page);
+      await shot(page, 'back-bar', size.width);
+    });
+
+    // Purpose: a sheet's step back in its head is the back icon, not "‹" (R3-52, the head form): a town place's part
+    // opened from its place.
+    test("the step back in a sheet's head: the back icon", async ({ page }) => {
+      await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
+      await page.goto('/layout.html?as=gm&gmTown=under&townPlaces=8');
+      await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+      const places = page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
+      await expect(places.getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeVisible();
+      await places.getByRole('button', { name: 'Open 1. The Lantern Chapel' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Open 1a. The crypt' }).click();
+      const back = page.getByRole('dialog').getByRole('button', { name: 'Back', exact: true });
+      await expect(back.locator('svg.icon:first-child')).toHaveCount(1);
+      await expect(back).not.toContainText('‹');
+      await clean(page);
+      await shot(page, 'back-head', size.width);
     });
   });
 }
