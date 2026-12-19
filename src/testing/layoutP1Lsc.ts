@@ -5,10 +5,10 @@
 //   `embersfoot`, the full sheet's foot rows as frames 91-F1 and 91-F2 draw them (lsc-6 round 3; finding 6): the
 //     kindred's Second wind with 3 uses a day, one spent; the class's Oath of light, a drawback, with 1 use a day (an
 //     ember beside "drawback"); Beacon call, gained at level 4 (not yet: "at level 4" alone).
-//   `burnsout`, the burnout toast off the Player tab (lsc-b1; fix round 2, Important 1): the storm lantern lit with one
-//     turn left and no oil, reed torches and marsh candles to light; `window.__burnOut()` moves the GM's clock on a
-//     turn while the page is open, so the lantern burns out and its toast offers Light another (two ways: "Light
-//     which?").
+//   `burnsout`, the burnt-out light off the Player tab (lsc-b1; fix round 2, Important 1): the storm lantern lit with
+//     one turn left and no oil, reed torches and marsh candles to light; `window.__burnOut()` moves the GM's clock on a
+//     turn while the page is open, so the lantern burns out and the player's "!" offers Light another (two ways:
+//     "Light which?"; no toast since sitting C of notices-for-the-gm, 19 Dec: 92-T).
 
 import type { FakeWorld } from './fakeDb.ts';
 

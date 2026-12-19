@@ -11,8 +11,9 @@
 //   kept time on are handed on, that Undo is refused, as the database refuses it.
 //   When the light has run out, the tile says "Ended" under the spell's name, with no Light another on it (lsc-4); its
 //   ring "Light Spark of the Fen" opens the pop-up that lights the rushlight (lsc-3).
-//   Off the Player tab (the Magic tab, the Party page), the burnout toast's Light another opens "Light which?" where
-//   the player is, with the glimmer's Cast row; closed there, it does not open again by itself back on the tabs.
+//   Off the Player tab (the Magic tab, the Party page), the "!"'s Light another on the burnt-out rushlight (no burnout
+//   toast since sitting C, 19 Dec: 92-T) opens "Light which?" where the player is, with the glimmer's Cast row; closed
+//   there, it does not open again by itself back on the tabs.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -330,9 +331,9 @@ describe("the ring's Cast row (91-R4)", () => {
   });
 });
 
-// The burnout toast off the Player tab (lsc-b1; delta review 2 of PR 1349, Important 1 and nit 6): its "Light another"
+// The "!" off the Player tab (lsc-b1; delta review 2 of PR 1349, Important 1 and nit 6): its "Light another"
 // opens the ring's pop-up wherever the player is, with the Cast row of a light spell ready now.
-describe('the burnout toast off the Player tab', () => {
+describe('the "!"\'s Light another off the Player tab', () => {
   /** The GM moves the clock on by `n` turns, outside Wren's screen; her rushlight burns out in the same move. */
   const gmMoves = async (gm: string, me: string, campaign: string, n: number) => {
     world.signInAs(gm);
@@ -340,13 +341,16 @@ describe('the burnout toast off the Player tab', () => {
     expect((await world.db.rpc('advance_clock', { campaign, by_seconds: n * TURN, seen_version: clock.version as number } as never)).error).toBeNull();
     world.signInAs(me);
   };
+  // No burnout toast (92-T over lsc-b1, sitting C 19 Dec): the "!" holds the burnt-out light, with Light another.
   const lightAnother = async (user: ReturnType<typeof userEvent.setup>) => {
-    const toast = (await screen.findByText('Rushlight burnt out')).closest('[role="status"]') as HTMLElement;
-    await user.click(within(toast).getByRole('button', { name: 'Light another' }));
+    await user.click(await screen.findByRole('button', { name: /^Urgent, \d+ waiting$/ }));
+    const urgent = await screen.findByRole('dialog', { name: 'Urgent' });
+    const item = within(urgent).getByText('Your rushlight burnt out').closest('section') as HTMLElement;
+    await user.click(within(item).getByRole('button', { name: 'Light another' }));
     return screen.findByRole('dialog', { name: 'Light which?' });
   };
 
-  // Purpose: nit 6: on the Magic tab, the toast's Light another opens "Light which?" with the rushlight, then the Cast
+  // Purpose: nit 6: on the Magic tab, the "!"'s Light another opens "Light which?" with the rushlight, then the Cast
   // row of the glimmer ready now; nothing is lit by the tap alone.
   it('on the Magic tab, opens "Light which?" with the Cast row', async () => {
     const { gm, me, campaign } = wrenWithASpark();
@@ -358,7 +362,7 @@ describe('the burnout toast off the Player tab', () => {
     expect(light().lit_at).toBeNull();
   });
 
-  // Purpose: Important 1: on the Party page (no tab shown), the toast's Light another opens the same pop-up there, not
+  // Purpose: Important 1: on the Party page (no tab shown), the "!"'s Light another opens the same pop-up there, not
   // later; closed there, it does not open again by itself once the player is back on the tabs.
   it('on the Party page, opens "Light which?" there; back on the tabs, no pop-up opens by itself', async () => {
     const { gm, me, campaign } = wrenWithASpark();

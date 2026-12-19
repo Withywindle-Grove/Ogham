@@ -1,14 +1,15 @@
 // The player's "!" (notices-for-the-gm, "The player's \"!\"", part 2; page 92, frames 92-11 and 92-P4; ⚑ 12). The
 // player's Menu bar, and their phone's top row, hold the same `UrgentButton` as the GM's, left of ✉, on every tab: a
 // grey hollow ring with nothing urgent, a solid red circle when something is. Urgent for a player is three things,
-// read on every tab: their own light going out this turn or next (Light another), having no light at all (the "No
-// light" line that left the Player tab, with its light), and a roll the GM asks for now (the weather due, Enter roll).
-// A tap opens the Urgent pop-up with them, or "Nothing urgent."; the pop-up closes by itself once nothing is left.
-// Everything else stays in the Player tab's Notices box. A light that has burnt out still shows its burnout toast, as
-// light-speed-charge built it (lsc-b1: its Light another opens the ring's pop-up; kept at the merge of main, 18 Dec).
+// read on every tab: their own light going out this turn or next, or burnt out (Light another), having no light at all
+// (the "No light" line that left the Player tab, with its light), and a roll the GM asks for now (the weather due,
+// Enter roll). A tap opens the Urgent pop-up with them, or "Nothing urgent."; the pop-up closes by itself once nothing
+// is left. Everything else stays in the Player tab's Notices box. A light that burnt out has no toast (Francis, sitting
+// C, 19 Dec: 92-T over lsc-b1): its item here is the one door to Light another off the Player tab, and its Light
+// another opens the light ring's pop-up, as the burnout toast's did (lsc-b1).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { TimeUnits } from '../../modules/expedition/clock.ts';
-import { lightable, pluralName, refillsWords, secondsLeft, type CharacterLight, type LightOption } from '../../modules/expedition/lightPlay.ts';
+import { isCastLight, lightable, lightBlock, lightState, pluralName, refillsWords, secondsLeft, type CharacterLight, type LightOption } from '../../modules/expedition/lightPlay.ts';
 import { FALLBACK_MODES, modeById, readExploration } from '../../modules/expedition/modes.ts';
 import type { SceneState } from '../../modules/expedition/play.ts';
 import { stepSeconds } from '../../modules/expedition/procedure.ts';
@@ -42,7 +43,8 @@ export interface PlayerUrgentItem {
   title: ReactNode;
   /** The words under the title, muted ("Torches left: 2"). */
   sub?: string | null;
-  action?: ReactNode;
+  /** Its action; given as a function, it is handed the pop-up's close (an action that opens a pop-up of its own). */
+  action?: ReactNode | ((close: () => void) => ReactNode);
 }
 
 /** "Your torch", "Your reed lamp": the light's name after "Your", its first letter small. */
@@ -76,6 +78,45 @@ export function goingOut(light: CharacterLight | null, now: number, step: number
 /** "Your torch goes out next turn" (92-11). */
 export function goingOutWords(name: string, when: 'this' | 'next'): string {
   return `${yourName(name)} goes out ${when} turn`;
+}
+
+/** "Your rushlight burnt out"; a spell's light keeps its own capitals and "ended" ("Your Spark of the Fen ended"). */
+export function burntOutWords(light: CharacterLight): string {
+  const name = (light.name || 'light').trim();
+  return isCastLight(light) ? `Your ${name} ended` : `${yourName(name)} burnt out`;
+}
+
+/**
+ * Whether the light burnt out (or a spell's light ended) and something can light it again: a refill for it, or another
+ * light in the pack. With nothing to light there is nothing to do, so nothing urgent. As the burnout toast did, it
+ * holds with or without an expedition under way (the clock burns a light in downtime too); it goes once the light is
+ * lit again.
+ */
+export function burntOut(view: CharacterLightView): CharacterLight | null {
+  const light = view.light && view.light !== 'error' ? view.light : null;
+  if (!light || lightState(light, view.now) !== 'out') return null;
+  const block = lightBlock(light, view.now, view.options, view.lines, view.fuel);
+  return block?.kind === 'burnt' && (block.refill || block.another) ? light : null;
+}
+
+/**
+ * Light another on a light that burnt out: it shuts the Urgent pop-up and opens the light ring's pop-up (lsc-b1), whose
+ * rows light, or refill, and say so in a toast with Undo (the act begun away from the tile, review-fixes-3). With no
+ * ring (the gallery) it lights the next light at once.
+ */
+function LightAgainButton({ view, close }: { view: CharacterLightView; close: () => void }) {
+  return (
+    <StackedButton
+      icon="torch"
+      label={PLAYER_URGENT_WORDS.lightAnother}
+      wide
+      onClick={() => {
+        close();
+        if (view.ring) view.ring.show(true);
+        else void view.lightAnother();
+      }}
+    />
+  );
 }
 
 /**
@@ -150,6 +191,17 @@ export function playerUrgentItems({ view, noLight, roll, asks = [], step }: { vi
       action: <LightAnotherButton view={view} light={light} />,
     });
   }
+  // A light that burnt out (92-T: no toast): "Your rushlight burnt out", with Light another (the ring's pop-up).
+  const out = burntOut(view);
+  if (out) {
+    items.push({
+      key: 'light-out',
+      source: PLAYER_URGENT_WORDS.yourLight,
+      title: burntOutWords(out),
+      sub: spareWords(out, view.options, view.fuel.left),
+      action: (close: () => void) => <LightAgainButton view={view} close={close} />,
+    });
+  }
   if (noLight) {
     items.push({
       key: 'no-light',
@@ -197,7 +249,7 @@ function PlayerUrgentPopUp({ items, onClose }: { items: readonly PlayerUrgentIte
             <p className="waiting-pop__source">{item.source}</p>
             <p className="player-urgent__title">{item.title}</p>
             {item.sub && <p className="player-urgent__sub">{item.sub}</p>}
-            {item.action && <div className="player-urgent__action">{item.action}</div>}
+            {item.action && <div className="player-urgent__action">{typeof item.action === 'function' ? item.action(onClose) : item.action}</div>}
           </section>
         ))}
       </div>
