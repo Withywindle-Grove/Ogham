@@ -38,6 +38,7 @@ import { descriptionNotes } from './pack-descriptions.mjs';
 import { gmReferenceNotes } from './pack-reference.mjs';
 import { explorationCounts, explorationNotes, tableOptionNotes } from './pack-exploration.mjs';
 import { dungeonTurnNotes } from './pack-dungeon-turn.mjs';
+import { dungeonMapNotes } from './pack-dungeon-maps.mjs';
 import { additionCounts, additionNotes } from './pack-additions.mjs';
 import { creationCounts, creationNotes } from './pack-creation.mjs';
 import { linkNotes } from './pack-links.mjs';
@@ -867,6 +868,7 @@ export function formatNotes(file) {
   notes.push(...ruledFieldNotes(file));
   // The dungeon turn's pack fields (DT1, DT2, DT5; #945): chances, a hazard's on, perStep, a weather tag's icon.
   notes.push(...dungeonTurnNotes(file));
+  notes.push(...dungeonMapNotes(file));
   // An item's powers with uses (RC-10, #988).
   notes.push(...itemAbilityNotes(file));
   const proposed = isObject(file.meta) && Array.isArray(file.meta.proposedExtensions) ? file.meta.proposedExtensions : [];

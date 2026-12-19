@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 // The GM's turn tile in a dungeon mode (DT1 of docs/specs/dungeon-turn.md; #946, the screen half; frames 82-1 and 82-12
-// of december/82, approved 2026-12-10). Invented campaign, people and rates (hard rule 2), on the stand-in database.
+// of december/82, approved 2026-12-10; the figure as the dungeon-maps spec changes it, DM4, #957). Invented campaign,
+// people and rates (hard rule 2), on the stand-in database.
 // What it checks, in plain words:
-//   * the tile reads "Dungeon, turn 14" (a comma for the drawn middle dot, words rule 11) over "100 ft a turn", the
-//     slowest member's speed through the pack's formula;
+//   * the tile reads "Dungeon, turn 14" (a comma for the drawn middle dot, words rule 11) over "100 of 100 ft left",
+//     the slowest member's speed through the pack's formula, less the feet the group walked this turn on the big map;
+//   * a step on the map this turn counts down the figure; a step of an earlier turn, another group's or an undone one
+//     does not; while the moves can't be read, the figure is the turn's distance, "100 ft a turn";
 //   * the Familiar ground switch marks the turn at once, with the familiar rate; the switch glows and no toast tells it
 //     (92-T, on/off; #1342); it is logged, and a second tap takes the mark back; switched off, the ordinary rate returns;
 //   * a turn marked familiar on another device reads as marked, and a new turn reads the mark again;
@@ -62,13 +65,35 @@ function tile(props: { perStep?: PerStepMovement; members?: Traveller[]; step?: 
   return { ...view, again: (next: typeof props) => view.rerender(draw({ ...props, ...next })) };
 }
 
+/** A move on the big map, as grid_moves keeps it. */
+function move(p: { group?: number; feet: number; seconds: number; undone?: boolean }) {
+  world.tables.grid_moves.push({ id: `move-${world.tables.grid_moves.length}`, campaign_id: campaign, group_number: p.group ?? 1, grid_id: 'grid-1', kind: 'step', path: [[1, 0]], at_col: 1, at_row: 0, feet: p.feet, clock_seconds: p.seconds, explored: [], undone: p.undone ?? false, version: 1, created_at: new Date().toISOString() });
+}
+
 describe("the GM's turn tile (DT1; 82-1)", () => {
-  // Purpose: the GM reads the turn and how far the party goes in it, from the slowest member with a speed.
-  it('reads "Dungeon, turn 14" over "100 ft a turn"', async () => {
+  // Purpose: the GM reads the turn and how far the party can still go in it, from the slowest member with a speed.
+  it('reads "Dungeon, turn 14" over "100 of 100 ft left"', async () => {
     tile();
     expect(screen.getByText('Dungeon, turn 14')).toBeTruthy();
-    expect(figure()).toBe('100 ft a turn');
+    await waitFor(() => expect(figure()).toBe('100 of 100 ft left'));
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Familiar ground' }).getAttribute('aria-checked')).toBe('false'));
+  });
+
+  // Purpose: only this group's live steps of this turn count down the figure (DM4; 82-1 "60 of 100 ft left").
+  it('counts down the feet walked this turn on the big map', async () => {
+    move({ feet: 40, seconds: 1400 });
+    move({ feet: 30, seconds: 1300 });
+    move({ feet: 20, seconds: 1400, group: 2 });
+    move({ feet: 10, seconds: 1400, undone: true });
+    tile();
+    await waitFor(() => expect(figure()).toBe('60 of 100 ft left'));
+  });
+
+  // Purpose: past the turn's distance the figure stops at 0 (the big map's foot says how far past).
+  it('reads 0 of 100 ft left past the distance', async () => {
+    move({ feet: 120, seconds: 1400 });
+    tile();
+    await waitFor(() => expect(figure()).toBe('0 of 100 ft left'));
   });
 
   // Purpose (#1133 B, G10; Francis, 2026-12-17): the pack has no rule text for familiar ground, so an ⓘ beside the switch
@@ -91,13 +116,13 @@ describe("the GM's turn tile (DT1; 82-1)", () => {
     const toggle = await screen.findByRole('switch', { name: 'Familiar ground' });
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
     await userEvent.click(toggle);
-    expect(figure()).toBe('200 ft a turn');
+    expect(figure()).toBe('200 of 200 ft left');
     await waitFor(() => expect(document.querySelector('.gm-turn__familiar.reveal-glow')).not.toBeNull());
     expect(screen.queryByText('Familiar ground this turn')).toBeNull();
     await waitFor(async () => expect(await loadTurnFamiliar(db(), campaign, 1)).toBe(true));
     expect(world.tables.events.filter((e) => e.type === 'turn.setFamiliar')).toHaveLength(1);
     await userEvent.click(screen.getByRole('switch', { name: 'Familiar ground' }));
-    await waitFor(() => expect(figure()).toBe('100 ft a turn'));
+    await waitFor(() => expect(figure()).toBe('100 of 100 ft left'));
     expect(screen.getByRole('switch', { name: 'Familiar ground' }).getAttribute('aria-checked')).toBe('false');
     expect(await loadTurnFamiliar(db(), campaign, 1)).toBe(false);
   });
@@ -106,23 +131,32 @@ describe("the GM's turn tile (DT1; 82-1)", () => {
   it('reads a mark made elsewhere, and switching off clears it with no toast', async () => {
     await db().rpc('set_turn_familiar', { campaign, party_group: 1, familiar: true });
     tile();
-    await waitFor(() => expect(figure()).toBe('200 ft a turn'));
+    await waitFor(() => expect(figure()).toBe('200 of 200 ft left'));
     await userEvent.click(screen.getByRole('switch', { name: 'Familiar ground' }));
-    expect(figure()).toBe('100 ft a turn');
+    expect(figure()).toBe('100 of 100 ft left');
     await waitFor(async () => expect(await loadTurnFamiliar(db(), campaign, 1)).toBe(false));
     expect(screen.queryByText('Familiar ground off')).toBeNull();
   });
 
-  // Purpose: Next turn clears the mark, and the tile reads it again when the turn moves on.
-  it('reads the mark again on a new turn', async () => {
+  // Purpose: Next turn clears the mark and the feet, and the tile reads them again when the turn moves on.
+  it('reads the mark and the feet again on a new turn', async () => {
     await db().rpc('set_turn_familiar', { campaign, party_group: 1, familiar: true });
+    move({ feet: 50, seconds: 1400 });
     const view = tile();
-    await waitFor(() => expect(figure()).toBe('200 ft a turn'));
+    await waitFor(() => expect(figure()).toBe('150 of 200 ft left'));
     for (const row of world.tables.turn_states) row.closed = true;
     view.again({ step: 'turn 15', turnAt: 1500 });
     expect(screen.getByText('Dungeon, turn 15')).toBeTruthy();
-    await waitFor(() => expect(figure()).toBe('100 ft a turn'));
+    await waitFor(() => expect(figure()).toBe('100 of 100 ft left'));
     expect(screen.getByRole('switch', { name: 'Familiar ground' }).getAttribute('aria-checked')).toBe('false');
+  });
+
+  // Purpose: while the moves can't be read, the tile still says the turn's distance, never a wrong count.
+  it('reads "100 ft a turn" while the moves cannot be read', async () => {
+    world.failTable('grid_moves', 'offline');
+    tile();
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Familiar ground' }).getAttribute('aria-checked')).toBe('false'));
+    expect(figure()).toBe('100 ft a turn');
   });
 
   // Purpose: with no member's speed, the GM sees what the app cannot count and what to do about it.
@@ -130,7 +164,7 @@ describe("the GM's turn tile (DT1; 82-1)", () => {
     tile({ members: [{ id: 'pell', name: 'Pell', speed: null }] });
     expect(screen.getByText('Dungeon, turn 14')).toBeTruthy();
     expect(screen.getByText('No speed for anyone in the group. Set a speed on a character.')).toBeTruthy();
-    expect(screen.queryByText(/a turn$/)).toBeNull();
+    expect(screen.queryByText(/a turn$|left$/)).toBeNull();
   });
 
   // Purpose: a pack that writes its rate in words is shown as written, never turned into a number.
@@ -139,18 +173,18 @@ describe("the GM's turn tile (DT1; 82-1)", () => {
     expect(screen.getByText('as far as the torch throws its light')).toBeTruthy();
   });
 
-  // Purpose: messy rates: 0 ft and 999 ft show as they are, never cut.
-  it('shows 0 ft and 999 ft as they are', () => {
+  // Purpose: messy rates: 0 ft and 999 ft show as they are, never cut (82-12).
+  it('shows 0 ft and 999 ft as they are', async () => {
     const view = tile({ members: [{ id: 'still', name: 'Still', speed: 0 }] });
-    expect(figure()).toBe('0 ft a turn');
+    await waitFor(() => expect(figure()).toBe('0 of 0 ft left'));
     view.again({ members: [{ id: 'swift', name: 'Swift', speed: 999 }] });
-    expect(figure()).toBe('999 ft a turn');
+    expect(figure()).toBe('999 of 999 ft left');
   });
 
   // Purpose: a pack with no familiar rate has nothing for the switch to change, so there is no switch.
-  it('has no switch when the pack gives no familiar formula', () => {
+  it('has no switch when the pack gives no familiar formula', async () => {
     tile({ perStep: { formula: 'speed', familiarFormula: null, unit: 'ft' } });
-    expect(figure()).toBe('100 ft a turn');
+    await waitFor(() => expect(figure()).toBe('100 of 100 ft left'));
     expect(screen.queryByRole('switch')).toBeNull();
   });
 });
