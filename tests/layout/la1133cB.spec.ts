@@ -16,8 +16,8 @@
 //   8. The entry editor with words it can't show: a label and its ⓘ with no box, a duration different for each class,
 //      and a row's cell that is only an ⓘ (R4-27).
 //   9. Roll for a name over two tables: the list with no "tables give names" line (R4-53).
-//  10. Creation's Details step: Body's Roll row with its die and its words (R4-54, kept for Francis's ruling), and with
-//      no describing table its one sentence.
+//  10. Creation's Details step: Body's Roll row with its die and the ⓘ right after it, the roll line behind it (R4-54,
+//      the driver's ruling on PR 1446), the ⓘ 44 px and on the die's line; with no describing table its one sentence.
 //  11. The Table library with no table: its one sentence (R4-58).
 // Named pictures go to test-results/layout-screens for Francis to look at. Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -205,9 +205,21 @@ for (const size of SIZES) {
       await shot(page, 'name-tables', size.name);
 
       await page.goto('/layout.html?la1133cB=details');
-      await expect(page.getByText('Roll for each at the table, or type them.')).toBeVisible();
+      await expect(page.getByText('Roll for each at the table, or type them.')).toHaveCount(0);
+      const roll = page.locator('.roll-row').getByRole('button', { name: 'Roll for each at the table, or type them.' });
+      const m = await roll.evaluate((b) => {
+        const die = b.closest('.roll-row')!.querySelector('svg')!.getBoundingClientRect();
+        const own = b.getBoundingClientRect();
+        return { after: own.left >= die.right - 0.5, sameLine: own.top < die.bottom && own.bottom > die.top, height: own.height, width: own.width };
+      });
+      expect(m.after, 'the ⓘ right after the die').toBe(true);
+      expect(m.sameLine, 'the ⓘ on the die’s line').toBe(true);
+      expect(Math.min(m.height, m.width)).toBeGreaterThanOrEqual(44);
       expect(await layoutProblems(page)).toEqual([]);
       await shot(page, 'details', size.name);
+      await roll.click();
+      await expect(page.getByRole('dialog', { name: 'Rolling at the table' })).toContainText('Roll for each at the table, or type them.');
+      await shot(page, 'details-roll', size.name);
 
       await page.goto('/layout.html?la1133cB=nodetail');
       await expect(page.getByText('Your setting has no detail tables for stone kin.', { exact: true })).toBeVisible();

@@ -38,6 +38,7 @@ import { AVERAGE_LINE, BookTapHead, CreationStep, rangeWidthOf, DetailRow, LongR
 import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
 import { DiceWords, DieGlyph, dieOf, RollRow } from '../ui/dice.tsx';
 import { ButtonRow, CloseButton, OptionRow, TypedStepper } from '../ui/parts.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { raceAsPlayed } from '../modules/characters/creation.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -489,6 +490,9 @@ function UsualStepper({ field, value, touched, onChange }: { field: PhysicalFiel
   );
 }
 
+/** The details step's roll line, behind the ⓘ on Body's Roll row (#1133 c, R4-54). */
+export const KINDRED_TABLES_WORDS = { rollBody: 'Roll for each at the table, or type them.' } as const;
+
 /**
  * The Details step (cs-1; mockups creation/11 and 12): age, height and weight first (a stepper starting at the kindred's
  * usual where the pack gives one, else the typed box with the dice under it), then "Looks and manner": each detail table
@@ -597,9 +601,11 @@ export function DetailsStep({
       {physical.length > 0 && (
         <PickGroup title="Body">
         {/* One Roll row for Body (final drafts D); each card names its own dice. */}
-        {/* #1133 c, R4-54: the roll line stays on the Roll row (06, Roll row: the die, then its words) until Francis
-            rules where its ⓘ would stand (⚑ in PR 1446). */}
-        <RollRow die={dieOf(bodyDie)}>Roll for each at the table, or type them.</RollRow>
+        {/* #1133 c, R4-54: the roll line opens from an ⓘ right after the Roll row's die (06's ⓘ, variant words; the
+            driver's ruling on PR 1446's flag, a departure from 06's Roll row, whose words stood there). */}
+        <RollRow die={dieOf(bodyDie)}>
+          <InfoWords title="Rolling at the table" words={KINDRED_TABLES_WORDS.rollBody} />
+        </RollRow>
         <div className={physical.some((p) => p.usual && !typedBox.has(p.key)) ? 'details-physical details-physical--rows' : 'details-physical'} role="group" aria-label={physical.map((p) => p.label).join(', ')}>
           {physical.map((p) =>
             p.usual && !typedBox.has(p.key) ? (
