@@ -171,4 +171,14 @@ describe("the tiles in the GM's view as the player (K2)", () => {
     expect(await screen.findByRole('dialog', { name: 'Only Sam can choose where Wren stays' })).toBeTruthy();
     expect(written()).toEqual(before);
   });
+
+  // Purpose (#1430): the kept lodging pop-up names no later work: the line about purses coming later is gone, and its
+  // rows and Stay here still show.
+  it('the lodging pop-up has no line about purses coming later', async () => {
+    town({ view: true, stayOpen: true });
+    const stay = await screen.findByRole('dialog', { name: 'Where you stay' });
+    expect(within(stay).getByRole('radio', { name: /The Lantern Rest/ })).toBeTruthy();
+    expect(within(stay).getByRole('button', { name: 'Stay here' })).toBeTruthy();
+    expect(within(stay).queryByText(/purses come later|noted in words for now/)).toBeNull();
+  });
 });
