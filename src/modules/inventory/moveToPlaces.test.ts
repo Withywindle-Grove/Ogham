@@ -7,10 +7,13 @@
 //   A container is moved to Worn (or In hand), never Carried loose and never into another container;
 //   where it is now still comes first and marked, Carried loose included.
 //   The stash's own lines have no places at all.
+//   Each place says what it holds (ff-7, 94-7C): Worn counts the things worn or in hand, Carried loose those neither
+//   worn nor in a container, neither counting a container (the Pack list's own box); a container counts the things
+//   in it; the thing on the sheet counts where it is; an empty place holds 0.
 // Invented names and numbers only (hard rule 2); whole numbers (hard rule 8).
 import { describe, expect, it } from 'vitest';
 import type { InventoryLine, NamedCarrier } from './inventory.ts';
-import { moveToPlaces, type MovePlace } from './moveToPlaces.ts';
+import { moveToPlaces, placeHolds, type MovePlace } from './moveToPlaces.ts';
 import { heldIn, roomLeft } from './packView.ts';
 
 let next = 0;
@@ -124,6 +127,24 @@ describe("a container's sheet: what it holds (85-B2)", () => {
     expect(heldIn(sack, [sack, anvil], 'coin')).toEqual({ held: 520, of: 400 });
     expect(roomLeft(sack, [sack, anvil], 'coin')).toEqual({ left: 0, of: 400 });
     expect(heldIn(line('Bundle'), [], 'coin')).toBeNull();
+  });
+});
+
+describe('Move to: what each place holds (ff-7, 94-7C)', () => {
+  it('counts the things worn or in hand, carried loose (no container in either), and in each container; the thing on the sheet where it is', () => {
+    const coat = line('Quilted coat', { weightCoin: 100, equipped: true, details: { slot: 'armour' } });
+    const knife = line('Eel knife', { weightCoin: 10, equipped: true, details: { slot: 'hand' } });
+    const backpack = line('Backpack', { weightCoin: 20, equipped: true, details: { slot: 'worn', container: { capacityCoin: 400 } } });
+    const pouch = line('Belt pouch', { weightCoin: 1, details: { container: { capacityCoin: 50 } } });
+    const rope = line('Coil of rope', { weightCoin: 25, containerLineId: backpack.id });
+    const arrows = line('Reed arrows', { category: 'ammunition', qty: 18, stack: 24, weightCoin: 1 });
+    const lines = [coat, knife, backpack, pouch, rope, arrows];
+    const held = Object.fromEntries(moveToPlaces(rope, lines, 'coin', { carrier: WENNA }).map((p) => [words([p])[0], placeHolds(p, lines)]));
+    // Carried loose: the arrows, not the loose pouch.
+    expect(held).toEqual({ 'Backpack (here)': 1, 'Carried loose': 1, 'Belt pouch': 0 });
+    // Worn: the coat and the knife, not the worn backpack.
+    const worn = moveToPlaces(coat, lines, 'coin', { carrier: WENNA })[0]!;
+    expect([words([worn])[0], placeHolds(worn, lines)]).toEqual(['Worn (here)', 2]);
   });
 });
 

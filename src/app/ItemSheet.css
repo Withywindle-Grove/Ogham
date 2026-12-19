@@ -106,23 +106,12 @@
   font-family: var(--font-folio-body);
 }
 
-/* Move to's buttons and the leaving row as 85-B1 and 85-B2 draw them (ruling 7b): separate buttons three a row in the
-   folio's heading face at 20 px, Move to's at the tall tap (56 px), the leaving row's at 44 px. On a phone the rows are
-   two a row, where three at 20 px do not fit a 375 px sheet. */
+/* The leaving row as 85-B1 and 85-B2 draw it (ruling 7b): its buttons in the folio's heading face at 20 px, 44 px tall.
+   Move to is radio rows (ff-7; RadioRows.css). */
 .pack__sheet--thing .button-group--threes > .button-secondary {
   font-family: var(--font-folio-heading);
   font-weight: var(--weight-folio-heading);
   font-size: var(--text-20);
-}
-
-.pack__sheet--thing .pack__move-to .button-group--threes > .button-secondary {
-  min-height: var(--tap-hp);
-}
-
-@media (max-width: 699px) {
-  .pack__sheet--thing .button-group--threes:not(.button-group--list) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 /* The leaving row's buttons share its whole width, equal parts (F-070: Give to and Drop half each), on every width. */

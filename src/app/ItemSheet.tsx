@@ -1,7 +1,7 @@
 // The item sheet (docs/06 "Item sheet"; plan m5b-players-screens-standard C; page 85, 85-B1 and 85-B2, LR-7): an item's
 // details in the book format and what can be done with it, a Sheet opened from its row in the Pack or At hand. The
-// name with the pin star and ✕, the facts and words, then Move to as buttons three a row of this character's places
-// (the one it is in first, pressed; one tap moves, with Undo), then Give to, Use a charge and Drop in the leaving fill, and the
+// name with the pin star and ✕, the facts and words, then Move to as radio rows of this character's places, each with
+// what it holds (ff-7; the one it is in first, chosen; one tap moves, with Undo), then Give to, Use a charge and Drop in the leaving fill, and the
 // source line last. A container's sheet adds what it holds and weighs empty, its fill bar, its things, and Empty. Give
 // to and Drop on a stack open the MoveSheet (ItemMoves.tsx) for how many. After an action the item closes and the
 // screen goes back to the top of the Pack (ruled 2026-10-24).
@@ -32,10 +32,11 @@ import {
   type NamedCarrier,
 } from '../modules/inventory/inventory.ts';
 import { amountText, isContainer, isWornSlot, heldIn, rowWeight, showsAtHandByItself, stackable, withThe } from '../modules/inventory/packView.ts';
-import { moveToPlaces, type MovePlace } from '../modules/inventory/moveToPlaces.ts';
+import { moveToPlaces, placeHolds, type MovePlace } from '../modules/inventory/moveToPlaces.ts';
 import { toLoadLine } from '../modules/inventory/encumbrance.ts';
 import { withTheStart } from '../core/nameWords.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { RadioRow, RadioRows } from '../ui/RadioRows.tsx';
 import { describeEntry, sourceLine } from '../modules/library/describe.ts';
 import { itemFields } from '../modules/library/itemFields.ts';
 import { categoryName, categoryWord } from '../modules/library/categoryWord.ts';
@@ -484,15 +485,15 @@ export function ItemSheet(props: ItemSheetProps) {
   const places = may && !waiting ? moveToPlaces(line, lines, mode, { carrier, rules }) : [];
   /**
    * A tap on a Move to place (pt-8): the place it is in does nothing; one that cannot take it says why in the pop-up from
-   * the tapped button (hard rule 10; page 92 part 2, 92-8); any other moves all of it there at once, with Undo in the toast (the built commands: put-on, move, give).
+   * the tapped row (hard rule 10; page 92 part 2, 92-8); any other moves all of it there at once, with Undo in the toast (the built commands: put-on, move, give).
    */
-  function moveTo(place: MovePlace, button: Element) {
+  function moveTo(place: MovePlace, row: Element) {
     if (busy || place.current) return;
-    if (place.kind === 'equip') return blockedEquip ? blocked.explain(blockedEquip, '', button) : void putOnOrOff();
+    if (place.kind === 'equip') return blockedEquip ? blocked.explain(blockedEquip, '', row) : void putOnOrOff();
     if (place.kind === 'loose') return onMove(line.qty, { kind: 'carried' }, 'put');
     const there = withTheStart(place.line.name);
-    if (place.why === 'full') return blocked.explain(`${there} is full`, 'Make room in it, or choose another place.', button);
-    if (place.why === 'kind') return blocked.explain(`${there} can’t take ${shownName(line.name)}`, 'It holds only its own kind of thing.', button);
+    if (place.why === 'full') return blocked.explain(`${there} is full`, 'Make room in it, or choose another place.', row);
+    if (place.why === 'kind') return blocked.explain(`${there} can’t take ${shownName(line.name)}`, 'It holds only its own kind of thing.', row);
     return onMove(line.qty, { kind: 'container', containerId: place.line.id, name: place.line.name }, 'put');
   }
   const moveSheet = moving && <MoveSheet action={moving} line={line} lines={lines} recipients={recipients} mode={mode} busy={busy} onClose={() => setMoving(null)} onConfirm={onMove} />;
@@ -566,9 +567,8 @@ export function ItemSheet(props: ItemSheetProps) {
   return (
     // In the book's type (the Pack tab, K29; the Player tab) a thing's sheet takes its name as the entry's heading (PK8,
     // psw-4). Only in the Pack's dress does it lose its panel and take 16 px rows (PK8; the Player tab keeps pq-1's).
-    // A container's sheet on the Pack tab shows its bag before its name (85-B2; ruling 14 of sitting C), the icon its
-    // Move to buttons give a container.
-    <Dialog label={title} onClose={onClose} headAction={star} preview={preview} bookHeading={inBook} titleIcon={dressed && room ? <Icon name={PLACE_ICON.container} size={24} /> : undefined}>
+    // A container's sheet on the Pack tab shows its bag before its name (85-B2; ruling 14 of sitting C).
+    <Dialog label={title} onClose={onClose} headAction={star} preview={preview} bookHeading={inBook} titleIcon={dressed && room ? <Icon name="swap-bag" size={24} /> : undefined}>
       <div id={id} className={`pack__sheet${dressed ? ' pack__sheet--thing' : ''}`} role="region" aria-label={title}>
         {problem && (
           <p className="pack__problem" role="note">
@@ -847,27 +847,24 @@ export function ItemSheet(props: ItemSheetProps) {
               )}
             </RowList>
             {places.length > 0 && (
-              // Move to (pt-8; 85-B1, 85-B2; ruling 7b of sitting C): separate buttons three a row, the place it is in
-              // first and pressed, in its "here" look; one tap moves all of it.
-              <div className="pack__move-to" role="group" aria-labelledby={`${id}-move`}>
+              // Move to (pt-8; 85-B1, 85-B2; ff-7, 94-7C, 94-P3): radio rows, the place it is in first and chosen, what
+              // each place holds at the right; one tap moves all of it.
+              <div className="pack__move-to">
                 <span className="label" id={`${id}-move`}>
                   {isContainer(line) ? `Move ${withThe(shownName(line.name))} and all in it to` : 'Move to'}
                 </span>
-                <ButtonGroup rowsOfThree>
+                <RadioRows labelledBy={`${id}-move`}>
                   {places.map((place) => (
-                    <button
+                    <RadioRow
                       key={place.kind === 'container' ? place.line.id : place.kind}
-                      type="button"
-                      className="button-secondary button-secondary--small"
-                      aria-pressed={place.current}
-                      aria-busy={busy}
-                      onClick={(event) => moveTo(place, event.currentTarget)}
-                    >
-                      <Icon name={PLACE_ICON[place.kind === 'equip' ? place.words : place.kind]} size={24} />
-                      {placeWords(place)}
-                    </button>
+                      name={placeWords(place)}
+                      aside={holdsWords(placeHolds(place, lines))}
+                      checked={place.current}
+                      busy={busy}
+                      onPick={(row) => moveTo(place, row)}
+                    />
                   ))}
-                </ButtonGroup>
+                </RadioRows>
               </div>
             )}
             {/* Empty (pt-19), then what takes it out of the pack in the leaving fill (K1 Rose, pt-17, pt-39; no words
@@ -932,15 +929,12 @@ export function ItemSheet(props: ItemSheetProps) {
 
 const LEAVING = 'button-secondary button-secondary--small button-secondary--leaving';
 
-/** Each place's icon (85-B1's, from the icon set): a container the bag, Worn the boot, In hand the hand that grabs. */
-const PLACE_ICON = {
-  Worn: 'leather-boot',
-  'In hand': 'grab',
-  loose: 'open-palm',
-  container: 'swap-bag',
-} as const;
+/** What a place holds, at its row's right (ff-7, 94-7C): "empty", "1 thing", "4 things". */
+function holdsWords(things: number): string {
+  return things === 0 ? 'empty' : things === 1 ? '1 thing' : `${things.toLocaleString('en')} things`;
+}
 
-/** A place's words on its button: the container's name, "Worn" or "In hand", "Carried loose". */
+/** A place's words on its row: the container's name, "Worn" or "In hand", "Carried loose". */
 function placeWords(place: MovePlace): string {
   if (place.kind === 'container') return shownName(place.line.name);
   if (place.kind === 'equip') return place.words;

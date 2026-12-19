@@ -196,7 +196,7 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(within(load as HTMLElement).getByRole('button', { name: /^Load and movement: Light, 40 ft a turn, 10 of 1,000 coins’ weight, Laden at 400\. Open the levels$/ })).toBeTruthy();
   });
 
-  // LR-7 (#1028; 85-B1): the sheet's actions are Move to (J2) and the leaving fill's Give to and Drop, Drop last.
+  // LR-7 (#1028; 85-B1): the sheet's actions are Move to (radio rows since ff-7) and the leaving fill's Give to and Drop, Drop last.
   it('a row ends in a chevron and opens the item’s sheet: Move to, then Give to and Drop in the leaving fill', async () => {
     fenWorld([{ name: 'Coil of rope' }, { name: 'Satchel', extra: { item_data: { container: { capacityCoin: 100 } } } }]);
     const user = await openPack();
@@ -205,7 +205,7 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(row.querySelector('.pack__chevron')).toBeTruthy();
     await user.click(row);
     const sheet = await screen.findByRole('dialog', { name: 'Coil of rope' });
-    const moves = within(within(sheet).getByRole('group', { name: 'Move to' })).getAllByRole('button').map((b) => b.textContent);
+    const moves = within(within(sheet).getByRole('radiogroup', { name: 'Move to' })).getAllByRole('radio').map((b) => b.getAttribute('aria-label'));
     expect(moves.slice(0, 2)).toEqual(['Carried loose', 'Satchel']);
     const leaving = within(within(sheet).getByRole('group', { name: 'Out of the pack' })).getAllByRole('button');
     expect(leaving.map((b) => b.textContent)).toEqual(['Give to', 'Drop']);

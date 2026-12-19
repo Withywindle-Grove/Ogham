@@ -5291,10 +5291,10 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(give.getAllByRole('button', { name: new RegExp(`^Give( \\d+)? to ${who}`) })[0]!);
   }
 
-  /** Move to on the item's sheet (pt-8; LR-7, #1028): one tap on the place moves it at once. */
+  /** Move to on the item's sheet (pt-8; LR-7, #1028; ff-7 radio rows): one tap on the place moves it at once. */
   async function moveTo(user: ReturnType<typeof openApp>, item: string, where: RegExp) {
     const sheet = within(await screen.findByRole('dialog', { name: item }));
-    await user.click(within(sheet.getByRole('group', { name: 'Move to' })).getByRole('button', { name: where }));
+    await user.click(within(sheet.getByRole('radiogroup', { name: 'Move to' })).getByRole('radio', { name: where }));
   }
 
   /** A fold row on the Pack (plan m5b-players-screens-standard C): Gear, Tiny things, the Party Stash. */
@@ -5339,7 +5339,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(screen.getByRole('button', { name: /^Plate/ }));
     // "Put it" became Wear / Hold on the item (ruled 2026-10-26), then Move to's Worn (LR-7); against the class it says
     // why (A10).
-    await user.click(screen.getByRole('button', { name: 'Worn' }));
+    await user.click(screen.getByRole('radio', { name: 'Worn' }));
     expect(await screen.findByText("Bog mage can't use Plate.")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Do it anyway' })).toBeNull();
     expect(world.tables.inventory_lines[0]).toMatchObject({ equipped: false });
@@ -5384,7 +5384,7 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^Plate/ }));
-    await user.click(screen.getByRole('button', { name: 'Worn' }));
+    await user.click(screen.getByRole('radio', { name: 'Worn' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ equipped: true }));
     // Every put-on has its toast with Undo (LR-7): that it's worn, then that it stops casting.
     expect(await screen.findByText('Plate worn. Plate stops divine casting')).toBeTruthy();
@@ -5399,7 +5399,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await openTab(user, 'Pack');
     // Worn again: the status, on the Player screen, its words with the symbol, and why on tap.
     await user.click(screen.getByRole('button', { name: /^Plate/ }));
-    await user.click(screen.getByRole('button', { name: 'Worn' }));
+    await user.click(screen.getByRole('radio', { name: 'Worn' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ equipped: true }));
     await openTab(user, 'Player');
     await user.click(await screen.findByRole('button', { name: /Can't kindle/ }));
@@ -5434,11 +5434,11 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^Greatsword/ }));
-    await user.click(screen.getByRole('button', { name: 'In hand' }));
+    await user.click(screen.getByRole('radio', { name: 'In hand' }));
     await screen.findByText('Greatsword needs both hands.');
     await user.click(screen.getByRole('button', { name: 'Keep things as they are' }));
     expect(screen.queryByText('Greatsword needs both hands.')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'In hand' }));
+    await user.click(screen.getByRole('radio', { name: 'In hand' }));
     await user.click(await screen.findByRole('button', { name: 'Stow the Reed shield' }));
     await waitFor(() =>
       expect(world.tables.inventory_lines.map((l) => [l.name, l.equipped])).toEqual([
@@ -5566,8 +5566,8 @@ describe('the Pack tab (M4 step 4)', () => {
     // The Sack moves with all in it, never into another container; with no slot it is held (the row's words, wornText).
     // Its sheet opens from the › at its box's head (LR-6, 85-A1).
     await user.click(screen.getByRole('button', { name: 'Open Sack' }));
-    const sack = within(await screen.findByRole('group', { name: 'Move the Sack and all in it to' }));
-    expect(sack.getAllByRole('button').map((b) => b.textContent)).toEqual(['Carried loose', 'In hand']);
+    const sack = within(await screen.findByRole('radiogroup', { name: 'Move the Sack and all in it to' }));
+    expect(sack.getAllByRole('radio').map((b) => b.getAttribute('aria-label'))).toEqual(['Carried loose', 'In hand']);
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: /^Chalk/ }));
     await moveTo(user, 'Chalk', /^Sack/);
@@ -5660,7 +5660,7 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: 'Open The Old Satchel' }));
-    expect(screen.getByRole('group', { name: 'Move The Old Satchel and all in it to' })).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Move The Old Satchel and all in it to' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Empty' }));
     expect(await screen.findByText('Emptied The Old Satchel: 1 thing to Carried loose')).toBeTruthy();
   });
@@ -5788,7 +5788,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await openStash(user);
     await user.click(screen.getByRole('button', { name: /^Silver ewer/ }));
     // No Move to there (LR-7, #1028): nothing in the stash is worn, held or put in a character's container.
-    expect(screen.queryByRole('group', { name: /^Move/ })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: /^Move/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^(Worn|In hand)$/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Give to' })).toBeTruthy();
   });
