@@ -73,7 +73,7 @@ beforeEach(async () => {
   entry('location', 'gt-cellar', 'Cellar', { type: 'floor', parentId: 'gt', vtt: { file: 'maps/gull-cellar.uvtt' }, order: 1 });
   entry('location', 'gt-ground', 'Ground floor', { type: 'floor', parentId: 'gt', vtt: { file: 'maps/gull-ground.uvtt', squareFeet: 5, rooms: [{ key: '1', squares: [[0, 0, 4, 4]] }] }, order: 2 });
   entry('location', 'gt-roof', 'Roof', { type: 'floor', parentId: 'gt', vtt: { file: 'maps/gull-roof.uvtt' }, order: 3 });
-  entry('location', 'gt-1', '1. Gate hall', { type: 'room', parentId: 'gt-ground', key: '1', order: 4 });
+  entry('location', 'gt-1', '1. Gate hall', { type: 'room', parentId: 'gt-ground', key: '1' });
   entry('route', 'gt-stairs', 'gt-stairs', { type: 'stairs', from: 'gt-ground', to: 'gt-cellar', fromSquare: { x: 9, y: 1 }, toSquare: { x: 2, y: 2 }, travel: { value: 1, unit: 'turn' } });
   for (const [level, name] of [['ground', 'Ground floor'], ['cellar', 'Cellar']] as const) {
     world.tables.places.push({ id: `p-${level}`, campaign_id: campaign, name, description: '', pack_id: 'pack-gull', pack_entry_id: `gt-${level}`, map_asset_id: `asset-${level}`, version: 1, undone: false });

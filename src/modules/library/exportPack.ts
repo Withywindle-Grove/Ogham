@@ -32,7 +32,7 @@ export function idFromName(name: string, fallback = 'pack'): string {
 
 /** An entry's data without what the importer added to it (a hook's `giver` and `order`; a person's or a level's `order`). */
 function withoutImported(kind: string, data: Record<string, unknown>): Record<string, unknown> {
-  const level = kind === 'location' && typeof data.vtt === 'object' && data.vtt !== null;
+  const level = kind === 'location' && isLevel(data);
   if (kind !== 'adventureHook' && kind !== 'npc' && !level) return data;
   const rest = { ...data };
   if (kind === 'adventureHook') delete rest.giver;
@@ -40,8 +40,26 @@ function withoutImported(kind: string, data: Record<string, unknown>): Record<st
   return rest;
 }
 
-/** A person's place in the pack's list (the importer's `order`); none sorts last, so a file keeps the pack's order. */
-const npcOrder = (e: { data: Record<string, unknown> }): number => (typeof e.data.order === 'number' ? e.data.order : Number.MAX_SAFE_INTEGER);
+/** A person's or a level's place in the pack's list (the importer's `order`); none sorts last, so a file keeps the pack's order. */
+const orderOf = (e: { data: Record<string, unknown> }): number => (typeof e.data.order === 'number' ? e.data.order : Number.MAX_SAFE_INTEGER);
+
+/** A dungeon's level: a place with a `vtt` block (07, Adventure packs §2). */
+const isLevel = (data: Record<string, unknown>): boolean => typeof data.vtt === 'object' && data.vtt !== null;
+
+/**
+ * The pack's places with its levels in their slots in the importer's `order` (lowest first, dmr-r1; #1417 item 6), the
+ * same rule as the big map's `inLevelOrder`: a level with none comes after those with one, in the order given. Every
+ * other place keeps its slot. So an exported file lists the levels in the pack's order, and importing it keeps it.
+ */
+function levelsInOrder<Entry extends { data: Record<string, unknown> }>(places: readonly Entry[]): Entry[] {
+  const levels = places
+    .filter((e) => isLevel(e.data))
+    .map((e, read) => ({ e, read }))
+    .sort((a, b) => orderOf(a.e) - orderOf(b.e) || a.read - b.read)
+    .map(({ e }) => e);
+  let next = 0;
+  return places.map((e) => (isLevel(e.data) ? (levels[next++] ?? e) : e));
+}
 
 /** The file to download and its name: "<id>.pack.json". */
 export function packFile(meta: ExportMeta, given: readonly Pick<PackEntry, 'kind' | 'packEntryId' | 'name' | 'data'>[]): { fileName: string; file: Record<string, unknown> } {
@@ -50,9 +68,9 @@ export function packFile(meta: ExportMeta, given: readonly Pick<PackEntry, 'kind
   for (const [part, kind] of Object.entries(PACK_PARTS)) {
     // A GM reference panel and a map are named by their `title` and a route by its places (07), so none gets a `name` added.
     // A hook's `giver` and `order` are the importer's, never the file's: they aren't written back.
-    const ofKind = entries
-      .filter((e) => e.kind === kind)
-      .sort((a, b) => (kind === 'npc' ? npcOrder(a) - npcOrder(b) : 0))
+    const inPart = entries.filter((e) => e.kind === kind);
+    const ofKind = (kind === 'location' ? levelsInOrder(inPart) : inPart)
+      .sort((a, b) => (kind === 'npc' ? orderOf(a) - orderOf(b) : 0))
       .map((e) => (kind === 'gmReferencePanel' || kind === 'route' || kind === 'map' ? { ...e.data, id: e.packEntryId } : { ...withoutImported(kind, e.data), id: e.packEntryId, name: e.name }));
     if (ofKind.length > 0) parts[part] = ofKind;
   }
