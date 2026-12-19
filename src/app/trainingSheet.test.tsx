@@ -19,6 +19,7 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
+import { ToastHost } from '../ui/ToastHost.tsx';
 import { TrainingPlanHost } from './TrainingPlan.tsx';
 import { TrainingSheet, type TrainingPlan } from './TrainingSheet.tsx';
 
@@ -140,7 +141,12 @@ describe('the training sheet (75-D1 to D3)', () => {
   // pop-up from Alone, not a centred pop-up.
   it('says why Alone can’t be chosen where the pack asks for a mentor, from Alone', async () => {
     const user = userEvent.setup();
-    render(<TrainingSheet plan={{ ...PLAN, rule: { ...RULE, alone: null } }} onClose={() => {}} onAsk={async () => null} />);
+    // Inside a ToastHost, so "no toast" can fail (review 2 of PR 1441, nit 3).
+    render(
+      <ToastHost>
+        <TrainingSheet plan={{ ...PLAN, rule: { ...RULE, alone: null } }} onClose={() => {}} onAsk={async () => null} />
+      </ToastHost>,
+    );
     await user.click(screen.getByRole('button', { name: 'Alone' }));
     expect(await tipSays('Training alone')).toBeTruthy();
     expect(screen.getByText('Your setting asks for a mentor to train a Lantern Warden. Pick one the GM has shown you.')).toBeTruthy();
@@ -152,7 +158,11 @@ describe('the training sheet (75-D1 to D3)', () => {
   // pop-up, and the weeks stay at 1.
   it('says from − that training takes a week or more', async () => {
     const user = userEvent.setup();
-    render(<TrainingSheet plan={PLAN} onClose={() => {}} onAsk={async () => null} start={{ mentorId: 'm1', weeks: '1' }} />);
+    render(
+      <ToastHost>
+        <TrainingSheet plan={PLAN} onClose={() => {}} onAsk={async () => null} start={{ mentorId: 'm1', weeks: '1' }} />
+      </ToastHost>,
+    );
     await user.click(screen.getByRole('button', { name: 'Lower Weeks' }));
     expect(await tipSays('How many weeks')).toBeTruthy();
     expect(screen.getByText('Training takes a week or more.')).toBeTruthy();

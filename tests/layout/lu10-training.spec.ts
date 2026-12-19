@@ -204,6 +204,25 @@ for (const size of SIZES) {
         await expect(allow).toBeVisible();
         await checked(page, `1406-allow-refused-${shot(size.width)}-light`);
       });
+
+      // Purpose (#1406; 92-8; review 2 of PR 1441, nit 4): the same card behind the GM's Notices pop-up says the refused
+      // Allow from Allow too, over the pop-up, wholly in view, with no toast; the card stays.
+      test(`the GM's Allow refused in Notices, said from Allow (${at})`, async ({ page }) => {
+        await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm-short');
+        await page.getByRole('button', { name: /^Notices, \d+ waiting$/ }).first().click();
+        const notices = page.getByRole('dialog', { name: 'Notices' });
+        await expect(notices).toBeVisible();
+        await expect(notices.getByText(/asks to train for level 4/).first()).toBeVisible();
+        const allow = notices.getByRole('button', { name: 'Allow' }).first();
+        await allow.scrollIntoViewIfNeeded();
+        await allow.click();
+        const tip = page.locator('body > .button-tip');
+        await expect(tip).toBeVisible();
+        await expect(tip).toBeInViewport({ ratio: 1 });
+        await expect(page.locator('.toast')).toHaveCount(0);
+        await expect(allow).toBeVisible();
+        await checked(page, `1406-allow-refused-notices-${shot(size.width)}-light`);
+      });
     }
   }
 }
