@@ -145,6 +145,16 @@
   width: calc(50% - var(--space-1));
 }
 
+/* On a phone, Force march and its ⓘ take the row's whole width (review 5 of PR 1443, Important 1): in half a row, with
+   the run icon (#1133 C-12), its words broke inside a word. :nth-child(n) outranks the odd-last-button rule above. */
+@media (max-width: 719.98px) {
+  .travel__buttons--group > .travel__button-with-info:nth-child(n) {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    width: auto;
+  }
+}
+
 @media (min-width: 720px) {
   .travel__buttons--group {
     grid-template-columns: repeat(3, minmax(0, 1fr));

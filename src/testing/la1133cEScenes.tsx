@@ -14,6 +14,9 @@
 //   camp-quick       a quick camp's card: "Quick camp" with its ⓘ (C-35)
 //   camp-fuel        a camp whose packs hold no firewood (its sheet opens from Add firewood from packs; C-36)
 //   move-noterrain   Move the party with a pack that names no terrain (C-47)
+//   reminder-foot    a due card of six lines: {n} more and All done in its foot (C-6; review 5 of PR 1443)
+//   weather-roll     the players' weather roll: Enter roll with the dice (C-15)
+//   rest-minimise    the rest panel where it stands in the page: Minimise with its icon (C-10)
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -22,6 +25,7 @@ import type { CampRow } from '../modules/expedition/campPlay.ts';
 import { readExploration } from '../modules/expedition/modes.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import type { WeatherNow } from '../modules/expedition/procedure.ts';
+import type { RestFlow } from '../modules/expedition/restFlow.ts';
 import { readTable } from '../modules/expedition/tables.ts';
 import { toTravelGroup } from '../modules/expedition/travelPlay.ts';
 import { SWITCHES_OFF } from '../modules/expedition/townSwitches.ts';
@@ -31,12 +35,13 @@ import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampCard } from '../app/CampCard.tsx';
 import type { OpenCampaign } from '../app/Campaigns.tsx';
 import { campInfo } from '../app/campView.ts';
-import { HitPanel } from '../app/ReminderCard.tsx';
+import { HitPanel, ReminderCard } from '../app/ReminderCard.tsx';
+import { RestPanel } from '../app/RestPrompt.tsx';
 import { EscapeRollCard, GmBasePickCard, GmRequestCard } from '../app/RequestCard.tsx';
 import type { SecretView } from '../app/secretActivity.ts';
 import { MoveDialog } from '../app/TravelCard.tsx';
 import type { TravelView } from '../app/travelView.ts';
-import type { WeatherView } from '../app/WeatherCard.tsx';
+import { RollForm, type WeatherView } from '../app/WeatherCard.tsx';
 import { WeatherSheet } from '../app/WeatherSheet.tsx';
 import { entryOf, settingOfEntries } from './settingFixture.ts';
 
@@ -90,6 +95,20 @@ function SceneAlone({ scene, db, gm, campaignId }: { scene: string; db: Db; gm: 
   if (scene === 'move-noterrain') {
     const row = toTravelGroup({ id: 'travel-la1133c-e', campaign_id: campaignId, expedition_id: 'e-la1133c-e', group_number: 1, day: 0, total: 12, gm_per_day: null, pace: 'foot', spent: 5, forced: 0, terrain_id: null, route_id: null, version: 1 });
     return <MoveDialog view={bareFenView} row={row} who="the party" recent={[]} db={db} campaignId={campaignId} current={null} onMove={nothing} onClose={nothing} />;
+  }
+  if (scene === 'reminder-foot') {
+    const lines = ['Eat a ration', 'Check the lamps', 'Count the arrows', 'Mind the tide', 'Feed the mule', 'Mend the net'].map((name, i) => ({ ...wanderingCheck, key: `done:${i}`, decision: 'done', name }) as CardLine);
+    const actions = { onHit: nothing, onMiss: nothing, onDone: nothing, onAllDone: nothing, onModifier: nothing, onRecharge: nothing, onRoll: nothing, onCheckAgain: nothing };
+    return <ReminderCard title="Due now" card={lines} stepSeconds={null} startedAt={null} stepWord="turn" pace="turn" single={{ accent: true, clearable: true }} {...actions} />;
+  }
+  if (scene === 'weather-roll') return <RollForm label="Roll d6 for the weather" die="d6" onEnter={async () => false} />;
+  if (scene === 'rest-minimise') {
+    const flow = { answered: 1, members: ['actor-reed', 'actor-moss'] } as unknown as RestFlow;
+    const lines = [
+      { id: 'actor-reed', name: 'Reed of the Long Sedge Causeway', answer: 'resting' },
+      { id: 'actor-moss', name: 'Moss', answer: 'waiting' },
+    ] as Parameters<typeof RestPanel>[0]['lines'];
+    return <RestPanel flow={flow} lines={lines} group={null} day={false} called={null} onFlip={nothing} onAll={nothing} onMinimise={nothing} onRule={nothing} />;
   }
   return <p>No such scene: {scene}</p>;
 }

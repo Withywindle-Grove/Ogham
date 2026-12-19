@@ -137,6 +137,11 @@
 
 .weather-sheet__label .info-button {
   margin-block: calc(var(--space-3) * -1);
+  /* The ⓘ keeps its own face, not the label's small capitals (review 5 of PR 1443, nit 4). */
+  font-family: var(--font-body);
+  font-variant: normal;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .weather-sheet__season {

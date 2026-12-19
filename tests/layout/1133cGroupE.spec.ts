@@ -122,6 +122,18 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
       await page.getByRole('dialog', { name: /Reminders$/ }).getByRole('group', { name: 'Reminders to come' }).getByRole('button').first().click();
       const sheet = page.getByRole('dialog', { name: 'Change the reminder' });
       for (const name of ['Save the changes', /^(Stop it|Start it again)$/]) await expect(sheet.getByRole('button', { name }).locator('svg')).toHaveCount(1);
+      // The picture shows the sheet's foot, where its two buttons stand (review 5 of PR 1443, Important 2).
+      await sheet.getByRole('button', { name: 'Save the changes' }).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // The Modifier pop-up (C-5): −1 and +1 face with the sign drawn, the number in the words.
+    name: 'scene-modifier',
+    open: async (page) => {
+      await SCENES.find((s) => s.name === 'scene-check')!.open(page);
+      await page.getByRole('button', { name: '+ Modifier, Wandering check' }).click();
+      const faces = page.getByRole('dialog', { name: 'Modifier for Wandering check' }).getByRole('group', { name: 'Faces' });
+      for (const name of ['−1 face', '+1 face']) await expect(faces.getByRole('button', { name }).locator('svg')).toHaveCount(1);
     },
   },
   {
@@ -150,11 +162,25 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
-    // The players' day (C-12): Force march with its icon.
+    // The players' day (C-12): Force march with its icon, its words on one line (review 5 of PR 1443, Important 1:
+    // at 375 px they broke mid-word).
     name: 'force-march',
     open: async (page) => {
       await openFenTrek(page, 'player', /The Long Fen Road/);
-      await expect(page.getByRole('button', { name: 'Force march' }).locator('svg')).toHaveCount(1);
+      const button = page.getByRole('button', { name: 'Force march' });
+      await expect(button.locator('svg')).toHaveCount(1);
+      // The words' own lines (the icon left out): one top for every piece of the text.
+      const lines = await button.evaluate((el) => {
+        const tops = new Set<number>();
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const r of range.getClientRects()) if (r.width > 0) tops.add(Math.round(r.top));
+        }
+        return tops.size;
+      });
+      expect(lines).toBe(1);
     },
   },
   {
@@ -165,6 +191,20 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
       await page.getByRole('button', { name: 'Move', exact: true }).click();
       const pop = page.getByRole('dialog', { name: 'Move the party' });
       for (const name of ['Move', 'Cancel']) await expect(pop.getByRole('button', { name, exact: true }).locator('svg')).toHaveCount(1);
+    },
+  },
+  {
+    // Move the party with a place picked (C-14): Clear with its icon beside the place.
+    name: 'move-place',
+    open: async (page) => {
+      await openFenTrek(page, 'gm', /The Long Fen Road/);
+      await page.getByRole('button', { name: 'Move', exact: true }).click();
+      await page.getByRole('button', { name: 'Place (optional)' }).click();
+      await page.getByRole('button', { name: /^Other: / }).first().click();
+      await page.getByLabel("A place that isn't listed").fill('Heron Rise Ford');
+      await page.getByRole('button', { name: 'Set place' }).click();
+      const pop = page.getByRole('dialog', { name: 'Move the party' });
+      await expect(pop.getByRole('button', { name: 'Clear', exact: true }).locator('svg')).toHaveCount(1);
     },
   },
 ];
@@ -232,6 +272,16 @@ const LONE: Lone[] = [
     await expect(pop.getByText(/names no terrain/)).toHaveCount(0);
     for (const name of ['Move', 'Cancel']) await expect(pop.getByRole('button', { name, exact: true }).locator('svg')).toHaveCount(1);
   }],
+  // Review 5 of PR 1443, Important 2 (the rows still with no picture):
+  // A due card of six lines (C-6): "2 more" and All done in its foot, with their icons.
+  ['reminder-foot', async (page) => {
+    await iconOn(page, /^\d+ more$/);
+    await iconOn(page, 'All done');
+  }],
+  // The players' weather roll (C-15): Enter roll with the dice.
+  ['weather-roll', async (page) => iconOn(page, 'Enter roll')],
+  // The rest panel (C-10): Minimise with its icon.
+  ['rest-minimise', async (page) => iconOn(page, 'Minimise')],
 ];
 
 /** The rows no app scene reaches, drawn alone (src/testing/la1133cEScenes.tsx; the driver's ask of 19 Dec 2026). */

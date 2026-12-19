@@ -535,8 +535,6 @@ describe('The travel card (M5b step 1)', () => {
     expect(wearyOn(wren)).toEqual([]);
   });
 
-  // Purpose: the GM marks a group lost and gets the Lost card with Found the way and Still lost; Still lost counts the
-  // morning, Found the way ends it and the card goes away. The card itself shows each result, so no toast tells it (#1342).
   // Purpose (#1133 C-11 to C-14, C-48; Francis's pick of 19 Dec 2026): the GM's travel buttons draw their icon at the
   // left of the word: Set by hand (Spend the day looking and Mark lost have none that fits), Found the way and Still
   // lost, Set by hand's Save and Cancel, Move's Move and Cancel; Set by hand's how-to is off the face, behind the ⓘ
@@ -586,6 +584,8 @@ describe('The travel card (M5b step 1)', () => {
     expect(move.getByRole('button', { name: 'Move' })).toBeTruthy();
   });
 
+  // Purpose: the GM marks a group lost and gets the Lost card with Found the way and Still lost; Still lost counts the
+  // morning, Found the way ends it and the card goes away. The card itself shows each result, so no toast tells it (#1342).
   it('Mark lost shows the Lost card to the GM, with Found the way and Still lost, and no toast', async () => {
     const { gm, campaign, wren, ash } = table();
     withRules(campaign, gm);
