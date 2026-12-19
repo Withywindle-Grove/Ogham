@@ -5,6 +5,9 @@
 //   2. Reading a test file, and the same verbs on other files, go through, and so does a whole-branch checkout.
 //   3. A write chained after something harmless, or inside a `&&`, is still seen; a quoted ';' does not split.
 //   4. `git rm` of a test file that tests only deleted code goes through (Scene loop retro, finding 5).
+//   5. A script run by node, python or the like, inline or from an untracked file, whose code writes files and names a
+//      test file, is blocked; one that only reads, writes other files, or is tracked by the repository goes through
+//      (retro of the Notices loop, finding 5).
 import { describe, expect, it } from 'vitest';
 import { decide, MESSAGE } from './guard-test-shell.mjs';
 
@@ -69,6 +72,42 @@ describe('the test files by shell guard', () => {
       expect(decide({ tool_name: 'Bash', tool_input: { command } }, moved)).toBe(MESSAGE);
     }
     expect(decide({ tool_name: 'Bash', tool_input: { command: 'rm src/app/TravelPopUp.test.tsx' } }, world)).toBeNull();
+  });
+
+  // Purpose 5 (retro of the Notices loop, finding 5).
+  describe('a script run by an interpreter', () => {
+    const files = {
+      '/w/fix.mjs': "import { readFileSync, writeFileSync } from 'node:fs';\nconst f = 'src/app/smoke.test.tsx';\nwriteFileSync(f, readFileSync(f, 'utf8').replace('a', 'b'));\n",
+      '/w/edit.py': "import sys\nfor p in sys.argv[1:]:\n    open(p, 'w').write('x')\n",
+      '/w/specs.py': "import glob\nfor p in glob.glob('tests/layout/*.ts'):\n    print(open(p).read())\n",
+      '/w/scripts/tool.mjs': "import { writeFileSync } from 'node:fs';\nwriteFileSync('tests/layout/x.spec.ts', '');\n",
+      '/w/docs.mjs': "import { writeFileSync } from 'node:fs';\nwriteFileSync('docs/notes.md', 'x');\n",
+    };
+    const world = { cwd: '/w', exists: (path) => path in files, read: (path) => files[path], tracked: (path) => path === '/w/scripts/tool.mjs' };
+    const at = (command) => decide({ tool_name: 'Bash', tool_input: { command } }, world);
+
+    it.each([
+      "node -e \"require('fs').writeFileSync('src/app/smoke.test.tsx', '')\"",
+      "python3 -c \"open('tests/layout/importCard.spec.ts', 'w').write('x')\"",
+      "python3 - <<'EOF'\nopen('tests/layout/importCard.spec.ts', 'w').write('x')\nEOF",
+      'node fix.mjs',
+      'python3 edit.py tests/layout/importCard.spec.ts',
+    ])('blocks %s', (command) => {
+      expect(at(command)).toBe(MESSAGE);
+    });
+
+    // Code that only reads tests, code that writes other files, a script the repository tracks, and a module run with
+    // -m go through.
+    it.each([
+      "node -e \"console.log(require('fs').readFileSync('src/app/smoke.test.tsx', 'utf8').length)\"",
+      'python3 specs.py',
+      'node docs.mjs',
+      'node scripts/tool.mjs',
+      'python3 -m pytest tests/',
+      'node missing.mjs src/app/smoke.test.tsx',
+    ])('lets %s through', (command) => {
+      expect(at(command)).toBeNull();
+    });
   });
 
   // Purpose 3.

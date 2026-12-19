@@ -11,15 +11,22 @@
 // A test file is what `isTestFile` (scripts/guard-tests.mjs) says, or the folder of the layout or database tests
 // (`tests/layout`, `supabase/tests`). Reading is free:
 // `grep`, `cat`, `git diff`, `git log` and `git checkout <branch>` (no `--`, no test file) go through. It stops a mistake;
-// it is not a lock (a script that writes the file, `python -c`, is not seen).
+// it is not a lock.
+// Retro of the Notices loop, finding 5 (a builder's script reordered a test and dropped a `waitFor`): it also blocks a
+// script run by an interpreter (`node`, `python`, `perl`, `ruby`, `bun`, `deno`, `tsx`) when its code writes files and
+// names a test file or a test folder. The code is the text of `-e`, `-c`, `-p` or a here-document (the whole command),
+// or the script file's text, read when the hook runs; the command's own words count as names too. A script file the
+// repository tracks, or one under node_modules, goes through: it is a reviewed tool (`node scripts/…`).
 // Except (Scene loop retro, finding 5): `git rm` of test files that each test only code already deleted goes through
 // (`isDeadTestFile`, scripts/guard-tests.mjs: every test names what a gone module exported), so dead code and its
 // tests leave in one commit.
 // Claude Code passes the tool call as JSON on stdin; exit code 2 blocks it and shows the message on stderr.
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { isDeadTestFile, isTestFile } from './guard-tests.mjs';
+import { withoutGitVariables } from './git-test-env.mjs';
 
 export const MESSAGE =
   'Blocked: this command writes to a test file. Test files are changed only with the Edit or Write tool, so the test ' +
@@ -124,11 +131,62 @@ function writesTest(segment, world) {
   return false;
 }
 
+/** A program that runs a script: `node`, `python3`, `py`, `perl`, `ruby`, `bun`, `deno`, `tsx`, `ts-node`. */
+const INTERPRETER = /^(?:node|nodejs|python[\d.]*|py|perl|ruby|bun|deno|tsx|ts-node)(?:\.exe)?$/i;
+
+/** A flag whose next word is code: `node -e`, `node -p`, `node --eval`, `python -c`, `perl -e`, `perl -pe`. */
+const INLINE = /^(?:-[a-zA-Z]*[ecpE]|--eval|--print)$/;
+
+/** Code that writes, moves or deletes a file. */
+const WRITES =
+  /\b(?:writeFileSync|writeFile|appendFileSync|appendFile|createWriteStream|renameSync|unlinkSync|rmSync|copyFileSync|cpSync|truncateSync|write_text|write_bytes|shutil|os\.remove|os\.replace|os\.rename|os\.unlink)\b|\.(?:rename|unlink|rm|copyFile|cp|truncate)\(|\bopen\([^)]*,\s*['"][wax]|\.write\(/;
+
+/** Whether a text names a test file, or a folder of tests, in any of its words. */
+function namesTest(text) {
+  if (/(?:^|[\s'"`/(])tests[/\\]/.test(text)) return true;
+  return [...text.matchAll(/[\w@.*/\\-]+/g)].some((m) => isTestWord(m[0]));
+}
+
+/** Whether a segment runs a script whose code writes files and names a test file. */
+function runsTestWriter(segment, command, world) {
+  const w = words(segment);
+  const verb = w.findIndex((x) => INTERPRETER.test(x.replace(/\\/g, '/').split('/').pop() ?? ''));
+  if (verb < 0) return false;
+  const rest = w.slice(verb + 1);
+  // Code in the command itself: `-e`/`-c`, a here-document, or code read from stdin (`python3 -`).
+  if (rest.some((x) => INLINE.test(x)) || segment.includes('<<') || rest[0] === '-') return WRITES.test(command) && namesTest(command);
+  if (rest.includes('-m')) return false; // `python -m pytest`: a module, not a script file.
+  const file = rest.find((x) => !x.startsWith('-'));
+  if (!file || /(?:^|[/\\])node_modules[/\\]/.test(file)) return false;
+  const full = resolve(world.cwd ?? process.cwd(), file);
+  if (!world.exists(full) || (world.tracked ?? (() => false))(full)) return false;
+  let text = '';
+  try {
+    text = world.read(full);
+  } catch {
+    return false;
+  }
+  return WRITES.test(text) && namesTest(`${text}\n${rest.join(' ')}`);
+}
+
+/** Whether git tracks a file (a script the repository holds was reviewed). */
+function trackedByGit(path) {
+  try {
+    execFileSync('git', ['ls-files', '--error-unmatch', path], { cwd: dirname(path), env: withoutGitVariables(process.env), stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The block message, or null to let the call through. */
-export function decide(input, world = { exists: existsSync, read: (path) => readFileSync(path, 'utf8') }) {
+export function decide(input, world = { exists: existsSync, read: (path) => readFileSync(path, 'utf8'), tracked: trackedByGit }) {
   const command = input?.tool_input?.command;
   if (typeof command !== 'string') return null;
-  return segments(command).some((segment) => writesTest(segment, world)) ? MESSAGE : null;
+  const here = { ...world, cwd: world.cwd ?? (typeof input?.cwd === 'string' ? input.cwd : undefined) };
+  const parts = segments(command);
+  if (parts.some((segment) => writesTest(segment, here))) return MESSAGE;
+  return parts.some((segment) => runsTestWriter(segment, command, here)) ? MESSAGE : null;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
