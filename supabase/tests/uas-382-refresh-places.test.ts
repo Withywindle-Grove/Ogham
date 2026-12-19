@@ -20,7 +20,7 @@ import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { placeFromPack } from '../../src/modules/expedition/placeFromPack.ts';
-import { editPlace, loadGroupPlaces, loadPackPlaceEntry, showPiece } from '../../src/modules/expedition/placePlay.ts';
+import { editPlace, loadGroupPlaces, loadReadablePlaceEntry, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { refreshesOf } from '../../src/modules/expedition/refreshPlaces.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
@@ -77,7 +77,7 @@ const placeId: Record<string, string> = {};
 const otherPlace = { retired: '', elsewhere: '' };
 
 const make = async (campaignId: string, id: string) =>
-  (await ok(as(world.gm, placeFromPack, { campaignId, entry: (await loadPackPlaceEntry(asDb(world.gm), packId, id))! }))).id;
+  (await ok(as(world.gm, placeFromPack, { campaignId, entry: (await loadReadablePlaceEntry(asDb(world.gm), packId, id))! }))).id;
 /** A place's words as stored: its name, players' name, notes and live pieces in order. */
 async function wordsOf(id: string) {
   const [place, notes, pieces] = await Promise.all([
@@ -114,7 +114,7 @@ beforeAll(async () => {
   for (const id of ['sunken-mill', 'fen-lock', 'ferry-house', 'fenwick', 'reed-chapel']) placeId[id] = await make(world.campaignId, id);
 
   // The GM edits the lock's notes.
-  const lock = await ok(as(world.gm, placeFromPack, { campaignId: world.campaignId, entry: (await loadPackPlaceEntry(asDb(world.gm), packId, 'fen-lock'))! }));
+  const lock = await ok(as(world.gm, placeFromPack, { campaignId: world.campaignId, entry: (await loadReadablePlaceEntry(asDb(world.gm), packId, 'fen-lock'))! }));
   await ok(as(world.gm, editPlace, { campaignId: world.campaignId, place: lock, notes: { doors: 'It opens at low water.' } }));
 
   // The party is at the ferry house and has been shown its description; the chapel's was shown from its town, hidden again.
@@ -226,7 +226,7 @@ describe('an Update and its Undo', () => {
     await update(fen('2'));
     const third = await update(fen('3'));
     expect((await bodies(placeId['sunken-mill']!))[0]).toBe('Black water laps at a rotted millwheel. Reeds choke it now, and frost.');
-    const mill = await ok(as(world.gm, placeFromPack, { campaignId: world.campaignId, entry: (await loadPackPlaceEntry(asDb(world.gm), packId, 'sunken-mill'))! }));
+    const mill = await ok(as(world.gm, placeFromPack, { campaignId: world.campaignId, entry: (await loadReadablePlaceEntry(asDb(world.gm), packId, 'sunken-mill'))! }));
     await ok(as(world.gm, editPlace, { campaignId: world.campaignId, place: mill, notes: { traps: 'The loft floor is rotten.' } }));
     await third.undo();
     expect((await wordsOf(placeId['sunken-mill']!)).notes.traps).toBe('The loft floor is rotten.');

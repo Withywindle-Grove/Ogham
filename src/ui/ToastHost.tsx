@@ -1,5 +1,7 @@
-// The app's one toast (docs/06 "Toasts with Undo"; ruled 2026-10-25): one at a time, above the tab bar, 6 seconds
-// with a draining bar and Undo. Any screen shows one through useToast(); a new toast replaces the one showing.
+// The app's one toast (docs/06 "Toasts with Undo"; ruled 2026-10-25, la-6): one at a time, above the tab bar, 3 seconds
+// with a draining bar and Undo (page 92 part 2, ⚑ 8), held while a pointer, a finger or focus is on it (tr-15), closed
+// at once by a tap elsewhere or a swipe on it (⚑ 9). Any screen shows one
+// through useToast(); a new toast replaces the one showing, held or not (tr-7).
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { SHEET_PHONE } from './Dialog.tsx';
 import { Toast } from './parts.tsx';
@@ -17,8 +19,6 @@ export interface ToastRequest {
   warning?: string;
   /** A plain second line under the words: the split after damage (pp-33, page 66, "4 from bonus HP, 2 from HP"). */
   detail?: string;
-  /** The **icon Undo** variant: Undo as a small stacked button, the turned-back arrow above the word (the stash's Take, ⚑ 6). */
-  undoIcon?: boolean;
   /** Drawn in the book's faces (`.book-faces`): set for every toast shown from inside `BookToasts` (the Pack tab, K29). */
   book?: boolean;
 }
@@ -213,7 +213,8 @@ export function ToastHost({ children }: { children: ReactNode }) {
     };
     place();
     const watch = typeof MutationObserver !== 'undefined' ? new MutationObserver(place) : null;
-    watch?.observe(document.body, { childList: true, subtree: true });
+    // A kept tab shown or hidden flips `hidden` and adds no node (SB-5; the review of PR 906, finding 4).
+    watch?.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
     return () => {
@@ -262,7 +263,6 @@ export function ToastHost({ children }: { children: ReactNode }) {
             detail={current.detail}
             warning={current.warning}
             error={current.error}
-            undoIcon={current.undoIcon}
             onDone={done}
             onUndo={
               current.onUndo

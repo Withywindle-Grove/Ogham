@@ -23,6 +23,11 @@ import { MoveOnSpecimens } from './MoveOnSpecimens.tsx';
 import { KnowledgeSpecimens } from './KnowledgeSpecimens.tsx';
 import { PlayersPlaceCardSpecimens } from './PlayersPlaceCardSpecimens.tsx';
 import { CallCardSpecimens } from './CallCardSpecimens.tsx';
+import { ButtonGroupSpecimens } from './ButtonGroupSpecimens.tsx';
+import { ButtonTipSpecimens } from './ButtonTipSpecimens.tsx';
+import { TileGridSpecimens } from './TileGridSpecimens.tsx';
+import { PackPicksSpecimens } from './PackPicksSpecimens.tsx';
+import { MenuBarSpecimens } from './MenuBarSpecimens.tsx';
 import { FindCardSpecimens } from './FindCardSpecimens.tsx';
 import { TraitListSpecimens } from './TraitListSpecimens.tsx';
 import { GmAttentionSpecimens } from './GmAttentionSpecimens.tsx';
@@ -36,6 +41,8 @@ import {
   GuidedInstruction,
   HowMany,
   HpBar,
+  LoadBar,
+  FillBar,
   Breakdown,
   CloseButton,
   InfoButton,
@@ -43,6 +50,7 @@ import {
   Note,
   OfflinePill,
   OptionRow,
+  PinStar,
   RowList,
   SaveRow,
   SkeletonRows,
@@ -73,6 +81,7 @@ import { CreationGearSpecimens } from './CreationGearSpecimens.tsx';
 import { CreationLongTablesSpecimens } from './CreationLongTablesSpecimens.tsx';
 import { EndSafetySpecimens } from './EndSafetySpecimens.tsx';
 import { NightRestSpecimens } from './NightRestSpecimens.tsx';
+import { MagicRulesSpecimens } from './MagicRulesSpecimens.tsx';
 import { PrepareSpecimens } from './PrepareSpecimens.tsx';
 import { PackLoadSpecimens } from './PackLoadSpecimens.tsx';
 import { PackStandardSpecimens } from './PackStandardSpecimens.tsx';
@@ -86,6 +95,7 @@ import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
 import { LevelNameSpecimens } from './LevelNameSpecimens.tsx';
 import { WeatherSheetSpecimens } from './WeatherSheetSpecimens.tsx';
 import { StockToggleSpecimens } from './StockToggleSpecimens.tsx';
+import { SpellListsSpecimens } from './SpellListsSpecimens.tsx';
 import { MagicBlock } from '../ui/MagicBlock.tsx';
 import { magicOf } from '../modules/characters/magic.ts';
 
@@ -462,7 +472,7 @@ export function Gallery() {
             <StatusSymbol name="Charmed" />
           </div>
         </Specimen>
-        <Specimen name="Toast with Undo (8 seconds; the bar holds still under reduced motion)">
+        <Specimen name="Toast with Undo (3 seconds, held under a pointer, a finger or focus; under reduced motion the bar holds still and fades)">
           {toast ? (
             <Toast text={toast} onUndo={() => setToast(null)} onDone={() => setToast(null)} seconds={600} />
           ) : (
@@ -473,6 +483,23 @@ export function Gallery() {
         </Specimen>
         <Specimen name="Toast, action variant: a new version held back (F55, au-2); Reload switches only when nothing would be lost">
           <Toast text={READY_WORDS} action={{ label: 'Reload', run: () => undefined }} onDone={() => undefined} seconds={600} />
+        </Specimen>
+        <Specimen name="Toast, second line: where or to whom, muted under the bold words (la-6, 79-8 T1)">
+          <Toast text="Gave the eel knife" detail="Tamsin has it now" onUndo={() => undefined} onDone={() => undefined} seconds={600} />
+        </Specimen>
+        <Specimen name="Toast, words only: never narrower than five taps (tr-17)">
+          <Toast text="Saved" onDone={() => undefined} seconds={600} />
+        </Specimen>
+        <Specimen name="Toast, error: the ✕ on a danger disc, Problem read first (tr-9, tr-13)">
+          <Toast text="Couldn't mark it seen. Check your connection and try again." error onDone={() => undefined} seconds={600} />
+        </Specimen>
+        <Specimen name="Toast, a long error: over two lines on a phone, twice its time, never more (tr-15)">
+          <Toast
+            text="Couldn't swap the Lantern Warden's garb for the Reed Mother's. Check your connection and try again."
+            error
+            onDone={() => undefined}
+            seconds={600}
+          />
         </Specimen>
         <Specimen name="Dialog (only for irreversible or high-cost actions), shown open; the button opens the real one">
           <Dialog preview label="End the expedition?" onClose={() => undefined}>
@@ -498,6 +525,15 @@ export function Gallery() {
             <HpBar fills={[1, 1, 1, 1, 1, 1, 1, 0, 0, 0]} />
             <HpBar fills={[1, 1, 0.8, 0]} />
             <HpBar fills={[0, 0, 0, 0, 0, 0]} />
+          </div>
+        </Specimen>
+        <Specimen name="Load bar (M1, pt-43): a block a level, pale to red, the load the dark fill; with the levels named (85-A1); empty; 999; over the most; the fill bar (pt-49), a container's one band">
+          <div className="gallery__col gallery__col--full">
+            <LoadBar load={173} limits={[250, 500, 750, 1000]} names={['Unhurried', 'Laden', 'Slowed', 'Burdened']} />
+            <LoadBar load={0} limits={[250, 500, 750, 1000]} />
+            <LoadBar load={999} limits={[400, 1200]} />
+            <LoadBar load={1300} limits={[250, 500, 750, 1000]} over />
+            <FillBar value={63} of={400} />
           </div>
         </Specimen>
         <Specimen name="Breakdown (sr-8: rows, the to-hit row by AC, where it comes from)">
@@ -565,21 +601,28 @@ export function Gallery() {
             />
           </div>
         </Specimen>
-        <Specimen name="Use dots (2 of 3 left, none left) and the Magic tab's spells by level (dots a casting, Cast; a cast one crossed out, last)">
+        <Specimen name="Use dots (2 of 3 left, none left) and the Magic tab's spells by level (embers a casting, arcane blue and divine gold; the pin star first; a reversible spell's other way; Cast; a cast one crossed out, last)">
           <div className="gallery__col">
             <UseDots name="Ember ward" uses={3} spent={1} onChange={(n) => setToast(`${3 - n} left`)} />
             <UseDots name="Reed step" uses={1} spent={1} onChange={(n) => setToast(`${1 - n} left`)} />
             <SpellLevel
               level={1}
               slots={2}
-              spells={[{ key: 'm', name: 'Mire lamp', line: '6 turns, 30 ft', times: 2, left: 1 }]}
+              kind="arcane"
+              star={(key) => <PinStar pinned={key === 'm'} of={key === 'm' ? 'Mire lamp' : 'Glimmer'} onToggle={() => setToast(`Pinned ${key}`)} />}
+              spells={[
+                { key: 'm', name: 'Mire lamp', line: '6 turns, 30 ft', times: 2, left: 1 },
+                { key: 'g', name: 'Glimmer', line: '5 turns, 30 ft', times: 3, left: 3 },
+              ]}
               onOpen={(key) => setToast(`Opened ${key}`)}
               onCast={(key) => setToast(`Cast ${key}`)}
             />
             <SpellLevel
               level={2}
               slots={99}
+              kind="divine"
               spells={[
+                { key: 'w', name: 'Mend wounds', line: 'instant, touch', times: 2, left: 2, reverse: { name: 'Open wounds', at: 'cast' } },
                 { key: 'b', name: 'Beacon', line: 'Until dawn, Touch', times: 1, left: 0 },
                 { key: 'h', name: 'Hush of the long fen at the hour before the tide turns', line: '12 turns, 120 ft', times: 1, left: 1 },
               ]}
@@ -613,7 +656,7 @@ export function Gallery() {
                   Full character sheet
                 </MenuItem>
                 <MenuItem icon="company" onClick={() => undefined}>
-                  Company
+                  Party
                 </MenuItem>
                 <MenuItem icon="scales" onClick={() => undefined}>
                   Setting rules
@@ -892,7 +935,7 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their approved pictures (stk-1, st-6: the shared stacked button); new pictures. */}
-      <Section id="stacked-button" title="The stacked button: the icon above its word, secondary and primary">
+      <Section id="stacked-button" title="The stacked button: the icon at the left of its word, secondary and primary">
         <StackedButtonSpecimens Specimen={Specimen} />
       </Section>
 
@@ -971,6 +1014,42 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (spec adventure-format, #374 T-1, for sitting C): new pictures. */}
       <Section id="source-list" title="A creature printed twice: its list of pages as one source line">
         <SourceListSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (la-4, 79-4 G2); new pictures. */}
+      <Section id="button-group" title="The button group: one height, equal widths, the icon beside the word">
+        <ButtonGroupSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (la-5, 79-7 B1, 79-11); new pictures. */}
+      <Section id="tile-grid" title="The tile grid: four columns, static and outlined tiles">
+        <TileGridSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (mpd-1 to mpd-3; 89-D1, 89-D2, 89-D6); new pictures. */}
+      <Section id="menu-bar" title="The Menu bar and its drawer: ≡ and Notices, the title, Sections">
+        <MenuBarSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (loop 9a, RC-3 #981; page 84, 84-G1): new pictures. */}
+      <Section id="magic-rules" title="Magic rules: the setting's magic chapter, its headings as contents">
+        <MagicRulesSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (loop 9a, RC-4 #982; page 84, 84-H1): new pictures. */}
+      <Section id="spell-lists" title="Spell lists: every spell on every list, as the book's tables">
+        {/* No BookType: the Magic tab opens Spell lists outside its book type (delta review 2 of PR 1009). */}
+        <SpellListsSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their approved pictures (LR-5, #1026; page 85, 85-J and 85-K). */}
+      <Section id="pack-picks" title="The Pack tab's picks: J2, the track; K1 Rose, the leaving fill">
+        <PackPicksSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (page 92 part 2, ⚑ 10; 92-8, 92-P3); new pictures. */}
+      <Section id="button-tip" title="The pop-up from the button: a refusal beside the tapped button, until the next tap">
+        <ButtonTipSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (

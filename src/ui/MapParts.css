@@ -383,3 +383,56 @@
     align-items: flex-start;
   }
 }
+
+/* A level's map file (dungeon-maps DM1; frame 82-7, redrawn 17 Dec): a tile where the level's map stands, its title
+   with ⓘ at the right, and "Add the map file" across the tile at its foot; in the pop-up, the lines with room between
+   them, ⓘ at the right under them, and the answers as one group of one width. */
+.level-file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  margin-block-start: var(--space-2);
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  min-width: 0;
+}
+
+.level-file__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.level-file__add,
+.level-file__sending {
+  margin-block-start: var(--space-2);
+}
+
+/* Across the tile, as 82-7 draws it. */
+.level-file__add {
+  inline-size: 100%;
+}
+
+.level-file__sending {
+  margin-block-end: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.level-file__info {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.level-file__found {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
+
+.level-file__found li {
+  margin-block: var(--space-2);
+  overflow-wrap: anywhere;
+}

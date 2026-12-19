@@ -11,6 +11,12 @@ describe('parseArgs', () => {
     expect(parseArgs(['--related', '--staged', '--times', '3'])).toMatchObject({ related: true, staged: true, times: 3 });
   });
 
+  // --staged alone names the staged test files: the pre-commit hook gives it for a merge of a tree that already passed
+  // the full check (dungeon turn retro, finding 3).
+  it('reads --staged alone as the staged test files, 5 times', () => {
+    expect(parseArgs(['--staged'])).toMatchObject({ related: false, staged: true, files: [], times: 5 });
+  });
+
   // A run with nothing to run, or a count that is not a whole number, is refused.
   it('refuses missing files, a missing base and a bad count', () => {
     expect(parseArgs([]).error).toBeDefined();
@@ -62,6 +68,51 @@ describe('run', () => {
     const lines = [];
     expect(run(['src/t.test.tsx', '--times', '2'], { vitest: () => ({ ok: true, failed: [] }), log: (l) => lines.push(l) })).toBe(0);
     expect(lines.at(-1)).toContain('all 2 runs passed');
+  });
+
+  // Purpose (retro of device copy two, finding 5): each run's line, and a last line before the verdict, say how many test
+  // files vitest ran and how long it took, so a slow merge shows its cost.
+  it('prints the number of test files and the time of each run, and of all of them', () => {
+    const lines = [];
+    let t = 0;
+    const now = () => (t += 4000);
+    const vitest = () => ({ ok: true, failed: [], testFiles: 47 });
+    expect(run(['src/t.test.tsx', '--times', '2'], { vitest, now, log: (l) => lines.push(l) })).toBe(0);
+    expect(lines).toContain('  run 1: passed, 47 test file(s), 4 s');
+    expect(lines).toContain('test:repeat: 47 test file(s) per run, 2 runs, 20 s in all.');
+    expect(lines.at(-1)).toContain('all 2 runs passed');
+  });
+
+  // A merge of a checked tree (dungeon turn retro, finding 3: a one-word merge took 28 minutes on the related run)
+  // repeats only the test files it changes, as plain files, not `vitest related` on its source files.
+  it('repeats only the changed test files with --staged alone', () => {
+    const calls = [];
+    const lines = [];
+    const changed = () => ['src/app/GmPlacePage.tsx', 'src/app/gmPlacePageDungeon.test.tsx', 'scripts/a.test.mjs', 'scripts/a.mjs'];
+    const vitest = (files, related) => (calls.push({ files, related }), { ok: true, failed: [] });
+    expect(run(['--staged'], { changed, vitest, log: (l) => lines.push(l) })).toBe(0);
+    expect(calls).toHaveLength(5);
+    expect(calls[0]).toEqual({ files: ['src/app/gmPlacePageDungeon.test.tsx', 'scripts/a.test.mjs'], related: false });
+    expect(lines.join('\n')).toContain('2 changed test file(s)');
+  });
+
+  // A checked-tree merge that changes no test file says so and runs nothing.
+  it('skips with --staged alone when no test file changed', () => {
+    let called = false;
+    const lines = [];
+    const vitest = () => ((called = true), { ok: true, failed: [] });
+    expect(run(['--staged'], { changed: () => ['src/app/GmPlacePage.tsx'], vitest, log: (l) => lines.push(l) })).toBe(0);
+    expect(called).toBe(false);
+    expect(lines.join('\n')).toContain('no test file changed');
+  });
+
+  // The race guard stays: --related --staged still runs `vitest related` on every changed source and test file.
+  it('keeps the related run for --related --staged', () => {
+    const calls = [];
+    const vitest = (files, related) => (calls.push({ files, related }), { ok: true, failed: [] });
+    const changed = () => ['src/app/GmPlacePage.tsx', 'src/app/gmPlacePageDungeon.test.tsx'];
+    expect(run(['--related', '--staged'], { changed, vitest, log: () => {} })).toBe(0);
+    expect(calls[0]).toEqual({ files: ['src/app/GmPlacePage.tsx', 'src/app/gmPlacePageDungeon.test.tsx'], related: true });
   });
 
   // Bad arguments stop before any run.

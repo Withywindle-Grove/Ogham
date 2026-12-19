@@ -24,7 +24,7 @@ const playerItems = (
       Full character sheet
     </MenuItem>
     <MenuItem icon="company" onClick={none}>
-      Company
+      Party
     </MenuItem>
     <MenuItem icon="scales" onClick={none}>
       Setting rules
@@ -120,7 +120,7 @@ export function PhoneNavSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
             settings={none}
             gm={
               <MenuItem icon="company" onClick={none}>
-                Companies
+                Parties
               </MenuItem>
             }
           >

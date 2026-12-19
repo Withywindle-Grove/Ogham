@@ -13,6 +13,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { startExpedition } from '../testing/depart.ts';
+import { closePopUp, openDue } from '../testing/openWaiting.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -60,14 +61,17 @@ it("the GM's Encounter check offers the night-only check at the night stop and t
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Long Fen Road/ }));
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Started session 1');
+  await screen.findByText('Session 1.');
   await startExpedition(user);
-  await screen.findByRole('heading', { name: /^The Mustering Field, day 1/ });
+  await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   // S2/S3 (page 16, T6b): Make camp and Encounter check are icon buttons in the band's Quick actions, not in ⋯.
   const quick = async (name: string) => within(await screen.findByRole('group', { name: 'Quick actions' })).getByRole('button', { name });
+  // The check's line is an item of Notices on the place page (notices-for-the-gm): the pop-up is closed first, so the
+  // band's button is tapped, then the line is opened.
   const dueCard = async () => {
+    await closePopUp(user);
     await user.click(await quick('Encounter check'));
-    return within(await screen.findByRole('region', { name: 'Due' }));
+    return waitFor(() => openDue(user, /, now$/));
   };
 
   // By day (no camp, the clock at the morning start): Stalkers, not Prowlers.

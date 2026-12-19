@@ -31,7 +31,7 @@ import type { SetIconName } from '../ui/iconSet.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { BookFacesScope, Dialog } from '../ui/Dialog.tsx';
 import { DiceWords, DieGlyph, dieOf } from '../ui/dice.tsx';
-import { Icon, StepIcon } from '../ui/icons.tsx';
+import { Icon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
 import { SyncTag, ValueReturn, WarningSign } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import './SceneBand.css';
@@ -242,7 +242,8 @@ const BAND_MARKS: Readonly<Record<BandMark, { label: string; word: string }>> = 
 /**
  * The band's icon buttons (S2, st-4; page 16, T6b): Make camp, Encounter check, Leave the dungeon. Read aloud by their
  * words; 52 px squares; never the accent. From the band's words line (1180 px wide, sf-18; `SceneBand.css`) each shows
- * its short word under its mark ("Camp", "Encounter", "Leave"), as the stacked button; narrower, the mark alone.
+ * its short word at the right of its mark ("Camp", "Encounter", "Leave"), as the stacked button since #1130; narrower,
+ * the mark alone.
  * `BandTools` holds them left of Next turn on a tablet and on a row of their own under the date on a phone (T8a). A
  * blocked one stays tappable and says why (the caller's tap).
  */
@@ -323,7 +324,7 @@ function useOneLineFit(value: string) {
 }
 
 /** One fact: its icon, label, value and small line, each kept to one line (tv-1); the whole tile is the tap that opens it. */
-function FactTile({ fact, onOpen, shift = 0, waiting = false }: { fact: Fact; onOpen: () => void; shift?: number; waiting?: boolean }) {
+export function FactTile({ fact, onOpen, shift = 0, waiting = false }: { fact: Fact; onOpen: () => void; shift?: number; waiting?: boolean }) {
   const die = fact.die ? dieOf(fact.die) : null;
   const valueRef = useOneLineFit(fact.value);
   return (
@@ -337,7 +338,7 @@ function FactTile({ fact, onOpen, shift = 0, waiting = false }: { fact: Fact; on
       onClick={onOpen}
     >
       <span className="scene-fact__icon">
-        {fact.id === 'check' ? <Icon name={ENCOUNTER_MARK} size={24} /> : <StepIcon name={FACT_ICON[fact.id]} size={24} />}
+        {fact.id === 'check' ? <Icon name={ENCOUNTER_MARK} size={24} /> : fact.icon ? <WeatherSymbol name={fact.icon} size={24} /> : <StepIcon name={FACT_ICON[fact.id]} size={24} />}
       </span>
       <span className="scene-fact__label label">{fact.label}</span>
       <span className="scene-fact__value">

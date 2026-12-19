@@ -3,13 +3,14 @@
 // plain words:
 //   1. In the notices sheet, "To finish" is no card: "You can play now." a plain line, each step a row with its chevron
 //      and a dotted rule under it (M1e), and a step still opens.
-//   2. The right column's section headings (Scores, Saves, Movement, Abilities and traits, Skills, Languages) and Details are small
+//   2. The right column's section headings (Abilities and traits, Skills, Languages) and Details are small
 //      capitals at "At hand"'s size and look, every letter a small capital; the full sheet's own page keeps its own.
+//      Scores, Saves and Movement are tiles since la-11 (79-11): their labels are the tiles' plain 14 px words.
 //   3. The foot's rows (Abilities, Traits, Notes) are one list: each straight under the last, about 65 px a row on a
 //      tablet (M1a) and a phone (M1f), not about 105.
 //   4. The languages' words are regular, not bold; the full sheet's own page keeps them bold.
-//   5. On a 375 px phone the speed card and the load card sit side by side (M1f), with no sideways scroll, and with 999
-//      bundles of reeds ("Can't move") too.
+//   5. On a 375 px phone the speed card takes the whole row and the load card sits under it (lsc-5, frame 91-P, which
+//      replaces M1f's side by side), with no sideways scroll, and with 999 bundles of reeds ("Can't move") too.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
@@ -20,11 +21,13 @@ const SIZES = [
   { name: 'tablet', width: 1024, height: 768 },
 ] as const;
 const SCHEMES = ['light', 'dark'] as const;
+const NOTICES = '.notices-box, .top-row--menu-bar .notices-button';
 
 async function openPlayer(page: Page, flag = '1') {
   await page.goto(`/layout.html?as=player&p1=${flag}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await expect(page.locator('.notices-box')).toBeVisible();
+  // The phone's notices box, or (mpa2, mpd-3) the tablet's Notices button in the bar.
+  await expect(page.locator(NOTICES)).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
 }
@@ -47,7 +50,7 @@ for (const scheme of SCHEMES) {
       test(`1. "To finish" in the notices sheet: a plain line and rows with chevrons, no card (${size.name}, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await openPlayer(page, 'finish');
-        await page.locator('.notices-box').first().click();
+        await page.locator(NOTICES).first().click();
         const sheet = page.getByRole('dialog', { name: 'Notices' });
         await sheet.getByRole('button', { name: 'Next' }).click();
         await settled(page);
@@ -80,9 +83,15 @@ for (const scheme of SCHEMES) {
         const atHand = await typeOf(page, '[aria-label="At hand"] .pack__group-title');
         expect(atHand.caps).toBe('small-caps');
         expect(atHand.transform).toBe('lowercase');
-        for (const name of ['Scores', 'Saves', 'Movement', 'Abilities and traits', 'Skills', 'Languages']) {
+        // Scores, Saves and Movement are tiles now (la-11, 79-11): their labels are the tiles' (plain case, no small
+        // capitals), checked in tests/layout/playerRightTiles.spec.ts. The lists keep "At hand"'s look.
+        for (const name of ['Abilities and traits', 'Skills', 'Languages']) {
           const heading = await typeOf(page, `.player section[aria-label="${name}"] > h2.sheet__label, .player section[aria-label="${name}"] .rule-heading h2.sheet__label, .player section[aria-label="${name}"] .sheet__pair-col > h2.sheet__label`);
           expect({ name, ...heading }).toEqual({ name, ...atHand });
+        }
+        for (const name of ['Scores', 'Saves', 'Movement']) {
+          const label = await typeOf(page, `.player .player-sheet-tiles section[aria-label="${name}"] .rule-heading h2.sheet__label, .player .player-sheet-tiles section[aria-label="${name}"] > h2.sheet__label, .player .player-sheet-tiles section[aria-label="${name}"] .sheet__pair-col > h2.sheet__label`);
+          expect({ name, ...label }).toEqual(expect.objectContaining({ name, caps: 'normal', transform: 'none', size: '14px' }));
         }
         // Details: the words in its fold button take the heading's look.
         expect(await typeOf(page, '.player-details__fold > span')).toEqual(atHand);
@@ -128,7 +137,7 @@ for (const scheme of SCHEMES) {
       });
     }
 
-    test(`5. phone: the speed card and the load card side by side (${scheme})`, async ({ page }) => {
+    test(`5. phone: the speed card the whole row, the load card under it (${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
       for (const flag of ['1', 'heavy']) {
         await openPlayer(page, flag);
@@ -137,8 +146,8 @@ for (const scheme of SCHEMES) {
         await expect(cards).toHaveCount(2);
         const speed = (await cards.nth(0).boundingBox())!;
         const load = (await cards.nth(1).boundingBox())!;
-        expect(Math.abs(load.y - speed.y)).toBeLessThanOrEqual(1);
-        expect(load.x).toBeGreaterThanOrEqual(speed.x + speed.width);
+        expect(load.y).toBeGreaterThanOrEqual(speed.y + speed.height - 0.5);
+        expect(Math.abs(load.width - speed.width)).toBeLessThanOrEqual(1);
         expect(load.x + load.width).toBeLessThanOrEqual(375 - 16 + 0.5);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await noSidewaysScroll(page)).toBe(true);

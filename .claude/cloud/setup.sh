@@ -1,8 +1,14 @@
 #!/bin/bash
-# Tome: Ogham's safety rules for cloud sessions (rec 3, 7 Dec 2026). v2.
+# Tome: Ogham's safety rules for cloud sessions (rec 3, 7 Dec 2026). v5.
+# v5 (19 Dec 2026, retro of the takeover, 11 Dec 2026, finding 1): the checks of the script below, now on top of v4.
+# v4 (16 Dec 2026, retro of Magic 9a, finding 2): adds guard-slot-background.mjs, which blocks a commit or merge through
+# scripts/check-slot.sh in a foreground Bash call.
+# v3 (16 Dec 2026, retro of device copy two, finding 2): adds guard-test-shell.mjs, which blocks a shell write to a test file.
+# v2 (16 Dec 2026, tu-1): adds the context warning (scripts/context-warn.mjs), which the project's own
+# .claude/settings.json holds but a cloud thread started outside Ogham never loads.
 # Writes the user-level settings: the deny list and the guard hooks, each run
 # through a wrapper that allows the call when no Ogham checkout is found.
-# v2 (retro of the takeover, 11 Dec 2026, finding 1): a pasted copy of v1 held
+# v5 detail (retro of the takeover, 11 Dec 2026, finding 1): a pasted copy of v1 held
 # non-breaking spaces, so settings.json was not JSON and the guards did not load,
 # while `ls` of the two files still passed. Now it turns non-breaking spaces into
 # spaces, refuses any other byte outside printable ASCII, parses settings.json,
@@ -34,8 +40,13 @@ cat > "$H/.claude/settings.json" <<EOF
     ]
   },
   "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "[ -f \$CLAUDE_PROJECT_DIR/scripts/context-warn.mjs ] || $G context-warn.mjs" }] }
+    ],
     "PreToolUse": [
       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$G guard-db-push.mjs" }] },
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$G guard-test-shell.mjs" }] },
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$G guard-slot-background.mjs" }] },
       { "matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{ "type": "command", "command": "$G guard-migrations.mjs" }] },
       { "matcher": "Write|Edit|MultiEdit", "hooks": [{ "type": "command", "command": "$G check-names.mjs --hook" }] },
       { "matcher": "Write|Edit|MultiEdit", "hooks": [{ "type": "command", "command": "$G guard-tests.mjs" }] },

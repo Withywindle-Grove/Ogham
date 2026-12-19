@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -89,7 +90,7 @@ async function openRules() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(await screen.findByRole('button', { name: 'Rules' }));
+  await openTab(user, 'Rules');
   const rules = within(await screen.findByRole('region', { name: 'Rules for this campaign' }));
   const zine = within(await rules.findByRole('region', { name: 'The Reed Zine' }));
   await user.click(zine.getByRole('button', { name: /^Optional rules, / }));
@@ -99,9 +100,9 @@ async function openRules() {
 
 describe('the Rules tab: switching off a piece in use (56-3)', () => {
   // Purpose: switching off Ash-kin, which Wren and Pell use, says "Used by 2 characters" on its own row at once; closing
-  // gives "Switched off Ash-kin. Wren and Pell use it." with Undo and no confirm; the list's row then says "Ash-kin is
-  // off and used by 2 characters"; Undo turns Ash-kin back on and the line goes.
-  it('names who uses a kindred switched off, on its rows and in the toast; Undo turns it back on', async () => {
+  // gives no toast and no confirm (page 92 part 2, 92-6): the list's row then says "Ash-kin is off and used by 2
+  // characters"; its switch tapped again turns Ash-kin back on and the line goes.
+  it('says on its rows who uses a kindred switched off, with no toast; a second tap turns it back on', async () => {
     campaign({ '$pick:ash-kin': 'on', '$pick:heron-folk': 'on' });
     const { user, zine } = await openRules();
     expect(zine.queryByText(/is off and used by/)).toBeNull();
@@ -113,16 +114,19 @@ describe('the Rules tab: switching off a piece in use (56-3)', () => {
     await waitFor(() => expect(stored()['$pick:ash-kin']).toBe('off'));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     await user.click(sheet.getByRole('button', { name: 'Close' }));
-    expect(await screen.findByText('Switched off Ash-kin. Wren and Pell use it.')).toBeTruthy();
     expect(await zine.findByText('Ash-kin is off and used by 2 characters')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Switched off Ash-kin. Wren and Pell use it.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await user.click(zine.getByRole('button', { name: 'New kindreds: 1 of 3 allowed. Change' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'New kindreds' })).getByRole('switch', { name: 'Ash-kin' }));
     await waitFor(() => expect(stored()['$pick:ash-kin']).toBe('on'));
+    await user.click(within(screen.getByRole('dialog', { name: 'New kindreds' })).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(zine.queryByText('Ash-kin is off and used by 2 characters')).toBeNull());
     expect(zine.getByRole('button', { name: 'New kindreds: 2 of 3 allowed. Change' })).toBeTruthy();
   });
 
-  // Purpose: a kindred no one uses gives the plain toast, "Switched off Heron-folk.", and no line on any row.
-  it('gives the plain toast for a piece no one uses', async () => {
+  // Purpose: a kindred no one uses gives no toast (page 92 part 2, 92-6) and no line on any row; the count says it.
+  it('gives no toast and no line for a piece no one uses', async () => {
     campaign({ '$pick:ash-kin': 'on', '$pick:heron-folk': 'on' });
     const { user, zine } = await openRules();
     await user.click(zine.getByRole('button', { name: 'New kindreds: 2 of 3 allowed. Change' }));
@@ -130,25 +134,28 @@ describe('the Rules tab: switching off a piece in use (56-3)', () => {
     await user.click(sheet.getByRole('switch', { name: 'Heron-folk' }));
     expect(sheet.queryByText(/Used by/)).toBeNull();
     await user.click(sheet.getByRole('button', { name: 'Close' }));
-    expect(await screen.findByText('Switched off Heron-folk.')).toBeTruthy();
+    expect(await zine.findByRole('button', { name: 'New kindreds: 1 of 3 allowed. Change' })).toBeTruthy();
+    expect(screen.queryByText('Switched off Heron-folk.')).toBeNull();
     expect(zine.queryByText(/is off and used by/)).toBeNull();
   });
 
-  // Purpose: switching off the herbs' article, from which Wren holds mire moss, says "Switched off Fen herbs and
-  // remedies. Wren uses it." and its row "Used by 1 character"; Undo turns it back on and the line goes. The boats'
-  // article, which no one holds anything from, gives the plain toast.
-  it('names who holds something from an article switched off; Undo turns it back on', async () => {
+  // Purpose: switching off the herbs' article, from which Wren holds mire moss, gives no toast (page 92 part 2, 92-6):
+  // its row says "Used by 1 character"; a second tap turns it back on and the line goes. The boats' article, which no
+  // one holds anything from, gives no toast and no line either.
+  it('says on its row who holds something from an article switched off, no toast; a second tap turns it back on', async () => {
     campaign({ '$part:herbs': 'on', '$part:boats': 'on' });
     const { user, zine } = await openRules();
     const herbs = () => zine.getByRole('switch', { name: /^Fen herbs and remedies\./ });
     expect(herbs().textContent).not.toMatch(/Used by/);
     await user.click(herbs());
-    expect(await screen.findByText('Switched off Fen herbs and remedies. Wren uses it.')).toBeTruthy();
     await waitFor(() => expect(herbs().textContent).toMatch(/Used by 1 character$/));
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Switched off Fen herbs and remedies. Wren uses it.')).toBeNull();
+    await user.click(herbs());
     await waitFor(() => expect(stored()['$part:herbs']).toBe('on'));
     await waitFor(() => expect(herbs().textContent).not.toMatch(/Used by/));
     await user.click(zine.getByRole('switch', { name: /^Reed boats\./ }));
-    expect(await screen.findByText('Switched off Reed boats.')).toBeTruthy();
+    await waitFor(() => expect(stored()['$part:boats']).toBe('off'));
+    expect(screen.queryByText('Switched off Reed boats.')).toBeNull();
+    expect(zine.getByRole('switch', { name: /^Reed boats\./ }).textContent).not.toMatch(/Used by/);
   });
 });

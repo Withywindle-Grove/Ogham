@@ -215,6 +215,9 @@ describe('the triggers on inventory lines', () => {
       // M5 small fixes: a chosen base armour must be one the item offers (after the player guard).
       { name: 'verify_base_armour', timing: 'before' },
       { name: 'carry_contents', timing: 'after' },
+      // LU7b (#834): a treasure's counted units follow a split, and come back with an Undo (each touches only them).
+      { name: 'counted_with_units', timing: 'after' },
+      { name: 'counted_with_units_on_insert', timing: 'after' },
       { name: 'learn_item', timing: 'after' },
       { name: 'log_change', timing: 'after' },
       { name: 'mark_spent', timing: 'after' },

@@ -1,0 +1,143 @@
+/* The item's sheet and the container's sheet (LR-7, #1028; page 85, frames 85-B1 and 85-B2, approved 2026-12-10): the
+   container's Holds line over its fill bar, its things, Move to's label over its buttons three a row, and the leaving
+   fill's row. The groups are the shared ButtonGroup's (rows of three); the sheet sets their drawn size here. */
+.pack__holds,
+.pack__inside,
+.pack__move-to {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pack__move-to,
+.pack__leaving {
+  margin-top: var(--space-2);
+}
+
+/* A container's things as the Pack tab's rows (LR-7b, #1263; 85-B2): flush with the sheet (not a sheet list's indent),
+   in the tab's list's faces and rules (`.pack-tab-list`, PackScreen.css), as the tab sets them since fix round B. */
+.pack__inside .pack__rows {
+  padding-inline-start: 0;
+}
+
+.pack__sheet--thing .pack__inside .pack__row-main {
+  align-content: center;
+  min-height: calc(var(--tap) + var(--space-2));
+  padding: var(--space-1) 0;
+}
+
+/* No rule over its things' group (85-B2: the label, then the rows), and no rule drawn by a list with nothing in it. */
+.pack__sheet--thing .pack__inside .pack__group {
+  border-top: none;
+  padding-top: 0;
+}
+
+.pack__sheet--thing .row-list:empty {
+  display: none;
+}
+
+/* A thing's count in the container's list: the tab's regular weight and size (main's 14 px; 85-A1 and 85-B2 draw 16 px,
+   kept at 14 px by ruling 16 of sitting C), not the name's bold. */
+.pack__sheet--thing .pack-tab-list .pack__qty {
+  font-size: var(--text-14);
+  font-weight: var(--weight-book-text);
+}
+
+/* The thing's own words upright on the Pack tab's sheet (85-B1), where 72-B4's pop-up set them in italic, and in the
+   facts line's face (85-B1 draws both as `.bline`; final review of PR 1053, Important 1). */
+.pack__sheet--thing .item-fields__desc {
+  font-style: normal;
+  font-family: var(--font-folio-body);
+}
+
+/* On a tablet a thing's sheet is the wide card (85-B1, 85-B2: 720 px), so Move to keeps its rows of three; on a phone
+   it stays the sheet from the bottom. */
+@media (min-width: 700px) {
+  .dialog--centred:has(> .pack__sheet--thing) {
+    inline-size: min(var(--popup-width-max), 100%);
+  }
+}
+
+/* Its heading and its facts' labels in the accent, bold (85-B1, 85-B2: "Coil of rope", "Weight", "Holds"). The labels
+   take the accent through the book's own label token, set on the fact lines only, so the book's look check
+   (bookLookChecks) still holds and the sheet's other readers of the token ("What you notice") keep the book's red. */
+.pack__sheet--thing .book-line {
+  --book-label: var(--accent);
+}
+
+.dialog:has(> .pack__sheet--thing) > .dialog__head .book-heading {
+  color: var(--accent);
+}
+
+.pack__sheet--thing .book-label {
+  font-weight: var(--weight-bold);
+}
+
+/* Its section labels ("Move to", "In it, 3 things") in bold ink, in sentence case, in the body sans at 14 px, as drawn
+   (85-B1's `.lab2`). The book's faces repoint `--font-body`, so the folio's own face is named. */
+.pack__sheet--thing :is(.pack__move-to, .pack__inside) > .label {
+  font-family: var(--font-folio-body);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-14);
+  font-variant: normal;
+  letter-spacing: normal;
+  color: var(--ink);
+  text-transform: none;
+}
+
+/* The facts line (85-B1's `.bline`; ruling 7b of sitting C on PR 1053): in the body face at 16 px, each label bold in
+   the accent; each fact, its label and figure, kept together, the facts a space apart and wrapping as a whole fact; no
+   middle dot between them (words rule 11). A container's Holds line, which stands for it (85-B2), takes the same face.
+   The book's faces repoint `--font-body`, so the folio's own face is named. */
+.pack__facts,
+.pack__sheet--thing .pack__holds > .book-line {
+  font-family: var(--font-folio-body);
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+}
+
+.pack__facts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
+
+:is(.pack__facts, .pack__sheet--thing .pack__holds > .book-line) .book-label {
+  font-family: var(--font-folio-body);
+}
+
+/* Move to's buttons and the leaving row as 85-B1 and 85-B2 draw them (ruling 7b): separate buttons three a row in the
+   folio's heading face at 20 px, Move to's at the tall tap (56 px), the leaving row's at 44 px. On a phone the rows are
+   two a row, where three at 20 px do not fit a 375 px sheet. */
+.pack__sheet--thing .button-group--threes > .button-secondary {
+  font-family: var(--font-folio-heading);
+  font-weight: var(--weight-folio-heading);
+  font-size: var(--text-20);
+}
+
+.pack__sheet--thing .pack__move-to .button-group--threes > .button-secondary {
+  min-height: var(--tap-hp);
+}
+
+@media (max-width: 699px) {
+  .pack__sheet--thing .button-group--threes:not(.button-group--list) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.pack__fact {
+  white-space: nowrap;
+}
+
+/* An item's count as embers (lsc-6 round 3; 91-F3, 91-F4): on one line with its "(hidden)", never split; after other
+   words on the row's line, 8 px after them (the trait rows' gap, 91-F1). */
+.charge-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  vertical-align: middle;
+}
+
+.charge-count--after {
+  margin-inline-start: var(--space-2);
+}

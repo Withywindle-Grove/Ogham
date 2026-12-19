@@ -33,18 +33,21 @@ import {
 } from '../modules/expedition/travel.ts';
 import { enterLostRoll, forceMarch, resolveLost, setLost, setTravelBudget, spendTravelDay, startTravelDay, travelMove, type TravelGroup } from '../modules/expedition/travelPlay.ts';
 import { Dialog } from '../ui/Dialog.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { ButtonRow, Chip, InfoButton, Note } from '../ui/parts.tsx';
 import { TRAVEL_PLACE_WORDS } from '../core/travelWords.ts';
-import { loadPackPlaceEntry, loadPackPlaces, type Place } from '../modules/expedition/placePlay.ts';
+import { loadPackPlaces, loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
 import { wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
-import { Icon } from '../ui/icons.tsx';
+import { Icon, StepIcon } from '../ui/icons.tsx';
 import { PlacePickerBody, placeWords, type PickedPlace } from './PlacePicker.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { usePartRefusal } from './refusal.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogChanged } from './campaignLog.tsx';
 import { useSendToSceneCard } from './sceneCard.tsx';
 import { registry } from './services.ts';
-import { dayStartFor, dayStartWords, terrainOf, travelDayNow, type TravelView } from './travelView.ts';
+import { dayStartFor, terrainOf, travelDayNow, type TravelView } from './travelView.ts';
 import './TravelCard.css';
 
 export interface TravelCardProps {
@@ -95,6 +98,8 @@ const chanceWords = (prompt: CheckPrompt) => prompt.chanceText ?? (prompt.always
 
 export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mine, recent, regionalTables, onChanged, activities }: TravelCardProps) {
   const show = useToast();
+  // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
+  const refusal = usePartRefusal();
   const sendToCard = useSendToSceneCard();
   const logChanged = useLogChanged();
   const [busy, setBusy] = useState(false);
@@ -142,7 +147,6 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     const key = `${view.expeditionId}:${group}:${day}:${row?.version ?? 0}`;
     if (started.current === key) return;
     started.current = key;
-    const before = row;
     const total = dayStartFor(view, group).total;
     // The clock read again first: right after another device's Undo, this view can hold the old clock with the new
     // rows, and would start the day just put back (review of #617). A day that no longer matches waits for the reload.
@@ -155,9 +159,8 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     }).then((result) => {
       if (!result) return;
       onChanged();
-      if (!result.ok) return show({ text: result.message, error: true });
-      if (!before) return;
-      show({ text: dayStartWords(travel, who, day, before, result.value) });
+      // No tap started it: a refusal is a late error (92-10). Started, the card shows the day (92-T): no toast.
+      if (!result.ok) show({ text: result.message, error: true });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stale, day, group, view.expeditionId]);
@@ -179,23 +182,23 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     if (next === 'riding' && travel.mounted === null && row.gmPerDay === null) return setByHand('mounted');
     if (next === 'cart' && travel.vehicle === null && row.gmPerDay === null) return setByHand('vehicle');
     const total = dayBudget(travel, tags, { travellers, pace: next, weatherTags, forced: row.forced, gmPerDay: row.gmPerDay }).total;
-    await write(setTravelBudget, { campaignId: campaign.id, row, total, pace: next, gmPerDay: row.gmPerDay }, `${paceWords(next)}, ${travel.name} ${total}`);
+    await write(setTravelBudget, { campaignId: campaign.id, row, total, pace: next, gmPerDay: row.gmPerDay });
   }
 
   async function setNumber(value: number | null, asPace: Pace) {
     if (!row || busy) return;
     const total = dayBudget(travel, tags, { travellers, pace: asPace, weatherTags, forced: row.forced, gmPerDay: value }).total;
     setByHand(null);
-    await write(setTravelBudget, { campaignId: campaign.id, row, total, pace: asPace, gmPerDay: value }, value === null ? `${travel.name} worked out again: ${total}` : `${travel.name} set to ${total}`);
+    await write(setTravelBudget, { campaignId: campaign.id, row, total, pace: asPace, gmPerDay: value });
   }
 
-  async function write<I>(command: typeof setTravelBudget | typeof spendTravelDay | typeof travelMove | typeof forceMarch, input: I, done: string) {
+  /** A change the card shows at once (the pace, the number, the day spent): no toast, its Undo in the log (92-7). */
+  async function write<I>(command: typeof setTravelBudget | typeof spendTravelDay, input: I) {
     setBusy(true);
     const result = await runCommand(registry, db, user, command as never, input as never);
     setBusy(false);
     onChanged();
-    if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: done, onUndo: () => void undoNewest(command.name, result.target) });
+    if (!result.ok) refusal.failed(result.message);
   }
 
   async function move(input: { routeId: string | null; terrainId: string | null; placeName: string; cost: number; picked: PickedPlace | null }) {
@@ -208,10 +211,10 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     setBusy(true);
     // A place picked from a pack (pull request 2): made or found in the move's own request (one line, one Undo).
     const picked = input.picked;
-    const entry = picked?.kind === 'pack' ? await loadPackPlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
+    const entry = picked?.kind === 'pack' ? await loadReadablePlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
     if (picked?.kind === 'pack' && !entry) {
       setBusy(false);
-      return show({ text: "That place isn't in an attached pack any more.", error: true });
+      return refusal.failed("That place isn't in an attached pack any more.");
     }
     const result = await runCommand(registry, db, user, travelMove, {
       campaignId: campaign.id,
@@ -228,7 +231,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     onChanged();
     // The time strip's checks read the party's ground from the travel row (their terrain odds): tell it to reload.
     logChanged();
-    if (!result.ok) return show({ text: result.message, error: true });
+    if (!result.ok) return refusal.failed(result.message);
     // Build order 8 (D9): the checks the move sets off go on the time strip's card as Hit / Miss lines; Undo takes the
     // move back and the lines with it. Without the card (no time strip here), the toast names them as before.
     const checkLines = moveCheckLines(preview.triggered, groupLabel ? group : null);
@@ -245,13 +248,13 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
 
   async function spendDay() {
     if (!row) return;
-    if (left === 0) return show({ text: `Nothing left today: ${travel.name} 0 of ${row.total}.` });
-    await write(spendTravelDay, { campaignId: campaign.id, row }, `Spent the day looking: ${left} ${unitFor(left, travel.unit)}`);
+    if (left === 0) return refusal.refuse(`Nothing left today: ${travel.name} 0 of ${row.total}.`);
+    await write(spendTravelDay, { campaignId: campaign.id, row });
   }
 
   async function forced() {
     if (!row || !forcedNow) return;
-    if (forcedNow.added === 0) return show({ text: `${capital(who)} already forced the march today: the pack lets it count once.` });
+    if (forcedNow.added === 0) return refusal.refuse(`${capital(who)} already forced the march today: the pack lets it count once.`);
     const target = { campaignId: campaign.id, group, mine };
     setBusy(true);
     const result = await runCommand(registry, db, user, forceMarch, { target, row, added: forcedNow.added });
@@ -260,7 +263,8 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     // The time band's rest flow reads the forced count (camp's Sleep step: rest due tonight): tell it at once, without
     // waiting for the march's log line to arrive.
     logChanged();
-    if (!result.ok) return show({ text: result.message, error: true });
+    if (!result.ok) return refusal.failed(result.message);
+    // Kept, with Undo: the rest it makes due this evening is out of sight (92-9).
     const parts = [`Forced march, +${forcedNow.added} ${unitFor(forcedNow.added, travel.unit)}`];
     // A player's row names the place only once it has been shown to their group (fm-1): else "the next place".
     if (forcedNow.arrived) parts.push(TRAVEL_PLACE_WORDS.arrived(forcedNow.arrived.placeName || null));
@@ -275,19 +279,19 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     const result = await runCommand(registry, db, user, setLost, { campaignId: campaign.id, group, day });
     setBusy(false);
     onChanged();
-    if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `${capital(who)} is lost`, onUndo: () => void undoNewest(setLost.name, result.target) });
+    // The card shows the group lost (92-7): no toast, its Undo in the log.
+    if (!result.ok) refusal.failed(result.message);
   }
 
   async function enterRoll() {
-    if (!lost || !lostRoll.trim()) return show({ text: 'What did the dice show?', error: true });
+    if (!lost || !lostRoll.trim()) return refusal.refuse('What did the dice show?');
     setBusy(true);
     const result = await runCommand(registry, db, user, enterLostRoll, { target: { campaignId: campaign.id, group, mine, gettingLost: view.gettingLost }, lost, roll: lostRoll.trim() });
     setBusy(false);
     setLostRoll('');
     onChanged();
-    if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `Recovery roll: ${result.value.roll}` });
+    // The card shows the roll (92-T): no toast.
+    if (!result.ok) refusal.failed(result.message);
   }
 
   async function resolve(outcome: 'found' | 'still') {
@@ -296,8 +300,8 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     const result = await runCommand(registry, db, user, resolveLost, { campaignId: campaign.id, lost, outcome, day });
     setBusy(false);
     onChanged();
-    if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: outcome === 'found' ? `${capital(who)} found the way` : `${capital(who)} is still lost`, onUndo: () => void undoNewest(resolveLost.name, result.target) });
+    // The card shows the outcome (92-7): no toast, its Undo in the log.
+    if (!result.ok) refusal.failed(result.message);
   }
 
   // The lost check's chance here (the pack's recovery chance is the same check, ruled S2-5: each morning until found).
@@ -315,7 +319,8 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
   }
 
   return (
-    <section className="travel" aria-label={`${capital(who)}'s travel`}>
+    <section className="travel" aria-label={`${capital(who)}'s travel`} onClickCapture={refusal.heard}>
+      {refusal.sheet}
       <div className="travel__head">
         <button type="button" className="travel__number" onClick={() => setBreakdown(true)} aria-label={`${text.line}: how it's worked out`}>
           {text.line}
@@ -361,20 +366,26 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
             onChange={(next) => void setPace(next)}
           />
           <div className="travel__actions">
-            <button type="button" className="button-secondary" onClick={() => setMoving(true)}>
-              Move…
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => void spendDay()}>
-              Spend the day looking
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setByHand('hand')}>
-              Set by hand…
-            </button>
-            {!lost && (
-              <button type="button" className="button-secondary button-secondary--small" onClick={() => void markLost()}>
-                Mark lost
+            {/* One button group (la-4; page 79, 79-4 G2; #1121): the list where four don't fit, one size of words. Move
+                takes the footprints, as the move-on screen's step does; the others have no icon of the app's for their
+                act yet (#1133). */}
+            <ButtonGroup>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => setMoving(true)}>
+                <StepIcon name="travel" size={20} />
+                Move
               </button>
-            )}
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => void spendDay()}>
+                Spend the day looking
+              </button>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => setByHand('hand')}>
+                Set by hand
+              </button>
+              {!lost && (
+                <button type="button" className="button-secondary button-secondary--small" onClick={() => void markLost()}>
+                  Mark lost
+                </button>
+              )}
+            </ButtonGroup>
           </div>
         </>
       )}
@@ -415,12 +426,15 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
           </div>
           {gm && (
             <div className="travel__actions">
-              <button type="button" className="button-secondary" onClick={() => void resolve('found')}>
-                Found the way
-              </button>
-              <button type="button" className="button-secondary button-secondary--small" onClick={() => void resolve('still')}>
-                Still lost
-              </button>
+              {/* One button group (la-4; 79-4 G2; #1121). */}
+              <ButtonGroup>
+                <button type="button" className="button-secondary button-secondary--small" onClick={() => void resolve('found')}>
+                  Found the way
+                </button>
+                <button type="button" className="button-secondary button-secondary--small" onClick={() => void resolve('still')}>
+                  Still lost
+                </button>
+              </ButtonGroup>
             </div>
           )}
         </div>
@@ -496,7 +510,6 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
 }
 
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
-const paceWords = (pace: Pace) => (pace === 'foot' ? 'On foot' : pace === 'riding' ? 'Riding' : 'By cart');
 
 /** A request id a device can repeat without starting the same day twice (the same key gives the same id). */
 function requestIdFor(key: string): string {
@@ -528,23 +541,25 @@ function NumberDialog({
   onSave: (value: number | null) => void;
 }) {
   const [text, setText] = useState(value === null ? '' : String(value));
-  const show = useToast();
-  const save = () => {
+  // A refusal: the pop-up from Save (92-8; #1342).
+  const blocked = useBlockedSheet();
+  const save = (button: Element) => {
     const trimmed = text.trim();
     if (!trimmed) {
       if (allowClear) return onSave(null);
-      return show({ text: 'A whole number is needed.', error: true });
+      return blocked.explain('A whole number is needed.', '', button);
     }
     const n = Number(trimmed);
-    if (!Number.isInteger(n) || n < 0 || n > 100000) return show({ text: 'A whole number, 0 or more.', error: true });
+    if (!Number.isInteger(n) || n < 0 || n > 100000) return blocked.explain('A whole number, 0 or more.', '', button);
     onSave(n);
   };
   return (
     <Dialog label={label} onClose={onClose}>
+      {blocked.sheet}
       <p className="travel__note">{hint}</p>
       <input className="travel__roll-input travel__roll-input--wide" inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} aria-label={label} />
       <div className="travel__actions">
-        <button type="button" className="button-primary" onClick={save}>
+        <button type="button" className="button-primary" onClick={(event) => save(event.currentTarget)}>
           Save
         </button>
         <button type="button" className="button-secondary" onClick={onClose}>
@@ -583,7 +598,8 @@ function MoveDialog({
   onClose: () => void;
 }) {
   const { mode, rules, travel } = view;
-  const show = useToast();
+  // A refusal: the pop-up from Move (92-8; #1342).
+  const blocked = useBlockedSheet();
   const [routeId, setRouteId] = useState<string | null>(row.routeId);
   const [terrainId, setTerrainId] = useState<string | null>(row.terrainId ?? mode.terrain[0]?.id ?? null);
   // The place (pull request 2): picked in the picker (a step inside this sheet), its words for the preview.
@@ -611,8 +627,8 @@ function MoveDialog({
   const gmCost = ownCost.trim() ? Number(ownCost) : null;
   const preview = previewMove(mode, rules, row, { routeId, terrainId, placeName, gmCost: Number.isInteger(gmCost) ? gmCost : null }, { from: { routeId: row.routeId, terrainId: row.terrainId }, pace: row.pace, weatherTags: view.weatherTags, switches: view.switches, party: view.party?.get(row.group), choices: view.choices });
   const cost = preview.cost;
-  const go = () => {
-    if (cost === null) return show({ text: 'How much does it cost? The pack gives no cost for this: write one.', error: true });
+  const go = (button: Element) => {
+    if (cost === null) return blocked.explain('How much does it cost? The pack gives no cost for this: write one.', '', button);
     onMove({ routeId, terrainId, placeName, cost, picked });
   };
   const moveForm = (
@@ -685,7 +701,7 @@ function MoveDialog({
         </Note>
       ))}
       <div className="travel__actions">
-        <button type="button" className="button-primary" onClick={go}>
+        <button type="button" className="button-primary" onClick={(event) => go(event.currentTarget)}>
           Move
         </button>
         <button type="button" className="button-secondary" onClick={onClose}>
@@ -707,6 +723,7 @@ function MoveDialog({
   );
   return (
     <Dialog label={picking ? `Move ${who} where?` : `Move ${who}`} onClose={onClose} wide>
+      {blocked.sheet}
       {picking ? picker : moveForm}
     </Dialog>
   );

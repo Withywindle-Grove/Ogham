@@ -13,7 +13,7 @@ export async function departStart(page: Page, where: string = ANY_PLACE): Promis
   const unpicked = sheet.getByRole('button', { name: 'Where?: Pick a Location' });
   if ((await unpicked.count()) > 0) {
     await unpicked.click();
-    await page.getByRole('button', { name: /^Other…/ }).click();
+    await page.getByRole('button', { name: /^Other: / }).click();
     await page.getByRole('textbox', { name: "A place that isn't listed" }).fill(where);
     await page.getByRole('button', { name: 'Set place' }).click();
   }

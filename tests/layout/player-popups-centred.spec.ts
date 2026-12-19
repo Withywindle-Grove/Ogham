@@ -7,18 +7,17 @@
 //   3. A pop-up that holds little is 440 px wide; one with a long line is 720 px and its lines wrap; one in between is
 //      as wide as its longest line; none is under 440 or over 720, but Hit points, which is no wider than its content
 //      (under 440) and centred; Max hit points too.
-//   4. A pop-up's width does not change when a row in it is tapped (a trait's use, a thing At hand's Give to…, an
+//   4. A pop-up's width does not change when a row in it is tapped (a trait's use, a thing At hand's Give to, an
 //      ability opened from the Abilities list); Notes opens at 720 px, empty, and keeps that width
 //      when a long note is added (the scope check of 2026-11-20, Francis: "B").
 //   5. At 1024 × 768 and on a tablet held upright (820 × 1180) a pop-up is centred and keeps the screen's margins.
 //   6. On a phone (375 px) the sheet is at the bottom, the screen's width, as before.
 //   7. On a screen outside the tab (the Pack tab) a Sheet is centred and fitted too (pw-1: the rule on every screen).
 //   8. In dark mode a pop-up is centred and fitted the same way.
-//   9. The players' travel pop-up on the Scene (sf-15; page 44, PU1): centred on a tablet, a sheet from the foot on a
-//      phone (sf-28); a long name wraps, 999 turns fits, "Got it" is plain; light and dark.
+// (Purpose 9, the players' travel pop-up, left with the pop-up: the scene loop's review, fix line 3, PR 1056.)
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 async function openPlayer(page: Page, width: number, height: number, p1 = '1') {
   await page.setViewportSize({ width, height });
@@ -116,7 +115,7 @@ test.describe('on a tablet held sideways (1180 × 820)', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    // The weapon in hand, a thing At hand: Give to… opened over it and closed again leaves it as wide as it was.
+    // The weapon in hand, a thing At hand: Give to opened over it and closed again leaves it as wide as it was.
     await page.getByRole('button', { name: /^Reed spear/ }).first().click();
     const spear = page.getByRole('dialog', { name: 'Reed spear' });
     const spearBefore = await expectCentred(spear, 'a thing At hand');
@@ -125,7 +124,7 @@ test.describe('on a tablet held sideways (1180 × 820)', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(1);
     const spearAfter = await boxOf(spear);
-    expect(spearAfter.width, 'a thing At hand, Give to… tapped').toBeCloseTo(spearBefore.width, 0);
+    expect(spearAfter.width, 'a thing At hand, Give to tapped').toBeCloseTo(spearBefore.width, 0);
     expect(spearAfter.left).toBeCloseTo(spearBefore.left, 0);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -243,8 +242,8 @@ test('outside the tab (the Pack tab) a Sheet is centred and fitted too', async (
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto('/layout.html?as=player');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
-  await page.getByRole('button', { name: /Quilted coat/ }).click();
+  await openTab(page, 'Pack');
+  await page.getByRole('button', { name: /^Quilted coat/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Quilted coat' });
   await expect(dialog).toHaveClass(/dialog--centred/);
   const b = await expectCentred(dialog, 'an item on the Pack tab');
@@ -273,68 +272,3 @@ test('Max hit points (no most recorded) keeps its own width under 440, centred',
   expect(max.width, 'Max hit points no wider than its content').toBeLessThan(440);
   await page.screenshot({ path: 'test-results/layout-screens/fb7-max-hit-points-1180.png' });
 });
-
-// The players' travel pop-up on the Scene (sf-15; page 44, PU1 B, C and E; sf-28), on the layout page's invented
-// harbour with messy data (&ways=messy): a long far end's name and a way of 999 turns.
-async function openWays(page: Page, width: number, height: number) {
-  await page.setViewportSize({ width, height });
-  await page.goto('/layout.html?as=player&placePage=spot&session=running&ways=messy');
-  await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
-  await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-}
-const LONG_PLACE = '4. The water stair under the customs house, by the tarred door';
-
-for (const scheme of ['light', 'dark'] as const) {
-  test.describe(`the players' travel pop-up (${scheme})`, () => {
-    test.use({ colorScheme: scheme, reducedMotion: 'reduce' });
-
-    // Purpose (sf-15, PU1 B and C): on a tablet a tap on a way opens its pop-up in the middle of the screen, titled with
-    // the way and the place; a long name wraps inside it, "Takes" stands before 999 turns, and "Got it" sits at the
-    // foot's right, plain, and closes it.
-    test('on a tablet: centred, a long name wraps, 999 turns fits, a plain Got it', async ({ page }) => {
-      await openWays(page, 1180, 820);
-      await page.getByRole('button', { name: `Climbing, 999 turns, to ${LONG_PLACE}` }).click();
-      const dialog = page.getByRole('dialog', { name: `Climbing to ${LONG_PLACE}` });
-      const b = await expectCentred(dialog, 'the travel pop-up');
-      const title = await dialog.locator('.dialog__title').boundingBox();
-      expect(title!.x + title!.width, 'the title inside the card').toBeLessThanOrEqual(b.right + 0.5);
-      const lineHeight = await dialog.locator('.dialog__title').evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
-      expect(title!.height, 'the long title wraps').toBeGreaterThan(lineHeight * 1.5);
-      await expect(dialog.locator('.move-summary dt')).toHaveText('Takes');
-      await expect(dialog.locator('.move-summary dd')).toHaveText('999 turns.');
-      const takes = await dialog.locator('.move-summary dd').boundingBox();
-      expect(takes!.x + takes!.width).toBeLessThanOrEqual(b.right + 0.5);
-      const gotIt = dialog.getByRole('button', { name: 'Got it' });
-      await expect(gotIt).toHaveClass(/button-secondary/);
-      const g = (await gotIt.boundingBox())!;
-      expect(g.height).toBeGreaterThanOrEqual(44);
-      expect(b.right - (g.x + g.width), 'Got it at the right').toBeLessThan(40);
-      await page.screenshot({ path: `test-results/layout-screens/players-travel-1180-${scheme}.png` });
-      expect(await layoutProblems(page)).toEqual([]);
-      expect(await accessibilityProblems(page)).toEqual([]);
-      await gotIt.click();
-      await expect(dialog).toHaveCount(0);
-    });
-
-    // Purpose (sf-15, PU1 E; sf-28): on a phone the same pop-up is a sheet from the foot, the screen's width, its long
-    // title wrapping inside it, and nothing scrolls sideways.
-    test('on a phone: a sheet from the foot', async ({ page }) => {
-      await openWays(page, 375, 812);
-      const button = page.getByRole('button', { name: `Climbing, 999 turns, to ${LONG_PLACE}` });
-      await button.scrollIntoViewIfNeeded();
-      await button.click();
-      const dialog = page.getByRole('dialog', { name: `Climbing to ${LONG_PLACE}` });
-      const b = await boxOf(dialog);
-      expect(b.left).toBeCloseTo(0, 0);
-      expect(b.width).toBeCloseTo(375, 0);
-      expect(b.bottom).toBeCloseTo(812, 0);
-      const title = await dialog.locator('.dialog__title').boundingBox();
-      expect(title!.x + title!.width).toBeLessThanOrEqual(375);
-      await page.screenshot({ path: `test-results/layout-screens/players-travel-375-${scheme}.png` });
-      expect(await layoutProblems(page)).toEqual([]);
-      expect(await accessibilityProblems(page)).toEqual([]);
-    });
-  });
-}

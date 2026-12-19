@@ -14,6 +14,7 @@ import { oneUpVerb, usedWords } from './useWords.ts';
 import { aUnit, chargeUnitOf, countOf } from './chargeUnit.ts';
 import { ENCUMBRANCE_WORDS, isEncumbranceMode } from './campaignSettings.ts';
 import { possessive, withThe } from './nameWords.ts';
+import { APP_HELD_ID, APP_HELD_NAME, APP_THROWN_ID, APP_THROWN_NAME } from './appGrip.ts';
 
 export interface LogEvent {
   id: string;
@@ -77,6 +78,11 @@ export interface LogNames {
   lights?: Map<string, { who: string; name: string }>;
   /** Statuses by id (M5 step 9): whose it is and its name (its level's, for one with levels). */
   statuses?: Map<string, { who: string; name: string }>;
+  /**
+   * KG-2: the true name of a status from a secret condition, by id (its level's, for one with levels), so the GM's
+   * line names the truth; a player's device gets none, and its lines name the status as players see it.
+   */
+  statusTruths?: Map<string, string>;
   /** Rest rows by id (M5 step 9): whose they are. */
   rests?: Map<string, string>;
   /** Places by id (M5 step 11; the GM reads them all, a player only one shown to them). */
@@ -122,6 +128,32 @@ export interface LogNames {
    * names the method ("Now exploring by Wilderness."); without one it says the method changed.
    */
   modeNames?: Map<string, string>;
+  /**
+   * Player Actions closed by a Next turn (#948, DT2), by the line's id, read for the page (`loadTurnLineNames`): a
+   * close logs only `closed`, so the Next turn line names each character's action from these.
+   */
+  turnLines?: Map<string, TurnLineName>;
+}
+
+/** A Player Actions line as the log names it: whose, what (Something else's own words) and where. */
+export interface TurnLineName {
+  actorId: string;
+  actionName: string;
+  words: string | null;
+  placeId: string | null;
+}
+
+/** The Player Actions lines among `ids` the reader may read (every member reads every line, sb-2); empty on a failed read. */
+export async function loadTurnLineNames(db: Db, ids: readonly string[]): Promise<Map<string, TurnLineName>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await db.from('turn_actions').select('id, actor_id, action_name, words, place_id').in('id', [...ids]);
+  if (error || !data) return new Map();
+  return new Map(data.map((r) => [r.id, { actorId: r.actor_id, actionName: r.action_name, words: r.words ?? null, placeId: r.place_id ?? null }]));
+}
+
+/** The ids of the Player Actions lines a page's clock moves closed ("turn"), for `loadTurnLineNames`. */
+export function turnLineIds(events: readonly LogEvent[]): string[] {
+  return events.flatMap((e) => (e.targetTable === 'turn_actions' && e.targetId && e.after?.closed === 'turn' ? [e.targetId] : []));
 }
 
 const UNDONE_KIND: Record<string, string> = { 'item.use': 'a use', 'inventory.remove': 'a drop', 'inventory.empty': 'a drop', 'inventory.giveAway': 'a gift', 'inventory.decline': 'a decline' };
@@ -234,6 +266,7 @@ type LogNameRows = {
   locations: { id: string; name: string; kind: string }[];
   character_lights: { id: string; actor_id: string; name: string }[];
   character_statuses: { id: string; actor_id: string; name?: unknown; levels?: unknown; level?: unknown }[];
+  status_truths: { id: string; name?: unknown; levels?: unknown }[];
   character_rests: { id: string; actor_id: string }[];
   places: { id: string; name: string }[];
   group_places: { id: string; place_id: string | null }[];
@@ -276,6 +309,7 @@ export async function loadLogNames(db: Db, campaignId: string, me: string): Prom
     stashIds: new Set(rows('locations').filter((l) => l.kind === 'stash').map((l) => l.id)),
     lights: new Map(rows('character_lights').map((l) => [l.id, { who: characters.get(l.actor_id) ?? '', name: l.name }])),
     statuses: new Map(rows('character_statuses').map((st) => [st.id, { who: characters.get(st.actor_id) ?? '', name: statusRowName(st) }])),
+    statusTruths: statusTruthNames(rows('character_statuses'), rows('status_truths')),
     rests: new Map(rows('character_rests').map((r) => [r.id, characters.get(r.actor_id) ?? ''])),
     placeNames: new Map(rows('places').map((p) => [p.id, p.name])),
     groupPlaces: new Map(rows('group_places').flatMap((g) => (g.place_id ? [[g.id, g.place_id] as [string, string]] : []))),
@@ -317,6 +351,15 @@ export function itemLinesWithGone(current: readonly ItemLineNames[], gone: reado
   return [...byId.values()];
 }
 
+/** KG-2: each status's true name (its true level's, at the level the status is at now), for the GM's lines. */
+function statusTruthNames(
+  statuses: readonly { id: string; level?: unknown }[],
+  truths: readonly { id: string; name?: unknown; levels?: unknown }[],
+): Map<string, string> {
+  const levelOf = new Map(statuses.map((s) => [s.id, s.level]));
+  return new Map(truths.map((t) => [t.id, statusRowName({ name: t.name, levels: t.levels, level: levelOf.get(t.id) })]));
+}
+
 /** A status row's name as shown: its level's, for one with levels. */
 function statusRowName(row: { name?: unknown; levels?: unknown; level?: unknown }): string {
   const levels = Array.isArray(row.levels) ? (row.levels as { name?: unknown }[]) : null;
@@ -326,19 +369,33 @@ function statusRowName(row: { name?: unknown; levels?: unknown; level?: unknown 
 }
 
 /**
+ * A new line of the log, as `watchLog` hands it on: its table, its request, and its values before and after (null for
+ * none: an insert has no `before`; a change keeps only the values that changed).
+ */
+export interface LoggedChange {
+  targetTable?: string;
+  requestId?: string;
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
+}
+
+/**
  * Calls `onNew` whenever an event this person may see is written in the campaign (Supabase Realtime, which
  * applies the same rules as reading); `onReady` once listening has started. Returns a function that stops listening.
  */
-export function watchLog(db: Db, campaignId: string, onNew: (event?: { targetTable?: string; requestId?: string }) => void, onReady?: () => void): () => void {
+export function watchLog(db: Db, campaignId: string, onNew: (event?: LoggedChange) => void, onReady?: () => void): () => void {
   const channel = db
     .channel(`log-${campaignId}-${crypto.randomUUID()}`)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events', filter: `campaign_id=eq.${campaignId}` }, (payload?: { new?: Record<string, unknown> }) => {
       // Reads sent from now on must see this change: none joins a read already in flight (readFetch.ts).
       readsChanged();
       const row = payload?.new;
+      const values = (key: string) => (typeof row?.[key] === 'object' && row[key] !== null && !Array.isArray(row[key]) ? (row[key] as Record<string, unknown>) : null);
       onNew({
         targetTable: typeof row?.target_table === 'string' ? row.target_table : undefined,
         requestId: typeof row?.request_id === 'string' ? row.request_id : undefined,
+        before: values('before'),
+        after: values('after'),
       });
     })
     .subscribe((status) => {
@@ -424,11 +481,33 @@ function joinOf(e: LogEvent): { howGot: string; cost: string; note: string } | n
   }
 }
 
+/**
+ * Event types that stand as a line of their own inside another command's request: one log line each, though their
+ * Undo, like any, puts back the whole request (the step's one Undo, ap5-2), sent through the request's lead
+ * (`undoTarget`).
+ */
+export const OWN_LINE_TYPES: ReadonlySet<string> = new Set(['town.reset']);
+
+/**
+ * The event a line's Undo sends. An own line inside another command's request (a step's morning reset) sends the
+ * request's lead, the clock's move where there is one, else its first other event: the database decides what a request
+ * may put back (a visit made, a line used up) from the type of the event picked, and a reset alone may put back
+ * neither (review of #1101, finding 1). Any other line, or a request that can't be read: its own main event.
+ */
+export async function undoTarget(db: Db, campaignId: string, entry: LogEntry): Promise<string> {
+  const { main } = entry;
+  if (!main.requestId || !OWN_LINE_TYPES.has(main.type)) return main.id;
+  const found = await db.from('events').select('id, type, target_table, seq').eq('campaign_id', campaignId).eq('request_id', main.requestId).order('seq', { ascending: true });
+  const others = ((found.data ?? []) as { id: string; type: string; target_table: string }[]).filter((e) => !OWN_LINE_TYPES.has(e.type));
+  return (others.find((e) => e.target_table === 'campaign_clocks') ?? others[0])?.id ?? main.id;
+}
+
 /** Groups events into lines (one per action), newest first. */
 export function groupEntries(events: LogEvent[]): LogEntry[] {
   const groups = new Map<string, LogEvent[]>();
   for (const event of events) {
-    const key = event.requestId ?? event.id;
+    // The morning's reset is written inside a step of time's request (CS2, #1097) but keeps its own line (sw-3).
+    const key = event.requestId && OWN_LINE_TYPES.has(event.type) ? `${event.requestId}:${event.type}` : (event.requestId ?? event.id);
     const group = groups.get(key);
     if (group) group.push(event);
     else groups.set(key, [event]);
@@ -488,7 +567,6 @@ function listWords(words: string[]): string {
 const isObj = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const listOf = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
 const signedWords = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
-
 /** The facts in `more` and not in `less` (what a tell added, or an Undo took away), "magic" first. */
 function factsBetween(more: unknown, less: unknown): string[] {
   const had = new Set(listOf(less));
@@ -511,10 +589,10 @@ function bonusPhrase(details: Record<string, unknown>): { gives: string } | { ba
   return null;
 }
 
-/** The powers a line carries now that it didn't before, by name. */
-function newPowers(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
-  const had = new Set((Array.isArray(before.properties) ? before.properties : []).map((p) => JSON.stringify(p)));
-  return (Array.isArray(after.properties) ? after.properties : [])
+/** The powers (or, with `abilities`, the abilities with uses: RC-10, #988) a line carries now that it didn't before, by name. */
+function newPowers(before: Record<string, unknown>, after: Record<string, unknown>, field: 'properties' | 'abilities' = 'properties'): string[] {
+  const had = new Set((Array.isArray(before[field]) ? before[field] : []).map((p) => JSON.stringify(p)));
+  return (Array.isArray(after[field]) ? after[field] : [])
     .filter((p) => !had.has(JSON.stringify(p)))
     .map((p) => (isObj(p) && typeof p.name === 'string' ? p.name : typeof p === 'string' ? p : ''))
     .filter(Boolean);
@@ -528,8 +606,8 @@ function factPhrase(fact: string, details: Record<string, unknown>, beforeDetail
     const bonus = bonusPhrase(details);
     return bonus === null ? ' has a bonus' : 'gives' in bonus ? ` gives ${bonus.gives}` : ` has a bonus of ${bonus.bare}`;
   }
-  if (fact.startsWith('power:')) {
-    const power = newPowers(beforeDetails, details)[0];
+  if (fact.startsWith('power:') || fact.startsWith('ability:')) {
+    const power = newPowers(beforeDetails, details, fact.startsWith('ability:') ? 'abilities' : 'properties')[0];
     return power ? ` has a power: ${power}` : ' has a power';
   }
   // In the unit the line's copy names ("has 2 portions left"; G-233).
@@ -549,7 +627,7 @@ function hiddenAgainPhrase(fact: string, item: string, details: Record<string, u
   if (fact === 'name') return `${possessive(withThe(item))} true name`;
   if (fact === 'bonus') return `${possessive(withThe(item))} bonus`;
   if (fact === 'charges') return `${possessive(withThe(item))} ${chargeUnitOf(details).many}`;
-  if (fact.startsWith('power:')) return `a power of ${withThe(item)}`;
+  if (fact.startsWith('power:') || fact.startsWith('ability:')) return `a power of ${withThe(item)}`;
   if (fact.startsWith('fields.')) return `${possessive(withThe(item))} ${fact.slice(7)}`;
   return `what was told about ${withThe(item)}`;
 }
@@ -616,7 +694,9 @@ function modeNameOf(details: Record<string, unknown>, id: string): string | null
   const weapon = details.weapon && typeof details.weapon === 'object' ? (details.weapon as Record<string, unknown>) : {};
   const modes = weapon.modes && typeof weapon.modes === 'object' ? (weapon.modes as Record<string, unknown>) : {};
   const found = (Array.isArray(modes.list) ? modes.list : []).find((m): m is Record<string, unknown> => !!m && typeof m === 'object' && (m as Record<string, unknown>).id === id);
-  return typeof found?.name === 'string' && found.name.trim() ? found.name.trim() : null;
+  if (typeof found?.name === 'string' && found.name.trim()) return found.name.trim();
+  // The grips the app adds (#1174) are in no pack's list.
+  return id === APP_THROWN_ID ? APP_THROWN_NAME : id === APP_HELD_ID ? APP_HELD_NAME : null;
 }
 
 /**
@@ -669,6 +749,8 @@ export type LogSentence = (entry: LogEntry, words: LogWords) => string | null;
 /** Where describeEntry finds a kind's sentence: the registry, passed in by the caller (core imports no module). */
 export interface LogSentences {
   sentenceOf(kind: string): LogSentence | undefined;
+  /** The commands' own sentences for an Undo's line (`describeUndo`), each null where the line isn't theirs. */
+  undoSentences?(): readonly LogSentence[];
 }
 
 /**
@@ -691,7 +773,7 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
   const thing = (map: Map<string, string>, fallback: string) =>
     String(after.name ?? before.name ?? '') || named(map, main.targetId, fallback);
   const character = () => named(names.characters, main.targetId, '') || String(after.name ?? before.name ?? 'a character');
-  const company = (id: unknown) => named(names.companies, id, 'a company');
+  const company = (id: unknown) => named(names.companies, id, 'a party');
   const field = () => String(after.label ?? before.label ?? '') || named(names.fields, main.targetId, 'a field');
   // The pack's link, even when the entry's main event is the campaign's settings (a ruleKey pick pinned or cleared).
   const packEvent = main.targetTable === 'campaign_packs' ? main : (entry.events.find((e) => e.targetTable === 'campaign_packs') ?? main);
@@ -769,8 +851,42 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     const known = typeof e.targetId === 'string' ? names.statuses?.get(e.targetId) : undefined;
     const made = e.before === null && e.after ? statusRowName(e.after) : '';
     const who = known?.who || (typeof e.after?.actor_id === 'string' ? (names.characters.get(e.after.actor_id) ?? '') : '');
-    const what = made || known?.name || 'a status';
+    // KG-2: the GM's line names a secret status's truth; a player's names it as players see it (the row's own words).
+    const truth = typeof e.targetId === 'string' ? names.statusTruths?.get(e.targetId) : undefined;
+    const what = truth || made || known?.name || 'a status';
     return who ? `${what} ${joiner} ${who}` : what;
+  };
+  // KG-4: "showed the party what Wren's Restless does": which part of a status was shown or hidden, the status named
+  // as this reader sees it now (the GM's by its truth).
+  const statusPartWords = (showing: boolean) => {
+    const rows = entry.events.filter((e) => e.targetTable === 'character_statuses');
+    const changed = (key: string) => rows.some((e) => e.after && key in e.after);
+    const known = typeof main.targetId === 'string' ? names.statuses?.get(main.targetId) : undefined;
+    const truth = typeof main.targetId === 'string' ? names.statusTruths?.get(main.targetId) : undefined;
+    const whose = (what: string) => (known?.who ? `${possessive(known.who)} ${what}` : what);
+    const named = rows.find((e) => e.after && 'name' in e.after);
+    if (named) {
+      // The name players see, then the true name: both were on the row, so the line is the same for every reader.
+      const [seen, real] = showing ? [named.before?.name, named.after?.name] : [named.after?.name, named.before?.name];
+      return `${showing ? 'showed the party:' : 'hid from the party that'} ${whose(String(seen ?? 'a status'))} is ${String(real ?? 'something')}`;
+    }
+    const status = whose(truth || known?.name || 'a status');
+    // Nit 2 of the keep-pack-gaps review: a part whose show changes nothing on the status row (a length with no timer,
+    // "Until rest") is read from the GM's own record of the parts shown, which only the GM's log holds.
+    const record = entry.events.find((e) => e.targetTable === 'status_hidden_parts');
+    const listed = (row: Record<string, unknown> | null | undefined) => (Array.isArray(row?.shown) ? row.shown.map(String) : []);
+    const before = listed(record?.before);
+    const now = listed(record?.after);
+    const flipped = [...now.filter((p) => !before.includes(p)), ...before.filter((p) => !now.includes(p))][0] ?? '';
+    const part =
+      changed('note') || flipped === 'notes'
+        ? `what ${status} does`
+        : changed('secret') || flipped === 'duration'
+          ? `how long ${status} lasts`
+          : changed('levels') || flipped.startsWith('level:')
+            ? `a level of ${status}`
+            : `part of ${status}`;
+    return `${showing ? 'showed the party' : 'hid from the party'} ${part}`;
   };
   // What a time move ended (M5 step 9): statuses whose timers ran out, and who rested.
   const timerEnds = () => entry.events.filter((e) => e.targetTable === 'character_statuses' && e.type === 'status.timerEnd').map((e) => statusName(e));
@@ -814,6 +930,17 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     return `${out.length > 0 ? ` Ran out with the clock: ${out.join(', ')}.` : ''}${rested.length > 0 ? ` Rested: ${rested.join(', ')}.` : ''}${record ? ` ${record}.` : ''}`;
   };
   const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+  // Next turn's Player Actions (#948, DT2): each line the clock closed, as the page read it; one the reader can't read is left out.
+  const turnWords = () => {
+    const done = entry.events.flatMap((e) => {
+      const line = e.targetTable === 'turn_actions' && e.after?.closed === 'turn' && e.targetId ? names.turnLines?.get(e.targetId) : undefined;
+      if (!line) return [];
+      const what = line.words ? `${line.actionName}: “${line.words}”` : line.actionName;
+      const place = line.placeId ? names.placeNames?.get(line.placeId) : undefined;
+      return [`${named(names.characters, line.actorId, 'Someone')} (${place ? `${what}, ${place}` : what})`];
+    });
+    return done.length > 0 ? ` This turn: ${done.join('; ')}.` : '';
+  };
   // Purses (December step 6b): whose purse each line touched, how much moved, and which way. The coin in the setting's
   // words when the screen passes them in (names.coinAmount, from the coin-words helpers), else by its key.
   const purseLines = entry.events.filter((e) => e.targetTable === 'purses');
@@ -913,6 +1040,11 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       return to === 'the stash' ? `${giver} put ${coinAmount()} in the stash` : `${giver} gave ${to} ${coinAmount()}`;
     }
     case 'event.undo': {
+      // A command's own words for an Undo of its change (describeUndo; review of #1049, nit 7), before core's cases.
+      for (const sentence of sentences?.undoSentences?.() ?? []) {
+        const said = sentence(entry, { names, who, by, gm, named });
+        if (typeof said === 'string') return said;
+      }
       // A move between linked places undone (Move on; ruled by the lead, 2026-11-11): the line says the party is back,
       // and where. The GM's copy has the move's record in it; a player's has the clock's part alone, and names a place
       // only when it has been shown to their group (public.party_moves).
@@ -984,8 +1116,22 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
               ? 'an encounter’s answer'
             : main.targetTable === 'check_dismissals'
               ? 'a dismissed check'
+            : main.targetTable === 'level_grids'
+              ? 'a map’s grid'
+            : main.targetTable === 'grid_moves'
+              ? 'a move on the map'
+            : main.targetTable === 'grid_reveals'
+              ? 'a reveal on the map'
+            : main.targetTable === 'turn_actions'
+              ? 'a choice for the turn'
+            : main.targetTable === 'turn_states'
+              ? 'the turn’s familiar ground mark'
+            : main.targetTable === 'way_reveals'
+              ? 'a hidden way'
+            : main.targetTable === 'door_states'
+              ? 'a door'
             : main.targetTable === 'companies'
-              ? `the company ${named(names.companies, main.targetId, '')}`.trim()
+              ? `the party ${named(names.companies, main.targetId, '')}`.trim()
               : main.targetTable === 'field_definitions'
                 ? `the field ${field()}`
                 : main.targetTable === 'library_entries'
@@ -1223,7 +1369,7 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     // (M5 step 7) what ran out with it: lights the database burnt out in the same move (05, Set time…).
     case 'time.advance':
     case 'time.advanceBy':
-      return `${by(`moved the clock on ${timeWords(Number(after.seconds ?? 0) - Number(before.seconds ?? 0))}`)}${ranOutWords()}`;
+      return `${by(`moved the clock on ${timeWords(Number(after.seconds ?? 0) - Number(before.seconds ?? 0))}`)}${ranOutWords()}${turnWords()}`;
     // Next part of day (M5b step 6a, ST1): Simple, a third of the day.
     case 'time.partOfDay':
       return `${by(`moved on to the next part of the day (${timeWords(Number(after.seconds ?? 0) - Number(before.seconds ?? 0))})`)}${ranOutWords()}`;
@@ -1310,6 +1456,13 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     // The GM's time-left stepper (follow-up to the status rings): the time on the status itself, or its secret timer.
     case 'status.setTime':
       return by(`changed the time left of ${statusName()}`);
+    // KG-4 (spec keep-pack-gaps, page 83; P-6): a part of a secret condition's status shown to the party, or hidden
+    // again, in the toast's words. The part is read from what changed on the status row (#968): its name, its effect
+    // (`note`), its length (`secret`) or a level; else, on the GM's line, from the record of the parts shown. A players'
+    // line holds only what that row held.
+    case 'status.show':
+    case 'status.hide':
+      return by(statusPartWords(main.type === 'status.show'));
     case 'status.timerEnd': {
       const ended = timerEnds();
       return ended.length > 0 ? `Ended with the clock: ${ended.join(', ')}.` : 'A status ended with the clock.';
@@ -1415,10 +1568,6 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       if (after.active === false) return by(`stopped ${which}`);
       if (after.active === true) return by(`started ${which} again`);
       return by(`changed ${which}`);
-    }
-    case 'check.record': {
-      const made = entry.events.find((e) => e.targetTable === 'check_results' && e.before === null)?.after ?? after;
-      return by(`recorded ${String(made.name ?? 'a check')}: ${made.outcome === 'hit' ? 'a hit' : 'a miss'}`);
     }
     case 'check.again': {
       const made = entry.events.find((e) => e.targetTable === 'check_results' && e.before === null)?.after ?? after;
@@ -1799,6 +1948,28 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     // Open the way (EB8, elb-7 A; 69-12 C): the GM's line alone, by where the way leads.
     case 'way.open':
       return by(WAY_LOG_WORDS.gmOpened(typeof after.label === 'string' ? after.label : null));
+    // The dungeon turn (DT-A, #944): a Player Action chosen or cleared (every member's line, sb-2), and the GM's
+    // familiar mark, hidden way and door (the GM's lines alone). The words of the screens' own tickets may refine these.
+    case 'turnAction.set': {
+      const made = entry.events.find((e) => e.targetTable === 'turn_actions' && e.before === null)?.after ?? after;
+      const said = typeof made.words === 'string' && made.words ? `: “${made.words}”` : '';
+      return by(`chose ${String(made.action_name ?? 'an action')} for ${named(names.characters, made.actor_id, 'a character')} this turn${said}`);
+    }
+    case 'turnAction.clear':
+      // A change logs only what changed (`closed`), so the line can't name the character.
+      return by('cleared a choice for the turn');
+    case 'turn.setFamiliar':
+      return by(after.familiar === false ? 'took off the familiar ground mark for this turn' : 'marked this turn as familiar ground');
+    case 'way.reveal': {
+      const label = typeof after.label === 'string' && after.label ? after.label : typeof before.label === 'string' && before.label ? before.label : null;
+      const way = label ? `the way to ${label}` : 'a hidden way';
+      return by(after.shown === false ? `hid ${way} from players again` : `showed players ${way}`);
+    }
+    case 'door.setState': {
+      // A later change logs only what changed: the door's name is on its first line, else "a door".
+      const label = typeof after.label === 'string' && after.label ? after.label : 'a door';
+      return by(`set ${label} to ${String(after.state ?? 'a new state')}`);
+    }
     // A due encounter check dismissed (G-225, enc-10; 65-9): the GM's line alone, by the check's shown name.
     case 'check.dismiss':
       return by(`dismissed an encounter check (${String(after.name ?? 'Encounter check')})`);
@@ -2018,7 +2189,7 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     // Companies run by the players (ruled 2026-10-24): founding, asking, inviting and answering.
     case 'company.found': {
       const made = entry.events.find((e) => e.targetTable === 'companies' && e.after && e.before === null);
-      return by(`founded the company ${String(made?.after?.name ?? 'a new company')}`);
+      return by(`founded the party ${String(made?.after?.name ?? 'a new party')}`);
     }
     case 'company.ask':
     case 'company.invite': {
@@ -2034,13 +2205,13 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       return inv.status === 'accepted' ? `${who} joined ${company(row.company_id)}.` : by(`declined ${who} joining ${company(row.company_id)}`);
     }
     case 'company.cancel':
-      return by('took back an ask or invitation to a company');
+      return by('took back an ask or invitation to a party');
     case 'company.create':
-      return by(`made the company ${thing(names.companies, 'a company')}`);
+      return by(`made the party ${thing(names.companies, 'a party')}`);
     case 'company.rename':
-      return by(`renamed the company ${String(before.name)} to ${String(after.name)}`);
+      return by(`renamed the party ${String(before.name)} to ${String(after.name)}`);
     case 'company.delete':
-      return by(`deleted the company ${thing(names.companies, 'a company')}`);
+      return by(`deleted the party ${thing(names.companies, 'a party')}`);
     case 'field.create':
       return by(`added the field ${field()}`);
     case 'field.update':
@@ -2109,7 +2280,7 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     main.targetTable === 'actors'
       ? character()
       : main.targetTable === 'companies'
-        ? `the company ${thing(names.companies, '')}`.trim()
+        ? `the party ${thing(names.companies, '')}`.trim()
         : main.targetTable === 'campaigns'
           ? 'the campaign'
           : 'something';

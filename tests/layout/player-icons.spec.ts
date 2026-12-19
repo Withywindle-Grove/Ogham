@@ -3,7 +3,7 @@
 // a draught pinned and the bog-ox horns worn ready (layout.html ?as=player&p1=icons; src/testing/layoutP1Character.ts).
 // Purposes:
 //   Each of the four draws the icon Francis picked (Fire the striking arrows, Drink the round flask, Eat the bread,
-//   Stance the pikeman), above its word, in the button's own text colour, so it reads in dark mode as the word does.
+//   Stance the pikeman), at the left of its word (#1130), in the button's own text colour, so it reads in dark mode as the word does.
 //   At the normal and the Larger text size, at 1180 and 375 px, in light and dark: each is a 44 px target at least,
 //   88 px wide at least, its word on one line, inside At hand; the page never scrolls sideways, and the layout and
 //   accessibility checks find nothing.
@@ -56,7 +56,7 @@ for (const scheme of ['light', 'dark'] as const) {
                 height: box.height,
                 inside: box.left >= outer.left - 0.5 && box.right <= outer.right + 0.5,
                 oneLine: words.getBoundingClientRect().height <= lineHeight * 1.5,
-                iconAbove: svg.getBoundingClientRect().bottom <= words.getBoundingClientRect().top + 1,
+                iconLeft: svg.getBoundingClientRect().right <= words.getBoundingClientRect().left + 0.5,
                 iconColour: getComputedStyle(svg).fill === 'currentcolor' || getComputedStyle(svg).color === getComputedStyle(b).color,
               };
             });
@@ -65,7 +65,7 @@ for (const scheme of ['light', 'dark'] as const) {
             expect(facts.width, word).toBeGreaterThanOrEqual(88);
             expect(facts.inside, word).toBe(true);
             expect(facts.oneLine, word).toBe(true);
-            expect(facts.iconAbove, word).toBe(true);
+            expect(facts.iconLeft, word).toBe(true);
             expect(facts.iconColour, word).toBe(true);
           }
 

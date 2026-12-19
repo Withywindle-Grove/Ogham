@@ -1,22 +1,14 @@
 /* The light in At hand (LightSection.tsx): its own stylesheet, so the Player screen, the character overview and the
    gallery draw it alike (it was in PlayerScreen.css, which the gallery doesn't load; Design on #561). */
-/* The light's row (lt-1 to lt-5, page 35): the ring at the left (a tap over its verb, 72 by 76; or still, burnt out),
-   the light's name and its line beside it, nothing at its right. Under it, lit, Keep lit's row; burnt out, Refill and
-   Light another at the right. */
+/* The light's row (lsc-1, lsc-8; page 91, 91-P and 91-L2b): the 96 px ring at the left, the light's name beside it
+   with its warning line under it where due, both centred in the row's height; nothing else. */
 .light-block__row {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  min-block-size: calc(var(--space-7) + var(--space-2));
+  gap: var(--space-3);
 }
 
-/* Lit, with its own item At hand and charged (Player sitting piece 9, frame 47-3): Use at the row's right, centred
-   beside the name and its line as the ring is (a secondary button's own `align-self` would put it at the top). */
-.light-block__row > .pack__use {
-  align-self: center;
-}
-
-/* Beside the ring: the name, then "Lit, 4 turns left. 3 refills left". */
+/* Beside the ring: the name, then "▲ Last turn" or "▲ Burnt out" where due. */
 .light-block__body {
   display: flex;
   flex: 1;
@@ -39,40 +31,9 @@
   color: var(--warning);
 }
 
-/* Keep lit's own row (lt-6): its name and ⓘ at the left, the switch at the row's right edge, a holder's Refill 8 px to
-   its left (the third of Keep lit's parts, after the name and ⓘ, takes the space: Refill, or the switch). One line. */
-.light-block__keep {
-  display: flex;
-  min-block-size: var(--tap);
-}
-
-.light-block__keep > .keep-lit {
-  display: flex;
-  flex: 1;
-  min-inline-size: 0;
-}
-
-.light-block__keep > .keep-lit > :nth-child(3) {
-  margin-inline-start: auto;
-}
-
-/* A ring that is not a tap (burnt out, or nothing to light): the same 72 px column as the tap, so names line up. */
-.light-block__still {
-  display: inline-flex;
-  flex: none;
-  justify-content: center;
-  inline-size: var(--ring-tap-width);
-}
-
 /* Couldn't be read (⚑ 6, B; page 37, 37C): Try again at the left, its own width. */
 .light-block__retry {
   align-self: flex-start;
-}
-
-/* Burnt out (lt-5): Refill and Light another, one width (a StackedGroup), at the right under the light's row. */
-.light-block__acts {
-  display: flex;
-  justify-content: flex-end;
 }
 
 .light-block__words {
@@ -113,12 +74,26 @@
   gap: var(--space-2);
 }
 
-/* In At hand the light's name is set as At hand's own names are (`.pack__name`), as frame P1 sets the lantern like the
-   bow above it. */
+/* The light's name in its tile (91-P): in the heading face at the tile's heading size, as the level tile beside it
+   sets its own. */
 .light-block--at-hand .light-block__name {
   font-family: var(--font-heading);
-  font-size: var(--text-item);
-  font-weight: var(--weight-book-text);
+  font-size: var(--text-20);
+  font-weight: var(--weight-heading);
+  line-height: 1.2;
+}
+
+/* The tile holds the light's row in the middle of its height (lsc-8), however tall the level tile beside it is. */
+.light-block--tile {
+  justify-content: center;
+  block-size: 100%;
+}
+
+/* The ring's pop-up's line ("It uses one refill (3 left).", "No refills, and nothing else to light."; 91-R3, 91-R6),
+   muted, over its rows. */
+.light-ring-sheet__line {
+  margin: 0 0 var(--space-3);
+  color: var(--muted);
 }
 
 /* The light's name as a tap target in At hand (dec-13 C9, frame P1): it opens the lantern's item sheet, at least 44 px
@@ -139,4 +114,10 @@
 
 .light-block__name--open:active {
   background: var(--tint);
+}
+
+/* The ring's pop-up rows' words are plain, as 91-R1 to 91-R4 and 91-RP draw them and as the light's own pop-up (91-R5)
+   and At hand's pop-up draw theirs (Francis, 18 Dec: regular as drawn; review finding 2). */
+.light-ring-sheet .list-row--icon .list-row__title {
+  font-weight: 400;
 }

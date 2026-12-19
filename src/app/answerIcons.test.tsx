@@ -51,7 +51,7 @@ const actions = (): CardActions => ({
   onCheckAgain: vi.fn(),
 });
 
-/** The button is a stacked button: the set's icon above its word. */
+/** The button is a stacked button: the set's icon before its word (at its left, #1130). */
 function stacked(button: HTMLElement, icon: SetIconName, word: string) {
   expect(button.className).toContain('stacked-button');
   expect(button.querySelector('path')!.getAttribute('d')).toBe(ICON_SET[icon].d);
@@ -66,26 +66,26 @@ function card(l: CardLine, accent = true) {
 
 describe('the answers’ icons (S17)', () => {
   // Purpose: each line's first answer, its row's one button in Waiting for you, names its icon: Hit the bullseye,
-  // Check again the dice cup, Recharge the crystal wand (ic-6), Enter roll… the rolling dice and Done the tick (T2).
+  // Check again the dice cup, Recharge the crystal wand (ic-6), Enter roll the rolling dice and Done the tick (T2).
   it('gives every first answer its icon', () => {
     expect(firstAnswer(line('check', { check }))).toEqual({ id: 'hit', label: 'Hit', icon: 'bullseye' });
     expect(firstAnswer(line('again', { check }))).toEqual({ id: 'again', label: 'Check again', icon: 'rolling-dice-cup' });
     expect(firstAnswer(line('recharge', { recharge: { lineId: 'l1', amount: '1' } }))).toEqual({ id: 'recharge', label: 'Recharge', icon: 'crystal-wand' });
-    expect(firstAnswer(line('roll', { tableId: 't1' }))).toEqual({ id: 'roll', label: 'Enter roll…', icon: 'rolling-dices' });
+    expect(firstAnswer(line('roll', { tableId: 't1' }))).toEqual({ id: 'roll', label: 'Enter roll', icon: 'rolling-dices' });
     expect(firstAnswer(line('done'))).toEqual({ id: 'done', label: 'Done', icon: 'check-mark' });
     expect(ANSWER_ICON.miss).toBe('shield-bounces');
   });
 
   // Purpose (B9; p2p-19; sf-5, page 44 EN1 A, finding 7): a check with a table and no chance is a roll on the table: its
-  // first answer is Roll… with the rolling dice, never Hit; with a chance, or with no table, it stays Hit. Its card draws
-  // one Roll… and no Hit, Miss or faces; with no tables to open, Roll… takes the hit's way.
-  it('gives a roll on its table Roll…, and no Hit or Miss in its card', () => {
+  // first answer is Roll with the rolling dice, never Hit; with a chance, or with no table, it stays Hit. Its card draws
+  // one Roll and no Hit, Miss or faces; with no tables to open, Roll takes the hit's way.
+  it('gives a roll on its table Roll, and no Hit or Miss in its card', () => {
     const rolls = { ...check!, hit: { ...check!.hit, tables: ['harbour-encounters'], noteOnly: false } };
-    expect(firstAnswer(line('check', { check: rolls }))).toEqual({ id: 'rollCheck', label: 'Roll…', icon: 'rolling-dices' });
+    expect(firstAnswer(line('check', { check: rolls }))).toEqual({ id: 'rollCheck', label: 'Roll', icon: 'rolling-dices' });
     expect(firstAnswer(line('check', { check: { ...rolls, always: false, chance: { die: 'd6', on: [1] } } })).id).toBe('hit');
     const a = card(line('check', { check: rolls, name: 'Encounters in the harbour' }));
     const enter = screen.getByRole('button', { name: 'Roll, Encounters in the harbour' });
-    stacked(enter, 'rolling-dices', 'Roll…');
+    stacked(enter, 'rolling-dices', 'Roll');
     expect(enter.className).toContain('button-primary');
     for (const name of [/^Hit/, /^Miss/, /face/, /Modifier/]) expect(screen.queryByRole('button', { name })).toBeNull();
     fireEvent.click(enter);
@@ -149,8 +149,8 @@ describe('the answers’ icons (S17)', () => {
     expect(answers.compareDocumentPosition(faces) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  // Purpose: Check again, Recharge, Enter roll… and Done are stacked buttons with their icons in the open card.
-  it('draws Check again, Recharge, Enter roll… and Done with their icons', () => {
+  // Purpose: Check again, Recharge, Enter roll and Done are stacked buttons with their icons in the open card.
+  it('draws Check again, Recharge, Enter roll and Done with their icons', () => {
     card(line('again', { check }));
     stacked(screen.getByRole('button', { name: 'Check again, Bog lurkers' }), 'rolling-dice-cup', 'Check again');
     cleanup();
@@ -161,7 +161,7 @@ describe('the answers’ icons (S17)', () => {
     expect(a.onRecharge).toHaveBeenCalledTimes(1);
     cleanup();
     card(line('roll', { tableId: 't1' }), false);
-    stacked(screen.getByRole('button', { name: 'Enter roll, Bog lurkers' }), 'rolling-dices', 'Enter roll…');
+    stacked(screen.getByRole('button', { name: 'Enter roll, Bog lurkers' }), 'rolling-dices', 'Enter roll');
     stacked(screen.getByRole('button', { name: 'Done, Bog lurkers' }), 'check-mark', 'Done');
   });
 });

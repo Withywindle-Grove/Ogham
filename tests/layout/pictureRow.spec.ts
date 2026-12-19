@@ -11,7 +11,6 @@ import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openSpot(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   // The picture's file: a stand-in drawing (the app's colours aren't in it).
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
   await page.goto('/layout.html?as=gm&placePage=spot&session=running&picture=1');

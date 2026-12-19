@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -12,7 +12,8 @@ import { AC_LIMIT, setAc } from '../../modules/characters/playState.ts';
 import type { AttackFigures } from '../../modules/characters/sheetCombat.ts';
 import { BreakdownSheet } from '../../ui/BreakdownSheet.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
-import { atTimesHeard, ListRow, RowList, StatRow, StatTile } from '../../ui/parts.tsx';
+import { atTimesHeard, ListRow, RowList, StatTile } from '../../ui/parts.tsx';
+import { Tile, TileGrid } from '../../ui/TileGrid.tsx';
 import { useToast } from '../../ui/ToastHost.tsx';
 import { BaseArmourChoice } from '../BaseArmour.tsx';
 import { loadCampaignSetting } from '../campaignSetting.ts';
@@ -24,14 +25,17 @@ import { useSeesAsGm } from '../playerView.ts';
 import { lineNow, pickBaseArmour } from '../pickBase.ts';
 import { registry } from '../services.ts';
 import { answeredRow, undoAnswered } from '../undoWords.ts';
+import './PlayerTiles.css';
 
 /** A caption's parts joined by commas, never a middle dot (plan m5b-players-screens-standard A2): "Melee +1, Missile +0". */
 const commas = (text: string) => text.replace(/ · /g, ', ');
 
 /**
  * The vitals: hit points largest, in the HP box (ruled 2026-11-08, mockup players/04 C): the figure at the left (a
- * tap types a value), − and + at the right, each tap at once; taps within two seconds fold into one setHp with one
- * Undo toast. AC and the attack figure beside, one quiet line each; a tap says how each is worked out (2026-10-26).
+ * tap types a value), − and + at the right, each tap at once; taps within two seconds fold into one setHp, one log line
+ * with its Undo, no toast (page 92 part 2, 92-7). AC and the attack figure beside, one quiet line each; a tap says how each is worked out (2026-10-26).
+ * As tiles (la-5; 79-11): hit points a 2×2 tile (across on a phone), Armour class and Attack stacked beside it; with
+ * only one of them, hit points take one row; with neither, the width.
  */
 export function PlayerVitals({
   db,
@@ -49,12 +53,9 @@ export function PlayerVitals({
   hpShown,
   clockNow,
   units = null,
-  underHp,
 }: {
   /** The campaign's lengths of time, for the bonus band's time left (#715). */
   units?: Readonly<Record<string, number>> | null;
-  /** What sits right under the hit points: on a phone, the notices box's place (72-P1, finding 17). */
-  underHp?: ReactNode;
   /** The campaign clock, from the screen's status book: bonus hit points past their end go at once (pp-33). */
   clockNow?: number | null;
   db: Db;
@@ -68,7 +69,7 @@ export function PlayerVitals({
   worn: WornGear[] | null;
   /** The AC set by hand (Set AC, ruled 2026-10-29); null when the worked-out AC shows. */
   acOverride: number | null;
-  /** The HP at which the rules set marks a character Down (`downAtOf`); null: the toast never says Down. */
+  /** The HP at which the rules set marks a character Down (`downAtOf`); null: the words never say Down. */
   downAt: number | null;
   onSaved?: () => void;
   /** The most hit points were set ("Set max", N24), so the character is read again. */
@@ -146,8 +147,11 @@ export function PlayerVitals({
     if (!result.ok) return setError(result.message);
     setOpen(null);
     onAcSaved?.();
+    // Page 92 part 2 (table 92-T): the base chosen is a result the AC tile shows, so no toast (Undo in the log); a base
+    // the class can't wear takes the armour off, a change elsewhere, so its warning toast with Undo stays.
+    if (!result.value.cameOff) return;
     toast({
-      text: result.value.cameOff ?? `${choosingFor.name}: ${figures.baseArmour(id)?.name ?? id}`,
+      text: result.value.cameOff,
       onUndo: async () => {
         await undoAnswered((on) => undoLatest(registry, db, user, character.campaignId, 'inventory.setBaseArmour', on), answeredRow(result));
         onAcSaved?.();
@@ -175,6 +179,8 @@ export function PlayerVitals({
     if (busy) return;
     const typedAc = readHpInput(typed);
     if (typedAc === null || Math.abs(typedAc) > AC_LIMIT) return setError(`Type a whole number from -${AC_LIMIT} to ${AC_LIMIT}, like 7 or -2.`);
+    // The AC tile shows the number set (page 92 part 2, 92-7), but the log offers no Undo on a character's first Set AC
+    // (its play row is made then, `mayUndo`), so the toast with Undo stays (the spec: no log Undo is a scope check).
     const before = acOverride;
     if (!(await saveAc(typedAc))) return;
     setOpen(null);
@@ -183,11 +189,13 @@ export function PlayerVitals({
 
   async function clearAc() {
     if (busy || acOverride === null) return;
-    const before = acOverride;
+    // The worked-out AC shows again (92-7): no toast; Undo in the log.
     if (!(await saveAc(null))) return;
     setOpen(null);
-    toast({ text: 'AC set by hand cleared', onUndo: () => void saveAc(before) });
   }
+
+  // How many tiles stand beside hit points (79-11): two stack beside its 2×2; one sits beside it, one row high.
+  const beside = (showAc ? 1 : 0) + (attackShown !== null ? 1 : 0);
 
   const openSetAc = () => {
     setTyped('');
@@ -197,12 +205,13 @@ export function PlayerVitals({
 
   return (
     <section className="vitals" aria-label="Vitals">
-      <HpInPlace db={db} user={user} character={character} downAt={downAt} onSaved={onSaved} onMaxSaved={onMaxSaved} shown={hpShown} units={units} {...(clockNow !== undefined ? { clockNow } : {})} />
-      {underHp}
-      {(showAc || attackShown !== null) && (
-        <StatRow>
-          {showAc &&
-            (chooseBase ? (
+      <TileGrid className="vitals__tiles">
+        <Tile cols={beside ? 2 : 4} rows={beside === 2 ? 2 : 1} phone="full" flush className="vitals__hp">
+          <HpInPlace db={db} user={user} character={character} downAt={downAt} onSaved={onSaved} onMaxSaved={onMaxSaved} shown={hpShown} units={units} {...(clockNow !== undefined ? { clockNow } : {})} />
+        </Tile>
+        {showAc && (
+          <Tile cols={2} flush>
+            {chooseBase ? (
               <StatTile
                 label="Armour class"
                 value={<span className="vitals__choose-base">{acEmpty(acWorked)}</span>}
@@ -218,8 +227,11 @@ export function PlayerVitals({
                 onTap={() => setOpen('ac')}
                 tapLabel={`Armour class ${acValue ?? 'not known'}${atTimesHeard(acAtTimes)}: how it's worked out`}
               />
-            ))}
-          {attackShown !== null && (
+            )}
+          </Tile>
+        )}
+        {attackShown !== null && (
+          <Tile cols={2} flush>
             <StatTile
               // Whole words in plain case, as the pack names it (dec-13 C15, frame P1): "Attack", never "attack" or "AC".
               label={attackName}
@@ -229,9 +241,9 @@ export function PlayerVitals({
               onTap={() => setOpen('attack')}
               tapLabel={`${attackName} ${attackShown}: how it's worked out`}
             />
-          )}
-        </StatRow>
-      )}
+          </Tile>
+        )}
+      </TileGrid>
       {/* No hint line: nothing explains what the screen already shows (mc-46; dec-13 C1, frames P1 and P2). The tiles
           carry the tappable border. */}
       {canSetAc && (

@@ -43,7 +43,7 @@ describe('.claude/cloud/setup.sh', () => {
     expect(status).toBe(0);
     expect(stdout).toMatch(/settings written and parsed/);
     const settings = JSON.parse(readFileSync(path.join(dir, '.claude/settings.json'), 'utf8'));
-    expect(settings.hooks.PreToolUse).toHaveLength(5);
+    expect(settings.hooks.PreToolUse).toHaveLength(7);
     expect(settings.permissions.deny).toContain('Bash(rm -rf*)');
     execFileSync('bash', ['-n', path.join(dir, '.claude/ogham-guard.sh')]);
     expect(statSync(path.join(dir, '.claude/ogham-guard.sh')).mode & 0o111).not.toBe(0);

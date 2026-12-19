@@ -10,10 +10,8 @@
 // "Tell them everything" tells every other fact (review of #50).
 import { useState } from 'react';
 import { capitalised, gmChargeUnitOf, type ChargeUnit } from '../core/chargeUnit.ts';
-import { runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
-import { answeredRow, undoAnswered, undoRunResult } from './undoWords.ts';
 import { hiddenFacts, type HiddenFact } from '../modules/inventory/hiddenFacts.ts';
 import { tellItem, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { possessive, shownName, withThe } from '../modules/inventory/packView.ts';
@@ -22,7 +20,6 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { WarningSign } from '../ui/parts.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import type { Run } from './packHelpers.ts';
 import { registry } from './services.ts';
@@ -83,7 +80,7 @@ export function toldWords(fact: HiddenFact | 'everything' | 'all but charges', l
             ? fact.detail
               ? `${the} has ${fact.detail.replace(/ left$/, '')} ${units} left`
               : `${possessive(the)} ${units}`
-            : fact.id.startsWith('power:')
+            : fact.id.startsWith('power:') || fact.id.startsWith('ability:')
               ? `${the} has a power${fact.detail ? `: ${fact.detail}` : ''}`
               : `${possessive(the)} ${fact.label}${fact.detail ? `: ${fact.detail}` : ''}`;
   return `Told ${who}: ${said}.`;
@@ -96,7 +93,6 @@ export function RevealPopup({
   carrier,
   db,
   user,
-  campaign,
   run,
   busy,
   onClose,
@@ -112,7 +108,6 @@ export function RevealPopup({
   busy: boolean;
   onClose: () => void;
 }) {
-  const toast = useToast();
   const blocked = useBlockedSheet();
   const now = factsOf(line, entry, secret);
   // The list as it was opened (k22-5): a told row stays, as "Told"; opened again later, only what is still hidden.
@@ -131,29 +126,16 @@ export function RevealPopup({
     if (busy) return;
     // "Everything" with a count never set tells the rest, as one act, and leaves the count hidden.
     const skip = fact === 'everything' && waiting;
-    const words = toldWords(skip ? 'all but charges' : fact, line, carrier, entry?.name ?? '', entry?.data);
-    let toldOk = false;
-    let toldOn: ChangeTarget | null = null as ChangeTarget | null;
     void run(async () => {
       const told = await runCommand(registry, db, user, tellItem, {
         line: { id: line.id, carrier, version: line.version },
         fact: fact !== 'everything' ? fact.id : skip ? tellable.map((f) => f.id) : 'everything',
       });
-      toldOk = told.ok;
-      toldOn = answeredRow(told);
       setFailed(told.ok ? null : told.message);
       // A failed tell says so in the pop-up, above the foot (pick 14), not in a second toast; the Pack still reads again.
       return told.ok ? told : { ok: true as const, value: null };
-    }).then((done) => {
-      if (!done || !toldOk) return;
-      toast({
-        text: words,
-        onUndo: () =>
-          void run(async () => {
-            return undoRunResult(await undoAnswered((on) => undoLatest(registry, db, user, campaign.id, tellItem.name, on), toldOn));
-          }),
-      });
     });
+    // No toast (page 92 part 2, nfg-7g, 92-7): the fact's eye opens in the list; the tell's Undo is the log's.
   }
 
   return (

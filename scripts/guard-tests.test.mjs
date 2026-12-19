@@ -1,10 +1,12 @@
 // Tests for the Claude Code hook that keeps tests fixed on fix branches (scripts/guard-tests.mjs; P5, bq-6).
 import { describe, expect, it } from 'vitest';
-import { decide, isTestFile, onlyAddsFailsTests, onlyRemovesFails } from './guard-tests.mjs';
-import { branchOf, canonicalPath, committedOf, runGit } from './guard-tests.mjs';
+import { decide, isDeadTestFile, isTestFile, onlyAddsFailsTests, gitDeleted, onlyRemovesDeadTests, onlyRemovesFails } from './guard-tests.mjs';
+import { branchOf, canonicalPath, committedOf, headOf, runGit } from './guard-tests.mjs';
 import { execFileSync } from 'node:child_process';
 import { withoutGitVariables } from './git-test-env.mjs';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -166,7 +168,9 @@ describe('the fix-branch test guard: everything else is blocked, with the ruled 
     expect(message).toMatch(/fix-undo-stack/);
     expect(message).toMatch(/marked `it\.fails` \/ `test\.fails`/);
     expect(message).toMatch(/the fix removes `\.fails` and changes nothing else in that test/);
-    expect(message).toMatch(/say so to Francis or use a non-fix branch/);
+    // Dungeon turn retro, finding 5: the message ends at the driver and offers no other branch.
+    expect(message.trimEnd().endsWith('Stop and report to the driver, who names the branch.')).toBe(true);
+    expect(message).not.toMatch(/non-fix branch/);
   });
 
   it('blocks adding a test that is not marked .fails', () => {
@@ -596,6 +600,86 @@ describe('the fix-branch test guard: reading what the branch has committed (gd-1
     }
   });
 
+  // Menu put-away retro, finding 7: a worker removed .fails in the working folder and could not put it back.
+  it('lets an Edit put back the text the last commit holds, read from the real repo', () => {
+    try {
+      setUp();
+      git('checkout', '-q', '-f', '-b', 'fix-clean', 'refs/remotes/origin/main'); // A branch never moved back.
+      const file = join(repo, 'src', 'ruleText.test.ts');
+      const marked = OLD + "\nit.fails('split stack', () => {\n  expect(3).toBe(2);\n});\n";
+      writeFileSync(file, marked);
+      git('commit', '-q', '-am', 'the failing test');
+      const unmarked = marked.replace("it.fails('split", "it('split");
+      writeFileSync(file, unmarked); // The uncommitted fix removed .fails.
+      const headHere = (path) => headOf(path, isolatedGit);
+      expect(texts([headHere(file)])).toEqual([marked]);
+      const putBack = edit("it('split", "it.fails('split", file);
+      expect(decide(putBack, fix, fileHolds(unmarked), committedHere, undefined, headHere)).toBeNull();
+      // Not the last commit's text: judged as before, and refused.
+      const other = edit("it('split stack', () => {", "it.fails('split stack', () => {\n  expect(4).toBe(4);", file);
+      expect(decide(other, fix, fileHolds(unmarked), committedHere, undefined, headHere)).toMatch(/Blocked/);
+      // The hook as Claude Code runs it: exit 0 lets the put-back through, exit 2 blocks the other edit.
+      const hook = (call) =>
+        spawnSync(process.execPath, [fileURLToPath(new URL('./guard-tests.mjs', import.meta.url))], {
+          cwd: repo,
+          input: JSON.stringify(call),
+          env: { ...inherited, GIT_CONFIG_NOSYSTEM: '1' },
+          encoding: 'utf8',
+        }).status;
+      expect(hook(putBack)).toBe(0);
+      expect(hook(other)).toBe(2);
+      // An amended commit that never touched the file leaves the allowance on.
+      writeFileSync(join(repo, 'notes.md'), 'a note\n');
+      git('add', 'notes.md');
+      git('commit', '-q', '-m', 'a note');
+      git('commit', '-q', '--amend', '-m', 'a note, reworded');
+      expect(hook(putBack)).toBe(0);
+      expect(headHere(join(repo, 'src', 'brandNew.test.ts'))).toBeNull();
+      // Another case is another file on a case-sensitive disk: a Write there must not make a second copy.
+      expect(headHere(join(repo, 'src', 'RuleText.test.ts'))).toBeNull();
+    } finally {
+      cleanUp();
+    }
+    const outside = mkdtempSync(join(tmpdir(), 'guard-tests-none-'));
+    try {
+      expect(headOf(join(outside, 'a.test.ts'), isolatedGit)).toBeUndefined();
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  // Review of #1240, nit 1: after a reset the last commit's text could delete a test the branch committed later.
+  it('cannot tell the last commit\'s text once a reset moved the branch back, so the edit is judged as before', () => {
+    try {
+      setUp(); // The fix branch committed BRANCH, then reset it away: HEAD holds OLD.
+      const file = join(repo, 'src', 'ruleText.test.ts');
+      const headHere = (path) => headOf(path, isolatedGit);
+      expect(headHere(file)).toBeUndefined();
+      expect(decide(write(OLD, file), fix, fileHolds(BRANCH), committedHere, undefined, headHere)).toMatch(/Blocked/);
+    } finally {
+      cleanUp();
+    }
+  });
+
+  it('cannot tell the last commit\'s text during a merge, a cherry-pick or a revert', () => {
+    try {
+      setUp();
+      const file = join(repo, 'src', 'ruleText.test.ts');
+      git('checkout', '-q', '-f', '-b', 'fix-clean', 'refs/remotes/origin/main'); // A branch never moved back.
+      expect(texts([headOf(file, isolatedGit)])).toEqual([OLD]);
+      for (const state of ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD']) {
+        const at = join(repo, '.git', state);
+        writeFileSync(at, git('rev-parse', 'HEAD'));
+        expect(headOf(file, isolatedGit)).toBeUndefined();
+        rmSync(at);
+      }
+      git('checkout', '-q', '--detach');
+      expect(headOf(file, isolatedGit)).toBeUndefined();
+    } finally {
+      cleanUp();
+    }
+  });
+
   it('refuses when a git lookup fails, instead of treating the file as new', () => {
     const failing = (failOn) => (args) => {
       if (args[0] === failOn) throw new Error('git failed');
@@ -613,6 +697,74 @@ describe('the fix-branch test guard: reading what the branch has committed (gd-1
   });
 });
 
+describe('the fix-branch test guard: an edit back to the last commit (menu put-away retro, finding 7)', () => {
+  const inHead = (text) => () => text; // Every version the branch committed: here only the last commit's.
+  const atHead = (text) => () => text; // The file as the last commit holds it.
+
+  it('lets an Edit put back a .fails the working folder removed, since the result is the committed text', () => {
+    const putBack = edit("it('undoes a partial give", "it.fails('undoes a partial give");
+    expect(decide(putBack, fix, fileHolds(UNMARKED), inHead(MARKED))).toMatch(/Blocked/); // Without the rule.
+    expect(decide(putBack, fix, fileHolds(UNMARKED), inHead(MARKED), undefined, atHead(MARKED))).toBeNull();
+    expect(decide(write(MARKED), fix, fileHolds(UNMARKED), inHead(MARKED), undefined, atHead(MARKED))).toBeNull();
+  });
+
+  it('lets a MultiEdit put back the committed text too', () => {
+    const edits = [{ old_string: "it('undoes a partial give", new_string: "it.fails('undoes a partial give" }];
+    expect(decide(multi(edits), fix, fileHolds(UNMARKED), inHead(MARKED), undefined, atHead(MARKED))).toBeNull();
+  });
+
+  it('refuses when a git step fails, instead of taking any text as the last commit\'s', () => {
+    const failing = (failOn) => (args) => {
+      if (args[0] === failOn) throw new Error('git failed');
+      if (args.includes('--show-toplevel')) return '/repo\n';
+      if (args.includes('--abbrev-ref')) return 'fix-demo\n';
+      if (args.includes('--git-path')) return '/repo/.git/NONE_SUCH_STATE\n';
+      if (args[0] === 'ls-tree') return 'src/a.test.ts\0';
+      if (args[0] === 'reflog' || args[0] === 'rev-list') return '';
+      if (args[0] === 'show') return EXISTING;
+      return 'abc123\n';
+    };
+    expect(headOf('/repo/src/a.test.ts', failing('none'))).toBe(EXISTING);
+    for (const step of ['rev-parse', 'reflog', 'rev-list', 'ls-tree', 'show']) {
+      expect(headOf('/repo/src/a.test.ts', failing(step))).toBeUndefined();
+    }
+  });
+
+  it('compares the text with line ends aside, as the rest of the guard does', () => {
+    const crlf = (text) => text.replace(/\n/g, '\r\n');
+    const putBack = edit("it('undoes a partial give", "it.fails('undoes a partial give");
+    expect(decide(putBack, fix, fileHolds(crlf(UNMARKED)), inHead(MARKED), undefined, atHead(crlf(MARKED)))).toBeNull();
+    expect(decide(putBack, fix, fileHolds(crlf(UNMARKED)), inHead(MARKED), undefined, atHead(MARKED))).toBeNull();
+  });
+
+  it('judges an edit whose result is not the last commit\'s text as before', () => {
+    const marking = edit("it('undoes a give'", "it.fails('undoes a give'");
+    expect(decide(marking, fix, fileHolds(UNMARKED), inHead(MARKED), undefined, atHead(MARKED))).toMatch(/Blocked/);
+    const putBackAndChange = edit("it('undoes a partial give back into its stack', () => {",
+      "it.fails('undoes a partial give back into its stack', () => {\n  expect(1).toBe(1);");
+    expect(decide(putBackAndChange, fix, fileHolds(UNMARKED), inHead(MARKED), undefined, atHead(MARKED)))
+      .toMatch(/Blocked/);
+  });
+
+  it('does not let an edit return to an older commit\'s text once the fix is committed', () => {
+    // The fix commit removed .fails; putting it back equals the first commit, not the last: refused.
+    const putBack = edit("it('undoes a partial give", "it.fails('undoes a partial give");
+    expect(decide(putBack, fix, fileHolds(UNMARKED), () => [MARKED, UNMARKED], undefined, atHead(UNMARKED)))
+      .toMatch(/Blocked/);
+  });
+
+  it('judges as before when the last commit does not hold the file or cannot be read', () => {
+    const putBack = edit("it('undoes a partial give", "it.fails('undoes a partial give");
+    expect(decide(putBack, fix, fileHolds(UNMARKED), inHead(MARKED), undefined, () => null)).toMatch(/Blocked/);
+    expect(decide(putBack, fix, fileHolds(UNMARKED), inHead(MARKED), undefined, () => undefined)).toMatch(/Blocked/);
+  });
+
+  it('still refuses a Write over a file that is there but cannot be read, even with the committed text', () => {
+    const unreadable = () => undefined;
+    expect(decide(write(MARKED), fix, unreadable, inHead(MARKED), undefined, atHead(MARKED))).toMatch(/Blocked/);
+  });
+});
+
 describe('the fix-branch test guard: other branches', () => {
   it('allows every test edit on any branch not starting with fix-, as before', () => {
     const anyEdit = edit('expect(undo(2)).toBe(1);', 'expect(undo(2)).toBe(2);');
@@ -621,5 +773,113 @@ describe('the fix-branch test guard: other branches', () => {
     expect(decide(edit('a', 'b', '/repo/tests/layout/layout.spec.ts'), on('prefix-fix-later'))).toBeNull();
     expect(decide(write(EXISTING), on('bq-6-test-fails-guard'), fileHolds(MARKED))).toBeNull();
     expect(decide(anyEdit, on(null))).toBeNull();
+  });
+});
+
+// Scene loop retro, finding 5: dead code goes with its tests. A fix that deletes a source file may remove the tests
+// that name what it exported, and those import lines; a test of live code still cannot be weakened.
+describe('the fix-branch test guard: the tests of deleted code', () => {
+  const TEST_PATH = '/repo/src/modules/expedition/travel.test.ts';
+  const GONE = '/repo/src/modules/expedition/TravelPopUp.tsx';
+  // The guard resolves paths, so on Windows `/repo/x` reaches the fakes as `C:\repo\x`: compare in POSIX form.
+  const posix = (path) => path.replace(/^[A-Za-z]:/, '').split('\\').join('/');
+  const exists = (path) => posix(path) !== GONE && !posix(path).startsWith(GONE.replace(/\.tsx$/, ''));
+  const BEFORE = [
+    "import { describe, expect, it } from 'vitest';",
+    "import { wayTapWords } from './TravelPopUp';",
+    "import { travelDays } from './travel';",
+    '',
+    "describe('travel', () => {",
+    "  // Purpose: the pop-up's words.",
+    "  it('names the way', () => {",
+    "    expect(wayTapWords('north')).toBe('Go north');",
+    '  });',
+    '',
+    "  it('counts the days', () => {",
+    '    expect(travelDays(12, 6)).toBe(2);',
+    '  });',
+    '});',
+    '',
+  ].join('\n');
+  const AFTER = [
+    "import { describe, expect, it } from 'vitest';",
+    "import { travelDays } from './travel';",
+    '',
+    "describe('travel', () => {",
+    "  it('counts the days', () => {",
+    '    expect(travelDays(12, 6)).toBe(2);',
+    '  });',
+    '});',
+    '',
+  ].join('\n');
+
+  // Purpose: removing the tests of a deleted file, and its import line, goes through, in one edit or in two.
+  it('lets an edit remove the tests and the import of a deleted source', () => {
+    expect(onlyRemovesDeadTests(BEFORE, AFTER, TEST_PATH, exists)).toBe(true);
+    const testsOnly = AFTER.replace("import { describe, expect, it } from 'vitest';", "import { describe, expect, it } from 'vitest';\nimport { wayTapWords } from './TravelPopUp';");
+    expect(onlyRemovesDeadTests(BEFORE, testsOnly, TEST_PATH, exists)).toBe(true);
+    expect(onlyRemovesDeadTests(testsOnly, AFTER, TEST_PATH, exists)).toBe(true);
+  });
+
+  // Purpose: a test of live code removed or changed in the same edit, or the same edit while the source is still
+  // there, is not allowed.
+  it('refuses removing or changing a test of live code, and any removal while the source is there', () => {
+    const liveGone = AFTER.replace(/ {2}it\('counts the days'[\s\S]*?\n {2}\}\);\n/, '');
+    expect(onlyRemovesDeadTests(BEFORE, liveGone, TEST_PATH, exists)).toBe(false);
+    expect(onlyRemovesDeadTests(BEFORE, AFTER.replace('toBe(2)', 'toBe(3)'), TEST_PATH, exists)).toBe(false);
+    expect(onlyRemovesDeadTests(BEFORE, AFTER, TEST_PATH, () => true)).toBe(false);
+  });
+
+  // Purpose: a whole test file may be removed (git rm) only when every test in it names what a gone file exported.
+  it('reads a whole test file as dead only when every test in it tests deleted code', () => {
+    const dead = "import { it, expect } from 'vitest';\nimport { wayTapWords } from './TravelPopUp';\nit('names the way', () => expect(wayTapWords('n')).toBe('Go n'));\n";
+    expect(isDeadTestFile(dead, TEST_PATH, exists)).toBe(true);
+    expect(isDeadTestFile(BEFORE, TEST_PATH, exists)).toBe(false);
+    expect(isDeadTestFile(dead, TEST_PATH, () => true)).toBe(false);
+  });
+
+  // Purpose: an import with a query (`./page.html?raw`) names the file before the `?`, so a test that reads a file
+  // still there is not read as a test of deleted code (review of PR 1295, finding 1).
+  it('reads `./x.html?raw` as the file x.html', () => {
+    const raw = "import { it, expect } from 'vitest';\nimport page from './page.html?raw';\nit('has a title', () => expect(page).toContain('<title>'));\n";
+    const here = (path) => posix(path) === '/repo/src/modules/expedition/page.html';
+    expect(isDeadTestFile(raw, TEST_PATH, here)).toBe(false);
+    expect(isDeadTestFile(raw, TEST_PATH, () => false)).toBe(true);
+  });
+
+  // Purpose: new comment lines may not be added, so a live test can't be hidden inside a new `/*` … `*/` pair
+  // (review of PR 1295, finding 2).
+  it('refuses commenting out a live test', () => {
+    const hidden = AFTER.replace("  it('counts the days'", "  /*\n  it('counts the days'").replace('  });\n});', '  });\n  */\n});');
+    expect(onlyRemovesDeadTests(BEFORE, hidden, TEST_PATH, exists)).toBe(false);
+  });
+
+  // Purpose: through the import's candidate paths (`./TravelPopUp` names `TravelPopUp.tsx`), a missing source counts as
+  // gone only when git lists it as deleted; a moved or renamed one keeps its tests, and with no git answer nothing is
+  // gone (review of PR 1295, finding 1 and delta finding 1).
+  it('counts a missing source as gone only when git lists one of its candidate paths as deleted', () => {
+    const gitWith = (deleted) => (cwd, args) => {
+      if (args[0] === 'rev-parse') return '/\n';
+      if (args[0] === 'merge-base') return 'abc123\n';
+      return deleted.join('\n') + '\n';
+    };
+    const dead = "import { it, expect } from 'vitest';\nimport { wayTapWords } from './TravelPopUp';\nit('names the way', () => expect(wayTapWords('n')).toBe('Go n'));\n";
+    const nothingOnDisk = () => false;
+    expect(isDeadTestFile(dead, TEST_PATH, nothingOnDisk, gitDeleted(gitWith(['repo/src/modules/expedition/TravelPopUp.tsx'])))).toBe(true);
+    expect(isDeadTestFile(dead, TEST_PATH, nothingOnDisk, gitDeleted(gitWith(['repo/src/modules/expedition/Other.tsx'])))).toBe(false);
+    expect(isDeadTestFile(dead, TEST_PATH, nothingOnDisk, gitDeleted(() => { throw new Error('no git'); }))).toBe(false);
+  });
+
+  // Purpose: a live test can't be hidden by moving an existing comment end below it, or by gluing `/*` to a dead
+  // import line that then goes (review of PR 1295, delta finding 3).
+  it('refuses hiding a live test by moving a comment end or gluing to a dead import line', () => {
+    const withComment = BEFORE.replace("describe('travel', () => {", "/* a note\n */\ndescribe('travel', () => {");
+    const moved = AFTER.replace("describe('travel', () => {", "/* a note\ndescribe('travel', () => {").replace('  });\n});', '  });\n */\n});');
+    expect(onlyRemovesDeadTests(withComment, moved, TEST_PATH, exists)).toBe(false);
+    const glued = AFTER.replace(
+      "import { travelDays } from './travel';",
+      "import { travelDays } from './travel';\nimport { wayTapWords } from './TravelPopUp';/*",
+    ).replace('  });\n});', '  });\n*/\n});');
+    expect(onlyRemovesDeadTests(BEFORE, glued, TEST_PATH, exists)).toBe(false);
   });
 });

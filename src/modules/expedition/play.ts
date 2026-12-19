@@ -14,13 +14,13 @@ import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from '../characters/commands.ts';
 import type { BonusHpColumns } from '../characters/hp.ts';
-import { limitedAbilities } from '../characters/playState.ts';
+import { limitedAbilities, type LimitedAbility } from '../characters/playState.ts';
 import { clockShown, isPartOfDay, partOfDay, readClock, timeExtraOf, timeUnits, turnsPerHourOf, unitName, type Amount, type TimeUnits } from './clock.ts';
 import type { Chance, Mode } from './modes.ts';
 import { backAtPlace } from './placePlay.ts';
 import type { Advance as ProcedureAdvance, Summary as ProcedureSummaryOf } from './procedure.ts';
 import type { TurnClock } from './placeKnowledge.ts';
-import { campaignRow } from './townPlay.ts';
+import { campaignRow, resetInStep } from './townPlay.ts';
 
 /** What one advance (or several summed up) brought: the engine's result. */
 export type ProcedureSummary = ProcedureAdvance | ProcedureSummaryOf;
@@ -418,7 +418,11 @@ export async function loadWhoWent(db: Db, ids: readonly string[]): Promise<WentC
     .select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, classes, race_ref, hp_current, hp_max, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at')
     .in('id', [...ids]);
   if (error) return null;
-  const rows = (data ?? []) as Record<string, unknown>[];
+  return whoWentOf(ids, (data ?? []) as Record<string, unknown>[]);
+}
+
+/** The characters who went, in the snapshot's order, from their rows (those not among them are left out). Pure. */
+export function whoWentOf(ids: readonly string[], rows: readonly Record<string, unknown>[]): WentCharacter[] {
   return ids.flatMap((id) => {
     const r = rows.find((row) => row.id === id);
     return r ? [wentCharacterOf(r)] : [];
@@ -660,7 +664,9 @@ export interface TravelDayStart {
 }
 // `days` may still be reading when the command is made (DC4, #887): the GM's Next day shows its new time at the tap,
 // and the request waits for the travel days at its send, so the move and its days stay one request and one Undo.
-type Advance = { campaignId: string; clock: Clock; seconds: number; rest?: Json | null; camps?: string[]; days?: TravelDayStart[] | Promise<TravelDayStart[]> };
+// `resetTown` (CS2, ap5-2; #1070): the step plan says the move reaches the morning with a town switch on (sw-3); both
+// switches turn off in the same request, after the clock has moved, so the move's one Undo puts them back too.
+type Advance = { campaignId: string; clock: Clock; seconds: number; rest?: Json | null; camps?: string[]; days?: TravelDayStart[] | Promise<TravelDayStart[]>; resetTown?: boolean };
 const advance = async (db: Db, input: Advance, meta?: RunMeta) => {
   // Read before the send on Next day (Command.ready below): here at once.
   const days = await input.days;
@@ -668,12 +674,16 @@ const advance = async (db: Db, input: Advance, meta?: RunMeta) => {
     db.rpc('advance_clock', { campaign: input.campaignId, by_seconds: input.seconds, seen_version: input.clock.version, ...(input.rest ? { rest: input.rest } : {}), ...(days?.length ? { days: days as unknown as Json } : {}) }),
     toClock,
   );
-  if (!moved.ok || !input.camps?.length) return moved;
-  // The clock has moved (review B1): from here the tap's limit cancels nothing, and a failure of the camps is "may have
-  // changed" (the clock is read again), not a refusal.
+  if (!moved.ok || (!input.camps?.length && !input.resetTown)) return moved;
+  // The clock has moved (review B1): from here the tap's limit cancels nothing, and a failure of the camps or the
+  // reset is "may have changed" (the clock is read again), not a refusal.
   meta?.landed?.();
-  const { error } = await db.rpc('apply_camps', { campaign: input.campaignId, camps: input.camps });
-  return error ? fromError(error) : moved;
+  if (input.camps?.length) {
+    const { error } = await db.rpc('apply_camps', { campaign: input.campaignId, camps: input.camps });
+    if (error) return fromError(error);
+  }
+  const reset = input.resetTown ? await resetInStep(db, input.campaignId, meta) : null;
+  return reset ? fromError(reset) : moved;
 };
 
 /** The key the campaign's clock is known by while a tap on it waits or goes back (DC4, #887). */
@@ -750,7 +760,7 @@ export const advanceTimeBy = defineCommand({
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, clock: Clock) => clockRow(clock),
-  run: (db, _user, input) => advance(db, input),
+  run: (db, _user, input, meta) => advance(db, input, meta),
 });
 
 /** Downtime's +1 day, +1 week or a later day (D32: only the GM moves game time; real time isn't counted). */
@@ -759,7 +769,7 @@ export const passDowntime = defineCommand({
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, clock: Clock) => clockRow(clock),
-  run: (db, _user, input) => advance(db, input),
+  run: (db, _user, input, meta) => advance(db, input, meta),
 });
 
 /** Set time… (genuine corrections only): the clock jumps, and nothing in the procedure runs. */
@@ -829,7 +839,7 @@ export async function loadStartClock(db: Db, campaignId: string, units: TimeUnit
   return moved === null ? null : { clock, moved };
 }
 
-export const CLOCK_HAS_MOVED = "The clock has moved since the adventure began, so the start time only shows now. Change the time with Advance by… → To a time.";
+export const CLOCK_HAS_MOVED = "The clock has moved since the adventure began, so the start time only shows now. Change the time with Advance by → To a time.";
 
 /**
  * Start time (B13, ruled 2026-11-01): saves the first day's start time into the campaign's settings and, while the
@@ -968,13 +978,15 @@ export interface Rester {
   level: number;
   klass: Record<string, unknown> | null;
   race: Record<string, unknown> | null;
+  /** The powers of the items they carry (`itemPowersOf`; RC-10, #988), whose uses come back as a class ability's. */
+  items?: readonly LimitedAbility[];
 }
 
 /** For each character, the abilities whose uses come back on a rest or a day (D23); characters with none are left out. */
 export function restRefills(characters: readonly Rester[]): Record<string, string[]> {
   const refills: Record<string, string[]> = {};
   for (const c of characters) {
-    const names = limitedAbilities(c.klass, c.race, c.level)
+    const names = [...limitedAbilities(c.klass, c.race, c.level), ...(c.items ?? [])]
       .filter((a) => /^(rest|day)$/i.test(a.refill.trim()))
       .map((a) => a.name);
     if (names.length > 0) refills[c.id] = [...new Set(names)];

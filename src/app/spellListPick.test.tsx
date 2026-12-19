@@ -12,9 +12,11 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -95,8 +97,8 @@ async function toSpells(user: User, klass: string) {
   await user.click(await screen.findByRole('button', { name: /^Guided/ }));
   await screen.findByRole('heading', { name: /^Scores/ });
   await next(user);
+  // The pick moves on to Class (ct-1); a Next there would only say "Pick a class first." from the button.
   await pick(user, 'Bog folk');
-  await next(user);
   await pick(user, klass);
   await next(user);
   if (heading() === 'Adjust scores') await next(user);
@@ -121,9 +123,10 @@ describe('the spell list at the top of the first spells step (cl-4)', () => {
     expect(hint()).toBe('Pick a spell list first');
     // Next stays a button and says why (never disabled).
     await next(user);
-    await toasts('Pick a spell list first, or Decide later');
+    expect(await tipSays('Pick a spell list first, or Decide later')).toBeTruthy();
     expect(heading()).toBe('First spells');
-    // A list's ⓘ opens its entry, with Pick at its foot.
+    // Next's pop-up (92-8) takes the next tap: closed first. A list's ⓘ opens its entry, with Pick at its foot.
+    await closeTip(user);
     await user.click(listGroup().getByRole('button', { name: /Lamp lore/ }));
     await user.click(await screen.findByRole('button', { name: 'Pick Lamp lore' }));
     expect(picked('Lamp lore')).toBe(true);
@@ -204,7 +207,7 @@ describe("the GM's approval card names the picked spell list (cl-18, a5-6)", () 
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await screen.findByText('New character waiting: Tam');
     return user;
   }

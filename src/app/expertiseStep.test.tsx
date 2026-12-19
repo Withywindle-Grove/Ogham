@@ -5,6 +5,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { ExpertiseStep, baseAndBest, doneWords, expertiseHeading, expertiseHint, expertiseReviewLine, expertiseSetup, pointsLine, type ExpertiseSetup } from './ExpertiseStep.tsx';
 import type { Expertise } from '../modules/characters/expertise.ts';
@@ -212,9 +213,10 @@ describe('after approval (ex-2, ex-5; X5)', () => {
     await user.click(more('Work locks'));
     expect(within(card('Work locks')).getByText('2 points, 1 new')).toBeTruthy();
     await user.click(less('Spot snares'));
-    expect(await screen.findByText('Spent before: ask your GM to move it.')).toBeTruthy();
+    expect(await tipSays('Spent before: ask your GM to move it.')).toBeTruthy();
     expect(within(card('Spot snares')).getByText('1 point')).toBeTruthy();
-    // The point added in this visit can be taken back.
+    // The point added in this visit can be taken back (the pop-up from − closed first: it takes the next tap, 92-8).
+    await closeTip(user);
     await user.click(less('Work locks'));
     expect(within(card('Work locks')).getByText('1 point')).toBeTruthy();
   });
@@ -245,8 +247,9 @@ describe('after approval (ex-2, ex-5; X5)', () => {
     const user = userEvent.setup();
     const { onSave } = step({ level: 3, saved: { WL: 1, SS: 1, SW: 1 }, chosen: { WL: 1, SS: 1, SW: 1 }, who: { gm: false, approved: true } });
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect(await screen.findByText('Spend 2 points.')).toBeTruthy();
+    expect(await tipSays('Spend 2 points.')).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
+    await closeTip(user);
     await user.click(more('Work locks'));
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(onSave).toHaveBeenCalledWith({ WL: 2, SS: 1, SW: 1 });

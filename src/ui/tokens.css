@@ -29,10 +29,21 @@
   --popup: #ffffff; /* pop-ups: the lightest surface in dark mode */
   --selected: #f3e7e3; /* Selected wash: every selected state (tf-4), with its 2 px edge and ink text */
   --selected-edge: #6e2a1f; /* the Accent */
+  --button-fill: #eee8dc; /* an ordinary button's own fill: Linen (la-2), and button-like controls (la-3) */
+  --button-press: #e1d9c9; /* the same, pressed */
+  /* The leaving fill (K1 Rose, pt-39; page 85, 85-K): Give, Use and Drop, which take a thing out of the pack */
+  --leaving-fill: #f4dcd3;
+  --leaving-edge: #b0705e;
+  /* J2, the track (pt-38; page 85, 85-J): a choice's tinted track, the chosen one raised out of it */
+  --track: var(--tint);
+  --track-edge: var(--tint);
+  --track-chosen: var(--popup);
+  --track-chosen-text: var(--accent);
   --book-label: #b5482c; /* a stat block's labels and an entry's name (cr-c2, cef-2): brick in light, a rose brick in dark (cef-11) */
   --book-subhead: var(--ink); /* the book format's sub-headings (finding 1 of page 70): ink in light, muted in dark */
   --book-band: #efefef; /* a book table's alternate rows (ds-8, dec-10 S3): ink 7% over the pop-up */
   --scrim: rgb(0 0 0 / 35%);
+  --fog: #3b332b; /* the players' map's fog (82-2 P, 82-6; #959): the same in light and dark, it is painted on the map's picture */
   /* accent ramp: 1–2 quiet fills, 3 the token, 4–5 stronger */
   --accent-1: #e9e1dd;
   --accent-2: #d0bcb6;
@@ -65,6 +76,18 @@
   --neutral-5: #8a8886;
   --neutral-6: #5c5b58;
   --neutral-7: #191714;
+  /* embers (loop 9a, RC-5; mt-23, mt-25; 84-M): a casting left glows in the caster chip's colour, its core on the
+     glow's pale heart and middle. Divine's core is the lit-light glow's 3:1 gold (st-10), a shade under 84-M's drawn one */
+  --ember-arcane: #3a78c2;
+  --ember-arcane-heart: #e6f1ff;
+  --ember-arcane-glow: #86b6ec;
+  --ember-divine: #b97f1c;
+  --ember-divine-heart: #fff1c9;
+  --ember-divine-glow: #e6ba66;
+  /* the plain ember (lsc-6; 91-E2 colour A): verdigris green, every count of uses that is neither arcane nor divine */
+  --ember-plain: #2f7a5a;
+  --ember-plain-heart: #e2f4ea;
+  --ember-plain-glow: #8fcfae;
 
   /* Spacing scale: space-1…space-8 = 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64. No other values. */
   --space-1: 4px;
@@ -89,10 +112,14 @@
   --row-rule: var(--line-hair) dotted var(--rule);
 
   /* Fonts */
-  --font-heading: 'EB Garamond', Georgia, serif;
-  --font-body: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  /* The app's own faces, by name, so a scope in the book's type can take one back (the Pack tab's list, 85-A1). */
+  --font-folio-heading: 'EB Garamond', Georgia, serif;
+  --font-folio-body: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-heading: var(--font-folio-heading);
+  --font-body: var(--font-folio-body);
   --font-archivist: 'Caveat', cursive;
-  --weight-heading: 600;
+  --weight-folio-heading: 600;
+  --weight-heading: var(--weight-folio-heading);
   --weight-archivist: 500;
   --weight-bold: 700; /* a line's emphasis outside the book's type (tk-1); inside it, the book's bold (creation.css) */
   /* Book text: the book's own words in a stat block (December 5c; type (B), 2026-11-12), never the app's own text. */
@@ -153,9 +180,8 @@
   --tap: 44px;
   --tap-hp: 56px;
   --tap-step: 48px;
-  /* The light's ring as a tap (lt-2, page 35): the 52 px ring over its verb, one target; a still ring keeps the width. */
-  --ring-tap-width: 72px;
-  --ring-tap-height: 76px;
+  /* The light tile's ring (lsc-1; page 91): 96 px across, its own tap. */
+  --light-ring: 96px;
   --tab-bar: 62px;
   /* A Scene fact tile's narrowest (S4): its icon, padding and a 20 px value such as "On every move", whole on one line;
      scaled with the device's text size. */
@@ -164,13 +190,22 @@
      2026-11-14), scaled with the device's text size. */
   --place-name-floor: calc(208px * var(--text-scale, 1));
   --press-flash: 150ms;
-  --toast-time: 6s;
+  --toast-time: 3s;
+  /* The pop-up from the button's width on a tablet (page 92 part 2, 92-8), scaled with the device's text size; on a
+     phone it takes the width between the margins (92-P3). */
+  --button-tip-width: calc(280px * var(--text-scale, 1));
   /* A value a refused or unanswered tap sent back fades from the press flash's tint to none, once (pst-8, perf P7b). */
   --value-return: 600ms;
+  /* A reveal arriving on a player's device (spd-4, page 90): the Selected fill and ring fade to the part's own look,
+     once; under reduced motion they hold, then go at once. Keep REVEAL_GLOW_MS (src/app/revealGlow.ts) at the longer. */
+  --reveal-glow: 450ms;
+  --reveal-glow-still: 1s;
 
   /* Shadows: buttons a soft one; pop-ups the only deeper one */
   --shadow-button: 0 1px 2px rgb(0 0 0 / 18%);
   --shadow-popup: 0 8px 32px rgb(0 0 0 / 25%);
+  /* J2's chosen button, raised out of its track (pt-38; page 85, 85-J) */
+  --shadow-raised: 0 1px 3px rgb(0 0 0 / 25%);
 
   /* Something to act on (plan m5b-sheet-revised PR 2, mockup gm/01-rail-attention A2): a tab's icon in the lit-light
      glow, its halo breathing from rest to peak and back; under reduced motion a still halo. */
@@ -178,6 +213,13 @@
   --glow-peak: 8px;
   --glow-still: 6px;
   --glow-breathe: 2.4s;
+
+  /* The load bar (M1, pt-43; page 85, 85-M): four shades from pale to red, the accent mixed into the press tint, one a
+     band; the one-band fill bar (pt-49) runs from the first to the last. Built on the accent and tint, so dark follows. */
+  --load-1: color-mix(in srgb, var(--accent) 12%, var(--tint));
+  --load-2: color-mix(in srgb, var(--accent) 28%, var(--tint));
+  --load-3: color-mix(in srgb, var(--accent) 50%, var(--tint));
+  --load-4: color-mix(in srgb, var(--accent) 75%, var(--tint));
 }
 
 /* Colours, dark: when the device is dark and no manual light choice is set ... */
@@ -205,6 +247,17 @@
     --popup: #28231d; /* pop-ups: the lightest surface in dark mode */
     --selected: #3a2a20; /* Selected wash: every selected state (tf-4), with its 2 px edge and ink text */
     --selected-edge: #c9875a; /* Copper */
+    --button-fill: #3f3423; /* an ordinary button's own fill: Vellum (la-1), and button-like controls (la-3) */
+    --button-press: #504129; /* the same, pressed */
+    /* The leaving fill (K1 Rose, pt-39) */
+    --leaving-fill: #43302b;
+    --leaving-edge: #9a6253;
+    /* J2, the track (pt-38): the pop-up with a rule edge; the chosen face the rule colour, its words the stronger
+       accent (the accent is 4.17:1 there, under 4.5 for 16 px words) */
+    --track: var(--popup);
+    --track-edge: var(--rule);
+    --track-chosen: var(--rule);
+    --track-chosen-text: var(--accent-4);
     --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
     --book-subhead: var(--muted);
     --book-band: #36312a;
@@ -241,6 +294,16 @@
     --neutral-5: #827d74;
     --neutral-6: #aea99e;
     --neutral-7: #f1eadc;
+    /* embers (RC-5; 84-M1d): the cores lighter in dark, the glows the same */
+    --ember-arcane: #6fa6e4;
+    --ember-arcane-heart: #e6f1ff;
+    --ember-arcane-glow: #86b6ec;
+    --ember-divine: #e0a445;
+    --ember-divine-heart: #fff1c9;
+    --ember-divine-glow: #e6ba66;
+    --ember-plain: #62c296;
+    --ember-plain-heart: #e2f4ea;
+    --ember-plain-glow: #8fcfae;
   }
 }
 
@@ -268,6 +331,17 @@
   --popup: #28231d; /* pop-ups: the lightest surface in dark mode */
   --selected: #3a2a20; /* Selected wash: every selected state (tf-4), with its 2 px edge and ink text */
   --selected-edge: #c9875a; /* Copper */
+  --button-fill: #3f3423; /* an ordinary button's own fill: Vellum (la-1), and button-like controls (la-3) */
+  --button-press: #504129; /* the same, pressed */
+  /* The leaving fill (K1 Rose, pt-39) */
+  --leaving-fill: #43302b;
+  --leaving-edge: #9a6253;
+  /* J2, the track (pt-38): the pop-up with a rule edge; the chosen face the rule colour, its words the stronger
+     accent (the accent is 4.17:1 there, under 4.5 for 16 px words) */
+  --track: var(--popup);
+  --track-edge: var(--rule);
+  --track-chosen: var(--rule);
+  --track-chosen-text: var(--accent-4);
   --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
   --book-subhead: var(--muted);
   --book-band: #36312a;
@@ -304,4 +378,14 @@
   --neutral-5: #827d74;
   --neutral-6: #aea99e;
   --neutral-7: #f1eadc;
+  /* embers (RC-5; 84-M1d): the cores lighter in dark, the glows the same */
+  --ember-arcane: #6fa6e4;
+  --ember-arcane-heart: #e6f1ff;
+  --ember-arcane-glow: #86b6ec;
+  --ember-divine: #e0a445;
+  --ember-divine-heart: #fff1c9;
+  --ember-divine-glow: #e6ba66;
+  --ember-plain: #62c296;
+  --ember-plain-heart: #e2f4ea;
+  --ember-plain-glow: #8fcfae;
 }

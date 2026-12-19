@@ -10,6 +10,7 @@
 //   Pins are made in the Table library ›, belong to the session (or the next one), and vanish at End session,
 //   reappearing nowhere.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -17,6 +18,8 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { startExpedition } from '../testing/depart.ts';
+import { openDue, openWaiting } from '../testing/openWaiting.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -84,12 +87,12 @@ function table() {
   return { gm, sam, campaign };
 }
 
-async function openScene(who: string, gm = true) {
+async function openScene(who: string) {
   world.signInAs(who);
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: gm ? 'Campaign sections' : 'Main' })).getByRole('button', { name: 'Scene' }));
+  await openTab(user, 'Scene');
   // The GM's band reads "No session yet" before the first session (st-2); players keep the strip's "Downtime".
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
   return user;
@@ -113,11 +116,12 @@ async function hitOnTurn3(user: ReturnType<typeof userEvent.setup>) {
     await screen.findByText('Session 1.');
   }
   await startExpedition(user);
-  await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+  await screen.findByRole('heading', { name: 'Creeping, turn 1' });
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
-  await screen.findByRole('heading', { name: 'The Mustering Field, turn 2' });
+  await screen.findByRole('heading', { name: 'Creeping, turn 2' });
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
-  const due = within(await screen.findByRole('region', { name: 'Due' }));
+  // The check's line is an item of Notices on the place page (notices-for-the-gm), opened to be read.
+  const due = await waitFor(() => openDue(user, 'Wandering things'));
   await user.click(due.getByRole('button', { name: 'Hit, Wandering things' }));
   return within(await screen.findByRole('dialog', { name: 'Wandering things, Hit' }));
 }
@@ -244,13 +248,13 @@ describe('Encounter tables, full screen (B2)', () => {
     await user.click(await screen.findByRole('button', { name: 'Table library ›' }));
     const library = within(await screen.findByRole('dialog', { name: 'Table library' }));
     await user.click(library.getByRole('button', { name: 'Pin Roll call of the drowned' }));
-    expect(await screen.findByText('Pinned Roll call of the drowned for the next session')).toBeTruthy();
+    // An on/off control (92-6; #1342): the pressed pin says it, no toast.
     await waitFor(() => expect(library.getByRole('button', { name: 'Unpin Roll call of the drowned' }).getAttribute('aria-pressed')).toBe('true'));
     expect(world.tables.events.filter((e) => e.type === 'tables.pin').map((e) => [e.level, e.audience])).toEqual([['verbose', 'gm']]);
     await user.click(library.getByRole('button', { name: 'Close' }));
 
     await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await screen.findByText('Started session 1');
+    await screen.findByText('Session 1.');
     const which = await hitOnTurn3(user);
     expect(names(which)[0]).toBe('Roll call of the drowned, pinned, d30›');
     await user.click(which.getByRole('button', { name: 'Close' }));
@@ -262,12 +266,12 @@ describe('Encounter tables, full screen (B2)', () => {
     // End session: the pin ends with it (nothing is removed; it just no longer counts).
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'End session' }));
-    await screen.findByText('Ended session 1');
+    await screen.findByRole('button', { name: 'Resume session' });
     await waitFor(async () => expect((await world.db.rpc('table_pins_now', { campaign })).data).toEqual([]));
     expect(world.tables.table_pins).toHaveLength(1);
     // The next session starts with none.
     await user.click(screen.getByRole('button', { name: 'Resume session' }));
-    await screen.findByText('Started session 2');
+    await screen.findByText('Session 2.');
     // During an expedition the one way to the tables is the ⋯ menu's "Encounter tables" (sf-3, ⚑ 4); the library sits
     // at the foot of its screen. The new session's list has no pin.
     expect(screen.queryByRole('button', { name: 'Table library ›' })).toBeNull();
@@ -277,22 +281,25 @@ describe('Encounter tables, full screen (B2)', () => {
     expect(within(await screen.findByRole('dialog', { name: 'Table library' })).getByRole('button', { name: 'Pin Roll call of the drowned' })).toBeTruthy();
   });
 
-  it('Unpin takes a pin away, and its Undo pins it again', async () => {
+  // Purpose (92-6; #1342): Unpin is an on/off control: the pin's own button says it, with no toast; the log's Undo pins
+  // it again.
+  it('Unpin takes a pin away with no toast, and the log’s Undo pins it again', async () => {
     const { gm, campaign } = table();
     const user = await openScene(gm);
     await user.click(await screen.findByRole('button', { name: 'Table library ›' }));
     const library = within(await screen.findByRole('dialog', { name: 'Table library' }));
     await user.click(library.getByRole('button', { name: 'Pin Abbey' }));
     await user.click(await library.findByRole('button', { name: 'Unpin Abbey' }));
-    expect(await screen.findByText('Unpinned Abbey')).toBeTruthy();
+    expect(await library.findByRole('button', { name: 'Pin Abbey' })).toBeTruthy();
     await waitFor(async () => expect((await world.db.rpc('table_pins_now', { campaign })).data).toEqual([]));
-    await user.click(await toastUndo('Unpinned Abbey'));
+    expect(document.querySelector('.toast')).toBeNull();
+    expect((await undoNewestFromLog(world, { id: gm, roles: { [campaign]: 'gm' } }, campaign, 'tables.unpin')).ok).toBe(true);
     await waitFor(async () => expect(((await world.db.rpc('table_pins_now', { campaign })).data as { table_id: string }[]).map((p) => p.table_id)).toEqual(['abbey']));
   });
 
   it('a player never sees the encounter tables, the library or a pin', async () => {
     const { sam } = table();
-    await openScene(sam, false);
+    await openScene(sam);
     expect(screen.queryByRole('button', { name: 'Table library ›' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Encounter tables/ })).toBeNull();
   });
@@ -351,9 +358,11 @@ describe('a supplement’s articles on the Scene (docs/specs/supplement-switches
     await user.click(await screen.findByRole('button', { name: 'Start session' }));
     await screen.findByText('Session 1.');
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 2' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 2' });
+    // The hook's reminder is an item of Notices (notices-for-the-gm).
+    await waitFor(() => openWaiting(user, /Mind the reeds/));
     expect((await screen.findAllByText(/Mind the reeds/)).length).toBeGreaterThan(0);
     expect(screen.queryAllByText(/Hum a song/)).toEqual([]);
   });

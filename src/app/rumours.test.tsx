@@ -5,7 +5,9 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { CurrentUser } from '../core/commands.ts';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { undoChange } from '../core/undo.ts';
+import { createAppRegistry } from './commandRegistry.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CallsLine } from './CallsToAdventure.tsx';
@@ -140,10 +142,10 @@ describe('the rumour table (frame 5)', () => {
 });
 
 describe('who hears a rumour (frame 6) and giving it (rumour.give)', () => {
-  // Purpose: a tap on a row asks who hears it, with its words and its truth's mark; Party gives it at once with Undo;
-  // only the words are given (never the truth or the note); the row then says who heard it and the list counts it;
-  // Undo takes it back.
-  it('gives the words alone to the party with Undo; the row says who heard it; Undo takes it back', async () => {
+  // Purpose: a tap on a row asks who hears it, with its words and its truth's mark; Party gives it at once, with no
+  // toast (page 92 part 2, 92-7); only the words are given (never the truth or the note); the row then says who heard
+  // it and the list counts it; the log's Undo takes it back.
+  it("gives the words alone to the party with no toast; the row says who heard it; the log's Undo takes it back", async () => {
     adventure();
     show();
     const table = await openTable();
@@ -154,8 +156,7 @@ describe('who hears a rumour (frame 6) and giving it (rumour.give)', () => {
     expect(within(who).getByText('“There is a light in the shed some nights.”')).toBeTruthy();
     expect(within(who).getByText('True')).toBeTruthy();
     await userEvent.click(within(who).getByRole('button', { name: 'Party' }));
-    expect(await screen.findByText('Sent to the party: What they say in Reedmouth, 3')).toBeTruthy();
-    expect(world.tables.hook_sends).toHaveLength(1);
+    await waitFor(() => expect(world.tables.hook_sends).toHaveLength(1));
     const given = world.tables.hook_sends[0]!;
     // rm-2: a give is named "A rumour", never the table's name.
     expect(given).toMatchObject({ kind: 'rumour', hook_key: 'ew-quay-rumours#3-3', name: 'A rumour', body: 'There is a light in the shed some nights.', pays: '', actor_id: null });
@@ -164,9 +165,15 @@ describe('who hears a rumour (frame 6) and giving it (rumour.give)', () => {
     expect(JSON.stringify(given)).not.toContain('own note');
     const back = screen.getByRole('dialog', { name: 'Rumours' });
     expect(await within(back).findByRole('button', { name: /^3: There is a light.*Heard by the party, day 1\.$/ })).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    // The log's Undo: undoChange on the give's own line, as LogView runs it.
+    const line = world.tables.events.find((e) => e.type === 'rumour.give' && e.target_id === given.id)!;
+    expect(await runCommand(createAppRegistry(), world.db, gm(), undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: gmId })).toMatchObject({ ok: true });
     await waitFor(() => expect(world.tables.hook_sends[0]!.undone).toBe(true));
+    cleanup();
+    show();
+    await openTable();
     await waitFor(() => expect(within(screen.getByRole('dialog', { name: 'Rumours' })).getByRole('button', { name: '3: There is a light in the shed some nights.. Truth: True' })).toBeTruthy());
   });
 
@@ -178,8 +185,10 @@ describe('who hears a rumour (frame 6) and giving it (rumour.give)', () => {
     await userEvent.click(within(table).getByRole('button', { name: /^1: The cog/ }));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Who hears it?' })).getByRole('button', { name: 'Character' }));
     await userEvent.click(await screen.findByRole('radio', { name: 'Send to Wren, Tam' }));
-    expect(await screen.findByText('Sent to Wren: What they say in Reedmouth, 1')).toBeTruthy();
-    expect(world.tables.hook_sends[0]).toMatchObject({ kind: 'rumour', actor_id: wren });
+    await waitFor(() => expect(world.tables.hook_sends[0]).toMatchObject({ kind: 'rumour', actor_id: wren }));
+    // No toast (92-7): the table's row says who heard it.
+    expect(await within(screen.getByRole('dialog', { name: 'Rumours' })).findByRole('button', { name: /^1: The cog.*Heard by Wren/ })).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
   });
 
   // Purpose: a second give of a row to the same hearer is refused in words, and nothing is written.
@@ -189,7 +198,6 @@ describe('who hears a rumour (frame 6) and giving it (rumour.give)', () => {
     const table = await openTable();
     await userEvent.click(within(table).getByRole('button', { name: /^2: The customs/ }));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Who hears it?' })).getByRole('button', { name: 'Party' }));
-    await screen.findByText('Sent to the party: What they say in Reedmouth, 2');
     await userEvent.click(await within(screen.getByRole('dialog', { name: 'Rumours' })).findByRole('button', { name: /^2: The customs.*Heard by the party/ }));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Who hears it?' })).getByRole('button', { name: 'Party' }));
     expect(await screen.findByText("It wasn't sent again: the party already has it. Nothing changed.")).toBeTruthy();
@@ -209,7 +217,7 @@ describe('as a player, on the stand-in database (rm-2, rm-3)', () => {
     const table = await openTable();
     await userEvent.click(within(table).getByRole('button', { name: /^3: There is a light/ }));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Who hears it?' })).getByRole('button', { name: 'Party' }));
-    await screen.findByText('Sent to the party: What they say in Reedmouth, 3');
+    await waitFor(() => expect(world.tables.hook_sends).toHaveLength(1));
     cleanup();
 
     world.signInAs(world.tables.members.find((m) => m.campaign_id === campaign && m.user_id !== gmId)!.user_id as string);

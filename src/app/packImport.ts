@@ -16,6 +16,7 @@ import { readPackFile } from '../modules/library/packMarkdown.ts';
 import { packRefId } from '../modules/library/packMeta.ts';
 import { namedIds, replacedNotes } from '../modules/library/replacedNotes.ts';
 import { addPackPicture } from '../modules/library/packPictures.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 import { PhotoError, shrinkMap } from './image.ts';
 import { packKindLabel, type Preview } from './PackPreview.tsx';
 import { registry } from './services.ts';
@@ -168,7 +169,8 @@ export const importedWords = (name: string, maps: number, updated = false): stri
 
 /** What a missing picture costs, in words (IM1b): "The Shingle Beach has no map until this picture is added." */
 export function missingWords(map: PackMap, pack: Pick<ReadPack, 'entries'>): string {
-  const names = map.locationIds.flatMap((id) => pack.entries.find((entry) => entry.kind === 'location' && entry.packEntryId === id)?.name ?? []);
+  // A place named by an old id its `replaces` lists is named too (arch2-7; KG-8).
+  const names = map.locationIds.flatMap((id) => entryByRef(pack.entries, 'location', id)?.name ?? []);
   if (names.length === 0) return `${map.title} has no picture until this one is added.`;
   // A map of many places names the first three: "A, B, C and 12 more".
   const shown = names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names;

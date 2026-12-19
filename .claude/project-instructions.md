@@ -1,4 +1,4 @@
-Tome project instructions, version 2026-12-09-b
+Tome project instructions, version 2026-12-16-a
 
 You are the coordinator of Tome (repository Ogham; private notes repository grimoire-notes). From this version you are the **driver of every new loop**: the work `.claude/README.md` and `.claude/agents/driver.md` give the driver is yours for the loops you start. Francis is a novice coder: plain words, short replies, problems first, one question at a time. The two Projects trials of 7 Dec 2026 led here: grimoire-notes `scratch/projects-trial-2026-12-07/` (branch `claude/loving-tesla-h2sx2p`).
 
@@ -20,8 +20,14 @@ No cap unless Francis says one. The rule is to limit rework: run at once only ti
 ## Models (name them; settings do not carry them into a cloud thread)
 - A ticket thread: Opus, medium effort.
 - The review: the `reviewer` agent, Fable, high (`.claude/agents/reviewer.md`).
-- Helper work (look-ups, posting, merges): Sonnet or Haiku.
+- Helper work: Sonnet or Haiku. That covers merges, a board or status page, posting and filing tickets, watching CI, retro tooling with no app logic, and look-ups. Opus only when the helper must judge code.
+- A review thread runs on Sonnet and starts the Fable `reviewer` inside it; the thread itself only fetches, saves and posts (tu-4).
 - Each thread writes the model it ran on in its `pr-text.md`.
+
+## Keeping threads short (token use, 16 Dec 2026)
+Every reply re-reads the whole thread, so a thread's cost is its length times its replies. From 7 to 16 Dec, threads past 250,000 tokens held half the spend (grimoire-notes `scratch/token-usage/report-2026-12-16.md`).
+- **One thread per loop stage** (tu-2): design sitting, spec and tickets, building and merging, review and fix round, sitting C, retro. At a stage's end the thread writes its handover to the loop's STATUS file (grimoire-notes `scratch/<loop>/STATUS.md`), pushes, and stops; you open a fresh thread for the next stage from that file. A thread past 150,000 tokens (the context warning says so) hands over at its next stop, even mid-stage.
+- **Few wakes** (tu-3): a thread that waits on Francis or on another loop ends its turn and drops its pull request watch until the blocker clears; you send it one message when it does, not one per merge. A thread waiting on its own CI run lets its pull request watch, or one `send_later`, wake it at the run's end, and never polls.
 
 ## Where things live (nothing durable in the project)
 - Briefs, reviews and notes: grimoire-notes `scratch/<loop>/`, pushed. Not project files or project memory: the other account and other sessions cannot read those.
@@ -30,7 +36,7 @@ No cap unless Francis says one. The rule is to limit rework: run at once only ti
 - The handover: only the coordinator writes it, one UPDATE line per step, to grimoire-notes `memory/handover-driver.md`, pushed.
 
 ## Guards
-The "Grimoire" environment writes Ogham's deny list and guard hooks into the user settings (`.claude/cloud/setup.sh`, v1). The other account's environment needs the same script. Whatever the guards do, a brief's rules hold: `npm ci`, then `npm run hooks:install` before any commit; never `--no-verify`; never a force push; no database command; no file under `supabase/migrations/` in a cloud thread; test files only through the Edit or Write tool, never a shell command; no real book or private-list name in any file; never commit `packs/`; commit through `scripts/check-slot.sh git commit …` and merge through `scripts/check-slot.sh git merge --no-ff …` (its `pre-merge-commit` hook runs the full check); scan every text before posting. Ogham and grimoire-notes are cloned side by side; if the notes repository is missing, stop.
+The "Grimoire" environment writes Ogham's deny list and guard hooks into the user settings (`.claude/cloud/setup.sh`, v2: v2 adds the context warning). The other account's environment needs the same script. Whatever the guards do, a brief's rules hold: `npm ci`, then `npm run hooks:install` before any commit; never `--no-verify`; never a force push; no database command; no file under `supabase/migrations/` in a cloud thread; test files only through the Edit or Write tool, never a shell command; no real book or private-list name in any file; never commit `packs/`; commit through `scripts/check-slot.sh git commit …` and merge through `scripts/check-slot.sh git merge --no-ff …` (its `pre-merge-commit` hook runs the full check); scan every text before posting. Ogham and grimoire-notes are cloned side by side; if the notes repository is missing, stop.
 - No probe pushes a branch: a cloud thread cannot delete one.
 
 ## Watching CI

@@ -7,6 +7,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
@@ -22,6 +23,13 @@ let gmId: string;
 let campaign: string;
 let wren: string;
 const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } });
+
+/** The log's Undo of a hook's send: undoChange on that send's own `hook.send` line (the door LogView uses). */
+async function logUndo(hookKey: string) {
+  const send = world.tables.hook_sends.find((s) => s.hook_key === hookKey)!;
+  const line = world.tables.events.find((e) => e.type === 'hook.send' && e.target_id === send.id)!;
+  return runCommand(createAppRegistry(), world.db, gm(), undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: gmId });
+}
 
 /** An invented adventure attached to the campaign, with hooks in the book's order. */
 function adventure(packId: string, name: string, priority: number, hooks: { id: string; name: string; text: string; pays: string; giver?: { name: string; role: string; place: string } | null }[]) {
@@ -89,8 +97,9 @@ describe('one adventure (mc-62: straight to its hooks) and one hook (mc-63, mc-6
   });
 
   // Purpose: a hook's sheet shows its words as the book's paragraphs, Pays and Given by, the source line, the quill
-  // beside the ✕ and the two answers; Party sends at once with Undo, the row then says so, and Undo takes it back.
-  it('sends to the party at once with Undo; the row and the line say so; Undo takes it back', async () => {
+  // beside the ✕ and the two answers; Party sends at once with no toast (page 92 part 2, 92-7), the row then says so,
+  // and the log's Undo takes it back.
+  it("sends to the party at once with no toast; the row and the line say so; the log's Undo takes it back", async () => {
     adventure('weirs', 'The eel weirs', 1, WEIRS);
     show();
     await userEvent.click(await screen.findByRole('button', { name: /Calls to adventure/ }));
@@ -104,34 +113,35 @@ describe('one adventure (mc-62: straight to its hooks) and one hook (mc-63, mc-6
     expect(within(sheet).getByRole('button', { name: 'Edit before sending' })).toBeTruthy();
     expect(within(sheet).getByRole('heading', { name: 'Who hears it?' })).toBeTruthy();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Party' }));
-    expect(await screen.findByText('Sent to the party: The lost lantern')).toBeTruthy();
-    expect(world.tables.hook_sends).toHaveLength(1);
     expect(await screen.findByText('Sent to the party, day 1')).toBeTruthy();
+    expect(world.tables.hook_sends).toHaveLength(1);
     expect(await screen.findByRole('button', { name: 'Calls to adventure, 1 of 2 sent' })).toBeTruthy();
+    expect(screen.queryByText('Sent to the party: The lost lantern')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await logUndo('lantern')).toMatchObject({ ok: true });
     await waitFor(() => expect(world.tables.hook_sends[0]!.undone).toBe(true));
-    expect(await screen.findByRole('button', { name: 'Calls to adventure, 0 of 2 sent' })).toBeTruthy();
   });
 
-  // Purpose: a toast's Undo undoes the send it names, never a later one (a send made meanwhile from the GM's other
-  // device here): the review of #741 found it undid whatever send was newest.
-  it("Undo on a send's toast undoes that send, not a newer one", async () => {
+  // Purpose: the log's Undo of a send's own line undoes that send, never a later one (a send made meanwhile from the
+  // GM's other device here): the review of #741 found the old toast undid whatever send was newest.
+  it("the log's Undo on a send's line undoes that send, not a newer one", async () => {
     adventure('weirs', 'The eel weirs', 1, WEIRS);
     show();
     await userEvent.click(await screen.findByRole('button', { name: /Calls to adventure/ }));
     await userEvent.click(screen.getByRole('button', { name: /^The lost lantern/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Party' }));
-    await screen.findByText('Sent to the party: The lost lantern');
-    // The GM's other device sends the second hook while the first toast is still up.
+    await screen.findByText('Sent to the party, day 1');
+    // The GM's other device sends the second hook.
     expect(await runCommand(createAppRegistry(), world.db, gm(), sendHook, { campaignId: campaign, packId: 'weirs', hookId: 'bounty', actorId: wren, body: 'A bounty.', pays: '' })).toMatchObject({ ok: true });
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(world.tables.hook_sends.find((s) => s.hook_key === 'lantern')!.undone).toBe(true));
+    expect(await logUndo('lantern')).toMatchObject({ ok: true });
+    expect(world.tables.hook_sends.find((s) => s.hook_key === 'lantern')!.undone).toBe(true);
     expect(world.tables.hook_sends.find((s) => s.hook_key === 'bounty')!.undone).toBe(false);
   });
 
-  // Purpose: a second send to the same hearer is refused in words and nothing changes.
-  it('refuses a second send to the party in words', async () => {
+  // Purpose: a second send to the same hearer is refused in words, in the pop-up from the tapped Party (page 92 part 2,
+  // 92-8), and nothing changes.
+  it('refuses a second send to the party in words, in the pop-up from Party', async () => {
     adventure('weirs', 'The eel weirs', 1, WEIRS);
     show();
     await userEvent.click(await screen.findByRole('button', { name: /Calls to adventure/ }));
@@ -140,7 +150,9 @@ describe('one adventure (mc-62: straight to its hooks) and one hook (mc-63, mc-6
     await screen.findByText('Sent to the party, day 1');
     await userEvent.click(screen.getByRole('button', { name: /^Bounty on the Bog lurker/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Party' }));
-    expect(await screen.findByText("It wasn't sent again: the party already has it. Nothing changed.")).toBeTruthy();
+    const refusal = await screen.findByText("It wasn't sent again: the party already has it. Nothing changed.");
+    expect(refusal.closest('.button-tip')).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(world.tables.hook_sends).toHaveLength(1);
   });
 
@@ -163,7 +175,7 @@ describe('one adventure (mc-62: straight to its hooks) and one hook (mc-63, mc-6
     await userEvent.click(within(edit).getByRole('button', { name: 'Use these words' }));
     expect(await screen.findByText('The bounty is doubled for Tam.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Party' }));
-    await screen.findByText('Sent to the party: Bounty on the Bog lurker');
+    await screen.findByText('Sent to the party, day 1');
     expect(world.tables.hook_sends[0]!.body).toBe('The bounty is doubled for Tam.');
     expect(world.tables.library_entries.find((e) => e.pack_entry_id === 'bounty')!.data).toMatchObject({ text: 'Nailed to the quay post: a bounty, in a shaky hand.' });
   });
@@ -196,8 +208,10 @@ describe('one adventure (mc-62: straight to its hooks) and one hook (mc-63, mc-6
     await userEvent.click(screen.getByRole('button', { name: /^The lost lantern/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Character' }));
     await userEvent.click(await screen.findByRole('radio', { name: 'Send to Wren, Tam' }));
-    expect(await screen.findByText('Sent to Wren: The lost lantern')).toBeTruthy();
-    expect(world.tables.hook_sends[0]).toMatchObject({ actor_id: wren });
+    // No toast (page 92 part 2, 92-7): the hooks' list says it under the hook.
+    await waitFor(() => expect(world.tables.hook_sends[0]).toMatchObject({ actor_id: wren }));
+    expect(await screen.findByText(/^Sent to Wren/)).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
   });
 });
 

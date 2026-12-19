@@ -18,6 +18,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const LONG = 'Lantern Wardens may keep a second lantern lit while wading through deep or fast water';
 
@@ -25,7 +26,7 @@ const LONG = 'Lantern Wardens may keep a second lantern lit while wading through
 async function openSetting(page: Page, title: string, chapters: readonly string[], state: '1' | 'off' | 'none' = '1') {
   await page.goto(`/layout.html?as=gm&setting=${state}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await openTab(page, 'Rules');
   const group = page.getByRole('region', { name: title });
   for (const chapter of chapters) await group.getByRole('button', { name: new RegExp(`^${chapter}, `) }).click();
   await page.evaluate(() => document.fonts.ready);
@@ -126,8 +127,8 @@ for (const size of [
         await picture(page, group, '57-2-off', scheme);
         await group.getByRole('switch', { name: 'Open every calling to every kindred' }).click();
         await expect(group.getByText('Follows Open every calling to every kindred')).toBeVisible();
-        // The toast has gone, so the picture is the group's alone.
-        await expect(page.getByText('Open every calling to every kindred: On')).toBeHidden({ timeout: 15000 });
+        // No toast (#1341; page 92 part 2, 92-6), so the picture is the group's alone.
+        await expect(page.locator('.toast')).toHaveCount(0);
         await check(page, group, size.width);
         await picture(page, group, '57-2-on', scheme);
       });

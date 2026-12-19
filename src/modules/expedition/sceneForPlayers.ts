@@ -34,8 +34,7 @@ import { readPlayerCalls, type CallSend } from '../library/callCards.ts';
 import { readWaysOn, type WayOn } from '../library/waysOn.ts';
 import type { CampEntry } from './camp.ts';
 import { readCamps, type CampRow } from './campPlay.ts';
-import type { Lit } from './light.ts';
-import { readPartyLights, toCharacterLight, type CharacterLight } from './lightPlay.ts';
+import { readPartyLights, toCharacterLight, type CharacterLight, type PartyLight } from './lightPlay.ts';
 import { readMarchers, toMarchingOrder, type Marcher, type MarchingOrder } from './marchingPlay.ts';
 import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type SharedKnowledge } from './placeKnowledge.ts';
 import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
@@ -135,7 +134,7 @@ export interface PlayersTime {
   /** loadReminders. */
   reminders: Reminder[];
   /** loadPartyLights: the lit lights, named. */
-  lights: (Lit & { name: string; typeId: string | null })[];
+  lights: PartyLight[];
   /** loadGroupMembers. */
   members: GroupOf;
   /** loadMarchers. */
@@ -174,7 +173,7 @@ const isObject = (value: unknown): value is Record<string, unknown> => !!value &
 const byGroup = <T>(rows: Rows, read: (row: Record<string, unknown>) => T) => new Map(rows.map((row) => [Number(row.group_number ?? 1), read(row)]));
 
 /** The time part's player path from the answer's parts, or null when it has none (perf P3a). Pure. */
-function playersTimeOf(parts: Record<string, unknown>, campaign: Record<string, unknown>): PlayersTime | null {
+export function playersTimeOf(parts: Record<string, unknown>, campaign: Record<string, unknown>): PlayersTime | null {
   const time = parts.scene_time;
   if (!isObject(time)) return null;
   const rows = (name: string) => rowsOf(parts, name);
@@ -254,13 +253,17 @@ export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campai
  * The store's read function for the players' Scene (a StoreReader of src/core/campaignStore.ts, which a module may not
  * import, hard rule 6): as the reader, nobody named. Its refusal (⚑ 6) is 'refused'; an error is no answer (null).
  */
-export async function readSceneForPlayers(db: Db, campaignId: string): Promise<{ value: PlayersScene; tick: number } | 'refused' | null> {
+export async function readSceneForPlayers(db: Db, campaignId: string): Promise<{ value: PlayersScene; tick: number; kept: unknown } | 'refused' | null> {
   const { data, error } = await db.rpc('scene_for_players', { campaign: campaignId });
   if (error || !data || typeof data !== 'object' || Array.isArray(data)) return null;
   const answer = data as Record<string, unknown>;
   if (answer.refused === true) return 'refused';
-  return { value: playersSceneOf(answer, campaignId), tick: Number(answer.tick ?? 0) };
+  // The device copy keeps the answer as sent (DC2, #886): the value holds functions, which IndexedDB can't keep.
+  return { value: playersSceneOf(answer, campaignId), tick: Number(answer.tick ?? 0), kept: answer };
 }
+/** The players' Scene again from the device copy's answer (DC2, #886). */
+readSceneForPlayers.fromKept = (kept: unknown, campaignId: string): PlayersScene | null =>
+  kept && typeof kept === 'object' && !Array.isArray(kept) ? playersSceneOf(kept as Record<string, unknown>, campaignId) : null;
 
 /** The scene's places with their pictures, read outside the store (pa-9). Pure. */
 export function withPictures(places: ReadonlyMap<number, ScenePlace>, pictures: ReadonlyMap<number, string>): Map<number, ScenePlace> {

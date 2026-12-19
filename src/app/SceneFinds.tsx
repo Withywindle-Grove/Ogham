@@ -15,7 +15,7 @@ import { usePlayersScene } from './useCampaignStore.ts';
 /**
  * The Scene's find card for `characterId` (the player's active character; null draws none), or null when nothing is new.
  * "Got it" writes the mark once, with no toast; the Pack's tags and the count follow through the log's reload
- * (`useFindsGotIt`). Offline it writes nothing and shows FD9's box; a refusal keeps the card under the error toast.
+ * (`useFindsGotIt`). Offline it writes nothing and shows FD9's box; a refusal keeps the card, and says why from Got it.
  * A player's own Scene (perf P3c, #733) takes the store half of what is new from the campaign store, as the Player
  * screen's count does (P3b), and reads its log half again with each answer of the store, not each log version nor a
  * tap's prediction (#809).
@@ -28,9 +28,11 @@ export function useSceneFinds({ db, user, campaignId, characterId, onOpenPack }:
   // Undefined: off the store; null: its first answer is still out, so nothing is read yet.
   const stored = useMemo(() => (!onStore ? undefined : shared && storeTime ? { shared, now: storeTime.scene.clock?.seconds ?? 0 } : null), [onStore, shared, storeTime]);
   const [loaded, emptyLoaded] = usePlayerFinds(db, user, campaignId, characterId, stored);
-  const { gotIt, offlineBox } = useFindsGotIt(db, user, emptyLoaded);
-  if (!loaded || loaded.entries.length === 0) return null;
+  const { gotIt, offlineBox, tip } = useFindsGotIt(db, user, emptyLoaded);
+  if (!loaded || loaded.entries.length === 0) return tip;
   return (
+    <>
+    {tip}
     <FindCard
       entries={loaded.entries}
       words={{ names: loaded.names, coinWords: loaded.coinWords, when: loaded.when, now: loaded.readAt }}
@@ -39,5 +41,6 @@ export function useSceneFinds({ db, user, campaignId, characterId, onOpenPack }:
       offlineBox={offlineBox}
       live={false}
     />
+    </>
   );
 }

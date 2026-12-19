@@ -15,7 +15,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { callsFunction, clashBranches, clashes, pendingMigrations, runClash } from './migrations-pending.mjs';
+import { pendingMigrations } from './migrations-pending.mjs';
+import { callsFunction, clashBranches, clashes, runClash } from './migrations-clash.mjs';
 
 const env = withoutGitVariables(process.env, {
   GIT_AUTHOR_NAME: 'Test',

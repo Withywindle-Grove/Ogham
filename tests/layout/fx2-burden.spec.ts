@@ -2,7 +2,7 @@
 // sitting-a.html, frames 72-A1, A2, A2b and P1, approved 2026-12-07), on the shared P1-like character
 // (src/testing/layoutP1Character.ts, heads burdennames, burdenown and burden999), at 1180 × 820, the PC and 375, light
 // and dark. Purposes, each a plain sentence:
-//   1. 72-A1, P1: the burden has its own heading beside Movement's, "Encumbrance"; a tap anywhere on the tile (its bar
+//   1. 72-A1, P1: the burden has its own heading beside Movement's (under it on a phone, lsc-5), "Encumbrance"; a tap anywhere on the tile (its bar
 //      too, not only the level's name) opens the levels; its button is 44 px or more.
 //   2. 72-A2: the pop-up is titled "Encumbrance", names the levels with the homebrew pack's names, and its "Level names"
 //      line says which pack gave them; it fits the screen.
@@ -40,16 +40,18 @@ for (const size of SIZES) {
     test(`${frame}, 72-A2: the burden under its own heading, the whole tile opens levels another pack named (${size.name}, ${scheme})`, async ({ page }) => {
       const movement = await openPlayer(page, 'burdennames', size, scheme);
       await expect(movement.getByRole('heading', { name: 'Encumbrance' })).toBeVisible();
-      // The two headings side by side, on one line (72-A1).
+      // The two headings side by side, on one line (72-A1); on a phone the burden's under Movement's, which takes the
+      // whole row from lsc-5 (frame 91-P at 375).
       const [move, load] = [await movement.getByRole('heading', { name: 'Movement' }).boundingBox(), await movement.getByRole('heading', { name: 'Encumbrance' }).boundingBox()];
-      expect(Math.abs(move!.y - load!.y)).toBeLessThanOrEqual(1);
+      if (size.name === 'phone') expect(load!.y).toBeGreaterThan(move!.y + move!.height);
+      else expect(Math.abs(move!.y - load!.y)).toBeLessThanOrEqual(1);
       const tile = movement.getByRole('button', { name: 'Encumbrance: Burdened, 412 of 800 coins’ weight. Open the levels' });
       expect((await tile.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
       await movement.screenshot({ path: `test-results/layout-screens/${frame}-burden-tile-${size.name}-${scheme}.png` });
       // A tap on the bar, not the level's name, opens the levels: the whole tile is the button.
-      const bar = (await movement.locator('.pack__bar').boundingBox())!;
+      const bar = (await movement.locator('.load-bar').boundingBox())!;
       await page.mouse.click(bar.x + bar.width / 2, bar.y + bar.height / 2);
       const dialog = page.getByRole('dialog', { name: 'Encumbrance' });
       await expect(dialog).toBeVisible();

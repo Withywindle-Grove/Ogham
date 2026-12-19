@@ -21,6 +21,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
+import { findCampaignTitle } from '../testing/gmBar.ts';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -147,7 +149,9 @@ describe('set-up step 2: setting rules on the shell', () => {
     expect(screen.getByRole('checkbox', { name: 'Pick Fen Rules, Advanced' }).getAttribute('aria-checked')).toBe('true');
   });
 
-  it("an adventure whose base isn't picked stops Next with the words; picking the base goes on", async () => {
+  // Purpose (table 92-T): Next with a missing base says the words in the step status and in the pop-up from Next (a
+  // refusal); once that closes, picking the base lets Next go on.
+  it("an adventure whose base isn't picked stops Next with the words in the pop-up from Next; picking the base goes on", async () => {
     fenRules();
     addPack('The Drowned Abbey', 'adventure', { id: 'abbey', requires: [{ packId: 'fen-rules' }] });
     const user = await toPacksStep();
@@ -156,8 +160,9 @@ describe('set-up step 2: setting rules on the shell', () => {
     expect(screen.getByText('Needs: Fen Rules, Advanced.')).toBeTruthy();
     expect(screen.getByRole('status', { name: 'Step status' }).textContent).toBe(words);
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect(await screen.findAllByText(words)).toHaveLength(2);
+    expect(await tipSays(words)).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Setting rules' })).toBeTruthy();
+    await closeTip(user);
 
     await user.click(screen.getByRole('checkbox', { name: 'Pick Fen Rules, Advanced' }));
     expect(screen.getByText('needs Fen Rules, Advanced ✓')).toBeTruthy();
@@ -268,7 +273,7 @@ describe('set-up step 3: optional rules by source', () => {
     // Pick again and create: the campaign keeps the pick, by pack id.
     await user.click(callout().getByRole('button', { name: 'Fen Rules, By count' }));
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
-    expect(await screen.findByRole('heading', { name: 'The Lantern Road' })).toBeTruthy();
+    expect(await findCampaignTitle('The Lantern Road')).toBeTruthy();
     expect((world.tables.campaigns[0]?.settings as { ruleGroups?: unknown } | undefined)?.ruleGroups).toEqual({ 'item-load': fen });
   });
 
@@ -286,7 +291,7 @@ describe('set-up step 3: optional rules by source', () => {
     expect(await screen.findByRole('button', { name: /2 changed/ })).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
-    expect(await screen.findByRole('heading', { name: 'The Lantern Road' })).toBeTruthy();
+    expect(await findCampaignTitle('The Lantern Road')).toBeTruthy();
     expect(world.tables.campaign_packs[0]?.option_choices).toMatchObject({ 'reroll-hp': 'on', 'weapon-skills': 'on' });
   });
 
@@ -301,10 +306,10 @@ describe('set-up step 3: optional rules by source', () => {
     expect(app.compareDocumentPosition(screen.getByRole('button', { name: /^Fen Rules, Advanced/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(head);
     expect(within(app).getByText('New characters need approval')).toBeTruthy();
-    await user.click(within(within(app).getByRole('group', { name: 'Companies' })).getByRole('button', { name: 'No' }));
+    await user.click(within(within(app).getByRole('group', { name: 'Parties' })).getByRole('button', { name: 'No' }));
     expect(within(app).getByRole('button', { name: /^App, \d+ settings, 1 changed$/ })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
-    expect(await screen.findByRole('heading', { name: 'The Lantern Road' })).toBeTruthy();
+    expect(await findCampaignTitle('The Lantern Road')).toBeTruthy();
     expect((world.tables.campaigns[0]?.settings as { companies?: unknown }).companies).toBe(false);
   });
 
@@ -318,7 +323,7 @@ describe('set-up step 3: optional rules by source', () => {
     expect(start.getByRole('radio', { name: /^Level 1/ }).getAttribute('aria-checked')).toBe('true');
     expect(start.getByRole('radio', { name: /^Player proposes/ }).getAttribute('aria-checked')).toBe('false');
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
-    expect(await screen.findByRole('heading', { name: 'The Lantern Road' })).toBeTruthy();
+    expect(await findCampaignTitle('The Lantern Road')).toBeTruthy();
     expect((world.tables.campaigns[0]?.settings as { startLevel?: unknown }).startLevel).toBe('one');
   });
 
@@ -352,7 +357,7 @@ describe('set-up step 3: optional rules by source', () => {
     await user.click(within(screen.getByRole('group', { name: 'Presets' })).getByRole('button', { name: 'First night' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Use First night?' })).getByRole('button', { name: 'Use First night' }));
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
-    expect(await screen.findByRole('heading', { name: 'The Lantern Road' })).toBeTruthy();
+    expect(await findCampaignTitle('The Lantern Road')).toBeTruthy();
     expect(world.tables.campaign_packs[0]?.option_choices).toMatchObject({ 'lantern-songs': 'on', 'reed-chorus': 'off' });
   });
 });
@@ -406,7 +411,7 @@ describe('set-up step 3: one switch for how load is carried (2026-10-24; gate ch
     expect(sheet.getByRole('group', { name: 'Thorn zine' })).toBeTruthy();
     await user.click(within(sheet.getByRole('group', { name: 'Bramble' })).getByRole('button', { name: /By coin weight/ }));
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
-    expect(await screen.findByRole('heading', { name: 'The Lantern Road' })).toBeTruthy();
+    expect(await findCampaignTitle('The Lantern Road')).toBeTruthy();
     expect((world.tables.campaigns[0]?.settings as { encumbrance?: unknown }).encumbrance).toEqual({ mode: 'coin' });
   });
 

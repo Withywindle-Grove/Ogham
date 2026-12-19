@@ -23,6 +23,8 @@ import { setSpellBook } from './spellBook.ts';
 import { redoCreation } from './redo.ts';
 import { SHEET_CHANGE_COMMANDS } from './sheetChanges.ts';
 import { FINDS_SEEN_COMMANDS } from './findsSeen.ts';
+import { PARTY_XP_COMMANDS } from './partyXp.ts';
+import { LEVEL_UP_DATA_COMMANDS } from './levelUpData.ts';
 
 export function registerCharacters(registry: CommandRegistry): void {
   for (const command of [
@@ -57,6 +59,8 @@ export function registerCharacters(registry: CommandRegistry): void {
     movePin,
     ...SHEET_CHANGE_COMMANDS,
     ...FINDS_SEEN_COMMANDS,
+    ...PARTY_XP_COMMANDS,
+    ...LEVEL_UP_DATA_COMMANDS,
   ]) {
     registry.register(command);
   }

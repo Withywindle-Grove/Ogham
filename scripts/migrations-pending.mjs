@@ -3,11 +3,18 @@
 // list lets the driver plan the push order before sitting B.
 //
 // Usage: git fetch origin, then npm run migrations:pending [-- --before <timestamp or migration file name>]
+//        npm run migrations:pending -- --touches <object>   the pending files that touch one object (see touching)
 // It fetches nothing itself: it reads the remote branches as the last fetch left them (refs/remotes/origin).
 // Prints one line per migration file and branch, oldest first: "<file>  <branch>". Then the overlap report (retro of
 // the performance loop, finding 4a): a pending migration stamped older than main's newest is applied out of order by
 // `db:push -- --include-all`; for each, every function, table, view or trigger it creates, replaces or alters that a
 // later-stamped migration on main also touches. An empty report means the out-of-order push changes no later work.
+// Then the shared report (retro of the keep pack gaps loop, finding 2): each function, table, view, trigger or policy
+// that two different pending migrations both create, replace, alter or drop, unless the later file was written on top of
+// the earlier one (its commit descends from the earlier one's).
+// Speed batch SB-3 replaced a function from main's copy after keep pack gaps' KG-2 had changed it on another branch;
+// loops:overlap compares files, so it missed it. The driver reads this after a builder's first push and before the TEST
+// and MAIN pushes, and runs --touches before a migration brief. It never fails.
 //
 // npm run migrations:clash [-- <branch> ...] (retro of the takeover, 11 Dec 2026, finding 2): the overlap report
 // above compares with main only, so two pending branches that each replace the same function passed every check
@@ -145,130 +152,129 @@ export function overlaps(pending, { cwd = process.cwd() } = {}) {
   return found;
 }
 
-/** The functions a migration's SQL creates or replaces, as lower-case names with their schema. */
-export function functionsDefined(sql) {
-  return objectsTouched(sql)
-    .filter((name) => name.startsWith('function '))
-    .map((name) => name.slice('function '.length));
+/** The kinds the shared report reads: grants are left out, as every new function has them. */
+const SHARED_KINDS = /^(function|table|view|trigger|policy) /;
+
+/** The commit that added `file` on `ref`, or null. */
+function addedIn(ref, file, cwd) {
+  try {
+    return git(['log', '--diff-filter=A', '--format=%H', '-1', ref, '--', `${MIGRATIONS}${file}`], cwd).trim() || null;
+  } catch {
+    return null;
+  }
 }
 
-/** Whether a migration's SQL calls the function (schema-qualified name or bare name, then "("), comments dropped. */
-export function callsFunction(sql, qualified) {
-  const text = sql.replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '').toLowerCase();
-  const [schema, name] = qualified.split('.');
-  const escape = (s) => s.replace(/[^\w]/g, '\\$&');
-  const call = new RegExp(`(?:\\b"?${escape(schema)}"?\\.|(?<![\\w."]))"?${escape(name)}"?\\s*\\(`);
-  // A "create or replace function x(" or "drop function x(" is a definition, not a call; a trigger's
-  // "execute function x(" is a call.
-  const defined = new RegExp(
-    `(?<!\\bexecute\\s+)\\b(?:function|procedure)\\s+(?:if\\s+exists\\s+)?(?:"?${escape(schema)}"?\\.)?"?${escape(name)}"?\\s*\\(`,
-    'g',
-  );
-  return call.test(text.replace(defined, ' '));
+/** Whether commit `a` is an ancestor of commit `b` (or the same). */
+function isAncestor(a, b, cwd) {
+  try {
+    git(['merge-base', '--is-ancestor', a, b], cwd);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
- * The branches to compare: the named ones, or every remote branch with a pending migration, less each whose pending
- * files another kept branch also holds (on a tie, the first by name is kept). Returns { branches } or { error }.
+ * The shared report: each object that two different pending migration files both touch, unless the later file was
+ * written on top of the earlier one (the commit that added it has the commit that added the earlier one as an
+ * ancestor: one line of work, in its own order). Two files that met only by a merge after both were written are
+ * reported, even when one branch now holds both (review of PR 1277, Important 1). Returns [{ object, first, second }]
+ * sorted by object, each side { file, branches } with the older file first.
  */
-export function clashBranches(pending, named = []) {
+export function sharedObjects(pending, { cwd = process.cwd() } = {}) {
   const files = new Map();
   for (const { file, branch } of pending) {
-    if (!files.has(branch)) files.set(branch, new Set());
-    files.get(branch).add(file);
+    if (!files.has(file)) files.set(file, { file, branches: [] });
+    files.get(file).branches.push(branch);
   }
-  if (named.length > 0) {
-    const unknown = named.filter((b) => !files.has(b));
-    if (unknown.length > 0) return { error: `No pending migration on origin/${unknown.join(', origin/')}.` };
-    return { branches: [...new Set(named)], dropped: [] };
-  }
-  const all = [...files.keys()].sort();
-  const covered = (a, b) => [...files.get(a)].every((f) => files.get(b).has(f));
-  const kept = all.filter(
-    (a) => !all.some((b) => b !== a && covered(a, b) && (!covered(b, a) || b < a)),
-  );
-  const dropped = all
-    .filter((a) => !kept.includes(a))
-    .map((a) => ({ branch: a, heldBy: kept.find((b) => covered(a, b)) }));
-  return { branches: kept, dropped };
-}
-
-/**
- * The clash report: [{ object, a: { file, branches }, b: { file, branches } }], one entry per object and pair of
- * files, where file a and file b are pending on the compared branches, no compared branch holds both, and both touch
- * the object ("table public.lanterns") or one defines a function the other calls ("function private.fuel, called").
- * `branches` of each file names every remote branch that holds it, compared or not. Sorted by object, then file.
- * `sqlOf(branch, file)` reads a file's SQL (for tests); it defaults to git show.
- */
-export function clashes(pending, branches, { cwd = process.cwd(), sqlOf } = {}) {
-  const read = sqlOf ?? ((branch, file) => sqlOn(`refs/remotes/origin/${branch}`, file, cwd));
-  // Every remote branch that holds a file is named in the report; only the compared ones decide a clash.
-  const holders = new Map();
-  for (const { file, branch } of pending) {
-    if (!holders.has(file)) holders.set(file, { compared: [], all: [] });
-    holders.get(file).all.push(branch);
-    if (branches.includes(branch)) holders.get(file).compared.push(branch);
-  }
-  const files = [...holders.keys()].filter((file) => holders.get(file).compared.length > 0).sort();
-  const info = new Map(
-    files.map((file) => {
-      const sql = read(holders.get(file).compared[0], file);
-      return [file, { sql, touched: new Set(objectsTouched(sql)), defines: functionsDefined(sql) }];
-    }),
-  );
-  const found = [];
-  for (let i = 0; i < files.length; i++) {
-    for (let j = i + 1; j < files.length; j++) {
-      const [fa, fb] = [files[i], files[j]];
-      if (holders.get(fa).compared.some((b) => holders.get(fb).compared.includes(b))) continue;
-      const [ha, hb] = [holders.get(fa).all, holders.get(fb).all];
-      const [ia, ib] = [info.get(fa), info.get(fb)];
-      const objects = new Set([...ia.touched].filter((o) => ib.touched.has(o)));
-      for (const fn of ia.defines) if (!ib.touched.has(`function ${fn}`) && callsFunction(ib.sql, fn)) objects.add(`function ${fn}, called`);
-      for (const fn of ib.defines) if (!ia.touched.has(`function ${fn}`) && callsFunction(ia.sql, fn)) objects.add(`function ${fn}, called`);
-      for (const object of objects) found.push({ object, a: { file: fa, branches: ha }, b: { file: fb, branches: hb } });
+  const byObject = new Map();
+  for (const entry of files.values()) {
+    const sql = sqlOn(`refs/remotes/origin/${entry.branches[0]}`, entry.file, cwd);
+    for (const object of objectsTouched(sql).filter((name) => SHARED_KINDS.test(name))) {
+      if (!byObject.has(object)) byObject.set(object, []);
+      byObject.get(object).push(entry);
     }
   }
-  const order = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
-  return found.sort((x, y) => order(x.object, y.object) || order(x.a.file, y.a.file) || order(x.b.file, y.b.file));
+  const found = [];
+  for (const [object, entries] of [...byObject].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const sorted = entries.sort((a, b) => compareTimestamps(timestampOf(a.file), timestampOf(b.file)) || (a.file < b.file ? -1 : 1));
+    for (let i = 0; i < sorted.length; i++) {
+      for (let j = i + 1; j < sorted.length; j++) {
+        const [first, second] = [sorted[i], sorted[j]];
+        if (writtenOnTop(first, second, cwd)) continue;
+        found.push({ object, first, second });
+      }
+    }
+  }
+  return found;
 }
 
-/** Runs npm run migrations:clash; returns the exit code (0 no clash, 1 clash, 2 bad argument). */
-export function runClash(argv, { cwd = process.cwd(), log = console.log, error = console.error } = {}) {
-  if (argv.some((a) => a.startsWith('-'))) {
-    error('Usage: npm run migrations:clash [-- <branch> ...]');
-    return 2;
+/** Whether `second` was written on top of `first`: on some branch holding both, its commit descends from first's. */
+function writtenOnTop(first, second, cwd) {
+  for (const branch of second.branches) {
+    if (!first.branches.includes(branch)) continue;
+    const ref = `refs/remotes/origin/${branch}`;
+    const earlier = addedIn(ref, first.file, cwd);
+    const later = addedIn(ref, second.file, cwd);
+    if (earlier && later && isAncestor(earlier, later, cwd)) return true;
   }
-  const pending = pendingMigrations({ cwd });
-  const picked = clashBranches(pending, argv);
-  if (picked.error) {
-    error(picked.error);
-    return 2;
-  }
-  const { branches, dropped } = picked;
-  log(`Compared ${branches.length} branch(es) with pending migrations: ${branches.join(', ') || 'none'}.`);
-  // A branch left out, or two files held together on one branch, silences a pair: say which, so a stale branch
-  // (not pruned, or an abandoned trial merge) that hides a clash can be seen.
-  for (const { branch, heldBy } of dropped) log(`Left out: ${branch} (its pending files are all on ${heldBy}).`);
-  const found = clashes(pending, branches, { cwd });
-  if (found.length === 0) {
-    log('Clash: none. No two pending migrations on different branches touch the same object.');
-    return 0;
-  }
-  log('Clash: two pending migrations on different branches touch the same object, and no branch holds both.');
-  log('Whichever reaches the database second wins. Read each pair; merge one branch into the other or rule an order:');
-  for (const { object, a, b } of found) {
-    log(`${object}\n  ${a.file}  ${a.branches.join(', ')}\n  ${b.file}  ${b.branches.join(', ')}`);
-  }
-  return 1;
+  return false;
 }
 
-/** Reads the arguments: an optional --before <value>. Returns { before } or { error }. */
+/** Whether a dotted name matches a wanted one: the same name, and the same schema when the wanted one names one. */
+const sameName = (have, want) => (want.includes('.') ? have === want : have.replace(/^[^.]+\./, '') === want);
+
+/**
+ * The pending migration files that touch `object`: a function, table or view (`private.campaign_library`, a signature
+ * such as `(uuid)` dropped), or a trigger or policy as `<name> on <table>`; a kind word in front is optional. With no
+ * schema, any schema matches, since over-listing costs nothing here (review of PR 1277, delta Important 1). Returns
+ * [{ file, branches, touched }]. The driver runs it before a migration brief, for each object the new migration will
+ * replace, when the new file is not written yet (review of PR 1277, Important 1).
+ */
+export function touching(pending, object, { cwd = process.cwd() } = {}) {
+  const want = object
+    .toLowerCase()
+    .replace(/"/g, '')
+    .replace(/\([^)]*\)\s*$/, '')
+    .replace(/^(?:function|table|view|trigger|policy)\s+/, '')
+    .trim();
+  const on = /^(.+?) on (.+)$/.exec(want);
+  const matches = (touched) => {
+    const kindless = touched.replace(/^(?:function|table|view|trigger|policy) /, '');
+    if (touched.startsWith('grants on ')) return false;
+    const other = /^(.+?) on (.+)$/.exec(kindless);
+    if (on) return Boolean(other) && other[1] === on[1] && sameName(other[2], on[2]);
+    return !other && sameName(kindless, want);
+  };
+  const files = new Map();
+  for (const { file, branch } of pending) {
+    if (!files.has(file)) files.set(file, { file, branches: [] });
+    files.get(file).branches.push(branch);
+  }
+  const found = [];
+  for (const entry of files.values()) {
+    const touched = objectsTouched(sqlOn(`refs/remotes/origin/${entry.branches[0]}`, entry.file, cwd)).filter(matches);
+    if (touched.length > 0) found.push({ ...entry, touched });
+  }
+  return found;
+}
+
+const USAGE = 'Usage: npm run migrations:pending [-- --before <timestamp or migration file name>] [-- --touches <function, table or view, or "<trigger or policy> on <table>">]';
+
+/** Reads the arguments: an optional --before <value>, or --touches <object>. Returns { before, touches } or { error }. */
 export function parseArgs(argv) {
   if (argv.length === 0) return {};
   if (argv[0] === '--before' && argv.length === 2 && timestampOf(argv[1])) return { before: argv[1] };
-  return { error: 'Usage: npm run migrations:pending [-- --before <timestamp or migration file name>]' };
+  if (argv[0] === '--touches' && argv.length === 2 && argv[1].trim()) return { touches: argv[1].trim() };
+  return { error: USAGE };
 }
+
+/** The report's lines that scripts/db-push-main.mjs reads: an overlap stops a push; only a "none" line lets it on. */
+export const OVERLAP = "Overlap: a pending migration older than main's newest touches what a later migration on main touches.";
+export const NO_OVERLAP = "Overlap: none. No pending migration older than main's newest touches what a later migration on main touches.";
+export const NOTHING_PENDING = 'No migration on a remote branch that origin/main lacks';
+export const SHARED = 'Shared: two pending migrations, neither written on top of the other, touch the same object; a later function or view replaces the earlier one.';
+export const NO_SHARED = 'Shared: none. No two pending migrations, neither written on top of the other, touch the same object.';
 
 /** Runs the command; returns the exit code. */
 export function run(argv, { cwd = process.cwd(), log = console.log, error = console.error } = {}) {
@@ -279,23 +285,43 @@ export function run(argv, { cwd = process.cwd(), log = console.log, error = cons
   }
   const pending = pendingMigrations({ cwd, before: args.before });
   if (pending.length === 0) {
-    log('No migration on a remote branch that origin/main lacks' + (args.before ? ` before ${timestampOf(args.before)}.` : '.'));
+    log(NOTHING_PENDING + (args.before ? ` before ${timestampOf(args.before)}.` : '.'));
+    return 0;
+  }
+  if (args.touches) {
+    const found = touching(pending, args.touches, { cwd });
+    if (found.length === 0) {
+      log(`Touches ${args.touches}: none. No pending migration on a remote branch touches it.`);
+      return 0;
+    }
+    log(`Touches ${args.touches}: these pending migrations touch it; the brief names each, and the new migration starts from the newest.`);
+    for (const { file, branches, touched } of found) log(`  ${file} (${branches.join(', ')}): ${touched.join(', ')}`);
     return 0;
   }
   for (const { file, branch } of pending) log(`${file}  ${branch}`);
   const overlap = overlaps(pending, { cwd });
   log('');
   if (overlap.length === 0) {
-    log("Overlap: none. No pending migration older than main's newest touches what a later migration on main touches.");
+    log(NO_OVERLAP);
+  } else {
+    log(OVERLAP);
+    log('Pushing it with --include-all applies it after that later one. Read each pair before the push:');
+    for (const { file, branch, object, later } of overlap) log(`${file}  ${branch}  ${object}  later on main: ${later}`);
+  }
+  const shared = sharedObjects(pending, { cwd });
+  log('');
+  if (shared.length === 0) {
+    log(NO_SHARED);
     return 0;
   }
-  log("Overlap: a pending migration older than main's newest touches what a later migration on main touches.");
-  log('Pushing it with --include-all applies it after that later one. Read each pair before the push:');
-  for (const { file, branch, object, later } of overlap) log(`${file}  ${branch}  ${object}  later on main: ${later}`);
+  log(SHARED);
+  log('Read each pair before the later migration is briefed or pushed: it must carry the earlier one\'s change.');
+  const side = ({ file, branches }) => `${file} (${branches.join(', ')})`;
+  for (const { object, first, second } of shared) log(`  ${object}: ${side(first)} and ${side(second)}`);
   return 0;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const argv = process.argv.slice(2);
-  process.exitCode = argv[0] === '--clash' ? runClash(argv.slice(1)) : run(argv);
+  process.exitCode = run(argv);
 }

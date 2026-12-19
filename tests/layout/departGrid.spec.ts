@@ -11,6 +11,9 @@
 //      points ("+999 bonus" for the messy case, inside its row).
 //   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
 //      serious accessibility problem; at 1180 × 820, the PC and 375 px, in light and dark.
+//   5. On a slow machine (Chromium only, its processor slowed twenty times), Depart tapped while the party's groups
+//      still load stays open, and its ways from the rules set arrive in it (nfg-depart-closes: the sheet closed in WebKit
+//      on the PC when the groups arrived; before the fix this case failed 3 runs in 4 here).
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -35,11 +38,15 @@ async function openDepart(page: Page, methods: number) {
   return sheet;
 }
 
-/** Each button of the grid's box, in order. */
-async function boxes(page: Page) {
+/** Each button of the grid's box, in order, once all `methods` are drawn (the rules set can arrive after the sheet opens). */
+async function boxes(page: Page, methods: number) {
   const how = page.getByRole('dialog', { name: /Depart$/ }).getByRole('group', { name: 'Exploration method' });
   await expect(how).toHaveClass(/button-row--grid/);
+  // The plain fallbacks also draw 3 (Dungeon, Wilderness, Point to point), so the count alone does not say the rules set
+  // has come: wait for "Market town", a way only the quay's rules set gives (`readExploration`; PR 1182 delta review).
+  await expect(how.getByRole('button', { name: 'Market town' })).toBeVisible();
   const buttons = how.getByRole('button');
+  await expect(buttons).toHaveCount(methods);
   return Promise.all((await buttons.all()).map(async (b) => (await b.boundingBox())!));
 }
 
@@ -52,7 +59,7 @@ for (const size of SIZES) {
       for (const methods of [3, 4, 5]) {
         test(`the grid at ${methods} methods`, async ({ page }) => {
           await openDepart(page, methods);
-          const all = await boxes(page);
+          const all = await boxes(page, methods);
           expect(all).toHaveLength(methods);
           const [left, right] = [all[0]!, all[1]!];
           // Two columns of one width, side by side.
@@ -130,3 +137,14 @@ for (const size of SIZES) {
     });
   }
 }
+
+// Purpose 5: Depart opened on a slow machine stays open while the groups and the rules set arrive.
+test('on a slow machine, Depart stays open while the groups and the rules set arrive', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium can slow its processor');
+  await page.setViewportSize({ width: 1180, height: 820 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
+  await openDepart(page, 3);
+  await boxes(page, 3);
+  await expect(page.getByRole('dialog', { name: /Depart$/ })).toBeVisible();
+});

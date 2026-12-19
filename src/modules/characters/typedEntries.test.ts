@@ -1,6 +1,7 @@
 // Other… typed at creation, for the GM's review (M5b step 0c, follow-up C; cf-6). Pure; invented names.
 //   A language the plan neither gives nor offers is typed; the given and the list's are not.
 //   A trait field whose value isn't an entry of its list is typed, with its note split off; an entry's name isn't.
+//   A field holding picks joined by "; " offers each typed part alone, never the joined value.
 //   The homebrew "Campaign languages" rules set keeps the top set's languages block and appends the new one with a
 //   unique id; a trait list's homebrew version appends the entry with its note.
 //   A slug is lowercase letters, digits and dashes; nothing left gives "other".
@@ -30,6 +31,15 @@ describe('typedEntries', () => {
     ]);
     expect(typedEntries({ fields: { languages: 'Fen common, Deep croak', background: 'reed-cutter' }, languagesField, languagePlan: plan, traitSteps: steps })).toEqual([]);
     expect(typedEntries({ fields, languagesField: null, languagePlan: null, traitSteps: [] })).toEqual([]);
+  });
+  // Purpose (review of #1049 delta 2, nit 4): a field holding two picks joined (pf-16, a level's pick after creation's)
+  // offers only its typed part for homebrew, never the joined value; two entries joined offer nothing.
+  it('offers only the typed part of a joined value, and nothing when both parts are entries', () => {
+    expect(typedEntries({ fields: { background: 'reed-cutter; Mud diver' }, languagesField: null, languagePlan: null, traitSteps: steps })).toEqual([
+      { kind: 'trait', name: 'Mud diver', note: '', listId: 'fen-backgrounds', listName: 'Backgrounds' },
+    ]);
+    const two = traitSteps([backgroundField], traitListsOf([{ ...listEntry, data: { ...listEntry.data, entries: [...listEntry.data.entries, { id: 'eel-catcher', name: 'Eel catcher' }] } }]));
+    expect(typedEntries({ fields: { background: 'Reed cutter; Eel catcher' }, languagesField: null, languagePlan: null, traitSteps: two })).toEqual([]);
   });
   it('knows what the setting already has, by id or name, so nothing is added twice', () => {
     expect(languageKnown([rules], 'reedspeak')).toBe(true);

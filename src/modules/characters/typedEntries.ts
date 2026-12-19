@@ -10,7 +10,7 @@
 import { languagesRule } from './creationRules.ts';
 import type { FieldDefinition } from './fields.ts';
 import { picksFromSaved, type LanguagesPlan } from './languagesStep.ts';
-import { traitPickOf, type TraitList, type TraitStep } from './traitLists.ts';
+import { traitPicksOf, type TraitList, type TraitStep } from './traitLists.ts';
 import { isWeapon, weaponSkillsOf } from './weaponSkills.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -47,9 +47,11 @@ export function typedEntries(input: { fields: unknown; languagesField: FieldDefi
   if (input.languagesField && input.languagePlan) {
     for (const name of picksFromSaved(input.languagePlan, values[input.languagesField.key]).others) out.push({ kind: 'language', name });
   }
+  // A field may hold several picks joined (pf-16, "eel; heron"): each typed part is offered alone, never the joined value.
   for (const step of input.traitSteps) {
-    const pick = traitPickOf(step, values[step.field.key]);
-    if (pick && 'other' in pick) out.push({ kind: 'trait', name: pick.other, note: pick.note, listId: step.list.id, listName: step.list.name });
+    for (const pick of traitPicksOf(step, values[step.field.key])) {
+      if ('other' in pick) out.push({ kind: 'trait', name: pick.other, note: pick.note, listId: step.list.id, listName: step.list.name });
+    }
   }
   // A weapon skill typed with Other… (ct-8) keeps the typed name as its `itemId`, marked `other`.
   for (const skill of weaponSkillsOf(input.weaponSkills)) if (skill.other) out.push({ kind: 'weapon', name: skill.itemId });
