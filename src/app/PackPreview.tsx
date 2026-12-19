@@ -117,7 +117,7 @@ export function PackPreview({
       {clashes.length > 0 && (
         <div className="library__notes">
           {/* #1133 C, R4-11 (Francis, 2026-12-19: "take your advice"): which copy counts, behind the ⓘ beside the heading. */}
-          {/* Beside the label, not inside it: the label's small caps would draw the ⓘ in another form (PR 1435 review, 2). */}
+          {/* Beside the label, not inside it: the label's small caps would draw the ⓘ in another form. */}
           <div className="library__label-info">
             <p className="label">Same item id as an attached pack</p>
             <InfoWords title="Same item id as an attached pack" words="The pack on top wins; the other copy stays one tap away in Rules." />

@@ -1,4 +1,4 @@
-// The layout page's data for #1133 part C, group a (`?la1133cA=<scene>`; the review of PR 1435, finding 1): the states
+// The layout page's data for #1133 part C, group a (`?la1133cA=<scene>`): the states
 // its rules screens need that the page's own data never reaches, so their icons and ⓘ can be pictured for Francis
 // (tests/layout/gmRules1133c.spec.ts). Invented names only.
 //   empty     no pack in the library or in any campaign: the Rules library's empty face (R4-10)

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // #1133 C, group a (Francis, 2026-12-19: "take your advice" on the list's rule 3 rows), in the whole app with a fake
 // database: each button the group gave an icon draws it as its first child, at the left of its words, so a test fails
-// if the icon goes (the review of PR 1435, finding 4, found these rows with no such test). Invented names only.
+// if the icon goes. Invented names only.
 // What it checks:
 //   * Setting rules (R3-27, R3-28, R3-30, R3-31, R3-32): Browse these rules, New homebrew entry and its picker's
 //     Cancel; a pack row's Optional rules, Sheet layout, Update from a new file and Remove, then Remove's confirm; the

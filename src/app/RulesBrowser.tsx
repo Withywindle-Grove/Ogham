@@ -375,7 +375,7 @@ function EntryDetail({
                 : `Also in ${entry.alsoIn.map(packName).join(', ')}.${byOrder ? ` ${packName(entry.packId)} wins: it's higher in the stack.` : ''}`
               : `${withTheStart(packName(entry.packId))} version is the one used.`}
           </p>
-          {/* One button group (la-4; the delta review of PR 1435, finding 2): one height, 8 px apart. */}
+          {/* Each row of buttons is one button group (la-4): one height, 8 px apart. */}
           <div className="rules-browser__version-actions">
             <ButtonGroup>
               {[entry.packId, ...entry.alsoIn]

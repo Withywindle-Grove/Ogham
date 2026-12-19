@@ -38,8 +38,7 @@ export function SettingRulesAdd({
     <div className="setting-rules__add">
       {/* #1133 C, R4-18 (Francis, 2026-12-19: "take your advice"): where they come from and where they sit, behind the ⓘ
           beside the heading. */}
-      {/* Beside the label, not inside it: inside, the label's small caps drew this ⓘ smaller and in another form (review
-          of PR 1435, finding 2). */}
+      {/* Beside the label, not inside it: inside, the label's small caps would draw this ⓘ smaller and in another form. */}
       <div className="setting-rules__label-info">
         <p className="label">Add more setting rules</p>
         <InfoWords title="Add more setting rules" words="From your library, or import a JSON or Markdown file. Newer additions sit on top, under any homebrew." />

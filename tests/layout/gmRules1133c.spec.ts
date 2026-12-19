@@ -4,11 +4,12 @@
 //   Each changed screen has no explainer line on its face, its buttons draw their icons at the left of their words,
 //   nothing scrolls sideways, no tap target is under 44 px and axe finds no serious problem, at 375 px and 1180 px,
 //   light. Saves `test-results/layout-screens/1133c-a-<screen>-<width>-light.png` for Francis's look before any merge.
-//   The review of PR 1435 (finding 1) added the screens it found unpictured: a rule card's ⓘ on Rules for this campaign
-//   and on the new campaign's step 3, the import preview's clash block, Compare's head (and its ⓘ
-//   opened from inside the Compare pop-up), the rules browser's empty wide pane, the pick list, the player's Setting
-//   rules, and every opened ⓘ. Finding 2: an ⓘ beside a small-caps label draws as every other ⓘ.
-//   Finding 3: on a phone, Convert's ⓘ stays on Copy the instructions' row.
+//   Also pictured: a rule card's ⓘ on Rules for this campaign and on the new campaign's step 3, the import preview's
+//   clash block, Compare's head (and its ⓘ opened from inside the Compare pop-up), the rules browser's empty wide pane,
+//   the pick list, the player's Setting rules, every opened ⓘ, and (through the page's `la1133cA` scenes) the empty
+//   library, the campaign homebrew's buttons, a preset's pop-up, the optional rules step and "Make your edit count?".
+//   An ⓘ beside a small-caps label draws as every other ⓘ; on a phone, Convert's ⓘ stays on Copy the instructions'
+//   row; each of the rules browser's rows of buttons is one group.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
@@ -99,7 +100,7 @@ async function openInfo(page: Page, words: string, title: string, picture: strin
 const oneGroup = (row: Locator) =>
   row.evaluate((el) => {
     const boxes = [...el.querySelectorAll('button')].filter((b) => b.getClientRects().length > 0).map((b) => b.getBoundingClientRect());
-    const problems: string[] = [];
+    const problems: string[] = boxes.length === 0 ? ['no visible button'] : [];
     const sideBySide = boxes.every((b) => Math.abs(b.top - boxes[0]!.top) < 1);
     if (sideBySide && new Set(boxes.map((b) => Math.round(b.height))).size > 1) problems.push(`heights ${boxes.map((b) => Math.round(b.height)).join(', ')}`);
     for (let i = 1; i < boxes.length; i++) {
@@ -200,9 +201,19 @@ for (const size of [
       const card = page.locator('.rule-card', { has: page.getByRole('button', { name: /^Initiative ties/ }) });
       await expect(card.getByRole('button', { name: TWO })).toBeVisible();
       await expect(page.getByText(TWO)).toHaveCount(0);
-      // The ⓘ beside the rule's words, not at the line's far end (the delta review, nit 3).
-      const [row, info] = await Promise.all([card.getByRole('button', { name: /^Initiative ties/ }).boundingBox(), card.getByRole('button', { name: TWO }).boundingBox()]);
-      expect(info!.x - (row!.x + row!.width), 'beside the words').toBeLessThanOrEqual(9);
+      // The ⓘ beside the rule's words, as the optional rules' ⓘ beside their names: measured from the end of the drawn
+      // words (not the fold row's box) on the short card, whose words fit one line at both widths.
+      const short = page.locator('.rule-card', { has: page.getByRole('button', { name: /^Ac style/ }) });
+      const [wordsEnd, info] = await Promise.all([
+        short.getByRole('button', { name: /^Ac style/ }).evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return Math.max(...[...range.getClientRects()].map((r) => r.right));
+        }),
+        short.getByRole('button', { name: TWO }).boundingBox(),
+      ]);
+      expect(info!.x - wordsEnd, 'beside the words').toBeGreaterThanOrEqual(0);
+      expect(info!.x - wordsEnd, 'beside the words').toBeLessThanOrEqual(12);
       await check(page, 'rule-card', card);
       await openInfo(page, TWO, 'Initiative ties between two lantern wardens on the same count', 'rule-card-info', card);
     });
@@ -272,7 +283,7 @@ for (const size of [
       await page.getByRole('button', { name: RULES_LIBRARY }).click();
       await expect(page.getByText('Nothing in your library yet.')).toBeVisible();
       await expect(page.getByText(EMPTY)).toHaveCount(0);
-      // The ⓘ at the right of Import a file (the delta review, nit 5).
+      // The ⓘ at the right of Import a file, where an ⓘ stands beside what it explains.
       const [file, info] = await Promise.all([page.locator('.library__file-button').boundingBox(), page.getByRole('button', { name: EMPTY }).boundingBox()]);
       expect(info!.x, 'at the right').toBeGreaterThanOrEqual(file!.x + file!.width);
       await check(page, 'library-empty');
@@ -309,8 +320,10 @@ for (const size of [
       const panel = page.getByRole('region', { name: "What's in The Drowned Marches homebrew" });
       await expect(panel).toBeVisible();
       expect(await iconless(page, '.setting-rules', ["What's in it", 'Edit character fields', 'Use this sheet layout'])).toEqual([]);
-      // The whole page: the window cut River Rules' Sheet layout off (the delta review of PR 1435, finding 1).
-      await check(page, 'homebrew-contents');
+      // The window twice, the panel's buttons then River Rules' row in its middle: a phone's tab bar stays over the
+      // middle of a whole-page picture.
+      await check(page, 'homebrew-contents', panel.getByRole('button', { name: 'Edit character fields' }));
+      await check(page, 'homebrew-contents-river', page.getByRole('button', { name: 'Sheet layout', exact: true }));
       await panel.getByRole('button', { name: 'Use this sheet layout' }).click();
       const offer = panel.getByRole('group', { name: 'Sheet layout of River Rules' });
       await expect(offer).toBeVisible();
@@ -350,7 +363,7 @@ for (const size of [
       expect(await iconless(page, article, ['Back to the one used', 'Use this version'])).toEqual([]);
       expect(await oneGroup(article.locator('.rules-browser__version-actions').first())).toEqual([]);
       await check(page, 'rules-browser-other-version', article);
-      // R3-33's Back to the stack order (the delta review, nit 7): once River Rules' version is used by choice.
+      // R3-33's Back to the stack order: once River Rules' version is used by choice.
       await article.getByRole('button', { name: 'Use this version' }).click();
       await expect(article.getByRole('button', { name: 'Back to the stack order' })).toBeVisible();
       expect(await iconless(page, article, ['Back to the stack order'])).toEqual([]);
@@ -422,8 +435,8 @@ for (const size of [
       await page.getByRole('button', { name: 'More for River Rules' }).click();
       await page.getByRole('button', { name: /^Delete from your library/ }).click();
       expect(await iconless(page, '.library', ['Delete for good', 'Cancel'])).toEqual([]);
-      // The confirm in the middle of the window: on a phone the sticky Import a file bar covered it in the whole-page
-      // picture (the review of PR 1435, nit 5).
+      // The confirm in the middle of the window: on a phone the sticky Import a file bar covers it in a whole-page
+      // picture.
       await check(page, 'library-delete', page.getByRole('button', { name: /^Delete for good/ }));
     });
   });

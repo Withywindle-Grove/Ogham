@@ -528,8 +528,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
                 if (pack) openPreview({ mode: 'import', pack });
               }}
             />
-            {/* #1133 C, R4-10: what a pack file is, behind the ⓘ at the right of Import a file, while the library is empty
-                (the delta review of PR 1435, nit 5: it stood at the left). */}
+            {/* #1133 C, R4-10: what a pack file is, behind the ⓘ at the right of Import a file, while the library is empty. */}
             {Array.isArray(packs) && packs.length === 0 && (
               <InfoWords title="Import a file" words="Import a pack file (JSON or Markdown, made with the converter skill or by hand), or convert a book with an AI." />
             )}

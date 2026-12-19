@@ -22,7 +22,7 @@ export function ConvertWithAi({ onBack }: { onBack: () => void }) {
       </p>
       {INSTRUCTIONS ? (
         <>
-          {/* One row on a phone too: the ⓘ stays beside Copy, never wrapped under it (PR 1435 review, finding 3). */}
+          {/* One row on a phone too: the ⓘ stays beside Copy, never wrapped under it. */}
           <div className="library__actions library__actions--info">
             <button
               type="button"
