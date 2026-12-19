@@ -16,11 +16,14 @@
 //   5. `npm run db:types`, then `npx supabase db advisors --linked`, then `npx supabase migration list --remote` (MAIN's
 //      applied migrations, one file name a line, for grimoire-notes memory/main-db.md: dungeon maps retro, finding 1);
 //      each result is reported, a failure is not hidden;
-//   6. one report block: each step's result, the advisor count and MAIN's list, to paste back to the driver.
+//      The advisor findings are compared with the known list, supabase/advisors-known.json: only the new ones are
+//      named, by name and object (dungeon maps retro, finding 7: 108 became 118 and nobody read the 10 new names);
+//      while the list is empty, every finding is named;
+//   6. one report block: each step's result, the advisor count and its new findings, and MAIN's list, to paste back.
 // Exit 0: every step passed. Exit 1: a step stopped or failed (the report says which). Exit 2: bad arguments.
 // No step runs a database command in a test: the runner is injected (scripts/db-push-main.test.mjs).
 import { spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { migrationListRows } from './db-push-test-lib.mjs';
 import { ACCEPT_ARG, freshBackup, MIGRATION_ARG } from './guard-db-push.mjs';
@@ -57,21 +60,57 @@ export function dryRunFiles(output) {
   return [...output.matchAll(/^\s+(\S+\.sql)\s*$/gm)].map((m) => m[1]);
 }
 
-/**
- * The advisor findings counted by level, from the JSON line it prints on stdout (CLI 3.4.0:
- * `{"results":[…],"message":"db advisors"}`), or null when no such line is there.
- */
-export function advisorCount(stdout) {
-  let list;
+/** The advisor findings, from the JSON line it prints on stdout (CLI 3.4.0: `{"results":[…],"message":"db advisors"}`), or null. */
+export function advisorFindings(stdout) {
   for (const line of (stdout ?? '').split('\n').reverse()) {
     try {
       const data = JSON.parse(line);
-      list = Array.isArray(data) ? data : Array.isArray(data?.results) ? data.results : undefined;
+      const list = Array.isArray(data) ? data : Array.isArray(data?.results) ? data.results : undefined;
+      if (list) return list;
     } catch {
-      continue;
+      // not the JSON line
     }
-    if (list) break;
   }
+  return null;
+}
+
+/** The committed list of advisor findings already read and accepted: [{ name, object }]. */
+export const KNOWN_ADVISORS = 'supabase/advisors-known.json';
+
+/**
+ * A finding's name and object, as the known list keeps them: the object is `schema.name` from its metadata, else its
+ * metadata's entity, else its detail (a finding on the project, such as leaked-password protection, has no table).
+ */
+export function findingKey(item) {
+  const meta = item?.metadata ?? {};
+  const object = [meta.schema, meta.name].filter(Boolean).join('.') || meta.entity || item?.detail || '';
+  return { name: String(item?.name ?? ''), object: String(object) };
+}
+
+/** The findings not on the known list, in the advisor's order. */
+export function newFindings(findings, known) {
+  const seen = new Set(known.map(({ name, object }) => `${name}\u0000${object}`));
+  return findings.filter((item) => {
+    const { name, object } = findingKey(item);
+    return !seen.has(`${name}\u0000${object}`);
+  });
+}
+
+/** One indented report line for a finding: its level, name and object. */
+const findingLine = (item) => {
+  const { name, object } = findingKey(item);
+  return `    ${String(item?.level ?? 'UNKNOWN').toUpperCase()} ${name}${object ? ` ${object}` : ''}`;
+};
+
+function knownAdvisors() {
+  const list = JSON.parse(readFileSync(KNOWN_ADVISORS, 'utf8'));
+  if (!Array.isArray(list)) throw new Error('it is not a JSON list');
+  return list;
+}
+
+/** The advisor findings counted by level, or null when no JSON line is there. */
+export function advisorCount(stdout) {
+  const list = advisorFindings(stdout);
   if (!list) return null;
   const count = { total: list.length };
   for (const item of list) {
@@ -96,6 +135,25 @@ export function appliedVersions(output, pushed = []) {
   const versions = rows.filter(({ remote }) => remote !== '').map(({ remote }) => remote);
   if (versions.length === 0 || pushed.some((file) => !versions.includes(timestampOf(file)))) return null;
   return versions;
+}
+
+/**
+ * The report lines naming the advisor findings not on the known list (all of them while it is empty, or when it cannot
+ * be read: a finding is never hidden on a guess). The driver reads each, then adds the accepted ones to the list.
+ */
+export function newFindingLines(findings, readKnown) {
+  let known;
+  try {
+    known = readKnown();
+  } catch (error) {
+    return [`    The known list (${KNOWN_ADVISORS}) was not read (${error.message}): all ${findings.length} below.`, ...findings.map(findingLine)];
+  }
+  if (known.length === 0) {
+    return [`    The known list (${KNOWN_ADVISORS}) is empty: all ${findings.length} below. Add the accepted ones after reading them.`, ...findings.map(findingLine)];
+  }
+  const fresh = newFindings(findings, known);
+  if (fresh.length === 0) return ['    New since the known list: none.'];
+  return [`    New since the known list: ${fresh.length}. Read each; add the accepted ones to ${KNOWN_ADVISORS}:`, ...fresh.map(findingLine)];
 }
 
 /** "3 (ERROR 1, WARN 2)" */
@@ -138,7 +196,15 @@ function backupFiles() {
 /** Runs the push; returns the exit code. */
 export function run(
   argv,
-  { runner = runCommand, listBackups = backupFiles, listMigrations = migrationFiles, now = new Date(), log = console.log, lifecycle = process.env.npm_lifecycle_event } = {},
+  {
+    runner = runCommand,
+    listBackups = backupFiles,
+    listMigrations = migrationFiles,
+    readKnown = knownAdvisors,
+    now = new Date(),
+    log = console.log,
+    lifecycle = process.env.npm_lifecycle_event,
+  } = {},
 ) {
   // Only `npm run db:push:main` may push: the push guard sees that command wherever it is typed, while a direct run of
   // this file can hide behind a launcher it does not know (third review of #1220).
@@ -269,6 +335,7 @@ export function run(
   } else {
     const count = advisorCount(advisors.stdout ?? advisors.output);
     report.push(count ? `5b. Advisors (warn and above): ${countWords(count)}` : `5b. Advisors: ran, count not read: ${tail(advisors.output)}`);
+    if (count) report.push(...newFindingLines(advisorFindings(advisors.stdout ?? advisors.output), readKnown));
   }
   // MAIN's applied list, named by the local files: no cloud thread can read it (dungeon maps retro, finding 1).
   const list = runner(['npx', 'supabase', 'migration', 'list', '--remote']);

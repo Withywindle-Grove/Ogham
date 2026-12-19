@@ -2,7 +2,7 @@
 // stops at the first step that fails, and prints one report to paste back. The command runner is injected, so no
 // database command runs here.
 import { describe, expect, it } from 'vitest';
-import { advisorCount, appliedVersions, dryRunFiles, parseArgs, run } from './db-push-main.mjs';
+import { advisorCount, appliedVersions, dryRunFiles, findingKey, newFindingLines, newFindings, parseArgs, run } from './db-push-main.mjs';
 
 const NOW = new Date('2026-12-12T15:30:00Z');
 const FRESH = ['main-20261212-1520-structure.sql', 'main-20261212-1520-data.sql'];
@@ -15,6 +15,15 @@ const PENDING_OK = `${A}  dungeon-turn\n\nOverlap: none. No pending migration ol
 const PENDING_OVERLAP = `${A}  dungeon-turn\n\nOverlap: a pending migration older than main's newest touches what a later migration on main touches.\n`;
 const dryRun = (...files) => `Dry run: a push to the main project would apply ${files.length} migration(s):\n${files.map((f) => `  ${f}`).join('\n')}\n`;
 const ADVISORS = JSON.stringify([{ level: 'WARN', name: 'function_search_path_mutable' }, { level: 'WARN', name: 'auth_leaked_password_protection' }, { level: 'ERROR', name: 'rls_disabled_in_public' }]);
+
+/** The known advisor list the run tests read (two of ADVISORS' three; invented objects). */
+const KNOWN = [
+  { name: 'function_search_path_mutable', object: '' },
+  { name: 'auth_leaked_password_protection', object: '' },
+];
+
+/** Advisor findings as CLI 3.4.0 prints them, with invented objects. */
+const FINDING = (name, level, schema, object) => ({ name, level, metadata: schema ? { schema, name: object, type: 'function' } : {}, detail: `${name} on ${object}` });
 
 /** A runner that answers each command from `answers` (keyed by the command's words joined) and records the order. */
 function fakeRunner(answers) {
@@ -57,6 +66,7 @@ const go = (argv, answers, backups = FRESH) => {
     runner,
     listBackups: () => backups,
     listMigrations: () => [D, A, B],
+    readKnown: () => KNOWN,
     now: NOW,
     log: (l) => lines.push(l),
     lifecycle: 'db:push:main',
@@ -129,6 +139,57 @@ describe('appliedVersions', () => {
   });
 });
 
+// Dungeon maps retro, finding 7: the push of 19 Dec reported 118 advisor warnings where there had been 108, and nobody
+// read the 10 new names. The report names each finding not on the committed known list, by level, name and object.
+describe('new advisor findings', () => {
+  const bog = FINDING('function_search_path_mutable', 'WARN', 'public', 'bog_lurker');
+  const lantern = FINDING('function_search_path_mutable', 'WARN', 'public', 'lantern_warden');
+  const project = { name: 'auth_leaked_password_protection', level: 'WARN', detail: 'Leaked password protection is off' };
+
+  // The object is schema.name from the metadata; a finding on the project has its detail as its object.
+  it('keys a finding by its name and object', () => {
+    expect(findingKey(bog)).toEqual({ name: 'function_search_path_mutable', object: 'public.bog_lurker' });
+    expect(findingKey(project)).toEqual({ name: 'auth_leaked_password_protection', object: 'Leaked password protection is off' });
+  });
+
+  // Same name on another object is new: the known list holds name and object, not name alone.
+  it('finds those not on the known list, by name and object', () => {
+    expect(newFindings([bog, lantern, project], [findingKey(bog), findingKey(project)])).toEqual([lantern]);
+  });
+
+  // With a known list: only the new ones are named, with their count; none new says so.
+  it('names only the new findings, with their count', () => {
+    const lines = newFindingLines([bog, lantern], () => [findingKey(bog)]);
+    expect(lines).toEqual([
+      '    New since the known list: 1. Read each; add the accepted ones to supabase/advisors-known.json:',
+      '    WARN function_search_path_mutable public.lantern_warden',
+    ]);
+    expect(newFindingLines([bog], () => [findingKey(bog)])).toEqual(['    New since the known list: none.']);
+  });
+
+  // While the known list is empty (until the next push fills it), every finding is named, and the line says why.
+  it('names every finding while the known list is empty', () => {
+    const lines = newFindingLines([bog, project], () => []);
+    expect(lines[0]).toBe('    The known list (supabase/advisors-known.json) is empty: all 2 below. Add the accepted ones after reading them.');
+    expect(lines.slice(1)).toEqual(['    WARN function_search_path_mutable public.bog_lurker', '    WARN auth_leaked_password_protection Leaked password protection is off']);
+  });
+
+  // A known list that cannot be read hides nothing: every finding is named, with the reason.
+  it('names every finding when the known list cannot be read', () => {
+    const lines = newFindingLines([bog], () => {
+      throw new Error('Unexpected token');
+    });
+    expect(lines[0]).toBe('    The known list (supabase/advisors-known.json) was not read (Unexpected token): all 1 below.');
+    expect(lines[1]).toBe('    WARN function_search_path_mutable public.bog_lurker');
+  });
+
+  // The committed list starts empty, as the ticket asks, and is a JSON list.
+  it('commits the known list as a JSON list', async () => {
+    const { readFileSync } = await import('node:fs');
+    expect(Array.isArray(JSON.parse(readFileSync('supabase/advisors-known.json', 'utf8')))).toBe(true);
+  });
+});
+
 describe('advisorCount', () => {
   // The advisor's JSON line gives a count per level (CLI 3.4.0 prints `{"results":[…],"message":"db advisors"}` on
   // stdout); text it cannot read gives null, and the report says so.
@@ -166,6 +227,9 @@ describe('run', () => {
     expect(out).toContain('--- db:push:main report ---');
     expect(out).toContain(`Migrations: ${A}`);
     expect(out).toContain('Advisors (warn and above): 3 (ERROR 1, WARN 2)');
+    // The one finding not on the known list is named in the report, under the count.
+    expect(out).toContain('5b. Advisors (warn and above): 3 (ERROR 1, WARN 2)\n    New since the known list: 1.');
+    expect(out).toContain('    ERROR rls_disabled_in_public');
     expect(out).toContain('--- end of report ---');
   });
 
