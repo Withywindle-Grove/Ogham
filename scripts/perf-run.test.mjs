@@ -149,6 +149,26 @@ describe('the phases of a run', () => {
     expect(result.phases.move.total).toBe(1);
     expect(result.shown).toEqual(shown);
   });
+
+  // Purpose (review of PR 972, nit 2): the dungeon taps come after every counted phase: the tick counts from its start
+  // to the change of squares, that from its start to their end, and neither in the move; a run that could not make
+  // them carries why.
+  it('counts the dungeon taps apart, after the counted phases, or says why they were not made', () => {
+    const dungeon = { tickAt: 5000, squaresAt: 6000, endAt: 7000 };
+    const times = { openAt: Object.fromEntries(DEVICES.map((d) => [d.id, 100])), setupAt: 1000, turnAt: 2000, moveAt: 3000, reopenAt: 4000, dungeon };
+    const records = [
+      rec('scene-1', 'rpc/levels_for_players', 4500, 4600), // the dungeon made: counted nowhere
+      rec('scene-1', 'rpc/levels_for_players', 5100, 5200),
+      rec('scene-1', 'rpc/level_for_players', 5300, 5400),
+      rec('scene-2', 'rpc/level_for_players', 6100, 6200),
+    ];
+    const result = resultOf(records, times);
+    expect(result.phases.move.total).toBe(0);
+    expect(result.dungeon.tick.devices['scene-1'].count).toBe(2);
+    expect(result.dungeon.squares.total).toBe(1);
+    expect(resultOf(records, { ...times, dungeon: { error: 'no level' } }).dungeon).toEqual({ error: 'no level' });
+    expect(resultOf(records, { ...times, dungeon: null }).dungeon).toBeNull();
+  });
 });
 
 /** Stand-in steps that note their order; `drive` gives records whose counts the test chooses. */

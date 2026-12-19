@@ -174,7 +174,7 @@ export function usePlaceActions({
    * Where now? (place.set): a typed name, unnamed, a place the campaign has, or a pack's place (made or found in the
    * same request: one line, one Undo). A tap on a place up the trail moves at once (ruled A, 2026-11-06).
    */
-  async function move(picked: PickedPlace) {
+  async function move(picked: PickedPlace, then?: (picked: PickedPlace) => Promise<{ name: string; target: ChangeTarget | null } | null>) {
     if (busy) return;
     if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) return explain(`A place's name is at most ${PLACE_NAME_MAX} characters.`, '', tappedButton());
     setEditing(null);
@@ -195,12 +195,28 @@ export function usePlaceActions({
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
+    // What the caller does after the move (#960: the marker set down at the room's number on a dungeon level), taken back
+    // first by the same Undo.
+    const after = then ? await then(picked) : null;
+    if (after) onChanged();
     // Arrived at a settlement: the group's treasure counts for party XP, once each (LU3, lu-3), in its own logged lines.
     if (result.value.placeId) void countTreasureOnArrival(registry, db, user, { campaignId: campaign.id, placeId: result.value.placeId, group });
     // No toast (92-7): the page is the new place's; the Undo is the log's. But pieces shown again to the players is an
-    // effect the GM can't see from here: "N shown again", with Undo, as Depart says it (review ⚑ 5).
+    // effect the GM can't see from here: "N shown again", with Undo, as Depart says it (review ⚑ 5). Its Undo takes back
+    // the step after the move first (a step with no row to take back leaves the move's own Undo to run; PR 972, nit 9).
     const again = shownAgainWords(result.value.backShown);
-    if (again) show({ text: `${again.slice(2, 3).toUpperCase()}${again.slice(3)}`, onUndo: () => void undoNewest(setPlace.name, result.target ?? null) });
+    if (again)
+      show({
+        text: `${again.slice(2, 3).toUpperCase()}${again.slice(3)}`,
+        onUndo: () =>
+          void (async () => {
+            if (after?.target) {
+              const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, after.name, after.target));
+              if (notUndone) return show({ text: notUndone, error: true });
+            }
+            await undoNewest(setPlace.name, result.target ?? null);
+          })(),
+      });
   }
 
   async function save(changes: { description?: string; playersName?: string; notes?: Partial<Record<NoteHeading, string>> }) {

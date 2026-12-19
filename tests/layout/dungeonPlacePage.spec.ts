@@ -1,10 +1,11 @@
 // The GM's place page in a dungeon (DT6, #952; frame 82-1 of december/82, approved 2026-12-10), in a real browser on
 // the layout page's invented harbour (`?as=gm&placePage=spot&session=running&check=none&dungeon=1`, `&dungeon=long` for a room
 // named in 45 letters; src/testing/layoutHarness.tsx). What it checks, in plain words:
-//   1. The card: the turn ("Dungeon, turn 1", the distance, Familiar ground), with no encounter check tile (pp93-1, gpp-2:
-//      the check is in Rules), then Hidden here, then "From the book" with "Read aloud." and the words, then the pieces,
-//      then the foot row (GP3, #1387; 93-22): Knowledge, Area Rules and Start encounter naming the room's creature
-//      ("Start encounter: Bog lurker ×3"), one group of equal widths, the list where a word does not fit (B19).
+//   1. The card: the turn ("Dungeon, turn 1", the feet left this turn, "120 of 120 ft left" (#957), Familiar ground),
+//      with no encounter check tile (pp93-1, gpp-2: the check is in Rules), then Hidden here, then "From the book" with
+//      "Read aloud." and the words, then the pieces, then the foot row (GP3, #1387; 93-22): Knowledge, Area Rules and
+//      Start encounter naming the room's creature ("Start encounter: Bog lurker ×3"), one group of equal widths, the list
+//      where a word does not fit (B19).
 //   2. The right column (two columns): the map first where there is one, then Player Actions across, with no Waiting for
 //      you beside it (92-1, notices-for-the-gm, #1334); the marching order across ("Front → Rear").
 //   3. The 45-letter name breaks only between words and nothing runs past the card.
@@ -33,7 +34,7 @@ async function openPage(page: Page, flag: '1' | 'long') {
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
   // The tiles and the creature's button come with the page's reads: wait for them, so the pictures show it whole.
-  await expect(page.locator('.place-page__card .gm-turn')).toContainText('120 ft a turn');
+  await expect(page.locator('.place-page__card .gm-turn')).toContainText('120 of 120 ft left');
   await expect(page.getByRole('button', { name: 'Start encounter: Bog lurker ×3' })).toBeVisible();
   await expect(page.getByText('Player Actions').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -53,8 +54,9 @@ for (const size of SIZES) {
         await expect(card.getByText('1 in 8')).toHaveCount(0);
         const turn = card.locator('.gm-turn');
         await expect(turn).toContainText('Dungeon, turn 1');
-        // The turn's distance from the setting's speed, and the Familiar ground switch (82-1; review of #973, Important 2).
-        await expect(turn).toContainText('120 ft a turn');
+        // The turn's distance from the setting's speed, as the feet left this turn (#957: nothing moved yet, so all of
+        // it), and the Familiar ground switch (82-1; review of #973, Important 2).
+        await expect(turn).toContainText('120 of 120 ft left');
         await expect(turn.getByRole('switch', { name: 'Familiar ground' })).toBeVisible();
         // The rules button reads as 82-1 writes it (sitting C of PR 973, 12 Dec).
         await expect(card.getByRole('button', { name: 'Area Rules' })).toBeVisible(); // words: names

@@ -32,6 +32,9 @@
 //   ?gmTurn=tile|sheet|ready|setfor|messy  the GM's Player Actions tile and sheet (DT2, #948; frames 82-1, 82-11), placed by #952 (src/gallery/GmTurnSpecimens.tsx)
 //   ?hiddenHere=list|shown|messy|none|button  the GM's Hidden here (DT3, #949; frame 82-3), placed by #952 (src/gallery/HiddenHereSpecimens.tsx)
 //   ?playerTurn=tile|ready|sheet|messy|icons  the players' Player Actions as parts (DT2, #947; frames 82-3, 82-13 C) (src/gallery/PlayerTurnSpecimens.tsx)
+//   ?playersMap=plain|long  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
+//   ?bigMap=plain|past|split|long|large|nogrid  the GM's big map on a dungeon level (#957, #958; frames 82-2, 82-2 W,
+//               82-2 D, 82-2 K, 82-12), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
 //   ?turnTile=plain|familiar|nospeed|messy  the GM's turn tile alone (DT1, #946; frames 82-1, 82-12), placed by #952 (src/gallery/TurnTileSpecimens.tsx)
 //   ?mapParts=1 the map card and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
 //               screen: `loading` or `failed` for those frames, `longTitle` the card with a long title, `&open=1` opens the pop-up at once
@@ -4201,7 +4204,36 @@ const playerTurn = new URLSearchParams(window.location.search).get('playerTurn')
 const gmTurn = new URLSearchParams(window.location.search).get('gmTurn');
 const hiddenHere = new URLSearchParams(window.location.search).get('hiddenHere');
 const trap = new URLSearchParams(window.location.search).get('trap');
-if (trap) {
+const bigMap = new URLSearchParams(window.location.search).get('bigMap');
+const playersMap = new URLSearchParams(window.location.search).get('playersMap');
+if (playersMap) {
+  // The players' map in a dungeon (#959; frame 82-6): its card on an empty page, the party's copy of the ground floor
+  // (src/testing/bigMapLayout.tsx); the spec taps it to open the map.
+  const { openPlayersMap } = await import('./bigMapLayout.tsx');
+  const card = await openPlayersMap(world, gm, campaign, playersMap, harnessDb(world.db));
+  createRoot(root).render(
+    <StrictMode>
+      <main className="players-dungeon-layout">
+        <h1>The Gull Tower</h1>
+        {card}
+      </main>
+    </StrictMode>,
+  );
+} else if (bigMap) {
+  // The GM's big map on a dungeon level (#957, #958; frames 82-2, 82-2 W, 82-2 D, 82-2 K, 82-12): the app's DungeonMap
+  // opened at once on the invented Gull Tower (src/testing/bigMapLayout.tsx).
+  const { openBigMap } = await import('./bigMapLayout.tsx');
+  const map = await openBigMap(world, gm, campaign, bigMap, harnessDb(world.db));
+  // The pop-up draws in a portal, so the page under it holds a heading (the layout checks wait for #root to draw).
+  createRoot(root).render(
+    <StrictMode>
+      <main>
+        <h1>The Gull Tower</h1>
+        {map}
+      </main>
+    </StrictMode>,
+  );
+} else if (trap) {
   // The trap card (DT5, #951): the GM's place page asks it on entering a place with a trap the pack gives a chance.
   const { TrapLayoutPage } = await import('../gallery/TrapSpecimens.tsx');
   await import('../gallery/Gallery.css');

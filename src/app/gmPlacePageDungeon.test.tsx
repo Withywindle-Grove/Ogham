@@ -136,7 +136,8 @@ describe('the GM’s place page in a dungeon', () => {
     const turn = await within(card()).findByText('Dungeon, turn 14');
     expect(within(card()).queryByText('Encounter check')).toBeNull();
     expect(within(card()).queryByText('Every 2 turns')).toBeNull();
-    expect(within(card()).getByText('120 ft a turn')).toBeTruthy();
+    // The turn's feet left (#957): nothing moved yet this turn, so all 120 of them.
+    expect(await within(card()).findByText('120 of 120 ft left')).toBeTruthy();
     const knowledge = within(card()).getByRole('button', { name: 'Knowledge' });
     const hidden = within(card()).getByRole('button', { name: 'Hidden here' });
     const book = within(card()).getByText('From the book').closest<HTMLElement>('.tile')!;
@@ -226,7 +227,8 @@ describe('the GM’s place page in a dungeon', () => {
     const t = await table({ playerView: { text: ROOM_WORDS }, encounterCheck: { none: true } });
     page(t, { dungeon: { ...DUNGEON, perStep: { formula: 'speed', familiarFormula: 'speed', unit: 'ft' } } });
     await within(card()).findByText('Dungeon, turn 14');
-    expect(within(card()).getByText('120 ft a turn')).toBeTruthy();
+    // The distance as the feet left this turn (#957).
+    expect(await within(card()).findByText('120 of 120 ft left')).toBeTruthy();
     expect(within(card()).getByRole('switch', { name: /Familiar ground/ })).toBeTruthy();
     expect(within(card()).queryByText('None here')).toBeNull();
   });
