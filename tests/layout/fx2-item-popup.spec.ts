@@ -64,7 +64,7 @@ for (const size of SIZES) {
       await expect(facts).toContainText('Cost 3 herons');
       await expect(sheet).not.toContainText(RAW);
       // The actions as LR-7 (#1028; 85-B1) builds them: Move to, then Give to and Drop in the leaving fill.
-      await expect(sheet.getByRole('group', { name: 'Move to' })).toBeVisible();
+      await expect(sheet.getByRole('radiogroup', { name: 'Move to' })).toBeVisible();
       for (const name of ['Give to', 'Drop']) await expect(sheet.getByRole('group', { name: 'Out of the pack' }).getByRole('button', { name })).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);

@@ -218,8 +218,8 @@ describe('MG-4: the spark only after the GM tells it', () => {
     /** Sam opens the Party stash's own screen from his Pack. */
     const openStash = async () => {
       const user = await openAsSam();
-      await user.click(await screen.findByRole('button', { name: /^Party stash/ }));
-      return within(await screen.findByRole('region', { name: 'Party stash' }));
+      await user.click(await screen.findByRole('button', { name: /^Party Stash/ }));
+      return within(await screen.findByRole('region', { name: 'Party Stash' }));
     };
     let stash = await openStash();
     expect(hasSpark(await stash.findByRole('button', { name: /^Plain silver ring/ }))).toBe(false);

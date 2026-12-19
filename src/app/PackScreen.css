@@ -1569,6 +1569,11 @@
 
 /* The foot's buttons stand together at the right, Make an item then Add item (85-A1): only the first takes the free
    space before it (#1133 B, K5: the count that stood at the left is gone). */
+/* Make an item and Add item stand the same height (F-040): each stretches to the taller of the two. */
+.pack__foot > :is(.pack__make, .pack__add) {
+  align-self: stretch;
+}
+
 .pack__foot > :is(.pack__make, .pack__add):first-child {
   margin-inline-start: auto;
 }

@@ -1,6 +1,6 @@
 // The quick check (npm run check:quick): a few minutes' run a builder makes before queueing for the full check.
 // In order, stopping at the first failure: the type check; eslint on the files changed against origin/main
-// (committed, staged, unstaged and new); the changed test files and the test files that import a changed file
+// (committed, staged, unstaged and new), group by group under a 4 GB heap as `npm run lint` (scripts/lint.mjs); the changed test files and the test files that import a changed file
 // directly, with no time budget (but a changed file that more than 40 test files import directly, such as
 // src/testing/fakeDb.ts, gives its importers to the budgeted step instead: about 400 took 28 minutes; retro of
 // encounter loop B, finding 5); then `vitest related` on the changed source and test files, on one worker and
@@ -29,6 +29,7 @@ import { join, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { configDefaults as vitestDefaults } from 'vitest/config';
 import { diffBase } from './diff-base.mjs';
+import { byGroup, HEAP_MB } from './lint.mjs';
 import { changedSpecTexts, run as frameIds } from './frame-ids.mjs';
 import { run as frameMarks } from './frame-marks.mjs';
 import { run as btrimCalls } from './migration-btrim.mjs';
@@ -186,9 +187,9 @@ function gitLines(args) {
   return execFileSync('git', args, { encoding: 'utf8' });
 }
 
-function step(name, command, args) {
+function step(name, command, args, env = {}) {
   console.log(`\ncheck:quick: ${name}`);
-  return spawnSync(command, args, { stdio: 'inherit', shell: WINDOWS }).status === 0;
+  return spawnSync(command, args, { stdio: 'inherit', shell: WINDOWS, env: { ...process.env, ...env } }).status === 0;
 }
 
 /** Runs a command for at most `secs`; resolves 'passed', 'failed' or 'stopped' (the budget ran out). */
@@ -256,9 +257,14 @@ async function main() {
     return parts.map((part, index) => ({ part, name: parts.length > 1 ? `${name}, part ${index + 1} of ${parts.length}` : name }));
   };
   if (lint.length === 0) console.log('\ncheck:quick: lint: no changed file to lint');
+  // Group by group, each in its own process under the lint's 4 GB heap, as `npm run lint` does (scripts/lint.mjs).
   const lintArgs = ['eslint', '--no-warn-ignored'];
-  for (const { part, name } of inParts(`lint (${lint.length} changed files)`, lint, pathChars(limit, lintArgs))) {
-    if (!step(name, 'npx', [...lintArgs, ...part])) fail('lint');
+  const heap = { NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=${HEAP_MB}`.trim() };
+  for (const { group, paths: groupPaths } of byGroup(lint)) {
+    const title = `lint (${groupPaths.length} of ${lint.length} changed files: ${group.name})`;
+    for (const { part, name } of inParts(title, groupPaths, pathChars(limit, lintArgs))) {
+      if (!step(name, 'npx', [...lintArgs, ...part], heap)) fail('lint');
+    }
   }
   const unitTests = [...filesWithText('src', UNIT_TEST), ...filesWithText('scripts', UNIT_TEST)];
   const direct = directTests(paths, unitTests);

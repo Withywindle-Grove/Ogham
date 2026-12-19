@@ -114,6 +114,14 @@ describe('the item fields reader', () => {
     ]);
   });
 
+  // Purpose: armour keeps one bonus row, named "Armour bonus" (F-038), whether the bonus is its block's magic bonus, its own words, or both.
+  it('gives armour one "Armour bonus" row, never a bare "Bonus"', () => {
+    const labelsOf = (data: Record<string, unknown>) => itemFields({ name: 'Reed mail', data: { category: 'armour', slot: 'armour', ...data } }).lines.filter((l) => /bonus/i.test(l.label));
+    expect(labelsOf({ armour: { aac: 13, magicBonus: 1 } })).toEqual([{ label: 'Armour bonus', value: '+1' }]);
+    expect(labelsOf({ armour: { aac: 13 }, bonus: '+1 vs bog lurkers' })).toEqual([{ label: 'Armour bonus', value: '+1 vs bog lurkers' }]);
+    expect(labelsOf({ armour: { aac: 13, magicBonus: 2 }, bonus: 2 })).toEqual([{ label: 'Armour bonus', value: '+2' }]);
+  });
+
   // Purpose: an unidentified weapon's face tells no more than its copy holds: no bonus until it is told, and no figure the copy lacks.
   it('tells an unidentified line nothing it does not hold, and its bonus only once told', () => {
     const face = { name: 'Old bronze sword', data: { category: 'weapon', weapon: { damage: '1d8', magicBonus: 1 }, looks: 'Green with age.' } };

@@ -2278,6 +2278,7 @@ if (callsFlag === '1' || callsFlag === 'many' || callsFlag === 'long') {
 // (row P3 of plan test-feedback-2026-11-19; page 28); ?p1=unlit|several|burnt|burntnone|longlight: the light's states
 // (plan light-tap, page 35); ?p1=armour: the load in armour mode, carrying treasure (pss-12).
 // ?p1=details|detailslong: Details as frame P3 draws it; detailslong with the kindred named at 64 characters (plf-10).
+// ?p1=unrolled: the age and height left at the average, the weight rolled, so Details shows Weight alone (F-076, FB-2).
 // ?p1=spells: a caster with pinned spells At hand (Player sitting piece 2; frame M4g).
 // ?p1=icons: Fire, Eat, Drink and Stance at hand (p47-2's icons; tests/layout/player-icons.spec.ts).
 // ?p1=lituse|lituselong: a lit lantern with charges pinned At hand, one row with Use (piece 9; frame 47-3).
@@ -2292,6 +2293,7 @@ const p1Page = p1Flag ? await import('./layoutP1Character.ts') : null;
 const p1Head = p1Flag === '1' ? 'four' : p1Page?.P1_HEADS.find((h) => h === p1Flag);
 if (p1Page && p1Head) {
   const p1Id = await p1Page.addP1Character(world, { gm, sam, fenPack, head: p1Head });
+  if (p1Head === 'unrolled') (await import('./layoutP1Unrolled.ts')).addUnrolledDetails(world, p1Id);
   // ?p1=timed: the GM's clock moving on while the page is open, `window.__timedEnds` (pp-16, frames 64-C3, C6).
   if (p1Head === 'timed') {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
@@ -3333,7 +3335,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     }
   }
   // &encounter=before|after|skipped (the encounter loop, EN4; page 65, 65-1, 65-7 A and B, 65-8, 65-11 A and B, 65-13 B,
-  // 65-14): an "An encounter" card whose row names the bog lurker ("Lurkers", its short name; with invented figures, so
+  // 65-14): an "An encounter" card whose row names the bog lurker ("Lurkers", its short name; its kinds for page 94's
+  // 94-1R, ff-2; with invented figures, so
   // its creature row shows a stat line, as 65-1 draws it; sitting C, C1), so it has Start
   // encounter; with `after`, a whole run logged through the real commands (Lurkers surprised, 40 feet, the party first,
   // Neutral), so the card has its results and Again and the log its four lines; with `skipped`, only Surprise
@@ -3342,7 +3345,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   const encounterFlag = new URLSearchParams(window.location.search).get('encounter');
   if (started.data && (encounterFlag === 'before' || encounterFlag === 'after' || encounterFlag === 'skipped' || encounterFlag === 'long')) {
     world.tables.library_entries.push(
-      { id: 'entry-reed-loop-lurker', pack_id: 'pack-reed', kind: 'statBlock', pack_entry_id: 'reed-loop-lurker', name: 'Bog lurker', data: { id: 'reed-loop-lurker', name: 'Bog lurker', shortName: 'Lurkers', description: 'A grey shape under the duckweed.', hp: '2d8', hpAverage: 9, fields: { AC: '7', Move: '30 ft', Attacks: '1 grab (1d4)' } } },
+      { id: 'entry-reed-loop-lurker', pack_id: 'pack-reed', kind: 'statBlock', pack_entry_id: 'reed-loop-lurker', name: 'Bog lurker', data: { id: 'reed-loop-lurker', name: 'Bog lurker', shortName: 'Lurkers', description: 'A grey shape under the duckweed.', hp: '2d8', hpAverage: 9, kinds: ['beast', 'fen'], fields: { AC: '7', Move: '30 ft', Attacks: '1 grab (1d4)' } } },
       {
         id: 'entry-reed-loop-harbour', pack_id: 'pack-reed', kind: 'table', pack_entry_id: 'reed-loop-harbour', name: 'Encounters in the harbour',
         data: { id: 'reed-loop-harbour', name: 'Encounters in the harbour', die: 'd20', rows: [{ min: 1, max: 14, result: 'A cold mist' }, { min: 15, max: 16, result: 'Two bog lurkers rise from the weed and reach for the oars.', statBlockIds: [{ statBlockId: 'reed-loop-lurker', count: 2 }] }] },
@@ -3810,6 +3813,26 @@ if (pirScene === '1' || pirScene === 'messy') {
   }
 }
 
+// The magic marker on a told piece (FB-10, #1395; Francis 19 Dec 05:18 UTC), only with ?fb10=1: on Wren, a Notched cutlass
+// in the plain weapon category, still unidentified, whose bonus the GM has told (and with it "That it's magic", pick 6);
+// and a Dented horn whose magic is untold. Invented names and figures.
+if (new URLSearchParams(window.location.search).get('fb10') === '1') {
+  line('line-notched-cutlass', wren, 'Notched cutlass', {
+    category: 'weapon',
+    weight_coin: 30,
+    identified: false,
+    revealed_fields: ['magic', 'bonus'],
+    item_data: { id: 'notched-cutlass', category: 'weapon', description: 'A sailor’s cutlass, its edge nicked in a dozen places.', weapon: { damage: '1d6', magicBonus: 1 } },
+  });
+  line('line-dented-horn', wren, 'Dented horn', {
+    category: 'misc',
+    weight_coin: 10,
+    identified: false,
+    revealed_fields: [],
+    item_data: { id: 'dented-horn', category: 'misc', description: 'A brass horn with a dent in its bell.' },
+  });
+}
+
 // The item's pop-up (FX2-8, #749; fx2-6, fx2-7; page 72, frames 72-B4, B5, B5b, B5c and P2), only with ?fx2item=1: on
 // Wren, the four kinds as the frames draw them (a reed sling with its pouch of 12 sling stones, a reed-plate coat, a storm
 // lantern and a silver heron brooch), and the messy case, a 45-letter spear with eight qualities, three of them with no
@@ -3925,10 +3948,11 @@ if (lr8 === 'messy') {
 
 // Equipment rules and Equipment lists (LR-9, #1030; page 85, 85-G1, 85-G2, 85-P1), only with ?lr9=1: gear's rules in
 // both packs (the River's two pages, the Fen's one) and two weapons, so the lists hold a Weapons table across both
-// packs; with ?lr9=messy also a weapon with a 45-letter name that weighs 999, and a page with a 45-letter heading.
+// packs; with ?lr9=messy also a weapon with a 45-letter name that weighs 999, and a page with a 45-letter heading;
+// with ?lr9=types also eight more types, one with a long name, so Equipment lists has eleven (F-074; 94-8B, 94-P4).
 // Invented names, words and figures.
 const lr9 = new URLSearchParams(window.location.search).get('lr9');
-if (lr9 === '1' || lr9 === 'messy') {
+if (lr9 === '1' || lr9 === 'messy' || lr9 === 'types') {
   const gearEntry = (pack: string, kind: string, id: string, name: string, data: Record<string, unknown>) => ({ id: `entry-lr9-${id}`, pack_id: pack, kind, pack_entry_id: id, name, data: { id, name, ...data } });
   world.tables.library_entries.push(
     gearEntry('pack-river', 'gmReferencePanel', 'river-gear', 'Equipment', {
@@ -3944,10 +3968,33 @@ if (lr9 === '1' || lr9 === 'messy') {
     gearEntry('pack-river', 'item', 'eel-knife', 'Eel knife', { category: 'weapon', weightCoin: 10, value: { heron: 3 }, weapon: { damage: '1d4', qualities: ['Melee', 'Thrown'] }, description: 'A thin blade for gutting eels.' }),
     gearEntry('pack-fen', 'item', 'marsh-spear', 'Marsh spear', { category: 'weapon', weightCoin: 30, value: { heron: 4 }, weapon: { damage: '1d6', qualities: ['Melee', 'Thrown', 'Brace'] } }),
   );
+  if (lr9 === 'types') {
+    const typeRules = world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>;
+    const more = [
+      ['lr9-blades', 'Blades and staves', 'Willow staff'],
+      ['lr9-shot', 'Shot and bolts', 'Clay shot'],
+      ['lr9-armour', 'Armour', 'Reed vest'],
+      ['lr9-beasts', 'Beasts', 'Marsh pony'],
+      ['lr9-tack', 'Harness, saddles and riding tack', 'Reed saddle'],
+      ['lr9-carts', 'Carts and wagons', 'Peat cart'],
+      ['lr9-boats', 'Boats and barges', 'Punt'],
+      ['lr9-lantern', 'Lantern goods', 'Fish oil flask'],
+    ] as const;
+    typeRules.itemCategories = [...(Array.isArray(typeRules.itemCategories) ? typeRules.itemCategories : []), ...more.map(([id, name]) => ({ id, name }))];
+    for (const [id, , thing] of more) world.tables.library_entries.push(gearEntry('pack-river', 'item', `${id}-thing`, thing, { category: id, weightCoin: 10, value: { heron: 2 } }));
+  }
   if (lr9 === 'messy') {
     world.tables.library_entries.push(
       gearEntry('pack-river', 'item', 'long-hook', 'Long barbed eel hook of the drowned ferrymen', { category: 'weapon', weightCoin: 999, value: { heron: 999 }, weapon: { damage: '1d8', qualities: ['Melee', 'Reach', 'Two-handed'] } }),
       gearEntry('pack-fen', 'gmReferencePanel', 'fen-long', 'Long', { title: 'Carrying the boats of the drowned ferrymen', rulesFor: 'gear', entries: [{ heading: 'Portage', text: 'Two carry a boat; it counts as 999 coins.' }] }),
+      // F-072 (#1367): a rule written as plain words, a line each, with bare heading lines and a "|" table.
+      gearEntry('pack-river', 'gmReferencePanel', 'river-plain', 'Burden by the line', {
+        title: 'Burden by the line',
+        rulesFor: 'gear',
+        entries: [{ heading: 'Carrying', text: 'Tracking the load\nCount every coin a walker carries.\nTreasure weights\nTreasure | Weight in coins\nCoin (any kind) | 1\nPearl | 1\nSilver ring of the drowned ferrymen | 999\nThe table is for treasure only.', source: 'p. 13' }],
+      }),
+      // F-073 (#1367): a long name beside long qualities, which once left the Item column a few letters wide.
+      gearEntry('pack-river', 'item', 'eel-oil', 'Eelbane tincture (1 command)', { category: 'weapon', weightCoin: 1, value: { heron: 25 }, weapon: { damage: '1d4', qualities: ['Splash (10 ft)', 'Thrown (10/20/30)', 'Two-handed', 'Brace', 'Slow to ready'] } }),
     );
   }
 }

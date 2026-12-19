@@ -145,8 +145,8 @@ async function openDivide(): Promise<{ user: User; sheet: HTMLElement }> {
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
   await openTab(user, 'Pack');
-  await user.click(await screen.findByRole('button', { name: /^Party stash/ }));
-  const stash = await screen.findByRole('region', { name: 'Party stash' });
+  await user.click(await screen.findByRole('button', { name: /^Party Stash/ }));
+  const stash = await screen.findByRole('region', { name: 'Party Stash' });
   await user.click(within(stash).getByRole('button', { name: 'Divide' }));
   const sheet = await screen.findByRole('dialog', { name: 'Divide the stash' });
   await within(sheet).findByRole('group', { name: 'Who shares' });

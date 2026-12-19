@@ -71,7 +71,10 @@ for (const size of SIZES) {
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, '77-G1', size.width, scheme);
         await row.click();
-        await expect(page.getByRole('dialog', { name: 'Lamp oil' }).getByText('How many: 12')).toBeVisible();
+        // ff-1 (FB-5, #1371): the count stands in the pop-up's title, "Lamp oil (12)", not on a "How many" line.
+        const pop = page.getByRole('dialog', { name: 'Lamp oil' });
+        await expect(pop.getByRole('heading', { name: 'Lamp oil (12)' })).toBeVisible();
+        await expect(pop.getByText('How many')).toHaveCount(0);
       });
 
       // Purpose: 67-3 A, an item's row reads its figures, then the first words of its notes, each under the last.

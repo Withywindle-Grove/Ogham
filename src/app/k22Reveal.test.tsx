@@ -14,7 +14,7 @@
 //   6. Everything told: every eye open, no GM line, no edit row.
 //   7. A count never set: its eye says where the count is set and tells nothing (hard rule 10).
 //   8. A refused tell shows the database's words; a tell with no answer says "Couldn't tell Wren. Try again." (K22j).
-//   9. In the Party stash the count's eye tells it with no toast; no "Reveal …" button is left on the GM's own sheet.
+//   9. In the Party Stash the count's eye tells it with no toast; no "Reveal …" button is left on the GM's own sheet.
 //  10. Sam's sheet of the untold ring shows its face, its look and "What you notice", and none of the truth; then each
 //      told fact as K22h draws it: "Magic." alone; "Magic, cursed." and the bonus row with "What you notice" still
 //      there; the true name as its heading with "What you notice" gone; everything: the description in place of the
@@ -402,11 +402,11 @@ describe('MG-5: the GM’s eye rows (85-F2), where the Reveal pop-up was', () =>
     expect(eye('That it’s cursed').getAttribute('aria-checked')).toBe('false');
   });
 
-  // Purpose: in the Party stash the count's eye tells it with no toast, and the row keeps the count under it.
-  it('in the Party stash the count’s eye tells it, with no toast, and shows the count', async () => {
+  // Purpose: in the Party Stash the count's eye tells it with no toast, and the row keeps the count under it.
+  it('in the Party Stash the count’s eye tells it, with no toast, and shows the count', async () => {
     Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-wand')!, { actor_id: null, location_id: `location-stash-${campaign}` });
     const user = await openOutside();
-    await user.click(within(screen.getByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Party stash' }));
+    await user.click(within(screen.getByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Party Stash' }));
     await openRing(user, /^Ash wand/);
     expect(eyes()).toEqual([['Its charges', 'false']]);
     expect(rows().getByText('3 of 5 left')).toBeTruthy();

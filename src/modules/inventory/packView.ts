@@ -91,15 +91,17 @@ function stashGroups(all: InventoryLine[], byName: (a: InventoryLine, b: Invento
 
 /**
  * Whether the spark shows on a line (MG-4 #1034, pt-25; frames 85-F1, 85-F1b): once the GM has told "magic", for good;
- * on a magic item never hidden (its true name never told, as `hiddenFacts` reads it: B5, B6); to the GM always. A
+ * on a magic item never hidden (its true name never told, as `hiddenFacts` reads it: B5, B6); to the GM by its category alone (FB-10). A
  * hidden magic item, and one whose spark the GM shut while its true name stays told, looks plain to a player. Magic is
- * read from the category, as before; a told "magic" says it whatever the category.
+ * read from the category, as before; for a player, a told "magic" says it whatever the category.
  */
 export function sparkShown(line: Pick<InventoryLine, 'category' | 'identified' | 'revealedFields'>, gm: boolean): boolean {
   const told = line.revealedFields ?? [];
+  const magicCategory = /(^|-)magic(-|$)/.test(line.category);
+  // The GM's own view keeps the category's marker alone (FB-10, #1395, Francis 19 Dec 05:18 UTC).
+  if (gm) return magicCategory;
   if (told.includes('magic')) return true;
-  if (!/(^|-)magic(-|$)/.test(line.category)) return false;
-  return gm || (line.identified !== false && !told.includes('name'));
+  return magicCategory && line.identified !== false && !told.includes('name');
 }
 
 /**
@@ -150,7 +152,7 @@ export function amountText(
  * The Pack row's weight at the right of the name's line (pir-1, pir-2; page 76): the stack's weight as `amountText`
  * gives it, but "small" for small gear (a line the coin mode counts in the small-gear lump, with no weight of its own)
  * and, for a bag whose weight changes as it fills, what it weighs now, with "Holds 300 of 600, half full" for the row's
- * line (`holds`). A weightless tiny thing keeps "—". Pure.
+ * line (`holds`). Any other weightless row, a tiny thing too, shows nothing (F-068). Pure.
  */
 export function rowWeight(
   line: InventoryLine,
@@ -170,7 +172,9 @@ export function rowWeight(
   // Small gear as the load counts it (carriedLoad's `misc`): no weight of its own, a small-gear kind, not a sealed bag.
   const small =
     mode === 'coin' && !tiny && line.weightCoin === null && (rules.coin?.miscGearCategories ?? []).includes(line.category) && toLoadLine(line).container?.fixedWeightCoin === undefined;
-  return { weight: small ? 'small' : amountText(line, mode, rules, lines, { tiny }), holds: null };
+  // A weightless row shows no weight at all (F-068, ruled 18 Dec 02:30 UTC: only the dash rows go blank; small gear keeps "small").
+  const amount = amountText(line, mode, rules, lines, { tiny });
+  return { weight: small ? 'small' : amount === '—' ? '' : amount, holds: null };
 }
 
 /**
@@ -316,11 +320,20 @@ export function carrierLines(lines: readonly InventoryLine[], carrierId: string,
  * This carrier's load (spec carrier-load, C-D1): the one function every screen asks. From the pack's lines (the
  * campaign's, or already the carrier's), the carrier's own, approved only (a one-off waiting for the GM counts for
  * nothing), none kept apart (animals, vehicles); the armour worn; and, in armour mode, the GM's Carrying treasure switch
- * (eq-3; null follows the pack). The switch is asked for, never defaulted, so a screen can't forget it.
+ * (eq-3; null follows the pack). The switch is asked for, never defaulted, so a screen can't forget it; so is the
+ * carrier's own purse (FB-11: its coins weigh one each; null when there is none or the reader can't see it). Never the
+ * Party stash's coin: that is nobody's load.
  */
-export function carrierLoad(lines: readonly InventoryLine[], carrierId: string, rules: EncumbranceRules, mode: EncumbranceMode, treasureSwitch: TreasureSwitch): CarriedLoad {
+export function carrierLoad(
+  lines: readonly InventoryLine[],
+  carrierId: string,
+  rules: EncumbranceRules,
+  mode: EncumbranceMode,
+  treasureSwitch: TreasureSwitch,
+  purse: Readonly<Record<string, number>> | null,
+): CarriedLoad {
   const counting = carrierLines(lines, carrierId, rules).map(toLoadLine);
-  return carriedLoad(counting, rules, mode, { armour: wornArmour(counting, rules), carryingTreasure: treasureSwitch });
+  return carriedLoad(counting, rules, mode, { armour: wornArmour(counting, rules), carryingTreasure: treasureSwitch }, purse);
 }
 
 /**

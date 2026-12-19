@@ -22,8 +22,8 @@ async function openDivide(page: Page, query: string) {
   await page.goto(`/layout.html?as=player&stash=1&coin=1&${query}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Pack');
-  await page.getByRole('button', { name: /^Party stash/ }).click();
-  const stash = page.getByRole('region', { name: 'Party stash' });
+  await page.getByRole('button', { name: /^Party Stash/ }).click();
+  const stash = page.getByRole('region', { name: 'Party Stash' });
   const divide = stash.getByRole('button', { name: 'Divide' });
   await expect(divide).toBeVisible();
   expect((await divide.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);

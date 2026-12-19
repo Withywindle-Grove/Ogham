@@ -16,6 +16,7 @@ import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { blocksOfRead, tablesOf } from '../modules/expedition/placeRules.ts';
 import { equipmentChapter, equipmentLists, type GearRuleSection, type GearRulesPack, type ListRow } from '../modules/library/gearRules.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
+import { plainRuleBlocks } from '../modules/library/plainRuleText.ts';
 import { ownEntriesOf, ruleSourcesOf, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { BookTable } from '../ui/creation.tsx';
@@ -88,7 +89,8 @@ export function EquipmentRules({ setting, gm, onClose }: { setting: Setting; gm:
             {shown.section.entries.map((entry) => (
               <div key={entry.key} className="equipment-rules__entry">
                 {entry.heading && <h4 className="book-subhead">{entry.heading}</h4>}
-                <RuleText blocks={blocksOfRead(entry.text, tableOf)} className="rule-text--book" />
+                {/* Plain words a line each, heading lines and a "|" table set out as the book does (F-072, #1367). */}
+                <RuleText blocks={typeof entry.text === 'string' ? plainRuleBlocks(entry.text) : blocksOfRead(entry.text, tableOf)} className="rule-text--book" />
               </div>
             ))}
             <p className="auth__meta equipment-rules__source">{sourceWords(shown.pack, shown.section)}</p>
@@ -168,7 +170,7 @@ export function EquipmentLists({ setting, gm, lines, onClose, onPick }: {
         </div>
         {choices.length > 0 && <PacksButton ticked={ticked} choices={choices} onOpen={() => setPacksOpen(true)} />}
       </div>
-      {types.length > 0 && <TypeGroup types={types} type={type} onType={setType} />}
+      {types.length > 0 && <TypeGroup types={types} type={type} onType={setType} look="chips" />}
       <div className="equipment-lists">
         {offered.length === 0 ? (
           <p className="auth__meta">The campaign’s setting rules have no items yet.</p>
@@ -183,7 +185,8 @@ export function EquipmentLists({ setting, gm, lines, onClose, onPick }: {
               titleStart
               head={['Item', ...list.columns, '']}
               wordsColumn={0}
-              stack={['', ...list.columns.map(() => ''), '']}
+              // The Item column keeps room for a name, and Qualities wrap, so the figures never squeeze the names (F-073, #1367).
+              stack={['', ...list.columns.map((c) => (c === 'Qualities' ? 'equipment-lists__words' : '')), '']}
               rows={tableOf(list)}
             />
           ))

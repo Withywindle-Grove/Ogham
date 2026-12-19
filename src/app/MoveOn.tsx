@@ -9,12 +9,14 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { WAY_LOG_WORDS } from '../core/moveWords.ts';
 import type { Db } from '../core/supabase.ts';
 import { destinationsOf, intoNoneOf, lockNameOf, methodChangeOf, throughOf, wayMoveOf, wayOf, type MethodNow } from '../modules/expedition/moveOnRows.ts';
-import { loadMoveOn, moveBlocked, type MoveOnRead } from '../modules/expedition/moveOnWays.ts';
+import { moveBlocked, type MoveOnRead } from '../modules/expedition/moveOnWays.ts';
+import { farEntryOf, loadMoveOnChecked } from '../modules/expedition/moveOnOpen.ts';
 import { inSentence, type MoveCheck } from '../modules/expedition/moveOn.ts';
 import { openWay } from '../modules/expedition/placeMove.ts';
 import { MoveOnSheet } from '../ui/MoveOnParts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged } from './campaignLog.tsx';
+import { gmSceneMoveOnRows } from './useCampaignStore.ts';
 import { useSceneMoveCheck, useSceneMoveMethod, useSceneMover, type MoveRequest } from './sceneMove.tsx';
 import { registry } from './services.ts';
 
@@ -40,7 +42,8 @@ export function moveRequestOf(read: MoveOnRead, destinationId: string, key: stri
   const { link, way } = found;
   const lockName = link.locked ? lockNameOf(read, link.barrier) : null;
   return {
-    to: { placeId: far.placeId, packId: read.here.packId, entryId: far.entryId, name: far.name },
+    // A place not made yet goes with its pack entry as Move on read it, so the strip makes it without a read (FB-3).
+    to: { placeId: far.placeId, packId: read.here.packId, entryId: far.entryId, name: far.name, ...(far.placeId ? {} : { entry: farEntryOf(read, destinationId) }) },
     time: { value: way.value, unit: way.unit },
     extraTurns: link.barrier?.extraTurns ?? 0,
     way: way.by ? { by: way.by, name: way.name } : null,
@@ -100,11 +103,12 @@ export function MoveOnWiring({
   const opening = useRef(false);
   useEffect(() => {
     let current = true;
-    void loadMoveOn(db, campaignId, expeditionId).then((found) => current && setRead(found ?? 'unread'));
+    // From the GM's Scene's slice where it holds Move on's rows (FB-3, #1369): the ways' reads start at once, checked.
+    void loadMoveOnChecked(db, campaignId, expeditionId, gmSceneMoveOnRows(db, user.id, campaignId)).then((found) => current && setRead(found ?? 'unread'));
     return () => {
       current = false;
     };
-  }, [db, campaignId, expeditionId, version, opened]);
+  }, [db, user.id, campaignId, expeditionId, version, opened]);
   useEffect(() => {
     if (read !== 'unread') return;
     show({ text: MOVE_ON_UNREAD, error: true });

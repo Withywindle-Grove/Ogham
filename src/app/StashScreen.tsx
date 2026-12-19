@@ -305,7 +305,7 @@ export function StashScreen({
   );
 
   return (
-    <section className="pack stash" aria-label="Party stash">
+    <section className="pack stash" aria-label="Party Stash">
       {!online && (
         // Offline (PK7b): the word with the warning sign at the top, and the stash shown as last read, said once.
         <>
@@ -325,7 +325,7 @@ export function StashScreen({
         </div>
       )}
       {coin}
-      {lines.length > 0 ? list(rowNote, takeEnd) : <p className="stash__empty">Nothing in the Party stash yet.</p>}
+      {lines.length > 0 ? list(rowNote, takeEnd) : <p className="stash__empty">Nothing in the Party Stash yet.</p>}
       <div className="pack__foot">
         <span className="auth__meta">{itemCount(lines.length)}</span>
         <ButtonGroup className="stash__foot-actions">
