@@ -7,11 +7,13 @@
 //      spells; a record with nothing kept opens on the average, as a fresh level does.
 //   4. The toast says the level, the hit points and the gains in order; with nothing to add, the level alone.
 //   5. The garb sent is the items the patron names by their own ids (a renamed one left out), and its gain's words
-//      name the patron and tier.
+//      name the patron and tier, as "The Heron Mother’s tier 2 garb" (#1378).
+//   6. The toast shortens a choice made to its pick alone, never a garb's words: a patron whose name holds ": " keeps
+//      its whole name (#1378).
 import { describe, expect, it } from 'vitest';
 import type { LevelUpPreview } from '../modules/characters/levelUpPreview.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
-import { hpChangeWords, levelConfirmOf, levelGains, levelGarbOf, levelToastWords, picksOfRecord, type LevelUpPicks } from './levelUpConfirm.ts';
+import { hpChangeWords, levelConfirmOf, levelGains, levelGarbOf, levelToastGains, levelToastWords, picksOfRecord, type LevelUpPicks } from './levelUpConfirm.ts';
 
 const who = { id: 'wren', campaignId: 'camp', ownerUserId: 'player' };
 const rollRule = { dice: 'd6', modifier: null } as unknown as Extract<LevelUpPreview['hp'], { kind: 'roll' }>['rule'];
@@ -83,7 +85,7 @@ describe('an undone level reopens with its picks (lu-31)', () => {
 describe('the garb a level sends (lu-27; #1329)', () => {
   const garbPreview: LevelUpPreview = {
     ...preview({ kind: 'none' }),
-    abilities: [{ key: 'garb:2', name: 'Reed mantle', tag: 'New', from: 'garb', sub: '', note: '', uses: null, change: null, itemIds: ['reed-mantle', 'reed-cord'], garb: 'The Heron Mother’s garb, tier 2' }],
+    abilities: [{ key: 'garb:2', name: 'Reed mantle', tag: 'New', from: 'garb', sub: '', note: '', uses: null, change: null, itemIds: ['reed-mantle', 'reed-cord'], garb: 'The Heron Mother’s tier 2 garb' }],
   };
   const item = (packEntryId: string, entryId: string, data: Record<string, unknown> = {}) => ({ kind: 'item', packId: 'fen', packEntryId, name: packEntryId, data, entryId }) as unknown as ResolvedEntry;
 
@@ -95,9 +97,31 @@ describe('the garb a level sends (lu-27; #1329)', () => {
     expect(levelGarbOf(garbPreview, items)).toEqual(['e-mantle']);
   });
 
-  // Purpose (hard rule 5; delta 2, Important 1): the gain's words name the garb by its patron and tier, not its items.
-  it('names a garb gain by its patron and tier', () => {
-    expect(levelGains(garbPreview, [])).toEqual(['The Heron Mother’s garb, tier 2']);
+  // Purpose (hard rule 5; delta 2, Important 1; #1378): the gain's words name the garb by its patron and tier, not its
+  // items: "The Heron Mother’s tier 2 garb".
+  it('names a garb gain by its patron and tier, “The Heron Mother’s tier 2 garb”', () => {
+    expect(levelGains(garbPreview, [])).toEqual(['The Heron Mother’s tier 2 garb']);
+  });
+});
+
+describe("the toast's gains (75-F1; #1378)", () => {
+  const withPatron = (garb: string): LevelUpPreview => ({
+    ...preview({ kind: 'none' }),
+    abilities: [
+      { key: 'class:0:Beacon call', name: 'Beacon call', tag: 'New', from: 'class', sub: '', note: '', uses: null, change: null },
+      { key: 'garb:2', name: 'Reed mantle', tag: 'New', from: 'garb', sub: '', note: '', uses: null, change: null, itemIds: ['reed-mantle'], garb },
+    ],
+  });
+
+  // Purpose (#1378; sitting C, 18 Dec 2026, question 6): the toast shortens a choice made to the pick alone, and keeps
+  // the ability's and the garb's words whole.
+  it('shortens a choice made to its pick, and keeps the garb’s words whole', () => {
+    expect(levelToastGains(withPatron('The Heron Mother’s tier 2 garb'), ['Fen knack: Reed-step', null])).toEqual(['Beacon call', 'The Heron Mother’s tier 2 garb', 'Reed-step']);
+  });
+
+  // Purpose (#1378): a patron whose name holds ": " keeps its whole name in the toast; only a choice made is shortened.
+  it('keeps a patron’s whole name when it holds “: ”', () => {
+    expect(levelToastGains(withPatron('The Heron: Mother of the Fen’s tier 2 garb'), [])).toEqual(['Beacon call', 'The Heron: Mother of the Fen’s tier 2 garb']);
   });
 });
 
