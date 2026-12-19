@@ -30,7 +30,7 @@ import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { PinnedMark, PinnedName, StackedGroup, WarningLine } from '../ui/parts.tsx';
+import { PinnedMark, PinnedName, Spark, StackedGroup, WarningLine } from '../ui/parts.tsx';
 import { ChargeCount, ItemSheet, useItemSheetState } from './ItemSheet.tsx';
 import { ItemAction } from './ItemAction.tsx';
 import { usePlayerView } from './playerView.ts';
@@ -223,10 +223,11 @@ export function ItemRow({
   busy: boolean;
   run: Run;
 }) {
-  const marker = markerOf(line, rules);
   // In the GM's view as the player the row is the player's: no hidden count (pg32-3, pg32-4).
   const view = usePlayerView();
   const gmHere = isGm(user, campaign.id) && view === null;
+  // The spark (MG-4, pt-25): a player sees it once the GM tells "magic", or on a magic item never hidden; the GM always.
+  const marker = markerOf(line, rules, { gm: gmHere });
   // ST5 (spd-4): an item told (its truth shown, B15) while the row shows arrives with the reveal glow, once; never on
   // the GM's own screen. The truth's piece names the telling.
   const truth = typeof line.details.truthPiece === 'string' ? line.details.truthPiece : null;
@@ -506,6 +507,7 @@ export function ItemRow({
   const nameWords = (
     <>
       {/* The row reads the face (K22e); the GM's own Pack outside the view, the true name (⚑ 10, the driver's call). */}
+      {marker === 'magic' && <Spark />}
       {shownName(gmHere && line.identified === false && entry ? entry.name : line.name)}
       {isNew && <NewTag />}
       {stackable(line) && <span className="pack__qty"> ×{line.qty}</span>}
