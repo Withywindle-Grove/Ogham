@@ -38,6 +38,7 @@
     "test:repeat": "node scripts/test-repeat.mjs",
     "loops:overlap": "node scripts/loops-overlap.mjs",
     "frames": "node scripts/frames.mjs",
+    "pictures:tip": "node scripts/pictures-tip.mjs",
     "screens:affected": "node scripts/screens-affected.mjs",
     "testdb:compare": "node scripts/testdb-compare.mjs",
     "gallery:changed": "node scripts/gallery-changed.mjs",

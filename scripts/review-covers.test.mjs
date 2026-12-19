@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
 import { reviewedLines, run } from './review-covers.mjs';
+import { fixMerges, namedFixLetters } from './review-text-behind.mjs';
 
 let dir;
 const git = (...args) => execFileSync('git', args, { cwd: dir, env: withoutGitVariables(process.env), encoding: 'utf8' }).trim();
@@ -302,5 +303,61 @@ describe('run', () => {
     const lines = [];
     expect(run([], { cwd: dir, env: {}, log: (l) => lines.push(l) })).toBe(3);
     expect(lines[0]).toContain('Usage');
+  });
+});
+
+// Retro of Pack tab 10a, finding 4: fix round A's section was never appended, and sitting C reads the text.
+describe('the text behind its head', () => {
+  const merge = (sha, subject) => ({ sha, message: `${subject}\n\nbody`, merge: true });
+
+  // A fix merge's letters come from its fix branch (a bare one is A) and from the fix words before " into "; a merge
+  // into a fix branch, a merge naming another pull request's fixes and a plain commit are not fix merges.
+  it('reads the fix merges and their letters', () => {
+    const commits = [
+      merge('a1', 'Merge 10a review fixes part A (review-908-fixes) into spec'),
+      merge('b2', 'Merge 10a fixes C and D (review-908-fixes-d) into spec'),
+      merge('c3', "Merge branch 'review-908-fixes-g' into spec"),
+      merge('d4', 'Merge spec (main merged in) into review-908-fixes-d'),
+      merge('e5', 'Merge review-911-fixes-b into other'),
+      { sha: 'f6', message: 'Fix E: review-908-fixes-e words', merge: false },
+    ];
+    expect(fixMerges(commits, '908').map((m) => [m.sha, m.letters])).toEqual([
+      ['a1', ['A']],
+      ['b2', ['C', 'D']],
+      ['c3', ['G']],
+    ]);
+  });
+
+  // The text names a letter in words, a range spelt out, or by its branch.
+  it('reads the fix letters a text names', () => {
+    const named = namedFixLetters('## Fix round B\n## Fixes G to J (CI reds)\nFixes L, M and N\nsee `review-908-fixes-k`', '908');
+    expect([...named].sort()).toEqual(['B', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N']);
+  });
+
+  // The rule in run: a fix merge whose letter the text lacks fails a head the review covers, and is listed.
+  it('fails a covered head when the text lacks a fix merge letter', () => {
+    const head = commit('src/b.ts', 'b\n');
+    const commits = [merge(head, 'Merge 10a fix E (review-908-fixes-e) into spec')];
+    const behind = check({ head, statuses: [head], commits, body: '## Fix round D\n' });
+    expect(behind.code).toBe(1);
+    expect(behind.out).toContain('the pull request\'s text is behind its head');
+    expect(behind.out).toContain(`fix E  (${head.slice(0, 8)} Merge 10a fix E`);
+    expect(check({ head, statuses: [head], commits, body: '## Fix round E\n' }).code).toBe(0);
+  });
+
+  // CI's gallery redraws are commits, not fix merges: they never fail the text.
+  it('passes a head whose later commits are gallery redraws', () => {
+    const head = commit('src/b.ts', 'b\n');
+    const commits = [{ sha: head, message: 'Gallery pictures redrawn by CI', merge: false }];
+    expect(check({ head, statuses: [head], commits, body: '' }).code).toBe(0);
+  });
+
+  // The CI job (--local-review) fails on it too, even with the local review's comment in place.
+  it('fails the local-review job when the text lacks a fix letter', () => {
+    const commits = [merge('abc', 'Merge review-925-fixes into spec')];
+    const { code, out } = local({ comments: [LOCAL], commits, body: 'Fix round B only' });
+    expect(code).toBe(1);
+    expect(out).toContain('fix A');
+    expect(local({ comments: [LOCAL], commits, body: '## Fix round A' }).code).toBe(0);
   });
 });
