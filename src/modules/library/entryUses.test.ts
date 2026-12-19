@@ -55,6 +55,14 @@ describe('who uses an entry', () => {
     expect(uses.get('spell/reed-call')?.map((u) => u.characterName)).toEqual(['Moss']);
   });
 
+  // Purpose: with the spell book as a list of books (SB-1), a spell in a book at home or lost still counts as used.
+  it('names a spell in any of the books of a character', () => {
+    const rush = character({ id: 'a-rush', name: 'Rush', spellBook: [{ id: 'home', name: 'Home book', state: 'home', spells: ['mud-step'] }, { id: 'old', name: 'Old book', state: 'lost', spells: ['reed-call'] }] });
+    const uses = entryUses(['spell/mud-step', 'spell/reed-call'], { campaigns: [campaign()], characters: [rush] });
+    expect(uses.get('spell/mud-step')?.map((u) => u.characterName)).toEqual(['Rush']);
+    expect(uses.get('spell/reed-call')?.map((u) => u.characterName)).toEqual(['Rush']);
+  });
+
   // Purpose: a held item made from the pack's entry names its holder; one held twice names them once.
   it('names a held item', () => {
     const tam = character({ id: 'a-tam', name: 'Tam', items: [{ sourcePackId: 'p-zine', sourceEntryId: 'reed-lantern' }, { sourcePackId: 'p-zine', sourceEntryId: 'reed-lantern' }] });

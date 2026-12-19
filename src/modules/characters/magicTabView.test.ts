@@ -58,6 +58,16 @@ describe('the Magic tab view (RC-1; seam A)', () => {
     expect(view.tiles[2]).toEqual({ kind: 'spellBook', count: 4 });
   });
 
+  // Purpose: the Spell book tile counts every spell of every book in the new shape, a lost book's too, and a spell in
+  // two books once (SB-1: the tile reads `spellsKnown`).
+  it('the Spell book tile counts every book, each spell once', () => {
+    const books = [
+      { id: 'travelling', name: 'Travelling book', state: 'with', spells: ['glimmer', 'reed-whisper'] },
+      { id: 'home', name: 'Home book', state: 'lost', spells: ['glimmer', 'ward-of-the-fen'] },
+    ];
+    expect(magicTabView(wenna({ spellBook: books })).tiles[2]).toEqual({ kind: 'spellBook', count: 3 });
+  });
+
   // Purpose: In memory today counts each level's castings left and spent over every ready spell (Glimmer twice with
   // one cast, Reed whisper once: level 1 has 2 left and 1 spent; level 2 one left), lowest level first.
   it('In memory today: castings left and spent, a line a level', () => {

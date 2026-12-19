@@ -7,6 +7,7 @@ import { isRumoursTable as rumoursTable } from '../modules/library/rumours.ts';
 import { joinsAtOnce, partyLowest, startLevelFixedOf, startLevelLimit, startLevelOf } from '../core/campaignSettings.ts';
 import type { Db } from '../core/supabase.ts';
 import { splitPackPicturePath } from '../core/files.ts';
+import { spellsKnown } from '../modules/characters/spellBook.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import type { Choices } from '../modules/library/options.ts';
 import { gmReferenceForPlayers, panelOpenToPlayers, PATRON_GM_FIELDS, PLAYER_FACING, playerFacingEntry, type EntryKind, type PatchTargets } from '../modules/library/packFile.ts';
@@ -5746,9 +5747,10 @@ export function createFakeDb(): FakeWorld {
     const found = tables.character_play.find((p) => p.actor_id === actor.id);
     const ready = Array.isArray(found?.prepared) ? (found.prepared as { spell?: unknown; level?: unknown }[]) : [];
     let times = ready.filter((p) => p.spell === spell && p.level === level).length;
-    // A level-0 spell in the book but not ready is an always-ready glimmer (SB-1): counted up to its uses a day, or,
-    // with none, up to 999 and never refused (the count is kept so the cast is logged; the screen shows none).
-    const atWill = times === 0 && level === 0 && Array.isArray(actor.spell_book) && (actor.spell_book as unknown[]).includes(spell);
+    // A level-0 spell in any book, in any state (spec magic-tab-spell-books: a lost book's cantrip still casts), but not
+    // ready is an always-ready glimmer (SB-1): counted up to its uses a day, or, with none, up to 999
+    // and never refused (the count is kept so the cast is logged; the screen shows none).
+    const atWill = times === 0 && level === 0 && spellsKnown(actor.spell_book).includes(spell);
     if (atWill) times = uses ?? 999;
     if (times === 0) return { data: null, error: { message: "That spell isn't ready." } };
     const key = `${level}:${spell}`;
