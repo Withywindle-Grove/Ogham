@@ -2,7 +2,11 @@
 // stops at the first step that fails, and prints one report to paste back. The command runner is injected, so no
 // database command runs here.
 import { describe, expect, it } from 'vitest';
-import { advisorCount, appliedVersions, dryRunFiles, parseArgs, run } from './db-push-main.mjs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { advisorCount, findingKey, KNOWN_ADVISORS, newFindingLines, newFindings, readKnownAdvisors } from './advisor-findings.mjs';
+import { appliedVersions, dryRunFiles, parseArgs, run } from './db-push-main.mjs';
 
 const NOW = new Date('2026-12-12T15:30:00Z');
 const FRESH = ['main-20261212-1520-structure.sql', 'main-20261212-1520-data.sql'];
@@ -15,6 +19,15 @@ const PENDING_OK = `${A}  dungeon-turn\n\nOverlap: none. No pending migration ol
 const PENDING_OVERLAP = `${A}  dungeon-turn\n\nOverlap: a pending migration older than main's newest touches what a later migration on main touches.\n`;
 const dryRun = (...files) => `Dry run: a push to the main project would apply ${files.length} migration(s):\n${files.map((f) => `  ${f}`).join('\n')}\n`;
 const ADVISORS = JSON.stringify([{ level: 'WARN', name: 'function_search_path_mutable' }, { level: 'WARN', name: 'auth_leaked_password_protection' }, { level: 'ERROR', name: 'rls_disabled_in_public' }]);
+
+/** The known advisor list the run tests read (two of ADVISORS' three; invented objects). */
+const KNOWN = [
+  { name: 'function_search_path_mutable', object: '' },
+  { name: 'auth_leaked_password_protection', object: '' },
+];
+
+/** Advisor findings as CLI 3.4.0 prints them, with invented objects. */
+const FINDING = (name, level, schema, object) => ({ name, level, metadata: schema ? { schema, name: object, type: 'function' } : {}, detail: `${name} on ${object}` });
 
 /** A runner that answers each command from `answers` (keyed by the command's words joined) and records the order. */
 function fakeRunner(answers) {
@@ -57,6 +70,7 @@ const go = (argv, answers, backups = FRESH) => {
     runner,
     listBackups: () => backups,
     listMigrations: () => [D, A, B],
+    readKnown: () => KNOWN,
     now: NOW,
     log: (l) => lines.push(l),
     lifecycle: 'db:push:main',
@@ -129,6 +143,138 @@ describe('appliedVersions', () => {
   });
 });
 
+// Dungeon maps retro, finding 7: the push of 19 Dec reported 118 advisor warnings where there had been 108, and nobody
+// read the 10 new names. The report names each finding not on the committed known list, by level, name and object.
+describe('new advisor findings', () => {
+  const bog = FINDING('function_search_path_mutable', 'WARN', 'public', 'bog_lurker');
+  const lantern = FINDING('function_search_path_mutable', 'WARN', 'public', 'lantern_warden');
+  const project = { name: 'auth_leaked_password_protection', level: 'WARN', detail: 'Leaked password protection is off' };
+
+  // The object is tried in order: schema.name, then the metadata's entity, then the detail. Each pair below has both
+  // arms, so the first one wins (CLAUDE.md: rules tried in order each need a test where they differ). A line break in
+  // the detail becomes a space, so a report line stays one line.
+  it('keys a finding by its name and object, trying schema.name, then entity, then detail', () => {
+    expect(findingKey(bog)).toEqual({ name: 'function_search_path_mutable', object: 'public.bog_lurker' });
+    expect(findingKey({ name: 'x', metadata: { schema: 'public', name: 'mossy_tower', entity: 'Auth' }, detail: 'd' }).object).toBe('public.mossy_tower');
+    expect(findingKey({ name: 'x', metadata: { entity: 'Auth' }, detail: 'd' }).object).toBe('Auth');
+    expect(findingKey(project)).toEqual({ name: 'auth_leaked_password_protection', object: 'Leaked password protection is off' });
+    expect(findingKey({ name: 'x', detail: 'two\nlines' }).object).toBe('two lines');
+  });
+
+  // Same name on another object is new: the known list holds name and object, not name alone.
+  it('finds those not on the known list, by name and object', () => {
+    const { fresh, gone } = newFindings([bog, lantern, project], [findingKey(bog), findingKey(project)]);
+    expect(fresh.map(({ item }) => item)).toEqual([lantern]);
+    expect(gone).toEqual([]);
+  });
+
+  // Two findings on one object (a function with two signatures) and one known entry: both are named, with the counts
+  // and each one's detail, so the second is not hidden behind the first and the two can be told apart (review of PR
+  // 1449, finding 1; delta review, nit 3). Two known entries cover both.
+  it('names every finding of a key found more often than it is known, with its detail', () => {
+    const one = { ...bog, detail: 'bog_lurker(a)' };
+    const two = { ...bog, detail: 'bog_lurker(a, b)' };
+    expect(newFindingLines([one, two], () => [findingKey(bog)])).toEqual([
+      '    New since the known list: 2. Read each; add the accepted ones to scripts/advisors-known.json:',
+      '    WARN function_search_path_mutable public.bog_lurker (2 found, 1 known): bog_lurker(a)',
+      '    WARN function_search_path_mutable public.bog_lurker (2 found, 1 known): bog_lurker(a, b)',
+    ]);
+    expect(newFindingLines([one, two], () => [findingKey(bog), findingKey(bog)])).toEqual(['    New since the known list: none.']);
+  });
+
+  // With a known list: only the new ones are named, with their count; none new says so; a known entry with no finding is
+  // named as spare, so the list can be pruned (review of PR 1449, nit 5).
+  it('names only the new findings, with their count, and a known entry no longer found', () => {
+    expect(newFindingLines([bog, lantern], () => [findingKey(bog)])).toEqual([
+      '    New since the known list: 1. Read each; add the accepted ones to scripts/advisors-known.json:',
+      '    WARN function_search_path_mutable public.lantern_warden',
+    ]);
+    expect(newFindingLines([bog], () => [findingKey(bog), findingKey(project)])).toEqual([
+      '    New since the known list: none.',
+      '    On the known list more often than found: 1. Take the spare entries off:',
+      '    auth_leaked_password_protection Leaked password protection is off (0 found, 1 known): take 1 off',
+    ]);
+  });
+
+  // A key known twice and found once is named as spare too: left on the list, the spare entry would hide a later new
+  // finding with the same name and object. The sequence: two accepted, one fixed, then a different one comes back
+  // (delta review of PR 1449, finding 1).
+  it('names a known key held more often than it is found, so it cannot hide a later finding', () => {
+    const known = () => [findingKey(bog), findingKey(bog)];
+    expect(newFindingLines([bog], known)).toEqual([
+      '    New since the known list: none.',
+      '    On the known list more often than found: 1. Take the spare entries off:',
+      '    function_search_path_mutable public.bog_lurker (1 found, 2 known): take 1 off',
+    ]);
+    // Pruned to one entry, the finding that comes back on that object is named.
+    const back = { ...bog, detail: 'bog_lurker(c)' };
+    expect(newFindingLines([bog, back], () => [findingKey(bog)])[0]).toBe('    New since the known list: 2. Read each; add the accepted ones to scripts/advisors-known.json:');
+  });
+
+  // A known entry typed with a stray space matches its finding: both sides are keyed through the same one-line form.
+  it('matches a known entry with stray spaces', () => {
+    expect(newFindingLines([bog], () => [{ name: ' function_search_path_mutable', object: 'public.bog_lurker  ' }])).toEqual(['    New since the known list: none.']);
+  });
+
+  // With no finding at all and a known list, every entry is named as spare.
+  it('names every known entry as spare when nothing is found', () => {
+    expect(newFindingLines([], () => [findingKey(bog)])).toContain('    function_search_path_mutable public.bog_lurker (0 found, 1 known): take 1 off');
+  });
+
+  // While the known list is empty (until the next push fills it), every finding is named, and the line says why; two on
+  // one key carry their details, so the first push can tell them apart (delta review of PR 1449, round 2, nit 1). With
+  // no finding at all, it says so.
+  it('names every finding while the known list is empty, with details where two share a key', () => {
+    const lines = newFindingLines([bog, project], () => []);
+    expect(lines[0]).toBe('    The known list (scripts/advisors-known.json) is empty: all 2 below. Add the accepted ones after reading them.');
+    expect(lines.slice(1)).toEqual(['    WARN function_search_path_mutable public.bog_lurker', '    WARN auth_leaked_password_protection Leaked password protection is off']);
+    const twins = newFindingLines([{ ...bog, detail: 'bog_lurker(a)' }, { ...bog, detail: 'bog_lurker(a, b)' }], () => []);
+    expect(twins.slice(1)).toEqual([
+      '    WARN function_search_path_mutable public.bog_lurker: bog_lurker(a)',
+      '    WARN function_search_path_mutable public.bog_lurker: bog_lurker(a, b)',
+    ]);
+    expect(newFindingLines([], () => [])).toEqual(['    No finding to read, and the known list is empty.']);
+  });
+
+  // A finding keyed by its detail does not print the detail twice (delta review of PR 1449, round 2, nit 5).
+  it('does not repeat a detail that is already the object', () => {
+    expect(newFindingLines([project, project], () => [findingKey(project)])).toContain(
+      '    WARN auth_leaked_password_protection Leaked password protection is off (2 found, 1 known)',
+    );
+  });
+
+  // A known list that cannot be read hides nothing: every finding is named, with the reason.
+  it('names every finding when the known list cannot be read', () => {
+    const lines = newFindingLines([bog], () => {
+      throw new Error('Unexpected token');
+    });
+    expect(lines[0]).toBe('    The known list (scripts/advisors-known.json) was not read (Unexpected token): all 1 below.');
+    expect(lines[1]).toBe('    WARN function_search_path_mutable public.bog_lurker');
+  });
+
+  // The reader refuses a file that is not a list of { name, object } strings with a plain message, which the report
+  // turns into "was not read": a bad entry never throws after the push and loses the report (review of PR 1449, nit 3).
+  it('reads the known list, and refuses one that is not a list of name and object', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'advisors-known-'));
+    try {
+      const file = join(dir, 'known.json');
+      writeFileSync(file, JSON.stringify([{ name: 'n', object: 'o' }]));
+      expect(readKnownAdvisors(file)).toEqual([{ name: 'n', object: 'o' }]);
+      writeFileSync(file, '{}');
+      expect(() => readKnownAdvisors(file)).toThrow('it is not a JSON list');
+      writeFileSync(file, JSON.stringify([{ name: 'n', object: 'o' }, null]));
+      expect(() => readKnownAdvisors(file)).toThrow('entry 2 is not { "name": "…", "object": "…" }');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // The committed list starts empty, as the ticket asks, and reads clean, so a bad entry fails the check, not the push.
+  it('commits the known list, and it reads clean', () => {
+    expect(readKnownAdvisors(KNOWN_ADVISORS)).toEqual([]);
+  });
+});
+
 describe('advisorCount', () => {
   // The advisor's JSON line gives a count per level (CLI 3.4.0 prints `{"results":[…],"message":"db advisors"}` on
   // stdout); text it cannot read gives null, and the report says so.
@@ -166,6 +312,9 @@ describe('run', () => {
     expect(out).toContain('--- db:push:main report ---');
     expect(out).toContain(`Migrations: ${A}`);
     expect(out).toContain('Advisors (warn and above): 3 (ERROR 1, WARN 2)');
+    // The one finding not on the known list is named in the report, under the count.
+    expect(out).toContain('5b. Advisors (warn and above): 3 (ERROR 1, WARN 2)\n    New since the known list: 1.');
+    expect(out).toContain('    ERROR rls_disabled_in_public');
     expect(out).toContain('--- end of report ---');
   });
 
