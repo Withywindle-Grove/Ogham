@@ -14,7 +14,8 @@
 //     counter "Encounter, stage 1 of 4" alone at the head's left, "Encounter" a 44 px tall link; ‹ Back at the foot's
 //     left from the second sheet; the rules over the sheet in the Spread pages (on a phone the sheet from the foot, the
 //     chevrons beside the count, 78-P3), and Escape back to the same sheet with focus on the link; with no rules, "Encounter" plain words;
-//   * the sheet is the Wide pop-up's width, centred, on a tablet and the PC; a sheet from the foot the full width on a phone;
+//   * every sheet (Surprise, Distance, Initiative, Actions) is one width, 560 px, centred, on a tablet and the PC (ff-3;
+//     page 94, 94-2, approved 2026-12-18); a sheet from the foot the full width on a phone;
 //   * every target (Back, the X, each answer) is at least 44 px and 8 px from the next; no answer has the accent;
 //   * nothing scrolls sideways, and axe finds no serious problem, at 1180 × 820, 1440 and 375, light and dark.
 import { expect, type Page } from '@playwright/test';
@@ -107,7 +108,8 @@ for (const size of [
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
       // Purpose (65-3, 65-10, 65-12 A): Surprise: the counter, the words and source, four answers on one row of equal
-      // buttons, no accent, every target 44 px and 8 px apart; the Wide pop-up centred (a sheet from the foot on a phone).
+      // buttons, no accent, every target 44 px and 8 px apart; the run's 560 px sheet centred (ff-3, 94-2: the four
+      // answers still on one row), a sheet from the foot on a phone.
       test('Surprise', async ({ page }) => {
         await open(page, '1');
         // The counter (78-1): alone at the head's left, over the heading; "Encounter" a link 44 px tall at least.
@@ -155,7 +157,7 @@ for (const size of [
           expect(Math.round(m.card.width)).toBe(size.width);
           expect(Math.round(m.card.bottom)).toBe(size.height);
         } else {
-          expect(Math.round(m.card.width)).toBe(720);
+          expect(Math.round(m.card.width)).toBe(560);
           expect(Math.abs(m.card.left + m.card.width / 2 - size.width / 2)).toBeLessThan(1);
         }
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
@@ -181,6 +183,8 @@ for (const size of [
         expect(backBox.left - m.card.left).toBeLessThan(40);
         expect(backBox.top).toBeGreaterThan(Math.max(...m.answers.map((a) => a.bottom)));
         await expect(sheet(page).locator('.dialog__head').getByRole('button', { name: /^Back/ })).toHaveCount(0);
+        // ff-3 (94-2): the same width as every run sheet.
+        if (size.name !== 'phone') expect(Math.round(m.card.width)).toBe(560);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
         await sheet(page).screenshot({ path: `test-results/layout-screens/encounter-run-initiative-${size.width}-${scheme}.png` });
@@ -225,6 +229,8 @@ for (const size of [
         expect(Math.abs(back.top - next.top)).toBeLessThan(1);
         expect(back.left - m.card.left).toBeLessThan(40);
         expect(m.card.right - next.right).toBeLessThan(40);
+        // ff-3 (94-2): 560 px, no empty space beside the words (F-057).
+        if (size.name !== 'phone') expect(Math.round(m.card.width)).toBe(560);
         for (const t of m.targets) expect(t.height, t.name).toBeGreaterThanOrEqual(43.5);
         expect(tooClose(m.targets)).toEqual([]);
         expect(await layoutProblems(page)).toEqual([]);
@@ -288,6 +294,8 @@ for (const size of [
         expect(f.rows).toHaveLength(5);
         for (const r of f.rows) expect(r.height).toBeGreaterThanOrEqual(51.5);
         if (size.name === 'phone') expect(Math.round(f.foot!.bottom)).toBe(Math.round(f.card.bottom));
+        // ff-3 (94-2): the same width as every run sheet.
+        else expect(Math.round(m.card.width)).toBe(560);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
         await sheet(page).screenshot({ path: `test-results/layout-screens/encounter-run-actions-${size.width}-${scheme}.png` });

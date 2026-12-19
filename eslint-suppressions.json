@@ -169,9 +169,6 @@
     }
   },
   "src/app/MarchingOrder.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    },
     "tome/max-lines": {
       "count": 1
     }

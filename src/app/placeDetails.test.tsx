@@ -89,14 +89,14 @@ describe('1. no label under a piece (fxl-2, replacing l4-2)', () => {
 });
 
 describe('2. a tap on a row', () => {
-  // Purpose: a full row and a short row each open their one pop-up, named by the row's name.
+  // Purpose: a full row and a short row each open their one pop-up, named by the row's name, its count in the title (ff-1).
   it('opens the pop-up from a full row and from a short row', async () => {
     const user = userEvent.setup();
     const short: HandRow<BookDetail> = { form: 'short', kind: 'npc', name: 'Old Harl', count: null, detail: harl, words: 'Same stat line as the Ferryman.' };
     draw(sailcloth(false), [full(ferryman, '3'), short]);
     expect(screen.getByText('Same stat line as the Ferryman.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Ferryman: read it' }));
-    expect(within(screen.getByRole('dialog')).getByText('How many: 3')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Ferryman (3)' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: 'Old Harl: read it' }));
     expect(screen.getByRole('dialog', { name: 'Old Harl' })).toBeTruthy();
