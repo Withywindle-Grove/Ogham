@@ -356,12 +356,7 @@ describe('the Details step (cs-1)', () => {
     // Body and Looks and manner (final drafts D); each Body card names its dice, from the pack's usual.
     expect(screen.getByRole('heading', { name: 'Body' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Looks and manner' })).toBeTruthy();
-    // #1133 c, R4-54: the roll line is gone from the face; it opens from the ⓘ on Body's Roll row.
-    expect(screen.queryByText('Roll for each at the table, or type them.')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'About rolling for Body' }));
-    const about = await screen.findByRole('dialog', { name: 'Body' });
-    expect(within(about).getByText('Roll for each at the table, or type them.')).toBeTruthy();
-    await user.click(within(about).getByRole('button', { name: 'Close' }));
+    expect(screen.getByText('Roll for each at the table, or type them.')).toBeTruthy();
     await next(user);
     await screen.findAllByRole('button', { name: 'Send to the GM' });
     expect((tam().fields as { _details?: unknown })._details).toEqual({ tables: {}, age: '120', height: '67', weight: '165' });

@@ -160,7 +160,7 @@ export function FieldsEditor({
                   <span className="gm__meta">{describeField(field)}</span>
                 </button>
                 <span className="gm__actions">
-                  <button type="button" className="button-secondary" aria-label={`Edit ${field.label}`} onClick={() => setEditing(field)}>
+                  <button type="button" className="button-secondary button-secondary--small" aria-label={`Edit ${field.label}`} onClick={() => setEditing(field)}>
                     <Icon name="edit" size={20} />
                     Edit
                   </button>
@@ -206,11 +206,12 @@ export function FieldsEditor({
       )}
 
       {hidden.length > 0 && (
+        // The ⓘ stands beside the fold, never inside its summary: a tap there would also open or close it (review of
+        // PR 1446, nit 6).
+        <div className="fields__hidden">
+        <InfoButton label="hidden fields" onOpen={() => blocked.explain('Hidden fields', FIELDS_WORDS.hidden, tappedButton())} />
         <details className="archived">
-          <summary className="archived__summary">
-            Hidden fields ({hidden.length})
-            <InfoButton label="hidden fields" onOpen={() => blocked.explain('Hidden fields', FIELDS_WORDS.hidden, tappedButton())} />
-          </summary>
+          <summary className="archived__summary">Hidden fields ({hidden.length})</summary>
           <ul className="gm__list">
             {hidden.map((field) => (
               <li key={field.id} className="gm__row">
@@ -219,7 +220,7 @@ export function FieldsEditor({
                   <span className="gm__meta">{describeField(field)}</span>
                 </span>
                 <span className="gm__actions">
-                  <button type="button" className="button-secondary" aria-label={`Show ${field.label}`} onClick={() => hide(field, false)}>
+                  <button type="button" className="button-secondary button-secondary--small" aria-label={`Show ${field.label}`} onClick={() => hide(field, false)}>
                     <Icon name="eye" size={20} />
                     Show
                   </button>
@@ -234,6 +235,7 @@ export function FieldsEditor({
             ))}
           </ul>
         </details>
+        </div>
       )}
     </div>
   );

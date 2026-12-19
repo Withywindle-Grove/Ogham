@@ -51,8 +51,9 @@ describe('the entry editor (R3-15, R4-25 to R4-27)', () => {
   const item = { kind: 'item' as const, packEntryId: 'reed-lamp', name: 'Reed lamp', data: { id: 'reed-lamp', name: 'Reed lamp', category: 'gear' } };
 
   // Purpose: Save and Cancel carry the tick and the cross; where it is saved is gone from the form and opens from the ⓘ
-  // beside Save; a field's hint is gone from under it and opens from the ⓘ beside its label.
-  it('draws Save and Cancel with their icons, and opens the saved line and each hint from an ⓘ', async () => {
+  // beside Save, in 06's reading pop-up (InfoWords: titled by what it is about, with Got it); a field's hint is gone
+  // from under it and opens from the ⓘ beside its label, the hint the ⓘ's spoken name.
+  it('draws Save and Cancel with their icons, and opens the saved line and each hint from an InfoWords ⓘ', async () => {
     const user = userEvent.setup();
     render(<EntryEditor kind="item" entry={item} entries={[]} usedIds={new Set(['reed-lamp'])} onSave={async () => null} onCancel={() => {}} />);
     hasIcon(screen.getByRole('button', { name: 'Save' }), 'check-mark');
@@ -61,11 +62,11 @@ describe('the entry editor (R3-15, R4-25 to R4-27)', () => {
     expect(screen.queryByText('For example gear, weapon, armour.')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'About saving' }));
-    const saved = await screen.findByRole('dialog', { name: 'Save' });
+    const saved = await screen.findByRole('dialog', { name: 'Where this is saved' });
     expect(within(saved).getByText(ENTRY_EDITOR_WORDS.saved(true))).toBeTruthy();
-    await user.click(within(saved).getByRole('button', { name: 'Close' }));
+    await user.click(within(saved).getByRole('button', { name: 'Got it' }));
 
-    await user.click(screen.getByRole('button', { name: 'About Category' }));
+    await user.click(screen.getByRole('button', { name: 'For example gear, weapon, armour.' }));
     expect(within(await screen.findByRole('dialog', { name: 'Category' })).getByText('For example gear, weapon, armour.')).toBeTruthy();
   });
 
@@ -74,19 +75,44 @@ describe('the entry editor (R3-15, R4-25 to R4-27)', () => {
     const user = userEvent.setup();
     render(<EntryEditor kind="item" entries={[]} usedIds={new Set()} onSave={async () => null} onCancel={() => {}} />);
     await user.click(screen.getByRole('button', { name: 'About saving' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Save' })).getByText('Saved in this campaign’s homebrew.')).toBeTruthy();
+    expect(within(await screen.findByRole('dialog', { name: 'Where this is saved' })).getByText('Saved in this campaign’s homebrew.')).toBeTruthy();
   });
 
-  // Purpose: words the form can't show have no box and no line under the label: why they are kept opens from its ⓘ.
+  // Purpose: words the form can't show have no box and no line under the label: why they are kept opens from its ⓘ,
+  // first (the ⓘ's spoken name), with the field's hint under it.
   it('opens "kept as it is" from the ⓘ of a field the form cannot show', async () => {
     const user = userEvent.setup();
     const detailed = { ...item, data: { ...item.data, category: { warden: 'gear', reedblade: 'weapon' } } };
     render(<EntryEditor kind="item" entry={detailed} entries={[]} usedIds={new Set(['reed-lamp'])} onSave={async () => null} onCancel={() => {}} />);
     expect(screen.queryByText(ENTRY_EDITOR_WORDS.detailed)).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'About Category' }));
+    await user.click(screen.getByRole('button', { name: ENTRY_EDITOR_WORDS.detailed }));
     const about = within(await screen.findByRole('dialog', { name: 'Category' }));
     expect(about.getByText('For example gear, weapon, armour.')).toBeTruthy();
     expect(about.getByText(ENTRY_EDITOR_WORDS.detailed)).toBeTruthy();
+  });
+
+  // Purpose: a duration that differs by class has no box and no line: "Different for each class; kept as it is." opens
+  // from the ⓘ beside Duration, with the field's hint under it (R4-27, the duration's place).
+  it('opens a per-class duration\'s "kept as it is" from the ⓘ beside Duration', async () => {
+    const user = userEvent.setup();
+    const spell = { kind: 'spell' as const, packEntryId: 'reed-ward', name: 'Reed ward', data: { id: 'reed-ward', name: 'Reed ward', duration: { warden: { value: 2, unit: 'turns' }, reedblade: { value: 1, unit: 'turns' } } } };
+    render(<EntryEditor kind="spell" entry={spell} entries={[]} usedIds={new Set(['reed-ward'])} onSave={async () => null} onCancel={() => {}} />);
+    expect(screen.queryByText(ENTRY_EDITOR_WORDS.perClass)).toBeNull();
+    await user.click(screen.getByRole('button', { name: ENTRY_EDITOR_WORDS.perClass }));
+    const about = within(await screen.findByRole('dialog', { name: 'Duration' }));
+    expect(about.getByText(ENTRY_EDITOR_WORDS.perClass)).toBeTruthy();
+    expect(about.getByText('A number, or a formula like 2 + level.')).toBeTruthy();
+  });
+
+  // Purpose: a row's cell the form can't show and that has no words of its own is only an ⓘ in its place; the tap
+  // opens why it is kept, titled by the cell's name (R4-27, a row's cell).
+  it('draws an ⓘ in place of a row cell the form cannot show, and opens why it is kept', async () => {
+    const user = userEvent.setup();
+    const lurker = { kind: 'statBlock' as const, packEntryId: 'bog-lurker', name: 'Bog lurker', data: { id: 'bog-lurker', name: 'Bog lurker', abilities: [{ name: 'Mire grip', note: 42 }] } };
+    render(<EntryEditor kind="statBlock" entry={lurker} entries={[]} usedIds={new Set(['bog-lurker'])} onSave={async () => null} onCancel={() => {}} />);
+    expect(screen.queryByText(ENTRY_EDITOR_WORDS.detailed)).toBeNull();
+    await user.click(screen.getByRole('button', { name: ENTRY_EDITOR_WORDS.detailed }));
+    expect(within(await screen.findByRole('dialog', { name: 'Abilities 1: What it does' })).getByText(ENTRY_EDITOR_WORDS.detailed)).toBeTruthy();
   });
 });
 
@@ -175,11 +201,13 @@ describe('character fields (R3-16 to R3-18, R4-20 to R4-24)', () => {
     await closeTip(user);
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    // Hidden: Show with the open eye; what hiding does opens from the ⓘ beside the heading.
+    // Hidden: Show with the open eye; what hiding does opens from the ⓘ beside the heading, outside the fold's summary
+    // (a button inside a summary would also open or close the fold; review of PR 1446, nit 6).
     await user.click(screen.getByRole('button', { name: 'Hide Grit' }));
     expect(await screen.findByText(/Hidden fields \(1\)/)).toBeTruthy();
     expect(screen.queryByText(FIELDS_WORDS.hidden)).toBeNull();
     hasIcon(screen.getByRole('button', { name: 'Show Grit' }), 'eye');
+    expect(screen.getByRole('button', { name: 'About hidden fields' }).closest('summary')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'About hidden fields' }));
     expect(await tipSays('Hidden fields')).toBeTruthy();
     expect(screen.getByText(FIELDS_WORDS.hidden)).toBeTruthy();

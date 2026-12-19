@@ -20,9 +20,8 @@ import { fieldWords } from '../modules/library/situational.ts';
 import { KIND_WORDS } from './PackPreview.tsx';
 import './EntryEditor.css';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
-import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { InfoButton } from '../ui/parts.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 /** What a number box holds: a whole number, nothing, or the text as typed (so checking can say what's wrong). */
@@ -38,26 +37,20 @@ export const ENTRY_EDITOR_WORDS = {
 
 /**
  * A field's ⓘ (#1133 c, R4-26, R4-27; Francis's pick of 2026-12-19, rule 4: no explainer text on a screen): the field's
- * hint, or why it is kept as it is, opens from the ⓘ beside its label, as part B's ⓘ does (InfoButton and Dialog).
- * Nothing when there are no words.
+ * hint, or why it is kept as it is, opens from the ⓘ beside its label: 06's ⓘ, variant words (`InfoWords`), its first
+ * line the ⓘ's spoken name, the rest under it in the reading pop-up. Nothing when there are no words.
  */
-function AboutField({ label, words, said }: { label: string; words: readonly (string | undefined)[]; said?: string }) {
-  const [open, setOpen] = useState(false);
-  const shown = words.filter((w): w is string => !!w);
-  if (shown.length === 0) return null;
+function AboutField({ title, words, said }: { title: string; words: readonly (string | undefined)[]; said?: string }) {
+  const [first, ...rest] = words.filter((w): w is string => !!w);
+  if (!first) return null;
   return (
-    <>
-      <InfoButton label={label} said={said} onOpen={() => setOpen(true)} />
-      {open && (
-        <Dialog label={label} onClose={() => setOpen(false)}>
-          {shown.map((w) => (
-            <p key={w} className="reading">
-              {w}
-            </p>
-          ))}
-        </Dialog>
-      )}
-    </>
+    <InfoWords title={title} words={first} said={said}>
+      {rest.map((w) => (
+        <p key={w} className="reading">
+          {w}
+        </p>
+      ))}
+    </InfoWords>
   );
 }
 
@@ -215,7 +208,7 @@ export function EntryEditor({
               <span id={`${fieldId}-label`} className="label">
                 {field.label}
               </span>
-              <AboutField label={field.label} words={[field.hint]} />
+              <AboutField title={field.label} words={[field.hint]} />
             </span>
             <div className="entry-editor__yes-no">
               {([true, false] as const).map((answer) => (
@@ -267,7 +260,7 @@ export function EntryEditor({
               {field.label}
             </label>
           )}
-          <AboutField label={field.label} words={[field.hint, detailed ? ENTRY_EDITOR_WORDS.detailed : undefined]} />
+          <AboutField title={field.label} words={[detailed ? ENTRY_EDITOR_WORDS.detailed : undefined, field.hint]} />
         </span>
         {control}
       </div>
@@ -298,8 +291,8 @@ export function EntryEditor({
             Cancel
           </button>
         </ButtonGroup>
-        {/* Named "About saving", so a search for the Save button by its name finds only Save. */}
-        <AboutField label="Save" said="About saving" words={[ENTRY_EDITOR_WORDS.saved(!!entry)]} />
+        {/* Spoken "About saving", so a search for the Save button by its name finds only Save. */}
+        <AboutField title="Where this is saved" said="About saving" words={[ENTRY_EDITOR_WORDS.saved(!!entry)]} />
       </div>
     </form>
   );
@@ -337,7 +330,7 @@ function Labels({
       <legend className="label">
         <span className="entry-editor__label-row">
           {field.label}
-          <AboutField label={field.label} words={[field.hint]} />
+          <AboutField title={field.label} words={[field.hint]} />
         </span>
       </legend>
       {pairs.map(([label, v], index) => (
@@ -389,7 +382,7 @@ function RefMap({
       <legend className="label">
         <span className="entry-editor__label-row">
           {field.label}
-          <AboutField label={field.label} words={[field.hint]} />
+          <AboutField title={field.label} words={[field.hint]} />
         </span>
       </legend>
       {pairs.map(([id, n], index) => (
@@ -438,7 +431,7 @@ function Duration({ field, value, onChange }: { field: Field; value: unknown; on
         {/* Different for each class: why it is kept opens from the ⓘ (#1133 c, R4-27); a single value keeps its words. */}
         <span className="entry-editor__label-row">
           <span className="label">{field.label}</span>
-          <AboutField label={field.label} words={[field.hint, perClass ? ENTRY_EDITOR_WORDS.perClass : undefined]} />
+          <AboutField title={field.label} words={[perClass ? ENTRY_EDITOR_WORDS.perClass : undefined, field.hint]} />
         </span>
         {!perClass && <p className="entry-editor__hint">{`“${textOf(value)}”, kept as it is.`}</p>}
       </div>
@@ -460,7 +453,7 @@ function Duration({ field, value, onChange }: { field: Field; value: unknown; on
         <label className="label" htmlFor={id}>
           {field.label}
         </label>
-        <AboutField label={field.label} words={[field.hint]} />
+        <AboutField title={field.label} words={[field.hint]} />
       </span>
       <div className="entry-editor__row">
         <input id={id} className="field__input" type="text" autoComplete="off" value={amount} onChange={(e) => write(e.target.value, unit)} />
@@ -534,7 +527,7 @@ function Rows({
       <legend className="label">
         <span className="entry-editor__label-row">
           {field.label}
-          <AboutField label={field.label} words={[field.hint]} />
+          <AboutField title={field.label} words={[field.hint]} />
         </span>
       </legend>
       {rows.length > 0 && (
@@ -606,7 +599,7 @@ function Rows({
                 </p>
               ) : (
                 <span key={column.key} className="entry-editor__kept">
-                  <AboutField label={label} words={[ENTRY_EDITOR_WORDS.detailed]} />
+                  <AboutField title={label} words={[ENTRY_EDITOR_WORDS.detailed]} />
                 </span>
               );
             }

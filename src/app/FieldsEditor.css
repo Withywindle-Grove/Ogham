@@ -61,8 +61,19 @@
   margin-block: calc(var(--space-3) * -1);
 }
 
-/* The Hidden fields heading's ⓘ (#1133 c, R4-22): inside the summary, after its words. */
-.fields .archived__summary .info-button {
-  margin-block: calc(var(--space-3) * -1);
-  vertical-align: middle;
+/* The Hidden fields heading's ⓘ (#1133 c, R4-22): on the summary's line at the row's right, beside the fold, never
+   inside its summary (a tap there would also open or close the fold; review of PR 1446, nit 6). */
+.fields__hidden {
+  position: relative;
+}
+
+.fields__hidden > .info-button {
+  position: absolute;
+  top: var(--gap);
+  right: 0;
+}
+
+/* The summary's words never run under the ⓘ. */
+.fields__hidden .archived__summary {
+  padding-right: var(--tap);
 }
