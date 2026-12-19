@@ -383,6 +383,7 @@ describe('the tip:green command', () => {
     const tip = setUp({ check_runs: [], pr_open: true, pr_number: 972, mergeable: false });
     expect(tip.code()).toBe(1);
     expect(tip.lines.join('\n')).toContain('PR #972 conflicts with main: merge main in first; no CI runs until then');
+    expect(tip.lines.join('\n')).toContain('The driver merges it in: git fetch origin main, then scripts/check-slot.sh git merge --no-ff --fixes-red origin/main');
     rmSync(root, { recursive: true, force: true });
 
     // Green runs from before the conflict do not make it green: nothing ran on the merge GitHub would make.
@@ -397,7 +398,9 @@ describe('the tip:green command', () => {
     rmSync(root, { recursive: true, force: true });
     const unknown = setUp({ check_runs: [], pr_open: true, pr_number: 972, mergeable: null });
     expect(unknown.code()).toBe(2);
-    expect(unknown.lines.join('\n')).not.toContain('conflicts with main');
+    expect(unknown.lines.join('\n')).not.toContain('conflicts with main: merge main in first');
+    // An unknown answer is said, so a reader knows the conflict was not checked (review of PR 1429, nit 3).
+    expect(unknown.lines.join('\n')).toContain('could not tell whether PR #972 conflicts with main; run this again before a merge');
   });
 
   // A branch not on GitHub has nothing to read; a GitHub that cannot be read stops with 3, never a guess.

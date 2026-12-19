@@ -11,7 +11,7 @@
 //         `scripts/check-slot.sh git merge --no-ff --fixes-red <its branch>`.
 //         Exit 1 too for a branch whose open pull request conflicts with main: GitHub starts no CI run on it, so it
 //         would wait on "not started yet" forever (retro of dungeon maps, finding 3: DM-G merged with no CI). Merge
-//         main in first.
+//         main in first. A commit sha reads no pull request, so it is not checked for a conflict.
 // Exit 2: one is still running, or not started on a branch with an open pull request. Wait, then run this again.
 // Exit 3: it could not read GitHub (gh missing, not signed in, no network). Nothing is merged on a guess.
 // For a branch that changes `src/` against main, it also says when no full layout run (a Check run started by hand,
@@ -83,8 +83,6 @@ export function readMergeable(readPull, wait) {
   return judge(readPull());
 }
 
-/** Blocks for `ms` milliseconds (the wait before GitHub's second `mergeable` read). */
-const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 /** A GitHub Actions log line's time stamp, at its start. */
 const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z /;
@@ -291,13 +289,12 @@ function readGitHub(repo, ref) {
     prOpen = pulls.json.length > 0;
     prBody = pulls.json[0]?.body ?? '';
     prNumber = pulls.json[0]?.number;
-    if (prNumber !== undefined) {
-      // The list leaves `mergeable` out; only the pull request's own answer has it.
+    if (prNumber !== undefined) { // the list leaves `mergeable` out: only the pull request's own read has it
       const readPull = () => {
         const pull = gh(`repos/${repo}/pulls/${prNumber}`);
         return pull.error ? null : pull.json;
       };
-      mergeable = readMergeable(readPull, () => sleep(3000));
+      mergeable = readMergeable(readPull, () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3000));
     }
   }
   let fullRuns;
@@ -382,7 +379,7 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
   }
   if (conflicts) {
     log(`tip:green: PR #${prNumber} conflicts with main: merge main in first; no CI runs until then.`);
-    log('Merge it in with: git fetch origin main, then scripts/check-slot.sh git merge --no-ff --fixes-red origin/main');
+    log('The driver merges it in: git fetch origin main, then scripts/check-slot.sh git merge --no-ff --fixes-red origin/main');
   } else if (verdict === 'running') log(`tip:green: ${ref}${at} is still being checked. Wait for it, then run this again.`);
   if (!/^[0-9a-f]{40}$/.test(ref)) {
     const warning = layoutRunWarning(ref, {
@@ -390,6 +387,9 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
       fullRuns: read.layout_full_runs ?? read.fullRuns,
     });
     if (warning) log(warning);
+  }
+  if (prOpen === true && read.mergeable === null && prNumber !== undefined) {
+    log(`tip:green: could not tell whether PR #${prNumber} conflicts with main; run this again before a merge.`);
   }
   return conflicts ? 1 : EXIT[verdict];
 }
