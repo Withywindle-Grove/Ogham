@@ -668,7 +668,7 @@ export function PartRows({
 }
 
 /** The reveal glow's class (spd-4; `.reveal-glow`, parts.css; `src/app/revealGlow.ts` holds it for the app's reveals). */
-const ROW_GLOW = 'reveal-glow';
+export const ROW_GLOW = 'reveal-glow';
 /** How long a row carries it: the longer of its two looks (`--reveal-glow-still`, 1 s), as `REVEAL_GLOW_MS`. */
 export const ROW_GLOW_MS = 1000;
 
@@ -676,7 +676,7 @@ export const ROW_GLOW_MS = 1000;
  * An on/off control's row after a tap (page 92 part 2, 92-6; F-026): it glows once, in place of a toast. Gives the id
  * glowing now (null for none) and the call that starts one; a new tap restarts it on its own row.
  */
-function useRowGlow(): [string | null, (id: string) => void] {
+export function useRowGlow(): [string | null, (id: string) => void] {
   const [glowing, setGlowing] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
