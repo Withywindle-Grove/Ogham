@@ -235,10 +235,11 @@ export function MoveOnSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
           <EndExpeditionRow onOpen={nothing} />
         </WhereTo>
       </Specimen>
-      {/* Page 12, W1 to W3 (5b): proposals that wait, one card in Waiting for you. Nothing feeds it yet (players
-          can't propose until Moving on's second half), so it is shown here only. */}
-      <Specimen name="Proposals that wait (page 12, W1): one, with an obstacle; Answer the accent">
-        <ProposalsWaiting accent proposals={[{ id: 'w', who: 'Wren', to: 'the sea cave', way: 'Rowing, 2 turns', obstacle: true }]} onAnswer={() => undefined} />
+      {/* Page 12, W1 to W3 (5b): proposals that wait, one card in Notices (notices-for-the-gm, #1334: no accent inside
+          the pop-up). Nothing feeds it yet (players can't propose until Moving on's second half), so it is shown here
+          only. */}
+      <Specimen name="Proposals that wait (page 12, W1): one, with an obstacle; Answer plain, as in Notices">
+        <ProposalsWaiting proposals={[{ id: 'w', who: 'Wren', to: 'the sea cave', way: 'Rowing, 2 turns', obstacle: true }]} onAnswer={() => undefined} />
       </Specimen>
       <Specimen name="Proposals that wait (W1, W3): three, first in first out, a long name; Answer plain beside another waiting card">
         <ProposalsWaiting
@@ -250,9 +251,10 @@ export function MoveOnSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
           onAnswer={() => undefined}
         />
       </Specimen>
-      {/* Page 81, 81-3 C (sl-1, #911): the caller's ask, open in Waiting for you. */}
-      <Specimen name="The caller’s ask (81-3 C): Not now and Move, Move the accent">
-        <CallerAskCard title="Wenna, the caller: move on" line="To 4. The Miller’s Loft, climbing, 2 turns." accent onNotNow={nothing} onMove={nothing} />
+      {/* Page 81, 81-3 C (sl-1, #911): the caller's ask, an item of Notices (notices-for-the-gm, #1334: no accent inside
+          the pop-up). */}
+      <Specimen name="The caller’s ask (81-3 C): Not now and Move, both plain, as in Notices">
+        <CallerAskCard title="Wenna, the caller: move on" line="To 4. The Miller’s Loft, climbing, 2 turns." onNotNow={nothing} onMove={nothing} />
       </Specimen>
       <Specimen name="The caller’s ask set aside (Not now): Move alone, plain; a long place and 999 turns">
         <CallerAskCard title="Wenna, the caller: move on" line="To 6. The water stair under the customs house, by the tarred door, climbing, 999 turns." aside onNotNow={nothing} onMove={nothing} />

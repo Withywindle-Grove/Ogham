@@ -1,6 +1,6 @@
 import { classAsCast } from "../modules/characters/spellListPick.ts";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useTabRef, useTabState } from "../ui/tabShown.ts";
+import { useTabState } from "../ui/tabShown.ts";
 import {
   loadCharacterSheet,
   type SheetCharacter,
@@ -43,10 +43,8 @@ import { classListOf, patronInSetting } from "./patronGarb.ts";
 import { usePlayerOnly } from "./playerOnly.tsx";
 import { usePlayerView } from "./playerView.ts";
 import {
-  answerWords,
   changeWords,
   loadSheetChanges,
-  newlyAnswered,
   takeBackSheetChange,
   type SheetChange,
 } from "../modules/characters/sheetChanges.ts";
@@ -181,7 +179,7 @@ import { useCarriedLoad } from "./useCarriedLoad.ts";
 import { SheetSection } from "./SheetSection.tsx";
 import { magicSummary, summaryLine } from "../modules/characters/sheetSummaries.ts";
 import { acStyleOf, attackStyleOption } from "./fromSetting.ts";
-import { useToast } from "../ui/ToastHost.tsx";
+import { tappedButton, useRefusal } from "../ui/refusal.tsx";
 import {
   limitedAbilities,
   loadCharacterPlay,
@@ -630,7 +628,7 @@ export function CharacterSheet({
   const [usesSpent, setUsesSpent] = useState<Record<string, number>>({});
   // What's prepared (the Magic tab's Prepare), for the Magic section's Prepared tab (sr-4).
   const [prepared, setPrepared] = useState<PreparedSpell[]>([]);
-  const toast = useToast();
+  const { tip, failed } = useRefusal();
   // The GM's view as the player (page 32): the player's sheet exactly (pg32-3), and Take back a pop-up (pg32-6).
   const inView = usePlayerView() !== null;
   const playerOnly = usePlayerOnly();
@@ -721,20 +719,11 @@ export function CharacterSheet({
     };
   }, [db, user.id, characterId, version, refreshKey, logVersion, stored]);
 
-  // The character's sheet changes, read again with every log line (an answer from the GM arrives as one); a change
-  // that waited and is answered now says so in a toast (plan B6: "Approved or refused: a toast for the player"). What
-  // was seen starts again as a kept tab shows (useTabRef), as when a tab change mounted the sheet afresh: off the store,
-  // a change answered while on another tab shows no toast on return (the review of the first fix round).
-  const seenChangesRef = useTabRef<SheetChange[] | null>(null);
+  // The character's sheet changes, read again with every log line (an answer from the GM arrives as one). An answer
+  // shows on the sheet itself, the figure changed or the refusal's line until OK: no toast (table 92-T, a result the
+  // screen shows; plan B6's "Approved or refused: a toast for the player" ends here).
   useEffect(() => {
-    const took = (found: SheetChange[]) => {
-      const before = seenChangesRef.current;
-      seenChangesRef.current = found;
-      setChanges(found);
-      const answered = before ? newlyAnswered(before, found) : null;
-      if (answered && answered.requesterId === user.id)
-        toast({ text: answerWords(answered) });
-    };
+    const took = (found: SheetChange[]) => setChanges(found);
     // On the store: its changes, with each of its answers.
     if (stored !== undefined) {
       if (stored) took(stored.changes);
@@ -755,13 +744,10 @@ export function CharacterSheet({
     db,
     campaignId,
     characterId,
-    user.id,
     logVersion,
     refreshKey,
     changesVersion,
     version,
-    toast,
-    seenChangesRef,
   ]);
 
   const gm =
@@ -777,26 +763,25 @@ export function CharacterSheet({
     (gm || character.ownerUserId === user.id);
 
   // Clear in AC's pop-up (ruled 2026-10-29): the worked-out AC comes back, with Undo.
+  // Table 92-T: AC shows the worked-out figure again, so no toast (a result the screen shows; Undo in the log,
+  // character.setAc); a refusal is the pop-up from the tapped Clear while it is on screen, else an error toast.
   async function saveAc(next: number | null): Promise<boolean> {
     if (character === null || character === "error") return false;
+    const button = tappedButton();
     const result = await runCommand(registry, db, user, setAc, {
       character,
       ac: next,
     });
     if (!result.ok) {
-      toast({ text: result.message, error: true });
+      failed(result.message, button);
       return false;
     }
     setAcVersion((v) => v + 1);
     return true;
   }
   async function clearAc() {
-    const before = acOverride;
-    if (before === null || !(await saveAc(null))) return;
-    toast({
-      text: "AC set by hand cleared",
-      onUndo: () => void saveAc(before),
-    });
+    if (acOverride === null) return;
+    await saveAc(null);
   }
 
   // The class form switch (eq-8): shown only for a class with forms, in the Combat block; a switch reloads the play
@@ -870,12 +855,13 @@ export function CharacterSheet({
   );
   async function takeBack(change: SheetChange) {
     if (playerOnly.blocked("takeBackChange", { change: change.id })) return;
+    const button = tappedButton();
     const result = await runCommand(registry, db, user, takeBackSheetChange, {
       change,
     });
-    if (!result.ok) return toast({ text: result.message, error: true });
+    // The waiting line goes: no toast (table 92-T, a result the screen shows).
+    if (!result.ok) return failed(result.message, button);
     setChangesVersion((v) => v + 1);
-    toast({ text: `Took back ${changeWords(change)}.` });
   }
   // The player's own, or the GM's view of it, which shows the player's notices and buttons (M3f).
   const mine = sheetOf?.ownerUserId === user.id || inView;
@@ -1174,6 +1160,7 @@ export function CharacterSheet({
     return (
       <SheetScope.Provider value>
         {playerOnly.sheet}
+        {tip}
         {viewing
           ? sheetView((parts) =>
               host({ parts, fullSheet: page(parts.rest), notices: [...changeNotices, ...finishNotice], status: null, phase: "ready" }),
@@ -1192,6 +1179,7 @@ export function CharacterSheet({
     // Every pop-up on the sheet is a Sheet (plan m5b-players-screens-standard A4).
     <SheetScope.Provider value>
       {playerOnly.sheet}
+      {tip}
       {page(editing ? sheetEdit : sheetView())}
     </SheetScope.Provider>
   );

@@ -8,8 +8,9 @@
 //   - The move changes the method in the same request: one log line; no time passes for the change (the clock moves by
 //     the way's turns only); the toast says "Now exploring by Trekking."; the band reads the new method from step 1.
 //   - One Undo puts back the party, the clock and the method; the toast's Undo and the log's Undo leave the same state.
-//   - "Exploration method" in the band's ⋯ opens the method switch; a pick acts at once, with a toast and Undo; the
-//     method in force again changes nothing; the pick holds over a move inside the same Area.
+//   - "Exploration method" in the band's ⋯ opens the method switch; a pick acts at once, with no toast (the band names
+//     the method, #1342) and the log's Undo; the method in force again changes nothing; the pick holds over a move
+//     inside the same Area.
 //   - The log's lines: the GM's names the method; a player's says "Exploring by Trekking now." after the move.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -18,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { LogView } from './LogView.tsx';
@@ -205,7 +207,7 @@ describe('The method by hand (EB7)', () => {
     await user.click(within(pop).getByRole('button', { name }));
   }
 
-  it('a pick acts at once, with a toast and Undo; the method in force again changes nothing', async () => {
+  it("a pick acts at once, with no toast and the log's Undo; the method in force again changes nothing", async () => {
     const t = await table();
     const start = state(t);
     render(<Page t={t} startOpen={false} />);
@@ -213,9 +215,9 @@ describe('The method by hand (EB7)', () => {
     await pickByHand(user, 'Trekking');
     await waitFor(() => expect(expeditionRow(t).mode).toBe('trek'));
     expect(clock(t)).toBe(start.clock);
-    expect(await screen.findByText('Now exploring by Trekking.')).toBeTruthy();
+    expect(screen.queryByText('Now exploring by Trekking.')).toBeNull();
     expect(world.tables.events.filter((e) => e.type === 'expedition.method')).toHaveLength(1);
-    await user.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!);
+    expect((await undoNewestFromLog(world, t.user, t.campaign, 'expedition.method')).ok).toBe(true);
     await waitFor(() => expect(expeditionRow(t).mode).toBe('delve'));
     expect(state(t)).toEqual(start);
     // Delving again, picked while Delving is in force: nothing changes, nothing is logged.

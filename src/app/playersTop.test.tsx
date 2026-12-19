@@ -15,7 +15,7 @@
 //   * hidden means hidden on what the client receives: the reads the top uses never send the weather table, a place
 //     not shown or the place's check table and note (the database's own test: supabase/tests/dec-9-s15-players-top-
 //     hidden.test.ts).
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -681,15 +681,17 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
   });
 
   // Purpose (PL8): a player whose character has a light to light finds "Light" at the foot of the Light pop-up; a tap
-  // lights it at once, as the Pack does (its toast with Undo), and the pop-up closes.
-  it('lights the player’s own light from the Light pop-up', async () => {
+  // lights it at once, as the Pack does (no toast), and the pop-up closes.
+  it('lights the player’s own light from the Light pop-up, with no toast', async () => {
     const { sam } = await table({ rules: true, rushlights: true });
     const user = await openScene(sam);
     await user.click(await factNamed('Light'));
     const pop = await sheet('Light');
     await user.click(pop.getByRole('button', { name: 'Light' }));
-    expect(await screen.findByText('Lit a rushlight.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Light' })).toBeNull());
+    await waitFor(() => expect(world.tables.events.some((e) => e.type === 'light.light')).toBe(true));
+    expect(screen.queryByText('Lit a rushlight.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(world.tables.events.some((e) => e.type === 'light.light')).toBe(true);
   });
 
@@ -797,24 +799,27 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
     vi.restoreAllMocks();
   });
 
-  // Purpose (the audit of #86, pick 6): the toast names the light in lower case with its article, as the voice guide
-  // asks ("Lit a rushlight."), built from the item's name, which stays as it is.
-  it('says "Lit a rushlight." once lit', async () => {
+  // Purpose (the audit of #86, pick 6, as the toast is gone): once lit, "Lit a rushlight." is not said anywhere, the
+  // Light fact names the rushlight, and the item's own name stays as it is.
+  it('says no "Lit a rushlight." once lit; the Light fact names the rushlight', async () => {
     const { sam } = await table({ rules: true, rushlights: true });
     const user = await openScene(sam);
     await user.click(await factNamed('Light'));
     await user.click((await sheet('Light')).getByRole('button', { name: 'Light' }));
-    expect(await screen.findByText('Lit a rushlight.')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Scene facts' }).querySelector('.scene-fact--light')?.getAttribute('aria-label')).toMatch(/rushlight/i));
+    expect(screen.queryByText('Lit a rushlight.')).toBeNull();
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')?.name).toBe('Rushlights');
   });
 
-  // Purpose (pick 6): a light whose name starts with a vowel takes "an" ("Lit an oil lamp.").
-  it('says "Lit an oil lamp." for a name starting with a vowel', async () => {
+  // Purpose (pick 6, as the toast is gone): a light whose name starts with a vowel is lit with no toast, and the Light
+  // fact names the oil lamp.
+  it('lights an oil lamp with no toast; the Light fact names it', async () => {
     const { sam } = await table({ rules: true, oilLamps: true });
     const user = await openScene(sam);
     await user.click(await factNamed('Light'));
     await user.click((await sheet('Light')).getByRole('button', { name: 'Light' }));
-    expect(await screen.findByText('Lit an oil lamp.')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Scene facts' }).querySelector('.scene-fact--light')?.getAttribute('aria-label')).toMatch(/oil lamp/i));
+    expect(screen.queryByText('Lit an oil lamp.')).toBeNull();
   });
 
   // Purpose (pick 1): after Light with one light, the pop-up closes and focus goes back to the Scene's Light fact, which
@@ -829,6 +834,22 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
     await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Light' })).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Scene facts' }).querySelector('.scene-fact--light')));
+    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toMatch(/rushlight/i));
+  });
+
+  // Purpose (nfg-review-fixes-4): the Scene itself puts focus on the Light fact once lit, wherever the fact stands (the
+  // band's row, or the players' page's tiles), not only the pop-up's way back to its opener: a tap that focused nothing
+  // (Safari doesn't focus a tapped button) leaves the pop-up no opener, and focus still comes back to the Light fact.
+  it('puts focus back on the Light fact once lit, though the pop-up knew no opener', async () => {
+    const { sam } = await table({ rules: true, rushlights: true });
+    await openScene(sam);
+    // A click with no pointer press and no focus: the pop-up opens with no opener to give focus back to.
+    fireEvent.click(await factNamed('Light'));
+    const pop = await sheet('Light');
+    fireEvent.click(pop.getByRole('button', { name: 'Light' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Light' })).toBeNull());
+    const fact = () => screen.getByRole('group', { name: 'Scene facts' }).querySelector('.scene-fact--light');
+    await waitFor(() => expect(document.activeElement).toBe(fact()));
     await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toMatch(/rushlight/i));
   });
 
@@ -873,16 +894,16 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
     await waitFor(() => expect(screen.queryAllByRole('dialog')).toHaveLength(0));
   });
 
-  // Purpose (pick 1): after a pick, the pop-up closes and focus goes back to the Scene's Light fact.
-  it('puts focus back on the Light fact after a pick', async () => {
+  // Purpose (pick 1): after a pick, the pop-up closes (no toast) and focus goes back to the Scene's Light fact.
+  it('puts focus back on the Light fact after a pick, with no toast', async () => {
     const { sam } = await table({ rules: true, rushlights: true, reedLamps: true });
     const user = await openScene(sam);
     await user.click(await factNamed('Light'));
     await user.click((await sheet('Light')).getByRole('button', { name: 'Light' }));
     const pick = await screen.findByRole('dialog', { name: 'Which light?' });
     await user.click(within(pick).getByRole('button', { name: /^Reed lamps/ }));
-    expect(await screen.findByText('Lit a reed lamp.')).toBeTruthy();
     await waitFor(() => expect(screen.queryAllByRole('dialog')).toHaveLength(0));
+    expect(screen.queryByText('Lit a reed lamp.')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Scene facts' }).querySelector('.scene-fact--light')));
   });
 });

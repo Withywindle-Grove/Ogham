@@ -5,7 +5,7 @@ import './MagicTab.css';
 import type { CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
-import type { CharacterPlay } from '../modules/characters/playState.ts';
+import { noPlayRow, type CharacterPlay } from '../modules/characters/playState.ts';
 import { EntryPanel } from '../ui/creation.tsx';
 import { ButtonRow } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
@@ -99,7 +99,7 @@ export function SpellSheet({
   return (
     <EntryPanel
       name={choice.name}
-      headAction={<EntryPinStar db={db} user={user} character={character} name={choice.name} kind="spell" pinKey={spell} pins={play.pins} onChanged={onChanged} />}
+      headAction={<EntryPinStar db={db} user={user} character={character} name={choice.name} kind="spell" pinKey={spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} />}
       headings={[]}
       extra={extra}
       source={described.source}

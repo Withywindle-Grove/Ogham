@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // The second review of the Player stack (dec-13 C8's traits): two small fixes in PlayerTraits. Invented names only.
 // Purposes:
-//   Undo of an unpin puts the trait back where it was among the pins, not last.
+//   The log's Undo of an unpin (no toast) puts the trait back where it was among the pins, not last.
 //   Two traits with the same name (a class's and a kindred's) each have their own row, and each opens its own words.
+//   A first Use and a first pin make the play row, which the log cannot undo, so they keep their toast with Undo.
 // Row P3 (page 28, approved 2026-11-20; pg28-1 to pg28-8), each a plain sentence:
 //   P3-1. The list is headed "Abilities and traits"; a pinned trait with uses is a block in it, led by the star, before
 //         the unpinned ones, which stay rows.
@@ -10,7 +11,7 @@
 //   P3-3. The pinned ones follow the pins' list, whatever order the sheet has them in.
 //   P3-4. Move up and Move down in a pinned one's pop-up move it at once and the pop-up stays open; the first has no
 //         Move up, the last no Move down.
-//   P3-5. At 24 pins the star stays a button and says why: "Can't pin <name>" / the ruled line; nothing is written.
+//   P3-5. At 24 pins the star stays a button and its pop-up says why: "Can't pin <name>" / the ruled line; nothing is written.
 //   P3-6. The heading's ⓘ explains hold to move, while something is pinned.
 //   P3-7. Past five uses a block draws one plain ember with its count (lsc-6, replacing pg28-8's block pips).
 //   P3-8. A pinned one moves by keyboard too: its hidden slider's arrow keys (the review's finding 2 on #23).
@@ -24,7 +25,9 @@ import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import { pinToAtHand } from '../../modules/characters/pins.ts';
 import { loadCharacterPlay, PIN_LIMIT, type CharacterPlay } from '../../modules/characters/playState.ts';
+import { tipSays } from '../../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../../testing/logUndo.ts';
 import { ToastHost } from '../../ui/ToastHost.tsx';
 import type { PinnableRow } from '../CharacterSheet.tsx';
 import type { characterFigures } from '../fromSetting.ts';
@@ -97,8 +100,8 @@ const storedOrder = async () => (await loadCharacterPlay(world.db, wren.id))!.pi
 const boxNames = () => [...document.querySelectorAll('.pinned-box')].map((b) => b.querySelector('.list-row__title')?.textContent?.replace(/, pinned[\s\S]*$/, ''));
 
 describe('PlayerTraits (the second review of the Player stack)', () => {
-  // Purpose: Undo of an unpin puts the trait back where it was among the pins, not last.
-  it('puts an unpinned trait back in its place on Undo', async () => {
+  // Purpose: the log's Undo of an unpin (no toast now) puts the trait back where it was among the pins, not last.
+  it('puts an unpinned trait back in its place on the log’s Undo, with no toast', async () => {
     for (const key of ['Ember ward', 'Steady flame', 'Fen sight']) await runCommand(registry, world.db, user, pinToAtHand, { character: wren, kind: 'trait', key, pinned: true });
     const play = (await loadCharacterPlay(world.db, wren.id))!;
     traits(figuresOf([ability('Ember ward', 'Wards.'), ability('Steady flame', 'Burns.'), ability('Fen sight', 'Sees.')]), play);
@@ -106,8 +109,45 @@ describe('PlayerTraits (the second review of the Player stack)', () => {
     await tap.click(screen.getByRole('button', { name: /^Steady flame/ }));
     await tap.click(within(await screen.findByRole('dialog', { name: 'Steady flame' })).getByRole('button', { name: 'Unpin' }));
     await waitFor(async () => expect((await loadCharacterPlay(world.db, wren.id))!.pins.map((p) => p.key)).toEqual(['Ember ward', 'Fen sight']));
-    await tap.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect((await undoNewestFromLog(world, user, campaign, 'character.pin')).ok).toBe(true);
     await waitFor(async () => expect((await loadCharacterPlay(world.db, wren.id))!.pins.map((p) => p.key)).toEqual(['Ember ward', 'Steady flame', 'Fen sight']));
+  });
+
+  // Purpose: a character's first Use makes its play row, which the log cannot undo (`mayUndo`), so that Use keeps its
+  // toast with Undo and the toast's Undo gives the use back; once the row is there, a Use has no toast and its Undo is
+  // the log's (review of #1337, Important 1).
+  it('keeps the toast with Undo on the first Use, which the log cannot undo, and none once the play row is there', async () => {
+    liveTraits(figuresOf([ability('Steady flame', 'Burns.')]));
+    const tap = userEvent.setup();
+    await tap.click(await screen.findByRole('button', { name: 'Use Steady flame' }));
+    expect(await screen.findByText('Used Steady flame, 1 of 2 left')).toBeTruthy();
+    await expect(undoNewestFromLog(world, user, campaign, 'character.useAbility')).rejects.toThrow(/offers no Undo/);
+    await tap.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await loadCharacterPlay(world.db, wren.id))!.usesSpent).toEqual({}));
+    // The row is there now: the next Use shows no toast, and the log's Undo takes it back.
+    await tap.click(screen.getByRole('button', { name: 'Use Steady flame' }));
+    await waitFor(async () => expect((await loadCharacterPlay(world.db, wren.id))!.usesSpent).toEqual({ 'Steady flame': 1 }));
+    expect(screen.queryByText('Used Steady flame, 1 of 2 left')).toBeNull();
+    expect((await undoNewestFromLog(world, user, campaign, 'character.useAbility')).ok).toBe(true);
+    await waitFor(async () => expect((await loadCharacterPlay(world.db, wren.id))!.usesSpent).toEqual({}));
+  });
+
+  // Purpose: a first pin makes the play row too, so its toast with Undo stays and that Undo unpins it; a pin once the
+  // row is there has no toast (review of #1337, Important 1).
+  it('keeps the toast with Undo on the first pin, and none once the play row is there', async () => {
+    liveTraits(figuresOf([ability('Steady flame', 'Burns.'), ability('Fen sight', 'Sees.')]));
+    const tap = userEvent.setup();
+    await tap.click(await screen.findByRole('button', { name: /^Steady flame/ }));
+    await tap.click(within(await screen.findByRole('dialog', { name: 'Steady flame' })).getByRole('button', { name: 'Pin to top' }));
+    expect(await screen.findByText('Steady flame pinned to the top')).toBeTruthy();
+    await expect(undoNewestFromLog(world, user, campaign, 'character.pin')).rejects.toThrow(/offers no Undo/);
+    await tap.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await storedOrder()).toEqual([]));
+    await tap.click(await screen.findByRole('button', { name: /^Fen sight/ }));
+    await tap.click(within(await screen.findByRole('dialog', { name: 'Fen sight' })).getByRole('button', { name: 'Pin to top' }));
+    await waitFor(async () => expect(await storedOrder()).toEqual(['Fen sight']));
+    expect(screen.queryByText('Fen sight pinned to the top')).toBeNull();
   });
 
   // Purpose: two traits with the same name each have their own row, and each opens its own words.
@@ -182,15 +222,15 @@ describe('PlayerTraits, the right column’s list (row P3, page 28)', () => {
     await waitFor(() => expect(boxNames()).toEqual(['Fen sight', 'Horn charge']));
   });
 
-  // Purpose P3-5: at 24 pins the star stays a button and says why, with the ruled words; nothing is written.
-  it('explains the limit when the 25th star is tapped', async () => {
+  // Purpose P3-5: at 24 pins the star stays a button and the pop-up from the star says why, with the ruled words; nothing is written.
+  it('explains the limit in the pop-up from the star when the 25th is tapped', async () => {
     await pinAll(...Array.from({ length: PIN_LIMIT }, (_, n) => `Power ${n}`));
     const before = world.tables.events.length;
     traits(figuresOf([ability('Shield wall', 'Holds.')]), (await loadCharacterPlay(world.db, wren.id))!);
     const tap = userEvent.setup();
     await tap.click(screen.getByRole('button', { name: /^Shield wall/ }));
     await tap.click(within(await screen.findByRole('dialog', { name: 'Shield wall' })).getByRole('button', { name: 'Pin to top' }));
-    const why = await screen.findByRole('dialog', { name: "Can't pin Shield wall" });
+    const why = (await tipSays("Can't pin Shield wall")).closest('[role="status"]') as HTMLElement;
     expect(why.textContent).toContain('A character can have 24 pins. Unpin one to make room.');
     expect(world.tables.events).toHaveLength(before);
   });

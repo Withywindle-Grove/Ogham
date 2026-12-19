@@ -60,15 +60,16 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
       });
 
-      test(`2. Cast acts at once: the pop-up closes, the spell's light is lit, its toast keeps Undo (${size.width}, ${scheme})`, async ({ page }) => {
+      // Purpose: Cast from the ring's pop-up acts at once: the pop-up closes and the spell's light shows lit in
+      // the tile, with no toast (Undo is the log's now, so the tap-the-toast-Undo part is dropped).
+      test(`2. Cast acts at once: the pop-up closes, the spell's light is lit, no toast (${size.width}, ${scheme})`, async ({ page }) => {
         const tile = await openTile(page, scheme);
         await tile.getByRole('button', { name: `Light ${SPARK}`, exact: true }).click();
         await page.getByRole('dialog', { name: 'Light which?' }).getByRole('button', { name: `Cast ${SPARK}` }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await expect(tile.getByRole('button', { name: `Put out ${SPARK}` })).toBeVisible();
-        const toast = page.locator('.toast', { hasText: `${SPARK} cast` });
-        await toast.getByRole('button', { name: 'Undo' }).click();
-        await expect(tile.getByRole('button', { name: `Light ${SPARK}` })).toBeVisible();
+        await expect(page.getByText(`${SPARK} cast`)).toHaveCount(0);
+        await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);
       });
     });
   }

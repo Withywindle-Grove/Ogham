@@ -126,16 +126,16 @@ for (const size of SIZES) {
         });
       }
 
-      test(`4. Put out acts at once from its row: the pop-up closes, the light goes out, its toast keeps Undo (${size.width}, ${scheme})`, async ({ page }) => {
+      // Purpose: Put out from the ring's pop-up acts at once: the pop-up closes and the light shows out in the
+      // tile, with no toast (Undo is the log's now, so the tap-the-toast-Undo part is dropped).
+      test(`4. Put out acts at once from its row: the pop-up closes, the light goes out, no toast (${size.width}, ${scheme})`, async ({ page }) => {
         const tile = await openTile(page, '1');
         await tile.getByRole('button', { name: 'Put out Storm lantern' }).click();
         await page.getByRole('dialog', { name: 'Put out Storm lantern?' }).getByRole('button', { name: 'Put out' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await expect(tile.getByRole('button', { name: 'Light Storm lantern' })).toBeVisible();
-        const toast = page.locator('.toast', { hasText: 'Put out Storm lantern' });
-        await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
-        await toast.getByRole('button', { name: 'Undo' }).click();
-        await expect(tile.getByRole('button', { name: 'Put out Storm lantern' })).toBeVisible();
+        await expect(page.locator('.toast').filter({ hasText: 'Put out Storm lantern' })).toHaveCount(0);
+        await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);
       });
     });
   }

@@ -4,17 +4,13 @@
 // name beside it, and a warning line only for the last turn and a light burnt out or ended. The ring is the one tap: it
 // opens its pop-up (`LightRingSheet`), whose rows put out, light, refill and light, or cast a light spell; Refill and
 // Use a charge are in the light's own pop-up, from its name. No button but the ring and the name on the tile.
-// useCharacterLight is mounted for the whole Player screen, so the burnout toast ("Torch burnt out · Light another",
-// no Undo: undoing the turn from the log brings it back) reaches the player on any tab. Its Light another opens the
-// ring's pop-up on every tab (lsc-b1): the pop-up is drawn where the hook is mounted (`LightRingHost`), not in the tile.
+// useCharacterLight is mounted for the whole Player screen. A light that burns out has no toast (Francis, sitting C of
+// notices-for-the-gm, 19 Dec: 92-T over lsc-b1): the player's "!" holds it, and its Light another opens the ring's
+// pop-up on every tab (lsc-b1): the pop-up is drawn where the hook is mounted (`LightRingHost`), not in the tile.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
-import { showUndo } from '../core/commandQueue.ts';
-import { dropUndo, undoGone } from '../core/tapUndo.ts';
-import { answeredRow, whyNotUndone } from './undoWords.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import {
   anotherLight,
@@ -44,7 +40,6 @@ import {
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { litWords } from '../modules/expedition/darkness.ts';
 import type { FactLine, LightRuleLine } from '../modules/expedition/sceneTop.ts';
 import { LinkedNote, type LinkDetails } from './LinkedNote.tsx';
 import { FactSheet } from './SceneBand.tsx';
@@ -56,7 +51,10 @@ import { ringFraction } from '../modules/expedition/statusLook.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { registry } from './services.ts';
-import { useTapToast } from './tapShown.tsx';
+import { wentBackSilently, wentBackWords } from './tapShown.tsx';
+import { undoLatest } from '../core/undo.ts';
+import { whyNotUndone } from './undoWords.ts';
+import { litWords } from '../modules/expedition/darkness.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 
 /** Whose light: the character as the light commands see it. */
@@ -91,7 +89,7 @@ export interface CharacterLightView {
   fuel: { left: number; name: string | null };
   /** A light type's unit ("turn") and length, for "4 turns left"; null when the setting rules don't have it. */
   unitOf: (typeId: string | null) => { name: string; seconds: number } | null;
-  /** True once it is lit; false when it couldn't be (its toast says why). */
+  /** True once it is lit; false when it couldn't be (the error toast says why). */
   lightIt: (option: LightOption) => Promise<boolean>;
   lightAnother: () => Promise<void>;
   douse: () => Promise<void>;
@@ -100,16 +98,16 @@ export interface CharacterLightView {
   refillAndLight: (option: LightOption) => Promise<boolean>;
   reload: () => void;
   /**
-   * The ring's pop-up (lsc-3), held with the light so the tile's ring and the burnout toast's "Light another" open the
-   * same one on every tab (lsc-b1): `LightRingHost`, drawn where the hook is mounted, shows it while `open`. Left out
-   * (the gallery): the tile shows its own.
+   * The ring's pop-up (lsc-3), held with the light so the tile's ring and the "!"'s "Light another" open the same one
+   * on every tab (lsc-b1): `LightRingHost`, drawn where the hook is mounted, shows it while `open`. `show(true)`: opened
+   * away from the tile (the "!"), so its act says so in a toast with Undo. Left out (the gallery): the tile shows its own.
    */
-  ring?: { open: boolean; show: () => void; close: () => void };
+  ring?: { open: boolean; show: (away?: boolean) => void; close: () => void };
 }
 
 /**
  * The character's light, its pack's light items, and the clock, read again whenever the log moves (another device,
- * the GM's Next turn). When it burns out between two reads, the burnout toast shows with its one action.
+ * the GM's Next turn). When it burns out, the player's "!" says so (no toast, 92-T).
  */
 export function useCharacterLight({
   db,
@@ -117,7 +115,6 @@ export function useCharacterLight({
   carrier,
   setting,
   refresh,
-  quiet = false,
   stored,
 }: {
   db: Db;
@@ -126,21 +123,28 @@ export function useCharacterLight({
   setting: CampaignSetting | null;
   /** Changes when something may have changed (the log's live updates). */
   refresh: number;
-  /** No burnout toast (the character overview: the Player screen already shows it to whoever carries the light). */
-  quiet?: boolean;
   /** From the campaign store (perf P3b): its reads are not made here; null until the store's first read. */
   stored?: StoredLight | null;
 }): CharacterLightView {
   const show = useToast();
-  const tapToast = useTapToast();
   const [ownLight, setLight] = useState<CharacterLight | null | 'error' | undefined>(undefined);
   const [ownNow, setNow] = useState(0);
   const [ownLines, setLines] = useState<InventoryLine[]>([]);
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
   const [version, setVersion] = useState(0);
   const busy = useRef(false);
-  // The ring's pop-up, opened by the tile's ring or the burnout toast (lsc-b1); `LightRingHost` draws it.
+  // The ring's pop-up, opened by the tile's ring or the "!"'s Light another (lsc-b1); `LightRingHost` draws it.
   const [ringOpen, setRingOpen] = useState(false);
+  // An act begun away from the tile (a row of the ring the "!" opened, a refill among them) keeps a toast with Undo:
+  // begun off the tab in view, the light may not be on screen to show it (⚑ 2 of #1337's review, ruled "as
+  // recommended", 18 Dec, for the burnout toast that the "!" replaced). Set by `ring.show(true)`, taken by the act it
+  // starts (`fromAway`), cleared when the ring shuts unused.
+  const awayBegun = useRef(false);
+  const fromAway = () => {
+    const begun = awayBegun.current;
+    awayBegun.current = false;
+    return begun;
+  };
   const onStore = stored !== undefined;
   const light = onStore ? (stored ? (stored.lights.find((l) => l.actorId === carrier.id) ?? null) : undefined) : ownLight;
   const now = onStore ? (stored?.now ?? 0) : ownNow;
@@ -183,19 +187,19 @@ export function useCharacterLight({
   const fuel = { left: fuelLeft(lines, fuelItem), name: fuelName };
 
   /**
-   * On the campaign store (a player's own screen), a light tap on a light row is shown at once (DC7, #892): its toast
-   * now, before the answer, and a second tap while it waits shows at once too; refused or unanswered, the toast turns
-   * into the error toast and the light goes back (pst-1, pst-9). Gives back whether the database agreed (a pop-up that
-   * lit it stays open on a refusal, as before), or null when the tap is not made this way.
+   * On the campaign store (a player's own screen), a light tap on a light row is shown at once (DC7, #892), with no
+   * toast: the light shows it (page 92 part 2, 92-7), and the log keeps the Undo. Refused or unanswered, the light goes
+   * back and the error toast says so, a late error (92-10; pst-1, pst-9); on something taken away, silently (pst-5).
+   * Gives back whether the database agreed (a pop-up that lit it stays open on a refusal, as before), or null when the
+   * tap is not made this way.
    */
-  function atOnceTap<I, O>(command: Parameters<typeof runCommand<I, unknown, O>>[3], input: I, toast: { text: string; type: string }): Promise<boolean> | null {
+  function atOnceTap<I, O>(command: Parameters<typeof runCommand<I, unknown, O>>[3], input: I, said: Said | null = null): Promise<boolean> | null {
     // A tap with no change to show (a refill with no burn time kept) waits for its answer as before (review B10).
     if (!stored || !row || !command.change?.(input)) return null;
-    // Its Undo shows at once, by the light's key; the row it undoes on is the one the tap's answer names (FX3-15), as
-    // the purse's: a tap that changed nothing answers none (keepLightLit's `wrote`).
-    const tap = runCommand(registry, db, user, command, input);
-    const answered = tap.then(answeredRow);
-    return tapToast(tap, { text: toast.text, onUndo: () => void undoAtOnce(toast.type, answered) }, { db, campaignId: carrier.campaignId, keys: [lightKey(carrier.id)], undoAtOnce: true }).then((result) => {
+    const at = Date.now();
+    return runCommand(registry, db, user, command, input).then((result) => {
+      if (!result.ok && !wentBackSilently(db, carrier.campaignId, [lightKey(carrier.id)], at)) show({ text: wentBackWords(result), error: true });
+      if (result.ok && said) sayDone(said, result.target ?? null);
       setVersion((v) => v + 1);
       stored.retry();
       return result.ok;
@@ -217,35 +221,30 @@ export function useCharacterLight({
     return { value: result.value, on: result.target ?? null };
   }
 
-  /**
-   * Undoes this person's newest change of a kind on the row the command answered, this character's light (#711; FX3-15,
-   * #941; the same Undo as the log).
-   */
-  const undoNewest = (type: string, on: ChangeTarget | null) => async () => {
-    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, carrier.campaignId, type, on) : { kind: 'nothing' });
-    setVersion((v) => v + 1);
-    stored?.retry();
-    if (notUndone) show({ text: notUndone, error: true });
-  };
-
-  /** The Undo of a tap shown at once (DC7, #892): shown back at once by the light's key, undone on the row the answer names. */
-  async function undoAtOnce(type: string, answered: Promise<ChangeTarget | null>) {
-    const shown = showUndo(db, user.id, carrier.campaignId, type, { value: lightKey(carrier.id) });
-    const on = await answered;
-    if (!on && shown) dropUndo(shown, undoGone(shown) ? null : whyNotUndone({ kind: 'nothing' }));
-    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, carrier.campaignId, type, on, undefined, shown) : { kind: 'nothing' });
-    setVersion((v) => v + 1);
-    stored?.retry();
-    if (notUndone) show({ text: notUndone, error: true });
-  }
-
   const character = { id: carrier.id, campaignId: carrier.campaignId, ownerUserId: carrier.ownerUserId, archived: carrier.archived };
 
+  /** An act begun away from the tile: its own toast, with Undo, the log's Undo on the row it answered (FX3-15). */
+  type Said = { text: string; type: 'light.light' | 'light.refill' };
+  function sayDone(said: Said, on: ChangeTarget | null) {
+    show({
+      text: said.text,
+      onUndo: () =>
+        void (async () => {
+          const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, carrier.campaignId, said.type, on) : { kind: 'nothing' });
+          setVersion((v) => v + 1);
+          stored?.retry();
+          if (notUndone) show({ text: notUndone, error: true });
+        })(),
+    });
+  }
+
+  // Lit, refilled or put out, the light shows it (page 92 part 2, 92-7): no toast; Undo in the log.
   async function lightIt(option: LightOption) {
-    const shown = atOnceTap(lightLight, { character, light: row, option }, { text: litWords(option.type.name || option.line.name), type: 'light.light' });
+    const said: Said | null = fromAway() ? { text: litWords(option.type.name || option.line.name), type: 'light.light' } : null;
+    const shown = atOnceTap(lightLight, { character, light: row, option }, said);
     if (shown) return shown;
     const lit = await run(lightLight, { character, light: row, option });
-    if (lit) show({ text: litWords(option.type.name || option.line.name), onUndo: () => void undoNewest('light.light', lit.on)() });
+    if (lit && said) sayDone(said, lit.on);
     return !!lit;
   }
 
@@ -256,46 +255,21 @@ export function useCharacterLight({
   }
 
   async function refill() {
-    if (row && atOnceTap(refillLight, { character, light: row }, { text: `Refilled ${row.name}${fuel.left > 1 ? `, ${fuel.left - 1} left` : ''}`, type: 'light.refill' })) return;
+    const said: Said | null = fromAway() && row ? { text: `Refilled ${row.name}${fuel.left > 1 ? `, ${fuel.left - 1} left` : ''}`, type: 'light.refill' } : null;
+    if (row && atOnceTap(refillLight, { character, light: row }, said)) return;
     const done = await run(refillLight, { character, light: row });
-    if (done) show({ text: `Refilled ${done.value.name}${fuel.left > 1 ? `, ${fuel.left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill', done.on)() });
+    if (done && said) sayDone(said, done.on);
   }
 
   async function refillAndLight(option: LightOption) {
     const left = fuelLeft(lines, option.type.fuel);
-    const named = (option.type.name || option.line.name).trim();
-    const shown = atOnceTap(refillLight, { character, light: row, option }, { text: `Refilled and lit ${named}${left > 1 ? `, ${left - 1} left` : ''}`, type: 'light.refill' });
+    const said: Said | null = fromAway() ? { text: `Refilled and lit ${(option.type.name || option.line.name).trim()}${left > 1 ? `, ${left - 1} left` : ''}`, type: 'light.refill' } : null;
+    const shown = atOnceTap(refillLight, { character, light: row, option }, said);
     if (shown) return shown;
     const done = await run(refillLight, { character, light: row, option });
-    if (done) show({ text: `Refilled and lit ${done.value.name}${left > 1 ? `, ${left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill', done.on)() });
+    if (done && said) sayDone(said, done.on);
     return !!done;
   }
-
-  // The burnout toast (D29): when the light went out since the last read (on this device), on any tab. Its action
-  // runs what the screen has by then (the latest copy of the light).
-  const latest = useRef({ refill });
-  useEffect(() => {
-    latest.current = { refill };
-  });
-  const seen = useRef<CharacterLight | null>(null);
-  useEffect(() => {
-    if (!row) return;
-    const before = seen.current;
-    seen.current = row;
-    if (quiet || !before || before.litAt === null || row.litAt !== null || row.outAt === null || before.outAt === row.outAt) return;
-    const words = burnoutWords(row, options, fuel);
-    show({
-      text: words.text,
-      action:
-        words.action === 'light'
-          ? { label: words.actionLabel!, run: () => setRingOpen(true) }
-          : words.action === 'refill'
-            ? { label: words.actionLabel!, run: () => void latest.current.refill() }
-            : undefined,
-    });
-    // Only a change of the light itself shows the toast.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [row]);
 
   return {
     light,
@@ -313,15 +287,26 @@ export function useCharacterLight({
     refill,
     refillAndLight,
     douse: async () => {
-      if (row && atOnceTap(douseLight, { character, light: row }, { text: `Put out ${row.name}`, type: 'light.douse' })) return;
-      const done = await run(douseLight, { character, light: row });
-      if (done) show({ text: `Put out ${done.value.name}`, onUndo: () => void undoNewest('light.douse', done.on)() });
+      if (row && atOnceTap(douseLight, { character, light: row })) return;
+      await run(douseLight, { character, light: row });
     },
     reload: () => {
       setVersion((v) => v + 1);
       stored?.retry();
     },
-    ring: { open: ringOpen, show: () => setRingOpen(true), close: () => setRingOpen(false) },
+    ring: {
+      open: ringOpen,
+      // The tile's ring: an act from it is shown by the light, so no toast; from the "!" (`away`), a toast with Undo.
+      show: (away = false) => {
+        awayBegun.current = away;
+        setRingOpen(true);
+      },
+      // A row shuts the ring and then acts at once, so its act takes the mark first; shut unused, the mark goes.
+      close: () => {
+        setRingOpen(false);
+        queueMicrotask(() => void (awayBegun.current = false));
+      },
+    },
   };
 }
 
@@ -378,7 +363,7 @@ interface LightWay {
 
 /**
  * A spell the character can cast now that makes light (MG6's cast light), as the ring's pop-up offers it (lsc-3,
- * #1326; 91-R4): its name and the cast, run as the Magic tab runs it (`useCast`), with its toast and Undo.
+ * #1326; 91-R4): its name and the cast, run as the Magic tab runs it (`useCast`), no toast (Undo in the log).
  */
 export interface LightCast {
   key: string;
@@ -528,7 +513,7 @@ export function LightInAtHand({
   return (
     <div className="light-block light-block--at-hand light-block--tile">
       <div className="light-block__row">
-        <LightRing label={label} onTap={view.ring ? view.ring.show : () => setOwnOpen(true)} lit={lit} fraction={fraction} endless={endless} figure={time.figure} word={time.word} />
+        <LightRing label={label} onTap={view.ring ? () => view.ring!.show() : () => setOwnOpen(true)} lit={lit} fraction={fraction} endless={endless} figure={time.figure} word={time.word} />
         <div className="light-block__body">
           {name}
           {said && <span className="visually-hidden">{said}</span>}
@@ -579,7 +564,7 @@ export function ringGoneWords(view: CharacterLightView): string | null {
 
 /**
  * The ring's pop-up where `useCharacterLight` is mounted (lsc-b1): shown while the light's `ring` is open, opened by the
- * tile's ring or by the burnout toast's "Light another", on every tab. `casts`: the light spells ready now (#1326).
+ * tile's ring or by the "!"'s "Light another", on every tab. `casts`: the light spells ready now (#1326).
  * Closes itself when there is no light left to show, with an error toast that says why (`ringGoneWords`).
  */
 export function LightRingHost({ view, casts = [] }: { view: CharacterLightView; casts?: readonly LightCast[] }) {
@@ -604,8 +589,8 @@ export function LightRingHost({ view, casts = [] }: { view: CharacterLightView; 
  * centred pop-up with its rows. Lit: "Put out ‹light›?", one row Put out. One way: "Light ‹light›?", one row Light;
  * a way that takes a refill says so, "It uses one refill (3 left)." and the row "Light (uses one refill)". Several:
  * "Light which?", a row each ("Light Storm lantern (uses one refill)", "Light Rushlight"). None: "‹light› is burnt
- * out", "No refills, and nothing else to light.", no row. A row closes the pop-up and acts at once, its toast with
- * Undo. A light spell the character can cast now is one more way, after the lights: "Cast ‹spell›" (#1326; 91-R4),
+ * out", "No refills, and nothing else to light.", no row. A row closes the pop-up and acts at once, no toast (the light
+ * shows it; Undo in the log; page 92 part 2, 92-7). A light spell the character can cast now is one more way, after the lights: "Cast ‹spell›" (#1326; 91-R4),
  * cast as the Magic tab casts it. With a spell the only way, still "Light which?" with its one Cast row: so "No refills,
  * and nothing else to light." never shows while a light spell is ready (a departure, docs/09-new/lsc-1326-cast-light.md).
  */
@@ -708,11 +693,11 @@ function LightChoices({ view, act, onChoose, focusFirst = false }: { view: Chara
  * "The rule." a lit light type that has `notes` (pp-15, frames 64-B2 and 64-B4: `rules`, from `lightRuleLines`), its
  * words with their link marks as the Link in text (`LinkedNote`: a link `links` can open opens its book entry, any other
  * is its label); then its one act, "Light", the stacked button with the torch at the foot's right, lighting the player's own light as At hand does
- * (`lightAct`: one at once, several through the pick, after a burnout Light another's act), with its "Lit a torch."
- * toast and Undo. No button while their light is lit, with nothing to light, or while the light can't be read (`view`
+ * (`lightAct`: one at once, several through the pick, after a burnout Light another's act), no toast (the light shows
+ * it; Undo in the log; 92-7). No button while their light is lit, with nothing to light, or while the light can't be read (`view`
  * null for the GM). With several, the pick "Which light?" is a step inside the same card (the audit of #86, pick 3):
  * Back ‹ or Escape go back to the first step with focus on Light; the one ✕ closes it all. Once lit, `onLit` (the
- * pop-up closes and focus goes back to the Light fact); when lighting fails it stays open under its toast, on its first
+ * pop-up closes and focus goes back to the Light fact); when lighting fails it stays open under the error toast, on its first
  * step with focus on Light.
  */
 export function LightFactSheet({

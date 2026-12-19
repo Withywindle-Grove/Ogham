@@ -23,6 +23,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../scripts/fixtures/m5b-creation.fixture.json?raw";
 import { forgetFileLinks } from "../core/files.ts";
+import { runCommand, type CurrentUser } from "../core/commands.ts";
+import { undoChange } from "../core/undo.ts";
+import { registry } from "./services.ts";
 import { createFakeDb, type FakeWorld } from "../testing/fakeDb.ts";
 import { Root } from "./App.tsx";
 import { forgetCampaignSetting } from "./campaignSetting.ts";
@@ -703,9 +706,10 @@ describe("the saves rule line and the literacy line", () => {
 });
 
 describe("Edit", () => {
-  // Purpose: a details edit saves at once and says so with Undo, and Undo puts the old words back.
-  it("saves a backstory at once, and Undo puts the old words back", async () => {
-    const { me, wren } = fenWorld();
+  // Purpose (table 92-T): a details edit saves at once with no toast (its row shows the words), and the log's Undo puts
+  // the old words back.
+  it("saves a backstory at once with no toast, and the log's Undo puts the old words back", async () => {
+    const { me, campaign, wren } = fenWorld();
     const user = await openSheet(me);
     await user.click(within(footOf()).getByRole("button", { name: "Edit" }));
     const form = within(await screen.findByRole("form", { name: "Edit Wren" }));
@@ -719,13 +723,21 @@ describe("Edit", () => {
       "Raised on the ferries.",
     );
     await user.click(sheet.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Backstory saved")).toBeTruthy();
     await waitFor(() =>
       expect(actorOf(wren).backstory).toBe("Raised on the ferries."),
     );
+    expect(screen.queryByText("Backstory saved")).toBeNull();
     // Saved at once: no request, no waiting line.
     expect(world.tables.sheet_changes).toHaveLength(0);
-    await user.click(screen.getByRole("button", { name: "Undo" }));
+    const line = world.tables.events.find((e) => e.type === "character.edit")!;
+    const undone = await runCommand(
+      registry,
+      world.db,
+      { id: me, roles: { [campaign]: "player" } } as CurrentUser,
+      undoChange,
+      { campaignId: campaign, eventId: String(line.id), authorUserId: me },
+    );
+    expect(undone.ok).toBe(true);
     await waitFor(() =>
       expect(actorOf(wren).backstory).toBe("Raised on the barges."),
     );
@@ -840,7 +852,8 @@ describe("Edit", () => {
     await user.click(form.getByRole("button", { name: "Movement: 30. Change it" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Movement" }));
     await user.click(dialog.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Movement saved", { selector: ".toast *, .toast" })).toBeTruthy();
+    // No "Movement saved" toast (table 92-T): wait for the dialog to close.
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Movement" })).toBeNull());
     expect(actorOf(wren).edited_fields ?? []).not.toContain("movement");
   });
 
@@ -884,7 +897,8 @@ describe("Edit", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Attack" }));
     expect((dialog.getByRole("textbox") as HTMLInputElement).value).toBe("");
     await user.click(dialog.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Attack saved", { selector: ".toast *, .toast" })).toBeTruthy();
+    // No "Attack saved" toast (table 92-T): wait for the dialog to close.
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Attack" })).toBeNull());
     expect(fieldsOf(wren).attack ?? "").toBe("");
   });
 
@@ -950,12 +964,9 @@ describe("a player's score change is a request", () => {
     // The one accent in the foot is Send to the GM.
     expect(footOf().querySelectorAll(".button-primary")).toHaveLength(1);
     await user.click(edit.getByRole("button", { name: "Send to the GM" }));
-    expect(
-      await screen.findByText("Sent to your GM.", {
-        selector: ".toast *, .toast",
-      }),
-    ).toBeTruthy();
+    // No "Sent to your GM." toast (table 92-T): the waiting line says it.
     await waitFor(() => expect(world.tables.sheet_changes).toHaveLength(1));
+    expect(document.querySelector(".toast")).toBeNull();
     expect(world.tables.sheet_changes[0]).toMatchObject({
       actor_id: wren,
       field: "MUS",
@@ -1179,8 +1190,9 @@ describe("the GM answers a sheet change", () => {
     ).toBeTruthy();
   });
 
-  // Purpose: a player with the sheet open is told when the GM answers, approved or refused.
-  it("tells the player with a toast when the GM approves or refuses", async () => {
+  // Purpose (table 92-T): a player with the sheet open sees the GM's answer in place, with no toast: an approved change
+  // leaves its "Waiting for your GM" line, and a refused one says so on the sheet.
+  it("shows the player the GM's answer in place, with no toast, when the GM approves or refuses", async () => {
     const ids = fenWorld();
     await asked(ids, true);
     await openSheet(ids.me);
@@ -1197,7 +1209,8 @@ describe("the GM answers a sheet change", () => {
     expect(approve.error).toBeNull();
     // Back to the player's own sign-in, as their device stays: the campaign store reads as whoever is signed in.
     world.signInAs(ids.me);
-    expect(await screen.findByText("Your GM approved Muscle 14.")).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByText(/Waiting for your GM:/)).toHaveLength(1));
+    expect(screen.queryByText("Your GM approved Muscle 14.")).toBeNull();
     world.signInAs(ids.gm);
     const refuse = await world.db.rpc("answer_sheet_change", {
       change: String(changes[1]!.id),
@@ -1207,9 +1220,11 @@ describe("the GM answers a sheet change", () => {
     });
     expect(refuse.error).toBeNull();
     world.signInAs(ids.me);
-    expect(
-      await screen.findByText("Your GM refused Nimble 15: Not yet"),
-    ).toBeTruthy();
+    const refused = (await screen.findByText(/Your GM refused/)).closest(
+      ".sheet__change",
+    ) as HTMLElement;
+    expect(refused.textContent).toContain("Not yet");
+    expect(document.querySelector(".toast")).toBeNull();
   });
 
   // Purpose: the GM approves a score while the player's Edit is open; the player then saves a detail, and the approved

@@ -174,14 +174,36 @@ for (const size of SIZES) {
     });
   }
 
-  test(`a container that cannot take the rope says why in a pop-up (${size.name})`, async ({ page }) => {
+  // Purpose (page 92 part 2, 92-8 and 92-P3; #1338): a container that cannot take the rope says why in the pop-up from
+  // the tapped button, inside the screen's width, at least 44 px tall, with no layout problem.
+  test(`a container that cannot take the rope says why in the pop-up from the button (${size.name})`, async ({ page }) => {
     const sheet = await openItem(page, 'Coil of rope', size, 'light');
-    await sheet.getByRole('group', { name: 'Move to' }).getByRole('button', { name: 'Quiver' }).click();
-    const why = page.getByRole('dialog', { name: 'The Quiver can’t take Coil of rope' });
+    const quiver = sheet.getByRole('group', { name: 'Move to' }).getByRole('button', { name: 'Quiver' });
+    await quiver.click();
+    const why = page.getByRole('status').filter({ hasText: 'The Quiver can’t take Coil of rope' });
     await expect(why).toBeVisible();
+    const box = (await page.locator('.button-tip').first().boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+    expect(box.height).toBeGreaterThanOrEqual(44);
     expect(await layoutProblems(page)).toEqual([]);
     await page.screenshot({ path: `test-results/layout-screens/85-B1-cannot-take-${size.name}-light.png` });
   });
+
+  // Purpose (page 92 part 2, 92-9 and 92-P3; #1338): Drop is a change that leaves the view, so its toast with Undo stays,
+  // in both themes, with no layout problem and no sideways scroll.
+  for (const scheme of SCHEMES) {
+    test(`Drop keeps its toast with Undo (${size.name}, ${scheme})`, async ({ page }) => {
+      const sheet = await openItem(page, 'Coil of rope', size, scheme);
+      await sheet.getByRole('button', { name: 'Drop' }).click();
+      const toast = page.locator('.toast').filter({ hasText: 'Dropped Coil of rope' });
+      await expect(toast).toBeVisible();
+      await expect(toast.getByRole('button', { name: /Undo/ })).toBeVisible();
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+      await page.screenshot({ path: `test-results/layout-screens/92-9-pack-drop-${size.name}-${scheme}.png` });
+    });
+  }
 
   test(`the messy backpack and the empty pouch fit (${size.name})`, async ({ page }) => {
     const sheet = await openItem(page, 'Backpack', size, 'light', 'messy');

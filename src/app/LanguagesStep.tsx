@@ -21,7 +21,7 @@ import {
 import { SPECIAL_NOTE } from '../modules/characters/creationSteps.ts';
 import { ApprovalFold, BookTapTable, CreationStep, languageFoldLabel, EntryPanel, OtherRow, PickGroup, PickRow, type BookTapRow } from '../ui/creation.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
+import { useRefusal } from '../ui/refusal.tsx';
 
 /** Above this many rows the list gets a search field (mockup creation/07). */
 const SEARCH_ABOVE = 12;
@@ -58,7 +58,8 @@ export function LanguagesStep({
   onBack: () => void;
 }) {
   const id = useId();
-  const toast = useToast();
+  // A refusal says why from the tapped button, until the next tap (page 92 part 2, 92-8), not in a toast.
+  const { tip, refuse } = useRefusal();
   const [picks, setLocal] = useState<LanguagePicks>(initial);
   // As the step opened, for From the review's Back to review while nothing changed (P22).
   const [openedWith] = useState(initial);
@@ -70,13 +71,13 @@ export function LanguagesStep({
   const [opened, setOpened] = useState<string | null>(null);
   const [query, setQuery] = useState('');
 
-  const apply = (result: { picks: LanguagePicks } | { problem: string }) => ('problem' in result ? toast({ text: result.problem }) : setPicks(result.picks));
+  const apply = (result: { picks: LanguagePicks } | { problem: string }) => ('problem' in result ? refuse(result.problem) : setPicks(result.picks));
 
   async function next() {
     if (busy) return;
     // Next stays tappable and says what's missing (cr-2).
     const problem = languagesProblem(plan, picks, !!onLater);
-    if (problem) return toast({ text: problem });
+    if (problem) return refuse(problem);
     setBusy(true);
     await onSave(languagesOfPlan(plan, picks), picks);
     setBusy(false);
@@ -104,7 +105,7 @@ export function LanguagesStep({
   const languageRow = (row: Row) => {
     if ('closed' in row) {
       const c = row.closed;
-      return <PickRow key={`closed:${c.id}`} name={c.name} fit={[{ text: `${rangeInWords(c.range)}.` }, { text: c.reason, warn: true }]} picked={false} closed onPick={() => toast({ text: `${c.reason}: ${c.name} can’t be learnt. Roll again at the table, or choose.` })} />;
+      return <PickRow key={`closed:${c.id}`} name={c.name} fit={[{ text: `${rangeInWords(c.range)}.` }, { text: c.reason, warn: true }]} picked={false} closed onPick={() => refuse(`${c.reason}: ${c.name} can’t be learnt. Roll again at the table, or choose.`)} />;
     }
     const o = row.open;
     return (
@@ -127,7 +128,7 @@ export function LanguagesStep({
   const tableRow = (row: Row): BookTapRow => {
     if ('closed' in row) {
       const c = row.closed;
-      return { key: `closed:${c.id}`, range: c.range, name: c.name, warn: c.reason, picked: false, onPick: () => toast({ text: `${c.reason}: ${c.name} can’t be learnt. Roll again at the table, or choose.` }) };
+      return { key: `closed:${c.id}`, range: c.range, name: c.name, warn: c.reason, picked: false, onPick: () => refuse(`${c.reason}: ${c.name} can’t be learnt. Roll again at the table, or choose.`) };
     }
     const o = row.open;
     return {
@@ -163,7 +164,7 @@ export function LanguagesStep({
     );
   };
   const typedRows = picks.others.map((name) => <PickRow key={`other:${name}`} name={name} blurb="Typed in by you" picked onPick={() => setPicks({ ...picks, others: picks.others.filter((o) => o !== name) })} />);
-  const other = <OtherRow label="Another language" blurb="A language the list doesn't have." onAdd={(name) => apply(addOther(plan, picks, name))} onEmpty={() => toast({ text: 'Type the language first, then tap Add.' })} />;
+  const other = <OtherRow label="Another language" blurb="A language the list doesn't have." onAdd={(name) => apply(addOther(plan, picks, name))} onEmpty={() => refuse('Type the language first, then tap Add.')} />;
 
   // The open entry: a given language or one of the list.
   const openGiven = opened?.startsWith('given:') ? plan.given.find((g) => `given:${g.name}` === opened) : undefined;
@@ -176,8 +177,9 @@ export function LanguagesStep({
         headings={openGiven ? languageHeadings(openGiven) : languageHeadings(openOffered!, plan.die)}
         picked={openGiven ? true : picks.chosen.includes(openOffered!.id)}
         onPick={() => {
-          if (openGiven) toast({ text: givenWords(openGiven.from) });
-          else apply(tapLanguage(plan, picks, openOffered!.id));
+          // A given language's Picked says why from the button, so its entry stays open under the pop-up (92-8).
+          if (openGiven) return refuse(givenWords(openGiven.from));
+          apply(tapLanguage(plan, picks, openOffered!.id));
           setOpened(null);
         }}
         onClose={() => setOpened(null)}
@@ -198,7 +200,7 @@ export function LanguagesStep({
             source={g.source || undefined}
             picked
             given
-            onPick={() => toast({ text: givenWords(g.from) })}
+            onPick={() => refuse(givenWords(g.from))}
             onOpen={() => setOpened(opened === `given:${g.name}` ? null : `given:${g.name}`)}
             entry={{ headings: languageHeadings(g) }}
           />
@@ -256,6 +258,7 @@ export function LanguagesStep({
         </p>
       ))}
       {panel}
+      {tip}
     </CreationStep>
   );
 }

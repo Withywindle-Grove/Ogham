@@ -9,7 +9,7 @@
 //   * once the GM shows a piece: the sheet "From <here>, where to?" lists a row a destination, its ways as buttons
 //     with their times; a far end not shown reads "Unexplored", its way under it; the hidden way is nowhere;
 //   * with map numbers and Areas: the rows numbered and headed by Area, "Elsewhere" with no number or name;
-//   * the caller's tap asks the GM (a moveOn request), with "Asked the GM: <place>" and Undo, which withdraws it;
+//   * the caller's tap asks the GM (a moveOn request), with no toast (page 92 part 2);
 //   * another player's tap names the caller and sends nothing; with no caller, "The GM chooses a caller" and nothing;
 //   * in the GM's view as a player, a tap sends nothing;
 //   * the GM's Scene has no players' Move on;
@@ -177,23 +177,23 @@ describe("a player's Move on on the Scene (SC2)", () => {
     expect(document.body.textContent).not.toMatch(/customs|sea cave|landing|Shingle|\b0\. /i);
   });
 
-  // Purpose (SC2, SC1; 81-3 A; hard rule 3): the caller's tap on a way moves nothing but asks the GM: one moveOn
-  // request with the place and the way, the toast "Asked the GM: <place>" with the way's line, and Undo withdraws it.
-  it("sends the caller's ask with a toast, and Undo withdraws it", async () => {
+  // Purpose (SC2, SC1; 81-3 A; hard rule 3; page 92 part 2, 92-T): the caller's tap on a way moves nothing but asks
+  // the GM: one moveOn request with the place and the way, the sheet closes, and no toast says it (the player's "Sent
+  // to the GM" card shows the ask, with Cancel; the log's Undo of request.send is checked by its row case in
+  // src/testing/answeredRows/requestsEncountersChecks.ts).
+  it("sends the caller's ask with no toast", async () => {
     const t = await harbour();
     await t.showFirst();
     open(t, 'sam');
     const where = await sheet('From The jetty, where to?');
     fireEvent.click(await within(where).findByRole('button', { name: 'Rowing, 1 turn, to The wreck' }));
-    expect(await screen.findByText('Asked the GM: The wreck')).toBeTruthy();
-    expect(screen.getByText('Rowing, 1 turn. The GM moves the party.')).toBeTruthy();
+    await waitFor(() => expect(moveOnAsks()).toHaveLength(1));
     expect(screen.queryByRole('dialog', { name: named('From The jetty, where to?') })).toBeNull();
     const asks = moveOnAsks();
-    expect(asks).toHaveLength(1);
     expect(asks[0]).toMatchObject({ actor_id: t.wren, text: 'The wreck', status: 'waiting', direction: 'playerAsks' });
     expect((asks[0] as { prompt: { word: string; time: string } }).prompt).toMatchObject({ word: 'Rowing', time: '1 turn' });
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(moveOnAsks()[0]).toMatchObject({ status: 'withdrawn' }));
+    expect(screen.queryByText('Asked the GM: The wreck')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
   });
 
   // Purpose (SC2; 81-3 B): another player's tap names the caller, says the caller's tap asks the GM, and sends nothing.

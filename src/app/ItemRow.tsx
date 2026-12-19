@@ -317,8 +317,8 @@ export function ItemRow({
       return undoRunResult(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, type, row), on));
     });
   /**
-   * Use one up (Fire, Drink, Eat, Use): its own command, `item.use` (Design on #552), logged in the same words as the
-   * toast, with Undo; the last one leaves play and the log keeps a copy (hard rule 4). A weapon mode's use (ah-3) spends
+   * Use one up (Fire, Drink, Eat, Use): its own command, `item.use` (Design on #552), logged with Undo; the last one
+   * leaves play, with a toast and Undo, and the log keeps a copy (hard rule 4). A weapon mode's use (ah-3) spends
    * from its stack (`target`), the count it says being the mode's whole stack (`left`); when that was the last, the toast
    * says the mode is now disengaged.
    */
@@ -332,14 +332,17 @@ export function ItemRow({
     const used = keepingRow(() => runCommand(registry, db, user, useItem, { line: { id: target.id, carrier, version: target.version }, of: target.qty, verb: word, ...keep }));
     const done = await tapRun(used.write);
     if (!done) return;
+    // The count on the row shows a use (page 92 part 2, 92-7: no toast, the log keeps its Undo); the last of a stack
+    // leaves the view, so its toast and Undo stay (92-9).
+    if (left > 0) return;
     const said = usedWords(word, target.name, target.details, left);
     const spent = spentMode && modeView ? `. ${modeLine({ ...modeView, engaged: false, why: 'spent' })}` : '';
     toast({ text: `${said.charAt(0).toUpperCase()}${said.slice(1)}${spent}`, onUndo: undoNewest(useItem.name, used.row()) });
   }
   /**
    * Wield (ah-2): in hand at once, through the item sheet's own equip check: a class that can't hold it says why; a
-   * warning opens the item's sheet with its card. Logged (inventory.equip), Undo in the toast (the log's Undo, which puts
-   * it back where it was).
+   * warning opens the item's sheet with its card. Logged (inventory.equip), with the log's Undo, which puts it back where
+   * it was; a toast with that Undo only when it puts something away or stops casting (page 92 part 2).
    */
   async function wieldIt() {
     if (held) return;
@@ -365,6 +368,9 @@ export function ItemRow({
     const equipped = keepingRow(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: true, lines }));
     const done = await tapRun(equipped.write);
     if (!done) return;
+    // In hand is a result the row shows (page 92 part 2, 92-7: no toast, the log keeps its Undo); what it put away leaves
+    // the weapon's block, and stopping casting is a change elsewhere (the warning), so those keep the toast (92-9).
+    if (equipPlan(line, lines).putAway.length === 0 && !check.stopsCasting) return;
     toast({ text: [equipPlan(line, lines).words, check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoNewest(equipItem.name, equipped.row()) });
   }
   // The Player tab's At hand (tfh-1 to tfh-5, page M2): a row's name opens the short At hand pop-up, not the item's
@@ -393,7 +399,7 @@ export function ItemRow({
         })
       : null;
   /**
-   * A mode picked on its sheet (ah-3): chosen for everyone (item.setMode, logged, Undo in the toast), unless it draws a
+   * A mode picked on its sheet (ah-3): chosen for everyone (item.setMode, logged, Undo in the log), unless it draws a
    * stack with none left (then why). The one already in use changes nothing.
    */
   async function pickMode(modeId: string) {
@@ -407,8 +413,8 @@ export function ItemRow({
     setSheet(null);
     if (modeView.chosen && modeView.mode?.id === modeId) return;
     const set = keepingRow(() => runCommand(registry, db, user, setWeaponMode, { line: ref, modeId }));
-    const done = await run(set.write);
-    if (done) toast({ text: `${shownName(line.name)}: ${picked.name}`, onUndo: undoNewest(setWeaponMode.name, set.row()) });
+    // A pick the row shows (page 92 part 2, 92-7): no toast; the log keeps its Undo.
+    await run(set.write);
   }
   const pinned = line.pinned && carrier.actorId !== null;
   // The pop-up's top (tfh-1, tfh-3): a weapon's whole Attack view (page M2, frame M2l: "all of the Attack view stays"),
@@ -425,7 +431,7 @@ export function ItemRow({
   const facts: AtHandFact[] = [...chargeFacts(), ...lightFacts];
   // The burning light's own pop-up (lsc-3, 91-R5): Refill, then the item's Use a charge (no longer on the tile, lsc-4),
   // first, above Give to and Drop. Each closes the pop-up, then acts as the tile's button did.
-  const lightUse = lightActs && action ? { words: spendOneWords(chargeUnitOf(line.details)), left: line.chargesHidden ? null : line.chargesLeft, run: () => void spendCharge() } : null;
+  const lightUse = lightActs && action ? { words: spendOneWords(chargeUnitOf(line.details)), left: line.chargesHidden ? null : line.chargesLeft, run: () => void spendCharge({ countHidden: true }) } : null;
   const first = lightActs && (lightActs.refill || lightUse) ? <LightPopupRows refill={lightActs.refill} use={lightUse} onClose={() => open && onToggle()} /> : null;
   const popupTop = !popup
     ? null
@@ -488,7 +494,7 @@ export function ItemRow({
       hidden={`of ${line.name}`}
       stacked={stack}
       // Never a disabled button: an item a choice removes (bq3-17 (6)), or with nothing left, says why instead.
-      onClick={spendCharge}
+      onClick={() => spendCharge()}
     />
   );
   // The burning light's line in At hand: the sheet alone (it portals out), the light's rows standing for the row. It

@@ -6,7 +6,7 @@
 //     with the number in its field, Set, and the line "The next session will be 3.";
 //   * a number another session holds adds "Session 1 is in the log already: both stay, each with its date.";
 //   * Set with the field empty, 0 or not a whole number stays a button and says why in a pop-up, changing nothing;
-//   * Set changes the head ("Session 1."), the toast says "Session 2 is now Session 1." with Undo, and Undo puts 2 back;
+//   * Set changes the head ("Session 1.") with no toast (the head shows it, 92-T; #1342), and the log's Undo puts 2 back;
 //   * a player's top has the same words with no button.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import { forgetPackPlaces } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -103,8 +104,8 @@ describe('the session number (FX2-14; 72-G2, G3)', () => {
     expect(world.tables.events.some((e) => e.type === 'session.setNumber')).toBe(false);
   });
 
-  // Purpose (72-G3): Set changes the head, the toast says it with Undo, and Undo (a reversing event) puts 2 back.
-  it('sets the number, with Undo in the toast', async () => {
+  // Purpose (72-G3; 92-T, #1342): Set changes the head with no toast, and the log's Undo (a reversing event) puts 2 back.
+  it("sets the number with no toast, and the log's Undo puts it back", async () => {
     const { gm } = table();
     const user = await openScene(gm);
     await user.click(await screen.findByRole('button', { name: 'Session 2. Change the number' }));
@@ -112,12 +113,11 @@ describe('the session number (FX2-14; 72-G2, G3)', () => {
     await user.clear(field);
     await user.type(field, '1');
     await user.click(sheet().getByRole('button', { name: 'Set' }));
-    expect(await screen.findByText('Session 2 is now Session 1.')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Session number' })).toBeNull();
     await screen.findByRole('button', { name: 'Session 1. Change the number' });
+    expect(screen.queryByText('Session 2 is now Session 1.')).toBeNull();
     expect(world.tables.sessions.map((s) => s.number)).toEqual([1, 1]);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await screen.findByRole('button', { name: 'Session 2. Change the number' });
+    expect((await undoNewestFromLog(world, { id: gm, roles: { [world.tables.sessions[0]!.campaign_id as string]: 'gm' } }, world.tables.sessions[0]!.campaign_id as string, 'session.setNumber')).ok).toBe(true);
     expect(world.tables.sessions.map((s) => s.number)).toEqual([1, 2]);
     expect(world.tables.events.some((e) => e.reverts_event_id)).toBe(true);
   });

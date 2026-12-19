@@ -11,10 +11,10 @@ import { useEffect, useRef, useState } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
-import { findLatestChange, undoChange, type ChangeTarget } from '../core/undo.ts';
+import { undoChange } from '../core/undo.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import type { PackMap } from '../modules/library/packMaps.ts';
-import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, loadPlayersMaps, setPlaceMap, shareEventOf, shareMap, type PlaceMapState, type PlayersMap, type UpTrail } from '../modules/expedition/placeMap.ts';
+import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, loadPlayersMaps, setPlaceMap, shareMap, type PlaceMapState, type PlayersMap, type UpTrail } from '../modules/expedition/placeMap.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
 import { MapCard, MapPopup, MapWanted, type MapSource } from '../ui/MapParts.tsx';
 import { EyeToggle } from '../ui/parts.tsx';
@@ -24,9 +24,7 @@ import { usePlayersScene } from './useCampaignStore.ts';
 import { PhotoError, shrinkMap } from './image.ts';
 import { PACK_PICTURE_UNREAD_WORDS, tiePackMap } from './packMapTie.ts';
 import { registry } from './services.ts';
-
-/** The toast once a map is added: hidden until the GM shares it (frame 2c). */
-export const mapAddedWords = (placeName: string) => `Map added (hidden): ${placeName.trim() || 'this place'}`;
+import { useTapGlow } from './tapGlow.ts';
 
 /** How long the place page waits for the pack's map to be tied before it offers "+ Map" (a hung fetch). */
 export const TIE_WAIT_MS = 20_000;
@@ -88,16 +86,6 @@ export function AddPlaceMap({
   // A tap on "+ Map from the pack" whose fetch failed: as the tie's failure, "or choose a file…" shows (2026-11-25).
   const [failedHere, setFailedHere] = useState(false);
 
-  // The tie's Undo: the change on the row the tie answered (FX3-15, #938), the place's.
-  const undo = async (assetId: string, on: ChangeTarget | null): Promise<void> => {
-    const found = on ? await findLatestChange(db, campaignId, setPlaceMap.name, user.id, on) : null;
-    const eventId = found?.kind === 'found' ? found.eventId : null;
-    const outcome = await undoAddedMap(db, user, campaignId, assetId, eventId, user.id);
-    onChanged();
-    // "Try again." carries its Undo, so trying again is one tap (#958's re-review).
-    if (outcome) show({ text: outcome.text, error: outcome.error, ...(outcome.retry ? { onUndo: () => void undo(assetId, on) } : {}) });
-  };
-
   // `file`: the one picked by hand, or (B14) the pack's own picture, fetched from where the pack keeps it.
   async function pick(source: Blob | undefined | (() => Promise<Blob | null>)) {
     if (!source || sending) return;
@@ -128,8 +116,9 @@ export function AddPlaceMap({
     const tied = await runCommand(registry, db, user, setPlaceMap, { campaignId, place, assetId: added.value });
     setSending(false);
     onChanged();
-    if (!tied.ok) return show({ text: tied.message, error: true });
-    show({ text: mapAddedWords(place.name), onUndo: () => void undo(added.value, tied.target ?? null) });
+    // No toast (page 92 part 2, nfg-7g, 92-7): the map stands in its place; its Undo is the log's (`undoAddedMap`, the
+    // same path). A refusal after the file was read keeps the error toast (late, 92-10).
+    if (!tied.ok) show({ text: tied.message, error: true });
   }
 
   return (
@@ -161,8 +150,6 @@ export function AddPlaceMap({
 
 /** The eye's name, read aloud as a switch with its state (ds-2). */
 export const MAP_EYE_LABEL = 'The map shown to the players';
-/** The eye's toast (the pieces' words, 5m-3): shown or hidden, then the map's title. */
-export const mapEyeWords = (shown: boolean, title: string) => `${shown ? 'Shown to the players' : 'Hidden from the players'}: ${title}`;
 
 /**
  * The place's map on the GM's place page (the whole Scene's S13; mc-58 with the lead's ruling (c); page 11's frames
@@ -290,6 +277,7 @@ export function PlaceMapPart({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the copy and the try
   }, [db, campaignId, linkKey]);
   const [open, setOpen] = useState(false);
+  const { glow, glowClass } = useTapGlow();
 
   if (!state || state.kind === 'none') return null;
   // While the pack's map is tied, its spot says so in one quiet line (B14 audit 2, Francis's words 2026-11-24).
@@ -308,24 +296,19 @@ export function PlaceMapPart({
   const known = eye?.assetId === assetId ? eye : null;
   const shown = known?.shown ?? null;
 
-  // The toast's Undo takes back the share it names: the line its own run wrote, by that run's request id.
-  const undo = async (requestId: string) => {
-    const eventId = await shareEventOf(db, campaignId, requestId);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId, eventId, authorUserId: user.id }) : null;
-    again();
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
-  };
+  // The eye (page 92 part 2, 92-6): no toast; it glows once and a second tap undoes it; the log keeps its Undo. A
+  // refusal keeps the error toast (the switch gives no button to point at).
   const share = async (next: boolean) => {
-    const requestId = crypto.randomUUID();
-    const done = await runCommand(registry, db, user, shareMap, { campaignId, assetId: state.assetId, shown: next }, { requestId });
+    const done = await runCommand(registry, db, user, shareMap, { campaignId, assetId: state.assetId, shown: next });
     again();
     if (!done.ok) return show({ text: done.message, error: true });
-    show({ text: mapEyeWords(next, state.title), onUndo: () => void undo(requestId) });
+    glow(state.assetId);
   };
   const eyeButton =
     shown !== null ? (
-      <EyeToggle label={MAP_EYE_LABEL} shown={shown} onChange={(next) => void share(next)} />
+      <span className={glowClass('place-map__eye', state.assetId)}>
+        <EyeToggle label={MAP_EYE_LABEL} shown={shown} onChange={(next) => void share(next)} />
+      </span>
     ) : known ? (
       <button type="button" className="button-secondary" aria-label="Whether the players see the map couldn't be read. Try again" onClick={again}>
         Try again

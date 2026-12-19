@@ -32,7 +32,6 @@ import { encounterPiecesOf, type EncounterCardLoop, type StatBlockRef } from './
 import { characterFigures } from './fromSetting.ts';
 import { callerOf } from './partyCircles.ts';
 import { useAskedRun, useAskRun } from './runAsk.tsx';
-import { useWaitingState } from './sceneWaiting.tsx';
 
 /** The campaign's tables as the sequence reader takes them: in play, top pack first. */
 export function encounterTablesOf(setting: CampaignSetting | null): EncounterTable[] {
@@ -180,11 +179,10 @@ export function EncounterLoop({
     return { results: resultsList(answers.filter((a) => a.encounterId === card.encounter.id), order), onStart: start, onAgain: start };
   };
 
-  // Start encounter on a place's card (EN5): once the card made is drawn here, its item opens in "Waiting for you" and
-  // the run opens over it, from its first sheet.
+  // Start encounter on a place's card (EN5): once the card made is read here, the run opens over the page, from its
+  // first sheet (notices-for-the-gm, "An encounter run": no item opens first; the card waits behind the "!").
   const asked = useAskedRun();
   const ask = useAskRun();
-  const panel = useWaitingState();
   const askedCard = asked ? (cards ?? []).find((c) => c.encounter.id === asked) : undefined;
   const askedLoop = askedCard && !areaHeld ? loopFor(askedCard) : null;
   // The ask is kept until the card's loop is read (who they meet, the mode, the Area), so the sheet opens then, not never.
@@ -192,7 +190,6 @@ export function EncounterLoop({
   useEffect(() => {
     if (!askedCard || !askedLoop) return;
     ask(null);
-    panel?.open(`encounter:${askedCard.encounter.id}`);
     askedLoop.onStart();
     // Runs once per card asked for, once its loop is read: `ask(null)` clears it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
