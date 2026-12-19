@@ -266,3 +266,72 @@ span.top-row__title-tap {
   padding-inline: var(--space-2);
   border-radius: var(--radius-pill);
 }
+
+/* The GM's header folded on Scene (FB-6, #1372; ff-4, ff-5; frames 94-4 to 94-6, 94-P2). The strip's Next turn stands in
+   the right group before the "!" (its slot adds no box of its own). The band comes back over the page, under the bar:
+   its holder clips only above its top edge, so the band slides down from under the bar and keeps its shadow; away, it
+   is hidden (and inert, headerFold.tsx). Reduced motion: no slide, the band just shows. */
+.top-row__fold-next,
+.top-row__fold-next > .book-faces {
+  display: contents;
+}
+
+/* The band's step in the strip: the bar's height, not the band's. */
+.top-row__fold-next .scene-band__next {
+  min-height: var(--tap);
+  font-size: var(--text-20);
+}
+
+.top-row__fold-band {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  clip-path: inset(0 calc(-1 * var(--space-7)) calc(-1 * var(--space-7)) calc(-1 * var(--space-7)));
+  pointer-events: none;
+}
+
+.top-row__fold-band > * {
+  transform: translateY(-100%);
+  visibility: hidden;
+  transition:
+    transform var(--press-flash) ease-out,
+    visibility 0s linear var(--press-flash);
+}
+
+.top-row__fold-band--shown {
+  pointer-events: auto;
+}
+
+.top-row__fold-band--shown > * {
+  transform: none;
+  visibility: visible;
+  transition: transform var(--press-flash) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-row__fold-band > *,
+  .top-row__fold-band--shown > * {
+    transition: none;
+  }
+}
+
+/* The phone's strip (94-P2): ≡, "Turn 1", Next turn, the "!" and ✉ on one line at 375 px. Next turn takes the body size
+   and leaves its hourglass, so the turn keeps its words up to "Turn 999" (a departure from 94-P2, which has no "!"). */
+.top-row:not(.top-row--menu-bar) .top-row__fold-next .scene-band__next {
+  padding-inline: var(--space-2);
+  font-size: var(--text-16);
+}
+
+.top-row:not(.top-row--menu-bar) .top-row__fold-next .scene-band__next > svg {
+  display: none;
+}
+
+/* A tap on the bar's own buttons never scrolls the page (FB-6: the strip's Next turn). The page's scroll padding
+   (base.css) keeps what it scrolls to below this row; the row's own buttons sit inside that padding, so focusing one
+   scrolled the page up about 260 px. A negative margin of the row's height puts them back in view for that rule. What
+   hangs under the row (the Compact strip, the folded band) is already below it and keeps none. */
+.top-row > :not(.top-row__below, .top-row__fold-band),
+.top-row > :not(.top-row__below, .top-row__fold-band) * {
+  scroll-margin-top: calc(-1 * var(--top-row-h, 0px));
+}
