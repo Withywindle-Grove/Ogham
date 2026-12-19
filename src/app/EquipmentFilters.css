@@ -1,0 +1,67 @@
+/* Equipment lists' type (ff-8; F-074; page 94, 94-8B and 94-P4, approved 2026-12-18; FB-8, #1374). The type group's
+   margin under it, and the packs button, are in PackScreen.css with Add item's (`.equipment-filters__types`). */
+
+/* 94-8B: the chips wrap, 8 px apart, every type in view; a long name wraps inside its chip, which takes the row. The
+   chip keeps the app's square chit (R3-6: no pill-shaped chips anywhere). */
+.equipment-filters__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.equipment-filters__chip {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+  color: var(--ink);
+}
+
+/* The chosen chip filled in the accent, with ✓ before its name (ff-8), so it never leans on colour alone. */
+.equipment-filters__chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: none;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* 94-P4: one picker across the sheet, "Type: Fen gear ▾"; the device's own list lies unseen over the drawn face. */
+.equipment-filters__picker {
+  position: relative;
+  display: flex;
+}
+
+.equipment-filters__select {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  inline-size: 100%;
+  min-height: var(--tap);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.equipment-filters__face {
+  flex: 1;
+  justify-content: space-between;
+  min-inline-size: 0;
+  min-height: var(--tap-step);
+  font-family: inherit;
+  font-weight: inherit;
+  font-size: var(--text-20);
+  text-align: start;
+}
+
+.equipment-filters__face-words {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.equipment-filters__face-label {
+  color: var(--muted);
+}
+
+/* The face shows the select's focus ring (base.css's), since the select itself is unseen. */
+.equipment-filters__select:focus-visible + .equipment-filters__face {
+  outline: 3px solid var(--outline);
+  outline-offset: 2px;
+}

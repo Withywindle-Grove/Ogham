@@ -533,7 +533,8 @@ export interface CharacterDetails {
   growth?: string[];
   /**
    * Age, height or weight left at the kindred's average, never stepped or typed (final drafts D, the average stepper's
-   * touched flag): the review and the GM's card say "the average, not rolled". Information, not an exception.
+   * touched flag): kept, but the review and the sheet don't show it (F-076, FB-2; before, they said "the average, not
+   * rolled").
    */
   averaged?: PhysicalKey[];
 }
@@ -581,14 +582,16 @@ export function detailsCount(details: CharacterDetails, tables: KindredTables, p
 /**
  * The details as lines for the review and the sheet ("Head: Ears notched from old fights"), in the step's order: the
  * kindred's detail tables, age, height, weight, then the growth. A table the kindred no longer has isn't shown (its
- * words stay saved).
+ * words stay saved). An age, height or weight left at the average, never rolled or typed, isn't shown either (F-076,
+ * FB-2: "if left blank (not rolled) do not display"); it stays saved. Only the sheet's edit form keeps its row
+ * (`keepAveraged`), so the player can type what they rolled.
  */
-export function detailLines(details: CharacterDetails, tables: KindredTables, physical: readonly Pick<PhysicalField, 'key' | 'label' | 'usual'>[], kindred?: string): { key: string; label: string; value: string }[] {
+export function detailLines(details: CharacterDetails, tables: KindredTables, physical: readonly Pick<PhysicalField, 'key' | 'label' | 'usual'>[], kindred?: string, options: { keepAveraged?: boolean } = {}): { key: string; label: string; value: string }[] {
   const clean = cleanDetails(details);
+  const hidden = (key: PhysicalKey) => !options.keepAveraged && (clean.averaged ?? []).includes(key);
   return [
     ...tables.details.flatMap((t) => (clean.tables[t.id] ? [{ key: t.id, label: shortTableName(t.name, kindred), value: clean.tables[t.id]! }] : [])),
-    // Left at the average (final drafts D): said in words, as information.
-    ...physical.flatMap((p) => (clean[p.key] ? [{ key: p.key, label: p.label, value: `${physicalWords(p, clean[p.key]!)}${(clean.averaged ?? []).includes(p.key) ? ', the average, not rolled' : ''}` }] : [])),
+    ...physical.flatMap((p) => (clean[p.key] && !hidden(p.key) ? [{ key: p.key, label: p.label, value: physicalWords(p, clean[p.key]!) }] : [])),
     ...(tables.growth && (clean.growth ?? []).length > 0 ? [{ key: tables.growth.id, label: shortTableName(tables.growth.name, kindred), value: clean.growth!.join(', ') }] : []),
   ];
 }

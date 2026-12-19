@@ -13,7 +13,7 @@ import type { ToastRequest } from '../ui/ToastHost.tsx';
  * "Added Storm lantern to the Party stash."; with `bought`, "Wren bought a coil of rope." (the town's Buy it).
  */
 export function addedWords(who: string | null, what: string, cost: string, verb: 'added' | 'bought' = 'added'): string {
-  const added = who ? `${who} ${verb} ${what}.` : `Added ${what} to the Party stash.`;
+  const added = who ? `${who} ${verb} ${what}.` : `Added ${what} to the Party Stash.`;
   const owed = cost.trim();
   return owed ? `${added} Its cost, ${owed}, is not spent yet.` : added;
 }
