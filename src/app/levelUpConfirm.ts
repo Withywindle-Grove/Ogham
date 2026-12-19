@@ -49,7 +49,14 @@ export function levelGains(preview: LevelUpPreview, made: readonly (string | nul
  * whose name holds ": " keeps its whole name (#1378; level-up sitting C, 18 Dec 2026, question 6).
  */
 export function levelToastGains(preview: LevelUpPreview, made: readonly (string | null)[]): string[] {
-  return [...newGains(preview), ...made.filter((m): m is string => m !== null).map((m) => m.split(': ').pop() ?? m)];
+  // `made` runs in the preview's choices' order, each "<choice's name>: <pick>": cut by that name, so a pick whose own
+  // words hold ": " stays whole (review of PR 1440, nit 2).
+  const picked = made.map((m, i) => {
+    if (m === null) return null;
+    const head = `${preview.choices[i]?.name ?? ''}: `;
+    return m.startsWith(head) ? m.slice(head.length) : m;
+  });
+  return [...newGains(preview), ...picked.filter((m): m is string => m !== null)];
 }
 
 /**

@@ -2369,9 +2369,12 @@ if (p1Page && p1Head) {
   // the Warden's level 4 brings something to show: a row with new hit dice, attack and saves, Beacon call (New), Hark's
   // chance (Changed) and a Fen knack pick (`atLevels`). `previewset`: level 4 gains a set 2 hit points, no roll, and
   // nothing to choose (E3);
-  // `previewmessy`: a long-named new ability, and 12 What changes rows. Invented names and figures.
-  if (levelUpFlag === 'preview' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy') {
+  // `previewmessy`: a long-named new ability, and 12 What changes rows. `previewgarb` (#1378): as `previewset`, and Wren
+  // serves the Heron Mother, whose tier 2 garb (a reed mantle) comes with the second-level spells the Warden casts from
+  // level 4. Invented names and figures.
+  if (levelUpFlag === 'preview' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy' || levelUpFlag === 'previewgarb') {
     const messy = levelUpFlag === 'previewmessy';
+    const set = levelUpFlag === 'previewset' || levelUpFlag === 'previewgarb';
     const rules = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-lantern-rulesSet-lantern-road-rules')!;
     rules.data = { ...(rules.data as Record<string, unknown>), levelUp: { gates: [] } };
     const warden = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-fen-class-lantern-warden')!;
@@ -2379,12 +2382,13 @@ if (p1Page && p1Head) {
     const rows = data.progression as Record<string, unknown>[];
     const row4 = {
       level: 4, hitDice: '4d8', attack: 2, saves: { mire: 10, drown: 11, fever: 12, wisp: 13, barrow: 14 },
-      ...(levelUpFlag === 'previewset' ? { hpGain: { fixed: 2, addCon: false } } : {}),
+      ...(set ? { hpGain: { fixed: 2, addCon: false } } : {}),
+      ...(levelUpFlag === 'previewgarb' ? { spellSlots: [1, 1] } : {}),
     };
     const longName = 'The Lady of the Lanterns’ long-reaching beacon over the drowned stone';
     warden.data = {
       ...data,
-      progression: [...rows, row4],
+      progression: [...(levelUpFlag === 'previewgarb' ? rows.map((r) => ({ ...r, spellSlots: [1] })) : rows), row4],
       // Messy: a long title at level 4 and four class skills that rise, so What changes has 12 rows.
       ...(messy
         ? {
@@ -2398,7 +2402,19 @@ if (p1Page && p1Head) {
         { name: 'Hark', notes: 'When wading.', byLevel: [{ level: 1, chance: '6+ on d6' }, { level: 4, chance: '5+ on d6' }] },
       ],
     };
-    if (levelUpFlag !== 'previewset') world.tables.library_entries.push({
+    if (levelUpFlag === 'previewgarb') {
+      const fill = world.tables.library_entries.find((e) => e.pack_id === 'pack-p1-fen' && e.pack_entry_id === 'fen-fill-level')!;
+      const hook = fill.data as Record<string, unknown>;
+      fill.data = { ...hook, target: [...(hook.target as string[]), 'spellSlots'] };
+      const heron = { id: 'heron-mother', name: 'The Heron Mother', followers: { classes: ['lantern-warden'] }, holyGarb: [{ atSpellLevel: 2, text: 'A reed mantle, grey as the heron’s back', itemIds: ['reed-mantle'] }] };
+      // Ids as uuids: level.confirm sends the garb by its library entry ids, and the stand-in refuses another shape.
+      world.tables.library_entries.push(
+        { id: '0d5e0c1a-4b7e-4c3a-9a51-5f0e6a2b7c20', pack_id: 'pack-p1-fen', kind: 'patron', pack_entry_id: 'heron-mother', name: heron.name, data: heron },
+        { id: '0d5e0c1a-4b7e-4c3a-9a51-5f0e6a2b7c21', pack_id: 'pack-p1-fen', kind: 'item', pack_entry_id: 'reed-mantle', name: 'Reed mantle', data: { id: 'reed-mantle', name: 'Reed mantle', category: 'clothing', weight: 10 } },
+      );
+      Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { creation: { patron: { id: 'heron-mother', name: heron.name } } });
+    }
+    if (!set) world.tables.library_entries.push({
       id: 'entry-pack-p1-fen-traitList-fen-knack', pack_id: 'pack-p1-fen', kind: 'traitList', pack_entry_id: 'fen-knack', name: 'Fen knack',
       data: {
         id: 'fen-knack', name: 'Fen knack', atLevels: [1, 4, 8], forClasses: ['lantern-warden'], source: 'p. 22',

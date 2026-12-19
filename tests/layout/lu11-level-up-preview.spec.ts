@@ -147,6 +147,21 @@ for (const size of SIZES) {
       await targetsAndAccent(sheet);
       await checked(page, `75-E3-preview-set-gain-${shot(size.width)}-${scheme}`);
     });
+
+    // Purpose (#1378; 75-E3; review of PR 1440, Important 1): a garb tier the level reaches reads "The Heron Mother’s
+    // tier 2 garb. Given free, into your pack" under its item, and its Read pop-up opens on the same words.
+    if (scheme === 'light' && (size.width === 1180 || size.width === 375)) {
+      test(`the preview with a garb tier, and its Read (${at})`, async ({ page }) => {
+        const sheet = await openPreview(page, size.width, size.height, scheme, 'previewgarb');
+        await expect(sheet.getByText('The Heron Mother’s tier 2 garb. Given free, into your pack', { exact: true })).toBeVisible();
+        await targetsAndAccent(sheet);
+        await checked(page, `1378-preview-garb-${shot(size.width)}-light`);
+        await sheet.getByRole('button', { name: 'Read Reed mantle' }).click();
+        const read = page.getByRole('dialog', { name: 'Reed mantle' });
+        await expect(read.getByText('The Heron Mother’s tier 2 garb. Given free, into your pack.', { exact: true })).toBeVisible();
+        await checked(page, `1378-garb-read-${shot(size.width)}-light`);
+      });
+    }
   }
 
   // Purpose (messy data): a long-named ability and 12 What changes rows still fit, the foot kept, at each width.
