@@ -182,7 +182,13 @@ function PackTab({
   onToNew,
   stored,
   apart = null,
+  player,
 }: {
+  /**
+   * In the GM's view of a character (pg32-3), the user id of the character's player, passed by the host until the
+   * view's context carries it (cs-41, ap5-10): whose characters the stash's screen takes for. Left out elsewhere.
+   */
+  player?: string;
   /**
    * At hand only (la-5; page 79, 79-11): places outside At hand for the weapon in hand and the light, given by the
    * Player tab, which draws them as tiles above At hand. `inHand` takes the weapon in hand's block; `light` the
@@ -366,7 +372,7 @@ function PackTab({
   // The GM's view as the player (pg32-3): set inside the view, null outside it.
   const playerView = usePlayerView();
   // Who is looking (cs-41, ap5-10): the equipment sheets' GM reading reads the viewer value.
-  const viewer = useViewer(user, campaign.id);
+  const viewer = useViewer(user, campaign.id, player);
   // What is new is read on the whole Pack tab only, never At hand's, the GM's console or the GM's view (⚑ F5's lean).
   const findsOf = view === 'pack' && carrierId !== null && playerView === null ? carrierId : null;
 
@@ -458,7 +464,9 @@ function PackTab({
   // failed read, the stash or the character gone), the screen that holds it open is told, so its bar stops saying
   // "Party stash" over the pack (review of #66, nit 2).
   // The GM's view of a character has the way too (ff-10, F-085; 94-10B): Move to has no stash since F-070.
-  const stashWay = own || (isGm(user, campaign.id) && !!main?.actorId);
+  // Who is looking reads the viewer value (cs-41): the character's own player (or the GM in his view of it), or the GM.
+  const ownsMain = !!main && main.ownerUserId === viewer.readsAs;
+  const stashWay = ownsMain || (viewer.seesAsGm && !!main?.actorId);
   const stashDrawable = !!(mine && stash && stashWay);
   useEffect(() => {
     if (view === 'pack' && stashShown && loaded !== null && !stashDrawable) setStash(false);
@@ -1072,7 +1080,10 @@ function PackTab({
   );
   if (stashShown && mine && stash && stashWay) {
     // The party stash's own screen (K11), in place of the pack; Put in adds to it (today's Add item, the PR's ⚑).
-    const takers = carriers.filter((c) => c.actorId !== null && c.ownerUserId === user.id);
+    // Whom it takes for (PK9b): the characters of whoever reads this pack as its own (cs-41: in the GM's view of a
+    // character, its player's); a pack read as nobody's own (the GM's console on a player's character) takes for that
+    // character only, never for the GM's own (review of PR 1381, finding 1).
+    const takers = mine.ownerUserId === viewer.readsAs ? carriers.filter((c) => c.actorId !== null && c.ownerUserId === viewer.readsAs) : [mine];
     const taker = takers.find((c) => c.actorId === takerId) ?? mine;
     /**
      * Take (K12; pk-2, pk-3, PK4b): this many of the line goes loose to the taker (inventory.move, logged), then the toast

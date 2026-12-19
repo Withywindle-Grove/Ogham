@@ -146,6 +146,20 @@ export function packSlicePurse(db: Db, userId: string, campaignId: string, actor
   return state.status === 'read' ? (state.value?.purses.get(actorId) ?? null) : null;
 }
 
+const noPurse = () => null;
+
+/**
+ * `packSlicePurse`, watched (review of PR 1381, finding 2): the screen draws again when the Pack tab's slice answers,
+ * though nothing shows the slice (`watchShown`, as `useCatchingUp` watches: no read is sent, the perf gate holds). With `userId`
+ * null, null.
+ */
+export function usePackSlicePurse(db: Db, userId: string | null, campaignId: string, actorId: string): Coins | null {
+  const store = userId === null ? null : campaignStore(db, userId, campaignId);
+  const subscribe = useCallback((told: () => void) => (store ? store.watchShown(PACK_SLICE, told) : () => undefined), [store]);
+  const snapshot = useCallback(() => (userId === null ? null : packSlicePurse(db, userId, campaignId, actorId)), [db, userId, campaignId, actorId]);
+  return useSyncExternalStore(store ? subscribe : nothing, store ? snapshot : noPurse, store ? snapshot : noPurse);
+}
+
 /**
  * The GM's clock (DC4, #887; dc-3) from the store of `userId`: the GM, on his own Scene, whose heading reads it, so the
  * main advance's new time shows at the tap. Null: not on the store (a player, the GM's view as a player, the compact

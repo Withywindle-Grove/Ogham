@@ -506,7 +506,7 @@ export async function undoTarget(db: Db, campaignId: string, entry: LogEntry): P
  * Kinds of line the log no longer shows (FB-9, #1379; Francis, 18 Dec 2026: saved marching orders leave the app, past
  * log lines too). The events stay stored (hard rule 4); only the log's lines are left out.
  */
-export const RETIRED_LOG_TYPES: ReadonlySet<string> = new Set(['marching.usePreset', 'marching.savePreset', 'marching.deletePreset']);
+const RETIRED_LOG_TYPES: ReadonlySet<string> = new Set(['marching.usePreset', 'marching.savePreset', 'marching.deletePreset']);
 
 /** Whether the log shows a line: not one of a retired kind, nor the Undo of one (its kind read from `eventTypes`). */
 export function shownInLog(entry: LogEntry, eventTypes: ReadonlyMap<string, string>): boolean {

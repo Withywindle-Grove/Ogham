@@ -105,13 +105,15 @@ export function CharacterOverview({
       current = false;
     };
   }, [db, character.id, refresh]);
-  // Their own coin (FB-11), one weight a coin; none when the reader can't see the purse.
+  // Their own coin (FB-11), one weight a coin; none when the reader can't see the purse. A failed read is handled as no
+  // coin (cs-22), never the last character's: the load then reads as useCarriedLoad's does when it can't read, with the
+  // speed the lines give (review of PR 1381, nit 10; the overview draws no error line, no frame has one).
   const [purse, setPurse] = useState<Coins | null>(null);
   useEffect(() => {
     let current = true;
     loadPurse(db, character.campaignId, character.id).then(
       (found) => current && setPurse(found),
-      () => undefined,
+      () => current && setPurse(null),
     );
     return () => {
       current = false;

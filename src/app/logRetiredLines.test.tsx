@@ -8,7 +8,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
-import { RETIRED_LOG_TYPES, shownInLog, type LogEntry, type LogEvent } from '../core/events.ts';
+import { shownInLog, type LogEntry, type LogEvent } from '../core/events.ts';
 import { undoLatest } from '../core/undo.ts';
 import { applyMarchingPreset, loadMarchingOrders, saveMarchingPreset, setMarchingOrder } from '../modules/expedition/marchingPlay.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
@@ -28,9 +28,10 @@ const entry = (main: LogEvent): LogEntry => ({ main, events: [main] }) as LogEnt
 describe('saved marching orders are left out of the log (FB-9)', () => {
   // Purpose 1.
   it('leaves out each saved-order line and the Undo of one, and keeps any other line', () => {
-    const types = new Map<string, string>([...RETIRED_LOG_TYPES].map((type, i) => [`e${i}`, type]));
+    const retired = ['marching.usePreset', 'marching.savePreset', 'marching.deletePreset'];
+    const types = new Map<string, string>(retired.map((type, i) => [`e${i}`, type]));
     types.set('move', 'marching.set');
-    for (const type of ['marching.usePreset', 'marching.savePreset', 'marching.deletePreset']) {
+    for (const type of retired) {
       expect(shownInLog(entry(event('x', type)), types)).toBe(false);
     }
     for (const id of ['e0', 'e1', 'e2']) expect(shownInLog(entry(event(`undo-${id}`, 'event.undo', id)), types)).toBe(false);
