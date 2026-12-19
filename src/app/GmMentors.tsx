@@ -34,13 +34,13 @@ export interface MentorRow {
   row: Mentor | null;
 }
 
-/** What "Mark a person as a mentor" says until its pop-up has an approved picture. */
 /** Where the list's mentors come from, behind ⓘ beside Mentors (#1133 rule 4, R4-40). */
 export const MENTORS_FROM = 'From your packs and people you marked';
 
 /** The empty list's second sentence, behind ⓘ beside Mark a person as a mentor (#1133 rule 4, R4-41). */
 export const PACK_NAMES_MENTORS = 'A pack names them where its people train others.';
 
+/** What "Mark a person as a mentor" says until its pop-up has an approved picture. */
 export const MARK_MENTOR_LATER = {
   title: 'Mark a person as a mentor',
   why: 'Marking one of your own people as a mentor comes once its screen is drawn and approved. Until then, the mentors your packs name are here to show.',

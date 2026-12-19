@@ -8,7 +8,7 @@
 //      line, the foot's words and the one accent "Give out 259 XP".
 //   3. A tap on a chosen circle leaves the person out; a hireling's tap says why it takes no share; with nobody chosen
 //      Give out stays tappable and says why.
-//   4. With nothing waiting (75-M2), the sheet says what fills it, keeps + XP from the GM…, and closes by its ✕ alone (tf-8), no accent.
+//   4. With nothing waiting (75-M2), the sheet says "Nothing waiting." (what fills it behind ⓘ, R4-42), keeps + XP from the GM…, and closes by its ✕ alone (tf-8), no accent.
 //   5. A long name and a five-digit figure are drawn whole.
 //   6. #1133 rules 3 and 4: the empty sheet's second sentence, a capped row's words and XP from the GM's line open
 //      from an ⓘ, and Keep draws its tick.

@@ -225,9 +225,9 @@ describe('the GM’s Mentors list (75-D4)', () => {
     expect(within(list).getByRole('button', { name: 'Show players: Dame Orrin' })).toBeTruthy();
   });
 
-  // Purpose (#1133 rule 4, R4-40): where the mentors come from is not a line beside the heading any more; it opens from
-  // the ⓘ beside Mentors.
-  it('keeps where mentors come from behind the ⓘ beside the heading', async () => {
+  // Purpose (#1133 rule 4, R4-40, R4-41): where the mentors come from is not a line beside the heading any more; it opens
+  // from the ⓘ beside Mentors. A list with mentors has no "Who trains" ⓘ beside Mark a person as a mentor.
+  it('keeps where mentors come from behind the ⓘ beside the heading, and no Who trains ⓘ on a full list', async () => {
     const w = world();
     const user = userEvent.setup();
     render(
@@ -237,6 +237,8 @@ describe('the GM’s Mentors list (75-D4)', () => {
     );
     const list = await screen.findByRole('region', { name: 'Mentors' });
     expect(within(list).queryByText('From your packs and people you marked')).toBeNull();
+    expect(await within(list).findByRole('button', { name: 'Show players: Dame Orrin' })).toBeTruthy();
+    expect(within(list).queryByRole('button', { name: 'A pack names them where its people train others.' })).toBeNull();
     await user.click(within(list).getByRole('button', { name: 'From your packs and people you marked' }));
     const pop = screen.getByRole('dialog', { name: 'Where mentors come from' });
     expect(within(pop).getByText('From your packs and people you marked')).toBeTruthy();

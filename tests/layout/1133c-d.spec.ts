@@ -6,8 +6,13 @@
 //   * Share party XP, capped: the ⓘ beside the capped figure, no line under the split; Keep with its tick (R3-45, R4-43);
 //   * XP from the GM: the ⓘ at the form's right, no line (R4-44);
 //   * the GM's Mentors: the ⓘ beside the heading, no line (R4-40);
-//   (The town's Safety and encounters sheet and the town request cards have no scene on the layout page that draws them:
-//   jsdom covers them, src/app/townScreen.test.tsx and src/app/townRequestCards.test.tsx.)
+//   * Share party XP with nothing waiting: "Nothing waiting." and its ⓘ (R4-42); the GM's New party form and an empty
+//     party's Rename and Delete (R3-5, R3-4); the player's Invite and Take back the invite (R3-7); the GM's town with
+//     no places, its ⓘ (R4-47) (review of #1436, finding 3);
+//   * each ⓘ tapped opens its pop-up (the capped one is not under the row's tap: review of #1436, finding 1).
+//   (Not drawn here: the town's Safety and encounters sheet and the town request cards, which need new layout-page
+//   scenes in a file two open loops change; Ask to join and Accept / Decline, which need a player with no party. jsdom
+//   covers them, src/app/townScreen.test.tsx, src/app/townRequestCards.test.tsx and src/app/smoke.test.tsx.)
 // It saves pictures in test-results/layout-screens for Francis; not compared pixel by pixel.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -42,8 +47,8 @@ async function menu(page: Page) {
   else await more.click();
 }
 
-async function shareSheet(page: Page) {
-  await page.goto('/layout.html?as=gm&share=capped');
+async function shareSheet(page: Page, flag: 'capped' | '1' = 'capped') {
+  await page.goto(`/layout.html?as=gm&share=${flag}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).first().click();
   await page.getByRole('button', { name: 'Start session' }).click();
   await page.getByRole('button', { name: 'Depart' }).click();
@@ -70,7 +75,7 @@ for (const size of SIZES) {
       await page.setViewportSize({ width: size.width, height: size.height });
     });
 
-    // Purpose (R3-4): each party row's Rename and Delete draw their icons left of the words.
+    // Purpose (R3-4): each party row's Rename (and Delete, where a row has one) draws its icon left of the words.
     test('the GM’s Parties', async ({ page }) => {
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
@@ -99,17 +104,24 @@ for (const size of SIZES) {
       await sound(page);
     });
 
-    // Purpose (R3-45, R4-43): the capped row's figure has its ⓘ, no capped line stands under the split, Keep has its tick.
+    // Purpose (R3-45, R4-43): the capped row's figure has its ⓘ, no capped line stands under the split, Keep has its
+    // tick, and a tap on the ⓘ opens "Why it is capped", not the row's where-from (review of #1436, finding 1).
     test('Share party XP, capped', async ({ page }) => {
       const sheet = await shareSheet(page);
       const split = sheet.getByRole('table', { name: 'The split' });
       await expect(sheet.getByText(/^Capped: one level at a time\./)).toHaveCount(0);
-      await expect(split.getByRole('button', { name: /^Capped: one level at a time\. / })).toBeVisible();
+      const info = split.getByRole('button', { name: /^Capped: one level at a time\. / });
+      await expect(info).toBeVisible();
       await iconsFirst(split.getByRole('button', { name: /^Keep: / }));
       await split.scrollIntoViewIfNeeded();
       await page.evaluate(() => document.fonts.ready);
       await picture(page, 'share-xp-capped', size.width);
       await sound(page);
+      // A real pointer tap at the ⓘ's centre: the row's stretched tap must not take it.
+      await info.click();
+      const why = page.getByRole('dialog', { name: 'Why it is capped' });
+      await expect(why).toBeVisible();
+      await expect(why.getByText(/^Capped: one level at a time\./)).toBeVisible();
     });
 
     // Purpose (R4-44): XP from the GM shows no line about where the XP goes; its ⓘ does.
@@ -121,6 +133,149 @@ for (const size of SIZES) {
       await expect(form.getByText('Joins party XP and is shared out with the rest. The log says why.')).toHaveCount(0);
       await expect(form.getByRole('button', { name: 'Joins party XP and is shared out with the rest. The log says why.' })).toBeVisible();
       await picture(page, 'xp-from-gm', size.width);
+      await sound(page);
+    });
+
+    // Purpose (R4-42; review of #1436, finding 3): with nothing waiting the sheet says "Nothing waiting." and its ⓘ, no
+    // second sentence on the face; the ⓘ opens "Where party XP comes from" with it.
+    test('Share party XP, nothing waiting', async ({ page }) => {
+      const sheet = await shareSheet(page, '1');
+      expect(await page.evaluate(() => (window as unknown as { __partyXpTakenOut: () => Promise<string> }).__partyXpTakenOut())).toBe('ok');
+      await expect(sheet.locator('.share-xp__nothing')).toContainText('Nothing waiting.');
+      await expect(sheet.getByText(/gathers here/)).toHaveCount(0);
+      await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
+      await page.evaluate(() => document.fonts.ready);
+      await picture(page, 'share-xp-nothing', size.width);
+      await sound(page);
+      await sheet.getByRole('button', { name: 'XP from foes, finds and treasure gathers here until the party is back in a safe place.' }).click();
+      await expect(page.getByRole('dialog', { name: 'Where party XP comes from' })).toBeVisible();
+    });
+
+    // Purpose (R3-5, R3-4; review of #1436, finding 3): the GM's New party form draws Create party and Cancel with their
+    // icons; a new party with no one in it draws Rename and Delete with theirs.
+    test('the GM’s new party form, and an empty party', async ({ page }) => {
+      await page.goto('/layout.html?as=gm');
+      await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
+      await openTab(page, 'Players');
+      await expect(page.getByRole('heading', { name: 'Parties' })).toBeVisible();
+      await page.getByRole('button', { name: 'Parties options' }).click();
+      await page.getByRole('button', { name: 'New party (GM)' }).click();
+      const form = page.getByRole('form', { name: 'New party' });
+      await expect(form).toBeVisible();
+      await form.getByLabel('Party name').fill('The Reed Lanterns of the Long Causeway and the Drowned Bell');
+      await iconsFirst(form.getByRole('button', { name: /^(Create party|Cancel)$/ }));
+      await form.scrollIntoViewIfNeeded();
+      await page.evaluate(() => document.fonts.ready);
+      await picture(page, 'gm-party-form', size.width);
+      await sound(page);
+      await form.getByRole('button', { name: 'Create party' }).click();
+      // The party's own row (a character's row names its party too, in its picker).
+      const row = page.locator('.companies__row').filter({ has: page.locator('.gm__row-name', { hasText: 'The Reed Lanterns of the Long Causeway' }) });
+      await expect(row.getByRole('button', { name: /^Delete / })).toBeVisible();
+      await iconsFirst(row.getByRole('button', { name: /^(Rename|Delete) / }));
+      await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
+      await row.scrollIntoViewIfNeeded();
+      await picture(page, 'gm-parties-empty', size.width);
+      await sound(page);
+    });
+
+    // Purpose (R3-7; review of #1436, finding 3): on the player's Party page, Invite and, once sent, Take back the invite
+    // each draw their icon left of the words.
+    test('the player’s Party page, an invite sent', async ({ page }) => {
+      await page.goto('/layout.html?as=player');
+      await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
+      await menu(page);
+      await page.getByRole('button', { name: 'Party', exact: true }).click();
+      const invite = page.getByRole('region', { name: 'Party' }).getByRole('group', { name: 'Invite' }).or(page.locator('section[aria-label="Invite"]')).first();
+      await expect(invite).toBeVisible();
+      await iconsFirst(invite.getByRole('button', { name: /^Invite / }));
+      await invite.getByRole('button', { name: /^Invite / }).first().click();
+      await expect(invite.getByRole('button', { name: 'Take back the invite' })).toBeVisible();
+      await iconsFirst(invite.getByRole('button', { name: 'Take back the invite' }));
+      await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
+      await invite.scrollIntoViewIfNeeded();
+      await page.evaluate(() => document.fonts.ready);
+      await picture(page, 'player-party-invited', size.width);
+      await sound(page);
+    });
+
+    // Purpose (R4-47; review of #1436, finding 3): a town with no places says "The setting lists no shops or lodgings."
+    // and an ⓘ; the ⓘ opens "Shops and lodgings" with the second sentence.
+    test('the GM’s town with no places', async ({ page }) => {
+      await page.goto('/layout.html?as=gm&gmTown=under&townPlaces=0');
+      await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
+      const places = page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
+      await expect(places.getByText('The setting lists no shops or lodgings.')).toBeVisible();
+      await expect(places.getByText(/An adventure's town adds its own/)).toHaveCount(0);
+      await places.scrollIntoViewIfNeeded();
+      await page.evaluate(() => document.fonts.ready);
+      await picture(page, 'gm-town-no-places', size.width);
+      await sound(page);
+      await places.getByRole('button', { name: "An adventure's town adds its own." }).click();
+      await expect(page.getByRole('dialog', { name: 'Shops and lodgings' })).toBeVisible();
+    });
+
+    // Purpose (R4-48, R4-49; review of #1436, finding 3): the town's Safety and encounters sheet, between expeditions,
+    // lists its check with an ⓘ beside Encounters (not the line "They come due only during an expedition.") and has no
+    // "Each change is logged" line; the ⓘ opens "When these checks come due".
+    test('the GM’s town Safety and encounters', async ({ page }) => {
+      await page.goto('/layout.html?as=gm&gmTown=between&townChecks=1');
+      await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
+      await page.getByRole('button', { name: /^Safety and encounters/ }).click();
+      const sheet = page.getByRole('dialog', { name: 'Safety and encounters' });
+      await expect(sheet.getByText(/Street trouble/)).toBeVisible();
+      await expect(sheet.getByText('They come due only during an expedition.')).toHaveCount(0);
+      await expect(sheet.getByText(/Each change is logged/)).toHaveCount(0);
+      await page.evaluate(() => document.fonts.ready);
+      await picture(page, 'gm-town-safety', size.width);
+      await sound(page);
+      await sheet.getByRole('button', { name: 'They come due only during an expedition.' }).click();
+      await expect(page.getByRole('dialog', { name: 'When these checks come due' })).toBeVisible();
+    });
+
+    // Purpose (R3-48, R4-51; review of #1436, finding 3): the GM's stay and town activity cards draw Yes, Not available
+    // and No with their icons left of the words; the activity card's note how-to is an ⓘ under the note field, and
+    // "Money is in words until purses." is gone.
+    test('the GM’s town request cards', async ({ page }) => {
+      await page.goto('/layout.html?as=gm&placePage=spot&session=running&townAsks=gm');
+      await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+      await expect(page.locator('.place-page__name')).toBeVisible();
+      await openTab(page, 'Players');
+      const waiting = page.getByRole('region', { name: 'Waiting for you' });
+      await expect(waiting).toBeVisible();
+      for (const [card, buttons, screen] of [
+        // The stay card's row reads "asks: A bed at the Eel and Lantern" folded, "asks to stay: The Eel and Lantern" open.
+        [/Eel and Lantern/, /^(Yes|Not available)$/, 'gm-town-stay'],
+        [/A night of carousing/, /^(Yes|No)$/, 'gm-town-activity'],
+      ] as const) {
+        await waiting.getByText(card).first().click();
+        const open = waiting.locator('.waiting-open');
+        await expect(open.getByRole('button', { name: buttons }).first()).toBeVisible();
+        await iconsFirst(open.getByRole('button', { name: buttons }));
+        await expect(open.getByText(/until purses/)).toHaveCount(0);
+        await expect(open.getByText(/Tell them what comes of it/)).toHaveCount(0);
+        await open.scrollIntoViewIfNeeded();
+        await page.evaluate(() => document.fonts.ready);
+        await picture(page, screen, size.width);
+        await sound(page);
+      }
+      const open = waiting.locator('.waiting-open');
+      await open.getByRole('button', { name: 'Tell them what comes of it: your note goes with the answer.' }).click();
+      await expect(page.getByRole('dialog', { name: 'A note for them' })).toBeVisible();
+    });
+
+    // Purpose (R3-49; review of #1436, finding 3): the player's sale offer card draws Accept with the two coins and
+    // Decline with the cross, left of the words.
+    test('the player’s sale offer', async ({ page }) => {
+      await page.goto('/layout.html?as=player&placePage=spot&session=running&townAsks=offer');
+      await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
+      await openTab(page, 'Scene');
+      const yours = page.getByRole('region', { name: 'Your requests' });
+      await expect(yours).toBeVisible();
+      await iconsFirst(yours.getByRole('button', { name: /^(Accept|Decline)$/ }));
+      await yours.scrollIntoViewIfNeeded();
+      await page.evaluate(() => document.fonts.ready);
+      await picture(page, 'player-sale-offer', size.width);
       await sound(page);
     });
 

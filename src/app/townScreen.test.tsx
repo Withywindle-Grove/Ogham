@@ -288,7 +288,10 @@ describe('the town screen (M5b step 6c)', () => {
     // When the checks come due opens from the ⓘ beside Encounters (#1133 rule 4, R4-48), not as a line.
     const safety = await openSafety(user);
     expect(safety.queryByText('They come due only during an expedition.')).toBeNull();
-    expect(safety.getByRole('button', { name: 'They come due only during an expedition.' })).toBeTruthy();
+    await user.click(safety.getByRole('button', { name: 'They come due only during an expedition.' }));
+    expect(within(await screen.findByRole('dialog', { name: 'When these checks come due' })).getByText('They come due only during an expedition.')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'When these checks come due' })).toBeNull());
     await user.keyboard('{Escape}');
     // Players still see what's shown, the town's name on top.
     await playerScene(sam);

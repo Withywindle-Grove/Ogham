@@ -3616,6 +3616,36 @@ if (shareFlag === '1') {
     return 'ok';
   };
 }
+// #1133 group d's pictures (review of PR 1436, finding 3; tests/layout/1133c-d.spec.ts), a block of its own:
+//   &townAsks=gm      Wren asks the GM to stay at the Eel and Lantern and for a night of carousing in town, both waiting
+//                     (the stay and town activity cards, R3-48, R4-51); with ?as=gm&placePage=spot&session=running.
+//   &townAsks=offer   the GM has offered Wren 4 herons for a dented lantern, waiting for her answer (R3-49); ?as=player.
+//   &townChecks=1     the expedition's mode gains "Street trouble", only while out and about by day, so the GM's town
+//                     (?gmTown=between: no expedition under way) has its checks and the ⓘ beside Encounters (R4-48).
+// Names and prices are invented.
+const groupDQuery = new URLSearchParams(window.location.search);
+const groupDAsks = groupDQuery.get('townAsks');
+if (groupDAsks === 'gm' || groupDAsks === 'offer') {
+  const ask = (id: string, kind: string, text: string, prompt: Record<string, unknown>, answer: Record<string, unknown> | null) =>
+    world.tables.requests.push({
+      id, campaign_id: campaign, expedition_id: null, group_number: null, requester_id: sam, actor_id: wren, kind, direction: 'playerAsks',
+      text, cost_text: '', prompt, entry: null, status: answer ? 'answered' : 'waiting', answer_kind: answer ? 'offer' : 'yesNo', answer,
+      answered_at: answer ? '2026-11-14T11:20:00Z' : null, reply: null, undone: false, version: 1, created_by: sam, created_at: '2026-11-14T11:00:00Z',
+    });
+  if (groupDAsks === 'gm') {
+    ask('group-d-stay', 'lodging', 'A bed at the Eel and Lantern', { name: 'The Eel and Lantern', town: 'Reedmouth', rate: '2 herons a night' }, null);
+    ask('group-d-carousing', 'askGm', 'A night of carousing', { townActivity: 'carousing', name: 'A night of carousing' }, null);
+  } else {
+    ask('group-d-offer', 'sell', 'A dented lantern', { item: 'A dented lantern', lineId: 'line-dented-lantern', qty: 1, of: 1, buyer: 'The Tinker’s Stall' }, { kind: 'offer', price: '4 herons', note: '' });
+  }
+}
+if (groupDQuery.get('townChecks') === '1') {
+  const streetTrouble = { id: 'street-trouble', name: 'Street trouble', every: { value: 1, unit: 'day' }, chance: { die: 'd6', on: [1] }, onlyWhen: 'outDay' };
+  world.tables.library_entries.push({
+    id: 'entry-group-d-town-checks', pack_id: 'pack-river', kind: 'rulesSet', pack_entry_id: 'group-d-town-checks', name: 'Town checks',
+    data: { id: 'group-d-town-checks', name: 'Town checks', exploration: { modes: [{ id: 'dungeon', name: 'Dungeon', step: { value: 1, unit: 'turn' }, procedure: [], checks: [streetTrouble] }] } },
+  });
+}
 // &share=capped (LU5, #828; frame 75-M1): a big share-out under the one-level limit. 28,000 party XP (6,000 from foes,
 // 22,000 from treasure); the setting caps a share-out at one level (Fen XP: `maxOneLevelPerSession`) and the Lantern
 // Warden has an XP table; Wren, a level 3 warden with 6,380 XP, is capped; Odo and a 45-letter character take full

@@ -56,17 +56,6 @@
   font-weight: var(--weight-heading);
 }
 
-.share-xp__hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-14);
-  line-height: var(--line-body);
-}
-
-.share-xp__hint .button-quiet--inline {
-  font-size: var(--text-14);
-}
-
 /* The circles four a row on a tablet, wrapping; their names and shares never cut. */
 .share-xp__people {
   display: flex;
@@ -184,6 +173,12 @@
 .share-xp__gets-line {
   display: inline-flex;
   align-items: center;
+}
+
+/* Lifted over the row's stretched tap, as Keep is, so a tap on the ⓘ opens "Why it is capped", not where-from. */
+.share-xp__gets-line .info-button {
+  position: relative;
+  z-index: 1;
 }
 
 .share-xp__keep {
