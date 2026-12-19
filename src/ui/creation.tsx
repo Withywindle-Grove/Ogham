@@ -393,7 +393,8 @@ export function CreationStep({
             <button type="button" className="button-secondary creation-step__foot-back" aria-label={backWord ?? (backInFoot && !leave ? 'Back' : 'Back to the step before')} onClick={onBack}>
               {/* #1133 R3-11 (Francis, 2026-12-19): icon left of each word in the foot. */}
               <Icon name="back" size={20} />
-              {backWord ?? 'Back'}
+              {/* A phone's foot with Decide later shows the icon alone here (creation.css), so the three keep one line (X1). */}
+              <span className="creation-step__foot-word">{backWord ?? 'Back'}</span>
             </button>
           )}
           {/* The review's quiet pair before its accent (cs-36): Start over and Save and leave, then Send outermost. */}
