@@ -9,8 +9,8 @@
 //   2. In memory today shows a level's embers, and a screen reader hears what is left and cast; a cast turns an ember
 //      into a cold ring.
 //   3. Next rest has no ⓘ (F-044) and no recovery words; its figure is the Same as today switch (84-R1), on while
-//      nothing is chosen; turning it off opens the built Prepare screen, and closing that with nothing chosen leaves it
-//      on; its Memorise opens Prepare too. With a choice it is off, "1 spell chosen" under it; turning it on drops the
+//      nothing is chosen; for an arcane caster turning it off opens Memorise (MP-3, 84-C1), and closing that with
+//      nothing chosen leaves it on; its Memorise button opens Memorise too. With a choice it is off, "1 spell chosen" under it; turning it on drops the
 //      choice, with no toast (an on/off control, 06 Toasts).
 //   4. Spellbook opens the book's spells; a spell there opens its sheet.
 //   5. Spell save (F-078; 84-R1, 84-R3) shows the save's roll in short, "Roll d20: 13+ saves.", or "Save 13" with no roll
@@ -163,7 +163,7 @@ describe('the Magic tab rebuilt (RC-6; 84-A1, 84-B1, 84-Q1, 84-Q2)', () => {
     expect(within(memory() as HTMLElement).getByText('1 left, 1 cast')).toBeTruthy();
   });
 
-  it('Next rest: no ⓘ, the Same as today switch on; off opens Prepare, and closing it with nothing chosen leaves it on', async () => {
+  it('Next rest: no ⓘ, the Same as today switch on; off opens Memorise, and closing it with nothing chosen leaves it on', async () => {
     const user = await caster('arcane');
     const rest = screen.getByRole('group', { name: 'Magic today' }).querySelector('.magic-rest') as HTMLElement;
     // F-044: no ⓘ and no recovery words on the tile; Magic rules says them.
@@ -172,12 +172,14 @@ describe('the Magic tab rebuilt (RC-6; 84-A1, 84-B1, 84-Q1, 84-Q2)', () => {
     const same = within(rest).getByRole('switch', { name: 'Same as today' });
     expect(same.getAttribute('aria-checked')).toBe('true');
     await user.click(same);
-    const prepare = await screen.findByRole('dialog', { name: 'Prepare' });
-    await user.click(within(prepare).getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Prepare' })).toBeNull());
+    const memorise = await screen.findByRole('dialog', { name: 'Memorise' });
+    await user.click(within(memorise).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Memorise' })).toBeNull());
     expect(within(rest).getByRole('switch', { name: 'Same as today' }).getAttribute('aria-checked')).toBe('true');
+    expect(world.tables.character_play[0]!.chosen).toBeNull();
     await user.click(within(rest).getByRole('button', { name: 'Memorise' }));
-    expect(await screen.findByRole('dialog', { name: 'Prepare' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Memorise' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Prepare' })).toBeNull();
   });
 
   it('Next rest with a choice: the switch off, the count under it; turned on, the choice is dropped with no toast', async () => {

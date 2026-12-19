@@ -652,6 +652,9 @@ if (magicFlag === '1' || magicFlag === 'empty') {
         wardenData.progression = wardenData.progression.map((p) => ({ ...p, saves: { spells: p.level === 3 ? 13 : 15 } }));
         (world.tables.library_entries.find((e) => e.id === 'entry-fill-level')!.data as { target: string[] }).target.push('saves');
       }
+      // Memorise (loop 9b, MP-3 #991; 84-C1, 84-P2), with &memorise=1 too: the class memorises a reversible spell's way
+      // (`reverseAt: "memorise"`), so Mire grip's row offers Mire grip and Mire release. Invented words.
+      if (new URLSearchParams(window.location.search).get('memorise') === '1') warden.spellcasting.reverseAt = 'memorise';
       if (embersFlag === 'divine') {
         world.tables.library_entries.push({ id: 'entry-lantern-saint', pack_id: 'pack-fen', kind: 'patron', pack_entry_id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells', data: { id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells', blurb: 'Keeper of the marsh lights.' } });
         Object.assign(wrenRow, { creation: { patron: { id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells' } } });
