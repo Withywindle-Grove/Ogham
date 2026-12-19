@@ -11,7 +11,7 @@
 //   A pick list: the built `PickListRow` under the core rule it limits, its line and its ⓘ (page 62, 62-1 and 62-3,
 //     approved 2026-12-04; critique finding 2); with none of it allowed, the tree's Warning line (62-4, ds4-words). The Adventures: one fold after the last chapter, the built `PartRows`
 //     as a supplement draws them, an adventure's own rules one indent in, at its row's edge (critique finding 6).
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { usedByWords } from '../modules/library/pieceUsers.ts';
 import type { ChoiceRow, CoreRow, PickRow, SettingRow, SettingTree, ToolkitRow as Toolkit } from '../modules/library/settingChapters.ts';
 import type { PickMember, SupplementItem } from '../modules/library/supplementList.ts';
@@ -85,9 +85,19 @@ function CoreRuleRow({ row }: { row: CoreRow }) {
   );
 }
 
-// A switch tapped: no toast (page 92 part 2, 92-6; #1360); its row glows once and its line changes, as `PartRows`' rows.
+// A switch tapped: no toast (page 92 part 2, 92-6; #1360); its row glows once when its switch and line change, as
+// `PartRows`' rows. A tap the caller refuses (a retired campaign) or fails to save changes nothing, so nothing glows.
 function ToolkitRow({ row, used, onAllow }: { row: Toolkit; used: number; onAllow: (allowed: boolean) => void }) {
   const [glowing, glow] = useRowGlow();
+  // What the last tap asked for, until the row shows it; a later tap replaces it.
+  const asked = useRef<boolean | null>(null);
+  const { on } = row;
+  const { id } = row.part;
+  useEffect(() => {
+    if (asked.current !== on) return;
+    asked.current = null;
+    glow(id);
+  }, [on, id, glow]);
   return (
     <PartRow name={row.part.name} line={row.line} about={[TOOLKIT_OFF_WORDS]} used={row.on ? 0 : used} glowing={glowing !== null}>
       <Switch
@@ -95,7 +105,7 @@ function ToolkitRow({ row, used, onAllow }: { row: Toolkit; used: number; onAllo
         label={row.part.name}
         on={row.on}
         onChange={(allowed) => {
-          glow(row.part.id);
+          asked.current = allowed;
           onAllow(allowed);
         }}
       />

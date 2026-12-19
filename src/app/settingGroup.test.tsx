@@ -253,7 +253,7 @@ describe('the Rules tab: a GM toolkit (57-1, 57-5)', () => {
 
   // Purpose (#1360, review of PR 1447 finding 2; 92-6 pairs the glow with the row's words changing): on a retired
   // campaign the switch is refused with its pop-up, nothing changes, and the row does not glow.
-  it.fails('leaves the toolkit’s row unlit when its switch is refused on a retired campaign', async () => {
+  it('leaves the toolkit’s row unlit when its switch is refused on a retired campaign', async () => {
     fenRules();
     world.tables.campaigns.find((c) => c.id === campaignId)!.retired_at = '2026-10-22T09:00:00Z';
     const { user, setting } = await openRules('Fen Rules', 'Adventuring');
