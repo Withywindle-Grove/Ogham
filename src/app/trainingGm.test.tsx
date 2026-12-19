@@ -4,7 +4,8 @@
 //   1. The GM's training request card: "Wren asks to train for level 4", with whom, how long and the cost from the
 //      purse, then Not yet and Allow. Allow takes the cost; the toast's one Undo puts the training, the request and the
 //      coin all back (Francis, 11 Dec).
-//   2. Not yet answers No and leaves the purse.
+//   2. Not yet answers No and leaves the purse. Each answer keeps its toast with Undo (the card leaves); a refusal back
+//      while the answer is still on screen, or a training that can't be read, is said from the tapped button (#1406).
 //   3. The Mentors list: every pack's mentor and every person the GM marked, with where to find them and where they come
 //      from; Show players shows one (a player then reads it), Shown hides it again, each with a glow and no toast, a
 //      refusal and a tap while still saving said from the button (92-6, 92-8); "Mark a person as a mentor" stays
@@ -49,11 +50,11 @@ function world() {
 
 const herons = (w: ReturnType<typeof world>) => (w.fake.tables.purses[0]!.coins as Record<string, number>).heron;
 
-function Card({ w }: { w: ReturnType<typeof world> }) {
+function Card({ w, as }: { w: ReturnType<typeof world>; as?: { id: string; roles: Record<string, 'gm' | 'player'> } }) {
   return (
     <ToastHost>
       <ul>
-        <TrainingRequestCard db={w.db} user={w.gm} campaignId={w.camp} request={toRequest(w.fake.tables.requests[0]!)} who="Wren" coins={[{ key: 'heron', label: 'herons' }]} onChanged={() => {}} />
+        <TrainingRequestCard db={w.db} user={as ?? w.gm} campaignId={w.camp} request={toRequest(w.fake.tables.requests[0]!)} who="Wren" coins={[{ key: 'heron', label: 'herons' }]} onChanged={() => {}} />
       </ul>
     </ToastHost>
   );
@@ -117,6 +118,41 @@ describe('the GM’s training request card (75-D4)', () => {
     await waitFor(() => expect(w.fake.tables.requests[0]!.status).toBe('answered'));
     expect((w.fake.tables.requests[0]!.answer as { yes: boolean }).yes).toBe(false);
     expect(herons(w)).toBe(840);
+  });
+
+  // Purpose (#1406; 92-T, 92-9): Not yet keeps its toast with Undo, since the card leaves the list (Allow's toast with
+  // Undo is case 1's test). The stand-in card stays drawn (its onChanged does nothing); the toast is what is checked.
+  it('keeps the toast with Undo after Not yet, as the card leaves', async () => {
+    const w = world();
+    const user = userEvent.setup();
+    render(<Card w={w} />);
+    await user.click(screen.getByRole('button', { name: 'Not yet' }));
+    expect(await screen.findByText('Not yet, to Wren')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+  });
+
+  // Purpose (#1406; 92-T, 92-8): a refusal back while the tapped answer is still on screen is said in the pop-up from
+  // it, with no toast, and the card stays with the purse untouched.
+  it('says a refused Allow from the tapped button, with no toast', async () => {
+    const w = world();
+    const user = userEvent.setup();
+    render(<Card w={w} as={{ id: w.playerId, roles: { [w.camp]: 'player' } }} />);
+    await user.click(screen.getByRole('button', { name: 'Allow' }));
+    expect(await tipSays("You don't have permission to do that.")).toBeTruthy();
+    expect(document.querySelector('.toast-host')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Allow' })).toBeTruthy();
+    expect(herons(w)).toBe(840);
+  });
+
+  // Purpose (#1406; 92-8): a training that can't be read is said from the tapped Not yet, with no toast.
+  it('says from Not yet when the training can’t be read, with no toast', async () => {
+    const w = world();
+    w.fake.tables.trainings.length = 0;
+    const user = userEvent.setup();
+    render(<Card w={w} />);
+    await user.click(screen.getByRole('button', { name: 'Not yet' }));
+    expect(await tipSays('Couldn’t read that training. Check your connection and try again.')).toBeTruthy();
+    expect(document.querySelector('.toast-host')).toBeNull();
   });
 });
 
