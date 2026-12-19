@@ -182,6 +182,12 @@
   --tap-step: 48px;
   /* The light tile's ring (lsc-1; page 91): 96 px across, its own tap. */
   --light-ring: 96px;
+  /* A button across its tile (Memorise, Pray, Spellbook; magic-bento-18-dec, page 84, 84-R1): never wider than this, which
+     binds only on a PC. */
+  --tile-button-max: 320px;
+  /* A row's own big button (Cast, Turn; magic-bento-18-dec, 84-R1): 128 px wide, and at least 96 px on a phone (84-RP1). */
+  --row-button-width: 128px;
+  --row-button-width-phone: 96px;
   --tab-bar: 62px;
   /* A Scene fact tile's narrowest (S4): its icon, padding and a 20 px value such as "On every move", whole on one line;
      scaled with the device's text size. */

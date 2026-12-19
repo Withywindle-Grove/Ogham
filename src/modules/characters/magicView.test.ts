@@ -2,7 +2,8 @@
 // powers: Marsh light, Reed whisper, Thorn dart, Mend lantern; a Lantern Warden's Bird friend.
 import { describe, expect, it } from 'vitest';
 import { castKey } from './magicState.ts';
-import { chooseOneFewer, chooseOneMore, countSpells, magicTabLevels, pinnedSpellBlocks, prepareView, refillUses, restRows, type RestCharacter } from './magicView.ts';
+import { chooseOneFewer, chooseOneMore, countSpells, magicTabLevels, prepareView, refillUses, restRows, type RestCharacter } from './magicView.ts';
+import { pinnedSpellBlocks } from './pinnedSpellBlocks.ts';
 import type { PreparedSpell } from './playState.ts';
 
 const p = (spell: string, level: number, times = 1): PreparedSpell[] => Array.from({ length: times }, () => ({ spell, level }));

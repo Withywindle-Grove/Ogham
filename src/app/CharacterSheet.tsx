@@ -121,14 +121,11 @@ import {
   classSkillsNote,
   combatFieldKeys,
   combatFields,
-  saveModifierLines,
-  saveRules,
   savesOf,
   skillsOf,
   type Skill,
   type WornGear,
 } from "../modules/characters/play.ts";
-import { saveWorking } from "../modules/characters/saveWorking.ts";
 import {
   acTileCaption,
   attackFigures,
@@ -166,6 +163,7 @@ import {
 import { ALIGNMENT_KEY } from "../core/alignments.ts";
 import {
   SaveTiles,
+  saveSheetInput,
   SavesRuleSheet,
   SkillSheet,
   savesGeneralRule,
@@ -1985,19 +1983,8 @@ function SheetView({
   // with an ⓘ that says the general rule once, and then no save's sheet says it (l5b-6); with no line or no rule, no ⓘ
   // and each sheet keeps the rule as before. The Player tab, the full sheet's page and the GM's view alike.
   const savesGeneral = savesGeneralRule(rulesSets);
-  // What a save's Modifiers and its working read: the filled figures, the kindred and class, the scores.
-  const saveInput = {
-    filled: figures.filled,
-    rulesSets,
-    race: figures.race,
-    raceName,
-    klass: figures.klass,
-    className,
-    scores,
-    label: (k: string) => abilityName(k).long,
-    // A picked trait's saveBonus, counted beside the kindred's (pp-14).
-    traits: figures.pickedTraits,
-  };
+  // What a save's sheet reads (FigureSheets.tsx `saveSheetInput`), shared with the Magic tab's Spell save (84-R1).
+  const saveSheet = setting ? saveSheetInput(setting, character, figures) : null;
   const savesBlock =
     saves.length > 0 ? (
       <SheetSection
@@ -2019,21 +2006,7 @@ function SheetView({
         )}
         <SaveTiles
           saves={saves}
-          rules={saveRules(rulesSets, {
-            scoresApart: true,
-            ruleApart: savesGeneral !== null,
-          })}
-          // A save with a working shows each save modifier as a row (pp-30), so its rule's lines leave them out.
-          workedRules={saveRules(rulesSets, {
-            ruleApart: savesGeneral !== null,
-            modifiersApart: true,
-          })}
-          level={character.level}
-          rulesSets={rulesSets}
-          modifiers={(s) => saveModifierLines(s.key, saveInput)}
-          // The counted figure and its at-times lines (pp-24): the one counting, read here and by no sum of the tile's own.
-          working={(s) => saveWorking(s.key, saveInput)}
-          source={classSource}
+          {...(saveSheet ?? { rules: [], rulesSets, source: classSource })}
           lineInHeading
         />
       </SheetSection>

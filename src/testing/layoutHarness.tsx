@@ -641,9 +641,31 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       warden.spellcasting.recover = embersFlag === 'divine' ? 'prayer' : 'restAndStudy';
       warden.spellcasting.castingNeeds = 'Speak the words aloud and move both hands freely.';
       world.tables.library_entries.push({ id: 'entry-fen-magic', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-magic', name: 'Fen magic', data: { id: 'fen-magic', name: 'Fen magic', magic: { text: { blocks: [{ h: 'Memorising spells' }, { p: 'A caster studies at dawn.' }, { h: 'Casting spells' }, { p: 'A caster speaks the words aloud.' }] } } } });
+      // Spell save (84-R1, `magic-bento-18-dec`), with &spellSave=1 too: a save against spells, 13 at level 3, rolled on
+      // a d20 at or over, so the tile reads "Roll d20: 13+ saves.". Invented words.
+      if (new URLSearchParams(window.location.search).get('spellSave') === '1') {
+        Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-fen-magic')!.data as Record<string, unknown>, {
+          rolls: { save: { die: 'd20', pass: 'atOrOver' } },
+          saveCategories: [{ key: 'spells', name: 'Save vs spells', short: 'Spells' }],
+        });
+        const wardenData = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { progression: Record<string, unknown>[] };
+        wardenData.progression = wardenData.progression.map((p) => ({ ...p, saves: { spells: p.level === 3 ? 13 : 15 } }));
+        (world.tables.library_entries.find((e) => e.id === 'entry-fill-level')!.data as { target: string[] }).target.push('saves');
+      }
+      // Memorise (loop 9b, MP-3 #991; 84-C1, 84-P2), with &memorise=1 too: the class memorises a reversible spell's way
+      // (`reverseAt: "memorise"`), so Mire grip's row offers Mire grip and Mire release. Invented words.
+      if (new URLSearchParams(window.location.search).get('memorise') === '1') warden.spellcasting.reverseAt = 'memorise';
       if (embersFlag === 'divine') {
         world.tables.library_entries.push({ id: 'entry-lantern-saint', pack_id: 'pack-fen', kind: 'patron', pack_entry_id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells', data: { id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells', blurb: 'Keeper of the marsh lights.' } });
         Object.assign(wrenRow, { creation: { patron: { id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells' } } });
+        // Pray (loop 9b, MP-4 #992; 84-D1, 84-D2), with &pray=1 too: the warden prays for any spell of the whole list;
+        // with &pray=displeased, the saint is displeased since the clock's start (−1 to rolls, level 2 withheld, the
+        // GM's why). Invented words.
+        const prayFlag = new URLSearchParams(window.location.search).get('pray');
+        if (prayFlag === '1' || prayFlag === 'displeased') warden.spellcasting.type = 'divine';
+        if (prayFlag === 'displeased') {
+          world.tables.patron_standings.push({ actor_id: wren, campaign_id: campaign, favoured: false, since: 0, rolls: 1, spells_a_day: [{ level: 2, count: 0 }], other: null, why: 'Left the shrine burning.', atone: null });
+        }
         // The patron's whole entry (loop 9a, RC-8 #986; 84-N4), with &patronEntry=1 too: the saint's title, depiction,
         // holy symbol, garb by tier, strictures, prayer, two swapped spells and a mark, in the pack's words; no source of
         // its own, so the source line names the pack. Invented words.

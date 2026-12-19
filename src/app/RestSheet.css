@@ -1,0 +1,116 @@
+/* The rest sheets, Memorise and Pray (loop 9b, MP-3 #991; page 84, 84-C1, 84-C2, 84-P2). Every line takes the larger
+   reading size (mt-35): a spell's name 20 px in the heading face (the book type's row title), its line and the notes
+   16 px, the level's heading 14 px small caps over a rule as 84-C1 draws it. */
+.rest-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.rest-sheet__heading {
+  margin: var(--space-3) 0 0;
+  padding-block-end: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: 400;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.rest-sheet__level:first-of-type .rest-sheet__heading {
+  margin-block-start: 0;
+}
+
+/* Under a Notice (84-D2), the first level keeps its space above. */
+.rest-sheet__notice ~ .rest-sheet__level:first-of-type .rest-sheet__heading {
+  margin-block-start: var(--space-3);
+}
+
+.rest-sheet .list-row__sub,
+.rest-sheet__note,
+.rest-sheet__keeps {
+  font-size: var(--text-16);
+}
+
+.rest-sheet__note,
+.rest-sheet__keeps {
+  margin: 0;
+  color: var(--ink);
+}
+
+/* A long name wraps beside its stepper (84-P2); a word too long for the row breaks rather than push the stepper off. */
+.rest-sheet .list-row__title {
+  overflow-wrap: anywhere;
+}
+
+/* A chosen spell's name in the book's bold (as Prepare's finding 12). */
+.rest-row__chosen {
+  font-weight: var(--weight-book-name);
+}
+
+/* A reversible spell's row (84-C1): the row, then its two ways under the name; one rule under the pair. */
+.rest-row--ways {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.rest-row--ways > .list-row {
+  border-block-end: none;
+}
+
+.rest-row__way {
+  padding-block-end: var(--space-2);
+}
+
+/* A spell of a level the patron withholds (84-D2): its name greyed, its line saying by whom. */
+.rest-row--withheld .list-row__title {
+  color: var(--muted);
+}
+
+/* The Notice (mt-38 finding 1): the full box, no side bar; the warning's edge for the book not at hand (84-C2). */
+.rest-sheet__notice {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-control) solid var(--warning);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  font-size: var(--text-16);
+  overflow-wrap: anywhere;
+}
+
+.rest-sheet__notice-lead {
+  color: var(--warning);
+  font-weight: var(--weight-bold);
+}
+
+/* The foot (84-C1): the rules link at the left, the buttons at the right, 56 px high (mt-18); on a narrow sheet the
+   buttons take their own row under the link, across the sheet (84-P2). It is the dialog's foot (`.dialog__actions`),
+   so it stays in view while the levels scroll, but keeps its own row, never the dialog's stacked column. */
+.rest-sheet > .rest-sheet__foot.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.rest-sheet__rules {
+  align-self: center;
+  text-align: start;
+}
+
+.rest-sheet__buttons {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  min-inline-size: 0;
+}
+
+.rest-sheet__buttons .stacked-button {
+  min-block-size: var(--tap-hp);
+  font-size: var(--text-16);
+}

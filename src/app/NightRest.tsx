@@ -30,6 +30,7 @@ import {
   type LimitedAbility,
 } from "../modules/characters/playState.ts";
 import { loadRestActors } from "../modules/characters/restLoad.ts";
+import { standingCut } from "../modules/characters/memorisePray.ts";
 import type { CampaignSetting } from "../modules/library/settingInPlay.ts";
 import { characterFigures } from "./fromSetting.ts";
 import "./NightRest.css";
@@ -75,6 +76,9 @@ export async function loadRestCharacters(
           id: a.ref.id,
           play: a.play,
           slots: slotsOf(figures.filled),
+          // The patron's penalty cuts a level when the chosen spells become ready (MP-2). The book is at hand until
+          // loop 9c gives books a state.
+          limits: { cut: standingCut(a.standing) },
           // The class's and kindred's powers, then the carried items' (RC-10, #988): their uses come back alike.
           powers: [
             ...limitedAbilities(figures.klass, figures.race, a.level),
@@ -127,7 +131,7 @@ export async function applyNightRest({
       (await act(setSpells, {
         character: who.ref,
         ready: back.ready,
-        chosen: null,
+        chosen: back.chosen ?? null,
         spellsCast: {},
       })) === null
     )
