@@ -350,14 +350,13 @@ export function placeCheckOf(chain: readonly ChainEntry[], switches: readonly Ru
 }
 
 /**
- * A "none" check's card (G-27, dg-3; dg-17 findings 2 and 4), on the place page's "Checks here" and the Rules sheet:
- * in force, "No encounters here." over the pack's sentence and whose rule it is only; switched off, "Encounters as usual
- * here." over the setting's check applying again. `setting` is "the setting's <check>", as the built toasts say it.
+ * A "none" check's card (G-27, dg-3; dg-17 findings 2 and 4), in the Rules sheet (the place page's "Checks here" went in pp93-1):
+ * in force, "No encounters here." over whose rule it is only, the pack's sentence behind an ⓘ (gpp-15); switched off,
+ * "Encounters as usual here." over the setting's check applying again. `setting` is "the setting's <check>", as the built toasts say it.
  */
-export function noEncountersWords(check: Pick<PlaceCheck, 'owner' | 'inForce' | 'sentence'>, setting: string): { title: string; line: string } {
+export function noEncountersWords(check: Pick<PlaceCheck, 'owner' | 'inForce'>, setting: string): { title: string; line: string } {
   if (!check.inForce) return { title: 'Encounters as usual here.', line: `${capitalised(setting)} applies here again, until you switch this back.` };
-  const own = `${possessive(check.owner.name)} own rule.`;
-  return { title: 'No encounters here.', line: check.sentence ? `${check.sentence} ${own}` : own };
+  return { title: 'No encounters here.', line: `${possessive(check.owner.name)} own rule.` };
 }
 
 /**

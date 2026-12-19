@@ -2518,6 +2518,7 @@ if (p1Page && p1Head) {
 //   &strip=long  the harbour's own procedure of seven long-named steps (S7; see the harbour).
 //   &strip=words  the harbour's own procedure of seven steps, one named in two words and one in a single 14-letter word
 //                (scene-test-small-fixes: a label wraps between words only; see the harbour).
+//   &stripAt=setting  with &strip: the same steps as the setting's procedure too, for the players' strip (#1385).
 //   &name=long|word  the harbour's name at length, or with one over-long word (the place card's head, 5b's round).
 //   &kinds=p2p  the places typed as p2p-1 names them (an Area holding Locations), for the trail's panel (B2; see below).
 //   &dropped=1  with spots or spot (#969): the reads of the places' lines, the pack's tables and the watch's stat block
@@ -3145,6 +3146,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         },
       ],
     };
+  // &stripAt=setting with &strip=long or words (#1385): the same seven steps as the setting's own procedure too, so the
+  // players' strip, which never reads the GM's place (S7), draws them; the GM's band has no strip during an expedition
+  // since gpp-5, so the strip's checks are made on the players' Scene.
+  if (new URLSearchParams(window.location.search).get('stripAt') === 'setting' && 'procedure' in harbour)
+    world.tables.library_entries.push({ id: 'entry-fen-strip', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-strip', name: 'Fen strip', data: { id: 'fen-strip', name: 'Fen strip', procedure: harbour.procedure } });
   // &weather=due (B12, p2p-20; the review of #1048): outdoors, the setting has a weather rule and today's weather is not
   // rolled yet, so the Weather fact is due ("To roll") and the folded band shows its one line.
   if (outdoors && daylightRules && new URLSearchParams(window.location.search).get('weather') === 'due')

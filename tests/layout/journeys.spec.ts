@@ -240,9 +240,9 @@ for (const size of [
     });
 
     // M5 step 11, places per group (plain tests, not numbered journeys). The GM and the player can't share one page's
-    // fake world, so the two sides are tested apart: the GM's side clicked through from Start expedition, and the
-    // player's side on a seeded expedition whose place is already shown.
-    test('Places: the GM starts at a typed place and shows players (375 px phone, tablet)', async ({ page }) => {
+    // fake world, so the two sides are tested apart: the GM's side clicked through from Start expedition (since gpp-1,
+    // with no "+ Piece" to add one), and the player's side on a seeded expedition whose place is already shown.
+    test('Places: the GM starts at a typed place, with no + Piece (375 px phone, tablet)', async ({ page }) => {
       await gmScene(page, true);
       // Through the picker (pull request 2): Where? opens it; Other… takes a typed name.
       await page.getByRole('button', { name: 'Depart' }).click();
@@ -254,19 +254,11 @@ for (const size of [
       await expect(page.getByRole('heading', { name: 'The Moth Gallery' }).first()).toBeVisible();
       // B16: no "Only you see this" on the GM's card.
       await expect(page.getByText('Only you see this')).toHaveCount(0);
-      // M5b g2 (B1): a place is pieces. + Piece alone at first; add one, then show it with its eye button.
-      await page.getByRole('button', { name: '+ Piece' }).click();
-      await page.getByLabel('What players will see').fill('A low vaulted hall, knee-deep in black water');
-      await page.getByRole('button', { name: 'Add', exact: true }).click();
-      // The new piece is on the page, with no count at the foot (#1133 B, G3).
-      await expect(page.getByRole('button', { name: 'Edit piece: A low vaulted hall, knee-deep in black water' })).toBeVisible();
-      await expect(page.locator('.place-page__foot').getByText(/of \d+ shown/)).toHaveCount(0);
-      const eye = page.getByRole('button', { name: 'Show players' });
-      const box = await eye.boundingBox();
-      expect(box && Math.round(box.width) >= 44 && Math.round(box.height) >= 44).toBe(true);
-      await eye.click();
-      await expect(page.getByRole('button', { name: 'Hide from players' })).toBeVisible();
-      await expect(page.locator('.place-page__foot').getByRole('button', { name: 'Hide all' })).toBeVisible();
+      // A typed place has no pieces, and the GM's place page no "+ Piece", "+ Picture" or "Hide all" since gpp-1
+      // (gm-place-page GP3, #1387): nothing to add or show here. Showing a piece is checked on a place from a pack
+      // (placeHead.spec.ts).
+      for (const name of ['+ Piece', '+ Picture', 'Hide all']) await expect(page.getByRole('button', { name })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Show players' })).toHaveCount(0);
     });
 
     test('Places: a player sees the place the GM has shown on Scene (375 px phone, tablet)', async ({ page }) => {

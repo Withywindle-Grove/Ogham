@@ -23,7 +23,9 @@
 //   FactSheet: a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, PL8, approved 2026-11-14, ap-10):
 //     the fact's own state as labelled lines, then "The rule" in the book's format with its source, where the
 //     player's copy of the setting has words for it; nothing to run.
-// Nothing here is the GM's alone: the players' top (S15) uses the same parts with the facts it may read.
+// Nothing here is the GM's alone: the players' top (S15) uses the same parts with the facts it may read. The GM's band
+// is one row since #1385 (pp93-1, gpp-3 to gpp-5; 93-18C): it gives no session line, no date line and no fold, which
+// stand in the Menu bar (SceneBarWords.tsx), and during an expedition it draws no facts row.
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { RuleBlock } from '../modules/expedition/placeRules.ts';
 import type { Fact, FactLine } from '../modules/expedition/sceneTop.ts';
@@ -61,18 +63,19 @@ export interface TopFold {
 }
 
 export function SceneBand({
-  over,
+  over = null,
   overLink = null,
   heading,
   onHeading,
-  date,
+  date = null,
   under = null,
   actions,
   menu = null,
   fold = null,
   returnedAt = 0,
 }: {
-  over: string;
+  /** The session line; none on the GM's band, whose session line is the Menu bar's (gpp-3; 93-18C). */
+  over?: string | null;
   /**
    * The GM's session number as a quiet link before `over` (FX2-14; page 72, 72-G2): "Session 4.", underlined as "Set
    * the date" is, 44 px tall, read aloud "Session 4. Change the number". None on the players' band.
@@ -81,7 +84,8 @@ export function SceneBand({
   heading: string;
   /** Opens the procedure (fl-5): the heading is then a button. */
   onHeading?: () => void;
-  date: DateLine;
+  /** The date line; none on the GM's band, whose date is the Menu bar's (gpp-3; 93-18C). */
+  date?: DateLine | null;
   under?: string | null;
   actions: ReactNode;
   menu?: ReactNode;
@@ -94,7 +98,7 @@ export function SceneBand({
   returnedAt?: number;
 }) {
   const due = fold && !fold.open ? fold.due.filter(isDue) : [];
-  const line = (
+  const line = date && (
     <>
       <span className="scene-band__date">
         {date.icon && <Icon name={date.icon} size={18} />}
@@ -116,14 +120,16 @@ export function SceneBand({
   return (
     <div className="scene-band">
       <div className="scene-band__words">
-        <p className="scene-band__over">
-          {overLink && (
-            <button type="button" className="scene-band__over-link" aria-label={overLink.label} aria-haspopup="dialog" onClick={overLink.onTap}>
-              {overLink.words}
-            </button>
-          )}
-          {overLink && over ? ` ${over}` : over}
-        </p>
+        {(over || overLink) && (
+          <p className="scene-band__over">
+            {overLink && (
+              <button type="button" className="scene-band__over-link" aria-label={overLink.label} aria-haspopup="dialog" onClick={overLink.onTap}>
+                {overLink.words}
+              </button>
+            )}
+            {overLink && over ? ` ${over}` : over}
+          </p>
+        )}
         <h2 className="scene-band__heading">
           {onHeading ? (
             <button type="button" className="scene-band__heading-button" aria-haspopup="dialog" onClick={onHeading}>
@@ -133,12 +139,12 @@ export function SceneBand({
             <ValueReturn at={returnedAt}>{heading}</ValueReturn>
           )}
         </h2>
-        {date.onSet ? (
+        {date?.onSet ? (
           <button type="button" className="scene-band__date-line scene-band__date-line--tap" onClick={date.onSet}>
             {line}
           </button>
         ) : (
-          <p className="scene-band__date-line">{line}</p>
+          date && <p className="scene-band__date-line">{line}</p>
         )}
         {/* TF1 C, TF1b C: folded, a due fact still shows, one small line each under the date (and the light). */}
         {due.length > 0 && (

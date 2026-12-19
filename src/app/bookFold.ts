@@ -1,23 +1,19 @@
-// "From the book, for the GM" (fx3-10; page 77, 77-H1; #1299): what the fold on one place's card holds, the book's
-// words no piece says and the rows no piece names. Pure; `BookTextFold` (PlaceFacts.tsx) only draws it.
+// The book's text for the GM (fx3-10; page 77, 77-H1; #1299; book mode since pp93-1, 93-16): what book mode on one
+// place's card holds, the book's words no piece says and the rows no piece names. Pure; `BookTextBody` (PlaceFacts.tsx)
+// only draws it.
 import type { HandRow } from '../modules/expedition/pieceNames.ts';
 import { sectionFirstLine, type PlaceBookText } from '../modules/expedition/placeFacts.ts';
 import type { RuleBlock } from '../modules/expedition/placeRules.ts';
 
 /**
- * What "From the book, for the GM" holds (fx3-10; page 77, 77-H1; replacing sf-24's quiet line; #1299): the book's
- * words (on a place with pieces, those no piece says), the rows no piece names, and the words its folded row shows.
+ * What book mode holds (fx3-10; page 77, 77-H1; replacing sf-24's quiet line; #1299; pp93-1): the book's words (on a
+ * place with pieces, those no piece says) and the rows no piece names.
  */
 export interface BookFold<D> {
   words: PlaceBookText | null;
   statLines: readonly HandRow<D>[];
   items: readonly HandRow<D>[];
-  /** Folded, under the heading: the rows' names ("Eel, Old Harl") on a place with pieces, else the book's first line. */
-  folded: string;
 }
-
-/** The fold rows' names, comma-joined, in the order drawn ("Eel, Old Harl"); a row with no name gives none. */
-export const foldNamesLine = <D>(rows: readonly HandRow<D>[]): string => rows.flatMap((r) => (r.form === 'missing' ? [] : [r.name])).join(', ');
 
 /** A piece's words as the fold reads them: its lead-in, if any, and its words (a `Piece` is one). */
 export interface SaidPiece {
@@ -104,7 +100,7 @@ export function blocksNoPieceSays(blocks: readonly RuleBlock[], pieces: readonly
   return kept;
 }
 
-/** The first words of some blocks, cut as a folded section's are (mc-40): the first block that has words, past any sub-heading. */
+/** The first words of some blocks, cut as a folded section's are (mc-40): the first block that has words, past any sub-heading (the words' `firstLine`). */
 function blocksFirstLine(blocks: readonly RuleBlock[]): string {
   for (const block of blocks) {
     const words = block.kind === 'p' ? block.text || block.lead : block.kind === 'list' ? (block.items[0] ?? '') : block.kind === 'box' ? block.title || blocksFirstLine(block.blocks) : block.kind === 'table' ? block.title : '';
@@ -117,8 +113,8 @@ function blocksFirstLine(blocks: readonly RuleBlock[]): string {
  * The book fold of one place's card (fx3-10; page 77, 77-H1; #1299). `pieces` are the card's pieces (their lead-ins and
  * words); none means a place with no pieces (reading ahead counts as one). On a place with pieces the fold keeps only the book's
  * blocks no piece says (`blocksNoPieceSays`: a person's "Wants" and "Fears" lines stay) and the rows no piece names;
- * folded, its line names those rows, else the first of the words left; with neither, no fold. A place with no pieces
- * keeps the book's words, folded to their first line, and the rows after them. Null: no fold is drawn. Pure.
+ * with neither, no fold. A place with no pieces keeps the book's words and the rows after them. Null: no book text, so
+ * no book button. Pure.
  */
 export function bookFoldOf<D>(pieces: readonly SaidPiece[], text: PlaceBookText | null, rows: { statLines: readonly HandRow<D>[]; items: readonly HandRow<D>[] } | null): BookFold<D> | null {
   const statLines = rows?.statLines ?? [];
@@ -128,8 +124,8 @@ export function bookFoldOf<D>(pieces: readonly SaidPiece[], text: PlaceBookText 
     const left = text ? blocksNoPieceSays(text.blocks, pieces) : [];
     const words = left.length > 0 ? { blocks: left, firstLine: blocksFirstLine(left) } : null;
     if (!words && all.length === 0) return null;
-    return { words, statLines, items, folded: all.length > 0 ? foldNamesLine(all) : (words?.firstLine ?? '') };
+    return { words, statLines, items };
   }
   if (!text && all.length === 0) return null;
-  return { words: text, statLines, items, folded: text?.firstLine ?? '' };
+  return { words: text, statLines, items };
 }

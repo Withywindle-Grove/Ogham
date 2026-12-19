@@ -17,12 +17,10 @@ import { OfflinePill } from '../ui/parts.tsx';
 import './TopRow.css';
 import { usePhone } from './useWide.ts';
 
-// The one row at the top of every screen but sign-in and Your campaigns (2026-10-23): a back link on the left,
-// the GM's Reference (open book, M5 gate B4), Log and ⋯ on the right (Log inside a campaign only). At a campaign screen's top level the back link shows the campaign's sigil and name
+// The one row at the top of every screen but sign-in and Your campaigns (2026-10-23): a back link on the left, the GM's Reference (open book, M5 gate B4), Log and ⋯ on the right (Log inside a campaign only). At a campaign screen's top level the back link shows the campaign's sigil and name
 // ("‹ The Ash Barrows"); sub-screens name where they go back to ("‹ Players"). The ⋯ holds the
 // screen's own options, then This device, Rules library and Sign out. It stays at the top as you scroll (2026-10-23).
-// Below it, on every screen inside a provider: what the screen's owner puts there (the GM's Compact time strip during
-// an adventure, DG2), so it stays in view as you scroll too.
+// Below it, on every screen inside a provider: what the screen's owner puts there (the GM's Compact time strip during an adventure, DG2), so it stays in view as you scroll too.
 const BelowTopRow = createContext<ReactNode>(null);
 
 /** What shows under the top row on every screen below this (DG2: the GM's Compact time strip). */
@@ -128,6 +126,9 @@ export function TopRow({
     sigil?: ReactNode;
     /** The title as a tap (mpd-7): the GM's "Rename <campaign> and change its sigil". */
     titleTap?: { label: string; onOpen: () => void };
+    /** The GM Scene's session line, after the left group, and its date, before "!" (gpp-3; 93-22), one line each. */
+    session?: ReactNode;
+    date?: ReactNode;
   };
   /** The GM's phone row (#1336; 92-P5, 92-P5s): ≡, `notices`, the name, `urgent`, ✉; Reference in the drawer. Given on a phone and on its side (≡ there too). */
   phoneRow?: { notices: ReactNode; urgent: ReactNode };
@@ -225,6 +226,7 @@ export function TopRow({
       <div ref={row} className="top-row top-row--standard top-row--menu-bar">
         <div className="top-row__lead top-row__lead--menu-bar">
           <MenuBarStart drawerTitle={drawer ?? shownTitle ?? ''} onYourCampaigns={onBack} {...menuBar} />
+          {menuBar.session && <span className="top-row__words">{menuBar.session}</span>}
         </div>
         {shownTitle ? (
           <MenuBarTitle sigil={menuBar.sigil} tap={menuBar.titleTap}>
@@ -237,6 +239,7 @@ export function TopRow({
           <span />
         )}
         <div className="top-row__end">
+          {menuBar.date && <span className="top-row__words">{menuBar.date}</span>}
           {pillAtEnd}
           <span className="top-row__group top-row__group--end">
             {menuBar.urgent}

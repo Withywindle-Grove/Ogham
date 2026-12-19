@@ -156,9 +156,10 @@ for (const width of [820, 1180]) {
       await expect(dialog).toHaveCount(0);
       const name = bar(page).getByRole('button', { name: `Rename ${long} and change its sigil` });
       await expect(name).toBeVisible();
-      // At 820 it is cut with "…"; at 1180 it fits whole. Either way it ends before Messages.
+      // Cut with "…" at both widths: on the Scene the bar also holds the session line and the date, and the title
+      // gives way first (gpp-3, #1385; 93-22; it fitted whole at 1180 before). Either way it ends before Messages.
       const cut = await name.locator('.top-row__title').evaluate((el) => el.scrollWidth > el.clientWidth + 1);
-      expect(cut).toBe(width < 1024);
+      expect(cut).toBe(true);
       const t = (await name.boundingBox())!;
       const messages = (await bar(page).getByRole('button', { name: /^Messages/ }).boundingBox())!;
       expect(t.x + t.width).toBeLessThanOrEqual(messages.x + 0.5);
