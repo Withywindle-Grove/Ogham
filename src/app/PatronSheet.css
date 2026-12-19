@@ -39,3 +39,9 @@
   align-self: center;
   text-align: start;
 }
+
+/* The GM's foot (84-N2, 84-N2b): the rules link at the left, Done at the right. */
+.patron-sheet__foot--gm {
+  justify-content: space-between;
+  row-gap: var(--space-2);
+}

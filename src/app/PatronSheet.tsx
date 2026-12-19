@@ -4,7 +4,8 @@
 // disfavoured since the campaign date; while disfavoured the penalty in words (`standingView`) and the sub-headings Why
 // and To atone, each only where the GM wrote it, and "Set by your GM."; at its foot "Full entry ›" (the patron's whole
 // entry, `PatronEntrySheet`, RC-8) and "Rules: Deity disfavour ›" (Magic rules at its section). The GM's parts (the
-// Favoured switch, Penalty, Reduced spellcasting; 84-N2, MP-6) go in `gm`, in place of the player's standing lines.
+// Favoured switch, Penalty, Reduced spellcasting; 84-N2, MP-6, `GmPatronParts`) go in `gm`, in place of the player's
+// standing lines: the facts lose "Standing" (the switch says it), and the foot is "Rules: Deity disfavour ›" and Done.
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { standingView } from '../modules/characters/memorisePray.ts';
@@ -56,8 +57,11 @@ export function PatronSheet(props: {
   /** Magic rules at the disfavour section; null with no magic chapter (no link). */
   onRules: (() => void) | null;
   onClose: () => void;
-  /** The GM's parts (MP-6, 84-N2), in place of the player's standing lines. */
-  gm?: ReactNode;
+  /**
+   * The GM's parts (MP-6, 84-N2), in place of the player's standing lines, given the standing as read and `saved`, which
+   * takes each standing the GM saves, so the heading's mask and the tile's follow it.
+   */
+  gm?: (standing: PatronStanding, saved: (standing: PatronStanding) => void) => ReactNode;
 }) {
   const { db, character, setting, onRead } = props;
   const [read, setRead] = useState<StandingRead | null>(null);
@@ -74,48 +78,53 @@ export function PatronSheet(props: {
     // Read once as it opens; the tab's setter needn't start it again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, character.id, character.campaignId, setting]);
-  return read ? <PatronSheetCard {...props} read={read} /> : null;
+  const saved = (standing: PatronStanding) => {
+    setRead((had) => ({ standing, since: had?.since ?? null }));
+    onRead(standing);
+  };
+  return read ? <PatronSheetCard {...props} read={read} saved={saved} /> : null;
 }
 
-function PatronSheetCard({ character, patron, onFullEntry, onRules, onClose, gm, read }: Parameters<typeof PatronSheet>[0] & { read: StandingRead }) {
-  // Unreadable: the pop-up still names the patron and opens the entry, with no standing (no mask, no lines).
+function PatronSheetCard({ character, patron, onFullEntry, onRules, onClose, gm: gmParts, read, saved }: Parameters<typeof PatronSheet>[0] & { read: StandingRead; saved: (standing: PatronStanding) => void }) {
+  // Unreadable: the pop-up still names the patron and opens the entry, with no standing (no mask, no lines); the GM's
+  // parts too wait for a standing read.
   const words = read.standing ? patronSheetWords(character.name, read.standing, read.since) : null;
+  const gm = gmParts && read.standing ? gmParts(read.standing, saved) : null;
+  if (gm && words) return <GmCard patron={patron} words={words} onRules={onRules} onClose={onClose}>{gm}</GmCard>;
   return (
     <BookFacesScope.Provider value>
       <Dialog label={patron.name} onClose={onClose} bookHeading titleMark={words ? <PatronMask favoured={words.favoured} size="large" /> : undefined}>
         <div className="patron-sheet">
-          {gm ?? (
-            words && (
-              <>
-                <p className="book-line patron-sheet__facts">
-                  {words.facts.map((f) => (
-                    <span key={f.label} className="patron-sheet__fact">
-                      <span className="book-label">{f.label}</span> {f.words}
-                    </span>
-                  ))}
+          {words && (
+            <>
+              <p className="book-line patron-sheet__facts">
+                {words.facts.map((f) => (
+                  <span key={f.label} className="patron-sheet__fact">
+                    <span className="book-label">{f.label}</span> {f.words}
+                  </span>
+                ))}
+              </p>
+              {words.penalty && (
+                <p className="book-line">
+                  <span className="book-label">Penalty</span> {words.penalty}
                 </p>
-                {words.penalty && (
-                  <p className="book-line">
-                    <span className="book-label">Penalty</span> {words.penalty}
-                  </p>
-                )}
-                {words.why && (
-                  <>
-                    <h3 className="book-subhead">Why</h3>
-                    <p className="book-line">{words.why}</p>
-                  </>
-                )}
-                {words.atone && (
-                  <>
-                    <h3 className="book-subhead">To atone</h3>
-                    <p className="book-line">{words.atone}</p>
-                  </>
-                )}
-              </>
-            )
+              )}
+              {words.why && (
+                <>
+                  <h3 className="book-subhead">Why</h3>
+                  <p className="book-line">{words.why}</p>
+                </>
+              )}
+              {words.atone && (
+                <>
+                  <h3 className="book-subhead">To atone</h3>
+                  <p className="book-line">{words.atone}</p>
+                </>
+              )}
+            </>
           )}
           <div className="patron-sheet__foot">
-            {words && !words.favoured && !gm && <span className="patron-sheet__set-by">Set by your GM.</span>}
+            {words && !words.favoured && <span className="patron-sheet__set-by">Set by your GM.</span>}
             <button type="button" className="button-quiet patron-sheet__link" onClick={onFullEntry}>
               Full entry ›
             </button>
@@ -124,6 +133,42 @@ function PatronSheetCard({ character, patron, onFullEntry, onRules, onClose, gm,
                 Rules: Deity disfavour ›
               </button>
             )}
+          </div>
+        </div>
+      </Dialog>
+    </BookFacesScope.Provider>
+  );
+}
+
+/**
+ * The GM's pop-up (84-N2, 84-N2b): the name and mask; "Patron deity" and "Served by" (no "Standing": the switch says it);
+ * the GM's parts; at the foot "Rules: Deity disfavour ›" at the left and Done, which closes (each change is saved as
+ * it is made).
+ */
+function GmCard({ patron, words, onRules, onClose, children }: { patron: Patron; words: PatronSheetWords; onRules: (() => void) | null; onClose: () => void; children: ReactNode }) {
+  return (
+    <BookFacesScope.Provider value>
+      <Dialog label={patron.name} onClose={onClose} bookHeading titleMark={<PatronMask favoured={words.favoured} size="large" />}>
+        <div className="patron-sheet">
+          <p className="book-line patron-sheet__facts">
+            {words.facts
+              .filter((f) => f.label !== 'Standing')
+              .map((f) => (
+                <span key={f.label} className="patron-sheet__fact">
+                  <span className="book-label">{f.label}</span> {f.words}
+                </span>
+              ))}
+          </p>
+          {children}
+          <div className="patron-sheet__foot patron-sheet__foot--gm">
+            {onRules && (
+              <button type="button" className="button-quiet patron-sheet__link" onClick={onRules}>
+                Rules: Deity disfavour ›
+              </button>
+            )}
+            <button type="button" className="button-primary patron-sheet__done" onClick={onClose}>
+              Done
+            </button>
           </div>
         </div>
       </Dialog>

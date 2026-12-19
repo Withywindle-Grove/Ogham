@@ -1,0 +1,281 @@
+// The GM's parts of the patron's pop-up (loop 9b, MP-6 #994; spec magic-tab-memorise-and-pray, Solution: The patron's
+// standing, stories 42 to 55; page 84, frames 84-N2, 84-N2b and 84-N3, approved 2026-12-10, mt-27, mt-37). On the GM's
+// device the pop-up (`PatronSheet`, MP-5) takes these in its `gm` slot:
+//   GmPatronParts             "Favoured" with its switch (on: favoured, glowing gold); while off, Penalty (−X to rolls
+//                             with a stepper, Reduced spellcasting, Other with words; pick any), Why (optional) and To
+//                             atone (optional). In favour they hide, and their words are kept (story 51).
+//   ReducedSpellcastingSheet  84-N3: a stepper a spell level of the class, "normally 2 a day", 0 withholds; Done.
+//   PatronPopUp               the Magic tab's door: the player's pop-up, with the GM's parts on the GM's device.
+// Each change saves at once through `setPatronStanding` (MP-1). No toast: every change shows in place (06, Toasts with
+// Undo, table 92-T, as #1337 sorted the Magic tab); the changed control glows once (`useTapGlow`) and the log keeps its
+// Undo. A refusal is the pop-up from the tapped control (`sayFailed`). A demon patron works the same way: nothing here
+// reads the patron's kind.
+import { useId, useRef, useState, type ComponentProps } from 'react';
+import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import type { Db } from '../core/supabase.ts';
+import { setPatronStanding, type PatronStanding, type SpellsADay, type StandingSet } from '../modules/characters/patronStanding.ts';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { sayFailed, tappedButton } from '../ui/onScreen.ts';
+import { Chip, ListRow, RowList, Stepper, Switch } from '../ui/parts.tsx';
+import { useToast } from '../ui/ToastHost.tsx';
+import { PatronSheet } from './PatronSheet.tsx';
+import { RestSheetFoot } from './RestSheet.tsx';
+import { registry } from './services.ts';
+import { useTapGlow } from './tapGlow.ts';
+import './GmPatronParts.css';
+
+/** The words of a reduced level on the pop-up's row and the sheet (84-N2, 84-N3): "Level 2 spells withheld", "Level 1: 1 a day". */
+export const reducedWords = (cut: readonly SpellsADay[]): string =>
+  cut.length === 0
+    ? 'No level reduced'
+    : [...cut]
+        .sort((a, b) => a.level - b.level)
+        .map((c, i) => `${i === 0 ? 'Level' : 'level'} ${c.level}${c.count === 0 ? ' spells withheld' : `: ${c.count} a day`}`)
+        .join(', ');
+
+/** A level's line on 84-N3: "normally 2 a day", ", withheld" at 0 (a comma for the frame's dot, words rule 11). */
+export const normallyLine = (normal: number, count: number) => `normally ${normal} a day${count === 0 ? ', withheld' : ''}`;
+
+/** The spells a day kept after a level's stepper moves: a level back at its normal count leaves the list. */
+export function withLevel(cut: readonly SpellsADay[], level: number, count: number, normal: number): SpellsADay[] {
+  const rest = cut.filter((c) => c.level !== level);
+  return (count >= normal ? rest : [...rest, { level, count }]).sort((a, b) => a.level - b.level);
+}
+
+const setOf = (s: PatronStanding): StandingSet => ({ favoured: s.favoured, rolls: s.rolls, spellsADay: s.spellsADay, other: s.other, why: s.why, atone: s.atone });
+
+type Who = { id: string; campaignId: string; name: string };
+
+/**
+ * The GM's parts (84-N2, 84-N2b). `standing` is the pop-up's read, `saved` takes each standing the database gives back.
+ * `slots`: the class's spells a day by level (index 0 is level 1), the normal counts on 84-N3.
+ */
+export function GmPatronParts({
+  db,
+  user,
+  character,
+  standing,
+  saved,
+  slots,
+}: {
+  db: Db;
+  user: CurrentUser;
+  character: Who;
+  standing: PatronStanding;
+  saved: (standing: PatronStanding) => void;
+  slots: readonly number[];
+}) {
+  // The set as the GM has made it, ahead of the database: each change sends the whole set, one after another.
+  const [set, setSet] = useState<StandingSet>(() => setOf(standing));
+  const latest = useRef(set);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  // A pick turned on before it holds anything (Reduced spellcasting before a level moves, Other before its words).
+  const [picked, setPicked] = useState({ reduced: false, other: false });
+  const [reducing, setReducing] = useState(false);
+  const { glow, glowClass } = useTapGlow();
+  const blocked = useBlockedSheet();
+  const toast = useToast();
+  const ids = useId();
+
+  function save(change: Partial<StandingSet>, glowId: string) {
+    const next = { ...latest.current, ...change };
+    latest.current = next;
+    setSet(next);
+    const button = tappedButton();
+    queue.current = queue.current.then(async () => {
+      const result = await runCommand(registry, db, user, setPatronStanding, { character: { id: character.id, campaignId: character.campaignId }, ...next });
+      if (!result.ok) {
+        // Back to what the database holds, and say why from the tapped control.
+        latest.current = setOf(standing);
+        setSet(latest.current);
+        return sayFailed(blocked.explain, toast, result.message, button);
+      }
+      saved(result.value);
+      glow(glowId);
+    });
+  }
+
+  const levels = slots.map((normal, i) => ({ level: i + 1, normal })).filter((l) => l.normal > 0);
+  const reducedOn = set.spellsADay.length > 0 || picked.reduced;
+  const otherOn = set.other !== null || picked.other;
+
+  return (
+    <div className="gm-patron">
+      <div className={glowClass('gm-patron__favoured', 'favoured')}>
+        <Switch label={<b>Favoured</b>} on={set.favoured} favoured onChange={(on) => save({ favoured: on }, 'favoured')} />
+      </div>
+      {!set.favoured && (
+        <>
+          <h3 className="gm-patron__section">Penalty</h3>
+          <div className="gm-patron__picks" role="group" aria-label="Penalty">
+            <Chip pressed={set.rolls !== null} className={glowClass('gm-patron__pick', 'rolls')} onClick={() => save({ rolls: set.rolls === null ? 1 : null }, 'rolls')}>
+              −X to rolls
+            </Chip>
+            <Chip
+              pressed={reducedOn}
+              className={glowClass('gm-patron__pick', 'reduced')}
+              onClick={() => {
+                if (reducedOn) {
+                  setPicked((p) => ({ ...p, reduced: false }));
+                  if (set.spellsADay.length > 0) save({ spellsADay: [] }, 'reduced');
+                } else {
+                  setPicked((p) => ({ ...p, reduced: true }));
+                  setReducing(true);
+                }
+              }}
+            >
+              Reduced spellcasting
+            </Chip>
+            <Chip
+              pressed={otherOn}
+              className={glowClass('gm-patron__pick', 'other')}
+              onClick={() => {
+                setPicked((p) => ({ ...p, other: !otherOn }));
+                if (otherOn && set.other !== null) save({ other: null }, 'other');
+              }}
+            >
+              Other
+            </Chip>
+          </div>
+          {(set.rolls !== null || reducedOn) && (
+            <RowList>
+              {set.rolls !== null && (
+                <div className={glowClass('gm-patron__row', 'rolls-step')}>
+                  <ListRow
+                    title="To rolls"
+                    control={
+                      <Stepper
+                        label="Penalty to rolls"
+                        value={set.rolls}
+                        min={1}
+                        max={99}
+                        figure={`−${set.rolls}`}
+                        onChange={(n) => save({ rolls: n }, 'rolls-step')}
+                        onLimit={(side) =>
+                          blocked.explain(side === 'min' ? 'The penalty is at least −1.' : 'The penalty is at most −99.', side === 'min' ? 'To drop it, tap −X to rolls.' : '', tappedButton())
+                        }
+                      />
+                    }
+                  />
+                </div>
+              )}
+              {reducedOn && (
+                <div className={glowClass('gm-patron__row', 'reduced-row')}>
+                  <ListRow title={reducedWords(set.spellsADay)} openLabel={`Reduced spellcasting: ${reducedWords(set.spellsADay)}`} onOpen={() => setReducing(true)} />
+                </div>
+              )}
+            </RowList>
+          )}
+          {otherOn && <WordsField id={`${ids}-other`} label="Other penalty" stored={set.other} onSave={(other) => save({ other }, 'other-words')} className={glowClass('gm-patron__field', 'other-words')} />}
+          <WordsField id={`${ids}-why`} label="Why (optional)" heading stored={set.why} onSave={(why) => save({ why }, 'why')} className={glowClass('gm-patron__field', 'why')} />
+          <WordsField id={`${ids}-atone`} label="To atone (optional)" heading stored={set.atone} onSave={(atone) => save({ atone }, 'atone')} className={glowClass('gm-patron__field', 'atone')} />
+        </>
+      )}
+      {/* Its pop-ups keep their own form (CLAUDE.md, Things Claude gets wrong). */}
+      <SheetScope.Provider value={false}>
+        {reducing && (
+          <ReducedSpellcastingSheet
+            who={character.name}
+            levels={levels.map((l) => ({ ...l, count: set.spellsADay.find((c) => c.level === l.level)?.count ?? l.normal }))}
+            onStep={(level, count, normal) => save({ spellsADay: withLevel(latest.current.spellsADay, level, count, normal) }, 'reduced-row')}
+            onClose={() => {
+              setReducing(false);
+              // Nothing reduced: the pick goes back off.
+              if (latest.current.spellsADay.length === 0) setPicked((p) => ({ ...p, reduced: false }));
+            }}
+          />
+        )}
+        {blocked.sheet}
+      </SheetScope.Provider>
+    </div>
+  );
+}
+
+/**
+ * A line of the GM's words (Other, Why, To atone): saved as it is left (blur or Enter) when it changed; emptied, it
+ * holds nothing. `heading`: its label is the section's heading over it (84-N2's "Why (optional)").
+ */
+function WordsField({ id, label, heading = false, stored, onSave, className }: { id: string; label: string; heading?: boolean; stored: string | null; onSave: (words: string | null) => void; className: string }) {
+  const [text, setText] = useState(stored ?? '');
+  const leave = () => {
+    const words = text.trim() === '' ? null : text.trim();
+    if (words !== stored) onSave(words);
+  };
+  return (
+    <div className={className}>
+      {heading && (
+        <label htmlFor={id} className="gm-patron__section">
+          {label}
+        </label>
+      )}
+      {/* A box that grows with its words (two lines to start), so a long line wraps rather than hides (84-N2's atone). */}
+      <textarea
+        id={id}
+        rows={2}
+        className="field__input gm-patron__input"
+        aria-label={heading ? undefined : label}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={leave}
+        onKeyDown={(e) => {
+          // One line of words: Enter saves it, as leaving does.
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            e.currentTarget.blur();
+          }
+        }}
+      />
+    </div>
+  );
+}
+
+/**
+ * Reduced spellcasting (84-N3): "Brother Aldo can pray for this many spells a day until the GM lifts the penalty.", then
+ * a level a row, "Level 1" over "normally 2 a day", its stepper from 0 to the normal count (0 withholds the level); Done
+ * closes. Each step saves at once. Built from the rest sheets' parts (MP-3: the row, the stepper, the foot).
+ */
+export function ReducedSpellcastingSheet({
+  who,
+  levels,
+  onStep,
+  onClose,
+}: {
+  who: string;
+  levels: readonly { level: number; normal: number; count: number }[];
+  onStep: (level: number, count: number, normal: number) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog label="Reduced spellcasting" onClose={onClose} largeTitle>
+      <div className="rest-sheet gm-patron__reduced">
+        <p className="rest-sheet__note">{`${who} can pray for this many spells a day until the GM lifts the penalty.`}</p>
+        <RowList>
+          {levels.map((l) => (
+            <ListRow
+              key={l.level}
+              title={<b className="rest-row__chosen">{`Level ${l.level}`}</b>}
+              sub={normallyLine(l.normal, l.count)}
+              control={<Stepper label={`Level ${l.level} spells a day`} value={l.count} min={0} max={l.normal} onChange={(n) => onStep(l.level, n, l.normal)} />}
+            />
+          ))}
+        </RowList>
+        <RestSheetFoot rules={null} buttons={[{ label: 'Done', icon: 'tick', onClick: onClose, primary: true }]} />
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * The patron's pop-up as the Magic tab opens it: the player's (MP-5), and on the GM's device with the GM's parts in its
+ * `gm` slot (84-N2). `slots`: the class's spells a day by level.
+ */
+export function PatronPopUp({ user, slots, ...sheet }: ComponentProps<typeof PatronSheet> & { user: CurrentUser; slots: readonly number[] }) {
+  const gm = isGm(user, sheet.character.campaignId);
+  return (
+    <PatronSheet
+      {...sheet}
+      {...(gm ? { gm: (standing: PatronStanding, saved: (s: PatronStanding) => void) => <GmPatronParts db={sheet.db} user={user} character={sheet.character} standing={standing} saved={saved} slots={slots} /> } : {})}
+    />
+  );
+}

@@ -31,7 +31,7 @@ import type { CharacterLightView } from './LightSection.tsx';
 import { SaveSheet, saveSheetInput, savedFigure } from './FigureSheets.tsx';
 import { MagicRulesSheet } from './MagicRulesSheet.tsx';
 import { PatronEntrySheet } from './PatronEntrySheet.tsx';
-import { PatronSheet } from './PatronSheet.tsx';
+import { PatronPopUp } from './GmPatronParts.tsx';
 import { useServesStanding } from './patronStandingRead.ts';
 import { MagicHead, MagicTiles, type Running } from './MagicTiles.tsx';
 import { NextRestSheet } from './NextRestSheet.tsx';
@@ -386,7 +386,7 @@ export function MagicTab({
       )}
       {sheet?.kind === 'save' && saveTile && saveSheet && <SaveSheet save={saveTile.save} {...saveSheet} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'patron' && (
-        <PatronSheet db={db} character={character} setting={setting} patron={sheet.patron} onRead={setStanding} onFullEntry={() => setSheet({ kind: 'patronEntry', patron: sheet.patron })} onRules={chapter.length > 0 ? () => setSheet({ kind: 'rules', at: chapterSection(chapter, 'disfavour') }) : null} onClose={() => setSheet(null)} />
+        <PatronPopUp db={db} user={user} slots={slots} character={character} setting={setting} patron={sheet.patron} onRead={setStanding} onFullEntry={() => setSheet({ kind: 'patronEntry', patron: sheet.patron })} onRules={chapter.length > 0 ? () => setSheet({ kind: 'rules', at: chapterSection(chapter, 'disfavour') }) : null} onClose={() => setSheet(null)} />
       )}
       {sheet?.kind === 'patronEntry' && <PatronEntrySheet patron={sheet.patron} setting={setting} onClose={() => setSheet(null)} />}
       {turnNow.sheet}
