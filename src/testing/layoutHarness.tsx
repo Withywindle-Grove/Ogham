@@ -2424,9 +2424,9 @@ if (p1Page && p1Head) {
   // rolled (1d4 weeks), costs 50 herons a week times the level, and may be done alone (twice the weeks); three mentors
   // shown, one with a long name and one who trains another class; 840 herons in the purse. `short`: 210 herons, so the
   // cost is short (75-P4). `running`: the GM allowed it with Dame Orrin, week 1 of 3 (75-D5). `gm`: Wren asks the GM to
-  // train for level 4, waiting on the GM's Waiting for you, beside the Mentors list (75-D4). `gm-town`: the same, the
-  // party back from its last expedition at a wayside inn marked Safe, so the GM's place page shows, the Mentors list
-  // under its Waiting for you (review of #1049, Important 7). Invented names only.
+  // train for level 4, waiting in Waiting for you on the Players tab and behind the GM's Notices (75-D4, redrawn 17 Dec).
+  // `gm-town`: the same, the party back from its last expedition at a wayside inn marked Safe, so the GM's place page
+  // shows, the Mentors list under its party tile (review of #1049, Important 7; 92-1). Invented names only.
   const trainingFlag = new URLSearchParams(window.location.search).get('training');
   if (trainingFlag) {
     const actor = world.tables.actors.find((a) => a.id === p1Id)!;
@@ -2445,7 +2445,8 @@ if (p1Page && p1Head) {
     };
     world.tables.purses.push({ id: 'purse-p1-training', campaign_id: campaignId, actor_id: p1Id, location_id: null, coins: { heron: trainingFlag === 'short' ? 210 : 840 }, version: 1 });
     const mentor = (id: string, name: string, classes: string[], level: number, place: string) => ({
-      id, campaign_id: campaignId, actor_id: null, pack_id: null, entry_id: null, from_pack: false, marked: true, shown: true, name, classes, level, trains_to: null, place, undone: false, version: 1, created_by: gm, created_at: '2026-12-11T07:00:00Z',
+      // A marked mentor is a person (actor), as the database keeps one, so Shown and Show players find the row again.
+      id, campaign_id: campaignId, actor_id: `actor-${id}`, pack_id: null, entry_id: null, from_pack: false, marked: true, shown: true, name, classes, level, trains_to: null, place, undone: false, version: 1, created_by: gm, created_at: '2026-12-11T07:00:00Z',
     });
     world.tables.mentors.push(
       mentor('mentor-orrin', 'Dame Orrin', ['lantern-warden'], 7, 'The Fenwatch keep'),

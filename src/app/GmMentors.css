@@ -1,4 +1,4 @@
-/* The GM's Mentors list (LU10, #832; page 75, 75-D4): a card as Waiting for you's, beside it in downtime. Tokens only. */
+/* The GM's Mentors list (LU10, #832; page 75, 75-D4): a card on the GM's place page in downtime. Tokens only. */
 .gm-mentors {
   display: flex;
   flex-direction: column;
@@ -19,7 +19,7 @@
   min-height: var(--tap);
 }
 
-/* The heading as Waiting for you's. */
+/* The card's heading. */
 .gm-mentors__title {
   margin: 0;
   color: var(--book-subhead);

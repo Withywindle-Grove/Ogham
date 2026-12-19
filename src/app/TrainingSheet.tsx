@@ -56,7 +56,7 @@ export interface TrainingAskOut {
   weeks: number;
   /** The cost by coin ({} when free). */
   cost: Record<string, number>;
-  /** The request's words in Waiting for you. */
+  /** The request's words in Waiting for you and behind Notices. */
   text: string;
 }
 
