@@ -12,7 +12,8 @@
 //   6. A trait-list pick goes into the sheet field that keeps its list, after what it holds; Undo takes it off (#1352).
 //   7. A garb tier the level reaches is sent by its library entry ids and goes into the pack (#1329).
 //   8. The preview closes when the character's level moves while it is open.
-//   9. The GM taking a level names its garb by patron and tier in the record and the toast, never by the item.
+//   9. The GM taking a level names its garb by patron and tier in the record and the toast, never by the item, as
+//      "The Heron Mother’s tier 2 garb" (#1378); a patron whose name holds ": " keeps its whole name in both.
 //  10. With the gate's needs unmet, Confirm is refused and nothing is taken.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -257,8 +258,9 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
 
   // Purpose (hard rule 5; review of #1049 delta 2, Important 1): the GM takes a level for a player whose garb item the
   // player hasn't identified yet; the GM's device knows its true name, but the level's record (which the owner reads,
-  // with its log line) and the toast name the garb by its patron and tier only, never by the item.
-  it('names a garb gain by its patron and tier when the GM takes the level, never by the item', async () => {
+  // with its log line) and the toast name the garb by its patron and tier only, never by the item: "The Heron Mother’s
+  // tier 2 garb", with no comma of its own (#1378).
+  it('names a garb gain “The Heron Mother’s tier 2 garb” when the GM takes the level, never by the item', async () => {
     const w = world();
     addGarb(w);
     const user = userEvent.setup();
@@ -267,10 +269,26 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     const words = (w.fake.tables.level_ups[0]!.picks as { words: string[] }).words;
-    expect(words).toEqual(['Beacon call', 'The Heron Mother’s garb, tier 2', 'Fen knack: Reed-step']);
+    expect(words).toEqual(['Beacon call', 'The Heron Mother’s tier 2 garb', 'Fen knack: Reed-step']);
     expect(JSON.stringify(words)).not.toContain('Reed mantle');
-    expect(await screen.findByText('Wren reached level 4. Hit points 22 → 26, Beacon call, The Heron Mother’s garb, tier 2, Reed-step.')).toBeTruthy();
+    expect(await screen.findByText('Wren reached level 4. Hit points 22 → 26, Beacon call, The Heron Mother’s tier 2 garb, Reed-step.')).toBeTruthy();
     expect(w.fake.tables.inventory_lines.filter((l) => l.actor_id === w.who.id).map((l) => l.library_entry_id)).toEqual([MANTLE_ID]);
+  });
+
+  // Purpose (#1378; level-up sitting C, 18 Dec 2026, question 6): a patron whose name holds ": " keeps its whole name in
+  // the record's words and in the toast; the toast shortens only the choice made ("Fen knack: Reed-step" → "Reed-step").
+  it('keeps a patron’s whole name when it holds “: ”, in the record and the toast', async () => {
+    const w = world();
+    addGarb(w);
+    const named = 'The Heron: Mother of the Fen';
+    const inSetting = { ...GARB_SETTING, all: GARB_SETTING.all.map((e) => (e.kind === 'patron' ? { ...e, name: named, data: { ...HERON, name: named } } : e)) } as CampaignSetting;
+    const user = userEvent.setup();
+    const { onClose } = open(w, { inSetting, character: { ...wren, creation: { patron: { id: 'heron-mother' } } }, asGm: true });
+    const sheet = await makeEverything(user);
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect((w.fake.tables.level_ups[0]!.picks as { words: string[] }).words).toEqual(['Beacon call', 'The Heron: Mother of the Fen’s tier 2 garb', 'Fen knack: Reed-step']);
+    expect(await screen.findByText('Wren reached level 4. Hit points 22 → 26, Beacon call, The Heron: Mother of the Fen’s tier 2 garb, Reed-step.')).toBeTruthy();
   });
 
   // Purpose (lu-25; review of #1049 delta 2, nit 2): the gate's needs unmet, Confirm is refused with the foot's words,

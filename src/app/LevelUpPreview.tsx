@@ -38,7 +38,7 @@ import { Embers } from '../ui/Embers.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { loadLevelTaking, NO_TAKING, type LevelTaking } from '../modules/characters/levelTaking.ts';
-import { hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelGarbOf, levelToastWords, picksOfRecord, traitFields } from './levelUpConfirm.ts';
+import { hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelGarbOf, levelToastGains, levelToastWords, picksOfRecord, traitFields } from './levelUpConfirm.ts';
 import { campaignChoices } from './weaponSetup.ts';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
@@ -344,7 +344,7 @@ export function LevelUpPreview({
         if (!done.ok) return toast({ text: done.message, error: true });
         taking.onTaken?.(to);
         const before = preview.hp.kind === 'none' ? null : preview.hp.before;
-        const words = levelToastWords(character.name, to, hpChangeWords(before, hpGainOf(preview, picks).gain), gains.map((g) => g.split(': ').pop() ?? g));
+        const words = levelToastWords(character.name, to, hpChangeWords(before, hpGainOf(preview, picks).gain), levelToastGains(preview, made));
         toast({
           text: words,
           onUndo: () => {
