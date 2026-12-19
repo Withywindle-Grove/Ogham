@@ -11,8 +11,8 @@
   background: var(--sheet);
 }
 
-/* The head wraps only when the heading's longest word, ⓘ and Saved orders can't share one row (the GM's narrow right
-   column at 834 px): then Saved orders goes under the heading, at the right (fix-marching-order-wrap). */
+/* The head wraps only when the heading's longest word, ⓘ and "Front → Rear" can't share one row (fix-marching-order-wrap;
+   Saved orders left the head in FB-9, #1379). */
 .marching__head {
   display: flex;
   flex-wrap: wrap;
@@ -37,14 +37,7 @@
   overflow-wrap: break-word;
 }
 
-/* Saved orders (a stacked button with the unrolled scroll since S17, ic-4) sits level with ⓘ, at the row's right; on
-   a row of its own too. */
-.marching__head .button-secondary {
-  align-self: center;
-  margin-inline-start: auto;
-}
-
-/* Keeps the gap before Saved orders; the room left over goes to Saved orders' margin. */
+/* Keeps the gap before "Front → Rear"; the room left over goes to its margin. */
 .marching__spacer {
   flex: none;
 }
@@ -109,47 +102,6 @@
   align-items: center;
   min-width: 0;
   padding-block: var(--space-2);
-}
-
-.marching__presets {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.marching__preset {
-  inline-size: 100%;
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-
-.marching__save {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
-}
-
-.marching__save-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-/* A saved order: its name (tap to march in it), then Delete. */
-.marching__preset-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.marching__preset-row .marching__preset {
-  flex: 1;
-  min-width: 0;
 }
 
 /* The rows as one block, for the fade of a move that went back (review S1 of the device copy loop; page 71's pst-8). */

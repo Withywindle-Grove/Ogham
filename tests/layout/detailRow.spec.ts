@@ -78,7 +78,8 @@ for (const size of [
         const row = page.locator('#stat-block').getByRole('button', { name: 'Bog lurker: read it' }).first();
         await row.scrollIntoViewIfNeeded();
         await row.click();
-        const card = page.getByRole('dialog', { name: 'Bog lurker' });
+        // Its count stands in its title (ff-1): the gallery's lurker is two.
+        const card = page.getByRole('dialog', { name: 'Bog lurker (2)' });
         await expect(card).toBeVisible();
         const box = (await card.boundingBox())!;
         if (size.name === 'phone') {

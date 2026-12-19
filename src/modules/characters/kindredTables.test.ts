@@ -222,12 +222,24 @@ describe('the Body cards (final drafts D)', () => {
     expect(usualDiceLine('height', usualOf(race({ height: { variants: [{ label: 'Tall', base: 64, dice: '2d6' }, { label: 'Short', base: 48, dice: '1d6' }], unit: 'in' } }), 'height')!)).toBe('Tall: 5 ft 4 in + 2d6 in; Short: 4 ft + 1d6 in');
   });
 
-  it('keeps the average flag through a save, drops it with the value, and says it on the review', () => {
+  // Purpose (F-076, FB-2): the average flag survives a save and goes with its value; an age, height or weight left at
+  // the average, never rolled or typed, is not shown on the review or the sheet, and only the sheet's edit form keeps
+  // its row (so the player can still type a value there).
+  it('keeps the average flag through a save, drops it with the value, and hides an average not rolled', () => {
     const saved = cleanDetails({ tables: {}, age: '21', weight: '', averaged: ['age', 'weight'] });
     expect(saved).toEqual({ tables: {}, age: '21', averaged: ['age'] });
     expect(detailsOf({ [DETAILS_KEY]: saved })).toEqual(saved);
-    const lines = detailLines(saved, { names: [], trinket: null, details: [], growth: null } as never, [{ key: 'age', label: 'Age' }]);
-    expect(lines).toEqual([{ key: 'age', label: 'Age', value: '21, the average, not rolled' }]);
+    const tables = { names: [], trinket: null, details: [], growth: null } as never;
+    expect(detailLines(saved, tables, [{ key: 'age', label: 'Age' }])).toEqual([]);
+    expect(detailLines(saved, tables, [{ key: 'age', label: 'Age' }], undefined, { keepAveraged: true })).toEqual([{ key: 'age', label: 'Age', value: '21' }]);
+  });
+
+  // Purpose (F-076, FB-2): an age, height or weight the player rolled or typed still shows, beside one left at the
+  // average, which does not.
+  it('shows a rolled value and hides the average beside it', () => {
+    const saved = cleanDetails({ tables: {}, age: '21', weight: '140', averaged: ['age'] });
+    const tables = { names: [], trinket: null, details: [], growth: null } as never;
+    expect(detailLines(saved, tables, [{ key: 'age', label: 'Age' }, { key: 'weight', label: 'Weight' }])).toEqual([{ key: 'weight', label: 'Weight', value: '140' }]);
   });
 });
 

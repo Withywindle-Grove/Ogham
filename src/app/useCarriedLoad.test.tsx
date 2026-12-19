@@ -18,6 +18,15 @@ vi.mock('../modules/inventory/treasureSwitch.ts', async (actual) => ({
   loadTreasureSwitch: async () => reads.treasure,
 }));
 
+const purseReads = vi.hoisted(() => ({ count: 0 }));
+vi.mock('../modules/inventory/purse.ts', async (actual) => ({
+  ...(await actual<typeof import('../modules/inventory/purse.ts')>()),
+  loadPurse: async () => {
+    purseReads.count += 1;
+    return { gp: 30 };
+  },
+}));
+
 const { useCarriedLoad } = await import('./useCarriedLoad.ts');
 
 afterEach(cleanup);
@@ -54,5 +63,33 @@ describe("the sheet's carried load", () => {
     reads.lines = null;
     const { result } = renderHook(() => useCarriedLoad({} as Db, 'camp-1', 'actor-wren', rules));
     await waitFor(() => expect(result.current).toBe('error'));
+  });
+
+  // Purpose: on the store the character's coin comes with what the store holds and is weighed, and the hook reads no
+  // purse of its own, not even when the store answers again (one more read on every tap failed the perf gate).
+  it('weighs the stored coin on the store and reads no purse', async () => {
+    purseReads.count = 0;
+    let stored = { lines: [gem], treasureSwitch: null, purse: { gp: 12, sp: 3 } };
+    const { result, rerender } = renderHook(() => useCarriedLoad({} as Db, 'camp-1', 'actor-wren', rules, 0, stored));
+    await waitFor(() => expect(result.current).not.toBeNull());
+    const carried = result.current;
+    if (!carried || carried === 'error' || carried.load.mode !== 'armour') throw new Error('expected an armour load');
+    expect(carried.load.load).toBe(4 + 15);
+    stored = { lines: [gem], treasureSwitch: null, purse: { gp: 12, sp: 3 } };
+    rerender();
+    await waitFor(() => expect(result.current).not.toBeNull());
+    expect(purseReads.count).toBe(0);
+  });
+
+  // Purpose: off the store the hook still reads the character's purse itself, and its coin weighs one a coin.
+  it('reads and weighs the purse off the store', async () => {
+    purseReads.count = 0;
+    reads.lines = [gem];
+    const { result } = renderHook(() => useCarriedLoad({} as Db, 'camp-1', 'actor-wren', rules));
+    await waitFor(() => expect(result.current).not.toBeNull());
+    const carried = result.current;
+    if (!carried || carried === 'error' || carried.load.mode !== 'armour') throw new Error('expected an armour load');
+    expect(carried.load.load).toBe(4 + 30);
+    expect(purseReads.count).toBeGreaterThan(0);
   });
 });

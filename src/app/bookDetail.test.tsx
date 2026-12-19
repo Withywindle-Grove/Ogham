@@ -3,14 +3,15 @@
 //   The whole row is one button named "<name>: read it", with the name, its count and its stat line inside it.
 //   The short row is the name and one quiet line, with no stat line.
 //   A creature the packs don't have still says "Not in your packs: <name>", by name, and is no button.
-//   The pop-up has no title line: the name is its head, with the X on that line.
+//   The pop-up has no title line: the name with its count ("Bog lurker (2)") is its head, with the X on that line.
+//   The kinds follow Hit points after a comma; no Kinds line at the foot.
 //   A named character shows their own words, then the block they use under its name; with none in the packs, one line.
 //   An item's row shows its rule's words; its pop-up how many and its rule.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
-import { BookDetailPopUp, BookDetailRow, countedName, NO_STAT_LINE, type BookDetail } from './BookDetail.tsx';
+import { BookDetailPopUp, BookDetailRow, countedName, NO_STAT_LINE, titleWithCount, type BookDetail } from './BookDetail.tsx';
 import { CreatureRows } from './EncounterWaiting.tsx';
 import { WordsWithDice } from './StatBlock.tsx';
 
@@ -86,22 +87,44 @@ describe('the detail row (sf-6a)', () => {
 });
 
 describe('the detail pop-up (sf-6a)', () => {
-  // Purpose (F5 c): the pop-up has no title line: the name is its one heading, and the X sits on that line.
-  it('has no title line, its X on the name’s line', async () => {
+  // Purpose (F5 c; ff-1, 94-1R): the pop-up has no title line: the name with its count, "Bog lurker (2)", is its one
+  // heading, the X sits on that line, and no "How many" line is left under it.
+  it('has no title line, its X on the name’s line, the count in the title', async () => {
     render(<BookDetailRow detail={lurker} />);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Bog lurker: read it' }));
-    const popUp = screen.getByRole('dialog', { name: 'Bog lurker' });
+    const popUp = screen.getByRole('dialog', { name: 'Bog lurker (2)' });
     const head = popUp.querySelector<HTMLElement>('.dialog__head')!;
-    expect([...popUp.querySelectorAll('h1, h2, h3')].map((h) => h.textContent)).toEqual(['Bog lurker']);
-    expect(within(head).getByRole('heading', { name: 'Bog lurker' })).toBeTruthy();
+    expect([...popUp.querySelectorAll('h1, h2, h3')].map((h) => h.textContent)).toEqual(['Bog lurker (2)']);
+    expect(within(head).getByRole('heading', { name: 'Bog lurker (2)' })).toBeTruthy();
     expect(within(head).getByRole('button', { name: 'Close' })).toBeTruthy();
-    expect(within(popUp).getByText('How many: 2')).toBeTruthy();
+    expect(popUp.textContent).not.toContain('How many');
+  });
+
+  // Purpose (ff-1): one monster, or no count, is the name alone; a dice count goes in the brackets as written; no plural is made.
+  it('titles one or no count by the name alone, and a dice count in brackets', () => {
+    expect(titleWithCount('Bog lurker', '1')).toBe('Bog lurker');
+    expect(titleWithCount('Bog lurker', null)).toBe('Bog lurker');
+    expect(titleWithCount('Bog lurker', '')).toBe('Bog lurker');
+    expect(titleWithCount('Bog lurker', '1d4')).toBe('Bog lurker (1d4)');
+    expect(titleWithCount('Bog lurker', '999')).toBe('Bog lurker (999)');
+  });
+
+  // Purpose (ff-2, 94-1R; words rule 11): the kinds follow Hit points after a comma (the frame's middle dot is refused
+  // by words rule 11), in the quiet colour, and the foot has no Kinds line.
+  it('sets the kinds after Hit points and a comma, and no Kinds line at the foot', () => {
+    const shown = layOutStatBlock({ name: 'Bog lurker', hp: '2d8', hpAverage: 9, fields: { AC: 7 }, kinds: ['beast', 'fen'] }, null);
+    render(<BookDetailPopUp detail={{ ...lurker, shown }} onClose={() => undefined} />);
+    const popUp = screen.getByRole('dialog', { name: 'Bog lurker (2)' });
+    const pair = popUp.querySelector('.stat-block__aside')!.closest('.stat-block__pair')!;
+    expect(pair.textContent).toBe('Hit points 2d8 (9), beast, fen');
+    expect(popUp.querySelector('.stat-block__aside')!.textContent).toBe(', beast, fen');
+    expect(popUp.textContent).not.toContain('Kinds');
   });
 
   // Purpose (finding 12): "p." never parts from its page, and a die keeps its average on its line ("2d8 (9)").
   it('keeps "p." with its page and a die with its average', () => {
     render(<BookDetailPopUp detail={{ ...lurker, shown: layOutStatBlock({ name: 'Bog lurker', hp: '2d8', hpAverage: 9 }, null) }} onClose={() => undefined} />);
-    const popUp = screen.getByRole('dialog', { name: 'Bog lurker' });
+    const popUp = screen.getByRole('dialog', { name: 'Bog lurker (2)' });
     expect(popUp.querySelector('.source-line')!.textContent).toBe('From your setting: Fen Rules, p.\u00a031');
     expect(popUp.querySelector('.stat-block__die')!.textContent).toBe('2d8 (9)');
   });

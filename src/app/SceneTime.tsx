@@ -153,6 +153,10 @@ import { clockMovedOf, type GmCard, type GmPlace } from '../modules/expedition/s
 import { advanceBy, checkNow, encounterCheckOf, hourTrackNow, needsSeason, nextStep, ranOutLine, setTime as correctTime, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
+import { createPortal } from 'react-dom';
+import { useHeaderFoldSlots } from './headerFold.tsx';
+import { shortTurn } from './headerFoldRules.ts';
+import { usePhone } from './useWide.ts';
 import { DiceWords } from '../ui/dice.tsx';
 import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departAreaMethod, departAreaName, departMethodOf, departModeOf, departSetByLine, departSourceLine, lightFact, lightLeftWords, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, partOfDayWords, placeMethodOf, regionOfChain, restEveryWords, restFact, restSheetLines, seasonIconOf, settingRule, sessionLine, sessionLineParts, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
@@ -446,6 +450,11 @@ export function SceneTime({
   // then as the GM left it, remembered on the device (B12b; "Yes, remember it", 2026-11-19; d5-10). The players' top
   // (sf-11) keeps its own memory, so a device used both ways keeps each as it was left.
   const [topOpen, setTopOpen] = useSceneTopOpen(gm ? 'gm' : 'players');
+  // The GM's header folds as the Scene scrolls (FB-6; 94-4, 94-5, 94-P2): this Scene draws the strip's turn and Next
+  // turn, and the band over the page, into the top row's slots (headerFold.tsx).
+  const headerFold = useHeaderFoldSlots();
+  const folding = gm && !compact ? headerFold : null;
+  const phoneNow = usePhone();
   // What survives going to another GM screen and back (DG2: the compact strip and Scene share one card).
   const sticky = (name: string) => `${user.id}:${campaign.id}:time:${name}`;
   // "Which season?" (ruled 2026-10-29): the advance waiting for the answer, and the clock time it lands on (the
@@ -1873,7 +1882,7 @@ export function SceneTime({
       // A far end the campaign hasn't made yet is made from the pack first (place.fromPack, its own line).
       let placeId = request.to.placeId;
       if (!placeId) {
-        const entry = await loadReadablePlaceEntry(db, request.to.packId, request.to.entryId);
+        const entry = request.to.entry ?? (await loadReadablePlaceEntry(db, request.to.packId, request.to.entryId));
         if (!entry) {
           refusal.failed(PLACE_GONE);
           return false;
@@ -2638,6 +2647,17 @@ export function SceneTime({
     else setAsking('check');
   };
   const advanceNow = () => void withSeason((engine) => nextStep(engine), advanceLabel(mode!, units), isPartOfDay(mode!.step.unit) ? nextPartOfDay : advanceTime);
+  // The band's one step (Next turn, Advance time, Next day), also the folded strip's (FB-6; 94-4).
+  const stepButton = (
+    <>
+      {sessionNow === 'running' && expedition && mode && <NextTurnButton label={advanceLabel(mode, units)} accent={false} onTap={() => !bandHeld && !unitHeld && advanceNow()} />}
+      {/* In town (T4) the step reads "Advance time" whatever its length (ic-5); the mode's own words stay for the log. */}
+      {sessionNow === 'running' && inTown && !ended && <NextTurnButton label={TOWN_STEP_LABEL} accent={false} onTap={() => !bandHeld && void stepInTown()} />}
+      {/* Downtime (page 16, T5): "Next day", no accent; +1 week and To day… are in ⋯. Downtime's top is a placeholder
+          (dw-1) and will be redesigned with lodging and activities. */}
+      {sessionNow === 'running' && inDowntime && !ended && <NextTurnButton label="Next day" accent={false} onTap={() => !bandHeld && void downtime(units.day!, '1 day')} />}
+    </>
+  );
   const bandActions = (
     <>
       {/* S2 (st-4, T6b): the icon buttons, by mode and by rule, only while a session runs on an expedition: the tent
@@ -2651,12 +2671,7 @@ export function SceneTime({
         </BandTools>
       )}
       {sessionNow !== 'running' && <SessionButton resume={sessionNow !== 'none'} accent={owner === 'session'} onTap={() => !bandHeld && void beginSession()} />}
-      {sessionNow === 'running' && expedition && mode && <NextTurnButton label={advanceLabel(mode, units)} accent={false} onTap={() => !bandHeld && !unitHeld && advanceNow()} />}
-      {/* In town (T4) the step reads "Advance time" whatever its length (ic-5); the mode's own words stay for the log. */}
-      {sessionNow === 'running' && inTown && !ended && <NextTurnButton label={TOWN_STEP_LABEL} accent={false} onTap={() => !bandHeld && void stepInTown()} />}
-      {/* Downtime (page 16, T5): "Next day", no accent; +1 week and To day… are in ⋯. Downtime's top is a placeholder
-          (dw-1) and will be redesigned with lodging and activities. */}
-      {sessionNow === 'running' && inDowntime && !ended && <NextTurnButton label="Next day" accent={false} onTap={() => !bandHeld && void downtime(units.day!, '1 day')} />}
+      {stepButton}
       {/* Depart (ic-5, T4): opens the Depart sheet; the accent in town, plain in downtime (the lead, 2026-11-15: downtime
           keeps a way to start an expedition). Only while a session runs (p2p-4; page 24, DP2; B6): with no session, or a
           paused one, Start or Resume stands alone. */}
@@ -3159,18 +3174,54 @@ export function SceneTime({
   const numberSheet = numberOpen && gm && shownNumber !== null && (
     <SessionNumberSheet db={db} campaignId={campaign.id} sessionId={session?.id ?? null} number={shownNumber} onSet={(to) => void setNumber(shownNumber, to)} onClose={() => setNumberOpen(false)} />
   );
+  const gmBandProps = {
+    over: gmLine.rest,
+    overLink: gmLine.session ? { words: gmLine.session, label: `${gmLine.session} Change the number`, onTap: () => setNumberOpen(true) } : null,
+    heading: bandTitleNow,
+    onHeading: procedureOpen && sessionNow !== 'none' ? () => setAsking('checklist') : undefined,
+    date: bandDate,
+    returnedAt: clockTap.returnedAt,
+    under: resumed ? `${resumed}.` : null,
+    actions: bandActions,
+    menu,
+  };
+  // The folded header's parts (FB-6): the turn ("Turn 1" on a phone, ff-5), the step, and the band back over the page,
+  // folded (94-5); its "Show the top" goes back to the top of the page with the top open.
+  const turnShort = shortTurn(sessionNow === 'running' && expedition && mode ? stepOfLine(headingTitle, mode.name) : null, bandTitleNow);
+  const foldedHeader = folding && (
+    <>
+      {folding.turnSlot && createPortal(phoneNow ? turnShort : bandTitleNow, folding.turnSlot)}
+      {folding.nextSlot && createPortal(<BookFaces>{stepButton}</BookFaces>, folding.nextSlot)}
+      {folding.bandSlot &&
+        createPortal(
+          <BookFaces>
+            <div className="scene-fold-band">
+              <SceneBand
+                {...gmBandProps}
+                fold={
+                  expedition
+                    ? {
+                        open: false,
+                        onToggle: () => {
+                          setTopOpen(true);
+                          folding.toTop();
+                        },
+                        due: bandFacts,
+                      }
+                    : null
+                }
+              />
+            </div>
+          </BookFaces>,
+          folding.bandSlot,
+        )}
+    </>
+  );
   const gmBand = (
     <BookFaces>
       <SceneBand
-        over={gmLine.rest}
-        overLink={gmLine.session ? { words: gmLine.session, label: `${gmLine.session} Change the number`, onTap: () => setNumberOpen(true) } : null}
-        heading={bandTitleNow}
-        onHeading={procedureOpen && sessionNow !== 'none' ? () => setAsking('checklist') : undefined}
-        date={bandDate}
-        returnedAt={clockTap.returnedAt}
-        under={resumed ? `${resumed}.` : null}
-        actions={bandActions}
-        menu={menu}
+        {...gmBandProps}
+        rootRef={folding?.setBand}
         // p2p-20 (TF1, TF1b): during an expedition the facts, the strip and the encounter tables' row fold away behind
         // one mark; the band stays whole, a due fact one line in it. "Waiting for you" never folds.
         fold={expedition ? { open: topOpen, onToggle: () => setTopOpen(!topOpen), due: bandFacts } : null}
@@ -3266,6 +3317,7 @@ export function SceneTime({
       {refusal.sheet}
       {gm && !compact && <OfferMover mover={mover} check={moveCheck} method={expedition ? { current: expedition.mode, modes: exploration.modes, methods } : null} />}
       {gm && gmBand}
+      {foldedHeader}
       {!gm && playersBand}
       {/* The town switches' line stays until the sun and moon tile replaces it (plan S6). */}
       {switchesNow && <p className={glowClass('time-strip__notes time-strip__switches', 'switches')}>{switchesNow}</p>}

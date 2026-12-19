@@ -325,10 +325,12 @@ describe('the Details step (cs-1)', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findAllByRole('button', { name: 'Send to the GM' });
     // Purpose (cs-11 as the lead ruled, dec-10 D; a Departure from 2026-11-06's B ⚑1, where Skip saved nothing): with
-    // "Skip, leave blank" gone, Next on an untouched step saves the kindred's average age, height and weight, and the
-    // review says each is the average, not rolled.
-    expect(screen.getAllByText(/the average, not rolled/).length).toBeGreaterThan(0);
-    expect(screen.queryByText('Left blank (optional)')).toBeNull();
+    // "Skip, leave blank" gone, Next on an untouched step saves the kindred's average age, height and weight, flagged
+    // as the average; the review shows none of them (F-076, FB-2: not rolled is not shown), so Details reads as left blank.
+    const detailsSection = screen.getByRole('region', { name: 'Details' });
+    expect(within(detailsSection).queryByText(/the average, not rolled/)).toBeNull();
+    expect(within(detailsSection).queryByText(/^Age:/)).toBeNull();
+    expect(within(detailsSection).getByText('Left blank (optional)')).toBeTruthy();
     expect(((tam().fields as { _details?: { averaged?: string[] } })._details?.averaged ?? []).length).toBeGreaterThan(0);
     await user.click(screen.getAllByRole('button', { name: 'Send to the GM' })[0]!);
     await waitFor(() => expect(tam().approval).toBe('pending'));
@@ -413,9 +415,9 @@ describe('the Details step (cs-1)', () => {
     await screen.findAllByRole('button', { name: 'Send to the GM' });
     expect(screen.getByText('Looks: Webbed fingers')).toBeTruthy();
     expect(screen.getByText('Age: 140 years')).toBeTruthy();
-    // Left at the average: said in words, as information (final drafts D).
-    expect(screen.getByText('Height: 4 ft 4 in, the average, not rolled')).toBeTruthy();
-    expect(screen.getByText('Weight: 165 lb, the average, not rolled')).toBeTruthy();
+    // Left at the average, not rolled: not shown (F-076, FB-2; was said in words under final drafts D), though saved.
+    expect(screen.queryByText(/^Height:/)).toBeNull();
+    expect(screen.queryByText(/^Weight:/)).toBeNull();
     expect(screen.getByText('Moss: Lichen along the knuckles')).toBeTruthy();
     expect((tam().fields as { _details?: unknown })._details).toEqual({ tables: { 'stone-kin-looks': 'Webbed fingers' }, age: '140', height: '52', weight: '165', growth: ['Lichen along the knuckles'], averaged: ['height', 'weight'] });
     // Change › on the review: the step again with what was saved, Next back to the review.

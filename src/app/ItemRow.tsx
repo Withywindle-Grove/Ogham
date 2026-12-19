@@ -223,10 +223,11 @@ export function ItemRow({
   busy: boolean;
   run: Run;
 }) {
-  const marker = markerOf(line, rules);
   // In the GM's view as the player the row is the player's: no hidden count (pg32-3, pg32-4).
   const view = usePlayerView();
   const gmHere = isGm(user, campaign.id) && view === null;
+  // A told piece of magic marks the row for the players (FB-10); the GM's own row keeps the category's marker.
+  const marker = markerOf(line, rules, { gm: gmHere });
   // ST5 (spd-4): an item told (its truth shown, B15) while the row shows arrives with the reveal glow, once; never on
   // the GM's own screen. The truth's piece names the telling.
   const truth = typeof line.details.truthPiece === 'string' ? line.details.truthPiece : null;
