@@ -19,6 +19,7 @@ import { scoresOf } from './fromSetting.ts';
 import { raceDataAsPlayed } from '../modules/characters/creation.ts';
 import { loadCharacterPlay, type CharacterPlay } from '../modules/characters/playState.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
+import { Icon } from '../ui/icons.tsx';
 
 export interface EquipCheck {
   /** Why the class can't use it (A10): nothing else is offered. */
@@ -194,7 +195,7 @@ export function EquipWarningCard({
     const first = w.inTheWay.flatMap((slot) => (check.equipped[slot] ? [check.equipped[slot]!] : []));
     if (!w.offer || first.length === 0) return [];
     const names = first.map((l) => l.name).join(' and ');
-    return [{ key: w.id, label: w.offer === 'swap' ? `Swap for the ${names}` : `Stow the ${names}`, first }];
+    return [{ key: w.id, label: w.offer === 'swap' ? `Swap for the ${names}` : `Stow the ${names}`, icon: w.offer === 'swap' ? ('refresh' as const) : ('swap-bag' as const), first }];
   });
   return (
     <Dialog label={`Put on ${itemName}?`} onClose={onKeep}>
@@ -204,13 +205,18 @@ export function EquipWarningCard({
       <div className="dialog__actions">
         {offers.map((o, i) => (
           <button key={o.key} type="button" className={i === 0 ? 'button-primary' : 'button-secondary'} aria-busy={busy} onClick={() => onOffer(o.first)}>
+            <Icon name={o.icon} size={20} />
             {o.label}
           </button>
         ))}
+        {/* #1133 C-30 (Francis, 2026-12-19): each button's icon at the left of its words; Swap the turned arrow (as Pick
+            another file), Stow the bag (as Put in). */}
         <button type="button" className="button-secondary" aria-busy={busy} onClick={onAnyway}>
+          <Icon name="check-mark" size={20} />
           Do it anyway
         </button>
         <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onKeep}>
+          <Icon name="cancel" size={20} />
           Keep things as they are
         </button>
       </div>

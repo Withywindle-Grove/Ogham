@@ -22,6 +22,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import type { EntrySection } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Stepper } from '../ui/parts.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { bonusEndOf, endsAtRest, lengthOnClock, useBonusHpHeld } from './bonusHpHeld.ts';
@@ -159,10 +160,13 @@ export function BonusHpTake({
           <p className="auth__meta">{`${take.dice} rolls ${take.min} to ${take.max}.`}</p>
         </div>
         <div className="dialog__actions">
+          {/* #1133 C-28 (Francis, 2026-12-19): the back arrow and the grabbing hand at the left of the words. */}
           <button type="button" className="button-secondary" onClick={onBack}>
+            <Icon name="back" size={20} />
             Back
           </button>
           <button type="button" className="button-primary" onClick={() => void takeThem(roll)}>
+            <Icon name="grab" size={20} />
             {busy ? 'Saving…' : `Take ${roll} bonus ${roll === 1 ? 'hit point' : 'hit points'}`}
           </button>
         </div>

@@ -3,6 +3,7 @@
 // roll (roll.record) and uses the result.
 import { useId, useState, type FormEvent } from 'react';
 import { readRoll } from '../core/rolls.ts';
+import { Icon } from './icons.tsx';
 import './RollPrompt.css';
 
 export function RollPrompt({
@@ -53,11 +54,14 @@ export function RollPrompt({
         </p>
       )}
       <div className="roll-prompt__actions">
+        {/* #1133 C-23 (Francis, 2026-12-19): the tick and the cross at the left of the words. */}
         <button type="submit" className="button-primary" aria-busy={busy}>
+          <Icon name="check-mark" size={20} />
           Save
         </button>
         {onCancel && (
           <button type="button" className="button-secondary button-secondary--small" onClick={onCancel}>
+            <Icon name="cancel" size={20} />
             Cancel
           </button>
         )}

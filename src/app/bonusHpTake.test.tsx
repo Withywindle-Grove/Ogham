@@ -37,6 +37,8 @@ import { traitsOf } from '../modules/characters/bonuses.ts';
 import { countsContext, traitEntry } from '../modules/characters/listEntries.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
+import { ICON_SET } from '../ui/iconSet.ts';
+import { Icon } from '../ui/icons.tsx';
 import { Root } from './App.tsx';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER } from '../testing/layoutP1Character.ts';
 import { bonusEndOf, useBonusHpHeld } from './bonusHpHeld.ts';
@@ -151,6 +153,10 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
     expect(ask.getByText('Roll 2d4')).toBeTruthy();
     expect(ask.getByText('2d4 rolls 2 to 8.')).toBeTruthy();
     expect(ask.getByRole('button', { name: 'Take 5 bonus hit points' })).toBeTruthy();
+    // #1133 C-28 (Francis, 2026-12-19): Back carries the back arrow and Take the grabbing hand, at the left of the words.
+    const back = render(<Icon name="back" size={20} />).container.querySelector('svg')!.innerHTML;
+    expect(ask.getByRole('button', { name: 'Back' }).firstElementChild!.innerHTML).toBe(back);
+    expect(ask.getByRole('button', { name: 'Take 5 bonus hit points' }).firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.grab.d);
     // Down to the least it rolls, then one past it: the pop-up from the button says why and the figure stays.
     for (let i = 0; i < 4; i += 1) await user.click(ask.getByRole('button', { name: 'Less Roll 2d4' }));
     expect(ask.getByRole('button', { name: 'Take 2 bonus hit points' })).toBeTruthy();

@@ -18,9 +18,10 @@ import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { loadGroupPlaces, type GroupPlace, type Piece } from '../modules/expedition/placePlay.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
-import { StepIcon } from '../ui/icons.tsx';
+import { ICON_SET } from '../ui/iconSet.ts';
+import { Icon, StepIcon } from '../ui/icons.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import { namedParts, NotesFold, PlaceCard } from './PlaceCard.tsx';
+import { namedParts, NotesFold, PLACE_ADD_WORDS, PlaceCard } from './PlaceCard.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -163,6 +164,34 @@ describe('the place card as pieces (B1)', () => {
     expect(screen.queryByText(/pieces? shown/)).toBeNull();
   });
 
+  // Purpose (#1133 C-55; Francis, 2026-12-19): the how-to line beside + Piece is off the card's face, behind an ⓘ beside
+  // the button, and opens from it.
+  it('keeps + Piece’s how-to behind an ⓘ beside it', async () => {
+    card(row([]));
+    expect(screen.queryByText(PLACE_ADD_WORDS.piece)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: PLACE_ADD_WORDS.piece }));
+    const info = await screen.findByRole('dialog', { name: 'Piece' });
+    expect(within(info).getByText(PLACE_ADD_WORDS.piece)).toBeTruthy();
+  });
+
+  // Purpose (#1133 C-55, C-54; Francis, 2026-12-19): + Picture's how-to line is behind an ⓘ beside it; once there is a
+  // picture, no line under it says who sees it (its eye says so), hidden or shown.
+  it('keeps + Picture’s how-to behind an ⓘ, and no line under a picture', async () => {
+    card(row([]));
+    expect(screen.getByRole('button', { name: '+ Picture' })).toBeTruthy();
+    expect(screen.queryByText(PLACE_ADD_WORDS.picture)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: PLACE_ADD_WORDS.picture }));
+    expect(within(await screen.findByRole('dialog', { name: 'Picture' })).getByText(PLACE_ADD_WORDS.picture)).toBeTruthy();
+    cleanup();
+    for (const shown of [false, true]) {
+      card({ ...row([]), picture: { id: 'pic', assetId: 'asset-1', shown, shownAt: shown ? '2026-11-01T12:00:00Z' : null } });
+      expect(screen.getByRole('button', { name: shown ? 'Hide the picture from players' : 'Show players the picture' })).toBeTruthy();
+      expect(screen.queryByText(/^Shown to /)).toBeNull();
+      expect(screen.queryByText(/players see it once you show it/)).toBeNull();
+      cleanup();
+    }
+  });
+
   it('lists all 50 pieces of a crowded place', () => {
     card(row(Array.from({ length: 50 }, (_, i) => piece(`p${i}`, `Piece number ${i + 1}`, i < 3))));
     expect(screen.getAllByRole('button', { name: /^(Show players|Hide from players)$/ })).toHaveLength(50);
@@ -301,6 +330,9 @@ describe('showing pieces, clicked through (B1)', () => {
     await userEvent.click(await screen.findByRole('button', { name: '+ Piece' }));
     await userEvent.click(screen.getByRole('button', { name: 'Clue' }));
     await userEvent.type(screen.getByLabelText('What players will see'), 'Wet footprints to the lectern');
+    // #1133 C-21 (Francis, 2026-12-19): Add carries the plus at the left of its word.
+    const plus = render(<Icon name="plus" size={20} />).container.querySelector('svg')!.innerHTML;
+    expect(screen.getByRole('button', { name: 'Add' }).firstElementChild!.innerHTML).toBe(plus);
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(screen.getByText('0 of 4 pieces shown')).toBeTruthy());
     expect(world.tables.place_pieces.at(-1)).toMatchObject({ kind: 'clue', body: 'Wet footprints to the lectern', position: 3 });
@@ -331,6 +363,8 @@ describe('showing pieces, clicked through (B1)', () => {
     const formGroup = screen.getByRole('button', { name: 'Save' }).closest('.button-group')!;
     expect([...formGroup.children].map((b) => b.textContent)).toEqual(['Save', 'Cancel']);
     for (const b of formGroup.children) expect(b.className).toBe('button-secondary button-secondary--small');
+    // #1133 C-21 (Francis, 2026-12-19): Save carries the tick at the left of its word, as Cancel its cross.
+    expect(screen.getByRole('button', { name: 'Save' }).firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
     expect(formGroup.contains(screen.getByRole('button', { name: 'Remove this piece' }))).toBe(false);
     expect(screen.queryByRole('button', { name: '+ Piece' })).toBeNull();
     // Cancel: the form goes and + Piece is back.

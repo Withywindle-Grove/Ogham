@@ -15,6 +15,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { ICON_SET } from '../ui/iconSet.ts';
+import { Icon } from '../ui/icons.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -113,7 +115,13 @@ describe('statuses on characters', () => {
     expect(document.activeElement).not.toBe(within(add).getByRole('searchbox'));
     await user.type(within(add).getByRole('searchbox'), 'Muddy boots');
     expect(within(add).getByText('No status called “Muddy boots”. Make it a custom status below.')).toBeTruthy();
+    // #1133 C-68 (Francis, 2026-12-19): the Custom status row has no line under it; its fields say what it asks.
+    expect(within(add).queryByText('A name, what it does, how long.')).toBeNull();
     await user.click(within(add).getByRole('button', { name: /Custom status/ }));
+    // #1133 C-25 (Francis, 2026-12-19): Add to Wren carries the plus and Cancel the cross, at the left of their words.
+    const plus = render(<Icon name="plus" size={20} />).container.querySelector('svg')!.innerHTML;
+    expect(within(add).getByRole('button', { name: 'Add to Wren' }).firstElementChild!.innerHTML).toBe(plus);
+    expect(within(add).getByRole('button', { name: 'Cancel' }).firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.cancel.d);
     expect((within(add).getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Muddy boots');
     await user.type(within(add).getByRole('textbox', { name: 'What it does' }), 'Squelches with every step.');
     await user.click(within(add).getByRole('button', { name: 'Stacks' }));
@@ -282,6 +290,11 @@ describe('statuses on characters', () => {
     await user.click(await within(card).findByRole('button', { name: /^Dazed/ }));
     let sheet = await screen.findByRole('dialog', { name: 'Dazed' });
     expect(within(sheet).getByText('Dazed, level 1 of 3')).toBeTruthy();
+    // #1133 C-24 (Francis, 2026-12-19): Step up carries the plus, Step down the minus and Remove the cross.
+    const drawn = (name: 'plus' | 'minus') => render(<Icon name={name} size={20} />).container.querySelector('svg')!.innerHTML;
+    expect(within(sheet).getByRole('button', { name: 'Step up' }).firstElementChild!.innerHTML).toBe(drawn('plus'));
+    expect(within(sheet).getByRole('button', { name: 'Step down (ends it)' }).firstElementChild!.innerHTML).toBe(drawn('minus'));
+    expect(within(sheet).getByRole('button', { name: /^(Remove|End it now)$/ }).firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.cancel.d);
     await user.click(within(sheet).getByRole('button', { name: 'Step up' }));
     sheet = await screen.findByRole('dialog', { name: 'Reeling' });
     expect(screen.queryByText('Ash is Reeling now')).toBeNull();

@@ -25,6 +25,7 @@ import { useSeesAsGm } from '../playerView.ts';
 import { lineNow, pickBaseArmour } from '../pickBase.ts';
 import { registry } from '../services.ts';
 import { answeredRow, undoAnswered } from '../undoWords.ts';
+import { Icon } from '../../ui/icons.tsx';
 import './PlayerTiles.css';
 
 /** A caption's parts joined by commas, never a middle dot (plan m5b-players-screens-standard A2): "Melee +1, Missile +0". */
@@ -280,10 +281,13 @@ export function PlayerVitals({
               </p>
             )}
             <div className="hp__keypad-actions">
+              {/* #1133 C-26 (Francis, 2026-12-19): the tick and the cross at the left of the words. */}
               <button type="submit" className="button-primary">
+                <Icon name="check-mark" size={20} />
                 Set
               </button>
               <button type="button" className="button-secondary button-secondary--small" onClick={() => setOpen(null)}>
+                <Icon name="cancel" size={20} />
                 Cancel
               </button>
             </div>

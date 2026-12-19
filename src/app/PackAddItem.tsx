@@ -38,6 +38,7 @@ import { homebrewItem } from './packHelpers.ts';
 import { registry } from './services.ts';
 import { answeredRow } from './undoWords.ts';
 import './PackScreen.css';
+import { InfoWords } from '../ui/InfoWords.tsx';
 
 /** The most of one thing added at once (the stepper's top: a count, never a weight). */
 const MOST = 999;
@@ -271,13 +272,14 @@ export function PackAddItem({
             />
           </div>
         )}
-        {!gm && <p className="auth__meta">The GM approves it.</p>}
         {gmNote}
         {warning}
         {placesSheet}
         {blocked.sheet}
         <div className="dialog__actions">
           {placeButton}
+          {/* #1133 C-73 (Francis, 2026-12-19): who approves it, behind an ⓘ beside Add. */}
+          {!gm && <InfoWords title="Who approves it" words="The GM approves it." />}
           <button type="button" className="button-primary" aria-busy={busy} onClick={() => void add()}>
             {busy ? 'Adding…' : 'Add'}
           </button>
@@ -379,6 +381,8 @@ export function PackAddItem({
           Not here? Make an item
         </button>
         <button type="button" className="button-primary" aria-busy={busy} onClick={() => void add()}>
+          {/* #1133 C-31 (Francis, 2026-12-19): the plus at the left of the words. */}
+          <Icon name="plus" size={20} />
           {/* On a phone the accent reads "Add 1" (85-P2); the thing's name stays for a screen reader. */}
           {busy ? (
             'Adding…'

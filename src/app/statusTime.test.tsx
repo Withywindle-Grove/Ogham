@@ -204,12 +204,18 @@ describe("the GM's time-left stepper", () => {
     expect(within(sheet).getByRole('button', { name: 'End it now' })).toBeTruthy();
   });
 
-  it("the character's own player gets no stepper, only the line saying the GM changes the time left", async () => {
+  // Purpose (#1133 C-66; Francis, 2026-12-19): the player's sheet has no stepper; who changes the time left is off its
+  // face, behind an ⓘ beside the time, and the ⓘ opens it.
+  it("the character's own player gets no stepper, only an ⓘ saying the GM changes the time left", async () => {
     const t = table();
     status(t, 'status-boots');
     marching(t, 'sam');
     const { sheet } = await openSheet(/^Muddy boots, 3 turns left/);
-    expect(within(sheet).getByText('Only the GM changes the time left.')).toBeTruthy();
+    expect(within(sheet).queryByText('Only the GM changes the time left.')).toBeNull();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Only the GM changes the time left.' }));
+    const info = await screen.findByRole('dialog', { name: 'Time left' });
+    expect(within(info).getByText('Only the GM changes the time left.')).toBeTruthy();
+    await userEvent.click(within(info).getByRole('button', { name: 'Got it' }));
     expect(within(sheet).queryByRole('group', { name: 'turns left' })).toBeNull();
     expect(within(sheet).queryByRole('button', { name: 'More turns left' })).toBeNull();
     expect(within(sheet).getByRole('button', { name: 'Remove' })).toBeTruthy();

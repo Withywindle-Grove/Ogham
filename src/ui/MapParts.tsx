@@ -39,7 +39,11 @@ import { Dialog } from './Dialog.tsx';
 import { ButtonGroup } from './ButtonGroup.tsx';
 import { Icon } from './icons.tsx';
 import { InfoButton, WarningLine } from './parts.tsx';
+import { InfoWords } from './InfoWords.tsx';
 import './MapParts.css';
+
+/** Behind the ⓘ on a picked file with no grid (frame 82-7's line; #1133 C-58, Francis 2026-12-19). */
+export const PICTURE_ONLY_WORDS = 'It is a picture only. It shows as today’s map, with no squares, walls or marker.';
 
 const NO_SIZE: Size = { width: 0, height: 0 };
 
@@ -626,7 +630,10 @@ export function MapWanted({
             {sendingWords}
           </p>
         ) : (
+          // #1133 C-22 (Francis, 2026-12-19): the easel at the left of the words; "or choose a file" stays the retry's quiet
+          // second way (fl-1), with no icon.
           <button type="button" className="button-secondary button-secondary--small" onClick={onAdd}>
+            <Icon name="easel" size={20} />
             {addLabel}
           </button>
         )}
@@ -703,7 +710,10 @@ export function LevelFileFound({
   if (found.kind === 'picture')
     return (
       <Dialog label="This file has no grid" over={fileName} onClose={onClose} noClose plainTitle>
-        <p>It is a picture only. It shows as today’s map, with no squares, walls or marker.</p>
+        {/* #1133 C-58 (Francis, 2026-12-19): the line behind an ⓘ, in the place the map's own ⓘ stands. */}
+        <span className="level-file__info">
+          <InfoWords title="Use it as a picture" words={PICTURE_ONLY_WORDS} />
+        </span>
         <div className="dialog__actions">
           <ButtonGroup>
             {pickAnother}

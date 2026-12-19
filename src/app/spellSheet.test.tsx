@@ -129,11 +129,14 @@ describe('the spell’s sheet in the book format (RC-7; 84-F1)', () => {
     expect(line.textContent).toBe('Range 30 ft');
   });
 
+  // Purpose: the "To cast" Notice where the pack writes it, none where it does not. #1133 C-75 (Francis, 2026-12-19):
+  // "Once cast, it leaves your memory." is off the Notice's face, behind an ⓘ at its end.
   it('says what casting needs in a Notice where the pack writes it, and leaves the Notice out where it does not', async () => {
     const user = await aldo({ castingNeeds: 'Speak and move your hands freely; see the target.' });
     const sheet = await openUnmakeFear(user);
     const notice = sheet.getByRole('note');
-    expect(notice.textContent).toBe('To cast: Speak and move your hands freely; see the target. Once cast, it leaves your memory.');
+    expect(notice.textContent).toBe('To cast: Speak and move your hands freely; see the target. ⓘ');
+    expect(within(notice).getByRole('button', { name: 'Once cast, it leaves your memory.' })).toBeTruthy();
     cleanup();
     world = createFakeDb();
     forgetCampaignSetting();
