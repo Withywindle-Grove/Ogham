@@ -4305,6 +4305,15 @@ if (playersMap) {
       <EncounterRunLayoutPage state={encounterRun} db={world.db} gm={gm} campaignId={campaign} />
     </StrictMode>,
   );
+} else if (new URLSearchParams(window.location.search).get('la1133cE')) {
+  // #1133 C, group e's pictures (the review of PR 1443, finding 1; 1133cGroupE.spec.ts): states no other scene reaches,
+  // drawn alone (src/testing/la1133cEScenes.tsx). Its own block, so nothing else on this page changes.
+  const { La1133cEScene } = await import('./la1133cEScenes.tsx');
+  createRoot(root).render(
+    <StrictMode>
+      <La1133cEScene scene={new URLSearchParams(window.location.search).get('la1133cE')!} db={harnessDb(world.db)} gm={gm} campaignId={campaign} />
+    </StrictMode>,
+  );
 } else if (viewPopUps) {
   // The GM's view's player-only pop-ups opened from inside a sheet (C15d, C15f): a travel day's activity, a town's stay.
   const { GmViewPopUpsLayoutPage } = await import('../gallery/GmViewPopUpSpecimens.tsx');

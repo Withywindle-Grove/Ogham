@@ -306,7 +306,7 @@ export function AskedRollForm({ db, user, request, onSent }: { db: Db; user: Cur
  * The player's escape roll: the prompt with its switches, and Enter roll; then what was sent. `forName` is the GM's
  * "Enter for <name>" (C7): the same form, worded for the character the GM enters it for.
  */
-function EscapeRollCard({ request, onEnter, forName, bare = false }: { request: Request; onEnter: (entry: EscapeEntry) => Promise<unknown>; forName?: string; bare?: boolean }) {
+export function EscapeRollCard({ request, onEnter, forName, bare = false }: { request: Request; onEnter: (entry: EscapeEntry) => Promise<unknown>; forName?: string; bare?: boolean }) {
   const id = useId();
   const prompt = readEscapePrompt(request.prompt);
   const entry = readEscapeEntry(request.entry);

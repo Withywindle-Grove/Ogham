@@ -380,15 +380,15 @@ export function HitPanel({
         </button>
       )}
       <div className="scene-card__foot">
-        {/* Each with its icon at the left (#1133 C-7); "Players see this result." went (C-42): once shown, nothing here says so. */}
+        {/* Each with its icon at the left (#1133 C-7). "Players see this result." stands where Reveal is gone: the eye says it only while it shows (C-42, the driver's ruling of 19 Dec 2026). */}
         <button type="button" className={accent ? 'button-primary' : 'button-secondary'} onClick={onClose}>
           <Icon name="check-mark" size={24} />Done
         </button>
-        {hidden && (
+        {hidden ? (
           <button type="button" className="button-secondary button-secondary--small" onClick={onReveal}>
             <Icon name="eye" size={20} />Reveal to players
           </button>
-        )}
+        ) : <span className="scene-card__note">Players see this result.</span>}
         {onSend && (
           <button type="button" className="button-secondary button-secondary--small" onClick={() => onSend(rowText ?? (rollsTable(line) ? line.name : `${line.name}: a hit`))}>
             <Icon name="messages" size={20} />Message

@@ -585,7 +585,7 @@ function NumberDialog({
  * the check chances for where the party goes, what the move sets off (alsoWhen, D9) and the GM's warnings (never a
  * block). Move is the sheet's one accent.
  */
-function MoveDialog({
+export function MoveDialog({
   view,
   row,
   who,

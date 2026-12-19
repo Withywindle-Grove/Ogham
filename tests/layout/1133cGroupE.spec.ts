@@ -169,6 +169,80 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
   },
 ];
 
+/** A lone scene's name and what it shows. */
+type Lone = [string, (page: Page) => Promise<void>];
+
+const iconOn = (page: Page, name: string | RegExp) => expect(page.getByRole('button', { name, exact: typeof name === 'string' }).locator('svg')).toHaveCount(1);
+
+const LONE: Lone[] = [
+  // A secret check's result card (C-7, C-41, C-42): Done, Reveal to players and Message with icons, neither line.
+  ['hit-secret', async (page) => {
+    for (const name of ['Done', 'Reveal to players', 'Message']) await iconOn(page, name);
+    await expect(page.getByText('Players see this result.')).toHaveCount(0);
+  }],
+  // The same once shown (C-42): no Reveal, "Players see this result." on the card.
+  ['hit-shown', async (page) => {
+    await iconOn(page, 'Done');
+    await expect(page.getByText('Players see this result.')).toBeVisible();
+  }],
+  // No season yet (C-50): the ⓘ beside Which season?, or beside Today's roll with none.
+  ['weather-season', async (page) => {
+    await expect(page.getByRole('button', { name: 'Which season?' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^No season yet: / })).toBeVisible();
+  }],
+  ['weather-noseason', async (page) => {
+    await expect(page.getByRole('button', { name: 'Which season?' })).toHaveCount(0);
+    await expect(page.locator('.weather-sheet__label').getByRole('button', { name: /^No season yet: / })).toBeVisible();
+  }],
+  // An escape roll (C-17): Enter roll, and once sent Change roll, with the dice and the quill.
+  ['escape-enter', async (page) => iconOn(page, 'Enter roll')],
+  ['escape-sent', async (page) => iconOn(page, 'Change roll')],
+  // The GM's cards for a secret activity (C-18, C-62, C-63): Yes and No with icons; the fact's ⓘ; "Gives" with its ⓘ.
+  ['ask-gone', async (page) => {
+    for (const name of ['Yes', 'No']) await iconOn(page, name);
+    await expect(page.getByRole('button', { name: 'Answer from what you know; Yes takes no cost.' })).toBeVisible();
+  }],
+  ['ask-secret', async (page) => {
+    await expect(page.getByText('Gives: 1d3 Reed bundle')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'You add it to their pack.' })).toBeVisible();
+  }],
+  // Pick the base (C-64): the ⓘ beside the ask.
+  ['base', async (page) => {
+    await expect(page.getByRole('button', { name: /^Its armour class waits for the base\./ })).toBeVisible();
+  }],
+  // The camp's sleep roll (C-4): Slept well with its icon, Slept badly without.
+  ['camp-sleep', async (page) => {
+    await expect(page.getByRole('button', { name: 'Slept well' }).first().locator('svg')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Slept badly' }).first().locator('svg')).toHaveCount(0);
+  }],
+  // A quick camp (C-35): "Quick camp" with its ⓘ, the how-to off the face.
+  ['camp-quick', async (page) => {
+    await expect(page.getByRole('button', { name: /^Quick camp: one tap/ })).toBeVisible();
+    await expect(page.getByText(/^Quick camp: one tap/)).toHaveCount(0);
+  }],
+  // No firewood in the packs (C-36): the fact only.
+  ['camp-fuel', async (page) => {
+    await page.getByRole('button', { name: 'Add firewood from packs' }).click();
+    await expect(page.getByRole('dialog', { name: 'Add firewood from packs' }).getByText('No firewood in your packs.')).toBeVisible();
+  }],
+  // Move with a pack that names no terrain (C-47): no terrain, no line about it.
+  ['move-noterrain', async (page) => {
+    const pop = page.getByRole('dialog', { name: 'Move the party' });
+    await expect(pop.getByRole('group', { name: 'Terrain' })).toHaveCount(0);
+    await expect(pop.getByText(/names no terrain/)).toHaveCount(0);
+    for (const name of ['Move', 'Cancel']) await expect(pop.getByRole('button', { name, exact: true }).locator('svg')).toHaveCount(1);
+  }],
+];
+
+/** The rows no app scene reaches, drawn alone (src/testing/la1133cEScenes.tsx; the driver's ask of 19 Dec 2026). */
+const LONE_SCENES = LONE.map(([name, check]) => ({
+  name,
+  open: async (page: Page) => {
+    await page.goto(`/layout.html?as=gm&la1133cE=${name}`);
+    await check(page);
+  },
+}));
+
 /** The GM's Reminders sheet, from the time's ⋯ (sceneSheets.spec.ts's way in). */
 async function openReminders(page: Page) {
   await page.goto('/layout.html?as=gm&placePage=spots&session=running');
@@ -181,7 +255,7 @@ async function openReminders(page: Page) {
 for (const size of SIZES) {
   test.describe(`${size.width}px, light`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
-    for (const scene of SCENES) {
+    for (const scene of [...SCENES, ...LONE_SCENES]) {
       test(`${scene.name}: no sideways scrolling, taps at least 44px, readable text, accessible`, async ({ page }) => {
         await scene.open(page);
         // A pop-up is drawn as the screen shows it (a full-page picture slides the page out from under its overlay).

@@ -33,17 +33,23 @@ const line = {
 } as unknown as CardLine;
 
 describe('#1133 group e: the Scene sheets', () => {
-  // Purpose (C-7, C-41, C-42): a check's result card draws Done, Reveal to players and Message each with its icon;
-  // "Say what happens." and "Players see this result." are gone, the fact "No table for this check." stays.
-  it('the hit card: icons on Done, Reveal and Message; the two explainer lines are gone', () => {
-    const { unmount } = render(<HitPanel line={line} rowText={null} hidden onReveal={noop} onSend={noop} onClose={noop} />);
+  // Purpose (C-7, C-41, C-42): a secret check's result card draws Done, Reveal to players and Message each with its
+  // icon; "Say what happens." is gone, the fact "No table for this check." stays; while Reveal shows, its eye says the
+  // players may see it, so "Players see this result." is not on the card (the driver's ruling of 19 Dec 2026).
+  it('the hit card while secret: icons on Done, Reveal and Message; neither explainer line', () => {
+    render(<HitPanel line={line} rowText={null} hidden onReveal={noop} onSend={noop} onClose={noop} />);
     for (const name of ['Done', 'Reveal to players', 'Message']) expect(iconOf(screen.getByRole('button', { name }))).not.toBeNull();
     expect(screen.getByText('No table for this check.')).toBeTruthy();
     expect(screen.queryByText(/Say what happens/)).toBeNull();
-    unmount();
-    render(<HitPanel line={line} rowText={null} hidden={false} onReveal={noop} onClose={noop} />);
     expect(screen.queryByText('Players see this result.')).toBeNull();
+  });
+
+  // Purpose (C-42, the driver's ruling of 19 Dec 2026): once the result is shown (revealed, or a check never secret),
+  // Reveal is gone, so "Players see this result." stays on the card to say it.
+  it('the hit card once shown: no Reveal, and "Players see this result." stays', () => {
+    render(<HitPanel line={line} rowText={null} hidden={false} onReveal={noop} onClose={noop} />);
     expect(screen.queryByRole('button', { name: 'Reveal to players' })).toBeNull();
+    expect(screen.getByText('Players see this result.')).toBeTruthy();
   });
 
   // Purpose (C-9, C-10): the rest prompt's Rest and Push on, and the GM's Minimise, Everyone rests and No one rests,
