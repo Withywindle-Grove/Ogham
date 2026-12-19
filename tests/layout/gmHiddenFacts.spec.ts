@@ -82,11 +82,12 @@ const screens: Screen[] = [
   },
   {
     picture: 'rules-strip',
-    title: "the place's rules strip: its own procedure and its rule's button",
-    url: '/layout.html?as=gm&placePage=spots&session=running&strip=long&hidden=location:procedure,location:rules',
+    // Its own procedure stood in the GM's strip until gpp-5 (#1385; 93-18C): during an expedition the GM's band has no
+    // strip, so only the rule's button is left to show here.
+    title: "the place's rules strip: its rule's button",
+    url: '/layout.html?as=gm&placePage=spots&session=running&hidden=location:rules',
     part: 'main',
-    fact: (page) => page.getByText('Look across the water'),
-    more: [(page) => page.getByRole('button', { name: /Someone fell in/ })],
+    fact: (page) => page.getByRole('button', { name: /Someone fell in/ }),
     ready: (page) => page.locator('.place-page__name'),
   },
   {

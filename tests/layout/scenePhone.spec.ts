@@ -2,8 +2,9 @@
 // browser on the layout page's invented harbour (`?placePage=spots|spot`, `&session=running|paused`, `&daylight=1` for
 // what is left of the light, `&outdoors=1` for a day-by-day mode, `&waiting=4` for encounters waiting). What it checks:
 //   * in a dark mode (the harbour's dungeon) the sun's line is gone and Light is the only light fact (⚑ 1 on #958);
-//   * the GM's band, outdoors: with Next day (T8a) or Resume session (T8c) beside the date, what is left of the light
-//     stands on a line of its own under the date and under the button, one line, at the band's left; icon buttons under it;
+//   * the GM's band (since #1385; gpp-3, 93-P8): the session line, the date and what is left of the light are one small
+//     line at the band's top, over the heading, then Next day (T8a) or Resume session (T8c), the icon buttons under it;
+//     no fold mark, no facts and no strip during an expedition (gpp-5);
 //   * the players' band has no button, so their light stays beside the date (T9d);
 //   * with encounters waiting the place page draws no "Waiting for you" (#1334; the doors are in the top row, #1336), and
 //     Move on is fixed above the tab bar, there still at the foot of the page, with nothing of the page left hidden
@@ -24,14 +25,26 @@ async function openScene(page: Page, as: 'gm' | 'player', query: string, larger 
   await page.goto(`/layout.html?as=${as}&${query}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   if (as === 'player') await openTab(page, 'Scene');
-  await expect(page.getByRole('group', { name: 'Scene facts' })).toBeVisible();
+  // The players' band keeps its facts; the GM's has none during an expedition since #1385 (gpp-5): its date is then
+  // the sign that the band is drawn.
+  if (as === 'player') await expect(page.getByRole('group', { name: 'Scene facts' })).toBeVisible();
+  else await expect(page.locator('.scene-bar--band .scene-bar__date')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
-const box = async (locator: Locator): Promise<Box> => (await locator.boundingBox())!;
+/**
+ * The GM's band on a phone since #1385 (gpp-3; 93-P8): the session line and the date, the light with them, are one
+ * small line at the band's top, over its heading; checks that line and its light, and returns them.
+ */
+async function gmTopLine(page: Page) {
+  const band = page.locator('.scene-band');
+  const line = page.locator('.scene-bar--band');
+  const [top, heading] = await Promise.all([box(line), box(band.getByRole('heading'))]);
+  expect(top.y + top.height).toBeLessThanOrEqual(heading.y + 1);
+  return { line, light: line.locator('.scene-bar__light') };
+}
 
-/** How many lines an element's text takes. */
-const lines = (locator: Locator) => locator.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+const box = async (locator: Locator): Promise<Box> => (await locator.boundingBox())!;
 
 /**
  * The date line's `<p>` is `display: contents` on a phone (SceneBand.css, S16) so its parts join the band's grid; in
@@ -58,23 +71,19 @@ for (const scheme of ['light', 'dark'] as const) {
     for (const larger of [false, true]) {
       const text = larger ? ', Larger text' : '';
 
-      // Purpose (T8a, outdoors: the sun's line shows only outside a dark mode): beside Next day, what is left of the
-      // light takes a line of its own under the date and the button, on one line at the band's left, and the icon
-      // buttons come under it; the date stays on one line.
-      test(`the GM's band: the light on its own line${text}`, async ({ page }) => {
+      // Purpose (T8a, outdoors: the sun's line shows only outside a dark mode; gpp-3, 93-P8, #1385): what is left of the
+      // light stands with the session line and the date in the small line at the band's top, over the heading, inside
+      // the band; Next day and the icon buttons come under the heading, the icon buttons under Next day.
+      test(`the GM's band: the light in the line at its top${text}`, async ({ page }) => {
         await openScene(page, 'gm', 'placePage=spots&session=running&daylight=1&outdoors=1', larger);
         const band = page.locator('.scene-band');
-        const light = band.locator('.scene-band__light');
-        await expect(light).toHaveText('2 hours of light left.');
-        const [date, next, lit, tool, whole] = await Promise.all([box(band.locator('.scene-band__date')), box(page.getByRole('button', { name: 'Next day' })), box(light), box(page.getByRole('group', { name: 'Quick actions' })), box(band)]);
-        expect(lit.y).toBeGreaterThanOrEqual(date.y + date.height - 1);
-        expect(lit.y).toBeGreaterThanOrEqual(next.y + next.height - 1);
-      await dateAndLightInTree(page);
-        expect(Math.abs(lit.x - date.x)).toBeLessThan(2);
-        expect(lit.x).toBeGreaterThanOrEqual(whole.x);
-        expect(await lines(light)).toBe(1);
-        expect(await lines(band.locator('.scene-band__date'))).toBe(1);
-        expect(tool.y).toBeGreaterThanOrEqual(lit.y + lit.height - 1);
+        const { line, light } = await gmTopLine(page);
+        await expect(light).toHaveText(/, 2 hours of light left\.$/);
+        const [top, next, tool, whole] = await Promise.all([box(line), box(page.getByRole('button', { name: 'Next day' })), box(page.getByRole('group', { name: 'Quick actions' })), box(band)]);
+        expect(top.x).toBeGreaterThanOrEqual(whole.x - 1);
+        expect(top.x + top.width).toBeLessThanOrEqual(whole.x + whole.width + 1);
+        expect(next.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
+        expect(tool.y).toBeGreaterThanOrEqual(next.y + next.height - 1);
         await page.screenshot({ path: `test-results/layout-screens/scene-phone-gm-light-${larger ? 'larger-' : ''}${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -83,26 +92,28 @@ for (const scheme of ['light', 'dark'] as const) {
 
     // Purpose (⚑ 1 on #958, "yes, b", 2026-11-18; page 16's T2 overtaken): in a dark mode (a dungeon) the sun's line
     // ("N hours of light left") is gone from the band, for the GM and the players, and Light is the only light fact.
+    // The GM's band has no facts during an expedition since #1385 (gpp-5): the players' Light fact names the torch.
     for (const as of ['gm', 'player'] as const) {
       test(`underground, no sun's line in the ${as}'s band`, async ({ page }) => {
         await openScene(page, as, 'placePage=spots&session=running&daylight=1');
-        await expect(page.locator('.scene-band__light')).toHaveCount(0);
-        await expect(page.locator('.scene-band')).not.toContainText('of light left');
-        await expect(page.getByRole('group', { name: 'Scene facts' })).toContainText('torch');
+        await expect(page.locator('.scene-band__light, .scene-bar__light')).toHaveCount(0);
+        await expect(page.locator('.time-strip').first()).not.toContainText('of light left');
+        if (as === 'player') await expect(page.getByRole('group', { name: 'Scene facts' })).toContainText('torch');
+        else await expect(page.getByRole('group', { name: 'Scene facts' })).toHaveCount(0);
       });
     }
 
-    // Purpose (T8c): paused, Resume session is the one accent beside the date and the light still has its own line
-    // under the date and the button.
-    test("the GM's band paused: the light under Resume session", async ({ page }) => {
+    // Purpose (T8c; gpp-3, #1385): paused, Resume session is the one accent, and the light stays in the small line at
+    // the band's top, over the heading and Resume session.
+    test("the GM's band paused: the light in the line over Resume session", async ({ page }) => {
       await openScene(page, 'gm', 'placePage=spots&session=paused&daylight=1&outdoors=1');
       const resume = page.getByRole('button', { name: 'Resume session' });
       await expect(resume).toHaveClass(/button-primary/);
       await expect(accents(page)).toHaveCount(1);
-      const light = page.locator('.scene-band__light');
-      const [lit, button] = await Promise.all([box(light), box(resume)]);
-      expect(lit.y).toBeGreaterThanOrEqual(button.y + button.height - 1);
-      expect(await lines(light)).toBe(1);
+      const { line, light } = await gmTopLine(page);
+      await expect(light).toHaveCount(1);
+      const [top, button] = await Promise.all([box(line), box(resume)]);
+      expect(button.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
       await page.screenshot({ path: `test-results/layout-screens/scene-phone-gm-paused-${scheme}.png` });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
@@ -116,6 +127,7 @@ for (const scheme of ['light', 'dark'] as const) {
       const [date, lit] = await Promise.all([box(band.locator('.scene-band__date')), box(band.locator('.scene-band__light'))]);
       expect(lit.x).toBeGreaterThan(date.x + date.width - 1);
       expect(Math.abs(lit.y + lit.height / 2 - (date.y + date.height / 2))).toBeLessThan(6);
+      await dateAndLightInTree(page);
       await page.screenshot({ path: `test-results/layout-screens/scene-phone-player-${scheme}.png` });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
@@ -159,40 +171,36 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await accessibilityProblems(page)).toEqual([]);
     });
 
-    // Purpose (p2p-20; page 24, TF1b): outdoors, folded, the band keeps the heading with the fold mark at its right, the
-    // date with Next day, the light on its own line, the due Weather's one line under the light, and the icon buttons
-    // under that (`&weather=due`); the facts and the strip are gone, and nothing scrolls sideways, with the longest place
-    // name too.
+    // Purpose (pp93-1, gpp-5; 93-P8; #1385, which retired the fold's test here): outdoors, with the weather due
+    // (`&weather=due`), the GM's band has no fold mark, no facts, no strip and no due lines: the small line at its top,
+    // the heading, Next day, then the icon buttons; nothing scrolls sideways, with the longest place name too.
     for (const name of ['', '&name=long']) {
-      test(`the GM's band folded, outdoors${name ? ', the longest place name' : ''}`, async ({ page }) => {
+      test(`the GM's band in one row, outdoors${name ? ', the longest place name' : ''}`, async ({ page }) => {
         await openScene(page, 'gm', `placePage=spots&session=running&daylight=1&outdoors=1&weather=due${name}`);
-        await page.getByRole('button', { name: 'Fold the top away' }).click();
+        await expect(page.getByRole('button', { name: /^(Fold the top away|Show the top)$/ })).toHaveCount(0);
         await expect(page.getByRole('group', { name: 'Scene facts' })).toHaveCount(0);
         await expect(page.getByRole('group', { name: 'Sequence of play' })).toHaveCount(0);
         const band = page.locator('.scene-band');
-        const [heading, mark, next, lit, tool] = await Promise.all([box(band.getByRole('heading')), box(page.getByRole('button', { name: 'Show the top' })), box(page.getByRole('button', { name: 'Next day' })), box(band.locator('.scene-band__light')), box(page.getByRole('group', { name: 'Quick actions' }))]);
-        expect(heading.x + heading.width).toBeLessThanOrEqual(mark.x + 1);
-        expect(mark.y + mark.height).toBeLessThanOrEqual(next.y + 1);
-        expect(lit.y).toBeGreaterThanOrEqual(next.y + next.height - 1);
-        expect(await lines(band.locator('.scene-band__light'))).toBe(1);
-        const due = band.locator('.scene-band__due-line');
-        await expect(due).toHaveText(['Weather: To roll']);
-        const line = await box(due);
-        expect(line.y).toBeGreaterThanOrEqual(lit.y + lit.height - 1);
-        expect(tool.y).toBeGreaterThanOrEqual(line.y + line.height - 1);
-        expect(await lines(due)).toBe(1);
+        await expect(band.locator('.scene-band__due-line')).toHaveCount(0);
+        const { line } = await gmTopLine(page);
+        const [top, heading, next, tool] = await Promise.all([box(line), box(band.getByRole('heading')), box(page.getByRole('button', { name: 'Next day' })), box(page.getByRole('group', { name: 'Quick actions' }))]);
+        expect(heading.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
+        expect(next.y).toBeGreaterThanOrEqual(heading.y + heading.height - 1);
+        expect(tool.y).toBeGreaterThanOrEqual(next.y + next.height - 1);
         await page.screenshot({ path: `test-results/layout-screens/scene-phone-folded${name ? '-long' : ''}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
     }
 
-    // Purpose (messy data): with the longest place name the band keeps the light on its own line and nothing scrolls
-    // sideways.
+    // Purpose (messy data; gpp-3, #1385): with the longest place name the band keeps the light in the small line at its
+    // top, over Next day, and nothing scrolls sideways.
     test('the longest place name', async ({ page }) => {
       await openScene(page, 'gm', 'placePage=spots&session=running&daylight=1&outdoors=1&name=long');
-      const [lit, next] = await Promise.all([box(page.locator('.scene-band__light')), box(page.getByRole('button', { name: 'Next day' }))]);
-      expect(lit.y).toBeGreaterThanOrEqual(next.y + next.height - 1);
+      const { line, light } = await gmTopLine(page);
+      await expect(light).toHaveCount(1);
+      const [top, next] = await Promise.all([box(line), box(page.getByRole('button', { name: 'Next day' }))]);
+      expect(next.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
       await page.screenshot({ path: `test-results/layout-screens/scene-phone-long-${scheme}.png`, fullPage: true });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);

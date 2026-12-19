@@ -6,9 +6,10 @@
 // turn the same"). Purposes, in plain words:
 //   1. C1: the tap on Next turn shows the next turn in the heading at once, with the toast and Undo, before the
 //      database answers.
-//   2. C2, P3: still waiting after a second, the facts the move changes (the light, the rest) get the dashed "waiting"
-//      tag; the heading keeps the new turn.
-//   3. C3: answered, the tags go, the heading keeps the new turn, and the step's toast keeps its Undo.
+//   2. C2, P3: still waiting after a second, the heading keeps the new turn. (The dashed "waiting" tag on the Light and
+//      Rest facts has no fact to stand on during an expedition since #1385: the GM's band has no facts row then,
+//      pp93-1, gpp-5; so no tag shows.)
+//   3. C3: answered, no tag shows, the heading keeps the new turn, and the step's toast keeps its Undo.
 //   4. C4: no answer: at 10 s the turn goes back, with the fade on the heading (pst-8), and the error says "Not saved:
 //      the server didn't answer." (pst-9) in the pop-up from Next turn, which is still on screen (92-8: an error back while
 //      the tapped button stands; #1342 sorted the advance's command errors there).
@@ -16,10 +17,11 @@
 //      (layoutProblems), and no serious accessibility problem.
 //   6. The frames' own case, Next day (review S4): on the invented Reed Camp's fen trek (a mode that steps by the day, a
 //      camp up, its night check answered Miss first, in Notices, where a reminder waits since #1331), C1: the new day at
-//      the tap in the heading and the date line, with the toast in the heading's words and Undo (review ⚑ 3); C2, P3:
-//      after a second the Rest fact gets the "waiting" tag and the camp card none (review ⚑ 1, Francis 9 Dec: Light and
-//      Rest only); C4: no answer puts the day back with the fade and the error in the pop-up from Next day. Outdoors on
-//      the harbour (a lit torch, no rest rule), the Light fact gets the tag after Next day.
+//      the tap in the heading and the date (in the Menu bar since #1385, gpp-3), with the toast in the heading's words
+//      and Undo (review ⚑ 3); C2, P3: after a second the heading keeps the new day and the camp card has no tag (the
+//      Rest fact the tag stood on left the GM's band with #1385); C4: no answer puts the day back with the fade and the
+//      error in the pop-up from Next day. Outdoors on the harbour, after Next day the GM's band has no facts row, so no
+//      Light fact to tag.
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -84,8 +86,8 @@ async function checked(page: Page, shot: string) {
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`Next turn at once (${scheme})`, () => {
-    // Purposes 1 and 2 (C1, C2).
-    test('the new turn at the tap, then the waiting tags after a second', async ({ page }) => {
+    // Purposes 1 and 2 (C1, C2; no facts to tag since #1385).
+    test('the new turn at the tap, still shown a second later, with no facts to tag', async ({ page }) => {
       await open(page, TABLET, scheme);
       const before = await turnShown(page);
       expect(Number.isFinite(before)).toBe(true);
@@ -98,7 +100,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
       await expect(page.locator('.scene-facts .sync-tag--waiting')).toHaveCount(0);
       await checked(page, `80-C1-next-turn-at-once-tablet-${scheme}`);
-      await expect(page.locator('.scene-facts .sync-tag--waiting').first()).toBeVisible({ timeout: 3000 });
+      await page.waitForTimeout(1200);
+      await expect(page.getByRole('group', { name: 'Scene facts' })).toHaveCount(0);
+      await expect(page.locator('.sync-tag--waiting')).toHaveCount(0);
       await expect(heading(page)).toContainText(`turn ${before + 1}`);
       await checked(page, `80-C2-next-turn-follows-tablet-${scheme}`);
     });
@@ -129,36 +133,37 @@ for (const scheme of ['light', 'dark'] as const) {
       await checked(page, `80-C4-next-turn-no-answer-tablet-${scheme}`);
     });
 
-    // Purpose 2 at 375 px (P3).
-    test('on a phone: the new turn and the waiting tags', async ({ page }) => {
+    // Purpose 2 at 375 px (P3; no facts to tag since #1385).
+    test('on a phone: the new turn, still shown a second later', async ({ page }) => {
       await open(page, PHONE, scheme);
       const before = await turnShown(page);
       await advanceFromNow(page, 'hold');
       await page.getByRole('button', { name: 'Next turn' }).click();
       await expect(heading(page)).toContainText(`turn ${before + 1}`);
-      await expect(page.locator('.scene-facts .sync-tag--waiting').first()).toBeVisible({ timeout: 3000 });
+      await page.waitForTimeout(1200);
+      await expect(heading(page)).toContainText(`turn ${before + 1}`);
+      await expect(page.locator('.sync-tag--waiting')).toHaveCount(0);
       await checked(page, `80-P3-next-turn-follows-375-${scheme}`);
     });
   });
 
   test.describe(`Next day at once (${scheme})`, () => {
-    // Purpose 6, C1 and C2.
-    test('the new day at the tap, then the Rest tag after a second and none on the camp card', async ({ page }) => {
+    // Purpose 6, C1 and C2 (the date in the Menu bar, and no Rest fact to tag, since #1385).
+    test('the new day at the tap in the heading and the Menu bar, then none tagged and the camp card untagged', async ({ page }) => {
       await openCamp(page, TABLET, scheme);
       await advanceFromNow(page, 'hold');
       await page.getByRole('button', { name: 'Next day' }).click();
       await expect(heading(page)).toHaveText('Fen trek, day 2');
-      await expect(page.locator('.scene-band__date').first()).toHaveText('Day 2');
+      await expect(page.locator('.scene-bar__day').first()).toHaveText('Day 2');
       const toast = page.locator('.toast');
       await expect(toast).toContainText('Fen trek, day 2.');
       await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
       await expect(page.locator('.sync-tag--waiting')).toHaveCount(0);
       await checked(page, `80-C1-next-day-at-once-tablet-${scheme}`);
-      const rest = page.locator('.scene-facts').getByRole('button', { name: /^rest/i });
-      await expect(rest.locator('.sync-tag--waiting')).toBeVisible({ timeout: 3000 });
+      await page.waitForTimeout(1200);
       // ⚑ 1 (Francis, 9 Dec): Light and Rest only; the camp card stays up, untagged.
       await expect(page.getByText('Pitch camp')).toBeVisible();
-      await expect(page.locator('.sync-tag--waiting')).toHaveCount(1);
+      await expect(page.locator('.sync-tag--waiting')).toHaveCount(0);
       await expect(heading(page)).toHaveText('Fen trek, day 2');
       await checked(page, `80-C2-next-day-follows-tablet-${scheme}`);
     });
@@ -171,25 +176,28 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(heading(page)).toHaveText('Fen trek, day 2');
       await expect(buttonTip(page).getByRole('status')).toContainText("Not saved: the server didn't answer.", { timeout: 15_000 });
       await expect(heading(page)).toHaveText('Fen trek, day 1');
-      await expect(page.locator('.scene-band__date').first()).toHaveText('Day 1');
+      await expect(page.locator('.scene-bar__day').first()).toHaveText('Day 1');
       await expect(heading(page).locator('.value-return')).toBeAttached();
       await checked(page, `80-C4-next-day-no-answer-tablet-${scheme}`);
     });
 
-    // Purpose 6 at 375 px (P3).
-    test('on a phone: the new day and the Rest tag', async ({ page }) => {
+    // Purpose 6 at 375 px (P3; the day in the band's top line, and no Rest fact to tag, since #1385).
+    test('on a phone: the new day in the heading and the line at the top', async ({ page }) => {
       await openCamp(page, PHONE, scheme);
       await advanceFromNow(page, 'hold');
       await page.getByRole('button', { name: 'Next day' }).click();
       await expect(heading(page)).toHaveText('Fen trek, day 2');
-      await expect(page.locator('.scene-facts .sync-tag--waiting')).toHaveCount(1, { timeout: 3000 });
+      await expect(page.locator('.scene-bar--band .scene-bar__day')).toHaveText('Day 2');
+      await page.waitForTimeout(1200);
+      await expect(page.locator('.sync-tag--waiting')).toHaveCount(0);
       await checked(page, `80-P3-next-day-follows-375-${scheme}`);
     });
   });
 }
 
-// Purpose 6, outdoors: the Light fact (a lit torch on the harbour, a mode that steps by the day) gets the tag after Next day.
-test('Next day outdoors: the Light fact gets the waiting tag', async ({ page }) => {
+// Purpose 6, outdoors (pp93-1, gpp-5; #1385): after Next day on the harbour (a lit torch, a mode that steps by the day)
+// the GM's band has no facts row, so no Light fact and no waiting tag.
+test('Next day outdoors: no Light fact on the GM band, so no waiting tag', async ({ page }) => {
   await page.setViewportSize(TABLET);
   await page.goto('/layout.html?as=gm&placePage=spots&session=running&daylight=1&outdoors=1&taps=live');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
@@ -197,6 +205,7 @@ test('Next day outdoors: the Light fact gets the waiting tag', async ({ page }) 
   await advanceFromNow(page, 'hold');
   await page.getByRole('button', { name: 'Next day' }).click();
   await expect(heading(page)).toContainText('day 2');
-  const light = page.locator('.scene-facts').getByRole('button', { name: /^light/i });
-  await expect(light.locator('.sync-tag--waiting')).toBeVisible({ timeout: 3000 });
+  await page.waitForTimeout(1200);
+  await expect(page.getByRole('group', { name: 'Scene facts' })).toHaveCount(0);
+  await expect(page.locator('.sync-tag--waiting')).toHaveCount(0);
 });

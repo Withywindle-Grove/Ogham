@@ -87,18 +87,18 @@ async function move(user: ReturnType<typeof userEvent.setup>, terrain: RegExp, r
 }
 
 describe('The wilderness day layout (build order 7)', () => {
-  // Purpose: on the GM's wilderness day the time strip heads the day controls (travel card) in the first column, and
-  // the place card with the marching order sit in the second column; the CSS puts them side by side from 1024 px.
-  it('puts the time strip and the travel card in one column, the place and the marching order in the other', async () => {
+  // Purpose: on the GM's wilderness day the day controls (travel card) stand in the first column, and the place card
+  // with the marching order in the second; the CSS puts them side by side from 1024 px. The procedure strip left the
+  // GM's band during an expedition (gpp-5, #1385; 93-18C), so neither column has it.
+  it('puts the travel card in one column, the place and the marching order in the other, and no strip', async () => {
     const { gm } = table();
     await openScene(gm);
     const layout = (await screen.findByRole('region', { name: "The party's travel" })).closest('.groups-layout') as HTMLElement;
     expect(layout.className).toContain('groups-layout--day');
     const [main, side] = [layout.querySelector('.groups-layout__main') as HTMLElement, layout.querySelector('.groups-layout__side') as HTMLElement];
     expect(within(main).getByRole('region', { name: "The party's travel" })).toBeTruthy();
-    // The time strip (its procedure strip, S7's "Sequence of play") leads the first column.
-    expect(within(main).getByRole('group', { name: 'Sequence of play' })).toBeTruthy();
-    expect(within(side).queryByRole('group', { name: 'Sequence of play' })).toBeNull();
+    // The procedure strip (S7's "Sequence of play") is in neither column (gpp-5).
+    expect(within(layout).queryByRole('group', { name: 'Sequence of play' })).toBeNull();
     expect(within(side).getByRole('region', { name: 'Where the party is' }) && within(layout).getByRole('region', { name: 'The place and the marching order' })).toBeTruthy();
     expect(within(side).getByRole('list', { name: 'Marching order, front to back' })).toBeTruthy();
     expect(within(main).queryByRole('list', { name: 'Marching order, front to back' })).toBeNull();

@@ -123,6 +123,14 @@ async function openGmScene(gm: string) {
 }
 
 const strip = () => within(screen.getByRole('region', { name: 'Time' }));
+/**
+ * The Menu bar's day and date as one run of words, "Day 2, 1 Highsun" (gpp-3): the deepest element whose words are
+ * exactly these, however many elements carry them.
+ */
+const barWords = (words: string | RegExp) => (_: string, el: Element | null) => {
+  const fits = (node: Element) => (typeof words === 'string' ? node.textContent === words : words.test(node.textContent ?? ''));
+  return !!el && fits(el) && ![...el.children].some(fits);
+};
 /** The Undo on the toast that says this. */
 const toastUndo = async (text: string) => within((await screen.findByText(text)).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' });
 const loggedTypes = () => world.tables.events.filter((e) => e.target_table === 'campaign_clocks').map((e) => e.type);
@@ -1131,14 +1139,16 @@ function withCalendar(campaign: string, gm: string, defaultStart?: { month: numb
 describe('the calendar start (ruled 2026-10-29)', () => {
   const settingsOf = (campaign: string) => world.tables.campaigns.find((c) => c.id === campaign)!.settings as Record<string, unknown>;
 
-  // Purpose (st-2): until it is set the date line reads "Day N" and is itself the tap ("Day 1. Set the date", no
-  // "Set date ›" link); the first step needing the season asks "Which season?", and a chip sets the start.
-  it('until it is set the date line reads "Day N. Set the date"; the first step needing the season asks "Which season?", and a chip sets the start', async () => {
+  // Purpose (st-2, gpp-3): until it is set the Menu bar's date reads "Day N" and is itself the tap ("Day 1. Set the
+  // date", no "Set date ›" link, none left in the band); the first step needing the season asks "Which season?", and a
+  // chip sets the start, after which the bar reads "Day 2, 1 Highsun".
+  it('until it is set the Menu bar\'s date reads "Day N. Set the date"; the first step needing the season asks "Which season?", and a chip sets the start', async () => {
     const { gm, campaign } = table();
     withCalendar(campaign, gm);
     const user = await openGmScene(gm);
-    expect(await strip().findByRole('button', { name: 'Day 1. Set the date' })).toBeTruthy();
-    expect(strip().queryByRole('button', { name: 'Set date ›' })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Day 1. Set the date' })).toBeTruthy();
+    expect(strip().queryByRole('button', { name: /Set the date/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Set date ›' })).toBeNull();
     await user.click(strip().getByRole('button', { name: 'Start session' }));
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Wading, day 1' });
@@ -1148,8 +1158,8 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     await user.click(ask.getByRole('button', { name: 'Summer' }));
     // The day the advance lands on (day 2 of the clock) is the season's first day, so the start is the day before.
     await waitFor(() => expect(settingsOf(campaign).calendarStart).toEqual({ month: 2, day: 30 }));
-    expect(await strip().findByText(/^1 Highsun, summer$/)).toBeTruthy();
-    expect(strip().queryByRole('button', { name: /Set the date/ })).toBeNull();
+    expect(await screen.findByText(barWords('Day 2, 1 Highsun'))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Set the date/ })).toBeNull();
     // The step ran with the season: the sky roll reads the summer table (its line in Notices, notices-for-the-gm).
     await openWaiting(user, 'Weather: to roll');
     await user.click(await screen.findByRole('button', { name: 'Enter roll, Weather' }));
@@ -1157,8 +1167,9 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     expect(within(await screen.findByRole('dialog', { name: /Weather$/ })).getByRole('group', { name: 'Summer sky' })).toBeTruthy();
   });
 
-  // Purpose (st-2): Not now goes on without a season, and the date line (still "Day N. Set the date") sets the date by hand.
-  it('Not now goes on without a season, and the date line still offers "Set the date", which sets the date by hand', async () => {
+  // Purpose (st-2, gpp-3): Not now goes on without a season, and the Menu bar's date (still "Day N. Set the date") sets
+  // the date by hand; then it reads "Day 3, 12 Reedmonth".
+  it('Not now goes on without a season, and the Menu bar\'s date still offers "Set the date", which sets the date by hand', async () => {
     const { gm, campaign } = table();
     withCalendar(campaign, gm);
     const user = await openGmScene(gm);
@@ -1168,12 +1179,12 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     await screen.findByRole('heading', { name: 'Wading, day 1' });
     await user.click(await strip().findByRole('button', { name: 'Next day' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Which season?' })).getByRole('button', { name: 'Not now' }));
-    expect(await strip().findByText('Day 2')).toBeTruthy();
+    expect(await screen.findByText('Day 2')).toBeTruthy();
     // Not asked again on this device.
     await user.click(strip().getByRole('button', { name: 'Next day' }));
-    expect(await strip().findByText('Day 3')).toBeTruthy();
+    expect(await screen.findByText('Day 3')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Which season?' })).toBeNull();
-    await user.click(strip().getByRole('button', { name: 'Day 3. Set the date' }));
+    await user.click(screen.getByRole('button', { name: 'Day 3. Set the date' }));
     // Set the date (S10, T6): the month is a field that opens the sheet of months.
     const form = within(await screen.findByRole('dialog', { name: /Set the date$/ }));
     await user.click(form.getByRole('button', { name: /^Month: / }));
@@ -1185,7 +1196,7 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     await user.clear(form.getByLabelText('Day'));
     await user.type(form.getByLabelText('Day'), '10');
     await user.click(form.getByRole('button', { name: 'Set the date' }));
-    expect(await strip().findByText(/^12 Reedmonth, spring$/i)).toBeTruthy();
+    expect(await screen.findByText(barWords('Day 3, 12 Reedmonth'))).toBeTruthy();
     expect(world.tables.events.some((e) => e.type === 'campaign.update' && e.level === 'simple')).toBe(true);
   });
 
@@ -1207,8 +1218,8 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     await waitFor(() => expect(settingsOf(campaign).calendarStart).toEqual({ month: 2, day: 20 }));
     // The step's toast says the start first ("Today is 1 Highsun (summer). …"), so its Undo stays reachable (#807 review).
     const said = await screen.findByText(/^Today is 1 Highsun \(summer\)\./);
-    // After the advance the strip reads the season's first day, not its second.
-    expect(await strip().findByText(/^1 Highsun, summer$/)).toBeTruthy();
+    // After the advance the Menu bar's date reads the season's first day, not its second.
+    expect(await screen.findByText(barWords('Day 12, 1 Highsun'))).toBeTruthy();
     // Its one Undo takes back both: the step, then the calendar start.
     await user.click(within(said.closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(settingsOf(campaign)?.calendarStart).toBeUndefined());
@@ -1225,8 +1236,8 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     await screen.findByRole('heading', { name: 'Wading, day 1' });
     await user.click(await strip().findByRole('button', { name: 'Next day' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Which season?' })).getByRole('button', { name: 'Not now' }));
-    expect(await strip().findByText('Day 2')).toBeTruthy();
-    expect(strip().getByText('Session 1.')).toBeTruthy();
+    expect(await screen.findByText('Day 2')).toBeTruthy();
+    expect(screen.getByText('Session 1.')).toBeTruthy();
     const row = world.tables.campaigns.find((c) => c.id === campaign)!;
     await waitFor(() => expect(row.season_not_now_at).toBeTruthy());
     expect(world.tables.events.filter((e) => e.type === 'calendar.seasonNotNow').map((e) => e.level)).toEqual(['verbose']);
@@ -1243,15 +1254,15 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     await openTab(user, 'Scene');
     await screen.findByRole('heading', { name: 'Wading, day 2' });
     await user.click(await strip().findByRole('button', { name: 'Next day' }));
-    expect(await strip().findByText('Day 3')).toBeTruthy();
-    expect(strip().getByText('Session 1.')).toBeTruthy();
+    expect(await screen.findByText('Day 3')).toBeTruthy();
+    expect(screen.getByText('Session 1.')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Which season?' })).toBeNull();
 
     // The next session asks again.
     await user.click(strip().getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'End session' }));
     await user.click(await strip().findByRole('button', { name: 'Resume session' }));
-    await strip().findByText('Session 2.');
+    await screen.findByText('Session 2.');
     await user.click(strip().getByRole('button', { name: 'Next day' }));
     expect(await screen.findByRole('dialog', { name: 'Which season?' })).toBeTruthy();
   });
@@ -1333,13 +1344,16 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     expect(await screen.findByRole('button', { name: /^Time and calendar, Starts at 06:00 \(the default\), Calendar starts 3 Highsun/ })).toBeTruthy();
   });
 
-  it("a pack's defaultStart (months counted from 1) prefills the start: the strip shows the date, with no Set date ›", async () => {
+  // Purpose (gpp-3): a pack's defaultStart prefills the start, so the Menu bar's date reads "Day 1, 14 Reedmonth" (its
+  // season said to a screen reader), with no Set date ›; its tap offers only the first day's start time.
+  it("a pack's defaultStart (months counted from 1) prefills the start: the Menu bar shows the date, with no Set date ›", async () => {
     const { gm, campaign } = table();
     withCalendar(campaign, gm, { month: 2, day: 14 });
     const user = await openGmScene(gm);
-    expect(await strip().findByText(/^14 Reedmonth, spring$/i)).toBeTruthy();
-    // The date is known, so the date line is not the calendar start's tap: the tap offers only the first day's start time.
-    await user.click(strip().getByRole('button', { name: /^14 Reedmonth, spring/i }));
+    expect(await screen.findByText(barWords('Day 1, 14 Reedmonth'))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Set date ›' })).toBeNull();
+    // The date is known, so the date is not the calendar start's tap: the tap offers only the first day's start time.
+    await user.click(screen.getByRole('button', { name: 'Day 1, 14 Reedmonth, spring. Set the date' }));
     // Set the date (S10) asks only what isn't known: the hour, not the day and month.
     const sheet = within(await screen.findByRole('dialog', { name: /Set the date$/ }));
     expect(sheet.getByLabelText('Hour')).toBeTruthy();
@@ -1348,13 +1362,13 @@ describe('the calendar start (ruled 2026-10-29)', () => {
 
   // Purpose (S10, st-3, T6): Set the date is one sheet for the day, the month and the hour play starts; the month is a
   // field that opens the calendar's months in order, a tap picks one and closes; the sheet's one accent is its "Set the
-  // date"; saving the date and the hour together gives no toast (the date line shows them, 92-7; #1342), and the log's
-  // two Undos put back both.
+  // date"; saving the date and the hour together gives no toast (the Menu bar's date shows them, 92-7, gpp-3; #1342),
+  // and the log's two Undos put back both.
   it('Set the date asks the day, the month from a sheet of months, and the hour; one accent; no toast, and the log’s Undos put back both', async () => {
     const { gm, campaign, clock } = table();
     withCalendar(campaign, gm);
     const user = await openGmScene(gm);
-    await user.click(await strip().findByRole('button', { name: 'Day 1. Set the date' }));
+    await user.click(await screen.findByRole('button', { name: 'Day 1. Set the date' }));
     const form = within(await screen.findByRole('dialog', { name: /Set the date$/ }));
     expect(form.getByLabelText('Day')).toBeTruthy();
     expect(form.getByLabelText('Hour')).toBeTruthy();
@@ -1419,13 +1433,13 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
 
   // The scope check (ruled 2026-11-01, A): the GM's strip offers a quiet Set start time › while the clock hasn't moved.
   // Purpose (st-2, superseding the quiet "Set start time ›" link): with no calendar, while the clock hasn't moved the
-  // date line "Day 1. Set the date" is itself the tap that opens the same start-time form and command, with no toast
-  // and the log's Undo (92-7; #1342); it goes once the clock moves.
-  it("the GM's date line offers the start time while the clock hasn't moved: the same form and command, no toast, the log's Undo; it goes once the clock moves", async () => {
+  // date in the Menu bar, "Day 1. Set the date" (gpp-3), is itself the tap that opens the same start-time form and
+  // command, with no toast and the log's Undo (92-7; #1342); it goes once the clock moves.
+  it("the GM's date in the Menu bar offers the start time while the clock hasn't moved: the same form and command, no toast, the log's Undo; it goes once the clock moves", async () => {
     const { gm, campaign, clock } = table();
     const user = await openGmScene(gm);
-    expect(strip().queryByRole('button', { name: 'Set start time ›' })).toBeNull();
-    await user.click(await strip().findByRole('button', { name: 'Day 1. Set the date' }));
+    expect(screen.queryByRole('button', { name: 'Set start time ›' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Day 1. Set the date' }));
     const form = within(await screen.findByRole('dialog', { name: /Set the date$/ }));
     expect((form.getByLabelText('Hour') as HTMLInputElement).value).toBe('6');
     await user.clear(form.getByLabelText('Minute'));
@@ -1442,7 +1456,7 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
     await user.click(strip().getByRole('button', { name: 'Start session' }));
     await user.click(await strip().findByRole('button', { name: 'Next day' }));
     await waitFor(() => expect(clock().seconds).toBe(86400));
-    await waitFor(() => expect(strip().queryByRole('button', { name: /Set the date/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Set the date/ })).toBeNull());
   });
 
   // Purpose (#873's review): with no start time saved, the sheet shows the default 06:00 while the clock stands at
@@ -1450,7 +1464,7 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
   it('Set the date saved untouched, with no start time saved, puts the clock at the default 06:00', async () => {
     const { gm, campaign, clock } = table();
     const user = await openGmScene(gm);
-    await user.click(await strip().findByRole('button', { name: 'Day 1. Set the date' }));
+    await user.click(await screen.findByRole('button', { name: 'Day 1. Set the date' }));
     const form = within(await screen.findByRole('dialog', { name: /Set the date$/ }));
     expect((form.getByLabelText('Hour') as HTMLInputElement).value).toBe('6');
     await user.click(form.getByRole('button', { name: 'Set the date' }));
@@ -1512,6 +1526,86 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
 
 // A heal or damage by one rule (FX3-13, #835): the full rest's Damage or heal pad takes bonus hit points first, as the
 // HP box does (pp-32).
+// The GM's band in one row and the Menu bar's session line and date (pp93-1, gpp-3 to gpp-5; 93-18C, 93-22; #1385).
+// Seam 2: SceneTime inside GmCampaign, as the GM sees and taps it.
+describe("the GM's band in one row; the session and the date in the Menu bar (#1385)", () => {
+  // Purpose (pp93-1, gpp-5): during an expedition the GM's band is the turn title and its buttons only: no facts row,
+  // no sequence-of-play strip, and no fold mark, since nothing is left to fold.
+  it('shows no facts, no strip and no fold mark during an expedition', async () => {
+    const { gm, campaign } = table();
+    withCalendar(campaign, gm, { month: 2, day: 14 });
+    const user = await openGmScene(gm);
+    await user.click(strip().getByRole('button', { name: 'Start session' }));
+    await startExpedition(user);
+    await screen.findByRole('heading', { name: 'Wading, day 1' });
+    expect(strip().getByRole('button', { name: 'Next day' })).toBeTruthy();
+    expect(strip().getByRole('button', { name: 'Time options' })).toBeTruthy();
+    expect(strip().queryByRole('group', { name: 'Scene facts' })).toBeNull();
+    expect(strip().queryByRole('group', { name: 'Sequence of play' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Fold the top away|Show the top)$/ })).toBeNull();
+  });
+
+  // Purpose (gpp-3; FX2-14): the session line stands in the Menu bar, not the band, and its "Session 1." still opens the
+  // session's number; on the Players section the bar has neither the session line nor the date.
+  it('puts the session line in the Menu bar, its "Session N." opening the number, on the Scene only', async () => {
+    const { gm, campaign } = table();
+    withCalendar(campaign, gm, { month: 2, day: 14 });
+    const user = await openGmScene(gm);
+    await user.click(strip().getByRole('button', { name: 'Start session' }));
+    const number = await screen.findByRole('button', { name: 'Session 1. Change the number' });
+    expect(strip().queryByRole('button', { name: 'Session 1. Change the number' })).toBeNull();
+    expect(strip().queryByText('Session 1.')).toBeNull();
+    await user.click(number);
+    expect(await screen.findByRole('dialog', { name: 'Session number' })).toBeTruthy();
+    await user.click(within(screen.getByRole('dialog', { name: 'Session number' })).getByRole('button', { name: 'Close' }));
+    await openTab(user, 'Players');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Session 1. Change the number' })).toBeNull());
+    expect(screen.queryByText(barWords('Day 1, 14 Reedmonth'))).toBeNull();
+  });
+
+  // Purpose (gpp-3; 93-22): the Menu bar's date is the season's icon and "Day 1, 14 Reedmonth", its season said to a
+  // screen reader; the band keeps no date line, and no "No light" stands beside the date.
+  it('puts the season icon and "Day N, <date>" in the Menu bar, and no date in the band', async () => {
+    const { gm, campaign } = table();
+    withCalendar(campaign, gm, { month: 2, day: 14 });
+    const user = await openGmScene(gm);
+    await user.click(strip().getByRole('button', { name: 'Start session' }));
+    await startExpedition(user);
+    await screen.findByRole('heading', { name: 'Wading, day 1' });
+    const words = await screen.findByText(barWords('Day 1, 14 Reedmonth'));
+    const date = words.parentElement!;
+    expect(date.textContent).toBe('Day 1, 14 Reedmonth, spring');
+    expect(date.querySelector('svg')).toBeTruthy();
+    expect(strip().queryByText(/Reedmonth/)).toBeNull();
+    expect(screen.queryByText(/No light/)).toBeNull();
+  });
+
+  // Purpose (st-2, gpp-3): while the date is unset the Menu bar's date is the one tap that opens Set the date.
+  it('opens Set the date from the Menu bar while the date is unset', async () => {
+    const { gm, campaign } = table();
+    withCalendar(campaign, gm);
+    const user = await openGmScene(gm);
+    await user.click(await screen.findByRole('button', { name: 'Day 1. Set the date' }));
+    expect(await screen.findByRole('dialog', { name: /Set the date$/ })).toBeTruthy();
+  });
+
+  // Purpose (S15; the spec's story 14): the players' band is unchanged: the session line and the date stay in it.
+  it("leaves the players' band as it was: its session line and date stay in the band", async () => {
+    const { gm, sam, campaign } = table();
+    withCalendar(campaign, gm, { month: 2, day: 14 });
+    world.signInAs(gm);
+    await world.db.rpc('start_session', { campaign });
+    world.signInAs(sam);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openTab(user, 'Scene');
+    expect(await strip().findByText('14 Reedmonth, spring')).toBeTruthy();
+    expect(strip().getByText(/^Session 1\./)).toBeTruthy();
+    expect(screen.queryByText(barWords('Day 1, 14 Reedmonth'))).toBeNull();
+  });
+});
+
 describe("the full rest's Damage or heal pad (FX3-13)", () => {
   // Purpose: damage from the pad takes the character's bonus hit points first and only the rest from hit points; the
   // row shows it, with no toast (92-7; #1342).
