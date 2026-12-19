@@ -10,6 +10,7 @@ import type { Db } from '../core/supabase.ts';
 import { keepingRow } from './undoWords.ts';
 import { editItemLook, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import type { Run } from './packHelpers.ts';
 import { registry } from './services.ts';
@@ -88,7 +89,8 @@ export function WhatPlayersSee({
                 }
               }}
             />
-            <p className="auth__meta">Left empty, it reads as “{singular}”.</p>
+            {/* What an empty box does opens from the ⓘ under the field, at its right (#1133 C-74). */}
+            <InfoWords title="Appears as" words={`Left empty, it reads as “${singular}”.`} end />
           </div>
           <div className="field">
             <label className="label" htmlFor={`${id}-noticed`}>
@@ -106,7 +108,7 @@ export function WhatPlayersSee({
                 grow(event.target);
               }}
             />
-            <p className="auth__meta">Left empty, players see no such line.</p>
+            <InfoWords title="What you notice" words="Left empty, players see no such line." end />
           </div>
           <div className="dialog__actions">
             <button type="submit" className="button-primary" aria-busy={busy}>

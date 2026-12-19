@@ -24,9 +24,16 @@ import { currentRollFor, entryForRow, weatherEntryWay, weatherTableRows } from '
 import { RollRow, dieOf } from '../ui/dice.tsx';
 import { BookTapTable, BookType } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { ButtonRow, StackedButton } from '../ui/parts.tsx';
 import { usePartRefusal } from './refusal.tsx';
 import { mayEnter, RollForm, rollWords, useWeatherActions, type WeatherView } from './WeatherCard.tsx';
+
+/** Words behind the GM's weather ⓘ (#1133 C-49, C-50; Francis's pick of 19 Dec 2026). */
+export const WEATHER_SHEET_WORDS = {
+  playersRoll: 'The players roll it; you can enter it instead.',
+  noSeason: 'No season yet: say which season it is, or pick the weather table for today.',
+} as const;
 
 type LiveView = Extract<WeatherView, { campaignId: string }>;
 
@@ -127,18 +134,18 @@ export function WeatherSheet({
             <p className="weather__quiet">Logged as a correction.</p>
           </>
         ) : (
-          <span className="label">Today's roll</span>
+          // Who rolls opens from the ⓘ beside the roll's label (#1133 C-49), not on the face.
+          <span className="label weather-sheet__label">
+            Today's roll
+            {live.kind === 'due' && live.rolledBy === 'players' && <InfoWords title="Today's roll" words={WEATHER_SHEET_WORDS.playersRoll} />}
+          </span>
         )}
-        {live.kind === 'due' && live.rolledBy === 'players' && <p className="weather__quiet">The players roll it; you can enter it instead.</p>}
         {live.kind === 'waiting' && (
-          <>
-            <p className="weather__quiet">No season yet: say which season it is, or pick the weather table for today.</p>
-            {onWhichSeason && (
-              <div className="top-sheet__actions">
-                <StackedButton icon="calendar" label="Which season?" onClick={onWhichSeason} />
-              </div>
-            )}
-          </>
+          // What to do with no season opens from the ⓘ beside Which season? (#1133 C-50).
+          <div className="top-sheet__actions weather-sheet__season">
+            {onWhichSeason && <StackedButton icon="calendar" label="Which season?" onClick={onWhichSeason} />}
+            <InfoWords title="No season yet" words={WEATHER_SHEET_WORDS.noSeason} />
+          </div>
         )}
         {!table ? (
           <p className="weather__quiet">{`The weather table (${missing.join(', ') || 'none'}) isn't in your setting rules. Read it from your book.`}</p>

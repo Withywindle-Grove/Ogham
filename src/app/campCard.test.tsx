@@ -504,7 +504,7 @@ describe("the camp card in the GM's view as a player (#1071)", () => {
   const viewExploration = readExploration([viewRules]);
 
   // Purpose: in the GM's view as Sam, the camp card lists only Sam's characters to eat, hides the GM-only "Not eaten
-  // yet" line, and reads the player's night note; a tap on Eat still runs (as the GM, through can()).
+  // yet" line, and offers the player's night note behind its ⓘ; a tap on Eat still runs (as the GM, through can()).
   it("lists only the viewed player's characters and hides the GM-only lines; the GM's taps still run", async () => {
     // Moss (Kit's) carries food too: the view as Sam never offers it to Reed.
     const withMoss = () => {
@@ -523,7 +523,9 @@ describe("the camp card in the GM's view as a player (#1071)", () => {
     );
     expect(screen.getAllByRole('button', { name: 'Eat' }).length).toBe(1);
     expect(screen.queryByText(/Not eaten yet|Everyone has eaten/)).toBeNull();
-    expect(screen.getByText('The GM rolls it in the night.')).toBeTruthy();
+    // The player's night note is behind the ⓘ beside the step's name (#1133 C-34), not on the face.
+    expect(screen.queryByText('The GM rolls it in the night.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'The GM rolls it in the night.' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Eat' }));
     const sheet = await screen.findByRole('dialog', { name: 'What does Reed the Ferrywarden eat?' });
     await within(sheet).findByText('Eel ×2 (fresh)');

@@ -1289,9 +1289,10 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     expect(due.getByText('No season yet: pick the weather table.')).toBeTruthy();
     // The weather line opens the Weather sheet (S10): the row the GM taps there is entered as today's weather.
     await user.click(due.getByRole('button', { name: 'Enter roll, Weather' }));
-    // The weather card and its table dialog are one sheet now (S10): its words offer Which season? too.
+    // The weather card and its table dialog are one sheet now (S10): its ⓘ beside Which season? holds the words
+    // (#1133 C-50).
     const pick = within(await screen.findByRole('dialog', { name: /Weather$/ }));
-    expect(pick.getByText('No season yet: say which season it is, or pick the weather table for today.')).toBeTruthy();
+    expect(pick.getByRole('button', { name: 'No season yet: say which season it is, or pick the weather table for today.' })).toBeTruthy();
     const which = within(pick.getByRole('group', { name: 'Which table' }));
     expect(which.getAllByRole('button').map((b) => b.textContent)).toEqual(['Spring sky', 'Summer sky']);
     await user.click(which.getByRole('button', { name: 'Summer sky' }));

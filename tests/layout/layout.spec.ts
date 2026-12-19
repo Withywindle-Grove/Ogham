@@ -1357,13 +1357,15 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The GM's weather while it's due: the players roll it, the GM can enter it instead (S10: in the Weather fact's sheet).
+    // The GM's weather while it's due: the players roll it (said behind an ⓘ), the GM can enter it instead (S10: in the
+    // Weather fact's sheet).
     name: 'weather-gm',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
       await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Weather/ }).click();
-      await expect(page.getByText('The players roll it; you can enter it instead.')).toBeVisible();
+      // Who rolls is behind the ⓘ beside Today's roll (#1133 C-49).
+      await expect(page.getByRole('button', { name: 'The players roll it; you can enter it instead.' })).toBeVisible();
     },
   },
   // The wilderness (M5b gate, plan m5b-5 build order 2), on the fixture pack's Fen trek (layoutHarness.tsx).

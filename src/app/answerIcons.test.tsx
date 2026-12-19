@@ -121,8 +121,8 @@ describe('the answers’ icons (S17)', () => {
   });
 
   // Purpose: in the open card a check's Hit (the accent) and Miss are stacked buttons with their icons, told apart by
-  // their shapes; −1, +1 and + Modifier keep their words; a tap still answers.
-  it('draws a check’s Hit and Miss stacked with their icons, the faces in words', () => {
+  // their shapes; −1, +1 and Modifier keep their words with an icon at the left (#1133 C-5); a tap still answers.
+  it('draws a check’s Hit and Miss stacked with their icons, the faces in words with an icon each', () => {
     const a = card(line('check', { check }));
     const hit = screen.getByRole('button', { name: 'Hit, Bog lurkers' });
     stacked(hit, 'bullseye', 'Hit');
@@ -131,7 +131,9 @@ describe('the answers’ icons (S17)', () => {
     stacked(miss, 'shield-bounces', 'Miss');
     expect(miss.className).toContain('button-secondary');
     for (const name of ['−1 face, Bog lurkers', '+1 face, Bog lurkers', '+ Modifier, Bog lurkers']) {
-      expect(screen.getByRole('button', { name }).querySelector('svg')).toBeNull();
+      const face = screen.getByRole('button', { name });
+      expect(face.querySelector('svg')).not.toBeNull();
+      expect(face.textContent).toMatch(/[−+]1|Modifier/);
     }
     fireEvent.click(miss);
     expect(a.onMiss).toHaveBeenCalledTimes(1);

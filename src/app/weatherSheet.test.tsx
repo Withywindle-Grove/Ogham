@@ -62,7 +62,7 @@ function sheet(user: CurrentUser, shown: WeatherView, handed = tables()) {
 
 describe('the Weather sheet (S10)', () => {
   // Purpose (st-3): the GM's roll is entered on the table itself, in the book's style, "Roll d8, then tap the row.";
-  // each row is a tap, and the sheet has no accent of its own (sa-1).
+  // each row is a tap, and the sheet has no accent of its own (sa-1); who rolls is behind an ⓘ (#1133 C-49).
   it("the GM gets the table in the book's style, every row a tap, and no accent", () => {
     const s = sheet(gm, view('due'));
     expect(s.getByText('Roll d8, then tap the row.')).toBeTruthy();
@@ -70,7 +70,9 @@ describe('the Weather sheet (S10)', () => {
     expect(rows).toHaveLength(4);
     FEN_SKY.rows.forEach((row, i) => expect(rows[i]!.textContent).toContain(row.result));
     expect(document.querySelectorAll('.button-primary')).toHaveLength(0);
-    expect(s.getByText('The players roll it; you can enter it instead.')).toBeTruthy();
+    // Who rolls is behind the ⓘ beside Today's roll (#1133 C-49), not on the face.
+    expect(s.queryByText('The players roll it; you can enter it instead.')).toBeNull();
+    expect(s.getByRole('button', { name: 'The players roll it; you can enter it instead.' })).toBeTruthy();
   });
 
   // Purpose (T6): once the weather is in, the sheet says it in plain words, as T6's labelled lines (the weather's name,
