@@ -74,7 +74,7 @@ describe('Where now? with a step after the move (#1417 item 2)', () => {
 
   // Purpose: on an expedition (Where now? moves only then), the move stands and its treasure is counted even when the
   // step after it (the marker set down on the level) throws.
-  it.fails('counts the treasure on an expedition when the step after the move throws', async () => {
+  it('counts the treasure on an expedition when the step after the move throws', async () => {
     world.tables.expeditions.push({ id: 'trip', campaign_id: campaign, session_id: null, mode: 'delve', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: gmId, undone: false, version: 1 });
     const user = { id: gmId, roles: { [campaign]: 'gm' } } as CurrentUser;
     const wrapper = ({ children }: { children: ReactNode }) => <ToastHost>{children}</ToastHost>;

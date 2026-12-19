@@ -30,9 +30,10 @@ export function idFromName(name: string, fallback = 'pack'): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || fallback;
 }
 
-/** An entry's data without what the importer added to it (a hook's `giver` and `order`; a person's `order`). */
+/** An entry's data without what the importer added to it (a hook's `giver` and `order`; a person's or a level's `order`). */
 function withoutImported(kind: string, data: Record<string, unknown>): Record<string, unknown> {
-  if (kind !== 'adventureHook' && kind !== 'npc') return data;
+  const level = kind === 'location' && typeof data.vtt === 'object' && data.vtt !== null;
+  if (kind !== 'adventureHook' && kind !== 'npc' && !level) return data;
   const rest = { ...data };
   if (kind === 'adventureHook') delete rest.giver;
   delete rest.order;

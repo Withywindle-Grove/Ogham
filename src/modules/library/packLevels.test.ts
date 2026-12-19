@@ -21,7 +21,7 @@ const pack = {
 describe('a level’s place in the pack (#1417 item 6)', () => {
   // Purpose: the importer keeps each level's (a place with a `vtt` block) place in the pack's list as `order`, and adds
   // nothing to a place that is not a level.
-  it.fails('keeps each level’s place in the list as `order`', () => {
+  it('keeps each level’s place in the list as `order`', () => {
     const read = readPackJson(JSON.stringify(pack));
     if (!read.ok) throw new Error(read.message);
     const orderOf = (id: string) => (read.pack.entries.find((e) => e.packEntryId === id)?.data as { order?: unknown }).order;
@@ -38,7 +38,7 @@ describe('a level’s place in the pack (#1417 item 6)', () => {
   });
 
   // Purpose: the importer keeps the levels' `order`, and no place in the exported file carries it.
-  it.fails('keeps the levels’ `order` and writes none of it to an exported file', () => {
+  it('keeps the levels’ `order` and writes none of it to an exported file', () => {
     const read = readPackJson(JSON.stringify(pack));
     if (!read.ok) throw new Error(read.message);
     const kept = read.pack.entries.filter((e) => (e.data as { order?: unknown }).order !== undefined).map((e) => e.packEntryId);

@@ -473,8 +473,11 @@ export function readPackJson(fileText: string): ReadResult {
         }
       }
       // A person keeps their place in the pack's list (`order`, the importer's; 07 §5, TC4): a place's sheet lists its
-      // people in it, so the pack's writer puts the keeper first. Never written back to a file (exportPack).
-      entries.push({ kind, packEntryId: id, name, data: kind === 'npc' ? { ...data, order: index } : data });
+      // people in it, so the pack's writer puts the keeper first. So does a dungeon's level (a place with a `vtt` block;
+      // dmr-r1, lowest first; #1417 item 6): the big map orders the levels by it, whatever order the database reads them
+      // back in. Never written back to a file (exportPack).
+      const ordered = kind === 'npc' || (kind === 'location' && isObject(data.vtt));
+      entries.push({ kind, packEntryId: id, name, data: ordered ? { ...data, order: index } : data });
     });
   }
 

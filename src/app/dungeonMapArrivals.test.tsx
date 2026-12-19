@@ -138,7 +138,7 @@ const counted = () => vi.mocked(countTreasureOnArrival).mock.calls.map(([, , , i
 
 describe('the big map’s arrivals count the treasure (#1417 item 1; LU3, lu-3)', () => {
   // Purpose: a walk that stops in a room makes it the party's place and counts the treasure there, as Move on does.
-  it.fails('counts the treasure when a walk stops in a room', async () => {
+  it('counts the treasure when a walk stops in a room', async () => {
     open();
     const frame = await loaded();
     await drag(frame, 2, 1);
@@ -147,7 +147,7 @@ describe('the big map’s arrivals count the treasure (#1417 item 1; LU3, lu-3)'
   });
 
   // Purpose: a marker the GM puts down in a room counts the treasure there, as Move on does.
-  it.fails('counts the treasure when the GM puts the party down in a room', async () => {
+  it('counts the treasure when the GM puts the party down in a room', async () => {
     open();
     const frame = await loaded();
     await drag(frame, 2, 1, true);
@@ -156,7 +156,7 @@ describe('the big map’s arrivals count the treasure (#1417 item 1; LU3, lu-3)'
   });
 
   // Purpose: a way to another level makes that level the party's place and counts the treasure there.
-  it.fails('counts the treasure when the party takes the stairs', async () => {
+  it('counts the treasure when the party takes the stairs', async () => {
     const user = userEvent.setup();
     open();
     const frame = await loaded();
@@ -170,7 +170,7 @@ describe('the big map’s arrivals count the treasure (#1417 item 1; LU3, lu-3)'
 describe('the levels’ order is the app’s own (#1417 item 6; dmr-r1)', () => {
   // Purpose: the levels keep the pack's order, lowest first, when the database reads them back highest first (as after
   // a pack Update): the head's level buttons and the way's direction follow the importer's `order`.
-  it.fails('names the levels and the way down by the pack’s order, whatever order they are read in', async () => {
+  it('names the levels and the way down by the pack’s order, whatever order they are read in', async () => {
     const levels = world.tables.library_entries.filter((e) => ['gt-cellar', 'gt-ground', 'gt-roof'].includes(String(e.pack_entry_id)));
     const rest = world.tables.library_entries.filter((e) => !levels.includes(e));
     world.tables.library_entries.splice(0, world.tables.library_entries.length, ...rest, ...[...levels].reverse());
@@ -185,7 +185,7 @@ describe('the levels’ order is the app’s own (#1417 item 6; dmr-r1)', () => 
 
   // Purpose (rules tried in order): a level with no `order` (a pack imported before it was kept) comes after the levels
   // with one, though it is read first, and the levels with one keep their `order` against the order read.
-  it.fails('puts a level with no `order` after those with one', async () => {
+  it('puts a level with no `order` after those with one', async () => {
     const levels = world.tables.library_entries.filter((e) => ['gt-cellar', 'gt-ground', 'gt-roof'].includes(String(e.pack_entry_id)));
     const roof = levels.find((e) => e.pack_entry_id === 'gt-roof')!;
     const unordered = { ...(roof.data as Record<string, unknown>) };
