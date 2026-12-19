@@ -98,6 +98,7 @@ const glyph = (info: Locator) =>
 const ORDER = 'When two have the same entry, the higher one wins.';
 const FROM = 'From your library, or import a JSON or Markdown file. Newer additions sit on top, under any homebrew.';
 const PRIVATE = 'Packs stay private to your account. Keep to what your table needs: names, numbers and short notes.';
+const EMPTY = 'Import a pack file (JSON or Markdown, made with the converter skill or by hand), or convert a book with an AI.';
 const TWO = 'Two packs offer it; one choice counts.';
 const SAME_ID = 'The pack on top wins; the other copy stays one tap away in Rules.';
 const UNDERLINED = 'The book’s changed words are underlined.';
@@ -239,6 +240,86 @@ for (const size of [
       await check(page, 'compare-info', info);
       await info.getByRole('button', { name: 'Got it' }).click();
       await expect(compare).toBeVisible();
+    });
+
+    // The three tests below open the layout page's scenes for this group (`?la1133cA=`, src/testing/la1133cAScenes.ts).
+    test('the empty Rules library: the ⓘ beside Import a file', async ({ page }) => {
+      await page.goto('/layout.html?as=gm&la1133cA=empty');
+      await expect(campaignRow(page)).toBeVisible();
+      await page.getByRole('button', { name: 'Account and device options' }).click();
+      await page.getByRole('button', { name: RULES_LIBRARY }).click();
+      await expect(page.getByText('Nothing in your library yet.')).toBeVisible();
+      await expect(page.getByText(EMPTY)).toHaveCount(0);
+      await check(page, 'library-empty');
+      await openInfo(page, EMPTY, 'Import a file', 'library-empty-info');
+    });
+
+    test('the campaign’s homebrew: its buttons, the sheet layout offer, and its entry in the rules browser', async ({ page }) => {
+      await page.goto('/layout.html?as=gm&la1133cA=homebrew');
+      await campaignRow(page).click();
+      await openTab(page, 'Rules');
+      await page.getByRole('button', { name: "What's in it" }).click();
+      const panel = page.getByRole('region', { name: "What's in The Drowned Marches homebrew" });
+      await expect(panel).toBeVisible();
+      expect(await iconless(page, '.setting-rules', ["What's in it", 'Edit character fields', 'Use this sheet layout'])).toEqual([]);
+      await check(page, 'homebrew-contents', panel);
+      await panel.getByRole('button', { name: 'Use this sheet layout' }).click();
+      const offer = panel.getByRole('group', { name: 'Sheet layout of River Rules' });
+      await expect(offer).toBeVisible();
+      expect(await iconless(page, offer, ['Use this sheet layout', 'Not now'])).toEqual([]);
+      await check(page, 'sheet-layout-offer', offer);
+
+      await page.getByRole('button', { name: 'Browse these rules' }).click();
+      await page.getByText(/^Spells: /).click();
+      await page.locator('.rules-browser__entry').filter({ hasText: 'Glimmer' }).click();
+      const level = page.getByRole('group', { name: 'Work out at level' });
+      for (const name of ['Lower level', 'Higher level']) {
+        const step = level.getByRole('button', { name });
+        await expect(step.locator('svg')).toHaveCount(1);
+        await expect(step).toHaveText('');
+      }
+      await check(page, 'rules-browser-level', level);
+
+      // A narrow screen shows the entry alone, with its way back; a wide one keeps the list beside it.
+      if (size.width < 1024) await page.getByRole('button', { name: '‹ Back to the list' }).click();
+      await page.getByText(/^Items: /).click();
+      await page.locator('.rules-browser__entry').filter({ hasText: 'Rope, 50 ft' }).click();
+      const article = page.getByRole('article', { name: 'Rope, 50 ft' });
+      await expect(article).toBeVisible();
+      const other = article.getByRole('button', { name: /^See .* version$/ });
+      await expect(other.locator('svg')).toHaveCount(1);
+      expect(await iconless(page, article, ['Edit', 'Delete from homebrew'])).toEqual([]);
+      await check(page, 'rules-browser-homebrew', article);
+      await article.getByRole('button', { name: 'Delete from homebrew' }).click();
+      const confirm = article.getByRole('group', { name: 'Delete Rope, 50 ft from the homebrew' });
+      expect(await iconless(page, confirm, ['Delete', 'Cancel'])).toEqual([]);
+      await check(page, 'rules-browser-delete', confirm);
+      await confirm.getByRole('button', { name: 'Cancel' }).click();
+      await other.click();
+      expect(await iconless(page, article, ['Back to the one used', 'Use this version'])).toEqual([]);
+      await check(page, 'rules-browser-other-version', article);
+    });
+
+    test('after an edit: “Make your edit count?” both ways', async ({ page }) => {
+      await page.goto('/layout.html?as=gm&la1133cA=edit');
+      await campaignRow(page).click();
+      await openTab(page, 'Rules');
+      await page.getByRole('button', { name: 'Browse these rules' }).click();
+      await page.getByText(/^Items: /).click();
+      await page.locator('.rules-browser__entry').filter({ hasText: 'Rope, 50 ft' }).click();
+      await page.getByRole('article', { name: 'Rope, 50 ft' }).getByRole('button', { name: 'Edit as homebrew' }).click();
+      const form = page.getByRole('form', { name: 'Edit Rope, 50 ft' });
+      await form.getByLabel('Weight (coins)').fill('20');
+      await form.getByRole('button', { name: 'Save' }).click();
+      let ask = page.getByRole('dialog', { name: 'Make your edit count?' });
+      await expect(ask.getByRole('button', { name: 'Put yours on top' })).toBeVisible();
+      expect(await iconless(page, ask, ['Put yours on top', 'Keep the order'])).toEqual([]);
+      await check(page, 'edit-higher', ask);
+      await ask.getByRole('button', { name: 'Keep the order' }).click();
+      ask = page.getByRole('dialog', { name: 'Make your edit count?' });
+      await expect(ask.getByRole('button', { name: 'Use your edit' })).toBeVisible();
+      expect(await iconless(page, ask, ['Use your edit', 'Keep the exception'])).toEqual([]);
+      await check(page, 'edit-exception', ask);
     });
 
     test('a player’s Setting rules: the browser’s list, no line in the wide pane', async ({ page }) => {
