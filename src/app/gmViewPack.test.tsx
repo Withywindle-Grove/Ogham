@@ -24,7 +24,7 @@
 //  11. (Audit fix 7) The GM's line sits under the item's figures, after its details, as M3g2 draws it.
 //  12. (Audit 3, A; MG-5) An eye tapped from the keyboard keeps focus on that eye, which reads its new state (the
 //      Reveal pop-up, whose ✕ gave focus back to "Reveal", is gone with MG-5).
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -277,6 +277,44 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     expect(hidden.queryByRole('button')).toBeNull();
     expect(screen.queryByText(/Only you see this/)).toBeNull();
     expect(screen.getByRole('switch', { name: 'Shown to players: Curse' })).toBeTruthy();
+  });
+
+  it('a made thing opens the made-thing sheet from the pack’s door too, and its Approve approves it (#1456)', async () => {
+    // Purpose (#1456; 85-D2): from the GM's own view of Wren's pack, a thing Sam made opens the same sheet as from
+    // Notices ("Made by …", Edit, Send back and Approve), not the old Approve and Decline; Approve approves it; offline
+    // it says why it waits instead (review of PR 1060, finding 7).
+    line('Bone whistle', { weight_coin: 1, approval: 'pending', item_data: { description: 'Heard a mile off.' } });
+    world.signInAs(gm);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
+    await openTab(user, /^Players/);
+    await user.click(await screen.findByRole('button', { name: 'Inventory' }));
+    await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Wren' }));
+    await user.click(await screen.findByRole('button', { name: /waiting for the GM/ }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Waiting for the GM' })).getByRole('button', { name: /^Bone whistle/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Bone whistle' }));
+    expect(await sheet.findByText(/^Made by Wren, [^.]+\. Waiting in Notices\.$/)).toBeTruthy();
+    expect(sheet.getByText('Heard a mile off.')).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: 'Decline' })).toBeNull();
+    for (const name of ['Edit', 'Send back', 'Approve']) expect(sheet.getByRole('button', { name })).toBeTruthy();
+    act(() => {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+      window.dispatchEvent(new Event('offline'));
+    });
+    try {
+      await user.click(sheet.getByRole('button', { name: 'Approve' }));
+      expect(await screen.findByText('Approving it waits until you’re back.')).toBeTruthy();
+      expect(world.tables.inventory_lines.find((l) => l.name === 'Bone whistle')).toMatchObject({ approval: 'pending' });
+      await user.keyboard('{Escape}');
+    } finally {
+      act(() => {
+        Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+        window.dispatchEvent(new Event('online'));
+      });
+    }
+    await user.click(sheet.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Bone whistle')).toMatchObject({ approval: 'approved' }));
   });
 
   it('what the GM adds in the view is logged as his, and no charges prompt follows it there', async () => {

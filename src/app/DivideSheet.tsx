@@ -8,13 +8,13 @@
 // one Undo. Offline, Divide stays a button and says why it waits, as Take does. The sums and words are the pure reader's
 // (`src/modules/inventory/stashDivision.ts`).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { downAtOf } from '../modules/characters/hp.ts';
 import { coinLine, denominationsOf } from '../modules/inventory/coinWords.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
-import { shownName } from '../modules/inventory/packView.ts';
+import { shownName, typeHidden } from '../modules/inventory/packView.ts';
 import { coinsOf, loadStashCoin, type Coins } from '../modules/inventory/purse.ts';
 import { divideStash, loadSharerRows, NOBODY_SHARES } from '../modules/inventory/stashDivide.ts';
 import { coinShares, DIVIDE_OFFLINE_WHY, divideToast, eachWords, givenThings, leftWords, NOTHING_TO_DIVIDE, sharersOf, type Sharer } from '../modules/inventory/stashDivision.ts';
@@ -110,6 +110,8 @@ export function DivideSheet({
   const [out, setOut] = useState<ReadonlySet<string>>(new Set());
   const [chosen, setChosen] = useState<ReadonlyMap<string, string | null>>(new Map());
   const [busy, setBusy] = useState(false);
+  // Bumped on a stale refusal: the coin is read again, so the next Divide sends what the stash holds now (review nit).
+  const [reread, setReread] = useState(0);
   const foot = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -121,7 +123,7 @@ export function DivideSheet({
     return () => {
       live = false;
     };
-  }, [db, campaignId, stash.locationId, downAt]);
+  }, [db, campaignId, stash.locationId, downAt, reread]);
 
   const ready = read !== null && read !== 'failed' ? read : null;
   const below = useMoreBelow(foot, ready ? lines.length : 0);
@@ -135,6 +137,8 @@ export function DivideSheet({
     chosen,
     sharerIds,
   );
+  // An untold magic thing's type is not said to a player (review of PR 1060, finding 1; pt-25): its weight alone.
+  const gm = isGm(user, campaignId);
   const categoryName = (id: string) => setting.itemCategories.get(id)?.name ?? (id ? `${id.charAt(0).toUpperCase()}${id.slice(1).replace(/[-_]+/g, ' ')}` : 'Other');
 
   const toggleSharer = (actorId: string) => {
@@ -163,7 +167,14 @@ export function DivideSheet({
     const names = Object.fromEntries(denominations.map((d) => [d.key, d.pluralName ?? d.label]));
     const done = await runCommand(registry, db, user, divideStash, { stash, sharers: sharerIds, things, seenCoins: coinsOf(ready.coins), names });
     setBusy(false);
-    if (!done.ok) return sayFailed(blocked.explain, show, done.message, button);
+    if (!done.ok) {
+      // "That's changed since. Here's the latest.": the stash's coin and things are read again.
+      if (done.reason === 'stale') {
+        setReread((n) => n + 1);
+        onDivided();
+      }
+      return sayFailed(blocked.explain, show, done.message, button);
+    }
     onDivided();
     onClose();
     show({ text: divideToast(each, things.length), onUndo: undoDivision(answeredRow(done)) });
@@ -219,7 +230,7 @@ export function DivideSheet({
                   <li key={line.id} className="divide__thing">
                     <span className="divide__thing-words">
                       <span className="divide__thing-name">{name}</span>
-                      <span className="divide__thing-meta">{`${categoryName(line.category)}${weight}`}</span>
+                      <span className="divide__thing-meta">{typeHidden(line, gm) ? weight.replace(/^, /, '') : `${categoryName(line.category)}${weight}`}</span>
                     </span>
                     <div className="divide__thing-to" role="group" aria-label={`Who gets ${name}`}>
                       <ButtonGroup variant="track">

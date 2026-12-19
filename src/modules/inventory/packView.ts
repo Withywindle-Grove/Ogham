@@ -105,6 +105,15 @@ export function sparkShown(line: Pick<InventoryLine, 'category' | 'identified' |
 }
 
 /**
+ * Whether a line's type (its category's name) is left out for who looks (review of PR 1060, finding 1; pt-25, hard rule 5):
+ * a player, on a magic-category line whose spark is not shown, sees it "as any plain thing", so no "Magic rings" in the
+ * sheet's Type or Divide's line. The GM's own view always reads it. Until the database hides the category itself.
+ */
+export function typeHidden(line: Pick<InventoryLine, 'category' | 'identified' | 'revealedFields'>, gm: boolean): boolean {
+  return !gm && /(^|-)magic(-|$)/.test(line.category) && !sparkShown(line, false);
+}
+
+/**
  * A small marker for magic or treasure: treasure by isTreasure (bq3-9), magic by the spark's rule for who looks
  * (`sparkShown`; a player unless `gm`, so a reader that forgets says less, hard rule 5).
  */

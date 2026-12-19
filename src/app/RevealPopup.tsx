@@ -34,6 +34,19 @@ const whoOf = (carrier: NamedCarrier) => (carrier.locationId !== null ? 'the par
 export const whereOf = (carrier: NamedCarrier) => (carrier.locationId !== null ? 'in the Party Stash' : `in ${possessive(carrier.name)} pack`);
 
 /**
+ * Whose it is and where, under the GM's sheet's name above the eye rows (85-F2: "Wenna Rook, worn."; spec 10b, The GM's
+ * reveal; review of PR 1060, finding 6): the holder and worn, in hand, in its container or carried; the stash's own words
+ * from `whereOf` ("In the Party Stash.").
+ */
+export function whoseAndWhere(carrier: NamedCarrier, line: Pick<InventoryLine, 'equipped' | 'details'>, containerName: string | null): string {
+  if (carrier.locationId !== null) return `${capitalised(whereOf(carrier))}${containerName ? `, in ${withThe(containerName)}` : ''}.`;
+  // Held is a hand's or a shield's slot; any other worn slot (a ring, a cloak, armour) is worn, as 85-F2 draws the ring.
+  const held = typeof line.details.slot === 'string' && /hand|shield/i.test(line.details.slot);
+  const where = line.equipped ? (held ? 'in hand' : 'worn') : containerName ? `in ${withThe(containerName)}` : 'carried';
+  return `${carrier.name}, ${where}.`;
+}
+
+/**
  * The toast after a tell (pick 10; K22e, K22f): "Told Wren: the Bronze ring is cursed.", the true name's (pg30-5),
  * everything's. `gmCopy`: the GM's copy of the item's entry, whose unit the GM's toast says.
  */

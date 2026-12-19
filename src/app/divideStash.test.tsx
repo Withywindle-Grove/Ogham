@@ -222,6 +222,24 @@ describe('Divide', () => {
     return user;
   }
 
+  it('"Recently" reads the division as one line by who divided, its Undo the whole division', async () => {
+    // Purpose (#1437): two things given in one division read "Wren divided the stash." once, not "Moss took …" and
+    // "Wren took …"; Sam's own line keeps Undo, which says it takes back the whole division, and does.
+    await divideWorld();
+    const { user, sheet } = await openDivide();
+    await user.click(within(thingGroup(sheet, 'Silver candlestick')).getByRole('button', { name: 'Moss' }));
+    await user.click(within(thingGroup(sheet, 'Green glass vial')).getByRole('button', { name: 'Wren' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Divide' }));
+    await screen.findByText(/^Divided:/);
+    const recent = await screen.findByRole('region', { name: 'Recently' });
+    await within(recent).findByText('Wren divided the stash.');
+    expect(within(recent).getAllByText(/divided the stash/)).toHaveLength(1);
+    expect(recent.textContent).not.toMatch(/took/);
+    await user.click(within(recent).getByRole('button', { name: 'Undo the whole division' }));
+    await waitFor(() => expect([holderOf('line-candlestick'), holderOf('line-vial')]).toEqual(['stash', 'stash']));
+    expect(stashPurse()).toEqual({ crown: 41, heron: 6 });
+  });
+
   it('the toast’s Undo puts all of it back, though the candlestick went to another player’s character', async () => {
     // Purpose: the toast's door reverses the whole division in one change, coin and thing.
     const user = await divideCandlestickToMoss();
@@ -255,6 +273,35 @@ describe('Divide', () => {
     await screen.findByText('Divided: 20 crowns and 3 herons each.');
     expect(purseOf(pell)).toEqual({});
     expect(holderOf('line-vial')).toBe('stash');
+  });
+});
+
+describe('what a player reads in Divide (review of PR 1060)', () => {
+  it('does not name an untold magic thing’s type, only its weight', async () => {
+    // Purpose (finding 1; pt-25, hard rule 5): a hidden ring in the stash reads as any plain thing, so its line in
+    // Divide says no "Magic ring", as its sheet says no Type; the candlestick's line still says "Treasure, 20".
+    await divideWorld();
+    world.tables.inventory_lines.push({ ...line('line-ring', 'Plain silver ring', 'magic-ring', 5, { location: stashId() }), identified: false, appears_as: 'Plain silver ring', revealed_fields: [] });
+    const { sheet } = await openDivide();
+    const ring = thingGroup(sheet, 'Plain silver ring').closest('li')!;
+    expect(ring.textContent).not.toMatch(/magic/i);
+    expect(within(ring as HTMLElement).getByText('5')).toBeTruthy();
+    expect(within(sheet).getByText('Treasure, 20')).toBeTruthy();
+  });
+
+  it('after "That’s changed since" reads the coin again, so the next Divide goes through', async () => {
+    // Purpose (review nit): the stash's coin changed while the sheet was open; the refusal reads it again, and a second
+    // tap divides what the stash holds now instead of being refused until the sheet is closed.
+    await divideWorld();
+    const { user, sheet } = await openDivide();
+    world.tables.purses.find((p) => p.location_id !== null)!.coins = { crown: 30 };
+    await user.click(within(sheet).getByRole('button', { name: 'Divide' }));
+    expect(await screen.findByText("That's changed since. Here's the latest.")).toBeTruthy();
+    expect(await within(sheet).findByText('Coin: 30 crowns')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await user.click(within(sheet).getByRole('button', { name: 'Divide' }));
+    expect(await screen.findByText(/^Divided: 10 crowns each/)).toBeTruthy();
+    expect(purseOf(moss)).toEqual({ crown: 10 });
   });
 });
 

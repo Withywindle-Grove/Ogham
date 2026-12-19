@@ -2,7 +2,7 @@
 // Click-through smoke tests: the real screens, driven like a person would, against a stand-in database.
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { BRAND } from '../brand.ts';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { openLog, openMenuItem, openSections, openTab } from '../testing/playerTabs.ts';
 import { findCampaignTitle, findRenameTap } from '../testing/gmBar.ts';
 import userEvent from '@testing-library/user-event';
@@ -6275,6 +6275,8 @@ describe('the Pack tab (M4 step 4)', () => {
     // Its card (92-2, MG-3) opens the GM's sheet (85-D2): the homebrew box is there, beside Approve.
     await gmUser.click(await screen.findByRole('button', { name: /^Made: Mossy idol/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Mossy idol' }));
+    // Its name in the book's heading, as the item sheet's (85-D2; review of PR 1060, finding 4).
+    expect(sheet.getByRole('heading', { name: 'Mossy idol' }).classList.contains('book-heading')).toBe(true);
     // The day it was made (the test world's own day), then where it waits.
     expect(sheet.getByText(/^Made by Wren, [^.]+\. Waiting in Notices\.$/)).toBeTruthy();
     await gmUser.click(sheet.getByRole('checkbox', { name: 'Also add to the campaign homebrew' }));
@@ -6340,6 +6342,40 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(await screen.findByText('Sent back Bone whistle')).toBeTruthy();
     await gmUser.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Bone whistle', approval: 'pending' }]));
+  });
+
+  it('offline, Approve and Send back stay buttons, say why they wait, and write nothing', async () => {
+    // Purpose (spec 10b, Offline: "Send, Approve and Divide … say so, as Take does"; review of PR 1060, finding 7): the
+    // GM offline taps Approve, then Send back, on the card and in the sheet; each opens the blocked pop-up from the
+    // tapped button with its own why, the thing still waits, and no event is written.
+    const { gm, wren, line } = packWorld('coin');
+    line(wren, 'Bone whistle', { weight_coin: 1, approval: 'pending' });
+    world.signInAs(gm);
+    const gmUser = openApp();
+    await gmUser.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await gmPlayers(gmUser);
+    const row = within(await screen.findByRole('group', { name: 'Bone whistle for Wren' }));
+    const events = world.tables.events.length;
+    act(() => {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+      window.dispatchEvent(new Event('offline'));
+    });
+    try {
+      await gmUser.click(row.getByRole('button', { name: 'Approve' }));
+      expect(await screen.findByText('Approving it waits until you’re back.')).toBeTruthy();
+      await gmUser.keyboard('{Escape}');
+      await gmUser.click(row.getByRole('button', { name: 'Send back' }));
+      expect(await screen.findByText('Sending it back waits until you’re back.')).toBeTruthy();
+      await gmUser.keyboard('{Escape}');
+      await gmUser.click(screen.getByRole('button', { name: /^Made: Bone whistle/ }));
+      const sheet = within(await screen.findByRole('dialog', { name: 'Bone whistle' }));
+      await gmUser.click(sheet.getByRole('button', { name: 'Approve' }));
+      expect(await screen.findByText('Approving it waits until you’re back.')).toBeTruthy();
+      expect(world.tables.inventory_lines).toMatchObject([{ name: 'Bone whistle', approval: 'pending' }]);
+      expect(world.tables.events.length).toBe(events);
+    } finally {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    }
   });
 
   it("the GM's sheet for a made thing says its type, weight and words, and refuses a form that can't be saved", async () => {

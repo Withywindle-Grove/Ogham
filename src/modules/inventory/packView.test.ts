@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { combineEncumbrance } from './encumbrance.ts';
 import type { InventoryLine } from './inventory.ts';
-import { amountText, atHandAction, packRowLine, rowWeight, atHandLines, inWeaponBlock, lightCarriesUse, oneUpVerb, countWords, groupPack, markerOf, possessive, roomLeft, shownName, sparkShown, stackable, wornText } from './packView.ts';
+import { amountText, atHandAction, packRowLine, rowWeight, atHandLines, inWeaponBlock, lightCarriesUse, oneUpVerb, countWords, groupPack, markerOf, possessive, roomLeft, shownName, sparkShown, stackable, typeHidden, wornText } from './packView.ts';
 
 // Invented items only (hard rule 2).
 let next = 0;
@@ -184,6 +184,17 @@ describe('a row', () => {
       expect(sparkShown(ring(), true)).toBe(true);
       expect(markerOf(ring(), rules, { gm: true })).toBe('magic');
       expect(markerOf(ring({ identified: true, revealedFields: ['name'] }), rules, { gm: true })).toBe('magic');
+    });
+
+    // Purpose (review of PR 1060, finding 1; pt-25): a player does not read an untold magic thing's type, as with its
+    // spark; once "magic" is told, or on one never hidden, the type shows; the GM always reads it; a plain one always.
+    it('leaves the type out for a player exactly where the spark is hidden', () => {
+      expect(typeHidden(ring(), false)).toBe(true);
+      expect(typeHidden(ring({ identified: true, revealedFields: ['name'] }), false)).toBe(true);
+      expect(typeHidden(ring({ revealedFields: ['magic'] }), false)).toBe(false);
+      expect(typeHidden(line('Glow wand', { category: 'magic-wand' }), false)).toBe(false);
+      expect(typeHidden(ring(), true)).toBe(false);
+      expect(typeHidden(line('Rope', { identified: false }), false)).toBe(false);
     });
 
     it('gives a plain thing no spark, for anyone', () => {

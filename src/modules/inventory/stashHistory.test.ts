@@ -65,6 +65,21 @@ describe('in and out (pk-4)', () => {
     ]);
   });
 
+  // Purpose (#1437): a division's things leave the stash given by the one who divided (Tam's player), not taken by the
+  // ones they went to; each keeps its request, so the screen shows one line a division.
+  it('a division’s things are given by the one who divided, with its request', () => {
+    seq = 0;
+    const events = [
+      ev({ targetId: 'line-ewer', type: 'stash.divide', actorUserId: 'user-tam', requestId: 'req-div', before: { actor_id: null, location_id: STASH }, after: { actor_id: ASH, location_id: null } }),
+      ev({ targetId: 'line-opal', type: 'stash.divide', actorUserId: 'user-tam', requestId: 'req-div', before: { actor_id: null, location_id: STASH }, after: { actor_id: TAM, location_id: null } }),
+    ];
+    const h = stashHistory(events, ctx());
+    expect(h.moves.map((m) => [m.lineId, m.direction, m.who, m.userId, m.requestId, m.type])).toEqual([
+      ['line-ewer', 'out', { gm: false, characterId: null }, 'user-tam', 'req-div', 'stash.divide'],
+      ['line-opal', 'out', { gm: false, characterId: null }, 'user-tam', 'req-div', 'stash.divide'],
+    ]);
+  });
+
   // Purpose: a Put in (a line made straight on the stash, inventory.add) may not be undone from Recently, by the log's
   // own Undo rule; a take (inventory.move), whole or part, may (review of #66, finding 1).
   it('a Put in is not undoable; a take, whole or part, is', () => {

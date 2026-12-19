@@ -30,7 +30,8 @@ import {
 import { encumbranceModeOf, rechargeDefaultOf, type EncumbranceMode } from '../../core/campaignSettings.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
-import { shownPlaceName } from '../../core/nameWords.ts';
+import { possessive, shownPlaceName, withThe } from '../../core/nameWords.ts';
+import type { LogSentence } from '../../core/events.ts';
 import type { FactId } from './hiddenFacts.ts';
 import { equipPlan } from './wieldHands.ts';
 
@@ -992,8 +993,29 @@ export const tellItem = defineCommand({
  * only the spark (B5), "everything" every told fact. A fact not told changes nothing. Undone by the log's Undo, which tells it again.
  * Its log line, and the tells it takes back while it stands, are the GM's alone (hard rule 5).
  */
+/**
+ * A hide's log line, the GM's alone (review of PR 1060, nit; cs-42): "You hid the spark on the Ring of the still pool
+ * from Wren again.", "… hid the Ring of the still pool's true name from the party again.", "… hid 2 facts about …".
+ * The item by the name it had before the hide (the GM reads the truth), else the item's name now.
+ */
+export const untellSentence: LogSentence = (entry, { by, names, named }) => {
+  const { main } = entry;
+  const listOf = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
+  const now = new Set(listOf(main.after?.revealed_fields));
+  const hidden = listOf(main.before?.revealed_fields).filter((f) => !now.has(f));
+  const thing = String(main.before?.name ?? '') || String(main.after?.name ?? '') || named(names.items, main.targetId, 'an item');
+  const place = names.itemPlaces?.get(String(main.targetId));
+  const from = typeof place?.location_id === 'string' ? 'the party' : named(names.characters, place?.actor_id, 'the players');
+  const item = withThe(thing);
+  if (hidden.length === 1 && hidden[0] === 'magic') return by(`hid the spark on ${item} from ${from} again`);
+  if (hidden.length === 1 && hidden[0] === 'name') return by(`hid ${possessive(item)} true name from ${from} again`);
+  if (hidden.length > 1) return by(`hid ${hidden.length.toLocaleString('en')} facts about ${item} from ${from} again`);
+  return by(`hid a fact about ${item} from ${from} again`);
+};
+
 export const untellItem = defineCommand({
   name: 'inventory.untell',
+  describe: untellSentence,
   target: (input: { line: LineRef; fact: FactId | 'everything' | FactId[] }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
   wrote: (input) => onLine(input.line.id),

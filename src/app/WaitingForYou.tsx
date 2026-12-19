@@ -26,12 +26,12 @@ import type { MakeRules } from '../modules/inventory/makeItem.ts';
 import { undoLatest } from '../core/undo.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { whyNotUndone } from './undoWords.ts';
-import { loadMadeRules, MadeThingCard, MadeThingSheet } from './MadeThingSheet.tsx';
+import { APPROVE_OFFLINE_WHY, loadMadeRules, MADE_OFFLINE_TITLE, MadeThingCard, MadeThingSheet, SEND_BACK_OFFLINE_WHY } from './MadeThingSheet.tsx';
 import { saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import { loadRequestNames, loadHirelingsByPlayer, loadRequests, readSecretActivityPrompt, type Request } from '../modules/requests/requests.ts';
 import { loadSecretViews, type SecretView } from './secretActivity.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { homebrewItem } from './PackScreen.tsx';
+import { madeHomebrewItem } from './packHelpers.ts';
 import { registry } from './services.ts';
 import './PackScreen.css';
 import './WaitingForYou.css';
@@ -52,6 +52,8 @@ import { Icon, StepIcon, type IconName } from '../ui/icons.tsx';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { isSetIconName } from '../ui/iconSet.ts';
 import { StackedButton } from '../ui/parts.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { useOnline } from '../ui/creation.tsx';
 import type { WaitingKind, WaitingMark, WaitingRow } from '../modules/expedition/waitingModel.ts';
 import { CardHost, SceneWaitingProvider, useHasWaitingProvider, useWaitingFeed, useWaitingPanel, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { possessive } from '../core/nameWords.ts';
@@ -144,6 +146,9 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
   const show = useToast();
   const [busy, setBusy] = useState(false);
   const { tip, refuse, failed } = useRefusal();
+  // Offline, Approve and Send back stay buttons and say why they wait, as Send and Divide do (MG-3; review of PR 1060, 7).
+  const online = useOnline();
+  const blocked = useBlockedSheet();
   // Requests (M5 step 12): those waiting, whose they are, and the setting's tables (a failed escape roll's doom table).
   const [requests, setRequests] = useState<{
     list: Request[];
@@ -248,10 +253,11 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
   // each"; 06, Toasts with Undo: the thing leaves the list).
   async function decide(line: InventoryLine, carrier: NamedCarrier, approve: boolean, edits?: ApproveEdits) {
     const button = tappedButton();
+    if (!online) return blocked.explain(MADE_OFFLINE_TITLE, approve ? APPROVE_OFFLINE_WHY : SEND_BACK_OFFLINE_WHY, button);
     setBusy(true);
     const ref = { id: line.id, carrier, version: line.version };
     if (approve && also.includes(line.id)) {
-      const saved = await runCommand(registry, db, user, saveHomebrewEntry, { campaignId: campaign.id, campaignName: campaign.name, kind: 'item', data: homebrewItem(edits ? { ...line, name: edits.name.trim(), category: edits.category ?? line.category, weightCoin: edits.weightCoin, slots: edits.slots, details: edits.details ?? line.details } : line) });
+      const saved = await runCommand(registry, db, user, saveHomebrewEntry, { campaignId: campaign.id, campaignName: campaign.name, kind: 'item', data: madeHomebrewItem(line, edits) });
       if (!saved.ok) {
         setBusy(false);
         return failed(saved.message, button);
@@ -390,6 +396,7 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
     <>
       {cards}
       {tip}
+      {blocked.sheet}
       {opened && made.rules && (
         <MadeThingSheet
           key={`${opened.line.id}:${open?.editing ? 'edit' : 'view'}`}

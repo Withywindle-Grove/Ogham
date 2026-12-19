@@ -7,6 +7,8 @@
 // screen goes back to the top of the Pack (ruled 2026-10-24).
 import { useContext, useId, useState, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { useOnline } from '../ui/creation.tsx';
+import { tappedButton } from '../ui/onScreen.ts';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { capitalised, chargeUnitOf, countOf, gmChargeUnitOf, spendOneWords, type ChargeUnit } from '../core/chargeUnit.ts';
 import { isGm, runCommand, type ChangeTarget, type CommandResult, type CurrentUser } from '../core/commands.ts';
@@ -47,7 +49,7 @@ import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { checkEquip, EquipWarningCard, type EquipCheck } from './EquipWarning.tsx';
-import { countWords, shownName, sparkShown } from '../modules/inventory/packView.ts';
+import { countWords, shownName, sparkShown, typeHidden } from '../modules/inventory/packView.ts';
 import { cameBackText, undoLatest, type CameBack } from '../core/undo.ts';
 import { answeredRow, keepingRow, undoAnswered, undoRunResult } from './undoWords.ts';
 import { MoveSheet, type Placement } from './ItemMoves.tsx';
@@ -62,7 +64,7 @@ import type { AttackRoll } from '../modules/characters/play.ts';
 import { Lines } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
 import { AtOnce, inRefusalWords, useTapToast } from './tapShown.tsx';
-import { chargeFact, chargeShown, homebrewItem, runAtOnce, type ChargeShown, type Run } from './packHelpers.ts';
+import { chargeFact, chargeShown, homebrewItem, madeHomebrewItem, runAtOnce, type ChargeShown, type Run } from './packHelpers.ts';
 import { Embers } from '../ui/Embers.tsx';
 import './PackScreen.css';
 import './ItemSheet.css';
@@ -72,7 +74,8 @@ import { GmLine } from '../ui/GmLine.tsx';
 import type { Line } from '../modules/library/describe.ts';
 import { usePlayerView } from './playerView.ts';
 import { RevealEyeRows } from './RevealEyeRows.tsx';
-import { factsOf } from './RevealPopup.tsx';
+import { factsOf, whoseAndWhere } from './RevealPopup.tsx';
+import { APPROVE_OFFLINE_WHY, MADE_OFFLINE_TITLE, MadeThingDoor, SEND_BACK_OFFLINE_WHY } from './MadeThingSheet.tsx';
 import { WhatPlayersSee } from './WhatPlayersSee.tsx';
 import { LinkedNote, useLinkDetails } from './LinkedNote.tsx';
 
@@ -247,6 +250,7 @@ export function ItemSheet(props: ItemSheetProps) {
   const inBook = useContext(BookTypeScope);
   const dressed = useContext(PackDressScope);
   const blocked = useBlockedSheet();
+  const online = useOnline();
   const { figure, setFigure, recharging, setRecharging, alsoHomebrew, setAlsoHomebrew, moving, setMoving, warned, setWarned, rechargeBy, setRechargeBy } = state;
   // The GM's view as the player (pg32-3, pg32-4; M3g, M3g2): the sheet is the player's, with no GM tool and no hidden
   // figure, plus the GM's line. The eye rows tell or hide each fact (MG-5, 85-F2; once "Reveal"'s pop-up, k22-8), in the view
@@ -315,8 +319,11 @@ export function ItemSheet(props: ItemSheetProps) {
   // the field lines below, and the Gear or Treasure line, which says the type again, goes too.
   const factsFirst = dressed && !room;
   const kindWord = categoryOf(line.category) ?? (line.category ? categoryWord(line.category, rulesSets) : '');
+  // An untold magic thing's type is not said to its player (review of PR 1060, finding 1; pt-25): no Type, and no field
+  // line that carries the category's word.
+  const noType = typeHidden(line, gmHere);
   // Type says the pack's name for the category ("Adventuring gear"; ruling 8 of sitting C), else the kind word.
-  const typeWord = (line.category ? categoryName(line.category, rulesSets) : undefined) ?? kindWord;
+  const typeWord = noType ? '' : ((line.category ? categoryName(line.category, rulesSets) : undefined) ?? kindWord);
   const factLine = factsFirst
     ? [
         ...fields.figures.filter((f) => f.label === 'Weight'),
@@ -330,7 +337,8 @@ export function ItemSheet(props: ItemSheetProps) {
   // line already holds both numbers. Only a bare number goes ("+1"); a bonus in words ("+1 to saves") is not the Attack
   // line's and stays (review of PR 1381, nit 4).
   const attackShown = !!weapon && (weaponRolls.length > 0 || weaponRows.length > 0);
-  const shownFields = attackShown ? { ...fields, lines: fields.lines.filter((l) => !(l.label === 'Bonus' && BARE_BONUS.test(l.value ?? ''))) } : fields;
+  const typed = noType ? { ...fields, lines: fields.lines.filter((l) => !kindWord || l.value !== kindWord) } : fields;
+  const shownFields = attackShown ? { ...typed, lines: typed.lines.filter((l) => !(l.label === 'Bonus' && BARE_BONUS.test(l.value ?? ''))) } : typed;
   const fieldLines = factsFirst
     ? { ...shownFields, figures: [], lines: shownFields.lines.filter((l) => l.label !== 'Gear' && l.label !== 'Treasure') }
     : dressed && room && weighsEmpty != null
@@ -505,6 +513,41 @@ export function ItemSheet(props: ItemSheetProps) {
   }
   const moveSheet = moving && <MoveSheet action={moving} line={line} lines={lines} recipients={recipients} mode={mode} busy={busy} onClose={() => setMoving(null)} onConfirm={onMove} />;
 
+  // The GM's view of a player's pack (#1456): a made thing opens the made-thing sheet, as from Notices (85-D2), so the GM
+  // meets one way to judge it. Offline, Approve and Send back say why they wait (review of PR 1060, finding 7).
+  if (gm && waiting) {
+    const offline = (why: string) => blocked.explain(MADE_OFFLINE_TITLE, why, tappedButton());
+    return (
+      <>
+        {blocked.sheet}
+        <MadeThingDoor
+          db={db}
+          userId={user.id}
+          campaignId={campaign.id}
+          line={line}
+          carrier={carrier}
+          busy={busy}
+          problem={problem}
+          also={alsoHomebrew}
+          onAlso={setAlsoHomebrew}
+          onProblem={(words) => blocked.explain(words, '', tappedButton())}
+          onSendBack={() => (online ? void run(() => runCommand(registry, db, user, declineItem, { line: ref }), true) : offline(SEND_BACK_OFFLINE_WHY))}
+          onApprove={(edits) =>
+            online
+              ? void run(async () => {
+                  if (alsoHomebrew) {
+                    const saved = await runCommand(registry, db, user, saveHomebrewEntry, { campaignId: campaign.id, campaignName: campaign.name, kind: 'item', data: madeHomebrewItem(line, edits) });
+                    if (!saved.ok) return saved;
+                  }
+                  return runCommand(registry, db, user, approveItem, { line: ref, edits });
+                }, true)
+              : offline(APPROVE_OFFLINE_WHY)
+          }
+          onClose={onClose}
+        />
+      </>
+    );
+  }
   if (atHand && !waiting) {
     // The At hand pop-up (tfh-1, tfh-3): the top, the thing's own words where it has them, then its four quick rows,
     // each with its icon (frame PK8); Drop with the others, as PK8 draws it. A thing waiting for the GM keeps the full
@@ -584,6 +627,8 @@ export function ItemSheet(props: ItemSheetProps) {
           </p>
         )}
         {gmHere && unidentified && entry && <p className="auth__meta">Players see: {shownName(line.name)}</p>}
+        {/* Whose it is and where, under the name, over the eye rows (85-F2: "Wenna Rook, worn."; review of PR 1060, 6). */}
+        {gmTruth && (facts.length > 0 || toldAny) && <p className="auth__meta">{whoseAndWhere(carrier, line, line.equipped ? null : (lines.find((l) => l.id === line.containerLineId)?.name ?? null))}</p>}
         {dressed && holdsBlock}
         {factLine.length > 0 && (
           // The facts stand apart by a space, not the frame’s middle dot (words rule 11; ruling 7 of sitting C: no dot).
@@ -758,43 +803,14 @@ export function ItemSheet(props: ItemSheetProps) {
           <WhatPlayersSee line={line} carrier={carrier} singular={categorySingular} db={db} user={user} campaign={campaign} run={run} busy={busy} onClose={() => setEditingLook(false)} />
         )}
         {waiting && (
-          // A player's one-off waits for the GM (ruled 2026-10-23): it counts for nothing until approved.
+          // A player's one-off waits for the GM (ruled 2026-10-23): it counts for nothing until approved. The GM's own
+          // sheet of it is the made-thing sheet (#1456), above.
           <div className="pack__actions" role="group" aria-label="Waiting for the GM">
-            {gm ? (
-              <>
-                <label className="pack__check">
-                  <input type="checkbox" checked={alsoHomebrew} onChange={(event) => setAlsoHomebrew(event.target.checked)} />
-                  Also add to the campaign homebrew
-                </label>
-                <button
-                  type="button"
-                  className="button-secondary"
-                  aria-busy={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      if (alsoHomebrew) {
-                        const saved = await runCommand(registry, db, user, saveHomebrewEntry, { campaignId: campaign.id, campaignName: campaign.name, kind: 'item', data: homebrewItem(line) });
-                        if (!saved.ok) return saved;
-                      }
-                      return runCommand(registry, db, user, approveItem, { line: ref });
-                    }, true)
-                  }
-                >
-                  Approve
-                </button>
-                <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => void run(() => runCommand(registry, db, user, declineItem, { line: ref }), true)}>
-                  Decline
-                </button>
-              </>
-            ) : (
-              <>
-                <p className="auth__meta">Sent to the GM for approval. It counts for nothing until then.</p>
-                {may && (
-                  <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => void run(() => runCommand(registry, db, user, removeItem, { line: ref, qty: line.qty, of: line.qty }), true)}>
-                    Cancel it
-                  </button>
-                )}
-              </>
+            <p className="auth__meta">Sent to the GM for approval. It counts for nothing until then.</p>
+            {may && (
+              <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => void run(() => runCommand(registry, db, user, removeItem, { line: ref, qty: line.qty, of: line.qty }), true)}>
+                Cancel it
+              </button>
             )}
           </div>
         )}
