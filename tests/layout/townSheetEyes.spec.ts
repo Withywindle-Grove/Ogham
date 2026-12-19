@@ -86,6 +86,22 @@ for (const size of [
         expect(await layoutProblems(page)).toEqual([]);
       });
 
+      // Purpose (#1393; the driver's ruling on PR 1450's ⚑1; review of PR 1450, finding 3): the picture's eye tapped
+      // glows the picture's box once, with no toast, and the glow goes. The picture is the box as it glows, for Francis.
+      test("92-6: the picture's eye tapped, its box glows once", async ({ page }) => {
+        await openTown(page, '&eyes=some&placePicture=1');
+        await openRow(page, '1. The Lantern Chapel');
+        const pictureEye = sheet(page).getByRole('switch', { name: 'Shown to players: the picture' });
+        await pictureEye.click();
+        await expect(pictureEye).toHaveAttribute('aria-checked', 'true');
+        const box = sheet(page).locator('.town-sheet__picture');
+        await expect(box).toHaveClass(/reveal-glow/, { timeout: 500 });
+        await expect(page.locator('.toast')).toHaveCount(0);
+        await shot(page, `92-6-picture-glow-${size.name}-${scheme}`);
+        await expect(box).not.toHaveClass(/reveal-glow/, { timeout: 3000 });
+        expect(await layoutProblems(page)).toEqual([]);
+      });
+
       // Purpose (TW2): some shown, with the picture's eye at its right; the shown eyes read open, the rest closed.
       test('some shown, with the picture', async ({ page }) => {
         await openTown(page, '&eyes=some&placePicture=1');
