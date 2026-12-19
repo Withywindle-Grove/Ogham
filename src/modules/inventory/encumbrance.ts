@@ -349,7 +349,8 @@ export function wornArmour(lines: LoadLine[], rules: EncumbranceRules): string {
  * One carrier's load in the campaign's mode. In armour mode, the movement row follows the armour worn, and whether
  * treasure counts follows the GM's switch when set (`worn.carryingTreasure`, eq-3; treasureSwitch.ts), else the pack.
  * `purse` is the carrier's own coin (FB-11): in coin mode each coin weighs one, every kind alike; in armour mode the
- * coins are treasure, in the load as a treasure line is. Slot mode counts no coin (the ticket names coin and armour).
+ * coins are treasure, in the load as a treasure line is, and alone they suggest Carrying treasure (FB-13). Slot mode
+ * counts no coin (the ticket names coin and armour).
  */
 export function carriedLoad(
   lines: LoadLine[],
@@ -390,7 +391,8 @@ export function carriedLoad(
     const treasure = counted.filter((l) => isTreasure(l, rules));
     // Carried coins are treasure (FB-11), one weight a coin: in the load whatever the switch, as a treasure line is.
     const load = treasure.reduce((sum, l) => sum + (l.weightCoin ?? rules.treasureWeights[l.category] ?? 0) * l.qty, 0) + coins;
-    const treasureSuggested = treasure.length > 0;
+    // Coins are treasure (FB-13, Francis 19 Dec: "Coins are treasure"): carried coin alone suggests Carrying treasure.
+    const treasureSuggested = treasure.length > 0 || coins > 0;
     const carriesTreasure = worn.carryingTreasure ?? treasureSuggested;
     const row = rules.armour.movement.find((r) => r.armour === worn.armour) ?? null;
     const capacity = rules.armour.maxLoadCoin === null ? null : rules.armour.maxLoadCoin + bonusTotal(bonuses);

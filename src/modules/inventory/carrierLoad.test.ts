@@ -97,6 +97,25 @@ describe("this carrier's load (C-D1)", () => {
     }
   });
 
+  // FB-13 (#1411; Francis, 19 Dec: "Coins are treasure"): in armour mode the carrier's own coin is treasure, so coin
+  // alone suggests Carrying treasure; the GM's switch still wins when set (eq-3).
+  describe('armour mode: coins are treasure (FB-13)', () => {
+    const cases = [
+      { coins: 0, gmSwitch: null, suggested: false, carries: false, move: '5 paces' },
+      { coins: 1, gmSwitch: null, suggested: true, carries: true, move: '4 paces' },
+      { coins: 999, gmSwitch: null, suggested: true, carries: true, move: '4 paces' },
+      { coins: 999, gmSwitch: false, suggested: true, carries: false, move: '5 paces' },
+      { coins: 0, gmSwitch: true, suggested: false, carries: true, move: '4 paces' },
+    ] as const;
+    for (const c of cases) {
+      // Purpose: a purse of this many coins, no treasure line, and this switch gives this suggestion and this move.
+      it(`${c.coins} coins and no treasure line, switch ${c.gmSwitch === null ? 'unset' : c.gmSwitch ? 'on' : 'off'}: ${c.carries ? 'carrying' : 'not carrying'}, ${c.move}`, () => {
+        const load = carrierLoad([quilt(), rope()], 'actor-wren', rules, 'armour', c.gmSwitch, { heron: c.coins });
+        expect(load).toMatchObject({ mode: 'armour', treasureSuggested: c.suggested, carriesTreasure: c.carries, movement: c.move, load: c.coins });
+      });
+    }
+  });
+
   it('the move follows the heaviest armour worn: heavy over light', () => {
     expect(carrierLoad([quilt(), plate()], 'actor-wren', rules, 'armour', null, null)).toMatchObject({ movement: '4 paces' });
     expect(carrierLoad([plate(), pearls()], 'actor-wren', rules, 'armour', null, null)).toMatchObject({ movement: '3 paces' });
