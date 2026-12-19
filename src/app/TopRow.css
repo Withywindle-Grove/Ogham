@@ -276,10 +276,12 @@ span.top-row__title-tap {
   display: contents;
 }
 
-/* The band's step in the strip: the bar's height, not the band's. */
+/* The band's step in the strip: the bar's height, not the band's, and its words on one line: the bar's right column is
+   as wide as its words could wrap, so words that might wrap let the group run past the screen's edge at 600 to 740 px. */
 .top-row__fold-next .scene-band__next {
   min-height: var(--tap);
   font-size: var(--text-20);
+  white-space: nowrap;
 }
 
 .top-row__fold-band {
