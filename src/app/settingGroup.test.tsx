@@ -251,6 +251,19 @@ describe('the Rules tab: a GM toolkit (57-1, 57-5)', () => {
     await waitFor(() => expect(row().classList.contains('reveal-glow')).toBe(false), { timeout: 2000 });
   });
 
+  // Purpose (#1360, review of PR 1447 finding 2; 92-6 pairs the glow with the row's words changing): on a retired
+  // campaign the switch is refused with its pop-up, nothing changes, and the row does not glow.
+  it.fails('leaves the toolkit’s row unlit when its switch is refused on a retired campaign', async () => {
+    fenRules();
+    world.tables.campaigns.find((c) => c.id === campaignId)!.retired_at = '2026-10-22T09:00:00Z';
+    const { user, setting } = await openRules('Fen Rules', 'Adventuring');
+    const row = () => setting.getByRole('group', { name: 'Advice for the party' });
+    await user.click(within(row()).getByRole('switch', { name: 'Advice for the party', checked: true }));
+    expect(await screen.findByText(/This campaign is retired: nothing in it can change\./)).toBeTruthy();
+    expect(within(row()).getByRole('switch', { name: 'Advice for the party' }).getAttribute('aria-checked')).toBe('true');
+    expect(row().classList.contains('reveal-glow')).toBe(false);
+  });
+
   // Purpose: the toolkit's ⓘ says what off does before the GM switches it.
   it('says what off does behind its ⓘ', async () => {
     fenRules();
