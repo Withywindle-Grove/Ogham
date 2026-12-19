@@ -357,7 +357,7 @@ export function Dialog({
   largeTitle?: boolean;
   /**
    * Variant **step back** (06, Close; enc-22; page 65, frames 65-4 to 65-6, 65-12 B to D): a pop-up that is one step of
-   * a run carries a quiet "‹ Back" at its head's left, spoken "Back to <step>": it goes back a step inside the run
+   * a run carries a quiet Back (the back icon, then the word; #1133 R3-52) at its head's left, spoken "Back to <step>": it goes back a step inside the run
    * (`onBack`) and never closes it. Only with `onBack`; the ✕ keeps its place and its 44 px.
    */
   backTo?: string;

@@ -6,7 +6,13 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CreationStep, nextIconOf, StartOverCallout } from '../ui/creation.tsx';
+import type { CurrentUser } from '../core/commands.ts';
+import type { Db } from '../core/supabase.ts';
+import type { SheetChange } from '../modules/characters/sheetChanges.ts';
+import { createFakeDb } from '../testing/fakeDb.ts';
+import { CreationStep, nextIconOf, RollSequence, StartOverCallout, TableSheet } from '../ui/creation.tsx';
+import { SheetChangeCard } from './SheetChangeCards.tsx';
+import { SignedIn } from './SignedIn.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Stepper, Toast, TypedStepper } from '../ui/parts.tsx';
 import { START_WORDS, StartTimeForm, WhichSeason } from './CalendarStart.tsx';
@@ -16,8 +22,8 @@ import { PatronFirstDialog } from './GuidedCreation.tsx';
 afterEach(cleanup);
 
 const noop = () => undefined;
-/** Whether a button draws an icon (the app's icons are `svg.icon`). */
-const hasIcon = (button: HTMLElement) => button.querySelector('svg.icon') !== null;
+/** Whether a button draws an icon left of its words: its first element is the app's icon (`svg.icon`). */
+const hasIcon = (button: HTMLElement) => button.firstElementChild?.matches('svg.icon') === true;
 
 describe('#1133 group c: icons left of the words (rule 3)', () => {
   // Purpose: the creation foot's forward button picks its icon by its words; words the advice gives none keep none.
@@ -95,6 +101,69 @@ describe('#1133 group c: icons left of the words (rule 3)', () => {
     const step = screen.getByRole('button', { name: 'Back to First step' });
     expect(hasIcon(step)).toBe(true);
     expect(step.textContent).toBe('Back');
+  });
+
+  // Purpose: a full pop-up's bar draws its back mark as the back icon too, not "‹" (R3-52, the bar form).
+  it("a full pop-up's bar: the back mark is the back icon", () => {
+    render(
+      <Dialog label="Reed table" full onClose={noop} onBack={noop}>
+        <p>Rows</p>
+      </Dialog>,
+    );
+    const back = screen.getByRole('button', { name: 'Back' });
+    expect(back.closest('.dialog__bar')).not.toBeNull();
+    expect(hasIcon(back)).toBe(true);
+    expect(back.textContent).toBe('');
+  });
+
+  // Purpose: a table sheet's Take it, Done and Clear each draw their icon left of the word (R3-13).
+  it('a table sheet: Take it, Done and Clear draw their icons', () => {
+    const rows = [{ key: '1', text: 'A heron feather', picked: false, onPick: noop }];
+    const { unmount } = render(<TableSheet label="Keepsake" groups={[{ rows }]} onDone={noop} onClear={noop} take={{ marked: false, onTake: noop }} preview />);
+    expect(hasIcon(screen.getByRole('button', { name: 'Take it' }))).toBe(true);
+    expect(hasIcon(screen.getByRole('button', { name: 'Clear' }))).toBe(true);
+    unmount();
+    render(<TableSheet label="Keepsake" groups={[{ rows }]} onDone={noop} preview />);
+    expect(hasIcon(screen.getByRole('button', { name: 'Done' }))).toBe(true);
+  });
+
+  // Purpose: the roll sequence's Back and Next, and Done on its last step, draw their icons (R3-11, the roll sequence).
+  it('the roll sequence: Back, Next and Done draw their icons', () => {
+    const rows = [{ key: '0', text: '1–2: Eel knife', picked: false, onPick: noop }];
+    const { unmount } = render(<RollSequence label="Dredger's kit" line="Step 1 of 2: Tools" rows={rows} status="Tap what you rolled" last={false} onBack={noop} onNext={noop} onClose={noop} preview />);
+    expect(hasIcon(screen.getByRole('button', { name: 'Back' }))).toBe(true);
+    expect(hasIcon(screen.getByRole('button', { name: 'Next' }))).toBe(true);
+    unmount();
+    render(<RollSequence label="Dredger's kit" line="Step 2 of 2: Tools" rows={rows} status="Tap what you rolled" last onBack={noop} onNext={noop} onClose={noop} preview />);
+    expect(hasIcon(screen.getByRole('button', { name: 'Done' }))).toBe(true);
+  });
+
+  // Purpose: a sheet change card's Approve and Refuse, and its refuse form's Refuse and Cancel, draw their icons
+  // (R3-43, R3-44): Refuse the cross, Cancel the crossed circle.
+  it('a sheet change card: Approve, Refuse, and the refuse form, draw their icons', async () => {
+    const user = userEvent.setup();
+    const change: SheetChange = { id: 'change-1', campaignId: 'c', actorId: 'a', requesterId: 'p', field: 'hpMax', label: 'Max HP', from: 7, to: 9, status: 'waiting', reason: '', answeredAt: null, createdAt: '2026-12-19T12:00:00Z', version: 1 };
+    render(<SheetChangeCard db={{} as Db} user={{ id: 'gm' } as CurrentUser} waiting={{ change, character: 'Tam', player: 'Jo' }} onAnswered={noop} />);
+    expect(hasIcon(screen.getByRole('button', { name: 'Approve' }))).toBe(true);
+    expect(hasIcon(screen.getByRole('button', { name: 'Refuse' }))).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Refuse' }));
+    const refuse = screen.getByRole('button', { name: 'Refuse' });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(hasIcon(refuse)).toBe(true);
+    expect(hasIcon(cancel)).toBe(true);
+    expect(refuse.firstElementChild!.outerHTML).not.toBe(cancel.firstElementChild!.outerHTML);
+  });
+
+  // Purpose: when the account can't load, Try again and Sign out draw their icons (R3-47).
+  it("the account that can't load: Try again and Sign out draw their icons", async () => {
+    const world = createFakeDb();
+    const id = world.addPerson('heron@lantern.example', 'Heron');
+    world.signInAs(id);
+    world.failTable('profiles', 'The connection dropped.');
+    render(<SignedIn db={world.db} userId={id} />);
+    expect(await screen.findByText(/Couldn't load your account/)).toBeTruthy();
+    expect(hasIcon(screen.getByRole('button', { name: 'Try again' }))).toBe(true);
+    expect(hasIcon(screen.getByRole('button', { name: 'Sign out' }))).toBe(true);
   });
 });
 

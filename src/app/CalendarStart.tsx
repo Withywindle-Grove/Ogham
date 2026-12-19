@@ -225,7 +225,8 @@ export function StartHourFields({ hour, minute, onHour, onMinute, info }: { hour
   const hourId = useId();
   const minuteId = useId();
   return (
-    <div className="start-time__fields">
+    // With its ⓘ the row never wraps: the ⓘ stays level with the boxes at 375 (#1133 review of PR 1439, finding 4).
+    <div className={info ? 'start-time__fields start-time__fields--info' : 'start-time__fields'}>
       <label className="field" htmlFor={hourId}>
         <span className="label">Hour</span>
         <input id={hourId} className="field__input field__input--short" inputMode="numeric" pattern="[0-9]*" value={hour} onChange={(e) => onHour(e.target.value)} />
