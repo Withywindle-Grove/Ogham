@@ -9,6 +9,9 @@
 //         a branch with no open pull request and no runs).
 // Exit 1: one is red (failed, cancelled, timed out). A fresh worker fixes it first; its branch is then merged with
 //         `scripts/check-slot.sh git merge --no-ff --fixes-red <its branch>`.
+//         Exit 1 too for a branch whose open pull request conflicts with main: GitHub starts no CI run on it, so it
+//         would wait on "not started yet" forever (retro of dungeon maps, finding 3: DM-G merged with no CI). Merge
+//         main in first.
 // Exit 2: one is still running, or not started on a branch with an open pull request. Wait, then run this again.
 // Exit 3: it could not read GitHub (gh missing, not signed in, no network). Nothing is merged on a guess.
 // For a branch that changes `src/` against main, it also says when no full layout run (a Check run started by hand,
@@ -20,7 +23,7 @@
 // only from announced pictures blocked every merge for about 70 minutes. Any other failure in the shard keeps it red,
 // and so does a log it cannot read for sure (shardPictures; review of PR 1396, finding 1).
 // OGHAM_TIP_GREEN_RUNS (for testing only): a JSON file read in place of GitHub, `{ "check_runs": [...], "pr_open":
-// false, "changes_src": true, "layout_full_runs": 0, "pr_body": "<text>", "shard_logs": { "<check run id>": "<log>" },
+// false, "pr_number": 972, "mergeable": false, "changes_src": true, "layout_full_runs": 0, "pr_body": "<text>", "shard_logs": { "<check run id>": "<log>" },
 // "waiting": ["<picture>", …] (in place of the waiting list) }`,
 // or `{ "missing": true }` for a branch not on GitHub.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -66,6 +69,22 @@ export function judgeTip(checkRuns, { prOpen = false, excused = {} } = {}) {
 }
 
 const EXIT = { green: 0, none: 0, red: 1, running: 2 };
+
+/**
+ * Whether a pull request can merge with main: false when it conflicts, true when not, null when unknown. GitHub works
+ * `mergeable` out lazily, so a null first read is read once more after `wait`; still null, the checks alone decide.
+ * `readPull` gives the pull request's REST answer, or null when it cannot be read.
+ */
+export function readMergeable(readPull, wait) {
+  const judge = (pr) => (pr?.mergeable_state === 'dirty' ? false : typeof pr?.mergeable === 'boolean' ? pr.mergeable : null);
+  const first = judge(readPull());
+  if (first !== null) return first;
+  wait();
+  return judge(readPull());
+}
+
+/** Blocks for `ms` milliseconds (the wait before GitHub's second `mergeable` read). */
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 /** A GitHub Actions log line's time stamp, at its start. */
 const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z /;
@@ -264,18 +283,29 @@ function readGitHub(repo, ref) {
   }
   let prOpen = false;
   let prBody = '';
+  let prNumber;
+  let mergeable = null;
   if (!isSha) {
     const pulls = gh(`repos/${repo}/pulls?state=open&per_page=1&head=${encodeURIComponent(`${repo.split('/')[0]}:${ref}`)}`);
     if (pulls.error) return { error: pulls.error };
     prOpen = pulls.json.length > 0;
     prBody = pulls.json[0]?.body ?? '';
+    prNumber = pulls.json[0]?.number;
+    if (prNumber !== undefined) {
+      // The list leaves `mergeable` out; only the pull request's own answer has it.
+      const readPull = () => {
+        const pull = gh(`repos/${repo}/pulls/${prNumber}`);
+        return pull.error ? null : pull.json;
+      };
+      mergeable = readMergeable(readPull, () => sleep(3000));
+    }
   }
   let fullRuns;
   if (!isSha) {
     const runs = gh(`repos/${repo}/actions/workflows/check.yml/runs?branch=${encodeURIComponent(ref)}&event=workflow_dispatch&status=success&per_page=1`);
     if (!runs.error) fullRuns = runs.json.total_count;
   }
-  return { sha, checkRuns, prOpen, prBody, fullRuns, shardLog: (id) => jobLog(repo, id) };
+  return { sha, checkRuns, prOpen, prBody, prNumber, mergeable, fullRuns, shardLog: (id) => jobLog(repo, id) };
 }
 
 /** A job's log from GitHub (an Actions check run's id is its job's id), or null when it can't be read. */
@@ -342,13 +372,18 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
     const why = j.state === 'red' && refused[j.id] ? ` (${refused[j.id]})` : '';
     log(`  ${j.name}: ${j.words}${why}${j.url ? ` ${j.url}` : ''}`);
   }
-  if (verdict === 'green') log(`tip:green: ${ref}${at} is green.`);
+  const prNumber = read.pr_number ?? read.prNumber;
+  const conflicts = prOpen === true && read.mergeable === false;
+  if (verdict === 'green' && !conflicts) log(`tip:green: ${ref}${at} is green.`);
   if (verdict === 'none') log(`tip:green: ${ref}${at} has no check runs (no open pull request): nothing to read.`);
   if (verdict === 'red') {
     log(`tip:green: ${ref}${at} is RED. A fresh worker fixes it first; nothing else merges into it, and no review starts on it.`);
     log('Merge the fix with: scripts/check-slot.sh git merge --no-ff --fixes-red <fix branch>');
   }
-  if (verdict === 'running') log(`tip:green: ${ref}${at} is still being checked. Wait for it, then run this again.`);
+  if (conflicts) {
+    log(`tip:green: PR #${prNumber} conflicts with main: merge main in first; no CI runs until then.`);
+    log('Merge it in with: git fetch origin main, then scripts/check-slot.sh git merge --no-ff --fixes-red origin/main');
+  } else if (verdict === 'running') log(`tip:green: ${ref}${at} is still being checked. Wait for it, then run this again.`);
   if (!/^[0-9a-f]{40}$/.test(ref)) {
     const warning = layoutRunWarning(ref, {
       changesSrc: read.changes_src ?? changesSrc(ref, cwd),
@@ -356,7 +391,7 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
     });
     if (warning) log(warning);
   }
-  return EXIT[verdict];
+  return conflicts ? 1 : EXIT[verdict];
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
