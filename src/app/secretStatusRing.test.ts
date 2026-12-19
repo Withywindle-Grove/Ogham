@@ -75,6 +75,14 @@ describe('a secret length (P-3)', () => {
     expect(lengthWords(restless(), new Map(), units, 'player')).toBeNull();
   });
 
+  // Purpose (#1272, frame 83-2): only that player's ring is marked secret, so its track is drawn in the tone; the GM's
+  // ring and a timer the GM hid read as before.
+  it.fails("marks only the player's ring of a secret length as secret", () => {
+    expect(ringView(restless(), book(), 'player').secret).toBe(true);
+    expect(ringView(restless(), book(secrets), 'gm').secret).toBe(false);
+    expect(ringView(restless({ condition_id: 'weary', name: 'Weary', tone: null }), book(), 'player').secret).toBe(false);
+  });
+
   // Purpose: the GM's device holds the secret timer and still reads the time left.
   it("the GM's device still gets the time", () => {
     expect(ringView(restless(), book(secrets), 'gm')).toMatchObject({ words: '2 turns left', count: '2 of 3 turns left, hidden from players' });

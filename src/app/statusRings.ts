@@ -25,6 +25,8 @@ export interface RingView {
   words: string;
   /** The sheet's count ("4 of 6 turns left"), or null when there is none to give. */
   count: string | null;
+  /** #1272 (frame 83-2): a secret condition's secret length, seen by a player: the whole track in the tone. */
+  secret?: boolean;
 }
 
 /** What the ring shows of one status, for the GM or a player. */

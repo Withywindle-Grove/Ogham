@@ -21,6 +21,8 @@ export interface RingLook {
   fraction: number | null;
   /** No end: the track dashed, no arc. */
   endless?: boolean;
+  /** #1272 (kpgc-1; frames 83-2, 83-P1): a secret condition's ring with no arc, as a player sees it. */
+  secret?: boolean;
 }
 
 /** The status symbols' stroke, in the 24-unit drawing (icons.tsx). */
