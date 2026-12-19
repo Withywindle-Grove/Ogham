@@ -14,6 +14,7 @@ import { Embers, type EmberKind } from '../ui/Embers.tsx';
 import { DieGlyph, type DieSize } from '../ui/dice.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoButton, StackedButton, Switch } from '../ui/parts.tsx';
+import { PatronMask } from '../ui/PatronMask.tsx';
 import { Tile, TileGrid } from '../ui/TileGrid.tsx';
 import { TurnTargets } from './turnUndead.tsx';
 import { reachWords } from './turnWords.ts';
@@ -79,6 +80,7 @@ export function MagicTiles({
   spellSave,
   onSpellSave,
   onServes = null,
+  servesFavoured = null,
   onRules,
   onLists,
   onTurn = null,
@@ -111,6 +113,8 @@ export function MagicTiles({
   onSpellSave: () => void;
   /** The Serves tile's tap (RC-8): the patron's whole entry. Null: the tile reads the name only. */
   onServes?: ((patron: Patron) => void) | null;
+  /** The patron's standing beside its name (MP-5; 84-N1): true favoured, false disfavoured; null (not read yet, unreadable): no mask. */
+  servesFavoured?: boolean | null;
   onRules: () => void;
   onLists: () => void;
   /** Turn on the Turn the undead tile (RC-9): rolls, toasts, spends a use. Null: no Turn button (nobody may turn here). */
@@ -182,12 +186,23 @@ export function MagicTiles({
               </Tile>
             );
           case 'serves':
-            // The patron's name opens its whole entry (RC-8 #986; 84-N4): the whole tile is the tap, with a chevron.
-            return onServes ? (
-              <TapTile key="serves" cols={tall ? 2 : 4} label="Serves" figure={tile.patron.name} onOpen={() => onServes(tile.patron)} />
-            ) : (
-              <Tile key="serves" cols={tall ? 2 : 4} label="Serves" figure={tile.patron.name} />
-            );
+            // The patron's name and its mask (MP-5; 84-N1) open the patron's pop-up (84-N1, its Full entry the whole entry,
+            // RC-8's 84-N4): the whole tile is the tap, with a chevron.
+            {
+              const named =
+                servesFavoured === null ? (
+                  tile.patron.name
+                ) : (
+                  <>
+                    {tile.patron.name} <PatronMask favoured={servesFavoured} />
+                  </>
+                );
+              return onServes ? (
+                <TapTile key="serves" cols={tall ? 2 : 4} label="Serves" figure={named} onOpen={() => onServes(tile.patron)} />
+              ) : (
+                <Tile key="serves" cols={tall ? 2 : 4} label="Serves" figure={named} />
+              );
+            }
           case 'spellSave':
             // Spell save (F-078; 84-R1): the save's roll line, no chevron and no tap; its ⓘ opens only this save's sheet.
             return (

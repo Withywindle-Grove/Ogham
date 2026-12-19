@@ -3,24 +3,21 @@
 // as 84-P2's Memorise). A divine caster's sheet for the next rest, opened from Next rest's Pray and from turning its
 // Same as today switch off (84-R2). It keeps and saves the choice as Memorise does (`useRestChoice`) and draws with
 // the same parts (`RestSheet`). While the patron is displeased it opens with the standing (84-D2): a warning Notice in
-// place of the rule's ⓘ, a reduced level counting its new number, a withheld level's spells greyed, and Pray alone at
-// the foot. The −X to rolls is words only (sitting B, B1).
+// place of the rule's ⓘ (led by the frowning mask, MP-5 #993, where 84-D2 draws the warning sign), a reduced level
+// counting its new number, a withheld level's spells greyed, and Pray alone at the foot. The −X to rolls is words
+// only (sitting B, B1).
 import { useEffect, useState } from 'react';
-import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
-import { loadStanding, type PatronStanding } from '../modules/characters/patronStanding.ts';
+import type { PatronStanding } from '../modules/characters/patronStanding.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { patronOf } from '../modules/characters/patrons.ts';
 import type { CharacterPlay } from '../modules/characters/playState.ts';
-import { calendarStartOf, dateOnClock, monthsOf, startIndex } from '../modules/expedition/clock.ts';
-import { campaignUnits } from '../modules/expedition/play.ts';
-import { campaignDay } from '../modules/expedition/sceneReading.ts';
-import { dateWords } from '../modules/expedition/sceneTop.ts';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { WarningSign } from '../ui/parts.tsx';
+import { PatronMask } from '../ui/PatronMask.tsx';
 import type { characterFigures } from './fromSetting.ts';
 import { memoriseRule } from './MemoriseScreen.tsx';
+import { readStandingDated, type StandingRead } from './patronStandingRead.ts';
 import { EMPTY_BOOK } from './PrepareScreen.tsx';
 import { useRestChoice } from './restChoice.tsx';
 import { RestSheet, type RestButton } from './RestSheet.tsx';
@@ -67,18 +64,8 @@ export function displeasedWords(patron: string | null, standing: PatronStanding,
   return { lead: `${atStart(by)} is displeased.`, body: [set, penalty, standing.other ?? ''].filter(Boolean).join(' ') };
 }
 
-/** The campaign date a standing was set, from the campaign clock's seconds: "4 Thawmonth", or "Day 14" with no calendar. */
-function sinceWords(since: number | null, setting: CampaignSetting, settings: Record<string, unknown> | null): string | null {
-  if (since === null) return null;
-  const units = campaignUnits(settings, setting.rulesSets);
-  const months = monthsOf(setting.calendar);
-  const start = startIndex(months, calendarStartOf(settings?.calendarStart) ?? calendarStartOf(setting.calendar?.defaultStart));
-  const date = start ? dateOnClock(months, start, since, 0, units) : null;
-  return dateWords({ date, season: null, dayNumber: campaignDay(since, units) });
-}
-
 /** What Pray reads before it opens: the standing (null if unreadable: the sheet opens without it) and its date. */
-type Read = { standing: PatronStanding | null; since: string | null };
+type Read = StandingRead;
 
 export function PrayScreen(props: {
   db: Db;
@@ -96,13 +83,13 @@ export function PrayScreen(props: {
   const [read, setRead] = useState<Read | null>(null);
   useEffect(() => {
     let live = true;
-    void Promise.all([loadStanding(db, character.id), loadCampaignSettings(db, character.campaignId)]).then(([standing, settings]) => {
-      if (live) setRead({ standing, since: standing && !standing.favoured ? sinceWords(standing.since, setting, settings) : null });
+    void readStandingDated(db, character, setting).then((dated) => {
+      if (live) setRead(dated);
     });
     return () => {
       live = false;
     };
-  }, [db, character.id, character.campaignId, setting]);
+  }, [db, character, setting]);
   // Opens once the standing is read, so a withheld level never shows its steppers first.
   return read ? <PraySheet {...props} standing={read.standing} since={read.since} /> : null;
 }
@@ -137,7 +124,7 @@ function PraySheet({
         displeased ? (
           <p className="rest-sheet__notice" role="note">
             <span className="rest-sheet__notice-lead">
-              <WarningSign /> {displeased.lead}
+              <PatronMask favoured={false} size="small" /> {displeased.lead}
             </span>{' '}
             {displeased.body}
           </p>
