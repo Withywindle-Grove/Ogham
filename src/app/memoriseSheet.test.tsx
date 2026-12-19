@@ -14,7 +14,7 @@
 //   5. A reversible spell under `reverseAt: "memorise"` offers its two ways; the way picked is saved, the tab says
 //      "⇄ memorised as Make fear", and Cast casts that way.
 //   6. "Rules: Memorising spells ›" opens Magic rules at that section.
-//   7. A divine caster's Pray still opens Prepare (Pray is MP-4).
+//   7. A divine caster's Pray opens the Pray sheet (MP-4), never Memorise or Prepare.
 //   8. The rule's words follow the class's recovery and say a book caster memorises only from the book at hand.
 //   9. With no book at hand the sheet says why and what stays, offers Spellbook and "Rules: Lost spell books ›", and has
 //      no steppers (drawn: the book's state comes with loop 9c).
@@ -211,10 +211,11 @@ describe('Memorise (MP-3; 84-C1, 84-P2)', () => {
     expect(within(rules).queryByText('A caster speaks the words aloud.')).toBeNull();
   });
 
-  it('7. a divine caster’s Pray still opens Prepare until Pray is built', async () => {
+  it('7. a divine caster’s Pray opens the Pray sheet, never Memorise or Prepare', async () => {
     const user = await caster('divine');
     await user.click(within(rest()).getByRole('button', { name: 'Pray' }));
-    expect(await screen.findByRole('dialog', { name: 'Prepare' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Pray' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Prepare' })).toBeNull();
     expect(screen.queryByRole('dialog', { name: 'Memorise' })).toBeNull();
   });
 });

@@ -4,6 +4,7 @@
 // (memorisePray.ts), the taps go to the caller.
 //   restLevelHeading   a level's heading, "Level 1, 3 a day" ("Level 2, withheld")
 //   RestSpellRow       a spell's row: its name and line, its stepper, and a reversible spell's two ways (84-C1)
+//   RestWithheldRow    a spell of a level the patron withholds (84-D2): greyed, "withheld by …", its why behind ⓘ
 //   RestSheetFoot      the foot: "Rules: … ›" at the left, then the buttons, two or more one group (56 px, mt-18)
 //   RestSheet          the sheet: the title, the rule behind ⓘ, a Notice where one is given, the levels, the foot
 import type { ReactNode } from 'react';
@@ -87,6 +88,20 @@ export function RestSpellRow({
   );
 }
 
+/** A spell of a level the patron withholds (84-D2): its name greyed, "withheld by the Lantern Saint", no stepper; ⓘ says why. */
+export function RestWithheldRow({ name, by, onOpen }: { name: string; by: string; onOpen: () => void }) {
+  const sub = withheldLine(by);
+  return (
+    <div className="rest-row--withheld">
+      <ListRow title={name} sub={sub} openLabel={`${name}, ${sub}`} onOpen={onOpen} control={<InfoWords title={`${name} is withheld`} words={withheldWhy(by)} />} />
+    </div>
+  );
+}
+
+/** A withheld spell's line and its ⓘ's words (84-D2), `by` the patron as said in a sentence ("the Lantern Saint"). */
+export const withheldLine = (by: string) => `withheld by ${by}`;
+export const withheldWhy = (by: string) => `Withheld by ${by} until you atone.`;
+
 /** A foot button: its words, its icon (left of the words), and its tap. */
 export interface RestButton {
   label: string;
@@ -126,6 +141,7 @@ export function RestSheet({
   info,
   notice,
   note,
+  withheldBy = 'your patron',
   view,
   levelTitle,
   nameOf,
@@ -142,12 +158,14 @@ export function RestSheet({
   children,
 }: {
   title: string;
-  /** The rule, behind the head's ⓘ. */
-  info: string;
+  /** The rule, behind the head's ⓘ; null: no ⓘ (84-D2, where the standing's Notice stands in its place). */
+  info: string | null;
   /** A Notice over the levels (84-C2: the book not at hand); its levels are then none. */
   notice?: ReactNode;
   /** A note that stands alone in place of the levels with nothing to choose (an empty book). */
   note?: string | null;
+  /** The patron as said in a sentence ("the Lantern Saint"), for a withheld level's rows (84-D2). */
+  withheldBy?: string;
   view: Pick<SpellSheetView, 'levels'>;
   levelTitle: (level: number) => string;
   nameOf: (spell: string, level: number, inPack: boolean) => string;
@@ -168,7 +186,7 @@ export function RestSheet({
   return (
     <BookTypeScope.Provider value>
       <SheetScope.Provider value>
-        <Dialog label={title} onClose={onClose} preview={preview} largeTitle headAction={<InfoWords title={title} words={info} />}>
+        <Dialog label={title} onClose={onClose} preview={preview} largeTitle {...(info ? { headAction: <InfoWords title={title} words={info} /> } : {})}>
           <div className="rest-sheet">
             {notice}
             {note && <p className="rest-sheet__note">{note}</p>}
@@ -179,6 +197,12 @@ export function RestSheet({
                   <h3 className="rest-sheet__heading">{heading}</h3>
                   {l.steps.length === 0 ? (
                     <p className="rest-sheet__note">{nothingAt(levelTitle(l.level))}</p>
+                  ) : l.withheld ? (
+                    <RowList>
+                      {l.steps.map((step) => (
+                        <RestWithheldRow key={step.spell} name={nameOf(step.spell, l.level, step.inPack)} by={withheldBy} onOpen={() => onOpen(step.spell, l.level)} />
+                      ))}
+                    </RowList>
                   ) : (
                     <RowList>
                       {l.steps.map((step) => (

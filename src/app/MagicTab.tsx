@@ -32,8 +32,8 @@ import { SaveSheet, saveSheetInput, savedFigure } from './FigureSheets.tsx';
 import { MagicRulesSheet } from './MagicRulesSheet.tsx';
 import { PatronEntrySheet } from './PatronEntrySheet.tsx';
 import { MagicHead, MagicTiles, type Running } from './MagicTiles.tsx';
-import { MemoriseScreen } from './MemoriseScreen.tsx';
-import { prepareSource, PrepareScreen, slotsToFill } from './PrepareScreen.tsx';
+import { NextRestSheet } from './NextRestSheet.tsx';
+import { prepareSource, slotsToFill } from './PrepareScreen.tsx';
 import { SpellBookSheet } from './SpellBookSheet.tsx';
 import { SpellLists } from './SpellLists.tsx';
 import { SpellSheet } from './SpellSheet.tsx';
@@ -133,8 +133,7 @@ export function hasSpells(figures: Pick<Figures, 'klass' | 'filled'>, play: Pick
  * (`magicTabLevels`), a row a spell with its pin star, its embers, its other way and Cast. On a phone the bento goes two
  * across, then the spells (84-P1). Cast spends one casting at once, with no toast (the embers show it; Undo in the log; page 92 part 2, 92-7); a reversible spell
  * chosen at the cast asks which way on its sheet (84-F1); one memorised its reversed way says so and casts that way
- * (MP-3). Next rest's button opens Memorise for an arcane caster (MP-3, 84-C1), the built Prepare screen for a divine
- * one until Pray (MP-4). A turner gets Turn the undead after Running now (RC-9, 84-B1), a turner with no
+ * (MP-3). Next rest's button opens Memorise for an arcane caster (MP-3, 84-C1), Pray for a divine one (MP-4, 84-D1). A turner gets Turn the undead after Running now (RC-9, 84-B1), a turner with no
  * spells that tile alone beside the rule buttons. Above both columns the head (`MagicHead`, 84-Q1 to 84-Q4): the caster chip and the
  * class line; the Menu bar keeps its title (mpd-1).
  */
@@ -360,26 +359,19 @@ export function MagicTab({
           />
         )}
       </BookType>
-      {/* Memorise (MP-3, 84-C1) for an arcane caster (`castingType: "arcane"`, mt-2); a divine caster keeps Prepare until
-          Pray (MP-4), and so does a caster whose class names no casting kind. Before the sheets it opens (Magic rules,
-          Spell book), so they stand over it. */}
-      {preparing &&
-        (kind === 'arcane' ? (
-          <MemoriseScreen
-            db={db}
-            user={user}
-            character={character}
-            setting={setting}
-            figures={figures}
-            play={play}
-            onClose={() => setPreparing(false)}
-            onChanged={onChanged}
-            onRules={chapter.length > 0 ? (topic) => setSheet({ kind: 'rules', at: chapterSection(chapter, topic) }) : null}
-            onSpellbook={() => setSheet({ kind: 'book' })}
-          />
-        ) : (
-          <PrepareScreen db={db} user={user} character={character} setting={setting} figures={figures} play={play} onClose={() => setPreparing(false)} onChanged={onChanged} />
-        ))}
+      {/* Memorise (MP-3, 84-C1) for an arcane caster (`castingType: "arcane"`, mt-2), Pray (MP-4, 84-D1) for a divine
+          one; a caster whose class names no casting kind keeps Prepare. Before the sheets it opens (Magic rules, Spell
+          book), so they stand over it. */}
+      {preparing && (
+        <NextRestSheet
+          kind={kind}
+          chapter={chapter}
+          onRulesAt={(at) => setSheet({ kind: 'rules', at })}
+          onSpellbook={() => setSheet({ kind: 'book' })}
+          {...{ db, user, character, setting, figures, play, onChanged }}
+          onClose={() => setPreparing(false)}
+        />
+      )}
       {sheet?.kind === 'rules' && <MagicRulesSheet chapter={chapter} at={sheet.at} tableOf={tablesOf(setting.all, null)} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'lists' && (
         <SpellLists db={db} user={user} character={character} setting={setting} figures={figures} play={play} inMemory={inMemoryOf(rows)} castOf={castOf} onChanged={onChanged} onClose={() => setSheet(null)} />

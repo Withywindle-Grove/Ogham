@@ -23,6 +23,11 @@
   margin-block-start: 0;
 }
 
+/* Under a Notice (84-D2), the first level keeps its space above. */
+.rest-sheet__notice ~ .rest-sheet__level:first-of-type .rest-sheet__heading {
+  margin-block-start: var(--space-3);
+}
+
 .rest-sheet .list-row__sub,
 .rest-sheet__note,
 .rest-sheet__keeps {
@@ -56,6 +61,11 @@
 
 .rest-row__way {
   padding-block-end: var(--space-2);
+}
+
+/* A spell of a level the patron withholds (84-D2): its name greyed, its line saying by whom. */
+.rest-row--withheld .list-row__title {
+  color: var(--muted);
 }
 
 /* The Notice (mt-38 finding 1): the full box, no side bar; the warning's edge for the book not at hand (84-C2). */
