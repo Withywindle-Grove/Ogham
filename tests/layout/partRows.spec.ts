@@ -111,7 +111,8 @@ for (const size of [
         const abbey = group.getByRole('switch', { name: new RegExp(`^${ABBEY} ?\\.`) });
         await abbey.click();
         await expect(abbey).toHaveAttribute('aria-checked', 'true');
-        await expect(page.getByText(`Allowed ${ABBEY}.`)).toBeVisible();
+        // No toast (#1341; page 92 part 2, 92-6): the switch moves and its row glows once.
+        await expect(page.locator('.toast')).toHaveCount(0);
         const own = group.getByRole('group', { name: `${ABBEY}: its own rules` });
         await expect(own.getByRole('switch', { name: 'Rising water' })).toHaveAttribute('aria-checked', 'true');
         await expect(own.getByText(`From ${ABBEY}`)).toHaveCount(2);
@@ -120,8 +121,8 @@ for (const size of [
         expect(m.own, 'an adventure’s own rules one step further in').toEqual([48]);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
-        // The toast covers the foot of the list: let it go before the picture.
-        await expect(page.getByText(`Allowed ${ABBEY}.`)).toBeHidden({ timeout: 15000 });
+        // The row's glow goes before the picture.
+        await expect(page.locator('.reveal-glow')).toHaveCount(0, { timeout: 15000 });
         for (const kind of [/^GM toolkit, /, /^Adventures, /]) {
           const area = group.locator('.supplement__kind').filter({ has: page.getByRole('button', { name: kind }) });
           await area.scrollIntoViewIfNeeded();

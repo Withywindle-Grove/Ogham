@@ -89,7 +89,6 @@ export function CharacterOverview({
     carrier: { id: character.id, campaignId: character.campaignId, ownerUserId: character.ownerUserId, archived: character.archived, level: character.level },
     setting,
     refresh,
-    quiet: true,
   });
   const { light, now, lines } = view;
   const statuses = useStatusBook(db, user, character.campaignId, refresh);

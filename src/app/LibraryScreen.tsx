@@ -38,6 +38,7 @@ import { registry } from './services.ts';
 import { TopRow } from './TopRow.tsx';
 import './LibraryScreen.css';
 import { ErrorToast, NoticeToast, useToast } from '../ui/ToastHost.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { KindChips, KindGroup, PackRow } from '../ui/packList.tsx';
 import { ActionBar, ListRow, RowList, StackedButton, WarningLine } from '../ui/parts.tsx';
@@ -134,14 +135,17 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
   const importId = useId();
   const findId = useId();
   const toast = useToast();
+  // A refusal the app knows at once (one import at a time, a save still under way): the pop-up from the tapped button
+  // (page 92 part 2, ⚑ 10; 92-8); centred where the tap's part gives no button (the import's card).
+  const refusal = useBlockedSheet();
 
   /** Why a tap on a pack can't go ahead now (never a disabled button), or null when it can. */
   const blocked = (): string | null =>
     preview ? 'Save or cancel the file above first.' : busy ? 'One moment: the last change is still being saved.' : null;
-  /** Runs a pack's action, or says why it can't run yet. */
-  const guarded = (action: () => void) => {
+  /** Runs a pack's action, or says why it can't run yet: from the tapped button when there is one (page 92 part 2, 92-8). */
+  const guarded = (action: () => void, button: Element | null = null) => {
     const why = blocked();
-    if (why) return setProblem(why);
+    if (why) return refusal.explain(why, '', button);
     action();
   };
 
@@ -179,7 +183,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
 
   /** "Add it…" (IM1b): the picked files become the missing maps' pictures; with none left, the panel gives way to the toast. */
   async function addMissing(files: File[]) {
-    if (!done || files.length === 0 || stillSaving()) return;
+    if (!done || files.length === 0 || stillSaving(null)) return;
     const picked = matchPicked(done.missing, files);
     if (picked.length === 0) return setProblem(`None of those is a missing picture. Pick ${done.missing.map((map) => map.file).join(', ')}.`);
     setBusy(true);
@@ -205,19 +209,19 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
    * While a save or an Undo from the panel is under way, a tap on the panel says so (never a disabled button), so a
    * second tap on Undo, or a .zip picked during it, never runs into the first.
    */
-  function stillSaving(): boolean {
-    if (busyNow.current) toast({ text: 'One moment: the last change is still being saved.', error: true });
+  function stillSaving(button: Element | null): boolean {
+    if (busyNow.current) refusal.explain(STILL_SAVING_WORDS, '', button);
     return busyNow.current;
   }
 
   /**
    * The Update's Undo, on the import's card (B3) and on IM1b's panel (fxl-12, ⚑ C-3; page 67, 67-18 B and C): the Update
-   * undone by its own Undo, no new way to write. Made: the card closes and a toast says so, with no Undo of its own. Not
-   * made: the built error toast (`undone`), and the card stays.
+   * undone by its own Undo, no new way to write. Made: the card closes and the list lands on the pack, with no toast
+   * (page 92 part 2: a confirmation). Not made: the built error toast (`undone`), and the card stays.
    */
-  function undoFromCard(done: Imported) {
+  function undoFromCard(done: Imported, button: Element | null = null) {
     const { undo } = done;
-    if (!undo || stillSaving()) return;
+    if (!undo || stillSaving(button)) return;
     void undo({
       isBusy: () => busyNow.current,
       setBusy,
@@ -227,7 +231,6 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
         setCard(null);
         setLandOn(done.saved.id);
         setNotice(null);
-        toast({ text: `${done.name}'s update was undone.` });
       },
     });
   }
@@ -238,7 +241,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
    * missing: IM1b's panel opens; a file that is not this pack's .zip: said in plain words, the card stays as it is.
    */
   async function addZip(file: File | undefined) {
-    if (!done || !file || stillSaving()) return;
+    if (!done || !file || stillSaving(null)) return;
     setBusy(true);
     const read = await readPackZip(file, done.pack);
     if (!read.ok) {
@@ -277,7 +280,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
   function oneAtATime(event: ChangeEvent<HTMLInputElement>): boolean {
     if (card?.state !== 'running') return false;
     event.target.value = '';
-    toast({ text: oneAtATimeWords(card.name, card.step) });
+    refusal.explain(oneAtATimeWords(card.name, card.step), '', event.target.labels?.[0] ?? null);
     return true;
   }
 
@@ -500,14 +503,14 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
           // One accent (lr-1): top right on a tablet, the phone's bottom bar on a phone (06).
           <ActionBar>
             {/* Not the accent while the import's card shows (B30, 72-H1), and one import at a time: a tap while one runs is
-                answered by a toast, never a disabled button. */}
+                answered from the button (page 92 part 2, 92-8), never a disabled button. */}
             <label
               htmlFor={importId}
               className={`${card ? 'button-secondary' : 'button-primary'} library__file-button`}
               onClick={(event) => {
                 if (card?.state !== 'running') return;
                 event.preventDefault();
-                toast({ text: oneAtATimeWords(card.name, card.step) });
+                refusal.explain(oneAtATimeWords(card.name, card.step), '', event.currentTarget);
               }}
             >
               Import a file
@@ -531,6 +534,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
           was out of sight after an Update further down the list. */}
       <NoticeToast message={notice} />
       <ErrorToast message={problem} />
+      {refusal.sheet}
 
       {preview && <PackPreview preview={preview} busy={busy} onSave={() => void save(preview)} onCancel={() => setPreview(null)} />}
       {card && (
@@ -543,7 +547,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
           }}
           onBrowse={() => {
             const pack = done && list.find((p) => p.id === done.saved.id);
-            if (!pack) return setProblem('One moment: the library is still reading it.');
+            if (!pack) return refusal.explain('One moment: the library is still reading it.', '');
             guarded(() => {
               dismissCard();
               void startBrowse(pack);
@@ -555,7 +559,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
         />
       )}
       {done?.sheet && done.missing.length > 0 && (
-        <ImportedPanel imported={done} onAdd={(files) => void addMissing(files)} onUndo={() => undoFromCard(done)} onClose={() => setCard({ ...done, sheet: false })} />
+        <ImportedPanel imported={done} onAdd={(files) => void addMissing(files)} onUndo={(button) => undoFromCard(done, button)} onClose={() => setCard({ ...done, sheet: false })} />
       )}
 
       {packs === null && <p role="status">Opening…</p>}
@@ -617,11 +621,11 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
                   confirming={deleting?.pack.id === pack.id}
                   onUpdate={(event) => void startUpdate(pack, event)}
                   onBlockedUpdate={blocked}
-                  onBrowse={() => guarded(() => void startBrowse(pack))}
+                  onBrowse={(button) => guarded(() => void startBrowse(pack), button)}
                   onEdit={pack.kind === 'homebrew' ? () => guarded(() => void startBrowse(pack, true)) : undefined}
                   onExport={() => guarded(() => void startExport(pack))}
                   onDelete={() => guarded(() => void startDelete(pack))}
-                  onProblem={setProblem}
+                  onRefused={(why, button) => refusal.explain(why, '', button)}
                 >
                   {deleting?.pack.id === pack.id && (
                     <DeleteConfirm pack={pack} uses={deleting.uses} busy={busy} onDelete={() => void confirmDelete()} onCancel={() => setDeleting(null)} />
@@ -648,7 +652,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
  * asks for a toast above its top edge (`data-toast-above`, as K22d's pop-ups do; 67-19 A), so an error toast never covers
  * its foot. (fxl-9's Pictures left behind row moved to the import's card's top, B3.)
  */
-function ImportedPanel({ imported, onAdd, onUndo, onClose }: { imported: Imported; onAdd: (files: File[]) => void; onUndo: () => void; onClose: () => void }) {
+function ImportedPanel({ imported, onAdd, onUndo, onClose }: { imported: Imported; onAdd: (files: File[]) => void; onUndo: (button: Element) => void; onClose: () => void }) {
   const picker = useRef<HTMLInputElement>(null);
   const { found, missing } = imported;
   const tick = <Icon name="tick" size={20} />;
@@ -666,7 +670,7 @@ function ImportedPanel({ imported, onAdd, onUndo, onClose }: { imported: Importe
         </RowList>
         <div className={foot} data-toast-above="">
           {imported.undo && (
-            <button type="button" className="button-secondary button-secondary--small" onClick={onUndo}>
+            <button type="button" className="button-secondary button-secondary--small" onClick={(event) => onUndo(event.currentTarget)}>
               <Icon name="anticlockwise-rotation" size={20} />
               Undo
             </button>
@@ -730,7 +734,7 @@ function LibraryRow({
   onEdit,
   onExport,
   onDelete,
-  onProblem,
+  onRefused,
   children,
 }: {
   pack: LibraryPack;
@@ -742,12 +746,13 @@ function LibraryRow({
   onUpdate: (event: ChangeEvent<HTMLInputElement>) => void;
   /** Why Update can't open the file picker now, or null when it can. */
   onBlockedUpdate: () => string | null;
-  onBrowse: () => void;
+  onBrowse: (button: Element) => void;
   /** A homebrew pack's Edit pack (ruled 2026-10-25). */
   onEdit?: () => void;
   onExport: () => void;
   onDelete: () => void;
-  onProblem: (problem: string) => void;
+  /** A tap on Update that can't go ahead now: why, from the tapped button (page 92 part 2, 92-8). */
+  onRefused: (why: string, button: Element) => void;
   /** The delete confirmation, when open. */
   children?: ReactNode;
 }) {
@@ -768,7 +773,7 @@ function LibraryRow({
       actions={
         confirming ? undefined : (
           <>
-            <button type="button" className="button-secondary" aria-label={`Browse ${pack.name}`} onClick={onBrowse}>
+            <button type="button" className="button-secondary" aria-label={`Browse ${pack.name}`} onClick={(event) => onBrowse(event.currentTarget)}>
               Browse
             </button>
             <label
@@ -778,7 +783,7 @@ function LibraryRow({
                 const why = onBlockedUpdate();
                 if (!why) return;
                 event.preventDefault();
-                onProblem(why);
+                onRefused(why, event.currentTarget);
               }}
             >
               Update
@@ -835,6 +840,9 @@ function AboutFile({ pack }: { pack: LibraryPack }) {
 }
 
 /** "Used by 2 campaigns: …", said before an edit is saved (and after: "changed in each"). */
+/** A tap while a save or an Undo is under way (never a disabled button): said from the tapped button. */
+export const STILL_SAVING_WORDS = 'One moment: the last change is still being saved.';
+
 function usedBy(campaigns: string[], saved: boolean): string {
   if (campaigns.length === 0) return 'No campaign uses this pack yet.';
   const n = campaigns.length === 1 ? '1 campaign' : `${campaigns.length} campaigns`;

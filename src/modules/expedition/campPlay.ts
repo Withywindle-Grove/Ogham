@@ -155,8 +155,8 @@ const onEntry = (entry: { id: string }): ChangeTarget => ({ table: 'camp_entries
  */
 export function whyNoCamp(at: { encountersWaiting: number; noCampAt: string | null; unread?: 'reading' | 'failed' | null }): { title: string; words: string } | null {
   const title = 'Make camp';
-  if (at.encountersWaiting === 1) return { title, words: 'An encounter is waiting. Start it or dismiss it under Waiting for you, then make camp.' };
-  if (at.encountersWaiting > 1) return { title, words: `${at.encountersWaiting} encounters are waiting. Start or dismiss them under Waiting for you, then make camp.` };
+  if (at.encountersWaiting === 1) return { title, words: 'An encounter is waiting. Start it or dismiss it behind the "!", then make camp.' };
+  if (at.encountersWaiting > 1) return { title, words: `${at.encountersWaiting} encounters are waiting. Start or dismiss them behind the "!", then make camp.` };
   if (at.noCampAt !== null) return { title, words: `The adventure pack says there is no camp at ${at.noCampAt || 'this Location'}. Move on, then make camp.` };
   if (at.unread === 'failed') return { title, words: "Couldn't read what is waiting here. Check your connection and try again." };
   if (at.unread === 'reading') return { title, words: 'Still reading what is waiting here. Try again in a moment.' };

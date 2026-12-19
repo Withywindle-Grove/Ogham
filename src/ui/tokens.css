@@ -189,7 +189,10 @@
      2026-11-14), scaled with the device's text size. */
   --place-name-floor: calc(208px * var(--text-scale, 1));
   --press-flash: 150ms;
-  --toast-time: 5s;
+  --toast-time: 3s;
+  /* The pop-up from the button's width on a tablet (page 92 part 2, 92-8), scaled with the device's text size; on a
+     phone it takes the width between the margins (92-P3). */
+  --button-tip-width: calc(280px * var(--text-scale, 1));
   /* A value a refused or unanswered tap sent back fades from the press flash's tint to none, once (pst-8, perf P7b). */
   --value-return: 600ms;
   /* A reveal arriving on a player's device (spd-4, page 90): the Selected fill and ring fade to the part's own look,

@@ -15,6 +15,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -98,8 +99,8 @@ async function pastWho(user: User, { wit = '9', race = 'Bog folk', typedBackgrou
   await user.clear(witField);
   await user.type(witField, wit);
   await next(user);
+  // The pick moves on to Class (ct-1); a Next there would only say "Pick a class first." from the button.
   await pick(user, race);
-  await next(user);
   await pick(user, 'Lantern Warden');
   await next(user);
   if (heading() === 'Adjust scores') await next(user);
@@ -131,7 +132,9 @@ describe('Languages on the shell (cr-15)', () => {
     // The pack requires the step: no Decide later. Next says what's missing.
     expect(screen.queryByRole('button', { name: 'Decide later' })).toBeNull();
     await next(user);
-    expect((await screen.findAllByText('Pick 1 more.')).length).toBeGreaterThan(0);
+    // Said from Next (92-8); its pop-up takes the next tap, so it is closed before the walk goes on.
+    expect(await tipSays('Pick 1 more.')).toBeTruthy();
+    await closeTip(user);
     // A given one is marked Given, with no Pick (final drafts D).
     expect(within(given).queryByRole('checkbox', { name: 'Pick Deep croak' })).toBeNull();
     expect(within(given).getAllByText('Given')).toHaveLength(4);
@@ -141,9 +144,10 @@ describe('Languages on the shell (cr-15)', () => {
     await user.click(screen.getByRole('button', { name: /^Other/ }));
     await user.type(screen.getByLabelText('Another language'), 'Heron-call');
     await user.click(screen.getByRole('button', { name: 'Add' }));
-    expect((await screen.findAllByText('1 of 1 picked: take one off to pick another.')).length).toBeGreaterThan(0);
+    expect(await tipSays('1 of 1 picked: take one off to pick another.')).toBeTruthy();
     // Literacy comes from the same score, as a derived line.
     expect(screen.getByText('Reads')).toBeTruthy();
+    await closeTip(user);
     await next(user);
     await screen.findByRole('heading', { name: 'Bog folk backgrounds' });
     expect((tam().fields as { languages: string }).languages).toBe('Fen common, Reed, Deep croak, Old lantern, Reedspeak');
@@ -278,15 +282,18 @@ describe('a trait list rolled twice (pf-16)', () => {
     expect(fold()).toBe('1 of 2 picked');
     expect(hint()).toBe('1 of 2 picked. Pick 1 more, or Decide later');
     await next(user);
-    expect((await screen.findAllByText('Pick 1 more, or Decide later.')).length).toBeGreaterThan(0);
+    expect(await tipSays('Pick 1 more, or Decide later.')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Birth omens' })).toBeTruthy();
-    // A third tap is refused in a pop-up.
+    // Its pop-up takes the next tap (92-8): closed before the walk goes on.
+    await closeTip(user);
     await pick(user, '3–4: Frog in frost');
     expect(hint()).toBe('Heron at dawn, Frog in frost picked');
     await user.click(screen.getByRole('button', { name: /^Other/ }));
     await user.type(screen.getByRole('textbox', { name: /^Your own birth omens/ }), 'Owl at noon');
     await user.click(screen.getByRole('button', { name: 'Add' }));
-    expect((await screen.findAllByText('2 of 2 picked: take one off to pick another.')).length).toBeGreaterThan(0);
+    // A third, typed, is refused from Add (92-8), and the pop-up is closed before Next.
+    expect(await tipSays('2 of 2 picked: take one off to pick another.')).toBeTruthy();
+    await closeTip(user);
     await next(user);
     await screen.findAllByRole('button', { name: 'Send to the GM' });
     expect((tam().fields as { omen?: string }).omen).toBe('heron-at-dawn; frog-in-frost');

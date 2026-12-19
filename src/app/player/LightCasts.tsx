@@ -44,7 +44,7 @@ export function lightSpellsOf(
 
 /**
  * The ring's pop-up with its casts (#1326, lsc-b1): `LightRingHost`, drawn where the Player screen reads its light, given
- * each light spell ready now as a way to light, so the tile's ring and the burnout toast's "Light another" offer the
+ * each light spell ready now as a way to light, so the tile's ring and the "!"'s "Light another" offer the
  * same ways on every tab. A reversible spell is cast its own way: only that way makes light (07, a spell that brings
  * light).
  */

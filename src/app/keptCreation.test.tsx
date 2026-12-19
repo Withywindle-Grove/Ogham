@@ -87,11 +87,14 @@ async function leaveOnClass(user: User) {
 }
 
 describe('picks kept on the device after Leave (cw-13)', () => {
-  it('Leave keeps them and says so; the next Create offers Continue, which brings every pick back', async () => {
+  // Purpose: Leave keeps the picks quietly (92-T: a confirmation gets no toast); the next Create offers Continue, which
+  // brings every pick back.
+  it('Leave keeps them with no toast; the next Create offers Continue, which brings every pick back', async () => {
     const { me, campaign } = fenWorld();
     const user = openApp();
     await leaveOnClass(user);
-    expect(await screen.findByText('Kept on this device. Pick it up again from Create.')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Create your character' })).toBeTruthy();
+    expect(screen.queryByText('Kept on this device. Pick it up again from Create.')).toBeNull();
     expect(readKept(me, campaign)).toMatchObject({ step: 'class', race: { id: 'stone-kin', name: 'Stone kin' }, typed: { MUS: '13' } });
     await user.click(await screen.findByRole('button', { name: 'Create your character' }));
     // Final drafts F: a sheet naming what was kept, where and when; Continue carries the accent.
@@ -132,7 +135,7 @@ describe('picks kept on the device after Leave (cw-13)', () => {
     const { other } = fenWorld();
     let user = openApp();
     await leaveOnClass(user);
-    await screen.findByText('Kept on this device. Pick it up again from Create.');
+    await screen.findByRole('button', { name: 'Create your character' });
     cleanup();
     world.signInAs(other);
     user = openApp();

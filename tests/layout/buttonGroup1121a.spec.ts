@@ -2,7 +2,8 @@
 // measured in a real browser on a phone (375 px) and a landscape tablet (1180 px). The Start over? pop-up's pair is
 // checked in creationWorld.spec.ts, where the walk to the review lives. Purposes, in plain words:
 //   1. The GM's Yes and No on a player's ask in Waiting for you are one group: one height, one width, one size of
-//      words, side by side.
+//      words, side by side (read on the Players tab, whose panel stays at every width: the place page has none since
+//      #1334, notices-for-the-gm).
 //   2. The camp's talk, It worked and It didn't work, is one group across the step's row: one height, one width.
 //   3. The notices sheet's lone Next (the first of two notices) and lone Back (the last) stand at the foot's right
 //      (ft-1), as before the group, never at its left.
@@ -13,6 +14,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { name: '375', width: 375, height: 812 },
@@ -60,6 +62,7 @@ for (const size of SIZES) {
 
     test("the GM's Yes and No on a player's ask: one group", async ({ page }) => {
       await openCampaign(page, '/layout.html?as=gm&placePage=spot&session=running&viewScene=1', /The Drowned Marches/);
+      await openTab(page, 'Players');
       const card = page.locator('.request--gm').filter({ hasText: 'Search the hold' });
       await expect(card).toBeVisible();
       await page.evaluate(() => document.fonts.ready);

@@ -88,9 +88,9 @@ describe('gear in hand, and a magic twin follows its base (pp-5, pp-6)', () => {
     wardenWorld([line('Pitch torch', 'pitch-torch', 'gear', { slot: 'hand', hands: 1, weapon: { damage: '1d4' }, weaponTags: ['Melee'] })]);
     const { user, atHand } = await openAtHand();
     await user.click(await atHand.findByRole('button', { name: 'Wield Pitch torch' }));
-    expect(await screen.findByText('Pitch torch in hand')).toBeTruthy();
+    // In hand shows on the row: no toast (page 92 part 2, 92-7).
+    await waitFor(() => expect(equipped('pitch-torch')).toBe(true));
     expect(screen.queryByRole('dialog', { name: /can't use Pitch torch/ })).toBeNull();
-    expect(equipped('pitch-torch')).toBe(true);
     // Its attack line, as for any weapon in hand.
     await waitFor(() => expect(document.querySelector('main')?.textContent).toContain('d4 damage'));
   });
@@ -99,8 +99,7 @@ describe('gear in hand, and a magic twin follows its base (pp-5, pp-6)', () => {
     wardenWorld([line('Moon knife', 'moon-knife', 'magic-weapon', { slot: 'hand', hands: 1, baseId: 'knife', weapon: { damage: '1d4' }, weaponTags: ['Melee', 'Silver'] })]);
     const { user, atHand } = await openAtHand();
     await user.click(await atHand.findByRole('button', { name: 'Wield Moon knife' }));
-    expect(await screen.findByText('Moon knife in hand')).toBeTruthy();
-    expect(equipped('moon-knife')).toBe(true);
+    await waitFor(() => expect(equipped('moon-knife')).toBe(true));
   });
 
   it("a magic twin is refused where the kindred's limit refuses its base", async () => {
@@ -116,7 +115,6 @@ describe('gear in hand, and a magic twin follows its base (pp-5, pp-6)', () => {
     wardenWorld([line('Bow of mist', 'bow-of-mist', 'magic-weapon', { slot: 'hand', hands: 2, baseId: 'marsh-bow', weapon: { damage: '1d6' }, weaponTags: ['Missile'] })]);
     const { user, atHand } = await openAtHand();
     await user.click(await atHand.findByRole('button', { name: 'Wield Bow of mist' }));
-    expect(await screen.findByText('Bow of mist in hand')).toBeTruthy();
-    expect(equipped('bow-of-mist')).toBe(true);
+    await waitFor(() => expect(equipped('bow-of-mist')).toBe(true));
   });
 });

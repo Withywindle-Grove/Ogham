@@ -8,7 +8,7 @@ import { downAtOf } from '../modules/characters/hp.ts';
 import { useShownHp } from './HpInPlace.tsx';
 import { combatFields, skillsOf } from '../modules/characters/play.ts';
 import { SheetScope } from '../ui/Dialog.tsx';
-import { limitedAbilities, loadCharacterPlay, pinnedNames, powersWithUses, readPlay, type CharacterPlay, type LimitedAbility } from '../modules/characters/playState.ts';
+import { limitedAbilities, loadCharacterPlay, noPlayRow, pinnedNames, powersWithUses, readPlay, type CharacterPlay, type LimitedAbility } from '../modules/characters/playState.ts';
 import { itemPowersOf } from '../modules/characters/itemPowers.ts';
 import { SectionNav } from '../ui/SectionNav.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -38,16 +38,17 @@ import { RetiredBanner } from './Retired.tsx';
 import { TopRow } from './TopRow.tsx';
 import { NoticesButton } from './NoticesButton.tsx';
 import { DrawerSections } from './shellMenu.tsx';
-import type { NoticesInBar } from './player/PlayerNotices.tsx';
+import { noLightNotice, type NoticesInBar } from './player/PlayerNotices.tsx';
 import './PlayerScreen.css';
 import { useCastingStatus, useWornGear } from './EquipWarning.tsx';
 import { LightRingHost, useCharacterLight, type StoredLight } from './LightSection.tsx';
 import { LightRingWithCasts } from './player/LightCasts.tsx';
 import { Darkness, useNoLight, type StoredDark } from './Darkness.tsx';
-import { noLightNotice } from './player/PlayerNotices.tsx';
+import { PlayerUrgentDoor, playerUrgentItems, stepOf } from './player/PlayerUrgent.tsx';
+import { useWeatherNotice, type HeldRoll } from './WeatherCard.tsx';
 import { useStatusBook, useStatusEndToast } from './Statuses.tsx';
 import { MessageCard, useMessaging } from './Messages.tsx';
-import { PlayerRequests } from './RequestCard.tsx';
+import { AskedRollForm, askedRollTitle, PlayerRequests, rollsAskedNow } from './RequestCard.tsx';
 import { fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
 import type { SheetPins, StoredSheet } from './CharacterSheet.tsx';
 import { BookType, useOnline } from '../ui/creation.tsx';
@@ -476,7 +477,7 @@ export function PlayerScreen({
   const worn = useWornGear(db, campaign.id, character.id, `${logVersion}:${tab}`, setting, storeLines);
   // A rule that sets every weapon's die (of-8): At hand names it after the damage ("d6 · All weapons d6").
   const damageReason = setting ? (weaponDamageRule(setting.rulesSets, setting.all, settledChoices(setting))?.reason ?? null) : null;
-  // The character's light (M5 step 7): read for the whole screen, so its burnout toast reaches the player on any tab.
+  // The character's light (M5 step 7): read for the whole screen, so the player's "!" (its light going out or burnt out) reads it on any tab.
   const lightView = useCharacterLight({
     db,
     user,
@@ -487,13 +488,34 @@ export function PlayerScreen({
     stored: storedLight,
   });
 
-  // No light (DG7): read here for the Player tab, where it is a notice in the box (row C1, tfn-2); the Scene has its
-  // own, in the prompt slot. Not shown on the Pack and Magic tabs (d5-20, ruled 2026-11-20).
-  const noLight = useNoLight({ db, campaignId: character.campaignId, characterId: character.id, setting: tab === 'scene' ? null : setting, light: lightView, refresh: onStore ? 0 : logVersion, stored: storedDark });
+  // No light (DG7): read here on every tab for the player's "!" (notices-for-the-gm, the player's "!"; it left the
+  // Player tab's notices); the Scene keeps its own, in the prompt slot.
+  const noLight = useNoLight({ db, campaignId: character.campaignId, characterId: character.id, setting, light: lightView, refresh: onStore ? 0 : logVersion, stored: storedDark });
+  // The player's "!" (92-11, 92-P4): their light going out this turn or next, No light, the roll the GM asks for now
+  // (the weather due), read on every tab. The typed roll is held here, so closing the pop-up keeps it.
+  const [urgentRoll, setUrgentRoll] = useState<HeldRoll | null>(null);
+  const weatherAsk = useWeatherNotice(db, user, campaign.id, { roll: urgentRoll, onRoll: setUrgentRoll }, { urgent: true });
+  // The checks the GM sends (review Important 2, ⚑ 2): the escape rolls asked of this player, from the store's requests.
+  const asks = !view && shared
+    ? rollsAskedNow(shared.requests, user.id).map((request) => ({
+        key: request.id,
+        title: askedRollTitle(request),
+        action: <AskedRollForm db={db} user={user} request={request} onSent={storeRetry} />,
+      }))
+    : [];
+  const urgentItems = playerUrgentItems({
+    view: lightView,
+    noLight,
+    roll: weatherAsk?.act ? weatherAsk : null,
+    asks,
+    step: stepOf(storeTime?.scene ?? null, setting, lightView.units),
+  });
+  // The player's own screen only: the GM's view of a player keeps the GM's bar words (page 32).
+  const urgent = view ? undefined : <PlayerUrgentDoor items={urgentItems} />;
 
   // The character's statuses (M5 step 9): symbols beside the name, each with its details; + Status for its player.
   const statuses = useStatusBook(db, user, campaign.id, onStore ? 0 : logVersion, onStore ? storeTime : undefined);
-  // A status that ends on its own (pp-16, 64-C3): one toast, with no Undo, on any tab, as the light's burnout toast.
+  // A status that ends on its own (pp-16, 64-C3): one toast, with no Undo, on any tab.
   // pp-17: and an effect "Which ward ends?" ended, for the wearer's player (the GM, who chose it, has the choice's toast).
   useStatusEndToast(db, statuses.book, character, { replaced: !isGm(user, campaign.id) });
   // The derived casting status (B25) joins the Statuses row as a ring (plan m5b-creation-retest-3 F).
@@ -601,7 +623,7 @@ export function PlayerScreen({
       ) : (
         notices
       );
-      return <TopRow onBack={view ? (onYourCampaigns ?? onBack) : onBack} named={Boolean(view)} drawer={heading ? heading.name : campaign.name} title={playerTitle} catchingUp={pill} menuBar={{ sections, notices: start }} />;
+      return <TopRow onBack={view ? (onYourCampaigns ?? onBack) : onBack} named={Boolean(view)} drawer={heading ? heading.name : campaign.name} title={playerTitle} catchingUp={pill} menuBar={{ sections, notices: start, urgent }} />;
     }
     // The GM's view (page 32, M3c, M3j): "‹ Players" at the left (in ≡'s place on a phone), the same title, and the
     // GM's own Log, ✉ and Reference; the band sits under the row (its host's BelowTopRowProvider).
@@ -613,15 +635,16 @@ export function PlayerScreen({
     if (tab === 'pack' && stashOpen) {
       return <TopRow back={`${possessive(character.name)} pack`} worded onBack={() => setStashOpen(false)} menuLabel="Character options" drawer={campaign.name} title="Party stash" logTab standard catchingUp={pill} />;
     }
-    return <TopRow campaign={{ db, campaign, heading }} onBack={onBack} menuLabel="Character options" drawer={campaign.name} title={title} logTab standard catchingUp={pill} />;
+    // The phone's top row (and a phone on its side): the "!" before ✉, no Notices there (notices-for-the-gm, The phone).
+    return <TopRow campaign={{ db, campaign, heading }} onBack={onBack} menuLabel="Character options" drawer={campaign.name} title={title} logTab standard catchingUp={pill} actions={urgent} />;
   };
   // The figure the hit points box shows, as it moves (a tap counts at once, before the burst is sent): one copy, kept
   // here and handed to the box (PlayerVitals), so the head's Down ring follows it (pss-7).
   const hpShown = useShownHp(character);
 
-  // The light ring's pop-up (lsc-b1): opened by the tile's ring or the burnout toast's Light another, on every tab and on
+  // The light ring's pop-up (lsc-b1): opened by the tile's ring or the "!"'s Light another, on every tab and on
   // the Company page, in the Player tab's form wherever it opens (91-R1 to 91-R4; 91-RP on a phone). One element for
-  // both returns, so a toast tapped on the Company page opens it there too. Drawn only while open: the form's wrapper is
+  // both returns, so the "!" tapped on the Company page opens it there too. Drawn only while open: the form's wrapper is
   // no part of the screen's grid. The character's figures are worked out once, above the early returns, for the pop-up's
   // casts and the tabs alike.
   const figures = characterFigures(setting, character, fieldDefs);
@@ -753,7 +776,7 @@ export function PlayerScreen({
   const sheetPins: SheetPins | undefined = play
     ? {
         names: play.pins.filter((p) => p.kind === 'trait').map((p) => p.key),
-        star: (name) => <EntryPinStar db={db} user={user} character={character} name={name} pins={play.pins} onChanged={() => playChanged()} />,
+        star: (name) => <EntryPinStar db={db} user={user} character={character} name={name} pins={play.pins} noRow={noPlayRow(play)} onChanged={() => playChanged()} />,
         moves: (name, names) => {
           const live = pinnedNames(play.pins, [...names, ...traitsWithUses(figures, character.level, traitPowers).map((a) => a.name)]);
           return (
@@ -931,7 +954,6 @@ export function PlayerScreen({
               user={user}
               characterId={character.id}
               campaignId={character.campaignId}
-              notices={noLight ? [noLightNotice(noLight)] : []}
               refreshKey={sheetRefresh}
               // Off the store (`storedSheet` undefined: off the store, or Magic left open for a character with no spells)
               // the sheet reads none of the store's slices, so its save asks for them as the sheet beside Magic does.
@@ -943,6 +965,8 @@ export function PlayerScreen({
               traits={traitsProps ? (pinnable) => <PlayerTraits {...traitsProps} pinnable={pinnable} /> : undefined}
               pins={sheetPins}
               stored={storedSheet}
+              // The GM's view of a player has no "!": "No light" stays in the box there (review ⚑ 6).
+              notices={view && noLight ? [noLightNotice(noLight)] : []}
             />
           </TabPopUps>
           </div>

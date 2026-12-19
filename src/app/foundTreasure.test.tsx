@@ -136,9 +136,10 @@ describe('found treasure (sf-8)', () => {
   });
 
   // Purpose: a sent piece's sheet says where it went and offers "Take it back", with no arrow; a tap runs the send's
-  // Undo once, says so in a toast, and the sheet offers where to send it again. The thing went under its plain name.
+  // Undo once with no toast (page 92 part 2, 92-7: the sheet shows the thing back), and the sheet offers where to send
+  // it again. The thing went under its plain name. The send keeps its toast.
   // fxl-1: once sent the piece's arrow is back in Give's place and opens that sheet; taken back, Give is back.
-  it('a sent piece says where it went; Take it back undoes the send once, with a toast', async () => {
+  it('a sent piece says where it went; Take it back undoes the send once, with no toast', async () => {
     await page();
     await userEvent.click(give('Bronze ring'));
     await userEvent.click(within(sheet()).getByRole('button', { name: 'To the party stash' }));
@@ -153,10 +154,11 @@ describe('found treasure (sf-8)', () => {
     expect(back.querySelector('.list-row__chevron, svg[data-chevron]')).toBeNull();
     expect(within(sheet()).queryByRole('button', { name: 'To the party stash' })).toBeNull();
     await userEvent.click(back);
-    await screen.findByText('Taken back from the party stash: bronze ring.');
+    await waitFor(() => expect(within(sheet()).getByRole('button', { name: 'To the party stash' })).toBeTruthy());
     expect(world.tables.inventory_lines).toHaveLength(0);
     expect(world.tables.events.filter((e) => e.reverts_event_id).length).toBeGreaterThan(0);
-    await waitFor(() => expect(within(sheet()).getByRole('button', { name: 'To the party stash' })).toBeTruthy());
+    expect(screen.queryByText('Taken back from the party stash: bronze ring.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     await userEvent.click(within(sheet()).getByRole('button', { name: /Close/ }));
     expect(give('Bronze ring')).toBeTruthy();
     expect(piece('Bronze ring').querySelector('.place-page__opens')).toBeNull();

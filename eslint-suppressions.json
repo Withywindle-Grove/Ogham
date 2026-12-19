@@ -41,7 +41,7 @@
   },
   "src/app/AppUpdate.test.tsx": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 6
+      "count": 1
     }
   },
   "src/app/CallsToAdventure.tsx": {
@@ -175,7 +175,7 @@
   },
   "src/app/Messages.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 3
+      "count": 2
     },
     "tome/max-lines": {
       "count": 1
@@ -251,7 +251,7 @@
   },
   "src/app/SceneTime.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 8
+      "count": 7
     },
     "tome/max-lines": {
       "count": 1

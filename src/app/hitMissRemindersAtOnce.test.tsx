@@ -6,10 +6,11 @@
 //   3. A Miss the database refuses puts the line back, with the error toast in page 71's words.
 //   4. A second look's Miss (check.again) takes its line off the card before the database has answered.
 //   5. Encounter check's Miss (check.now) takes its line off the card before the database has answered.
-//   6. "Make the reminder" (reminder.add) shows the reminder on the Reminders sheet before the database has answered.
+//   6. "Make the reminder" (reminder.add) shows the reminder on the Reminders sheet before the database has answered,
+//      and no toast once it has (the sheet shows it, #1342).
 //   7. A new reminder the database refuses leaves the sheet, with the error toast in page 71's words.
-//   8. "Stop it" (reminder.edit) shows the reminder stopped before the database has answered; the toast's Undo shows it
-//      going again before the database has answered the Undo, and the log's Undo leaves the same state.
+//   8. "Stop it" (reminder.edit) shows the reminder stopped before the database has answered, with no toast (the
+//      sheet's row shows it, #1342); the log's Undo shows it going again.
 // Invented names and rules only.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -21,6 +22,7 @@ import { undoChange } from '../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { startExpedition } from '../testing/depart.ts';
 import { openTab } from '../testing/playerTabs.ts';
+import { openDue, openWaiting } from '../testing/openWaiting.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { NOT_SAVED_WORDS } from './tapShown.tsx';
@@ -154,7 +156,8 @@ async function checkDue() {
   await startExpedition(user);
   await nextTurn(user, 'Dungeon', 2);
   await nextTurn(user, 'Dungeon', 3);
-  await screen.findByRole('region', { name: 'Due' });
+  // The line is an item in Notices (notices-for-the-gm): opened there.
+  await openDue(user, 'Wandering check');
   return user;
 }
 
@@ -225,13 +228,14 @@ describe('Hit and Miss show at once (ST4, #1237)', () => {
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await nextTurn(user, 'Creeping', 2);
     await nextTurn(user, 'Creeping', 3);
-    await user.click(within(await screen.findByRole('region', { name: 'Waiting for you' })).getByRole('button', { name: 'Open: Wandering things' }));
-    await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Check again, Wandering things' }));
-    const misses = () => within(screen.getByRole('region', { name: 'Due' })).queryAllByRole('button', { name: 'Miss, Wandering things' });
-    await waitFor(() => expect(misses()).toHaveLength(1));
+    // Both lines are drawn whole in Notices (notices-for-the-gm): the second look's Check again, then its Miss.
+    await openWaiting(user, 'Wandering things');
+    await user.click(screen.getByRole('button', { name: 'Check again, Wandering things' }));
+    const misses = () => screen.queryAllByRole('button', { name: 'Miss, Wandering things' });
+    await waitFor(() => expect(misses()).toHaveLength(2));
     const recorded = hold('record_check');
-    await user.click(misses()[0]!);
-    // The check again's line has gone: one check is left, with its Hit only (the open one's Hit and Miss went).
+    await user.click(misses()[1]!);
+    // The check again's line has gone: one check is left, with its Hit and Miss.
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Hit, Wandering things' })).toHaveLength(1));
     expect(world.tables.check_results).toHaveLength(0);
     await recorded.release();
@@ -248,7 +252,7 @@ describe('Hit and Miss show at once (ST4, #1237)', () => {
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await user.click(within(screen.getByRole('group', { name: 'Quick actions' })).getByRole('button', { name: 'Encounter check' }));
     const recorded = hold('record_check');
-    await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Miss, Wandering things, now' }));
+    await user.click((await openDue(user, /^Wandering things/)).getByRole('button', { name: 'Miss, Wandering things, now' }));
     await waitFor(() => expect(lineShown('Miss, Wandering things, now')).toBe(false));
     expect(world.tables.check_results).toHaveLength(0);
     await recorded.release();
@@ -259,7 +263,7 @@ describe('Hit and Miss show at once (ST4, #1237)', () => {
 
 describe("the GM's reminders show at once (ST4, #1237)", () => {
   // Purpose 6.
-  it('Make the reminder shows it on the sheet before the database answers', async () => {
+  it('Make the reminder shows it on the sheet before the database answers, and no toast after', async () => {
     const { gm } = table();
     const user = await openScene(gm);
     const added = hold('add_reminder');
@@ -268,9 +272,9 @@ describe("the GM's reminders show at once (ST4, #1237)", () => {
     expect(screen.queryByRole('dialog', { name: 'New reminder' })).toBeNull();
     expect(world.tables.reminders).toHaveLength(0);
     await added.release();
-    expect(await screen.findByText('Made the reminder Eat a ration')).toBeTruthy();
-    expect(world.tables.reminders).toMatchObject([{ label: 'Eat a ration' }]);
+    await waitFor(() => expect(world.tables.reminders).toMatchObject([{ label: 'Eat a ration' }]));
     expect(remindersRow('Eat a ration')).toBeTruthy();
+    expect(screen.queryByText('Made the reminder Eat a ration')).toBeNull();
   });
 
   // Purpose 7.
@@ -287,7 +291,7 @@ describe("the GM's reminders show at once (ST4, #1237)", () => {
   });
 
   // Purpose 8.
-  it("Stop it shows the reminder stopped at once; its toast's Undo shows it going at once; the log's Undo leaves the same", async () => {
+  it("Stop it shows the reminder stopped at once, with no toast; the log's Undo shows it going again", async () => {
     const { gm, campaign } = table();
     await madeReminder(campaign, gm, { label: 'Light a candle', kind: 'reminder', chance: null });
     const user = await openScene(gm);
@@ -301,23 +305,11 @@ describe("the GM's reminders show at once (ST4, #1237)", () => {
     await stopped.release();
     await waitFor(() => expect(world.tables.reminders[0]).toMatchObject({ active: false }));
     stopped.done();
-    const stoppedLabel = remindersRow('Light a candle')?.getAttribute('aria-label');
+    expect(screen.queryByText('Stopped the reminder Light a candle')).toBeNull();
 
-    // The toast's Undo: going again before the Undo's own request answers.
-    const undo = hold('undo_request_said');
-    const toast = (await screen.findByText('Stopped the reminder Light a candle')).closest('.toast') as HTMLElement;
-    await user.click(within(toast).getByRole('button', { name: /Undo/ }));
-    await waitFor(() => expect(remindersRow('Light a candle')?.getAttribute('aria-label')).toBe(going));
-    await undo.release();
-    await waitFor(() => expect(world.tables.reminders[0]).toMatchObject({ active: true }));
-    undo.done();
-
-    // The log's Undo of a second Stop it: the same state, the reminder going again.
+    // The log's Undo: the reminder going again.
     sheet = within(screen.getByRole('dialog', { name: /Reminders$/ }));
-    await user.click(sheet.getByRole('button', { name: /^Light a candle: / }));
-    await user.click(within(screen.getByRole('dialog', { name: 'Change the reminder' })).getByRole('button', { name: 'Stop it' }));
-    await waitFor(() => expect(world.tables.reminders[0]).toMatchObject({ active: false }));
-    await waitFor(() => expect(remindersRow('Light a candle')?.getAttribute('aria-label')).toBe(stoppedLabel));
+    expect(sheet.getByRole('button', { name: /^Light a candle: / })).toBeTruthy();
     const edit = world.tables.events.filter((e) => e.type === 'reminder.edit').at(-1)!;
     const me = { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser;
     const { registry } = await import('./services.ts');

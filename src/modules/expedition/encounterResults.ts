@@ -9,7 +9,7 @@
 //     "No surprise"; "40 feet", the unit in full as the pack wrote it; "Party first" / "Lurkers first" / "Tie"; the
 //     reaction row's result.
 //   * Again starts the next run: one past every run that has an answer, undone or not.
-// The closing toast and the log keep their own one-line words (`closingWords`, `encounterAnswerLine`): not read here.
+// The log keeps its own one-line words (`encounterAnswerLine`): not read here (the run's closing toast went with #1334).
 // The GM's alone (the answers' records are the GM's to read). Pure but for the one read.
 import type { Db } from '../../core/supabase.ts';
 import { toEncounterAnswer, type EncounterAnswer, type EncounterStepKind } from './encounterSteps.ts';

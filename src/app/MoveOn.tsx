@@ -8,20 +8,17 @@ import { useEffect, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { WAY_LOG_WORDS } from '../core/moveWords.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
 import { destinationsOf, intoNoneOf, lockNameOf, methodChangeOf, throughOf, wayMoveOf, wayOf, type MethodNow } from '../modules/expedition/moveOnRows.ts';
 import { moveBlocked, type MoveOnRead } from '../modules/expedition/moveOnWays.ts';
 import { farEntryOf, loadMoveOnChecked } from '../modules/expedition/moveOnOpen.ts';
 import { inSentence, type MoveCheck } from '../modules/expedition/moveOn.ts';
 import { openWay } from '../modules/expedition/placeMove.ts';
-import { WAY_WORDS } from '../modules/expedition/wayStates.ts';
 import { MoveOnSheet } from '../ui/MoveOnParts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged } from './campaignLog.tsx';
 import { gmSceneMoveOnRows } from './useCampaignStore.ts';
 import { useSceneMoveCheck, useSceneMoveMethod, useSceneMover, type MoveRequest } from './sceneMove.tsx';
 import { registry } from './services.ts';
-import { whyNotUndone } from './undoWords.ts';
 
 /** Why Move on can't read its ways (a toast; the sheet then closes). */
 export const MOVE_ON_UNREAD = "Couldn't read the ways on from here. Check your connection and try again.";
@@ -133,7 +130,8 @@ export function MoveOnWiring({
    */
   async function leave() {
     const strip = mover();
-    if (!strip) return show({ text: MOVE_ON_NO_STRIP, error: true });
+    // A refusal the app knows at once (92-T): the caller's pop-up, not a toast (page 92 part 2).
+    if (!strip) return onBlocked(MOVE_ON_NO_STRIP);
     if (await strip.leave()) onMoved?.();
   }
 
@@ -142,14 +140,18 @@ export function MoveOnWiring({
     const blocked = moveBlocked(read.groups);
     if (blocked) return onBlocked(blocked);
     const strip = mover();
-    if (!strip) return show({ text: MOVE_ON_NO_STRIP, error: true });
+    if (!strip) return onBlocked(MOVE_ON_NO_STRIP);
     const request = moveRequestOf(read, destinationId, key, method, check);
     if (!request) return;
     const sent = await strip.move(request);
     if (sent) onMoved?.();
   }
 
-  /** Open the way (EB8, elb-7 A; 69-12 C): at once, the toast with Undo; the list reads again either way. */
+  /**
+   * Open the way (EB8, elb-7 A; 69-12 C): at once; the list reads again either way, and the way's row shows it open,
+   * so no toast (page 92 part 2, 92-7: a result the screen shows); its Undo is the log's (`way.open`). A refusal keeps
+   * the error toast: the sheet's row gives no button (nfg-7h).
+   */
   async function openTheWay(destinationId: string, route: string) {
     if (read === null || read === 'unread' || opening.current) return;
     const to = destinationsOf(read).find((d) => d.id === destinationId)?.closed?.to ?? null;
@@ -158,18 +160,7 @@ export function MoveOnWiring({
     opening.current = false;
     setOpened((n) => n + 1);
     logChanged();
-    if (!result.ok) return show({ text: result.message, error: true });
-    show({
-      text: WAY_WORDS.opened(to),
-      onUndo: () =>
-        // The way's row the command answered (FX3-15, #938).
-        void (result.target ? undoLatest(registry, db, user, campaignId, openWay.name, result.target) : Promise.resolve({ kind: 'nothing' as const })).then((undone) => {
-          setOpened((n) => n + 1);
-          logChanged();
-          const notUndone = whyNotUndone(undone);
-          if (notUndone) show({ text: notUndone, error: true });
-        }),
-    });
+    if (!result.ok) show({ text: result.message, error: true });
   }
 
   return (

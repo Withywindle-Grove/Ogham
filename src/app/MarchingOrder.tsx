@@ -31,11 +31,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
-import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
-import { arrange, joinRow, moveRow, moveWords, ownRow, rowOf, type Rows } from '../core/marchingRows.ts';
+import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { arrange, joinRow, moveRow, ownRow, rowOf, type Rows } from '../core/marchingRows.ts';
 import type { Db } from '../core/supabase.ts';
-import { findLatestChange, undoChange, undoLatest, type UndoLatest } from '../core/undo.ts';
-import { answeredRow, whyNotUndone } from './undoWords.ts';
 import { bonusHpNow } from '../modules/characters/hp.ts';
 import { leftWords, lightState, loadClockNow, loadLights, secondsLeft, unitOf, type CharacterLight } from '../modules/expedition/lightPlay.ts';
 import {
@@ -58,7 +56,7 @@ import { Tile } from '../ui/TileGrid.tsx';
 import { InfoButton, SkeletonRows, StackedButton, SyncTag, ValueReturn } from '../ui/parts.tsx';
 import { useTapState } from './tapShown.tsx';
 import { SortableList } from '../ui/SortableList.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
+import { usePartRefusal } from './refusal.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
@@ -81,7 +79,6 @@ interface Loaded {
   settings: Record<string, unknown> | null;
 }
 
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function MarchingOrder({
   db,
@@ -131,8 +128,9 @@ export function MarchingOrder({
    */
   across?: boolean;
 }) {
-  const show = useToast();
   const blocked = useBlockedSheet();
+  // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
+  const refusal = usePartRefusal();
   const logVersion = useLogVersion();
   const [ownLoaded, setLoaded] = useState<Loaded | null | 'error'>(null);
   const [setting, setSetting] = useState<CampaignSetting | null>(null);
@@ -267,18 +265,6 @@ export function MarchingOrder({
   const lightTypes = new Map((setting?.all ?? []).filter((e) => e.kind === 'lightType').map((e) => [e.packEntryId, e.data]));
   const seesHp = (m: Marcher) => seesAsGm || m.ownerUserId === (player ?? user.id) || playersSeeHpOf(settings);
 
-  /** After either Undo below: reads again, then says why nothing was undone. */
-  const afterUndo = (undone: UndoLatest) => {
-    reread();
-    const notUndone = whyNotUndone(undone);
-    if (notUndone) show({ text: notUndone, error: true });
-  };
-  /** Undoes this person's newest change of a kind on the row the command answered, a group's order (#711; FX3-15, #939). */
-  const undoNewest = async (type: string, on: ChangeTarget | null | undefined) => afterUndo(on ? await undoLatest(registry, db, user, campaign.id, type, on) : { kind: 'nothing' });
-  /** Undoes one logged change by its event (the caller's toast keeps its own, so a later settings change isn't the one undone). */
-  const undoEvent = async (eventId: string | null) =>
-    afterUndo(eventId ? { kind: 'undone', result: await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) } : { kind: 'nothing' });
-
   // The caller (mc-76): the party's characters, no hirelings (a caller is a person); kept in the campaign's settings,
   // written by the GM through the settings' own command (the lead, 2026-11-14), with its Undo.
   const callers = loaded.party.filter((m) => m.kind === 'pc');
@@ -290,24 +276,21 @@ export function MarchingOrder({
     if (id === caller) return;
     // Read the settings fresh, so a switch changed elsewhere since this loaded is kept.
     const latest = await loadCampaignSettings(db, campaign.id);
-    if (!latest) return show({ text: "Couldn't change the caller. Check your connection and try again.", error: true });
+    if (!latest) return refusal.failed("Couldn't change the caller. Check your connection and try again.");
     const result = await runCommand(registry, db, user, updateCampaign, { campaignId: campaign.id, settings: { ...latest, caller: id } as Json });
     reread();
-    if (!result.ok) return show({ text: result.message, error: true });
-    // This change's own event, on the row the command answered (FX3-15, #849), kept for its Undo.
-    const on = answeredRow(result);
-    const found = on ? await findLatestChange(db, campaign.id, updateCampaign.name, user.id, on) : null;
-    const eventId = found?.kind === 'found' ? found.eventId : null;
-    const who = callers.find((m) => m.id === id)?.name;
-    show({ text: who ? `${who} is the caller` : 'No caller now', onUndo: () => void undoEvent(eventId) });
+    // The banner shows the caller (92-7): no toast, its Undo in the log (#1342).
+    if (!result.ok) refusal.failed(result.message);
   }
 
-  /** A move: shown at once, saved, then an Undo toast. From an old copy it's refused, said, and the latest shown. */
+  /**
+   * A move: shown at once and saved; the order shows it, so no toast, its Undo in the log (92-7; #1342). From an old
+   * copy it's refused, said, and the latest shown.
+   */
   async function move(next: Rows) {
-    if (why) return show({ text: why, error: true });
+    if (why) return refusal.refuse(why);
     // On the store a move is never held by the one before (review S1): it queues behind it, shown at once.
     if (busy && !onStore) return;
-    const before = rows;
     setMoving(next);
     if (!onStore) setBusy(true);
     const result = await runCommand(registry, db, user, setMarchingOrder, { target, order, rows: next });
@@ -315,8 +298,7 @@ export function MarchingOrder({
     // A later move made meanwhile stays shown.
     setMoving((shown) => (shown === next ? null : shown));
     reread();
-    if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: capital(moveWords(before, next, nameOf)), onUndo: () => void undoNewest('marching.set', result.target) });
+    if (!result.ok) refusal.failed(result.message);
   }
 
   // The overview's marching moves for one character (only for those who may move it).
@@ -332,7 +314,7 @@ export function MarchingOrder({
         run: () => {
           const joined = joinRow(rows, id, joinWay);
           setOpen(null);
-          if (joined === 'full') show({ text: 'That row has 3 already. Move someone out of it first.', error: true });
+          if (joined === 'full') refusal.refuse('That row has 3 already. Move someone out of it first.');
           else if (joined) void move(joined);
         },
       });
@@ -389,7 +371,7 @@ export function MarchingOrder({
   );
 
   const card = (
-    <section className={across ? 'marching marching--across' : 'marching'} aria-labelledby={titleId}>
+    <section className={across ? 'marching marching--across' : 'marching'} aria-labelledby={titleId} onClickCapture={refusal.heard}>
       {!inTiles && callerBanner}
       <div className="marching__head">
         <h2 id={titleId} className="marching__title">
@@ -413,6 +395,7 @@ export function MarchingOrder({
       </div>
       {why && rows.length > 0 && <p className="marching__note">{why}</p>}
       {blocked.sheet}
+      {refusal.sheet}
 
       {rows.length === 0 ? (
         <p className="marching__note">{split ? `No one in ${groupName(group)} now.` : 'No characters yet. Approved characters join the marching order here.'}</p>

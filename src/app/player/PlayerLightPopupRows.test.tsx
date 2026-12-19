@@ -4,9 +4,10 @@
 // pinned with 2 charges; `lituseonly`: the same with no oil). Invented names only.
 // Purposes:
 //   A holder with refills sees "Refill (3 left)" as the pop-up's first row, above Give to and Drop.
-//   A tap on Refill closes the pop-up, refills the light (logged) and gives a toast with Undo, as the tile's Refill did.
+//   A tap on Refill closes the pop-up and refills the light (logged), with no toast (the log keeps the Undo).
 //   A lit light with charges shows "Use a charge (2 left)" next, after Refill.
-//   A tap on Use a charge closes the pop-up, uses one charge and gives a toast with Undo, as the tile's Use did.
+//   A tap on Use a charge closes the pop-up and uses one charge, with a toast with Undo (nothing on screen shows the
+//   count once the pop-up shuts); the log's Undo gives it back too.
 //   With only charges (no oil), only Use a charge shows; with neither, the pop-up is as built (Give to, Drop).
 //   The rows' counts are words: no embers in the pop-up.
 //   The tile has no Refill or Use of its own (LSC-3, #1325, removed them): these rows are their one place.
@@ -14,8 +15,10 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
+import type { CurrentUser } from '../../core/commands.ts';
 import { forgetFileLinks } from '../../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../../testing/logUndo.ts';
 import { addP1Character, P1_CAMPAIGN, type P1Head } from '../../testing/layoutP1Character.ts';
 import { Root } from '../App.tsx';
 import { forgetCampaignSetting } from '../campaignSetting.ts';
@@ -54,7 +57,8 @@ async function brannoch(head?: P1Head, before?: () => void) {
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
   await screen.findByRole('region', { name: 'Vitals' });
-  return { user };
+  const campaign = String(world.tables.campaigns[0]!.id);
+  return { user, campaign, me: { id: sam, roles: { [campaign]: 'player' } } as CurrentUser };
 }
 
 /** The light's tile, beside the level (la-5, 79-11). */
@@ -81,14 +85,15 @@ describe('the light’s own pop-up: Refill and Use a charge first (LSC-2, 91-R5)
     expect(dialog.querySelectorAll('.list-row--icon .list-row__icon svg')).toHaveLength(3);
   });
 
-  it('refills from the pop-up: it closes, the light is refilled and logged, and the toast has Undo', async () => {
+  // Purpose: a tap on Refill closes the pop-up and refills the light (logged), with no toast: the log keeps the Undo.
+  it('refills from the pop-up: it closes, the light is refilled and logged, and no toast shows', async () => {
     const { user } = await brannoch();
     const dialog = await openPopup(user);
     await user.click(within(dialog).getByRole('button', { name: /^Refill \(3 left\)/ }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Storm lantern' })).toBeNull());
-    expect(await screen.findByText('Refilled Storm lantern, 2 left')).toBeTruthy();
     await waitFor(() => expect(world.tables.events.some((e) => e.type === 'light.refill')).toBe(true));
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+    expect(screen.queryByText(/^Refilled Storm lantern/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   it('shows Use a charge with the charges left after Refill, for a lit light with charges', async () => {
@@ -97,14 +102,22 @@ describe('the light’s own pop-up: Refill and Use a charge first (LSC-2, 91-R5)
     expect(quickRows(dialog)).toEqual(['Refill (3 left)', 'Use a charge (2 left)', 'Give to', 'Drop']);
   });
 
-  it('uses a charge from the pop-up: it closes, one charge goes, and the toast has Undo', async () => {
-    const { user } = await brannoch('lituse');
-    const dialog = await openPopup(user);
+  // Purpose: a tap on Use a charge closes the pop-up and uses one charge; the pop-up is gone and the tile shows no count,
+  // so the use keeps its toast with Undo (review of #1337, Important 2), and the toast's Undo and the log's Undo each
+  // give the charge back.
+  it('uses a charge from the pop-up: it closes, one charge goes, and the toast has Undo, as the log has', async () => {
+    const { user, campaign, me } = await brannoch('lituse');
+    let dialog = await openPopup(user);
     await user.click(within(dialog).getByRole('button', { name: /^Use a charge \(2 left\)/ }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Storm lantern' })).toBeNull());
     await waitFor(() => expect(lantern().charges_left).toBe(1));
-    const undo = await screen.findByRole('button', { name: 'Undo' });
-    await user.click(undo);
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(lantern().charges_left).toBe(2));
+    // The log's door, on a second use: the same state.
+    dialog = await openPopup(user);
+    await user.click(within(dialog).getByRole('button', { name: /^Use a charge \(2 left\)/ }));
+    await waitFor(() => expect(lantern().charges_left).toBe(1));
+    expect((await undoNewestFromLog(world, me, campaign, 'inventory.useCharge')).ok).toBe(true);
     await waitFor(() => expect(lantern().charges_left).toBe(2));
   });
 

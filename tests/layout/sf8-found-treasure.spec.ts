@@ -7,10 +7,12 @@
 //   B. A tap on the Bronze ring's Give (one thing) opens its sheet: its words, "To a character", "To the party stash", the edit row.
 //   C. A tap on the Crate's Give (a count) opens its sheet with "Send all" at the foot's right, under the edit row.
 //   D. Once the ring is sent, its arrow is back and its sheet says where it went and in which turn, with "Take it back".
-//   E. At 375 px, after "Take it back", the toast stands above the sheet: it covers neither "To a character" nor "To the
-//      party stash" (Home One's audit of #120, finding 1; the sheet asks for it, `data-toast-above`).
-//   F. At 375 px, after an empty Save in Edit piece, the toast covers neither "Remove this piece" nor "Kind".
-//   G. At 375 px with no sheet open, the toast still stands above Move on's bar, not over it.
+//   E. At 375 px, "Take it back" shows no toast (92-7, #1343), and the sheet offers "To a character" and "To the party
+//      stash" again (Home One's audit of #120, finding 1, was a toast over them).
+//   F. At 375 px, an empty Save in Edit piece shows no toast: its refusal says why in a pop-up, whole on screen, and the
+//      form stays with "Remove this piece" and "Kind" (92-8).
+//   G. At 375 px with no sheet open, Remove this piece's toast (92-9, kept with Undo) stands above Move on's bar, not
+//      over it.
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px (layoutProblems).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -130,42 +132,51 @@ async function covered(page: Page, targets: Record<string, Locator>) {
 test.describe('sf-8 (phone, 375 px, light): the toast over a sheet', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  // Purpose: E, after "Take it back" the toast stands above the find sheet, covering neither of its next two rows.
-  test('E: after Take it back, the toast covers neither To a character nor To the party stash', async ({ page }) => {
+  // Purpose: E, "Take it back" shows no toast (92-7, #1343: the sheet shows the result); the find sheet offers its next
+  // two rows again, To a character and To the party stash, with nothing over them.
+  test('E: after Take it back, no toast, and the sheet offers To a character and To the party stash', async ({ page }) => {
     await openCard(page, 'light', 'sent');
     await ring(page).getByRole('button', { name: SENT }).click();
     const sheet = page.getByRole('dialog');
     await sheet.getByRole('button', { name: 'Take it back' }).click();
-    await expect(page.locator('.toast-host > .toast')).toContainText('Taken back from');
-    const character = sheet.getByRole('button', { name: 'To a character' });
-    await expect(character).toBeVisible();
-    const { hit } = await covered(page, { 'To a character': character, 'To the party stash': sheet.getByRole('button', { name: 'To the party stash' }) });
-    expect(hit).toEqual([]);
+    await expect(sheet.getByRole('button', { name: 'To a character' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'To the party stash' })).toBeVisible();
+    await expect(page.locator('.toast-host > .toast')).toHaveCount(0);
   });
 
-  // Purpose: F, after an empty Save in Edit piece the toast stands above the sheet, covering neither "Remove this piece"
-  // nor "Kind".
-  test('F: after an empty Save, the toast covers neither Remove this piece nor Kind', async ({ page }) => {
+  // Purpose: F, an empty Save in Edit piece is a refusal the app knows at once: no toast; it says why in the pop-up from
+  // the Save button over the form, inside the screen, and the form stays open with "Remove this piece" and "Kind" (92-8;
+  // the button is taken at the tap, #1357).
+  test('F: after an empty Save, no toast; the pop-up from Save says why and the form stays', async ({ page }) => {
     await openCard(page, 'light', '1');
     await ring(page).getByRole('button', { name: GIVE }).click();
     await page.getByRole('dialog').getByRole('button', { name: "Edit the piece's words" }).click();
     const form = page.getByRole('dialog', { name: 'Edit piece' });
     await form.getByLabel('What players will see').fill('');
     await form.getByRole('button', { name: 'Save' }).click();
-    await expect(page.locator('.toast-host > .toast')).toBeVisible();
-    const remove = form.getByRole('button', { name: 'Remove this piece' });
-    await expect(remove).toBeVisible();
-    const { hit } = await covered(page, { 'Remove this piece': remove, Kind: form.getByRole('button', { name: /^Kind/ }) });
-    expect(hit).toEqual([]);
+    const why = page.locator('body > .button-tip');
+    await expect(why).toBeVisible();
+    await expect(why).toContainText('Write what players will see.');
+    const box = (await why.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(812 + 0.5);
+    await expect(page.locator('.toast-host > .toast')).toHaveCount(0);
+    await page.mouse.click(5, 5);
+    await expect(why).toHaveCount(0);
+    await expect(form.getByRole('button', { name: 'Remove this piece' })).toBeVisible();
+    await expect(form.getByRole('button', { name: /^Kind/ })).toBeVisible();
   });
 
-  // Purpose: G, with no sheet open the toast still rises above Move on's bar (the #785 review), not over it.
-  test('G: with no sheet open, the toast stands above Move on', async ({ page }) => {
+  // Purpose: G, with no sheet open the toast still rises above Move on's bar (the #785 review), not over it. An eye shows
+  // no toast now (92-6), so the toast is Remove this piece's (92-9: it leaves the view, its toast keeps Undo).
+  test('G: with no sheet open, the toast after Remove this piece stands above Move on', async ({ page }) => {
     await openCard(page, 'light', '1');
-    await ring(page).getByRole('button', { name: 'Show players' }).click();
+    await ring(page).getByRole('button', { name: GIVE }).click();
+    await page.getByRole('dialog').getByRole('button', { name: "Edit the piece's words" }).click();
+    await page.getByRole('dialog', { name: 'Edit piece' }).getByRole('button', { name: 'Remove this piece' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const bar = page.locator('.place-page__bar');
-    await expect(page.locator('.toast-host > .toast')).toBeVisible();
+    await expect(page.locator('.toast-host > .toast')).toContainText('Piece removed:');
     const { hit, toast } = await covered(page, { 'Move on': bar });
     expect(hit).toEqual([]);
     expect(toast.y + toast.height).toBeLessThanOrEqual((await bar.boundingBox())!.y);

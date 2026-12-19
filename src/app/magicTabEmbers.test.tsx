@@ -3,8 +3,8 @@
 // memory; frames 84-A1, 84-B1, 84-L1, 84-M, approved 2026-12-10). Invented names only (hard rule 2). Purposes:
 //   1. A divine caster's spell ready twice shows two gold embers on its Magic tab row, and a screen reader hears
 //      "2 of 2 left"; after a cast, one ember and one cold ring.
-//   2. Each row starts with the pin star, named for its spell; a tap pins the spell at once with Undo in the toast, and
-//      the star is filled and pressed.
+//   2. Each row starts with the pin star, named for its spell; a tap pins the spell at once with no toast, and
+//      the star is filled, pressed and glows once.
 //   3. A reversible spell whose way is chosen at the cast says its other way on the line under its name.
 //   4. A pinned spell's block At hand shows the same embers as its row.
 //   5. A class with no casting kind keeps the embers in the muted ink.
@@ -119,18 +119,20 @@ describe('embers on the Magic tab’s rows (RC-5; 84-M)', () => {
     expect(mend.textContent).toContain('⇄ or Open wounds, chosen at the cast');
   });
 
-  it('starts each row with its pin star, which pins the spell with Undo', async () => {
+  // Purpose: each row starts with its pin star; a tap pins the spell with no toast, and the star fills, presses and glows.
+  it('starts each row with its pin star, which pins the spell with no toast', async () => {
     const user = await aldo();
     const rows = await level();
     const star = rows.getByRole('button', { name: 'Pin Mend wounds to top' });
     expect(star.getAttribute('aria-pressed')).toBe('false');
     expect(rows.getByRole('button', { name: 'Pin Marsh light to top' })).toBeTruthy();
     await user.click(star);
-    expect(await screen.findByText('Mend wounds pinned to the top')).toBeTruthy();
     await waitFor(() => expect(world.tables.character_play[0]!.pins).toEqual([{ kind: 'spell', key: 'mend-wounds' }]));
-    expect((await rows.findByRole('button', { name: 'Unpin Mend wounds' })).getAttribute('aria-pressed')).toBe('true');
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(world.tables.character_play[0]!.pins).toEqual([]));
+    const filled = await rows.findByRole('button', { name: 'Unpin Mend wounds' });
+    expect(filled.getAttribute('aria-pressed')).toBe('true');
+    expect(filled.classList.contains('reveal-glow')).toBe(true);
+    expect(screen.queryByText('Mend wounds pinned to the top')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 });
 

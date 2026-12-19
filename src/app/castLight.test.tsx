@@ -3,15 +3,17 @@
 // 68-F1 to 68-F3). Rendered on the stand-in database with the real commands. Invented names only (hard rule 2): the
 // Fen Rules, Wren a Lantern Warden whose glimmer Spark of the Fen names the light type "fen-glow", and her rushlights.
 // Purposes:
-//   Cast on a glimmer that brings light lights Wren's light with it: the toast "Spark of the Fen cast" with Undo, and
-//   At hand's light block shows the spell's light, lit for the light type's 6 turns (its own duration is words), its
+//   Cast on a glimmer that brings light lights Wren's light with it, with no toast ("Spark of the Fen cast" is gone;
+//   the log keeps the Undo), and At hand's light block shows the spell's light, lit for the light type's 6 turns (its own duration is words), its
 //   ring "Put out Spark of the Fen" with its 6 turns inside it, its name opening the spell's entry, and no Keep lit
 //   row. The rushlight lit before is put out with its time kept.
-//   The cast's Undo puts the spell's light out and relights the rushlight as it was.
+//   The log's Undo of the cast puts the spell's light out and relights the rushlight as it was; once the rushlights it
+//   kept time on are handed on, that Undo is refused, as the database refuses it.
 //   When the light has run out, the tile says "Ended" under the spell's name, with no Light another on it (lsc-4); its
 //   ring "Light Spark of the Fen" opens the pop-up that lights the rushlight (lsc-3).
-//   Off the Player tab (the Magic tab, the Party page), the burnout toast's Light another opens "Light which?" where
-//   the player is, with the glimmer's Cast row; closed there, it does not open again by itself back on the tabs.
+//   Off the Player tab (the Magic tab, the Party page), the "!"'s Light another on the burnt-out rushlight (no burnout
+//   toast since sitting C, 19 Dec: 92-T) opens "Light which?" where the player is, with the glimmer's Cast row; closed
+//   there, it does not open again by itself back on the tabs.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -20,6 +22,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { undoChange } from '../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
@@ -114,11 +117,14 @@ async function toTab(user: ReturnType<typeof userEvent.setup>, tab: 'Player' | '
 const light = () => world.tables.character_lights.find((l) => l.id === 'light-wren')!;
 
 describe('a cast that starts a light (68-F1)', () => {
-  it('lights the spell light; At hand shows it, its name opening the spell, with no Keep lit; the rushlight keeps its time', async () => {
+  // Purpose: a cast that brings light lights the spell light with no toast; At hand shows it, its name opening the spell.
+  it('lights the spell light with no toast; At hand shows it, its name opening the spell, with no Keep lit; the rushlight keeps its time', async () => {
     const { me } = wrenWithASpark();
     const user = await open(me, 'Magic');
     await user.click(await screen.findByRole('button', { name: 'Cast Spark of the Fen' }));
-    await screen.findByText('Spark of the Fen cast');
+    await waitFor(() => expect(light().spell_id).toBe('spark-of-the-fen'));
+    expect(screen.queryByText('Spark of the Fen cast')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(light()).toMatchObject({ line_id: null, spell_id: 'spark-of-the-fen', type_id: 'fen-glow', name: 'Spark of the Fen', lit_at: 2 * TURN, burn_seconds: 6 * TURN });
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')!.fuel_left_seconds).toBe(4 * TURN);
 
@@ -133,12 +139,13 @@ describe('a cast that starts a light (68-F1)', () => {
     expect(within(sheet).getByText('A small green light on the tip of a finger.')).toBeTruthy();
   });
 
-  it("the cast's Undo puts the spell light out and relights the rushlight as it was", async () => {
-    const { me } = wrenWithASpark();
+  // Purpose: the log's Undo of the cast (it has no toast) puts the spell's light out and relights the rushlight as it was.
+  it("the log's Undo of the cast puts the spell light out and relights the rushlight as it was", async () => {
+    const { me, campaign } = wrenWithASpark();
     const user = await open(me, 'Magic');
     await user.click(await screen.findByRole('button', { name: 'Cast Spark of the Fen' }));
-    const toast = (await screen.findByText('Spark of the Fen cast')).closest('[role="status"]') as HTMLElement;
-    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(light().spell_id).toBe('spark-of-the-fen'));
+    expect((await undoNewestFromLog(world, { id: me, roles: { [campaign]: 'player' } }, campaign, 'character.castSpell')).ok).toBe(true);
     await waitFor(() => expect(light()).toMatchObject({ line_id: 'line-rush', spell_id: null, name: 'Rushlight', lit_at: 2 * TURN, burn_seconds: 4 * TURN }));
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')!.fuel_left_seconds ?? null).toBeNull();
     await toTab(user, 'Player');
@@ -154,9 +161,11 @@ describe("the cast's Undos", () => {
     const user: CurrentUser = { id: person, roles: { [campaign]: 'player' } };
     return runCommand(createAppRegistry(), world.db, user, undoChange, { campaignId: campaign, eventId: String(castLine().id), authorUserId: person });
   };
-  const castFromToast = async (user: ReturnType<typeof userEvent.setup>) => {
+  // Taps the glimmer's Cast and waits for its light to be lit (the cast has no toast now).
+  const castSpark = async (user: ReturnType<typeof userEvent.setup>) => {
+    const before = world.tables.events.filter((e) => e.type === 'character.castSpell').length;
     await user.click(await screen.findByRole('button', { name: 'Cast Spark of the Fen' }));
-    return (await screen.findByText('Spark of the Fen cast')).closest('[role="status"]') as HTMLElement;
+    await waitFor(() => expect(world.tables.events.filter((e) => e.type === 'character.castSpell').length).toBeGreaterThan(before));
   };
   const moveClock = (campaign: string, seconds: number) => {
     world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = seconds;
@@ -170,25 +179,25 @@ describe("the cast's Undos", () => {
     await screen.findByRole('button', { name: 'Cast Spark of the Fen' });
     // The row goes once the tab is drawn (with no row the tab opens on the first spells), so the cast makes it.
     world.tables.character_play.splice(world.tables.character_play.findIndex((p) => p.actor_id === wren), 1);
-    await castFromToast(user);
+    await castSpark(user);
     expect(world.tables.events.filter((e) => e.type === 'character.castSpell').every((e) => e.before !== null)).toBe(true);
     expect(await undoFromLog(me, campaign)).toMatchObject({ ok: true });
     expect(world.tables.character_play.find((p) => p.actor_id === wren)!.spells_cast).toEqual({});
     expect(light()).toMatchObject({ line_id: 'line-rush', spell_id: null, name: 'Rushlight' });
   });
 
-  // Purpose: the toast's Undo and the log's Undo give the rushlight back with the same time, the turn that passed
-  // under the spell kept off it: relit from now with the 4 turns it had left at the cast.
-  it("the toast's Undo and the log's Undo give the rushlight the same time after the clock moves", async () => {
+  // Purpose: the log's Undo gives the rushlight back with its time, the turn that passed under the spell kept off it:
+  // relit from now with the 4 turns it had left at the cast, whether undone at once or after the clock moves on.
+  it("the log's Undo gives the rushlight its time back, the same whether the clock has moved little or more", async () => {
     const { me, campaign } = wrenWithASpark();
     const user = await open(me, 'Magic');
-    const toast = await castFromToast(user);
+    await castSpark(user);
     moveClock(campaign, 3 * TURN);
-    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(light()).toMatchObject({ line_id: 'line-rush', lit_at: 3 * TURN, burn_seconds: 4 * TURN }));
+    expect(await undoFromLog(me, campaign)).toMatchObject({ ok: true });
+    expect(light()).toMatchObject({ line_id: 'line-rush', lit_at: 3 * TURN, burn_seconds: 4 * TURN });
 
     moveClock(campaign, 4 * TURN);
-    await castFromToast(user);
+    await castSpark(user);
     moveClock(campaign, 5 * TURN);
     expect(await undoFromLog(me, campaign)).toMatchObject({ ok: true });
     // Lit at 3 turns for 4, the cast at 4 kept 3; relit at 5 with those 3.
@@ -196,15 +205,16 @@ describe("the cast's Undos", () => {
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')!.fuel_left_seconds ?? null).toBeNull();
   });
 
-  // Purpose: the cast's Undo gives the rushlight back only while Wren still carries its line; handed on, she is left
-  // unlit and the line keeps the time the cast kept on it.
-  it("the cast's Undo leaves Wren unlit when the rushlights have been handed on", async () => {
-    const { me } = wrenWithASpark();
+  // Purpose: the log's Undo of the cast is refused once the rushlights it kept time on are handed on, as the database
+  // refuses it (supabase/tests/magic-loop-cast-undo.test.ts, "handed on with the time the cast kept on it"): it would
+  // change another's line. The spell's light stays, and the line keeps the 4 turns the cast kept on it.
+  it("the log's Undo of the cast is refused when the rushlights have been handed on, and the line keeps its time", async () => {
+    const { me, campaign } = wrenWithASpark();
     const user = await open(me, 'Magic');
-    const toast = await castFromToast(user);
+    await castSpark(user);
     world.tables.inventory_lines.find((l) => l.id === 'line-rush')!.actor_id = 'someone-else';
-    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(light()).toMatchObject({ line_id: null, spell_id: null, type_id: null, name: '', lit_at: null, before_cast: null }));
+    expect(await undoFromLog(me, campaign)).toMatchObject({ ok: false });
+    expect(light()).toMatchObject({ spell_id: 'spark-of-the-fen' });
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')!.fuel_left_seconds).toBe(4 * TURN);
   });
 });
@@ -267,17 +277,18 @@ describe("the ring's Cast row (91-R4)", () => {
   });
 
   // Purpose: a tap on the Cast row casts as the Magic tab does: the pop-up closes, the spell's light is lit, and the
-  // toast "Spark of the Fen cast" has Undo, which puts the spell's light out again.
-  it('a tap casts the spell, closes the pop-up and keeps the cast toast with Undo', async () => {
-    const { me } = wrenWithASpark(ENDED);
+  // light is lit, and no "Spark of the Fen cast" toast shows; the log's Undo puts the spell's light out again.
+  it('a tap casts the spell and closes the pop-up, with no toast; the log’s Undo puts the light out', async () => {
+    const { me, campaign } = wrenWithASpark(ENDED);
     const user = await open(me, 'Player');
     const dialog = await ringPopup(user, 'Light Spark of the Fen', 'Light which?');
     await user.click(within(dialog).getByRole('button', { name: 'Cast Spark of the Fen' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Light which?' })).toBeNull());
-    const toast = (await screen.findByText('Spark of the Fen cast')).closest('[role="status"]') as HTMLElement;
-    expect(light()).toMatchObject({ line_id: null, spell_id: 'spark-of-the-fen', name: 'Spark of the Fen', lit_at: 2 * TURN, burn_seconds: 6 * TURN });
+    await waitFor(() => expect(light()).toMatchObject({ line_id: null, spell_id: 'spark-of-the-fen', name: 'Spark of the Fen', lit_at: 2 * TURN, burn_seconds: 6 * TURN }));
     expect(await screen.findByRole('button', { name: 'Put out Spark of the Fen' })).toBeTruthy();
-    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Spark of the Fen cast')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect((await undoNewestFromLog(world, { id: me, roles: { [campaign]: 'player' } }, campaign, 'character.castSpell')).ok).toBe(true);
     await waitFor(() => expect(light()).toMatchObject({ spell_id: 'spark-of-the-fen', lit_at: null, out_at: 2 * TURN }));
   });
 
@@ -320,9 +331,9 @@ describe("the ring's Cast row (91-R4)", () => {
   });
 });
 
-// The burnout toast off the Player tab (lsc-b1; delta review 2 of PR 1349, Important 1 and nit 6): its "Light another"
+// The "!" off the Player tab (lsc-b1; delta review 2 of PR 1349, Important 1 and nit 6): its "Light another"
 // opens the ring's pop-up wherever the player is, with the Cast row of a light spell ready now.
-describe('the burnout toast off the Player tab', () => {
+describe('the "!"\'s Light another off the Player tab', () => {
   /** The GM moves the clock on by `n` turns, outside Wren's screen; her rushlight burns out in the same move. */
   const gmMoves = async (gm: string, me: string, campaign: string, n: number) => {
     world.signInAs(gm);
@@ -330,13 +341,16 @@ describe('the burnout toast off the Player tab', () => {
     expect((await world.db.rpc('advance_clock', { campaign, by_seconds: n * TURN, seen_version: clock.version as number } as never)).error).toBeNull();
     world.signInAs(me);
   };
+  // No burnout toast (92-T over lsc-b1, sitting C 19 Dec): the "!" holds the burnt-out light, with Light another.
   const lightAnother = async (user: ReturnType<typeof userEvent.setup>) => {
-    const toast = (await screen.findByText('Rushlight burnt out')).closest('[role="status"]') as HTMLElement;
-    await user.click(within(toast).getByRole('button', { name: 'Light another' }));
+    await user.click(await screen.findByRole('button', { name: /^Urgent, \d+ waiting$/ }));
+    const urgent = await screen.findByRole('dialog', { name: 'Urgent' });
+    const item = within(urgent).getByText('Your rushlight burnt out').closest('section') as HTMLElement;
+    await user.click(within(item).getByRole('button', { name: 'Light another' }));
     return screen.findByRole('dialog', { name: 'Light which?' });
   };
 
-  // Purpose: nit 6: on the Magic tab, the toast's Light another opens "Light which?" with the rushlight, then the Cast
+  // Purpose: nit 6: on the Magic tab, the "!"'s Light another opens "Light which?" with the rushlight, then the Cast
   // row of the glimmer ready now; nothing is lit by the tap alone.
   it('on the Magic tab, opens "Light which?" with the Cast row', async () => {
     const { gm, me, campaign } = wrenWithASpark();
@@ -348,7 +362,7 @@ describe('the burnout toast off the Player tab', () => {
     expect(light().lit_at).toBeNull();
   });
 
-  // Purpose: Important 1: on the Party page (no tab shown), the toast's Light another opens the same pop-up there, not
+  // Purpose: Important 1: on the Party page (no tab shown), the "!"'s Light another opens the same pop-up there, not
   // later; closed there, it does not open again by itself once the player is back on the tabs.
   it('on the Party page, opens "Light which?" there; back on the tabs, no pop-up opens by itself', async () => {
     const { gm, me, campaign } = wrenWithASpark();

@@ -52,6 +52,7 @@ export function TopRow({
   catchingUp,
   bare = false,
   menuBar,
+  phoneRow,
 }: {
   /** Where the back link goes, in words: "Your campaigns", "Players". */
   back?: string;
@@ -114,22 +115,26 @@ export function TopRow({
    * Variant **"Menu bar"** (mpd-1; frames 89-D1, 89-D3, 89-D5): a campaign's top level on a tablet and a PC. On the left
    * one rounded group, ≡ (the drawer, with `sections` as its first group, then Log; mpd-2), `notices` (the
    * `NoticesButton`) and `mark` (a retired campaign's, mpd-7); in the middle the title (`title`, else `drawer`), cut
-   * with "…"; on the right Messages alone. No Log, Reference or ⋯ in the bar. The owner gives it off a phone only: the
+   * with "…"; on the right the urgent "!" (`urgent`, notices-for-the-gm) and Messages. No Log, Reference or ⋯ in the bar. The owner gives it off a phone only: the
    * phone keeps ≡ beside the title and its tab bar.
    */
   menuBar?: {
     sections: ReactNode;
     notices?: ReactNode;
+    /** The urgent "!" (notices-for-the-gm; 92-1): in the right group, left of Messages. */
+    urgent?: ReactNode;
     mark?: ReactNode;
     /** Before the title (mpd-7): the GM's campaign sigil, when it has a picture. */
     sigil?: ReactNode;
     /** The title as a tap (mpd-7): the GM's "Rename <campaign> and change its sigil". */
     titleTap?: { label: string; onOpen: () => void };
   };
+  /** The GM's phone row (#1336; 92-P5, 92-P5s): ≡, `notices`, the name, `urgent`, ✉; Reference in the drawer. Given on a phone and on its side (≡ there too). */
+  phoneRow?: { notices: ReactNode; urgent: ReactNode };
 }) {
   const row = useRef<HTMLDivElement>(null);
   const phone = usePhone();
-  const withDrawer = phone && drawer !== undefined;
+  const withDrawer = (phone || Boolean(phoneRow)) && drawer !== undefined;
   const below = useContext(BelowTopRow);
   // The GM's view as the player on a phone (page 32, M3j; pg32-match): the bar carries only ⋯ at the right, and ✉ and
   // Reference are its first rows ("Messages", "Reference": the driver's words, ⋯ open not being drawn).
@@ -234,6 +239,7 @@ export function TopRow({
         <div className="top-row__end">
           {pillAtEnd}
           <span className="top-row__group top-row__group--end">
+            {menuBar.urgent}
             <MessagesButton />
           </span>
         </div>
@@ -287,7 +293,7 @@ export function TopRow({
           {/* The Log (the open book) before Messages, as frame P1 of december/14 draws the bar (Francis's fix 4, 19 Nov 2026). */}
           {!(phone && logTab) && <LogButton />}
           {!inMore && <MessagesButton />}
-          {!inMore && <ReferenceButton />}
+          {!inMore && !withDrawer && <ReferenceButton />}
           {withDrawer ? (
             own && <MoreSheet label={menuLabel}>{own}</MoreSheet>
           ) : (
@@ -307,7 +313,7 @@ export function TopRow({
   return (
     <div ref={row} className="top-row">
       {withDrawer ? (
-        <DrawerStart title={title ?? drawer} drawerTitle={drawer} onYourCampaigns={onBack} />
+        <DrawerStart title={title ?? drawer} drawerTitle={drawer} onYourCampaigns={onBack} after={phoneRow?.notices} />
       ) : (
         <button type="button" className="button-quiet top-row__back" onClick={onBack}>
           {campaign ? <CampaignBack {...campaign} /> : `‹ ${phone && backShort ? backShort : back}`}
@@ -327,9 +333,10 @@ export function TopRow({
           </span>
         )}
         {actions}
+        {phoneRow?.urgent}
         {/* ✉ Messages (M5 gate B3): the GM and players, with the unread count. */}
         <MessagesButton />
-        <ReferenceButton />
+        {!withDrawer && <ReferenceButton />}
         {!(phone && logTab) && <LogButton />}
         {withDrawer ? (
           children && (
