@@ -573,8 +573,8 @@ export function PartyGroups({
   // The GM's place page (dec-7 piece 5b): wherever the party is during an expedition, and in a town between them, where
   // the party stayed, its town's parts in the page's card (GmTownParts). The marching order is the last thing in its
   // right column.
-  // The GM's Mentors list (LU10, #832; 75-D4): in downtime, once, beside Waiting for you on the first group's place
-  // page, else under its marching order.
+  // The GM's Mentors list (LU10, #832; 75-D4): in downtime, once, under the party on the first group's place page
+  // (Waiting for you left the place page, 92-1), else under its marching order.
   const mentorsOf = (n: number) => (gm && !adventure && n === shown[0] ? <GmMentors db={db} user={user} campaignId={campaign.id} setting={setting ?? null} /> : null);
   const pageOf = (n: number) => {
     if (!gm) return null;
@@ -625,7 +625,7 @@ export function PartyGroups({
         turns={turns}
         townRules={townRules}
         town={townOf(row)}
-        beside={mentorsOf(n)}
+        belowParty={mentorsOf(n)}
         dungeon={dungeon}
         tiles={tiles}
         onChanged={() => setVersion((v) => v + 1)}

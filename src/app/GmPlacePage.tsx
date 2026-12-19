@@ -168,8 +168,8 @@ export interface GmPlacePageProps {
   townRules?: TownRules | null;
   /** In a town: its Places in town, Things to do and Safety and encounters (piece F, `GmTownParts`), after Overview. */
   town?: ReactNode;
-  /** The GM's Mentors list in downtime (LU10, #832; 75-D4): under the party, where Waiting for you stood before 92-1. */
-  beside?: ReactNode;
+  /** The GM's Mentors list in downtime (LU10, #832; 75-D4): under the party (Waiting for you left the page, 92-1). */
+  belowParty?: ReactNode;
   /** In a dungeon mode (DT6; 82-1): the turn's tiles' reads; null elsewhere. */
   dungeon?: DungeonTurnParts | null;
   /** Outside a dungeon (LA7, #903; 79-9 B): what the turn tile and the party tile read, from the Scene around it. */
@@ -240,7 +240,7 @@ const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) =
 /** The other pieces' own words, which the description marks. */
 const namedIn = (pieces: readonly Piece[]): string[] => pieces.flatMap((p) => (p.kind !== 'description' && p.lead ? [p.lead] : []));
 
-export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, checks, recent, regionalTables, terrain = null, phone = false, oneColumn = false, marching = null, turns = null, townRules = null, town = null, dungeon = null, tiles = null, beside: besideWaiting = null, onChanged }: GmPlacePageProps) {
+export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, checks, recent, regionalTables, terrain = null, phone = false, oneColumn = false, marching = null, turns = null, townRules = null, town = null, dungeon = null, tiles = null, belowParty = null, onChanged }: GmPlacePageProps) {
   const place = row?.place ?? null;
   const pieces = row?.pieces ?? [];
   const picture = row?.picture ?? null;
@@ -1039,8 +1039,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
             {card}
             {tiled && mapPart}
             {sideTiles}
-            {/* The Mentors list (LU10) under the party, where Waiting for you stood (92-1). */}
-            {besideWaiting}
+            {/* The Mentors list (LU10) under the party (92-1 took Waiting for you off the page). */}
+            {belowParty}
             {tablesCard}
             {marching}
           </>
@@ -1052,7 +1052,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
               {(!mapInCard || reading) && mapPart}
               {playerActions}
               {sideTiles}
-              {besideWaiting}
+              {belowParty}
               {spotsCard}
               {tablesCard}
               {marching}

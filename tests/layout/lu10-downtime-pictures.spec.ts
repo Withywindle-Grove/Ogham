@@ -1,6 +1,6 @@
 // Two pictures the level-up loop owed (review of #1049, Important 7): the GM's place page in downtime, the Mentors list
-// under its Waiting for you (LU10, #832; frame 75-D4 of docs/design/mockups/december/75-level-up-loop-sitting-a.html,
-// approved 2026-12-08: `layout.html?as=gm&p1=1&levelUp=downtime&training=gm-town`), and the Share party XP sheet with a
+// under the party, since Waiting for you left the place page (92-1) (LU10, #832; frame 75-D4 of
+// docs/design/mockups/december/75-level-up-loop-sitting-a.html, approved 2026-12-08:`layout.html?as=gm&p1=1&levelUp=downtime&training=gm-town`), and the Share party XP sheet with a
 // person in training whose share is lost (LU10, lu-18; no frame draws it: LU10's ⚑ 3; `layout.html?as=gm&share=training`);
 // src/testing/layoutHarness.tsx. Tablet 1180 × 820, the PC 1440 × 900 and a phone 375 × 812, light and dark.
 // It saves pictures in test-results/layout-screens to set beside the frames; they show what is built and approve
@@ -36,7 +36,7 @@ for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`${size.name} ${size.width}, ${scheme}`, () => {
       // Purpose (75-D4): in downtime with the party back at a safe place, the GM's place page shows, and the Mentors
-      // list (Dame Orrin among them) stands under its Waiting for you.
+      // list (Dame Orrin among them) stands under the party.
       test('the GM’s place page in downtime, with the Mentors list', async ({ page }) => {
         await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm-town');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();

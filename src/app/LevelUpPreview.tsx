@@ -36,6 +36,7 @@ import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { Embers } from '../ui/Embers.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { useRefusal } from '../ui/refusal.tsx';
 import { loadLevelTaking, NO_TAKING, type LevelTaking } from '../modules/characters/levelTaking.ts';
 import { hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelGarbOf, levelToastWords, picksOfRecord, traitFields } from './levelUpConfirm.ts';
 import { campaignChoices } from './weaponSetup.ts';
@@ -87,7 +88,8 @@ export function LevelUpSheet({
   onClose: () => void;
   drawn?: boolean;
 }) {
-  const toast = useToast();
+  // A limit the stepper meets says why from the tapped − or + (92-8), as creation's does.
+  const { tip, refuse } = useRefusal();
   const blocked = useBlockedSheet();
   const [picks, setPicks] = useState<LevelUpPicks>(() => initial ?? NO_LEVEL_PICKS(preview));
   const [reading, setReading] = useState<PreviewAbility | null>(null);
@@ -122,7 +124,7 @@ export function LevelUpSheet({
               const range = diceRange(hp.rule.dice) ?? { min: 1, max: 999 };
               const now = /^\s*\d+\s*$/.test(picks.hp.text) ? Number(picks.hp.text.trim()) : hp.average;
               const next = now + by;
-              if (next < range.min || next > range.max) return toast({ text: `${hp.rule.dice} gives ${range.min}–${range.max}.` });
+              if (next < range.min || next > range.max) return refuse(`${hp.rule.dice} gives ${range.min}–${range.max}.`);
               setHp(String(next));
             }}
           />
@@ -242,6 +244,7 @@ export function LevelUpSheet({
       {/* Pop-ups opened from the sheet keep their own form (CLAUDE.md; #864, #877). */}
       <SheetScope.Provider value={false}>
         {blocked.sheet}
+        {tip}
         {reading && <ReadAbility ability={reading} source={reading.from === 'garb' ? null : source} onClose={() => setReading(null)} />}
         {picking && (
           <ChoicePicker

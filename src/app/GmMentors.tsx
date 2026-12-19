@@ -1,22 +1,22 @@
 // The GM's Mentors list (the level-up loop, LU10, #832; page 75, frame 75-D4, approved 2026-12-08; lu-16, lu-19):
 // every loaded pack's people with a mentor block, then the people the GM marked, each with their class and level,
 // where to find them and where they come from (the pack's name, or "You marked them"), and Shown or Show players. A tap
-// shows the mentor to players (mentor.show) or hides them again (mentor.hide); each has a toast with Undo. The list
-// stands beside Waiting for you in downtime. "Mark a person as a mentor" stays tappable and says why it waits: its
-// pop-up has no approved picture yet (⚑ in the ticket's status).
+// shows the mentor to players (mentor.show) or hides them again (mentor.hide): no toast, the button glows once (92-6)
+// and its Undo is in the log. The list stands under the party on the GM's place page in downtime. "Mark a person as a
+// mentor" stays tappable and says why it waits: its pop-up has no approved picture yet (⚑ in the ticket's status).
 import { useCallback, useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
 import { hideMentor, showMentor, type Mentor, type MentorPerson, type MentorWords } from '../modules/characters/levelUpData.ts';
 import { loadMentors } from '../modules/characters/trainingData.ts';
 import { packMentorsOf } from '../modules/characters/training.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
-import { useErrorToast, useToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
+import { useTapGlow } from './tapGlow.ts';
 import { mentorLine } from './TrainingSheet.tsx';
 import './GmMentors.css';
 import './Portrait.css';
@@ -57,8 +57,8 @@ export function GmMentors({ db, user, campaignId, setting }: { db: Db; user: Cur
   const [busy, setBusy] = useState<string | null>(null);
   const logVersion = useLogVersion();
   const blocked = useBlockedSheet();
-  const setProblem = useErrorToast();
-  const show = useToast();
+  const { tip, failed } = useRefusal();
+  const { glow, glowClass } = useTapGlow();
   const load = useCallback(async () => (await loadMentors(db, campaignId)) ?? ('failed' as const), [db, campaignId]);
   useEffect(() => {
     let current = true;
@@ -72,27 +72,20 @@ export function GmMentors({ db, user, campaignId, setting }: { db: Db; user: Cur
   }, [load, logVersion]);
   const classNames = new Map((setting?.all ?? []).filter((e) => e.kind === 'class').map((e) => [e.packEntryId, e.name] as const));
 
+  // Toasts (page 92 part 2, 92-6, 92-T): Show players and Shown is an on/off control, so no toast: the button glows once
+  // and its words change; a second tap undoes, and the log keeps the Undo. A refusal back is said from the button.
   async function toggle(item: MentorRow) {
     if (busy) return;
+    const button = tappedButton();
     setBusy(item.key);
-    setProblem(null);
     const shown = item.row?.shown === true;
     const done = shown && item.row
       ? await runCommand(registry, db, user, hideMentor, { mentor: item.row })
       : await runCommand(registry, db, user, showMentor, { campaignId, person: item.person, words: item.words });
     setBusy(null);
-    if (!done.ok) return setProblem(done.message);
+    if (!done.ok) return failed(done.message, button);
     setRows(await load());
-    const on = { table: 'mentors' as const, id: done.value.id };
-    const type = shown ? hideMentor.name : showMentor.name;
-    show({
-      text: shown ? `${item.words.name} hidden from players` : `${item.words.name} shown to players`,
-      onUndo: () =>
-        void undoLatest(registry, db, user, campaignId, type, on).then(async (back) => {
-          if (back.kind === 'undone' && !back.result.ok) setProblem(back.result.message);
-          setRows(await load());
-        }),
-    });
+    glow(item.key);
   }
 
   const list = Array.isArray(rows) ? mentorRowsOf(setting, rows) : [];
@@ -123,7 +116,7 @@ export function GmMentors({ db, user, campaignId, setting }: { db: Db; user: Cur
               </span>
               <button
                 type="button"
-                className="button-secondary"
+                className={glowClass('button-secondary', item.key)}
                 aria-pressed={item.row?.shown === true}
                 aria-busy={busy === item.key}
                 aria-label={item.row?.shown ? `Shown: ${item.words.name}. Tap to hide from players` : `Show players: ${item.words.name}`}
@@ -139,6 +132,7 @@ export function GmMentors({ db, user, campaignId, setting }: { db: Db; user: Cur
         Mark a person as a mentor
       </button>
       {blocked.sheet}
+      {tip}
     </section>
   );
 }

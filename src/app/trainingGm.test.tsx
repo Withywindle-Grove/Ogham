@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 // The GM's side of training (the level-up loop, LU10, #832; Seam 3; page 75, frame 75-D4). Invented names only (hard
 // rule 2). In plain words:
-//   1. Waiting for you's training card: "Wren asks to train for level 4", with whom, how long and the cost from the
+//   1. The GM's training request card: "Wren asks to train for level 4", with whom, how long and the cost from the
 //      purse, then Not yet and Allow. Allow takes the cost; the toast's one Undo puts the training, the request and the
 //      coin all back (Francis, 11 Dec).
 //   2. Not yet answers No and leaves the purse.
 //   3. The Mentors list: every pack's mentor and every person the GM marked, with where to find them and where they come
-//      from; Show players shows one (a player then reads it), Shown hides it again; "Mark a person as a mentor…" stays
+//      from; Show players shows one (a player then reads it), Shown hides it again, each with a glow and no toast, a
+//      refusal said from the button (92-6, 92-8); "Mark a person as a mentor…" stays
 //      tappable and says why it waits.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -57,7 +58,7 @@ function Card({ w }: { w: ReturnType<typeof world> }) {
   );
 }
 
-describe('the training request in Waiting for you (75-D4)', () => {
+describe('the GM’s training request card (75-D4)', () => {
   // Purpose (75-D4 as redrawn 17 Dec; la-4; #1330): Not yet · Allow are one button group, Not yet with the cancel icon
   // and Allow, the one accent, with the check-mark, each icon at the left of its word.
   it('draws Not yet · Allow as one group with their icons', () => {
@@ -155,5 +156,41 @@ describe('the GM’s Mentors list (75-D4)', () => {
     // Its words with no "…" (06, words rule 20; #1330).
     await user.click(within(list).getByRole('button', { name: 'Mark a person as a mentor' }));
     expect(await screen.findByText('Mark a person as a mentor', { selector: 'h2, h3, [role=dialog] *' })).toBeTruthy();
+  });
+
+  // Purpose (review 4 of the level-up loop, Important 2; 92-6): Show players is an on/off control, so a tap shows no
+  // toast: the button glows once and its words change.
+  it('shows a mentor with a glow on the button and no toast', async () => {
+    const w = world();
+    const user = userEvent.setup();
+    render(
+      <ToastHost>
+        <GmMentors db={w.db} user={w.gm} campaignId={w.camp} setting={setting} />
+      </ToastHost>,
+    );
+    const list = await screen.findByRole('region', { name: 'Mentors' });
+    await user.click(await within(list).findByRole('button', { name: 'Show players: Dame Orrin' }));
+    const shown = await within(list).findByRole('button', { name: /^Shown: Dame Orrin/ });
+    expect(shown.className).toContain('reveal-glow');
+    expect(document.querySelector('.toast-host')).toBeNull();
+  });
+
+  // Purpose (review 4 of the level-up loop, Important 2; 92-8): a refusal back from Show players is said in the pop-up
+  // from that button, not in a toast.
+  it('says a refused Show players from the tapped button, with no toast', async () => {
+    const w = world();
+    const user = userEvent.setup();
+    const player = { id: w.playerId, roles: { [w.camp]: 'player' as const } };
+    render(
+      <ToastHost>
+        <GmMentors db={w.db} user={player} campaignId={w.camp} setting={setting} />
+      </ToastHost>,
+    );
+    const list = await screen.findByRole('region', { name: 'Mentors' });
+    await user.click(await within(list).findByRole('button', { name: 'Show players: Dame Orrin' }));
+    const words = await screen.findByText("You don't have permission to do that.", { selector: '.button-tip strong' });
+    expect(words.closest('[role="status"]')).not.toBeNull();
+    expect(document.querySelector('.toast-host')).toBeNull();
+    expect(within(list).getByRole('button', { name: 'Show players: Dame Orrin' })).toBeTruthy();
   });
 });
