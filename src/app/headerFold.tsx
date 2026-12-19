@@ -91,7 +91,14 @@ export function useHeaderFold(on: boolean, phone: boolean, idle = false): Header
   useEffect(() => {
     if (!on || !idle || phone || mode !== 'band') return;
     let timer = window.setTimeout(() => apply(foldOnIdle(state.current)), IDLE_AFTER_MS);
-    const again = () => {
+    // A scroll counts only when the page moved: WebKit can send a scroll event with the page still (seen on Linux, after
+    // the test clock jumps), and that is not the GM scrolling.
+    let y = window.scrollY;
+    const again = (event: Event) => {
+      if (event.type === 'scroll') {
+        if (window.scrollY === y) return;
+        y = window.scrollY;
+      }
       window.clearTimeout(timer);
       timer = window.setTimeout(() => apply(foldOnIdle(state.current)), IDLE_AFTER_MS);
     };

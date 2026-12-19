@@ -27,15 +27,22 @@ const row = (page: Page) => page.locator('.top-row').first();
 const strip = (page: Page) => row(page).locator('.top-row__fold-turn');
 const shownBand = (page: Page) => row(page).locator('.top-row__fold-band--shown');
 
-/** Scrolls the window to `y`, in steps, as a finger or a wheel does, and lets a frame pass. */
+/**
+ * Scrolls the window to `y`, in steps, as a finger or a wheel does, then rests there two frames, as a finger stops: the
+ * fold reads the scroll a frame after its event, so without the rest a scroll back up began before the fold had read
+ * the foot of the page, and Linux WebKit then measured the 200 px up from short of the foot (FB-14, #1412).
+ */
 async function scrollTo(page: Page, y: number) {
   await page.evaluate(async (to) => {
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
     const from = window.scrollY;
     const steps = 6;
     for (let i = 1; i <= steps; i++) {
       window.scrollTo(0, from + ((to - from) * i) / steps);
-      await new Promise((r) => requestAnimationFrame(() => r(null)));
+      await frame();
     }
+    await frame();
+    await frame();
   }, y);
 }
 
