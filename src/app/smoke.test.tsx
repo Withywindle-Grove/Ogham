@@ -13,6 +13,7 @@ import { Root } from './App.tsx';
 import { forgetFileLinks } from '../core/files.ts';
 import { rememberInviteFromAddress } from './pendingInvite.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
+import { Icon } from '../ui/icons.tsx';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { addItem, moveItem } from '../modules/inventory/inventory.ts';
@@ -2320,6 +2321,10 @@ describe('invites', () => {
 
     await user.click(screen.getByRole('button', { name: 'Set AC' }));
     await user.type(screen.getByLabelText('AC'), '13');
+    // #1133 C-26 (Francis, 2026-12-19): Set carries the tick and Cancel the cross, at the left of their words.
+    const acPop = within(screen.getByRole('dialog', { name: 'Armour class' }));
+    expect(acPop.getByRole('button', { name: 'Set' }).firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
+    expect(acPop.getByRole('button', { name: 'Cancel' }).firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.cancel.d);
     await user.click(screen.getByRole('button', { name: 'Set' }));
     await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === reed)?.ac_override).toBe(13));
     expect(await screen.findByRole('button', { name: "Armour class 13: how it's worked out" })).toBeTruthy();
@@ -6255,6 +6260,12 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(screen.getByRole('button', { name: 'Make an item' }));
     await user.type(await screen.findByLabelText('Name'), 'Mossy idol');
     await user.type(screen.getByLabelText('Weight in coins (optional)'), '15');
+    // #1133 C-73 (Francis, 2026-12-19): "The GM approves it." is off the face, behind an ⓘ beside Add, and opens from it.
+    expect(screen.queryByText('The GM approves it.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'The GM approves it.' }));
+    const approves = within(await screen.findByRole('dialog', { name: 'Who approves it' }));
+    expect(approves.getByText('The GM approves it.')).toBeTruthy();
+    await user.click(approves.getByRole('button', { name: 'Got it' }));
     await user.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Mossy idol', approval: 'pending', how_got: 'found', cost: '' }]));
     // It isn't in the pack and counts for nothing until approved; the player is told, and sees it waiting.
@@ -6339,6 +6350,9 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(screen.queryByRole('button', { name: 'Choose Glow wand' })).toBeNull();
     await user.type(screen.getByLabelText('Search items'), 'torch');
     await user.click(screen.getByRole('button', { name: 'Choose Reed torches (6)' }));
+    // #1133 C-31 (Francis, 2026-12-19): the accent Add carries the plus at the left of its words.
+    const plusIcon = render(<Icon name="plus" size={20} />).container.querySelector('svg')!.innerHTML;
+    expect(screen.getByRole('button', { name: 'Add 1 Reed torches (6)' }).firstElementChild!.innerHTML).toBe(plusIcon);
     await user.click(screen.getByRole('button', { name: 'Add 1 Reed torches (6)' }));
     await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Reed torch', qty: 6, per_units: 6, how_got: 'found', cost: '' }]));
 

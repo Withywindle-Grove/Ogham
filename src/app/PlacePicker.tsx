@@ -28,8 +28,13 @@ import { arrivalAreasFound, arrivalOf, departAreaOf, departLocationGroups, depar
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { Note, SkeletonRows } from '../ui/parts.tsx';
 import './PlacePicker.css';
+
+/** Behind the ⓘ when no pack lists places (#1133 C-61). */
+export const PLACES_HOW = 'Type one, or attach an adventure or a region in the Rules library.';
 
 /** What the picker gives back: a place the campaign has, a pack's place (to make or find), a typed name, or unnamed. */
 export type PickedPlace = { kind: 'place'; place: Place } | { kind: 'pack'; place: PackPlace } | { kind: 'other'; name: string } | { kind: 'unnamed' };
@@ -183,7 +188,11 @@ export function PlacePickerBody({ places, recent, current, offline = false, allo
             {places === null && !offline && <SkeletonRows rows={2} label="Loading your packs' places" />}
             {places === 'error' && <Note tone="warning">Your packs' places couldn't be read. Check your connection and try again.</Note>}
             {places !== null && places !== 'error' && packs.length === 0 && (
-              <p className="auth__meta place-pick__count">None of this campaign's packs lists places. Type one, or attach an adventure or a region in the Rules library.</p>
+              // #1133 C-61 (Francis, 2026-12-19): the fact stays; how to get places moves behind an ⓘ.
+              <p className="auth__meta place-pick__count">
+                None of this campaign's packs lists places.{' '}
+                <InfoWords title="Places from your packs" words={PLACES_HOW} />
+              </p>
             )}
             {packs.map((pack) => {
               const folded = !open.has(`pack:${pack.packId}`);
@@ -230,12 +239,18 @@ function OtherPlace({ initial, allowUnnamed, onPick, onBack }: { initial: string
         <input id={field} className="field__input place-pick__field" aria-label="A place that isn't listed" value={other} maxLength={PLACE_NAME_MAX} autoComplete="off" onChange={(e) => setOther(e.target.value)} />
       </label>
       <div className="place-pick__actions">
-        <button type="button" className="button-primary" onClick={set}>
-          {name ? 'Set place' : allowUnnamed ? 'Move on, unnamed' : 'Set place'}
-        </button>
-        <button type="button" className="button-secondary" onClick={onBack}>
-          Back to the list
-        </button>
+        {/* #1133 C-20 (Francis, 2026-12-19): the pin and the back arrow at the left of the words. */}
+        {/* One button group (la-4; #1133 rule 3; review of PR 1448, finding 4): one height, one width. */}
+        <ButtonGroup>
+          <button type="button" className="button-primary" onClick={set}>
+            <Icon name="pin" size={20} />
+            {name ? 'Set place' : allowUnnamed ? 'Move on, unnamed' : 'Set place'}
+          </button>
+          <button type="button" className="button-secondary" onClick={onBack}>
+            <Icon name="back" size={20} />
+            Back to the list
+          </button>
+        </ButtonGroup>
       </div>
       {blocked.sheet}
     </div>

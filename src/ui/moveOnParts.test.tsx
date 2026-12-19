@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MoveOnLayoutPage } from '../gallery/MoveOnSpecimens.tsx';
 import { ICON_SET } from './iconSet.ts';
 import { StepIcon } from './icons.tsx';
-import { DestinationRow, MoveOnSheet, ObstacleBlock, ProposalSheet, WhereTo, type GmDestination, type WayMove } from './MoveOnParts.tsx';
+import { CallerAskCard, DestinationRow, MoveOnSheet, ObstacleBlock, ProposalSheet, WhereTo, type GmDestination, type WayMove } from './MoveOnParts.tsx';
 
 afterEach(cleanup);
 
@@ -335,11 +335,25 @@ describe('the GM’s own Move on (frames 11, 12, 13)', () => {
     expect(onEnd).toHaveBeenCalledOnce();
   });
 
-  // Purpose: with no ways on from here, the list says so plainly and keeps Somewhere else….
-  it('with nowhere to go, says so and keeps Somewhere else…', () => {
+  // Purpose (#1133 C-60; Francis, 2026-12-19): with no ways on from here, the list says so in one plain sentence and keeps
+  // Somewhere else, whose own words say where it goes, so no second sentence explains it.
+  it('with nowhere to go, says so in one sentence and keeps Somewhere else', () => {
     render(sheet({ destinations: [] }));
-    expect(screen.getByText('No ways on from here in your packs. Somewhere else takes the party anywhere.')).toBeTruthy();
+    expect(screen.getByText('No ways on from here in your packs.')).toBeTruthy();
+    expect(screen.queryByText(/takes the party anywhere/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Somewhere else' })).toBeTruthy();
+  });
+
+  // Purpose (#1133 C-19; Francis, 2026-12-19): the way's Yes and No each carry their icon at the left of the word, the
+  // tick and the cross in a circle.
+  it('Yes and No carry the tick and the cross', async () => {
+    render(sheet());
+    await userEvent.click(screen.getByRole('button', { name: 'Rowing, 2 turns, to 5. The sea cave' }));
+    const dialog = screen.getByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' });
+    const yes = within(dialog).getByRole('button', { name: 'Yes' });
+    const no = within(dialog).getByRole('button', { name: 'No' });
+    expect(yes.firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
+    expect(no.firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.cancel.d);
   });
 });
 
@@ -392,6 +406,19 @@ describe('the queue worked on the layout page (dp-4)', () => {
     expect(within(screen.getByRole('dialog', { name: /Wren proposes/ })).getByText('1 of 2')).toBeTruthy();
     await userEvent.click(within(screen.getByRole('dialog', { name: /Wren proposes/ })).getByRole('button', { name: 'Yes' }));
     expect(screen.getByRole('dialog', { name: 'Ash proposes: Rowing to 2. The wreck' })).toBeTruthy();
+  });
+});
+
+describe("the caller's ask (#1133 C-19)", () => {
+  // Purpose (#1133 C-19; Francis, 2026-12-19): the caller's card's Not now carries the cross and Move the footprints,
+  // as Move on does, each at the left of its word.
+  it('Not now carries the cross and Move the footprints', () => {
+    render(<CallerAskCard title="Wenna, the caller: move on" line="To 4. The Miller’s Loft." onNotNow={() => {}} onMove={() => {}} />);
+    const notNow = screen.getByRole('button', { name: 'Not now' });
+    const move = screen.getByRole('button', { name: 'Move' });
+    expect(notNow.firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.cancel.d);
+    const footprints = render(<StepIcon name="travel" size={20} />).container.querySelector('svg')!;
+    expect(move.firstElementChild!.innerHTML).toBe(footprints.innerHTML);
   });
 });
 

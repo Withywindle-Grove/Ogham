@@ -82,12 +82,21 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { Icon } from '../ui/icons.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useSeesAsGm } from './playerView.ts';
 import { registry } from './services.ts';
 import { DOWN_RING, headStatusList, ringView } from './statusRings.ts';
 import './Statuses.css';
+
+/** The lines behind a status's ⓘ (#1133 C-66, C-69; Francis, 2026-12-19). */
+export const STATUS_INFO_WORDS = {
+  timeLeft: 'Only the GM changes the time left.',
+  counts: "It counts toward its caster's limit.",
+  closeIt: (name: string) => `Close this and nothing changes: ${name} does not go on.`,
+} as const;
 
 /** The Player screen's head shows every status up to this many; with more, some and "+N" (ps-5: "four in view"). */
 export const HEAD_RINGS = 4;
@@ -763,6 +772,7 @@ function StatusSheet({
   const secretToPlayer = viewer === 'player' && fromSecretCondition(status);
   const source = secretToPlayer ? 'The GM' : (capSource(status, book.casters) ?? sourceWords(status));
   const setBy = secretToPlayer ? null : (log?.setBy ?? null);
+  const timeInfo = viewer === 'player' && timed && !bookLines;
   return (
     // The status's word as the title; whose it is on the first line (Design on #553, 2026-11-07).
     <Dialog label={shownName(status)} onClose={onClose}>
@@ -771,7 +781,19 @@ function StatusSheet({
           <StatusRingMark name={view.name} icon={view.icon} tone={view.tone} fraction={view.fraction} endless={view.endless} big />
           <div>
             <p className="status-sheet__line">{character.name}</p>
-            {count && <p className="status-sheet__line status-sheet__count">{count}</p>}
+            {/* #1133 C-66 (Francis, 2026-12-19): who changes the time left, behind an ⓘ beside the time (a player's
+                sheet, outside the book's pop-ups, where voice rule 16 leaves it out). */}
+            {count && (
+              <p className="status-sheet__line status-sheet__count">
+                {count}
+                {timeInfo && (
+                  <>
+                    {' '}
+                    <InfoWords title="Time left" words={STATUS_INFO_WORDS.timeLeft} />
+                  </>
+                )}
+              </p>
+            )}
             {/* pp-17 (64-D2): a capped effect says how many of its caster's run, and on whom. */}
             {cap && <p className="status-sheet__line">{cap}</p>}
             {levels && <p className="status-sheet__line">{`${status.name}, level ${at + 1} of ${levels.length}`}</p>}
@@ -822,23 +844,27 @@ function StatusSheet({
               {setBy && <ListRow label title="Set by" sub={setBy} />}
               {log?.line && (onOpenLog ? <ListRow label title="Log" sub={log.line} onOpen={onOpenLog} openLabel={`Log: ${log.line}. Open the log`} /> : <ListRow label title="Log" sub={log.line} />)}
             </RowList>
-            {viewer === 'player' && timed && <p className="auth__meta">Only the GM changes the time left.</p>}
+            {!count && timeInfo && <InfoWords title="Time left" words={STATUS_INFO_WORDS.timeLeft} end />}
           </>
         )}
         {viewer === 'gm' && may && onSetTime && <TimeLeftStepper status={status} book={book} onSetTime={onSetTime} />}
         <div className="dialog__actions status-sheet__actions">
           {may && levels && (
             <>
+              {/* #1133 C-24 (Francis, 2026-12-19): plus, minus and the cross at the left of the words. */}
               <button type="button" className="button-secondary" onClick={() => onStep(1)}>
+                <Icon name="plus" size={20} />
                 Step up
               </button>
               <button type="button" className="button-secondary" onClick={() => onStep(-1)}>
+                <Icon name="minus" size={20} />
                 {at <= 0 ? 'Step down (ends it)' : 'Step down'}
               </button>
             </>
           )}
           {may && (
             <button type="button" className="button-secondary" onClick={onRemove}>
+              <Icon name="cancel" size={20} />
               {viewer === 'gm' ? 'End it now' : 'Remove'}
             </button>
           )}
@@ -1021,12 +1047,18 @@ function LengthAsk({
         </p>
       )}
       <div className="dialog__actions">
-        <button type="button" className="button-secondary" onClick={onBack}>
-          Back
-        </button>
-        <button type="button" className="button-primary" onClick={add}>
-          {busy ? 'Saving…' : `Add ${condition.name}`}
-        </button>
+        {/* #1133 C-25 (Francis, 2026-12-19): the back arrow and the plus at the left of the words. */}
+        {/* One button group (la-4; #1133 rule 3; review of PR 1448, finding 4): one height, one width. */}
+        <ButtonGroup>
+          <button type="button" className="button-secondary" onClick={onBack}>
+            <Icon name="back" size={20} />
+            Back
+          </button>
+          <button type="button" className="button-primary" onClick={add}>
+            <Icon name="plus" size={20} />
+            {busy ? 'Saving…' : `Add ${condition.name}`}
+          </button>
+        </ButtonGroup>
       </div>
     </div>
   );
@@ -1287,7 +1319,10 @@ function AddStatus({
             </button>
             <h3 className="add-status__title">Whose?</h3>
           </div>
-          <p>{`${asked.name} on ${who}. It counts toward its caster's limit.`}</p>
+          {/* #1133 C-69 (Francis, 2026-12-19): the fact stays; the cap's rule behind an ⓘ beside it. */}
+          <p>
+            {`${asked.name} on ${who}.`} <InfoWords title="Its caster's limit" words={STATUS_INFO_WORDS.counts} />
+          </p>
           <ul className="cap-ask__rows" aria-label="Whose it is">
             {view.casters.map((c) => {
               const cap = capOn(c, asked.id)!;
@@ -1336,12 +1371,18 @@ function AddStatus({
           <ToggleButton label="Stacks" on={stacks} onChange={setStacks} />
           {errorLine}
           <div className="dialog__actions">
-            <button type="submit" className="button-primary">
-              {busy ? 'Saving…' : `Add to ${who}`}
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
-              Cancel
-            </button>
+            {/* #1133 C-25 (Francis, 2026-12-19): the plus and the cross at the left of the words. */}
+            {/* One button group (la-4; #1133 rule 3; review of PR 1448, finding 4): one height, one width. */}
+            <ButtonGroup>
+              <button type="submit" className="button-primary">
+                <Icon name="plus" size={20} />
+                {busy ? 'Saving…' : `Add to ${who}`}
+              </button>
+              <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
+                <Icon name="cancel" size={20} />
+                Cancel
+              </button>
+            </ButtonGroup>
           </div>
         </form>
       </Dialog>
@@ -1416,8 +1457,8 @@ function AddStatus({
                 +
               </span>
               <span className="add-status__words">
+                {/* #1133 C-68 (Francis, 2026-12-19): no line under it; its fields say what it asks. */}
                 <span className="add-status__row-name">Custom status</span>
-                <span className="add-status__effect">A name, what it does, how long.</span>
               </span>
               <span aria-hidden="true">›</span>
             </button>
@@ -1473,7 +1514,11 @@ function CapAskSheet({
     <SheetScope.Provider value>
       <Dialog label={capAskTitle(ask.cap.ability)} onClose={onClose}>
         <div className="cap-ask">
-          <p>{`${ask.caster.name}'s ${ask.cap.ability}: ${runningWords(ask.running.length, ask.cap.count)}. End one, and ${newName} goes on ${wearer}.`}</p>
+          {/* #1133 C-69 (Francis, 2026-12-19): what closing does, behind an ⓘ beside the cap's line. */}
+          <p>
+            {`${ask.caster.name}'s ${ask.cap.ability}: ${runningWords(ask.running.length, ask.cap.count)}. End one, and ${newName} goes on ${wearer}.`}{' '}
+            <InfoWords title="If you close this" words={STATUS_INFO_WORDS.closeIt(newName)} />
+          </p>
           <ul className="cap-ask__rows" aria-label={`Running ${ask.cap.ability}, the oldest first`}>
             {ask.running.map((s, i) => {
               const time = statusTime(s, book.secrets, book.now, book.units, viewer);
@@ -1489,7 +1534,6 @@ function CapAskSheet({
               );
             })}
           </ul>
-          <p className="auth__meta cap-ask__foot">{`Close this and nothing changes: ${newName} does not go on.`}</p>
         </div>
       </Dialog>
     </SheetScope.Provider>
