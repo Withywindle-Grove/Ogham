@@ -4221,6 +4221,11 @@ if (hiddenFlag) {
   }
 }
 
+// #1133 C, group a: `?la1133cA=empty|homebrew|options|rival|edit` sets the data for its pictures, in its own
+// file (src/testing/la1133cAScenes.ts), so nothing else on this page changes.
+const la1133cA = new URLSearchParams(window.location.search).get('la1133cA');
+if (la1133cA) (await import('./la1133cAScenes.ts')).addLa1133cAScene(world, { gm, campaign }, la1133cA);
+
 // Like the database (campaign_packs.pack_name is never empty): a link keeps its pack's name. The links pushed above
 // by hand mostly leave it out, and a read that needs it then fails (the attach command's rule sources, review of #848).
 for (const link of world.tables.campaign_packs) {
