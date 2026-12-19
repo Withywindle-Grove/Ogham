@@ -237,7 +237,7 @@ describe('The eyes on a place’s sheet (piece I, TC5)', () => {
 
   // Purpose (#1393; page 92 part 2, 92-6): a part's row on the sheet glows once after its eye's tap, in place of a
   // toast, and the glow fades; the other parts' rows stay unlit.
-  it.fails('lights a part’s row once after its eye’s tap, then lets the glow fade', async () => {
+  it('lights a part’s row once after its eye’s tap, then lets the glow fade', async () => {
     const at = await inTown();
     await chapelMadeAndShown();
     show(at);
