@@ -104,7 +104,7 @@ describe('appliedVersions', () => {
 
   // The table with each value in backticks (seen on the PC on 6 Dec, where every version was missed).
   it('reads a table whose values are in backticks', () => {
-    const ticked = MIGRATION_LIST.replace(/(\d{14})/g, '`$1`').replace(/\| {16} \|/g, '| `` |');
+    const ticked = MIGRATION_LIST.replace(/(\d{14})/g, '`$1`').replace(/\| {16}\|/g, '| `` |');
     expect(appliedVersions(ticked)).toEqual(['20261212090000', '20261212095000', '20261212100000']);
   });
 

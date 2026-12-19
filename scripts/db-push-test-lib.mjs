@@ -29,10 +29,12 @@ export function migrationListRows(listOutput) {
       continue;
     }
     if (!parsed || !Array.isArray(parsed.migrations)) continue;
-    return parsed.migrations
-      .filter((m) => m)
-      .map((m) => ({ local: String(m.local ?? ''), remote: String(m.remote ?? '') }))
-      .map(({ local, remote }) => ({ local: /^\d{14}$/.test(local) ? local : '', remote: /^\d{14}$/.test(remote) ? remote : '' }));
+    return parsed.migrations.map((m) => {
+      const pair = { local: String(m?.local ?? '').trim(), remote: String(m?.remote ?? '').trim() };
+      // As a table row: a value that is neither empty nor a version stops the reader (review of PR 1434, delta nit 1).
+      if (![pair.local, pair.remote].every((value) => value === '' || /^\d{14}$/.test(value))) throw new Error(`could not read the migration list (the entry ${JSON.stringify(m)}).`);
+      return pair;
+    });
   }
   const rows = listOutput.split(/\r?\n/).filter((line) => line.includes('|'));
   // The CLI may wrap each value in backticks, an empty one included (` `; seen 2026-12-06 on the PC: every held
