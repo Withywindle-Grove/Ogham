@@ -162,8 +162,8 @@ export function BonusHpTake({
         </div>
         <div className="dialog__actions">
           {/* #1133 C-28 (Francis, 2026-12-19): the back arrow and the grabbing hand at the left of the words. */}
-          {/* One button group (la-4; #1133 rule 3; review of PR 1448, finding 4): one height, one width. */}
-          <ButtonGroup>
+          {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`even`). */}
+          <ButtonGroup className="button-group--even">
             <button type="button" className="button-secondary" onClick={onBack}>
               <Icon name="back" size={20} />
               Back

@@ -240,8 +240,8 @@ function OtherPlace({ initial, allowUnnamed, onPick, onBack }: { initial: string
       </label>
       <div className="place-pick__actions">
         {/* #1133 C-20 (Francis, 2026-12-19): the pin and the back arrow at the left of the words. */}
-        {/* One button group (la-4; #1133 rule 3; review of PR 1448, finding 4): one height, one width. */}
-        <ButtonGroup>
+        {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`even`). */}
+        <ButtonGroup className="button-group--even">
           <button type="button" className="button-primary" onClick={set}>
             <Icon name="pin" size={20} />
             {name ? 'Set place' : allowUnnamed ? 'Move on, unnamed' : 'Set place'}

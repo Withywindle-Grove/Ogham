@@ -55,6 +55,12 @@
   overflow-wrap: anywhere;
 }
 
+/* Even rows ("button-group--even"; #1133 rule 3, a pop-up's foot): as the list, every row stands as tall as the tallest
+   button, so an accent, a plain button and a small one stay one height one under another, as they are side by side. */
+.button-group--list.button-group--even {
+  grid-auto-rows: 1fr;
+}
+
 /* A row with a count or a note: the group takes the room, the note stands after it, outside the group; on a narrow
    row the note goes to its own line rather than squeeze the group. */
 .button-group-line {

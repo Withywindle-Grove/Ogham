@@ -773,6 +773,12 @@ function StatusSheet({
   const source = secretToPlayer ? 'The GM' : (capSource(status, book.casters) ?? sourceWords(status));
   const setBy = secretToPlayer ? null : (log?.setBy ?? null);
   const timeInfo = viewer === 'player' && timed && !bookLines;
+  const remove = (
+    <button type="button" className="button-secondary" onClick={onRemove}>
+      <Icon name="cancel" size={20} />
+      {viewer === 'gm' ? 'End it now' : 'Remove'}
+    </button>
+  );
   return (
     // The status's word as the title; whose it is on the first line (Design on #553, 2026-11-07).
     <Dialog label={shownName(status)} onClose={onClose}>
@@ -849,9 +855,11 @@ function StatusSheet({
         )}
         {viewer === 'gm' && may && onSetTime && <TimeLeftStepper status={status} book={book} onSetTime={onSetTime} />}
         <div className="dialog__actions status-sheet__actions">
+          {/* #1133 C-24 (Francis, 2026-12-19): plus, minus and the cross at the left of the words. With levels, the three
+              are one button group (la-4; #1133 rule 3), one height and one width, as the list too (`even`); alone, End
+              it now (or Remove) keeps its own width at the foot's right (ft-1). */}
           {may && levels && (
-            <>
-              {/* #1133 C-24 (Francis, 2026-12-19): plus, minus and the cross at the left of the words. */}
+            <ButtonGroup className="button-group--even">
               <button type="button" className="button-secondary" onClick={() => onStep(1)}>
                 <Icon name="plus" size={20} />
                 Step up
@@ -860,14 +868,10 @@ function StatusSheet({
                 <Icon name="minus" size={20} />
                 {at <= 0 ? 'Step down (ends it)' : 'Step down'}
               </button>
-            </>
+              {remove}
+            </ButtonGroup>
           )}
-          {may && (
-            <button type="button" className="button-secondary" onClick={onRemove}>
-              <Icon name="cancel" size={20} />
-              {viewer === 'gm' ? 'End it now' : 'Remove'}
-            </button>
-          )}
+          {may && !levels && remove}
         </div>
       </div>
     </Dialog>
@@ -1048,8 +1052,8 @@ function LengthAsk({
       )}
       <div className="dialog__actions">
         {/* #1133 C-25 (Francis, 2026-12-19): the back arrow and the plus at the left of the words. */}
-        {/* One button group (la-4; #1133 rule 3; review of PR 1448, finding 4): one height, one width. */}
-        <ButtonGroup>
+        {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`even`). */}
+        <ButtonGroup className="button-group--even">
           <button type="button" className="button-secondary" onClick={onBack}>
             <Icon name="back" size={20} />
             Back
@@ -1271,6 +1275,7 @@ function AddStatus({
   const close = (
     <div className="dialog__actions">
       <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
+        <Icon name="cancel" size={20} />
         Cancel
       </button>
     </div>
@@ -1372,8 +1377,8 @@ function AddStatus({
           {errorLine}
           <div className="dialog__actions">
             {/* #1133 C-25 (Francis, 2026-12-19): the plus and the cross at the left of the words. */}
-            {/* One button group (la-4; #1133 rule 3; review of PR 1448, finding 4): one height, one width. */}
-            <ButtonGroup>
+            {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`even`). */}
+            <ButtonGroup className="button-group--even">
               <button type="submit" className="button-primary">
                 <Icon name="plus" size={20} />
                 {busy ? 'Saving…' : `Add to ${who}`}

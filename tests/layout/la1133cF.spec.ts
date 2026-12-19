@@ -27,15 +27,15 @@ async function iconFirst(button: Locator) {
   expect(await button.evaluate((el) => el.firstElementChild?.tagName.toLowerCase()), 'its icon comes first').toBe('svg');
 }
 
-/** A foot's button group (la-4; #1133 rule 3; review of PR 1448, finding 4): its buttons one height, and one width
- * side by side (as the list, one under another, each the group's width). */
+/** A foot's button group (la-4; #1133 rule 3): its buttons one height and one width, side by side or as the list, one
+ * under another (the `even` rows). */
 async function oneGroup(group: Locator) {
   await expect(group).toBeVisible();
-  const boxes = await group.evaluate((g) => [...g.children].map((b) => b.getBoundingClientRect()).map((r) => ({ top: r.top, width: r.width, height: r.height })));
+  const boxes = await group.evaluate((g) => [...g.children].map((b) => b.getBoundingClientRect()).map((r) => ({ width: r.width, height: r.height })));
   expect(boxes.length, 'two or more buttons').toBeGreaterThanOrEqual(2);
   for (const b of boxes) {
     expect(Math.abs(b.width - boxes[0]!.width), 'one width').toBeLessThanOrEqual(1);
-    if (b.top === boxes[0]!.top) expect(Math.abs(b.height - boxes[0]!.height), 'one height').toBeLessThanOrEqual(1);
+    expect(Math.abs(b.height - boxes[0]!.height), 'one height, side by side or as the list').toBeLessThanOrEqual(1);
     expect(b.height, '44 px or more').toBeGreaterThanOrEqual(44);
   }
 }
@@ -218,6 +218,7 @@ for (const size of SIZES) {
       await page.getByRole('dialog', { name: 'Ash' }).getByRole('button', { name: /^Reeling/ }).click();
       const sheet = page.getByRole('dialog', { name: 'Reeling' });
       for (const name of [/^Step up$/, /^Step down/, /^End it now$/]) await iconFirst(sheet.getByRole('button', { name }));
+      await oneGroup(sheet.locator('.status-sheet__actions .button-group'));
       await settled(page, 'status levels');
       await page.screenshot({ path: shot('status-levels', size.width) });
       expect(await layoutProblems(page)).toEqual([]);
@@ -411,6 +412,8 @@ for (const size of SIZES) {
       await openPlayer(page);
       await openTab(page, 'Pack');
       await iconFirst(page.getByRole('button', { name: 'Add item' }));
+      // The foot in the middle of the screen, so the phone's picture shows it too.
+      await page.locator('.pack__foot').evaluate((e) => e.scrollIntoView({ block: 'center' }));
       await settled(page, 'pack');
       await page.screenshot({ path: shot('pack-foot', size.width) });
       expect(await layoutProblems(page)).toEqual([]);
