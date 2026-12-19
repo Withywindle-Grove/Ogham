@@ -5,7 +5,7 @@
 //   (the ring's arc and the words change) with no toast, and the log's Undo puts the time back.
 //   At 1 the step down stays tappable and says why (ending it is End it now); nothing changes.
 //   A secret timer is stepped in the GM's own table: the status row itself never gets the time.
-//   A player (even the character's own) gets no stepper, only the line "Only the GM changes the time left.".
+//   A player (even the character's own) gets no stepper, only an ⓘ that opens "Only the GM changes the time left." (#1133 C-66).
 //   A status with no timer has no stepper.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

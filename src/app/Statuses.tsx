@@ -82,6 +82,7 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { Icon } from '../ui/icons.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -1047,14 +1048,17 @@ function LengthAsk({
       )}
       <div className="dialog__actions">
         {/* #1133 C-25 (Francis, 2026-12-19): the back arrow and the plus at the left of the words. */}
-        <button type="button" className="button-secondary" onClick={onBack}>
-          <Icon name="back" size={20} />
-          Back
-        </button>
-        <button type="button" className="button-primary" onClick={add}>
-          <Icon name="plus" size={20} />
-          {busy ? 'Saving…' : `Add ${condition.name}`}
-        </button>
+        {/* One button group (la-4; #1133 rule 3; review of PR 1448, finding 4): one height, one width. */}
+        <ButtonGroup>
+          <button type="button" className="button-secondary" onClick={onBack}>
+            <Icon name="back" size={20} />
+            Back
+          </button>
+          <button type="button" className="button-primary" onClick={add}>
+            <Icon name="plus" size={20} />
+            {busy ? 'Saving…' : `Add ${condition.name}`}
+          </button>
+        </ButtonGroup>
       </div>
     </div>
   );
@@ -1368,14 +1372,17 @@ function AddStatus({
           {errorLine}
           <div className="dialog__actions">
             {/* #1133 C-25 (Francis, 2026-12-19): the plus and the cross at the left of the words. */}
-            <button type="submit" className="button-primary">
-              <Icon name="plus" size={20} />
-              {busy ? 'Saving…' : `Add to ${who}`}
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
-              <Icon name="cancel" size={20} />
-              Cancel
-            </button>
+            {/* One button group (la-4; #1133 rule 3; review of PR 1448, finding 4): one height, one width. */}
+            <ButtonGroup>
+              <button type="submit" className="button-primary">
+                <Icon name="plus" size={20} />
+                {busy ? 'Saving…' : `Add to ${who}`}
+              </button>
+              <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
+                <Icon name="cancel" size={20} />
+                Cancel
+              </button>
+            </ButtonGroup>
           </div>
         </form>
       </Dialog>

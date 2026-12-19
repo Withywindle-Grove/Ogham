@@ -23,6 +23,7 @@ import type { EntrySection } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Stepper } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { bonusEndOf, endsAtRest, lengthOnClock, useBonusHpHeld } from './bonusHpHeld.ts';
@@ -161,14 +162,17 @@ export function BonusHpTake({
         </div>
         <div className="dialog__actions">
           {/* #1133 C-28 (Francis, 2026-12-19): the back arrow and the grabbing hand at the left of the words. */}
-          <button type="button" className="button-secondary" onClick={onBack}>
-            <Icon name="back" size={20} />
-            Back
-          </button>
-          <button type="button" className="button-primary" onClick={() => void takeThem(roll)}>
-            <Icon name="grab" size={20} />
-            {busy ? 'Saving…' : `Take ${roll} bonus ${roll === 1 ? 'hit point' : 'hit points'}`}
-          </button>
+          {/* One button group (la-4; #1133 rule 3; review of PR 1448, finding 4): one height, one width. */}
+          <ButtonGroup>
+            <button type="button" className="button-secondary" onClick={onBack}>
+              <Icon name="back" size={20} />
+              Back
+            </button>
+            <button type="button" className="button-primary" onClick={() => void takeThem(roll)}>
+              <Icon name="grab" size={20} />
+              {busy ? 'Saving…' : `Take ${roll} bonus ${roll === 1 ? 'hit point' : 'hit points'}`}
+            </button>
+          </ButtonGroup>
         </div>
       </Dialog>
     </>

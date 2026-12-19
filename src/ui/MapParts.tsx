@@ -631,10 +631,11 @@ export function MapWanted({
           </p>
         ) : (
           // #1133 C-22 (Francis, 2026-12-19): the easel at the left of the words; "or choose a file" stays the retry's quiet
-          // second way (fl-1), with no icon.
-          <button type="button" className="button-secondary button-secondary--small" onClick={onAdd}>
+          // second way (fl-1), with no icon. With the icon the drawn words drop the "+" (as #1133 B, I1); the name a screen
+          // reader says keeps it ("+ Map").
+          <button type="button" className="button-secondary button-secondary--small" aria-label={addLabel} onClick={onAdd}>
             <Icon name="easel" size={20} />
-            {addLabel}
+            {addLabel.replace(/^\+ /, '')}
           </button>
         )}
         {!sending && onChoose && (
@@ -684,7 +685,7 @@ export function LevelFileTile({ file, sending, sendingWords = 'Adding the map…
  * What a picked map file holds (frame 82-7, redrawn 17 Dec), before it is kept: over the title, the file's name. A file
  * with a grid: "What the file holds", its lines, ⓘ at the right with the note behind it, then one `ButtonGroup`,
  * "Pick another file" (refresh) and "Use this map" (the accent, a tick), with ✕. A picture with no grid: "This file has
- * no grid", one line, then "Pick another file" and "Use it as a picture" (the easel), no ✕ (as 82-7 draws it; Escape
+ * no grid", its line behind an ⓘ (#1133 C-58), then "Pick another file" and "Use it as a picture" (the easel), no ✕ (as 82-7 draws it; Escape
  * and a tap outside still close it).
  */
 export function LevelFileFound({
