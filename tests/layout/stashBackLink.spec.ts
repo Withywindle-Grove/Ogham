@@ -1,4 +1,4 @@
-// The Party stash's way back says where it goes (FX3-4, #814; fx3-8; mockup december/77, frame 77-F1, approved
+// The Party Stash's way back says where it goes (FX3-4, #814; fx3-8; mockup december/77, frame 77-F1, approved
 // 2026-12-09), in a real browser at 375 px and on a landscape tablet (1180 × 820), light and dark. Purposes:
 //   1. The way back is the worded back link "‹ <name>’s pack" at the top left, at least 44 px tall, its spoken name
 //      whole ("Back to … pack"); a tap returns to the pack.
@@ -26,7 +26,7 @@ async function openStash(page: Page, query: string, words: string) {
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: words })).toBeAttached();
-  await page.getByRole('button', { name: /^Party stash/ }).click();
+  await page.getByRole('button', { name: /^Party Stash/ }).click();
   await expect(page.getByRole('heading', { name: 'Loose' })).toBeVisible();
 }
 
@@ -54,7 +54,7 @@ for (const size of SIZES) {
           expect(await back.evaluate((el) => getComputedStyle(el).textOverflow)).toBe('ellipsis');
           expect(await back.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe('nowrap');
           // The title stays on the bar beside it.
-          await expect(page.locator('.top-row__title')).toHaveText('Party stash');
+          await expect(page.locator('.top-row__title')).toHaveText('Party Stash');
           await page.screenshot({ path: `test-results/layout-screens/stash-back-${one.name}-${size.width}-${scheme}.png` });
           expect(await layoutProblems(page)).toEqual([]);
           expect(await accessibilityProblems(page)).toEqual([]);

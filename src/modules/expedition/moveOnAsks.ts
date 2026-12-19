@@ -22,17 +22,12 @@ export async function closeWaitingAsks(
   group: number,
   answered: string | null = null,
 ): Promise<{ code?: string; message: string } | null> {
-  if (answered) {
-    const yes = await db.from('requests').update({ status: 'answered', answer: MOVED_BY_ASK }).eq('id', answered).eq('campaign_id', campaignId).eq('kind', 'moveOn').eq('status', 'waiting');
-    if (yes.error) return yes.error;
-  }
-  const rest = await db
-    .from('requests')
-    .update({ status: 'answered', answer: MOVED_ELSEWHERE })
-    .eq('campaign_id', campaignId)
-    .eq('kind', 'moveOn')
-    .eq('status', 'waiting')
-    .eq('undone', false)
-    .eq('group_number', group);
-  return rest.error;
+  // The ask the move answers, and every other, in one round trip (FB-3, #1369): the others leave that one out.
+  let others = db.from('requests').update({ status: 'answered', answer: MOVED_ELSEWHERE }).eq('campaign_id', campaignId).eq('kind', 'moveOn').eq('status', 'waiting').eq('undone', false).eq('group_number', group);
+  if (answered) others = others.neq('id', answered);
+  const [yes, rest] = await Promise.all([
+    answered ? db.from('requests').update({ status: 'answered', answer: MOVED_BY_ASK }).eq('id', answered).eq('campaign_id', campaignId).eq('kind', 'moveOn').eq('status', 'waiting') : { error: null },
+    others,
+  ]);
+  return yes.error ?? rest.error;
 }

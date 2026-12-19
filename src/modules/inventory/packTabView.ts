@@ -85,6 +85,8 @@ export interface PackTabInput {
   treasureSwitch: TreasureSwitch;
   sort: PackSort;
   stashLines?: readonly InventoryLine[];
+  /** The carrier's own coin (FB-11), counted in the load one weight a coin; null when none is read. Never the stash's. */
+  purse: Readonly<Record<string, number>> | null;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -258,7 +260,7 @@ export function packTabView(input: PackTabInput): PackTabView {
     .sort((a, b) => b.weight - a.weight || byName(a, b))
     .slice(0, 3);
 
-  const load = carrierLoad(own, carrierId, rules, mode, input.treasureSwitch);
+  const load = carrierLoad(own, carrierId, rules, mode, input.treasureSwitch, input.purse);
   const waiting = input.lines.filter((l) => l.actorId === carrierId && l.approval === 'pending').map(rowOf).sort(byName);
   return {
     groups: listed.filter((g) => g.kind === 'box' || g.kind === 'quiver' || g.rows.length > 0),

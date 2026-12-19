@@ -2914,7 +2914,7 @@ describe('campaign name and sigil', () => {
 });
 
 describe('the GM’s sections (ruled 2026-10-23)', () => {
-  it("are Scene, Players, Rules, opening on Scene (ruled 2026-10-29), in ≡'s Sections with Log (mpd-2); Players holds players and characters, Companies and the Party stash; ⋯ holds This device, Rules library and Sign out", async () => {
+  it("are Scene, Players, Rules, opening on Scene (ruled 2026-10-29), in ≡'s Sections with Log (mpd-2); Players holds players and characters, Companies and the Party Stash; ⋯ holds This device, Rules library and Sign out", async () => {
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     world.addCampaign('The Ash Barrows', gm);
     world.signInAs(gm);
@@ -2938,7 +2938,7 @@ describe('the GM’s sections (ruled 2026-10-23)', () => {
     expect(screen.queryByRole('heading', { name: 'Waiting for you' })).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Inventory' }));
-    expect(await screen.findByRole('heading', { name: 'Party stash' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Party Stash' })).toBeTruthy();
     // One ⋯ menu everywhere in the campaign (N17): the stash's ⋯ has Parties too (mpd-5), and it goes back to Players.
     await user.click(screen.getByRole('button', { name: 'Account and device options' }));
     await user.click(screen.getByRole('button', { name: 'Parties' }));
@@ -5298,13 +5298,13 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(give.getAllByRole('button', { name: new RegExp(`^Give( \\d+)? to ${who}`) })[0]!);
   }
 
-  /** Move to on the item's sheet (pt-8; LR-7, #1028): one tap on the place moves it at once. */
+  /** Move to on the item's sheet (pt-8; LR-7, #1028; ff-7 radio rows): one tap on the place moves it at once. */
   async function moveTo(user: ReturnType<typeof openApp>, item: string, where: RegExp) {
     const sheet = within(await screen.findByRole('dialog', { name: item }));
-    await user.click(within(sheet.getByRole('group', { name: 'Move to' })).getByRole('button', { name: where }));
+    await user.click(within(sheet.getByRole('radiogroup', { name: 'Move to' })).getByRole('radio', { name: where }));
   }
 
-  /** A fold row on the Pack (plan m5b-players-screens-standard C): Gear, Tiny things, the Party stash. */
+  /** A fold row on the Pack (plan m5b-players-screens-standard C): Gear, Tiny things, the Party Stash. */
   const fold = (label: string) => screen.getByText(label, { selector: '.creation-fold__label' }).closest('details')!;
   const foldNote = (label: string) => fold(label).querySelector('.creation-fold__note')!.textContent;
   async function toggleFold(user: ReturnType<typeof openApp>, label: string) {
@@ -5313,10 +5313,10 @@ describe('the Pack tab (M4 step 4)', () => {
     await waitFor(() => expect(fold(label).open).toBe(!was));
   }
 
-  /** The Pack's "Party stash" row opens the stash's own screen (K11, pk-4). */
+  /** The Pack's "Party Stash" row opens the stash's own screen (K11, pk-4). */
   async function openStash(user: ReturnType<typeof openApp>) {
-    await user.click(screen.getByRole('button', { name: /^Party stash/ }));
-    return within(await screen.findByRole('region', { name: 'Party stash' }));
+    await user.click(screen.getByRole('button', { name: /^Party Stash/ }));
+    return within(await screen.findByRole('region', { name: 'Party Stash' }));
   }
 
   async function openPack(user: ReturnType<typeof openApp>) {
@@ -5346,7 +5346,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(screen.getByRole('button', { name: /^Plate/ }));
     // "Put it" became Wear / Hold on the item (ruled 2026-10-26), then Move to's Worn (LR-7); against the class it says
     // why (A10).
-    await user.click(screen.getByRole('button', { name: 'Worn' }));
+    await user.click(screen.getByRole('radio', { name: 'Worn' }));
     expect(await screen.findByText("Bog mage can't use Plate.")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Do it anyway' })).toBeNull();
     expect(world.tables.inventory_lines[0]).toMatchObject({ equipped: false });
@@ -5391,7 +5391,7 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^Plate/ }));
-    await user.click(screen.getByRole('button', { name: 'Worn' }));
+    await user.click(screen.getByRole('radio', { name: 'Worn' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ equipped: true }));
     // Every put-on has its toast with Undo (LR-7): that it's worn, then that it stops casting.
     expect(await screen.findByText('Plate worn. Plate stops divine casting')).toBeTruthy();
@@ -5406,7 +5406,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await openTab(user, 'Pack');
     // Worn again: the status, on the Player screen, its words with the symbol, and why on tap.
     await user.click(screen.getByRole('button', { name: /^Plate/ }));
-    await user.click(screen.getByRole('button', { name: 'Worn' }));
+    await user.click(screen.getByRole('radio', { name: 'Worn' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ equipped: true }));
     await openTab(user, 'Player');
     await user.click(await screen.findByRole('button', { name: /Can't kindle/ }));
@@ -5441,11 +5441,11 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^Greatsword/ }));
-    await user.click(screen.getByRole('button', { name: 'In hand' }));
+    await user.click(screen.getByRole('radio', { name: 'In hand' }));
     await screen.findByText('Greatsword needs both hands.');
     await user.click(screen.getByRole('button', { name: 'Keep things as they are' }));
     expect(screen.queryByText('Greatsword needs both hands.')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'In hand' }));
+    await user.click(screen.getByRole('radio', { name: 'In hand' }));
     await user.click(await screen.findByRole('button', { name: 'Stow the Reed shield' }));
     await waitFor(() =>
       expect(world.tables.inventory_lines.map((l) => [l.name, l.equipped])).toEqual([
@@ -5553,18 +5553,18 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(world.tables.inventory_lines).toMatchObject([{ name: 'Torch', qty: 6, actor_id: wren }]);
   });
 
-  it('an At hand row offers the same actions: give it to the Party stash from the Player screen', async () => {
+  it('an At hand row offers the same actions: give it to the Party Stash from the Player screen', async () => {
     const { wren, campaign, line } = packWorld('coin');
     line(wren, 'Moss potion', { pinned: true, category: 'potion' });
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     const atHand = within(await screen.findByRole('region', { name: 'At hand' }));
     await user.click(atHand.getByRole('button', { name: /^Moss potion/ }));
-    await giveTo(user, 'Moss potion', 'Party stash');
+    await giveTo(user, 'Moss potion', 'Party Stash');
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ location_id: `location-stash-${campaign}` }));
   });
 
-  it('Move to puts an item in a container at once, with Undo; the Sack itself goes only to Worn or the stash (pt-18)', async () => {
+  it('Move to puts an item in a container at once, with Undo; the Sack itself goes only to In hand, never the stash (pt-18, F-070)', async () => {
     const { wren, line } = packWorld('coin');
     line(wren, 'Sack', { id: 'line-sack', item_data: { container: { capacityCoin: 200 } } });
     line(wren, 'Chalk');
@@ -5573,8 +5573,8 @@ describe('the Pack tab (M4 step 4)', () => {
     // The Sack moves with all in it, never into another container; with no slot it is held (the row's words, wornText).
     // Its sheet opens from the › at its box's head (LR-6, 85-A1).
     await user.click(screen.getByRole('button', { name: 'Open Sack' }));
-    const sack = within(await screen.findByRole('group', { name: 'Move the Sack and all in it to' }));
-    expect(sack.getAllByRole('button').map((b) => b.textContent)).toEqual(['Carried loose', 'In hand', 'Party stash']);
+    const sack = within(await screen.findByRole('radiogroup', { name: 'Move the Sack and all in it to' }));
+    expect(sack.getAllByRole('radio').map((b) => b.getAttribute('aria-label'))).toEqual(['Carried loose', 'In hand']);
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: /^Chalk/ }));
     await moveTo(user, 'Chalk', /^Sack/);
@@ -5667,7 +5667,7 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: 'Open The Old Satchel' }));
-    expect(screen.getByRole('group', { name: 'Move The Old Satchel and all in it to' })).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Move The Old Satchel and all in it to' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Empty' }));
     expect(await screen.findByText('Emptied The Old Satchel: 1 thing to Carried loose')).toBeTruthy();
   });
@@ -5748,7 +5748,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Torch')).toMatchObject({ qty: 8, version: 3 }));
   });
 
-  it('Give opens one sheet: the Party stash first and chosen, then the other characters; the toast says who got it', async () => {
+  it('Give opens one sheet: the Party Stash first and chosen, then the other characters; the toast says who got it', async () => {
     const { wren, ash, campaign, line } = packWorld('coin');
     line(wren, 'Lucky pebble');
     line(wren, 'Reed flute');
@@ -5756,9 +5756,9 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^Lucky pebble/ }));
-    await giveTo(user, 'Lucky pebble', 'Party stash');
+    await giveTo(user, 'Lucky pebble', 'Party Stash');
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Lucky pebble')).toMatchObject({ location_id: `location-stash-${campaign}` }));
-    expect(await screen.findByText('Gave Lucky pebble to Party stash')).toBeTruthy();
+    expect(await screen.findByText('Gave Lucky pebble to Party Stash')).toBeTruthy();
 
     await user.click(await screen.findByRole('button', { name: /^Reed flute/ }));
     await giveTo(user, 'Reed flute', 'Ash');
@@ -5787,7 +5787,7 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(world.tables.events.find((e) => e.type === 'inventory.giveAway' && e.after === null)?.before).toMatchObject({ given_to: 'Old Marsh' });
   });
 
-  it("items in the Party stash have no Wear, Hold or Move to (nothing there is worn or held)", async () => {
+  it("items in the Party Stash have no Wear, Hold or Move to (nothing there is worn or held)", async () => {
     const { line } = packWorld('coin');
     line(null, 'Silver ewer');
     const user = openApp();
@@ -5795,7 +5795,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await openStash(user);
     await user.click(screen.getByRole('button', { name: /^Silver ewer/ }));
     // No Move to there (LR-7, #1028): nothing in the stash is worn, held or put in a character's container.
-    expect(screen.queryByRole('group', { name: /^Move/ })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: /^Move/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^(Worn|In hand)$/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Give to' })).toBeTruthy();
   });
@@ -5886,18 +5886,18 @@ describe('the Pack tab (M4 step 4)', () => {
 
   // Purpose: the stash is no longer a fold at the Pack's foot but a row that opens its own screen (pk-4, PK1): the row
   // says what is in it; the screen's bar names the stash; its lists have only "Loose" and its containers (N18, PK4).
-  it('the Party stash is a row on the Pack that opens its own screen, with only Loose and its containers (pk-4, N18); anyone can take from it', async () => {
+  it('the Party Stash is a row on the Pack that opens its own screen, with only Loose and its containers (pk-4, N18); anyone can take from it', async () => {
     const { wren, line } = packWorld('armour');
     line(null, 'Reed chest', { item_data: { container: { capacityCoin: 500 } } });
     line(null, 'Silver ewer', { weight_coin: 30 });
     line(null, 'Coil of twine', { container_line_id: 'line-reed-chest' });
     const user = openApp();
     await openPack(user);
-    expect(screen.queryByText('Party stash', { selector: '.creation-fold__label' })).toBeNull();
-    // The Party stash's tile (LR-6, 85-A1; it was a row): its count beside its Stash button.
-    expect(screen.getByRole('button', { name: /^Party stash/ }).closest('.tile')!.textContent).toContain('3 things');
+    expect(screen.queryByText('Party Stash', { selector: '.creation-fold__label' })).toBeNull();
+    // The Party Stash's tile (LR-6, 85-A1; it was a row): its count beside its Stash button.
+    expect(screen.getByRole('button', { name: /^Party Stash/ }).closest('.tile')!.textContent).toContain('3 things');
     const stash = await openStash(user);
-    expect(document.querySelector('.top-row__title')!.textContent).toBe('Party stash');
+    expect(document.querySelector('.top-row__title')!.textContent).toBe('Party Stash');
     // No Worn, Carried, Gear or Other in the stash; its loose things under "Loose", its container its own group.
     expect(stash.queryByRole('button', { name: /^Gear/ })).toBeNull();
     expect(stash.queryByRole('heading', { name: /Carried|Worn|Other/ })).toBeNull();
@@ -5921,7 +5921,7 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^Silver ewer/ }));
-    await giveTo(user, 'Silver ewer', 'Party stash');
+    await giveTo(user, 'Silver ewer', 'Party Stash');
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Silver ewer')).toMatchObject({ location_id: `location-stash-${campaign}` }));
     const stash = await openStash(user);
     expect((await stash.findByText('Last in.')).parentElement!.textContent).toBe('Last in. Silver ewer. Wren, today.');
@@ -5934,7 +5934,7 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(stash.queryByRole('group', { name: 'You are taking for' })).toBeNull();
     await user.click(recent.getByRole('button', { name: 'Undo: Wren put in Silver ewer.' }));
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Silver ewer')).toMatchObject({ actor_id: wren, location_id: null }));
-    expect(await screen.findByText('Nothing in the Party stash yet.')).toBeTruthy();
+    expect(await screen.findByText('Nothing in the Party Stash yet.')).toBeTruthy();
   });
 
   // Purpose: another player's recent line has no Undo, and a player with two characters chooses whom they take for;
@@ -5967,15 +5967,15 @@ describe('the Pack tab (M4 step 4)', () => {
   });
 
   // Purpose: when the pack can't be read again while the stash's screen is open (a reload that fails), the screen goes
-  // back to the pack, so the bar never reads "Party stash" over something that isn't the stash (automatic review of #66,
+  // back to the pack, so the bar never reads "Party Stash" over something that isn't the stash (automatic review of #66,
   // nit 2, picked by Francis 2026-11-26).
-  it('a refused read while the stash is open empties the screen: the bar no longer reads "Party stash" (K11, pst-5)', async () => {
+  it('a refused read while the stash is open empties the screen: the bar no longer reads "Party Stash" (K11, pst-5)', async () => {
     const { line } = packWorld('coin');
     line(null, 'Silver ewer', { weight_coin: 30 });
     const user = openApp();
     await openPack(user);
     await openStash(user);
-    expect(document.querySelector('.top-row__title')!.textContent).toBe('Party stash');
+    expect(document.querySelector('.top-row__title')!.textContent).toBe('Party Stash');
     // The pack's read fails as a whole: on a player's own Pack, on the campaign store (perf P5, #729), its read is
     // refused (a read with no answer keeps the last content, pst-4; a refused one empties it, pst-5).
     const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
@@ -5987,14 +5987,14 @@ describe('the Pack tab (M4 step 4)', () => {
       // A refused read empties the screen (pst-5, P8): its bar names nothing.
       expect(await screen.findByText('You can no longer see this.')).toBeTruthy();
       expect(document.querySelector('.top-row__title')).toBeNull();
-      expect(screen.queryByRole('region', { name: 'Party stash' })).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Party Stash' })).toBeNull();
     } finally {
       vi.restoreAllMocks();
     }
   });
 
   // Purpose: a switch of character while the stash's screen is open lands on the other character's pack, its bar naming
-  // that pack, never "Party stash" (automatic review of #66, nit 2, picked by Francis 2026-11-26).
+  // that pack, never "Party Stash" (automatic review of #66, nit 2, picked by Francis 2026-11-26).
   it('a switch of character while the stash is open lands on that character’s pack, not the stash (K11)', async () => {
     const { sam, campaign, line } = packWorld('coin');
     const sedge = world.addCharacter(campaign, 'Old Sedge', { ownerId: sam });
@@ -6006,14 +6006,14 @@ describe('the Pack tab (M4 step 4)', () => {
     await openTab(user, 'Pack');
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     await openStash(user);
-    expect(document.querySelector('.top-row__title')!.textContent).toBe('Party stash');
+    expect(document.querySelector('.top-row__title')!.textContent).toBe('Party Stash');
     await openYourCharacters(user);
     await user.click(await screen.findByRole('button', { name: 'Open Old Sedge' }));
     await openTab(user, 'Pack');
     expect(await screen.findByRole('heading', { name: 'Old Sedge’s pack' })).toBeTruthy();
     // The Menu bar reads the character's name on every tab (mpd-1).
     expect(document.querySelector('.top-row__title')!.textContent).toBe('Old Sedge');
-    expect(screen.queryByRole('region', { name: 'Party stash' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Party Stash' })).toBeNull();
   });
 
   // Purpose: a single thing in the stash is taken on the tap of its Take, loose into the taker's pack (pk-2, pk-3); the
@@ -6032,7 +6032,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Silver ewer')).toMatchObject({ actor_id: wren, location_id: null, container_line_id: null }));
     expect(await screen.findByText('Wren took Silver ewer. Load 130 of 1,000 coins’ weight.')).toBeTruthy();
     expect(world.tables.events.filter((e) => e.type === 'inventory.move' && e.target_id === 'line-silver-ewer')).toHaveLength(1);
-    expect(await screen.findByText('Nothing in the Party stash yet.')).toBeTruthy();
+    expect(await screen.findByText('Nothing in the Party Stash yet.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Silver ewer')).toMatchObject({ actor_id: null, location_id: `location-stash-${campaign}` }));
     expect(await screen.findByRole('button', { name: 'Take Silver ewer' })).toBeTruthy();
@@ -6191,7 +6191,7 @@ describe('the Pack tab (M4 step 4)', () => {
       window.dispatchEvent(new Event('offline'));
       expect(await screen.findByText('0 things, as last seen')).toBeTruthy();
       const stash = await openStash(user);
-      expect(stash.getByText('Nothing in the Party stash yet.')).toBeTruthy();
+      expect(stash.getByText('Nothing in the Party Stash yet.')).toBeTruthy();
       expect(stash.getByRole('button', { name: 'Put in' })).toBeTruthy();
       expect(stash.getByText('As it was when you were last online.')).toBeTruthy();
       expect(stash.queryByText('In it.')).toBeNull();
