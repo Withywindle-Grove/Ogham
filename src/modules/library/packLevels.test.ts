@@ -1,0 +1,39 @@
+// A dungeon's levels keep the pack's order (#1417 item 6; dmr-r1, "levels listed lowest first"): the importer keeps
+// each level's place in the pack's `locations` as `order` (the importer's, as a person's; 07 §5, TC4), so the big map
+// orders the levels itself, whatever order the database reads them back in; an exported file never carries it.
+// Invented places only ("The Gull Tower").
+import { describe, expect, it } from 'vitest';
+import { packFile } from './exportPack.ts';
+import { readPackJson } from './packFile.ts';
+
+const pack = {
+  format: 'tabletop-pack',
+  formatVersion: 4,
+  meta: { name: 'The Gull Tower', version: '0.1', kind: 'adventure' },
+  locations: [
+    { id: 'gt', name: 'The Gull Tower', type: 'area' },
+    { id: 'gt-cellar', name: 'Cellar', type: 'floor', parentId: 'gt', vtt: { file: 'maps/gull-cellar.uvtt' } },
+    { id: 'gt-ground', name: 'Ground floor', type: 'floor', parentId: 'gt', vtt: { file: 'maps/gull-ground.uvtt' } },
+    { id: 'gt-1', name: 'Gate hall', type: 'room', parentId: 'gt-ground', key: '1' },
+  ],
+};
+
+describe('a level’s place in the pack (#1417 item 6)', () => {
+  // Purpose: the importer keeps each level's (a place with a `vtt` block) place in the pack's list as `order`, and adds
+  // nothing to a place that is not a level.
+  it.fails('keeps each level’s place in the list as `order`', () => {
+    const read = readPackJson(JSON.stringify(pack));
+    if (!read.ok) throw new Error(read.message);
+    const orderOf = (id: string) => (read.pack.entries.find((e) => e.packEntryId === id)?.data as { order?: unknown }).order;
+    expect(['gt', 'gt-cellar', 'gt-ground', 'gt-1'].map(orderOf)).toEqual([undefined, 1, 2, undefined]);
+  });
+
+  // Purpose: the exported file gives the levels as the pack wrote them, without the importer's `order`.
+  it.fails('leaves the importer’s `order` out of an exported file', () => {
+    const read = readPackJson(JSON.stringify(pack));
+    if (!read.ok) throw new Error(read.message);
+    const { file } = packFile({ name: 'The Gull Tower', version: '0.1', kind: 'adventure' }, read.pack.entries);
+    expect(file.locations).toEqual(pack.locations);
+    expect(read.pack.entries.some((e) => (e.data as { order?: unknown }).order !== undefined)).toBe(true);
+  });
+});
