@@ -21,13 +21,8 @@ import { toCharacterStatus } from '../../src/modules/expedition/statusPlay.ts';
 import { answerRequest, loadRequests, sendRequest, toRequest } from '../../src/modules/requests/requests.ts';
 import { replyRequest } from '../../src/modules/requests/townRequests.ts';
 import { loadSheetChanges } from '../../src/modules/characters/sheetChanges.ts';
-import { permissionCases, type CaseWorld, type Who } from '../../src/testing/permissionCases.ts';
+import { permissionCases, UNLOGGED_COMMANDS as UNLOGGED, type CaseWorld, type Who } from '../../src/testing/permissionCases.ts';
 import { buildWorld, must, tearDownWorld, type World } from './world.ts';
-
-// Account-level changes (your own name) aren't campaign events. Nor is the players' copy of a level's picture
-// (map.sendView, log 'none', as library.addPicture): the GM's device sends it again after each move or reveal, which the
-// log already holds; its asset row's line is the table's own (`assets.insert`), not the command's (fix-959-db-red).
-const UNLOGGED = new Set(['profile.rename', 'library.import', 'library.update', 'library.copyHomebrew', 'library.editEntry', 'roll.record', 'rule.skipped', 'library.addPicture', 'map.sendView']);
 
 let world: World;
 let cases: CaseWorld;

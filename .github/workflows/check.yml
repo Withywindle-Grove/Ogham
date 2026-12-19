@@ -35,7 +35,15 @@ on:
     types: [opened, synchronize, reopened, labeled]
   # Started by hand (Actions -> Check -> Run workflow, or gh workflow run check.yml --ref <branch>): the full
   # regression run. Everything runs on the branch as it is (not merged with main); nothing deploys.
+  # With pictures=skip, the layout shards are left out: a builder's run on its ticket branch for the database result
+  # (#1419: gh api -X POST repos/<repo>/actions/workflows/check.yml/dispatches -f ref=<branch> -f 'inputs[pictures]=skip').
   workflow_dispatch:
+    inputs:
+      pictures:
+        description: 'run, or skip to leave out the layout shards'
+        type: choice
+        options: [run, skip]
+        default: run
   # The night run (cq-3): 07:00 UTC, on main as it is. Everything runs, as on a run by hand.
   schedule:
     - cron: '0 7 * * *'
@@ -226,6 +234,7 @@ jobs:
       - id: what
         env:
           GH_TOKEN: ${{ github.token }}
+          PICTURES: ${{ inputs.pictures }}
         run: |
           # Started by hand (the full regression run): an empty list, which runs everything (below).
           # --no-renames lists a rename as its deletion and its addition, so moving code into docs/ counts as code.
@@ -272,7 +281,10 @@ jobs:
             echo "package.json changed only its scripts: not a screen change." | tee -a "$GITHUB_STEP_SUMMARY"
             screen_files=$(echo "$files" | grep -vx 'package.json' || true)
           fi
-          if [ -z "$files" ] || echo "$screen_files" | grep -qE '^(src/|tests/layout/|public/|index\.html|gallery\.html|package(-lock)?\.json|vite\.config\.|playwright\.config\.|tsconfig|\.nvmrc|\.github/)'; then
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$PICTURES" = "skip" ]; then
+            echo "Started by hand with pictures=skip: layout is skipped." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "screens=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$files" ] || echo "$screen_files" | grep -qE '^(src/|tests/layout/|public/|index\.html|gallery\.html|package(-lock)?\.json|vite\.config\.|playwright\.config\.|tsconfig|\.nvmrc|\.github/)'; then
             echo "screens=true" >> "$GITHUB_OUTPUT"
           else
             echo "No screen files changed: layout is skipped." | tee -a "$GITHUB_STEP_SUMMARY"
