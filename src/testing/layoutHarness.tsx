@@ -3813,14 +3813,28 @@ if (mg4Scene === 'hidden' || mg4Scene === 'told') {
   };
   world.tables.library_entries.push({ id: 'entry-still-pool', pack_id: 'pack-river', kind: 'item', pack_entry_id: still.id, name: still.name, data: still });
   const told = mg4Scene === 'told';
+  // Untold, the line carries its face's category ("ring"), as the database stores it while "magic" is hidden
+  // (…_pack10b_1034_1033_category_and_sent_back_word.sql); the GM's device lays the true one back over it.
+  const shown = told ? still.category : 'ring';
   line('line-still-pool', wren, told ? still.name : still.appearsAs, {
-    category: still.category, library_entry_id: 'entry-still-pool', source_pack_id: 'pack-river', source_entry_id: still.id, equipped: true,
+    category: shown, library_entry_id: 'entry-still-pool', source_pack_id: 'pack-river', source_entry_id: still.id, equipped: true,
     identified: told, appears_as: still.appearsAs, revealed_fields: told ? ['magic', 'name'] : [],
-    item_data: told ? { id: still.id, category: still.category, slot: still.slot, description: still.description } : { id: still.id, category: still.category, slot: still.slot, looks: still.looks },
+    item_data: told ? { id: still.id, category: shown, slot: still.slot, description: still.description } : { id: still.id, category: shown, slot: still.slot, looks: still.looks },
   });
   line('line-still-air', wren, 'Lantern Warden’s green glass vial of calm air', {
     category: 'magic-misc', weight_coin: 1, stack: 999, qty: 999, item_data: { description: 'Unstopped, it holds a breath of calm air for a short while.' },
   });
+  // With &apart=1 (second delta review of PR 1060, finding 5): a hidden thing kept apart, the Reed barge, a vehicle that
+  // is truly a "magic-misc" thing, untold, carrying its face's category ("misc") as the database stores it; a player's
+  // Pack puts it in the last "Other things" group, the GM's under "Wondrous items".
+  if (new URLSearchParams(window.location.search).get('apart') === '1') {
+    const barge = { id: 'reed-barge', name: 'Barge of the slow current', category: 'magic-misc', appearsAs: 'Reed barge', vehicle: {} };
+    world.tables.library_entries.push({ id: 'entry-reed-barge', pack_id: 'pack-river', kind: 'item', pack_entry_id: barge.id, name: barge.name, data: barge });
+    line('line-reed-barge', wren, barge.appearsAs, {
+      category: 'misc', library_entry_id: 'entry-reed-barge', source_pack_id: 'pack-river', source_entry_id: barge.id,
+      identified: false, appears_as: barge.appearsAs, revealed_fields: [], item_data: { id: barge.id, category: 'misc', vehicle: {}, looks: 'A flat barge of bound reeds.' },
+    });
+  }
 }
 // An item's details in words (fixes loop FX3, #657; fxl-5; page 67, frames 67-7 B and C, 67-12 D), only with ?fx3=1: on
 // Wren, a Reed cutter whose copy carries the pack's `part` and `replaces` ids, its slot "hand" and its category "weapon";

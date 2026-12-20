@@ -154,6 +154,16 @@ describe('the facts still hidden on an item', () => {
     expect(hiddenFacts(face({ category: 'ring', details: {} }), band).map((f) => f.id)).toEqual(['magic', 'name']);
   });
 
+  // Purpose (review of PR 1060, second delta, finding 1): a category with "magic" as any of its words, not only the first
+  // ("misc-magic"), makes an item magic, as the spark and private.is_magic read it; a word that only holds "magic" does not.
+  it('counts "magic" as any word of the category, as the spark reads it', () => {
+    expect(isMagicItem({ category: 'misc-magic' }, 'misc')).toBe(true);
+    expect(isMagicItem({ category: 'misc' }, 'misc-magic')).toBe(true);
+    expect(isMagicItem({ category: 'wand-magic-staff' }, 'wand-staff')).toBe(true);
+    expect(isMagicItem({ category: 'magical-junk' }, 'magical-junk')).toBe(false);
+    expect(isMagicItem({ category: 'junk-magicks' }, 'junk-magicks')).toBe(false);
+  });
+
   // Purpose (#1066 fix-forward; the twin of mg1-divide-hide's Hide 4h): with the true name told, the spark shut and one
   // of two abilities untold, the facts still hidden are the spark, then that ability, in the database's order.
   it('lists the shut spark, then the untold ability, when both rules apply', () => {

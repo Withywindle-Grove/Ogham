@@ -101,14 +101,16 @@ beforeEach(() => {
   entry('rulesSet', 'fen-rules', 'Fen rules', { itemCategories: [{ id: 'magic-ring', name: 'Magic rings', singular: 'Ring', unidentified: true }] });
   entry('item', 'still-pool', RING.name, RING);
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
+  // The ring as the database makes it (…_pack10b_1034_1033_category_and_sent_back_word.sql): its face, carrying the face's
+  // category ("ring"), never the true one, while "magic" is hidden.
   line('line-ring', 'Plain silver ring', {
-    category: 'magic-ring',
+    category: 'ring',
     library_entry_id: 'entry-still-pool',
     source_pack_id: 'pack-fen',
     source_entry_id: 'still-pool',
     identified: false,
     appears_as: 'Plain silver ring',
-    item_data: { id: 'still-pool', category: 'magic-ring', slot: 'ring' },
+    item_data: { id: 'still-pool', category: 'ring', slot: 'ring' },
   });
   line('line-wand', 'Willow wand', { category: 'magic-wand' });
 });
