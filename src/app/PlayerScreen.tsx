@@ -16,7 +16,6 @@ import { CompanyPage } from './CompanyPage.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { LogSheet, useLevelVersion, useLogVersion, usePartyXpVersion } from './campaignLog.tsx';
 import { useMedia, usePhone, useWide } from './useWide.ts';
-import { useCutEdges } from './useCutEdges.ts';
 import { phoneTabs, playerTabs, type PlayerTab } from './navTabs.ts';
 import { noteTab, tabRestored, tabToRestore } from './placeOnReload.ts';
 import { hasSpells, MagicTab } from './MagicTab.tsx';
@@ -383,15 +382,15 @@ export function PlayerScreen({
   const [drawn, setDrawn] = useState<ReadonlySet<Tab>>(() => new Set());
   const [readAgain, setReadAgain] = useState(0);
   const onPackRead = useCallback(() => setPackRead(true), []);
-  // The left column, where it scrolls by itself (a landscape tablet, the Player tab): a fade on an edge only while
-  // something is cut there (plan dec-14 row 5, frame 38-5).
-  const [playColumn, setPlayColumn] = useState<HTMLElement | null>(null);
-  const cut = useCutEdges(playColumn);
-  // A tab shown again opens at its top, as when it was drawn afresh (SB-5): the play column that scrolls by itself.
+  // A tab shown again opens at its top on a landscape tablet, as when it was drawn afresh (SB-5): since the play column
+  // scrolls with the page (ps-scroll-1), the page itself. Skipped on the first draw, which keeps the browser's own place.
+  const shownTab = useRef(tab);
   useLayoutEffect(() => {
-    // (jsdom has no scrollTo on an element.)
-    if (playColumn && 'scrollTo' in playColumn) playColumn.scrollTo({ top: 0 });
-  }, [tab, playColumn]);
+    if (shownTab.current === tab) return;
+    shownTab.current = tab;
+    // (jsdom has no page scroll; it would log one that is not built.)
+    if (wide && !navigator.userAgent.includes('jsdom')) window.scrollTo({ top: 0 });
+  }, [tab, wide]);
 
   // Read again when the kept rules are forgotten (review of PR 1208, finding 2), not only on open.
   const rulesEpoch = useRulesEpoch(campaign.id);
@@ -893,12 +892,7 @@ export function PlayerScreen({
         </KeptTab>
       )}
       <div
-        ref={wide && current === 'player' ? setPlayColumn : undefined}
-        className={
-          current === 'player'
-            ? `player__pane player__pane--play${cut.above ? ' player__pane--cut-above' : ''}${cut.below ? ' player__pane--cut-below' : ''}`
-            : 'player__pane'
-        }
+        className={current === 'player' ? 'player__pane player__pane--play' : 'player__pane'}
       >
         {/* The pill's sentence on a phone, the page's first line (pst-12); on a tablet it opens under the pill. */}
         {phone && sayShown && <CatchingUpSay />}
