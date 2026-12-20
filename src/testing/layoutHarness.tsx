@@ -651,6 +651,12 @@ if (magicFlag === '1' || magicFlag === 'empty') {
         const wardenData = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { progression: Record<string, unknown>[] };
         wardenData.progression = wardenData.progression.map((p) => ({ ...p, saves: { spells: p.level === 3 ? 13 : 15 } }));
         (world.tables.library_entries.find((e) => e.id === 'entry-fill-level')!.data as { target: string[] }).target.push('saves');
+        // Two lists Wren holds no spell from, behind "More lists ▾" on Spell lists (84-R4, 84-R4b; review of PR 1320,
+        // finding 3). Invented words.
+        spell('moss-call', 'Moss call', { range: '30 ft', duration: '1 turn' });
+        spell('rune-of-reeds', 'Rune of reeds', { range: 'touch', duration: 'instant' });
+        list('moss-knacks', 'Moss knacks', [{ level: 1, spells: ['moss-call'] }]);
+        list('fen-runes', 'Runes', [{ level: 1, spells: ['rune-of-reeds'] }]);
       }
       // Memorise (loop 9b, MP-3 #991; 84-C1, 84-P2), with &memorise=1 too: the class memorises a reversible spell's way
       // (`reverseAt: "memorise"`), so Mire grip's row offers Mire grip and Mire release. Invented words.

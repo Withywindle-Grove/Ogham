@@ -24,7 +24,7 @@ export interface StandingView {
   since: number | null;
   /**
    * The penalty, a line each, while disfavoured ("−1 to rolls", "level 2 spells withheld", "level 1: 1 a day", then the
-   * GM's other words); none in favour (the words are kept, unseen, mt-34).
+   * GM's other words); none in favour (turning favoured on clears them; a row stored favoured with words keeps them unseen, mt-34).
    */
   penalty: string[];
   /** The GM's words, each only when written and only while disfavoured (story 34). */

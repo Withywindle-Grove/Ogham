@@ -11,15 +11,19 @@
 //   3. "Rules: Divine magic ›" opens Magic rules at that section.
 //   4. In disfavour the sheet opens with the standing: "The Lantern Saint is displeased.", when and why the GM set it,
 //      and the penalty in words (−1 to rolls, words only: B1); a reduced level counts its new number; a withheld level
-//      reads "Level 2, withheld", its spells greyed with "withheld by the Lantern Saint" and why behind ⓘ, no stepper;
+//      reads "Level 2, withheld", its spells greyed with ⓘ alone ("withheld by the Lantern Saint" behind ⓘ and in the
+//      row's spoken name), no stepper;
 //      no rule ⓘ in the head; the foot "Rules: Deity disfavour ›" and Pray alone (84-D2 as drawn).
 //   5. In disfavour, Pray saves nothing at a withheld level.
+//   5b. A choice over a level's new count (chosen before the GM reduced it) is saved by Pray as it stands; the rest keeps
+//      the level's first chosen (review of PR 1320, fix line 3).
 //   6. The words: the rule from the class's recovery and the whole list; the Notice with only some parts written; a
 //      patron with no "The" in its name, and no patron.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
+import { afterRest } from '../modules/characters/magicState.ts';
 import { NO_STANDING } from '../modules/characters/patronStanding.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openTab } from '../testing/playerTabs.ts';
@@ -130,8 +134,9 @@ describe('Pray (MP-4; 84-D1)', () => {
     // The steppers start from what the next rest brings (today's two Glimmers), the chosen first.
     expect(one.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Glimmer', 'Unmake fear']);
     expect(within(one.getByRole('group', { name: 'Glimmer' })).getByText('2')).toBeTruthy();
-    // A reversible spell chosen at the cast: said under its name, and no ways to pick here.
-    expect(one.getByText('⇄ reversible, chosen at the cast, 60 ft')).toBeTruthy();
+    // A reversible spell chosen at the cast: said under its name with no range words (84-D1; review of PR 1320,
+    // finding 6), and no ways to pick here.
+    expect(one.getByText('⇄ reversible, chosen at the cast')).toBeTruthy();
     expect(sheet.queryByRole('group', { name: 'Memorise Unmake fear as' })).toBeNull();
     expect(sheet.getByRole('region', { name: 'Level 2, 1 a day' })).toBeTruthy();
     expect(sheet.queryByRole('note')).toBeNull();
@@ -185,10 +190,12 @@ describe('Disfavour in Pray (MP-4; 84-D2)', () => {
     // The reduced level counts its new number.
     const one = within(sheet.getByRole('region', { name: 'Level 1, 1 a day' }));
     expect(within(one.getByRole('group', { name: 'Glimmer' })).getByText('1')).toBeTruthy();
-    // The withheld level: greyed rows with no stepper, each saying by whom, why behind ⓘ.
+    // The withheld level (84-D2 redrawn): greyed rows with no stepper, the name and ⓘ alone; by whom is behind ⓘ and in
+    // the row's spoken name, not a line on the row (review of PR 1320, finding 2).
     const two = sheet.getByRole('region', { name: 'Level 2, withheld' });
     expect(within(two).queryByRole('group')).toBeNull();
-    expect(within(two).getByText('withheld by the Lantern Saint')).toBeTruthy();
+    expect(within(two).queryByText('withheld by the Lantern Saint')).toBeNull();
+    expect(within(two).getByRole('button', { name: 'Heron hush, withheld by the Lantern Saint' })).toBeTruthy();
     expect(two.querySelector('.rest-row--withheld')).not.toBeNull();
     // The ⓘ's name is its words (`InfoWords`); its pop-up is titled for the spell.
     await user.click(within(two).getByRole('button', { name: 'Withheld by the Lantern Saint until you atone.' }));
@@ -208,6 +215,16 @@ describe('Disfavour in Pray (MP-4; 84-D2)', () => {
     const sheet = await openPray(user);
     await user.click(sheet.getByRole('button', { name: 'Pray' }));
     await waitFor(() => expect(play().chosen).toEqual([{ spell: 'glimmer', level: 1 }]));
+  });
+
+  it('5b. a choice over a level’s new count, made before the GM reduced it: Pray saves it as it stands, and the rest keeps the first chosen', async () => {
+    const over = [{ spell: 'glimmer', level: 1 }, { spell: 'unmake-fear', level: 1 }];
+    const user = await aldo({ standing: { favoured: false, since: 3 * DAY, spells_a_day: [{ level: 1, count: 1 }] }, chosen: over });
+    const sheet = await openPray(user);
+    await user.click(sheet.getByRole('button', { name: 'Pray' }));
+    await waitFor(() => expect(play().chosen).toEqual(over));
+    // The rest cuts the reduced level to its first entries in order (MP-2's reader).
+    expect(afterRest({ prepared: [], chosen: over }, { cut: [{ level: 1, count: 1 }] }).prepared).toEqual([{ spell: 'glimmer', level: 1 }]);
   });
 
   it('6. favoured again: the sheet opens as 84-D1, the GM’s words kept but unseen', async () => {

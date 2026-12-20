@@ -12,6 +12,7 @@ import { PinnedName, StackedButton } from '../../ui/parts.tsx';
 import { castingKindOf } from '../../modules/characters/magicTabView.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import type { characterFigures } from '../fromSetting.ts';
+import { chooseIn } from '../chooseWords.ts';
 import { SpellSheet, useCast } from '../MagicTab.tsx';
 import { prepareSource } from '../PrepareScreen.tsx';
 import { spellFacts } from '../spellFacts.ts';
@@ -37,9 +38,9 @@ export interface PinnedSpellsInput {
 const pinnedSpellState = (block: PinnedSpellBlock) => (!block.ready ? 'Not ready today' : block.atWill ? 'At will' : `Ready, ${block.left} of ${block.times} left`);
 
 /** Why Cast can't cast (hard rule 10, psb-5): the blocked-action pop-up's line. */
-function cantCastWords(block: PinnedSpellBlock, name: string, choosesAtOnce: boolean): string {
+function cantCastWords(block: PinnedSpellBlock, name: string, choosesAtOnce: boolean, where: string): string {
   if (block.ready) return `There are no castings of it left today. ${name} is ready again after you rest.`;
-  return choosesAtOnce ? `${name} isn't ready today. Choose it in Prepare: what you choose is ready at once.` : `${name} isn't ready today. Choose it in Prepare; it's ready after you rest.`;
+  return choosesAtOnce ? `${name} isn't ready today. Choose it in ${where}: what you choose is ready at once.` : `${name} isn't ready today. Choose it in ${where}; it's ready after you rest.`;
 }
 
 /**
@@ -94,7 +95,7 @@ export function PinnedSpells({
   function cast(b: (typeof blocks)[number], { reversed = false, fromBlock = false }: { reversed?: boolean; fromBlock?: boolean } = {}) {
     const name = choiceOf(b).name;
     const level = b.ready ? b.castLevel : null;
-    if (level === null) return blocked.explain(`Can't cast ${name}`, cantCastWords(b, name, firstSpellsOpen(play)));
+    if (level === null) return blocked.explain(`Can't cast ${name}`, cantCastWords(b, name, firstSpellsOpen(play), chooseIn(castingKindOf(figures.klass))));
     // A reversible spell whose way is chosen at the cast asks which way first, on its sheet (G-250; 84-F1).
     if (fromBlock && facts.packSpells.has(b.spell) && facts.reverseOf(b.spell)?.at === 'cast') return setOpen(b.spell);
     setOpen(null);

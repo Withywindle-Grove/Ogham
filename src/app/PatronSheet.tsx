@@ -14,6 +14,7 @@ import type { Patron } from '../modules/characters/patrons.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { BookFacesScope, Dialog } from '../ui/Dialog.tsx';
 import { PatronMask } from '../ui/PatronMask.tsx';
+import { StackedButton } from '../ui/parts.tsx';
 import { readStandingDated, type StandingRead } from './patronStandingRead.ts';
 import './PatronSheet.css';
 
@@ -166,9 +167,11 @@ function GmCard({ patron, words, onRules, onClose, children }: { patron: Patron;
                 Rules: Deity disfavour ›
               </button>
             )}
-            <button type="button" className="button-primary patron-sheet__done" onClick={onClose}>
-              Done
-            </button>
+            {/* The same Done as Reduced spellcasting's foot (84-N3): the tick at the left, 16 px words (review of PR
+                1320, nit 1; 84-N2 draws no tick: a departure for sitting C). */}
+            <div className="rest-sheet__buttons">
+              <StackedButton icon="tick" label="Done" variant="primary" onClick={onClose} />
+            </div>
           </div>
         </div>
       </Dialog>

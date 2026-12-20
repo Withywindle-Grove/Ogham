@@ -14,7 +14,8 @@
 //   4. Reduced spellcasting opens its sheet (84-N3): a level a row, "normally 2 a day", its stepper from 0 up to the
 //      normal count; 0 withholds the level ("normally 1 a day, withheld"); Done closes it, and the pop-up's row says
 //      "Level 2 spells withheld".
-//   5. Switching Favoured back on hides the penalty and keeps the words: off again, they are all back.
+//   5. Switching Favoured back on clears the penalty, the level counts and the words (Francis, 19 Dec 2026: favoured
+//      is the default state with no notes); off again starts empty; the log's Undo brings them back.
 //   6. The log's Undo of a change gives the standing before it back.
 //   7. A demon patron works the same way.
 //   8. The words: a reduced level's row and line, and a level back at its normal count leaving the list.
@@ -199,20 +200,27 @@ describe('the GM’s patron pop-up (MP-6; 84-N2, 84-N2b)', () => {
     expect(within(popUp).getByRole('button', { name: 'Reduced spellcasting' }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('5. Favoured back on hides the penalty and keeps the words; off again brings them back', async () => {
-    const { user } = await aldoAsGm({ favoured: false, since: 0, rolls: 1, spells_a_day: [{ level: 2, count: 0 }], why: 'Left the shrine burning.', atone: 'Rekindle the shrine lamp.' });
+  it('5. Favoured back on clears the penalty, the counts and the words; off again starts empty; the log’s Undo brings them back', async () => {
+    const { user, campaign, gm, gmUser } = await aldoAsGm({ favoured: false, since: 0, rolls: 1, spells_a_day: [{ level: 2, count: 0 }], other: 'No lantern lights for him', why: 'Left the shrine burning.', atone: 'Rekindle the shrine lamp.' });
     const popUp = await openPopUp(user);
     await user.click(favouredSwitch(popUp));
     await waitFor(() => expect(row().favoured).toBe(true));
     expect(within(popUp).queryByRole('group', { name: 'Penalty' })).toBeNull();
     expect(within(popUp).queryByLabelText('Why (optional)')).toBeNull();
-    expect(row()).toMatchObject({ rolls: 1, spells_a_day: [{ level: 2, count: 0 }], why: 'Left the shrine burning.', atone: 'Rekindle the shrine lamp.' });
+    expect(row()).toMatchObject({ rolls: null, spells_a_day: [], other: null, why: null, atone: null });
     await user.click(favouredSwitch(popUp));
     await waitFor(() => expect(row().favoured).toBe(false));
-    expect(within(within(popUp).getByRole('group', { name: 'Penalty to rolls' })).getByText('−1')).toBeTruthy();
-    expect((within(popUp).getByLabelText('Why (optional)') as HTMLInputElement).value).toBe('Left the shrine burning.');
-    expect((within(popUp).getByLabelText('To atone (optional)') as HTMLInputElement).value).toBe('Rekindle the shrine lamp.');
-    expect(within(popUp).getByRole('button', { name: /Level 2 spells withheld/ })).toBeTruthy();
+    expect(within(popUp).queryByRole('group', { name: 'Penalty to rolls' })).toBeNull();
+    expect((within(popUp).getByLabelText('Why (optional)') as HTMLInputElement).value).toBe('');
+    expect((within(popUp).getByLabelText('To atone (optional)') as HTMLInputElement).value).toBe('');
+    expect(within(popUp).getByRole('button', { name: 'Reduced spellcasting' }).getAttribute('aria-pressed')).toBe('false');
+    // The log's Undo of "favoured" puts the penalty and the words back (the undo of "off again" first).
+    for (const nth of [0, 1]) {
+      const line = [...world.tables.events].reverse().filter((e) => e.target_table === 'patron_standings' && !e.reverts_event_id && !world.tables.events.some((u) => u.reverts_event_id === e.id))[0]!;
+      const undone = await runCommand(registry, world.db, gmUser, undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: gm });
+      expect(undone.ok, `undo ${nth + 1}`).toBe(true);
+    }
+    expect(row()).toMatchObject({ favoured: false, rolls: 1, spells_a_day: [{ level: 2, count: 0 }], other: 'No lantern lights for him', why: 'Left the shrine burning.', atone: 'Rekindle the shrine lamp.' });
   });
 
   it('6. the log’s Undo of a change gives the standing before it back', async () => {

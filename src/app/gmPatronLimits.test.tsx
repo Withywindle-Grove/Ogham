@@ -9,15 +9,20 @@
 //   2. The −X to rolls stepper at −99 says why in its pop-up's body, not only its title.
 //   3. When the database refuses one of three quick changes, the changes after it are saved on what the database holds,
 //      and the pop-up shows what is stored.
+//   4. The log's Undo of a single level step, and of a rolls step, each gives the standing before it back.
+//   5. The pop-up's Done and Reduced spellcasting's Done are the same button, the tick at the left (nit 1).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { undoChange } from '../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { registry } from './services.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -81,27 +86,31 @@ async function aldoAsGm(standing: Record<string, unknown>, db: (world: FakeWorld
   const today = await screen.findByRole('group', { name: 'Magic today' });
   await user.click(within(today).getByRole('button', { name: /^Serves/ }));
   const popUp = await screen.findByRole('dialog', { name: 'The Lantern Saint' });
-  return { user, popUp };
+  const gmUser = { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser;
+  return { user, popUp, gm, campaign, gmUser };
 }
 
 const row = () => world.tables.patron_standings[0]!;
-const standingEvents = () => world.tables.events.filter((e) => e.table_name === 'patron_standings').length;
+const standingEvents = () => world.tables.events.filter((e) => e.target_table === 'patron_standings').length;
 
 describe('the GM’s patron pop-up at its limits (review of PR 1320, finding 5)', () => {
-  it.fails('1. a level’s stepper at its limits says why in a pop-up and sends nothing', async () => {
+  it('1. a level’s stepper at its limits says why in a pop-up and sends nothing', async () => {
     const { user, popUp } = await aldoAsGm({ favoured: false, since: 0, spells_a_day: [{ level: 2, count: 0 }] });
     await user.click(within(popUp).getByRole('button', { name: 'Reduced spellcasting: Level 2 spells withheld' }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Reduced spellcasting' }));
     const before = standingEvents();
     await user.click(within(sheet.getByRole('group', { name: 'Level 1 spells a day' })).getByRole('button', { name: 'More Level 1 spells a day' }));
     expect(await screen.findByText('Level 1 gives 2 a day normally.')).toBeTruthy();
+    // The pop-up from the button takes the next tap to close (ButtonTip); Escape closes it here.
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByText('Level 1 gives 2 a day normally.')).toBeNull());
     await user.click(within(sheet.getByRole('group', { name: 'Level 2 spells a day' })).getByRole('button', { name: 'Less Level 2 spells a day' }));
     expect(await screen.findByText('Level 2 is withheld at 0.')).toBeTruthy();
     expect(standingEvents()).toBe(before);
     expect(row().spells_a_day).toEqual([{ level: 2, count: 0 }]);
   });
 
-  it.fails('2. −X to rolls at −99 says why in the pop-up’s body', async () => {
+  it('2. −X to rolls at −99 says why in the pop-up’s body', async () => {
     const { user, popUp } = await aldoAsGm({ favoured: false, since: 0, rolls: 99 });
     await user.click(within(within(popUp).getByRole('group', { name: 'Penalty to rolls' })).getByRole('button', { name: 'More Penalty to rolls' }));
     const said = (await screen.findByText('The penalty is at most −99.')).closest<HTMLElement>('[role="status"]')!;
@@ -109,8 +118,42 @@ describe('the GM’s patron pop-up at its limits (review of PR 1320, finding 5)'
   });
 });
 
+describe('the log’s Undo of one step, and the two Done buttons (review of PR 1320)', () => {
+  it('4. the log’s Undo of a single level step, and of a rolls step, each gives the standing before it back', async () => {
+    const { user, popUp, gm, campaign, gmUser } = await aldoAsGm({ favoured: false, since: 0, rolls: 1 });
+    const undoNewest = async () => {
+      const line = [...world.tables.events].reverse().find((e) => e.target_table === 'patron_standings' && !e.reverts_event_id && !world.tables.events.some((u) => u.reverts_event_id === e.id))!;
+      return runCommand(registry, world.db, gmUser, undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: gm });
+    };
+    // A rolls step, undone by name.
+    await user.click(within(within(popUp).getByRole('group', { name: 'Penalty to rolls' })).getByRole('button', { name: 'More Penalty to rolls' }));
+    await waitFor(() => expect(row().rolls).toBe(2));
+    expect((await undoNewest()).ok).toBe(true);
+    expect(row().rolls).toBe(1);
+    // A single level step, undone.
+    await user.click(within(popUp).getByRole('button', { name: 'Reduced spellcasting' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Reduced spellcasting' }));
+    await user.click(within(sheet.getByRole('group', { name: 'Level 1 spells a day' })).getByRole('button', { name: 'Less Level 1 spells a day' }));
+    await waitFor(() => expect(row().spells_a_day).toEqual([{ level: 1, count: 1 }]));
+    expect((await undoNewest()).ok).toBe(true);
+    expect(row().spells_a_day).toEqual([]);
+    expect(row().rolls).toBe(1);
+  });
+
+  it('5. the pop-up’s Done and Reduced spellcasting’s Done are the same button: the tick at the left', async () => {
+    const { user, popUp } = await aldoAsGm({ favoured: false, since: 0 });
+    const done = within(popUp).getByRole('button', { name: 'Done' });
+    expect(done.className).toContain('stacked-button');
+    expect(done.querySelector('svg.icon')).not.toBeNull();
+    await user.click(within(popUp).getByRole('button', { name: 'Reduced spellcasting' }));
+    const sheetDone = within(await screen.findByRole('dialog', { name: 'Reduced spellcasting' })).getByRole('button', { name: 'Done' });
+    expect(sheetDone.className).toBe(done.className);
+    expect(sheetDone.querySelector('svg.icon')!.innerHTML).toBe(done.querySelector('svg.icon')!.innerHTML);
+  });
+});
+
 describe('a refused save among quick changes (review of PR 1320, nit 3)', () => {
-  it.fails('3. the changes after a refused one are saved on what the database holds, and the pop-up shows it', async () => {
+  it('3. the changes after a refused one are saved on what the database holds, and the pop-up shows it', async () => {
     // The stand-in holds each standing save until `release`, then refuses the second of them.
     let calls = 0;
     let release = () => {};

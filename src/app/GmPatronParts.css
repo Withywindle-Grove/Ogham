@@ -43,7 +43,9 @@
   box-sizing: border-box;
   font: inherit;
   font-size: var(--text-16);
-  resize: vertical;
+  /* Grows with its words (84-N2): `field-sizing` where the browser has it, else WordsField sets the height from its
+     words (review of PR 1320, nit 4). No grip: the frame draws none. */
+  resize: none;
   field-sizing: content;
   min-block-size: var(--tap);
 }

@@ -38,6 +38,7 @@ import { NextRestSheet } from './NextRestSheet.tsx';
 import { prepareSource, slotsToFill } from './PrepareScreen.tsx';
 import { SpellBookSheet } from './SpellBookSheet.tsx';
 import { SpellLists } from './SpellLists.tsx';
+import { chooseAtOnce, nothingChosen } from './chooseWords.ts';
 import { SpellSheet } from './SpellSheet.tsx';
 import { turningFor, useTurn } from './turnUndead.tsx';
 
@@ -49,11 +50,8 @@ import { spellFacts } from './spellFacts.ts';
 
 type Figures = ReturnType<typeof characterFigures>;
 
-/** "Nothing ready"'s line for a caster who hasn't chosen (mockup magic/04; B's Departure 2, back with C and D). */
-export const NOTHING_CHOSEN = "You haven't chosen since your last rest. Choose in Prepare; they're ready after you rest.";
-
-/** "Nothing ready"'s line while the first spells are open (fsr-10; page 46, 46A). */
-export const CHOOSE_AT_ONCE = 'Choose in Prepare. What you choose is ready at once.';
+// "Nothing ready"'s words and where a caster chooses: their own file (cs-10), kept exported from here for their readers.
+export { CHOOSE_AT_ONCE, chooseAtOnce, chooseIn, NOTHING_CHOSEN, nothingChosen } from './chooseWords.ts';
 
 /**
  * Next rest's line while the first spells are open (fsr-9; 46A, 46C): "Ready at once", with the slots a choice
@@ -318,7 +316,7 @@ export function MagicTab({
               <RowList>
                 {/* Frame 04's sentence, only while nothing is chosen, so its first half holds (a choice waiting for
                     the rest says "Nothing ready" alone). */}
-                <ListRow title="Nothing ready" {...(caster && atOnce ? { sub: CHOOSE_AT_ONCE } : caster && !(play.chosen?.length) ? { sub: NOTHING_CHOSEN } : {})} />
+                <ListRow title="Nothing ready" {...(caster && atOnce ? { sub: chooseAtOnce(kind) } : caster && !(play.chosen?.length) ? { sub: nothingChosen(kind) } : {})} />
               </RowList>
             ) : (
               levels.map((l) => {

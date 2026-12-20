@@ -12,7 +12,7 @@
 //   3. Same as today drops a choice, with a toast and Undo.
 //   4. A class with `duplicates: false` refuses a second copy with a pop-up (never a disabled button).
 //   5. A reversible spell under `reverseAt: "memorise"` offers its two ways; the way picked is saved, the tab says
-//      "⇄ memorised as Make fear", and Cast casts that way.
+//      "⇄ memorised as Make fear", and Cast casts that way; a choice holding both ways shows neither pressed (5c).
 //   6. "Rules: Memorising spells ›" opens Magic rules at that section.
 //   7. A divine caster's Pray opens the Pray sheet (MP-4), never Memorise or Prepare.
 //   8. The rule's words follow the class's recovery and say a book caster memorises only from the book at hand.
@@ -192,6 +192,15 @@ describe('Memorise (MP-3; 84-C1, 84-P2)', () => {
     await user.click(sheet.getByRole('button', { name: 'More Unmake fear' }));
     await user.click(sheet.getByRole('button', { name: 'Memorise' }));
     await waitFor(() => expect(play().chosen).toEqual([{ spell: 'glimmer', level: 1 }, { spell: 'unmake-fear', level: 1, reversed: true }]));
+  });
+
+  it('5c. a choice holding both ways of a spell shows neither way pressed (review of PR 1320, fix line 2)', async () => {
+    const both = [{ spell: 'unmake-fear', level: 1 }, { spell: 'unmake-fear', level: 1, reversed: true as const }];
+    const user = await caster('arcane', { memoriseWay: true, chosen: both });
+    const sheet = await openMemorise(user);
+    const ways = within(sheet.getByRole('group', { name: 'Memorise Unmake fear as' }));
+    expect(ways.getByRole('button', { name: 'Unmake fear' }).getAttribute('aria-pressed')).toBe('false');
+    expect(ways.getByRole('button', { name: 'Make fear' }).getAttribute('aria-pressed')).toBe('false');
   });
 
   it('5b. a spell ready its reversed way: "⇄ memorised as Make fear" on its row, and Cast casts it that way', async () => {

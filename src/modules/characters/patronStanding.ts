@@ -16,7 +16,7 @@ export interface SpellsADay {
   count: number;
 }
 
-/** What the GM sets: the whole standing at once (the words are kept while favoured). */
+/** What the GM sets: the whole standing at once (favoured holds no penalty and no words: turning it on clears them). */
 export interface StandingSet {
   favoured: boolean;
   /** X of "−X to rolls"; null for none. */

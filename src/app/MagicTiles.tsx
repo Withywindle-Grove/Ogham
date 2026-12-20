@@ -198,9 +198,10 @@ export function MagicTiles({
                   </>
                 );
               return onServes ? (
-                <TapTile key="serves" cols={tall ? 2 : 4} label="Serves" figure={named} onOpen={() => onServes(tile.patron)} />
+                // Across on a phone (84-RP2: Serves, then Running now alone; review of PR 1320, finding 6).
+                <TapTile key="serves" cols={tall ? 2 : 4} phone="full" label="Serves" figure={named} onOpen={() => onServes(tile.patron)} />
               ) : (
-                <Tile key="serves" cols={tall ? 2 : 4} label="Serves" figure={named} />
+                <Tile key="serves" cols={tall ? 2 : 4} phone="full" label="Serves" figure={named} />
               );
             }
           case 'spellSave':

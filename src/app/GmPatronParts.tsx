@@ -3,14 +3,16 @@
 // device the pop-up (`PatronSheet`, MP-5) takes these in its `gm` slot:
 //   GmPatronParts             "Favoured" with its switch (on: favoured, glowing gold); while off, Penalty (−X to rolls
 //                             with a stepper, Reduced spellcasting, Other with words; pick any), Why (optional) and To
-//                             atone (optional). In favour they hide, and their words are kept (story 51).
+//                             atone (optional). Favoured is the default state with no notes: turning it on clears
+//                             the penalty, the level counts and the words (Francis, 19 Dec 2026); the log's Undo brings
+//                             them back.
 //   ReducedSpellcastingSheet  84-N3: a stepper a spell level of the class, "normally 2 a day", 0 withholds; Done.
 //   PatronPopUp               the Magic tab's door: the player's pop-up, with the GM's parts on the GM's device.
 // Each change saves at once through `setPatronStanding` (MP-1). No toast: every change shows in place (06, Toasts with
 // Undo, table 92-T, as #1337 sorted the Magic tab); the changed control glows once (`useTapGlow`) and the log keeps its
 // Undo. A refusal is the pop-up from the tapped control (`sayFailed`). A demon patron works the same way: nothing here
 // reads the patron's kind.
-import { useId, useRef, useState, type ComponentProps } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { setPatronStanding, type PatronStanding, type SpellsADay, type StandingSet } from '../modules/characters/patronStanding.ts';
@@ -69,6 +71,9 @@ export function GmPatronParts({
   // The set as the GM has made it, ahead of the database: each change sends the whole set, one after another.
   const [set, setSet] = useState<StandingSet>(() => setOf(standing));
   const latest = useRef(set);
+  // What the database holds: each save is sent on it, so a change it refused is not carried on by the saves after.
+  const held = useRef(set);
+  const rolledBack = useRef(false);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   // A pick turned on before it holds anything (Reduced spellcasting before a level moves, Other before its words).
   const [picked, setPicked] = useState({ reduced: false, other: false });
@@ -84,16 +89,31 @@ export function GmPatronParts({
     setSet(next);
     const button = tappedButton();
     queue.current = queue.current.then(async () => {
-      const result = await runCommand(registry, db, user, setPatronStanding, { character: { id: character.id, campaignId: character.campaignId }, ...next });
+      const sent = { ...held.current, ...change };
+      const result = await runCommand(registry, db, user, setPatronStanding, { character: { id: character.id, campaignId: character.campaignId }, ...sent });
       if (!result.ok) {
         // Back to what the database holds, and say why from the tapped control.
-        latest.current = setOf(standing);
-        setSet(latest.current);
+        rolledBack.current = true;
+        latest.current = held.current;
+        setSet(held.current);
         return sayFailed(blocked.explain, toast, result.message, button);
+      }
+      held.current = setOf(result.value);
+      // After a refusal the pop-up shows what is stored, as each later save comes back.
+      if (rolledBack.current) {
+        latest.current = held.current;
+        setSet(held.current);
       }
       saved(result.value);
       glow(glowId);
     });
+  }
+
+  // Favoured is the default state with no notes (Francis, 19 Dec 2026): on clears the penalty, the counts and the words.
+  function setFavoured(on: boolean) {
+    if (!on) return save({ favoured: false }, 'favoured');
+    setPicked({ reduced: false, other: false });
+    save({ favoured: true, rolls: null, spellsADay: [], other: null, why: null, atone: null }, 'favoured');
   }
 
   const levels = slots.map((normal, i) => ({ level: i + 1, normal })).filter((l) => l.normal > 0);
@@ -103,7 +123,7 @@ export function GmPatronParts({
   return (
     <div className="gm-patron">
       <div className={glowClass('gm-patron__favoured', 'favoured')}>
-        <Switch label={<b>Favoured</b>} on={set.favoured} favoured onChange={(on) => save({ favoured: on }, 'favoured')} />
+        <Switch label={<b>Favoured</b>} on={set.favoured} favoured onChange={(on) => setFavoured(on)} />
       </div>
       {!set.favoured && (
         <>
@@ -153,7 +173,7 @@ export function GmPatronParts({
                         figure={`−${set.rolls}`}
                         onChange={(n) => save({ rolls: n }, 'rolls-step')}
                         onLimit={(side) =>
-                          blocked.explain(side === 'min' ? 'The penalty is at least −1.' : 'The penalty is at most −99.', side === 'min' ? 'To drop it, tap −X to rolls.' : '', tappedButton())
+                          blocked.explain(side === 'min' ? 'The penalty is at least −1.' : 'The penalty is at most −99.', side === 'min' ? 'To drop it, tap −X to rolls.' : 'To make it lighter, tap −.', tappedButton())
                         }
                       />
                     }
@@ -179,6 +199,13 @@ export function GmPatronParts({
             who={character.name}
             levels={levels.map((l) => ({ ...l, count: set.spellsADay.find((c) => c.level === l.level)?.count ?? l.normal }))}
             onStep={(level, count, normal) => save({ spellsADay: withLevel(latest.current.spellsADay, level, count, normal) }, 'reduced-row')}
+            onLimit={(level, side, normal) =>
+              blocked.explain(
+                side === 'min' ? `Level ${level} is withheld at 0.` : `Level ${level} gives ${normal} a day normally.`,
+                side === 'min' ? 'To give it back, tap +.' : 'A penalty only lowers it. To lift the penalty, turn Favoured on.',
+                tappedButton(),
+              )
+            }
             onClose={() => {
               setReducing(false);
               // Nothing reduced: the pick goes back off.
@@ -198,6 +225,14 @@ export function GmPatronParts({
  */
 function WordsField({ id, label, heading = false, stored, onSave, className }: { id: string; label: string; heading?: boolean; stored: string | null; onSave: (words: string | null) => void; className: string }) {
   const [text, setText] = useState(stored ?? '');
+  const box = useRef<HTMLTextAreaElement>(null);
+  // Where the browser lacks `field-sizing: content` (review of PR 1320, nit 4), the box takes its words' height.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || typeof CSS === 'undefined' || CSS.supports?.('field-sizing', 'content')) return;
+    el.style.blockSize = 'auto';
+    el.style.blockSize = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`; // its words, and its border
+  }, [text]);
   const leave = () => {
     const words = text.trim() === '' ? null : text.trim();
     if (words !== stored) onSave(words);
@@ -211,6 +246,7 @@ function WordsField({ id, label, heading = false, stored, onSave, className }: {
       )}
       {/* A box that grows with its words (two lines to start), so a long line wraps rather than hides (84-N2's atone). */}
       <textarea
+        ref={box}
         id={id}
         rows={2}
         className="field__input gm-patron__input"
@@ -239,11 +275,14 @@ export function ReducedSpellcastingSheet({
   who,
   levels,
   onStep,
+  onLimit,
   onClose,
 }: {
   who: string;
   levels: readonly { level: number; normal: number; count: number }[];
   onStep: (level: number, count: number, normal: number) => void;
+  /** A step tapped at a limit (0, or the normal count): the pop-up says why, and nothing is sent (hard rule 10). */
+  onLimit: (level: number, side: 'min' | 'max', normal: number) => void;
   onClose: () => void;
 }) {
   return (
@@ -256,7 +295,7 @@ export function ReducedSpellcastingSheet({
               key={l.level}
               title={<b className="rest-row__chosen">{`Level ${l.level}`}</b>}
               sub={normallyLine(l.normal, l.count)}
-              control={<Stepper label={`Level ${l.level} spells a day`} value={l.count} min={0} max={l.normal} onChange={(n) => onStep(l.level, n, l.normal)} />}
+              control={<Stepper label={`Level ${l.level} spells a day`} value={l.count} min={0} max={l.normal} onChange={(n) => onStep(l.level, n, l.normal)} onLimit={(side) => onLimit(l.level, side, l.normal)} />}
             />
           ))}
         </RowList>

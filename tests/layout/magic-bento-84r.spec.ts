@@ -11,6 +11,9 @@
 //   3. Cast and Turn are 56 px high and 128 px wide; on a phone at least 96 px wide, and Cast stays whole beside the
 //      long name.
 //   4. Nothing spills sideways, and the page's layout and accessibility checks find nothing.
+//   5. Spell save's ⓘ opens only the save's sheet (84-R3).
+//   6. Spell lists shows the own lists and More lists, then every list and Fewer lists (84-R4, 84-R4b).
+//   7. On a phone Serves runs across, and Pray's spell names are bold, a spell not chosen too (84-RP2, 84-D1).
 // Each run saves the frame's picture (`layout-screens/84-<frame>-magic-bento-<size>-<kind>-<scheme>.png`).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -106,3 +109,60 @@ for (const size of SIZES) {
     });
   }
 }
+
+// The sheets the bento opens (review of PR 1320, finding 3): 84-R3, Spell save's ⓘ, only this save's sheet; 84-R4,
+// Spell lists with the character's own lists first and "More lists ▾"; 84-R4b, after More, every list and "Fewer lists
+// ▴". At 1180 px, light and dark; each saves its picture (`84-R3-…`, `84-R4-…`, `84-R4b-…`).
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`84-R3, 84-R4, 84-R4b (1180, ${scheme})`, () => {
+    test.use({ viewport: { width: 1180, height: 820 } });
+
+    test(`5. Spell save's ⓘ opens only the save's sheet (84-R3, ${scheme})`, async ({ page }) => {
+      await openMagic(page, 'arcane', scheme);
+      await page.getByRole('group', { name: 'Magic today' }).locator('.magic-save').getByRole('button').first().click();
+      const sheet = page.getByRole('dialog', { name: /Save vs spells/ });
+      await expect(sheet).toBeVisible();
+      await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/84-R3-spell-save-sheet-1180-${scheme}.png` });
+    });
+
+    test(`6. Spell lists: own lists first, More lists, then every list and Fewer lists (84-R4, 84-R4b, ${scheme})`, async ({ page }) => {
+      await openMagic(page, 'arcane', scheme);
+      await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: 'Spell lists' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Spell lists' });
+      await expect(sheet).toBeVisible();
+      await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+      const more = sheet.getByRole('button', { name: 'More lists ▾' });
+      await expect(more).toBeVisible();
+      expect(await layoutProblems(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/84-R4-spell-lists-own-1180-${scheme}.png` });
+      await more.click();
+      await expect(sheet.getByRole('button', { name: 'Fewer lists ▴' })).toBeVisible();
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/84-R4b-spell-lists-more-1180-${scheme}.png` });
+    });
+  });
+}
+
+// The frames' type and the phone's Serves (review of PR 1320, finding 6): on 84-RP2 Serves runs across the phone, above
+// Running now; on the rest sheets every spell's name is bold, chosen or not (84-C1, 84-D1, 84-P2).
+test.describe('84-RP2 Serves, and the rest sheet names (375)', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('7. Serves runs across the phone; Pray’s names are bold, a spell not chosen too', async ({ page }) => {
+    await openMagic(page, 'divine', 'light');
+    const bento = page.getByRole('group', { name: 'Magic today' });
+    const serves = await box(bento.getByRole('button', { name: /^Serves/ }).locator('xpath=ancestor-or-self::*[contains(@class, "tile")][1]'));
+    const grid = await box(bento);
+    expect(serves.width, 'Serves takes the phone’s two columns').toBeGreaterThan(grid.width * 0.9);
+    await bento.locator('.magic-rest').getByRole('button', { name: 'Pray' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Pray' });
+    await expect(sheet).toBeVisible();
+    const weights = await sheet.locator('.list-row__title').evaluateAll((titles) => titles.map((t) => getComputedStyle(t.querySelector('b') ?? t).fontWeight));
+    expect(weights.length, 'the sheet lists spells').toBeGreaterThan(0);
+    for (const w of weights) expect(Number(w), 'every name is bold').toBeGreaterThanOrEqual(600);
+  });
+});

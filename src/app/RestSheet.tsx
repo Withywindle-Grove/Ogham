@@ -53,13 +53,15 @@ export function RestSpellRow({
   onFewer: () => void;
   onOpen: () => void;
 }) {
-  const sub = [step.atCast ? AT_CAST_LINE : '', line].filter(Boolean).join(', ');
+  // A spell whose way is chosen at the cast reads that alone, no range words (84-D1; review of PR 1320, finding 6).
+  const sub = step.atCast ? AT_CAST_LINE : line;
   // + stops where it would be refused (the level is full, or the class takes no second copy) and still answers why
   // (never a disabled button): `onLimit` sends both ends to the caller's pop-up.
   const max = step.refusal ? step.count : step.count + level.empty;
   const row = (
     <ListRow
-      title={step.count > 0 ? <b className="rest-row__chosen">{name}</b> : name}
+      // Every name bold, chosen or not (84-C1, 84-D1, 84-P2 draw "Ward of the fen" at 0 bold; finding 6).
+      title={<b className="rest-row__chosen">{name}</b>}
       {...(sub ? { sub } : {})}
       openLabel={[name, sub].filter(Boolean).join(', ')}
       onOpen={onOpen}
@@ -88,12 +90,14 @@ export function RestSpellRow({
   );
 }
 
-/** A spell of a level the patron withholds (84-D2): its name greyed, "withheld by the Lantern Saint", no stepper; ⓘ says why. */
+/**
+ * A spell of a level the patron withholds (84-D2, redrawn): its name greyed and ⓘ, no stepper. "withheld by the Lantern
+ * Saint" is moved behind ⓘ: the ⓘ's words and the row's spoken name, not a line on the row (review of PR 1320, finding 2).
+ */
 export function RestWithheldRow({ name, by, onOpen }: { name: string; by: string; onOpen: () => void }) {
-  const sub = withheldLine(by);
   return (
     <div className="rest-row--withheld">
-      <ListRow title={name} sub={sub} openLabel={`${name}, ${sub}`} onOpen={onOpen} control={<InfoWords title={`${name} is withheld`} words={withheldWhy(by)} />} />
+      <ListRow title={name} openLabel={`${name}, ${withheldLine(by)}`} onOpen={onOpen} control={<InfoWords title={`${name} is withheld`} words={withheldWhy(by)} />} />
     </div>
   );
 }
