@@ -1,7 +1,8 @@
 // Tests for .claude/cloud/setup.sh (retro of the takeover, 11 Dec 2026, finding 1). Purposes, as sentences:
 // - Run in a clean home, the script writes settings.json and an executable guard wrapper, settings.json parses, and
 //   it exits 0. The executable bit is checked off Windows only: NTFS keeps no such bit, so Node reports none there.
-// - Git checks the script out with LF line ends on every machine, so bash on Windows does not read a CR on each line.
+// - Git's attributes give the script text and eol=lf, so a new checkout is LF on every machine and bash on Windows
+//   does not read a CR on each line.
 // - The script file holds only printable ASCII, so a copy taken from it carries no non-breaking space.
 // - A copy whose JSON holds non-breaking spaces (the 11 Dec fault) still writes a settings.json that parses.
 // - A copy whose JSON is broken exits non-zero and says the guards are off, so the environment shows the failure.
@@ -52,7 +53,7 @@ describe('.claude/cloud/setup.sh', () => {
     }
   });
 
-  it('is checked out with LF line ends on every machine', () => {
+  it("gets text and eol=lf from git's attributes, so a new checkout is LF", () => {
     const attr = execFileSync('git', ['check-attr', 'text', 'eol', '--', '.claude/cloud/setup.sh'], {
       env: withoutGitVariables(process.env),
       encoding: 'utf8',
