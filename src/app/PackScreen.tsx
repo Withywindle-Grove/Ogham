@@ -70,6 +70,7 @@ import type { EquipSheet } from './EquipWarning.tsx';
 import type { CharacterLightView } from './LightSection.tsx';
 import { registry } from './services.ts';
 import { usePlayerView, useViewer } from './playerView.ts';
+import { asPlayerSees } from '../modules/inventory/playerFace.ts';
 import { markFindsSeen, type FindEntry } from '../modules/characters/findsSeen.ts';
 import { anchorIn, FINDS_NOT_MARKED, packFindsOf, readPackFinds, type PackFinds } from './packFinds.ts';
 import { FindCard } from './FindCard.tsx';
@@ -305,7 +306,13 @@ function PackTab({
     if (!outside) return null;
     return { lines: [...stored.lines], carriers: [...stored.carriers], ...outside, hidden: new Map(), treasure: new Map(stored.treasure), finds: stored.pack?.finds ?? null };
   }, [stored, outside]);
-  const loaded = stored !== undefined ? storeLoaded : ownLoaded;
+  // The GM's view as the player shows the player's face of a hidden magic thing (third delta review of PR 1060, finding 3).
+  const asPlayer = usePlayerView() !== null;
+  const shownLoaded = stored !== undefined ? storeLoaded : ownLoaded;
+  const loaded = useMemo(
+    () => (asPlayer && shownLoaded && shownLoaded !== 'error' ? { ...shownLoaded, lines: shownLoaded.lines.map(asPlayerSees) } : shownLoaded),
+    [asPlayer, shownLoaded],
+  );
   const answered = loaded !== null;
   useEffect(() => {
     if (answered) onRead?.();

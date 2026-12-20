@@ -109,12 +109,11 @@ export function sparkShown(line: Pick<InventoryLine, 'category' | 'identified' |
 /**
  * Whether a line's type is left out for who looks (review of PR 1060; pt-25, hard rule 5; ruling (b), 20 Dec, 85-F1): a
  * player reads no type on a line not identified whose "magic" is untold, whatever category it carries (the database sends
- * the face's, "ring"), so the type never tells magic from plain; nor on a magic category whose spark is shut. The GM does.
+ * the face's, "ring"), so the type never tells magic from plain. The GM's view as the player reads the face too
+ * (`asPlayerSees`, playerFace.ts). The GM's own view reads it always.
  */
-export function typeHidden(line: Pick<InventoryLine, 'category' | 'identified' | 'revealedFields'>, gm: boolean): boolean {
-  if (gm) return false;
-  if (line.identified === false && !(line.revealedFields ?? []).includes('magic')) return true;
-  return /(^|-)magic(-|$)/.test(line.category) && !sparkShown(line, false);
+export function typeHidden(line: Pick<InventoryLine, 'identified' | 'revealedFields'>, gm: boolean): boolean {
+  return !gm && line.identified === false && !(line.revealedFields ?? []).includes('magic');
 }
 
 /**
