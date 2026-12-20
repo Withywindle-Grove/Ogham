@@ -544,6 +544,32 @@ describe('gathering the open flags at the top', () => {
     expect(ticketSummary(bold, '#905')).not.toContain('One number');
   });
 
+  // Purpose: a "### Frames" section (one line per frame: id, URL, selector, each ≠ line marked fixed or departure) stays in
+  // a ticket's summary, because the review brief copies it (retro of Magic 9b, finding 2).
+  it('keeps a Frames section in a ticket summary', () => {
+    const text = [
+      '# #1320 Patron row',
+      'Builder: Opus.',
+      '',
+      '## 1. What\'s built',
+      '- A long description.',
+      '',
+      '## 4. Departures',
+      'none',
+      '',
+      '### Frames',
+      '- 84-N1 http://localhost/gallery#patron `.patron-card`: `font-size 14px ≠ 16px` fixed',
+      '',
+      '## 9. One number',
+      '0',
+    ].join('\n');
+    const summary = ticketSummary(text, '#1320');
+    expect(summary).toContain('### Frames\n- 84-N1 http://localhost/gallery#patron');
+    expect(summary).not.toContain('A long description');
+    const own = text.replace('### Frames', '## 5. Frames');
+    expect(ticketSummary(own, '#1320')).toContain('## 5. Frames\n- 84-N1');
+  });
+
   // A text with no Departures section this can read gives no summary, and the whole text goes in, said in one line.
   it('appends the whole text when the summary finds no Departures section', () => {
     expect(ticketSummary('## LW6 (#906)\n\n### 1. What is built\n- A row.\n', '#906')).toBeNull();

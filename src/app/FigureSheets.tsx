@@ -4,7 +4,11 @@
 import { useState } from 'react';
 import './FigureSheets.css';
 import { skillLines, type SkillRoll } from '../modules/characters/explain.ts';
-import { saveGeneralRule, type Save, type Skill } from '../modules/characters/play.ts';
+import { saveGeneralRule, saveModifierLines, saveRules, type Save, type Skill } from '../modules/characters/play.ts';
+import { saveWorking } from '../modules/characters/saveWorking.ts';
+import { entryByRef } from '../modules/library/stack.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { scoresOf, type CharacterFigures } from './fromSetting.ts';
 import { BreakdownSheet, type Working, type WorkingRow } from '../ui/BreakdownSheet.tsx';
 import { saveAtTimesLine, saveOwnLine, savesLine, type RollLine } from '../modules/library/rolls.ts';
 import { DieGlyph, RollRow } from '../ui/dice.tsx';
@@ -68,34 +72,8 @@ export function saveSheetOf(working: SaveWorking, level: number | null): { rolls
   };
 }
 
-/**
- * Five named tiles (the Save tile), the pack's short names, and under them the Saves line (sv-1, plan
- * dec-player-figure-sheet piece 4: the d20 glyph and "Roll d20: your save's number or higher succeeds.", built from the
- * rules set's `rolls.save`, pf-20, library/rolls.ts; none when the rules carry no roll for saves). A tap opens the
- * breakdown sheet, one sheet with the rule at once (sv-2, sv-2a, sv-2b; piece 3, mockup 14 frames P7, P7b): the
- * save's name and its number large in the head (the Figure head); the save's own line in the pack's words
- * (`saveCategories[].notes`, `Save.note`; none where the pack gives none; l5b-6, frames 42-19, 42-20); its roll line with its own number ("Roll d20: 16 or
- * higher succeeds."); "Modifiers", what really changes this save, from a score, the kindred or the class (`modifiers`,
- * play.ts saveModifierLines), none when nothing does; the rule's lines (`rules`: the host leaves the general rule out
- * while the Saves line's ⓘ says it, `savesGeneralRule`); the source. No class-and-level line
- * and no section about the character (sv-2a; the lead's ruling on ⚑ 1).
- * With a save's working (`working`, saveWorking.ts; pp-24): the tile's figure is the counted number, with its at-times
- * lines under it, and the sheet's head and its roll line take the same number, so tile and sheet never disagree; the
- * sheet's Modifiers are the working's rows (`saveSheetOf`, pp-30) and its rule's lines `workedRules`. With no working
- * (no `rolls.save`, a save of "—") the tile and sheet are as before, its Modifiers the `modifiers` lines.
- */
-export function SaveTiles({
-  saves,
-  rules,
-  workedRules = rules,
-  rulesSets,
-  source,
-  level = null,
-  modifiers = () => [],
-  working = () => null,
-  lineInHeading = false,
-}: {
-  saves: Save[];
+/** What a save's sheet reads beside the save (pp-30): the rule's lines, the rules sets, the source, the level, and the save's Modifiers lines and working. */
+export interface SaveSheetInput {
   rules: string[];
   /** The rule's lines on a sheet with a working (pp-30): a save modifier is a row there, so it is not said again here. */
   workedRules?: string[];
@@ -108,39 +86,125 @@ export function SaveTiles({
   modifiers?: (save: Save) => readonly string[];
   /** A save's working (saveWorking.ts), the one counting; null where nothing can be counted. */
   working?: (save: Save) => SaveWorking | null;
+}
+
+/** A save's figure as its tile and sheet show it: the counted number where it has a working (pp-24), else the save's own. */
+export const savedFigure = (save: Save, working: (save: Save) => SaveWorking | null = () => null): string => {
+  const worked = working(save);
+  return worked ? String(worked.figure) : save.value;
+};
+
+/**
+ * One save's breakdown sheet (sv-2; pp-30), as its Save tile opens it: the save's name and its number large in the
+ * head, the pack's note, its roll line with its own number, the working's rows (or the Modifiers lines), the rule's
+ * lines and the source. The Save tiles open it, and the Magic tab's Spell save ⓘ opens it for the save against spells
+ * (84-R1, `magic-bento-18-dec`), so both say the same.
+ */
+export function SaveSheet({
+  save,
+  rules,
+  workedRules = rules,
+  rulesSets,
+  source,
+  level = null,
+  modifiers = () => [],
+  working = () => null,
+  onClose,
+}: SaveSheetInput & { save: Save; onClose: () => void }) {
+  const worked = working(save);
+  const value = savedFigure(save, working);
+  const rolled = drawn(saveOwnLine(rulesSets, value));
+  // With a working, the sheet's rows are its (pp-30); without one, the built Modifiers lines (saveModifierLines).
+  const sheet = worked ? saveSheetOf(worked, level) : null;
+  const openRules = sheet ? workedRules : rules;
+  return (
+    <BreakdownSheet
+      title={save.name}
+      figure={value}
+      figureHead
+      lead={save.note}
+      roll={rolled}
+      {...(sheet ? { moreRolls: sheet.rolls, working: sheet.working } : { modifiers: modifiers(save) })}
+      rule={openRules}
+      {...(openRules.length === 0 && !rolled ? { ending: "Your setting doesn't say how saves are rolled. Ask your GM." } : {})}
+      source={source}
+      onClose={onClose}
+    />
+  );
+}
+
+/**
+ * The inputs of a save's sheet for one character (pp-30), read once for the Player tab's Save tiles and the Magic tab's
+ * Spell save, so the two never disagree: the rule's lines (the general rule apart where the Saves line's ⓘ says it,
+ * l5b-6), the class's pack as the source, each save's Modifiers lines and its working.
+ */
+export function saveSheetInput(
+  setting: CampaignSetting,
+  character: { level: number; fields: unknown; creation: unknown; classRef: string | null },
+  figures: Pick<CharacterFigures, 'filled' | 'race' | 'raceName' | 'klass' | 'className' | 'abilityName' | 'pickedTraits'>,
+): Required<SaveSheetInput> {
+  const rulesSets = setting.rulesSets;
+  const ruleApart = savesGeneralRule(rulesSets) !== null;
+  // What a save's Modifiers and its working read: the filled figures, the kindred and class, the scores.
+  const input = {
+    filled: figures.filled,
+    rulesSets,
+    race: figures.race,
+    raceName: figures.raceName,
+    klass: figures.klass,
+    className: figures.className,
+    scores: scoresOf(setting, character.fields, character.creation),
+    label: (k: string) => figures.abilityName(k).long,
+    // A picked trait's saveBonus, counted beside the kindred's (pp-14).
+    traits: figures.pickedTraits,
+  };
+  const klass = entryByRef(setting.all, 'class', character.classRef);
+  const pack = klass ? setting.packs.find((p) => p.packId === klass.packId) : undefined;
+  return {
+    rules: saveRules(rulesSets, { scoresApart: true, ruleApart }),
+    // A save with a working shows each save modifier as a row (pp-30), so its rule's lines leave them out.
+    workedRules: saveRules(rulesSets, { ruleApart, modifiersApart: true }),
+    level: character.level,
+    rulesSets,
+    source: (pack ? (pack.shortName ?? pack.name) : '') || null,
+    modifiers: (s) => saveModifierLines(s.key, input),
+    // The counted figure and its at-times lines (pp-24): the one counting.
+    working: (s) => saveWorking(s.key, input),
+  };
+}
+
+/**
+ * Five named tiles (the Save tile), the pack's short names, and under them the Saves line (sv-1, plan
+ * dec-player-figure-sheet piece 4: the d20 glyph and "Roll d20: your save's number or higher succeeds.", built from the
+ * rules set's `rolls.save`, pf-20, library/rolls.ts; none when the rules carry no roll for saves). A tap opens the
+ * save's sheet (`SaveSheet`; sv-2, sv-2a, sv-2b; piece 3, mockup 14 frames P7, P7b). No class-and-level line and no
+ * section about the character (sv-2a; the lead's ruling on ⚑ 1). With a save's working (`working`, saveWorking.ts;
+ * pp-24): the tile's figure is the counted number, with its at-times lines under it, and the sheet takes the same
+ * number, so tile and sheet never disagree.
+ */
+export function SaveTiles({
+  saves,
+  lineInHeading = false,
+  ...sheetInput
+}: SaveSheetInput & {
+  saves: Save[];
   /** The Saves heading's row carries the line (sv-3, `RuleHeading`), so it isn't drawn again under the tiles. */
   lineInHeading?: boolean;
 }) {
   const [openKey, setOpen] = useState<string | null>(null);
+  const working = sheetInput.working ?? (() => null);
   // The counted figure and its at-times lines, read from the working; the save as before where there is none.
   const shown = saves.map((save) => {
     const worked = working(save);
-    return worked ? { ...save, value: String(worked.figure), atTimes: saveAtTimesLines(worked), worked } : { ...save, worked: null };
+    return worked ? { ...save, value: String(worked.figure), atTimes: saveAtTimesLines(worked) } : save;
   });
-  const open = shown.find((s) => s.key === openKey) ?? null;
-  const line = drawn(savesLine(rulesSets));
-  const rolled = open ? drawn(saveOwnLine(rulesSets, open.value)) : null;
-  // With a working, the sheet's rows are its (pp-30); without one, the built Modifiers lines (saveModifierLines).
-  const sheet = open?.worked ? saveSheetOf(open.worked, level) : null;
-  const openRules = sheet ? workedRules : rules;
+  const open = saves.find((s) => s.key === openKey) ?? null;
+  const line = drawn(savesLine(sheetInput.rulesSets));
   return (
     <>
       <SaveRow saves={shown} onOpen={setOpen} />
       {line && !lineInHeading && <RollRow die={line.die}>{line.words}</RollRow>}
-      {open && (
-        <BreakdownSheet
-          title={open.name}
-          figure={open.value}
-          figureHead
-          lead={open.note}
-          roll={rolled}
-          {...(sheet ? { moreRolls: sheet.rolls, working: sheet.working } : { modifiers: modifiers(open) })}
-          rule={openRules}
-          {...(openRules.length === 0 && !rolled ? { ending: "Your setting doesn't say how saves are rolled. Ask your GM." } : {})}
-          source={source}
-          onClose={() => setOpen(null)}
-        />
-      )}
+      {open && <SaveSheet save={open} {...sheetInput} onClose={() => setOpen(null)} />}
     </>
   );
 }

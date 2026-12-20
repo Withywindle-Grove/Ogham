@@ -1155,7 +1155,9 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     await screen.findByRole('heading', { name: 'Wading, day 1' });
     await user.click(await strip().findByRole('button', { name: 'Next day' }));
     const ask = within(await screen.findByRole('dialog', { name: 'Which season?' }));
-    expect(ask.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Close', 'Spring', 'Summer', 'Not now']);
+    // #1133 R4-6: what picking does sits behind the head's ⓘ, not on the face.
+    expect(ask.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['About picking the season', 'Close', 'Spring', 'Summer', 'Not now']);
+    expect(ask.queryByText(/This step reads the season/)).toBeNull();
     await user.click(ask.getByRole('button', { name: 'Summer' }));
     // The day the advance lands on (day 2 of the clock) is the season's first day, so the start is the day before.
     await waitFor(() => expect(settingsOf(campaign).calendarStart).toEqual({ month: 2, day: 30 }));
@@ -1498,8 +1500,11 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
     await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
     cleanup();
     await openTimeGroup(gm);
-    expect(await screen.findByText('The first day started at 06:00.')).toBeTruthy();
-    expect(screen.getByText(/To change the time, use Advance by → To a time on Scene\./)).toBeTruthy();
+    expect(await screen.findByText(/^The first day started at 06:00\./)).toBeTruthy();
+    // #1133 R4-7: the way to change the time sits behind the start time's ⓘ, not on the face.
+    expect(screen.queryByText(/To change the time, use Advance by → To a time on Scene\./)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'About Start time' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Start time' })).getByText(/To change the time, use Advance by → To a time on Scene\./)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Set start time' })).toBeNull();
     expect(screen.queryByLabelText('Hour')).toBeNull();
     expect(settingsOf(campaign)?.startTime).toBeUndefined();

@@ -10,7 +10,7 @@
 //     find field, the places refreshed and kept with Compare, and why it changed, three then a fold (58-4 to 58-6, #384);
 //   * a find that matches nothing reads "No item matches “quill”." with no list heads, and a list the find leaves
 //     empty is not drawn, its head included (sdq-3, frames 74-B1 and 74-B3, #794).
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { NamingPack } from '../modules/library/renamedStillNamed.ts';
 import type { LibraryPack } from '../modules/library/library.ts';
@@ -67,12 +67,15 @@ describe('the import preview', () => {
   const pearl = { id: 'marsh-pearl', name: 'Marsh pearl', category: 'gem' };
   const fenRules: NamingPack = { name: 'Fen rules', entries: [{ kind: 'item', packEntryId: 'marsh-pearl', name: 'Marsh pearl', data: pearl }] };
 
-  // Purpose: an item id shared with an attached pack is listed, with the line saying which copy wins.
-  it('lists an item id shared with an attached pack, and says the pack on top wins', () => {
+  // Purpose: an item id shared with an attached pack is listed, and the line saying which copy wins stands behind the
+  // ⓘ beside the heading, not on the face (#1133 C, R4-11).
+  it('lists an item id shared with an attached pack, and says behind its ⓘ that the pack on top wins', () => {
     show({ meta: { name: 'Fen gear extras', kind: 'homebrew' }, items: [pearl] }, [fenRules]);
     expect(screen.getByText('Same item id as an attached pack')).toBeTruthy();
     expect(screen.getByText('Marsh pearl (marsh-pearl), also in Fen rules')).toBeTruthy();
-    expect(screen.getByText('The pack on top wins; the other copy stays one tap away in Rules.')).toBeTruthy();
+    expect(screen.queryByText('The pack on top wins; the other copy stays one tap away in Rules.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'The pack on top wins; the other copy stays one tap away in Rules.' }));
+    expect(within(screen.getByRole('dialog')).getByText('The pack on top wins; the other copy stays one tap away in Rules.')).toBeTruthy();
   });
 
   // Purpose: with no shared id the block is not shown.
@@ -292,6 +295,25 @@ describe('the Update preview (frame 56-5, #318)', () => {
     expect(dialog.textContent).toContain('A tall mill, its wheel still.');
     expect(dialog.querySelector('u')?.textContent).toBe('on stilts.');
     expect(dialog.textContent).toContain('changed: on stilts., end of change');
+  });
+
+  // Purpose (#1133 C, R4-14): Compare's "The book's changed words are underlined." is gone from its face and opens from
+  // the ⓘ beside the book's head.
+  it('says what the underline means behind the ⓘ beside the book’s words, not on the face', () => {
+    update({ places: { refreshed: [], refreshedIn: [], kept: [place()], others: [] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Compare The Sunken Mill, The Marsh Road' }));
+    const dialog = screen.getByRole('dialog', { name: 'The Sunken Mill' });
+    expect(within(dialog).queryByText('The book’s changed words are underlined.')).toBeNull();
+    // The top head (wide) and the first part's head (narrow) each hold it; CSS shows one.
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'The book’s changed words are underlined.' })[0]!);
+    expect(within(screen.getByRole('dialog', { name: 'The book’s new words' })).getByText('The book’s changed words are underlined.')).toBeTruthy();
+  });
+
+  // Purpose (#1133 C, R3-37): the preview's Cancel draws its icon at the left of its word.
+  it('draws Cancel with its icon', () => {
+    show({ meta: { name: 'Fen gear extras', kind: 'homebrew' }, items: [{ id: 'reed-lantern', name: 'Reed lantern', category: 'gem' }] });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancel.firstElementChild?.tagName.toLowerCase()).toBe('svg');
   });
 
   // Purpose (58-5, p58-12): why it changed shows three notes by date, newest first, the rest folded with their count.

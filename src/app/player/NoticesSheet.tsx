@@ -76,6 +76,8 @@ export function NoticesSheet({ notices, onClose }: { notices: readonly Notice[];
                 )}
                 {shown < count - 1 && (
                   <button type="button" className="button-secondary" onClick={() => setAt(shown + 1)}>
+                    {/* #1133 C-29 (Francis, 2026-12-19): Next carries the chevron, as Back its arrow. */}
+                    <Icon name="chevron" size={20} />
                     Next
                   </button>
                 )}

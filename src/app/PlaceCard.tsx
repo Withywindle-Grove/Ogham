@@ -68,6 +68,7 @@ import { Icon, StepIcon } from '../ui/icons.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Chip, OpenCard, SourceLine, StackedButton, WarningLine } from '../ui/parts.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
@@ -78,6 +79,12 @@ import { loadPlaceChain, placeCheckOf, readPlaceRules, type ChainEntry, type Pla
 import { PlaceRuleButtons, PlaceRulesSheet } from './PlaceRules.tsx';
 import './PlaceCard.css';
 import { sayFailed } from '../ui/onScreen.ts';
+
+/** The how-to lines behind the ⓘ beside + Picture and + Piece (#1133 C-55, Francis 2026-12-19). */
+export const PLACE_ADD_WORDS = {
+  picture: 'From this device; hidden until you show it.',
+  piece: 'One line players will see; show it when you say it.',
+} as const;
 
 /** What the GM's card needs around the group's place. */
 export interface PlaceCardProps {
@@ -242,7 +249,7 @@ export function PlaceCard({ db, user, campaign, group, groupLabel, row, checks, 
           )}
         </div>
       )}
-      {place && row && <PictureSection key={place.id} db={db} user={user} campaign={campaign} place={place} row={row} picture={row.picture ?? null} who={who} onChanged={onChanged} />}
+      {place && row && <PictureSection key={place.id} db={db} user={user} campaign={campaign} place={place} row={row} picture={row.picture ?? null} onChanged={onChanged} />}
       {place && (
         <div className="place-card__pieces">
           <h4 className="label">Pieces</h4>
@@ -481,7 +488,6 @@ export function PictureSection({
   place,
   row,
   picture,
-  who,
   onChanged,
   page,
   onEyeBlocked,
@@ -492,7 +498,8 @@ export function PictureSection({
   place: Place;
   row: GroupPlace;
   picture: PicturePiece | null;
-  who: string;
+  /** No longer read (#1133 C-54: the "Shown to …" line under the picture is gone); the GM place page still passes it. */
+  who?: string;
   onChanged: () => void;
   /** The eye can't act here (in town between expeditions; piece E): a tap on it opens this pop-up and writes nothing. */
   onEyeBlocked?: () => void;
@@ -675,7 +682,7 @@ export function PictureSection({
         </p>
       ) : picture ? (
         <>
-          <p className="place-card__hint">{picture.shown ? `Shown to ${who}.` : 'Hidden: players see it once you show it.'}</p>
+          {/* #1133 C-54 (Francis, 2026-12-19): no line under the picture; the eye says whether players see it. */}
           <div className="place-card__actions">
             {/* One button group (la-4; 79-4 G2; #1121), the pop-up's icons: the easel, the cross. */}
             <ButtonGroup>
@@ -695,7 +702,8 @@ export function PictureSection({
           <button type="button" className="button-secondary button-secondary--small" onClick={() => picker.current?.click()}>
             + Picture
           </button>
-          <span className="place-card__hint">From this device; hidden until you show it.</span>
+          {/* #1133 C-55 (Francis, 2026-12-19): the how-to line behind an ⓘ beside the button. */}
+          <InfoWords title="Picture" words={PLACE_ADD_WORDS.picture} />
         </p>
       )}
       {input}
@@ -1068,7 +1076,8 @@ export function AddPiece({
         <button type="button" className="button-secondary button-secondary--small" onClick={() => setOpen(true)}>
           + Piece
         </button>
-        <span className="place-card__hint">One line players will see; show it when you say it.</span>
+        {/* #1133 C-55 (Francis, 2026-12-19): the how-to line behind an ⓘ beside the button. */}
+        <InfoWords title="Piece" words={PLACE_ADD_WORDS.piece} />
       </p>
     );
   }
@@ -1120,6 +1129,7 @@ export function AddPiece({
                 Cancel
               </button>
               <button type="button" className="button-secondary button-secondary--small" onClick={() => void submit()}>
+                <Icon name={editing ? 'check-mark' : 'plus'} size={20} />
                 {editing ? 'Save' : 'Add'}
               </button>
             </ButtonGroup>
@@ -1156,7 +1166,9 @@ export function AddPiece({
       <div className="place-card__actions">
         {/* Save (or Add) and Cancel are one button group (la-4; 79-4 G2; #1121); Remove this piece stands apart. */}
         <ButtonGroup>
+          {/* #1133 C-21 (Francis, 2026-12-19): the plus (the tick for Save) at the left of the word. */}
           <button type="button" className="button-secondary button-secondary--small" onClick={() => void submit()}>
+            <Icon name={editing ? 'check-mark' : 'plus'} size={20} />
             {editing ? 'Save' : 'Add'}
           </button>
           <button type="button" className="button-secondary button-secondary--small" onClick={close}>

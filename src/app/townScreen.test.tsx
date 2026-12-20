@@ -169,6 +169,8 @@ describe('the town screen (M5b step 6c)', () => {
     const sheet = await openSafety(user);
     expect(sheet.getByText('Street trouble, Roll 1d6, on 1, only while Out and about today')).toBeTruthy();
     expect(sheet.getByRole('group', { name: 'Out and about today' })).toBeTruthy();
+    // #1133 rule 4, R4-49: the switches carry no "Each change is logged, with Undo." line.
+    expect(sheet.queryByText('Each change is logged, with Undo.')).toBeNull();
     // No People section and no line promising one (mc-18).
     expect(within(here).queryByText(/People and rumours/)).toBeNull();
   });
@@ -286,7 +288,13 @@ describe('the town screen (M5b step 6c)', () => {
     expect(await within(card).findByRole('group', { name: 'Places in town' })).toBeTruthy();
     expect(within(card).getByRole('heading', { name: 'Quay Gate', level: 2 })).toBeTruthy();
     expect(within(card).getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe.');
-    expect((await openSafety(user)).getByText('They come due only during an expedition.')).toBeTruthy();
+    // When the checks come due opens from the ⓘ beside Encounters (#1133 rule 4, R4-48), not as a line.
+    const safety = await openSafety(user);
+    expect(safety.queryByText('They come due only during an expedition.')).toBeNull();
+    await user.click(safety.getByRole('button', { name: 'They come due only during an expedition.' }));
+    expect(within(await screen.findByRole('dialog', { name: 'When these checks come due' })).getByText('They come due only during an expedition.')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'When these checks come due' })).toBeNull());
     await user.keyboard('{Escape}');
     // A player's character is in Quay Gate now (STL4 named it), so the player's tab is Settlement in the Scene's place
     // (ts-3; the town leaves the Scene tab, SM3): what is shown there is the Settlement tab's (SM6, SM12).

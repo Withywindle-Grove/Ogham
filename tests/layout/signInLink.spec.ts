@@ -23,7 +23,7 @@ async function openLink(browser: Browser, query: string): Promise<Page> {
 async function finishes(page: Page) {
   await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible();
   // The name offered is the email's local part: "wren table" would mean the "+" was lost on the way.
-  await expect(page.getByLabel('Your name')).toHaveValue('wren+table');
+  await expect(page.getByLabel('Your name', { exact: true })).toHaveValue('wren+table');
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('heading', { name: 'Your campaigns' })).toBeVisible();
   // The code left the address, so a reload never sends it again.

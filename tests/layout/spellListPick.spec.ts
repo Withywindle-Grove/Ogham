@@ -1,9 +1,10 @@
 // The spell list picked at the top of First spells (cl-4, cl-12; page 63, frames 63-A1 to A6, approved with fixes
 // 2026-12-05), in a real browser (?as=new&gear=1&spelllist=1: the Marsh Chaplain casting from a choice of two lists,
 // one with a long name). Purposes, in plain words:
-//   1. 63-A1: with no list picked, "Your spell list" holds the two lists alone, "The spells follow once a list is
-//      picked." under them, and the foot says "Pick a spell list first"; nothing runs past the screen, every target is
-//      44 px, and it passes the accessibility check. At 1180 × 820 and 375, light and dark.
+//   1. 63-A1: with no list picked, "Your spell list" holds the two lists alone, with no line under them (#1133 R4-56,
+//      Francis 2026-12-19: "The spells follow once a list is picked." removed; the foot's hint says it), and the foot
+//      says "Pick a spell list first"; nothing runs past the screen, every target is 44 px, and it passes the
+//      accessibility check. At 1180 × 820 and 375, light and dark.
 //   2. 63-A2: a list picked, its spells follow (the given one, then Pick 2), the same checks.
 //   3. 63-A3: the list changed after a spell was picked: the toast names the spell put back (cl-12), with Undo.
 //   4. 63-A4: the PC window (1440) keeps the one centred column.
@@ -65,7 +66,7 @@ for (const size of SIZES)
       const lists = page.getByRole('group', { name: /^Your spell list/ });
       await expect(lists).toContainText('Pick 1');
       await expect(lists.getByText(LONG)).toBeVisible();
-      await expect(page.getByText('The spells follow once a list is picked.')).toBeVisible();
+      await expect(page.getByText('The spells follow once a list is picked.')).toHaveCount(0);
       await expect(hint(page)).toHaveText('Pick a spell list first');
       await checked(page, `63-A1-no-list-${size.name}-${scheme}`);
 

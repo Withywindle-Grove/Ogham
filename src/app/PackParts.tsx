@@ -132,6 +132,8 @@ export function PackFoot({ onAdd, onMake = null }: { onAdd: (() => void) | null;
       {onAdd && (
         // The toast never covers it (#807, frame 71-A4): it stands just above Add item instead.
         <button type="button" className="button-primary pack__add" data-toast-clear onClick={onAdd}>
+          {/* #1133 C-32 (Francis, 2026-12-19): the plus at the left of the words. */}
+          <Icon name="plus" size={20} />
           Add item
         </button>
       )}

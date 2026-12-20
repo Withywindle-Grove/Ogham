@@ -609,7 +609,7 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
             className="button-secondary"
             onClick={(event) => {
               // Table 92-T: a refusal known at once, the pop-up from Handouts; Attach stays open for A file.
-              refuse('No handouts yet: Handouts come with M8b. Attach a file for now.', event.currentTarget);
+              refuse('No handouts yet. Attach a file for now.', event.currentTarget);
             }}
           >
             Handouts
@@ -617,7 +617,7 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
           <button type="button" className="button-secondary" onClick={() => picker.current?.click()}>
             A file
           </button>
-          <p className="messages__note">A picture from this device, up to 10 MB. From the adventure comes with M8b.</p>
+          <p className="messages__note">A picture from this device, up to 10 MB.</p>
           <button type="button" className="button-secondary button-secondary--small" onClick={() => setAttaching(false)}>
             Cancel
           </button>

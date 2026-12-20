@@ -58,6 +58,10 @@ import { arrangeScreen } from '../modules/characters/screenLayout.ts';
 import { movePin, pinToAtHand } from '../modules/characters/pins.ts';
 import { prepareSpells, setAc, setForm, useAbility } from '../modules/characters/playState.ts';
 import { castSpell, chooseSpells, sameAsYesterday, setSpells, uncastSpell } from '../modules/characters/magicState.ts';
+import { setPatronStanding, type StandingSet } from '../modules/characters/patronStanding.ts';
+
+/** An invented disfavour (MP-1): −1 to rolls, level 2 withheld, and the GM's words. */
+const STANDING: StandingSet = { favoured: false, rolls: 1, spellsADay: [{ level: 2, count: 0 }], other: null, why: 'Left the lantern unlit', atone: 'Carry it to the far shrine' };
 import { recordRoll } from '../core/rolls.ts';
 import { DEFAULT_TIME } from '../core/campaignSettings.ts';
 import { timeUnits } from '../modules/expedition/clock.ts';
@@ -803,6 +807,11 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can set any character's spells", 'gm', setSpells, (w) => ({ character: w.wren, ready: [{ spell: crypto.randomUUID(), level: 1 }], chosen: null, spellsCast: {} }), true),
   rule("a player can't set their own character's spells the GM's way", 'playerA', setSpells, (w) => ({ character: w.wren, ready: [{ spell: 'mire-lamp', level: 1 }] }), false),
   rule("a player can't set someone else's spells", 'playerB', setSpells, (w) => ({ character: w.wren, ready: [] }), false),
+  // The patron's standing (MP-1, #989; hard rule 5): the GM alone sets it; the owner, another player and an outsider can't.
+  rule("the GM can set a character's standing with its patron", 'gm', setPatronStanding, (w) => ({ character: w.wren, ...STANDING, why: crypto.randomUUID() }), true),
+  rule("a player can't set their own character's standing with its patron", 'playerA', setPatronStanding, (w) => ({ character: w.wren, ...STANDING }), false),
+  rule("a player can't set someone else's standing with its patron", 'playerB', setPatronStanding, (w) => ({ character: w.wren, ...STANDING }), false),
+  rule("an outsider can't set a standing with a patron", 'outsider', setPatronStanding, (w) => ({ character: w.wren, ...STANDING }), false),
   // Pins for spells and traits (dec-13 C8, pin-2): the owner of an approved character or the GM, nobody else.
   rule('a player can pin a spell of their own character to At hand', 'playerA', pinToAtHand, (w) => ({ character: w.wren, kind: 'spell' as const, key: crypto.randomUUID(), pinned: true }), true),
   rule('a player can pin a trait of their own character to At hand', 'playerA', pinToAtHand, (w) => ({ character: w.wren, kind: 'trait' as const, key: crypto.randomUUID(), pinned: true }), true),

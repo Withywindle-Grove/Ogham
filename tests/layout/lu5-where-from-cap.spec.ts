@@ -75,7 +75,8 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page)).toEqual([]);
     });
 
-    // Purpose (75-M1, stories 29 and 86): a capped share reads "Capped, N lost" with Keep (44 px), the foot counts the
+    // Purpose (75-M1, stories 29 and 86; #1133 rule 4, R4-43): a capped share reads "Capped, N lost" with Keep (44 px)
+    // and the ⓘ beside its figure that says where it stops (no longer a line under the split), the foot counts the
     // loss, a 45-letter name and five-digit figures fit with nothing cut, and Keep gives the whole share.
     test(`the one-level cap with Keep (${size.name} ${size.width}, ${scheme})`, async ({ page }) => {
       const sheet = await openSheet(page, size.width, size.height, scheme, 'capped');
@@ -83,7 +84,8 @@ for (const size of SIZES) {
       const split = sheet.getByRole('table', { name: 'The split' });
       await expect(split.getByText(/^Capped, [\d,]+ lost$/)).toBeVisible();
       await expect(split.getByText('Bartholomew Reedwater-Finch of the Lower Fens')).toBeVisible();
-      await expect(sheet.getByText(/^Capped: one level at a time\. Wren of the Lantern Wardens stops at 12,999, one short of level 5\.$/)).toBeVisible();
+      await expect(sheet.getByText(/^Capped: one level at a time\./)).toHaveCount(0);
+      await expect(split.getByRole('button', { name: 'Capped: one level at a time. Wren of the Lantern Wardens stops at 12,999, one short of level 5.' })).toBeVisible();
       await expect(sheet.locator('.share-xp__say')).toContainText('lost');
       const keep = split.getByRole('button', { name: /^Keep: Wren of the Lantern Wardens keeps/ });
       expect((await keep.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);

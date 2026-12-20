@@ -1022,7 +1022,8 @@ const SCENES: Scene[] = [
       await form.getByLabel('Name', { exact: true }).fill('Mire hag');
       await form.getByRole('button', { name: '+ Add a line' }).click();
       await form.getByRole('button', { name: '+ Add a row' }).click();
-      await form.getByRole('button', { name: 'Save' }).click();
+      // Exact: the ⓘ beside Save is spoken "Saved in this campaign’s homebrew." (#1133 c, R4-25).
+      await form.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(form.getByRole('alert')).toBeVisible();
     },
   },
@@ -2431,14 +2432,14 @@ test.describe('phone (390px): Rules tab consistency', () => {
     await openTab(page, 'Rules');
     await expect(page.getByRole('button', { name: 'Browse these rules' })).toBeVisible();
     // A pack's row (What's in it, Optional rules, Update from a new file, Sheet layout, Remove) and the list's
-    // foot (Browse these rules, + New homebrew entry).
+    // foot (Browse these rules, New homebrew entry: its plus is an icon since #1133 C, R3-27).
     const sizes = await page.locator('.setting-rules__actions').evaluateAll((rows) =>
       rows
         .filter((row) => row.querySelector('[aria-label^="Remove "]') || /Browse these rules|New homebrew entry/.test(row.textContent ?? ''))
         .flatMap((row) => [...row.querySelectorAll('button, label')].map((el) => `${el.textContent?.trim()}: ${getComputedStyle(el).fontSize}`)),
     );
     expect(sizes.some((s) => s.startsWith('Browse these rules'))).toBe(true);
-    expect(sizes.some((s) => s.startsWith('+ New homebrew entry'))).toBe(true);
+    expect(sizes.some((s) => s.startsWith('New homebrew entry'))).toBe(true);
     for (const size of sizes) expect(size).toMatch(/: 16px$/);
   });
 
@@ -2764,6 +2765,37 @@ for (const size of [
         return !!top && !el.contains(top) && top !== el;
       });
       expect(covered).toBe(false);
+    });
+  });
+}
+
+// #1430: the GM's Attach pop-up and its Handouts refusal, pictured for Francis. The note names no plan, and the
+// refusal reads only "No handouts yet. Attach a file for now."; both whole on screen, nothing overflows.
+for (const size of [
+  { width: 1180, height: 820 },
+  { width: 375, height: 812 },
+]) {
+  test.describe(`the GM's Attach pop-up at ${size.width}px`, () => {
+    test.use({ viewport: size, colorScheme: 'light' });
+
+    test('the note names no plan, and Handouts refuses in plain words', async ({ page }) => {
+      await page.goto('/layout.html?as=gm');
+      await campaignRow(page).click();
+      await page.getByRole('button', { name: /^Messages/ }).first().click();
+      await page.getByRole('button', { name: 'New message' }).click();
+      await page.getByRole('button', { name: 'Attach' }).click();
+      const attach = page.getByRole('dialog', { name: 'Attach' });
+      await expect(attach.getByText('A picture from this device, up to 10 MB.', { exact: true })).toBeVisible();
+      await expect(attach).not.toContainText('M8b');
+      await page.screenshot({ path: `test-results/layout-screens/lu-1430-attach-${size.width}-light.png` });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+
+      await attach.getByRole('button', { name: 'Handouts' }).click();
+      await expect(page.getByText('No handouts yet. Attach a file for now.', { exact: true })).toBeVisible();
+      await expect(page.getByText(/M8b/)).toHaveCount(0);
+      await page.screenshot({ path: `test-results/layout-screens/lu-1430-handouts-${size.width}-light.png` });
+      expect(await layoutProblems(page)).toEqual([]);
     });
   });
 }

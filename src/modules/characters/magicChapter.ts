@@ -83,11 +83,16 @@ export function magicChapter(packs: readonly ChapterPackInput[], entries: readon
   });
 }
 
-/** The words a heading about each topic starts a word with ("Casting spells", "Turning the restless"). */
-const TOPICS = { casting: /\bcast/i, turning: /\bturn/i } as const;
+/**
+ * The words a heading about each topic starts a word with ("Casting spells", "Turning the restless"; Memorise's foot,
+ * MP-3: "Memorising spells", and "Lost spell books" with no book at hand, 84-C1 and 84-C2).
+ */
+const TOPICS = { casting: /\bcast/i, turning: /\bturn/i, memorising: /\bmemori[sz]/i, lostBooks: /\blost\b.*\bbooks?\b/i, divine: /\bdivine\b|\bpray/i, disfavour: /\bdisfavou?r|\bdispleas/i } as const;
 
 /**
- * The section a tile opens the chapter at (84-B1: Casting at casting, Turn the undead at turning): the first heading
+ * The section a tile or a sheet's rules link opens the chapter at (84-B1: Casting at casting, Turn the undead at
+ * turning; 84-C1: Memorise's "Rules: Memorising spells"; 84-D1 and 84-D2: Pray's "Rules: Divine magic" and "Rules: Deity
+ * disfavour"): the first heading
  * about it, the setting's before another pack's; null when no heading is (the sheet opens at its start). Read from the
  * headings' words, the only place the pack says it.
  */

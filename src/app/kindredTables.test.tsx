@@ -337,8 +337,9 @@ describe('the Details step (cs-1)', () => {
   });
 
   // Purpose: age, height and weight step by the ruled steps from the kindred's usual (age by the formula's × 10, weight
-  // by 5), a height typed "5 7" reads 5 ft 7 in once the box is left, and the describing tables sit under "Describe them".
-  it('steps age, height and weight from the usual and reads a typed height', async () => {
+  // by 5), a height typed "5 7" reads 5 ft 7 in once the box is left, and the describing tables sit under "Describe them";
+  // Body's roll line opens from the ⓘ after the Roll row's die (#1133 c, R4-54).
+  it('steps age, height and weight from the usual, reads a typed height, and keeps the roll line behind an ⓘ', async () => {
     fenWorld();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -358,7 +359,15 @@ describe('the Details step (cs-1)', () => {
     // Body and Looks and manner (final drafts D); each Body card names its dice, from the pack's usual.
     expect(screen.getByRole('heading', { name: 'Body' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Looks and manner' })).toBeTruthy();
-    expect(screen.getByText('Roll for each at the table, or type them.')).toBeTruthy();
+    // #1133 c, R4-54 (the driver's ruling on PR 1446): the roll line is gone from the face; it opens from the ⓘ right
+    // after the die on Body's Roll row, in 06's reading pop-up.
+    expect(screen.queryByText('Roll for each at the table, or type them.')).toBeNull();
+    const roll = screen.getByRole('button', { name: 'Roll for each at the table, or type them.' });
+    expect(roll.closest('.roll-row')).toBeTruthy();
+    await user.click(roll);
+    const about = await screen.findByRole('dialog', { name: 'Rolling at the table' });
+    expect(within(about).getByText('Roll for each at the table, or type them.')).toBeTruthy();
+    await user.click(within(about).getByRole('button', { name: 'Got it' }));
     await next(user);
     await screen.findAllByRole('button', { name: 'Send to the GM' });
     expect((tam().fields as { _details?: unknown })._details).toEqual({ tables: {}, age: '120', height: '67', weight: '165' });
@@ -605,13 +614,31 @@ describe('Details shows every describing table (T1b; Francis, 2026-11-18, in #99
     expect(screen.getByRole('status', { name: 'Step status' }).textContent).toBe('1 of 12 filled');
   });
 
-  // Purpose: with no describing table the step reads as before: its one line, no Looks and manner, nothing folded.
-  it('no table: the step says so, with no rows and no fold', () => {
+  // Purpose: with no describing table the step reads as before: its one line (without "Next goes on.", #1133 c, R4-54),
+  // no Looks and manner, nothing folded.
+  it('no table: the step says so in one sentence, with no rows and no fold', () => {
     renderDetails([]);
-    expect(screen.getByText('Your setting has no detail tables for stone kin. Next goes on.')).toBeTruthy();
+    expect(screen.getByText('Your setting has no detail tables for stone kin.')).toBeTruthy();
+    expect(screen.queryByText(/Next goes on/)).toBeNull();
     expect(screen.queryByRole('group', { name: 'Detail tables' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Looks and manner' })).toBeNull();
     expect(document.querySelector('details')).toBeNull();
+  });
+
+  // Purpose: when Body's measures come only as words (no usual, so no die the app draws), Body's Roll row shows 06's
+  // words alone, never a lone ⓘ (#1133 c, R4-54; the driver's ruling on review 10 of PR 1446).
+  it('Body with no die: the Roll row is its words, with no ⓘ', () => {
+    render(
+      <ToastHost>
+        <CreationLeave onLeave={() => {}}>
+          <DetailsStep tables={{ names: null, trinket: null, details: [], growth: null }} kindred="Stone kin" physical={[{ key: 'age', label: 'Age', dice: '2d6 + 10 years' }]} details={{ tables: {} }} title="Details" why="None of this changes the rules." help={null} counter={{ at: 8, of: 9 }} onBack={() => {}} onSave={() => {}} />
+        </CreationLeave>
+      </ToastHost>,
+    );
+    const row = screen.getByText('Roll for each at the table, or type them.').closest('.roll-row')!;
+    expect(row).toBeTruthy();
+    expect(row.querySelector('svg')).toBeNull();
+    expect(within(row as HTMLElement).queryByRole('button')).toBeNull();
   });
 });
 
