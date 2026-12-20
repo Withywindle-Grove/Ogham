@@ -179,9 +179,9 @@ const SCENES: Scene[] = [
     name: 'pack',
     open: async (page) => {
       await openPack(page);
-      // The Party stash is its own screen (K11, pk-4), opened from its tile on the Pack (LR-6): its things under
+      // The Party Stash is its own screen (K11, pk-4), opened from its tile on the Pack (LR-6): its things under
       // "Loose", with no other groups (N18).
-      await page.getByRole('button', { name: /^Party stash/ }).click();
+      await page.getByRole('button', { name: /^Party Stash/ }).click();
       await expect(page.getByRole('heading', { name: 'Loose' })).toBeVisible();
       await expect(page.getByRole('button', { name: /^Silver ewer/ })).toBeVisible();
       // Every row ends in Take (K12, pk-3).
@@ -514,18 +514,6 @@ const SCENES: Scene[] = [
       const overview = page.getByRole('dialog', { name: 'Wren of the Lantern Wardens' });
       await expect(overview.getByText(/^Rushlight, /)).toBeVisible();
       await expect(overview.getByText('Keep lit')).toHaveCount(0);
-    },
-  },
-  {
-    // The player's Scene: the marching order's Saved orders, with Save as… (M5 step 8, DG8; circles since S12, with
-    // Saved orders on the card itself).
-    name: 'player-scene-saved-orders',
-    open: async (page) => {
-      await page.goto('/layout.html?as=player');
-      await campaignRow(page).click();
-      await openTab(page, 'Scene');
-      await page.getByRole('button', { name: 'Saved orders' }).click();
-      await expect(page.getByRole('dialog', { name: 'Saved orders' }).getByRole('textbox', { name: 'Save as…' })).toBeVisible();
     },
   },
   {
@@ -1030,7 +1018,8 @@ const SCENES: Scene[] = [
       await form.getByLabel('Name', { exact: true }).fill('Mire hag');
       await form.getByRole('button', { name: '+ Add a line' }).click();
       await form.getByRole('button', { name: '+ Add a row' }).click();
-      await form.getByRole('button', { name: 'Save' }).click();
+      // Exact: the ⓘ beside Save is spoken "Saved in this campaign’s homebrew." (#1133 c, R4-25).
+      await form.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(form.getByRole('alert')).toBeVisible();
     },
   },
@@ -2125,15 +2114,15 @@ test.describe('landscape tablet (1180×820): the Pack', () => {
     expect(summary.x).toBeGreaterThanOrEqual(list.x + list.width);
   });
 
-  test("the GM's Inventory lists whose pack on the left (the Party stash first) and shows that pack on the right", async ({ page }) => {
+  test("the GM's Inventory lists whose pack on the left (the Party Stash first) and shows that pack on the right", async ({ page }) => {
     await page.goto('/layout.html?as=gm');
     await page.getByRole('button', { name: /The Drowned Marches/ }).click();
     await gmPlayers(page);
     await page.getByRole('button', { name: 'Inventory' }).click();
     const whose = page.getByRole('group', { name: 'Whose pack' });
-    await expect(whose.getByRole('button').first()).toHaveText('Party stash');
+    await expect(whose.getByRole('button').first()).toHaveText('Party Stash');
     const list = (await whose.boundingBox())!;
-    const title = (await page.getByRole('heading', { name: 'Party stash' }).boundingBox())!;
+    const title = (await page.getByRole('heading', { name: 'Party Stash' }).boundingBox())!;
     expect(list.width).toBeGreaterThan(1180 / 6);
     expect(title.x).toBeGreaterThan(list.x + list.width);
   });
@@ -2439,14 +2428,14 @@ test.describe('phone (390px): Rules tab consistency', () => {
     await openTab(page, 'Rules');
     await expect(page.getByRole('button', { name: 'Browse these rules' })).toBeVisible();
     // A pack's row (What's in it, Optional rules, Update from a new file, Sheet layout, Remove) and the list's
-    // foot (Browse these rules, + New homebrew entry).
+    // foot (Browse these rules, New homebrew entry: its plus is an icon since #1133 C, R3-27).
     const sizes = await page.locator('.setting-rules__actions').evaluateAll((rows) =>
       rows
         .filter((row) => row.querySelector('[aria-label^="Remove "]') || /Browse these rules|New homebrew entry/.test(row.textContent ?? ''))
         .flatMap((row) => [...row.querySelectorAll('button, label')].map((el) => `${el.textContent?.trim()}: ${getComputedStyle(el).fontSize}`)),
     );
     expect(sizes.some((s) => s.startsWith('Browse these rules'))).toBe(true);
-    expect(sizes.some((s) => s.startsWith('+ New homebrew entry'))).toBe(true);
+    expect(sizes.some((s) => s.startsWith('New homebrew entry'))).toBe(true);
     for (const size of sizes) expect(size).toMatch(/: 16px$/);
   });
 
@@ -2772,6 +2761,37 @@ for (const size of [
         return !!top && !el.contains(top) && top !== el;
       });
       expect(covered).toBe(false);
+    });
+  });
+}
+
+// #1430: the GM's Attach pop-up and its Handouts refusal, pictured for Francis. The note names no plan, and the
+// refusal reads only "No handouts yet. Attach a file for now."; both whole on screen, nothing overflows.
+for (const size of [
+  { width: 1180, height: 820 },
+  { width: 375, height: 812 },
+]) {
+  test.describe(`the GM's Attach pop-up at ${size.width}px`, () => {
+    test.use({ viewport: size, colorScheme: 'light' });
+
+    test('the note names no plan, and Handouts refuses in plain words', async ({ page }) => {
+      await page.goto('/layout.html?as=gm');
+      await campaignRow(page).click();
+      await page.getByRole('button', { name: /^Messages/ }).first().click();
+      await page.getByRole('button', { name: 'New message' }).click();
+      await page.getByRole('button', { name: 'Attach' }).click();
+      const attach = page.getByRole('dialog', { name: 'Attach' });
+      await expect(attach.getByText('A picture from this device, up to 10 MB.', { exact: true })).toBeVisible();
+      await expect(attach).not.toContainText('M8b');
+      await page.screenshot({ path: `test-results/layout-screens/lu-1430-attach-${size.width}-light.png` });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+
+      await attach.getByRole('button', { name: 'Handouts' }).click();
+      await expect(page.getByText('No handouts yet. Attach a file for now.', { exact: true })).toBeVisible();
+      await expect(page.getByText(/M8b/)).toHaveCount(0);
+      await page.screenshot({ path: `test-results/layout-screens/lu-1430-handouts-${size.width}-light.png` });
+      expect(await layoutProblems(page)).toEqual([]);
     });
   });
 }

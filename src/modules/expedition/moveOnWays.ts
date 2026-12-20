@@ -14,6 +14,7 @@ import { ofKindByRef } from '../library/stack.ts';
 import { loadWaysOn } from '../library/waysOn.ts';
 import { toSeconds, type TimeUnits } from './clock.ts';
 import { leftLandingsOf, loadLeftPlaces } from './leftLandings.ts';
+import { shownToGroups } from './shownToGroups.ts';
 import { POINT_TO_POINT_UNIT } from './modes.ts';
 import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type RuleSwitch } from './placeRules.ts';
 import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
@@ -231,31 +232,6 @@ export interface MoveOnRead {
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 /**
- * Which of these places something has been shown to which group, as `campaign_ways_on` tests it
- * (20261111190000_dec_hd2_ways_on_read.sql): a visit not undone, in an expedition not undone, with a piece shown and
- * not undone, of a piece still there. Keys "<place id>:<group number>"; null when it can't be read.
- */
-async function shownToGroups(db: Db, campaignId: string, placeIds: readonly string[]): Promise<Set<string> | null> {
-  const out = new Set<string>();
-  const seen = await db.from('group_places').select('id, place_id, group_number, expedition_id').eq('campaign_id', campaignId).eq('undone', false).in('place_id', [...placeIds]);
-  if (seen.error) return null;
-  const visits = seen.data ?? [];
-  if (visits.length === 0) return out;
-  const expeditionIds = [...new Set(visits.map((v) => String(v.expedition_id)))];
-  const [live, shows, pieces] = await Promise.all([
-    db.from('expeditions').select('id').in('id', expeditionIds).eq('undone', false),
-    db.from('piece_shows').select('group_place_id, piece_id').in('group_place_id', visits.map((v) => String(v.id))).eq('shown', true).eq('undone', false),
-    db.from('place_pieces').select('id').in('place_id', [...placeIds]).eq('undone', false),
-  ]);
-  if (live.error || shows.error || pieces.error) return null;
-  const liveExpeditions = new Set((live.data ?? []).map((x) => String(x.id)));
-  const livePieces = new Set((pieces.data ?? []).map((pc) => String(pc.id)));
-  const shownVisits = new Set((shows.data ?? []).filter((sh) => livePieces.has(String(sh.piece_id))).map((sh) => String(sh.group_place_id)));
-  for (const v of visits) if (shownVisits.has(String(v.id)) && liveExpeditions.has(String(v.expedition_id))) out.add(`${String(v.place_id)}:${Number(v.group_number)}`);
-  return out;
-}
-
-/**
  * The GM's Move on, read for the expedition under way: where the party's first group is, the links leaving it in that
  * place's pack, and each far end's name, number, campaign place and whether it was shown. Null when the party is at
  * no pack place, or when something can't be read.
@@ -282,6 +258,12 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const oldIdsReads: PackLocationReads = new Map();
   const hereLocation = (id: string) => readEntry(db, { packId, kind: 'location', entryId: id, hidden: true });
 
+  // FB-3 (#1369): every read that needs nothing read before it is sent now, beside the first ones, and waited for only
+  // where its answer is used: the GM's switches, the players' own read and the chain of the party's place (read from
+  // the id the place was made with, which the chain follows to the entry that replaced it, as below).
+  const early = Promise.all([loadRuleSwitches(db, campaignId), loadPlaceChain(db, packId, madeAs, oldIdsReads), loadWaysOn(db, campaignId)]);
+  // A load that stops early leaves them unwaited: never an unhandled failure.
+  early.catch(() => undefined);
   const [routeRead, firstHere, renames, states, doors, reveals] = await Promise.all([
     readEntries(db, { packIds: [packId], kinds: ['route'], hidden: true }),
     hereLocation(madeAs),
@@ -316,50 +298,60 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const ways = waysFrom(routes, hereEntry, madeAs, renames).map((way) => ({ ...way, ...(shut(way.route) ? { locked: true } : {}), ...(closed(way.route) ? { closed: true } : {}) }));
   const keyIds = ways.flatMap((w) => (w.locked && w.route.locked?.keyItemId ? [w.route.locked.keyItemId] : []));
   const farIds = [...new Set(ways.map((w) => w.farEnd))];
+  // The keys and the chains of the places the ways pass and lead to need only the ways: sent now, beside the far ends' reads.
+  const throughIds = [...new Set(ways.flatMap((w) => (w.barrier?.through ? [w.barrier.through] : [])))];
+  const chainIds = [...throughIds, ...farIds];
+  const late = Promise.all([loadKeysHeld(db, campaignId, packId, keyIds, groupsHere.size > 0 ? groupsHere : undefined), ...chainIds.map((id) => loadPlaceChain(db, packId, id, oldIdsReads))]);
+  late.catch(() => undefined);
 
   const farEnds = new Map<string, FarEnd>();
   const players = new Map<string, PlayersRead>();
   let left: Set<string> | null = new Set();
   let playersUnread = false;
   if (farIds.length > 0) {
-    const [entryRead, places] = await Promise.all([
-      readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: farIds, hidden: true }),
-      db.from('places').select('id, pack_entry_id').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false).in('pack_entry_id', farIds),
-    ]);
-    const entries = rowsOf(entryRead);
-    if (!entries || places.error) return null;
-    const placeOf = new Map((places.data ?? []).map((p) => [String(p.pack_entry_id), String(p.id)]));
-    // A far end's place made before its entry was renamed is stored under the old id (#315 part c).
-    const oldIds = [...renames].flatMap(([old, now]) => (farIds.includes(now) && !placeOf.has(now) ? [old] : []));
-    if (oldIds.length > 0) {
-      const older = await db.from('places').select('id, pack_entry_id, created_at').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false).in('pack_entry_id', oldIds).order('created_at').order('id');
-      if (older.error) return null;
-      for (const p of older.data ?? []) {
-        const now = renames.get(String(p.pack_entry_id));
-        if (now && !placeOf.has(now)) placeOf.set(now, String(p.id));
+    // Two lines read side by side (FB-3, #1369): the far ends' entries, then the places they sit in; and the campaign's
+    // places for them, then what was shown there and which were left. Neither waits for the other.
+    const named = readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: farIds, hidden: true }).then(async (entryRead) => {
+      const entries = rowsOf(entryRead);
+      if (!entries) return null;
+      // The places the far ends sit in, for the GM's headings (WT1 A): their names in the pack.
+      const parentOf = new Map<string, string | null>();
+      for (const id of farIds) {
+        const data = ofKindByRef(entries, 'location', id)?.data ?? {};
+        parentOf.set(id, text(data.parentId) || null);
       }
-    }
-    const placeIds = [...placeOf.values()];
-    let shown: Set<string> | null;
-    [shown, left] = await Promise.all([shownToGroups(db, campaignId, [herePlaceId, ...placeIds]), loadLeftPlaces(db, campaignId, placeOf, groupsHere)]);
-    if (!shown || !left) return null;
+      const parentIds = [...new Set([...parentOf.values()].filter((p): p is string => p !== null))];
+      const parents = rowsOf(await readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: parentIds, fields: [] }));
+      return parents && { entries, parentOf, parents };
+    });
+    const made = (async () => {
+      const places = await db.from('places').select('id, pack_entry_id').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false).in('pack_entry_id', farIds);
+      if (places.error) return null;
+      const placeOf = new Map((places.data ?? []).map((p) => [String(p.pack_entry_id), String(p.id)]));
+      // A far end's place made before its entry was renamed is stored under the old id (#315 part c).
+      const oldIds = [...renames].flatMap(([old, now]) => (farIds.includes(now) && !placeOf.has(now) ? [old] : []));
+      if (oldIds.length > 0) {
+        const older = await db.from('places').select('id, pack_entry_id, created_at').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false).in('pack_entry_id', oldIds).order('created_at').order('id');
+        if (older.error) return null;
+        for (const p of older.data ?? []) {
+          const now = renames.get(String(p.pack_entry_id));
+          if (now && !placeOf.has(now)) placeOf.set(now, String(p.id));
+        }
+      }
+      const [shown, left] = await Promise.all([shownToGroups(db, campaignId, [herePlaceId, ...placeOf.values()]), loadLeftPlaces(db, campaignId, placeOf, groupsHere)]);
+      return shown && left && { placeOf, shown, left };
+    })();
+    const [names, campaignPlaces] = await Promise.all([named, made]);
+    if (!names || !campaignPlaces) return null;
+    const { entries, parentOf, parents } = names;
+    const { placeOf, shown } = campaignPlaces;
+    left = campaignPlaces.left;
+    const [, , waysOn] = await early;
     // As campaign_ways_on gives it to a group at this place: nothing at all until something of this place has been
     // shown to that group (mc-28b), and a far end's name only once something of it has been shown to the same group.
     // The GM's row says "Shown" when that is so for any group here now.
     const hereGroups = [...groupsHere].filter((g) => shown.has(`${herePlaceId}:${g}`));
     const farShown = (placeId: string) => hereGroups.some((g) => shown.has(`${placeId}:${g}`));
-    // The places the far ends sit in, for the GM's headings (WT1 A): their names in the pack.
-    const parentOf = new Map<string, string | null>();
-    for (const id of farIds) {
-      const data = ofKindByRef(entries, 'location', id)?.data ?? {};
-      parentOf.set(id, text(data.parentId) || null);
-    }
-    const parentIds = [...new Set([...parentOf.values()].filter((p): p is string => p !== null))];
-    const [parents, waysOn] = await Promise.all([
-      readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: parentIds, fields: [] }).then(rowsOf),
-      loadWaysOn(db, campaignId),
-    ]);
-    if (!parents) return null;
     playersUnread = waysOn === null;
     const parentName = new Map(parents.map((p) => [p.packEntryId, text(p.name)]));
     for (const id of farIds) {
@@ -383,9 +375,7 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
       if (far && !players.has(far)) players.set(far, { number: link.number, elsewhere: link.elsewhere });
     }
   }
-  const throughIds = [...new Set(ways.flatMap((w) => (w.barrier?.through ? [w.barrier.through] : [])))];
-  const chainIds = [...throughIds, ...farIds];
-  const [switches, hereChain, keys, ...chains] = await Promise.all([loadRuleSwitches(db, campaignId), loadPlaceChain(db, packId, hereEntry, oldIdsReads), loadKeysHeld(db, campaignId, packId, keyIds, groupsHere.size > 0 ? groupsHere : undefined), ...chainIds.map((id) => loadPlaceChain(db, packId, id, oldIdsReads))]);
+  const [[switches, hereChain], [keys, ...chains]] = await Promise.all([early, late]);
   if (!switches || !hereChain || !keys || chains.some((c) => c === null)) return null;
   const chainOfId = (ids: readonly string[], from: number) => new Map(ids.map((id, i) => [id, chains[from + i] as ChainEntry[]]));
   const throughs = chainOfId(throughIds, 0);
@@ -394,3 +384,4 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   for (const id of leftLandingsOf(farChains, left ?? new Set())) [farEnds, farChains, players].forEach((m) => m.delete(id));
   return { here: { placeId: String(herePlace.data.id), packId, entryId: hereEntry, name: text(herePlace.data.name) }, ways: ways.filter((w) => farEnds.has(w.farEnd)), farEnds, groups: Math.max(1, groups.size), throughs, farChains, hereChain, switches, wayOut, hereArea, players, playersUnread, keys, routeRows: new Map(whole.map((r) => [r.id, r.packEntryId])) };
 }
+

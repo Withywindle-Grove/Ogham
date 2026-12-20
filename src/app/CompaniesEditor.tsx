@@ -17,6 +17,7 @@ import { sayFailed } from '../ui/onScreen.ts';
 import { tappedButton } from '../ui/refusal.tsx';
 import { possessive } from '../core/nameWords.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
 
 type Placed = { player: Player; character: PlayerCharacter };
 
@@ -147,6 +148,7 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
                       aria-busy={busy}
                       onClick={() => setEditing(company)}
                     >
+                      <Icon name="edit" size={20} />
                       Rename
                     </button>
                     {inCompany(company.id).length === 0 && (
@@ -157,6 +159,7 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
                         aria-busy={busy}
                         onClick={() => remove(company)}
                       >
+                        <Icon name="delete" size={20} />
                         Delete
                       </button>
                     )}
@@ -286,9 +289,12 @@ function CompanyForm({
       <div className="companies__form-actions">
         <ButtonGroup>
           <button type="submit" className="button-secondary" aria-busy={busy}>
+            {/* Icon left of the word (#1133 rule 3, R3-5): check-mark for Save, plus for Create party. */}
+            <Icon name={company ? 'check-mark' : 'plus'} size={20} />
             {busy ? 'Saving…' : company ? 'Save' : 'Create party'}
           </button>
           <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => onDone()}>
+            <Icon name="cancel" size={20} />
             Cancel
           </button>
         </ButtonGroup>

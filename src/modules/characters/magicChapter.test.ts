@@ -86,4 +86,25 @@ describe('the magic chapter (84-G1)', () => {
     expect(chapterSection(magicChapter([SETTING], [rules('saltmere', blocks({ h: 'Return of the spell' }, { p: 'x' }))]), 'turning')).toBeNull();
     expect(chapterSection([], 'casting')).toBeNull();
   });
+
+  // Purpose (MP-3; 84-C1, 84-C2): Memorise's rules link opens the chapter at the first heading about memorising, and
+  // with no book at hand at the one about lost books; a heading that names neither gives null.
+  it('Memorise’s sections: memorising, and lost books', () => {
+    const chapter = magicChapter([SETTING], [rules('saltmere', blocks({ h: 'Casting spells' }, { p: 'x' }, { h: 'Memorizing at dawn' }, { p: 'y' }, { h: 'Lost spell books' }, { p: 'z' }))]);
+    expect(chapterSection(chapter, 'memorising')).toBe('saltmere:1');
+    expect(chapterSection(chapter, 'lostBooks')).toBe('saltmere:2');
+    expect(chapterSection(magicChapter([SETTING], [SETTING_RULES]), 'memorising')).toBe('saltmere:0');
+    expect(chapterSection(magicChapter([SETTING], [SETTING_RULES]), 'lostBooks')).toBeNull();
+  });
+
+  // Purpose (MP-4; 84-D1, 84-D2): Pray's rules link opens the chapter at the first heading about divine magic or prayer,
+  // and in disfavour at the one about disfavour (either spelling, or a displeased patron); a heading that names neither
+  // gives null.
+  it('Pray’s sections: divine magic, and disfavour', () => {
+    const chapter = magicChapter([SETTING], [rules('saltmere', blocks({ h: 'Casting spells' }, { p: 'x' }, { h: 'Praying for spells' }, { p: 'y' }, { h: 'Deity disfavor' }, { p: 'z' }))]);
+    expect(chapterSection(chapter, 'divine')).toBe('saltmere:1');
+    expect(chapterSection(chapter, 'disfavour')).toBe('saltmere:2');
+    expect(chapterSection(magicChapter([SETTING], [rules('saltmere', blocks({ h: 'Divine magic' }, { p: 'y' }, { h: 'When a patron is displeased' }, { p: 'z' }))]), 'disfavour')).toBe('saltmere:1');
+    expect(chapterSection(magicChapter([SETTING], [SETTING_RULES]), 'disfavour')).toBeNull();
+  });
 });

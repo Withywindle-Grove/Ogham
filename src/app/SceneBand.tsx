@@ -71,6 +71,7 @@ export function SceneBand({
   menu = null,
   fold = null,
   returnedAt = 0,
+  rootRef,
 }: {
   over: string;
   /**
@@ -92,6 +93,8 @@ export function SceneBand({
    * never).
    */
   returnedAt?: number;
+  /** The band's own box (FB-6): the GM's header folds once the page has scrolled past it (headerFold.tsx). */
+  rootRef?: (el: HTMLDivElement | null) => void;
 }) {
   const due = fold && !fold.open ? fold.due.filter(isDue) : [];
   const line = (
@@ -114,7 +117,7 @@ export function SceneBand({
     </>
   );
   return (
-    <div className="scene-band">
+    <div ref={rootRef} className="scene-band">
       <div className="scene-band__words">
         <p className="scene-band__over">
           {overLink && (

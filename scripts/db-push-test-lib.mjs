@@ -12,11 +12,12 @@ export function runCli(args, options = {}) {
 }
 
 /**
- * The versions TEST holds that this branch doesn't, from `supabase migration list` text output: the table rows whose
- * Local column is empty and whose Remote column is a version. Throws when the output has no table whose first two
- * columns are exactly Local and Remote, so a changed CLI format stops the push instead of pushing blind.
+ * The rows of `supabase migration list` output as { local, remote } pairs (each a version or ''), in order. Throws when
+ * the output has no table whose first two columns are exactly Local and Remote, or a row it cannot read, so a changed
+ * CLI format stops the caller instead of reading blind. One reader for every caller (cs-36): db:push:test reads the
+ * versions held only remotely, db:push:main the versions MAIN holds (dungeon maps retro, finding 1).
  */
-export function remoteOnlyVersions(listOutput) {
+export function migrationListRows(listOutput) {
   // Outside an interactive terminal the CLI prints the list as one JSON line ({"migrations":[{local, remote, time}]};
   // database session 4, 2026-11-12): read the same pairs from it.
   for (const line of listOutput.split(/\r?\n/)) {
@@ -28,9 +29,12 @@ export function remoteOnlyVersions(listOutput) {
       continue;
     }
     if (!parsed || !Array.isArray(parsed.migrations)) continue;
-    return parsed.migrations
-      .filter((m) => m && (m.local ?? '') === '' && /^\d{14}$/.test(String(m.remote ?? '')))
-      .map((m) => String(m.remote));
+    return parsed.migrations.map((m) => {
+      const pair = { local: String(m?.local ?? '').trim(), remote: String(m?.remote ?? '').trim() };
+      // As a table row: a value that is neither empty nor a version stops the reader (review of PR 1434, delta nit 1).
+      if (![pair.local, pair.remote].every((value) => value === '' || /^\d{14}$/.test(value))) throw new Error(`could not read the migration list (the entry ${JSON.stringify(m)}).`);
+      return pair;
+    });
   }
   const rows = listOutput.split(/\r?\n/).filter((line) => line.includes('|'));
   // The CLI may wrap each value in backticks, an empty one included (` `; seen 2026-12-06 on the PC: every held
@@ -41,15 +45,25 @@ export function remoteOnlyVersions(listOutput) {
     return first === 'Local' && second === 'Remote';
   });
   if (header === -1) throw new Error('could not read the migration list (no Local | Remote table).');
-  const versions = [];
+  const pairs = [];
   for (const line of rows.slice(header + 1)) {
     const [local = '', remote = ''] = cells(line);
     if (/^-+$/.test(local) || /^-+$/.test(remote)) continue;
     // A value that is neither empty nor a version means a format this can't read: stop instead of pushing blind.
     if (![local, remote].every((value) => value === '' || /^\d{14}$/.test(value))) throw new Error(`could not read the migration list (the row "${line.trim()}").`);
-    if (local === '' && /^\d{14}$/.test(remote)) versions.push(remote);
+    pairs.push({ local, remote });
   }
-  return versions;
+  return pairs;
+}
+
+/**
+ * The versions TEST holds that this branch doesn't: the rows whose Local column is empty and whose Remote column is a
+ * version. Throws as migrationListRows does.
+ */
+export function remoteOnlyVersions(listOutput) {
+  return migrationListRows(listOutput)
+    .filter(({ local, remote }) => local === '' && remote !== '')
+    .map(({ remote }) => remote);
 }
 
 /**

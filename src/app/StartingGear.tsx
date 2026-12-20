@@ -73,6 +73,7 @@ import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { addItem, loadInventory, loadInventorySettings, removeItem, setItemQty, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { carrierLoad, isContainer } from '../modules/inventory/packView.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
+import { loadPurse, type Coins } from '../modules/inventory/purse.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { entryByRef, idsOfEntry, type ResolvedEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { AddItem, forSale } from './AddItem.tsx';
@@ -345,14 +346,14 @@ export function StartingGear({
   // What the character already has, the class checks, the campaign's encumbrance mode and the GM's Carrying treasure
   // switch (C-D2; unread follows the pack, as the Pack tab does): read again after each change. With them, the given
   // gear as saved (gate walk 2026-11-06): a record handed in from before the gear was given must never give it again.
-  const [pack, setPack] = useState<{ context: EquipContext | null; lines: InventoryLine[]; mode: EncumbranceMode; treasureSwitch: TreasureSwitch; savedGiven: { id: string; qty: number }[] | null; savedGarb: ReturnType<typeof patronGarbGiven> } | null>(null);
+  const [pack, setPack] = useState<{ context: EquipContext | null; lines: InventoryLine[]; mode: EncumbranceMode; treasureSwitch: TreasureSwitch; purse: Coins | null; savedGiven: { id: string; qty: number }[] | null; savedGarb: ReturnType<typeof patronGarbGiven> } | null>(null);
   const [packVersion, setPackVersion] = useState(0);
   useEffect(() => {
     let current = true;
-    void Promise.all([loadEquipContext(db, user.id, character.campaignId, character.id), loadInventory(db, character.campaignId), loadInventorySettings(db, character.campaignId), loadCreationRecord(db, character.id), loadTreasureSwitch(db, character.id).catch(() => null)]).then(([context, inventory, settings, saved, treasureSwitch]) => {
+    void Promise.all([loadEquipContext(db, user.id, character.campaignId, character.id), loadInventory(db, character.campaignId), loadInventorySettings(db, character.campaignId), loadCreationRecord(db, character.id), loadTreasureSwitch(db, character.id).catch(() => null), loadPurse(db, character.campaignId, character.id).catch(() => null)]).then(([context, inventory, settings, saved, treasureSwitch, purse]) => {
       if (!current) return;
       const savedGiven = saved && isRecord(saved.creation) ? givenGearOf(saved.creation) : null;
-      setPack({ context, lines: (inventory?.lines ?? []).filter((l) => l.actorId === character.id), mode: settings?.mode ?? 'none', treasureSwitch, savedGiven, savedGarb: saved ? patronGarbGiven(saved.creation) : null });
+      setPack({ context, lines: (inventory?.lines ?? []).filter((l) => l.actorId === character.id), mode: settings?.mode ?? 'none', treasureSwitch, purse, savedGiven, savedGarb: saved ? patronGarbGiven(saved.creation) : null });
     });
     return () => {
       current = false;
@@ -363,7 +364,8 @@ export function StartingGear({
   const rules = setting.encumbrance;
   // The load tier, live (cr-14): what the pack holds now, in the campaign's mode, as the Pack screen counts it (C-D1).
   const treasureSwitch = pack?.treasureSwitch ?? null;
-  const load: CarriedLoad = carrierLoad(mine, character.id, rules, mode, treasureSwitch);
+  // Their own coin weighs too (FB-11): a draft has none, an approved character's purse counts.
+  const load: CarriedLoad = carrierLoad(mine, character.id, rules, mode, treasureSwitch, pack?.purse ?? null);
   const hasBackpack = mine.find(isContainer) ?? null;
   const asLine = (piece: KitPiece<ResolvedEntry>, n: number) =>
     ({ id: `kit-${n}`, name: piece.name, details: piece.data, sourceEntryId: piece.item.packEntryId, equipped: true }) as unknown as InventoryLine;

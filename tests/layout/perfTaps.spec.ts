@@ -137,8 +137,8 @@ for (const scheme of ['light', 'dark'] as const) {
     test('A3: a Take refused, the thing back in the stash, the toast turned', async ({ page }) => {
       await open(page, TABLET, scheme, '&coin=1&stash=1');
       await toPack(page);
-      await page.getByRole('button', { name: /^Party stash/ }).click();
-      const stash = page.getByRole('region', { name: 'Party stash' });
+      await page.getByRole('button', { name: /^Party Stash/ }).click();
+      const stash = page.getByRole('region', { name: 'Party Stash' });
       await tapsFromNow(page, 'stale');
       await stash.getByRole('button', { name: 'Take Silver ewer' }).click();
       await expect(page.getByRole('alert')).toHaveText('Problem: Someone changed this first.');
