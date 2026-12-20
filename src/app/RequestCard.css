@@ -140,3 +140,10 @@
 .request--for-you .request__reply {
   padding-inline-start: calc(var(--space-5) + var(--space-1) + var(--space-3));
 }
+
+/* An ⓘ beside a line of the GM's card (#1133 C-62 to C-64): its 44 px reach kept out of the line's height. */
+.request__text .info-button,
+.request .pack__name .info-button {
+  margin-block: calc(var(--space-3) * -1);
+  vertical-align: middle;
+}
