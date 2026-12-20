@@ -784,7 +784,7 @@ function StatusSheet({
     <Dialog label={shownName(status)} onClose={onClose}>
       <div className="status-sheet">
         <div className="status-sheet__head">
-          <StatusRingMark name={view.name} icon={view.icon} tone={view.tone} fraction={view.fraction} endless={view.endless} big />
+          <StatusRingMark name={view.name} icon={view.icon} tone={view.tone} fraction={view.fraction} endless={view.endless} secret={view.secret} big />
           <div>
             <p className="status-sheet__line">{character.name}</p>
             {/* #1133 C-66 (Francis, 2026-12-19): who changes the time left, behind an ⓘ beside the time (a player's

@@ -38,6 +38,7 @@ export function SpellSheet({
   onClose,
   onChanged,
   staysReady = false,
+  memorisedReversed = false,
 }: {
   db: Db;
   user: CurrentUser;
@@ -54,6 +55,8 @@ export function SpellSheet({
   /** An always-ready spell (a cantrip group at will or with uses a day): it never leaves the memory, so the Notice
    *  does not say it does. */
   staysReady?: boolean;
+  /** Memorised the reversed way (MP-3, story 11): the sheet is titled by the reversed name, and Cast says it. */
+  memorisedReversed?: boolean;
 }) {
   // Its whole description (mm-12): its notes, else its blurb, as the book sets them out.
   const described = facts.describe(choice);
@@ -69,6 +72,7 @@ export function SpellSheet({
   const reversed = facts.reversedOf(choice);
   const reversedName = reversed ? reversed.name || `${choice.name}, reversed` : '';
   const twoWay = !!onCast && !!reversed && facts.reverseOf(spell)?.at === 'cast';
+  const title = memorisedReversed && reversedName ? reversedName : choice.name;
   const extra = (
     <>
       {line.length > 0 && <FactsLine className="book-line spell-sheet__facts" facts={line} />}
@@ -108,7 +112,7 @@ export function SpellSheet({
   );
   return (
     <EntryPanel
-      name={choice.name}
+      name={title}
       headAction={<EntryPinStar db={db} user={user} character={character} name={choice.name} kind="spell" pinKey={spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} />}
       headings={[]}
       extra={extra}
@@ -117,7 +121,7 @@ export function SpellSheet({
       {...(ways
         ? { foot: ways }
         : onCast
-          ? { action: { label: 'Cast', spoken: `Cast ${choice.name}`, icon: 'magic-palm' as const, onAction: () => onCast(false) } }
+          ? { action: { label: 'Cast', spoken: `Cast ${title}`, icon: 'magic-palm' as const, onAction: () => onCast(false) } }
           : { backLabel: 'Got it', backIcon: 'check-mark' as const })}
       asSheet
     />
