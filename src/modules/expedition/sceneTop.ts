@@ -14,6 +14,7 @@ import { POINT_TO_POINT_ID, type Chance, type Mode, type WeatherIcon } from './m
 import { isSettlement, type Place } from './placePlay.ts';
 import { checkChanceWords, checkWhenWords, ruleBlocks, type ChainEntry, type RuleBlock } from './placeRules.ts';
 import { areaOf as areaAbove, methodOfArea } from './areas.ts';
+import { isCastLight, type CharacterLight } from './lightPlay.ts';
 import { ancestorsOf, byMapNumber, childrenOf, isArea, isLocation, packsWithPlaces, rootsOf, searchPlaces, type PackPlace } from './placeTree.ts';
 
 /** The session's state (S9): never played, played before with none running (paused), or running. */
@@ -187,7 +188,11 @@ export interface LightTileRow {
 
 /** The GM's Light tile and its pop-up for one group (GP5 #1389; pp93-1, frames 93-21 to 93-21pb). */
 export interface LightTile {
-  state: 'lit' | 'dark';
+  /**
+   * Lit: anyone in the group carries a lit light. Dark: nothing lit, and the group in the dark by the Scene's rule.
+   * Quiet: nothing lit in daylight (gpp-18): the plain look, no warning.
+   */
+  state: 'lit' | 'dark' | 'quiet';
   /** The tile's spoken name: it has no words of its own. */
   label: string;
   /** The pop-up's title. */
@@ -201,7 +206,7 @@ export interface LightTile {
  * The GM's Light tile for one group (GP5 #1389; seam 4): lit while anyone in it carries a lit light, else dark; its
  * spoken name, its pop-up's title, and one row per light, the lit ones first (as `lightGroups` gives them), then those
  * put out or burnt out. The group's `dark` is the Scene's own rule (`darkGroups`, inDarkness): it adds the darkness
- * words; a group with nothing lit in daylight reads as no light without them.
+ * words; a group with nothing lit in daylight reads as no light without them, in the quiet look (gpp-18).
  */
 export function lightTileOf(group: LightGroup, stepWord: string): LightTile {
   const lit = group.dark ? [] : group.lights;
@@ -216,7 +221,24 @@ export function lightTileOf(group: LightGroup, stepWord: string): LightTile {
   if (lit.length > 0) {
     return { state: 'lit', label: `Light: the party has ${plural(lit.length, 'lit light')}. Show them`, title: 'Lights in the party', rows, dark: null };
   }
-  return { state: 'dark', label: 'Light: no light in the party. Show why', title: 'No light in the party', rows, dark: group.dark ? NO_LIGHT_WORDS : null };
+  return { state: group.dark ? 'dark' : 'quiet', label: 'Light: no light in the party. Show why', title: 'No light in the party', rows, dark: group.dark ? NO_LIGHT_WORDS : null };
+}
+
+/** Why a light that is not lit now is listed on the GM's Light tile, or null for a row that is no light to list. */
+export type UnlitWhy = NonNullable<LightGroup['unlit']>[number]['why'];
+
+/**
+ * Why a stored light row not lit now shows on the GM's Light tile (GP5 #1389; review of PR 1405, finding 6). The rules,
+ * tried in this order:
+ *   1. burnt out: the database marked it (`outAt`), or it still has `litAt` (its time ran out before the clock's next
+ *      move reached the database); a spell's light "ended" rather than burnt out;
+ *   2. put out: it keeps its time left (`leftSeconds`);
+ *   3. otherwise (never lit, no time kept, never out): null, no light to list.
+ */
+export function unlitWhy(row: Pick<CharacterLight, 'outAt' | 'litAt' | 'leftSeconds' | 'lineId' | 'spellId'>): UnlitWhy | null {
+  if (row.outAt !== null || row.litAt !== null) return isCastLight(row) ? 'ended' : 'burnt';
+  if (row.leftSeconds !== null) return 'out';
+  return null;
 }
 
 /** The light that runs out first (one that never runs out comes last). */

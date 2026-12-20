@@ -3,7 +3,7 @@
 // Scene's dark-group rule, the waiting tag while the move's read is out, the light types' rule lines) and offers it
 // here; the place page's Light tile reads it. As sceneMove.tsx: without the provider (a players' screen, a test with
 // the page alone) nothing is shared and the page draws no Light tile.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { LightGroup, LightRuleLine } from '../modules/expedition/sceneTop.ts';
 import type { LinkDetails } from './LinkedNote.tsx';
 
@@ -21,24 +21,25 @@ export interface SceneLight {
 
 const LightContext = createContext<{ light: SceneLight | null; setLight: (light: SceneLight | null) => void } | null>(null);
 
-// The strip builds its light afresh each render: its words decide whether it changed (the links reader by its own
-// identity), so a new object with the same words never starts another render.
-const sameLight = (a: SceneLight | null, b: SceneLight | null) =>
-  a === b || (a !== null && b !== null && a.links === b.links && JSON.stringify({ ...a, links: null }) === JSON.stringify({ ...b, links: null }));
-
 export function SceneLightProvider({ children }: { children: ReactNode }) {
-  const [light, setLightNow] = useState<SceneLight | null>(null);
-  const setLight = useCallback((next: SceneLight | null) => setLightNow((was) => (sameLight(was, next) ? was : next)), []);
-  const shared = useMemo(() => ({ light, setLight }), [light, setLight]);
+  const [light, setLight] = useState<SceneLight | null>(null);
+  const shared = useMemo(() => ({ light, setLight }), [light]);
   return <LightContext.Provider value={shared}>{children}</LightContext.Provider>;
 }
 
-/** The time strip offers its light (null: none to state); it is taken back when the strip goes. */
+/**
+ * The time strip offers its light (null: none to state); it is taken back when the strip goes. The strip builds its
+ * light afresh each render: its words (one JSON key) and the links reader's identity decide whether it changed, so the
+ * offer runs only on a change, and a new object with the same words never starts another render (review of PR 1405,
+ * finding 10).
+ */
 export function useSceneLightOffer(light: SceneLight | null): void {
   const setLight = useContext(LightContext)?.setLight;
+  const key = light === null ? null : JSON.stringify({ ...light, links: null });
+  const links = light?.links ?? null;
   useEffect(() => {
-    if (setLight) setLight(light);
-  });
+    if (setLight) setLight(key === null ? null : { ...(JSON.parse(key) as SceneLight), links });
+  }, [setLight, key, links]);
   useEffect(() => (setLight ? () => setLight(null) : undefined), [setLight]);
 }
 

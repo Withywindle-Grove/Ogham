@@ -954,8 +954,12 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         )}
         {phone && (
           <div className="place-page__bar">
+            {/* Reading ahead the phone's head draws no actions, so the book button sits beside Back to the party (#1386). */}
             {reading ? (
-              backToParty
+              <>
+                {backToParty}
+                {bookButton}
+              </>
             ) : (
               <>
                 {moveOn}

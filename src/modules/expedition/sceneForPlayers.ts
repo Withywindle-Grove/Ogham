@@ -179,12 +179,15 @@ export function playersTimeOf(parts: Record<string, unknown>, campaign: Record<s
   const time = parts.scene_time;
   if (!isObject(time)) return null;
   const rows = (name: string) => rowsOf(parts, name);
+  // The light rows read once: the lit lights are made from them, and the GM's Light tile reads them whole (GP5; review
+  // of PR 1405, finding 10).
+  const lightRows = rows('character_lights').map(toCharacterLight);
   return {
     scene: readScene({ clock: time.clock, session: time.session, expedition: time.expedition, campaign, latest: time.latest_session, lastTrip: time.last_expedition }),
     switches: { outDay: campaign.out_day === true, activeNight: campaign.active_night === true },
     reminders: rows('reminders').map(toReminder),
-    lights: readPartyLights(rows('character_lights').map(toCharacterLight), rows('actor_names') as { id: string; name: string }[]),
-    lightRows: rows('character_lights').map(toCharacterLight),
+    lights: readPartyLights(lightRows, rows('actor_names') as { id: string; name: string }[]),
+    lightRows,
     members: new Map(rows('party_group_members').map((m) => [String(m.actor_id), Number(m.group_number)])),
     marchers: readMarchers(rows('marchers')),
     rests: rows('character_rests').map(toCharacterRest),

@@ -1,7 +1,8 @@
 // The Light tile (GP5 #1389; pp93-1, gpp-12; frames 93-21, 93-21b, 93-21d, 93-21bd, 93-21p, 93-21pb and 93-22,
 // approved by Francis 2026-12-18; phone 93-P8 by Claude): beside the Caller on the GM's place page, a flame centred in
 // a ring with no words. Lit (anyone in the page's group carries a lit light): the amber glow, `--light-glow`. Dark (no
-// one does): the no-light colours (`--info`, `--info-1`, `--info-2`) with an outline flame. Its spoken name says the
+// one does, in the dark by the Scene's rule): the no-light colours (`--info`, `--info-1`, `--info-2`) with an outline
+// flame. Quiet (nothing lit in daylight; gpp-18): the plain tile, the ring and an outline flame muted. Its spoken name says the
 // state. A tap opens a centred pop-up, "Lights in the party" or "No light in the party", a row per light: its name, its
 // carrier, and its turns left in the Pack tab's small ring, "Last turn" with the warning sign, or out, burnt out. Under the rows, the old
 // Light pop-up's facts (gpp-12): what the dark means, and the light types' rules. While the move's read is out, the

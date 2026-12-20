@@ -61,6 +61,12 @@
   background: radial-gradient(circle, var(--info-2), transparent 70%);
 }
 
+/* Quiet (gpp-18; Francis, 20 Dec 2026): nothing lit in daylight, not dark by the Scene's rule. The tile's plain ground
+   and edge, the ring and an outline flame in the muted ink: no glow, no warning, no no-light colours. */
+.light-tile--quiet .light-tile__button {
+  color: var(--muted);
+}
+
 /* The move's read is out (gpp-12; DC4): the dashed tag in the tile's top corner. */
 .light-tile__waiting {
   position: absolute;

@@ -197,15 +197,16 @@
    it (the band's own gap is 16, so the mark steps back one 8 px step). Q3 (F3 a): the menu button comes after it, the
    band's last, 8 px from it the same way. */
 .scene-band__fold,
-/* gpp-12: ⋯ and, while the rest the move brings waits for its read, the waiting tag beside it (DC4, pst-2). */
-.scene-band__menu-waiting {
-  display: inline-flex;
-  align-items: center;
-}
-
 .scene-band__menu {
   flex: none;
   margin-inline-start: calc(var(--space-2) - var(--space-4));
+}
+
+/* gpp-12: ⋯ and, while the rest the move brings waits for its read, the waiting tag beside it (DC4, pst-2). Its own
+   rule, so the fold mark keeps its flex: none and its 8 px step back (review of PR 1405, finding 3). */
+.scene-band__menu-waiting {
+  display: inline-flex;
+  align-items: center;
 }
 
 .scene-band__menu {

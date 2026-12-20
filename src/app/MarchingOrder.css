@@ -161,10 +161,20 @@
   gap: var(--space-2);
 }
 
-/* A phone's column holds a 56 px circle (79-12 phone): six ranks of one wrap onto a second line. */
+/* A phone's column holds a 56 px circle (79-12 phone): six ranks of one wrap onto a second line. On the GM's place
+   page four ranks share one line at 375 (93-P9; review of PR 1405, finding 4): the column's basis is its circle, with
+   4 px each side of it. The players' card keeps its own columns (79-12). */
 @media (max-width: 599px) {
   .marching--across .party-circle {
     --circle: calc(var(--space-7) + var(--space-2));
+  }
+
+  .place-page .marching--across .sortable__row {
+    flex-basis: calc(var(--space-7) + var(--space-2));
+  }
+
+  .place-page .marching--across .marching__abreast {
+    padding-inline: var(--space-1);
   }
 }
 

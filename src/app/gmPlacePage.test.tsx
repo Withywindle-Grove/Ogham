@@ -1484,6 +1484,25 @@ describe('the trail and reading ahead (B2)', () => {
     expect(within(card).queryByRole('button', { name: `Edit piece: ${BREAKWATER_SAYS}` })).toBeNull();
   });
 
+  // Purpose (review of PR 1405, finding 2): on a phone, reading ahead, the head draws no actions, so the book button
+  // stands in the fixed bar after Back to the party, and it shows the read place's book text.
+  it('on a phone, reading ahead, the book button sits beside Back to the party and shows the read place’s book text', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt(ANCHORAGE);
+    const { container } = page(trip, row, { phone: true });
+    await readAheadAt(user, /^3\. The Breakwater/);
+    const card = await screen.findByRole('region', { name: 'Reading ahead: 3. The Breakwater' });
+    await within(card).findByRole('button', { name: `Edit piece: ${BREAKWATER_SAYS}` });
+    const bar = container.querySelector('.place-page__bar') as HTMLElement;
+    const back = within(bar).getByRole('button', { name: 'Back to the party' });
+    const book = within(bar).getByRole('button', { name: 'From the book' });
+    expect(back.compareDocumentPosition(book) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(bar).getAllByRole('button')).toHaveLength(2);
+    await user.click(book);
+    expect(book.getAttribute('aria-pressed')).toBe('true');
+    expect(within(screen.getByRole('region', { name: 'From the book' })).getByText(BREAKWATER_BOOK)).toBeTruthy();
+  });
+
   // Purpose (the local review of #1044, finding 2): while reading ahead the notes read as they stand, with no field to
   // type in; "Edit notes" opens the pop-up instead of the fields, so no words are typed that can't be saved.
   it('reading ahead, Notes read only and Edit notes explains', async () => {

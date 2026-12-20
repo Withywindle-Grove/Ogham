@@ -3063,7 +3063,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   }
   // &party=six (LA-T7 #899; la-13, frame 79-12): the usual table of six in three ranks, Wren and Tam at the front, Ash
   // alone, then Pell, Orrin and Briar; Wren's rushlight lit. &ranks=single puts each of the six in a rank of their own
-  // (the phone's wrap, a departure the frame did not draw).
+  // (the phone's wrap, a departure the frame did not draw); &ranks=four, four ranks (93-P9: one line at 375).
   if (new URLSearchParams(window.location.search).get('party') === 'six') {
     const more = [
       ['Tam', 9, 9],
@@ -3079,7 +3079,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     Object.assign(world.tables.actors.find((a) => a.id === wren)!, { hp_current: 14, hp_max: 18 });
     Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 12, hp_max: 12 });
     const [tam, orrin, pell, briar] = ids as [string, string, string, string];
-    const rows = new URLSearchParams(window.location.search).get('ranks') === 'single' ? [[wren], [tam], [ash], [pell], [orrin], [briar]] : [[wren, tam], [ash], [pell, orrin, briar]];
+    const ranksFlag = new URLSearchParams(window.location.search).get('ranks');
+    const rows = ranksFlag === 'single' ? [[wren], [tam], [ash], [pell], [orrin], [briar]] : ranksFlag === 'four' ? [[wren, tam], [ash], [pell, orrin], [briar]] : [[wren, tam], [ash], [pell, orrin, briar]];
     world.tables.marching_orders.push({ id: 'marching-six', campaign_id: campaign, group_number: 1, rows, presets: [], last_preset: null, locked: false, version: 1 });
     world.tables.inventory_lines.push({ id: 'line-six-rush', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
     await world.db.rpc('light_light' as never, { actor: wren, line: 'line-six-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
@@ -3107,10 +3108,10 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   }
   // The GM's Light tile (GP5 #1389; frames 93-21 to 93-22b, 93-P8; tests/layout/gp5Light.spec.ts), each light's row
   // written as the database keeps it, at the clock now (a turn is 10 minutes):
-  //   &lights=party (with &party=six, 93-21p): Wren's rushlight as &party=six lights it, Tam's lantern 22 turns left of
-  //               24, Ash's torch on its last turn, Orrin's torch burnt out;
-  //   &lights=out (93-21pb): nothing lit, Wren's lantern put out with 3 turns kept, Ash's torch burnt out;
-  //   &lights=ten (messy data): ten more in the party, each with a lit torch, one with a 45-letter name.
+  //   &lights=party (with &party=six, 93-21p): Wren's rushlight as &party=six lights it, Tam's reed lamp 22 turns left
+  //               of 30, Ash's rushlight on its last turn (of 5), Orrin's rushlight burnt out (invented lights and lengths);
+  //   &lights=out (93-21pb): nothing lit, Wren's reed lamp put out with 3 turns kept, Ash's rushlight burnt out;
+  //   &lights=ten (messy data): ten more in the party, each with a lit rushlight, one with a 45-letter name.
   const lightsFlag = new URLSearchParams(window.location.search).get('lights');
   if (lightsFlag === 'party' || lightsFlag === 'out' || lightsFlag === 'ten') {
     const at = Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0);
@@ -3123,21 +3124,21 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       if (kept >= 0) world.tables.character_lights.splice(kept, 1);
       world.tables.character_lights.push({
         id: `light-gp5-${actor}`, actor_id: actor, campaign_id: campaign, line_id: null, type_id: 'rushlight', name, lit_at: null, burn_seconds: null, full_seconds: null,
-        warn_seconds: turn, left_seconds: null, consumed: name === 'Torch', fuel_item: null, keep_lit: false, out_at: null, spell_id: null, before_cast: null, version: 1, ...row,
+        warn_seconds: turn, left_seconds: null, consumed: name === 'Rushlight', fuel_item: null, keep_lit: false, out_at: null, spell_id: null, before_cast: null, version: 1, ...row,
       });
     };
     if (lightsFlag === 'party') {
-      lightRow(idOf('Tam'), 'Lantern', { lit_at: at, burn_seconds: 22 * turn, full_seconds: 24 * turn });
-      lightRow(ash, 'Torch', { lit_at: at, burn_seconds: turn, full_seconds: 6 * turn });
-      lightRow(idOf('Orrin'), 'Torch', { out_at: at });
+      lightRow(idOf('Tam'), 'Reed lamp', { lit_at: at, burn_seconds: 22 * turn, full_seconds: 30 * turn });
+      lightRow(ash, 'Rushlight', { lit_at: at, burn_seconds: turn, full_seconds: 5 * turn });
+      lightRow(idOf('Orrin'), 'Rushlight', { out_at: at });
     } else if (lightsFlag === 'out') {
-      lightRow(wren, 'Lantern', { left_seconds: 3 * turn, full_seconds: 24 * turn });
-      lightRow(ash, 'Torch', { out_at: at });
+      lightRow(wren, 'Reed lamp', { left_seconds: 3 * turn, full_seconds: 30 * turn });
+      lightRow(ash, 'Rushlight', { out_at: at });
     } else {
       const names = ['Bartholomew Reedwater-Finch of the Lower Fens', 'Tam', 'Orrin', 'Pell', 'Briar', 'Mossa', 'Fen', 'Bram', 'Ide', 'Corr'];
       names.forEach((name, i) => {
         const id = world.addCharacter(campaign, name, { ownerId: jo, approval: 'approved' });
-        lightRow(id, 'Torch', { lit_at: at, burn_seconds: (i + 1) * turn, full_seconds: 10 * turn });
+        lightRow(id, 'Rushlight', { lit_at: at, burn_seconds: (i + 1) * turn, full_seconds: 10 * turn });
       });
     }
   }

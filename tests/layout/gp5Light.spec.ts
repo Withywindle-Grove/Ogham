@@ -5,7 +5,8 @@
 // `&lights=` block). What it checks, in plain words:
 //   1. Lit (93-21, 93-21d, 93-22, 93-22d): beside the Caller tile, the same height, a wordless tile whose spoken name
 //      counts the lit lights; the ring in the light's glow.
-//   2. No light (93-21b, 93-21bd, 93-22b, 93-P8d): the tile in the no-light colours, its spoken name says so.
+//   2. No light (93-21b, 93-21bd, 93-22b, 93-P8d): the tile in the no-light colours, its spoken name says so; in
+//      daylight with nothing lit, the quiet look instead (gpp-18; the harbour by day, `&daylight=1&outdoors=1`).
 //   3. The pop-ups (93-21p, 93-21pb): "Lights in the party" with a row per light, "Last turn" with the warning sign on its last, the burnt
 //      out after; "No light in the party" with the lights out and burnt out, and what the dark means.
 //   4. Ten lights (messy data, a 45-letter carrier): the pop-up holds them all inside the screen.
@@ -30,9 +31,12 @@ const box = async (l: Locator) => {
   return b;
 };
 
-async function openPage(page: Page, extra: string) {
+// gpp-18: the harbour in a day mode at 16:00 in daylight (`&daylight=1&outdoors=1`), nothing lit (`&lights=out`).
+const DAYLIGHT_BASE = 'as=gm&placePage=spots&session=running&daylight=1&outdoors=1&caller=1&lights=out';
+
+async function openPage(page: Page, extra: string, base = 'as=gm&placePage=spot&session=running&check=none&dungeon=1&caller=1') {
   await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
-  await page.goto(`/layout.html?as=gm&placePage=spot&session=running&check=none&dungeon=1&caller=1${extra}`);
+  await page.goto(`/layout.html?${base}${extra}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.caller-tile')).toBeVisible();
   await expect(page.locator('.light-tile')).toBeVisible();
@@ -95,6 +99,42 @@ for (const size of SIZES) {
           await page.locator('.caller-tile').evaluate((el) => el.scrollIntoView({ block: 'start' }));
           await page.screenshot({ path: `test-results/layout-screens/93-P8-final-dark-${size.name}-${scheme}.png` });
         }
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose 2b (gpp-18; Francis, 20 Dec 2026): in daylight with nothing lit the tile takes the quiet look: the
+      // Caller tile's plain ground, the ring and outline flame in the muted ink, never the no-light colours.
+      test('daylight, nothing lit: the quiet look', async ({ page }) => {
+        await openPage(page, '', DAYLIGHT_BASE);
+        const tile = page.getByRole('button', { name: 'Light: no light in the party. Show why' });
+        await expect(tile).toBeVisible();
+        await expect(page.locator('.light-tile')).toHaveClass(/light-tile--quiet/);
+        await expect(page.locator('.light-tile')).not.toHaveClass(/light-tile--dark/);
+        const ground = await page.locator('.light-tile').evaluate((el) => getComputedStyle(el).backgroundColor);
+        const caller = await page.locator('.caller-tile').evaluate((el) => getComputedStyle(el).backgroundColor);
+        expect(ground).toBe(caller);
+        const ink = await tile.evaluate((el) => getComputedStyle(el).color);
+        const muted = await page.evaluate(() => {
+          const probe = document.createElement('div');
+          probe.style.color = 'var(--muted)';
+          document.body.append(probe);
+          const colour = getComputedStyle(probe).color;
+          probe.remove();
+          return colour;
+        });
+        expect(ink).toBe(muted);
+        if (wide) {
+          await page.locator('.place-page__side-tiles').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+          await page.screenshot({ path: `test-results/layout-screens/gpp18-light-quiet-${size.name}-${scheme}.png` });
+        } else {
+          await page.locator('.caller-tile').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+          await page.screenshot({ path: `test-results/layout-screens/gpp18-light-quiet-${size.name}-${scheme}.png` });
+        }
+        await tile.click();
+        const popUp = page.getByRole('dialog', { name: 'No light in the party' });
+        await expect(popUp).toBeVisible();
+        await expect(popUp.getByText(/Nobody in the group has a light lit/)).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });

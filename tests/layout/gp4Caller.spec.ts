@@ -6,7 +6,8 @@
 //      card reads across, "Front → Rear" on its title line, a column a rank, front at the left, no numbers, and no
 //      caller banner in the card; the columns of a line one height, each the fainter fill and edge (gpp-6).
 //   2. A long caller name wraps inside the tile, whole, never cut.
-//   3. Six ranks of one stay in order, front first; on a phone they wrap rather than run off the card (93-P9).
+//   3. Six ranks of one stay in order, front first; on a phone they wrap rather than run off the card (93-P9); four
+//      ranks share one line, at 375 too (93-P9).
 //   4. A tap on the Caller tile opens the party's circles under it, across the column; a pick changes the caller.
 //   5. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), no serious
 //      accessibility problem; at 1180 × 820 (light and dark) and 375 px.
@@ -124,6 +125,26 @@ for (const size of SIZES) {
         }
         await marching.evaluate((el) => el.scrollIntoView({ block: 'start' }));
         await page.screenshot({ path: `test-results/layout-screens/gp4-six-ranks-${size.name}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+      });
+
+      // Purpose 3b (93-P9; review of PR 1405, finding 4): four ranks share one line on a phone, front at the left, each
+      // inside the card; at 1180 they share one line too.
+      test('four ranks on one line, in order, inside the card', async ({ page }) => {
+        await openPage(page, '&ranks=four');
+        const marching = page.locator('section.marching');
+        const ranks = marching.locator('.marching__rank');
+        await expect(ranks).toHaveCount(4);
+        const card = await box(marching);
+        const boxes = await Promise.all([0, 1, 2, 3].map((i) => box(ranks.nth(i))));
+        for (const [i, r] of boxes.entries()) {
+          expect(Math.abs(r.y - boxes[0]!.y)).toBeLessThan(1);
+          if (i > 0) expect(r.x).toBeGreaterThan(boxes[i - 1]!.x + boxes[i - 1]!.width - 0.5);
+          expect(r.x).toBeGreaterThanOrEqual(card.x - 0.5);
+          expect(r.x + r.width).toBeLessThanOrEqual(card.x + card.width + 0.5);
+        }
+        await marching.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+        await page.screenshot({ path: `test-results/layout-screens/gp4-four-ranks-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
       });
 

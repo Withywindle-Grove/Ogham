@@ -38,10 +38,10 @@ const LIT: LightGroup = {
   name: 'Group 1',
   dark: false,
   lights: [
-    { name: 'Wren’s lantern', light: 'Lantern', carrier: 'Wren of the Lantern Wardens', stepsLeft: 22, fraction: 22 / 24, typeId: 'lantern' },
-    { name: 'Moss’s torch', light: 'Torch', carrier: 'Moss', stepsLeft: 1, fraction: 1 / 6, typeId: 'torch' },
+    { name: 'Wren’s reed lamp', light: 'Reed lamp', carrier: 'Wren of the Lantern Wardens', stepsLeft: 22, fraction: 22 / 30, typeId: 'reed-lamp' },
+    { name: 'Moss’s rushlight', light: 'Rushlight', carrier: 'Moss', stepsLeft: 1, fraction: 1 / 5, typeId: 'rushlight' },
   ],
-  unlit: [{ light: 'Torch', carrier: 'Ash', why: 'burnt' }],
+  unlit: [{ light: 'Rushlight', carrier: 'Ash', why: 'burnt' }],
 };
 const DARK: LightGroup = {
   group: 2,
@@ -49,8 +49,8 @@ const DARK: LightGroup = {
   dark: true,
   lights: [],
   unlit: [
-    { light: 'Lantern', carrier: 'Bram', why: 'out' },
-    { light: 'Torch', carrier: 'Fen', why: 'burnt' },
+    { light: 'Reed lamp', carrier: 'Bram', why: 'out' },
+    { light: 'Rushlight', carrier: 'Fen', why: 'burnt' },
   ],
 };
 
@@ -78,7 +78,7 @@ describe("the GM's Light tile on the place page (GP5 #1389; seam 1)", () => {
     await user.click(tile);
     const popUp = within(await screen.findByRole('dialog', { name: 'Lights in the party' }));
     const rows = popUp.getAllByRole('listitem').map((r) => r.textContent);
-    expect(rows).toEqual(['LanternWren of the Lantern Wardens, 22 turns left', 'TorchMoss,  Last turn', 'TorchAsh, burnt out']);
+    expect(rows).toEqual(['Reed lampWren of the Lantern Wardens, 22 turns left', 'RushlightMoss,  Last turn', 'RushlightAsh, burnt out']);
     // The last turn in the warning colour, after the warning sign (06 rule 12: never a plain ▲).
     const last = popUp.getByText('Last turn');
     expect(last.className).toBe('light-tile__last');
@@ -94,8 +94,21 @@ describe("the GM's Light tile on the place page (GP5 #1389; seam 1)", () => {
     expect(tile.closest('.light-tile')?.className).toContain('light-tile--dark');
     await user.click(tile);
     const popUp = within(await screen.findByRole('dialog', { name: 'No light in the party' }));
-    expect(popUp.getAllByRole('listitem').map((r) => r.textContent)).toEqual(['LanternBram, out', 'TorchFen, burnt out']);
+    expect(popUp.getAllByRole('listitem').map((r) => r.textContent)).toEqual(['Reed lampBram, out', 'RushlightFen, burnt out']);
     expect(popUp.getByText(/Nobody in the group has a light lit/)).toBeTruthy();
+  });
+
+  // Purpose (gpp-18): in daylight with nothing lit (not dark by the Scene's rule) the tile takes the quiet look, not the
+  // dark one, still says no light, and its pop-up lists the lights out with no darkness words.
+  it('daylight, nothing lit: the quiet look, no darkness words', async () => {
+    const user = offered({ groups: [{ ...DARK, group: 3, name: 'Group 3', dark: false }] }, 3);
+    const tile = screen.getByRole('button', { name: 'Light: no light in the party. Show why' });
+    expect(tile.closest('.light-tile')?.className).toContain('light-tile--quiet');
+    expect(tile.closest('.light-tile')?.className).not.toContain('light-tile--dark');
+    await user.click(tile);
+    const popUp = within(await screen.findByRole('dialog', { name: 'No light in the party' }));
+    expect(popUp.getAllByRole('listitem').map((r) => r.textContent)).toEqual(['Reed lampBram, out', 'RushlightFen, burnt out']);
+    expect(popUp.queryByText('No light.')).toBeNull();
   });
 
   // Purpose (story 40): a split party, the tile shows only the page's group; the other group's light never lights it.
@@ -107,12 +120,12 @@ describe("the GM's Light tile on the place page (GP5 #1389; seam 1)", () => {
 
   // Purpose (gpp-12): the waiting tag stands on the tile while the move's read is out; the light types' rule follows the rows.
   it('the waiting tag, and the rule under the rows', async () => {
-    const user = offered({ waiting: true, rules: [{ label: 'The rule.', text: 'A lantern burns four hours on a flask.', home: null }] });
+    const user = offered({ waiting: true, rules: [{ label: 'The rule.', text: 'A reed lamp drinks one jar of fen oil.', home: null }] });
     expect(document.querySelector('.light-tile .sync-tag--waiting')?.textContent).toBe('waiting');
     await user.click(screen.getByRole('button', { name: /^Light: / }));
     const popUp = within(await screen.findByRole('dialog', { name: 'Lights in the party' }));
     expect(popUp.getByText('The rule.')).toBeTruthy();
-    expect(popUp.getByText(/A lantern burns four hours on a flask\./)).toBeTruthy();
+    expect(popUp.getByText(/A reed lamp drinks one jar of fen oil\./)).toBeTruthy();
   });
 
   // Purpose: no light offered (no expedition, a town's mode, a players' screen): no tile, and the grid takes no room.
@@ -130,7 +143,7 @@ describe("the GM's Scene offers its light to the tile (GP5 #1389; gpp-12)", () =
     forgetCampaignSetting();
   });
 
-  /** A GM, two characters in a turn mode (a dark mode), a session and an expedition; Wren's lantern lit, Ash's torch burnt out. */
+  /** A GM, two characters in a turn mode (a dark mode), a session and an expedition; Wren's reed lamp lit, Ash's rushlight burnt out. */
   async function table() {
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     const sam = world.addPerson('sam@lantern.example', 'Sam');
@@ -153,12 +166,12 @@ describe("the GM's Scene offers its light to the tile (GP5 #1389; gpp-12)", () =
     if (session.error) throw new Error(session.error.message);
     const started = await world.db.rpc('start_expedition', { campaign, mode_id: 'creep' }).setHeader('x-grimoire-command', encodeEventTag({ type: 'expedition.start', level: 'simple', requestId: crypto.randomUUID() }));
     if (started.error) throw new Error(started.error.message);
-    world.tables.character_lights.push({ id: 'light-wren', campaign_id: campaign, actor_id: wren, name: 'Lantern', type_id: 'lantern', lit_at: 0, burn_seconds: 24 * 3600, full_seconds: 24 * 3600, warn_seconds: 600, version: 1 });
-    world.tables.character_lights.push({ id: 'light-ash', campaign_id: campaign, actor_id: ash, name: 'Torch', type_id: 'torch', lit_at: null, burn_seconds: null, out_at: 0, version: 1 });
+    world.tables.character_lights.push({ id: 'light-wren', campaign_id: campaign, actor_id: wren, name: 'Reed lamp', type_id: 'reed-lamp', lit_at: 0, burn_seconds: 30 * 3000, full_seconds: 30 * 3000, warn_seconds: 600, version: 1 });
+    world.tables.character_lights.push({ id: 'light-ash', campaign_id: campaign, actor_id: ash, name: 'Rushlight', type_id: 'rushlight', lit_at: null, burn_seconds: null, out_at: 0, version: 1 });
     return { campaign, user: { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser };
   }
 
-  // Purpose: the strip's own read of the party's lights reaches the tile: lit by Wren's lantern, Ash's burnt-out torch
+  // Purpose: the strip's own read of the party's lights reaches the tile: lit by Wren's reed lamp, Ash's burnt-out rushlight
   // listed after it; after Next turn the waiting tag stands on the tile until the move's read lands.
   it('lit from the Scene, with the waiting tag after Next turn', async () => {
     const t = await table();
@@ -179,7 +192,7 @@ describe("the GM's Scene offers its light to the tile (GP5 #1389; gpp-12)", () =
     expect(document.querySelector('.light-tile .sync-tag--waiting')).toBeNull();
     await user.click(tile);
     const popUp = within(await screen.findByRole('dialog', { name: 'Lights in the party' }));
-    expect(popUp.getAllByRole('listitem').map((r) => r.textContent)).toEqual([expect.stringMatching(/^LanternWren, \d+ turns left$/), 'TorchAsh, burnt out']);
+    expect(popUp.getAllByRole('listitem').map((r) => r.textContent)).toEqual([expect.stringMatching(/^Reed lampWren, \d+ turns left$/), 'RushlightAsh, burnt out']);
     await user.click(popUp.getByRole('button', { name: 'Close' }));
     // Hold the move's answer: the tag waits on it (DC4).
     const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => PromiseLike<unknown>;

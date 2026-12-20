@@ -195,7 +195,7 @@ body:has(.creation-step__bar--app) .top-row__back {
   gap: var(--space-3);
 }
 
-/* The GM Scene's session line and date beside the groups (gpp-3; 93-22; SceneBarWords.tsx): one line each, cut with "…" past five targets' width (four narrower than 1180 px), so the bar's
+/* The GM Scene's session line and date beside the groups (gpp-3; 93-22; SceneBarWords.tsx): one line each, cut with "…" past seven targets' width (four narrower than 1180 px), so the bar's
    groups and the campaign's name keep their room. */
 .top-row__words {
   display: block;
