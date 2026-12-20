@@ -111,6 +111,17 @@ describe('a rest everyone has answered (#1505)', () => {
     expect(all.map((f) => f.open)).toEqual([true, true]);
   });
 
+  // Purpose (review nit 2): an answer given before the countdown started (an earlier expedition's, never applied)
+  // counts as none, so the rest still waits for it.
+  it('counts no answer from before the countdown started', () => {
+    const from = 2 * 86400;
+    const old = (r: CharacterRest): CharacterRest => ({ ...r, periodFrom: from, chosenAt: r.chosenAt === null ? null : from - 1, pushingAt: r.pushingAt === null ? null : from - 1 });
+    const flows = restFlows({ groups, rests: [old(rest('reed', 'rest')), old(rest('moss', 'push')), rest('wren', 'rest')], startedAt: 0, now: 8 * 86400, every: 6 * 86400, step: 86400 });
+    // Reed and Moss answered before their countdown restarted; Wren's answer is from this countdown.
+    expect(flows.map((f) => f.answered)).toEqual([0, 1]);
+    expect(flows.map(restAwaitsAnswers)).toEqual([true, false]);
+  });
+
   // Purpose: a rest not yet due waits for nothing, even with no answers.
   it('waits for nothing before the rest is due', () => {
     expect(flowsWith(new Set()).map(restAwaitsAnswers)).toEqual([false, false]);
