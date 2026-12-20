@@ -5,7 +5,8 @@
 //      bar, and the tiles (Load and movement first; on a tablet in the right column, on a phone above the list): no
 //      sideways scrolling, every target at least 44 px, readable text, no serious accessibility problem.
 //   2. 85-A2: Weight tapped, the list heaviest first inside each group, the head pressed; the same checks, dark.
-//   3. On a tablet the tiles stay in view while the list scrolls; the list's column is about 1.15 times the tiles', with
+//   3. On a tablet the tiles scroll with the list, as one page (ps-scroll-1, Francis 20 Dec 2026; LR-6 kept them in
+//      view); the list's column is about 1.15 times the tiles', with
 //      no rule between them, and "In use ✓" stays on its name's line (ruling 15 of sitting C on PR 1053).
 //   4. A 45-letter name and 999 rations (?lr7=messy) and an empty pack (?p1=packless) break nothing at either width.
 // Each run saves a picture of the frame into layout-screens, for the side-by-side with the mockup.
@@ -141,19 +142,31 @@ for (const scheme of SCHEMES) {
       expect(await page.locator('.player--pack > .player__aside:not([hidden])').evaluate((el) => getComputedStyle(el).borderLeftStyle)).toBe('none');
     });
 
-    test(`on a tablet the tiles stay in view while the list scrolls (${scheme})`, async ({ page }) => {
+    test(`on a tablet the tiles scroll with the list, as one page (${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: 1180, height: 600 });
       await openPack(page, '&lr7=messy');
       const tiles = page.getByRole('group', { name: 'Pack at a glance' });
-      const before = (await tiles.boundingBox())!;
-      await page.getByRole('button', { name: 'Add item' }).scrollIntoViewIfNeeded();
-      const add = (await page.getByRole('button', { name: 'Add item' }).boundingBox())!;
-      const after = (await tiles.boundingBox())!;
-      // The list moved (its foot came into view) and the tiles did not leave the screen.
-      expect(add.y + add.height).toBeLessThanOrEqual(600);
-      expect(after.y).toBeGreaterThanOrEqual(0);
-      expect(after.y).toBeLessThanOrEqual(before.y + 1);
-      expect(after.y + Math.min(after.height, 120)).toBeLessThanOrEqual(600);
+      const list = page.locator('.pack__list');
+      // Neither column is sticky, and neither scrolls inside itself.
+      for (const column of [tiles, list]) {
+        expect(await column.evaluate((el) => {
+          for (let node: Element | null = el; node && node !== document.body; node = node.parentElement) {
+            const style = getComputedStyle(node);
+            if (style.position === 'sticky' || ['auto', 'scroll'].includes(style.overflowY)) return `${node.className}`;
+          }
+          return null;
+        })).toBeNull();
+      }
+      const tilesBefore = (await tiles.boundingBox())!;
+      const listBefore = (await list.boundingBox())!;
+      await page.evaluate(() => window.scrollBy(0, 200));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      const moved = await page.evaluate(() => window.scrollY);
+      const tilesAfter = (await tiles.boundingBox())!;
+      const listAfter = (await list.boundingBox())!;
+      // The list and the tiles moved up together, by the page's scroll.
+      expect(Math.abs(listBefore.y - listAfter.y - moved)).toBeLessThanOrEqual(1);
+      expect(Math.abs(tilesBefore.y - tilesAfter.y - moved)).toBeLessThanOrEqual(1);
     });
   });
 }
