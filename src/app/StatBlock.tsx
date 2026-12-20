@@ -42,12 +42,16 @@ export function WordsWithDice({ text }: { text: string }) {
   return <>{out}</>;
 }
 
-/** One label and its value; a short pair never breaks inside itself, a long one (an attacks line) wraps. */
+/**
+ * One label and its value; a short pair never breaks inside itself, a long one (an attacks line) wraps. Its quiet words
+ * (the kinds beside the hit points, ff-2) follow after a comma (words rule 11: ff-2 drew a middle dot) and may wrap.
+ */
 function Pair({ figure }: { figure: Figure }) {
   const short = figure.label.length + figure.value.length < 30;
   return (
     <span className={short ? 'stat-block__pair stat-block__pair--short' : 'stat-block__pair'}>
       <span className="stat-block__label">{figure.label}</span> <WordsWithDice text={figure.value} />
+      {figure.aside && <span className="stat-block__aside">{`, ${figure.aside}`}</span>}
     </span>
   );
 }

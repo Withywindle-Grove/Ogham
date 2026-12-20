@@ -8,7 +8,8 @@
 //   3. The Mentors list: every pack's mentor and every person the GM marked, with where to find them and where they come
 //      from; Show players shows one (a player then reads it), Shown hides it again, each with a glow and no toast, a
 //      refusal and a tap while still saving said from the button (92-6, 92-8); "Mark a person as a mentor" stays
-//      tappable and says why it waits.
+//      tappable and says why it waits. Where mentors come from, and an empty list's second sentence, open from an ⓘ
+//      (#1133 rule 4).
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -222,5 +223,43 @@ describe('the GM’s Mentors list (75-D4)', () => {
     expect(words.closest('[role="status"]')).not.toBeNull();
     expect(document.querySelector('.toast-host')).toBeNull();
     expect(within(list).getByRole('button', { name: 'Show players: Dame Orrin' })).toBeTruthy();
+  });
+
+  // Purpose (#1133 rule 4, R4-40, R4-41): where the mentors come from is not a line beside the heading any more; it opens
+  // from the ⓘ beside Mentors. A list with mentors has no "Who trains" ⓘ beside Mark a person as a mentor.
+  it('keeps where mentors come from behind the ⓘ beside the heading, and no Who trains ⓘ on a full list', async () => {
+    const w = world();
+    const user = userEvent.setup();
+    render(
+      <ToastHost>
+        <GmMentors db={w.db} user={w.gm} campaignId={w.camp} setting={setting} />
+      </ToastHost>,
+    );
+    const list = await screen.findByRole('region', { name: 'Mentors' });
+    expect(within(list).queryByText('From your packs and people you marked')).toBeNull();
+    expect(await within(list).findByRole('button', { name: 'Show players: Dame Orrin' })).toBeTruthy();
+    expect(within(list).queryByRole('button', { name: 'A pack names them where its people train others.' })).toBeNull();
+    await user.click(within(list).getByRole('button', { name: 'From your packs and people you marked' }));
+    const pop = screen.getByRole('dialog', { name: 'Where mentors come from' });
+    expect(within(pop).getByText('From your packs and people you marked')).toBeTruthy();
+  });
+
+  // Purpose (#1133 rule 4, R4-41): an empty list says "No mentors yet." alone; who names mentors opens from the ⓘ beside
+  // Mark a person as a mentor, and that ⓘ shows only while the list is empty.
+  it('says No mentors yet, with who names them behind the ⓘ beside Mark a person as a mentor', async () => {
+    const w = world();
+    const user = userEvent.setup();
+    render(
+      <ToastHost>
+        <GmMentors db={w.db} user={w.gm} campaignId={w.camp} setting={null} />
+      </ToastHost>,
+    );
+    const list = await screen.findByRole('region', { name: 'Mentors' });
+    expect(await within(list).findByText('No mentors yet.')).toBeTruthy();
+    expect(within(list).queryByText(/A pack names them/)).toBeNull();
+    const row = list.querySelector('.gm-mentors__mark-row') as HTMLElement;
+    expect(within(row).getByRole('button', { name: 'Mark a person as a mentor' })).toBeTruthy();
+    await user.click(within(row).getByRole('button', { name: 'A pack names them where its people train others.' }));
+    expect(within(screen.getByRole('dialog', { name: 'Who trains' })).getByText('A pack names them where its people train others.')).toBeTruthy();
   });
 });

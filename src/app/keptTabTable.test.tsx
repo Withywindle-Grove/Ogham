@@ -18,7 +18,7 @@
 //      for row 5.
 //   9. A control the tab draws outside itself still answers while the tab is hidden: the Menu bar's Notices, tapped
 //      from Pack, opens the notices on the Player tab and keeps its count there (#1243; PR 1182's review, finding 1).
-//  10. The same Notices is still in the bar, and still answers, after the Party stash opens and closes.
+//  10. The same Notices is still in the bar, and still answers, after the Party Stash opens and closes.
 //
 // A fresh draw is the app opened again, cold (no campaign store kept), on the same data and window, on the same tab.
 // Where a kept tab may rightly differ from that (main's own tab change did too), the row says what differs and why,
@@ -343,7 +343,7 @@ keptTabTable(/^Player\b/, /^Pack\b/, [
       askMaxHp();
     },
     hidden: async (user) => {
-      await screen.findByRole('button', { name: /^Party stash/ });
+      await screen.findByRole('button', { name: /^Party Stash/ });
       // Its count stays on the Pack tab.
       await waitFor(() => expect(barNotices()?.getAttribute('aria-label')).toBe('Notices, 1 new'));
       await tapNotices(user);
@@ -352,15 +352,15 @@ keptTabTable(/^Player\b/, /^Pack\b/, [
     },
   },
   {
-    name: 'the bar’s Notices is still there and still answers after the Party stash opens and closes',
+    name: 'the bar’s Notices is still there and still answers after the Party Stash opens and closes',
     setUp: () => {
       askMaxHp();
     },
     hidden: async (user) => {
-      await user.click(await screen.findByRole('button', { name: /^Party stash/ }));
-      await screen.findByRole('region', { name: 'Party stash' });
+      await user.click(await screen.findByRole('button', { name: /^Party Stash/ }));
+      await screen.findByRole('region', { name: 'Party Stash' });
       await user.click(screen.getByRole('button', { name: /’s pack$/ }));
-      await screen.findByRole('button', { name: /^Party stash/ });
+      await screen.findByRole('button', { name: /^Party Stash/ });
       await waitFor(() => expect(barNotices()).toBeTruthy(), { timeout: 2000 });
       await tapNotices(user);
     },

@@ -16,17 +16,29 @@ type Target = { id: string; campaignId: string; ownerUserId: string | null };
 const mayChange = (user: CurrentUser, character: Target) =>
   isGm(user, character.campaignId) || (isMember(user, character.campaignId) && character.ownerUserId === user.id);
 
-/** The key a spell's castings are counted under: "<level>:<spell id>" (the database builds the same). */
-export const castKey = (level: number, spell: string) => `${level}:${spell}`;
+/**
+ * The key a spell's castings are counted under: "<level>:<spell id>", and "~<level>:<spell id>" for the entries
+ * memorised the reversed way (MP-1's ruling: the two ways are counted apart; the database's cast_spell and set_spells
+ * build the same).
+ */
+export const castKey = (level: number, spell: string, reversed = false) => `${reversed ? '~' : ''}${level}:${spell}`;
+
+/** The key an entry's castings are counted under: its level, its spell and its way (`castKey`). */
+export const entryKey = (p: PreparedSpell) => castKey(p.level, p.spell, p.reversed === true);
 
 /** The highest spell level and the longest spell id the database takes (cast_spell checks the same). */
 export const SPELL_LEVEL_LIMIT = 99;
 export const SPELL_ID_LIMIT = 200;
 
-/** One ready spell as the Magic tab shows it (mm-1): one row a spell and level, a dot a casting when it is ready more than once. */
+/**
+ * One ready spell as the Magic tab shows it (mm-1): one row a spell, level and way, a dot a casting when it is ready
+ * more than once. A spell memorised both ways at one level is two rows (MP-2).
+ */
 export interface ReadySpell {
   spell: string;
   level: number;
+  /** Memorised its reversed way (MP-2): cast that way, under the "~" key. */
+  reversed?: true;
   /** How many times it is ready at this level. */
   times: number;
   /** How many of those are cast (never more than `times`). */
@@ -40,10 +52,10 @@ export interface ReadySpell {
 export function readySpells(play: Pick<CharacterPlay, 'prepared' | 'spellsCast'>): ReadySpell[] {
   const rows = new Map<string, ReadySpell>();
   for (const p of play.prepared) {
-    const key = castKey(p.level, p.spell);
+    const key = entryKey(p);
     const row = rows.get(key);
     if (row) row.times += 1;
-    else rows.set(key, { spell: p.spell, level: p.level, times: 1, cast: 0 });
+    else rows.set(key, { spell: p.spell, level: p.level, ...(p.reversed ? { reversed: true as const } : {}), times: 1, cast: 0 });
   }
   for (const [key, row] of rows) row.cast = Math.min(row.times, play.spellsCast[key] ?? 0);
   return [...rows.values()].sort((a, b) => a.level - b.level);
@@ -62,26 +74,73 @@ export function nextReady(play: Pick<CharacterPlay, 'prepared' | 'chosen'>): Pre
  * doesn't apply (sitting C, M3).
  */
 export function firstSpellsOpen(play: Pick<CharacterPlay, 'restedOnce' | 'spellsCast'> & { prepared?: readonly PreparedSpell[] }): boolean {
-  const ready = new Set((play.prepared ?? []).map((p) => castKey(p.level, p.spell)));
+  const ready = new Set((play.prepared ?? []).map(entryKey));
   const glimmer = (key: string) => key.startsWith('0:') && !ready.has(key);
   return !play.restedOnce && !Object.entries(play.spellsCast).some(([key, n]) => n > 0 && !glimmer(key));
 }
 
-/** Whether a cast of `spell` at `level` closes the first spells (fsr-8's toast sentence): open now, and not after it. */
-export function castClosesFirstSpells(play: Pick<CharacterPlay, 'restedOnce' | 'spellsCast' | 'prepared'>, spell: string, level: number): boolean {
-  const key = castKey(level, spell);
+/** Whether a cast of `spell` at `level` (the way memorised) closes the first spells (fsr-8's toast sentence): open now, and not after it. */
+export function castClosesFirstSpells(play: Pick<CharacterPlay, 'restedOnce' | 'spellsCast' | 'prepared'>, spell: string, level: number, reversed = false): boolean {
+  const key = castKey(level, spell, reversed);
   return firstSpellsOpen(play) && !firstSpellsOpen({ ...play, spellsCast: { ...play.spellsCast, [key]: (play.spellsCast[key] ?? 0) + 1 } });
 }
 
-/** The spells after a rest that brings magic back (piece D): the chosen set ready, nothing chosen anew, no casts. */
-export function afterRest(play: Pick<CharacterPlay, 'prepared' | 'chosen'>): Pick<CharacterPlay, 'prepared' | 'chosen' | 'spellsCast'> {
-  return { prepared: [...nextReady(play)], chosen: null, spellsCast: {} };
+/** A level's spells a day under the patron's penalty (`SpellsADay` of patronStanding.ts): 0 withholds the level. */
+export interface LevelCut {
+  level: number;
+  count: number;
 }
 
-/** Casts kept only for spells still ready, and never more than the times each is ready (after the GM changes the ready set). */
+/** How a rest is limited (MP-2): the levels the patron's penalty cuts, and whether an arcane caster's book is at hand. */
+export interface RestLimits {
+  /** While disfavoured: each cut level keeps only its first `count` entries (0: none) when the list becomes ready. */
+  cut?: readonly LevelCut[];
+  /**
+   * False for an arcane caster with no book at hand (spec, The rest; story 58): nothing new is studied, so the spells
+   * still in memory (today's, less the castings spent) stay ready and the choice waits. Until loop 9c, always at hand.
+   */
+  bookAtHand?: boolean;
+}
+
+/** A list cut to the penalty's counts: at each cut level its first `count` entries, in the list's order; others kept. */
+export function cutToCounts(list: readonly PreparedSpell[], cut: readonly LevelCut[]): PreparedSpell[] {
+  const left = new Map(cut.map((c) => [c.level, Math.max(0, c.count)]));
+  return list.filter((p) => {
+    const n = left.get(p.level);
+    if (n === undefined) return true;
+    left.set(p.level, n - 1);
+    return n > 0;
+  });
+}
+
+/** Today's ready spells less those whose castings are spent (the last of each spell and way spent first). */
+export function stillInMemory(play: Pick<CharacterPlay, 'prepared' | 'spellsCast'>): PreparedSpell[] {
+  const spent = new Map(Object.entries(play.spellsCast));
+  return [...play.prepared].reverse().filter((p) => {
+    const n = spent.get(entryKey(p)) ?? 0;
+    if (n <= 0) return true;
+    spent.set(entryKey(p), n - 1);
+    return false;
+  }).reverse();
+}
+
+/**
+ * The spells after a rest that brings magic back (piece D): the chosen set ready (cut to the patron's penalty, MP-2),
+ * nothing chosen anew, no casts. An arcane caster with no book at hand keeps what is still in memory and its choice.
+ */
+export function afterRest(
+  play: Pick<CharacterPlay, 'prepared' | 'chosen'> & Partial<Pick<CharacterPlay, 'spellsCast'>>,
+  limits: RestLimits = {},
+): Pick<CharacterPlay, 'prepared' | 'chosen' | 'spellsCast'> {
+  const cut = limits.cut ?? [];
+  if (limits.bookAtHand === false) return { prepared: cutToCounts(stillInMemory({ prepared: play.prepared, spellsCast: play.spellsCast ?? {} }), cut), chosen: play.chosen, spellsCast: {} };
+  return { prepared: cutToCounts(nextReady(play), cut), chosen: null, spellsCast: {} };
+}
+
+/** Casts kept only for spells still ready (by way), and never more than the times each is ready (after the GM changes the ready set). */
 export function trimCasts(spellsCast: Record<string, number>, ready: PreparedSpell[]): Record<string, number> {
   const times = new Map<string, number>();
-  for (const p of ready) times.set(castKey(p.level, p.spell), (times.get(castKey(p.level, p.spell)) ?? 0) + 1);
+  for (const p of ready) times.set(entryKey(p), (times.get(entryKey(p)) ?? 0) + 1);
   return Object.fromEntries(Object.entries(spellsCast).flatMap(([key, n]) => {
     const most = Math.min(n, times.get(key) ?? 0);
     return most > 0 ? [[key, most]] : [];
@@ -154,6 +213,12 @@ type CastInput = {
   character: Target;
   spell: string;
   level: number;
+  /**
+   * The entry is memorised its reversed way (MP-1, MP-2; `reverseAt: "memorise"`): its castings are counted apart, under
+   * the "~" key, and the database casts only the entries so marked. Not the way chosen at the cast (`reverseAt: "cast"`),
+   * which spends the spell's own casting.
+   */
+  reversed?: boolean;
   /** The spell's name, for a refusal's words. */
   name?: string;
   /**
@@ -177,6 +242,7 @@ const castArgs = (input: CastInput, change: 1 | -1) => ({
   spell: input.spell,
   spell_level: input.level,
   change,
+  ...(input.reversed ? { reversed: true } : {}),
   ...(input.usesPerDay != null ? { uses_per_day: input.usesPerDay } : {}),
   ...(change === 1 && input.light
     ? {
@@ -209,7 +275,7 @@ export interface CastChange {
  * left to cast, and the light a cast starts, are the database's (they show with the read that follows).
  */
 const castChange = (input: CastInput, by: 1 | -1) => {
-  const payload: CastChange = { characterId: input.character.id, key: castKey(input.level, input.spell), by };
+  const payload: CastChange = { characterId: input.character.id, key: castKey(input.level, input.spell, input.reversed === true), by };
   return { campaignId: input.character.campaignId, kind: by === 1 ? 'character.castSpell' : 'character.uncastSpell', values: [playKey(input.character.id)], payload };
 };
 

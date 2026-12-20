@@ -17,12 +17,15 @@ export function DrawerStart({
   onYourCampaigns,
   bare = false,
   after,
+  named,
 }: {
   title: string;
   drawerTitle?: string;
   onYourCampaigns: () => void;
   bare?: boolean;
   after?: ReactNode;
+  /** In the title's place (FB-6, 94-P2): the folded strip's turn, the campaign's name kept for screen readers. */
+  named?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const reference = useReferenceMenuItem();
@@ -33,7 +36,7 @@ export function DrawerStart({
       </button>
       {after}
       {/* The standard bar (A1) puts the title in its own centred column instead (`bare`). */}
-      {!bare && <span className="top-row__title">{title}</span>}
+      {!bare && <span className="top-row__title">{named ?? title}</span>}
       {open && (
         <ShellDrawer
           title={drawerTitle}

@@ -444,7 +444,6 @@ function WhereYouStay({
         <OptionRow name="Somewhere else" summary="A friend, a temple cot, your own hall: the GM says yes" selected={pick === 'elsewhere'} onPick={() => setPick('elsewhere')} />
       </div>
       {pick === 'elsewhere' && <SomethingField label="Where" value={elsewhere} onChange={setElsewhere} />}
-      <p className="place-card__hint">The cost is noted in words for now; purses come later. Change any time.</p>
       <Problem text={problem} />
       <div className="pack__actions">
         <button

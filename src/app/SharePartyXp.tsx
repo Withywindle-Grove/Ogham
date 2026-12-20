@@ -11,6 +11,7 @@ import { BreakdownSheet } from '../ui/BreakdownSheet.tsx';
 import { BookTable } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { PartyCircle } from './PartyCircle.tsx';
 import { circleInitials } from './partyCircles.ts';
@@ -67,7 +68,10 @@ export function SharePartyXp({
   const left = (
     <div className="share-xp__left">
       {nothing ? (
-        <p className="reading share-xp__nothing">Nothing waiting. XP from foes, finds and treasure gathers here until the party is back in a safe place.</p>
+        // "Nothing waiting." stays; how party XP gathers goes behind ⓘ (#1133 rule 4, R4-42).
+        <p className="reading share-xp__nothing">
+          Nothing waiting. <InfoWords title="Where party XP comes from" words={WHERE_PARTY_XP_GATHERS} />
+        </p>
       ) : (
         <BookTable title="Party XP by source" head={['Source', 'What', 'XP']} rows={[...sources, ['All', '', figure(view.total)]]} marked={sources.length} wordsColumn={1} titleStart />
       )}
@@ -140,13 +144,6 @@ export function SharePartyXp({
       )}
       {/* How the split is worked out, behind ⓘ (75-B2 as redrawn); "Nobody shares yet" stays a line. */}
       {split.rows.length > 0 ? <InfoWords title="How the split is worked out" words={split.sumLine} end /> : <p className="reading share-xp__sum">{split.sumLine}</p>}
-      {split.rows
-        .filter((r) => r.cap && r.capLost > 0)
-        .map((r) => (
-          <p key={r.id} className="share-xp__hint">
-            {`Capped: one level at a time. ${r.name} stops at ${figure(r.cap!.stopsAt)}, one short of level ${r.cap!.level}.`}
-          </p>
-        ))}
     </div>
   );
   return (
@@ -211,7 +208,15 @@ function SplitWho({ row, onOpen }: { row: SplitRow; onOpen: () => void }) {
 function SplitGets({ row, onKeep, onKeepTraining }: { row: SplitRow; onKeep: () => void; onKeepTraining: () => void }) {
   return (
     <span className="share-xp__gets">
-      <span className="share-xp__gets-figure">{figure(row.gets)}</span>
+      {/* Why the figure is capped, behind ⓘ beside it (#1133 rule 4, R4-43); it stood as a line under the split. */}
+      {row.cap && row.capLost > 0 ? (
+        <span className="share-xp__gets-line">
+          <InfoWords title="Why it is capped" words={cappedWords(row)} />
+          <span className="share-xp__gets-figure">{figure(row.gets)}</span>
+        </span>
+      ) : (
+        <span className="share-xp__gets-figure">{figure(row.gets)}</span>
+      )}
       {row.cap && (
         <button
           type="button"
@@ -220,6 +225,7 @@ function SplitGets({ row, onKeep, onKeepTraining }: { row: SplitRow; onKeep: () 
           aria-label={row.capKept > 0 ? `Kept: ${row.name} keeps ${figure(row.capKept)} XP past the one-level limit. Tap to cap it` : `Keep: ${row.name} keeps the ${figure(row.capLost)} XP the one-level limit would take`}
           onClick={onKeep}
         >
+          <Icon name="check-mark" size={20} />
           {row.capKept > 0 ? 'Kept' : 'Keep'}
         </button>
       )}
@@ -231,6 +237,7 @@ function SplitGets({ row, onKeep, onKeepTraining }: { row: SplitRow; onKeep: () 
           aria-label={row.trainingKept > 0 ? `Kept: ${row.name} keeps ${figure(row.trainingKept)} XP while training. Tap to lose it` : `Keep: ${row.name} keeps the ${figure(row.trainingLost)} XP training would take`}
           onClick={onKeepTraining}
         >
+          <Icon name="check-mark" size={20} />
           {row.trainingKept > 0 ? 'Kept' : 'Keep'}
         </button>
       )}
@@ -271,6 +278,17 @@ type Props = Parameters<typeof SharePartyXp>[0];
 /** Who shares's how-to, behind its ⓘ (page 75's redraw, D6; #1330). */
 export const WHO_SHARES_HOW = 'Tap a person to leave them out or put them back. Shares follow your setting’s rules.';
 
+/** The empty sheet's second sentence, behind ⓘ beside "Nothing waiting." (#1133 rule 4, R4-42). */
+export const WHERE_PARTY_XP_GATHERS = 'XP from foes, finds and treasure gathers here until the party is back in a safe place.';
+
+/** XP from the GM's line, behind ⓘ (#1133 rule 4, R4-44). */
+export const XP_FROM_GM_GOES = 'Joins party XP and is shared out with the rest. The log says why.';
+
+/** A capped row's words, behind ⓘ beside its figure (#1133 rule 4, R4-43). */
+export function cappedWords(row: SplitRow): string {
+  return `Capped: one level at a time. ${row.name} stops at ${figure(row.cap!.stopsAt)}, one short of level ${row.cap!.level}.`;
+}
+
 /** Under Who shares's ⓘ: how this setting shares party XP, in the app's words from the pack's figures. */
 function shareRuleLines(split: Split): string[] {
   const kinds = new Map<string, string>();
@@ -305,7 +323,8 @@ export function XpFromGm({ onClose, onAdd }: { onClose: () => void; onAdd: (amou
           </label>
           <input id="xp-from-gm-why" className="field__input" type="text" maxLength={200} value={why} onChange={(e) => setWhy(e.target.value)} />
         </div>
-        <p className="reading share-xp__hint">Joins party XP and is shared out with the rest. The log says why.</p>
+        {/* Where the XP goes, behind ⓘ at the form's right (#1133 rule 4, R4-44). */}
+        <InfoWords title="Where this XP goes" words={XP_FROM_GM_GOES} end />
         {missing && (
           <p className="reading share-xp__missing" role="alert">
             {missing}

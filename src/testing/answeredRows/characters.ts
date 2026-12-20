@@ -9,6 +9,7 @@ import { redoCreation } from '../../modules/characters/redo.ts';
 import { addToPartyXp, giveXp, shareOutPartyXp } from '../../modules/characters/partyXp.ts';
 import { giveLevel } from '../../modules/characters/levelUpData.ts';
 import { allowTraining, askTraining, confirmLevel, notYetTraining } from '../../modules/characters/levelUpData.ts';
+import { setPatronStanding } from '../../modules/characters/patronStanding.ts';
 import type { LightType } from '../../modules/expedition/light.ts';
 import { douseLight, keepLightLit, lightLight, refillLight, toCharacterLight, type CharacterLight } from '../../modules/expedition/lightPlay.ts';
 import { addStatus, hideStatusPart, removeStatus, setStatusTime, showStatusPart, stepStatus, toCharacterStatus, type CharacterStatus } from '../../modules/expedition/statusPlay.ts';
@@ -122,6 +123,16 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
   rowCase('the GM hides a secret status’s name again', hideStatusPart, 'gm', (w) => ({ character: wrenForStatus(w), status: wrenSecretStatus(w, ['name']), part: 'name' as const }), {
     table: 'status_hidden_parts',
   }),
+  // MP-1 (#989): the GM marks a character disfavoured; its row (made apart on a first change) is the character's own.
+  rowCase('the GM marks a character disfavoured by their patron', setPatronStanding, 'gm', (w) => ({
+    character: { id: w.wrenId, campaignId: w.campaignId },
+    favoured: false,
+    rolls: 1,
+    spellsADay: [{ level: 2, count: 0 }],
+    other: null,
+    why: 'Left the lantern unlit',
+    atone: null,
+  })),
   // Coin: the purse the person acts on (the giver's, the taker's; both purses hold an event of a give or a take).
   rowCase('the GM gives a character coin', addCoin, 'gm', (w) => ({ to: purse(w, w.wren, {}), coins: { heron: 40 } })),
   rowCase("the GM takes coin out of a character's purse", removeCoin, 'gm', (w) => ({ from: purse(w, w.wren, { heron: 5 }), coins: { heron: 2 } })),

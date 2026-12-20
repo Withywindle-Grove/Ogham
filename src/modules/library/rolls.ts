@@ -115,3 +115,15 @@ export function saveOwnLine(rulesSets: readonly Record<string, unknown>[], value
   const n = typeof value === 'number' ? value : /^\s*-?\d+\s*$/.test(value) ? Number(value) : NaN;
   return Number.isInteger(n) ? lineOf(rollInForce(rulesSets, 'save'), String(n)) : null;
 }
+
+/**
+ * The Magic tab's Spell save figure (84-R1, `magic-bento-18-dec`; Francis, 18 Dec: "Roll d20: 13+ saves."): the save's
+ * roll in short, the die and the target "13+" where high rolls save; where low rolls save, "12 or lower" (no short form
+ * was ruled for it). Null as `saveOwnLine` is: no roll for saves, or a number not worked out.
+ */
+export function saveShortLine(rulesSets: readonly Record<string, unknown>[], value: number | string): RollLine | null {
+  const n = typeof value === 'number' ? value : /^\s*-?\d+\s*$/.test(value) ? Number(value) : NaN;
+  const roll = rollInForce(rulesSets, 'save');
+  if (!roll || !Number.isInteger(n)) return null;
+  return { die: roll.die, sides: roll.sides, words: `Roll ${roll.die}: ${roll.pass === 'atOrOver' ? `${n}+` : `${n} or lower`} saves.` };
+}

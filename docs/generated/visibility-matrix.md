@@ -69,6 +69,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `party_groups` | members read | — | — | — |
 | `party_xp_counts` | members read | — | — | — |
 | `party_xp_lines` | members read | — | an undo by the GM | — |
+| `patron_standings` | the GM and the character's player read | the GM sets them | the GM sets them, again | — |
 | `piece_shows` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `place_moves` | the GM reads | — | only the GM's Undo marks one | — |
 | `place_notes` | the GM reads | the GM keeps them | the GM keeps them, again | — |
