@@ -123,16 +123,20 @@ describe('the "What do you do?" button (sb-1; 82-13 C)', () => {
 });
 
 describe('the sheet (82-3)', () => {
-  // Purpose: the sheet holds what the frame draws, in its order.
-  it('reads "What do you do?" under "Wenna, turn 14" with the actions in order, the line and Ready', async () => {
+  // Purpose: the sheet holds what the frame draws, in its order. #1133 C-33 (Francis, 2026-12-19): the how-to line is
+  // off the sheet's face, behind an ⓘ beside its title, and the ⓘ opens it.
+  it('reads "What do you do?" under "Wenna, turn 14" with the actions in order, the line behind an ⓘ, and Ready', async () => {
     draw();
     await userEvent.click(await screen.findByRole('button', { name: 'What do you do?' }));
     const sheet = await screen.findByRole('dialog', { name: /What do you do\?/ });
     expect(within(sheet).getByText('Wenna, turn 14')).toBeTruthy();
     const actions = within(within(sheet).getByRole('group', { name: 'Actions' })).getAllByRole('button').map((b) => b.textContent);
     expect(actions).toEqual(['Search', 'Listen', 'Ring the drowned bell', 'Talk and plan', 'Something else']);
-    expect(within(sheet).getByText(TURN_SHEET_WORDS.line)).toBeTruthy();
+    expect(within(sheet).queryByText(TURN_SHEET_WORDS.line)).toBeNull();
     expect(within(sheet).getByRole('button', { name: 'Ready' }).className).toContain('button-primary');
+    await userEvent.click(within(sheet).getByRole('button', { name: TURN_SHEET_WORDS.line }));
+    const info = await screen.findByRole('dialog', { name: TURN_SHEET_WORDS.title });
+    expect(within(info).getByText(TURN_SHEET_WORDS.line)).toBeTruthy();
   });
 
   // Purpose: Ready sends the choice and the button says it, with no toast (page 92 part 2, 92-7); its Undo is the

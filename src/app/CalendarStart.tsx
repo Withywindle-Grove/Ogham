@@ -6,12 +6,12 @@
 //     the day the advance lands on that season's first day (today, outside an advance), the start worked back from
 //     the clock (ruled 2026-10-30; editable later). "Not
 //     now" goes on without one, and holds on every GM device until the next session (ruled 2026-10-30).
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { CalendarMonth, CalendarStart } from '../modules/expedition/clock.ts';
 import type { StartTime } from '../modules/expedition/play.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { ActionBar, Chip, OptionRow, StackedButton } from '../ui/parts.tsx';
+import { ActionBar, Chip, InfoButton, OptionRow, StackedButton } from '../ui/parts.tsx';
 import './SceneTime.css';
 
 /**
@@ -24,6 +24,13 @@ export function startWords(months: readonly CalendarMonth[], start: CalendarStar
   if (month && extra) return `${extra.name}, after ${month.name}`;
   return `${start.day} ${month?.name ?? `Month ${start.month}`}`;
 }
+
+/** The time step's how-to words, behind their ⓘ (#1133 R4-6, R4-7, R4-8, Francis 2026-12-19). */
+export const START_WORDS = {
+  season: 'This step reads the season. Pick it, and today becomes its first day; change the date later in Rules for this campaign.',
+  moved: 'The clock has moved since, so this only shows. To change the time, use Advance by → To a time on Scene.',
+  notMoved: "The time the adventure's first day starts. The clock hasn't moved yet, so setting it puts the clock there.",
+} as const;
 
 /** The start's day checked against its month: the start, or what's wrong in words. */
 export function checkStart(months: readonly CalendarMonth[], month: number, dayText: string): CalendarStart | { problem: string } {
@@ -116,9 +123,15 @@ export function WhichSeason({
   /** Closed without an answer: nothing happens (the step isn't taken). */
   onCancel: () => void;
 }) {
+  const [about, setAbout] = useState(false);
   return (
-    <Dialog label="Which season?" onClose={onCancel}>
-      <p className="time-strip__notes">This step reads the season. Pick it, and today becomes its first day; change the date later in Rules for this campaign.</p>
+    // #1133 R4-6 (Francis, 2026-12-19): what picking does went behind an ⓘ in the pop-up's head, beside its title.
+    <Dialog label="Which season?" onClose={onCancel} headAction={<InfoButton label="Which season?" said="About picking the season" onOpen={() => setAbout(true)} />}>
+      {about && (
+        <Dialog label="Which season?" onClose={() => setAbout(false)}>
+          <p className="reading">{START_WORDS.season}</p>
+        </Dialog>
+      )}
       <div className="calendar-start__seasons" role="group" aria-label="Seasons">
         {seasons.map((season) => (
           <Chip key={season} onClick={() => onPick(season)}>
@@ -157,19 +170,29 @@ export function StartTimeForm({
   const [hour, setHour] = useState(String(start.hour));
   const [minute, setMinute] = useState(String(start.minute).padStart(2, '0'));
   const [problem, setProblem] = useState<string | null>(null);
+  const [about, setAbout] = useState(false);
   const shown = `${String(start.hour).padStart(2, '0')}:${String(start.minute).padStart(2, '0')}`;
+  // #1133 R4-7, R4-8 (Francis, 2026-12-19): the start time's how-to went behind an ⓘ beside it.
+  const info = <InfoButton label="Start time" onOpen={() => setAbout(true)} />;
+  const aboutDialog = about && (
+    <Dialog label="Start time" onClose={() => setAbout(false)}>
+      <p className="reading">{moved ? START_WORDS.moved : START_WORDS.notMoved}</p>
+    </Dialog>
+  );
   if (moved) {
     return (
       <div className="calendar-start">
-        <p className="reading">The first day started at {shown}.</p>
-        <p className="time-strip__notes">The clock has moved since, so this only shows. To change the time, use Advance by → To a time on Scene.</p>
+        <p className="reading">
+          The first day started at {shown}. {info}
+        </p>
+        {aboutDialog}
       </div>
     );
   }
   return (
     <div className="calendar-start">
-      <p className="time-strip__notes">The time the adventure's first day starts. The clock hasn't moved yet, so setting it puts the clock there.</p>
-      <StartHourFields hour={hour} minute={minute} onHour={setHour} onMinute={setMinute} />
+      <StartHourFields hour={hour} minute={minute} onHour={setHour} onMinute={setMinute} info={info} />
+      {aboutDialog}
       {problem && (
         <p className="form-error" role="alert">
           {problem}
@@ -198,11 +221,12 @@ export function StartTimeForm({
  * noon and dusk as three stacked buttons with their icons wait until a setting carries them (no pack-format field
  * names them yet). This is the one place that choice is made: the Start session sheet asks the hour through it too.
  */
-export function StartHourFields({ hour, minute, onHour, onMinute }: { hour: string; minute: string; onHour: (hour: string) => void; onMinute: (minute: string) => void }) {
+export function StartHourFields({ hour, minute, onHour, onMinute, info }: { hour: string; minute: string; onHour: (hour: string) => void; onMinute: (minute: string) => void; /** An ⓘ after the fields (#1133 R4-8). */ info?: ReactNode }) {
   const hourId = useId();
   const minuteId = useId();
   return (
-    <div className="start-time__fields">
+    // With its ⓘ the row never wraps: the ⓘ stays level with the boxes at 375 (#1133 review of PR 1439, finding 4).
+    <div className={info ? 'start-time__fields start-time__fields--info' : 'start-time__fields'}>
       <label className="field" htmlFor={hourId}>
         <span className="label">Hour</span>
         <input id={hourId} className="field__input field__input--short" inputMode="numeric" pattern="[0-9]*" value={hour} onChange={(e) => onHour(e.target.value)} />
@@ -211,6 +235,7 @@ export function StartHourFields({ hour, minute, onHour, onMinute }: { hour: stri
         <span className="label">Minute</span>
         <input id={minuteId} className="field__input field__input--short" inputMode="numeric" pattern="[0-9]*" value={minute} onChange={(e) => onMinute(e.target.value)} />
       </label>
+      {info}
     </div>
   );
 }

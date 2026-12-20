@@ -12,6 +12,7 @@ import { registry } from './services.ts';
 import { whenWords } from './SheetParts.tsx';
 import { possessive } from '../core/nameWords.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
 
 /** One change waiting: the character's and player's names come from the Players list. */
 export interface WaitingChange {
@@ -75,10 +76,13 @@ export function SheetChangeCard({ db, user, waiting, onAnswered }: { db: Db; use
           </div>
           <div className="gm__actions">
             <ButtonGroup>
+              {/* #1133 R3-44 (Francis, 2026-12-19): icon left of each word. */}
               <button type="submit" className="button-secondary" aria-busy={busy}>
+                <Icon name="cross" size={20} />
                 {busy ? 'Refusing…' : 'Refuse'}
               </button>
               <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => setRefusing(false)}>
+                <Icon name="cancel" size={20} />
                 Cancel
               </button>
             </ButtonGroup>
@@ -87,10 +91,13 @@ export function SheetChangeCard({ db, user, waiting, onAnswered }: { db: Db; use
       ) : (
         <div className="gm__actions">
           <ButtonGroup>
+            {/* #1133 R3-43 (Francis, 2026-12-19): icon left of each word. */}
             <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void approve()}>
+              <Icon name="check-mark" size={20} />
               {busy ? 'Approving…' : 'Approve'}
             </button>
             <button type="button" className="button-secondary" aria-busy={busy} onClick={() => setRefusing(true)}>
+              <Icon name="cross" size={20} />
               Refuse
             </button>
           </ButtonGroup>

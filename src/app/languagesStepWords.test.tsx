@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// The Languages step's lines that name the Other button (#1133 A: no "…" in a button's words, so a line names it as
-// it now reads, 06 rule 20; review nit 8 of PR 1261: the line keeps its full stop). Invented content only (hard rule 2).
+// The Languages step's empty lines (#1133 A: they named Other as it reads; #1133 R4-55, Francis 2026-12-19: now the
+// fact only, the how-to sentence gone; each keeps its full stop). Invented content only (hard rule 2).
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { LanguagesPlan } from '../modules/characters/languagesStep.ts';
@@ -27,15 +27,18 @@ const step = (offered: number) =>
     </ToastHost>,
   );
 
-// Purpose: a search that finds nothing says so in a whole sentence that names Other as the button reads.
-it('a search with no match: "No language by that name. Type it with Other."', () => {
+// Purpose: a search that finds nothing says so in one sentence, the fact only (#1133 R4-55: the how-to went; the
+// Other button is on the screen).
+it('a search with no match: "No language by that name."', () => {
   step(13);
   fireEvent.change(screen.getByLabelText('Search languages'), { target: { value: 'Heron' } });
-  expect(screen.getByText('No language by that name. Type it with Other.')).toBeTruthy();
+  expect(screen.getByText('No language by that name.')).toBeTruthy();
+  expect(screen.queryByText(/Type it with Other/)).toBeNull();
 });
 
-// Purpose: with no language offered, the line names Other as the button reads, with no "…".
-it('no language offered: the line names Other with no "…"', () => {
+// Purpose: with no language offered, the line says so, the fact only (#1133 R4-55).
+it('no language offered: "Your setting lists no other language."', () => {
   step(0);
-  expect(screen.getByText('Your setting lists no other language. Type one with Other, or ask your GM.')).toBeTruthy();
+  expect(screen.getByText('Your setting lists no other language.')).toBeTruthy();
+  expect(screen.queryByText(/Type one with Other/)).toBeNull();
 });
