@@ -145,6 +145,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node scripts/review-covers.mjs --local-review "$PR_NUMBER" | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"
+      # Red when a ticket the text closes has no "## #<n>" section (retro of Magic 9b, finding 6; scripts/pr-text-check.mjs).
+      # It runs after the comment check, whatever that found. Not checked (exit 2, GitHub unreadable) is a warning only.
+      - name: A section for each ticket the pull request closes
+        if: ${{ !cancelled() }}
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set +e
+          if [ ! -f scripts/pr-text-check.mjs ]; then echo "Not checked: this branch has no scripts/pr-text-check.mjs yet (merge main in)."; exit 0; fi
+          node scripts/pr-text-check.mjs "$PR_NUMBER" > sections.txt 2>&1
+          rc=$?
+          cat sections.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" = 2 ]; then echo "::warning title=Pull request text::npm run pr-text:check -- $PR_NUMBER could not check; see the summary."; exit 0; fi
+          exit "$rc"
 
   # Works out what the pull request (or, on main, the merge) changes. Every other job reads its answers.
   # kind: docs when every changed path is a docs or process file (scripts/docs-only.mjs: docs/ except
