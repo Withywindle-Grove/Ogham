@@ -144,8 +144,8 @@ for (const size of SIZES) {
         await page.screenshot({ path: `test-results/layout-screens/1118-way-fill-${size.name}-${scheme}.png` });
       });
 
-      // Purpose 2 and 4: the made-up item's three buttons are one group in the Scene's Notices (#1334).
-      test("Notices: a made-up item's Approve, Edit first and Decline are one group", async ({ page }) => {
+      // Purpose 2 and 4: the made-up item's three buttons are one group in the Scene's Notices (#1334), the list on a phone.
+      test("Notices: a made-up item's Approve, Edit first and Decline are one group, the list on a phone", async ({ page }) => {
         const actions = await openNotices(page);
         // On a phone the group ends as the list: wait for it, so no read lands on the row it shows first (#1466).
         if (size.width === 375) await expect(actions.locator('.button-group')).toHaveClass(/button-group--list/);
@@ -155,14 +155,18 @@ for (const size of SIZES) {
         await checkPageAndShoot(page, actions, `1121-made-up-group-${size.name}-${scheme}`);
       });
 
-      // Purpose 2 and 4: on the Players tab the panel spans the page, so at 1180 the group is one row (79-4 G2).
-      test("Players tab: a made-up item's Approve, Edit first and Decline are one group, one row where it fits", async ({ page }) => {
+      // Purpose 2 and 4: on the Players tab the panel spans the page, so at 1180 the group is one row (79-4 G2); on a
+      // phone it is the list.
+      test("Players tab: a made-up item's Approve, Edit first and Decline are one group, one row where it fits, the list on a phone", async ({ page }) => {
         await page.goto('/layout.html?as=gm&madeUp=1');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         await openTab(page, 'Players');
         const actions = page.getByRole('group', { name: ITEM_GROUP });
+        // On a phone the group ends as the list: wait for it, so no read lands on a row shown first (#1466).
+        if (size.width === 375) await expect(actions.locator('.button-group')).toHaveClass(/button-group--list/);
         const list = await checkGroup(page, actions, ['Approve', 'Edit first', 'Decline']);
         if (size.width >= 1180) expect(list, 'one row on the Players tab at 1180').toBe(false);
+        if (size.width === 375) expect(list, 'the list on the Players tab on a phone').toBe(true);
         await checkEditMark(actions);
         await checkPageAndShoot(page, actions, `GmCampaign-1121-made-up-group-${size.name}-${scheme}`);
       });
