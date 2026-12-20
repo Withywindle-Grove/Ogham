@@ -1,7 +1,8 @@
 // Tests for scripts/tooling-behind.mjs (retro of setting in play, finding 2b; Magic 9b retro, finding 3). Purposes, as sentences:
 // - The scripts that `npm run check`, `npm run check:quick` and the hooks run are found from package.json and the
 //   hooks, by following `npm run` names, `scripts/` paths (`./scripts/` too) and relative imports, and no other script
-//   is: a comment line that names a script does not count.
+//   is: a comment line that names a script does not count, nor does an `npm run` in a message's backticks. A Claude
+//   Code hook command in `.claude/settings.json` is a hook, and so is that file.
 // - A branch cut before a hook, package.json or check-script change on main hears of it as a "stop", and the command fails.
 // - Any other tooling change on main (an agent's file, a script no check runs) is a "note": listed, and the command passes.
 // - A change on main outside the tooling folders and package.json (the app, the docs) is not listed.
@@ -19,17 +20,28 @@ import { checkScripts, run, toolingBehind } from './tooling-behind.mjs';
 const env = withoutGitVariables(process.env, { GIT_AUTHOR_NAME: 'Lantern Warden', GIT_AUTHOR_EMAIL: 'warden@example.test', GIT_COMMITTER_NAME: 'Lantern Warden', GIT_COMMITTER_EMAIL: 'warden@example.test' });
 const dirs = [];
 
-/** A small project: check runs check.mjs, which imports shared.mjs and runs lint; the hook runs names.mjs; push-main.mjs is run by nothing the checks run. */
+/**
+ * A small project: check runs check.mjs, which imports shared.mjs, runs lint and the unit tests, and names report.mjs;
+ * lint loads peak.mjs by a built path; the git hook runs names.mjs and the docs check; the Claude Code hook runs
+ * guard.mjs. push-main.mjs and frames.mjs are run by nothing the checks or the hooks run: a comment, a hook's comment
+ * and a message's backticks name them.
+ */
 const FIXTURE = {
-  'package.json': JSON.stringify({ scripts: { check: 'node scripts/check.mjs', 'check:quick': 'node scripts/check-quick.mjs', lint: 'node scripts/lint.mjs', 'push:main': 'node scripts/push-main.mjs' } }, null, 2),
-  'scripts/check.mjs': "// A comment that names scripts/push-main.mjs does not run it.\nimport { steps } from './shared.mjs';\nrun('npm run lint');\nrun('npm test');\nconst reporter = './scripts/report.mjs';\n",
+  'package.json': JSON.stringify({ scripts: { check: 'node scripts/check.mjs', 'check:quick': 'node scripts/check-quick.mjs', lint: 'node scripts/lint.mjs', test: 'node scripts/unit.mjs', 'docs:check': 'node scripts/docs.mjs', frames: 'node scripts/frames.mjs', 'push:main': 'node scripts/push-main.mjs' } }, null, 2),
+  'scripts/check.mjs': "// A comment that names scripts/push-main.mjs does not run it.\nimport { steps } from './shared.mjs';\nrun('npm run lint');\nrun('npm test');\nconst reporter = './scripts/report.mjs';\nconsole.log('Redraw with `npm run frames` first.');\n",
   'scripts/report.mjs': "console.log('report');\n",
   'scripts/check-quick.mjs': "console.log('quick');\n",
   'scripts/shared.mjs': 'export const steps = [];\n',
-  'scripts/lint.mjs': "console.log('lint');\n",
+  'scripts/lint.mjs': "const peak = join(ROOT, 'scripts', 'peak.mjs');\n",
+  'scripts/peak.mjs': "console.log('peak');\n",
+  'scripts/unit.mjs': "console.log('unit');\n",
+  'scripts/docs.mjs': "console.log('docs');\n",
+  'scripts/frames.mjs': "console.log('frames');\n",
   'scripts/push-main.mjs': "import { steps } from './shared.mjs';\n",
-  '.githooks/pre-commit': '#!/bin/sh\nnode scripts/names.mjs || exit 1\n',
+  '.githooks/pre-commit': '#!/bin/sh\n# scripts/push-main.mjs is not run here.\nnode scripts/names.mjs || exit 1\nnpm run docs:check || exit 1\n',
   'scripts/names.mjs': "console.log('names');\n",
+  '.claude/settings.json': JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/scripts/guard.mjs"' }] }] } }, null, 2),
+  'scripts/guard.mjs': "console.log('guard');\n",
 };
 
 function repo() {
@@ -60,7 +72,32 @@ afterEach(() => {
 describe('tooling:behind', () => {
   it('finds the scripts the checks and the hooks run, and no other', () => {
     const read = (path) => FIXTURE[path] ?? null;
-    expect([...checkScripts(read, ['.githooks/pre-commit'])].sort()).toEqual(['scripts/check-quick.mjs', 'scripts/check.mjs', 'scripts/lint.mjs', 'scripts/names.mjs', 'scripts/report.mjs', 'scripts/shared.mjs']);
+    expect([...checkScripts(read, ['.githooks/pre-commit'])].sort()).toEqual([
+      'scripts/check-quick.mjs', 'scripts/check.mjs', 'scripts/docs.mjs', 'scripts/guard.mjs', 'scripts/lint.mjs', 'scripts/names.mjs', 'scripts/peak.mjs', 'scripts/report.mjs', 'scripts/shared.mjs', 'scripts/unit.mjs',
+    ]);
+  });
+
+  // Purpose (review of PR 1480, Important 1): a Claude Code hook is a hook too, so its settings file and its guard script are stops.
+  it('counts .claude/settings.json and a Claude Code hook script as stops', () => {
+    const { dir, git, commit } = repo();
+    git('checkout', '-q', '-b', 'bog-lurker-loop');
+    git('checkout', '-q', 'main');
+    const guard = commit('scripts/guard.mjs', 'The guard blocks more');
+    const settings = commit('.claude/settings.json', 'A new hook', FIXTURE['.claude/settings.json'].replace('Bash', 'Edit'));
+    git('checkout', '-q', 'bog-lurker-loop');
+    expect(toolingBehind('main', dir).stop).toEqual([`${settings} A new hook [.claude/settings.json]`, `${guard} The guard blocks more [scripts/guard.mjs]`]);
+  });
+
+  // Purpose (review of PR 1480, nit 6): one commit that touches a note file and a stop file is a stop, named by its stop file.
+  it('counts a commit that touches a note file and a stop file as a stop', () => {
+    const { dir, git, commit } = repo();
+    git('checkout', '-q', '-b', 'bog-lurker-loop');
+    git('checkout', '-q', 'main');
+    mkdirSync(join(dir, '.claude/agents'), { recursive: true });
+    writeFileSync(join(dir, '.claude/agents/builder.md'), 'A builder line\n');
+    const both = commit('scripts/unit.mjs', 'Unit tests and a builder line');
+    git('checkout', '-q', 'bog-lurker-loop');
+    expect(toolingBehind('main', dir)).toEqual({ stop: [`${both} Unit tests and a builder line [scripts/unit.mjs]`], note: [] });
   });
 
   it('fails on a hook or check-script change main has that the branch lacks, and lists the other tooling changes as notes', () => {
