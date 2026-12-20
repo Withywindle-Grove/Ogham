@@ -15,6 +15,8 @@
 //   5. A tap on a fact's eye tells it, logged as his (MG-5; once the Reveal pop-up, k22-8).
 //   6. Outside the view (Players › Inventory › Whose pack) the GM's item sheet keeps the "Hidden from players" group's
 //      lines without their buttons, no GM line, and the eye rows (k22-8, pick 13; MG-5).
+//   6b. From the pack's door a made thing's Approve and Send back give the Notices toast and its Undo; offline, each
+//      says why it waits and writes nothing (#1456; delta review of PR 1060, finding 3).
 //   7. What the GM adds in the view is logged as his, and no charges prompt follows it there (it does outside).
 //   8. In armour mode the view's Pack has no treasure switch; the GM's own pack keeps it.
 //   9. The GM's line's words, and a weapon's hidden figures (the pure parts).
@@ -315,6 +317,49 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     }
     await user.click(sheet.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Bone whistle')).toMatchObject({ approval: 'approved' }));
+    // Its toast has the Notices words and the log's Undo: the thing waits again (delta review of PR 1060, finding 3).
+    expect(await screen.findByText('Approved Bone whistle')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Bone whistle')).toMatchObject({ approval: 'pending' }));
+  });
+
+  it('Send back from the pack’s door says why it waits offline, then sends it back with the Notices words and Undo', async () => {
+    // Purpose (85-D2, "Undo on each"; delta review of PR 1060, finding 3 and its offline nit): from the GM's own view of
+    // Wren's pack, Send back offline opens the blocked pop-up and writes nothing; online it sends the made thing back,
+    // the toast reads "Sent back Bone whistle", and its Undo brings the thing back waiting.
+    line('Bone whistle', { weight_coin: 1, approval: 'pending' });
+    world.signInAs(gm);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
+    await openTab(user, /^Players/);
+    await user.click(await screen.findByRole('button', { name: 'Inventory' }));
+    await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Wren' }));
+    await user.click(await screen.findByRole('button', { name: /waiting for the GM/ }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Waiting for the GM' })).getByRole('button', { name: /^Bone whistle/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Bone whistle' }));
+    await sheet.findByText(/Waiting in Notices\.$/);
+    const events = world.tables.events.length;
+    act(() => {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+      window.dispatchEvent(new Event('offline'));
+    });
+    try {
+      await user.click(sheet.getByRole('button', { name: 'Send back' }));
+      expect(await screen.findByText('Sending it back waits until you’re back.')).toBeTruthy();
+      expect(world.tables.events).toHaveLength(events);
+      await user.keyboard('{Escape}');
+    } finally {
+      act(() => {
+        Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+        window.dispatchEvent(new Event('online'));
+      });
+    }
+    await user.click(sheet.getByRole('button', { name: 'Send back' }));
+    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Bone whistle')).toBeUndefined());
+    expect(await screen.findByText('Sent back Bone whistle')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Bone whistle')).toMatchObject({ approval: 'pending' }));
   });
 
   it('what the GM adds in the view is logged as his, and no charges prompt follows it there', async () => {

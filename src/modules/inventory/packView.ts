@@ -91,16 +91,18 @@ function stashGroups(all: InventoryLine[], byName: (a: InventoryLine, b: Invento
 
 /**
  * Whether the spark shows on a line (MG-4 #1034, pt-25; frames 85-F1, 85-F1b): once the GM has told "magic", for good;
- * on a magic item never hidden (its true name never told, as `hiddenFacts` reads it: B5, B6); to the GM by its category alone (FB-10). A
- * hidden magic item, and one whose spark the GM shut while its true name stays told, looks plain to a player. Magic is
- * read from the category, as before; for a player, a told "magic" says it whatever the category.
+ * on a magic item never hidden (its true name never told, as `hiddenFacts` reads it: B5, B6); to the GM always, by its
+ * category or a told "magic" (Francis, 20 Dec, narrowing FB-10). A hidden magic item, and one whose spark the GM shut
+ * while its true name stays told, looks plain to a player. Magic is read from the category, as before; a told "magic"
+ * says it whatever the category.
  */
 export function sparkShown(line: Pick<InventoryLine, 'category' | 'identified' | 'revealedFields'>, gm: boolean): boolean {
   const told = line.revealedFields ?? [];
   const magicCategory = /(^|-)magic(-|$)/.test(line.category);
-  // The GM's own view keeps the category's marker alone (FB-10, #1395, Francis 19 Dec 05:18 UTC).
-  if (gm) return magicCategory;
+  // The GM's own view: always, on a magic category or a thing told magic whatever its category (spec 10b "to the GM
+  // always"; Francis, 20 Dec 00:00 UTC, first review of PR 1060 finding 3, narrowing FB-10's "category alone").
   if (told.includes('magic')) return true;
+  if (gm) return magicCategory;
   return magicCategory && line.identified !== false && !told.includes('name');
 }
 

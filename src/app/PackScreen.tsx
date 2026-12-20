@@ -913,6 +913,7 @@ function PackTab({
           sort,
           stashLines,
           purse: coinOf(mine.actorId),
+          gm: isGm(user, campaign.id) && playerView === null,
         })
       : null;
   // The stash's coin on its tile (85-A1, "5 things, 412 gold"): as the campaign store holds it; off the store, none.

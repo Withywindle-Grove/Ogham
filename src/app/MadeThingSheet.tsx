@@ -117,7 +117,7 @@ export function MadeThingSheet({ line, carrier, rules, madeAt, editing: startEdi
           <WarningSign /> {problem}
         </p>
       )}
-      <p className="auth__meta">{`${madeByWords(carrier.name, madeAt)} Waiting in Notices.`}</p>
+      <p className="auth__meta made-thing">{`${madeByWords(carrier.name, madeAt)} Waiting in Notices.`}</p>
       {draft ? (
         <MakeItemFields values={draft} onChange={setDraft} mode={rules.mode} coins={rules.denominations.length > 0} />
       ) : (
@@ -169,13 +169,15 @@ export function MadeThingDoor({ db, userId, campaignId, line, ...sheet }: Omit<P
   if (read === null || read === 'failed') {
     return (
       <Dialog label={`${line.name}${qtyWords(line)}`} bookHeading onClose={sheet.onClose}>
-        {read === null ? (
-          <SkeletonRows rows={3} label="Loading the made thing" />
-        ) : (
-          <p role="alert">
-            <WarningLine>{NOT_READ}</WarningLine>
-          </p>
-        )}
+        <div className="made-thing">
+          {read === null ? (
+            <SkeletonRows rows={3} label="Loading the made thing" />
+          ) : (
+            <p role="alert">
+              <WarningLine>{NOT_READ}</WarningLine>
+            </p>
+          )}
+        </div>
       </Dialog>
     );
   }

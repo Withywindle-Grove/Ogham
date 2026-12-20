@@ -32,3 +32,10 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+/* The made-thing sheet's heading (85-D2's \`.bname\`): the book's heading in the accent, as the item sheet's
+   (ItemSheet.css). \`.made-thing\` marks the sheet's body, its loading and its failed state alike (delta review of
+   PR 1060, finding 2). */
+.dialog:has(> .made-thing) > .dialog__head .book-heading {
+  color: var(--accent);
+}

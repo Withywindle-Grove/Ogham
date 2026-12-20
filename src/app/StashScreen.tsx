@@ -227,21 +227,22 @@ export function StashScreen({
     const move = history?.rows.get(line.id);
     return move ? putInWords(line, who(move), move) : null;
   };
-  // A division's things are one line, its newest (#1437): its Undo takes back the whole division.
+  // A division's things are one line, its newest that has words (#1437): its Undo takes back the whole division. A
+  // division's line names no thing, so a thing that can't be named no longer drops it (delta review of PR 1060, nit).
   const divisions = new Set<string>();
   const recent = (history?.moves ?? [])
     .slice()
     .reverse()
-    .filter((move) => {
+    .flatMap((move) => {
+      const named = move.type === DIVIDE ? '' : thing(move);
+      const words = move.type === DIVIDE || named ? recentWords(move, who(move), named ?? '') : null;
+      return words ? [{ move, words }] : [];
+    })
+    .filter(({ move }) => {
       if (move.type !== DIVIDE || move.requestId === null) return true;
       if (divisions.has(move.requestId)) return false;
       divisions.add(move.requestId);
       return true;
-    })
-    .flatMap((move) => {
-      const named = thing(move);
-      const words = named ? recentWords(move, who(move), named) : null;
-      return words ? [{ move, words }] : [];
     })
     .slice(0, RECENT);
 
