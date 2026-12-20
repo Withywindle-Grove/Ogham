@@ -31,6 +31,13 @@ let entryReads: number;
 let entriesBroken: boolean;
 /** Set to make each rules read take a moment, so reads can overlap. */
 let entriesSlow: boolean;
+/**
+ * Set with `entriesSlow` to hold the next slow read open until `releaseHeld` is called or it is aborted, so a test
+ * knows that read is still out, however busy the machine is (#1485).
+ */
+let holdNextRead: boolean;
+/** Answers the held read, if one is held. */
+let releaseHeld: () => void;
 /** The most rules reads out at the same time. */
 let mostAtOnce: number;
 /** Set to make a rules read never answer (until it is aborted). */
@@ -65,6 +72,8 @@ beforeEach(() => {
   entryReads = 0;
   entriesBroken = false;
   entriesSlow = false;
+  holdNextRead = false;
+  releaseHeld = () => undefined;
   mostAtOnce = 0;
   entriesHang = false;
   aborted = 0;
@@ -101,7 +110,14 @@ beforeEach(() => {
         let out = true;
         const over = () => void (out && ((out = false), (running -= 1)));
         signal?.addEventListener('abort', over);
-        return new Promise((done) => setTimeout(done, 20))
+        // A held read waits for its release or its abort; any other slow read takes 20 ms.
+        const held = holdNextRead;
+        holdNextRead = false;
+        return new Promise<void>((done) => {
+          if (!held) return void setTimeout(done, 20);
+          releaseHeld = done;
+          signal?.addEventListener('abort', () => done());
+        })
           .then(() => (signal?.aborted ? abortedAnswer : rpc(name, args)))
           .finally(over)
           .then(onDone, onFail);
@@ -227,11 +243,12 @@ describe('the kept setting rules', () => {
   it('a read after a forget aborts the one out and starts at once; every screen gets the newest answer', async () => {
     const user = await signedIn();
     entriesSlow = true;
+    // The first read is held open until the forgets come, so it is still out then on a busy machine too (#1485).
+    holdNextRead = true;
     // A reader with nothing stored on the device yet, so the first read downloads.
     const reader = `${user.id}-fresh`;
     const first = loadCampaignPacksAndEntries(world.db, reader, campaignId);
-    // Looked for every millisecond, so the first read is still out (it takes 20 ms) when the forgets come.
-    await waitFor(() => expect(entryReads).toBe(1), { interval: 1 });
+    await waitFor(() => expect(entryReads).toBe(1));
     const later: Promise<Awaited<typeof first>>[] = [];
     for (let i = 0; i < 6; i += 1) {
       forgetCampaignSetting(campaignId);
@@ -240,6 +257,8 @@ describe('the kept setting rules', () => {
     world.tables.library_entries.push({ id: 'e-witch', pack_id: 'pack-mire', kind: 'monster', pack_entry_id: 'reed-witch', name: 'Reed Witch', data: { id: 'reed-witch' } });
     forgetCampaignSetting(campaignId);
     const last = loadCampaignPacksAndEntries(world.db, reader, campaignId);
+    // The first read was aborted by now; this release changes nothing then, and keeps the test from hanging if it was not.
+    releaseHeld();
     const answers = await Promise.all([first, ...later, last]);
     expect(mostAtOnce).toBe(1);
     // Each read that was sent and replaced was aborted; the last one answered for all.
