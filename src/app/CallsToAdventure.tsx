@@ -636,7 +636,9 @@ function EditWords({ hook, words, onUse, onCancel, onClose }: { hook: StoredHook
           </button>
         </div>
         <div className="calls__foot">
+          {/* #1133 R3-3 (Francis, 2026-12-19): icon left of each word. */}
           <button type="button" className="button-secondary" onClick={onCancel}>
+            <Icon name="cancel" size={20} />
             Cancel
           </button>
           <button
@@ -647,6 +649,7 @@ function EditWords({ hook, words, onUse, onCancel, onClose }: { hook: StoredHook
               onUse({ key: words.key, body: body.trim(), pays: pays.trim() });
             }}
           >
+            <Icon name="check-mark" size={20} />
             Use these words
           </button>
         </div>

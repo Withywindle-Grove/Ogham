@@ -272,14 +272,15 @@ export function Stepper({ label, value, min, max, onChange, onLimit, figure }: {
   };
   return (
     <div className={figure === undefined ? 'stepper' : 'stepper stepper--figure'} role="group" aria-label={label}>
+      {/* #1133 R3-51 (Francis, 2026-12-19): − and + drawn as icons, as on the HP box (I3). */}
       <button type="button" className="stepper__step" aria-label={`Less ${label}`} onClick={() => step(-1)}>
-        −
+        <Icon name="minus" size={20} />
       </button>
       <output className="stepper__value" aria-live="polite">
         {figure ?? value}
       </output>
       <button type="button" className="stepper__step" aria-label={`More ${label}`} onClick={() => step(1)}>
-        +
+        <Icon name="plus" size={20} />
       </button>
     </div>
   );
@@ -319,8 +320,9 @@ export function TypedStepper({
     // No group name of its own: the box already carries `label`, and a second element named the same would make
     // "the field labelled Muscle" ambiguous (the caller's tile or row names the group).
     <span className="typed-stepper">
+      {/* #1133 R3-51 (Francis, 2026-12-19): − and + drawn as icons, as on the HP box (I3). */}
       <button type="button" className="button-secondary typed-stepper__step" aria-label={`Lower ${label}`} onClick={() => onStep(-1)}>
-        −
+        <Icon name="minus" size={20} />
       </button>
       <input
         id={id}
@@ -334,7 +336,7 @@ export function TypedStepper({
         onChange={(e) => onChange(e.target.value)}
       />
       <button type="button" className="button-secondary typed-stepper__step" aria-label={`Raise ${label}`} onClick={() => onStep(1)}>
-        +
+        <Icon name="plus" size={20} />
       </button>
     </span>
   );
@@ -1310,6 +1312,8 @@ export function Toast({
       )}
       {onUndo ? (
         <button type="button" className={button} onClick={onUndo}>
+          {/* #1133 R3-50 (Francis, 2026-12-19): Undo's turned-back arrow, as elsewhere. The action's icon is its caller's. */}
+          <Icon name="anticlockwise-rotation" size={20} />
           Undo
         </button>
       ) : (

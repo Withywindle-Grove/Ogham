@@ -6,7 +6,8 @@ import { layoutProblems } from './checks.ts';
 // step's foot (ex-4, ex-9), measured in the gallery's "Creation: the shell" section in WebKit at a phone (375), an
 // iPad upright (820) and a tablet on its side (1024). Purposes, the same at every width:
 //   * the Expertise step's foot: "1 point to spend" on its own line, then Decide later at the left and Back and Next
-//     at the right, all three on one line through their middles, Next at the foot's right edge;
+//     at the right, all three on one line through their middles, Next at the foot's right edge; Back's word drawn from
+//     700 px, its arrow alone on a phone (#1133 R3-11);
 //   * another step's foot (the shell's Class step, Back and Next): its line above the buttons, Back and Next on one line;
 //   * each skill card keeps its stepper inside the card (a long name wraps under its own words), − and + 44 px tall;
 //   * each card's figure on one line inside its card, the long-named skill on its own d8 (`skills.dice`, cs-37)
@@ -42,7 +43,9 @@ for (const size of [
           const b = button(text);
           return b ? box(b) : null;
         };
-        return { foot: box(foot), hint: box(foot.querySelector('.creation-step__hint')!), hintText: (foot.querySelector('.creation-step__hint')!.textContent ?? '').trim(), later: at('Decide later'), back: at('Back'), next: at('Next') };
+        const backWord = foot.querySelector('.creation-step__foot-back .creation-step__foot-word');
+        const backWordShown = !!backWord && getComputedStyle(backWord).display !== 'none';
+        return { foot: box(foot), hint: box(foot.querySelector('.creation-step__hint')!), hintText: (foot.querySelector('.creation-step__hint')!.textContent ?? '').trim(), later: at('Decide later'), back: at('Back'), next: at('Next'), backWordShown };
       };
       const cards = [...expertise.querySelectorAll('.expertise-row')].map((card) => ({
         card: box(card),
@@ -65,6 +68,9 @@ for (const size of [
     expect(e.hintText, at).toBe('1 point to spend');
     expect(e.later && e.back && e.next, `Decide later, Back and Next (${at})`).toBeTruthy();
     const [later, back, next] = [e.later!, e.back!, e.next!];
+    // Beside Decide later, Back's word is drawn from 700 px only; on a phone its arrow shows alone (#1133 R3-11, review 14
+    // of PR 1439: `back` above is found by its text, which holds the word either way).
+    expect(e.backWordShown, `Back's word drawn (${at})`).toBe(size.width >= 700);
     expect(Math.min(later.top, back.top, next.top), `the line above the buttons (${at})`).toBeGreaterThanOrEqual(e.hint.bottom - 0.5);
     expect(Math.abs(middle(later) - middle(back)), `Decide later and Back on one line (${at})`).toBeLessThan(2);
     expect(Math.abs(middle(back) - middle(next)), `Back and Next on one line (${at})`).toBeLessThan(2);

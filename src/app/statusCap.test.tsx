@@ -117,6 +117,14 @@ describe('the cap that asks first (pp-17)', () => {
     const { add } = await plusStatus(user, 'Ada Fenwright');
     await user.click(within(add).getByRole('button', { name: 'Add Lamp ward' }));
     expect(await within(add).findByRole('heading', { name: 'Whose?' })).toBeTruthy();
+    // #1133 C-69 (Francis, 2026-12-19): the fact stays; that it counts toward its caster's limit is behind an ⓘ.
+    expect(within(add).getByText(/^Lamp ward on Ada Fenwright\.\s*$/)).toBeTruthy();
+    expect(within(add).queryByText(/counts toward its caster's limit/)).toBeNull();
+    await user.click(within(add).getByRole('button', { name: "It counts toward its caster's limit." }));
+    const limit = await screen.findByRole('dialog', { name: "Its caster's limit" });
+    expect(within(limit).getByText("It counts toward its caster's limit.")).toBeTruthy();
+    await user.click(within(limit).getByRole('button', { name: 'Got it' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: "Its caster's limit" })).toBeNull());
     const rows = within(within(add).getByRole('list', { name: 'Whose it is' })).getAllByRole('button');
     expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['Ada Fenwright, Lantern wards: 1 of 2 running', "No one's (not counted)"]);
     await user.click(rows[0]!);
@@ -194,8 +202,15 @@ describe('the cap that asks first (pp-17)', () => {
     const rows = within(within(ask).getByRole('list')).getAllByRole('button');
     expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['End Mist ward on Bram Underhollow, the oldest, 2 turns left', `End Lamp ward on ${COLE}, 5 turns left`]);
     expect(within(rows[0]!).getByText('The oldest. 2 turns left')).toBeTruthy();
-    expect(within(ask).getByText('Close this and nothing changes: Lamp ward does not go on.')).toBeTruthy();
-    // No accent and no Got it: only the rows and ✕.
+    // #1133 C-69 (Francis, 2026-12-19): what closing does is off the face, behind an ⓘ beside the cap's line.
+    expect(within(ask).queryByText('Close this and nothing changes: Lamp ward does not go on.')).toBeNull();
+    await user.click(within(ask).getByRole('button', { name: 'Close this and nothing changes: Lamp ward does not go on.' }));
+    const closing = await screen.findByRole('dialog', { name: 'If you close this' });
+    expect(within(closing).getByText('Close this and nothing changes: Lamp ward does not go on.')).toBeTruthy();
+    await user.click(within(closing).getByRole('button', { name: 'Got it' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'If you close this' })).toBeNull());
+    expect(on(t.ada)).toHaveLength(0);
+    // No accent and no Got it: only the rows, the ⓘ and ✕.
     expect(ask.querySelector('.button-primary')).toBeNull();
     expect(within(ask).queryByRole('button', { name: 'Got it' })).toBeNull();
     await user.click(rows[0]!);

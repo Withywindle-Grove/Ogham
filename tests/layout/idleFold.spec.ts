@@ -28,22 +28,39 @@ const strip = (page: Page) => row(page).locator('.top-row__fold-turn');
 const shownBand = (page: Page) => row(page).locator('.top-row__fold-band--shown');
 
 /**
- * Scrolls the window to `y`, in steps, as a finger or a wheel does, then rests there two frames, as a finger stops: the
- * fold reads the scroll a frame after its event, so without the rest a scroll back up began before the fold had read
- * the foot of the page, and Linux WebKit then measured the 200 px up from short of the foot (FB-14, #1412).
+ * Scrolls the window to `y`, in steps, as a finger or a wheel does, then rests until the fold has read where it stopped,
+ * as a finger stops. The fold reads the scroll a frame after its scroll event, and the browser sends that event when it
+ * next draws. The test's frames are the fake clock's (page.clock.install fakes requestAnimationFrame), not the
+ * browser's, so a rest of two frames could end before the event came: the fold then never read the foot of the page,
+ * and measured the 200 px back up from short of it, so the band stayed away (Linux WebKit: FB-14, #1412; #1459). So
+ * the rest waits for a scroll event at the place it stopped, then two frames for the fold's read.
  */
 async function scrollTo(page: Page, y: number) {
-  await page.evaluate(async (to) => {
+  const read = await page.evaluate(async (to) => {
     const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
-    const from = window.scrollY;
-    const steps = 6;
-    for (let i = 1; i <= steps; i++) {
-      window.scrollTo(0, from + ((to - from) * i) / steps);
+    // Where the last scroll event found the page; the start was read by the call before (or by the fold as it began).
+    let seen = window.scrollY;
+    const onScroll = () => {
+      seen = window.scrollY;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    try {
+      const from = window.scrollY;
+      const steps = 6;
+      for (let i = 1; i <= steps; i++) {
+        window.scrollTo(0, from + ((to - from) * i) / steps);
+        await frame();
+      }
+      // About five seconds of the fake clock's frames at most; the test fails below if the event never came.
+      for (let i = 0; i < 300 && seen !== window.scrollY; i++) await frame();
       await frame();
+      await frame();
+      return seen === window.scrollY;
+    } finally {
+      window.removeEventListener('scroll', onScroll);
     }
-    await frame();
-    await frame();
   }, y);
+  expect(read, `a scroll event came where the scroll to ${y} stopped`).toBe(true);
 }
 
 /** Scrolls to the foot of the page until the strip shows, then 200 px back up, which brings the band back over it. */

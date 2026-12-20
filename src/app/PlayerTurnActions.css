@@ -67,10 +67,6 @@
   gap: var(--space-4);
 }
 
-.turn-actions__hint {
-  margin: 0;
-}
-
 .turn-actions__ready {
   inline-size: 100%;
 }

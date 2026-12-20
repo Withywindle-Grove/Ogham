@@ -2,7 +2,7 @@
 // frames; the spec and tickets named 84-H1 and others, `npm run frames` could not open them, and the first review took
 // its pictures by caption with its own script. A frame id is a page number, a dash and the frame's name (`84-H1`,
 // `78-4`, `79-9-B`); its page is the mockup page whose file name starts with that number and a dash
-// (docs/design/mockups/**). The id must be a `data-frame` mark there.
+// (docs/design/mockups/**). The id must be a `data-frame` mark there, or a `data-table` mark (a table such as 92-T).
 //
 // Usage: node scripts/frame-ids.mjs <base>            the lines a change adds to docs/specs/*.md against <base>
 //        node scripts/frame-ids.mjs --file <file> ... every line of these files (a ticket's text saved to a file)
@@ -27,7 +27,9 @@ const NAME = '(?:\\d{1,2}[a-z]?|[A-Z]{1,2}(?:\\d+[a-z]{0,2})?)';
 const ID = new RegExp(`(?<![\\w.:-])(\\d{2,3})-(${NAME}(?:-${NAME})?)(?![\\w-]|\\.\\d)`, 'g');
 /** A line holding this is not read for frame ids (a time range or a line range that still reads as one). */
 const IGNORE = 'frame-ids: ignore';
-const STATIC_MARK = /data-frame\s*=\s*(["'])([^"'$]+)\1/g;
+// A `data-table` mark (`92-T`, page 92's toast table) counts as a frame's: a table a spec builds from is named as a
+// frame is (retro of Magic 9b, finding 7).
+const STATIC_MARK = /data-(?:frame|table)\s*=\s*(["'])([^"'$]+)\1/g;
 const SCRIPT_MARK = [/setAttribute\(\s*['"`]data-frame['"`]\s*,/, /\.dataset\.frame\s*=/, /data-frame\s*=\s*["'`]?\$\{/];
 
 /** The frame ids a text names, each once, in order: { id, page } with the page number as written. */

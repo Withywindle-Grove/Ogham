@@ -64,6 +64,8 @@ export function foesXpAskOf(card: WaitingCard, answered: boolean, tables: Readon
 /** The XP a line of party XP keeps at most (public.add_party_xp). */
 const LINE_MAX = 10_000_000;
 
+/** The lead line, behind the first ⓘ (#1133 C-53; Francis's pick of 19 Dec 2026). */
+export const FOES_XP_LEAD = 'Beaten or got past? Their XP goes to party XP, given out back in safety.';
 /** The no-XP how-to, behind ⓘ (D6, Francis's #1133 B picks; spec, "App-wide rules"; #1330). */
 export const FOE_NO_XP_HOW = 'A foe with no XP in the pack counts nothing here. Give its XP by hand from the console’s ⋯, Give XP or a level.';
 
@@ -117,17 +119,16 @@ export function FoesXpPopUp({ ask, onClose, onNoXp, onAdd, preview = false }: { 
   return (
     <Dialog label="Foes’ XP" bookHeading onClose={onClose} preview={preview}>
       <div className="foes-xp">
-        <p className="reading foes-xp__lead">Beaten or got past? Their XP goes to party XP, given out back in safety.</p>
         <BookTable title="Foes’ XP" head={['Foe', 'How many', 'XP']} rows={rows} wordsColumn={0} titleStart className="foes-xp__table" />
         {/* The pack's own words, in italic (page 75's standard). */}
         {ask.note && <p className="reading foes-xp__rule">{ask.note}</p>}
-        {/* The no-XP how-to and the source line behind ⓘ, at the right (D6, Francis's #1133 B picks; #1330). */}
-        {(noXpInPack || ask.source) && (
-          <p className="info-words--end">
-            {noXpInPack && <InfoWords title="A foe with no XP" words={FOE_NO_XP_HOW} />}
-            {ask.source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${ask.source}`} />}
-          </p>
-        )}
+        {/* The no-XP how-to and the source line behind ⓘ, at the right (D6, Francis's #1133 B picks; #1330); the lead
+            line joins them (#1133 C-53, Francis's pick of 19 Dec 2026). */}
+        <p className="info-words--end">
+          <InfoWords title="Foes’ XP" words={FOES_XP_LEAD} />
+          {noXpInPack && <InfoWords title="A foe with no XP" words={FOE_NO_XP_HOW} />}
+          {ask.source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${ask.source}`} />}
+        </p>
         {missing && (
           <p className="reading foes-xp__missing" role="alert">
             {missing}

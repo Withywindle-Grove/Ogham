@@ -6,14 +6,15 @@
 //      picks, the training done); the sheet closes and the toast says the level, the hit points and the gains (75-F1).
 //   2. The toast's Undo and the GM's log Undo each take everything back and leave the same state: level 3, the hit
 //      points as before, the record marked undone, the training still done (lu-31).
-//   3. A refusal keeps the sheet open and says the database's reason.
+//   3. A refusal keeps the sheet open and says the database's reason in the pop-up from Confirm, with no toast (#1406).
 //   4. A level undone opens again with its earlier picks (lu-31): the roll as typed and the knack chosen.
 //   5. A player is refused on another player's character.
 //   6. A trait-list pick goes into the sheet field that keeps its list, after what it holds; Undo takes it off (#1352).
 //   7. A garb tier the level reaches is sent by its library entry ids and goes into the pack (#1329).
 //   8. The preview closes when the character's level moves while it is open.
-//   9. The GM taking a level names its garb by patron and tier in the record and the toast, never by the item.
-//  10. With the gate's needs unmet, Confirm is refused and nothing is taken.
+//   9. The GM taking a level names its garb by patron and tier in the record and the toast, never by the item, as
+//      "The Heron Mother’s tier 2 garb" (#1378); a patron whose name holds ": " keeps its whole name in both.
+//  10. With the gate's needs unmet, Confirm is refused from itself and nothing is taken.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -22,6 +23,7 @@ import type { Db } from '../core/supabase.ts';
 import { confirmLevel } from '../modules/characters/levelUpData.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { LevelUpPreview, type LevelUpCharacter } from './LevelUpPreview.tsx';
@@ -189,14 +191,16 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
     expect(stateOf(w)).toEqual({ level: 3, classLevel: 3, hp: [19, 22], records: [{ level: 4, undone: true, picks: TAKEN_PICKS }], training: 'done' });
   });
 
-  // Purpose (lu-25; hard rule 10): a refusal keeps the sheet and says the reason.
-  it('keeps the sheet open with the reason when refused', async () => {
+  // Purpose (lu-25; hard rule 10; #1406, 92-8): a refusal keeps the sheet and says the reason in the pop-up from
+  // Confirm, with no toast.
+  it('keeps the sheet open with the reason from Confirm when refused, with no toast', async () => {
     const w = world({ refuse: 'A level is taken one at a time: the next is level 3.' });
     const user = userEvent.setup();
     const { onClose } = open(w);
     const sheet = await makeEverything(user);
     await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
-    expect(await screen.findByText('A level is taken one at a time: the next is level 3.')).toBeTruthy();
+    expect(await tipSays('A level is taken one at a time: the next is level 3.')).toBeTruthy();
+    expect(document.querySelector('.toast-host')).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: 'Wren reaches level 4' })).toBeTruthy();
   });
@@ -257,8 +261,9 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
 
   // Purpose (hard rule 5; review of #1049 delta 2, Important 1): the GM takes a level for a player whose garb item the
   // player hasn't identified yet; the GM's device knows its true name, but the level's record (which the owner reads,
-  // with its log line) and the toast name the garb by its patron and tier only, never by the item.
-  it('names a garb gain by its patron and tier when the GM takes the level, never by the item', async () => {
+  // with its log line) and the toast name the garb by its patron and tier only, never by the item: "The Heron Mother’s
+  // tier 2 garb", with no comma of its own (#1378).
+  it('names a garb gain “The Heron Mother’s tier 2 garb” when the GM takes the level, never by the item', async () => {
     const w = world();
     addGarb(w);
     const user = userEvent.setup();
@@ -267,21 +272,39 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     const words = (w.fake.tables.level_ups[0]!.picks as { words: string[] }).words;
-    expect(words).toEqual(['Beacon call', 'The Heron Mother’s garb, tier 2', 'Fen knack: Reed-step']);
+    expect(words).toEqual(['Beacon call', 'The Heron Mother’s tier 2 garb', 'Fen knack: Reed-step']);
     expect(JSON.stringify(words)).not.toContain('Reed mantle');
-    expect(await screen.findByText('Wren reached level 4. Hit points 22 → 26, Beacon call, The Heron Mother’s garb, tier 2, Reed-step.')).toBeTruthy();
+    expect(await screen.findByText('Wren reached level 4. Hit points 22 → 26, Beacon call, The Heron Mother’s tier 2 garb, Reed-step.')).toBeTruthy();
     expect(w.fake.tables.inventory_lines.filter((l) => l.actor_id === w.who.id).map((l) => l.library_entry_id)).toEqual([MANTLE_ID]);
   });
 
+  // Purpose (#1378; level-up sitting C, 18 Dec 2026, question 6): a patron whose name holds ": " keeps its whole name in
+  // the record's words and in the toast; the toast shortens only the choice made ("Fen knack: Reed-step" → "Reed-step").
+  it('keeps a patron’s whole name when it holds “: ”, in the record and the toast', async () => {
+    const w = world();
+    addGarb(w);
+    const named = 'The Heron: Mother of the Fen';
+    const inSetting = { ...GARB_SETTING, all: GARB_SETTING.all.map((e) => (e.kind === 'patron' ? { ...e, name: named, data: { ...HERON, name: named } } : e)) } as CampaignSetting;
+    const user = userEvent.setup();
+    const { onClose } = open(w, { inSetting, character: { ...wren, creation: { patron: { id: 'heron-mother' } } }, asGm: true });
+    const sheet = await makeEverything(user);
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect((w.fake.tables.level_ups[0]!.picks as { words: string[] }).words).toEqual(['Beacon call', 'The Heron: Mother of the Fen’s tier 2 garb', 'Fen knack: Reed-step']);
+    expect(await screen.findByText('Wren reached level 4. Hit points 22 → 26, Beacon call, The Heron: Mother of the Fen’s tier 2 garb, Reed-step.')).toBeTruthy();
+  });
+
   // Purpose (lu-25; review of #1049 delta 2, nit 2): the gate's needs unmet, Confirm is refused with the foot's words,
-  // the sheet stays open and no record is made (so a Confirm that stopped sending what is left fails here).
-  it('refuses while the gate’s needs are unmet, and takes nothing', async () => {
+  // the sheet stays open and no record is made (so a Confirm that stopped sending what is left fails here); the reason
+  // is said from Confirm, with no toast (#1406, 92-8).
+  it('refuses from Confirm while the gate’s needs are unmet, and takes nothing', async () => {
     const w = world();
     const user = userEvent.setup();
     const { onClose } = open(w, { needsMet: false });
     const sheet = await makeEverything(user);
     await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
-    expect(await screen.findByText("This level's needs aren't met yet.")).toBeTruthy();
+    expect(await tipSays("This level's needs aren't met yet.")).toBeTruthy();
+    expect(document.querySelector('.toast-host')).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
     expect(w.fake.tables.level_ups).toEqual([]);
     expect(w.hero.level).toBe(3);

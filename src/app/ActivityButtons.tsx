@@ -38,6 +38,7 @@ import { unitFor, type TravelDay } from '../modules/expedition/travel.ts';
 import type { ItemCopy } from '../modules/inventory/inventory.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { Chip, Stepper } from '../ui/parts.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -323,9 +324,11 @@ function ActivitySheet({
         {activity.secret && (
           <div className="activity__actions">
             <button type="button" className="button-primary" onClick={(event) => void ask(event.currentTarget)}>
+              <Icon name="messages" size={24} />
               Ask the GM
             </button>
             <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
+              <Icon name="cancel" size={20} />
               Cancel
             </button>
           </div>
@@ -366,18 +369,22 @@ function ActivitySheet({
           {activity.chance ? (
             <>
               <button type="button" className="button-primary" onClick={(event) => void apply('worked', event.currentTarget)}>
+                <Icon name="check-mark" size={24} />
                 It worked
               </button>
               <button type="button" className="button-secondary" onClick={(event) => void apply('failed', event.currentTarget)}>
+                <Icon name="cross" size={24} />
                 It didn't work
               </button>
             </>
           ) : (
             <button type="button" className="button-primary" onClick={(event) => void apply('worked', event.currentTarget)}>
+              <Icon name="check-mark" size={24} />
               Done
             </button>
           )}
           <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
+            <Icon name="cancel" size={20} />
             Cancel
           </button>
         </div>

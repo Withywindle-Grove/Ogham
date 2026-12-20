@@ -3947,7 +3947,8 @@ export function createFakeDb(): FakeWorld {
       if (isStale(l, args.seen_version)) return staleResult;
       const appears = String(args.appears_as ?? '').trim().slice(0, 200);
       const noticed = String(args.noticed ?? '').trim().slice(0, 2000);
-      changeRow('inventory_lines', l, { appears_as: appears, noticed, ...(l.identified === false ? { name: appears || singularOf(l.campaign_id, trueCategoryOf(l)) } : {}) }, tag);
+      // …_pack10b_fix3_1034_face_word_and_hidden_lines.sql: with no "appears as", the word of the category the line shows.
+      changeRow('inventory_lines', l, { appears_as: appears, noticed, ...(l.identified === false ? { name: appears || singularOf(l.campaign_id, String(l.category ?? '')) } : {}) }, tag);
       return { data: null, error: null };
     },
     // Like public.untell_item (MG-1, B3; MG-1b, B5; newest body …_pack10b_1066_hidden_facts_both_rules.sql), in short: the GM takes told facts
@@ -3996,6 +3997,9 @@ export function createFakeDb(): FakeWorld {
       const revealedAfter = told.filter((f) => !hiding.includes(f));
       // MG-4 ⚑ 1 (#1034): "magic" hidden again puts the face's category back.
       const category = shownCategory(data, trueCategory, lineFacts({ ...l, ...patch, item_data: data, revealed_fields: revealedAfter }, wholeOfEntry(entry)));
+      // …_pack10b_fix3_1034_face_word_and_hidden_lines.sql: with no "appears as", the hidden name is the word of the
+      // category the line shows after the hide (the face's while "magic" is hidden).
+      if (hiding.includes('name') && !String(l.appears_as ?? '')) patch.name = singularOf(l.campaign_id, category);
       changeRow('inventory_lines', l, { ...patch, category, item_data: data, revealed_fields: revealedAfter }, tag);
       return { data: hiding.length, error: null };
     },

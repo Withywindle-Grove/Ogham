@@ -14,7 +14,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { runCommand } from '../core/commands.ts';
-import { loadInventory, tellItem, untellItem } from '../modules/inventory/inventory.ts';
+import { editItemLook, loadInventory, tellItem, untellItem } from '../modules/inventory/inventory.ts';
 import { sparkShown } from '../modules/inventory/packView.ts';
 import { createFakeDb, type FakeWorld } from './fakeDb.ts';
 
@@ -93,6 +93,20 @@ describe('the stand-in moves a hidden magic item’s category with "magic" (#103
     const line = theirs?.lines.find((l) => l.id === 'line-band');
     expect(line?.category).toBe('ring');
     expect(line?.details.category).toBe('ring');
+  });
+
+  // Purpose (third delta review of PR 1060, nit; …_pack10b_fix3_1034_face_word_and_hidden_lines.sql): with no "appears
+  // as", a look edit and a hide of the true name name the band by the word of the category it shows ("Ring", the
+  // face's), never the true category's ("Magic ring").
+  it('names a band with no "appears as" by its face’s word at a look edit and at a hide of its true name', async () => {
+    Object.assign(band(), { appears_as: '' });
+    expect((await asGm(editItemLook, { line: bandRef(), appearsAs: '', noticed: '' })).ok).toBe(true);
+    expect(band().name).toBe('Ring');
+    expect((await asGm(tellItem, { line: bandRef(), fact: 'name' })).ok).toBe(true);
+    expect(band().name).toBe('Ring of the stilled pond');
+    expect((await asGm(untellItem, { line: bandRef(), fact: 'everything' })).ok).toBe(true);
+    expect(band().name).toBe('Ring');
+    expect(categoryOf()).toEqual({ column: 'ring', copy: 'ring' });
   });
 });
 
