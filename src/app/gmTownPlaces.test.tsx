@@ -4,6 +4,7 @@
 // the stand-in database. In plain words:
 //   * a pack town lists its own places (one level under it) in the map key's order, "1. The Lantern Chapel", with each
 //     one's line; a place inside a place is not on the list; a town with none lists the setting's shops and lodgings;
+//     with none there either, "The setting lists no shops or lodgings." and the rest behind ⓘ (#1133 rule 4, R4-47);
 //   * a row's eye shows the place to the players at once (one log line; no toast, the eye glows and a second tap hides
 //     it: page 92 part 2, 92-6); a pack's shop is kept as a shop;
 //   * no "N of M shown" count (#1133 B, G3): the open eyes say what players see, leftovers included; Hide all hides exactly that, in one log line with
@@ -308,6 +309,18 @@ describe('Places in town on the GM’s card (piece F, TC2)', () => {
     await within(await screen.findByRole('group', { name: 'Places in town' })).findByText('Closed today.');
     expect(screen.getByText('Closed today.').closest('.list-row')!.textContent).toContain('5. Hob Tanner’s (bladesmith)');
     expect(within(places()).getByText(`6. ${long}`)).toBeTruthy();
+  });
+
+  // Purpose (#1133 rule 4, R4-47): a town with no places and a setting with none says "The setting lists no shops or
+  // lodgings." alone; that an adventure's town adds its own opens from the ⓘ beside it.
+  it('says the setting lists no shops or lodgings, with the rest behind ⓘ', async () => {
+    seed([]);
+    show(await inTown(), { services: [], lodgings: [], lifestyles: [] });
+    const user = userEvent.setup();
+    const line = await within(await screen.findByRole('group', { name: 'Places in town' })).findByText(/^The setting lists no shops or lodgings\./);
+    expect(line.textContent).toBe('The setting lists no shops or lodgings. ⓘ');
+    await user.click(within(line).getByRole('button', { name: "An adventure's town adds its own." }));
+    expect(within(screen.getByRole('dialog', { name: 'Shops and lodgings' })).getByText("An adventure's town adds its own.")).toBeTruthy();
   });
 
   // Purpose: a failed read says so, with Try again, which reads it again.

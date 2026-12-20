@@ -18,6 +18,7 @@
 // Speed batch SB-3 replaced a function from main's copy after keep pack gaps' KG-2 had changed it on another branch;
 // loops:overlap compares files, so it missed it. The driver reads this after a builder's first push and before the TEST
 // and MAIN pushes, and runs --touches before a migration brief. It never fails.
+// The clash check of pending branches against each other is scripts/migrations-clash.mjs (npm run migrations:clash).
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';

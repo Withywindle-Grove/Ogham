@@ -38,6 +38,8 @@ import { AVERAGE_LINE, BookTapHead, CreationStep, rangeWidthOf, DetailRow, LongR
 import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
 import { DiceWords, DieGlyph, dieOf, RollRow } from '../ui/dice.tsx';
 import { ButtonRow, CloseButton, OptionRow, TypedStepper } from '../ui/parts.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
+import './KindredTables.css';
 import { useRefusal } from '../ui/refusal.tsx';
 import { raceAsPlayed } from '../modules/characters/creation.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -376,7 +378,6 @@ export function useNameRoll({ tables, name, onName }: { tables: readonly Creatio
   const list =
     openId === 'list' ? (
       <Dialog label="Roll for a name" onClose={() => setOpenId(null)}>
-        <p className="creation-group__line">{`${countWord(tables.length)} tables give names: open one.`}</p>
         <div role="group" aria-label="Name tables">
           {tables.map((t) => (
             <DetailRow key={t.id} label={t.name} note={nameTableLine(t)} action="Open" onOpen={() => setOpenId(t.id)} />
@@ -406,9 +407,6 @@ export function useNameRoll({ tables, name, onName }: { tables: readonly Creatio
       ) : null),
   };
 }
-
-/** "Two", "Three" … "Ten" (Design on #564: a number word at the start of a line); past ten, the figure. */
-const countWord = (n: number) => ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][n] ?? String(n);
 
 /** A table's die glyph in the Roll for a name button; none when the pack names no die the app draws. */
 function DieGlyphOf({ die }: { die: string }) {
@@ -492,6 +490,9 @@ function UsualStepper({ field, value, touched, onChange }: { field: PhysicalFiel
     </div>
   );
 }
+
+/** The details step's roll line, behind the ⓘ on Body's Roll row (#1133 c, R4-54). */
+export const KINDRED_TABLES_WORDS = { rollBody: 'Roll for each at the table, or type them.' } as const;
 
 /**
  * The Details step (cs-1; mockups creation/11 and 12): age, height and weight first (a stepper starting at the kindred's
@@ -596,17 +597,29 @@ export function DetailsStep({
         });
       }}
     >
-      {count.of === 0 && <p className="creation-group__line">Your setting has no detail tables for {kindred.toLowerCase()}. Next goes on.</p>}
+      {/* #1133 c, R4-54: "Next goes on." removed; Next says it. */}
+      {count.of === 0 && <p className="creation-group__line">Your setting has no detail tables for {kindred.toLowerCase()}.</p>}
       {physical.length > 0 && (
         <PickGroup title="Body">
         {/* One Roll row for Body (final drafts D); each card names its own dice. */}
-        <RollRow die={dieOf(bodyDie)}>Roll for each at the table, or type them.</RollRow>
+        {/* #1133 c, R4-54: the roll line opens from an ⓘ right after the Roll row's die (06's ⓘ, variant words; the
+            driver's ruling on PR 1446's flag, a departure from 06's Roll row, whose words stood there). With no die
+            the app draws, 06's words alone (line 625; the driver's ruling, review 10 of PR 1446), never a lone ⓘ. */}
+        {dieOf(bodyDie) ? (
+          <div className="details-roll--info">
+            <RollRow die={dieOf(bodyDie)}>
+              <InfoWords title="Rolling at the table" words={KINDRED_TABLES_WORDS.rollBody} />
+            </RollRow>
+          </div>
+        ) : (
+          <RollRow die={null}>{KINDRED_TABLES_WORDS.rollBody}</RollRow>
+        )}
         <div className={physical.some((p) => p.usual && !typedBox.has(p.key)) ? 'details-physical details-physical--rows' : 'details-physical'} role="group" aria-label={physical.map((p) => p.label).join(', ')}>
           {physical.map((p) =>
             p.usual && !typedBox.has(p.key) ? (
               <UsualStepper key={p.key} field={{ ...p, usual: p.usual }} value={draft[p.key] ?? ''} touched={!(draft.averaged ?? []).includes(p.key)} onChange={(text) => touch(p.key, text)} />
             ) : (
-              // The dice under the box, never "Roll …" outside a Roll row (retest 4 S1): Body's Roll row says to roll.
+              // The dice under the box, never "Roll …" outside a Roll row (retest 4 S1): Body's Roll row (or its ⓘ) says to roll.
               <StepField key={p.key} id={`details-${p.key}`} label={p.label} hint={`${p.dice} at the table`}>
                 <input
                   id={`details-${p.key}`}

@@ -44,6 +44,8 @@ import { ErrorToast, NoticeToast, useToast } from '../ui/ToastHost.tsx';
 import { SavedBeside, useQuietSaved } from './QuietSaved.tsx';
 import { possessive } from '../core/nameWords.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 
 // GM: Campaign → Setting rules. The packs this campaign uses (newest on top, one SettingRulesPack each: its
 // optional rules, updating from a newer file, removing it from the campaign); adding more from your library or by
@@ -393,9 +395,12 @@ export function SettingRules({
                   setAfterEdit(afterEdit.exception ? { ...afterEdit, higher: null } : null);
                 }}
               >
+                {/* #1133 C, R3-25 (Francis, 2026-12-19: "take your advice"): each word with its icon at the left. */}
+                <Icon name="chevron-up" size={20} />
                 Put yours on top
               </button>
               <button type="button" className="button-secondary button-secondary--small" onClick={() => setAfterEdit(afterEdit.exception ? { ...afterEdit, higher: null } : null)}>
+                <Icon name="check-mark" size={20} />
                 Keep the order
               </button>
             </ButtonGroup>
@@ -418,9 +423,12 @@ export function SettingRules({
                   setAfterEdit(null);
                 }}
               >
+                {/* #1133 C, R3-26. */}
+                <Icon name="edit" size={20} />
                 Use your edit
               </button>
               <button type="button" className="button-secondary button-secondary--small" onClick={() => setAfterEdit(null)}>
+                <Icon name="check-mark" size={20} />
                 Keep the exception
               </button>
             </ButtonGroup>
@@ -530,7 +538,21 @@ export function SettingRules({
   return (
     <div className="setting-rules">
       {/* The quiet "Saved" beside the Setting rules heading (⚑ 11); always in the page, heard when it comes. */}
-      <SavedBeside heading={heading} shown={quiet.shown} />
+      {/* #1133 C, R4-16 and R4-17 (Francis, 2026-12-19: "take your advice"): how the order works, behind one ⓘ beside the
+          heading, while the rows can move. */}
+      <SavedBeside
+        heading={
+          <>
+            {heading}
+            {movable && (
+              <InfoWords title="The order of the setting rules" words="When two have the same entry, the higher one wins.">
+                <p className="reading">Press and hold a row to move it.</p>
+              </InfoWords>
+            )}
+          </>
+        }
+        shown={quiet.shown}
+      />
       {followUp}
       {blocked.sheet}
       {/* The result as a toast where the eye is (T1, retest 4), not a line at the top of a long list. */}
@@ -550,7 +572,8 @@ export function SettingRules({
       )}
       {Array.isArray(attached) && attached.length === 0 && (
         // The words guide's empty line (06); the character fields are no longer "below" (N20).
-        <p className="gm__meta">No setting rules yet. Add your setting to fill them in.</p>
+        // The first sentence only (#1133 C, R4-15): Add more setting rules, under it, says the rest.
+        <p className="gm__meta">No setting rules yet.</p>
       )}
       {offered.map((clash) => (
         <RuleClashCallout
@@ -565,9 +588,7 @@ export function SettingRules({
           }))}
         />
       ))}
-      {movable && <p className="gm__meta">When two have the same entry, the higher one wins.</p>}
-      {/* The gesture isn't discoverable otherwise (N21, ruled 2026-10-28). */}
-      {movable && <p className="gm__meta">Press and hold a row to move it.</p>}
+      {/* The order's two lines (the gesture isn't discoverable otherwise, N21) stand behind the ⓘ beside the heading. */}
 
       {Array.isArray(attached) &&
         (movable ? (
@@ -604,12 +625,15 @@ export function SettingRules({
                 setBrowsing(true);
               }}
             >
+              {/* #1133 C, R3-27: the scales, and the plus in place of "+" (its name for a screen reader keeps the "+"). */}
+              <Icon name="scales" size={20} />
               Browse these rules
             </button>
           )}
           {!campaign.retiredAt && !picking && (
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setPicking(true)}>
-              + New homebrew entry
+            <button type="button" className="button-secondary button-secondary--small" aria-label="+ New homebrew entry" onClick={() => setPicking(true)}>
+              <Icon name="plus" size={20} />
+              New homebrew entry
             </button>
           )}
         </ButtonGroup>
@@ -632,7 +656,9 @@ export function SettingRules({
                   {KIND_WORDS[kind][0].charAt(0).toUpperCase() + KIND_WORDS[kind][0].slice(1)}
                 </button>
               ))}
+              {/* #1133 C, R3-28: no icon fits a kind (Class, Spell, Item); Cancel takes its own. */}
               <button type="button" className="button-secondary button-secondary--small" onClick={() => setPicking(false)}>
+                <Icon name="cancel" size={20} />
                 Cancel
               </button>
             </ButtonGroup>

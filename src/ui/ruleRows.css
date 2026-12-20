@@ -530,3 +530,21 @@
     flex: 1 1 0;
   }
 }
+
+/* A rule two packs offer (#1133 C, R4-30): its fold row as wide as its words, so the ⓘ stands beside them, as the
+   optional rules' ⓘ stand beside their names; long words wrap before the ⓘ. */
+.rule-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rule-card__head > .campaign-rules__toggle {
+  flex: 0 1 auto;
+  inline-size: auto;
+  min-inline-size: 0;
+}
+
+.rule-card__head > .info-button {
+  flex: none;
+}
