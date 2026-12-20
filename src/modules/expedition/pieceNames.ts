@@ -116,7 +116,7 @@ export type HandRow<D> =
   | { form: 'full'; kind: NamedKind; name: string; count: string | null; detail: D }
   | { form: 'short'; kind: NamedKind; name: string; count: string | null; detail: D; words: string }
   | { form: 'missing'; kind: NamedKind; count: string | null; words: string };
-/** Where each line stands: each piece's rows, in the pieces' order, and the rows left for "From the book, for the GM". */
+/** Where each line stands: each piece's rows, in the pieces' order, and the rows left for the book's text ("From the book", pp93-1). */
 export interface LinesAtHand<D> {
   pieces: HandRow<D>[][];
   fold: { statLines: HandRow<D>[]; items: HandRow<D>[] };

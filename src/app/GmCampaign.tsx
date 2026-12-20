@@ -83,8 +83,10 @@ import { LogView } from './LogView.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
 import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
+import { SceneLightProvider } from './sceneLight.tsx';
 import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
+import type { SceneTopWords } from './SceneBarWords.tsx';
 import { foldParts, HeaderFoldAlerts, HeaderFoldProvider, useHeaderFold } from './headerFold.tsx';
 import { useIdleFold } from './idleFold.ts';
 import { useGmSceneStates } from './gmSceneStates.tsx';
@@ -164,8 +166,8 @@ export function GmCampaign({
   const phone = usePhone();
   const [logOpen, setLogOpen] = useState(false);
   const logOpener = useRef<HTMLElement | null>(null);
-  // Scene's own top-row buttons (the checklist, Procedure, while an expedition is under way; M5 step 6).
-  const [sceneActions, setSceneActions] = useState<ReactNode>(null);
+  // The Scene's session line and date, for the Menu bar (gpp-3; 93-22): SceneTime hands them up while Scene is open.
+  const [sceneTop, setSceneTop] = useState<SceneTopWords | null>(null);
   // Players → Party stash, opened like a character's pack.
   const [stashOpen, setStashOpen] = useState(false);
   // Bumped when setting rules add character fields, so the list below shows them.
@@ -550,6 +552,8 @@ export function GmCampaign({
         mark: <RetiredRailMark db={db} user={user} campaign={campaign} onChanged={onRetiredChange} />,
         ...(heading.sigilAssetId ? { sigil: <Portrait db={db} campaignId={campaign.id} assetId={heading.sigilAssetId} name={heading.name} size="small" /> } : {}),
         ...(retired ? {} : { titleTap: { label: `Rename ${heading.name} and change its sigil`, onOpen: () => setRenaming(true) } }),
+        // The Scene's session line after Notices, its date before the "!" (gpp-3; 93-22); other sections as before.
+        ...(section === 'scene' && sceneTop ? { session: sceneTop.session, date: sceneTop.date } : {}),
       }}
       catchingUp={pill}
       fold={foldParts(fold, heading.name)}
@@ -561,7 +565,6 @@ export function GmCampaign({
       back="Your campaigns"
       backShort="Campaigns"
       onBack={onBack}
-      actions={section === 'scene' ? sceneActions : undefined}
       drawer={campaign.name}
       logTab
       catchingUp={pill}
@@ -652,12 +655,14 @@ export function GmCampaign({
                 its "Waiting for you" holds the strip's encounter cards (sceneWaiting.tsx). */}
             <SceneCardProvider>
               <SceneMoveProvider>
+                <SceneLightProvider>
                 <PartyGroups
                   db={db}
                   user={user}
                   campaign={campaign}
-                  lead={<SceneTime db={db} user={user} campaign={campaign} onTopActions={setSceneActions} />}
+                  lead={<SceneTime db={db} user={user} campaign={campaign} onTopActions={bar ? setSceneTop : undefined} />}
                 />
+                </SceneLightProvider>
               </SceneMoveProvider>
             </SceneCardProvider>
             <LogView db={db} user={user} campaignId={campaign.id} recent={5} />

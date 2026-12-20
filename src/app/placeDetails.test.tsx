@@ -7,12 +7,12 @@
 //      no row is as before.
 //   2. A tap on any row, full or short, opens its one pop-up.
 //   3. A person's Carries line: under her name inside her row on a phone, after her row on a tablet; no label over it.
-//   4. The fold (fx3-10; 77-H1): on a place with pieces, folded it names its rows ("Eel, Old Harl") and opened it holds
-//      only them, under "Stat line" (one) or "Stat lines" (two or more) and "Items"; with none left, no fold; a place with
-//      no pieces keeps the book's words, folded to their first line. No quiet line. It keeps no eye.
+//   4. Book mode's text (fx3-10; 77-H1; the fold became the book button's text in pp93-1, 93-16): on a place with
+//      pieces it holds only the rows no piece names, under "Stat line" (one) or "Stat lines" (two or more) and "Items";
+//      with none left, nothing; a place with no pieces keeps the book's words. No quiet line. It keeps no eye.
 //   5. A thing's row keeps its name (fx3-13; 77-G1): under a Treasure piece whose words are only the thing's name, its
-//      row reads "Lamp oil ×12" and its rule; with no count, the name; a dice count after a comma; ×999 whole; the
-//      fold the same.
+//      row reads "Lamp oil ×12" and its rule; with no count, the name; a dice count after a comma; ×999 whole; book
+//      mode the same.
 //   6. An item's row (fxl-7; 67-3 A): its weapon's figures, then its rule, each on its own line; a magic weapon's
 //      "Bonus +1" first (fx3-9; 77-G1).
 //   7. From the pack's own entry (the card's reader, then the row, then its pop-up): the item's pop-up reads "Slot Hand"
@@ -30,7 +30,7 @@ import type { BookDetail } from './BookDetail.tsx';
 import { PieceRow } from './PlaceCard.tsx';
 import { bookFoldOf } from './bookFold.ts';
 import { cardLinesAtHand, type AtHandRead } from './placeLinesAtHand.ts';
-import { BookTextFold } from './PlaceFacts.tsx';
+import { BookTextBody } from './PlaceFacts.tsx';
 
 afterEach(cleanup);
 
@@ -134,7 +134,7 @@ describe('3. her Carries line (page 50, finding 5; sb4-4)', () => {
   });
 });
 
-describe('4. the fold (fx3-10, replacing sf-24\'s quiet line; page 77, 77-H1; F17, F18)', () => {
+describe('4. book mode’s text (fx3-10, replacing sf-24\'s quiet line; page 77, 77-H1; pp93-1, 93-16)', () => {
   const text = { blocks: [{ kind: 'p' as const, lead: '', text: 'A cog on her side on the bar.' }], firstLine: 'A cog on her side on the bar.' };
   const eel: BookDetail = { name: 'Eel', shown: block([{ label: 'Level', value: '2' }]), source: null };
   const harlShort: HandRow<BookDetail> = { form: 'short', kind: 'npc', name: 'Old Harl', count: null, detail: harl, words: 'Same stat line as the Ferryman.' };
@@ -142,17 +142,11 @@ describe('4. the fold (fx3-10, replacing sf-24\'s quiet line; page 77, 77-H1; F1
   const fold = (hasPieces: boolean, rows: { statLines: HandRow<BookDetail>[]; items: HandRow<BookDetail>[] } | null, words: { blocks: RuleBlock[]; firstLine: string } | null = text) =>
     bookFoldOf(hasPieces ? [{ text: 'A cog on her side on the bar.' }] : [], words, rows);
 
-  // Purpose: on a place whose pieces say every book word, the folded row names its rows ("Eel, Old Harl") in place of
-  // the book's first line; opened, it holds only those rows, under "Stat lines", with no book words and no quiet line;
-  // it has no eye.
-  it('names its rows folded and holds only them when the pieces say every word', async () => {
-    const user = userEvent.setup();
-    render(<BookTextFold fold={fold(true, { statLines: [full(eel), harlShort], items: [] })!} />);
-    const row = screen.getByRole('button', { name: /From the book, for the GM/ });
-    expect(within(row).getByText('Eel, Old Harl')).toBeTruthy();
-    expect(screen.queryByText(/A cog on her side/)).toBeNull();
-    await user.click(row);
-    const body = screen.getByRole('region', { name: 'From the book, for the GM' });
+  // Purpose: on a place whose pieces say every book word, book mode (pp93-1; 93-16) holds only the rows no piece names,
+  // under "Stat lines", with no book words and no quiet line; it has no eye.
+  it('holds only the rows when the pieces say every word', () => {
+    render(<BookTextBody fold={fold(true, { statLines: [full(eel), harlShort], items: [] })!} />);
+    const body = screen.getByRole('region', { name: 'From the book' });
     expect(within(body).getByRole('heading', { name: 'Stat lines' })).toBeTruthy();
     expect(within(body).getByRole('button', { name: 'Eel: read it' })).toBeTruthy();
     expect(within(body).getByRole('button', { name: 'Old Harl: read it' })).toBeTruthy();
@@ -166,16 +160,12 @@ describe('4. the fold (fx3-10, replacing sf-24\'s quiet line; page 77, 77-H1; F1
     expect(fold(true, { statLines: [], items: [] })).toBeNull();
   });
 
-  // Purpose: on a place with pieces, the opened fold shows the book's lines no piece says, a person's "Wants" and
-  // "Fears" (#1299), above the rows; the paragraph a piece says shows only as the list's sub-heading, its first sentence.
-  it("shows the book's lines no piece says on a place with pieces", async () => {
-    const user = userEvent.setup();
+  // Purpose: on a place with pieces, book mode shows the book's lines no piece says, a person's "Wants" and "Fears"
+  // (#1299), above the rows; the paragraph a piece says shows only as the list's sub-heading, its first sentence.
+  it("shows the book's lines no piece says on a place with pieces", () => {
     const book = { blocks: [...text.blocks, { kind: 'list' as const, items: ['Wants: The eel dead.', 'Fears: The bar at low tide.'] }], firstLine: text.firstLine };
-    render(<BookTextFold fold={fold(true, { statLines: [full(eel)], items: [] }, book)!} />);
-    const row = screen.getByRole('button', { name: /From the book, for the GM/ });
-    expect(within(row).getByText('Eel')).toBeTruthy();
-    await user.click(row);
-    const body = screen.getByRole('region', { name: 'From the book, for the GM' });
+    render(<BookTextBody fold={fold(true, { statLines: [full(eel)], items: [] }, book)!} />);
+    const body = screen.getByRole('region', { name: 'From the book' });
     expect(within(body).getByText('Wants: The eel dead.')).toBeTruthy();
     expect(within(body).getByText('Fears: The bar at low tide.')).toBeTruthy();
     expect(within(body).getByRole('heading', { name: 'A cog on her side on the bar.' })).toBeTruthy();
@@ -183,25 +173,19 @@ describe('4. the fold (fx3-10, replacing sf-24\'s quiet line; page 77, 77-H1; F1
     expect(within(body).getByRole('button', { name: 'Eel: read it' })).toBeTruthy();
   });
 
-  // Purpose: a place with no pieces keeps the book's words, folded to their first line, then its rows, "Stat line" over one.
-  it("keeps the book's words on a place with no pieces", async () => {
-    const user = userEvent.setup();
-    render(<BookTextFold fold={fold(false, { statLines: [full(ferryman)], items: [full(oil)] })!} />);
-    const row = screen.getByRole('button', { name: /From the book, for the GM/ });
-    expect(within(row).getByText('A cog on her side on the bar.')).toBeTruthy();
-    await user.click(row);
-    const body = screen.getByRole('region', { name: 'From the book, for the GM' });
+  // Purpose: a place with no pieces keeps the book's words in book mode, then its rows, "Stat line" over one.
+  it("keeps the book's words on a place with no pieces", () => {
+    render(<BookTextBody fold={fold(false, { statLines: [full(ferryman)], items: [full(oil)] })!} />);
+    const body = screen.getByRole('region', { name: 'From the book' });
     expect(within(body).getByText('A cog on her side on the bar.')).toBeTruthy();
     expect(within(body).getByRole('heading', { name: 'Stat line' })).toBeTruthy();
     expect(within(body).getByRole('heading', { name: 'Items' })).toBeTruthy();
     expect(screen.queryByText(/on their own rows/)).toBeNull();
   });
 
-  // Purpose: a place with rows for the fold but no book text still has its fold, so no row is lost.
-  it('stands with rows and no book text', async () => {
-    const user = userEvent.setup();
-    render(<BookTextFold fold={fold(false, { statLines: [full(ferryman)], items: [] }, null)!} />);
-    await user.click(screen.getByRole('button', { name: /From the book, for the GM/ }));
+  // Purpose: a place with rows for book mode but no book text still has them, so no row is lost.
+  it('stands with rows and no book text', () => {
+    render(<BookTextBody fold={fold(false, { statLines: [full(ferryman)], items: [] }, null)!} />);
     expect(screen.getByRole('button', { name: 'Ferryman: read it' })).toBeTruthy();
   });
 });
@@ -231,11 +215,9 @@ describe("5. a thing's row keeps its name (fx3-13; page 77, 77-G1, replacing 67-
     expect(screen.getByRole('button', { name: 'Lamp oil: read it' }).textContent).toBe('Lamp oil ×999One flask fills a lantern once.');
   });
 
-  // Purpose: the fold reads the same row, "Lamp oil ×12".
-  it('reads the same in the fold', async () => {
-    const user = userEvent.setup();
-    render(<BookTextFold fold={bookFoldOf([], null, { statLines: [], items: [item(oil, '12')] })!} />);
-    await user.click(screen.getByRole('button', { name: /From the book, for the GM/ }));
+  // Purpose: book mode reads the same row, "Lamp oil ×12".
+  it('reads the same in book mode', () => {
+    render(<BookTextBody fold={bookFoldOf([], null, { statLines: [], items: [item(oil, '12')] })!} />);
     expect(screen.getByRole('button', { name: 'Lamp oil: read it' }).textContent).toBe('Lamp oil ×12One flask fills a lantern once.');
   });
 });

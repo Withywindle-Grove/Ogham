@@ -90,7 +90,7 @@ export function SheetFootSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
             <StackedGroup>
               <StackedButton icon="two-coins" label="Buy" variant="primary" onClick={none} />
               <StackedButton icon="exit-door" label="Leave it" onClick={none} />
-              <StackedButton icon="hourglass" label="Ask the price" onClick={none} />
+              <StackedButton icon="hourglass" label="Ask a price" onClick={none} />
             </StackedGroup>
           </div>
         </Dialog>

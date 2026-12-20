@@ -10,7 +10,10 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import { typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CurrentUser } from '../core/commands.ts';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { addPlacePicture, setPlacePicture } from '../modules/expedition/placePicture.ts';
+import { addPiece, type Place } from '../modules/expedition/placePlay.ts';
+import { registry } from './services.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { mireRules } from '../modules/expedition/fixtures.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -91,6 +94,27 @@ async function openScene(who: string, start: boolean, gm = start) {
   return user;
 }
 
+/**
+ * Pieces on Moss Landing (the first a description, the rest exits, as "+ Piece" offered them), and with `picture` its
+ * picture, by the commands "+ Piece" and "+ Picture" ran: the GM's place page has neither since gpp-1 (gm-place-page
+ * GP3, #1387).
+ */
+async function addToLanding(gm: string, texts: readonly string[], picture = false) {
+  const landing = world.tables.places.find((p) => p.name === 'Moss Landing')!;
+  const campaignId = String(world.tables.campaigns[0]!.id);
+  const me = { id: gm, roles: { [campaignId]: 'gm' as const } };
+  for (const [at, text] of texts.entries()) {
+    const added = await runCommand(registry, world.db, me, addPiece, { campaignId, placeId: String(landing.id), kind: at === 0 ? 'description' : 'exit', text });
+    if (!added.ok) throw new Error(added.message);
+  }
+  if (!picture) return;
+  const place = { id: String(landing.id), name: 'Moss Landing' } as Place;
+  const image = await runCommand(registry, world.db, me, addPlacePicture, { campaignId, place, image: new File(['heron'], 'landing.jpg', { type: 'image/jpeg' }) });
+  if (!image.ok) throw new Error(image.message);
+  const linked = await runCommand(registry, world.db, me, setPlacePicture, { campaignId, place, assetId: image.value });
+  if (!linked.ok) throw new Error(linked.message);
+}
+
 /** Move with a terrain and a place name. */
 async function move(user: ReturnType<typeof userEvent.setup>, terrain: RegExp, place: string) {
   await user.click(await screen.findByRole('button', { name: 'Move' }));
@@ -132,8 +156,8 @@ describe('The empty state (bq-4, S6)', () => {
 
 describe('The phone sheet (bq-4, S7)', () => {
   // Purpose (5b, page 11 frame 4c, replacing bq-4's Open card for the GM): at 375 px the GM's wilderness day shows the
-  // place's page in one open column, with no Open card: the name, the ground around them, + Piece and + Picture; Move
-  // on sits in its own bar above the tab bar; "Change place" is gone. A piece added there shows at once.
+  // place's page in one open column, with no Open card: the name, the ground around them, no "+ Piece" or "+ Picture"
+  // (gpp-1); Move on sits in its own bar above the tab bar; "Change place" is gone. A piece the GM adds shows at once.
   it("shows the GM's place page in one column at 375 px, with Move on above the tab bar", async () => {
     windowOf(375);
     const { gm } = table();
@@ -143,15 +167,13 @@ describe('The phone sheet (bq-4, S7)', () => {
     expect(screen.queryByRole('button', { name: /^Moss Landing: Around them/ })).toBeNull();
     expect(card.getByRole('heading', { name: 'Moss Landing' })).toBeTruthy();
     expect(card.getByText('Around them: Bog')).toBeTruthy();
-    expect(card.getByRole('button', { name: '+ Picture' })).toBeTruthy();
+    for (const name of ['+ Picture', '+ Piece']) expect(card.queryByRole('button', { name })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Change place' })).toBeNull();
     // The marching order stays on the page.
     expect(screen.getByRole('list', { name: 'Marching order, front to back' })).toBeTruthy();
     expect(document.querySelector('.place-page__bar')?.textContent).toContain('Move on');
 
-    await user.click(card.getByRole('button', { name: '+ Piece' }));
-    await user.type(card.getByLabelText('What players will see'), 'A jetty, rotten');
-    await user.click(card.getByRole('button', { name: 'Add' }));
+    await addToLanding(gm, ['A jetty, rotten']);
     expect(await card.findByRole('button', { name: 'Edit piece: A jetty, rotten' })).toBeTruthy();
     // No count at the foot (#1133 B, G3).
     expect(card.queryByText(/of \d+ shown/)).toBeNull();
@@ -190,13 +212,8 @@ describe('The phone sheet (bq-4, S7)', () => {
     let user = await openScene(gm, true);
     await move(user, /Bog, 3/, 'Moss Landing');
     const sheet = within(await screen.findByRole('region', { name: 'Where the party is' }));
-    for (const text of ['A jetty, rotten', 'A sunken chest under the jetty']) {
-      await user.click(sheet.getByRole('button', { name: '+ Piece' }));
-      await user.type(sheet.getByLabelText('What players will see'), text);
-      await user.click(sheet.getByRole('button', { name: 'Add' }));
-      await sheet.findByRole('button', { name: `Edit piece: ${text}` });
-    }
-    await user.upload(screen.getByLabelText('Choose a picture'), new File(['heron'], 'landing.jpg', { type: 'image/jpeg' }));
+    await addToLanding(gm, ['A jetty, rotten', 'A sunken chest under the jetty'], true);
+    for (const text of ['A jetty, rotten', 'A sunken chest under the jetty']) await sheet.findByRole('button', { name: `Edit piece: ${text}` });
     await sheet.findByRole('button', { name: 'Show players the picture' });
 
     // Nothing shown yet: the player has no place card.

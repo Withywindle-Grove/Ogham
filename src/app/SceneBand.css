@@ -202,6 +202,13 @@
   margin-inline-start: calc(var(--space-2) - var(--space-4));
 }
 
+/* gpp-12: ⋯ and, while the rest the move brings waits for its read, the waiting tag beside it (DC4, pst-2). Its own
+   rule, so the fold mark keeps its flex: none and its 8 px step back (review of PR 1405, finding 3). */
+.scene-band__menu-waiting {
+  display: inline-flex;
+  align-items: center;
+}
+
 .scene-band__menu {
   display: flex;
 }

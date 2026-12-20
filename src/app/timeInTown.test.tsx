@@ -84,7 +84,6 @@ async function openGm(gm: string) {
   return user;
 }
 
-const strip = () => within(screen.getByRole('region', { name: 'Time' }));
 const menuItem = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name }));
@@ -107,7 +106,8 @@ describe('time in town (M5b step 6a)', () => {
     }
     // A day on: the next morning.
     expect(clock().seconds).toBe(MORNING + 24 * 3600);
-    expect(strip().getByText(/^Day 2/)).toBeTruthy();
+    // The date stands in the Menu bar since #1385 (gpp-3), outside the Time region.
+    expect(screen.getByText(/^Day 2/)).toBeTruthy();
     expect(world.tables.events.filter((e) => e.type === 'time.partOfDay').map((e) => e.level)).toEqual(['simple', 'simple', 'simple']);
   });
 

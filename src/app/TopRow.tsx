@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { MenuItem, MenuItems, MoreMenu, MoreSheet } from '../ui/MoreMenu.tsx';
 import { LogButton } from './campaignLog.tsx';
@@ -15,6 +15,7 @@ import { Icon } from '../ui/icons.tsx';
 import { OfflinePill } from '../ui/parts.tsx';
 import './TopRow.css';
 import { usePhone } from './useWide.ts';
+import { useTitleCut } from './useTitleCut.ts';
 import type { FoldParts } from './headerFold.tsx';
 import { useWaitingPopUps } from './sceneWaiting.tsx';
 import { awayLengths, useTopRowAway } from './topRowAway.ts';
@@ -23,7 +24,8 @@ import { awayLengths, useTopRowAway } from './topRowAway.ts';
 // Reference (open book, M5 gate B4), Log and ⋯ on the right (Log inside a campaign only). At a campaign screen's top
 // level the back link shows the campaign's sigil and name ("‹ The Ash Barrows"); sub-screens name where they go back to
 // ("‹ Players"). The ⋯ holds the screen's own options, then This device, Rules library and Sign out. It stays at the top
-// as you scroll (2026-10-23). Below it, inside a provider: what the screen's owner puts there (DG2's Compact time strip).
+// as you scroll (2026-10-23). Below it, on every screen inside a provider: what the screen's owner puts there (the GM's
+// Compact time strip during an adventure, DG2), so it stays in view as you scroll too.
 const BelowTopRow = createContext<ReactNode>(null);
 
 /** What shows under the top row on every screen below this (DG2: the GM's Compact time strip). */
@@ -132,6 +134,9 @@ export function TopRow({
     sigil?: ReactNode;
     /** The title as a tap (mpd-7): the GM's "Rename <campaign> and change its sigil". */
     titleTap?: { label: string; onOpen: () => void };
+    /** The GM Scene's session line, after the left group, and its date, before "!" (gpp-3; 93-22), one line each. */
+    session?: ReactNode;
+    date?: ReactNode;
   };
   /** The GM's phone row (#1336; 92-P5, 92-P5s): ≡, `notices`, the name, `urgent`, ✉; Reference in the drawer. Given on a phone and on its side (≡ there too). */
   phoneRow?: { notices: ReactNode; urgent: ReactNode };
@@ -167,29 +172,10 @@ export function TopRow({
     if (at === null || at === document.body) heading.current?.focus({ preventScroll: true });
     // Again when the view's row turns into the Menu bar once the screen has opened (a new title element).
   }, [named, inBar]);
-  // Whether the standard bar's title is cut, ending in "…" (dec-14 row 3, ruled 2026-11-24, 2 and 8): a screen whose
-  // head can carry the name (the Player tab on a tablet held upright, PlayerScreen.css) then takes it out of the bar,
-  // so the name shows once. Measured, not guessed: the span keeps its box while hidden, so the reading stays steady.
-  // Not in the GM's view (`named`), whose title takes the focus as the view opens.
+  // Whether the standard bar's title is cut (useTitleCut): a screen whose head can carry the name (the Player tab on a
+  // tablet held upright, PlayerScreen.css) then takes it out of the bar, so the name shows once. Not in the GM's view.
   const shownTitle = menuBar ? (title ?? drawer) : standard ? (title ?? (withDrawer ? drawer : undefined)) : undefined;
-  const [cut, setCut] = useState(false);
-  useEffect(() => {
-    const el = heading.current;
-    if (!el || named || !shownTitle) {
-      setCut(false);
-      return;
-    }
-    let current = true;
-    const measure = () => current && setCut(el.scrollWidth > el.clientWidth + 1);
-    measure();
-    void document.fonts?.ready.then(measure);
-    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
-    watch?.observe(el);
-    return () => {
-      current = false;
-      watch?.disconnect();
-    };
-  }, [named, shownTitle]);
+  const cut = useTitleCut(heading, !named && Boolean(shownTitle), shownTitle);
   const waiting = useWaitingPopUps();
   const waitingIds = alerts ?? (waiting?.all ?? []).map((item) => item.id);
   const away = useTopRowAway(row, scrollAway && !bare, waitingIds);
@@ -242,6 +228,8 @@ export function TopRow({
       <div ref={row} className={`top-row top-row--standard top-row--menu-bar${awayClass}`}>
         <div className="top-row__lead top-row__lead--menu-bar">
           <MenuBarStart drawerTitle={drawer ?? shownTitle ?? ''} onYourCampaigns={onBack} {...menuBar} />
+          {/* The Scene's session line and date (gpp-3; 93-22) leave while the header is folded to its strip (ff-5; 94-4). */}
+          {menuBar.session && !fold?.title && <span className="top-row__words">{menuBar.session}</span>}
         </div>
         {fold?.title ? (
           <span className="top-row__title top-row__title--centred">{fold.title}</span>
@@ -256,6 +244,7 @@ export function TopRow({
           <span />
         )}
         <div className="top-row__end">
+          {menuBar.date && !fold?.title && <span className="top-row__words">{menuBar.date}</span>}
           {pillAtEnd}
           <span className="top-row__group top-row__group--end">
             {fold?.next}

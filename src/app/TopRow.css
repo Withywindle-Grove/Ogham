@@ -223,6 +223,39 @@ body:has(.creation-step__bar--app) .top-row__back {
 .top-row__lead--menu-bar {
   min-width: max-content;
   overflow: visible;
+  gap: var(--space-3);
+}
+
+/* The GM Scene's session line and date beside the groups (gpp-3; 93-22; SceneBarWords.tsx): one line each, cut with "…" past seven targets' width (four narrower than 1180 px), so the bar's
+   groups and the campaign's name keep their room. */
+.top-row__words {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: calc(var(--tap) * 7);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.top-row__words .scene-bar__date:not(.scene-bar__date--tap) {
+  display: inline;
+}
+
+.top-row__words .icon {
+  vertical-align: middle;
+  margin-inline-end: var(--space-1);
+}
+
+/* The date stands a step further from the right group than the end's own gap (93-22). */
+.top-row__end > .top-row__words {
+  margin-inline-end: var(--space-2);
+}
+
+@media (max-width: 1179px) {
+  .top-row__words {
+    max-width: calc(var(--tap) * 4);
+  }
 }
 
 .top-row__group {

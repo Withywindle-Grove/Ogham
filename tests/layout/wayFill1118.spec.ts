@@ -71,11 +71,24 @@ async function checkGroup(page: Page, actions: Locator, words: string[]): Promis
   return m.list;
 }
 
-/** The edit mark stands beside "Edit first", never over it. */
+/**
+ * The edit mark stands beside "Edit first", never over it. The icon and the button are read in one frame (two
+ * separate reads could straddle the pop-up's slide in, and WebKit read the icon about 40 px above its button, PR 1405's
+ * layout run 50599931822), and the check waits for the settled layout.
+ */
 async function checkEditMark(actions: Locator) {
   const edit = actions.getByRole('button', { name: 'Edit first' });
-  const [icon, button] = await Promise.all([edit.locator('svg').boundingBox(), edit.boundingBox()]);
-  expect(icon!.y + icon!.height).toBeGreaterThan(button!.y + button!.height / 2);
+  await expect
+    .poll(
+      () =>
+        edit.evaluate((b) => {
+          const icon = b.querySelector('svg')!.getBoundingClientRect();
+          const button = b.getBoundingClientRect();
+          return icon.bottom - (button.top + button.height / 2);
+        }),
+      { message: "the edit mark's foot is below the button's middle" },
+    )
+    .toBeGreaterThan(0);
 }
 
 async function checkPageAndShoot(page: Page, actions: Locator, picture: string) {

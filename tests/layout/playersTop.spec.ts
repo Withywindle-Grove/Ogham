@@ -5,8 +5,8 @@
 //     shown harbour and its turn, the facts with the harbour's own check, the strip; no accent in the top;
 //   * paused (&session=paused): today's words in the band, on a line of their own under the date on a phone (T9e);
 //   * the facts' tiles with the longest weather and the shortest ("Fair"): each value and small line on one line
-//     inside its tile, the long one a step smaller and cut, its whole words in the tile's name; for the player and the
-//     GM alike (the same part);
+//     inside its tile, the long one a step smaller and cut, its whole words in the tile's name; the player's (the GM's
+//     band has no facts during an expedition since gpp-5, #1385);
 //   * nothing scrolls sideways, every tap is 44 px, and axe finds no serious problem, at 375, 680, 834 and 1024 px, in
 //     light and dark. Each test saves its picture.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -123,9 +123,9 @@ for (const width of [375, 680, 834, 1024] as const) {
       });
 
       // Purpose (tv-1): with the longest weather, the value keeps one line inside its tile, a step smaller and cut,
-      // never under 16, and its small line keeps one line too; the tile's name holds the whole weather. The same for
-      // the GM's tile (the same part).
-      for (const as of ['player', 'gm'] as const) {
+      // never under 16, and its small line keeps one line too; the tile's name holds the whole weather. (The GM's tile,
+      // the same part, was checked here too until gpp-5, #1385: during an expedition the GM's band has no facts.)
+      for (const as of ['player'] as const) {
         test(`the longest weather, ${as}`, async ({ page }) => {
           const tile = await openDryFord(page, as, false);
           expect(await tile.getAttribute('aria-label')).toContain(LONG);

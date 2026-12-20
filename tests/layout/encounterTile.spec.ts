@@ -3,7 +3,7 @@
 // Claude), in a real browser on the layout page's invented harbour (`&encounter=`, `&dungeon=`;
 // src/testing/layoutHarness.tsx). What it checks, in plain words:
 //   1. Outside a dungeon (92-12) and in one (92-13): the card whole as one outlined tile right under the title row,
-//      the place card's full width, above "From the book" and the place's own tiles; "An encounter" with the closed eye
+//      the place card's full width, above the turn's tile in a dungeon, else above Knowledge and Rules; "An encounter" with the closed eye
 //      at its right and no Reveal button; after a run the table line and "Change ›" (a quiet link) under the answers,
 //      just above Again (plain) and Done (the accent) on one row of equal widths; Move on keeps its accent.
 //   2. Before a run (92-12b): the table line and Change above one row of Start encounter (the accent) and Done (plain);
@@ -61,7 +61,9 @@ for (const size of SIZES) {
           const name = await box(page.locator('.place-page__name'));
           const t = await box(tile(page));
           expect(t.y).toBeGreaterThanOrEqual(name.y + name.height);
-          const below = page.locator(dungeon ? '.place-page__card .tile-grid[aria-label="The turn"]' : '.place-page__card .place-page__card-tiles');
+          // Below it: the turn's tile in a dungeon; elsewhere the foot row of Knowledge and Rules (the card's own tiles
+          // went in pp93-1; the row to the card's foot in GP3, #1387).
+          const below = page.locator(dungeon ? '.place-page__card .tile-grid[aria-label="The turn"]' : '.place-page__card > .button-group');
           if (await below.count()) expect((await box(below.first())).y).toBeGreaterThanOrEqual(t.y + t.height);
           expect(t.x - card.x).toBeLessThan(40);
           expect(card.x + card.width - (t.x + t.width)).toBeLessThan(40);

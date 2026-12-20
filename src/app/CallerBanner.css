@@ -202,3 +202,48 @@
 .players-marching__caller .caller__mark > :not(.caller__flourish) {
   flex: none;
 }
+
+/* The tile look (GP4 #1388; 93-22): the Caller tile at the top left of the GM's place page's right column. The whole
+   tile is the button, on the tile's own tint; the mark centred, "Caller" under it, then the name, wrapping, never cut. */
+.caller-tile__in,
+.caller--tile {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.caller--tile {
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+
+.caller--tile .caller__banner {
+  flex: 1;
+  justify-content: center;
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+}
+
+.caller--tile .caller__who {
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  text-align: center;
+}
+
+.caller--tile .caller__word {
+  font-family: var(--font-body);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-text);
+}
+
+/* The name at the tile's size (93-22): two lines for a name such as "Wren of the Lantern Wardens" in half the column. */
+.caller--tile .caller__name {
+  font-size: var(--text-20);
+}
+
+/* The circles under the tile, across the column: the tile is their box. */
+.caller-tile__choose .caller__choose {
+  border: 0;
+  background: none;
+}
