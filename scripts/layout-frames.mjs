@@ -2,32 +2,40 @@
 // docs/specs/magic-tab-memorise-and-pray.md named 84-R3, R4 and R4b on its "Seam C, the layout suite" line, no
 // tests/layout spec pictured them, and the first review rated it Important 3.
 //
-// The seam line: a line whose bold lead starts with "Seam" (a seam's name, so not the "**Seams** (agreed …" line) and
-// whose words name the "layout suite" (`- **Seam C, the layout suite** (WebKit): …`, `- **Seam C, the real browser**
-// (WebKit layout suite): …`). A bullet seam is its bullet alone, with the lines indented under it; a paragraph seam
+// The seam line: a line whose bold lead starts with "Seam" (a seam's name, so not the "**Seams** (agreed …" line), or
+// names "Real browser" or "Layout checks" (older specs), and whose words name the "layout suite" or the "layout
+// checks" (`- **Seam C, the layout suite** (WebKit): …`, `- **Seam C, the real browser** (WebKit layout suite): …`,
+// `- **Seam 3, layout checks** (Playwright): …`, `**Real browser** (layout checks, …)`; review of PR 1482, finding 2).
+// A seam in a table row is not read. A bullet seam is its bullet alone, with the lines indented under it; a paragraph seam
 // (`**Seam 3: the real-browser layout suite** (…).` then its bullets) reads on to the next blank line or heading.
 // Its frame ids are the full ids (`84-R1`, as scripts/frame-ids.mjs reads them) and the short forms written after one,
-// joined by a comma, "and" or "to" (`84-R1, R2, R4b and RP1`; `N1 to N3` fills the range). Only ids whose page number
+// joined by a comma, "and" or "to" (`84-R1, R2, R4b and RP1`; `N1 to N3` fills the range; an all-digit range such as
+// `65-1 to 65-4`, an en dash, a slash and "or" give their ends only, and a child line must be indented by two spaces
+// or more). Only ids whose page number
 // has a mockup page count. Each must be named in some `tests/layout/**/*.spec.ts`: a picture name or any string that
 // holds the id as a whole word (`84-R3-spell-save-sheet-1180-light.png` names 84-R3; 84-R4b does not name 84-R4); a
-// section's id (`84-N`) passes when a frame under it is named. Or the spec holds a line
-// `frames: no-layout <id> <reason>` (a reason is needed).
+// section's id (`84-N`) passes when a frame under it is named. A comment counts as naming it: the layout specs' header
+// comments name the frames they draw, and on 20 Dec 32 of the 87 seam ids that pass were named only there (review of
+// PR 1482, finding 4), so a comment that names a frame it does not draw passes too. Or the spec holds a line
+// `frames: no-layout <id> <reason>`: one id per line, and the reason on the same line.
 //
 // Usage: node scripts/layout-frames.mjs <spec> ...   these specs
 //        node scripts/layout-frames.mjs --all        every docs/specs/*.md
 // Exit 0: every seam frame has a layout check. Exit 1: each missing id is named, with its spec. Exit 3: bad arguments.
-// Part of `npm run check:quick`: on the changed specs, and on the spec named after the branch (an integration branch
-// is named after its spec, `<spec-name>`, ib-1).
+// Part of `npm run check:quick`: it lists the gaps of each changed spec and never fails on them (a spec is often
+// changed before its layout checks are written; review of PR 1482, finding 3), and fails on the gaps of the spec
+// named after the branch (an integration branch is named after its spec, `<spec-name>`, ib-1). The driver runs it on
+// the spec before the review.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { ID, loadPages } from './frame-ids.mjs';
 
 const SPECS = 'docs/specs';
 const LAYOUT = 'tests/layout';
-const SEAM = /^\s*(?:[-*]\s+)?\*\*Seam(?!s)\b[^*]*\*\*/;
-const SUITE = /layout suite/i;
+const SEAM = /^\s*(?:[-*]\s+)?\*\*(?:Seam(?!s)\b|Real browser\b|Layout checks?\b)[^*]*\*\*/i;
+const SUITE = /layout (?:suite|checks?)\b/i;
 const SHORT = /(\s*,\s*(?:and\s+)?|\s+and\s+|\s+to\s+)([A-Z]{1,2}\d+[a-z]{0,2})(?![\w-])/y;
-const NO_LAYOUT = /frames:\s*no-layout\s+(\d{2,3}-[\w-]+)\s+[^\s`]/g;
+const NO_LAYOUT = /frames:[^\S\n]*no-layout[^\S\n]+(\d{2,3}-[\w-]+)[^\S\n]+[^\s`]/g;
 const esc = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The text of a spec's layout-suite seam (each such seam, joined by a newline); '' when it has none. */
@@ -127,23 +135,38 @@ export function specsFor(paths, branch, exists = existsSync) {
   return specs;
 }
 
+const missing = (label, id) =>
+  `${label}: frame ${id} is on the layout suite's seam line, but no ${LAYOUT} spec names it. ` +
+  `Picture it in a layout spec (a picture name or a string holding the id), or add the line \`frames: no-layout ${id} <reason>\` to the spec (one id per line).`;
+
 /** Checks the specs ([{ label, text }]). Returns the exit code; names each missing id and its spec. */
 export function run(texts, { pages = loadPages(), tests = loadTests(), log = console.log, error = console.error, github = process.env.GITHUB_ACTIONS === 'true' } = {}) {
   let checked = 0;
   let bad = 0;
   for (const { label, text } of texts) {
-    checked += seamFrameIds(seamText(text)).length;
+    const seam = seamText(text);
+    if (seam === '') log(`${label}: no layout seam found (no line whose bold lead names a seam and whose words name the layout suite or checks).`);
+    checked += seamFrameIds(seam).length;
     for (const id of checkSpec(text, { pages, tests })) {
       bad += 1;
-      error(
-        `${github ? `::error file=${label}::` : ''}${label}: frame ${id} is on the layout suite's seam line, but no ${LAYOUT} spec names it. ` +
-          `Picture it in a layout spec (a picture name or a string holding the id), or add the line \`frames: no-layout ${id} <reason>\` to the spec.`,
-      );
+      error(`${github ? `::error file=${label}::` : ''}${missing(label, id)}`);
     }
   }
   if (bad > 0) return 1;
   log(texts.length === 0 ? 'Layout seam frames: no spec to read.' : `Layout seam frames: ${checked} frame id(s) on ${texts.length} spec(s), each with a layout check.`);
   return 0;
+}
+
+/**
+ * check:quick's run: lists the gaps of each spec but `own` and never fails on them; fails on the gaps of `own` (the
+ * spec named after the branch, or '' for none). Returns the exit code.
+ */
+export function quickRun(texts, own, options = {}) {
+  const { log = console.log, pages = loadPages(), tests = loadTests() } = options;
+  for (const { label, text } of texts.filter((t) => t.label !== own)) {
+    for (const id of checkSpec(text, { pages, tests })) log(`(listed, not failed: a changed spec) ${missing(label, id)}`);
+  }
+  return run(texts.filter((t) => t.label === own), { ...options, pages, tests });
 }
 
 function main(args) {

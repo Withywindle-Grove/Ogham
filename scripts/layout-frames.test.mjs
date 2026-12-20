@@ -7,8 +7,10 @@
 //   4. A `frames: no-layout <id> <reason>` line in the spec lets that frame pass; one with no reason does not.
 //   5. An id whose page number has no mockup page is not a frame; a section's id passes when a frame under it is named.
 //   6. check:quick reads the changed specs that exist, and the spec named after the branch (an integration branch).
+//   7. check:quick lists the gaps of a changed spec and fails only on the branch's own spec (a spec is often changed
+//      before its layout checks are written).
 import { describe, expect, it } from 'vitest';
-import { checkSpec, noLayoutIds, run, seamFrameIds, seamText, specsFor } from './layout-frames.mjs';
+import { checkSpec, noLayoutIds, quickRun, run, seamFrameIds, seamText, specsFor } from './layout-frames.mjs';
 
 const pages = new Set(['84', '57']);
 const tests = [
@@ -72,6 +74,14 @@ describe('the layout seam frame check', () => {
     expect(check(spec).errors.join('\n')).not.toMatch(/57-9/);
   });
 
+  // Review of PR 1482, finding 2: newer specs write "layout checks", and older ones a "Real browser" or "Layout checks" lead.
+  it('reads a seam that names the layout checks, and a Real browser or Layout checks lead', () => {
+    expect(seamText('- **Seam 3, layout checks** (Playwright, real browser): 84-H1.')).toMatch(/84-H1/);
+    expect(seamText('**Real browser** (layout checks, WebKit): 84-H2.')).toMatch(/84-H2/);
+    expect(seamText('**Layout checks** (tests/layout): 84-H3.')).toMatch(/84-H3/);
+    expect(seamText('**Seams** (agreed): C the real-browser layout checks; 84-H4.')).toBe('');
+  });
+
   it('passes a spec with no layout seam', () => {
     expect(check('# A tooling spec\n\n- **Seam A, the pure readers**: 84-R3.').code).toBe(0);
   });
@@ -81,6 +91,8 @@ describe('the layout seam frame check', () => {
     const seam = '- **Seam C, the layout suite**: 84-R1 and 84-R3.';
     expect(check(`${seam}\nframes: no-layout 84-R3 drawn only in the gallery`).code).toBe(0);
     expect(check(`${seam}\nframes: no-layout 84-R3`).code).toBe(1);
+    // Review of PR 1482, finding 1: the next line's first word is not a reason.
+    expect(check(`${seam}\nframes: no-layout 84-R3\n\n## Out of Scope`).code).toBe(1);
     expect(noLayoutIds('`frames: no-layout 84-R3 the gallery draws it`')).toEqual(new Set(['84-R3']));
   });
 
@@ -94,5 +106,23 @@ describe('the layout seam frame check', () => {
   // Purpose 5.
   it('skips an id with no mockup page, and passes a section whose frame is named', () => {
     expect(checkSpec('- **Seam C, the layout suite**: 99-A1, 84-N and 84-Q.', { pages, tests })).toEqual(['84-Q']);
+  });
+
+  // Purpose 7 (review of PR 1482, finding 3).
+  it('lists a changed spec\'s gaps without failing, and fails on the branch\'s own spec', () => {
+    const text = '- **Seam C, the layout suite**: 84-R3.';
+    const errors = [];
+    const logs = [];
+    const opts = { pages, tests, log: (line) => logs.push(line), error: (line) => errors.push(line), github: false };
+    expect(quickRun([{ label: 'docs/specs/other.md', text }], 'docs/specs/magic-9b.md', opts)).toBe(0);
+    expect(logs.join('\n')).toMatch(/docs\/specs\/other\.md: frame 84-R3/);
+    expect(quickRun([{ label: 'docs/specs/magic-9b.md', text }], 'docs/specs/magic-9b.md', opts)).toBe(1);
+    expect(errors.join('\n')).toMatch(/docs\/specs\/magic-9b\.md: frame 84-R3/);
+  });
+
+  it('says when a spec has no layout seam to read', () => {
+    const logs = [];
+    run([{ label: 'docs/specs/tooling.md', text: '# Tooling' }], { pages, tests, log: (line) => logs.push(line), error: () => {}, github: false });
+    expect(logs.join('\n')).toMatch(/docs\/specs\/tooling\.md: no layout seam found/);
   });
 });
