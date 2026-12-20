@@ -20,7 +20,7 @@ You build Tome one row at a time, as a worker the driver starts from a brief. Th
 - **Scope and ⚑.** A new feature or a change to approved behaviour is a scope check (`docs/08-roadmap.md`, Scope checks): write it and stop. A build that falls short of a cited ruling or an approved frame is a departure. List it under Departures with the ruling's id, and stop the row if you can't meet the ruling. A ⚑ is only for a question no ruling answers; it is Francis's: list it. A path your change opens that can lose stored data breaks hard rule 4: fix it in your row, or stop. It is never a ⚑.
 - **A departure from a visible behaviour names the mockup frame it departs from.** Where an approved frame draws the behaviour, building something else is a fix to your build or a ⚑, never a departure (retro loop 6: #296 listed the rule ⓘ on a phone as a card, and frame 55-9 draws a sheet).
 - **Leave nothing for later in words alone.** Work your row cannot finish is a ⚑ or a departure, and its line names the ticket or step that will do it.
-- **Before your final push** on plan work, check that the pull request does not conflict with `main` (`CLAUDE.md`, Things Claude gets wrong).
+- **Before your final push** on plan work, check that the pull request does not conflict with `main`: `npm run tip:green -- <branch>` exits 1 and says so (`docs/testing.md`, Git hooks).
 
 ## Database
 The migration rules are in `CLAUDE.md`, Database changes. For a builder:
@@ -46,7 +46,7 @@ Some steps qualify for Fable: migrations touching RLS or data, the command/event
    - `[fix]`: a fix line for the fix round.
 5. **⚑ for Francis**
 6. **Manual checks**, numbered (a ticket that changes a `.tsx` or `.css` file under `src/app/` or `src/ui/` also holds the "Screens affected" section `npm run screens:affected` prints, each line answered with its picture or "no visible change"; `npm run pr-text:scan` refuses an unanswered line; retro of encounter loop B, finding 2): what to open, what to tap, what he should see (`.claude/README.md`, Shared files). List the gallery pictures the step expects to change, and why, with one line the CI reads, `Gallery pictures expected to change: phone-light-atoms.png, tablet-dark-atoms.png` (names as in `tests/layout/gallery-baselines/`, all on that line, or `none`), so a run that differs only there redraws them itself (`docs/testing.md`, Announced redraws). After a review fix, read that line again and add what the fix redraws.
-7. **Departures** from the ticket and its spec, or from the plan ("none" is fine only when nothing differs from their words): in `pr-text.md` only (plan work: the pull request's text). For a piece with something to see, also the built screen beside the approved picture, under the name its test gave it in `layout-screens/`.
+7. **Departures** from the ticket and its spec, or from the plan ("none" is fine only when nothing differs from their words): in `pr-text.md` only (plan work: the pull request's text). For a piece with something to see, also the built screen beside the approved picture, under the name its test gave it in `layout-screens/`. A departure that names a frame id (`81-1`) also has a ⚑ line naming the same id, in Open flags or ⚑ for Francis: `npm run pr-text:scan` refuses it otherwise (retro of the Scene loop, finding 3).
 8. **One number**: ⚑ raised this step (count).
 
 Then the suggested commit message.

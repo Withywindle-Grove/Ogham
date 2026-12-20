@@ -5,7 +5,7 @@
 //      tall; it opens "Session number" with 4 in the field, Set the one accent, and the next session's line; a number
 //      used before adds that both stay; the pop-up stays inside the screen.
 //   2. A 0 entry: Set stays a button and its tap says why in a pop-up that fits the screen.
-//   3. 72-G3: Set changes the head to "Session 2." and the toast says "Session 4 is now Session 2." with Undo.
+//   3. 72-G3: Set changes the head to "Session 2.", with no toast (the head shows it, 92-T; #1342).
 //   4. Session 999: the head's link keeps to its line and its 44 px.
 //   5. On a phone the band's session line is hidden, as built (T8a: the top bar names the campaign), so there is no
 //      link there (⚑ in the ticket's status).
@@ -23,11 +23,16 @@ const SIZES = [
 ] as const;
 const SCHEMES = ['light', 'dark'] as const;
 
-/** The quay's Scene in downtime, its running session numbered `n`. */
+/**
+ * The quay's Scene in downtime, its running session numbered `n`. The band stands while the page's read is still out,
+ * then is drawn again once it lands (the marching order's still rows give way), so a box measured before that can be
+ * null: wait for the read.
+ */
 async function openScene(page: Page, n: number) {
   await page.goto(`/layout.html?as=gm&town=downtime&sessionNo=${n}`);
   await page.getByRole('button', { name: /The Reedmouth Quay/ }).click();
   await expect(page.getByRole('button', { name: 'Depart' })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Loading the marching order' })).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -97,16 +102,15 @@ for (const size of SIZES) {
         await expect(why).toHaveCount(0);
       });
 
-      // Purpose 3 (72-G3): Set; the head and the toast.
-      test('set, with Undo in the toast', async ({ page }) => {
+      // Purpose 3 (72-G3): Set; the head shows it, with no toast (#1342).
+      test('set, shown in the head with no toast', async ({ page }) => {
         await openScene(page, 4);
         await page.getByRole('button', { name: 'Session 4. Change the number' }).click();
         const sheet = page.getByRole('dialog', { name: 'Session number' });
         await sheet.getByRole('textbox', { name: 'Session number' }).fill('2');
         await sheet.getByRole('button', { name: 'Set' }).click();
-        await expect(page.getByText('Session 4 is now Session 2.')).toBeVisible();
         await expect(page.getByRole('button', { name: 'Session 2. Change the number' })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+        await expect(page.getByText('Session 4 is now Session 2.')).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/72-G3-session-number-set-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

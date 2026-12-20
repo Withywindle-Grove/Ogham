@@ -24,6 +24,19 @@ describe('the full check', () => {
     expect(printed.find((text) => text.includes('== green: passed'))).toContain('5678');
   });
 
+  // Purpose: a lint group's heap warning is handed back from a passing part, once per line, so the check can repeat it
+  // by its last line.
+  it('hands back the lint warnings of a passing part', async () => {
+    const warnings = [];
+    const failed = await runTogether(
+      [{ name: 'lint', command: node("console.log('lint: the rest: passed'); console.log('lint: WARNING: the rest near the cap')") }],
+      () => {},
+      warnings,
+    );
+    expect(failed).toEqual([]);
+    expect(warnings).toEqual(['lint: WARNING: the rest near the cap']);
+  });
+
   // Purpose: nothing the check covered before it ran side by side is dropped. The build part leaves out only the type
   // check, so a new step in `npm run build` has to be added to the check too.
   it('still covers every part', () => {
@@ -37,6 +50,7 @@ describe('the full check', () => {
       'node scripts/check-function-lineage.mjs',
       'node scripts/migration-stamp-order.mjs',
       'node scripts/migration-realtime-writes.mjs',
+      'node scripts/migration-btrim.mjs',
     ]);
     // The second step: the unit tests.
     const runner = readFileSync(fileURLToPath(new URL('./check.mjs', import.meta.url)), 'utf8');

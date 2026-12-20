@@ -1,0 +1,77 @@
+/* Notices and Urgent (notices-for-the-gm; page 92, 92-2, 92-5, 92-P1, 92-P2): the head's "N waiting" before ✕, the
+   group headings in small capitals, each item on the surface with its source line over its card. No accent inside. */
+
+.waiting-pop__count {
+  align-self: center;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-14);
+  white-space: nowrap;
+}
+
+.waiting-pop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.waiting-pop__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.waiting-pop__heading {
+  margin: var(--space-2) 0 0;
+}
+
+.waiting-pop__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.waiting-pop__item > .waiting-card__slot > .waiting-card__cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.waiting-pop__source,
+.waiting-pop__reading {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* A card inside an item stands on the item's surface (review of c6ad5cef, nits 1 and 5; 92-2, 92-5, 92-P1, 92-P2): no
+   hairline above an encounter card, no border or box of a request's own, no rule under a made-up item's buttons. */
+.waiting-pop__item .scene-card {
+  padding-top: 0;
+  border-top: none;
+}
+
+.waiting-pop__item .pack__item {
+  border-bottom: 0;
+}
+
+.waiting-pop__item .request {
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+/* On a phone the pop-up is the whole screen, in the page's colour (92-P1, 92-P4), its items on the surface. */
+@media (max-width: 599px) {
+  .dialog--wide:has(.waiting-pop) {
+    --dialog-ground: var(--page);
+  }
+}

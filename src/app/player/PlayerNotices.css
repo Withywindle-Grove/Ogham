@@ -38,8 +38,13 @@
   color: var(--warning);
 }
 
+/* A long action (a pack's own name for a level's training, LU9) is cut with an ellipsis rather than widening the box;
+   the box's name and the pop-up say it whole. */
 .notices-box__action {
-  flex: none;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--ink);
 }
 
@@ -74,6 +79,42 @@
 .notices-box--low .notices-box__patch {
   inline-size: calc(var(--space-6) + var(--space-1));
   block-size: calc(var(--space-6) + var(--space-1));
+}
+
+/* A notice with a one-tap action, in the head on a tablet and a PC (mpd-8): the lit box's heavy edge, its sign and
+   words in the warning colour, its action in ink; it wraps, never cut, and stays a 44 px target. */
+.notice-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-block-size: var(--tap);
+  max-inline-size: 100%;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  border: var(--line-selected) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-16);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-heading);
+  text-align: start;
+  cursor: pointer;
+}
+
+.notice-strip__sign {
+  display: inline-flex;
+  flex: none;
+}
+
+.notice-strip__words {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.notice-strip__notice {
+  color: var(--warning);
 }
 
 /* The sheet (M1d, M1e): "1 of 3", the notice, its own button under its words, then Back and Next at the foot's right. */
@@ -150,4 +191,10 @@
 .notices__foot {
   padding-block-start: var(--space-3);
   border-block-start: var(--line-hair) solid var(--rule);
+}
+
+/* Back or Next alone (the first or the last notice) stands at the foot's right, as every lone foot button does (ft-1);
+   the group's own rule for one button keeps it at the row's start (la-4: a group is two or more). */
+.notices__foot > .button-group:has(> :only-child) {
+  justify-content: flex-end;
 }

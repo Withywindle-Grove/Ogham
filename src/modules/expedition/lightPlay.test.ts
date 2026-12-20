@@ -4,10 +4,12 @@
 //   "Light another" picks another of the same light first, never a holder that's out of fuel.
 //   The burnout toast: "Torch burnt out" with Light another, a holder's Refill (N left), or the plain words.
 //   A light reads as lit, low (its warning), out (burnt out) or unlit; time left reads in its own unit.
+//   The light's item behind the GM's "!" (notices-for-the-gm, 92-5): due this turn at one step left, next turn at two,
+//   not yet at more; titled "‹Light›: ‹owner's› goes out this/next turn" or "… burnt out".
 import { describe, expect, it } from 'vitest';
 import type { InventoryLine } from '../inventory/inventory.ts';
 import { timeUnits } from './clock.ts';
-import { anotherLight, asLit, burnoutWords, fuelLeft, leftWords, lightable, lightAct, lightBlock, lightOfWords, lightOptions, lightState, mayLight, othersThan, pluralName, refillable, type CharacterLight } from './lightPlay.ts';
+import { anotherLight, asLit, burnoutWords, fuelLeft, leftWords, lightable, lightAct, lightBlock, lightDueIn, lightItemTitle, lightOfWords, lightOptions, lightState, mayLight, othersThan, pluralName, refillable, type CharacterLight } from './lightPlay.ts';
 
 const units = timeUnits({ roundSeconds: 6, turnMinutes: 10, dayHours: 24 });
 const TURN = 600;
@@ -292,5 +294,26 @@ describe("the Light pop-up's Light button (page 18, PL8: the same act as the Pac
     const fuelOnly = [lamp, oil];
     expect(lightAct(lightBlock(lampOut, 4 * TURN, lightOptions(fuelOnly, types, units), fuelOnly, { left: 3, name: 'Fen oil' }))).toBeNull();
     expect(lightAct(null)).toBeNull();
+  });
+});
+
+describe("the light's item behind the GM's \"!\" (notices-for-the-gm, 92-5)", () => {
+  // Purpose: the rules tried in order give different answers at one, two and three steps left (and with none known):
+  // this turn, next turn, not yet.
+  it('is due this turn at one step left, next turn at two, and not yet at three or with no steps known', () => {
+    expect(lightDueIn(1)).toBe('this');
+    expect(lightDueIn(2)).toBe('next');
+    expect(lightDueIn(3)).toBeNull();
+    expect(lightDueIn(null)).toBeNull();
+  });
+
+  // Purpose: the title takes exactly the spec's words: the light's name with one capital, the owner's possessive, then
+  // "goes out this turn", "goes out next turn" or "burnt out"; a spell keeps its own capitals; no owner reads "Someone".
+  it('titles the item in the spec’s words', () => {
+    expect(lightItemTitle('Orrin', 'torch', 'next')).toBe('Torch: Orrin’s goes out next turn');
+    expect(lightItemTitle('Orrin', 'REED TORCH', 'this')).toBe('Reed torch: Orrin’s goes out this turn');
+    expect(lightItemTitle('Wren', 'Storm lantern', 'out')).toBe('Storm lantern: Wren’s burnt out');
+    expect(lightItemTitle('Wren', 'Witch Light', 'this', true)).toBe('Witch Light: Wren’s goes out this turn');
+    expect(lightItemTitle('', 'torch', 'out')).toBe('Torch: Someone’s burnt out');
   });
 });

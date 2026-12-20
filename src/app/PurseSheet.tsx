@@ -1,7 +1,8 @@
 // The coin's sheets on the Pack tab (K10; December step 6, piece c; rulings pu-2, pu-4, pu-5, pu-8; mockup pack/07
 // frames PC3, PC4 and PC5, approved by Francis 2026-11-13). One sheet at a time (psw-6), opened from the coin line:
 //   "<Name>'s coin": every coin the setting names, a 0 shown as 0 (and any coin held under a key it doesn't list, as
-//     written, pu-6), then the rows Spend… and Give to…, with no sentence under them.
+//     written, pu-6), then Spend and Give to as the Pack's leaving buttons, side by side (FB-12, F-087), with no
+//     sentence under them.
 //   "Spend" and "Give to": the way back to the coin's sheet at the top; a row a coin with what the character has under
 //     it and a box for how much (a quiet 0 until typed); Spend's "What for" ("If you like"); Give's Party and People
 //     (names only: no player reads another's purse); one accent naming the amount ("Spend 2 herons", "Give Moss 5
@@ -29,14 +30,21 @@ import type { NamedCarrier } from '../modules/inventory/inventory.ts';
 import { addCoin, AMOUNT, coinKey, giveCoin, heldNow, purseKey, removeCoin, spendCoin, takeCoin, type CoinNames, type Coins } from '../modules/inventory/purse.ts';
 import { TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY } from '../modules/inventory/stashTake.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { useOnline } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { DestinationList, ListRow, RowList, StackedButton, WarningLine } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
-import { AtOnce, useTapToast } from './tapShown.tsx';
+import { AtOnce, useTapToast, wentBackSilently, wentBackWords } from './tapShown.tsx';
 import './PurseSheet.css';
 import { possessive } from '../core/nameWords.ts';
+import { gaveWords, gmGaveWords, gmTookWords, spentWords, tookWords } from './purseWords.ts';
+import { tappedButton } from '../ui/onScreen.ts';
+
+/** The Pack's leaving buttons (the item sheet's Give to and Drop): the small secondary in the leaving fill. */
+const LEAVING = 'button-secondary button-secondary--small button-secondary--leaving';
 
 /** One coin's row in a sheet: the setting's coin (or a key it doesn't list, as written) and how many are held. */
 export interface PurseRow {
@@ -86,18 +94,8 @@ const amountIn = (rows: readonly PurseRow[], coins: Coins) => coinLine(rows.map(
 /** The row a tap shown at once answers (FX3-15), once its answer is in; null when it was refused or not answered. */
 const answeredOf = (tap: Promise<{ ok: boolean; target?: ChangeTarget | null }>) => tap.then(answeredRow);
 
-/** The toast after a spend, in the log line's words: "Wren spent 2 herons: a room at the inn". */
-export const spentWords = (name: string, amount: string, whatFor: string) => `${name} spent ${amount}${whatFor.trim() ? `: ${whatFor.trim()}` : ''}`;
-/** The toast after a give, in the log line's words: "Wren gave Moss 5 herons"; to the stash, "Wren put 10 herons in the stash". */
-export const gaveWords = (name: string, to: NamedCarrier, amount: string) => (to.locationId !== null ? `${name} put ${amount} in the stash` : `${name} gave ${to.name} ${amount}`);
-
-/** The toast after the GM gives, in her own log line's words: "You gave Wren 40 herons" (events.ts, purse.add; sb4-14). */
-export const gmGaveWords = (name: string, amount: string) => `You gave ${name} ${amount}`;
-/** The toast after the GM takes, on the GM's own screen: "You took 10 herons from Wren" (pu-7; sitting C of loop 4, ⚑ 11). */
-export const gmTookWords = (name: string, amount: string) => `You took ${amount} from ${name}`;
-
-/** The toast after a player takes from the stash, in the log line's words: "Wren took 10 herons from the stash" (K13). */
-export const tookWords = (name: string, amount: string) => `${name} took ${amount} from the stash`;
+/** When a tap is made, for `wentBackSilently` (read in the tap's handler, never in render). */
+const tapTime = () => Date.now();
 
 /** The player's pages (spend, give; take, from the stash) and the GM's (add: "Give coin", remove: "Take coin"). */
 type Page = 'coin' | 'spend' | 'give' | 'take' | 'add' | 'remove';
@@ -219,7 +217,8 @@ export function PurseSheet({
       const n = wanted[row.coin.key] ?? 0;
       if (n > row.has) return setRefusal({ key: row.coin.key, text: `${holder} has ${amountWords(row.coin, row.has) ?? `${count(row.has)} ${row.coin.label}`}.` });
     }
-    if (page === 'give' && !chosen) return show({ text: 'Choose who gets it.' });
+    // A refusal the app knows at once: a pop-up, not a toast (page 92 part 2, 92-T).
+    if (page === 'give' && !chosen) return blocked.explain('Choose who gets it.', '', tappedButton());
     if (page === 'spend' && atOnce && carrier.actorId !== null) return spendAtOnce(carrier.actorId, wanted);
     if (page === 'give' && atOnce && carrier.actorId !== null && chosen) return moveAtOnce(runCommand(registry, db, user, giveCoin, { from: carrier, to: chosen, coins: wanted, names: namesOf(rows) }), gaveWords(name, chosen, amount), giveCoin.name, [purseKey(carrier), purseKey(chosen)]);
     if (page === 'take' && atOnce && taker) return moveAtOnce(runCommand(registry, db, user, takeCoin, { from: { ...carrier, downOrDead: false }, to: taker, coins: wanted, names: namesOf(rows) }), tookWords(taker.name, amount), takeCoin.name, [purseKey(carrier), purseKey(taker)]);
@@ -242,26 +241,29 @@ export function PurseSheet({
     const type = page === 'add' ? addCoin.name : page === 'remove' ? removeCoin.name : page === 'take' ? takeCoin.name : page === 'spend' ? spendCoin.name : giveCoin.name;
     onClose();
     onChanged();
-    // The stash's Take: Undo with the turned-back arrow above the word, as a thing's take (⚑ 6, ruled 24 Nov).
+    // A give or a take moves coin out of this purse's view: its toast with Undo (page 92 part 2, 92-9). A spend, and the
+    // GM's add or remove, show in the coin line where the sheet shuts: no toast, the log keeps the Undo (92-7).
+    if (page !== 'give' && page !== 'take') return;
+    // The stash's Take: Undo with the turned-back arrow at the left of the word (#1130), as a thing's take (⚑ 6, ruled 24 Nov).
     show({ text: words, onUndo: () => void undo(type, done.target) });
   }
 
   /**
-   * A spend shown at once (perf P7b; frames 71-A4, B1, P2): the coin line drops as the sheet shuts, with the toast and
-   * Undo; refused, the toast turns into the error toast and the coin comes back (pst-1). The typed amount was checked
-   * above and stays the sheet's inline alert (⚑ 16, sitting B); a purse short of coin by then is "someone changed this
-   * first", with what it holds now.
+   * A spend shown at once (perf P7b; frames 71-A4, B1, P2): the coin line drops as the sheet shuts; the line shows it, so
+   * no toast (page 92 part 2, 92-7), and the log keeps the Undo. Refused or unanswered, the coin comes back and the error
+   * toast says so (pst-1; 92-10, the sheet has gone). The typed amount was checked above and stays the sheet's inline
+   * alert (⚑ 16, sitting B); a purse short of coin by then is "someone changed this first", with what it holds now.
    */
   function spendAtOnce(actorId: string, wanted: Record<string, number>) {
+    const at = tapTime();
+    const keys = [coinKey(actorId)];
     const tap = runCommand(registry, db, user, spendCoin, { from: carrier, coins: wanted, whatFor, names: namesOf(rows) });
     onClose();
-    const short = (result: { reason: string; message: string }) => {
+    void tap.then((result) => {
+      if (result.ok) return onChanged();
+      if (wentBackSilently(db, carrier.campaignId, keys, at)) return;
       const now = heldNow(result.message, name);
-      return now ? { reason: 'stale', now } : { reason: result.reason, now: null };
-    };
-    // Its Undo shows at once; the row it undoes on is the one the tap's answer names (FX3-15), once it is in.
-    void tapToast(tap, { text: spentWords(name, amount, whatFor), onUndo: () => void undo(spendCoin.name, answeredOf(tap)) }, { db, campaignId: carrier.campaignId, keys: [coinKey(actorId)], undoAtOnce: true }, short).then((result) => {
-      if (result.ok) onChanged();
+      show({ text: wentBackWords(now ? { reason: 'stale', message: result.message } : result, now), error: true });
     });
   }
 
@@ -300,22 +302,29 @@ export function PurseSheet({
         </div>
         {gm ? (
           <RowList>
-            <ListRow title="Give coin…" onOpen={() => go('add')} />
-            <ListRow title="Take coin…" onOpen={() => go('remove')} />
+            <ListRow title="Give coin" onOpen={() => go('add')} />
+            <ListRow title="Take coin" onOpen={() => go('remove')} />
           </RowList>
         ) : stash ? (
           // A player on the stash's coin (PC6): one row leads on; offline it stays a row and a tap opens the blocked-action
           // pop-up saying why it waits (⚑ 7, re-ruled "A" 25 Nov).
           taker && (
             <RowList>
-              <ListRow title="Take…" onOpen={() => (online ? go('take') : blocked.explain(TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY))} />
+              <ListRow title="Take" onOpen={() => (online ? go('take') : blocked.explain(TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY))} />
             </RowList>
           )
         ) : (
-          <RowList>
-            <ListRow title="Spend…" onOpen={() => go('spend')} />
-            <ListRow title="Give to…" onOpen={() => go('give')} />
-          </RowList>
+          // The Pack's leaving buttons, as the item sheet's Give to and Drop: half the row each (FB-12, F-087).
+          <ButtonGroup>
+            <button type="button" className={LEAVING} onClick={() => go('spend')}>
+              <Icon name="two-coins" size={24} />
+              Spend
+            </button>
+            <button type="button" className={LEAVING} onClick={() => go('give')}>
+              <Icon name="open-palm" size={24} />
+              Give to
+            </button>
+          </ButtonGroup>
         )}
         {blocked.sheet}
       </Dialog>
@@ -372,11 +381,11 @@ export function PurseSheet({
           destinations={others.map((r) => ({ id: keyOf(r), name: r.name, group: r.locationId ? 'Party' : 'People' }))}
           selected={to}
           onSelect={setTo}
-          onBlocked={(why) => show({ text: why })}
+          onBlocked={(why) => blocked.explain(why, '', tappedButton())}
         />
       ) : null}
       <div className="dialog__actions purse-sheet__foot">
-        {/* Stacked (ic-1, stk-1): the icon over the words, which keep the amount on one line (the lead, 2026-11-14). */}
+        {/* Stacked (ic-1, stk-1): the icon at the left of the words (#1130), which keep the amount on one line (the lead, 2026-11-14). */}
         <StackedButton
           variant="primary"
           icon={page === 'spend' ? 'two-coins' : page === 'remove' || page === 'take' ? 'grab' : page === 'add' ? 'receive-money' : !chosen?.locationId ? 'open-palm' : 'open-chest'}

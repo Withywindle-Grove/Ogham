@@ -8,18 +8,17 @@ import { useEffect, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { WAY_LOG_WORDS } from '../core/moveWords.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
-import { destinationsOf, intoNoneOf, lockNameOf, methodChangeOf, throughOf, wayMoveOf, wayOf } from '../modules/expedition/moveOnRows.ts';
-import { loadMoveOn, moveBlocked, type MoveOnRead } from '../modules/expedition/moveOnWays.ts';
-import { inSentence } from '../modules/expedition/moveOn.ts';
+import { destinationsOf, intoNoneOf, lockNameOf, methodChangeOf, throughOf, wayMoveOf, wayOf, type MethodNow } from '../modules/expedition/moveOnRows.ts';
+import { moveBlocked, type MoveOnRead } from '../modules/expedition/moveOnWays.ts';
+import { farEntryOf, loadMoveOnChecked } from '../modules/expedition/moveOnOpen.ts';
+import { inSentence, type MoveCheck } from '../modules/expedition/moveOn.ts';
 import { openWay } from '../modules/expedition/placeMove.ts';
-import { WAY_WORDS } from '../modules/expedition/wayStates.ts';
 import { MoveOnSheet } from '../ui/MoveOnParts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged } from './campaignLog.tsx';
-import { useSceneMoveCheck, useSceneMoveMethod, useSceneMover } from './sceneMove.tsx';
+import { gmSceneMoveOnRows } from './useCampaignStore.ts';
+import { useSceneMoveCheck, useSceneMoveMethod, useSceneMover, type MoveRequest } from './sceneMove.tsx';
 import { registry } from './services.ts';
-import { whyNotUndone } from './undoWords.ts';
 
 /** Why Move on can't read its ways (a toast; the sheet then closes). */
 export const MOVE_ON_UNREAD = "Couldn't read the ways on from here. Check your connection and try again.";
@@ -32,8 +31,35 @@ export const MOVE_ON_PLAYERS_UNREAD = "Couldn't check what the players read. Tho
 export const MOVE_ON_NO_STRIP = 'Move on works on Scene, beside the time strip.';
 
 /**
+ * The move a way makes, as the strip takes it (`SceneMover.move`): the far end, the way's time, the obstacle's extra
+ * turns, the crossing's check and method, and a shut lock left open (EB8, elb-6 A: only after the GM's Yes). Null when
+ * the read has no such way; `check`, the strip's, gives the toast its "then …" (SL2b). Move on's tap and the caller's ask (sl-1, #911) send the same.
+ */
+export function moveRequestOf(read: MoveOnRead, destinationId: string, key: string, method: MethodNow | null, check: MoveCheck | null = null): MoveRequest | null {
+  const found = wayOf(read, destinationId, key);
+  const far = read.farEnds.get(destinationId);
+  if (!found || !far) return null;
+  const { link, way } = found;
+  const lockName = link.locked ? lockNameOf(read, link.barrier) : null;
+  return {
+    // A place not made yet goes with its pack entry as Move on read it, so the strip makes it without a read (FB-3).
+    to: { placeId: far.placeId, packId: read.here.packId, entryId: far.entryId, name: far.name, ...(far.placeId ? {} : { entry: farEntryOf(read, destinationId) }) },
+    time: { value: way.value, unit: way.unit },
+    extraTurns: link.barrier?.extraTurns ?? 0,
+    way: way.by ? { by: way.by, name: way.name } : null,
+    throughCheck: throughOf(read, link.barrier?.through ?? null)?.check ?? null,
+    intoNone: intoNoneOf(read, destinationId),
+    method: methodChangeOf(read, destinationId, method),
+    opens: link.locked ? { route: link.route.id, label: lockName, words: WAY_LOG_WORDS.isOpen(lockName) } : null,
+    // The row's own "Then …" words, for the toast's second line (SL2b, #1055; 81-4 T).
+    then: wayMoveOf(read, destinationId, key, check, method).then,
+  };
+}
+
+/**
  * The GM's Move on sheet for the expedition under way, read afresh each time it opens (and when the log changes).
- * Move, or Yes on a way whose obstacle the GM decides, makes the move; No closes the sheet and moves nothing (nothing
+ * A tap on a way makes the move at once (sl-9: no second step; the strip's toast carries its Undo), and Yes on a way
+ * whose obstacle the GM decides makes it after the question; No closes the sheet and moves nothing (nothing
  * is logged in this cut: what a No records is 4b's). While the party is split, a move is not sent: `onBlocked` gets the refusal's words.
  * At a Location the pack marks a way out, the list ends with "End expedition" (B10), which ends it through the strip.
  * A shut lock's Yes sends the move with the lock left open, in the same request (EB8, elb-6 A); Open the way on a way not
@@ -77,11 +103,12 @@ export function MoveOnWiring({
   const opening = useRef(false);
   useEffect(() => {
     let current = true;
-    void loadMoveOn(db, campaignId, expeditionId).then((found) => current && setRead(found ?? 'unread'));
+    // From the GM's Scene's slice where it holds Move on's rows (FB-3, #1369): the ways' reads start at once, checked.
+    void loadMoveOnChecked(db, campaignId, expeditionId, gmSceneMoveOnRows(db, user.id, campaignId)).then((found) => current && setRead(found ?? 'unread'));
     return () => {
       current = false;
     };
-  }, [db, campaignId, expeditionId, version, opened]);
+  }, [db, user.id, campaignId, expeditionId, version, opened]);
   useEffect(() => {
     if (read !== 'unread') return;
     show({ text: MOVE_ON_UNREAD, error: true });
@@ -103,7 +130,8 @@ export function MoveOnWiring({
    */
   async function leave() {
     const strip = mover();
-    if (!strip) return show({ text: MOVE_ON_NO_STRIP, error: true });
+    // A refusal the app knows at once (92-T): the caller's pop-up, not a toast (page 92 part 2).
+    if (!strip) return onBlocked(MOVE_ON_NO_STRIP);
     if (await strip.leave()) onMoved?.();
   }
 
@@ -112,27 +140,18 @@ export function MoveOnWiring({
     const blocked = moveBlocked(read.groups);
     if (blocked) return onBlocked(blocked);
     const strip = mover();
-    if (!strip) return show({ text: MOVE_ON_NO_STRIP, error: true });
-    const found = wayOf(read, destinationId, key);
-    const far = read.farEnds.get(destinationId);
-    if (!found || !far) return;
-    const { link, way } = found;
-    // A shut lock (EB8): the GM's Yes lets them through and leaves it open for the campaign, in the move's request.
-    const lockName = link.locked ? lockNameOf(read, link.barrier) : null;
-    const sent = await strip.move({
-      to: { placeId: far.placeId, packId: read.here.packId, entryId: far.entryId, name: far.name },
-      time: { value: way.value, unit: way.unit },
-      extraTurns: link.barrier?.extraTurns ?? 0,
-      way: way.by ? { by: way.by, name: way.name } : null,
-      throughCheck: throughOf(read, link.barrier?.through ?? null)?.check ?? null,
-      intoNone: intoNoneOf(read, destinationId),
-      method: methodChangeOf(read, destinationId, method),
-      opens: link.locked ? { route: link.route.id, label: lockName, words: WAY_LOG_WORDS.isOpen(lockName) } : null,
-    });
+    if (!strip) return onBlocked(MOVE_ON_NO_STRIP);
+    const request = moveRequestOf(read, destinationId, key, method, check);
+    if (!request) return;
+    const sent = await strip.move(request);
     if (sent) onMoved?.();
   }
 
-  /** Open the way (EB8, elb-7 A; 69-12 C): at once, the toast with Undo; the list reads again either way. */
+  /**
+   * Open the way (EB8, elb-7 A; 69-12 C): at once; the list reads again either way, and the way's row shows it open,
+   * so no toast (page 92 part 2, 92-7: a result the screen shows); its Undo is the log's (`way.open`). A refusal keeps
+   * the error toast: the sheet's row gives no button (nfg-7h).
+   */
   async function openTheWay(destinationId: string, route: string) {
     if (read === null || read === 'unread' || opening.current) return;
     const to = destinationsOf(read).find((d) => d.id === destinationId)?.closed?.to ?? null;
@@ -141,18 +160,7 @@ export function MoveOnWiring({
     opening.current = false;
     setOpened((n) => n + 1);
     logChanged();
-    if (!result.ok) return show({ text: result.message, error: true });
-    show({
-      text: WAY_WORDS.opened(to),
-      onUndo: () =>
-        // The way's row the command answered (FX3-15, #938).
-        void (result.target ? undoLatest(registry, db, user, campaignId, openWay.name, result.target) : Promise.resolve({ kind: 'nothing' as const })).then((undone) => {
-          setOpened((n) => n + 1);
-          logChanged();
-          const notUndone = whyNotUndone(undone);
-          if (notUndone) show({ text: notUndone, error: true });
-        }),
-    });
+    if (!result.ok) show({ text: result.message, error: true });
   }
 
   return (

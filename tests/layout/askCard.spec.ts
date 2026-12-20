@@ -1,29 +1,31 @@
-// The GM's ask card with the toggle (TC13 piece B; docs/specs/town-ask-buy.md, "Piece B"; ap-14, frame TW8g; Price…,
+// The GM's ask card with the toggle (TC13 piece B; docs/specs/town-ask-buy.md, "Piece B"; ap-14, frame TW8g; Price,
 // frame TW4c), in a real browser on the layout page's invented harbour (`?placePage=spot&session=running&asks=1|long`:
 // Wren of the Lantern Wardens' asks waiting, each on "?": the eel trap with its chance, a reed rope that reads "Always",
-// a spyglass not on the list, and with `long` a thing named at length). What it checks, in plain words:
-//   * the card's heading wraps; "Price…", "Stocked?" and the toggle keep one line, right-justified, the toggle last;
+// a spyglass not on the list, and with `long` a thing named at length). Since #1334 (notices-for-the-gm) the place page
+// has no "Waiting for you": the card is read in the Players tab's panel, which keeps it at every width (nfg-b1); the
+// same card in Notices is checked by callerAsk.spec.ts's way of opening it. What it checks, in plain words:
+//   * the card's heading wraps; "Price", "Stocked?" and the toggle keep one line, right-justified, the toggle last;
 //     the drawn pill near the card's edge, its halves inside the card (sitting C, C1);
-//   * each target is at least 44 px with at least 8 px between Price… and the toggle, and the toggle's focus ring is
+//   * each target is at least 44 px with at least 8 px between Price and the toggle, and the toggle's focus ring is
 //     never painted over by its neighbours;
-//   * the card takes no accent (Move on keeps it), and shows no Hit, Miss or note;
+//   * the card takes no accent, and shows no Hit, Miss or note;
 //   * the chance as the stock table writes it (the die's glyph and "3-in-6"), "Always", or the place only;
 //   * the asks waiting stack as rows without overlap;
-//   * Price… opens its pop-up with Send price as its one accent;
+//   * Price opens its pop-up with Send price as its one accent;
 //   * nothing scrolls sideways, and axe finds no serious problem, at 375 px and tablet width, light and dark, and at
 //     375 px with Larger text.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 async function openScene(page: Page, asks: '1' | 'long', larger = false) {
-  // mn-1: the campaign menu folded to its rail, as the stored choice says (as waitingPanel.spec.ts).
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await page.goto(`/layout.html?as=gm&placePage=spot&session=running&asks=${asks}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
+  await openTab(page, 'Players');
   await expect(panel(page).locator('.waiting-open .request--gm')).toBeVisible();
 }
 
@@ -72,7 +74,7 @@ for (const size of [
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
       // Purpose (TW8g): the eel trap's card: the heading, "At The Reed Market." with the die's glyph and "3-in-6";
-      // Price…, "Stocked?" and the toggle on one line, right-justified, the toggle last; 44 px targets, 8 px apart; no
+      // Price, "Stocked?" and the toggle on one line, right-justified, the toggle last; 44 px targets, 8 px apart; no
       // accent, no Hit or Miss, no note; the rows under it stack without overlap.
       test('the card with a chance', async ({ page }) => {
         await openScene(page, '1');
@@ -94,7 +96,6 @@ for (const size of [
         expect(m.halfGap).toBeGreaterThanOrEqual(8);
         for (const h of [...m.halfHeights, ...m.halfWidths, m.priceHeight]) expect(h).toBeGreaterThanOrEqual(44);
         expect(m.accents).toBe(0);
-        await expect(page.getByRole('button', { name: 'Move on' })).toHaveClass(/button-primary/);
         // The rows waiting under the card never overlap it or each other.
         const boxes = await panel(page).locator('.waiting-open, .waiting-row').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: r.top, bottom: r.bottom })));
         expect(boxes.length).toBe(3);
@@ -134,7 +135,7 @@ for (const size of [
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose: the toggle's focus ring, drawn round a half, is never painted over by "Stocked?" or Price….
+      // Purpose: the toggle's focus ring, drawn round a half, is never painted over by "Stocked?" or Price.
       test("the toggle's focus ring is clear", async ({ page }) => {
         await openScene(page, '1');
         const half = card(page).getByRole('radio', { name: 'Not in stock' });
@@ -153,10 +154,10 @@ for (const size of [
         expect(clear).toBe(true);
       });
 
-      // Purpose (TW4c): Price… opens its pop-up: the pack's price, "Your price, in words", Send price its one accent.
-      test('Price… opens its pop-up', async ({ page }) => {
+      // Purpose (TW4c): Price opens its pop-up: the pack's price, "Your price, in words", Send price its one accent.
+      test('Price opens its pop-up', async ({ page }) => {
         await openScene(page, '1');
-        await card(page).getByRole('button', { name: 'Price…' }).click();
+        await card(page).getByRole('button', { name: 'Price' }).click();
         const pop = page.getByRole('dialog', { name: 'Wren of the Lantern Wardens asks for: Eel trap' });
         await expect(pop).toBeVisible();
         await expect(pop.getByText("The pack's price: 5 herons")).toBeVisible();

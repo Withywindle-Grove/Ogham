@@ -71,6 +71,7 @@ export function SceneBand({
   menu = null,
   fold = null,
   returnedAt = 0,
+  rootRef,
 }: {
   over: string;
   /**
@@ -92,6 +93,8 @@ export function SceneBand({
    * never).
    */
   returnedAt?: number;
+  /** The band's own box (FB-6): the GM's header folds once the page has scrolled past it (headerFold.tsx). */
+  rootRef?: (el: HTMLDivElement | null) => void;
 }) {
   const due = fold && !fold.open ? fold.due.filter(isDue) : [];
   const line = (
@@ -114,7 +117,7 @@ export function SceneBand({
     </>
   );
   return (
-    <div className="scene-band">
+    <div ref={rootRef} className="scene-band">
       <div className="scene-band__words">
         <p className="scene-band__over">
           {overLink && (
@@ -242,7 +245,8 @@ const BAND_MARKS: Readonly<Record<BandMark, { label: string; word: string }>> = 
 /**
  * The band's icon buttons (S2, st-4; page 16, T6b): Make camp, Encounter check, Leave the dungeon. Read aloud by their
  * words; 52 px squares; never the accent. From the band's words line (1180 px wide, sf-18; `SceneBand.css`) each shows
- * its short word under its mark ("Camp", "Encounter", "Leave"), as the stacked button; narrower, the mark alone.
+ * its short word at the right of its mark ("Camp", "Encounter", "Leave"), as the stacked button since #1130; narrower,
+ * the mark alone.
  * `BandTools` holds them left of Next turn on a tablet and on a row of their own under the date on a phone (T8a). A
  * blocked one stays tappable and says why (the caller's tap).
  */

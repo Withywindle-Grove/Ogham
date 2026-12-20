@@ -14,7 +14,7 @@ type Clicker = { click: (element: Element) => Promise<unknown>; type: (element: 
 export async function typePlace(user: Clicker, name: string, opener: string | RegExp, scope?: ReturnType<typeof within>): Promise<void> {
   const where = scope ?? screen;
   await user.click(await where.findByRole('button', { name: opener }));
-  await user.click(await screen.findByRole('button', { name: /^Other…/ }));
+  await user.click(await screen.findByRole('button', { name: /^Other: / }));
   const field = await screen.findByRole('textbox', { name: "A place that isn't listed" });
   await user.type(field, name);
   // The picker's own Set place (the page may have the empty place card's Set place too).

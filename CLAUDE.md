@@ -113,7 +113,7 @@ TypeScript (strict), React, Vite, vite-plugin-pwa, Dexie (IndexedDB), Supabase (
 - Install: `npm install`
 - Run locally: `npm run dev` then open the URL it prints
 - Full check (before every commit): `npm run check` (type check, lint, tests, build; see `docs/testing.md`)
-- Quick check (a few minutes, before queueing for the full one): `npm run check:quick` (type check, migration stamp order, realtime-table check, frame marks on changed mockup pages, lint on the changed files, related tests within a 150 s budget; see `docs/testing.md`, The quick check)
+- Quick check (a few minutes, before queueing for the full one): `npm run check:quick` (type check, migration stamp order, realtime-table check, one-argument btrim check, frame marks on changed mockup pages, frame ids named by changed specs, lint on the changed files, related tests within a 150 s budget; see `docs/testing.md`, The quick check)
 - Tests: `npm test`
 - Type check: `npm run typecheck`
 - Lint: `npm run lint`
@@ -124,7 +124,7 @@ TypeScript (strict), React, Vite, vite-plugin-pwa, Dexie (IndexedDB), Supabase (
 - Check a setting-rules pack: `npm run pack:check -- <file>`
 - Function-lineage check: part of `npm run check` (rvw-7); see `docs/testing.md`
 - Backup of the main project before a migration: `npm run db:backup` (see `docs/testing.md`, Backups)
-- Push to the main project (Francis's PC, manual mode, after the backup): `npm run db:push:main -- <migration file> … [--include-all]`; it runs the checks, the push, `db:types` and the advisors, and prints one report (`docs/testing.md`, Backups)
+- Push to the main project (Francis's PC, manual mode, after the backup): `npm run db:push:main -- <migration file> … [--include-all] [--accept-overlap=<file>:<later file> …]`; it runs the checks, the push, `db:types`, the advisors and MAIN's migration list, and prints one report (`docs/testing.md`, Backups)
 
 ## Definition of done (per step)
 
@@ -141,7 +141,10 @@ One line each, added when a review flags the same mistake twice (`REVIEW.md`, Fe
 - `python -I` hides user site-packages (PyMuPDF): use `python -E`.
 - Dependabot pull requests need no secrets: CI runs a local Supabase; a PR behind main needs `@dependabot rebase`.
 - Never `--no-verify`, not even on a local or temporary commit (or an amend): a "temporary" commit can be pushed by accident. If the hook fails, fix the cause or ask.
-- A pull request that conflicts with `main` starts no CI run on push: before a final push check `gh pr view <n> --json mergeable` and merge `main` in first if it says CONFLICTING. (Merely behind `main` is not a reason to merge it in.)
 - A pull request brought up to `main` after a long wait keeps stale paperwork: the departures in its own text and the spec lines it touches must be brought up to what has been ruled and applied since, in the same push as the merge (flagged twice on #628).
 - A test that runs git must strip every `GIT_*` variable from its env (`withoutGitVariables`, `scripts/git-test-env.mjs`): inside a commit hook they aim its throwaway repository at the real one.
+- Rules tried in order each need a test where a rule and the next one give different answers, or the order is untested (flagged twice: #1249).
+- When an assertion's expected words change, change the test's name, its Purpose line and its comments in the same edit (flagged twice: #1261).
 - A pop-up opened from inside a sheet keeps its own form: wrap it in `SheetScope.Provider value={false}`, and add a layout check (flagged twice: #864, #877).
+- A gallery specimen draws its piece inside the same wrappers the app opens it in (no `<BookType>` or stylesheet the app's screen lacks), and a layout spec that pictures a frame pair opens the app's screen, not the gallery: a gallery-only context hid wrong faces from review (flagged twice: #1068, #1009).
+- SQL that compares ids or names with app input trims with `private.stock_trim`; the check refuses only one-argument `btrim`, so no trim at all, `trim(x)`, `ltrim(x)` and `rtrim(x)` pass it (flagged twice: #481, #1062).

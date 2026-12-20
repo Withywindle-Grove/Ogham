@@ -3,6 +3,7 @@
 // twoWeapons.test.tsx and twoWeaponsUndo.test.tsx (At hand's Wield). On the shared P1 character (Brannoch, the reed spear
 // in hand, the eel knife pinned to At hand), against the stand-in database. Invented names only (hard rule 2).
 // What it checks, in plain words:
+//   (The sheet's Hold is Move to's "In hand" since LR-7, #1028; a radio row since ff-7.)
 //   1. The item sheet's Hold on a two-handed knife puts the spear away, as At hand's Wield does; the toast names the
 //      spear ("Eel knife in hand; Reed spear put away"), and its Undo brings back what was in hand.
 //   2. The log's Undo of that Hold leaves the same state as the toast's, and the log's line names the spear too.
@@ -11,6 +12,7 @@
 //      shield comes off as before, and "anyway" leaves the shield held.
 //   5. At hand's Wield's toast names the weapon it put away (sc-4).
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -81,7 +83,7 @@ async function opened() {
 /** Opens the knife's item sheet from the Pack tab. */
 async function knifeSheet() {
   const user = await opened();
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+  await openTab(user, 'Pack');
   await user.click((await screen.findAllByRole('button', { name: /^Eel knife/ }))[0]!);
   return user;
 }
@@ -98,7 +100,7 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
   it('Hold on a two-handed knife puts the spear away, says so, and the toast’s Undo brings it back', async () => {
     knifeHands(2);
     const user = await knifeSheet();
-    await user.click(await screen.findByRole('button', { name: 'Hold' }));
+    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
     expect(await screen.findByText('Eel knife in hand; Reed spear put away')).toBeTruthy();
     expect(inHandNow()).toEqual({ spear: false, knife: true });
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
@@ -109,7 +111,7 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
   it('the log’s Undo of that Hold leaves the same state, and its line names the spear', async () => {
     knifeHands(2);
     const user = await knifeSheet();
-    await user.click(await screen.findByRole('button', { name: 'Hold' }));
+    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
     await waitFor(() => expect(inHandNow()).toEqual({ spear: false, knife: true }));
     const { entry, words } = await logLine('inventory.equip');
     expect(entry.events).toHaveLength(2);
@@ -123,7 +125,7 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
   // Purpose 3.
   it('Hold on a one-handed knife keeps the spear in hand, with no put-away toast', async () => {
     const user = await knifeSheet();
-    await user.click(await screen.findByRole('button', { name: 'Hold' }));
+    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
     await waitFor(() => expect(inHandNow()).toEqual({ spear: true, knife: true }));
     await settle();
     expect(screen.queryByText(/put away/)).toBeNull();
@@ -135,7 +137,7 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
     knifeHands(2);
     shieldAndWarning();
     const user = await knifeSheet();
-    await user.click(await screen.findByRole('button', { name: 'Hold' }));
+    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
     await screen.findByText('Eel knife needs both hands.');
     await user.click(screen.getByRole('button', { name: /anyway/i }));
     expect(await screen.findByText('Eel knife in hand; Reed spear put away')).toBeTruthy();
@@ -150,7 +152,7 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
     knifeHands(2);
     shieldAndWarning();
     const user = await knifeSheet();
-    await user.click(await screen.findByRole('button', { name: 'Hold' }));
+    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
     await user.click(await screen.findByRole('button', { name: 'Stow the Reed shield' }));
     expect(await screen.findByText('Eel knife in hand; Reed spear put away')).toBeTruthy();
     expect({ ...inHandNow(), shield: lineOf('line-p1-shield').equipped }).toEqual({ spear: false, knife: true, shield: false });

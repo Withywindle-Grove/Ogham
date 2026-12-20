@@ -8,6 +8,7 @@
 //   4. On a phone the tab bar carries the same count.
 //   5. Hidden means hidden: the GM's view of Wren as the player, and another player (Tess, on her own Moss), show no count.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openSections, openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
@@ -107,6 +108,25 @@ const packName = async () => (await packTab()).getAttribute('aria-label');
 const packMark = async () => (await packTab()).querySelector('.section-nav__badge');
 
 describe("The count on the Pack's icon (K19b)", () => {
+  // The tab row is the phone's from mpa2 (#1168, mpd-1): a tablet's tabs are rows in ≡'s drawer (the last test here).
+  beforeEach(() => windowOf(375));
+
+  it('on a tablet, the drawer’s Pack row says the count in words, and "Got it" takes it away', async () => {
+    windowOf(1180);
+    await findsWorld();
+    await send([{ name: 'Bronze ring', qty: 1 }]);
+    const user = await openAs(sam);
+    await waitFor(async () => {
+      const row = (await openSections(user)).getByRole('button', { name: /^Pack/ });
+      expect(row.textContent).toBe('Pack, 1 new');
+      await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Close' }));
+    });
+    await openTab(user, /^Pack/);
+    await user.click(await screen.findByRole('button', { name: /^Got it/ }));
+    const row = (await openSections(user)).getByRole('button', { name: /^Pack/ });
+    await waitFor(() => expect(row.textContent).toBe('Pack'));
+  });
+
   it('shows on the Pack’s tab from the Player tab, and rises when a find arrives while the screen is open', async () => {
     await findsWorld();
     await send([{ name: 'Bronze ring', qty: 1 }]);
@@ -153,7 +173,7 @@ describe("The count on the Pack's icon (K19b)", () => {
     await send([{ name: 'Bronze ring', qty: 1 }], {}, gm);
     // The GM, on Wren's Player tab from the Players row's View sheet.
     const user = await openAs(gm);
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, 'Players');
     await user.click(await screen.findByRole('button', { name: 'View Wren’s sheet' }));
     await screen.findByRole('note');
     await screen.findByRole('heading', { name: /Wren/ });

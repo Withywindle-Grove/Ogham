@@ -36,7 +36,7 @@ export interface TurnChoice {
 
 export const TALK_NAME = 'Talk and plan';
 export const OTHER_NAME = 'Something else';
-export const OTHER_LABEL = 'Something else…';
+export const OTHER_LABEL = 'Something else';
 /** A character with no line this turn. */
 export const CHOOSING = 'Choosing…';
 /** The turn tile's button before the player is ready (82-13 C). */
@@ -194,14 +194,6 @@ export function turnReadiness(lines: readonly TurnLine[], characters: readonly T
 /** The sheet's title and the tile's button (82-1, 82-11): "3 of 4 ready", or "Everyone is ready" once all are. */
 export function readyTitle(count: TurnReadiness): string {
   return count.total > 0 && count.ready === count.total ? EVERYONE_READY : `${count.ready} of ${count.total} ready`;
-}
-
-/** Under the tile's button (82-1): "Orrin is choosing.", two by name, more as "<a>, <b> and 2 more"; null when none. */
-export function choosingLine(names: readonly string[]): string | null {
-  if (names.length === 0) return null;
-  if (names.length === 1) return `${names[0]} is choosing.`;
-  if (names.length === 2) return `${names[0]} and ${names[1]} are choosing.`;
-  return `${names[0]}, ${names[1]} and ${names.length - 2} more are choosing.`;
 }
 
 /**

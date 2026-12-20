@@ -4,17 +4,17 @@
 //   Purpose:
 //   1. In the view a cursed item's sheet shows the player's words and no "Hidden from players" group, then the GM's
 //      line (the closed eye and the hidden facts, its lead-in "Only you see this:" gone: fxl-2, ⚑ 7 B; SB-7) and
-//      "Reveal…" above Give to…; an item with nothing hidden shows neither.
+//      "Reveal" above Give to; an item with nothing hidden shows neither.
 //   2. A blade whose only hidden thing is its figure (a magic bonus of −1) carries it in the GM's line, "the true figure
-//      is …", with no "Reveal…" (nothing on the GM's sheet to reveal); the player's own figure in the view leaves out the
+//      is …", with no "Reveal" (nothing on the GM's sheet to reveal); the player's own figure in the view leaves out the
 //      −1: the sheet's words, the GM's line aside, are Sam's own sheet's.
 //   3. A cursed blade (its curse a hidden field) reads as M3g2 does, less its lead-in: "The true figure is d20 −1,
-//      cursed.", with "Reveal…".
+//      cursed.", with "Reveal".
 //   4. The Pack's list in the view shows nothing the player does not see: a hidden charge count reads as the player's
 //      "Charges: ?"; its sheet's GM line gives the count.
-//   5. "Reveal…" opens the Reveal pop-up (k22-8, replacing ⚑ 40's reading), where a tap tells a fact, logged as his.
+//   5. "Reveal" opens the Reveal pop-up (k22-8, replacing ⚑ 40's reading), where a tap tells a fact, logged as his.
 //   6. Outside the view (Players › Inventory › Whose pack) the GM's item sheet keeps the "Hidden from players" group's
-//      lines without their buttons, no GM line, and the one "Reveal…" row (k22-8, pick 13).
+//      lines without their buttons, no GM line, and the one "Reveal" row (k22-8, pick 13).
 //   7. What the GM adds in the view is logged as his, and no charges prompt follows it there (it does outside).
 //   8. In armour mode the view's Pack has no treasure switch; the GM's own pack keeps it.
 //   9. The GM's line's words, and a weapon's hidden figures (the pure parts).
@@ -22,10 +22,11 @@
 //      sword already shows ("Magic bonus -1") is no secret, so a sword whose only secret it was has no GM line, and a
 //      cursed one whose −1 Sam's copy shows names the curse alone.
 //  11. (Audit fix 7) The GM's line sits under the item's figures, after its details, as M3g2 draws it.
-//  12. (Audit 3, A) After the ✕ on the Reveal pop-up, keyboard focus is back on "Reveal…" in the player's sheet, as it
+//  12. (Audit 3, A) After the ✕ on the Reveal pop-up, keyboard focus is back on "Reveal" in the player's sheet, as it
 //      goes back to the opener after the other pop-ups (audit fix 3a; the Dialog's shared rule, #90). Audit fix 5's
-//      "Your sheet: Moon ring" is gone with the GM's own sheet it titled: "Reveal…" opens the Reveal pop-up (k22-8).
+//      "Your sheet: Moon ring" is gone with the GM's own sheet it titled: "Reveal" opens the Reveal pop-up (k22-8).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -124,16 +125,14 @@ async function openWrensPack(): Promise<User> {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await user.click(await screen.findByRole('button', { name: "Open Wren’s pack" }));
   await waitFor(() => expect(screen.getByRole('note').getAttribute('aria-label')).toBe('Sam’s view of Wren. What you do here is logged as yours.'));
   return user;
 }
 
-const actions = () => within(screen.getByRole('group', { name: 'Item actions' }));
-
 describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
-  it("a cursed item's sheet is the player's, plus the GM's line and Reveal… above Give to…; a plain item shows neither", async () => {
+  it("a cursed item's sheet is the player's, plus the GM's line and Reveal above Give to; a plain item shows neither", async () => {
     const user = await openWrensPack();
     await user.click(await screen.findByRole('button', { name: /^Moon ring/ }));
     const sheet = within(screen.getByRole('region', { name: 'Moon ring' }));
@@ -143,23 +142,22 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     expect(sheet.getByText('Cursed, Cold at the full moon.')).toBeTruthy();
     expect(sheet.queryByText(/Only you see this/)).toBeNull();
     expect(screen.getByRole('region', { name: 'Moon ring' }).querySelector('.gm-line svg')).toBeTruthy();
-    // No GM tool on the player's sheet: the hidden group sits behind Reveal….
+    // No GM tool on the player's sheet: the hidden group sits behind Reveal.
     expect(sheet.queryByRole('group', { name: 'Hidden from players' })).toBeNull();
-    const rows = actions()
-      .getAllByRole('button')
-      .map((b) => b.textContent);
-    expect(rows.indexOf('Reveal…')).toBeGreaterThanOrEqual(0);
-    expect(rows.indexOf('Reveal…')).toBeLessThan(rows.indexOf('Give to…'));
+    // Give to sits in the leaving fill under the rows (LR-7, #1028).
+    const rows = sheet.getAllByRole('button').map((b) => b.textContent);
+    expect(rows.indexOf('Reveal')).toBeGreaterThanOrEqual(0);
+    expect(rows.indexOf('Reveal')).toBeLessThan(rows.indexOf('Give to'));
     await user.click(screen.getByRole('button', { name: 'Close' }));
 
     await user.click(screen.getByRole('button', { name: /^Coil of rope/ }));
     const rope = within(screen.getByRole('region', { name: 'Coil of rope' }));
     expect(rope.queryByText(/Only you see this/)).toBeNull();
     expect(screen.getByRole('region', { name: 'Coil of rope' }).querySelector('.gm-line')).toBeNull();
-    expect(rope.queryByRole('button', { name: 'Reveal…' })).toBeNull();
+    expect(rope.queryByRole('button', { name: 'Reveal' })).toBeNull();
   });
 
-  it("a −1 that Sam's own copy shows is no secret: no GM line, no Reveal…; the sheet is exactly Sam's own", async () => {
+  it("a −1 that Sam's own copy shows is no secret: no GM line, no Reveal; the sheet is exactly Sam's own", async () => {
     line('Old bronze sword', { category: 'weapon', item_data: { category: 'weapon', weapon: { damage: '1d8', magicBonus: -1 } } });
     const user = await openWrensPack();
     await user.click(await screen.findByRole('button', { name: /^Old bronze sword/ }));
@@ -169,7 +167,7 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     expect(sheet.getByText('Bonus')).toBeTruthy();
     expect(region.textContent).toContain('Bonus −1');
     expect(sheet.queryByText(/Only you see this/)).toBeNull();
-    expect(sheet.queryByRole('button', { name: 'Reveal…' })).toBeNull();
+    expect(sheet.queryByRole('button', { name: 'Reveal' })).toBeNull();
     // The player's words: everything on the sheet but the GM's line. No GM figure joins them (no "the true figure", no
     // hidden part); what they show of the item's own copy is Sam's (the scope check on #34: the copy's raw bonus).
     const playersWords = (el: HTMLElement) => {
@@ -185,12 +183,12 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     const samUser = userEvent.setup();
     render(<Root db={world.db} />);
     await samUser.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
-    await samUser.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(samUser, 'Pack');
     await samUser.click(await screen.findByRole('button', { name: /^Old bronze sword/ }));
     expect(playersWords(screen.getByRole('region', { name: 'Old bronze sword' }))).toBe(inView);
   });
 
-  it('a cursed blade whose −1 Sam\'s copy shows names the curse alone: "Cursed.", with Reveal…', async () => {
+  it('a cursed blade whose −1 Sam\'s copy shows names the curse alone: "Cursed.", with Reveal', async () => {
     world.tables.library_entries.push({
       id: 'entry-bronze-sword',
       pack_id: 'pack-fen',
@@ -213,7 +211,7 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     expect(sheet.getByText('Bonus')).toBeTruthy();
     expect(sheet.getByText('Cursed.')).toBeTruthy();
     expect(sheet.queryByText(/Only you see this/)).toBeNull();
-    expect(sheet.getByRole('button', { name: 'Reveal…' })).toBeTruthy();
+    expect(sheet.getByRole('button', { name: 'Reveal' })).toBeTruthy();
   });
 
   it("puts the GM's line under the item's figures, after its details (M3g2)", async () => {
@@ -221,7 +219,8 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     await user.click(await screen.findByRole('button', { name: /^Moon ring/ }));
     const region = screen.getByRole('region', { name: 'Moon ring' });
     const gmLine = region.querySelector('.gm-line') as HTMLElement;
-    const details = region.querySelector('.item-fields') as HTMLElement;
+    // Its figures lead the sheet in the facts line since page 85 (85-B1); a ring with no other field has no field lines.
+    const details = region.querySelector('.item-fields') ?? (region.querySelector('.pack__facts') as HTMLElement);
     expect(gmLine).toBeTruthy();
     expect(details).toBeTruthy();
     expect(details.compareDocumentPosition(gmLine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -238,41 +237,41 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     const sheet = within(screen.getByRole('region', { name: 'Murky wand' }));
     expect(sheet.getByText('3 charges left.')).toBeTruthy();
     expect(sheet.queryByText(/Only you see this/)).toBeNull();
-    expect(sheet.getByRole('button', { name: 'Reveal…' })).toBeTruthy();
-    // The GM's Recharge and Reveal the count sit on his own sheet, behind Reveal….
+    expect(sheet.getByRole('button', { name: 'Reveal' })).toBeTruthy();
+    // The GM's Recharge and Reveal the count sit on his own sheet, behind Reveal.
     expect(sheet.queryByRole('button', { name: 'Reveal the count' })).toBeNull();
     expect(sheet.queryByRole('button', { name: /^Recharge/ })).toBeNull();
   });
 
-  it('Reveal… opens the Reveal pop-up, where a tap tells a hidden field and is logged as his', async () => {
+  it('Reveal opens the Reveal pop-up, where a tap tells a hidden field and is logged as his', async () => {
     const user = await openWrensPack();
     await user.click(await screen.findByRole('button', { name: /^Moon ring/ }));
-    await user.click(screen.getByRole('button', { name: 'Reveal…' }));
+    await user.click(screen.getByRole('button', { name: 'Reveal' }));
     const popup = within(await screen.findByRole('dialog', { name: 'Reveal' }));
     await user.click(popup.getByRole('button', { name: 'Tell Curse: Cold at the full moon' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]!.item_data).toMatchObject({ fields: { Curse: 'Cold at the full moon' } }));
     expect(world.tables.events.filter((e) => e.type === 'inventory.tell').map((e) => e.actor_user_id)).toEqual([gm]);
   });
 
-  it('after the ✕ on the Reveal pop-up, focus is back on Reveal… in the player\'s sheet', async () => {
+  it('after the ✕ on the Reveal pop-up, focus is back on Reveal in the player\'s sheet', async () => {
     const user = await openWrensPack();
     await user.click(await screen.findByRole('button', { name: /^Moon ring/ }));
-    const reveal = screen.getByRole('button', { name: 'Reveal…' });
+    const reveal = screen.getByRole('button', { name: 'Reveal' });
     reveal.focus();
     await user.keyboard('{Enter}');
     const popup = await screen.findByRole('dialog', { name: 'Reveal' });
     await user.click(within(popup).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reveal' })).toBeNull());
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reveal…' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reveal' }));
     expect(screen.getByRole('dialog', { name: 'Moon ring' })).toBeTruthy();
   });
 
-  it("outside the view the GM's item sheet keeps the hidden group's lines without buttons, no GM line, and one Reveal…", async () => {
+  it("outside the view the GM's item sheet keeps the hidden group's lines without buttons, no GM line, and one Reveal", async () => {
     world.signInAs(gm);
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'Inventory' }));
     await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Wren' }));
     await user.click(await screen.findByRole('button', { name: /^Moon ring/ }));
@@ -280,7 +279,7 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     expect(hidden.getByText('Cold at the full moon')).toBeTruthy();
     expect(hidden.queryByRole('button')).toBeNull();
     expect(screen.queryByText(/Only you see this/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Reveal…' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reveal' })).toBeTruthy();
   });
 
   it('what the GM adds in the view is logged as his, and no charges prompt follows it there', async () => {
@@ -288,8 +287,8 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     const user = await openWrensPack();
     await user.click(await screen.findByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'reed');
-    await user.click(screen.getByRole('button', { name: /^Reed wand/ }));
-    await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
+    await user.click(screen.getByRole('button', { name: 'Choose Reed wand' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 Reed wand' }));
     await waitFor(() => expect(world.tables.inventory_lines.filter((l) => l.name === 'Reed wand')).toHaveLength(1));
     expect(world.tables.events.filter((e) => e.type === 'inventory.add').map((e) => e.actor_user_id)).toEqual([gm]);
     await screen.findByRole('button', { name: /^Reed wand/ });
@@ -376,5 +375,27 @@ describe("the GM's line's words (pure)", () => {
     expect(hiddenFigures(magic, () => { throw new Error('not asked'); }, [blade, told])).toEqual([]);
     // No copies given: as before, every hidden part and note.
     expect(hiddenFigures(magic, () => [])).toEqual(['the true figure adds +0', '+2 vs bog lurkers', 'Reed arrows, +3 vs eels']);
+  });
+});
+
+// Purpose (loop 9a, review fixes B on PR 1009; RC-10a): an item's hidden abilities are facts of their own (`ability:N`),
+// so the GM's line says each one once, as a fact, and never again as a hidden "Abilities" field.
+describe("an item's hidden abilities in the GM's line (RC-10a)", () => {
+  it('says the hidden ability once, as a fact, not again as a hidden field', async () => {
+    const ability = { name: 'Bolster courage', note: 'Casts Unmake fear', uses: { count: 1, per: 'day' } };
+    world.tables.library_entries.push({
+      id: 'entry-thornhilt',
+      pack_id: 'pack-fen',
+      kind: 'item',
+      pack_entry_id: 'thornhilt',
+      name: 'Thornhilt blade',
+      data: { id: 'thornhilt', name: 'Thornhilt blade', category: 'gear', abilities: [ability], gmOnly: ['abilities'] },
+    });
+    line('Thornhilt blade', { library_entry_id: 'entry-thornhilt', source_pack_id: 'pack-fen', source_entry_id: 'thornhilt', item_data: { id: 'thornhilt', name: 'Thornhilt blade', category: 'gear' } });
+    const user = await openWrensPack();
+    await user.click(await screen.findByRole('button', { name: /^Thornhilt blade/ }));
+    const words = screen.getByRole('region', { name: 'Thornhilt blade' }).querySelector('.gm-line')?.textContent ?? '';
+    // Once, as its fact: not again as the hidden field's lines ("Casts Unmake fear, Count 1, Per day").
+    expect(words).toBe('Bolster courage: Casts Unmake fear.');
   });
 });

@@ -28,6 +28,23 @@
   flex: none;
 }
 
+/* Rows of three (85-B1, 85-B2; `rowsOfThree`): three equal columns, the buttons running on row by row. Before the list,
+   so a group that gave up on its row still becomes the list. */
+.button-group--threes {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Rows of three's chosen one, "here" (85-B1's `.btn.here`; ruling 7b of sitting C on PR 1053): the place a thing is in,
+   pressed, on the Selected wash with the selected edge at the control's width, no shadow, its words in the chosen
+   accent (the lighter copper in dark, ruling 6). Its pressed state, not the colour alone, says it to a screen reader. */
+.button-group--threes > .button-secondary[aria-pressed='true'] {
+  border-color: var(--selected-edge);
+  box-shadow: none;
+  background: var(--selected);
+  color: var(--track-chosen-text);
+}
+
 .button-group--list {
   grid-auto-flow: row;
   grid-template-columns: minmax(0, 1fr);
@@ -61,7 +78,7 @@
   font-size: var(--text-14);
 }
 
-/* A stacked button (`StackedButton`, its icon over its word) takes the group's one shape too (la-4: the icon beside the
+/* A stacked button (`StackedButton`, its icon at the left of its word since #1130) takes the group's one shape (la-4: the icon beside the
    word, never over it). Two classes, so it wins whichever stylesheet loads last. */
 .button-group > .stacked-button {
   flex-direction: row;
@@ -80,4 +97,36 @@
   flex: 0 1 auto;
   max-inline-size: 100%;
   white-space: normal;
+}
+
+/* J2, the track (pt-38; page 85, 85-J; `ButtonGroup`'s `variant="track"`): a choice. The buttons stand on a tinted
+   track (in dark the pop-up with a rule edge), 4 px apart, with no edge, fill or shadow of their own; the chosen one
+   (`aria-pressed="true"`) is raised out of it, its words in the accent (the stronger accent in dark). The default
+   group keeps la-4's look. Three classes, so the chosen look wins over the secondary button's Selected wash. */
+.button-group--track {
+  padding: var(--space-1);
+  gap: var(--space-1);
+  border-radius: var(--radius-card);
+  background: var(--track);
+  box-shadow: inset 0 0 0 var(--line-hair) var(--track-edge);
+}
+
+.button-group.button-group--track > * {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+}
+
+.button-group.button-group--track > [aria-pressed='true'] {
+  background: var(--track-chosen);
+  color: var(--track-chosen-text);
+  box-shadow: var(--shadow-raised);
+}
+
+/* A track where several can be chosen: a ✓ after each chosen one's words, kept out of its spoken name (its pressed
+   state says it); the first line is for an engine that doesn't take the alternative text. */
+.button-group--several > [aria-pressed='true']::after {
+  content: '✓';
+  content: '✓' / '';
 }

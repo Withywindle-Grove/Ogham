@@ -10,20 +10,19 @@
 // One clock for everyone: Next turn moves every group, and each group gets its own wandering checks (SceneTime).
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTabState } from '../ui/tabShown.ts';
-import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { groupName, groupOf, groupsOf, isSplit, type GroupOf, type PartyGroup } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
 import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.ts';
 import { modeById, optionOn, readExploration } from '../modules/expedition/modes.ts';
 import { isSettlement, loadGroupPlaces, loadMeeting, loadRecentPlaceRows, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { loadScene, turnClockOf, type Expedition } from '../modules/expedition/play.ts';
-import { loadCampaignSetting } from './campaignSetting.ts';
+import { loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { PlaceLine } from './PlaceCard.tsx';
+import { GmMentors } from './GmMentors.tsx';
 import { GmPlacePage } from './GmPlacePage.tsx';
 import { useExpectPanel } from './sceneWaiting.tsx';
 import { TownLine } from './TownScreen.tsx';
@@ -33,6 +32,7 @@ import { loadLastPlaces, loadSceneTowns, type SceneTown } from '../modules/exped
 import { loadTownSwitches } from '../modules/expedition/townPlay.ts';
 import type { TownSwitches } from '../modules/expedition/townSwitches.ts';
 import { MAP_UNREAD_WORDS, PlayersMapCard, usePlayersMaps } from './PlaceMap.tsx';
+import { PlayersDungeonCard, usePlayersDungeons } from './PlayersDungeonMap.tsx';
 import { WhatWeKnow } from './WhatWeKnow.tsx';
 import { TownActions } from './TownActions.tsx';
 import { PlacesYouKnow } from './PlayersTown.tsx';
@@ -44,18 +44,19 @@ import { ActivityButtons, offeredActivities, yieldItemOf } from './ActivityButto
 import type { ActorFacts } from '../modules/expedition/activities.ts';
 import { loadTravelView, loadTurnTravellers, terrainOf, type TravelView } from './travelView.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
-import { nextCheckStep } from '../modules/expedition/dungeonPage.ts';
 import type { DungeonTurnParts } from './GmPlacePage.tsx';
+import { partyTileOf, turnTileOf, type PlaceTiles } from './gmPlaceTiles.ts';
 import { CampCard } from './CampCard.tsx';
 import { campInfo } from './campView.ts';
 import { campsOn, loadCamps, type CampRow } from '../modules/expedition/campPlay.ts';
 import type { CampEntry } from '../modules/expedition/camp.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
+import { callerOf } from './partyCircles.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Chip, SkeletonRows, StackedButton } from '../ui/parts.tsx';
 import { RefreshFailedRow } from '../ui/WhereToParts.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
+import { usePartRefusal } from './refusal.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { MarchingOrder } from './MarchingOrder.tsx';
@@ -63,15 +64,17 @@ import { registry } from './services.ts';
 import { usePhone } from './useWide.ts';
 import { loadPlayersRules, type PlayersRule } from '../modules/expedition/placeRules.ts';
 import { useLastGoodRules } from './PlaceRules.tsx';
-import { NothingSharedYet, PlayersActivities, PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage, showsPlayersPage, SomewhereNew } from './PlayersScenePage.tsx';
+import { CampaignRulesButton, NothingSharedYet, PlayersActivities, PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage, showsPlayersPage, SomewhereNew } from './PlayersScenePage.tsx';
 import { activitiesWithRules, readPlayerActions } from '../modules/expedition/playerActions.ts';
 import { PlayerTurnActions, turnPartyOf } from './PlayerTurnActions.tsx';
-import { PlayersWhereTo, usePlayersWaysOn, WhereToNoneYet } from './PlayersWhereTo.tsx';
+import { PlayersMoveOn, usePlayersWaysOn } from './PlayersWhereTo.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
 import { PlayersAreaCard, PlayersLocationCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
 import { usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
 import './PartyGroups.css';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
@@ -93,6 +96,8 @@ interface Loaded {
   /** The campaign's places named or picked before, newest first (the picker's Recently visited). */
   recent: Place[];
   setting: CampaignSetting | null;
+  /** The campaign's settings (sl-1): the caller, for the players' Move on. */
+  settings: Record<string, Json | undefined> | null;
   /** The travel card's view (M5b step 1): the expedition under way in a day-by-day mode with a budget; else null. */
   travel: TravelView | null;
   /** Tonight's camp per group (M5b step 4), for the travel view's day; empty without one. */
@@ -222,6 +227,8 @@ async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members
         switches,
         townMode: expedition?.mode ?? scene.lastMode ?? null,
         units: setting ? campaignUnits(settings ?? null, setting.rulesSets) : null,
+        // The campaign's settings: the caller, for the players' Move on (sl-1).
+        settings: settings ?? null,
         placeRules,
         pictures,
         turnTravellers,
@@ -244,7 +251,7 @@ export function PartyGroups({
   user: CurrentUser;
   campaign: OpenCampaign;
   /** The players' Rest button under a group's marching order (B5, B18), from the time strip's rest flow. */
-  restButton?: (group: number) => ReactNode;
+  restButton?: (group: number, tile?: boolean) => ReactNode;
   /** Whether a group is in darkness (no light lit in a dark mode), from the time strip: its tiles read "◑ No light". */
   dark?: (group: number) => boolean;
   /** The players' screen's own character (M5b step 3): what they may do; their activity buttons join Force march's group. */
@@ -267,7 +274,8 @@ export function PartyGroups({
    */
   errorLine?: boolean;
 }) {
-  const show = useToast();
+  // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
+  const refusal = usePartRefusal();
   // The band's facts as the players' page's tiles (la-7; 79-12), from the Scene's time part around it.
   const pageFacts = useContext(PlayersSceneFactsContext);
   const logVersion = useLogVersion();
@@ -291,7 +299,7 @@ export function PartyGroups({
   const phone = usePhone();
   // A failed read of the players' place rules keeps the last good list (review of #726).
   const placeRules = useLastGoodRules(loaded && loaded !== 'error' ? loaded.placeRules : null);
-  // A player's ways on (P2), read beside the page so "Where to?" comes with it; a failed read keeps the last list.
+  // A player's ways on (P2), read beside the page so Move on's sheet comes with it; a failed read keeps the last list.
   // The GM's own Scene shows every group; in his view as the player, the player's (C15f).
   const gm = isGm(user, campaign.id) && player === undefined;
   const me = player ?? user.id;
@@ -305,6 +313,11 @@ export function PartyGroups({
   // stuck skeleton, and never "No map shared yet." on a guess: the player may still see the last place's map).
   const mapsUnread = readAs !== undefined;
   const playersMaps = usePlayersMaps(db, campaign.id, !gm && !mapsUnread, storeUser);
+  // The players' map in a dungeon (#959, 82-6): a group whose marker stands on a level with a players' copy sees it in
+  // the map's place.
+  // Read again with a change of the groups' places only while the reader knows no level (fix-959-db-red).
+  const placesKey = loaded && loaded !== 'error' ? [...loaded.scene.values()].map((p) => `${p.group}:${p.placeId ?? p.name}`).join('|') : null;
+  const dungeons = usePlayersDungeons(db, campaign.id, !gm && !mapsUnread, placesKey);
 
   // On the store the page reads again with each answer of the store (a change of any of its reads ticks), not with the
   // log; until its first answer, nothing (`withStore` says loading, or the error).
@@ -314,6 +327,8 @@ export function PartyGroups({
   const [aside, setAside] = useState<Aside | null>(null);
   const asideRead = useRef(false);
   const storeExpedition = storeTime?.scene.expedition ?? null;
+  // A forget of the kept rules that lands after the store's answer reads them again too (review of PR 1208, finding 2).
+  const rulesEpoch = useRulesEpoch(campaign.id);
   useEffect(() => {
     if (!onStore || !storeTime || !asideRead.current) return;
     let current = true;
@@ -328,7 +343,7 @@ export function PartyGroups({
     return () => {
       current = false;
     };
-  }, [db, user.id, campaign.id, version, onStore, storeTime, storeExpedition]);
+  }, [db, user.id, campaign.id, version, onStore, storeTime, storeExpedition, rulesEpoch]);
   useEffect(() => {
     if (onStore && !storeTime) return;
     let current = true;
@@ -397,7 +412,7 @@ export function PartyGroups({
     );
   }
 
-  const { members, marchers, expedition, places, scene, meeting, recent, setting, travel, camps, now, lastPlaces, towns, townsHere, switches, townMode, units, turnTravellers } = loaded;
+  const { members, marchers, expedition, places, scene, meeting, recent, setting, travel, camps, now, lastPlaces, towns, townsHere, switches, townMode, units, settings, turnTravellers } = loaded;
   const camping = travel && setting ? campInfo({ setting, mode: travel.mode, modes: travel.rules.modes, units: travel.units, choices: travel.choices, gm, season: travel.season }) : null;
   const groups = groupsOf(members, marchers.map((m) => m.id));
   const split = isSplit(groups);
@@ -445,36 +460,22 @@ export function PartyGroups({
   const mine = groups.filter((g) => g.ids.some((id) => marchers.find((m) => m.id === id)?.ownerUserId === me));
   const shown = gm ? [shownFocus] : (mine.length > 0 ? mine : groups.slice(0, 1)).map((g) => g.number);
 
-  /**
-   * Undoes this person's newest change of a kind on the row the command answered, one character's group row (#711;
-   * FX3-15, #939; the same Undo as the log).
-   */
-  const undoNewest = async (type: string, on: ChangeTarget | null | undefined) => {
-    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on) : { kind: 'nothing' });
-    setVersion((v) => v + 1);
-    if (notUndone) show({ text: notUndone, error: true });
-  };
-
-  /** A character to a group (null: a new one), at once, with Undo. */
+  /** A character to a group (null: a new one), at once; the groups show it, so no toast, Undo in the log (92-7; #1342). */
   async function choose(marcher: Marcher, to: number | null) {
     if (busy) return;
     const at = groupOf(members, marcher.id);
     if (to === at) return;
     if (to === null && at !== 1 && groups.find((g) => g.number === at)?.ids.length === 1) {
-      return show({ text: `${marcher.name} is in a group of their own already.`, error: true });
+      return refusal.refuse(`${marcher.name} is in a group of their own already.`);
     }
     setBusy(true);
     const result = await runCommand(registry, db, user, chooseGroup, { character: { id: marcher.id, campaignId: campaign.id, ownerUserId: marcher.ownerUserId }, group: to });
     setBusy(false);
     setVersion((v) => v + 1);
-    if (!result.ok) return show({ text: result.message, error: true });
-    // With one group left, the database makes everyone the party again.
-    const after = new Map(members).set(marcher.id, result.value);
-    const together = !isSplit(groupsOf(after, marchers.map((m) => m.id)));
-    show({ text: together ? 'The party is together again' : `${marcher.name} is in ${groupName(result.value)}`, onUndo: () => void undoNewest('party.chooseGroup', result.target) });
+    if (!result.ok) refusal.failed(result.message);
   }
 
-  /** Join up: one group joins another, at once, with Undo. */
+  /** Join up: one group joins another, at once; the groups show it, so no toast, Undo in the log (92-7; #1342). */
   async function join(from: number, into: number) {
     if (busy) return;
     setJoining(false);
@@ -482,9 +483,7 @@ export function PartyGroups({
     const result = await runCommand(registry, db, user, joinUp, { campaignId: campaign.id, together: true, from, into });
     setBusy(false);
     setVersion((v) => v + 1);
-    if (!result.ok) return show({ text: result.message, error: true });
-    const text = groups.length <= 2 ? 'Joined up: the party is together again' : `${groupName(from)} joined ${groupName(into)}`;
-    show({ text, onUndo: () => void undoNewest('party.joinUp', result.target) });
+    if (!result.ok) refusal.failed(result.message);
   }
 
   // Wilderness day on a landscape tablet (06, S7): the GM's day controls left, the location view and marching order
@@ -557,8 +556,10 @@ export function PartyGroups({
     </>
   );
   // `ownGroup`: a player's own group alone on their page (PL6), its line naming who is elsewhere.
-  // `tiles`: the players' page, where the card stands as tiles of the right column (la-7; 79-12).
-  const marchingOf = (n: number, ownGroup = false, tiles = false, across = false) => (
+  // `tiles`: the players' page, where the card stands as tiles of the right column (la-7; 79-12), with no Rest under
+  // it (sl-2: Rest is on the turn tile while due) and `beside` by the caller's tile (sl-12: Campaign Rules).
+  // `across`: the GM's ranks across, on his place page (la-13; DT6, #952; everywhere on it since #1133 B, G4).
+  const marchingOf = (n: number, ownGroup = false, tiles = false, beside?: ReactNode, across = false) => (
     <MarchingOrder
       db={db}
       user={user}
@@ -566,16 +567,21 @@ export function PartyGroups({
       group={n}
       split={split}
       ownGroup={ownGroup}
-      footer={!gm && expedition ? restButton?.(n) : undefined}
+      footer={!gm && expedition && !tiles ? restButton?.(n) : undefined}
       dark={!gm && expedition ? (dark?.(n) ?? false) : false}
       player={player}
       tiles={tiles}
+      beside={beside}
       across={across}
     />
   );
   // The GM's place page (dec-7 piece 5b): wherever the party is during an expedition, and in a town between them, where
   // the party stayed, its town's parts in the page's card (GmTownParts). The marching order is the last thing in its
   // right column.
+  // The GM's Mentors list (LU10, #832; 75-D4): between expeditions (no screen reads Downtime any more, STL5), once,
+  // under the party on the first group's place page (Waiting for you left the place page, 92-1), else under its
+  // marching order.
+  const mentorsOf = (n: number) => (gm && !expedition && n === shown[0] ? <GmMentors db={db} user={user} campaignId={campaign.id} setting={setting ?? null} /> : null);
   const pageOf = (n: number) => {
     if (!gm) return null;
     const last = lastPlaces.get(n) ?? null;
@@ -592,12 +598,18 @@ export function PartyGroups({
             members: turnTravellers.get(n) ?? [],
             party: turnPartyOf(marchers, members, me, campaign.id).party,
             actions: readPlayerActions(setting?.rulesSets ?? []),
-            nextCheck: (check) => nextCheckStep(check, tripMode, expedition, now, units),
             stepAt: (seconds) => stepNowOf(tripMode, expedition, seconds, units),
             nameOf: (id) => marchers.find((m) => m.id === id)?.name ?? null,
             placeName: (placeId) => [...places.values()].find((p) => p.place?.id === placeId)?.place?.name ?? null,
           }
         : null;
+    // Outside a dungeon (LA7, #903; 79-9 B): the turn tile (the mode and its count, only turn by turn: none by the day or in town) and the
+    // party tile (this group's characters, who is hurt), from what this screen already reads.
+    const step = !dungeon && expedition && tripMode && units ? stepNowOf(tripMode, expedition, now, units) : null;
+    const tiles: PlaceTiles = {
+      turn: turnTileOf(tripMode, step),
+      party: partyTileOf((groups.find((g) => g.number === n)?.ids ?? []).flatMap((id) => marchers.filter((m) => m.id === id))),
+    };
     return (
       <GmPlacePage
         db={db}
@@ -613,11 +625,15 @@ export function PartyGroups({
         terrain={travel ? (terrainOf(travel.mode, travel.rows.get(n)?.terrainId)?.name ?? null) : null}
         phone={phone}
         oneColumn={day}
-        marching={marchingOf(n, false, false, dungeon !== null)}
+        // #1133 B, G4 (Francis, 2026-12-17): the GM's order on his place page reads as the players' does, Front at the
+        // left and Rear at the right, the direction at the top, in a dungeon or not.
+        marching={marchingOf(n, false, false, undefined, true)}
         turns={turns}
         townRules={townRules}
         town={townOf(row)}
+        belowParty={mentorsOf(n)}
         dungeon={dungeon}
+        tiles={tiles}
         onChanged={() => setVersion((v) => v + 1)}
       />
     );
@@ -627,6 +643,7 @@ export function PartyGroups({
     <>
       {/* B18: the players' table view puts the marching order (with Rest under it) above the place. */}
       {marchingOf(n)}
+      {mentorsOf(n)}
       {expedition && !gm && <PlaceLine place={scene.get(n) ?? null} db={db} campaignId={campaign.id} phone={sheet} rules={placeRules.filter((r) => r.group === n)} />}
       {!gm && <TownLine town={towns.get(n) ?? null} rules={townRules} named={!expedition || !placeLineShows(scene.get(n))} />}
       {!gm && actor && towns.get(n) && mine.some((g) => g.number === n && g.ids.includes(actor.id)) && (
@@ -663,12 +680,21 @@ export function PartyGroups({
     <>
       {marchers.length > 0 && (
         <div className="groups__actions">
-          {/* "Split party" with the parting arrows (ic-4, S17); split, the same button reads "Change groups". */}
-          <StackedButton icon="split-arrows" label={split ? 'Change groups' : 'Split party'} onClick={() => setSplitting(true)} />
-          {split && pairs.length > 0 && (
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => (pairs.length === 1 ? void join(pairs[0]!.from, pairs[0]!.into) : setJoining(true))}>
-              Join up
-            </button>
+          {/* "Split party" with the parting arrows (ic-4, S17); split, the same button reads "Change groups". With Join up
+              beside it, the two are one button group, each with its icon (la-4, #1121 held for the level-up loop; #1330). */}
+          {split && pairs.length > 0 ? (
+            <ButtonGroup>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => setSplitting(true)}>
+                <Icon name="split-arrows" size={20} />
+                Change groups
+              </button>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => (pairs.length === 1 ? void join(pairs[0]!.from, pairs[0]!.into) : setJoining(true))}>
+                <Icon name="campfire" size={20} />
+                Join up
+              </button>
+            </ButtonGroup>
+          ) : (
+            <StackedButton icon="split-arrows" label={split ? 'Change groups' : 'Split party'} onClick={() => setSplitting(true)} />
           )}
         </div>
       )}
@@ -685,8 +711,35 @@ export function PartyGroups({
   // A player whose characters are in more than one group has a card for each: each says whose it is. With one card
   // nothing is added (PL6 draws a split player's own group without its name).
   const cardGroup = (n: number) => (shown.length > 1 ? groupName(n) : null);
+  // The players' Move on (sl-1, sl-3; SC2): beside the place's name, or under "Somewhere new" before anything is shown.
+  // The caller is the campaign's setting (mc-76), one of the party's characters; their player alone asks.
+  const callerId = callerOf(settings, marchers.filter((m) => m.kind === 'pc' && !m.archived).map((m) => m.id));
+  const callerRow = marchers.find((m) => m.id === callerId);
+  const moveOnCaller = callerRow ? { id: callerRow.id, name: callerRow.name, ownerUserId: callerRow.ownerUserId } : null;
+  const moveOnOf = (n: number, here: string | null) => (
+    <PlayersMoveOn
+      db={db}
+      user={user}
+      campaignId={campaign.id}
+      read={ways}
+      group={n}
+      here={here}
+      caller={moveOnCaller}
+      viewing={readAs !== undefined}
+      lineAbove={errorLine}
+      // One accent a screen (review of PR 1056, finding 2): plain while the prompt slot holds one, and on any card but the first.
+      accent={pageFacts?.slotAccent !== true && n === shown[0]}
+    />
+  );
+  // A group's place's own activities, then its Area's (SC4, SC5; #915): from the card's read, once something of the
+  // place is shown and the read is of the place the group stands at now (matched by the place's id), else none.
+  const ownActivitiesOf = (n: number | undefined) => {
+    const here = n === undefined ? undefined : scene.get(n);
+    const read = n === undefined ? undefined : areaCards.cards.get(n);
+    return here && placeLineShows(here) && read && read.here.placeId === here.placeId ? read.activities : [];
+  };
   // Player Actions (DT2, #947; sb-1; 82-13 C): "What do you do?" in the turn tile, in a dungeon mode only, for each of
-  // the player's characters in play; the place's own activities wait for the scene loop's reader (none here yet).
+  // the player's characters in play; then the place's own activities and its Area's (as the Activities tile lists them).
   const turnParty = !gm && tripMode?.forArea === 'dungeon' ? turnPartyOf(marchers, members, me, campaign.id) : null;
   const turnActions =
     turnParty && turnParty.actors.length > 0 ? (
@@ -698,7 +751,7 @@ export function PartyGroups({
         actors={turnParty.actors}
         party={turnParty.party}
         setting={readPlayerActions(setting?.rulesSets ?? [])}
-        placeActivities={[]}
+        placeActivities={ownActivitiesOf(shown[0])}
         step={stepNowOf(tripMode, expedition, now, units)}
         placeName={(placeId) => [...scene.values()].find((p) => p?.placeId === placeId && placeLineShows(p))?.name ?? null}
       />
@@ -721,26 +774,26 @@ export function PartyGroups({
                     card={card}
                     pieces={here.pieces.map((p) => ({ id: p.id, kind: p.kind, text: p.text, lead: p.lead ?? '' }))}
                     rules={placeRules.filter((r) => r.group === n)}
-                    // sf-10: "What everyone knows" and "Rules" under the place's name, from the right column's card.
+                    // sf-10, sc-2: Knowledge and Area Rules under the place's words (a town's above them, 54-1).
                     knowledge={areaCards.knowledge.filter((k) => k.group === n)}
                     turns={turns}
                     picture={here.pictureAssetId ? { db, campaignId: campaign.id, assetId: here.pictureAssetId } : null}
                     group={cardGroup(n)}
+                    moveOn={moveOnOf(n, card.here.name || here.name)}
+                    pairFirst={townsHere.has(n)}
                   >
                     {/* K1 (TC14; 54-1): "Places you know" in a town's card, under the shown description (l5b-3). */}
                     {townsHere.has(n) && <PlacesYouKnow key={here.placeId ?? ''} db={db} campaignId={campaign.id} group={n} townName={card.here.name || here.name} rules={townRules} asPlayer={readAs} storeUser={storeUser} />}
-                    <PlayersWhereTo read={ways} lineAbove={errorLine} group={n} step={stepNowOf(expedition ? modeById(exploration.modes, expedition.mode) : null, expedition, now, units)} />
                   </PlayersLocationCard>
                 ) : (
-                  <SomewhereNew group={cardGroup(n)}>
-                    <WhereToNoneYet />
-                  </SomewhereNew>
+                  <SomewhereNew group={cardGroup(n)}>{moveOnOf(n, null)}</SomewhereNew>
                 )}
               </Fragment>
             );
           })}
           {/* The time and the weather side by side, then the player's own light (la-7; 79-12): the band's facts, as tiles. */}
-          <PlayersSceneFacts view={pageFacts} turn={turnActions} />
+          {/* Rest on the turn tile while due (sl-2; 81-1 R), for the player's own group. */}
+          <PlayersSceneFacts view={pageFacts} rest={pageFacts?.restDue ? restButton?.(mine[0]?.number ?? shown[0] ?? 1, true) : null} turn={turnActions} />
           {/* "In town" (K2, l5b-4; 54-1, 54-7): a card under the town's card, its three tiles the town's actions. */}
           {shown.map((n) =>
             actor && townsHere.has(n) && mine.some((g) => g.number === n && g.ids.includes(actor.id)) ? (
@@ -763,10 +816,10 @@ export function PartyGroups({
               </PlayersSceneCard>
             ) : null,
           )}
-          {/* Activities (P6; mc-45a; 01-08) under the place's card, once only: they are the setting's, not a group's.
-              Before anything of the place is shown too (d5-18, 2026-11-20), so the card never blinks away at a new
-              Location. */}
-          <PlayersActivities activities={activitiesWithRules(setting?.rulesSets ?? [])} />
+          {/* The Activities tile (SC5; 81-1) under the place's card, once only: the book is the setting's, so it stands
+              before anything of the place is shown too (d5-18, 2026-11-20) and never blinks away at a new Location; the
+              buttons are the first card's place's own, then its Area's (#915). */}
+          <PlayersActivities common={activitiesWithRules(setting?.rulesSets ?? [])} own={ownActivitiesOf(shown[0])} />
         </>
       }
       right={
@@ -781,7 +834,13 @@ export function PartyGroups({
             // failed: says so with Try again (PL9), never "No map shared yet." on a guess. Not read at all (the GM's
             // view as another player): false, so neither a map nor the dashed frame.
             // Under the host's Error line a failed read shows no card of its own (P8 #731 ⚑2).
-            const card = mapsUnread ? false : map ? (
+            const dungeon = dungeons?.get(n);
+            const here = scene.get(n);
+            const card = mapsUnread ? false : dungeon ? (
+              <PlayersSceneCard key={`map-${n}`} rows={2} className="players-page__map">
+                <PlayersDungeonCard db={db} campaignId={campaign.id} dungeon={dungeon} label={label} who={cardGroup(n) ?? 'The party'} where={here && placeLineShows(here) ? here.name : null} />
+              </PlayersSceneCard>
+            ) : map ? (
               <PlayersSceneCard key={`map-${n}`} rows={2} className="players-page__map">
                 <PlayersMapCard db={db} campaignId={campaign.id} map={map} label={label} />
               </PlayersSceneCard>
@@ -793,7 +852,7 @@ export function PartyGroups({
             return !placeLineShows(scene.get(n)) ? <NothingSharedYet key={n} group={cardGroup(n)} map={card ?? undefined} /> : card;
           })}
           {/* The Area's card (P4; PL1b): its name once shown and the other Locations the group knows ("What everyone
-              knows" and Rules moved under the place's name, sf-10). Only once something of the place is shown, as the
+              knows" and Rules moved to the place's card, sf-10). Only once something of the place is shown, as the
               read itself sends nothing before. */}
           {shown.map((n) => {
             const card = placeLineShows(scene.get(n)) ? areaCards.cards.get(n) : undefined;
@@ -804,8 +863,9 @@ export function PartyGroups({
               a player with one group sees it as PL6 draws: their group alone, and who is elsewhere (P8). With a card
               for each of their groups each order keeps its group's name and no such line (no frame draws that). A
               player with no character marching is shown the first group, which is not theirs: no such line either. */}
-          {shown.map((n) => (
-            <Fragment key={n}>{marchingOf(n, mine.length === 1, true)}</Fragment>
+          {/* Campaign Rules beside the caller (sl-12; 81-1), once for the page: the rules are the campaign's, not a group's. */}
+          {shown.map((n, i) => (
+            <Fragment key={n}>{marchingOf(n, mine.length === 1, true, i === 0 ? <CampaignRulesButton /> : undefined)}</Fragment>
           ))}
           {marchers.length > 0 && <div className="players-page__across">{groupActions}</div>}
         </>
@@ -814,7 +874,9 @@ export function PartyGroups({
   );
 
   return (
-    <div className={day ? 'groups-layout groups-layout--day' : 'groups-layout'}>
+    // The main column stays the first child, as in the loading and error returns above, so the lead (Scene's time part,
+    // with an open Depart sheet) keeps its state when the groups arrive (nfg-depart-closes); the refusal sheet goes last.
+    <div className={day ? 'groups-layout groups-layout--day' : 'groups-layout'} onClickCapture={refusal.heard}>
       <div className="groups-layout__main">
         {lead}
         <section className="groups" aria-label={day ? 'The day' : split ? 'The party, split into groups' : 'The party'}>
@@ -878,6 +940,7 @@ export function PartyGroups({
           </ul>
         </Dialog>
       )}
+      {refusal.sheet}
     </div>
   );
 }

@@ -17,11 +17,10 @@ async function openFullCharacter(page: Page) {
   await page.getByRole('button', { name: /The Fen Ledger/ }).click();
 }
 
-/** Opens the full sheet from the Player screen's menu (a phone's ≡, a tablet's ⋯). */
+/** Opens the full sheet from the Player screen's ≡ (a phone's, and a tablet's Menu bar, #1168). */
 async function openSheetFromMenu(page: Page) {
   await openFullCharacter(page);
-  if (page.viewportSize()!.width < 600) await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
-  else await page.getByRole('button', { name: 'Character options' }).click();
+  await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Full character sheet', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Level' })).toBeVisible();
 }

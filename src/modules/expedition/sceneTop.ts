@@ -391,7 +391,7 @@ export const TOWN_STEP_LABEL = 'Advance time';
 export const DEPART_LABEL = 'Depart';
 
 /** What a tap on the part of the day does (the lead, 2026-11-15): it opens Advance by…. */
-export const PART_FACT_TAP = 'Advance by…';
+export const PART_FACT_TAP = 'Advance by';
 
 type Part = 'morning' | 'afternoon' | 'night';
 const PART_WORDS: Record<Part, string> = { morning: 'Morning', afternoon: 'Afternoon', night: 'Night' };

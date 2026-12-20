@@ -5,9 +5,9 @@
 //   * the GM's place card has a Rules button at a place whose pack gives rules; the sheet lists the stand-in check
 //     first with its toggle on and a sentence naming what it stands in for, then the place's other rules, the one the
 //     pack keeps for the GM closed and saying so;
-//   * switching the stand-in off happens at once, says the setting's check applies here, is logged, and Undo puts it
-//     back; a player then reads no place check (the setting's holds);
-//   * a tap on an eye opens a rule to players at once, with Undo;
+//   * switching the stand-in off happens at once with no toast, says the setting's check applies here, is logged, and a
+//     second tap puts it back; a player then reads no place check (the setting's holds);
+//   * a tap on an eye opens a rule to players at once, with no toast and a second tap to undo it;
 //   * a player at the shown spot gets the open rule's button; a tap opens the rule in the book's words with nothing
 //     to run; a rule the pack keeps for the GM never reaches their device until the GM opens it, and closing an eye
 //     takes a rule away again;
@@ -143,20 +143,22 @@ describe("the GM's Rules sheet (01-04, 02-23)", () => {
     expect(rule.getByText('p. 40')).toBeTruthy();
   });
 
-  it("switching the stand-in off is at once, says the setting's check applies, is logged, and Undo puts it back", async () => {
+  // Purpose (page 92 part 2, 92-6): switching the stand-in off is at once with no toast (the card glows and reads that
+  // the setting's check applies), is logged, and a second tap puts it back.
+  it("switching the stand-in off is at once with no toast, says the setting's check applies, is logged, and a second tap puts it back", async () => {
     const { row } = await atTheJetty(true);
     gmCard(row);
     await userEvent.click(await screen.findByRole('button', { name: 'Rules' }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Rules' }));
     await userEvent.click(await sheet.findByRole('switch', { name: /Encounters on the water/ }));
-    // The pack's own name for its check keeps its capital (review of a5e54923).
-    expect(await screen.findByText("The Drowned Harbour’s Encounters on the water is off. The setting's Wandering encounters applies here.")).toBeTruthy();
     await waitFor(() => expect(sheet.getByRole('switch', { name: /Encounters on the water/ }).getAttribute('aria-checked')).toBe('false'));
+    expect(screen.queryByText("The Drowned Harbour’s Encounters on the water is off. The setting's Wandering encounters applies here.")).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(sheet.getByText('Not in force.')).toBeTruthy();
     expect(world.tables.events.filter((e) => e.type === 'placeRule.inForce')).toHaveLength(1);
     // While it is off, a player reads no place check: the setting's own is in force.
     expect(await asPlayer(() => loadPlayersCheck(world.db, campaign))).toEqual([]);
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await userEvent.click(sheet.getByRole('switch', { name: /Encounters on the water/ }));
     await waitFor(() => expect(sheet.getByRole('switch', { name: /Encounters on the water/ }).getAttribute('aria-checked')).toBe('true'));
     // The harbour was never shown to the party: its check comes under the jetty's name (⚑ b, ruled 2026-11-13).
     expect(await asPlayer(() => loadPlayersCheck(world.db, campaign))).toEqual([{ group: 1, placeName: '1 The jetty', eachMove: true, every: null, chance: { die: 'd6', on: [1] }, none: false }]);
@@ -180,20 +182,25 @@ describe("the GM's Rules sheet (01-04, 02-23)", () => {
     expect(sheet.getByText('The harbour watch keeps the quay quiet. 1. The Quay’s own rule.')).toBeTruthy();
     expect(sheet.queryByText('This place has no rules of its own.')).toBeNull();
     await userEvent.click(toggle);
-    expect(await screen.findByText("1. The Quay’s “No encounters here” is off. The setting's Wandering encounters applies here.")).toBeTruthy();
     await waitFor(() => expect(sheet.getByRole('switch', { name: 'Encounters as usual here.' }).getAttribute('aria-checked')).toBe('false'));
+    expect(screen.queryByText("1. The Quay’s “No encounters here” is off. The setting's Wandering encounters applies here.")).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(sheet.getByText("The setting's Wandering encounters applies here again, until you switch this back.")).toBeTruthy();
   });
 
-  it('a tap on an eye closes a rule to players at once, with Undo', async () => {
+  // Purpose (page 92 part 2, 92-6): a tap on a rule's eye closes it to players at once with no toast; a second tap opens
+  // it again.
+  it('a tap on an eye closes a rule to players at once with no toast, and a second tap opens it again', async () => {
     const { row } = await atTheJetty(true);
     gmCard(row);
     await userEvent.click(await screen.findByRole('button', { name: 'Rules' }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Rules' }));
     await userEvent.click(sheet.getByRole('button', { name: 'Close to players: Falling into the harbour' }));
-    expect(await screen.findByText('Closed to players: Falling into the harbour')).toBeTruthy();
+    await waitFor(() => expect(sheet.getByRole('button', { name: 'Open to players: Falling into the harbour' }).getAttribute('aria-pressed')).toBe('false'));
+    expect(screen.queryByText('Closed to players: Falling into the harbour')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(await asPlayer(() => loadPlayersRules(world.db, campaign))).toEqual([]);
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await userEvent.click(sheet.getByRole('button', { name: 'Open to players: Falling into the harbour' }));
     await waitFor(async () => expect((await asPlayer(() => loadPlayersRules(world.db, campaign)))?.map((r) => r.name)).toEqual(['Falling into the harbour']));
   });
 

@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -88,7 +89,7 @@ async function openRules(fold: RegExp) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(await screen.findByRole('button', { name: 'Rules' }));
+  await openTab(user, 'Rules');
   const rules = within(await screen.findByRole('region', { name: 'Rules for this campaign' }));
   const button = await rules.findByRole('button', { name: fold });
   if (button.getAttribute('aria-expanded') === 'false') await user.click(button);
@@ -188,7 +189,7 @@ describe('a setting’s chapters: the same line (ka-6)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     const setting = within(await screen.findByRole('region', { name: 'Fen Rules' }));
     await user.click(setting.getByRole('button', { name: /^Kindreds, / }));
     expect(linesOf(setting.getByRole('group', { name: 'Open lineages' }))).toEqual(['Also gives Fenfolk: Bog sight and Reed step.']);
@@ -276,13 +277,15 @@ describe('the “Change <rule>?” pop-up: who gains and loses abilities (ka-8; 
     expect(within(dialog).queryByText(/characters (gain|lose)/)).toBeNull();
   });
 
-  // Purpose: a rule that does not ask first gets no pop-up: it changes at once with its toast, as today.
-  it('opens no pop-up for a rule that does not ask first', async () => {
+  // Purpose: a rule that does not ask first gets no pop-up: it changes at once, shown by its switch, with no toast
+  // (it moves nothing else; page 92 part 2, 92-6).
+  it('opens no pop-up and no toast for a rule that does not ask first', async () => {
     attach('fen', 'Fen Rules', {}, [...RULES, ...KINDREDS]);
     const { user, rules } = await openRules(/^Optional rules: Fen Rules/);
     await user.click(rules.getByRole('switch', { name: 'Open lineages' }));
     await waitFor(() => expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'open-lineages': 'on' }));
-    expect(await screen.findByText('Open lineages: On')).toBeTruthy();
+    await waitFor(() => expect(rules.getByRole('switch', { name: 'Open lineages' }).getAttribute('aria-checked')).toBe('true'));
+    expect(screen.queryByText('Open lineages: On')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

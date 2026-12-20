@@ -11,7 +11,7 @@
 //     light and dark. Each test saves its picture, in a tall viewport so the band sits at the top.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 async function openQuay(page: Page, town: 'town' | 'downtime') {
   await page.goto(`/layout.html?as=gm&town=${town}`);
@@ -21,7 +21,7 @@ async function openQuay(page: Page, town: 'town' | 'downtime') {
   await expect(page.locator('.skeleton')).toHaveCount(0);
   // The band's buttons never cover the date line (on a phone they take a row of their own under it).
   const date = await page.locator('.scene-band__date-line').boundingBox();
-  for (const button of await page.locator('.scene-band__next').all()) {
+  for (const button of await allOf(page.locator('.scene-band__next'), { atLeast: 1 })) {
     const box = (await button.boundingBox())!;
     const apart = box.y >= date!.y + date!.height || box.y + box.height <= date!.y || box.x >= date!.x + date!.width || box.x + box.width <= date!.x;
     expect(apart).toBe(true);
@@ -48,7 +48,7 @@ for (const width of [375, 680, 834, 1024] as const) {
         await expect(accents(page)).toHaveCount(1);
         await expect(band.getByText('Afternoon.')).toBeVisible();
         const facts = page.getByRole('group', { name: 'Scene facts' });
-        await expect(facts.getByRole('button', { name: 'Part of the day: Afternoon. Night comes next. Advance by…' })).toBeVisible();
+        await expect(facts.getByRole('button', { name: 'Part of the day: Afternoon. Night comes next. Advance by' })).toBeVisible();
         await expect(facts.locator('.scene-fact--light')).toHaveCount(0);
         // Centred in the row, never stretched (ap-8; T4).
         const row = (await facts.boundingBox())!;
@@ -115,7 +115,7 @@ for (const width of [375, 680, 834, 1024] as const) {
         await openQuay(page, 'town');
         await page.getByRole('button', { name: 'Depart' }).click();
         await page.getByRole('dialog', { name: /Depart$/ }).getByRole('button', { name: /^Where\?:/ }).click();
-        await expect(page.getByRole('button', { name: /^Other…/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: /^Other: / })).toBeVisible();
         await expect(page.locator('.dialog--sheet')).toHaveCount(1);
         await page.screenshot({ path: `test-results/layout-screens/town-depart-picker-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);

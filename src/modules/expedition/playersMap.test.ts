@@ -1,0 +1,246 @@
+// Reveal's rows, the players' copy and the players' levels (dungeon-maps DM6; sb-1; #959), on invented levels of "The
+// Gull Tower". In plain words:
+//   * a room's outline becomes its squares; Reveal lists the rooms by number, the whole level and each other level,
+//     and a row is "shown" only while a live reveal of exactly its squares (or its whole level) is;
+//   * the copy keeps clear every group's explored squares and the revealed ones, and the whole level once it is
+//     revealed whole; its key changes only when those squares change;
+//   * the copy's mask paints every square neither explored nor revealed dark, and no explored square;
+//   * a player reads only the levels their party visited or was shown that have a copy, as players see them (no secret
+//     door), named by the copy, with their own marker; and can get a link to the copy but never to the original.
+import { describe, expect, it } from 'vitest';
+import { runCommand, type CurrentUser } from '../../core/commands.ts';
+import { assetPath, fileLinks, forgetFileLinks } from '../../core/files.ts';
+import type { Db } from '../../core/supabase.ts';
+import { createAppRegistry } from '../../app/commandRegistry.ts';
+import { createFakeDb } from '../../testing/fakeDb.ts';
+import type { BigMapLevel, GridMoveRow } from './bigMap.ts';
+import { sendLevelView, setLevelView, type Square } from './dungeonMaps.ts';
+import { andList, copyCleared, copyDark, copyGroups, copyKey, copyWanted, loadPlayersDungeons, paintMask, REVEAL_WORDS, revealChoices, roomSquares, type RevealRow } from './playersMap.ts';
+import * as playersMapModule from './playersMap.ts';
+
+const grid = (id: string, placeId: string) => ({ id, placeId, assetId: `asset-${id}`, width: 10, height: 6, feet: 5, pixels: 100, walls: [], doors: [], viewAssetId: null });
+const LEVELS: BigMapLevel[] = [
+  { entryId: 'gt-cellar', name: 'Cellar', placeId: 'p-cellar', grid: grid('grid-cellar', 'p-cellar'), rooms: [], found: [] },
+  {
+    entryId: 'gt-ground',
+    name: 'Ground floor',
+    placeId: 'p-ground',
+    grid: grid('grid-ground', 'p-ground'),
+    rooms: [
+      { key: '1', squares: [{ x0: 0, y0: 0, x1: 2, y1: 2 }], entryId: 'gt-1' },
+      { key: '2', squares: [{ x0: 6, y0: 0, x1: 8, y1: 1 }], entryId: null },
+    ],
+    found: [],
+  },
+  { entryId: 'gt-roof', name: 'Roof', placeId: null, grid: null, rooms: [], found: [] },
+];
+const keyOf = (id: string) => (id === 'gt-ground' ? [{ number: '1', name: 'Gate hall' }] : []);
+const move = (grid_id: string, group_number: number, explored: Square[], undone = false): GridMoveRow => ({ id: `m-${explored.length}-${group_number}`, group_number, grid_id, kind: 'step', at: explored.at(-1)!, feet: 0, clock_seconds: 0, explored, undone });
+
+describe("Reveal's rows (82-4, stories 35 and 36)", () => {
+  it('lists the rooms by number and name, the whole level, then each other level with a grid', () => {
+    // Purpose: Reveal offers a room by its number, the whole level (a found map) and another level, never a level with
+    // no grid to reveal.
+    const rows = revealChoices(LEVELS, 1, [], keyOf);
+    expect(rows.map((r) => [r.label, r.note])).toEqual([
+      ['1. Gate hall', null],
+      ['Room 2', null],
+      ['The whole Ground floor', 'a found map'],
+      ['Cellar', 'another level'],
+    ]);
+    expect(rows[0]!.squares).toEqual([[0, 0], [1, 0], [0, 1], [1, 1]]);
+    expect(rows[2]!.squares).toBeNull();
+  });
+
+  it('marks a row shown only while a live reveal of exactly its squares is', () => {
+    // Purpose: a reveal of room 1's squares shows room 1, not room 2; a whole-level reveal shows the level's row; a
+    // reveal on another grid shows nothing here.
+    const reveals: RevealRow[] = [
+      { id: 'r1', gridId: 'grid-ground', label: '1. Gate hall', squares: [[1, 1], [0, 0], [1, 0], [0, 1]] },
+      { id: 'r2', gridId: 'grid-cellar', label: null, squares: null },
+      { id: 'r3', gridId: 'grid-cellar', label: null, squares: [[6, 0], [7, 0]] },
+    ];
+    const rows = revealChoices(LEVELS, 1, reveals, keyOf);
+    expect(rows.map((r) => r.shown?.id ?? null)).toEqual(['r1', null, null, 'r2']);
+  });
+
+  it('names the toast and the button by what is ticked', () => {
+    // Purpose: the toast lists names with "and"; Reveal counts rooms, and with a level among them says Reveal alone.
+    expect(REVEAL_WORDS.shown(['2', '3'])).toBe('Shown to the players: 2 and 3');
+    expect(andList(['1', '2', 'Cellar'])).toBe('1, 2 and Cellar');
+    expect([REVEAL_WORDS.reveal(2, 0), REVEAL_WORDS.reveal(1, 0), REVEAL_WORDS.reveal(1, 1)]).toEqual(['Reveal 2 rooms', 'Reveal 1 room', 'Reveal']);
+  });
+
+  it('turns a room of several rectangles into its squares once each', () => {
+    // Purpose: overlapping rectangles of one room give each square once.
+    expect(roomSquares({ squares: [{ x0: 0, y0: 0, x1: 2, y1: 1 }, { x0: 1, y0: 0, x1: 3, y1: 1 }] })).toEqual([[0, 0], [1, 0], [2, 0]]);
+  });
+});
+
+describe("the players' copy (sb-1, story 31)", () => {
+  it('keeps clear every group’s explored squares and the revealed ones, never an undone move’s', () => {
+    // Purpose: the copy holds what any group explored (live moves only) and what is revealed on this level.
+    const moves = [move('grid-ground', 1, [[3, 3]]), move('grid-ground', 2, [[4, 4]]), move('grid-ground', 1, [[5, 5]], true), move('grid-cellar', 1, [[0, 0]])];
+    const reveals: RevealRow[] = [{ id: 'r', gridId: 'grid-ground', label: null, squares: [[9, 5]] }];
+    const cleared = copyCleared(moves, reveals, 'grid-ground');
+    expect(cleared).toEqual([[3, 3], [4, 4], [9, 5]]);
+    expect(copyCleared(moves, [...reveals, { id: 'w', gridId: 'grid-ground', label: null, squares: null }], 'grid-ground')).toBe('whole');
+    expect(copyWanted(copyCleared([], [], 'grid-ground'))).toBe(false);
+  });
+
+  it("keeps clear in a group's copy only that group's explored squares, and every revealed one", () => {
+    // Purpose: HO-2 (finding 2): group 2's copy holds none of group 1's explored squares; a reveal is in both; a whole
+    // level revealed is whole for both.
+    const moves = [move('grid-ground', 1, [[3, 3]]), move('grid-ground', 2, [[4, 4]]), move('grid-ground', 1, [[5, 5]], true)];
+    const reveals: RevealRow[] = [{ id: 'r', gridId: 'grid-ground', label: null, squares: [[9, 5]] }];
+    expect(copyCleared(moves, reveals, 'grid-ground', 1)).toEqual([[3, 3], [9, 5]]);
+    expect(copyCleared(moves, reveals, 'grid-ground', 2)).toEqual([[4, 4], [9, 5]]);
+    expect(copyCleared(moves, [{ id: 'w', gridId: 'grid-ground', label: null, squares: null }], 'grid-ground', 2)).toBe('whole');
+  });
+
+  it('makes a copy for each group with a live move on the level, and for every group while anything of it is revealed', () => {
+    // Purpose: HO-2: the groups a level's copies are for; an undone move counts for none, a reveal on another level
+    // for none.
+    const moves = [move('grid-ground', 2, [[4, 4]]), move('grid-ground', 3, [[5, 5]], true), move('grid-cellar', 1, [[0, 0]])];
+    expect(copyGroups(moves, [], 'grid-ground', [1, 2, 3])).toEqual([2]);
+    expect(copyGroups(moves, [{ id: 'r', gridId: 'grid-cellar', label: null, squares: null }], 'grid-ground', [1, 2, 3])).toEqual([2]);
+    expect(copyGroups(moves, [{ id: 'r', gridId: 'grid-ground', label: null, squares: [[1, 1]] }], 'grid-ground', [1, 2, 3])).toEqual([1, 2, 3]);
+  });
+
+  it('gives the same key for the same squares in any order, and a new one when they change', () => {
+    // Purpose: the copy is sent again only when what it keeps clear changes.
+    expect(copyKey([[1, 0], [0, 0]], 10, 6)).toBe(copyKey([[0, 0], [1, 0]], 10, 6));
+    expect(copyKey([[0, 0]], 10, 6)).not.toBe(copyKey([[0, 0], [1, 0]], 10, 6));
+    expect(copyKey('whole', 10, 6)).toBe('10x6:whole');
+  });
+
+  it('paints a hidden square dark and leaves an explored one as it is', () => {
+    // Purpose: hard rule 5 — in the copy players receive, a square nobody explored or revealed is covered in the fog's
+    // colour, in the picture's own pixels; an explored square is not touched.
+    const rects: { x: number; y: number; w: number; h: number; fill: string }[] = [];
+    const painter = {
+      fillStyle: '' as string,
+      fillRect(x: number, y: number, w: number, h: number) {
+        rects.push({ x, y, w, h, fill: this.fillStyle });
+      },
+    };
+    paintMask(painter, copyDark(4, 2, [[1, 0]]), 100, 'the fog');
+    const covered = (sx: number, sy: number) => rects.some((r) => r.fill === 'the fog' && sx * 100 >= r.x && sx * 100 + 100 <= r.x + r.w && sy * 100 >= r.y && sy * 100 + 100 <= r.y + r.h);
+    expect(covered(0, 0)).toBe(true);
+    expect(covered(3, 1)).toBe(true);
+    expect(covered(1, 0)).toBe(false);
+    expect(rects.some((r) => r.x < 200 && r.x + r.w > 100 && r.y === 0)).toBe(false);
+    expect(copyDark(4, 2, 'whole')).toEqual([]);
+  });
+
+  it('masks a smaller picture at its real size a square, a dark square rounded outward', () => {
+    // Purpose (review of PR 972, finding 4a; hard rule 5): a 44-column map made smaller to 2,400 px has 54.5 px a
+    // square, though the grid keeps 55; the mask follows the picture, so no part of an unexplored square shows far
+    // across the map, and a dark square covers every pixel it touches. A picture wider than its grid keeps the
+    // grid's own size a square.
+    const { copyScale } = playersMapModule as unknown as { copyScale: (image: { width: number; height: number }, grid: { width: number; height: number; pixels: number }) => { x: number; y: number } };
+    expect(copyScale({ width: 2400, height: 1636 }, { width: 44, height: 30, pixels: 55 })).toEqual({ x: 2400 / 44, y: 1636 / 30 });
+    expect(copyScale({ width: 1200, height: 600 }, { width: 8, height: 6, pixels: 100 })).toEqual({ x: 100, y: 100 });
+    const rects: number[][] = [];
+    const painter = { fillStyle: '' as string, fillRect: (x: number, y: number, w: number, h: number) => void rects.push([x, y, w, h]) };
+    (paintMask as unknown as (p: typeof painter, runs: { x: number; y: number; length: number }[], scale: { x: number; y: number }, fill: string) => void)(painter, [{ x: 40, y: 1, length: 1 }], { x: 2400 / 44, y: 1636 / 30 }, 'the fog');
+    expect(rects).toEqual([[2181, 54, 56, 56]]);
+  });
+});
+
+describe("what a player reads (DM6, stories 28-32)", () => {
+  async function world() {
+    const w = createFakeDb();
+    const gm = w.addPerson('priya@gull.example', 'Priya');
+    const player = w.addPerson('wenna@gull.example', 'Wenna');
+    const campaign = w.addCampaign('The Gull Coast', gm);
+    w.addMember(campaign, player, 'player');
+    w.tables.actors.push({ id: 'wenna', campaign_id: campaign, kind: 'pc', owner_type: 'user', owner_user_id: player, name: 'Wenna', approval: 'approved', status: 'active' });
+    for (const [id, name, added] of [['ground', 'Ground floor', '01'], ['cellar', 'Cellar', '02'], ['roof', 'Roof', '03']] as const) {
+      w.tables.places.push({ id: `p-${id}`, campaign_id: campaign, name, description: '', pack_id: null, pack_entry_id: null, map_asset_id: `asset-${id}`, version: 1, undone: false });
+      w.tables.assets.push({ id: `asset-${id}`, campaign_id: campaign, kind: 'map', name, visibility: 'gm' });
+      w.tables.level_grids.push({ id: `grid-${id}`, campaign_id: campaign, place_id: `p-${id}`, asset_id: `asset-${id}`, width: 10, height: 6, feet: 5, pixels: 100, walls: [{ line: [[5, 0], [5, 1]], squares: [[4, 0], [5, 0]] }, { line: [[9, 5], [9, 6]], squares: [[8, 5], [9, 5]] }], doors: [{ line: [[2, 0], [3, 0]], squares: [[2, 0], [2, 1]], closed: true, secret: true }, { line: [[4, 1], [5, 1]], squares: [[4, 0], [4, 1]], closed: false }], view_asset_id: null, replaced: false, undone: false, version: 1, created_at: `2026-12-17T${added}:00:00.000Z` });
+    }
+    w.signInAs(gm);
+    const user = { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser;
+    const db = w.db as unknown as Db;
+    const registry = createAppRegistry();
+    // The party walked on the ground floor (squares 2,0 to 4,0); the cellar's room is revealed; the roof is unknown.
+    w.tables.grid_moves.push({ id: 'move-1', campaign_id: campaign, group_number: 1, grid_id: 'grid-ground', kind: 'step', path: [[3, 0], [4, 0]], at_col: 4, at_row: 0, feet: 10, clock_seconds: 0, explored: [[2, 0], [3, 0], [4, 0]], undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
+    w.tables.grid_reveals.push({ id: 'reveal-1', campaign_id: campaign, grid_id: 'grid-cellar', label: '3. Well', squares: [[0, 0], [1, 0]], hidden: false, undone: false, version: 1 });
+    for (const id of ['ground', 'cellar', 'roof']) {
+      await w.db.storage.from('campaign-files').upload(`${campaign}/asset-${id}`, new Blob(['the map'], { type: 'image/png' }));
+      const sent = await runCommand(registry, db, user, sendLevelView, { campaignId: campaign, gridId: `grid-${id}`, viewAssetId: null, name: id === 'ground' ? 'Ground floor' : id === 'cellar' ? 'Cellar' : 'Roof', image: new Blob(['a copy'], { type: 'image/png' }) });
+      if (!sent.ok) throw new Error(sent.message);
+      const tied = await runCommand(registry, db, user, setLevelView, { campaignId: campaign, gridId: `grid-${id}`, group: 1, assetId: sent.value });
+      if (!tied.ok) throw new Error(tied.message);
+    }
+    w.signInAs(player);
+    return { w, db, campaign, player };
+  }
+
+  it('reads only the levels the party visited or was shown, as players see them, by no name they were not given', async () => {
+    // Purpose: the player's level buttons are the ground floor (walked) and the cellar (revealed), never the roof; the
+    // ground floor shows their squares, the open door touching them and their marker, never the secret door. Neither
+    // place was shown to players, so the buttons read "Level 1" and "Level 2", never the copy's name (hard rule 5;
+    // review of PR 972, finding 3).
+    const { db, campaign } = await world();
+    const dungeons = await loadPlayersDungeons(db, campaign);
+    const party = dungeons?.get(1);
+    expect(party?.levels.map((l) => l.name)).toEqual(['Level 1', 'Level 2']);
+    const ground = party!.levels[party!.at]!;
+    expect(ground.name).toBe('Level 1');
+    expect(ground.level.squares).toEqual([[2, 0], [3, 0], [4, 0]]);
+    expect(ground.level.doors.map((d) => d.closed)).toEqual([false]);
+    expect(ground.level.walls).toHaveLength(1);
+    expect(ground.level.markers).toEqual([{ group: 1, at: [4, 0] }]);
+    expect(party!.levels[1]!.level.squares).toEqual([[0, 0], [1, 0]]);
+  });
+
+  it('gets a link to the copy and never to the original (hard rule 5)', async () => {
+    // Purpose: the players' copy is readable by a player; the level's original map copy is not.
+    const { w, db, campaign } = await world();
+    const copyId = String(w.tables.level_grid_views.find((v) => v.grid_id === 'grid-ground' && v.group_number === 1)!.asset_id);
+    forgetFileLinks();
+    const links = await fileLinks(db, [assetPath(campaign, 'asset-ground'), assetPath(campaign, copyId)]);
+    expect(links.has(assetPath(campaign, 'asset-ground'))).toBe(false);
+    expect(links.has(assetPath(campaign, copyId))).toBe(true);
+    const row = w.tables.assets.find((a) => a.id === copyId)!;
+    expect([row.kind, row.visibility, row.name]).toEqual(['mapView', 'users', 'Ground floor']);
+  });
+
+  it('refuses a player sending a copy', async () => {
+    // Purpose: map.sendView is the GM's alone; a player's try makes no asset.
+    const { w, db, campaign, player } = await world();
+    const before = w.tables.assets.length;
+    const sent = await runCommand(createAppRegistry(), db, { id: player, roles: { [campaign]: 'player' } } as unknown as CurrentUser, sendLevelView, { campaignId: campaign, gridId: 'grid-ground', viewAssetId: null, name: 'x', image: new Blob(['x'], { type: 'image/png' }) });
+    expect(sent.ok).toBe(false);
+    expect(w.tables.assets.length).toBe(before);
+  });
+
+  it("a player in group 2 reads group 2's copy and gets no link to group 1's", async () => {
+    // Purpose: HO-2 (finding 2; hard rule 5): each group reads its own copy of a level; a group 2 player's dungeon
+    // shows group 2's copy, and a link to group 1's copy (with group 1's explored squares) is refused them.
+    const { w, db, campaign } = await world();
+    const tam = w.addPerson('tam@gull.example', 'Tam');
+    w.addMember(campaign, tam, 'player');
+    w.tables.actors.push({ id: 'tam', campaign_id: campaign, kind: 'pc', owner_type: 'user', owner_user_id: tam, name: 'Tam', approval: 'approved', status: 'active' });
+    w.tables.party_groups.push({ id: 'group-2', campaign_id: campaign, number: 2 });
+    w.tables.party_group_members.push({ id: 'tam', actor_id: 'tam', campaign_id: campaign, group_number: 2 });
+    w.tables.grid_moves.push({ id: 'move-2', campaign_id: campaign, group_number: 2, grid_id: 'grid-ground', kind: 'place', path: [[9, 5]], at_col: 9, at_row: 5, feet: 0, clock_seconds: 0, explored: [[9, 5]], undone: false, version: 1, created_at: '2026-12-17T11:00:00.000Z' });
+    const gm = w.tables.members.find((m) => m.campaign_id === campaign && m.base_role === 'gm')!.user_id as string;
+    w.signInAs(gm);
+    const sent = await runCommand(createAppRegistry(), db, { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser, sendLevelView, { campaignId: campaign, gridId: 'grid-ground', viewAssetId: null, name: 'x', image: new Blob(['a copy'], { type: 'image/png' }) });
+    if (!sent.ok) throw new Error(sent.message);
+    await runCommand(createAppRegistry(), db, { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser, setLevelView, { campaignId: campaign, gridId: 'grid-ground', group: 2, assetId: sent.value });
+    const partyCopy = String(w.tables.level_grid_views.find((v) => v.grid_id === 'grid-ground' && v.group_number === 1)!.asset_id);
+    w.signInAs(tam);
+    const dungeons = await loadPlayersDungeons(db, campaign);
+    expect([...(dungeons?.keys() ?? [])]).toEqual([2]);
+    const here = dungeons!.get(2)!;
+    expect(here.levels[here.at]!.level.viewAssetId).toBe(sent.value);
+    forgetFileLinks();
+    const links = await fileLinks(db, [assetPath(campaign, partyCopy), assetPath(campaign, sent.value)]);
+    expect([links.has(assetPath(campaign, partyCopy)), links.has(assetPath(campaign, sent.value))]).toEqual([false, true]);
+  });
+});

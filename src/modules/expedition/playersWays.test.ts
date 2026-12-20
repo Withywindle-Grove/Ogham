@@ -2,7 +2,7 @@
 // PL1, PL4c, PL9). Invented places and ways only. What it checks, in plain words:
 //   * one row a destination: two links to one shown place are one row with both links' buttons;
 //   * each far end not yet explored a row of its own (nothing tells two of them apart), "N. Unexplored" or
-//     "Unexplored", its way under it ("Rowing or swimming."; sf-9, N3);
+//     "Unexplored", with no line under it (its way buttons name its ways; sf-9, N3; #1133 B, S1);
 //   * rows in number order: no number first, then 0, 1, 2 … 10, 11 (sf-9, F22);
 //   * two Areas give two headings, "Elsewhere" last; one Area gives none (sf-9, WT1 B and C, ⚑ 8);
 //   * only the asked group's ways; a link that gives no time has no row (nothing to choose on it);
@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WayOn } from '../library/waysOn.ts';
 import type { Mode } from './modes.ts';
-import { playersDestinationsOf, stepNowOf, unexploredWayLine, WHERE_TO_WORDS, wayTapWords } from './playersWays.ts';
+import { playersDestinationsOf, stepNowOf, WHERE_TO_WORDS } from './playersWays.ts';
 
 const way = (by: string, name: string, value: number, unit = 'turn') => ({ by, name, value, unit });
 const link = (routeId: string, to: { placeId: string; name: string } | null, ways: WayOn['ways'], groupNumber = 1, over: Partial<WayOn> = {}): WayOn => ({ groupNumber, routeId, to, number: null, elsewhere: false, areaName: null, ways, ...over });
@@ -29,7 +29,6 @@ describe("a player's Where to? rows", () => {
         name: 'The Wreck',
         number: null,
         explored: true,
-        wayLine: null,
         area: null,
         ways: [
           { key: 'r1|row', word: 'Rowing', time: '1 turn', by: 'row' },
@@ -131,39 +130,19 @@ describe("a player's Where to? rows", () => {
     expect(row!.ways).toEqual([{ key: 'r1|', word: 'Move', time: '2 turns', by: '' }]);
   });
 
-  // Purpose (sf-9, N3; WT1 B and C): a row not explored reads "Unexplored" after its number, if any, with its way under
-  // it as a sentence ("Rowing or swimming."), so it says no less than the old row named by its way.
-  it('titles a row not explored "Unexplored" and puts its way under it as words', () => {
+  // Purpose (sf-9, N3; WT1 B and C; #1133 B, S1): a row not explored reads "Unexplored" after its number, if any, with
+  // no line under it: its way buttons name its ways.
+  it('titles a row not explored "Unexplored", its ways as its buttons only', () => {
     const [row] = playersDestinationsOf([link('r4', null, [way('row', 'Rowing', 1), way('swim', 'Swimming', 3)], 1, at('4', 'The Mere'))], 1);
-    expect([row!.number, row!.name, row!.wayLine, row!.explored]).toEqual(['4', 'Unexplored', 'Rowing or swimming.', false]);
-    expect(unexploredWayLine([way('walk', 'Walking', 2)])).toBe('Walking.');
-    expect(unexploredWayLine([way('', '', 2)])).toBe('Another way.');
+    expect([row!.number, row!.name, row!.explored]).toEqual(['4', 'Unexplored', false]);
+    expect(row!.ways.map((w) => w.word)).toEqual(['Rowing', 'Swimming']);
+    expect(Object.keys(row!)).not.toContain('wayLine');
     expect(WHERE_TO_WORDS.unexplored).toBe('Unexplored');
     expect(WHERE_TO_WORDS.elsewhere).toBe('Elsewhere');
   });
 });
 
 describe("a player's Where to? words", () => {
-  // Purpose (sf-15; page 44, PU1 B): the travel pop-up's title says the way and the place as the row names it, its
-  // time is the words after "Takes", and it says the GM moves the party.
-  it("titles a tap's pop-up with the way and the place, as the row names it (PU1 B)", () => {
-    expect(wayTapWords({ name: 'The Wreck', number: '2', explored: true }, { word: 'Row', time: '1 turn' })).toEqual({ title: 'Row to 2. The Wreck', time: '1 turn.', words: 'Your GM moves the party. Say where you want to go.' });
-    expect(wayTapWords({ name: 'The Wreck', number: null, explored: true }, { word: 'Row', time: '1 turn' }).title).toBe('Row to The Wreck');
-    expect(wayTapWords({ name: 'Unexplored', number: '2', explored: false }, { word: 'Row', time: '1 turn' }).title).toBe('Row to 2. Unexplored');
-    expect(wayTapWords({ name: 'Swimming', number: '999', explored: true }, { word: 'Swim', time: '999 turns' }).time).toBe('999 turns.');
-  });
-
-  // Purpose (sf-15, hidden data): a place with no number not yet explored (every row under "Elsewhere") is titled
-  // "an unexplored place": the title names nothing the row does not.
-  it('titles a way to an unexplored place with no number "an unexplored place"', () => {
-    expect(wayTapWords({ name: 'Unexplored', number: null, explored: false, area: null }, { word: 'Row', time: '1 turn' }).title).toBe('Row to an unexplored place');
-    const rows = playersDestinationsOf([link('r-shed', null, [way('row', 'Row', 1)], 1, at('2', 'The Harbour')), link('r-far', null, [way('row', 'Row', 1)], 1, at(null, null, true))], 1);
-    const elsewhere = rows.find((r) => r.area === WHERE_TO_WORDS.elsewhere)!;
-    expect(wayTapWords(elsewhere, elsewhere.ways[0]!).title).toBe('Row to an unexplored place');
-    // Under "Elsewhere" no number is shown, so none is said, even if one were ever given.
-    expect(wayTapWords({ ...elsewhere, number: '7' }, elsewhere.ways[0]!).title).toBe('Row to an unexplored place');
-  });
-
   it('says when a kept list was read, where the count is known (PL9)', () => {
     expect(WHERE_TO_WORDS.stale('turn 13')).toBe('The ways didn’t refresh. These are as they were at turn 13.');
     expect(WHERE_TO_WORDS.stale(null)).toBe('The ways didn’t refresh. These are as they were when last read.');

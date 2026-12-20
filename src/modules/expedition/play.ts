@@ -14,7 +14,7 @@ import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from '../characters/commands.ts';
 import type { BonusHpColumns } from '../characters/hp.ts';
-import { limitedAbilities } from '../characters/playState.ts';
+import { limitedAbilities, type LimitedAbility } from '../characters/playState.ts';
 import { clockShown, isPartOfDay, partOfDay, readClock, timeExtraOf, timeUnits, turnsPerHourOf, unitName, type Amount, type TimeUnits } from './clock.ts';
 import type { Chance, Mode } from './modes.ts';
 import { backAtPlace } from './placePlay.ts';
@@ -411,7 +411,11 @@ export async function loadWhoWent(db: Db, ids: readonly string[]): Promise<WentC
     .select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, classes, race_ref, hp_current, hp_max, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at')
     .in('id', [...ids]);
   if (error) return null;
-  const rows = (data ?? []) as Record<string, unknown>[];
+  return whoWentOf(ids, (data ?? []) as Record<string, unknown>[]);
+}
+
+/** The characters who went, in the snapshot's order, from their rows (those not among them are left out). Pure. */
+export function whoWentOf(ids: readonly string[], rows: readonly Record<string, unknown>[]): WentCharacter[] {
   return ids.flatMap((id) => {
     const r = rows.find((row) => row.id === id);
     return r ? [wentCharacterOf(r)] : [];
@@ -927,7 +931,7 @@ export async function loadStartClock(db: Db, campaignId: string, units: TimeUnit
   return moved === null ? null : { clock, moved };
 }
 
-export const CLOCK_HAS_MOVED = "The clock has moved since the adventure began, so the start time only shows now. Change the time with Advance by… → To a time.";
+export const CLOCK_HAS_MOVED = "The clock has moved since the adventure began, so the start time only shows now. Change the time with Advance by → To a time.";
 
 /**
  * Start time (B13, ruled 2026-11-01): saves the first day's start time into the campaign's settings and, while the
@@ -1066,13 +1070,15 @@ export interface Rester {
   level: number;
   klass: Record<string, unknown> | null;
   race: Record<string, unknown> | null;
+  /** The powers of the items they carry (`itemPowersOf`; RC-10, #988), whose uses come back as a class ability's. */
+  items?: readonly LimitedAbility[];
 }
 
 /** For each character, the abilities whose uses come back on a rest or a day (D23); characters with none are left out. */
 export function restRefills(characters: readonly Rester[]): Record<string, string[]> {
   const refills: Record<string, string[]> = {};
   for (const c of characters) {
-    const names = limitedAbilities(c.klass, c.race, c.level)
+    const names = [...limitedAbilities(c.klass, c.race, c.level), ...(c.items ?? [])]
       .filter((a) => /^(rest|day)$/i.test(a.refill.trim()))
       .map((a) => a.name);
     if (names.length > 0) refills[c.id] = [...new Set(names)];

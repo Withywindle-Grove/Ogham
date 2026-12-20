@@ -101,14 +101,15 @@ test.describe('the toast’s dress (la-6, 79-8 T1)', () => {
     }
   }
 
-  // Purpose 2: the error's seconds are measured in a real browser (tr-15, tr-16). The gallery's errors run on a long
-  // time so they stay put; an error over two lines reports one second more than it was given, the one-line one none.
-  test('the long error reports one second more at 375 px; the short one does not', async ({ page }) => {
+  // Purpose 2: the error's seconds are measured in a real browser (tr-15, tr-16; page 92 part 2, ⚑ 8: 3 s, and 6 over
+  // two lines). The gallery's errors run on a long time so they stay put; an error over two lines reports twice the
+  // time it was given, the one-line one the time it was given.
+  test('the long error reports twice its time at 375 px; the short one does not', async ({ page }) => {
     await gallery(page, 375, 'light');
     const times = await page.evaluate(() =>
       [...document.querySelectorAll('.toast--error')].map((t) => (t as HTMLElement).style.getPropertyValue('--toast-time')),
     );
-    expect(times).toEqual(['600s', '601s']);
+    expect(times).toEqual(['600s', '1200s']);
   });
 });
 
@@ -119,7 +120,9 @@ test.describe('the band under a phone’s toast (tr-18)', () => {
    */
   const band = (page: Page) =>
     page.evaluate(() => {
-      const navElement = document.querySelector('.section-nav')!;
+      // A tablet has no tab bar at all (the Menu bar, mpd-1): no band.
+      const navElement = document.querySelector('.section-nav');
+      if (!navElement) return null;
       const before = getComputedStyle(navElement, '::before');
       if (before.content === 'none' || before.content === 'normal') return null;
       const nav = navElement.getBoundingClientRect();

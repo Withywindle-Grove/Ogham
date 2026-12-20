@@ -20,5 +20,5 @@ export async function loadTiers(world: World, campaignId: string): Promise<{ dat
   const db = world.gm.db as unknown as Db;
   const setting = await loadCampaignSetting(db, world.gm.id, campaignId);
   const inventory = await loadInventory(db, campaignId);
-  return { database: kept?.tier, app: tierWords(carrierLoad(inventory!.lines, actorId, setting!.encumbrance, 'coin', null)) };
+  return { database: kept?.tier, app: tierWords(carrierLoad(inventory!.lines, actorId, setting!.encumbrance, 'coin', null, null)) };
 }

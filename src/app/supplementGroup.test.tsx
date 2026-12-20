@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -204,14 +205,15 @@ describe("the Rules tab: a supplement's group (56-3)", () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     const rules = within(await screen.findByRole('region', { name: 'Rules for this campaign' }));
     return { user, rules };
   }
 
   // Purpose: on the Rules tab the head shows what is on (an allowed toolkit article counting), the kind starts folded,
-  // a topic with no choice in it starts folded too, and a switch inside saves through rules.setOptions with Undo, as the built list's rows do.
-  it('draws the head, the kind folded, and a switch saves', async () => {
+  // a topic with no choice in it starts folded too, and a switch inside saves through rules.setOptions, shown by the
+  // switch with no toast (page 92 part 2, 92-6), as the built list's rows do.
+  it('draws the head, the kind folded, and a switch saves with no toast', async () => {
     campaign({ cantrips: 'on', '$part:marsh': 'on' });
     const { user, rules } = await openRules();
     const zine = within(await rules.findByRole('region', { name: 'The Reed Zine, issues 1 to 7' }));
@@ -222,6 +224,7 @@ describe("the Rules tab: a supplement's group (56-3)", () => {
     await user.click(within(zine.getByRole('group', { name: 'Sharp reeds' })).getByRole('switch', { checked: false }));
     await waitFor(() => expect(world.tables.campaign_packs.find((l) => l.id === 'link-zine')?.option_choices).toMatchObject({ 'sharp-reeds': 'on', cantrips: 'on' }));
     expect(world.tables.events.filter((e) => e.type === 'rules.setOptions')).toHaveLength(1);
-    expect(await screen.findByRole('button', { name: 'Undo' })).toBeTruthy();
+    await waitFor(() => expect(within(zine.getByRole('group', { name: 'Sharp reeds' })).getByRole('switch').getAttribute('aria-checked')).toBe('true'));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 });

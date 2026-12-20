@@ -171,7 +171,6 @@ export function PrepareScreen({
     const from = swapped.from.get(spell);
     return from ? `${name}, from ${from}` : name;
   };
-  const counted = (counts: readonly SpellCount[]) => countedNames(counts, (c) => nameOf(c.spell, c.level));
   const who = character.name.trim() || 'This character';
 
   /**
@@ -219,7 +218,7 @@ export function PrepareScreen({
     if (!result.ok) return backToSaved(mine, result.message);
     saved.current = result.value.chosen;
     onChanged();
-    toast({ text: `Picked ${counted(view.sameAsYesterday.would)}`, onUndo: () => void save(result.value.before) });
+    // No toast (page 92 part 2, 92-7): the steppers and the foot show the pick; its Undo is in the log.
   }
 
   const shown = open ? choiceOf(open.spell, open.level, facts.packSpells.has(open.spell)) : null;

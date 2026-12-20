@@ -55,6 +55,12 @@ function allowed(path, label, opening) {
   if (path.endsWith('GmTownParts.tsx') && label === '{`Show all ${matches.length}`}') return 'a link inside a sentence (TW1b, TW12)';
   // "4 more places. Show all 12" under a player's "Places you know" (town-rest piece K1; page 54-5 D, approved l5b-5).
   if (path.endsWith('PlayersTown.tsx') && label === '{`Show all ${known.length}`}') return 'a link inside a sentence (54-5 D)';
+  // "XP from the GM" in Share party XP (LU4, #827; page 75, frames 75-B2 and 75-M2, approved 2026-12-08; its "+" and "…"
+  // gone in the 17 Dec redraw, #1330): drawn as a link that opens its pop-up, going somewhere.
+  if (path.endsWith('SharePartyXp.tsx') && label === 'XP from the GM') return 'opens its pop-up (75-M2)';
+  // "Mark a person as a mentor" under the GM's Mentors list (LU10, #832; page 75, frame 75-D4, approved 2026-12-08; its
+  // "…" gone in the 17 Dec redraw, #1330): drawn as a link that opens its pop-up, going somewhere.
+  if (path.endsWith('GmMentors.tsx') && label === 'Mark a person as a mentor') return 'opens its pop-up (75-D4)';
   // Opens the table a secret roll used: going somewhere.
   if (path.endsWith('RequestCard.tsx') && label.startsWith('{`Open the table:')) return 'goes somewhere';
   // The GM's place page's trail (rg-1; page 11, approved pg-1, 2026-11-13): each place up it is drawn as a link and a
@@ -66,7 +72,7 @@ function allowed(path, label, opening) {
   if (path.endsWith('EncounterWaiting.tsx') && label === '{card.hit.rowText}') return 'goes somewhere (06-03)';
   // "+ Map from the pack / or choose a file…" after a failed fetch of the pack's picture (Francis, 2026-11-25, B14's
   // re-audit, "I take your recommendations"): the quiet second way, read as the end of the button's sentence.
-  if (path.endsWith('MapParts.tsx') && label === 'or choose a file…') return "the retry's sentence, its second way (2026-11-25)";
+  if (path.endsWith('MapParts.tsx') && label === 'or choose a file') return "the retry's sentence, its second way (2026-11-25)";
   // An entry's name in the Player tab's Details (plf-10; page 53, frame 53-3 B, approved 2026-11-29): the quiet link
   // inside its sentence, opening its entry: going somewhere.
   if (path.endsWith('PlayerDetails.tsx') && label === '{entry.name}') return "an entry's name, opening its entry (plf-10)";

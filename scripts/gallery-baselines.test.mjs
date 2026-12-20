@@ -1,23 +1,19 @@
 // Each gallery section has its approved pictures (retro of 6 Dec; Francis: yes). Purposes, as sentences:
 // - Every <Section id="…"> in src/gallery/Gallery.tsx has its four pictures in tests/layout/gallery-baselines/
-//   (phone and tablet, light and dark), unless its id is on the waiting list below, with its reason.
+//   (phone and tablet, light and dark), unless its id is on the waiting list (scripts/gallery-waiting.mjs), with its reason.
 // - Every picture there belongs to a section that is still in the gallery, so no picture is left behind.
 // - The waiting list holds only sections that exist and still lack a picture, so it empties as pictures land.
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+// The waiting list (sections whose pictures are not approved yet) lives in scripts/gallery-waiting.mjs, which
+// tip:green and gallery-from-run read too (retro of light, speed and charge, finding 1).
+import { VIEWS, WAITING } from './gallery-waiting.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GALLERY = path.join(ROOT, 'src/gallery/Gallery.tsx');
 const BASELINES = path.join(ROOT, 'tests/layout/gallery-baselines');
-const VIEWS = ['phone-light', 'phone-dark', 'tablet-light', 'tablet-dark'];
-
-/** Sections whose pictures are not approved yet, each with its one-line reason. Remove a line when they land. */
-const WAITING = {
-  'button-group': 'new section (#897 part A, la-4): the labelled CI run draws its four pictures',
-  'tile-grid': 'new section (#900, la-5): the labelled CI run draws its four pictures',
-};
 
 const sectionIds = [...readFileSync(GALLERY, 'utf8').matchAll(/<Section\s+id="([^"]+)"/g)].map((match) => match[1]);
 const pictures = readdirSync(BASELINES).filter((name) => name.endsWith('.png'));

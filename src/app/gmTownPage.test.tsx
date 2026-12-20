@@ -11,6 +11,8 @@
 //   * on the whole app: the GM in a town sees the place page during an expedition and after it ends, and a player there
 //     is sent none of the GM's Overview.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
+import { closePopUp, openWaiting } from '../testing/openWaiting.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
@@ -121,15 +123,15 @@ afterEach(cleanup);
 
 describe("the town on the GM's place page (piece E, TC1)", () => {
   // Purpose (story 3): in Reedmouth the card is the place's card as built: its rule's button, the Calls line and the
-  // picture's row, each once, and Move on; no book fold, as its pieces say the book's words (fx3-10).
+  // picture's row, each once, and Move on; the book fold once, as no piece says the book's words (fx3-10, #1299).
   it("draws the place card's parts once each, in a town", async () => {
     const { trip, row } = await inTown(REEDMOUTH, 'safe', true);
     page(trip, row);
     expect(await screen.findByRole('heading', { name: 'Reedmouth', level: 2 })).toBeTruthy();
     expect(await screen.findAllByRole('button', { name: /^The watch comes/ })).toHaveLength(1);
     expect(await screen.findAllByRole('button', { name: /^Calls to adventure/ })).toHaveLength(1);
-    // fx3-10 (page 77, 77-H1): Reedmouth's pieces say the book's words and no row is left for the fold, so no fold.
-    expect(screen.queryByRole('button', { name: /From the book, for the GM/ })).toBeNull();
+    // fx3-10 (page 77, 77-H1; #1299): no piece of Reedmouth says the book's words, so the fold keeps them, once.
+    expect(screen.getAllByRole('button', { name: /From the book, for the GM/ })).toHaveLength(1);
     // The picture's row, loaded or failed (piece L: the stand-in's file never loads): its one row and its one eye.
     expect(document.querySelectorAll('.place-page__piece--picture')).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Show players the picture' })).toHaveLength(1);
@@ -299,7 +301,9 @@ describe("the GM's town on the whole Scene (piece E, TC1)", () => {
 
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
-    await screen.findByText('Expedition ended');
+    // The end card waits in Notices (notices-for-the-gm, #1334), not on the page.
+    await waitFor(() => openWaiting(user, 'Expedition ended'));
+    await closePopUp(user);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Move on' }).className).not.toContain('button-primary'));
     expect(within(card()).getByRole('heading', { name: 'Quay Gate', level: 2 })).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe. Living: Comfortable, 2 sp a day.');
@@ -307,7 +311,7 @@ describe("the GM's town on the whole Scene (piece E, TC1)", () => {
     expect(screen.getAllByRole('heading', { name: 'Quay Gate' })).toHaveLength(1);
 
     const player = await openAs(sam);
-    await player.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(player, 'Scene');
     await screen.findByRole('region', { name: 'Time' });
     expect(screen.queryByRole('group', { name: 'Overview' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Where the party is' })).toBeNull();

@@ -1,6 +1,6 @@
 import { BRAND } from '../../brand.ts';
 import { describe, expect, it } from 'vitest';
-import { comparePacks, PLAYER_FACING, readPackJson, type PackEntry } from './packFile.ts';
+import { comparePacks, NAME_MAX, PLAYER_FACING, readPackJson, type PackEntry } from './packFile.ts';
 
 // Invented content only (hard rule 2).
 const pack = (extra: Record<string, unknown> = {}, formatVersion = 2) =>
@@ -40,6 +40,84 @@ describe('reading a pack file', () => {
       ['no-shields', 'metals=stone · item reed-shield, bog-shield'],
     ]);
     expect(PLAYER_FACING).toContain('patch');
+  });
+
+  // Purpose: a patch naming many ids gets a name the library can store (200 characters at most), so the import no longer
+  // fails in full; the name lists the ids that fit and counts the rest, and the patch still matches every id.
+  it('names a patch with many ids within the stored limit, listing what fits and counting the rest', () => {
+    const ids = Array.from({ length: 40 }, (_, i) => `bog-lurker-hide-${i + 1}`);
+    const read = readPackJson(pack({ patches: [{ byOption: 'metals=bone', match: { kind: 'item', ids }, option: null }] }));
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const patch = read.pack.entries.find((e) => e.kind === 'patch')!;
+    expect(patch.name.length).toBeLessThanOrEqual(NAME_MAX);
+    const listed = patch.name.match(/bog-lurker-hide-\d+/g) ?? [];
+    expect(listed.length).toBeGreaterThan(0);
+    expect(patch.name).toMatch(new RegExp(`^metals=bone · item bog-lurker-hide-1, .* and ${ids.length - listed.length} more$`));
+    expect((patch.data.match as { ids: string[] }).ids).toEqual(ids);
+    expect(read.pack.problems).toEqual([]);
+  });
+
+  // Purpose: a name the pack writes itself that is longer than the library keeps is a clear problem naming the entry (the
+  // checker fails on it too), not a whole import that fails with "try again"; the other entries still import.
+  it('leaves out an entry whose own name is too long, and names it', () => {
+    const read = readPackJson(
+      pack({
+        items: [
+          { id: 'long-lantern', name: 'Lantern '.repeat(30).trim() },
+          { id: 'short-lantern', name: 'Lantern Warden' },
+        ],
+      }),
+    );
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.pack.entries.filter((e) => e.kind === 'item').map((e) => e.packEntryId)).toEqual(['short-lantern']);
+    expect(read.pack.problems).toEqual([`items: "long-lantern" has a name 239 characters long; ${BRAND.appName} keeps names of up to ${NAME_MAX}; skipped. Shorten it.`]);
+  });
+
+  // Purpose: a name of exactly 200 characters (the database's limit, counted by character) still imports.
+  it('keeps a name of exactly the stored limit, counting characters as the database does', () => {
+    const name = '🏮'.repeat(NAME_MAX);
+    const read = readPackJson(pack({ meta: { name }, items: [{ id: 'lamp', name }] }));
+    expect(read.ok && [read.pack.meta.name, read.pack.entries[0]?.name]).toEqual([name, name]);
+  });
+
+  // Purpose: a patch whose option and kind alone leave no room for one id still gets a name that fits: the ids are counted
+  // ("N ids") and a name still too long is cut, so a patch is never left out for a name the pack didn't write.
+  it('counts the ids, and cuts the name, when the option alone is nearly too long', () => {
+    const ids = ['bog-shield', 'reed-shield'];
+    const byOption = (n: number) => Array.from({ length: n }, (_, i) => `metals=reed-bone-${i + 1}`).join(',');
+    const read = (option: string) => {
+      const result = readPackJson(pack({ patches: [{ byOption: option, match: { kind: 'item', ids }, option: null }] }));
+      return result.ok ? { name: result.pack.entries.find((e) => e.kind === 'patch')?.name ?? '', problems: result.pack.problems } : undefined;
+    };
+    const counted = `${byOption(9)},metals=reed`; // 182 characters: " · item 2 ids" fits, "bog-shield and 1 more" doesn't.
+    expect(read(counted)).toEqual({ name: `${counted} · item 2 ids`, problems: [] });
+    const cut = read(byOption(30));
+    expect(cut?.problems).toEqual([]);
+    expect([...(cut?.name ?? '')].length).toBe(NAME_MAX);
+    expect(cut?.name.endsWith('…')).toBe(true);
+  });
+
+  // Purpose: the limit is the database's: a name of 201 characters, and a GM reference panel's title over 200, are each
+  // left out and named.
+  it('leaves out a name of 201 characters and a reference panel title over 200', () => {
+    const read = readPackJson(
+      pack({
+        items: [{ id: 'lamp-201', name: 'L'.repeat(NAME_MAX + 1) }, { id: 'lamp', name: 'Lamp' }],
+        gmReference: [{ id: 'long-panel', title: 'T'.repeat(NAME_MAX + 5), body: 'Bog lurkers hide.' }],
+      }),
+    );
+    expect(read.ok && read.pack.problems.filter((p) => p.includes('characters long'))).toEqual([
+      `items: "lamp-201" has a name 201 characters long; ${BRAND.appName} keeps names of up to ${NAME_MAX}; skipped. Shorten it.`,
+      `gmReference: "long-panel" has a name 205 characters long; ${BRAND.appName} keeps names of up to ${NAME_MAX}; skipped. Shorten it.`,
+    ]);
+  });
+
+  // Purpose: a pack name longer than the library keeps stops the import with a message that says so.
+  it('refuses a pack name that is too long, and says why', () => {
+    const read = readPackJson(pack({ meta: { name: 'R'.repeat(NAME_MAX + 1) } }));
+    expect(read).toEqual({ ok: false, message: `The pack's name (meta.name) is ${NAME_MAX + 1} characters long; ${BRAND.appName} keeps names of up to ${NAME_MAX}. Shorten it.` });
   });
 
   it('keeps what the file says about itself beyond the keys the app reads', () => {
@@ -99,17 +177,21 @@ describe('reading a pack file', () => {
     expect(read.pack.warnings).toEqual(['races: "marsh-folk": classMaxLevels is empty, so this race has no class limits; every class is offered.']);
   });
 
-  it('a table\'s "gmOnly": false is the flag that opens it to players (fs-1), not a mistaken list; any other non-list still warns', () => {
+  it('a table\'s "gmOnly": false opens it and "gmOnly": true keeps it the GM\'s (fs-1), neither a mistaken list; any other non-list still warns', () => {
+    // Purpose: "gmOnly": true on a GM reference panel or a table is the right mark (07 7c-18), so the checker stays quiet;
+    // a word that is neither true, false nor a list still warns.
     const read = readPackJson(
       pack({
         tables: [
           { id: 'first-whispers', name: 'First whispers', die: 'd4', gmOnly: false, rows: [] },
           { id: 'bog-omens', name: 'Bog omens', die: 'd6', gmOnly: true, rows: [] },
+          { id: 'reed-signs', name: 'Reed signs', die: 'd6', gmOnly: 'yes', rows: [] },
         ],
+        gmReference: [{ id: 'mire-rulings', title: 'Mire rulings', gmOnly: true, entries: [{ heading: 'Sinking', text: 'x' }] }],
       }),
     );
     if (!read.ok) throw new Error(read.message);
-    expect(read.pack.warnings).toEqual(['tables: "Bog omens" has gmOnly that isn\'t a list, so nothing is hidden. Write it like ["cursed"].']);
+    expect(read.pack.warnings).toEqual(['tables: "Reed signs" has gmOnly that isn\'t a list, so nothing is hidden. Write it like ["cursed"].']);
     expect(read.pack.entries.find((e: PackEntry) => e.packEntryId === 'first-whispers')?.data.gmOnly).toBe(false);
   });
 
@@ -254,6 +336,27 @@ describe('reading a pack file', () => {
       'tables: "Fen meetings", row 1, treasure 1: valueOf "per piece" isn\'t "each" or "lot", so its worth is read as the lot\'s.',
       'locations: "The Reed Stair", treasure 1: valueOf 2 isn\'t "each" or "lot", so its worth is read as the lot\'s.',
     ]);
+  });
+
+  it("keeps a place's and an Area's own activities as written, and nothing makes the place a player's entry (SC4, #912)", () => {
+    // Purpose: the importer keeps `playerActions` on a place and on an Area exactly as the pack writes them, with no
+    // warning; a place stays the GM's entry, so its activities reach a player only through the players' read of a shown place.
+    const gate = { id: 'sm-gate', name: 'Lift the sluice gate', group: 'Sluice', text: { blocks: [{ p: 'The chain is rusted.' }] }, source: 'p. 4' };
+    const wheel = { id: 'sm-wheel', name: 'Turn the millwheel', text: 'Two hands on the spoke.' };
+    const read = readPackJson(
+      pack({
+        locations: [
+          { id: 'sm', name: 'The Sunken Mill', type: 'area', playerActions: [wheel] },
+          { id: 'sm-sluice', name: 'The Sluice', type: 'location', parentId: 'sm', playerActions: [gate] },
+        ],
+      }),
+    );
+    if (!read.ok) throw new Error(read.message);
+    const data = (id: string) => read.pack.entries.find((e: PackEntry) => e.packEntryId === id)!.data;
+    expect(data('sm').playerActions).toEqual([wheel]);
+    expect(data('sm-sluice').playerActions).toEqual([gate]);
+    expect(PLAYER_FACING).not.toContain('location');
+    expect(read.pack.warnings).toEqual([]);
   });
 
   it("leaves a row's whole treasure off a table opened to players, whatever its shape, and says so (F7, hard rule 5, #308 ruled A)", () => {

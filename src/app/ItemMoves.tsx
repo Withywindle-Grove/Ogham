@@ -9,9 +9,10 @@ import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory
 import { countWords, isContainer, roomLeft, stackable } from '../modules/inventory/packView.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { ActionBar, DestinationList, HowMany, type Destination } from '../ui/parts.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { rememberPlace, startingPlace } from './lastPlace.ts';
 import { withTheStart } from '../core/nameWords.ts';
+import { tappedButton } from '../ui/onScreen.ts';
 
 /** Where the item goes. */
 export type Placement =
@@ -47,9 +48,10 @@ export function MoveSheet({
 }) {
   const id = useId();
   const [qty, setQty] = useState(line.qty);
-  // Why something can't be chosen: a message, so a toast (A11), never a box in the sheet.
-  const toast = useToast();
-  const setWhy = (text: string) => toast({ text });
+  // Why something can't be chosen: a refusal the app knows at once, so a pop-up (page 92 part 2, 92-T), never a box
+  // in the sheet nor a toast; from the tapped button where the tap gives it (92-8).
+  const blocked = useBlockedSheet();
+  const setWhy = (text: string, button: Element | null = null) => blocked.explain(text, '', button);
   const [otherName, setOtherName] = useState('');
   const many = stackable(line) && line.qty > 1;
 
@@ -62,7 +64,7 @@ export function MoveSheet({
             group: (r.locationId ? 'Party' : 'People') as Destination['group'],
             room: r.locationId ? 'No limit' : undefined,
           })),
-          { id: OTHER, name: 'Someone outside the party…', group: 'People' as const },
+          { id: OTHER, name: 'Someone outside the party', group: 'People' as const },
         ]
       : action === 'put'
         ? [
@@ -99,30 +101,32 @@ export function MoveSheet({
           ? many
             ? `Give ${qty} away`
             : 'Give it away'
-          : `Give${many ? ` ${qty}` : ''} to ${chosen?.name ?? '…'}`
+          : `Give${many ? ` ${qty}` : ''}${chosen ? ` to ${chosen.name}` : ''}`
         : chosen?.id === CARRIED
             ? 'Carry it'
-            : `Put in ${chosen?.name ?? '…'}`;
+            : chosen
+              ? `Put in ${chosen.name}`
+              : 'Put in';
 
-  function confirm() {
+  function confirm(button: Element) {
     if (action === 'drop') return onConfirm(qty, null);
-    if (!chosen) return setWhy('Choose where it goes.');
-    if (chosen.blocked) return setWhy(chosen.blocked === 'Full' ? `${withTheStart(chosen.name)} is full.` : chosen.blocked);
+    if (!chosen) return setWhy('Choose where it goes.', button);
+    if (chosen.blocked) return setWhy(chosen.blocked === 'Full' ? `${withTheStart(chosen.name)} is full.` : chosen.blocked, button);
     if (chosen.id !== OTHER) rememberPlace(action, line.category, chosen.id);
     if (chosen.id === OTHER) {
-      if (!otherName.trim()) return setWhy('Say who or what gets it.');
+      if (!otherName.trim()) return setWhy('Say who or what gets it.', button);
       return onConfirm(qty, { kind: 'away', to: otherName.trim() });
     }
     if (action === 'give') {
       const to = recipients.find((r) => (r.actorId ?? r.locationId) === chosen.id);
-      return to ? onConfirm(qty, { kind: 'give', to }) : setWhy('Choose who gets it.');
+      return to ? onConfirm(qty, { kind: 'give', to }) : setWhy('Choose who gets it.', button);
     }
     if (chosen.id === CARRIED) return onConfirm(qty, { kind: 'carried' });
     return onConfirm(qty, { kind: 'container', containerId: chosen.id, name: chosen.name });
   }
 
   const main = (
-    <button type="button" className="button-primary" aria-busy={busy} onClick={confirm}>
+    <button type="button" className="button-primary" aria-busy={busy} onClick={(event) => confirm(event.currentTarget)}>
       {verb}
     </button>
   );
@@ -137,7 +141,7 @@ export function MoveSheet({
           <p className="auth__meta">{words}</p>
         </div>
       )}
-      {action !== 'drop' && <DestinationList label={action === 'give' ? 'Give to' : 'Move to'} destinations={destinations} selected={picked} onSelect={setPicked} onBlocked={setWhy} />}
+      {action !== 'drop' && <DestinationList label={action === 'give' ? 'Give to' : 'Move to'} destinations={destinations} selected={picked} onSelect={setPicked} onBlocked={(why) => setWhy(why, tappedButton())} />}
       {chosen?.id === OTHER && (
         <label className="field" htmlFor={`${id}-other`}>
           <span className="label">Who or what gets it</span>
@@ -150,6 +154,7 @@ export function MoveSheet({
       <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
         Not now
       </button>
+      {blocked.sheet}
     </Dialog>
   );
 }

@@ -13,6 +13,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { tableOf, type CharacterDetails, type CreationTable } from '../modules/characters/kindredTables.ts';
@@ -91,8 +92,8 @@ async function toWho(user: User, race: string) {
   await user.clear(wit);
   await user.type(wit, '6');
   await next(user);
+  // The pick moves on to Class (ct-1); a Next there would only say "Pick a class first." from the button.
   await pick(user, race);
-  await next(user);
   await pick(user, 'Lantern Warden');
   await next(user);
   if (heading() === 'Adjust scores') await next(user);
@@ -174,8 +175,8 @@ describe('retest 3 in the walk (R3-7, R3-3)', () => {
     await user.click(await screen.findByRole('button', { name: /^Guided/ }));
     await screen.findByRole('heading', { name: /^Scores/ });
     await next(user);
+    // The pick moves on to Class (ct-1); a Next there would only say "Pick a class first." from the button.
     await pick(user, 'Bog folk');
-    await next(user);
     await pick(user, 'Lantern Warden');
     await user.click(screen.getByRole('button', { name: 'Help me choose' }));
     const help = screen.getByRole('region', { name: 'Help me choose' });
@@ -236,7 +237,9 @@ describe('the trinket in Gear (cs-1)', () => {
     // Any table with a die has the typed roll too, the fast path for a rolled result (m5b-long-tables, #571 round 3).
     expect(within(sheet).getByLabelText('What you rolled').getAttribute('inputmode')).toBe('numeric');
     await user.click(within(sheet).getByRole('button', { name: 'Take it' }));
-    expect((await screen.findAllByText('Mark a row first.')).length).toBeGreaterThan(0);
+    // Said from Take it (92-8); its pop-up takes the next tap, so it is closed first.
+    expect(await tipSays('Mark a row first.')).toBeTruthy();
+    await closeTip(user);
     await user.click(within(sheet).getByRole('radio', { name: /^11 to 12 A pebble that is always warm/ }));
     // Marked, not taken.
     expect(tamLines()).toEqual([]);
@@ -322,10 +325,12 @@ describe('the Details step (cs-1)', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findAllByRole('button', { name: 'Send to the GM' });
     // Purpose (cs-11 as the lead ruled, dec-10 D; a Departure from 2026-11-06's B ⚑1, where Skip saved nothing): with
-    // "Skip, leave blank" gone, Next on an untouched step saves the kindred's average age, height and weight, and the
-    // review says each is the average, not rolled.
-    expect(screen.getAllByText(/the average, not rolled/).length).toBeGreaterThan(0);
-    expect(screen.queryByText('Left blank (optional)')).toBeNull();
+    // "Skip, leave blank" gone, Next on an untouched step saves the kindred's average age, height and weight, flagged
+    // as the average; the review shows none of them (F-076, FB-2: not rolled is not shown), so Details reads as left blank.
+    const detailsSection = screen.getByRole('region', { name: 'Details' });
+    expect(within(detailsSection).queryByText(/the average, not rolled/)).toBeNull();
+    expect(within(detailsSection).queryByText(/^Age:/)).toBeNull();
+    expect(within(detailsSection).getByText('Left blank (optional)')).toBeTruthy();
     expect(((tam().fields as { _details?: { averaged?: string[] } })._details?.averaged ?? []).length).toBeGreaterThan(0);
     await user.click(screen.getAllByRole('button', { name: 'Send to the GM' })[0]!);
     await waitFor(() => expect(tam().approval).toBe('pending'));
@@ -410,9 +415,9 @@ describe('the Details step (cs-1)', () => {
     await screen.findAllByRole('button', { name: 'Send to the GM' });
     expect(screen.getByText('Looks: Webbed fingers')).toBeTruthy();
     expect(screen.getByText('Age: 140 years')).toBeTruthy();
-    // Left at the average: said in words, as information (final drafts D).
-    expect(screen.getByText('Height: 4 ft 4 in, the average, not rolled')).toBeTruthy();
-    expect(screen.getByText('Weight: 165 lb, the average, not rolled')).toBeTruthy();
+    // Left at the average, not rolled: not shown (F-076, FB-2; was said in words under final drafts D), though saved.
+    expect(screen.queryByText(/^Height:/)).toBeNull();
+    expect(screen.queryByText(/^Weight:/)).toBeNull();
     expect(screen.getByText('Moss: Lichen along the knuckles')).toBeTruthy();
     expect((tam().fields as { _details?: unknown })._details).toEqual({ tables: { 'stone-kin-looks': 'Webbed fingers' }, age: '140', height: '52', weight: '165', growth: ['Lichen along the knuckles'], averaged: ['height', 'weight'] });
     // Change › on the review: the step again with what was saved, Next back to the review.
@@ -501,8 +506,8 @@ describe('the details on the sheet (cs-1: all editable later from the sheet)', (
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
-    await user.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Full character sheet' }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Full character sheet' }));
     // The Combat block is gone (plan m5b-sheet-revised A1); the sheet is open once its Level row is there.
     await screen.findByRole('region', { name: 'Level' });
     return user;
@@ -746,7 +751,9 @@ describe('a short trinket table marks, then Take it (cts-8)', () => {
     expect(within(sheet).getByText('Roll d4, then mark your row.')).toBeTruthy();
     expect(within(sheet).queryByRole('textbox', { name: 'Or type your own' })).toBeNull();
     await user.click(within(sheet).getByRole('button', { name: 'Take it' }));
-    expect((await screen.findAllByText('Mark a row first.')).length).toBeGreaterThan(0);
+    // Said from Take it (92-8); its pop-up takes the next tap, so it is closed first.
+    expect(await tipSays('Mark a row first.')).toBeTruthy();
+    await closeTip(user);
     await user.click(within(sheet).getByRole('radio', { name: /A snail shell painted blue/ }));
     expect(screen.getByRole('dialog', { name: 'Trinket' })).toBeTruthy();
     expect(tamLines()).toEqual([]);

@@ -129,10 +129,10 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
    * withMergeHook with a passing check, an origin on GitHub, and the tip's check runs read from a file in place of
    * GitHub (OGHAM_TIP_GREEN_RUNS): `database` with this conclusion, or still running when it is null.
    */
-  function withTip(databaseConclusion) {
+  function withTip(databaseConclusion, more = {}) {
     const runs = join(tmpdir(), `tip-runs-${process.pid}-${Date.now()}.json`);
     const database = databaseConclusion === null ? { status: 'in_progress', conclusion: null } : { status: 'completed', conclusion: databaseConclusion };
-    writeFileSync(runs, JSON.stringify({ pr_open: true, check_runs: [{ id: 1, name: 'check', status: 'completed', conclusion: 'success' }, { id: 2, name: 'database', ...database }] }));
+    writeFileSync(runs, JSON.stringify({ ...more, pr_open: true, check_runs: [{ id: 1, name: 'check', status: 'completed', conclusion: 'success' }, { id: 2, name: 'database', ...database }] }));
     const ctx = withMergeHook('#!/bin/sh\ntouch "$PWD/check-ran"\n', { OGHAM_TIP_GREEN_RUNS: runs });
     ctx.git('remote', 'add', 'origin', 'https://github.com/example/repo.git');
     return { ...ctx, runs };
@@ -172,6 +172,54 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(result.stdout).toContain('--fixes-red names side as its fix');
     expect(git('rev-parse', 'HEAD^1')).toBe(before);
     expect(git('log', '-1', '--format=%s')).toBe('merge side');
+    expect(existsSync(join(repo, 'check-ran'))).toBe(true);
+  });
+
+  // The word after --fixes-red must be a ref git knows (retro of light, speed and charge, finding 2: `--fixes-red -m`
+  // took -m as the fix): a fake ref, an option, an empty word or nothing after it is refused with the usage line, and
+  // nothing merges; the log gets an `end args` line and an `out args` line naming the file with the message (review of
+  // PR 1396, nit 5: an empty word skipped the refusal).
+  it.each([
+    ['a fake ref', ['--fixes-red', 'no-such-branch']],
+    ['an option', ['--fixes-red', '-m', 'merge side', 'side']],
+    ['an empty word', ['side', '--fixes-red', '']],
+    ['nothing', ['side', '--fixes-red']],
+  ])('refuses --fixes-red followed by %s, with the usage line', (_, extra) => {
+    const { git, run, runs, repo, log } = withTip('failure');
+    const start = git('rev-parse', 'HEAD');
+    const refused = run('git', 'merge', '--no-ff', '-q', ...extra);
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(refused.stdout).toContain('--fixes-red must be followed by the fix branch');
+    expect(refused.stdout).toContain('Usage: scripts/check-slot.sh git merge --no-ff [-m "<message>"] --fixes-red <fix branch>');
+    expect(git('rev-parse', 'HEAD')).toBe(start);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(false);
+    expect(log()).toMatch(/ end args rc=1 secs=0 /);
+    const out = /^\S+ out args (\S+)$/m.exec(log())?.[1];
+    expect(out && readFileSync(out, 'utf8')).toContain('--fixes-red must be followed by the fix branch');
+  });
+
+  // A tip whose pull request conflicts with main is refused, even with green runs from before the conflict (retro of
+  // dungeon maps, finding 3: GitHub starts no CI run on it, and DM-G merged with no CI).
+  it('refuses a merge onto a tip whose pull request conflicts with main', () => {
+    const { git, run, runs, repo } = withTip('success', { pr_number: 972, mergeable: false });
+    const start = git('rev-parse', 'HEAD');
+    const refused = run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side');
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(refused.stdout).toContain('PR #972 conflicts with main');
+    expect(git('rev-parse', 'HEAD')).toBe(start);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(false);
+  });
+
+  // Its fix is main merged in, named with --fixes-red (here `side` stands for origin/main).
+  it('merges main in, named with --fixes-red, onto a tip that conflicts with main', () => {
+    const { git, run, runs, repo } = withTip('success', { pr_number: 972, mergeable: false });
+    const before = git('rev-parse', 'HEAD');
+    const result = run('git', 'merge', '--no-ff', '-q', '-m', 'merge main', '--fixes-red', 'side');
+    rmSync(runs, { force: true });
+    expect(result.status).toBe(0);
+    expect(git('rev-parse', 'HEAD^1')).toBe(before);
     expect(existsSync(join(repo, 'check-ran'))).toBe(true);
   });
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The item's pop-up (FX2-8, #749; fx2-6, fx2-7; frames 72-B4, B5, B5b, B5c): the Pack's pop-up (ItemSheet) and the
 // item's entry (ItemEntry: Add item, the stock table, the weapon skills step) draw the same fields from the one reader,
-// a kind each; the rows (Give to…, Put in…, Drop) are as built; an unidentified line tells no more than its face.
+// a kind each; the rows (Give to, Put in, Drop) are as built; an unidentified line tells no more than its face.
 // Invented content only.
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
@@ -128,15 +128,16 @@ describe("the item's pop-up and the item's entry read alike (FX2-8)", () => {
     expect(lines.slice(-3)).toEqual(['Ammunition 12 sling stones', 'Cost 3 herons', 'Weight 15 coins']);
   });
 
-  // Purpose: the item's rows are as built: Give to…, Put in… and Drop, Drop last.
-  it('keeps Give to…, Put in… and Drop as built', () => {
+  // Purpose: the item's actions are 85-B1's (LR-7, #1028): Move to, with the basket among its places, then Give to and
+  // Drop in the leaving fill, Drop last.
+  it('has Move to with the basket, then Give to and Drop, Drop last', () => {
     const bag = line('Reed basket', 'gear', { container: { capacityCoin: 100 } });
     render(<Sheet item={line('Storm lantern', 'light', LANTERN)} lines={[bag]} />);
     const rows = within(screen.getByRole('region', { name: 'Storm lantern' }))
       .getAllByRole('button')
       .map((b) => b.textContent ?? '');
-    expect(rows.some((r) => r.startsWith('Give to…'))).toBe(true);
-    expect(rows.some((r) => r.startsWith('Put in…'))).toBe(true);
+    expect(within(screen.getByRole('radiogroup', { name: 'Move to' })).getByRole('radio', { name: 'Reed basket' })).toBeTruthy();
+    expect(rows.some((r) => r === 'Give to')).toBe(true);
     expect(rows.at(-1)).toMatch(/^Drop/);
   });
 

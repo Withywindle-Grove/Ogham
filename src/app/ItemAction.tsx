@@ -1,5 +1,5 @@
 // A thing's own button at the right of its row (dec-13 C6; sb-2, md-1, ic-3): on the Player screen the stacked button,
-// its ruled icon above its word, every one one size (`StackedButton`); elsewhere (the Pack tab's At hand group, whose
+// its ruled icon at the left of its word (#1130), every one one size (`StackedButton`); elsewhere (the Pack tab's At hand group, whose
 // stacked buttons wait for their own frame, K25) the small word button it always was. Drawn once here so At hand's rows
 // and the weapon in hand's block (C14) carry the same buttons: Wield, Attack, the mode buttons (Quiver, Pouch, Grip,
 // Stance), Use, Light, Put out, and use one up (Fire, Drink, Eat).

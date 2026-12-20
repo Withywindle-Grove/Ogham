@@ -16,7 +16,7 @@
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -137,7 +137,8 @@ for (const size of SIZES) {
       const { of } = await pageCount(dialog);
       const seen = new Set<string>();
       for (let n = 1; n <= of; n += 1) {
-        for (const table of await shown(dialog).locator('table').all()) {
+        // A page may hold no table; `seen` below proves the three tables were found.
+        for (const table of await allOf(shown(dialog).locator('table'), { atLeast: 0 })) {
           const caption = ((await table.locator('caption').textContent()) ?? '').trim();
           const marked = table.locator('tr.book-table__marked');
           if (/advancement/.test(caption) && (await table.locator('tbody tr td:first-child', { hasText: /^3(, your level)?$/ }).count()) > 0) {

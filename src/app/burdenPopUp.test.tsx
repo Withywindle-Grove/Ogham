@@ -22,7 +22,7 @@
 //      Pack page still draws it).
 //   9. The GM's character overview opens the same pop-up (d5-19, 2026-11-20), with the setting's source at its foot,
 //      over the overview, which stays open; nothing opens in place, and closing it returns focus to the burden.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -203,6 +203,17 @@ describe('the burden’s levels as a pop-up (tfb-4)', () => {
     expect(tables.map((t) => t.title)).toEqual(['Encumbrance by slots carried']);
     expect(tables[0]!.rows.at(-1)![0]).toBe('More');
     expect(tables[0]!.marked).toBe(tables[0]!.rows.length - 1);
+  });
+
+  // Purpose (#1133 B, K1; Francis, 2026-12-17: "behind i"): the levels' pop-up every app host opens says what small gear
+  // weighs, as its own line; a setting with no small-gear weight has no such line.
+  it('says what small gear weighs in the levels’ pop-up, where the setting gives it', () => {
+    const withGear = combineEncumbrance([
+      { mode: 'coin', coin: { maxLoadCoin: 1200, tiers: [{ label: 'Light', max: 400, movement: '120 paces' }], overMax: '', miscGearCoin: 80 } },
+    ]);
+    const load = coin(100) as Extract<CarriedLoad, { mode: 'coin' | 'slot' }>;
+    expect(burdenParts(load, withGear).lines).toContainEqual({ label: 'Small gear', words: 'counts as 80 coins’ weight.' });
+    expect(burdenParts(load, coinRules).lines.map((l) => l.label)).not.toContain('Small gear');
   });
 
   // Purpose 3, two bands at the same speed: neither alone sets it, so one table still, the band whose levels give it.
@@ -464,5 +475,45 @@ describe('the GM’s character overview (d5-19)', () => {
     expect(screen.queryByRole('dialog', { name: 'Encumbrance' })).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Brannoch' })).toBeTruthy();
     expect(document.activeElement).toBe(tier);
+  });
+
+  // Purpose (review of PR 1381, nit 10; cs-22): a purse read that fails after one that worked is handled as no coin,
+  // never the coin last read: the load drops back to what the lines weigh.
+  it('weighs no coin once the purse cannot be read, not the coin of the last read', async () => {
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    const sam = world.addPerson('sam@lantern.example', 'Sam');
+    const brannoch = await addP1Character(world, { gm, sam, fenPack: JSON.parse(fixture) as Record<string, Record<string, unknown>[]> });
+    const campaign = world.tables.actors.find((a) => a.id === brannoch)!.campaign_id as string;
+    world.signInAs(gm);
+    await world.db.from('purses' as never).select('*');
+    world.tables.purses.find((p) => p.actor_id === brannoch)!.coins = { bit: 100 };
+    const setting = await loadCampaignSetting(world.db, gm, campaign);
+    const settings = world.tables.campaigns.find((c) => c.id === campaign)!.settings;
+    const overview = (refresh: number) => (
+      <CharacterOverview
+        db={world.db}
+        user={{ id: gm, roles: { [campaign]: 'gm' } }}
+        character={{ id: brannoch, campaignId: campaign, name: 'Brannoch', ownerUserId: sam, level: 1, hpCurrent: null, hpMax: null, archived: false }}
+        setting={setting}
+        settings={settings}
+        showHp
+        refresh={refresh}
+        onClose={() => undefined}
+      />
+    );
+    const { rerender } = render(overview(0));
+    const figure = async () => {
+      const tile = await within(screen.getByRole('dialog', { name: 'Brannoch' })).findByRole('button', { name: /^Encumbrance: / });
+      return Number(/([\d,]+) of [\d,]+ coins’ weight/.exec(tile.getAttribute('aria-label') ?? '')![1]!.replace(/,/g, ''));
+    };
+    await waitFor(async () => expect(await figure()).toBeGreaterThanOrEqual(100));
+    const withCoin = await figure();
+    const from = world.db.from.bind(world.db);
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      if (table === 'purses') throw new Error('offline');
+      return from(table as never);
+    }) as never);
+    rerender(overview(1));
+    await waitFor(async () => expect(await figure()).toBe(withCoin - 100));
   });
 });

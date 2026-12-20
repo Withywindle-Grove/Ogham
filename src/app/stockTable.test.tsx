@@ -13,6 +13,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { undoChange } from '../core/undo.ts';
 import { resetStock, setStock } from '../modules/requests/shopStock.ts';
 import type { StockShop } from '../modules/requests/stockTable.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -67,6 +68,8 @@ function show(shop: StockShop = STALL, townSize: string | null = 'small town') {
 const rowOf = (name: string) => screen.getAllByRole('row').find((r) => within(r).queryAllByRole('cell')[0]?.textContent === name)!;
 const stateOf = (name: string) => within(rowOf(name)).getByRole('radiogroup').getAttribute('aria-label');
 const lines = (type: string) => world.tables.events.filter((e) => e.type === type && e.campaign_id === campaign);
+/** The log's Undo (the door LogView uses) on the newest line of one type: `undoChange` on that line's id. */
+const logUndo = (type: string) => runCommand(registry, world.db, gm(), undoChange, { campaignId: campaign, eventId: String(lines(type).at(-1)!.id), authorUserId: gmId });
 
 beforeEach(() => {
   world = createFakeDb();
@@ -103,34 +106,25 @@ describe("The GM's stock as the book's table (piece J, TC10)", () => {
     expect(within(rowOf('Carriage wheel')).getByRole('radio', { name: 'Not in stock' }).getAttribute('aria-checked')).toBe('true');
   });
 
-  // Purpose (seam 1): a flip writes today's answer at once with Undo; Undo puts the thing back on "?".
-  it('writes a flip for today, with Undo', async () => {
+  // Purpose (seam 1; page 92 part 2, 92-6): a flip writes today's answer at once with no toast (its switch glows and the
+  // row reads the answer); the log's Undo on its line puts the thing back on "?".
+  it('writes a flip for today with no toast, and the log’s Undo puts the thing on "?"', async () => {
     seed(SHORT);
     show();
     const user = userEvent.setup();
     await screen.findByRole('table');
     await user.click(within(rowOf('A coil of rope')).getByRole('radio', { name: 'In stock' }));
-    await screen.findByText('A coil of rope: in stock today');
+    await waitFor(() => expect(stateOf('A coil of rope')).toBe('A coil of rope, stocked today'));
+    expect(screen.queryByText('A coil of rope: in stock today')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(lines('stock.set')).toHaveLength(1);
     expect(world.tables.shop_stock.filter((r) => !r.undone).map((r) => [r.service_id, r.item_id, r.day, r.answer])).toEqual([['stall', 'rope', 1, 'in']]);
-    await waitFor(() => expect(stateOf('A coil of rope')).toBe('A coil of rope, stocked today'));
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(stateOf('A coil of rope')).toBe('A coil of rope, stocked today: not decided'));
+    expect(await logUndo('stock.set')).toMatchObject({ ok: true });
+    await waitFor(() => expect(world.tables.shop_stock.filter((r) => !r.undone && r.item_id === 'rope').map((r) => r.answer)).not.toContain('in'));
   });
 
-  // Purpose (seam 2, #711): the GM flips the rope, then another thing's stock changes before the toast goes; Undo on the
-  // rope's toast puts the rope back on "?" and leaves the other thing's answer alone.
-  it('Undo on one flip undoes that thing, not a later flip of another', async () => {
-    seed(SHORT);
-    show();
-    const user = userEvent.setup();
-    await screen.findByRole('table');
-    await user.click(within(rowOf('A coil of rope')).getByRole('radio', { name: 'In stock' }));
-    await screen.findByText('A coil of rope: in stock today');
-    await runCommand(registry, world.db, gm(), setStock, { campaignId: campaign, serviceId: 'stall', itemId: 'spyglass', day: 1, answer: 'out' });
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(world.tables.shop_stock.filter((r) => !r.undone).map((r) => [r.item_id, r.answer])).toEqual([['spyglass', 'out']]));
-  });
+  // (The "Undo on one flip leaves a later flip of another thing" case is the log's own test below: 'the log’s Undo on one
+  // flip leaves a later flip of another thing'. The toast it used to run on is gone, page 92 part 2.)
 
   // Purpose (review bug 2): with the table open, the day turns; the next flip writes the new day, never the day the table first read.
   it('writes the new day after the day turns with the table open', async () => {
@@ -153,8 +147,9 @@ describe("The GM's stock as the book's table (piece J, TC10)", () => {
     });
   });
 
-  // Purpose (seam 1): Reset writes one line for every thing with a chance, and one Undo puts the answers back.
-  it('resets in one line, with one Undo', async () => {
+  // Purpose (seam 1; page 92 part 2, 92-7): Reset writes one line for every thing with a chance, with no toast (every row
+  // reads "?"), and the log's one Undo puts the answers back.
+  it('resets in one line, with no toast and one log Undo', async () => {
     seed(SHORT);
     await runCommand(registry, world.db, gm(), setStock, { campaignId: campaign, serviceId: 'stall', itemId: 'rope', day: 1, answer: 'in' });
     await runCommand(registry, world.db, gm(), setStock, { campaignId: campaign, serviceId: 'stall', itemId: 'spyglass', day: 1, answer: 'out' });
@@ -163,18 +158,19 @@ describe("The GM's stock as the book's table (piece J, TC10)", () => {
     await screen.findByRole('table');
     expect(stateOf('A coil of rope')).toBe('A coil of rope, stocked today');
     await user.click(screen.getByRole('button', { name: "Reset today's stock" }));
-    await screen.findByText('Stock reset: 2 things back on “?”');
     // One log line: the reset's row changes are one request.
-    expect(new Set(lines('stock.reset').map((e) => e.request_id)).size).toBe(1);
     await waitFor(() => expect(stateOf('A coil of rope')).toBe('A coil of rope, stocked today: not decided'));
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(stateOf('A coil of rope')).toBe('A coil of rope, stocked today'));
-    expect(within(rowOf(SHORT[4]!.name)).getByRole('radio', { name: 'Not in stock' }).getAttribute('aria-checked')).toBe('true');
+    expect(new Set(lines('stock.reset').map((e) => e.request_id)).size).toBe(1);
+    expect(screen.queryByText('Stock reset: 2 things back on “?”')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(await logUndo('stock.reset')).toMatchObject({ ok: true });
+    // The log is outside the table, so the answers are read from the stored rows (the table reads them again when opened).
+    await waitFor(() => expect(world.tables.shop_stock.filter((r) => !r.undone).map((r) => [r.item_id, r.answer]).sort()).toEqual([['rope', 'in'], ['spyglass', 'out']]));
   });
 
   // Purpose (review of #784, finding 1): Reset's Undo takes back this Reset, even when the first row it could name is
   // already on "?" from an earlier Reset (the database writes no event on a row the Reset leaves as it is).
-  it('Undo on a Reset puts back what this Reset changed, with a row already on "?" first', async () => {
+  it('the log’s Undo on a Reset puts back what this Reset changed, with a row already on "?" first', async () => {
     seed(SHORT);
     await runCommand(registry, world.db, gm(), setStock, { campaignId: campaign, serviceId: 'stall', itemId: 'rope', day: 1, answer: 'in' });
     await runCommand(registry, world.db, gm(), resetStock, { campaignId: campaign, serviceId: 'stall', day: 1, itemIds: ['rope'] });
@@ -183,8 +179,8 @@ describe("The GM's stock as the book's table (piece J, TC10)", () => {
     const user = userEvent.setup();
     await screen.findByRole('table');
     await user.click(screen.getByRole('button', { name: "Reset today's stock" }));
-    await screen.findByText(/^Stock reset:/);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.shop_stock.filter((r) => !r.undone && r.item_id === 'spyglass').map((r) => r.answer)).toEqual(['undecided']));
+    expect(await logUndo('stock.reset')).toMatchObject({ ok: true });
     await waitFor(() => expect(world.tables.shop_stock.filter((r) => !r.undone && r.item_id === 'spyglass').map((r) => r.answer)).toEqual(['in']));
     expect(world.tables.shop_stock.filter((r) => !r.undone && r.item_id === 'rope').map((r) => r.answer)).toEqual(['undecided']);
   });

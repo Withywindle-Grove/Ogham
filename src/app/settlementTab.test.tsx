@@ -4,8 +4,10 @@
 //   1. A player whose character is in a settlement sees Settlement in the Scene's place, never both; a player whose
 //      character is not sees the Scene. The phone keeps five tabs at most.
 //   2. The GM's tab follows the party: Settlement while the party is in a settlement and no expedition is open; Scene
-//      while one is open. The ⋯ opens the other tab and holds the Asynchronous toggle, which acts at once with Undo.
-//   3. Start downtime and End downtime are on no screen.
+//      while one is open. The play tab's items (in the drawer's As the GM on a tablet and a PC, whose Menu bar has no
+//      ⋯) open the other tab and hold the Asynchronous toggle, which acts at once with Undo.
+//   3. On the Settlement tab the top bar names the settlement and its size (⚑1 of #1143, ruled 2026-12-20).
+//   4. Start downtime and End downtime are on no screen.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -72,28 +74,40 @@ async function open(person: string) {
   return user;
 }
 
-const mainTabs = () => within(screen.getByRole('navigation', { name: 'Main' }));
-const gmTabs = () => within(screen.getByRole('navigation', { name: 'Campaign sections' }));
+/** Opens the Menu bar's drawer (a tablet and a PC change tab there, mpd-2): the whole drawer and its Sections. */
+async function openDrawer(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: 'Menu' }));
+  const drawer = screen.getAllByRole('dialog').at(-1)!;
+  return { drawer: within(drawer), sections: within(await within(drawer).findByRole('region', { name: 'Sections' })) };
+}
+
+/** The Menu bar's title: on the Settlement tab, the settlement's name and its size (⚑1 of #1143). */
+const barTitle = () => document.querySelector('.top-row--menu-bar .top-row__title')?.textContent ?? '';
+/** The Settlement tab itself, named by its settlement. */
+const settlementTab = (name: string) => screen.queryByRole('region', { name });
 
 describe('which tab a player gets (ts-3)', () => {
-  // Purpose: a character in a settlement gives its player the Settlement tab in the Scene's place, never both.
-  it('shows Settlement, not Scene, to the player of a character in a settlement', async () => {
+  // Purpose: a character in a settlement gives its player the Settlement tab in the Scene's place, never both, and the
+  // top bar names the settlement there, with no size (a player reads no place row before it is shown, hard rule 5).
+  it('shows Settlement, not Scene, to the player of a character in a settlement, named in the top bar', async () => {
     settle(wren);
     const user = await open(sam);
-    await waitFor(() => expect(mainTabs().getByRole('button', { name: /^Settlement\b/ })).toBeTruthy());
-    expect(mainTabs().queryByRole('button', { name: /^Scene\b/ })).toBeNull();
-    await user.click(mainTabs().getByRole('button', { name: /^Settlement\b/ }));
-    expect(await screen.findByRole('heading', { name: 'Mossford' })).toBeTruthy();
-    // A player reads no place row before it is shown (hard rule 5): no size, and never "GM".
+    const { sections } = await openDrawer(user);
+    await waitFor(() => expect(sections.getByRole('button', { name: /^Settlement\b/ })).toBeTruthy());
+    expect(sections.queryByRole('button', { name: /^Scene\b/ })).toBeNull();
+    await user.click(sections.getByRole('button', { name: /^Settlement\b/ }));
+    await waitFor(() => expect(settlementTab('Mossford')).toBeTruthy());
+    expect(barTitle()).toBe('Mossford');
     expect(screen.queryByText(/Small town/)).toBeNull();
   });
 
   // Purpose: a character not in a settlement keeps the Scene, even while another character is in one.
   it('keeps the Scene for the player of a character in no settlement', async () => {
     settle(tam);
-    await open(sam);
-    await waitFor(() => expect(mainTabs().getByRole('button', { name: /^Scene\b/ })).toBeTruthy());
-    expect(mainTabs().queryByRole('button', { name: /^Settlement\b/ })).toBeNull();
+    const user = await open(sam);
+    const { sections } = await openDrawer(user);
+    await waitFor(() => expect(sections.getByRole('button', { name: /^Scene\b/ })).toBeTruthy());
+    expect(sections.queryByRole('button', { name: /^Settlement\b/ })).toBeNull();
   });
 
   // Purpose: Settlement takes Scene's slot in each tab list, so the phone's bar holds five at most, a caster's too.
@@ -123,45 +137,50 @@ describe('which tab a player gets (ts-3)', () => {
   });
 });
 
-describe("the GM's tab and its ⋯ (87-B1, 87-B2)", () => {
-  // Purpose: with the party in a settlement and no expedition open, the GM's tab is Settlement, its head the name and size.
-  it('follows the party to Settlement, and the ⋯ opens the Scene', async () => {
+describe("the GM's tab and its items (87-B1, 87-B2)", () => {
+  // Purpose: with the party in a settlement and no expedition open, the GM's tab is Settlement, the top bar names the
+  // settlement and its size in the campaign's place, and the drawer's As the GM opens the Scene and back.
+  it('follows the party to Settlement, named in the top bar, and the drawer opens the Scene', async () => {
     settle(wren);
     settle(tam);
     const user = await open(gm);
-    expect(await screen.findByRole('heading', { name: 'Mossford' })).toBeTruthy();
-    expect(screen.getByText('Small town')).toBeTruthy();
-    expect(gmTabs().getByRole('button', { name: /^Settlement\b/ })).toBeTruthy();
-    expect(gmTabs().queryByRole('button', { name: /^Scene\b/ })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Account and device options' }));
-    await user.click(await screen.findByRole('button', { name: 'View the Scene tab' }));
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Mossford' })).toBeNull());
-    expect(gmTabs().getByRole('button', { name: /^Scene\b/ })).toBeTruthy();
-    // And back, from the Scene's ⋯.
-    await user.click(screen.getByRole('button', { name: 'Account and device options' }));
-    await user.click(await screen.findByRole('button', { name: 'View the Settlement tab' }));
-    expect(await screen.findByRole('heading', { name: 'Mossford' })).toBeTruthy();
+    await waitFor(() => expect(settlementTab('Mossford')).toBeTruthy());
+    await waitFor(() => expect(barTitle()).toBe('Mossford Small town'));
+    expect(screen.queryByRole('button', { name: /^Rename/ })).toBeNull();
+    let { drawer, sections } = await openDrawer(user);
+    expect(sections.getByRole('button', { name: /^Settlement\b/ })).toBeTruthy();
+    expect(sections.queryByRole('button', { name: /^Scene\b/ })).toBeNull();
+    await user.click(drawer.getByRole('button', { name: 'View the Scene tab' }));
+    await waitFor(() => expect(settlementTab('Mossford')).toBeNull());
+    // Every other tab keeps the campaign's name in the bar.
+    expect(barTitle()).toBe('The Ash Barrows');
+    ({ drawer, sections } = await openDrawer(user));
+    expect(sections.getByRole('button', { name: /^Scene\b/ })).toBeTruthy();
+    await user.click(drawer.getByRole('button', { name: 'View the Settlement tab' }));
+    await waitFor(() => expect(settlementTab('Mossford')).toBeTruthy());
   });
 
   // Purpose: while an expedition is open the GM's tab is the Scene, however many characters stay in a settlement.
   it('keeps the Scene while an expedition is open', async () => {
     settle(tam);
     world.tables.expeditions.push({ id: 'trip', campaign_id: campaign, session_id: null, mode: 'delve', started_at: 0, ended_at: null, who_went: [wren], summary: null, started_by: gm, undone: false, version: 1 });
-    await open(gm);
-    await waitFor(() => expect(gmTabs().getByRole('button', { name: /^Scene\b/ })).toBeTruthy());
-    expect(screen.queryByRole('heading', { name: 'Mossford' })).toBeNull();
+    const user = await open(gm);
+    const { sections } = await openDrawer(user);
+    await waitFor(() => expect(sections.getByRole('button', { name: /^Scene\b/ })).toBeTruthy());
+    expect(settlementTab('Mossford')).toBeNull();
   });
 
-  // Purpose: the Asynchronous toggle in the ⋯ acts at once, and its Undo puts the campaign's setting back (ts-45).
+  // Purpose: the Asynchronous toggle in the drawer acts at once, and its Undo puts the campaign's setting back (ts-45).
   it('turns Asynchronous on at once, with Undo', async () => {
     settle(wren);
     const user = await open(gm);
-    await screen.findByRole('heading', { name: 'Mossford' });
-    await user.click(screen.getByRole('button', { name: 'Account and device options' }));
-    const toggle = await screen.findByRole('switch', { name: /Asynchronous/ });
+    await waitFor(() => expect(settlementTab('Mossford')).toBeTruthy());
+    const { drawer } = await openDrawer(user);
+    const toggle = await drawer.findByRole('switch', { name: /Asynchronous/ });
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     await user.click(toggle);
     await waitFor(() => expect(world.tables.campaigns.find((c) => c.id === campaign)?.asynchronous).toBe(true));
+    await user.keyboard('{Escape}');
     await user.click(await screen.findByRole('button', { name: /Undo/ }));
     // The fake's campaign starts with no value for it (the database's default is false): Undo puts that back.
     await waitFor(() => expect(world.tables.campaigns.find((c) => c.id === campaign)?.asynchronous ?? false).toBe(false));

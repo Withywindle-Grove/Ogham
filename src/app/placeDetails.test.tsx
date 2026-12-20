@@ -25,9 +25,11 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { HandRow } from '../modules/expedition/pieceNames.ts';
 import type { Piece } from '../modules/expedition/placePlay.ts';
+import type { RuleBlock } from '../modules/expedition/placeRules.ts';
 import type { BookDetail } from './BookDetail.tsx';
 import { PieceRow } from './PlaceCard.tsx';
-import { bookFoldOf, cardLinesAtHand, type AtHandRead } from './placeLinesAtHand.ts';
+import { bookFoldOf } from './bookFold.ts';
+import { cardLinesAtHand, type AtHandRead } from './placeLinesAtHand.ts';
 import { BookTextFold } from './PlaceFacts.tsx';
 
 afterEach(cleanup);
@@ -87,14 +89,14 @@ describe('1. no label under a piece (fxl-2, replacing l4-2)', () => {
 });
 
 describe('2. a tap on a row', () => {
-  // Purpose: a full row and a short row each open their one pop-up, named by the row's name.
+  // Purpose: a full row and a short row each open their one pop-up, named by the row's name, its count in the title (ff-1).
   it('opens the pop-up from a full row and from a short row', async () => {
     const user = userEvent.setup();
     const short: HandRow<BookDetail> = { form: 'short', kind: 'npc', name: 'Old Harl', count: null, detail: harl, words: 'Same stat line as the Ferryman.' };
     draw(sailcloth(false), [full(ferryman, '3'), short]);
     expect(screen.getByText('Same stat line as the Ferryman.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Ferryman: read it' }));
-    expect(within(screen.getByRole('dialog')).getByText('How many: 3')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Ferryman (3)' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: 'Old Harl: read it' }));
     expect(screen.getByRole('dialog', { name: 'Old Harl' })).toBeTruthy();
@@ -136,11 +138,14 @@ describe('4. the fold (fx3-10, replacing sf-24\'s quiet line; page 77, 77-H1; F1
   const text = { blocks: [{ kind: 'p' as const, lead: '', text: 'A cog on her side on the bar.' }], firstLine: 'A cog on her side on the bar.' };
   const eel: BookDetail = { name: 'Eel', shown: block([{ label: 'Level', value: '2' }]), source: null };
   const harlShort: HandRow<BookDetail> = { form: 'short', kind: 'npc', name: 'Old Harl', count: null, detail: harl, words: 'Same stat line as the Ferryman.' };
-  const fold = (hasPieces: boolean, rows: { statLines: HandRow<BookDetail>[]; items: HandRow<BookDetail>[] } | null, words: typeof text | null = text) => bookFoldOf(hasPieces, words, rows);
+  // A place with pieces: its one piece says the book's paragraph.
+  const fold = (hasPieces: boolean, rows: { statLines: HandRow<BookDetail>[]; items: HandRow<BookDetail>[] } | null, words: { blocks: RuleBlock[]; firstLine: string } | null = text) =>
+    bookFoldOf(hasPieces ? [{ text: 'A cog on her side on the bar.' }] : [], words, rows);
 
-  // Purpose: on a place with pieces, the folded row names its rows ("Eel, Old Harl") in place of the book's first line;
-  // opened, it holds only those rows, under "Stat lines", with no book words and no quiet line; it has no eye.
-  it('names its rows folded and holds only them on a place with pieces', async () => {
+  // Purpose: on a place whose pieces say every book word, the folded row names its rows ("Eel, Old Harl") in place of
+  // the book's first line; opened, it holds only those rows, under "Stat lines", with no book words and no quiet line;
+  // it has no eye.
+  it('names its rows folded and holds only them when the pieces say every word', async () => {
     const user = userEvent.setup();
     render(<BookTextFold fold={fold(true, { statLines: [full(eel), harlShort], items: [] })!} />);
     const row = screen.getByRole('button', { name: /From the book, for the GM/ });
@@ -156,9 +161,26 @@ describe('4. the fold (fx3-10, replacing sf-24\'s quiet line; page 77, 77-H1; F1
     expect(screen.queryByRole('button', { name: /Show players|Hide from players/ })).toBeNull();
   });
 
-  // Purpose: on a place with pieces and no row left, no fold is drawn.
-  it('draws no fold when no row is left', () => {
+  // Purpose: on a place whose pieces say every book word and no row left, no fold is drawn.
+  it('draws no fold when every word is said and no row is left', () => {
     expect(fold(true, { statLines: [], items: [] })).toBeNull();
+  });
+
+  // Purpose: on a place with pieces, the opened fold shows the book's lines no piece says, a person's "Wants" and
+  // "Fears" (#1299), above the rows; the paragraph a piece says shows only as the list's sub-heading, its first sentence.
+  it("shows the book's lines no piece says on a place with pieces", async () => {
+    const user = userEvent.setup();
+    const book = { blocks: [...text.blocks, { kind: 'list' as const, items: ['Wants: The eel dead.', 'Fears: The bar at low tide.'] }], firstLine: text.firstLine };
+    render(<BookTextFold fold={fold(true, { statLines: [full(eel)], items: [] }, book)!} />);
+    const row = screen.getByRole('button', { name: /From the book, for the GM/ });
+    expect(within(row).getByText('Eel')).toBeTruthy();
+    await user.click(row);
+    const body = screen.getByRole('region', { name: 'From the book, for the GM' });
+    expect(within(body).getByText('Wants: The eel dead.')).toBeTruthy();
+    expect(within(body).getByText('Fears: The bar at low tide.')).toBeTruthy();
+    expect(within(body).getByRole('heading', { name: 'A cog on her side on the bar.' })).toBeTruthy();
+    expect(within(body).getAllByText(/A cog on her side/)).toHaveLength(1);
+    expect(within(body).getByRole('button', { name: 'Eel: read it' })).toBeTruthy();
   });
 
   // Purpose: a place with no pieces keeps the book's words, folded to their first line, then its rows, "Stat line" over one.
@@ -212,7 +234,7 @@ describe("5. a thing's row keeps its name (fx3-13; page 77, 77-G1, replacing 67-
   // Purpose: the fold reads the same row, "Lamp oil ×12".
   it('reads the same in the fold', async () => {
     const user = userEvent.setup();
-    render(<BookTextFold fold={bookFoldOf(false, null, { statLines: [], items: [item(oil, '12')] })!} />);
+    render(<BookTextFold fold={bookFoldOf([], null, { statLines: [], items: [item(oil, '12')] })!} />);
     await user.click(screen.getByRole('button', { name: /From the book, for the GM/ }));
     expect(screen.getByRole('button', { name: 'Lamp oil: read it' }).textContent).toBe('Lamp oil ×12One flask fills a lantern once.');
   });

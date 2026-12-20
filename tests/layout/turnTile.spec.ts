@@ -12,7 +12,7 @@
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Locator } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -79,7 +79,7 @@ for (const size of SIZES) {
         await expect(tiles.nth(3).getByRole('switch')).toHaveCount(0);
         for (const t of await tiles.all()) {
           const frame = await box(t);
-          for (const part of await t.locator('.tile__label, .tile__figure, .tile__line, .switch').all()) {
+          for (const part of await allOf(t.locator('.tile__label, .tile__figure, .tile__line, .switch'), { atLeast: 1 })) {
             const at = await box(part);
             expect(at.x + at.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
           }

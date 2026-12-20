@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { urgentItems, type UrgentItem } from '../../core/urgent.ts';
 import { Icon } from '../../ui/icons.tsx';
+import { WarningSign } from '../../ui/parts.tsx';
 import type { NoLightView } from '../Darkness.tsx';
+import { useAppUpdateNotice } from '../AppUpdate.tsx';
+import { usePlayerView } from '../playerView.ts';
 import { useWeatherNotice, type HeldRoll } from '../WeatherCard.tsx';
 import { NoticesSheet, type Notice } from './NoticesSheet.tsx';
 import './PlayerNotices.css';
@@ -35,7 +39,11 @@ export function noticesBoxOf(notices: readonly Notice[]): NoticesBox {
   }
   const one = notices[0]!;
   const words = typeof one.title === 'string' ? one.title : (one.said ?? noticesWords(1));
-  if (one.quick) return { kind: 'do', words, action: one.quick.words, heard: `${words}. ${one.quick.heard}`, run: one.quick.run };
+  // The notice and its action, "No light, Light a torch": a notice's own full stop goes (review: "ready.. Reload").
+  if (one.quick) {
+    const bare = words.replace(/\.$/, '');
+    return { kind: 'do', words: bare, action: one.quick.words, heard: `${bare}. ${one.quick.heard}`, run: one.quick.run };
+  }
   return { kind: 'say', words, heard: `${words}, open it` };
 }
 
@@ -112,6 +120,37 @@ export type NoticesHeld = {
 };
 
 /**
+ * Where the notices show on a tablet and a PC (the Menu bar, mpd-3, mpd-8): `strip`, the place in the head for each
+ * notice with a one-tap action; `onCount`, told how many notices there are, so the screen's own Notices in the bar
+ * counts them on every tab (0 once the list is no longer drawn). The bar's Notices is the screen's, never drawn here:
+ * this list sits in the Player tab, which keeps its last draw while hidden (SB-5), and a button drawn here would freeze.
+ */
+export type NoticesInBar = { strip: HTMLElement | null; onCount: (count: number) => void };
+
+/**
+ * A notice with a one-tap action, in the head on a tablet and a PC (mpd-8): its sign and words in the warning colour,
+ * then its action in ink ("No light, Light a torch"); one tap runs it, with its toast and Undo as built. It wraps, never
+ * cut; its spoken name gives the count ("No light. Light a torch, 3 left").
+ */
+export function NoticeStrip({ notice }: { notice: Notice & { quick: NonNullable<Notice['quick']> } }) {
+  // A notice's own full stop goes before its action (review: "ready.. Reload").
+  const words = (typeof notice.title === 'string' ? notice.title : (notice.said ?? '')).replace(/\.$/, '');
+  return (
+    <button type="button" className="notice-strip" aria-label={`${words}. ${notice.quick.heard}`} onClick={notice.quick.run}>
+      <span className="notice-strip__sign" aria-hidden="true">
+        {notice.sign === 'warning' ? <WarningSign size={20} /> : <Icon name="info" size={20} />}
+      </span>
+      <span className="notice-strip__words" aria-hidden="true">
+        <span className="notice-strip__notice">{words}</span>, {notice.quick.words}
+      </span>
+    </button>
+  );
+}
+
+/** The notices with a one-tap action, for the head's strip (mpd-8). */
+export const quickNotices = (notices: readonly Notice[]) => notices.filter((n): n is Notice & { quick: NonNullable<Notice['quick']> } => n.quick !== undefined);
+
+/**
  * The Player tab's notices box (row C1, tfn-1, tfn-2; page M1, frames M1a to M1e, approved 2026-11-19): the herald's
  * trumpet and the count in words. With nothing it stays in place, quiet; with something the trumpet sits on a glowing
  * patch, the edge turns heavy and the words bold, so the glow is never the only sign; the glow is still. A tap opens
@@ -128,6 +167,7 @@ export function PlayerNotices({
   campaignId,
   low = false,
   held,
+  bar,
 }: {
   db: Db;
   user: CurrentUser;
@@ -139,16 +179,43 @@ export function PlayerNotices({
   campaignId: string;
   low?: boolean;
   held?: NoticesHeld;
+  /** A tablet and a PC (mpd-3, mpd-8): no box; Notices in the bar and the one-tap strip in the head instead. */
+  bar?: NoticesInBar;
 }) {
   const [ownOpen, setOwnOpen] = useState(false);
   const open = held ? held.open : ownOpen;
   const setOpen = held ? held.setOpen : setOwnOpen;
   const close = useCallback(() => setOpen(false), [setOpen]);
   // The weather is read here, so only while the Player tab shows (as the urgent strip did).
-  const weather = useWeatherNotice(db, user, campaignId, held && { roll: held.roll, onRoll: held.setRoll });
+  const asked = useWeatherNotice(db, user, campaignId, held && { roll: held.roll, onRoll: held.setRoll });
+  // The weather due is a roll the GM asks for now: it is the player's "!"'s (notices-for-the-gm); "no season set yet" stays.
+  // The GM's view of a player draws no "!", so there the box keeps it, and his roll is his (pg32-3).
+  const inView = usePlayerView() !== null;
+  const weather = asked && (inView || !asked.act) ? asked : null;
   const urgent = useUrgentNotices(characterId, campaignId);
-  const all = orderNotices([...notices, ...(weather ? [weather] : []), ...sheetNotices, ...urgent]);
+  // "A new version is ready" with Reload (notices-for-the-gm, table 92-T: no toast); the GM's view of a player leaves it
+  // to the GM's own Notices.
+  const app = useAppUpdateNotice();
+  const all = orderNotices([...notices, ...(weather ? [weather] : []), ...sheetNotices, ...urgent, ...(app && !inView ? [app] : [])]);
   const box = noticesBoxOf(all);
+  const onCount = bar?.onCount;
+  useEffect(() => {
+    onCount?.(all.length);
+  }, [onCount, all.length]);
+  // No reset when this goes away: the kept Player tab lets it go on a turned tablet, and the bar keeps the last count
+  // until Player opens again (PR 1182 delta review, nit).
+  if (bar) {
+    return (
+      <>
+        {bar.strip &&
+          createPortal(
+            quickNotices(all).map((n) => <NoticeStrip key={n.key} notice={n} />),
+            bar.strip,
+          )}
+        {open && <NoticesSheet notices={all} onClose={close} />}
+      </>
+    );
+  }
   // The box keeps its place and its height whatever it says (B15): nothing under it moves when a notice comes or goes.
   return (
     <>

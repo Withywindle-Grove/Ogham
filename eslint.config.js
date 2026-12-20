@@ -126,6 +126,87 @@ const tome = {
         };
       },
     },
+    // #1245 (menu put-away retro, change 8): a layout loop over `await <locator>.all()` runs zero times when nothing
+    // matches, and then checks nothing. It passes when an earlier statement of its block asserts the same locator's
+    // count at one or more (`await expect(<locator>).toHaveCount(<n ≥ 1>)`); otherwise it goes through `allOf`
+    // (tests/layout/checks.ts), which says how many it needs. Also caught inside the loop's list, as in
+    // `Promise.all((await x.all()).map(…))`.
+    'layout-loop-runs': {
+      meta: { type: 'problem', schema: [] },
+      create(context) {
+        const text = (node) => context.sourceCode.getText(node);
+        const isAllCall = (node) =>
+          node.type === 'CallExpression' &&
+          node.arguments.length === 0 &&
+          node.callee.type === 'MemberExpression' &&
+          !node.callee.computed &&
+          node.callee.property.name === 'all' &&
+          !(node.callee.object.type === 'Identifier' && node.callee.object.name === 'Promise');
+        const awaitedAllCalls = (node, found = []) => {
+          if (!node || typeof node.type !== 'string') return found;
+          if (node.type === 'AwaitExpression' && isAllCall(node.argument)) found.push(node.argument);
+          for (const key of context.sourceCode.visitorKeys[node.type] ?? []) {
+            const child = node[key];
+            for (const part of Array.isArray(child) ? child : [child]) awaitedAllCalls(part, found);
+          }
+          return found;
+        };
+        // `await expect(<locator>).toHaveCount(<number ≥ 1>)`, for that locator's text.
+        const countsAtLeastOne = (statement, locator) => {
+          const call = statement.type === 'ExpressionStatement' && statement.expression.type === 'AwaitExpression' ? statement.expression.argument : null;
+          if (call?.type !== 'CallExpression' || call.callee.type !== 'MemberExpression' || call.callee.property.name !== 'toHaveCount') return false;
+          const target = call.callee.object;
+          const [n] = call.arguments;
+          return (
+            target.type === 'CallExpression' &&
+            target.callee.type === 'Identifier' &&
+            target.callee.name === 'expect' &&
+            target.arguments.length > 0 &&
+            text(target.arguments[0]) === locator &&
+            n?.type === 'Literal' &&
+            typeof n.value === 'number' &&
+            n.value >= 1
+          );
+        };
+        return {
+          ForOfStatement(node) {
+            const before = Array.isArray(node.parent.body) ? node.parent.body.slice(0, node.parent.body.indexOf(node)) : [];
+            for (const call of awaitedAllCalls(node.right)) {
+              const locator = text(call.callee.object);
+              if (before.some((statement) => countsAtLeastOne(statement, locator))) continue;
+              context.report({
+                node: call,
+                message: `This loop runs zero times when ${locator} finds nothing, and then checks nothing (#1245). Loop over \`await allOf(locator, { atLeast: 1 })\` (tests/layout/checks.ts; \`{ atLeast: 0 }\` where none is a right answer), or assert first: \`await expect(locator).toHaveCount(n)\`.`,
+              });
+            }
+          },
+        };
+      },
+    },
+    // Retro of device copy two, finding 3: a layout check that clicks a tab by `getByRole('button', { name: 'Pack' })`
+    // fails when another loop moves the tabs into the Menu bar's drawer (80-A3a, after PR 1182). `openTab`
+    // (tests/layout/playerTabs.ts) opens a tab both ways; about 98 layout files use it. A tab word (Player, Scene, Pack,
+    // Magic, Log, Players, Rules) named as a button's whole name or the start of its pattern is reported.
+    'layout-open-tab': {
+      meta: { type: 'problem', schema: [] },
+      create(context) {
+        const TAB = /^\^?(?:Player|Scene|Pack|Magic|Log|Players|Rules)(?:$|[\\/(|,:\s])/;
+        const isTabName = (node) => (node.type === 'Literal' && (typeof node.value === 'string' ? TAB.test(node.value) : node.regex !== undefined && TAB.test(node.regex.pattern)));
+        return {
+          CallExpression(node) {
+            const { callee, arguments: args } = node;
+            if (callee.type !== 'MemberExpression' || callee.computed || callee.property.name !== 'getByRole') return;
+            if (args[0]?.type !== 'Literal' || args[0].value !== 'button' || args[1]?.type !== 'ObjectExpression') return;
+            const name = args[1].properties.find((p) => p.type === 'Property' && !p.computed && p.key.name === 'name');
+            if (!name || !isTabName(name.value)) return;
+            context.report({
+              node,
+              message: 'This clicks a tab by its name, which fails when the tabs sit in the Menu bar\'s drawer. Use `openTab(page, name)` (tests/layout/playerTabs.ts), which opens a tab both ways.',
+            });
+          },
+        };
+      },
+    },
     // cs-10: a source file stays at 400 lines or fewer. Counts as ESLint's own `max-lines` does with every line counted
     // (blank lines and comments too), the empty line after the last newline left out; reported once, at line 401.
     'max-lines': {
@@ -279,6 +360,19 @@ export default defineConfig([
     ignores: ['**/*.test.{ts,tsx}', 'src/core/database.types.ts'],
     plugins: { tome },
     rules: { 'tome/max-lines': 'error' },
+  },
+  {
+    // #1245: a layout loop over `.all()` is shown to run (the rule above).
+    files: ['tests/layout/**/*.{ts,tsx}'],
+    plugins: { tome },
+    rules: { 'tome/layout-loop-runs': 'error' },
+  },
+  {
+    // Retro of device copy two, finding 3: a tab is opened with `openTab`, which knows both places it can be.
+    files: ['tests/layout/**/*.{ts,tsx}'],
+    ignores: ['tests/layout/playerTabs.ts'],
+    plugins: { tome },
+    rules: { 'tome/layout-open-tab': 'error' },
   },
   {
     // cs-10 for the repository's scripts too: an agent reads them whole like any source file. Their tests are not

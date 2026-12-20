@@ -3,12 +3,13 @@
 // 3), on the Player screen and the item's sheet, through the real app on the stand-in database. Invented names only
 // (hard rule 2). Purposes:
 //   At hand's row says "2 of 3 portions"; its button still shows "Use" and is read aloud "Use a portion of Rum bottle".
-//   Use's toast says "Used a portion of Rum bottle." (loop 2's toast, its Undo unchanged).
+//   Use gives no toast (the shown count goes down: 92-T).
 //   With none left, Use says "Rum bottle has no portions left."
 //   A hidden count reads "Portions: ?"; a vowel unit takes "an" ("Use an ounce of Lamp oil can").
 //   The item's sheet labels the count "Portions" ("2 of 3 left") and its row reads "Use a portion".
 //   A line whose copy names no unit (handed out before the pack named one, dg-8) keeps "charges".
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -64,7 +65,9 @@ const atHand = () => within(screen.getByRole('region', { name: 'At hand' }));
 const RUM = { initial: 3, unit: 'portion' };
 
 describe('a count names its unit (G-233, page 49)', () => {
-  it('At hand: "2 of 3 portions", the button "Use" read aloud "Use a portion of Rum bottle", and its toast', async () => {
+  // Purpose: At hand reads "2 of 3 portions", the button reads "Use" aloud as "Use a portion of Rum bottle", and a tap
+  // shows the lowered count with no toast.
+  it('At hand: "2 of 3 portions", the button "Use" read aloud "Use a portion of Rum bottle", and no toast after it', async () => {
     const { line } = countedWorld('Rum bottle', RUM);
     const user = await openPlayer();
     expect(await atHand().findByText('2 of 3 portions')).toBeTruthy();
@@ -73,9 +76,9 @@ describe('a count names its unit (G-233, page 49)', () => {
     expect(use.textContent).not.toMatch(/a portion/);
     await user.click(use);
     await waitFor(() => expect(line().charges_left).toBe(1));
-    expect(await screen.findByText('Used a portion of Rum bottle.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(line().charges_left).toBe(2));
+    expect(await atHand().findByText('1 of 3 portions')).toBeTruthy();
+    expect(screen.queryByText('Used a portion of Rum bottle.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   it('with none left: "Rum bottle has no portions left."', async () => {
@@ -104,10 +107,11 @@ describe('a count names its unit (G-233, page 49)', () => {
     expect(await atHand().findByText('1 dose left')).toBeTruthy();
   });
 
-  it('the item’s sheet: "Portions: 2 of 3 left" and "Use a portion"', async () => {
+  // Purpose: the item's sheet labels the count "Portions: 2 of 3 left"; "Use a portion" lowers it with no toast.
+  it('the item’s sheet: "Portions: 2 of 3 left" and "Use a portion", with no toast', async () => {
     const { line } = countedWorld('Rum bottle', RUM);
     const user = await openPlayer();
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     await screen.findByRole('heading', { name: 'Wren’s pack' });
     const rows = await screen.findAllByRole('button', { name: /^Rum bottle/ });
     await user.click(rows[rows.length - 1]!);
@@ -115,7 +119,7 @@ describe('a count names its unit (G-233, page 49)', () => {
     expect(within(sheet).getByRole('group', { name: 'Portions' }).textContent).toBe('Portions: 2 of 3 left');
     await user.click(within(sheet).getByRole('button', { name: 'Use a portion' }));
     await waitFor(() => expect(line().charges_left).toBe(1));
-    expect(await screen.findByText('Used a portion of Rum bottle.')).toBeTruthy();
+    expect(screen.queryByText('Used a portion of Rum bottle.')).toBeNull();
   });
 
   it('a line whose copy names no unit keeps "charges" (dg-8)', async () => {

@@ -138,6 +138,37 @@ describe('the phases of a run', () => {
     expect(result.phases.move.total).toBe(2);
     expect(result.tapMs).toEqual({ turn: 40, move: 80 });
   });
+
+  // Purpose (ST1 #1198): the screens opened again after the move are timed only, so their requests count in no phase,
+  // and the timed steps' measures reach the result.
+  it('counts the opens again in no phase and carries the measures', () => {
+    const shown = [{ step: 'reopen', words: 'Opened again', kind: 'reopen', device: 'gm', screen: 'gm-scene', ms: 90 }];
+    const times = { openAt: Object.fromEntries(DEVICES.map((d) => [d.id, 100])), setupAt: 1000, turnAt: 2000, moveAt: 3000, reopenAt: 4000, shown };
+    const records = [rec('pack-1', 'rpc/move_item', 3010, 3090, 'POST'), rec('gm', 'actors', 4100, 4200), rec('gm', 'events', 4300, 4400)];
+    const result = resultOf(records, times);
+    expect(result.phases.move.total).toBe(1);
+    expect(result.shown).toEqual(shown);
+  });
+
+  // Purpose (review of PR 972, nit 2): the dungeon taps come after every counted phase: the tick counts from its start
+  // to the change of squares, that from its start to their end, and neither in the move; a run that could not make
+  // them carries why.
+  it('counts the dungeon taps apart, after the counted phases, or says why they were not made', () => {
+    const dungeon = { tickAt: 5000, squaresAt: 6000, endAt: 7000 };
+    const times = { openAt: Object.fromEntries(DEVICES.map((d) => [d.id, 100])), setupAt: 1000, turnAt: 2000, moveAt: 3000, reopenAt: 4000, dungeon };
+    const records = [
+      rec('scene-1', 'rpc/levels_for_players', 4500, 4600), // the dungeon made: counted nowhere
+      rec('scene-1', 'rpc/levels_for_players', 5100, 5200),
+      rec('scene-1', 'rpc/level_for_players', 5300, 5400),
+      rec('scene-2', 'rpc/level_for_players', 6100, 6200),
+    ];
+    const result = resultOf(records, times);
+    expect(result.phases.move.total).toBe(0);
+    expect(result.dungeon.tick.devices['scene-1'].count).toBe(2);
+    expect(result.dungeon.squares.total).toBe(1);
+    expect(resultOf(records, { ...times, dungeon: { error: 'no level' } }).dungeon).toEqual({ error: 'no level' });
+    expect(resultOf(records, { ...times, dungeon: null }).dungeon).toBeNull();
+  });
 });
 
 /** Stand-in steps that note their order; `drive` gives records whose counts the test chooses. */
@@ -215,6 +246,19 @@ describe('a run', () => {
     expect(done.fails).toEqual([]);
     expect(calls.at(-1)).toBe('tear down');
     expect(readFileSync(join(out, 'report.md'), 'utf8')).toContain('scene_for_players, seven callers at once: not measured (no session).');
+  });
+
+  // Purpose (ST1 #1198, spd-2): the run opens its devices with the fixed wait on each request to the database, and
+  // gates the times on a local database.
+  it('opens the devices with the 150 ms wait and gates times on a local database', async () => {
+    const calls = [];
+    const steps = standIns(calls);
+    let options = null;
+    const open = steps.openDevices;
+    steps.openDevices = async (kind, project, world, given) => ((options = given), open());
+    const done = await run({ argv: ['--out', mkdtempSync(join(tmpdir(), 'perf-'))], env: LOCAL, log: () => undefined, steps });
+    expect(options).toEqual({ delayMs: 150 });
+    expect(done.result.timeGated).toBe(true);
   });
 
   // Purpose: a wrong project stops the run before anything is made.

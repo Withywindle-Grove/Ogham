@@ -2,7 +2,7 @@
 // The Player screen's stacked buttons on At hand's rows (plan dec-13 C6, first half; sb-2, md-1, ic-3; frames P1, P2 of
 // december/14, approved 2026-11-14; icons page 20, frame IC1). Invented rules and names only (hard rule 2). Purposes:
 //   On the Player screen, At hand's Wield, the mode button beside it, a charged thing's Use and a draught's Drink are
-//   stacked buttons: the ruled icon above the word (Wield the sword hilt, Quiver the quiver, Use the pointing hand, Drink
+//   stacked buttons: the ruled icon at the left of the word, #1130 (Wield the sword hilt, Quiver the quiver, Use the pointing hand, Drink
 //   the round flask, p47-2); each still named in full for a screen reader.
 //   Fire, Eat and Stance carry the icons Francis picked on frame 47-2 (p47-2): the striking arrows, the bread and the
 //   pikeman, so no button on At hand's rows is left with the generic mark.
@@ -14,6 +14,7 @@
 //   The Pack tab's own At hand group keeps its small word buttons ("Use a charge"): its stacked buttons wait for a frame.
 //   Each word maps to its ruled icon (Fire, Drink, Eat and Stance too, p47-2), and a word without one to the generic mark.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -105,7 +106,7 @@ describe('At hand’s stacked buttons on the Player screen (dec-13 C6, first hal
     const use = atHand().getByRole('button', { name: 'Use a charge of Heron wand' });
     const drink = atHand().getByRole('button', { name: 'Drink Moss draught' });
     for (const b of [wield, quiver, use, drink]) expect(b.classList.contains('stacked-button')).toBe(true);
-    // The word under the icon, as frame P1 draws: "Use", not "Use a charge".
+    // The word beside the icon (#1130), the short word frame P1 draws: "Use", not "Use a charge".
     expect([wield, quiver, use, drink].map((b) => b.textContent)).toEqual(['Wield', 'Quiver', 'Use', 'Drink']);
     drawsIcon(wield, 'sword-hilt');
     drawsIcon(quiver, 'quiver');
@@ -183,7 +184,7 @@ describe('At hand’s stacked buttons on the Player screen (dec-13 C6, first hal
   it('the Pack tab’s At hand group keeps its small word buttons', async () => {
     marshWorld(MARSH);
     const user = await openPlayer();
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     await screen.findByRole('heading', { name: 'Wren’s pack' });
     const use = await atHand().findByRole('button', { name: 'Use a charge of Heron wand' });
     expect(use.classList.contains('stacked-button')).toBe(false);

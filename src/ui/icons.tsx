@@ -79,9 +79,18 @@ export type IconName =
   | 'clock'
   | 'refresh'
   // A table's row on the place page's Tables card (loop 5b piece E; page 19, TW1, approved ap-8): a grid of rows.
-  | 'table';
+  | 'table'
+  // The big map's Key (dungeon-maps DM9; frame 82-2): a key, its bow at the left.
+  | 'key';
 
 const PATHS: Record<IconName, ReactNode> = {
+  // A key lying on its side: the round bow at the left, the shaft and two teeth (82-2's Key).
+  key: (
+    <>
+      <circle cx="7" cy="12" r="3.5" />
+      <path d="M10.5 12H21M17.5 12v3M20 12v2" />
+    </>
+  ),
   // A campfire: two crossed logs and a flame.
   scene: (
     <>

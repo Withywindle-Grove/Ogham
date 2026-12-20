@@ -3,8 +3,8 @@
 // place; the GM's tab follows the party (Scene while an expedition is open, Settlement while the party is in a
 // settlement), and the GM's ⋯ opens the other tab and holds the Asynchronous toggle (87-B2).
 //
-// The tab is the bento of 87-A1 (a player) and 87-B1 (the GM): its head (the settlement's name and size), then the
-// tiles. The tiles' contents are later tickets' (STL6 Places, the map tile, About and Settlement rules; STL8 the time
+// The tab is the bento of 87-A1 (a player) and 87-B1 (the GM): its tiles, under the top bar that names the settlement
+// and its size (⚑1 of #1143). The tiles' contents are later tickets' (STL6 Places, the map tile, About and Settlement rules; STL8 the time
 // tile; STL14 Waiting on the GM; STL18 the lodging), so each is drawn here with its name only, as the frame names it;
 // the time tile, which the frame draws with no name, takes no room until STL8 fills it (TileGrid's empty tile).
 import { useEffect, useState } from 'react';
@@ -88,37 +88,32 @@ export function useWhereabouts(db: Db, campaignId: string): Whereabouts[] | null
   return rows;
 }
 
-/** The settlement's size, read again with the log; null while unread or unreadable (a player: hard rule 5). */
-function useSettlementSize(db: Db, placeId: string): string | null {
+/**
+ * The settlement's size, read again with the log; null while unread, unreadable (a player: hard rule 5) or with no
+ * settlement. The top bar shows it beside the name on the Settlement tab (⚑1 of #1143).
+ */
+export function useSettlementSize(db: Db, placeId: string | null): string | null {
   const logVersion = useLogVersion();
-  const [size, setSize] = useState<string | null>(null);
+  const [size, setSize] = useState<{ placeId: string; size: string | null } | null>(null);
   useEffect(() => {
+    if (!placeId) return;
     let current = true;
-    void loadSettlementSize(db, placeId).then((found) => current && setSize(found));
+    void loadSettlementSize(db, placeId).then((found) => current && setSize({ placeId, size: found }));
     return () => {
       current = false;
     };
   }, [db, placeId, logVersion]);
-  return size;
+  return placeId && size?.placeId === placeId ? size.size : null;
 }
 
 /**
- * The tab: its head and its tiles. `onStartExpedition` (the GM's): the Scene's Depart, reused (ts-34); the host opens
- * the Scene with its Depart sheet.
+ * The tab: its tiles. Its name and size are in the app's top bar, between the start and the end (⚑1 of #1143, ruled
+ * 2026-12-20; 87-A1, 87-B1), so the tab has no head of its own. `onStartExpedition` (the GM's): the Scene's Depart,
+ * reused (ts-34); the host opens the Scene with its Depart sheet.
  */
-export function SettlementTab({ db, gm, settlement, onStartExpedition }: { db: Db; gm: boolean; settlement: ShownSettlement; onStartExpedition?: () => void }) {
-  const size = useSettlementSize(db, settlement.placeId);
-  // The frames' "Small town · GM": the size alone, since no text the app writes holds a middle dot (words rule 11), and
-  // the GM's own tab needs no mark to say whose it is.
-  const line = size;
+export function SettlementTab({ gm, settlement, onStartExpedition }: { gm: boolean; settlement: ShownSettlement; onStartExpedition?: () => void }) {
   return (
-    <section className="settlement-tab" aria-labelledby="settlement-tab-name">
-      <header className="settlement-tab__head">
-        <h2 id="settlement-tab-name" className="settlement-tab__name">
-          {settlement.name}
-        </h2>
-        {line && <p className="settlement-tab__line">{line}</p>}
-      </header>
+    <section className="settlement-tab" aria-label={settlement.name}>
       <TileGrid className="settlement-tab__tiles">
         {/* The time tile (87-A1, 87-B1): STL8's. Empty, it takes no room. */}
         <Tile cols={4} phone="full" className="settlement-tab__time" />

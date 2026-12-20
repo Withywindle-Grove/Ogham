@@ -2,20 +2,21 @@
 // on pack/08 PK4, ap-6), in a real browser at 375 px and on a landscape tablet, light and dark. Purposes:
 //   1. The stash's coin row sits first above the lists, the same row as a character's coin line (amounts and a
 //      chevron), with nothing to tap on it but itself; with none it reads "No coin".
-//   2. Its sheet "Party stash's coin" lists every coin the setting names (0 shown as 0) and one row, Take….
+//   2. Its sheet "Party Stash's coin" lists every coin the setting names (0 shown as 0) and one row, Take.
 //   3. "Take coin": the stash's amount under each coin, the accent naming the amount, a refusal under the row with
 //      the warning sign, and the toast in the log line's words with Undo.
-//   4. Messy coin (long names, 999) wraps without sideways scrolling; offline, Take… stays a row and opens the
+//   4. Messy coin (long names, 999) wraps without sideways scrolling; offline, Take stays a row and opens the
 //      blocked-action pop-up (⚑ 7, re-ruled "A" 25 Nov).
 //   5. Two long-named coins at once: the accent's label wraps inside its button and stays inside it (⚑ 8 of #66, ruled
 //      2026-11-26, "Let it wrap").
 //   6. Offline with Take coin already open (the network dropped while it was open), a tap on its accent opens the same
-//      blocked-action pop-up as Take…, not a toast: beside the accent on a tablet, from the foot on a phone, the sheet
+//      blocked-action pop-up as Take, not a toast: beside the accent on a tablet, from the foot on a phone, the sheet
 //      still open under it (Home Two's audit of #66, finding 1, picked by Francis 2026-11-26).
 //   Every scene: no sideways scrolling, every target at least 44 px, readable text, no serious accessibility problem.
 // The pictures it saves (deviceScaleFactor 2) are the as-built pictures beside PC6, PC6b and PK4 in the pull request.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 // Playwright spells an expected failure `test.fail(title, body)`; the fix-branch guard reads `.fails` (bq-6). So a test
@@ -31,17 +32,17 @@ const SIZES = [
 async function openStash(page: Page, query: string) {
   await page.goto(`/layout.html?as=player&${query}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
-  await page.getByRole('button', { name: /^Party stash/ }).click();
+  await page.getByRole('button', { name: /^Party Stash/ }).click();
   await expect(page.getByRole('heading', { name: 'Loose' })).toBeVisible();
 }
 
-const stashCoin = (page: Page) => page.getByRole('region', { name: 'Party stash' }).getByRole('button', { name: /^Coin: / });
+const stashCoin = (page: Page) => page.getByRole('region', { name: 'Party Stash' }).getByRole('button', { name: /^Coin: / });
 
 async function openTake(page: Page) {
   await stashCoin(page).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Take…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Take' }).click();
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Take coin' })).toBeVisible();
 }
 
@@ -77,9 +78,9 @@ for (const size of SIZES) {
           open: async (page) => {
             await stashCoin(page).click();
             const sheet = page.getByRole('dialog');
-            await expect(sheet.getByRole('heading', { name: 'Party stash’s coin' })).toBeVisible();
+            await expect(sheet.getByRole('heading', { name: 'Party Stash’s coin' })).toBeVisible();
             await expect(sheet.locator('.book-line')).toHaveText(['Crowns 0', 'Herons 40', 'Bits 12']);
-            await expect(sheet.getByRole('button', { name: 'Take…' })).toBeVisible();
+            await expect(sheet.getByRole('button', { name: 'Take' })).toBeVisible();
           },
         },
         {
@@ -138,7 +139,7 @@ for (const size of SIZES) {
             await page.context().setOffline(true);
             await expect(page.getByText('As it was when you were last online.')).toBeVisible();
             await stashCoin(page).click();
-            const take = page.getByRole('dialog', { name: 'Party stash’s coin' }).getByRole('button', { name: 'Take…' });
+            const take = page.getByRole('dialog', { name: 'Party Stash’s coin' }).getByRole('button', { name: 'Take' });
             await take.click();
             // ⚑ 7, re-ruled "A" 25 Nov: the blocked-action pop-up over the coin sheet, which stays open under it; centred
             // on a tablet (pw-1), from the foot on a phone (opened from inside a sheet, it keeps its own form).
@@ -146,7 +147,7 @@ for (const size of SIZES) {
             await expect(why).toContainText('Taking from the stash needs the party’s latest, so it waits until you’re back.');
             await expect(why).toHaveClass(/dialog--sheet/);
             await expect(page.locator('.toast')).toHaveCount(0);
-            await expect(page.getByRole('dialog', { name: 'Party stash’s coin' })).toBeAttached();
+            await expect(page.getByRole('dialog', { name: 'Party Stash’s coin' })).toBeAttached();
             // The phone's sheet slides up (200 ms): measured once it has come to rest.
             await why.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
             const card = (await why.boundingBox())!;

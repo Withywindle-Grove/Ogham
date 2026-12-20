@@ -11,18 +11,18 @@
 import { useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
 import { revealWay } from '../modules/expedition/dungeonTurn.ts';
 import { HIDDEN_HERE_WORDS, loadHiddenHere, searchChance, searchedLines, withPieces, type HiddenHazard, type HiddenRoute } from '../modules/expedition/hiddenHere.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import { hidePiece, showPiece, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import { DiceWords } from '../ui/dice.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { EyeToggle, WarningLine } from '../ui/parts.tsx';
+import { EyeToggle, StackedButton, WarningLine } from '../ui/parts.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged } from './campaignLog.tsx';
 import { registry } from './services.ts';
-import { whyNotUndone } from './undoWords.ts';
+import { useTapGlow } from './tapGlow.ts';
 import './HiddenHere.css';
 
 /** What the pop-up shows while it reads, when it can't, and when it has read. */
@@ -50,10 +50,13 @@ export function HiddenHereSheet({
   onHazard,
   onClose,
   preview = false,
+  glowClass = (className) => className,
 }: {
   counter: string;
   state: HiddenHereState;
   blockedHazard?: string | null;
+  /** An eye's wrapper class by its row's key: the reveal glow after its tap (page 92 part 2, 92-6). */
+  glowClass?: (className: string, key: string) => string;
   onRoute: (route: HiddenRoute) => void;
   onHazard: (hazard: HiddenHazard) => void;
   onClose: () => void;
@@ -82,7 +85,9 @@ export function HiddenHereSheet({
                         </>
                       )}
                     </span>
-                    <EyeToggle label={HIDDEN_HERE_WORDS.show(route.title)} shown={route.shown} onChange={() => onRoute(route)} />
+                    <span className={glowClass('hidden-here__eye', route.routeId)}>
+                      <EyeToggle label={HIDDEN_HERE_WORDS.show(route.title)} shown={route.shown} onChange={() => onRoute(route)} />
+                    </span>
                   </li>
                 ))}
                 {state.hazards.map((hazard) => (
@@ -97,7 +102,9 @@ export function HiddenHereSheet({
                         </>
                       )}
                     </span>
-                    <EyeToggle label={HIDDEN_HERE_WORDS.show(hazard.name)} shown={hazard.piece?.shown ?? false} onChange={() => onHazard(hazard)} />
+                    <span className={glowClass('hidden-here__eye', hazard.key)}>
+                      <EyeToggle label={HIDDEN_HERE_WORDS.show(hazard.name)} shown={hazard.piece?.shown ?? false} onChange={() => onHazard(hazard)} />
+                    </span>
                     {blockedHazard === hazard.key && (
                       <div className="hidden-here__why">
                         <WarningLine>{HIDDEN_HERE_WORDS.noLook}</WarningLine>
@@ -115,13 +122,12 @@ export function HiddenHereSheet({
   );
 }
 
-/** The small button that opens it (a secondary button, 44 px). */
+/**
+ * The button that opens it, the closed eye at the left of its word (#1133 B, I2; Francis, 2026-12-17: "eye shut"; ds-2's
+ * "hidden from the players", the eye its pop-up's rows use), as Knowledge and Rules beside it.
+ */
 export function HiddenHereButton({ onOpen }: { onOpen: () => void }) {
-  return (
-    <button type="button" className="button-secondary button-secondary--small hidden-here__open" onClick={onOpen}>
-      {HIDDEN_HERE_WORDS.open}
-    </button>
-  );
+  return <StackedButton icon="eye-shut" label={HIDDEN_HERE_WORDS.open} className="hidden-here__open" onClick={onOpen} />;
 }
 
 /**
@@ -150,6 +156,8 @@ export function GmHiddenHere({
   onChanged: () => void;
 }) {
   const show = useToast();
+  const tip = useBlockedSheet();
+  const { glow, glowClass } = useTapGlow();
   const logChanged = useLogChanged();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<HiddenHereState>({ kind: 'reading' });
@@ -181,11 +189,6 @@ export function GmHiddenHere({
     logChanged();
     setTick((n) => n + 1);
   };
-  const undo = async (type: string, on: Parameters<typeof undoLatest>[5]) => {
-    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaignId, type, on) : { kind: 'nothing' });
-    changed();
-    if (notUndone) show({ text: notUndone, error: true });
-  };
 
   async function toggleRoute(route: HiddenRoute) {
     if (!pack || busy) return;
@@ -200,10 +203,8 @@ export function GmHiddenHere({
     setBusy(false);
     changed();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({
-      text: route.shown ? HIDDEN_HERE_WORDS.hidden(route.label) : HIDDEN_HERE_WORDS.shown(route.label),
-      onUndo: () => void undo(revealWay.name, result.target ?? null),
-    });
+    // On/off (page 92 part 2, nfg-7g, 92-6): no toast; the eye glows once, a second tap hides it; the log keeps the Undo.
+    glow(route.routeId);
   }
 
   async function toggleHazard(hazard: HiddenHazard) {
@@ -220,25 +221,24 @@ export function GmHiddenHere({
     setBusy(false);
     changed();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({
-      text: hazard.piece.shown ? HIDDEN_HERE_WORDS.hidden(hazard.name) : HIDDEN_HERE_WORDS.shown(hazard.name),
-      onUndo: () => void undo(command.name, result.target ?? null),
-    });
+    glow(hazard.key);
   }
 
   return (
     <>
       <HiddenHereButton
         onOpen={() => {
-          if (!pack) return show({ text: HIDDEN_HERE_WORDS.handMade });
+          // A refusal known at once (92-8): the stacked button gives no element, so the centred pop-up.
+          if (!pack) return tip.explain(HIDDEN_HERE_WORDS.handMade, '');
           setState({ kind: 'reading' });
           setBlocked(null);
           setOpen(true);
         }}
       />
       {open && place && (
-        <HiddenHereSheet counter={place.name} state={state} blockedHazard={blocked} onRoute={(route) => void toggleRoute(route)} onHazard={(hazard) => void toggleHazard(hazard)} onClose={() => setOpen(false)} />
+        <HiddenHereSheet counter={place.name} state={state} blockedHazard={blocked} onRoute={(route) => void toggleRoute(route)} onHazard={(hazard) => void toggleHazard(hazard)} onClose={() => setOpen(false)} glowClass={glowClass} />
       )}
+      {tip.sheet}
     </>
   );
 }
