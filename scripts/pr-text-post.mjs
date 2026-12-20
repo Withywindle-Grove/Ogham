@@ -206,7 +206,7 @@ function appendParts(body, heading, text, shown = text) {
  * checks and Migrations stay because REVIEW.md, docs/testing.md (rvw-12) and the driver read them in the pull
  * request's own text; what goes is the long middle: What's built, Tests, One number and the commit message.
  */
-const SUMMARY_KEEPS = /Departures|⚑ for Francis|Open flags|Screens affected|Pictures|Gallery|Not done|Manual checks|Migrations/i;
+const SUMMARY_KEEPS = /Departures|Frames|⚑ for Francis|Open flags|Screens affected|Pictures|Gallery|Not done|Manual checks|Migrations/i;
 /** A heading line, as pr-text-scan.mjs reads one: Markdown, a numbered item opening in bold, or a bold line alone. */
 const ANY_HEADING = /^(?:#{1,6}\s|\d+\.\s+\*\*|\*\*[^*]+\*\*:?\s*$)/;
 /** A heading's depth: its #s, or 7 for a bold form (inside a Markdown section of any depth). */
