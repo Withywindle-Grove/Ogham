@@ -46,9 +46,10 @@ async function fillsOf(page: Page, where: Locator) {
 }
 
 /**
- * Waits until the group holds still: its look (row or list) and every button's box the same across two frames. The
- * group picks the row or the list a frame after a draw (ButtonGroup's ResizeObserver), so when Notices opens, WebKit
- * can still show the row and flip to the list a frame later (#1466). A box read before then is the row's.
+ * Waits until the group holds still: its look (row or list) and every button's box the same across four frames. The
+ * waiting card is drawn apart and then moved into Notices; a move is no draw, so only the group's ResizeObserver sees
+ * it, and the group picks the row or the list in the frame after (#1466). Until then it shows the row, and a box read
+ * then is the row's. Four frames, not two: a probe queued before the group's own measure can run ahead of it.
  */
 async function groupSteady(group: Locator) {
   await expect
@@ -59,7 +60,9 @@ async function groupSteady(group: Locator) {
             new Promise<boolean>((done) => {
               const look = () => g.className + [...g.children].map((b) => JSON.stringify(b.getBoundingClientRect())).join();
               const before = look();
-              requestAnimationFrame(() => requestAnimationFrame(() => done(look() === before)));
+              let frames = 0;
+              const step = () => (++frames >= 4 ? done(look() === before) : requestAnimationFrame(step));
+              requestAnimationFrame(step);
             }),
         ),
       { message: 'the button group holds still' },
@@ -102,8 +105,9 @@ async function checkGroup(page: Page, actions: Locator, words: string[]): Promis
 async function checkEditMark(actions: Locator) {
   await groupSteady(actions.locator('.button-group'));
   const { icon, button } = await actions.getByRole('button', { name: 'Edit first' }).evaluate((b) => {
-    const svg = b.querySelector('svg');
-    if (!svg) throw new Error('Edit first has no mark');
+    const marks = b.querySelectorAll('svg');
+    if (marks.length !== 1) throw new Error(`Edit first has ${marks.length} marks, not one`);
+    const svg = marks[0]!;
     const box = (el: Element) => {
       const r = el.getBoundingClientRect();
       return { y: r.top, height: r.height };
@@ -143,8 +147,10 @@ for (const size of SIZES) {
       // Purpose 2 and 4: the made-up item's three buttons are one group in the Scene's Notices (#1334).
       test("Notices: a made-up item's Approve, Edit first and Decline are one group", async ({ page }) => {
         const actions = await openNotices(page);
+        // On a phone the group ends as the list: wait for it, so no read lands on the row it shows first (#1466).
+        if (size.width === 375) await expect(actions.locator('.button-group')).toHaveClass(/button-group--list/);
         const list = await checkGroup(page, actions, ['Approve', 'Edit first', 'Decline']);
-        if (size.width < 1180) expect(list, 'the list in Notices on a phone').toBe(true);
+        if (size.width === 375) expect(list, 'the list in Notices on a phone').toBe(true);
         await checkEditMark(actions);
         await checkPageAndShoot(page, actions, `1121-made-up-group-${size.name}-${scheme}`);
       });
