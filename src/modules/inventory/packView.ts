@@ -89,13 +89,19 @@ function stashGroups(all: InventoryLine[], byName: (a: InventoryLine, b: Invento
   return groups.filter((g) => g.lines.length > 0).map((g) => ({ ...g, lines: [...g.lines].sort(byName) }));
 }
 
-/** A small marker for magic or treasure: treasure by isTreasure (bq3-9), magic from the category. */
-export function markerOf(line: InventoryLine, rules: EncumbranceRules): 'magic' | 'treasure' | null {
+/**
+ * A small marker for magic or treasure: treasure by isTreasure (bq3-9), magic from the category; for a player, also once
+ * any piece of its magic is told ("That it's magic" is told with it: tell_item, pick 6; FB-10, #1395, Francis 19 Dec
+ * 05:18 UTC). `gm`: the GM's own view keeps the category's marker alone, as before (the ruling's scope).
+ */
+export function markerOf(line: InventoryLine, rules: EncumbranceRules, { gm = false }: { gm?: boolean } = {}): 'magic' | 'treasure' | null {
   if (isTreasure(line, rules)) return 'treasure';
-  return /(^|-)magic(-|$)/.test(line.category) ? 'magic' : null;
+  if (/(^|-)magic(-|$)/.test(line.category)) return 'magic';
+  return !gm && (line.revealedFields ?? []).includes('magic') ? 'magic' : null;
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+// A figure with its thousands mark ("4,995 coins", review of PR 1053), as the load line writes it.
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 
 /**
  * What a row shows on the right, in the campaign's mode: weight or slots, or a dash for nothing. A bag that weighs
@@ -133,7 +139,7 @@ export function amountText(
  * The Pack row's weight at the right of the name's line (pir-1, pir-2; page 76): the stack's weight as `amountText`
  * gives it, but "small" for small gear (a line the coin mode counts in the small-gear lump, with no weight of its own)
  * and, for a bag whose weight changes as it fills, what it weighs now, with "Holds 300 of 600, half full" for the row's
- * line (`holds`). A weightless tiny thing keeps "—". Pure.
+ * line (`holds`). Any other weightless row, a tiny thing too, shows nothing (F-068). Pure.
  */
 export function rowWeight(
   line: InventoryLine,
@@ -153,7 +159,9 @@ export function rowWeight(
   // Small gear as the load counts it (carriedLoad's `misc`): no weight of its own, a small-gear kind, not a sealed bag.
   const small =
     mode === 'coin' && !tiny && line.weightCoin === null && (rules.coin?.miscGearCategories ?? []).includes(line.category) && toLoadLine(line).container?.fixedWeightCoin === undefined;
-  return { weight: small ? 'small' : amountText(line, mode, rules, lines, { tiny }), holds: null };
+  // A weightless row shows no weight at all (F-068, ruled 18 Dec 02:30 UTC: only the dash rows go blank; small gear keeps "small").
+  const amount = amountText(line, mode, rules, lines, { tiny });
+  return { weight: small ? 'small' : amount === '—' ? '' : amount, holds: null };
 }
 
 /**
@@ -216,15 +224,24 @@ export function countWords(line: Pick<InventoryLine, 'name' | 'details'>, n: num
  * inside, in coins or slots. Null when the container doesn't say, or in a mode that doesn't count room.
  */
 export function roomLeft(container: InventoryLine, lines: readonly InventoryLine[], mode: EncumbranceMode): { left: number; of: number } | null {
+  const held = heldIn(container, lines, mode);
+  return held && { left: Math.max(0, held.of - held.held), of: held.of };
+}
+
+/**
+ * What a container holds of its capacity in the campaign's mode, not cut at its most (a container's sheet, 85-B2: "Holds
+ * 520 of 400"): what's inside in coins or slots, and the capacity. Null as `roomLeft`.
+ */
+export function heldIn(container: InventoryLine, lines: readonly InventoryLine[], mode: EncumbranceMode): { held: number; of: number } | null {
   const block = container.details.container as { capacityCoin?: unknown; capacitySlots?: unknown } | undefined;
   const capacity = mode === 'slot' ? block?.capacitySlots : mode === 'coin' ? block?.capacityCoin : undefined;
   if (typeof capacity !== 'number' || !Number.isInteger(capacity) || capacity <= 0) return null;
   const inside = lines.filter((l) => l.containerLineId === container.id && !l.equipped);
-  const used = inside.reduce(
+  const held = inside.reduce(
     (sum, l) => sum + (mode === 'slot' ? (l.slots ?? 0) * Math.ceil(l.qty / Math.max(1, l.stack)) : Math.round(((l.weightCoin ?? 0) * l.qty) / Math.max(1, l.perUnits))),
     0,
   );
-  return { left: Math.max(0, capacity - used), of: capacity };
+  return { held, of: capacity };
 }
 
 /**
@@ -290,11 +307,20 @@ export function carrierLines(lines: readonly InventoryLine[], carrierId: string,
  * This carrier's load (spec carrier-load, C-D1): the one function every screen asks. From the pack's lines (the
  * campaign's, or already the carrier's), the carrier's own, approved only (a one-off waiting for the GM counts for
  * nothing), none kept apart (animals, vehicles); the armour worn; and, in armour mode, the GM's Carrying treasure switch
- * (eq-3; null follows the pack). The switch is asked for, never defaulted, so a screen can't forget it.
+ * (eq-3; null follows the pack). The switch is asked for, never defaulted, so a screen can't forget it; so is the
+ * carrier's own purse (FB-11: its coins weigh one each; null when there is none or the reader can't see it). Never the
+ * Party stash's coin: that is nobody's load.
  */
-export function carrierLoad(lines: readonly InventoryLine[], carrierId: string, rules: EncumbranceRules, mode: EncumbranceMode, treasureSwitch: TreasureSwitch): CarriedLoad {
+export function carrierLoad(
+  lines: readonly InventoryLine[],
+  carrierId: string,
+  rules: EncumbranceRules,
+  mode: EncumbranceMode,
+  treasureSwitch: TreasureSwitch,
+  purse: Readonly<Record<string, number>> | null,
+): CarriedLoad {
   const counting = carrierLines(lines, carrierId, rules).map(toLoadLine);
-  return carriedLoad(counting, rules, mode, { armour: wornArmour(counting, rules), carryingTreasure: treasureSwitch });
+  return carriedLoad(counting, rules, mode, { armour: wornArmour(counting, rules), carryingTreasure: treasureSwitch }, purse);
 }
 
 /**

@@ -3,7 +3,8 @@
 //
 // Usage, in a cloud container only (it uses the container's Chromium; on Windows the npx call and the folder link
 // need changes it does not have; PW_CHROMIUM names another Chromium):
-//   scripts/check-slot.sh npm run gallery:changed [-- <base>]   (base: default the merge base with origin/main)
+//   scripts/check-slot.sh npm run gallery:changed [-- <base>]   (base: default the merge base with the remote branch
+//   HEAD was cut from, else origin/main: scripts/diff-base.mjs, menu put-away retro, change 9)
 // It checks the base out in a throwaway worktree, draws every gallery section there and here in Chromium (the
 // gallery's "fits" test saves one picture per section into test-results/gallery/), compares each pair, and prints the
 // one line for the pull request's text: "Gallery pictures expected to change: <file>, …" or "… none".
@@ -15,6 +16,7 @@ import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { diffBase } from './diff-base.mjs';
 import { withoutGitVariables } from './git-test-env.mjs';
 
 export const LEVELS = 8;
@@ -111,11 +113,13 @@ async function comparer(baseDir, tipDir) {
 /** Runs the command; returns the exit code. */
 export async function run(argv, { cwd = process.cwd(), log = console.log, error = console.error } = {}) {
   let base = argv[0];
+  let from = 'origin/main';
   if (!base) {
     try {
-      base = git(['merge-base', 'HEAD', 'origin/main'], cwd).trim();
+      from = diffBase({ cwd });
+      base = git(['merge-base', 'HEAD', from], cwd).trim();
     } catch {
-      error('gallery:changed: no merge base with origin/main. Run `git fetch origin main`, or name a base: npm run gallery:changed -- <commit>.');
+      error(`gallery:changed: no merge base with ${from}. Run \`git fetch origin\`, or name a base: npm run gallery:changed -- <commit>.`);
       return 2;
     }
   }
@@ -142,7 +146,7 @@ export async function run(argv, { cwd = process.cwd(), log = console.log, error 
         throw new Error(`gallery:changed: the gallery's drawing test failed ${name} (output above), so no line was drawn.`);
       }
     };
-    log(`Drawing the gallery at ${base.slice(0, 8)} …`);
+    log(`Drawing the gallery at ${base.slice(0, 8)}${argv[0] ? '' : ` (where HEAD left ${from})`} …`);
     const before = side(`at the base ${base.slice(0, 8)}`, worktree);
     log('Drawing the gallery here …');
     const after = side('on this branch', cwd);

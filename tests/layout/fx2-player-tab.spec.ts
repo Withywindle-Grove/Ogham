@@ -2,11 +2,13 @@
 // (docs/design/mockups/december/72-fixes-loop-2-sitting-a.html, frames 72-A1, A3, A3b, A4, E1 and P1, approved
 // 2026-12-07), at 1180 × 820, the PC and 375, light and dark. Details' own frames are in player-p3-details.spec.ts.
 // Purposes, each a plain sentence:
-//   1. 72-A1, P1: one notice with an action, "No light, Light a torch…", is one 44 px box; on a phone it sits on its
-//      own row between the head and the hit points, the column's width (79-11, la-5).
-//   2. 72-A3, B14, B15: one tap lights it, with the toast and Undo as built, and no sheet; the box reads "No notices"
-//      in the same place and at the same height.
+//   1. 72-A1 and P1 retired by notices-for-the-gm (92-11, 92-P4): "No light" is no longer in the Player tab's box or
+//      head; the "!" holds it, and the phone's box reads "No notices".
+//   2. From the "!": one tap in the Urgent pop-up lights it, with no toast (page 92 part 2, 92-7; #1337); the pop-up
+//      closes and the "!" goes quiet. The log's Undo is a unit test's (src/app/startClock.test.tsx).
 //   3. 72-A3b, B15: two notices read "2 notices", at the box's same height, and a tap opens the sheet.
+//   From mpa2 (#1168; mpd-3) on tablet and PC: two notices are the count on the bar's Notices button; the box stays on
+//   the phone.
 //   4. 72-A4: a save's pop-up lists the base and each modifier on its own line, with the number it gives.
 //   5. 72-E1: a bonus the clock ends says its time left under the bar, "Bark hide, 6 turns left", and from an hour up
 //      "2 hours left"; a +999 bonus with a 48-letter source stays inside the screen.
@@ -38,50 +40,37 @@ const noticesBox = (page: Page) => page.locator('.notices-box');
 for (const size of SIZES) {
   const phone = size.name === 'phone';
   for (const scheme of SCHEMES) {
-    test(`72-A1, A3: one notice with an action, one tap does it, and the box keeps its place (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`92-11: "No light" is not on the Player tab; one tap in the "!"'s pop-up lights it with no toast, and the "!" goes quiet (${size.name}, ${scheme})`, async ({ page }) => {
       await openPage(page, '/layout.html?as=player&torch=1', /The Weary Causeway/, size, scheme);
-      const box = page.getByRole('button', { name: /^No light\. Light a .+, \d+ left$/ });
-      await expect(box).toBeVisible();
-      await expect(box).toHaveText(/^No light, Light a /);
-      const before = (await box.boundingBox())!;
-      expect(before.height).toBeGreaterThanOrEqual(44);
-      if (phone) {
-        // On its own row between the head and the hit points, the column's width (79-11, la-5; it replaces 72-P1's
-        // place under the hit points).
-        const head = (await page.locator('.player-head').boundingBox())!;
-        const hp = (await page.getByRole('region', { name: 'Vitals' }).getByRole('group', { name: 'Hit points' }).boundingBox())!;
-        expect(before.y).toBeGreaterThan(head.y + head.height - 1);
-        expect(before.y + before.height).toBeLessThanOrEqual(hp.y + 1);
-        expect(before.width).toBeGreaterThan(size.width - 64);
-      }
+      const urgent = page.getByRole('button', { name: 'Urgent, 1 waiting' });
+      await expect(urgent).toBeVisible();
+      await expect(page.getByRole('button', { name: /^No light\./ })).toHaveCount(0);
+      await expect(page.locator('.notice-strip')).toHaveCount(0);
+      // The phone's box keeps its row, quiet.
+      if (phone) await expect(page.getByRole('button', { name: 'No notices, nothing new' })).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
-      await page.screenshot({ path: `test-results/layout-screens/${phone ? '72-P1' : '72-A1'}-notice-${size.name}-${scheme}.png` });
-      await box.click();
-      await expect(page.getByRole('dialog', { name: 'Notices' })).toHaveCount(0);
-      const toast = page.getByRole('status').filter({ hasText: /^Lit / });
-      await expect(toast).toBeVisible();
-      await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
-      const quiet = page.getByRole('button', { name: 'No notices, nothing new' });
-      await expect(quiet).toBeVisible();
-      const after = (await quiet.boundingBox())!;
-      expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(0.5);
-      await page.screenshot({ path: `test-results/layout-screens/72-A3-notice-tapped-${size.name}-${scheme}.png` });
-      // The toast's Undo puts the light out again, and the box says "No light" once more.
-      await toast.getByRole('button', { name: 'Undo' }).click();
-      await expect(page.getByRole('button', { name: /^No light\. Light a / })).toBeVisible();
+      await urgent.click();
+      const pop = page.getByRole('dialog', { name: 'Urgent' });
+      await pop.getByRole('button', { name: /^Light a .+ \(\d+ left\)$/ }).click();
+      await expect(pop).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Urgent, nothing waiting' })).toBeVisible();
+      // No "Lit …" toast since page 92 part 2 (#1337, a light lit: 92-7); its Undo is the log's, which
+      // src/app/startClock.test.tsx takes ("the '!' holds No light once more").
+      await expect(page.getByRole('status').filter({ hasText: /^Lit / })).toHaveCount(0);
     });
 
     test(`72-A3b: two notices read as a count at the same height, and a tap opens the sheet (${size.name}, ${scheme})`, async ({ page }) => {
       await openPage(page, '/layout.html?as=player&p1=finish', /The Storm Lantern Road/, size, scheme);
-      const box = page.getByRole('button', { name: '2 notices, open them' });
-      await expect(box).toHaveText('2 notices');
+      // Phone: the box says "2 notices" at its own height (B15). Tablet and PC: the bar's Notices button with its count
+      // (mpd-3).
+      const box = phone ? page.getByRole('button', { name: '2 notices, open them' }) : page.getByRole('button', { name: 'Notices, 2 new' });
+      if (phone) await expect(box).toHaveText('2 notices');
       const height = (await box.boundingBox())!.height;
-      // The box's own height, whatever it says (B15): the same as a quiet box's on this size.
-      const want = await noticesBox(page).evaluate((el) => parseFloat(getComputedStyle(el).blockSize));
-      expect(Math.abs(height - want)).toBeLessThanOrEqual(0.5);
+      if (phone) {
+        const want = await noticesBox(page).evaluate((el) => parseFloat(getComputedStyle(el).blockSize));
+        expect(Math.abs(height - want)).toBeLessThanOrEqual(0.5);
+      }
       expect(height).toBeGreaterThanOrEqual(44);
       await page.screenshot({ path: `test-results/layout-screens/72-A3b-two-notices-${size.name}-${scheme}.png` });
       await box.click();

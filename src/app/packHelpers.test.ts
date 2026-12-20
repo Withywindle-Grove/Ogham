@@ -2,7 +2,7 @@
 // tier words at the top of the Pack.
 import { describe, expect, it } from 'vitest';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
-import { chargeFact, chargeWords, tierWords } from './packHelpers.ts';
+import { chargeFact, chargeShown, chargeWords, tierWords } from './packHelpers.ts';
 
 const line = (over: Partial<InventoryLine>) => ({ details: {}, chargesHidden: false, chargesLeft: null, chargesUsed: 0, spentShown: false, ...over }) as InventoryLine;
 
@@ -73,6 +73,57 @@ describe('a count in its unit (G-233, page 49)', () => {
     expect(chargeFact(rum({ chargesLeft: 0 }), null)).toEqual({ label: 'Portions', value: '0 left, spent' });
     expect(chargeFact(unit({ initial: 1, unit: 'dose' }, { chargesLeft: 1 }), null)).toEqual({ label: 'Doses', value: '1 left' });
     expect(chargeFact(unit({ initial: '2d4' }, { chargesLeft: 5 }), null)).toEqual({ label: 'Charges', value: '5 left' });
+  });
+});
+
+describe('a count as embers (lsc-6 round 3; page 91, 91-F3 to 91-F5)', () => {
+  const unit = (charges: Record<string, unknown>, over: Partial<InventoryLine> = {}) => line({ details: { charges }, ...over });
+  const rum = (over: Partial<InventoryLine>) => unit({ initial: 3, unit: 'portion' }, over);
+
+  // Purpose: a full count of 5 or less shows an ember a charge left and a ring a charge used (91-F3: 2 of 3).
+  it('gives an ember a charge left and a ring a charge used, with a full count', () => {
+    expect(chargeShown(rum({ chargesLeft: 2 }), null)).toEqual({ left: 2, spent: 1, hidden: false });
+    expect(chargeShown(unit({ initial: 5 }, { chargesLeft: 3 }), null)).toEqual({ left: 3, spent: 2, hidden: false });
+  });
+
+  // Purpose: past five the counts go as they are; Embers draws one of each "×N" (91-F5: ×999).
+  it('keeps the counts past five, for one ember and one ring "×N"', () => {
+    expect(chargeShown(unit({ initial: 999, unit: 'dose' }, { chargesLeft: 999 }), null)).toEqual({ left: 999, spent: 0, hidden: false });
+    expect(chargeShown(unit({ initial: 999, unit: 'dose' }, { chargesLeft: 0 }), null)).toEqual({ left: 0, spent: 999, hidden: false });
+  });
+
+  // Purpose: no full count (dice) or a count past it (a recharge): embers only, no rings (91-F5, Salve tin).
+  it('gives embers only with no full count, or a count past it', () => {
+    expect(chargeShown(unit({ initial: '2d4' }, { chargesLeft: 3 }), null)).toEqual({ left: 3, spent: 0, hidden: false });
+    expect(chargeShown(rum({ chargesLeft: 4 }), null)).toEqual({ left: 4, spent: 0, hidden: false });
+  });
+
+  // Purpose: none left reads all rings with a full count and the word "Spent" with none; the two rules give different
+  // answers for the same "0 left", so their order is tested here.
+  it('gives all rings at none left with a full count, and "Spent" with no full count', () => {
+    expect(chargeShown(rum({ chargesLeft: 0 }), null)).toEqual({ left: 0, spent: 3, hidden: false });
+    expect(chargeShown(unit({ initial: '2d4' }, { chargesLeft: 0 }), null)).toEqual({ words: 'Spent' });
+  });
+
+  // Purpose: a hidden count and a count not set stay the place's own words ("Portions: ?", "Portions not set").
+  it('leaves a hidden count and a count not set to their words', () => {
+    expect(chargeShown(rum({ chargesHidden: true }), null)).toBeNull();
+    expect(chargeShown(rum({ chargesHidden: true, spentShown: true }), null)).toBeNull();
+    expect(chargeShown(rum({}), null)).toBeNull();
+    expect(chargeShown(rum({ chargesHidden: true }), { total: null, spent: false })).toBeNull();
+  });
+
+  // Purpose: the GM's view of a hidden count is its embers, marked hidden ("(hidden)" after them); spent, all rings.
+  it('gives the GM a hidden count’s embers, marked hidden', () => {
+    expect(chargeShown(rum({ chargesHidden: true, chargesUsed: 1 }), { total: 3, spent: false })).toEqual({ left: 2, spent: 1, hidden: true });
+    expect(chargeShown(rum({ chargesHidden: true, chargesUsed: 1 }), { total: 3, spent: true })).toEqual({ left: 0, spent: 3, hidden: true });
+    expect(chargeShown(rum({ chargesHidden: true }), { total: 0, spent: false })).toEqual({ words: 'Spent (hidden)' });
+  });
+
+  // Purpose: the light's own pop-up's charges (91-R5) and what a screen reader hears keep `chargeWords`' words.
+  it('leaves the words of chargeWords as they were, for the light and for the row’s heard name', () => {
+    expect(chargeWords(rum({ chargesLeft: 2 }), null)).toBe('2 of 3 portions');
+    expect(chargeWords(unit({ initial: 3 }, { chargesLeft: 0 }), null)).toBe('0 left, spent');
   });
 });
 

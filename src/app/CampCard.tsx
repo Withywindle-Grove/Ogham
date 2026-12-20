@@ -13,7 +13,7 @@ import { showUndo, type StoreChange } from '../core/commandQueue.ts';
 import { dropUndo, undoGone } from '../core/tapUndo.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { answeredRow, whyNotUndone } from './undoWords.ts';
-import { campFire, campFlags, mealsOf, mealWords, ordinal, potOf, talkOf, watchesOf, WATCH_MAX, type CampEntry, type CampEntryKind, type CampStep } from '../modules/expedition/camp.ts';
+import { campFire, campFlags, mealsOf, mealWords, potOf, talkOf, watchesOf, WATCH_MAX, type CampEntry, type CampEntryKind, type CampStep } from '../modules/expedition/camp.ts';
 import { setHp, splitHpChange } from '../modules/characters/hp.ts';
 import { useTapState, wentBackWords } from './tapShown.tsx';
 import { addStatus } from '../modules/expedition/statusPlay.ts';
@@ -24,9 +24,12 @@ import { cookPortions, foodChoices, type FoodLine } from '../modules/expedition/
 import { leftWords } from '../modules/expedition/lightPlay.ts';
 import { foodKindOf } from '../modules/expedition/wildPack.ts';
 import { loadInventory, moveItem, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Chip, Note, SkeletonRows, Stepper, SyncTag, ValueReturn } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { usePartRefusal } from './refusal.tsx';
 import type { CampInfo } from './campView.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
@@ -91,6 +94,8 @@ const kindWord = (kind: string | null) => (kind ? ` (${kind})` : '');
 
 export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, members, now, hour, forcedMarch = false, onChanged, atOnce = false, player }: CampCardProps) {
   const show = useToast();
+  // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
+  const refusal = usePartRefusal();
   // Who is looking (ap5-10): what the GM sees, but not in his view as a player, which shows the player's card exactly
   // (pg32-3, #1071); "mine" is that player's, else the user's.
   const { seesAsGm: gm, readsAs: me } = useViewer(user, campaign.id, player);
@@ -152,7 +157,12 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
     if (notUndone) show({ text: notUndone, error: true });
   };
 
-  async function write<I>(command: { name: string; change?: (input: I) => StoreChange | null }, input: I, done: string): Promise<boolean> {
+  /**
+   * A camp tap. `done`: the toast's words, kept only where the change leaves the view (the packs: fuel, cooking, food
+   * eaten or given; 92-9); null where the camp card shows it (the watches, the sleep, the talk, a portion from the pot):
+   * no toast, its Undo in the log (92-7; #1342).
+   */
+  async function write<I>(command: { name: string; change?: (input: I) => StoreChange | null }, input: I, done: string | null): Promise<boolean> {
     const shownKey = command.change?.(input)?.values[0];
     // On the store a camp tap shows at once (review S1): its sheet shuts now and it is never held by the one before.
     const shown = atOnce && shownKey !== undefined && command.name.startsWith('camp.');
@@ -163,11 +173,11 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
     if (!shown) setBusy(false);
     onChanged();
     if (!result.ok) {
-      show({ text: result.message, error: true });
+      refusal.failed(result.message);
       return false;
     }
     if (!shown) setSheet(null);
-    show({ text: done, onUndo: () => void undoNewest(command.name, result.target, shownKey) });
+    if (done !== null) show({ text: done, onUndo: () => void undoNewest(command.name, result.target, shownKey) });
     return true;
   }
 
@@ -202,7 +212,17 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
           <>
             <p className="camp__state">{pot.made === 0 ? 'Nothing cooked yet' : `The pot: ${pot.left} of ${pot.made} ${pot.made === 1 ? 'portion' : 'portions'} left`}</p>
             {cooking?.bonus.length ? <p className="camp__note">{`A portion also gives: ${effectWords(cooking.bonus)}`}</p> : null}
-            <button type="button" className="button-secondary" onClick={() => (cooking ? setSheet({ kind: 'cook' }) : show({ text: 'The setting has no cooking rule: cook at the table, and eat from your packs.' }))}>
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={() =>
+                !cooking
+                  ? refusal.refuse('The setting has no cooking rule: cook at the table, and eat from your packs.')
+                  : mine.length === 0
+                    ? refusal.refuse(ONLY_IN_CAMP_COOKS, NOT_IN_THIS_CAMP)
+                    : setSheet({ kind: 'cook' })
+              }
+            >
               Cook
             </button>
           </>
@@ -211,13 +231,16 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
         return talk ? (
           <p className="camp__state">{`${nameOf(talk.actorId)} led it, ${talk.outcome === 'worked' ? 'it worked' : 'it didn’t work'}`}</p>
         ) : (
-          <div className="camp__buttons">
-            <button type="button" className="button-secondary" onClick={() => void talkNow('worked')}>
-              It worked
-            </button>
-            <button type="button" className="button-secondary" onClick={() => void talkNow('failed')}>
-              It didn’t work
-            </button>
+          <div className="camp__buttons camp__talk">
+            {/* A button group (la-4; 79-4 G2; #1121): one height, equal widths, filling the step's row. */}
+            <ButtonGroup>
+              <button type="button" className="button-secondary" onClick={() => void talkNow('worked')}>
+                It worked
+              </button>
+              <button type="button" className="button-secondary" onClick={() => void talkNow('failed')}>
+                It didn’t work
+              </button>
+            </ButtonGroup>
           </div>
         );
       case 'eat': {
@@ -256,10 +279,10 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
             casters={casters}
             order={order}
             onSet={(next) => {
-              if (next === 'full') return show({ text: `That watch has ${WATCH_MAX} already: pick another.` });
+              if (next === 'full') return refusal.refuse(`That watch has ${WATCH_MAX} already: pick another.`);
               const setter = mine[0];
-              if (!setter) return show({ text: 'Only someone in the camp can set the watches.' });
-              void write(setCampWatches, { campId: camp.id, actor: actorOf(setter), watches: next }, next.length ? `Watches: ${next.map((w, i) => `${ordinal(i + 1)} ${w.map(nameOf).join(', ')}`).join(', ')}` : 'Nobody on watch');
+              if (!setter) return refusal.refuse('Only someone in the camp can set the watches.');
+              void write(setCampWatches, { campId: camp.id, actor: actorOf(setter), watches: next }, null);
             }}
           />
         );
@@ -279,7 +302,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
             flags={campFlags(entries)}
             forcedMarch={forcedMarch}
             onSleep={(m, change) =>
-              void write(campSleep, { campId: camp.id, actor: actorOf(m), ...change }, change.difficulty ? `${possessive(m.name)} sleep: ${info.camp.sleep?.difficulties.find((d) => d.id === change.difficulty)?.name ?? change.difficulty}` : `${m.name} slept ${change.outcome === 'good' ? 'well' : 'badly'}`)
+              void write(campSleep, { campId: camp.id, actor: actorOf(m), ...change }, null)
             }
             onHeal={(healed, amount) => void healAll(healed, amount)}
             onCondition={(marked, conditionId) => void markAll(marked, conditionId)}
@@ -301,9 +324,10 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
       const character = { id: m.id, campaignId: campaign.id, ownerType: 'user' as const, ownerUserId: m.ownerUserId, approval: 'approved' as const, archived: false };
       const result = await runCommand(registry, db, user, setHp, { character, hpCurrent: to });
       // Ruling 1's sentences, once the answer is in (P7b ⚑ 4).
-      if (!result.ok) return show({ text: wentBackWords(result), error: true });
+      if (!result.ok) return refusal.failed(wentBackWords(result));
     }
     onChanged();
+    // Kept: the hit points are on the characters' sheets, out of sight (92-9).
     show({ text: `Healed ${amount} HP: ${healed.map((m) => m.name).join(', ')}` });
   }
 
@@ -316,19 +340,21 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
       status: { name: condition.name, condition, timer: null, secret: false },
     });
     onChanged();
-    if (!result.ok) return show({ text: result.message, error: true });
+    if (!result.ok) return refusal.failed(result.message);
+    // Kept, with Undo: the status is on the characters' sheets, out of sight (92-9).
     show({ text: `${condition.name}: ${marked.map((m) => m.name).join(', ')}`, onUndo: () => void undoNewest('status.add', answeredRow(result)) });
   }
 
   async function talkNow(outcome: 'worked' | 'failed') {
     const leader = mine[0];
-    if (!leader) return show({ text: 'Only someone in the camp can lead it.' });
-    await write(campTalk, { campId: camp.id, actor: actorOf(leader), outcome }, `Campfire talk, ${outcome === 'worked' ? 'it worked' : 'it didn’t work'}`);
+    if (!leader) return refusal.refuse('Only someone in the camp can lead it.');
+    await write(campTalk, { campId: camp.id, actor: actorOf(leader), outcome }, null);
   }
 
   const title = `Camp${groupLabel ? `: ${groupLabel}` : ''}`;
   return (
-    <section className="camp" aria-label={title}>
+    <section className="camp" aria-label={title} onClickCapture={refusal.heard}>
+      {refusal.sheet}
       <h3 className="camp__title">{title}</h3>
       {camp.quick ? (
         <p className="camp__note">Quick camp: one tap, as the optional rule says. The night passes on Next day.</p>
@@ -383,7 +409,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
             void write(
               eatAtCamp,
               { campId: camp.id, actor: actorOf(sheet.member), fromPot: choice === 'pot', lineId: choice === 'pot' ? null : choice.id },
-              choice === 'pot' ? `${sheet.member.name} ate a portion` : `${sheet.member.name} ate ${choice.name}`,
+              choice === 'pot' ? null : `${sheet.member.name} ate ${choice.name}`,
             )
           }
           onGive={(giver, line) => {
@@ -400,6 +426,11 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
 }
 
 const isFood = (line: InventoryLine) => foodKindOf(line.details) !== null;
+
+/** Cook's refusal with nobody of yours in the camp (92-8): on the camp's Cook and the sheet's. */
+export const ONLY_IN_CAMP_COOKS = 'Only someone in the camp can cook.';
+/** Cook's second line (92-8; review Important 5): the card knows only who is in the camp, not where the others are. */
+export const NOT_IN_THIS_CAMP = 'None of your characters is in this camp.';
 
 /** The entry kind each step's camp tap makes (campPlay's taps shown at once: eat, fuel, watches, sleep). */
 const TAP_KINDS: Partial<Record<string, CampEntryKind>> = { fire: 'fuel', eat: 'meal', watches: 'watches', sleep: 'sleep' };
@@ -458,15 +489,18 @@ function CookSheet({ mine, carried, cooking, loading, onClose, onCook }: {
   onClose: () => void;
   onCook: (m: CampMember, used: { lineId: string; qty: number }[], portions: number) => void;
 }) {
-  const show = useToast();
+  // A refusal: the pop-up from Cook (92-8; #1342).
+  const blocked = useBlockedSheet();
   const [cook, setCook] = useState<CampMember | null>(mine[0] ?? null);
   const [used, setUsed] = useState<Record<string, number>>({});
   const [rolled, setRolled] = useState('');
   const food = cook ? carried(cook.id) : [];
   const count = food.reduce((sum, l) => sum + (used[l.id] ?? 0), 0);
   const made = cookPortions(cooking, count);
+  const nothingToCook = `Nothing to cook in ${cook ? possessive(cook.name) : 'your'} pack.`;
   return (
     <Dialog label="Cook" onClose={onClose}>
+      {blocked.sheet}
       <div className="camp__sheet">
         {mine.length > 1 && (
           <div className="camp__chips" role="group" aria-label="Who cooks?">
@@ -484,7 +518,7 @@ function CookSheet({ mine, carried, cooking, loading, onClose, onCook }: {
         {loading ? (
           <SkeletonRows rows={2} label="Loading the packs" />
         ) : food.length === 0 ? (
-          <p className="camp__note">{`Nothing to cook in ${cook ? possessive(cook.name) : 'your'} pack.`}</p>
+          <p className="camp__note">{nothingToCook}</p>
         ) : (
           food.map((l) => (
             <div key={l.id} className="camp__row">
@@ -504,11 +538,14 @@ function CookSheet({ mine, carried, cooking, loading, onClose, onCook }: {
         <button
           type="button"
           className="button-secondary"
-          onClick={() => {
-            if (!cook) return show({ text: 'Only someone in the camp can cook.' });
-            if (count === 0) return show({ text: 'Pick what to cook first.' });
+          onClick={(event) => {
+            const button = event.currentTarget;
+            if (!cook) return blocked.explain(ONLY_IN_CAMP_COOKS, '', button);
+            // With an empty pack the reason is the pack, not the pick (review of c6ad5cef, nit 2; 92-8).
+            if (food.length === 0) return blocked.explain(nothingToCook, '', button);
+            if (count === 0) return blocked.explain('Pick what to cook first.', '', button);
             const portions = made.roll ? Number(rolled) : (made.portions ?? 0);
-            if (!Number.isInteger(portions) || portions < 0 || (made.roll && !rolled.trim())) return show({ text: 'Enter the roll as a whole number.' });
+            if (!Number.isInteger(portions) || portions < 0 || (made.roll && !rolled.trim())) return blocked.explain('Enter the roll as a whole number.', '', button);
             onCook(cook, food.filter((l) => (used[l.id] ?? 0) > 0).map((l) => ({ lineId: l.id, qty: used[l.id]! })), portions);
           }}
         >

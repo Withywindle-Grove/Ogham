@@ -14,14 +14,14 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
 import { useLogVersion } from './campaignLog.tsx';
 import './PackScreen.css';
-import { useErrorToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 
 export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db; user: CurrentUser; campaign: OpenCampaign; character: MyCharacter; onDone: () => void }) {
   const id = useId();
   const blocked = useBlockedSheet();
   const [board, setBoard] = useState<CompanyBoard | null | 'error'>(null);
   const [busy, setBusy] = useState(false);
-  const setProblem = useErrorToast();
+  const { tip, failed } = useRefusal();
   const [name, setName] = useState('');
   const [cofounders, setCofounders] = useState<string[]>([]);
   const logVersion = useLogVersion();
@@ -35,12 +35,13 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
     };
   }, [load, logVersion]);
 
+  // Table 92-T: a refusal back while the tapped button is on screen is the pop-up from it, else an error toast.
   async function act(write: () => Promise<{ ok: boolean; message?: string }>) {
+    const button = tappedButton();
     setBusy(true);
-    setProblem(null);
     const result = await write();
     setBusy(false);
-    if (!result.ok) return setProblem(result.message ?? 'Something went wrong.');
+    if (!result.ok) return failed(result.message ?? 'Something went wrong.', button);
     setBoard((await load()) ?? 'error');
   }
 
@@ -48,7 +49,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
   if (board === 'error') {
     return (
       <p className="form-error" role="alert">
-        Couldn’t open the companies. Check your connection and try again.
+        Couldn’t open the parties. Check your connection and try again.
       </p>
     );
   }
@@ -57,7 +58,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
   const ref = { id: character.id, ownerUserId: character.ownerUserId };
   const free = board.characters.filter((c) => c.companyId === null && c.id !== character.id);
   const nameOf = (actorId: string) => board.characters.find((c) => c.id === actorId)?.name ?? 'a character';
-  const companyName = (companyId: string) => board.companies.find((c) => c.id === companyId)?.name ?? 'a company';
+  const companyName = (companyId: string) => board.companies.find((c) => c.id === companyId)?.name ?? 'a party';
   const forMe = board.waiting.filter((w) => w.actorId === character.id && w.kind !== 'ask');
   const myAsks = board.waiting.filter((w) => w.actorId === character.id && w.kind === 'ask');
   const answer = (invitationId: string, accept: boolean) =>
@@ -65,11 +66,11 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
   const takeBack = (invitationId: string) => void act(() => runCommand(registry, db, user, cancelInvitation, { campaignId: campaign.id, invitationId, sent: true }));
 
   return (
-    <section className="pack company" aria-label="Company">
+    <section className="pack company" aria-label="Party">
       <button type="button" className="button-quiet" onClick={onDone}>
         ‹ {character.name}
       </button>
-      <h1 className="pack__title">{mine ? mine.name : 'Company'}</h1>
+      <h1 className="pack__title">{mine ? mine.name : 'Party'}</h1>
 
       {mine ? (
         <>
@@ -158,13 +159,13 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
 
           <form
             className="pack__group"
-            aria-label="Found a company"
+            aria-label="Found a party"
             onSubmit={(event) => {
               event.preventDefault();
               void act(() => runCommand(registry, db, user, foundCompany, { campaignId: campaign.id, character: ref, name, cofounderIds: cofounders }));
             }}
           >
-            <h2 className="pack__group-title">Found a company</h2>
+            <h2 className="pack__group-title">Found a party</h2>
             <div className="field">
               <label className="label" htmlFor={`${id}-name`}>
                 Name
@@ -193,7 +194,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
               onClick={(event) => {
                 if (name.trim()) return;
                 event.preventDefault();
-                blocked.explain("Can't found it yet", 'The company needs a name. Type one above, then found it.');
+                blocked.explain("Can't found it yet", 'The party needs a name. Type one above, then found it.', event.currentTarget);
               }}
             >
               Found it
@@ -230,6 +231,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
           )}
         </>
       )}
+      {tip}
     </section>
   );
 }

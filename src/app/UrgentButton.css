@@ -1,0 +1,37 @@
+/* The urgent "!" (notices-for-the-gm; page 92, 92-1, 92-3b, 92-5d): a 44 px circle. Quiet: a hollow ring in --control
+   with a grey "!". On: a solid --danger circle with a steady glow from it (no pulse, under reduced motion too: the
+   frames draw it still), the "!" in --page (white in light, dark ink in dark; 92-5d). */
+
+.urgent-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: var(--line-control) solid var(--control);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--control);
+  font-family: var(--font-heading);
+  font-size: var(--text-24);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.urgent-button:active {
+  background: var(--tint);
+}
+
+.urgent-button--on,
+.urgent-button--on:active {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--page);
+  box-shadow:
+    0 0 0 var(--glow-rest) color-mix(in srgb, var(--danger) 22%, transparent),
+    0 0 var(--glow-peak) var(--glow-rest) color-mix(in srgb, var(--danger) 50%, transparent);
+}

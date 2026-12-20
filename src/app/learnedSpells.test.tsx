@@ -12,6 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -99,8 +100,8 @@ async function toSpells(user: User) {
   await user.click(await screen.findByRole('button', { name: /^Guided/ }));
   await screen.findByRole('heading', { name: /^Scores/ });
   await next(user);
+  // The pick moves on to Class (ct-1); a Next there would only say "Pick a class first." from the button.
   await pick(user, 'Bog folk');
-  await next(user);
   await pick(user, 'Reed Witch');
   await next(user);
   if (heading() === 'Adjust scores') await next(user);
@@ -133,7 +134,9 @@ describe('Spells learned above level 1 (dec-1b)', () => {
     await firstSpells(user);
     expect(hint()).toBe('1 spell to go');
     await next(user);
-    expect((await screen.findAllByText('1 spell to go, or Decide later')).length).toBeGreaterThan(0);
+    // Said from Next (92-8); its pop-up takes the next tap, so it is closed before the walk goes on.
+    expect(await tipSays('1 spell to go, or Decide later')).toBeTruthy();
+    await closeTip(user);
     // A spell already in the book from the first spells isn't offered again (#633 picture review): only Lily lamp is left.
     expect(learned().getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Pick Lily lamp']);
     expect(learned().getByText('0 of 1 picked')).toBeTruthy();

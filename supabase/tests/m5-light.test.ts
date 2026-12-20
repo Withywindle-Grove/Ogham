@@ -3,7 +3,7 @@
 //   Every character has one light row, unlit, read like the character; the owner or the GM lights and puts it out.
 //   Lights burn with the clock, in the same request as the time move: a used-up light loses one of its stack (the line
 //   goes with the last, the log keeps a copy), logged as light.burnOut in the Simple log; undoing the move brings it
-//   back. Keep lit relights from the carrier's own pack as often as the jump needs. A holder stays and is refilled
+//   back. Nothing relights itself, whatever its stored Keep lit value (#1132, …_keep_lit_goes_1132.sql). A holder stays and is refilled
 //   with one fuel item. Put out keeps the time left. Set time… forwards burns out what ran out; backwards gives lights
 //   their time back, up to their whole length, and burnt-out lights stay gone. A holder swapped for another light
 //   keeps the fuel left in it (a torch's leftover is dropped; ruled 2026-10-30).
@@ -11,10 +11,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
+import { taggedDb } from '../../src/core/eventTags.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
 import { toCharacterRef } from '../../src/modules/characters/commands.ts';
-import { douseLight, keepLightLit, lightLight, refillLight, toCharacterLight, type CharacterLight, type LightOption } from '../../src/modules/expedition/lightPlay.ts';
+import { douseLight, lightLight, refillLight, toCharacterLight, type CharacterLight, type LightOption } from '../../src/modules/expedition/lightPlay.ts';
 import { advanceTime, setTime, toClock, type Clock } from '../../src/modules/expedition/play.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
@@ -181,20 +182,37 @@ describe('burning down with the clock', () => {
     expect((await clockOf(campaignId)).seconds).toBe(0);
   });
 
-  it('Keep lit lights another from the carrier\'s own pack, as many times as the jump needs', async () => {
+  // Keep lit goes (#1132, …_keep_lit_goes_1132.sql): the stored value stays and its command still writes it, but
+  // nothing relights from it.
+  const keepLit = (actorId: string) => taggedDb(asDb(world.playerA), { type: 'light.keepLit', level: 'verbose' }).rpc('keep_light_lit', { actor: actorId, keep: true });
+
+  it('a used-up light kept lit, with more in the pack, burns out and stays out: only the burnt one is used up', async () => {
     const { campaignId, reed } = await freshTable();
     const line = await carry(campaignId, reed.id, 'Rushlights', 3, { lightTypeId: 'rushlight' });
     await ok(as(world.playerA, lightLight, { character: reed, light: null, option: rushlight(line) }));
-    const kept = await ok(as(world.playerA, keepLightLit, { character: reed, light: await lightOf(reed.id), keep: true }));
-    expect(kept.keepLit).toBe(true);
+    must(await keepLit(reed.id));
+    expect((await lightOf(reed.id)).keepLit).toBe(true);
     await turns(campaignId, 13);
-    // Two burnt out (at 6 and 12 turns); the third was lit at 12 turns and burns on.
-    expect(await lineOf(line.id)).toEqual([{ id: line.id, qty: 1 }]);
-    expect(await lightOf(reed.id)).toMatchObject({ litAt: 12 * TURN, burnSeconds: 6 * TURN, outAt: null, keepLit: true });
-    // The last one goes too, and with none left the light is out.
+    // Burnt out at 6 turns and not relit: one used up, two left, the stored Keep lit untouched.
+    expect(await lineOf(line.id)).toEqual([{ id: line.id, qty: 2 }]);
+    expect(await lightOf(reed.id)).toMatchObject({ litAt: null, outAt: 6 * TURN, lineId: line.id, keepLit: true });
+    // More time uses nothing more.
     await turns(campaignId, 6);
-    expect(await lineOf(line.id)).toEqual([]);
-    expect(await lightOf(reed.id)).toMatchObject({ litAt: null, outAt: 18 * TURN });
+    expect(await lineOf(line.id)).toEqual([{ id: line.id, qty: 2 }]);
+    expect(await lightOf(reed.id)).toMatchObject({ litAt: null, outAt: 6 * TURN });
+  });
+
+  it('a holder kept lit, with fuel in the pack, burns out and stays out: no fuel used, it needs a Refill', async () => {
+    const { campaignId, reed } = await freshTable();
+    const lamp = await carry(campaignId, reed.id, 'Reed lamp', 1, { lightTypeId: 'reed-lamp' });
+    const oil = await carry(campaignId, reed.id, 'Fen oil', 2, {}, 'fen-oil');
+    await ok(as(world.playerA, lightLight, { character: reed, light: null, option: reedLamp(lamp) }));
+    must(await keepLit(reed.id));
+    await turns(campaignId, 9);
+    expect(await lightOf(reed.id)).toMatchObject({ litAt: null, outAt: 4 * TURN, lineId: lamp.id, keepLit: true });
+    expect(await lineOf(oil.id)).toEqual([{ id: oil.id, qty: 2 }]);
+    expect(await lineOf(lamp.id)).toEqual([{ id: lamp.id, qty: 1 }]);
+    expect(await needsFuel(lamp.id)).toBe(true);
   });
 
   it('a holder stays when it burns out; it needs a Refill (one fuel item) before it lights again', async () => {

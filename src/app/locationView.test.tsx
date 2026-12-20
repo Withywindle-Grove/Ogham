@@ -3,20 +3,25 @@
 // "Location view"), clicked through against the stand-in database with the invented Mirewalk rules:
 //   the GM's wilderness day puts the time strip and the day controls in one column and the place card and marching
 //   order in the other (side by side on a landscape tablet, stacked below that);
-//   the GM adds a picture to the place from the device (hidden), shows it with its own eye (ruled B), and Undo takes
-//   it off again; a player's place line shows the picture only when the scene gives them one;
-//   a Move… that sets off a check (alsoWhen) puts its Hit / Miss line on the time strip's card; its Undo takes it off.
+//   the GM adds a picture to the place from the device (hidden, no toast), shows it with its own eye (ruled B, no
+//   toast), and the log's Undo takes it off again; a player's place line shows the picture only when the scene gives them one;
+//   a Move that sets off a check (alsoWhen) puts its Hit / Miss line on the time strip's card; its Undo takes it off.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runCommand } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
+import { undoChange } from '../core/undo.ts';
+import { registry } from './services.ts';
 import { mireRules } from '../modules/expedition/fixtures.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { PlaceLine } from './PlaceCard.tsx';
 import { startExpedition } from '../testing/depart.ts';
+import { openTab } from '../testing/playerTabs.ts';
+import { closePopUp, openDue } from '../testing/openWaiting.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -61,7 +66,7 @@ async function openScene(who: string) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: 'Scene' }));
+  await openTab(user, 'Scene');
   // The GM's band reads "No session yet" before the first session (st-2).
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
   await startExpedition(user);
@@ -71,9 +76,9 @@ async function openScene(who: string) {
 
 const toastUndo = async (text: string | RegExp) => within((await screen.findByText(text)).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' });
 
-/** Move… with a terrain, an optional route and a place name. */
+/** Move with a terrain, an optional route and a place name. */
 async function move(user: ReturnType<typeof userEvent.setup>, terrain: RegExp, route: RegExp | null, place: string) {
-  await user.click(await screen.findByRole('button', { name: 'Move…' }));
+  await user.click(await screen.findByRole('button', { name: 'Move' }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Move the party' }));
   await user.click(within(dialog.getByRole('group', { name: 'Terrain' })).getByRole('button', { name: terrain }));
   if (route) await user.click(within(dialog.getByRole('group', { name: 'Route' })).getByRole('button', { name: route }));
@@ -103,8 +108,9 @@ describe('The wilderness day layout (build order 7)', () => {
 describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
   // Purpose: the GM's place card offers + Picture for a place with none; a picture from the device is uploaded as the
   // place's own (an asset of kind 'place', the GM's), made its picture piece hidden, shown on the card with its own
-  // eye; the upload's Undo takes the picture off again; the eye shows it to the party.
-  it('+ Picture uploads a picture, hidden, with its own eye; Undo takes it off; the eye shows it', async () => {
+  // eye, with no toast (page 92 part 2, 92-7); the eye shows it to the party with no toast too (92-6); the log's Undo
+  // of the upload takes the picture off again.
+  it('+ Picture uploads a picture, hidden, with its own eye and no toast; the eye shows it; the log’s Undo takes it off', async () => {
     const { gm } = table();
     const user = await openScene(gm);
     await move(user, /Bog, 3/, null, 'Moss Landing');
@@ -112,7 +118,8 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
     expect(screen.getByRole('button', { name: '+ Picture' })).toBeTruthy();
 
     await user.upload(screen.getByLabelText('Choose a picture'), new File(['heron'], 'landing.jpg', { type: 'image/jpeg' }));
-    const undo = await toastUndo('Picture added (hidden): Moss Landing');
+    await screen.findByRole('button', { name: 'Picture: open it' });
+    expect(document.querySelector('.toast')).toBeNull();
     const landing = world.tables.places.find((p) => p.name === 'Moss Landing')!;
     const pictureOf = () => world.tables.place_pieces.find((pc) => pc.place_id === landing.id && pc.kind === 'picture' && !pc.undone);
     await waitFor(() => expect(pictureOf()).toBeTruthy());
@@ -123,18 +130,23 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
     expect(await screen.findByRole('button', { name: 'Picture: open it' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Show players the picture' }).getAttribute('aria-pressed')).toBe('false');
     expect(screen.queryByRole('button', { name: 'Change picture' })).toBeNull();
-    expect(screen.getByText('0 of 1 shown')).toBeTruthy();
+    // No count at the foot (#1133 B, G3).
+    expect(screen.queryByText(/of \d+ shown/)).toBeNull();
 
-    await user.click(undo);
-    await waitFor(() => expect(pictureOf()).toBeUndefined());
-    expect(await screen.findByRole('button', { name: '+ Picture' })).toBeTruthy();
-
-    // Again, then its eye shows it to the party.
-    await user.upload(screen.getByLabelText('Choose a picture'), new File(['heron'], 'landing.jpg', { type: 'image/jpeg' }));
+    // Its eye shows it to the party with no toast, and a second tap hides it again.
     await user.click(await screen.findByRole('button', { name: 'Show players the picture' }));
-    await toastUndo('Shown to the party: the picture');
     await waitFor(() => expect(world.tables.piece_shows.some((s) => s.piece_id === pictureOf()!.id && s.shown === true && !s.undone)).toBe(true));
     expect(await screen.findByRole('button', { name: 'Hide the picture from players' })).toBeTruthy();
+    expect(screen.queryByText('Shown to the party: the picture')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Hide the picture from players' }));
+    expect(await screen.findByRole('button', { name: 'Show players the picture' })).toBeTruthy();
+
+    // The log's Undo of the add (the door LogView uses) takes the picture off again.
+    const added = [...world.tables.events].reverse().find((e) => e.target_table === 'place_pieces' && e.target_id === pictureOf()!.id && !e.reverts_event_id)!;
+    const campaignId = String(world.tables.campaigns[0]!.id);
+    expect(await runCommand(registry, world.db, { id: gm, roles: { [campaignId]: 'gm' } }, undoChange, { campaignId, eventId: String(added.id), authorUserId: gm })).toMatchObject({ ok: true });
+    await waitFor(() => expect(pictureOf()).toBeUndefined());
   });
 
   // Purpose (TW13, ic-4): the picture row keeps the thumbnail, "Picture." and its eye, and no buttons of its own; a tap
@@ -146,7 +158,7 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
     await move(user, /Bog, 3/, null, 'Moss Landing');
     await screen.findByRole('heading', { name: 'Moss Landing' });
     await user.upload(screen.getByLabelText('Choose a picture'), new File(['heron'], 'landing.jpg', { type: 'image/jpeg' }));
-    await toastUndo('Picture added (hidden): Moss Landing');
+    await screen.findByRole('button', { name: 'Picture: open it' });
     const landing = world.tables.places.find((p) => p.name === 'Moss Landing')!;
     const pictureOf = () => world.tables.place_pieces.find((pc) => pc.place_id === landing.id && pc.kind === 'picture' && !pc.undone);
     const row = (await screen.findByRole('button', { name: 'Picture: open it' })).closest('li') as HTMLElement;
@@ -159,7 +171,9 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
     for (const button of [change, takeOff]) expect(button.className).toContain('stacked-button');
     expect(change.textContent).toBe('Change');
     expect(takeOff.textContent).toBe('Take it off');
-    expect(pop.querySelector('.dialog__actions .stacked-group')).not.toBeNull();
+    // Change and Take it off are one button group in the foot's own box (la-4; 79-4 G2; #1121), in that order.
+    const group = pop.querySelector('.dialog__actions > .button-group');
+    expect([...(group?.children ?? [])]).toEqual([change, takeOff]);
     await user.click(takeOff);
     const undo = await toastUndo('Picture taken off.');
     await waitFor(() => expect(pictureOf()).toBeUndefined());
@@ -197,7 +211,7 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
     await move(user, /Bog, 3/, null, 'Moss Landing');
     await screen.findByRole('heading', { name: 'Moss Landing' });
     await user.upload(screen.getByLabelText('Choose a picture'), new File(['heron'], 'landing.jpg', { type: 'image/jpeg' }));
-    await toastUndo('Picture added (hidden): Moss Landing');
+    await screen.findByRole('button', { name: 'Picture: open it' });
     const row = (await screen.findByRole('button', { name: 'Picture: open it' })).closest('li') as HTMLElement;
     fireEvent.error(row.querySelector('img')!);
     expect(await within(row).findByText('The picture couldn’t load.')).toBeTruthy();
@@ -208,7 +222,8 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
 
     // The eye stays live.
     await user.click(within(row).getByRole('button', { name: 'Show players the picture' }));
-    await toastUndo('Shown to the party: the picture');
+    await screen.findByRole('button', { name: 'Hide the picture from players' });
+    expect(document.querySelector('.toast')).toBeNull();
     expect(screen.queryByRole('dialog', { name: 'Picture' })).toBeNull();
 
     // Try again brings the picture and the row's tap back; a second failure says so again.
@@ -227,7 +242,7 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
     await move(user, /Bog, 3/, null, 'Moss Landing');
     await screen.findByRole('heading', { name: 'Moss Landing' });
     await user.upload(screen.getByLabelText('Choose a picture'), new File(['heron'], 'landing.jpg', { type: 'image/jpeg' }));
-    await toastUndo('Picture added (hidden): Moss Landing');
+    await screen.findByRole('button', { name: 'Picture: open it' });
     await user.click(await screen.findByRole('button', { name: 'Picture: open it' }));
     const pop = await screen.findByRole('dialog', { name: 'Picture' });
     fireEvent.error(pop.querySelector('img.place-picture__full')!);
@@ -243,7 +258,7 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
   });
 });
 
-describe("A Move…'s checks go on the card (build order 8)", () => {
+describe("A Move's checks go on the card (build order 8)", () => {
   // Purpose: leaving the causeway sets off the lost check (alsoWhen); its Hit / Miss line lands on the time strip's
   // card, named with why, and the move's Undo takes the line off again.
   it('puts the check a move sets off on the card as Hit / Miss, and Undo takes it off', async () => {
@@ -253,12 +268,14 @@ describe("A Move…'s checks go on the card (build order 8)", () => {
     await toastUndo(/Moved into Moss Landing/);
     expect(screen.queryByRole('button', { name: /Left the Causeway/ })).toBeNull();
 
-    // Move… starts on the route the party is on: a tap lets go of the causeway.
+    // Move starts on the route the party is on: a tap lets go of the causeway.
     await move(user, /Bog, 3/, /Causeway, 1/, 'Reed Hollow');
     const undo = await toastUndo(/On the card: Going astray/);
-    const due = within(await screen.findByRole('region', { name: 'Due' }));
+    // The check's line is an item of Notices on the place page (notices-for-the-gm), opened to be read.
+    const due = await waitFor(() => openDue(user, 'Going astray, Left the Causeway'));
     expect(due.getByRole('button', { name: 'Hit, Going astray, Left the Causeway' })).toBeTruthy();
     expect(due.getByRole('button', { name: 'Miss, Going astray, Left the Causeway' })).toBeTruthy();
+    await closePopUp(user);
 
     await user.click(undo);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Hit, Going astray, Left the Causeway' })).toBeNull());

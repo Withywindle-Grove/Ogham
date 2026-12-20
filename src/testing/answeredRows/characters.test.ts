@@ -10,7 +10,7 @@ import { CHARACTER_ROW_CASES } from './characters.ts';
 const registry = createAppRegistry();
 
 /** The rows these commands change, with the real time of day each was written left out (the two runs differ by ms). */
-const TABLES = ['actors', 'purses', 'character_lights', 'character_statuses', 'status_secrets', 'inventory_lines'] as const;
+const TABLES = ['actors', 'purses', 'character_lights', 'character_statuses', 'status_secrets', 'inventory_lines', 'party_xp_lines', 'xp_shares'] as const;
 
 /** Runs the case's command as its person, then undoes it by one door; gives the campaign's rows after. */
 const runThenUndo = (c: RowCase, door: 'toast' | 'log') => stateAfterUndo(registry, c, door, TABLES);

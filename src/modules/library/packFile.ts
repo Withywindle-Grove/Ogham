@@ -86,12 +86,34 @@ export type PackKind = 'setting' | 'adventure' | 'homebrew';
 export const PLAYER_FACING: readonly EntryKind[] = ['class', 'race', 'item', 'spell', 'spellList', 'condition', 'lightType', 'startingKit', 'option', 'rulesSet', 'xpTable', 'hook', 'traitList', 'fieldTemplate', 'patch', 'patron'];
 
 /**
- * The kinds the database keeps whole from players, by every way of asking (#596 item 23 review): no player read of
- * library_entries, campaign_library or another function returns them; a table only when marked "gmOnly": false, which
- * the reader handles apart. A calendar, a place, a route, a map or an adventure hook reaches players some way, so it is
+ * The kinds the database keeps whole from players when marked "gmOnly": true, by every way of asking (#596 item 23
+ * review): no player read of library_entries, campaign_library or another function returns them then. A table reaches
+ * players only when marked "gmOnly": false, which the reader handles apart; a GM reference panel whenever it is not
+ * marked "gmOnly": true (LR-10, #1054; panelOpenToPlayers). A calendar, a place, a route, a map or an adventure hook reaches players some way, so it is
  * not here. Checked against the migrations on 2026-12-05.
  */
 const GM_WHOLE_KINDS: readonly EntryKind[] = ['gmReferencePanel', 'table', 'statBlock', 'treasureType', 'npc', 'shop'];
+
+/**
+ * Whether a GM reference panel reaches players (07 7c-18; 11 G-247, built by LR-10 #1054; private.panel_open_to_players
+ * in the database): unless it carries `"gmOnly": true`. Read fail-closed: only a panel with no `gmOnly`, or `false`, is
+ * open; any other value (`"true"`, 1) keeps it the GM's (hard rule 5).
+ */
+export function panelOpenToPlayers(panel: unknown): boolean {
+  return isRecordValue(panel) && (panel.gmOnly === undefined || panel.gmOnly === false);
+}
+
+/**
+ * A rules set's `gmReference` as players read it (private.gm_reference_for_players): its open panels in order, each
+ * without a `provenance` (the GM's, F14; a top-level panel's goes to its hidden part on import). Null when it isn't a
+ * list, which keeps it the GM's whole.
+ */
+export function gmReferenceForPlayers(panels: unknown): Record<string, unknown>[] | null {
+  if (!Array.isArray(panels)) return null;
+  return panels
+    .filter((panel): panel is Record<string, unknown> => panelOpenToPlayers(panel))
+    .map((panel) => Object.fromEntries(Object.entries(panel).filter(([key]) => key !== 'provenance')));
+}
 
 /** A patron's fields that never reach a player (hard rule 5; private.hidden_keys in the database): its cult and its lord's stat block. */
 export const PATRON_GM_FIELDS: readonly string[] = ['cult', 'statBlockId'];
@@ -125,13 +147,15 @@ export function patchHeads(change: unknown): string[] {
 
 /**
  * Whether players read this whole entry (private.player_facing_entry and, given `targets`, private.patch_open_to_me
- * in the database; hard rule 5): a player-facing kind, and for a patch (fresh-session review of 2026-11-04;
+ * in the database; hard rule 5): a player-facing kind, never a condition with secret parts (KG-2), and for a patch (fresh-session review of 2026-11-04;
  * look-back review of #437, 2026-11-10) one whose match names such a kind, that changes no entry's gmOnly list and no
  * GM-only section of a rules set; with its targets known, one naming only items the reader may read, and changing no
  * field an entry it may match keeps GM-only. A patch with no match kind is the GM's.
  */
 export function playerFacingEntry(kind: string, data: unknown, targets?: PatchTargets): boolean {
   if (!PLAYER_FACING.includes(kind as EntryKind)) return false;
+  // KG-2 (#968, private.secret_condition): a condition that keeps a part secret (a non-empty gmOnly list) is the GM's.
+  if (kind === 'condition') return !(isRecordValue(data) && Array.isArray(data.gmOnly) && data.gmOnly.length > 0);
   if (kind !== 'patch') return true;
   const patch = isRecordValue(data) ? data : {};
   const match = isRecordValue(patch.match) ? patch.match : {};
@@ -234,12 +258,61 @@ function valueOfNotes(at: string, treasure: unknown[]): string[] {
  */
 const OPEN_TABLE_HIDDEN = 'treasure';
 
-/** A patch's name from what it does: "<byOption> · <kind>[ <category>][ <ids>]" (07, of-13). */
+/**
+ * The longest name the library stores, for a pack and for each entry (library_entries.name and packs.name, 1 to 200, in
+ * 20261022120000_m3_library.sql). Counted as the database counts: by character, not by UTF-16 unit.
+ */
+export const NAME_MAX = 200;
+const nameLength = (name: string) => [...name].length;
+
+/** The entry-level problem for a name the library can't store; the entry is left out. */
+const tooLongName = (key: string, id: string, name: string) =>
+  `${key}: "${id}" has a name ${nameLength(name)} characters long; ${BRAND.appName} keeps names of up to ${NAME_MAX}; skipped. Shorten it.`;
+
+/**
+ * A patch's name from what it does: "<byOption> · <kind>[ <category>][ <ids>]" (07, of-13). It always fits the library's
+ * limit (NAME_MAX): the ids are listed while they fit, the rest counted ("and N more", or "N ids" when none fits), and a
+ * name still too long is cut, ending "…". The name only says what the patch does: the patch still matches every id.
+ */
 function patchName(raw: Record<string, unknown>): string {
   const match = isObject(raw.match) ? raw.match : {};
-  const what = [text(match.kind), text(match.category), Array.isArray(match.ids) ? match.ids.map(String).join(', ') : ''].filter(Boolean).join(' ');
+  const ids = Array.isArray(match.ids) ? match.ids.map(String) : [];
   // Stored as the entry's name and listed in update events: the old format, kept (the sweep's review, #561).
-  return [text(raw.byOption), what].filter(Boolean).join(STORED_SEPARATOR);
+  const named = (listed: number) => {
+    const rest = ids.length - listed;
+    const idWords = rest === 0 ? ids.join(', ') : listed === 0 ? `${rest} ids` : `${ids.slice(0, listed).join(', ')} and ${rest} more`;
+    const what = [text(match.kind), text(match.category), idWords].filter(Boolean).join(' ');
+    return [text(raw.byOption), what].filter(Boolean).join(STORED_SEPARATOR);
+  };
+  if (nameLength(named(ids.length)) <= NAME_MAX) return named(ids.length);
+  // Counted up, so a list of thousands of ids stops after the few that fit.
+  let listed = 0;
+  while (listed + 1 < ids.length && nameLength(named(listed + 1)) <= NAME_MAX) listed += 1;
+  const name = named(listed);
+  return nameLength(name) <= NAME_MAX ? name : `${[...name].slice(0, NAME_MAX - 1).join('').trimEnd()}…`;
+}
+
+/** The parts a condition may keep secret (P-1, KG-1); its look (`icon`, `tone`), `stacks` and `family` never are (kpg-5). */
+const SECRET_CONDITION_PARTS = ['name', 'notes', 'duration', 'levels'];
+
+/**
+ * What is off in a condition's `gmOnly` list (P-1, KG-1): an entry that is not one of the four secret parts, one the
+ * condition does not have, and a secret name with no `appearsAs` (the name players see). The condition is kept as written.
+ */
+function secretConditionNotes(key: string, name: string, raw: Record<string, unknown>): string[] {
+  const notes: string[] = [];
+  const parts = (raw.gmOnly as unknown[]).map(String);
+  for (const part of parts) {
+    if (!SECRET_CONDITION_PARTS.includes(part)) {
+      notes.push(`${key}: "${name}" hides "${part}", but only its name, notes, duration or levels can be secret. Take "${part}" out of gmOnly.`);
+    } else if (raw[part] === undefined) {
+      notes.push(`${key}: "${name}" hides "${part}", but it has no ${part}, so nothing is hidden. Take "${part}" out of gmOnly.`);
+    }
+  }
+  if (parts.includes('name') && !text(raw.appearsAs)) {
+    notes.push(`${key}: "${name}" keeps its name secret but has no appearsAs, so players see no name for it. Add the name players see, like "appearsAs": "Restless".`);
+  }
+  return notes;
 }
 
 export function readPackJson(fileText: string): ReadResult {
@@ -255,6 +328,9 @@ export function readPackJson(fileText: string): ReadResult {
   const meta = isObject(file.meta) ? file.meta : {};
   const name = text(meta.name);
   if (!name) return { ok: false, message: 'The pack needs a name (meta.name).' };
+  if (nameLength(name) > NAME_MAX) {
+    return { ok: false, message: `The pack's name (meta.name) is ${nameLength(name)} characters long; ${BRAND.appName} keeps names of up to ${NAME_MAX}. Shorten it.` };
+  }
 
   const warnings: string[] = [];
   const problems: string[] = [];
@@ -308,6 +384,8 @@ export function readPackJson(fileText: string): ReadResult {
       seen.add(id);
       // A GM reference panel is named by its `title` (07 gmReference).
       const name = (kind === 'gmReferencePanel' ? text(raw.title) : '') || text(raw.name) || (kind === 'patch' ? patchName(raw) : '') || id;
+      // A name the pack writes itself that the library can't store would fail the whole import with no word of why (2026-12-11).
+      if (nameLength(name) > NAME_MAX) return problems.push(tooLongName(key, id, name));
       // A rumours table is the GM's (dec-12 E, hard rule 5): opened to players, its rows' truth would reach them, so it
       // is refused. The database hides a table's rows only by keeping the whole table from players.
       if (kind === 'table' && raw.gmOnly === false && isRumoursTable(raw)) {
@@ -315,9 +393,13 @@ export function readPackJson(fileText: string): ReadResult {
       }
       // The database hides the entry's own (top-level) fields, and one labelled custom field (`"fields.<label>"`, G-70,
       // ruled 2026-11-02): that label alone is kept from players, the rest of `fields` reaches them. Anything else in
-      // gmOnly hides nothing. One exception: a table's `"gmOnly": false` opens it to players (ruled 2026-11-02, fs-1).
-      if (raw.gmOnly !== undefined && !Array.isArray(raw.gmOnly) && !(kind === 'table' && raw.gmOnly === false)) {
-        warnings.push(`${key}: "${name}" has gmOnly that isn't a list, so nothing is hidden. Write it like ["cursed"].`);
+      // gmOnly hides nothing. Two exceptions: a table's `"gmOnly": false` opens it to players (ruled 2026-11-02, fs-1), and
+      // `"gmOnly": true` on a kind kept whole from players (a GM reference panel, 07 7c-18; a table) is the right mark.
+      const wholeMark = raw.gmOnly === true && GM_WHOLE_KINDS.includes(kind);
+      if (raw.gmOnly !== undefined && !Array.isArray(raw.gmOnly) && !(kind === 'table' && raw.gmOnly === false) && !wholeMark) {
+        warnings.push(`${key}: "${name}" has gmOnly that isn't a list, so nothing is hidden. Write it like ${kind === 'condition' ? '["name", "notes"]' : '["cursed"]'}.`);
+      } else if (kind === 'condition' && Array.isArray(raw.gmOnly)) {
+        warnings.push(...secretConditionNotes(key, name, raw));
       } else if (Array.isArray(raw.gmOnly)) {
         const labels = isObject(raw.fields) ? Object.keys(raw.fields) : [];
         for (const field of raw.gmOnly.map(String).filter((field) => !(field in raw) || field === 'gmOnly')) {
@@ -341,6 +423,12 @@ export function readPackJson(fileText: string): ReadResult {
           data = Object.fromEntries(Object.entries(raw).filter(([field]) => field !== 'provenance'));
           warnings.push(`${key}: "${name}" is open to players ("gmOnly": false), so its provenance would reach them; it was left out. Put it in the pack's notes or meta.credits instead.`);
         } else if (raw.gmOnly === true && GM_WHOLE_KINDS.includes(kind)) data = raw;
+        // A GM reference panel whose mark is neither true nor false ("true", 1) is the GM's whole, read fail-closed: its
+        // mark stays as written. Swapped for a list that hides the provenance, the split would leave the readable row
+        // with no mark and open the panel (hard rule 5; review finding 1 of PR 1053). A list is not such a mark: at the top
+        // level it hides the fields it names and the panel is open, so it takes `provenance` as any list does, below
+        // (delta review of PR 1053, finding 1).
+        else if (kind === 'gmReferencePanel' && !Array.isArray(raw.gmOnly) && !panelOpenToPlayers(raw)) data = raw;
         else if (!Array.isArray(raw.gmOnly)) data = { ...raw, gmOnly: ['provenance'] };
         else if (!raw.gmOnly.includes('provenance')) data = { ...raw, gmOnly: [...raw.gmOnly, 'provenance'] };
       }
@@ -421,6 +509,12 @@ export function readPackJson(fileText: string): ReadResult {
     });
   }
 
+  // An adventure's hooks and maps are read on their own (above): a name of theirs the library can't store is left out and
+  // named the same way.
+  for (const entry of entries.filter((e) => nameLength(e.name) > NAME_MAX)) {
+    problems.push(tooLongName(Object.entries(PACK_PARTS).find(([, kind]) => kind === entry.kind)?.[0] ?? entry.kind, entry.packEntryId, entry.name));
+    entries.splice(entries.indexOf(entry), 1);
+  }
   if (entries.length === 0) return { ok: false, message: 'The pack has no entries to import.' };
   // The keys the library stores a pack's parts and groups under (storedLists.ts) are the app's, never the file's meta.
   for (const reserved of STORED_LISTS.filter((k) => meta[k] !== undefined)) {

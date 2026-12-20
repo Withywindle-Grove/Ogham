@@ -8,6 +8,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { answerSurprise } from '../modules/expedition/encounterSteps.ts';
 import type { EncounterStep } from '../modules/expedition/encounterSequence.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { mayUndo } from '../core/undo.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
 import type { EncounterRules } from '../modules/library/encounterRules.ts';
@@ -164,7 +165,8 @@ describe('The encounter run', () => {
     expect(answers()).toHaveLength(1);
   });
 
-  // Purpose: a refused step leaves its sheet open with the reason (here the card was dismissed meanwhile).
+  // Purpose: a refused step brings its sheet back with the reason (here the card was dismissed meanwhile; the next sheet
+  // opened at the tap, ST4b).
   it('keeps the sheet open with the reason when a step is refused', async () => {
     const { onEnd, user: tap } = run([SURPRISE, INITIATIVE]);
     world.tables.waiting_encounters[0]!.state = 'dismissed';
@@ -418,7 +420,7 @@ describe('Distance (EN3b)', () => {
     expect(box.value).toBe('2');
   });
 
-  // Purpose: a number that isn't whole is refused with the command's words, and the sheet stays open.
+  // Purpose: a number that isn't whole is refused with the command's words, and its sheet comes back (ST4b).
   it('keeps the sheet open with the reason for a number that is not whole', async () => {
     const { user: tap } = run([DISTANCE, INITIATIVE]);
     await tap.clear(field());
@@ -616,9 +618,9 @@ describe('Actions (EN3b)', () => {
 });
 
 describe('The end of a run (EN3b)', () => {
-  // Purpose (SB-3): after a full run one toast, the last answer's line less the brackets, with Undo; its Undo reverses
-  // that answer as the log's Undo does.
-  it('shows the last answer in a toast with Undo after a full run', async () => {
+  // Purpose (notices-for-the-gm, "An encounter run"; 92-3b): a full run ends with no toast; each answer keeps its log
+  // line, and the log offers Undo for the last one (its command among the undoable makings, as the log reads it).
+  it('ends a full run with no toast, the last answer’s Undo in the log', async () => {
     const { onEnd, user: tap } = run([SURPRISE, DISTANCE, INITIATIVE, ACTIONS], 'Lurkers', PARTY);
     await tap.click(within(sheet()).getByRole('button', { name: 'Lurkers' }));
     await screen.findByRole('dialog', { name: /2 of 4/ });
@@ -628,20 +630,22 @@ describe('The end of a run (EN3b)', () => {
     await screen.findByRole('dialog', { name: /4 of 4/ });
     await tap.click(within(sheet()).getByRole('button', { name: /Neutral/ }));
     await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText('The reaction was Neutral.')).toBeTruthy();
     expect(lines().map((e) => e.type)).toEqual(['encounter.surprise', 'encounter.distance', 'encounter.initiative', 'encounter.reaction']);
-    await tap.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(answers().find((a) => a.kind === 'reaction')!.undone).toBe(true));
-    expect(answers().filter((a) => a.undone)).toHaveLength(1);
+    expect(screen.queryByText('The reaction was Neutral.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    const last = lines().at(-1)!;
+    expect(mayUndo(String(last.type), [{ before: last.before, after: last.after, targetId: last.target_id as string | null }])).toBe(true);
   });
 
-  // Purpose: a run that ends early (Escape) shows the toast for the last answer logged, the brackets taken off.
-  it('shows the last answer on Escape', async () => {
-    const { user: tap } = run([SURPRISE, INITIATIVE]);
+  // Purpose (92-3b): a run that ends early (Escape) shows no toast either; the answer logged is kept.
+  it('shows no toast on Escape, the answer kept', async () => {
+    const { onEnd, user: tap } = run([SURPRISE, INITIATIVE]);
     await tap.click(within(sheet()).getByRole('button', { name: 'Lurkers' }));
     await screen.findByRole('dialog', { name: /2 of 2/ });
     await tap.keyboard('{Escape}');
-    expect(await screen.findByText('The other side was surprised.')).toBeTruthy();
+    await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('The other side was surprised.')).toBeNull();
+    expect(lines().map((e) => e.type)).toEqual(['encounter.surprise']);
   });
 
   // Purpose (SB-3): a run of skips shows no toast.
@@ -675,17 +679,6 @@ describe('Undo in a run names its own answer (review of #647, F4)', () => {
     await tap.click(within(sheet()).getByRole('button', { name: 'Back to Caught unawares' }));
     await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 2: Caught unawares' });
     expect(undoneOf('waiting-1')).toEqual([true]);
-    expect(undoneOf('waiting-2')).toEqual([false]);
-  });
-
-  // Purpose: the closing toast's Undo, tapped after another card's Surprise was logged, undoes this run's last answer.
-  it('the closing toast undoes its own answer, not another card’s newer one', async () => {
-    const { onEnd, user: tap } = run([SURPRISE]);
-    await tap.click(within(sheet()).getByRole('button', { name: 'Both' }));
-    await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
-    await otherCardAnswered();
-    await tap.click(await screen.findByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(undoneOf('waiting-1')).toEqual([true]));
     expect(undoneOf('waiting-2')).toEqual([false]);
   });
 });

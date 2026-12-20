@@ -6,6 +6,7 @@
 //   A screen change is the page's main heading (h1) changing; a sheet or dialog over the page isn't one.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { expectTab, openTab } from './playerTabs.ts';
 import { departStart } from './depart.ts';
 
 interface Budget {
@@ -57,6 +58,15 @@ class Journey {
 
 const campaignRow = (page: Page) => page.getByRole('button', { name: /The Drowned Marches/ });
 
+/**
+ * The tap that opens Notices from the Menu bar, where a due check waits since the place page lost "Waiting for you"
+ * (notices-for-the-gm, #1334; neither pop-up opens by itself). It adds one tap to journey 3 (4) and the Combined GM
+ * turn (3 on a miss, 5 on a hit), as Francis ruled (nfg-1334-1; docs/06, Key journeys). On a phone Notices stands in
+ * the top row (#1336, frame 92-P5), so both journeys run at both sizes.
+ */
+const NOTICES_TAP = 1;
+const notices = (page: Page) => page.getByRole('button', { name: /^Notices, \d+ waiting$/ });
+
 async function playerScreen(page: Page) {
   await page.goto('/layout.html?as=player');
   await campaignRow(page).click();
@@ -70,7 +80,7 @@ async function playerScreen(page: Page) {
 async function gmScene(page: Page, session = false) {
   await page.goto('/layout.html?as=gm');
   await campaignRow(page).click();
-  await expect(page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: 'Scene' })).toHaveAttribute('aria-current', 'page');
+  await expectTab(page, 'Scene');
   await expect(page.getByRole('heading', { name: 'No session yet' })).toBeVisible();
   if (session) {
     await page.getByRole('button', { name: 'Start session' }).click();
@@ -80,7 +90,7 @@ async function gmScene(page: Page, session = false) {
 
 async function pack(page: Page) {
   await playerScreen(page);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeVisible();
 }
 
@@ -99,7 +109,7 @@ for (const size of [
       await journey.tap(page.getByRole('button', { name: 'Start session' }));
       // The band's session line names it (S1; on a phone the top bar names the campaign and the line is hidden, T8a).
       await expect(page.getByRole('button', { name: 'Start session' })).toHaveCount(0);
-      if (size.name !== 'phone') await expect(page.getByText('Session 1.')).toBeVisible();
+      if (size.name !== 'phone') await expect(page.getByRole('button', { name: /^Session 1\./ })).toBeVisible();
       journey.expectWithin({ taps: 1, screens: 0 });
     });
 
@@ -116,9 +126,9 @@ for (const size of [
       journey.expectWithin({ taps: 1, screens: 0 });
     });
 
-    test('3. Turn, a check due (GM): 3 taps, 0 screen changes', async ({ page }) => {
-      // Next turn → a modifier → outcome on the reminder card (M5 step 6; ruled 2026-10-29: the ±1 chips sit on the
-      // check's line, one tap). The harness's GM reminder is a check every 2 turns, so the second turn brings it.
+    test('3. Turn, a check due (GM): 4 taps with Notices, 0 screen changes', async ({ page }) => {
+      // Next turn → Notices → a modifier → outcome on the reminder card (M5 step 6; ruled 2026-10-29: the ±1 chips sit
+      // on the check's line, one tap). The harness's GM reminder is a check every 2 turns, so the second turn brings it.
       await gmScene(page, true);
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
@@ -127,12 +137,13 @@ for (const size of [
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: 'Next turn' }));
-      const due = page.getByRole('region', { name: 'Due' });
+      await journey.tap(notices(page));
+      const due = page.getByRole('dialog', { name: 'Notices' }).getByRole('region', { name: 'Due' });
       await journey.tap(due.getByRole('button', { name: '+1 face, Wandering check' }));
       await expect(due.getByText('Roll 1d6, on 1–2')).toBeVisible();
       await journey.tap(due.getByRole('button', { name: 'Miss, Wandering check' }));
       await expect(page.getByText('Wandering check: a miss, next at turn 5')).toBeVisible();
-      journey.expectWithin({ taps: 3, screens: 0 });
+      journey.expectWithin({ taps: 3 + NOTICES_TAP, screens: 0 });
     });
 
     test.fixme('4. Take damage (player): 2 taps, 0 screen changes', async () => {
@@ -141,16 +152,19 @@ for (const size of [
     });
 
     test('5. Light a torch (player): 1–2 taps, 0 screen changes', async ({ page }) => {
-      // Light (→ pick if more than one light; M5 step 7). Wren carries one light, rushlights, so it's one tap: the
-      // light's ring over "Light", in the light's tile (lt-2, lt-4; page 35; 79-11, la-5).
+      // Light (M5 step 7; lsc-3, page 91, 91-R2): Wren carries one light, rushlights, so it's two taps: the light
+      // tile's ring, then the pop-up's Light row (the pop-up is no screen change).
       await playerScreen(page);
       const journey = new Journey(page);
       await journey.start();
       const tile = page.locator('.player-tiles__light');
       await journey.tap(tile.getByRole('button', { name: /^Light / }));
-      // Once lit, the light stays in its tile with no Light heading, its line there.
-      await expect(tile.locator('.light-block--at-hand').getByText('Lit, 6 turns left')).toBeVisible();
-      await expect(page.getByText('Lit a rushlight.')).toBeVisible();
+      await journey.tap(page.getByRole('dialog').getByRole('button', { name: 'Light', exact: true }));
+      // Once lit, the light stays in its tile with no Light heading, its 6 turns inside the ring.
+      await expect(tile.locator('.light-ring__figure')).toHaveText('6');
+      // No toast any more (#1337): the lit ring is the answer; Undo is the log's.
+      await expect(page.getByText('Lit a rushlight.')).toHaveCount(0);
+      await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);
       journey.expectWithin({ taps: 2, screens: 0 });
     });
 
@@ -159,12 +173,12 @@ for (const size of [
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: /^Chalk/ }));
-      await journey.tap(page.getByRole('button', { name: 'Give to…' }));
-      // The Party stash is first and chosen (ruled 2026-10-23), so choosing the person is already done.
-      await journey.tap(page.getByRole('dialog', { name: 'Give Chalk' }).getByRole('button', { name: 'Give to Party stash' }));
-      // It's left the pack; the Pack's Party stash row (K11) counts one more.
+      await journey.tap(page.getByRole('button', { name: 'Give to' }));
+      // The Party Stash is first and chosen (ruled 2026-10-23), so choosing the person is already done.
+      await journey.tap(page.getByRole('dialog', { name: 'Give Chalk' }).getByRole('button', { name: 'Give to Party Stash' }));
+      // It's left the pack; the Pack's Party Stash tile (K11; LR-6) counts one more.
       await expect(page.getByRole('button', { name: /^Chalk/ })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /^Party stash/ })).toContainText('2 things');
+      await expect(page.getByRole('button', { name: /^Party Stash: 2 things/ })).toBeVisible();
       journey.expectWithin({ taps: 4, screens: 1 });
     });
 
@@ -173,12 +187,12 @@ for (const size of [
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: /^Reed arrows/ }));
-      await journey.tap(page.getByRole('button', { name: 'Give to…' }));
+      await journey.tap(page.getByRole('button', { name: 'Give to' }));
       const give = page.getByRole('dialog', { name: 'Give Reed arrows' });
       await journey.tap(give.getByRole('button', { name: 'Less how many' }));
-      await journey.tap(give.getByRole('radio', { name: /^Party stash/ }));
-      await journey.tap(give.getByRole('button', { name: 'Give 17 to Party stash' }));
-      await expect(page.getByText('Gave Reed arrows ×17 to Party stash')).toBeVisible();
+      await journey.tap(give.getByRole('radio', { name: /^Party Stash/ }));
+      await journey.tap(give.getByRole('button', { name: 'Give 17 to Party Stash' }));
+      await expect(page.getByText('Gave Reed arrows ×17 to Party Stash')).toBeVisible();
       journey.expectWithin({ taps: 5, screens: 1 });
     });
 
@@ -190,12 +204,16 @@ for (const size of [
       await playerScreen(page);
       const journey = new Journey(page);
       await journey.start();
-      await journey.tap(page.getByRole('button', { name: 'Log', exact: true }));
+      // On a tablet Log is a row of the drawer's Sections (mpd-2, #1168): ≡ first, so one tap more than a phone's.
+      const phone = size.width < 600;
+      if (!phone) await journey.tap(page.locator('.top-row--menu-bar').getByRole('button', { name: 'Menu' }));
+      const from = phone ? page : page.locator('.dialog--drawer:not(.dialog--preview)');
+      await journey.tap(from.getByRole('button', { name: 'Log', exact: true }));
       await journey.tap(page.getByRole('button', { name: 'Write a note' }));
       await page.getByLabel('Note', { exact: true }).fill('The ferryman wanted two rations.');
       await journey.tap(page.getByRole('button', { name: 'Save note' }));
       await expect(page.getByText('The ferryman wanted two rations.').first()).toBeVisible();
-      journey.expectWithin({ taps: 3, screens: 0 });
+      journey.expectWithin({ taps: phone ? 3 : 4, screens: 0 });
     });
 
     test.fixme('9. Show a picture (GM): 2 taps, 0 screen changes', async () => {
@@ -229,7 +247,7 @@ for (const size of [
       // Through the picker (pull request 2): Where? opens it; Other… takes a typed name.
       await page.getByRole('button', { name: 'Depart' }).click();
       await page.getByRole('button', { name: /^Where\?:/ }).click();
-      await page.getByRole('button', { name: /^Other…/ }).click();
+      await page.getByRole('button', { name: /^Other: / }).click();
       await page.getByRole('textbox', { name: "A place that isn't listed" }).fill('The Moth Gallery');
       await page.getByRole('button', { name: 'Set place' }).click();
       await departStart(page);
@@ -240,19 +258,21 @@ for (const size of [
       await page.getByRole('button', { name: '+ Piece' }).click();
       await page.getByLabel('What players will see').fill('A low vaulted hall, knee-deep in black water');
       await page.getByRole('button', { name: 'Add', exact: true }).click();
-      await expect(page.getByText('0 of 1 shown')).toBeVisible();
+      // The new piece is on the page, with no count at the foot (#1133 B, G3).
+      await expect(page.getByRole('button', { name: 'Edit piece: A low vaulted hall, knee-deep in black water' })).toBeVisible();
+      await expect(page.locator('.place-page__foot').getByText(/of \d+ shown/)).toHaveCount(0);
       const eye = page.getByRole('button', { name: 'Show players' });
       const box = await eye.boundingBox();
       expect(box && Math.round(box.width) >= 44 && Math.round(box.height) >= 44).toBe(true);
       await eye.click();
       await expect(page.getByRole('button', { name: 'Hide from players' })).toBeVisible();
-      await expect(page.getByText('1 of 1 shown')).toBeVisible();
+      await expect(page.locator('.place-page__foot').getByRole('button', { name: 'Hide all' })).toBeVisible();
     });
 
     test('Places: a player sees the place the GM has shown on Scene (375 px phone, tablet)', async ({ page }) => {
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Lantern Hall/ }).click();
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+      await openTab(page, 'Scene');
       const where = page.getByRole('region', { name: 'Where you are' });
       await expect(where.getByRole('heading', { name: 'The Moth Gallery' })).toBeVisible();
       await expect(where.getByText('Dusty frames line the walls and a draught stirs the cobwebs.')).toBeVisible();
@@ -262,7 +282,7 @@ for (const size of [
       await expect(page.getByText('Moth wings swept into one corner')).toHaveCount(0);
     });
 
-    test('Combined GM turn: 2 taps on a miss, 4 on a hit', async ({ page }) => {
+    test('Combined GM turn: 3 taps on a miss, 5 on a hit, each with Notices', async ({ page }) => {
       // Re-budgeted 2026-10-30 (06, Key journeys): Next turn (1) + the check's Hit or Miss (1) + on a hit the
       // table pick and row (2), on the Explore screen, never leaving it. No activity: Act… left turn modes (DG12).
       // M5b step 2: the hit queues its Encounter waiting card by itself (no extra tap). With ?tables=1 the harness's
@@ -277,25 +297,31 @@ for (const size of [
       const miss = new Journey(page);
       await miss.start();
       await miss.tap(page.getByRole('button', { name: 'Next turn' }));
-      await miss.tap(page.getByRole('region', { name: 'Due' }).getByRole('button', { name: 'Miss, Wandering check' }));
+      await miss.tap(notices(page));
+      await miss.tap(page.getByRole('dialog', { name: 'Notices' }).getByRole('region', { name: 'Due' }).getByRole('button', { name: 'Miss, Wandering check' }));
       await expect(page.getByText('Wandering check: a miss, next at turn 5')).toBeVisible();
-      miss.expectWithin({ taps: 2, screens: 0 });
+      miss.expectWithin({ taps: 2 + NOTICES_TAP, screens: 0 });
+      await page.getByRole('dialog', { name: 'Notices' }).getByRole('button', { name: /^Close/ }).click();
 
       await page.getByRole('button', { name: 'Next turn' }).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 4' })).toBeVisible();
       const hit = new Journey(page);
       await hit.start();
       await hit.tap(page.getByRole('button', { name: 'Next turn' }));
-      // Since S8b the check is a row of "Waiting for you" (its one button is Hit), the reminder's card the open item.
-      await hit.tap(page.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: 'Hit, Wandering check' }));
+      // The check's line is an item of Notices (notices-for-the-gm), its one button Hit.
+      await hit.tap(notices(page));
+      await hit.tap(page.getByRole('dialog', { name: 'Notices' }).getByRole('region', { name: 'Due' }).getByRole('button', { name: 'Hit, Wandering check' }));
       await hit.tap(page.getByRole('dialog', { name: 'Wandering check, Hit' }).getByRole('button', { name: /^Mortal/ }));
       await hit.tap(page.getByRole('dialog', { name: 'Mortal' }).getByRole('radio', { name: /Pilgrims lost/ }));
       await expect(page.getByText(/^1–4: Pilgrims lost/)).toBeVisible();
-      hit.expectWithin({ taps: 4, screens: 0 });
+      hit.expectWithin({ taps: 4 + NOTICES_TAP, screens: 0 });
       await page.getByRole('dialog', { name: 'Mortal' }).getByRole('button', { name: 'Back' }).click();
       await page.getByRole('dialog', { name: 'Wandering check, Hit' }).getByRole('button', { name: 'Close' }).click();
-      // Since sf-4 one encounter is one card: the panel's open card is "An encounter", reading the picked row's words.
-      const waiting = page.getByRole('region', { name: 'Waiting for you' });
+      // Since sf-4 one encounter is one card: it waits behind the "!" (notices-for-the-gm), reading the picked row's words.
+      const notice = page.getByRole('dialog', { name: 'Notices' });
+      if (await notice.count()) await notice.getByRole('button', { name: /^Close/ }).click();
+      await page.getByRole('button', { name: /^Urgent, \d+ waiting$/ }).click();
+      const waiting = page.getByRole('dialog', { name: 'Urgent' });
       await expect(waiting.getByRole('heading', { name: 'An encounter' })).toBeVisible();
       await expect(waiting.locator('.waiting-encounter__line')).toHaveText(/Pilgrims lost/);
     });

@@ -7,7 +7,9 @@
 //   Leave the dungeon: only when the pack has the rule; asks one escape roll per character; the player enters the
 //   roll with the pack's modifiers and depth; the GM sends the outcome, and a failure opens the pack's table.
 //   Resumed: after End session and Start session mid-dungeon the strip says where and when it resumed.
+//   The GM's Yes and No on a secret activity are one button group of one class (la-4; #1121).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import { openWaiting } from '../testing/openWaiting.ts';
 import userEvent from '@testing-library/user-event';
@@ -18,6 +20,10 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openDepart, startExpedition as departStart } from '../testing/depart.ts';
+import type { CurrentUser } from '../core/commands.ts';
+import type { Request } from '../modules/requests/requests.ts';
+import type { OpenCampaign } from './Campaigns.tsx';
+import { GmRequestCard } from './RequestCard.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -81,13 +87,13 @@ function withSetting(campaign: string, gm: string, exit: boolean | Record<string
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
 }
 
-async function open(who: string, gm: boolean, section: 'Scene' | 'Players' = 'Scene') {
+async function open(who: string, _gm: boolean, section: 'Scene' | 'Players' = 'Scene') {
   world.signInAs(who);
   forgetCampaignSetting();
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: gm ? 'Campaign sections' : 'Main' })).getByRole('button', { name: new RegExp(`^${section}`) }));
+  await openTab(user, new RegExp(`^${section}`));
   return user;
 }
 
@@ -126,12 +132,12 @@ describe('no Something else… and no Describe (A5)', () => {
     await open(t.sam, false);
     // The players' top is the GM's band (S15): before the first session its heading says so (T3a).
     await screen.findByRole('heading', { name: 'No session yet' });
-    expect(screen.queryByRole('button', { name: 'Something else…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Something else' })).toBeNull();
     cleanup();
     await startExpedition(t.gm, t.campaign);
     await open(t.sam, false);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    expect(screen.queryByRole('button', { name: 'Something else…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Something else' })).toBeNull();
     expect(screen.queryByText('Describe what you want to do')).toBeNull();
   });
 
@@ -158,6 +164,9 @@ describe('no Something else… and no Describe (A5)', () => {
     expect(waiting.getByText('Wren asks')).toBeTruthy();
     expect(waiting.queryByText('Cost in turns')).toBeNull();
     const before = Number(t.clock().seconds);
+    // la-4 (79-4 G2; #1121): Yes and No are one button group.
+    const group = waiting.getByRole('button', { name: 'Yes' }).closest('.button-group');
+    expect([...(group?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toEqual(['Yes', 'No']);
     await user.click(waiting.getByRole('button', { name: 'Yes' }));
     await user.click(await toastUndo('Yes to Wren'));
     expect(t.clock().seconds).toBe(before);
@@ -279,6 +288,28 @@ describe('Leave the dungeon', () => {
     expect(answer.getByText('Lost below')).toBeTruthy();
   });
 
+  // Purpose (review Important 2, ⚑ 2; 92-11): a roll the GM asks for stands behind the player's "!" on every tab, under
+  // "The GM asks", and its Enter roll there sends it; once sent it leaves the "!".
+  it('puts the escape roll the GM asks for behind the player’s "!" on the Pack tab, with Enter roll', async () => {
+    const t = table();
+    withSetting(t.campaign, t.gm);
+    await startExpedition(t.gm, t.campaign);
+    const gmUser = await open(t.gm, true);
+    await gmUser.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
+    await gmUser.click(await screen.findByRole('button', { name: 'Ask for escape rolls' }));
+    await screen.findByText(/Asked for 2 escape rolls/);
+
+    const user = await switchTo(t.sam, false);
+    await openTab(user, /^Pack/);
+    await user.click(await screen.findByRole('button', { name: /^Urgent, \d+ waiting$/ }));
+    const pop = within(await screen.findByRole('dialog', { name: 'Urgent' }));
+    const asks = pop.getAllByRole('region', { name: 'The GM asks' }).find((s) => within(s).queryByText('Leave the dungeon: your escape roll'))!;
+    await user.type(within(asks).getByLabelText('What did you roll?'), '12');
+    await user.click(within(asks).getByRole('button', { name: 'Enter roll' }));
+    await waitFor(() => expect(t.requests().find((r) => r.requester_id === t.sam)?.entry).toMatchObject({ roll: 12 }));
+    await waitFor(() => expect(screen.queryByText('Leave the dungeon: your escape roll', { selector: '.player-urgent__title' })).toBeNull());
+  });
+
   // Purpose: sending Lost below opens the pack's "Lost below: <table>" dialog for the GM. The dialog is held by the
   // Waiting list, since the card leaves it as soon as the answer is saved (a bug the first run of this test caught).
   it('Send on Lost below opens the pack table dialog for the GM (the list holds the dialog, since the card leaves on Send)', async () => {
@@ -287,9 +318,9 @@ describe('Leave the dungeon', () => {
   });
 
   // C5, C6, C7 (M5 gate, ruled 2026-11-01).
-  // Purpose: while a request waits, the GM's console shows "N waiting · Players ›", which opens Waiting for you; a
-  // hireling's line says it leaves with its employer; the GM enters a roll for a player without a device.
-  it('Waiting for you lists the two requests (no "2 waiting, Players ›" line any more); the card names the hireling who shares the result; Enter for Ash enters the roll as the GM', async () => {
+  // Purpose: while a request waits, the GM finds it in Notices on Scene (once "N waiting · Players ›", then Waiting for
+  // you); a hireling's line says it leaves with its employer; the GM enters a roll for a player without a device.
+  it('Notices lists the two requests (no "2 waiting, Players ›" line any more); the card names the hireling who shares the result; Enter for Ash enters the roll as the GM', async () => {
     const t = table();
     withSetting(t.campaign, t.gm);
     const tobb = world.addCharacter(t.campaign, 'Tobb', { ownerId: t.sam });
@@ -303,25 +334,24 @@ describe('Leave the dungeon', () => {
     await screen.findByText(/Asked for 2 escape rolls/);
     // A hireling is never asked (C6): one roll each for Wren and Ash.
     expect(t.requests()).toHaveLength(2);
-    // Purpose (st-1, superseding the "N waiting, Players ›" line): the band has no such line; Waiting for you is
-    // already on Scene and shows both requests.
+    // Purpose (st-1, superseding the "N waiting, Players ›" line; notices-for-the-gm, #1334): the band has no such
+    // line; on Scene the Notices pop-up holds both requests, each drawn whole under its source line.
     expect(strip().queryByRole('button', { name: /waiting, Players ›/ })).toBeNull();
-    const waiting = within(await screen.findByRole('region', { name: 'Waiting for you' }));
-    // S8a: both are listed, one drawn whole and the other a row ("1 of 2"); each is opened to be read.
-    expect(waiting.getByText('1 of 2')).toBeTruthy();
-    await openWaiting(user, 'Wren, escape roll');
-    const wrens = waiting.getByText('Wren, escape roll').closest('li') as HTMLElement;
+    const item = (title: string) => document.querySelector<HTMLElement>(`.waiting-pop__item[data-title="${title}"]`)!;
+    await waitFor(() => openWaiting(user, 'Wren, escape roll'));
+    expect(screen.getByRole('dialog', { name: 'Notices' })).toBeTruthy();
+    const wrens = item('Wren, escape roll');
     expect(within(wrens).getByText('Tobb leaves with Wren and shares this result.')).toBeTruthy();
     await openWaiting(user, 'Ash, escape roll');
-    const ashs = waiting.getByText('Ash, escape roll').closest('li') as HTMLElement;
+    const ashs = item('Ash, escape roll');
     expect(within(ashs).queryByText(/shares this result/)).toBeNull();
     await user.click(within(ashs).getByRole('button', { name: 'Enter for Ash' }));
     const form = within(within(ashs).getByRole('article', { name: "Leave the dungeon: Ash’s escape roll" }));
     await user.type(form.getByLabelText('What did Ash roll?'), '12');
     await user.click(form.getByRole('button', { name: 'Enter roll' }));
-    expect(await screen.findByText("Entered Ash’s roll")).toBeTruthy();
-    const entered = t.requests().find((r) => r.requester_id === t.jo)!;
-    expect(entered.entry).toEqual({ roll: 12, on: [] });
+    // No "Entered Ash's roll" toast (table 92-T): the card shows the roll.
+    await waitFor(() => expect(t.requests().find((r) => r.requester_id === t.jo)!.entry).toEqual({ roll: 12, on: [] }));
+    expect(screen.queryByText("Entered Ash’s roll")).toBeNull();
     expect(world.tables.events.filter((e) => e.type === 'request.enter').map((e) => e.actor_user_id)).toEqual([t.gm]);
     expect(await within(ashs).findByText('Rolled 12 −1 (1 level below the first) = 11')).toBeTruthy();
   });
@@ -391,15 +421,21 @@ describe('Leave the dungeon', () => {
     expect(lines()).toHaveLength(1);
     expect(world.tables.expeditions[0]!.safe_paths).toBe(true);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Leave the dungeon$/ })).toBeNull());
-    // Once per expedition (sq-2): the door opened again and Use safe paths tapped again writes no second line.
+    // The toast's Undo (the strip has its own Undo too), tapped while the toast stands (any tap elsewhere closes it,
+    // page 92 part 2, ⚑ 9).
+    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.expeditions[0]!.safe_paths).toBe(false));
+    // Used again after the Undo: a line of its own.
+    await user.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
+    await user.click(within(await screen.findByRole('dialog', { name: /Leave the dungeon$/ })).getByRole('button', { name: 'Use safe paths' }));
+    await waitFor(() => expect(world.tables.expeditions[0]!.safe_paths).toBe(true));
+    expect(lines()).toHaveLength(2);
+    // Once per expedition (sq-2): the door opened again and Use safe paths tapped again writes no further line.
     await user.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
     const again = within(await screen.findByRole('dialog', { name: /Leave the dungeon$/ }));
     await user.click(again.getByRole('button', { name: 'Use safe paths' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Leave the dungeon$/ })).toBeNull());
-    expect(lines()).toHaveLength(1);
-    // The toast's Undo (the strip has its own Undo too), taken from the toast the first use showed.
-    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(world.tables.expeditions[0]!.safe_paths).toBe(false));
+    expect(lines()).toHaveLength(2);
   });
 
   // Purpose: with no escape roll to ask for, End expedition ends at once (no Leave dialog in the way).
@@ -412,6 +448,26 @@ describe('Leave the dungeon', () => {
     await menuItem(user, 'End expedition');
     expect(await screen.findByText('Expedition ended')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Leave the dungeon' })).toBeNull();
+  });
+});
+
+describe("the GM's Yes and No on a secret activity (la-4; #1121)", () => {
+  // Purpose: the secret ask's Yes and No are one button group whose two buttons share one class, so one size of words,
+  // as on the plain ask (the layout page has no secret ask to draw).
+  it('Yes and No are one group, in order, with one class', () => {
+    const t = table();
+    const request: Request = {
+      id: 'request-sing', campaignId: t.campaign, expeditionId: null, group: 1, requesterId: t.sam, actorId: t.wren, kind: 'secretActivity', direction: 'playerAsks',
+      text: 'Sing low', costText: '1 point', prompt: { activityId: 'sing-low' }, entry: null, status: 'waiting', answerKind: 'yesNo', answer: null, answeredAt: null,
+      reply: null, createdAt: '2026-11-03T10:00:00Z', version: 1,
+    };
+    const campaign: OpenCampaign = { id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null };
+    const user: CurrentUser = { id: t.gm, roles: { [t.campaign]: 'gm' } };
+    render(<GmRequestCard db={world.db} user={user} campaign={campaign} request={request} who="Wren" doomTable={null} onChanged={() => undefined} onLost={() => undefined} secret={null} />);
+    const group = screen.getByRole('button', { name: 'Yes' }).closest('.button-group');
+    const buttons = [...(group?.querySelectorAll('button') ?? [])];
+    expect(buttons.map((b) => b.textContent)).toEqual(['Yes', 'No']);
+    expect(buttons.map((b) => b.className)).toEqual(['button-secondary', 'button-secondary']);
   });
 });
 

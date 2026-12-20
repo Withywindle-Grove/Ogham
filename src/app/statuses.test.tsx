@@ -19,6 +19,7 @@ import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { MarchingOrder } from './MarchingOrder.tsx';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -96,7 +97,8 @@ const toastUndo = async (text: string) => within((await screen.findByText(text))
 const statusesOn = (actor: string) => world.tables.character_statuses.filter((s) => s.actor_id === actor && s.ended_at === null && !s.undone);
 
 describe('statuses on characters', () => {
-  it("a custom status (B6): a name, What it does and Stacks; kept in the homebrew and offered next time; its effect shows under its name; Undo takes it off", async () => {
+  it("a custom status (B6): a name, What it does and Stacks; kept in the homebrew and offered next time; its effect shows under its name; no toast, and the log's Undo takes it off", async () => {
+    // Purpose: adding a custom status makes no toast (it shows in the list); the log's Undo takes it off again.
     const t = table();
     marching(t, 'gm');
     const user = userEvent.setup();
@@ -111,29 +113,31 @@ describe('statuses on characters', () => {
     expect(document.activeElement).not.toBe(within(add).getByRole('searchbox'));
     await user.type(within(add).getByRole('searchbox'), 'Muddy boots');
     expect(within(add).getByText('No status called “Muddy boots”. Make it a custom status below.')).toBeTruthy();
-    await user.click(within(add).getByRole('button', { name: /Custom status…/ }));
+    await user.click(within(add).getByRole('button', { name: /Custom status/ }));
     expect((within(add).getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Muddy boots');
     await user.type(within(add).getByRole('textbox', { name: 'What it does' }), 'Squelches with every step.');
     await user.click(within(add).getByRole('button', { name: 'Stacks' }));
     await user.click(within(add).getByRole('button', { name: 'Add to Wren' }));
-    expect(await screen.findByText('Added Muddy boots to Wren')).toBeTruthy();
+    await waitFor(() => expect(statusesOn(t.wren)).toHaveLength(1));
+    expect(screen.queryByText('Added Muddy boots to Wren')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(statusesOn(t.wren).map((s) => [s.name, s.source, s.condition_id, s.stacking, s.note])).toEqual([['Muddy boots', 'condition', 'muddy-boots', true, 'Squelches with every step.']]);
     // Kept in the campaign's homebrew as a condition.
     const kept = world.tables.library_entries.find((e) => e.kind === 'condition' && e.pack_entry_id === 'muddy-boots');
     expect(kept?.data).toMatchObject({ name: 'Muddy boots', notes: 'Squelches with every step.', stacks: true });
-    expect(await within(card).findByText('Squelches with every step.')).toBeTruthy();
-    expect(within(card).getByText('Lasts until removed.')).toBeTruthy();
-    // Offered next time, with its effect, like a pack condition.
+    // The log's Undo (page 92 part 2) takes it off.
+    expect(await undoNewestFromLog(world, t.users.gm, t.campaign, 'status.add')).toMatchObject({ ok: true });
+    await waitFor(() => expect(statusesOn(t.wren)).toEqual([]));
+    // Offered next time, with its effect, like a pack condition; added again from the list.
     await user.click(within(card).getByRole('button', { name: 'Add a status to Wren' }));
     add = await screen.findByRole('dialog', { name: 'Add a status to Wren' });
     await user.type(within(add).getByRole('searchbox'), 'muddy');
-    expect(await within(add).findByRole('button', { name: 'Add Muddy boots' })).toBeTruthy();
-    await user.click(within(add).getByRole('button', { name: 'Cancel' }));
+    await user.click(await within(add).findByRole('button', { name: 'Add Muddy boots' }));
+    await waitFor(() => expect(statusesOn(t.wren).map((s) => s.name)).toEqual(['Muddy boots']));
+    expect(await within(card).findByText('Squelches with every step.')).toBeTruthy();
+    expect(within(card).getByText('Lasts until removed.')).toBeTruthy();
     await user.click(within(card).getByRole('button', { name: 'Close' }));
     expect(await screen.findByRole('button', { name: 'Wren, Muddy boots. Details' })).toBeTruthy();
-    await user.click(await toastUndo('Added Muddy boots to Wren'));
-    await waitFor(() => expect(statusesOn(t.wren)).toEqual([]));
-    expect(await screen.findByRole('button', { name: 'Wren. Details' })).toBeTruthy();
   });
 
   it("a custom status can't take a name the setting has: it says to add it from the list", async () => {
@@ -144,7 +148,7 @@ describe('statuses on characters', () => {
     const card = await screen.findByRole('dialog', { name: 'Wren' });
     await user.click(within(card).getByRole('button', { name: 'Add a status to Wren' }));
     const add = await screen.findByRole('dialog', { name: 'Add a status to Wren' });
-    await user.click(within(add).getByRole('button', { name: /Custom status…/ }));
+    await user.click(within(add).getByRole('button', { name: /Custom status/ }));
     await user.click(within(add).getByRole('button', { name: 'Add to Wren' }));
     expect(within(add).getByRole('alert').textContent).toBe('Give the status a name.');
     await user.type(within(add).getByRole('textbox', { name: 'Name' }), 'weary');
@@ -153,7 +157,8 @@ describe('statuses on characters', () => {
     expect(statusesOn(t.wren)).toEqual([]);
   });
 
-  it('a family row opens the pack\'s kinds, each with its effect and Add; the duration chosen first carries over; the card shows the kind\'s name', async () => {
+  it('a family row opens the pack\'s kinds, each with its effect and Add; the duration chosen first carries over; the card shows the kind\'s name, with no toast', async () => {
+    // Purpose: adding a kind from a family makes no toast; the card lists it by name with its effect.
     const t = table();
     marching(t, 'gm');
     const user = userEvent.setup();
@@ -169,7 +174,8 @@ describe('statuses on characters', () => {
     expect(within(kinds).getAllByRole('listitem')).toHaveLength(2);
     expect(within(kinds).getByText('Bleeds a little at every step.')).toBeTruthy();
     await user.click(within(kinds).getByRole('button', { name: 'Add Reed cut' }));
-    expect(await screen.findByText('Added Reed cut to Wren')).toBeTruthy();
+    await waitFor(() => expect(statusesOn(t.wren)).toHaveLength(1));
+    expect(screen.queryByText('Added Reed cut to Wren')).toBeNull();
     expect(statusesOn(t.wren).map((s) => [s.name, s.condition_id, s.total_seconds, s.unit])).toEqual([['Reed cut', 'reed-cut', TURN, 'turn']]);
     expect(await within(card).findByText('Bleeds a little at every step.')).toBeTruthy();
   });
@@ -189,6 +195,7 @@ describe('statuses on characters', () => {
   });
 
   it('a condition found with the search bar; one that stacks shows ×2 the second time; the GM’s End it now ends it, with Undo', async () => {
+    // Purpose: adding shows in place with no toast (×2 on the second); End it now is a removal, so its toast keeps Undo.
     const t = table();
     marching(t, 'gm');
     const user = userEvent.setup();
@@ -202,7 +209,8 @@ describe('statuses on characters', () => {
       expect(within(add).getByText('Weary, stacks')).toBeTruthy();
       expect(within(add).getByText('Slow and sore.')).toBeTruthy();
       await user.click(within(add).getByRole('button', { name: 'Add Weary' }));
-      expect(await screen.findByText(time === 1 ? 'Added Weary to Wren' : 'Weary ×2 on Wren')).toBeTruthy();
+      await waitFor(() => expect(statusesOn(t.wren).map((s) => s.stacks)).toEqual([time]));
+      expect(screen.queryByText(time === 1 ? 'Added Weary to Wren' : 'Weary ×2 on Wren')).toBeNull();
       await user.click(within(card).getByRole('button', { name: 'Close' }));
     }
     expect(statusesOn(t.wren).map((s) => s.stacks)).toEqual([2]);
@@ -231,8 +239,8 @@ describe('statuses on characters', () => {
     await waitFor(() => expect(statusesOn(t.wren).map((s) => s.stacks)).toEqual([2]));
   });
 
-  // Purpose (#711): the status toast's Undo takes Weary off Wren, not a status added to Ash after it.
-  it('Undo on Wren’s new status leaves a later status added to Ash', async () => {
+  // Purpose (#711): the log's Undo of Wren's new status takes Weary off Wren, not a status added to Ash after it.
+  it('the log’s Undo on Wren’s new status leaves a later status added to Ash', async () => {
     const t = table();
     marching(t, 'gm');
     const user = userEvent.setup();
@@ -242,19 +250,26 @@ describe('statuses on characters', () => {
     const add = await screen.findByRole('dialog', { name: 'Add a status to Wren' });
     await user.type(within(add).getByRole('searchbox'), 'wea');
     await user.click(within(add).getByRole('button', { name: 'Add Weary' }));
-    expect(await screen.findByText('Added Weary to Wren')).toBeTruthy();
+    await waitFor(() => expect(statusesOn(t.wren)).toHaveLength(1));
+    expect(screen.queryByText('Added Weary to Wren')).toBeNull();
     // Meanwhile the GM adds a typed status to Ash (another row, the same kind of change), after Wren's.
     const { runCommand } = await import('../core/commands.ts');
     const { createAppRegistry } = await import('./commandRegistry.ts');
     const { addStatus } = await import('../modules/expedition/statusPlay.ts');
     const ash = { id: t.ash, campaignId: t.campaign, ownerUserId: t.jo };
     expect(await runCommand(createAppRegistry(), world.db, t.users.gm, addStatus, { target: { campaignId: t.campaign, characters: [ash], secret: false }, status: { name: 'Mud in the eyes', condition: null, timer: null, secret: false } })).toMatchObject({ ok: true });
-    await user.click(await toastUndo('Added Weary to Wren'));
+    // The newest status.add by the GM is Ash's; Wren's line is the one to undo, so undo it by its own event.
+    const wrenEvent = world.tables.events.find((e) => e.type === 'status.add')!;
+    const { runCommand: run } = await import('../core/commands.ts');
+    const { createAppRegistry: registry } = await import('./commandRegistry.ts');
+    const { undoChange } = await import('../core/undo.ts');
+    expect(await run(registry(), world.db, t.users.gm, undoChange, { campaignId: t.campaign, eventId: String(wrenEvent.id), authorUserId: t.gm })).toMatchObject({ ok: true });
     await waitFor(() => expect(statusesOn(t.wren)).toEqual([]));
     expect(statusesOn(t.ash)).toHaveLength(1);
   });
 
-  it('levels step up and down in the sheet; down from the first ends it', async () => {
+  it('levels step up and down in the sheet with no toast; down from the first ends it, and that toast stays', async () => {
+    // Purpose: a step to another level makes no toast (the sheet shows the level); the last step down ends it, with its toast.
     const t = table();
     marching(t, 'gm');
     const user = userEvent.setup();
@@ -268,8 +283,8 @@ describe('statuses on characters', () => {
     let sheet = await screen.findByRole('dialog', { name: 'Dazed' });
     expect(within(sheet).getByText('Dazed, level 1 of 3')).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: 'Step up' }));
-    expect(await screen.findByText('Ash is Reeling now')).toBeTruthy();
     sheet = await screen.findByRole('dialog', { name: 'Reeling' });
+    expect(screen.queryByText('Ash is Reeling now')).toBeNull();
     expect(within(sheet).getByText('Reeling (now)')).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: 'Step down' }));
     sheet = await screen.findByRole('dialog', { name: 'Dazed' });
@@ -286,9 +301,9 @@ describe('statuses on characters', () => {
     let card = await screen.findByRole('dialog', { name: 'Wren' });
     await user.click(within(card).getByRole('button', { name: 'Add a status to Wren' }));
     const add = await screen.findByRole('dialog', { name: 'Add a status to Wren' });
-    await user.click(within(add).getByRole('button', { name: /Custom status…/ }));
+    await user.click(within(add).getByRole('button', { name: /Custom status/ }));
     await user.type(within(add).getByRole('textbox', { name: 'Name' }), 'Fen-sight');
-    await user.click(within(add).getByRole('button', { name: 'Other…' }));
+    await user.click(within(add).getByRole('button', { name: 'Other' }));
     await user.click(within(within(add).getByRole('group', { name: 'Timer' })).getByRole('button', { name: 'Turns' }));
     await user.type(within(add).getByRole('textbox', { name: 'How many turns' }), '3');
     await user.click(within(add).getByRole('switch', { name: /Hide time left/ }));
@@ -334,6 +349,164 @@ describe('statuses on characters', () => {
     await user.click(within(card).getByRole('button', { name: /^Soaked/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Soaked' });
     expect(within(sheet).queryByRole('button', { name: 'Remove' })).toBeNull();
+  });
+});
+
+// KG-4 (#970; spec docs/specs/keep-pack-gaps.md, "Secret conditions: the screens (page 83)"; frames 83-2, 83-P1;
+// rulings kpg-5, kpg-6, P-3): a status from a secret condition on a player's device. Invented: "Fen lure", which
+// players see as "Restless".
+describe("a secret condition's status, as players see it (KG-4)", () => {
+  const FEN_LURE = {
+    id: 'fen-lure',
+    name: 'Fen lure',
+    appearsAs: 'Restless',
+    notes: 'Must follow the marsh lights at night.',
+    tone: 'harm',
+    duration: { value: 3, unit: 'turn' },
+    levels: [{ id: 'uneasy', name: 'Uneasy' }, { id: 'drawn', name: 'Drawn to the water' }],
+    gmOnly: ['name', 'notes', 'duration', 'levels'],
+  };
+
+  /** The GM puts "Fen lure" on Wren, as + Status does, for 3 turns. */
+  async function putOnFenLure(t: ReturnType<typeof table>, over: Record<string, unknown> = {}) {
+    const data = { ...FEN_LURE, ...over };
+    world.tables.library_entries.push({ id: 'entry-fen-lure', pack_id: 'pack-fen', kind: 'condition', pack_entry_id: 'fen-lure', name: 'Fen lure', data });
+    const { runCommand } = await import('../core/commands.ts');
+    const { createAppRegistry } = await import('./commandRegistry.ts');
+    const { addStatus, readCondition } = await import('../modules/expedition/statusPlay.ts');
+    world.signInAs(t.gm);
+    const wren = { id: t.wren, campaignId: t.campaign, ownerUserId: t.sam };
+    const condition = readCondition('fen-lure', data)!;
+    expect(
+      await runCommand(createAppRegistry(), world.db, t.users.gm, addStatus, {
+        target: { campaignId: t.campaign, characters: [wren], secret: false },
+        status: { name: condition.name, condition, timer: { seconds: 3 * TURN, unit: 'turn' }, secret: false },
+      }),
+    ).toMatchObject({ ok: true });
+  }
+
+  // Purpose: the stand-in keeps the database's split (#968): the row holds only what players read, the truth is the GM's.
+  it('the status row holds only the readable parts; the truth is in the GM-only table', async () => {
+    const t = table();
+    await putOnFenLure(t);
+    expect(statusesOn(t.wren)).toEqual([expect.objectContaining({ name: 'Restless', condition_id: null, note: null, tone: 'harm', secret: true, ends_at: null, levels: [{}, {}], level: 0 })]);
+    world.signInAs(t.sam);
+    expect((await world.db.from('status_hidden_parts').select('*').eq('campaign_id', t.campaign)).data).toEqual([]);
+    expect((await world.db.from('library_entries').select('*').eq('pack_entry_id', 'fen-lure')).data).toEqual([]);
+    world.signInAs(t.gm);
+    expect((await world.db.from('status_hidden_parts').select('*').eq('campaign_id', t.campaign)).data).toEqual([expect.objectContaining({ name: 'Fen lure', condition_id: 'fen-lure', players_name: 'Restless' })]);
+  });
+
+  // Purpose: the player's card and sheet show the name players see, no effect line and no time words, and nothing
+  // says something is hidden (83-2, P-3); the true name is nowhere on the screen.
+  it("the player's sheet: the name players see, no effect line, no time words", async () => {
+    const t = table();
+    await putOnFenLure(t);
+    marching(t, 'sam');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Wren, Restless. Details' }));
+    const card = await screen.findByRole('dialog', { name: 'Wren' });
+    const row = await within(card).findByRole('button', { name: 'Restless, active. Details' });
+    expect(row.textContent).not.toMatch(/left|hidden|GM|lasts|ends/i);
+    await user.click(row);
+    const sheet = await screen.findByRole('dialog', { name: 'Restless' });
+    expect(within(sheet).getByText('Wren')).toBeTruthy();
+    expect(within(sheet).queryByText(/marsh lights/)).toBeNull();
+    expect(within(sheet).queryByText(/turns? left|time hidden|Only the GM|Ends when|Ends in|Ends after|Lasts/i)).toBeNull();
+    // The levels' count stays; their names are kept.
+    expect(within(sheet).getByText('Restless, level 1 of 2')).toBeTruthy();
+    expect(within(sheet).queryByRole('list', { name: 'Levels, in order' })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Fen lure|Uneasy|Drawn to the water|marsh lights/);
+  });
+
+  // Purpose: the player's sheet of a secret condition's status reads as frame 83-2 draws it (Francis, sitting C,
+  // 2026-12-12): Source "The GM", then the Log line, and no "Set by" row; nothing says "From the setting's conditions".
+  it("the player's sheet: Source reads \"The GM\", then the log line, with no Set by", async () => {
+    const t = table();
+    await putOnFenLure(t);
+    marching(t, 'sam');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Wren, Restless. Details' }));
+    const card = await screen.findByRole('dialog', { name: 'Wren' });
+    await user.click(await within(card).findByRole('button', { name: 'Restless, active. Details' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Restless' });
+    expect(await within(sheet).findByText('Log')).toBeTruthy();
+    const about = within(sheet).getByRole('group', { name: 'About this status' });
+    const labels = [...about.querySelectorAll('.list-row--label .list-row__title')].map((n) => n.textContent);
+    expect(labels).toEqual(['Source', 'Log']);
+    expect(within(sheet).getByText('The GM')).toBeTruthy();
+    expect(within(sheet).queryByText('Set by')).toBeNull();
+    expect(within(sheet).queryByText("From the setting's conditions")).toBeNull();
+  });
+
+  // Purpose: the GM's own sheet of the same status keeps today's rows (Source from the setting's conditions, Set by,
+  // Log); only the player's sheet changes.
+  it("the GM's sheet of a secret condition's status keeps Source, Set by and Log", async () => {
+    const t = table();
+    await putOnFenLure(t);
+    marching(t, 'gm');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^Wren, .*Details$/ }));
+    const card = await screen.findByRole('dialog', { name: 'Wren' });
+    // The GM reads the truth: its first level's name, as any status with levels.
+    await user.click(await within(card).findByRole('button', { name: /^Uneasy, 3 turns left/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Uneasy' });
+    expect(await within(sheet).findByText('Set by')).toBeTruthy();
+    expect(within(sheet).getByText("From the setting's conditions")).toBeTruthy();
+    expect(within(sheet).queryByText('The GM')).toBeNull();
+  });
+
+  // Purpose: the ring keeps the condition's own look (kpg-5): its tone's colour, and with no symbol the first letter
+  // of the name players see; with a symbol, that symbol.
+  it("the ring: the condition's colour, and the letter of the name players see", async () => {
+    const t = table();
+    await putOnFenLure(t);
+    marching(t, 'sam');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Wren, Restless. Details' }));
+    const card = await screen.findByRole('dialog', { name: 'Wren' });
+    await user.click(await within(card).findByRole('button', { name: 'Restless, active. Details' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Restless' });
+    const mark = sheet.querySelector('.status-ring__mark')!;
+    expect(mark.getAttribute('data-tone')).toBe('harm');
+    expect(mark.querySelector('.status-ring__letter')?.textContent).toBe('R');
+  });
+
+  // Purpose: every player who sees the wearer's statuses sees the same readable parts (kpg-6): Jo in the marching order.
+  it('another player sees the same', async () => {
+    const t = table();
+    await putOnFenLure(t);
+    marching(t, 'jo');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Wren, Restless. Details' }));
+    const card = await screen.findByRole('dialog', { name: 'Wren' });
+    expect(await within(card).findByRole('button', { name: 'Restless, active. Details' })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Fen lure|marsh lights/);
+  });
+
+  // Purpose: a part the pack does not keep secret shows to players as any status's (the effect and the length here).
+  it('a part not secret shows as before', async () => {
+    const t = table();
+    await putOnFenLure(t, { gmOnly: ['name'], levels: undefined });
+    marching(t, 'sam');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Wren, Restless. Details' }));
+    const card = await screen.findByRole('dialog', { name: 'Wren' });
+    const row = await within(card).findByRole('button', { name: 'Restless, 3 turns left. Must follow the marsh lights at night.. Details' });
+    expect(within(row).getByText('3 turns left')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Fen lure/);
+  });
+
+  // Purpose: a condition with no secret part is put on and shown exactly as before (its own name and condition).
+  it('a condition with no secret part shows exactly as before', async () => {
+    const t = table();
+    await putOnFenLure(t, { gmOnly: undefined });
+    expect(statusesOn(t.wren)).toEqual([expect.objectContaining({ name: 'Fen lure', condition_id: 'fen-lure', secret: false })]);
+    expect(statusesOn(t.wren)[0]).not.toHaveProperty('tone');
+    expect(world.tables.status_hidden_parts).toEqual([]);
+    marching(t, 'sam');
+    // Its first level's name, as any status with levels.
+    expect(await screen.findByRole('button', { name: 'Wren, Uneasy. Details' })).toBeTruthy();
   });
 });
 

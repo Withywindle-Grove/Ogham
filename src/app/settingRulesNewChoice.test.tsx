@@ -3,12 +3,13 @@
 // What it checks:
 //   * adding a pack that brings a rival rule shows a callout with each pack's choice and the standing one as "kept";
 //   * tapping the new pack's choice makes it decide, says so, and stores the pick on the campaign.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -27,7 +28,9 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('Campaign → Setting rules: New choice for a topic', () => {
-  it('adding a rival rule keeps the standing choice, offers both, and tapping the new pack\'s choice makes it decide', async () => {
+  // Purpose: adding a pack with a rival rule keeps the standing choice and offers both; tapping the new pack's choice
+  // makes it decide and the offer goes. Both saves show in place with the quiet "Saved", no toast (page 92 part 2, ⚑ 11).
+  it('adding a rival rule keeps the standing choice, offers both, and tapping the new pack\'s choice makes it decide, no toast', async () => {
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     const campaignId = world.addCampaign('The Ash Barrows', gm);
     const pack = (id: string, name: string, kind: 'setting' | 'homebrew', shortName: string, option: Record<string, unknown>) => {
@@ -47,11 +50,12 @@ describe('Campaign → Setting rules: New choice for a topic', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     await user.click(await screen.findByRole('button', { name: 'From your library' }));
     await user.click(await screen.findByRole('button', { name: 'Add Zine Compendium to this campaign' }));
     await user.click(await screen.findByRole('button', { name: 'Add to this campaign' }));
-    expect(await screen.findByText('Zine Compendium was added to this campaign.')).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('.setting-rules .quiet-saved__head .quiet-saved')?.textContent).toBe('Saved'));
+    expect(screen.queryByText('Zine Compendium was added to this campaign.')).toBeNull();
 
     // The homebrew landed on top, yet the setting pack's choice still counts until the GM chooses.
     const callout = within(await screen.findByRole('group', { name: 'New choice for item load' }));
@@ -59,7 +63,8 @@ describe('Campaign → Setting rules: New choice for a topic', () => {
     expect(callout.getByRole('button', { name: 'Fen Rules, By weight' })).toBeTruthy();
     await user.click(callout.getByRole('button', { name: 'Zine, Item counts' }));
 
-    expect(await screen.findByText('Zine Compendium now decides item load for this campaign.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'New choice for item load' })).toBeNull());
+    expect(screen.queryByText('Zine Compendium now decides item load for this campaign.')).toBeNull();
     const settings = world.tables.campaigns.find((c) => c.id === campaignId)?.settings as { ruleGroups?: Record<string, string> };
     expect(settings.ruleGroups).toEqual({ 'item-load': 'pack-zine' });
     expect(screen.queryByRole('group', { name: 'New choice for item load' })).toBeNull();

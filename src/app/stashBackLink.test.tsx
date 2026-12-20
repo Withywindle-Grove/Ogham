@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-// The Party stash's way back says where it goes (FX3-4, #814; fx3-8; mockup december/77, frame 77-F1). Invented names
+// The Party Stash's way back says where it goes (FX3-4, #814; fx3-8; mockup december/77, frame 77-F1). Invented names
 // only (hard rule 2). Purposes:
-//   On a tablet the Party stash's way back is the worded back link "‹ Wren of the Lantern Wardens’ pack" (the Pack
+//   On a tablet the Party Stash's way back is the worded back link "‹ Wren of the Lantern Wardens’ pack" (the Pack
 //   tab's own back-link part, not a bare arrow), its spoken name is whole ("Back to … pack"), and a tap returns to the
 //   pack, where the arrow went.
 //   On a phone the same worded link stands at the top left in ≡'s place, and a tap returns to the pack.
-//   The GM's Party stash (no character) keeps its way back, "‹ Players", in the same back-link part.
-import { cleanup, render, screen, within } from '@testing-library/react';
+//   The GM's Party Stash (no character) keeps its way back, "‹ Players", in the same back-link part.
+import { cleanup, render, screen } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -91,20 +92,20 @@ afterEach(() => {
   delete (window as { matchMedia?: unknown }).matchMedia;
 });
 
-/** Sam opens Wren's Pack, then the Party stash's own screen from its row. */
+/** Sam opens Wren's Pack, then the Party Stash's own screen from its row. */
 async function openStash() {
   world.signInAs(sam);
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Pack/ }));
+  await openTab(user, /^Pack/);
   await screen.findByRole('region', { name: PACK });
-  await user.click(await screen.findByRole('button', { name: /^Party stash/ }));
-  await screen.findByRole('region', { name: 'Party stash' });
+  await user.click(await screen.findByRole('button', { name: /^Party Stash/ }));
+  await screen.findByRole('region', { name: 'Party Stash' });
   return user;
 }
 
-describe('the Party stash’s way back (FX3-4, fx3-8, 77-F1)', () => {
+describe('the Party Stash’s way back (FX3-4, fx3-8, 77-F1)', () => {
   it('on a tablet reads “‹ <name>’s pack”, is spoken whole, and goes back to the pack', async () => {
     const user = await openStash();
     const back = screen.getByRole('button', { name: `Back to ${PACK}` });
@@ -112,7 +113,7 @@ describe('the Party stash’s way back (FX3-4, fx3-8, 77-F1)', () => {
     expect(back.className).toContain('top-row__back');
     await user.click(back);
     expect(await screen.findByRole('region', { name: PACK })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Party stash' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Party Stash' })).toBeNull();
   });
 
   it('on a phone stands in ≡’s place, worded the same, and goes back to the pack', async () => {
@@ -123,17 +124,17 @@ describe('the Party stash’s way back (FX3-4, fx3-8, 77-F1)', () => {
     expect(back.closest('.top-row__lead')!.querySelector('.drawer-start, [aria-haspopup]')).toBeNull();
     await user.click(back);
     expect(await screen.findByRole('region', { name: PACK })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Party stash' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Party Stash' })).toBeNull();
   });
 
-  it('the GM’s Party stash keeps “‹ Players” in the same back-link part', async () => {
+  it('the GM’s Party Stash keeps “‹ Players” in the same back-link part', async () => {
     world.signInAs(gm);
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'Inventory' }));
-    await screen.findByRole('region', { name: 'Party stash' });
+    await screen.findByRole('region', { name: 'Party Stash' });
     const back = screen.getByRole('button', { name: '‹ Players' });
     expect(back.className).toContain('top-row__back');
   });

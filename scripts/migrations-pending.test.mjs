@@ -6,13 +6,17 @@
 // - It reads only refs/remotes/origin: a local branch's migration is not listed.
 // - Inside a git hook (GIT_DIR and GIT_INDEX_FILE exported), it still reads the repository at cwd, not the hook's.
 // - A pending migration older than main's newest is reported with each object it shares with a later migration on main.
+// - Two pending migrations on different branches that touch the same function are reported as a pair, with their
+//   branches; a file written on top of another is not, two files one branch holds only by a later merge still are,
+//   and grants alone make no pair (keep pack gaps retro, 2; review of PR 1277, Important 1).
+// - With --touches <object>, the pending files that touch that object are listed, before the new migration exists.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { objectsTouched, parseArgs, pendingMigrations, run, timestampOf } from './migrations-pending.mjs';
+import { NO_SHARED, objectsTouched, parseArgs, pendingMigrations, run, SHARED, timestampOf } from './migrations-pending.mjs';
 
 const env = withoutGitVariables(process.env, {
   GIT_AUTHOR_NAME: 'Test',
@@ -101,17 +105,52 @@ describe('pendingMigrations', () => {
 });
 
 describe('run', () => {
-  it('prints "<file>  <branch>" lines, then an empty overlap report, and exits 0', () => {
+  it('prints "<file>  <branch>" lines, then an empty overlap report and an empty shared report, and exits 0', () => {
     const lines = [];
     expect(run(['--before', '20261115000000'], { cwd: repo, log: (l) => lines.push(l) })).toBe(0);
     expect(lines[0]).toBe('20261110000000_mossy_tower.sql  mossy-tower');
-    expect(lines.at(-1)).toMatch(/^Overlap: none\./);
+    expect(lines).toContainEqual(expect.stringMatching(/^Overlap: none\./));
+    expect(lines.at(-1)).toBe(NO_SHARED);
   });
 
   it('says so when nothing is pending', () => {
     const lines = [];
     expect(run(['--before', '20261101000000'], { cwd: repo, log: (l) => lines.push(l) })).toBe(0);
     expect(lines).toEqual(['No migration on a remote branch that origin/main lacks before 20261101000000.']);
+  });
+
+  // With --main <file> (MAIN's applied list, one name a line, as db:push:main reports it), each pending line says
+  // whether MAIN holds it (dungeon maps retro, finding 1: DM-C was pending on a branch and taken to be on MAIN). Two
+  // invented pending files, one in the list, as a bare stamp (how the report names a file MAIN holds with no local
+  // copy). A prose line that names the other file is not a list line, so it stays "not on MAIN" (review of PR 1434).
+  it('marks each pending file on MAIN or not on MAIN with --main', () => {
+    const list = path.join(repo, 'main-db.txt');
+    writeFileSync(list, "# MAIN, 19 Dec\nNot yet pushed: 20261120000000_bog_lurker.sql\n    20261101000000_lantern_wardens.sql\n    20261110000000\n");
+    const lines = [];
+    expect(run(['--before', '20261121000000', '--main', list], { cwd: repo, log: (l) => lines.push(l) })).toBe(0);
+    expect(lines[0]).toBe('20261110000000_mossy_tower.sql  mossy-tower  on MAIN');
+    expect(lines[1]).toBe('20261120000000_bog_lurker.sql  bog-lurker  not on MAIN');
+    expect(lines).toContain(`Read against MAIN's list in ${list} (2 applied).`);
+    rmSync(list);
+  });
+
+  // Without --main, the lines are as before (db:push:main reads them).
+  it('leaves the lines unmarked without --main', () => {
+    const lines = [];
+    run(['--before', '20261121000000'], { cwd: repo, log: (l) => lines.push(l) });
+    expect(lines[1]).toBe('20261120000000_bog_lurker.sql  bog-lurker');
+  });
+
+  // A list it cannot read, or one with no migration in it, stops with exit 2: no file is called "not on MAIN" on a guess.
+  it('exits 2 for a --main list it cannot read or that names no migration', () => {
+    const empty = path.join(repo, 'empty.txt');
+    writeFileSync(empty, '\n');
+    for (const file of [path.join(repo, 'no-such.txt'), empty]) {
+      const errors = [];
+      expect(run(['--main', file], { cwd: repo, log: () => {}, error: (l) => errors.push(l) })).toBe(2);
+      expect(errors.join('\n')).toContain(file);
+    }
+    rmSync(empty);
   });
 
   it('prints the usage and exits 2 on a bad argument', () => {
@@ -191,12 +230,126 @@ describe('the overlap report', () => {
   });
 });
 
+// Retro of the keep pack gaps loop, finding 2: two loops replaced the same function in different migration files, and
+// the later push ran over the earlier one. The shared report names each such pair across pending branches.
+describe('the shared report', () => {
+  let shared;
+  function inShared(...args) {
+    return execFileSync('git', args, { cwd: shared, env, encoding: 'utf8' });
+  }
+  function write(name, sql) {
+    mkdirSync(path.join(shared, 'supabase/migrations'), { recursive: true });
+    writeFileSync(path.join(shared, 'supabase/migrations', name), sql);
+    inShared('add', '.');
+    inShared('commit', '-q', '-m', `add ${name}`);
+  }
+  const replaceLibrary = (n) =>
+    `create or replace function private.lantern_library(x int) returns int as $$ select x + ${n} $$ language sql;\ngrant execute on function private.lantern_library(int) to authenticated;\n`;
+
+  beforeAll(() => {
+    shared = mkdtempSync(path.join(tmpdir(), 'migrations-shared-'));
+    inShared('init', '-q', '-b', 'main');
+    write('20261101000000_start.sql', replaceLibrary(0));
+    inShared('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    // One loop's integration branch, and its ticket branch that holds the same file and a later fix to it.
+    inShared('checkout', '-q', '-b', 'keep-loop');
+    write('20261110000000_keep_secrets.sql', replaceLibrary(1));
+    inShared('update-ref', 'refs/remotes/origin/keep-loop', 'HEAD');
+    inShared('checkout', '-q', '-b', 'keep-fix');
+    write('20261112000000_keep_fix.sql', replaceLibrary(2));
+    inShared('update-ref', 'refs/remotes/origin/keep-fix', 'HEAD');
+    // Another loop that replaces the same function from main's copy, and grants on it again.
+    inShared('checkout', '-q', 'main');
+    inShared('checkout', '-q', '-b', 'speed-loop');
+    write('20261111000000_speed_library.sql', replaceLibrary(3));
+    write('20261111100000_speed_grants.sql', 'grant execute on function private.lantern_library(int) to anon;\n');
+    inShared('update-ref', 'refs/remotes/origin/speed-loop', 'HEAD');
+    inShared('checkout', '-q', 'main');
+  });
+
+  afterAll(() => {
+    if (shared) rmSync(shared, { recursive: true, force: true });
+  });
+
+  it("lists each pair of files on different branches that touch one function, not one branch's own files", () => {
+    const lines = [];
+    expect(run([], { cwd: shared, log: (l) => lines.push(l) })).toBe(0);
+    const pairs = lines.slice(lines.indexOf(SHARED) + 2);
+    expect(pairs).toEqual([
+      '  function private.lantern_library: 20261110000000_keep_secrets.sql (keep-fix, keep-loop) and 20261111000000_speed_library.sql (speed-loop)',
+      '  function private.lantern_library: 20261111000000_speed_library.sql (speed-loop) and 20261112000000_keep_fix.sql (keep-fix)',
+    ]);
+    // The grants-only migration makes no pair: every new function has grants.
+    expect(pairs.join('\n')).not.toContain('speed_grants');
+  });
+
+  // Review of PR 1277, Important 1: before a migration brief the new file is not written, so `--touches <object>` lists
+  // the pending files that touch the object the new one will replace. With no schema any schema matches, and a
+  // signature is dropped (review of PR 1277, delta Important 1).
+  it('lists with --touches each pending file that touches one object, before the new migration exists', () => {
+    const want = [
+      '  20261110000000_keep_secrets.sql (keep-fix, keep-loop): function private.lantern_library',
+      '  20261111000000_speed_library.sql (speed-loop): function private.lantern_library',
+      '  20261112000000_keep_fix.sql (keep-fix): function private.lantern_library',
+    ];
+    for (const object of ['private.lantern_library', 'lantern_library', 'function private.lantern_library(int)']) {
+      const lines = [];
+      expect(run(['--touches', object], { cwd: shared, log: (l) => lines.push(l) })).toBe(0);
+      expect(lines.slice(1), object).toEqual(want);
+    }
+    const none = [];
+    expect(run(['--touches', 'public.lantern_library'], { cwd: shared, log: (l) => none.push(l) })).toBe(0);
+    expect(none).toEqual(['Touches public.lantern_library: none. No pending migration on a remote branch touches it.']);
+  });
+
+  // Review of PR 1277, delta Important 1: a trigger or a policy is named `<name> on <table>`, with or without the
+  // table's schema and the kind word; a policy is row-level security, so a false "none" there is the worst miss.
+  it('lists with --touches a trigger and a policy named with or without the schema', () => {
+    inShared('checkout', '-q', '-b', 'rls-loop', 'main');
+    write(
+      '20261113000000_rls.sql',
+      'create policy "Players read" on public.places for select using (true);\ncreate trigger log_change after insert on places for each row execute function private.log_change();\n',
+    );
+    inShared('update-ref', 'refs/remotes/origin/rls-loop', 'HEAD');
+    inShared('checkout', '-q', 'main');
+    for (const object of ['Players read on public.places', 'Players read on places', 'policy players read on places', 'trigger log_change on places', 'log_change on public.places']) {
+      const lines = [];
+      expect(run(['--touches', object], { cwd: shared, log: (l) => lines.push(l) })).toBe(0);
+      expect(lines.slice(1).join('\n'), object).toContain('20261113000000_rls.sql (rls-loop)');
+    }
+    const none = [];
+    run(['--touches', 'log_change on private.places'], { cwd: shared, log: (l) => none.push(l) });
+    expect(none[0]).toContain(': none.');
+  });
+
+  // Review of PR 1277, Important 1: two files that met only by a merge, after both were written, are still a pair when
+  // one branch now holds both; a file written on top of another (keep_fix on keep_secrets) is not. Runs last: it adds
+  // a branch.
+  it('still pairs two files that one branch holds only by a later merge', () => {
+    inShared('checkout', '-q', '-b', 'joined', 'speed-loop');
+    inShared('merge', '-q', '--no-edit', 'keep-loop');
+    inShared('update-ref', 'refs/remotes/origin/joined', 'HEAD');
+    inShared('checkout', '-q', 'main');
+    const lines = [];
+    expect(run([], { cwd: shared, log: (l) => lines.push(l) })).toBe(0);
+    const pairs = lines.slice(lines.indexOf(SHARED) + 2).join('\n');
+    expect(pairs).toContain('20261110000000_keep_secrets.sql (joined, keep-fix, keep-loop) and 20261111000000_speed_library.sql (joined, speed-loop)');
+    expect(pairs).not.toMatch(/keep_secrets\.sql \([^)]*\) and 20261112000000_keep_fix/);
+  });
+});
+
 describe('parseArgs and timestampOf', () => {
   it('reads --before and the leading digits of a name', () => {
     expect(parseArgs([])).toEqual({});
     expect(parseArgs(['--before', '20261203100000_x.sql'])).toEqual({ before: '20261203100000_x.sql' });
     expect(parseArgs(['--before'])).toHaveProperty('error');
     expect(parseArgs(['--before', 'soon'])).toHaveProperty('error');
+    expect(parseArgs(['--main', 'a.txt', '--before', '20261203100000'])).toEqual({ main: 'a.txt', before: '20261203100000' });
+    expect(parseArgs(['--main'])).toHaveProperty('error');
+    expect(parseArgs(['--main', 'a.txt', '--main', 'b.txt'])).toHaveProperty('error');
+    expect(parseArgs(['--touches', 'x', '--main', 'a.txt'])).toHaveProperty('error');
+    for (const inherited of ['constructor', 'toString', '__proto__']) expect(parseArgs([inherited, 'x'])).toHaveProperty('error');
+    expect(parseArgs(['--touches', 'public.x'])).toEqual({ touches: 'public.x' });
     expect(timestampOf('supabase/migrations/20261203100000_x.sql')).toBe('20261203100000');
   });
 });

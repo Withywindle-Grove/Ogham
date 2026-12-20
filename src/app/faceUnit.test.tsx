@@ -7,7 +7,7 @@
 //   After the GM tells its true name, the holder's row says "2 of 3 doses".
 //   An unidentified flask whose count is hidden reads "Charges: ?"; after the GM tells its charges, "2 of 3 doses".
 //   The GM's own screens read the GM's copy's unit on that flask (#197's review P3; piece C): the Reveal row "Its doses",
-//   its toast "…has 2 of 3 doses left.", the GM's line "…, 2 doses left.", and the roll prompts "Doses".
+//   the GM's line "…, 2 doses left.", and the roll prompts "Doses".
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +20,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { ChargesDialog } from './ChargesDialog.tsx';
 import { registry } from './services.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -126,7 +127,7 @@ async function inViewAsGm() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await user.click(await screen.findByRole('button', { name: 'Open Wren’s pack' }));
   await screen.findByRole('note');
   return user;
@@ -138,24 +139,27 @@ async function outsideAsGm() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await user.click(await screen.findByRole('button', { name: 'Inventory' }));
   await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Wren' }));
   return user;
 }
 
 describe('the GM reads the unit from the GM’s copy (dec5-gaps C; #197’s review P3)', () => {
-  // Purpose: on an unidentified flask whose line's copy has no unit, the GM's Reveal row says "Its doses" and the toast
-  // after telling the count says "doses", from the GM's copy of the entry (the holder's "Charges: ?" is the test above).
-  it('the Reveal row and its toast say "doses"', async () => {
+  // Purpose: on an unidentified flask whose line's copy has no unit, the GM's Reveal row says "Its doses", from the GM's
+  // copy of the entry (the holder's "Charges: ?" is the test above); telling it shows no toast (page 92 part 2, 92-7:
+  // the row reads Told in place, the tell's Undo is the log's).
+  it('the Reveal row says "doses", and telling it shows no toast', async () => {
     flaskLine({ charges_hidden: true, charges_left: null });
     world.tables.inventory_line_secrets.push({ id: 'line-flask', campaign_id: campaign, charges_total: 3, spent: false });
     const user = await inViewAsGm();
     await user.click(await screen.findByRole('button', { name: /^Grey flask/ }));
-    await user.click(screen.getByRole('button', { name: 'Reveal…' }));
+    await user.click(screen.getByRole('button', { name: 'Reveal' }));
     const popup = within(await screen.findByRole('dialog', { name: 'Reveal' }));
     await user.click(popup.getByRole('button', { name: 'Tell Its doses: 2 of 3 left' }));
-    expect(await screen.findByText('Told Wren: the Grey flask has 2 of 3 doses left.')).toBeTruthy();
+    await waitFor(() => expect(popup.queryByRole('button', { name: 'Tell Its doses: 2 of 3 left' })).toBeNull());
+    expect(popup.getByText(/Its doses/)).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
   });
 
   // Purpose: in the view as the player, the GM's own line on that flask counts in the GM's copy's unit ("2 doses left"),

@@ -31,6 +31,7 @@ import { BookPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookType } from '../ui/creation.tsx';
 import { ToFinishCard } from '../ui/organisms.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { entryByRef, resolveReplaced, idsOfRef } from '../modules/library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -124,6 +125,9 @@ export function FinishCreation({
   notice?: boolean;
 }) {
   const toast = useToast();
+  // A refusal, and an error back while the step's Next is still on screen, from the tapped button (92-8); an error once
+  // the step has closed is the error toast (92-10).
+  const { tip, refuse, failed } = useRefusal();
   const [open, setOpen] = useState<string | null>(null);
   const weapons = weaponSetup(setting, classRef, level);
   const picks = weaponSkillsOf(weaponSkills);
@@ -142,30 +146,33 @@ export function FinishCreation({
 
   async function saveLanguages(list: string[], picks: LanguagePicks): Promise<boolean> {
     if (!languagesField) return false;
+    const at = tappedButton();
     const saved = await runCommand(registry, db, user, editCharacter, { character, changes: { fields: { ...values, [languagesField.key]: languageText(list) } as FieldValues } });
     if (!saved.ok) {
-      toast({ text: saved.message });
+      failed(saved.message, at);
       return false;
     }
     // A language learnt with the GM's leave (cs-6) is flagged for the GM, beside the race's and class's.
     const done = await saveToFinish(db, user, character, 'languages', false, (record) => withStepApprovals(record, 'languages', plan ? languageApprovals(plan, picks) : []));
-    if (!done.ok) toast({ text: done.message });
+    // The step closes next: a late error (92-10).
+    if (!done.ok) toast({ text: done.message, error: true });
     setOpen(null);
     onSaved();
     return done.ok;
   }
 
   async function saveWeapons(next: WeaponSkill[]): Promise<boolean> {
+    const at = tappedButton();
     const saved = await runCommand(registry, db, user, editCharacter, { character, changes: { weaponSkills: next } });
     if (!saved.ok) {
-      toast({ text: saved.message });
+      failed(saved.message, at);
       return false;
     }
     // A weapon not the class's (R3-5) is flagged for the GM before approval, as a closed class is.
     const flags = weapons ? weaponApprovals(next, weapons.restricted, weapons.proficiency) : [];
     if (toFinishOf(creation).includes('weaponSkills') || flags.length > 0 || exceptionsOf(creation).some((e) => e.step === 'weaponSkills')) {
       const done = await saveToFinish(db, user, character, 'weaponSkills', false, (record) => withStepApprovals(record, 'weaponSkills', flags));
-      if (!done.ok) toast({ text: done.message });
+      if (!done.ok) toast({ text: done.message, error: true });
     }
     setOpen(null);
     onSaved();
@@ -174,20 +181,22 @@ export function FinishCreation({
 
   /** Saves the picks; `finished` false (Decide later with some picked, pf-16) keeps the step on To finish. */
   async function saveTrait(step: NonNullable<ReturnType<typeof traitOf>>, picks: TraitPick[], rolled: RolledSpell | null, finished = true): Promise<boolean> {
+    const at = tappedButton();
     const fields = readFieldInputs(fieldDefs, { ...fieldInputsFrom(fieldDefs, values), [step.field.key]: traitValues(step, picks) });
     if (!fields.ok) {
-      toast({ text: fields.message });
+      refuse(fields.message, at);
       return false;
     }
     const saved = await runCommand(registry, db, user, editCharacter, { character, changes: { fields: fields.values } });
     if (!saved.ok) {
-      toast({ text: saved.message });
+      failed(saved.message, at);
       return false;
     }
     // An entry that grants gear fills the pack (cr-17), with Undo.
     if (setting) {
       const gear = await grantTraitGear(db, user, setting, character, step.id, pickedGearEntry(step.list, picks), rolled);
-      if (!gear.ok) toast({ text: gear.message });
+      // The gear goes into the pack, out of sight: its toast with Undo stays (92-9); its failure is a late error (92-10).
+      if (!gear.ok) toast({ text: gear.message, error: true });
       else if (grantedWords(gear)) toast({ text: grantedWords(gear), ...(gear.added.length > 0 ? { onUndo: () => void undoTraitGear(db, user, character, step.id).then(onSaved) } : {}) });
     }
     if (!finished) {
@@ -196,7 +205,7 @@ export function FinishCreation({
       return true;
     }
     const done = await saveToFinish(db, user, character, step.id, false);
-    if (!done.ok) toast({ text: done.message });
+    if (!done.ok) toast({ text: done.message, error: true });
     setOpen(null);
     onSaved();
     return done.ok;
@@ -230,7 +239,7 @@ export function FinishCreation({
           if (id === 'weaponSkills' && weapons) return setOpen(id);
           if (id === 'expertise' && points) return setOpen(id);
           if (traitOf(id)) return setOpen(id);
-          if (!OPENS.has(id) || id === 'weaponSkills' || (id === 'languages' && (!languagesField || !guide || !plan))) return toast({ text: `${toFinishName(id)} can't be finished on this screen yet. Ask your GM.` });
+          if (!OPENS.has(id) || id === 'weaponSkills' || (id === 'languages' && (!languagesField || !guide || !plan))) return refuse(`${toFinishName(id)} can't be finished on this screen yet. Ask your GM.`);
           setOpen(id);
         }}
       />
@@ -315,6 +324,7 @@ export function FinishCreation({
       )}
       </BookType>
       </BookPopUpScope.Provider>
+      {tip}
     </>
   );
 }
@@ -352,14 +362,16 @@ export function ExpertisePopUp({
   onSaved: () => void;
 }) {
   const toast = useToast();
+  const { tip, failed } = useRefusal();
   async function save(next: Expertise): Promise<boolean> {
     if (sameExpertise(next, expertise)) {
       onClose();
       return true;
     }
+    const at = tappedButton();
     const saved = await runCommand(registry, db, user, editCharacter, { character, changes: { expertise: next } });
     if (!saved.ok) {
-      toast({ text: saved.message });
+      failed(saved.message, at);
       return false;
     }
     // On the row the command answers (FX3-15, #941).
@@ -367,8 +379,9 @@ export function ExpertisePopUp({
     const eventId = found?.kind === 'found' ? found.eventId : null;
     if (toFinishOf(creation).includes('expertise')) {
       const done = await saveToFinish(db, user, character, 'expertise', false);
-      if (!done.ok) toast({ text: done.message });
+      if (!done.ok) toast({ text: done.message, error: true });
     }
+    // The pop-up closes, so the points leave the view: the toast with Undo stays (92-9).
     onClose();
     onSaved();
     toast({
@@ -409,6 +422,7 @@ export function ExpertisePopUp({
             backInFoot
           />
         </Dialog>
+        {tip}
       </BookType>
     </BookPopUpScope.Provider>
     </SheetScope.Provider>

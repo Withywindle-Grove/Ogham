@@ -140,8 +140,9 @@ describe('a two-state rule is the Switch (sp-14)', () => {
     expect(screen.getByRole('group', { name: 'Lanterns need oil' }).textContent).toContain('Fen Rules, changed (the book: Off)');
   });
 
-  // Purpose: a locked two-state rule's Switch stays tappable and says why, choosing nothing (never disabled).
-  it('a blocked Switch says why and changes nothing', async () => {
+  // Purpose: a locked two-state rule's Switch stays tappable and says why, choosing nothing (never disabled); the why
+  // comes with the row's control, so the pop-up from the button points at it (page 92 part 2, ⚑ 10).
+  it('a blocked Switch says why with its control and changes nothing', async () => {
     const onChoose = vi.fn();
     const onBlocked = vi.fn();
     const user = userEvent.setup();
@@ -149,7 +150,7 @@ describe('a two-state rule is the Switch (sp-14)', () => {
     const toggle = screen.getByRole('switch', { name: 'Lanterns need oil' });
     expect(toggle.hasAttribute('disabled')).toBe(false);
     await user.click(toggle);
-    expect(onBlocked).toHaveBeenCalledWith('Locked once the campaign starts.');
+    expect(onBlocked).toHaveBeenCalledWith('Locked once the campaign starts.', toggle.closest('.rule-row__control'));
     expect(onChoose).not.toHaveBeenCalled();
   });
 
@@ -291,8 +292,10 @@ describe('a rule card folds (rc-fold)', () => {
       'Fen Rules, Both sides act at the same time',
       'Reed Zine, The GM decides',
     ]);
-    await user.click(card.getByRole('button', { name: 'Reed Zine, The GM decides' }));
-    expect(onPick).toHaveBeenCalledWith('gm');
+    const gm = card.getByRole('button', { name: 'Reed Zine, The GM decides' });
+    await user.click(gm);
+    // The tapped button comes with the pick, for a refusal's pop-up from the button (page 92 part 2, ⚑ 10).
+    expect(onPick).toHaveBeenCalledWith('gm', gm);
     expect(screen.getByRole('group', { name: 'Choice for initiative ties' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: /^Initiative ties, / }));
     expect(screen.queryByRole('group', { name: 'Choice for initiative ties' })).toBeNull();
@@ -429,21 +432,22 @@ describe('a pick list (C3; 56-2)', () => {
     ]);
   });
 
-  // Purpose: three switches, then closing, give one toast, "Allowed 3 kin-classes.", whose Undo switches all three back;
-  // closing a visit that changed nothing shows no toast (56-2; US 15).
-  it('three switches then close: one toast, its Undo reversing all three', async () => {
+  // Purpose: three switches, then closing, give no toast (an on/off control, page 92 part 2, 92-6): the row's count
+  // says it and the row glows once; closing a visit that changed nothing leaves the row unlit.
+  it('three switches then close: no toast; the count changes and the row glows once', async () => {
     const user = renderList();
     const sheet = await openList(user);
     for (const name of ['Lantern Warden', 'Mire-dancer', 'Stone-sleeper']) await user.click(sheet.getByRole('switch', { name }));
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     await user.click(sheet.getByRole('button', { name: 'Close' }));
-    expect(screen.getByRole('status').textContent).toContain('Allowed 3 kin-classes.');
     expect(screen.getByRole('button', { name: 'Kin-classes: 4 of 4 allowed. Change' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(screen.getByRole('button', { name: 'Kin-classes: 1 of 4 allowed. Change' })).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(screen.queryByText(/^Allowed/)).toBeNull();
+    const row = screen.getByRole('group', { name: 'Kin-classes' });
+    expect(row.classList.contains('reveal-glow')).toBe(true);
+    await waitFor(() => expect(row.classList.contains('reveal-glow')).toBe(false), { timeout: 2000 });
     const again = await openList(user);
     await user.click(again.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByText(/^Allowed/)).toBeNull();
+    expect(screen.getByRole('group', { name: 'Kin-classes' }).classList.contains('reveal-glow')).toBe(false);
   });
 
   // Purpose: a switch that fails to save goes back, so the screen never says what is not stored (US 36).

@@ -11,22 +11,23 @@ import { useEffect, useRef, useState } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
-import { findLatestChange, undoChange, type ChangeTarget } from '../core/undo.ts';
+import { COULD_NOT_UNDO, findLatestChange, undoChange, type ChangeTarget } from '../core/undo.ts';
+import { addLevelGrid } from '../modules/expedition/dungeonMaps.ts';
+import { levelFileGrid, levelFileLines, loadLevelFile, type LevelFile, type LevelFileGrid } from '../modules/expedition/levelFile.ts';
+import { NOT_A_MAP_FILE, readVtt, tooLargeWords, UNREADABLE_MAP_PICTURE } from '../modules/expedition/vttReader.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import type { PackMap } from '../modules/library/packMaps.ts';
 import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, loadPlayersMaps, setPlaceMap, shareEventOf, shareMap, type PlaceMapState, type PlayersMap, type UpTrail } from '../modules/expedition/placeMap.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
-import { MapCard, MapPopup, MapWanted, type MapSource } from '../ui/MapParts.tsx';
+import { LevelFileFound, LevelFileTile, MapCard, MapPopup, MapWanted, type MapSource } from '../ui/MapParts.tsx';
 import { EyeToggle } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { usePlayersScene } from './useCampaignStore.ts';
-import { PhotoError, shrinkMap } from './image.ts';
+import { MAP_SIZE, MAX_INPUT_BYTES, PhotoError, shrinkMap } from './image.ts';
 import { PACK_PICTURE_UNREAD_WORDS, tiePackMap } from './packMapTie.ts';
 import { registry } from './services.ts';
-
-/** The toast once a map is added: hidden until the GM shares it (frame 2c). */
-export const mapAddedWords = (placeName: string) => `Map added (hidden): ${placeName.trim() || 'this place'}`;
+import { useTapGlow } from './tapGlow.ts';
 
 /** How long the place page waits for the pack's map to be tied before it offers "+ Map" (a hung fetch). */
 export const TIE_WAIT_MS = 20_000;
@@ -88,16 +89,6 @@ export function AddPlaceMap({
   // A tap on "+ Map from the pack" whose fetch failed: as the tie's failure, "or choose a file…" shows (2026-11-25).
   const [failedHere, setFailedHere] = useState(false);
 
-  // The tie's Undo: the change on the row the tie answered (FX3-15, #938), the place's.
-  const undo = async (assetId: string, on: ChangeTarget | null): Promise<void> => {
-    const found = on ? await findLatestChange(db, campaignId, setPlaceMap.name, user.id, on) : null;
-    const eventId = found?.kind === 'found' ? found.eventId : null;
-    const outcome = await undoAddedMap(db, user, campaignId, assetId, eventId, user.id);
-    onChanged();
-    // "Try again." carries its Undo, so trying again is one tap (#958's re-review).
-    if (outcome) show({ text: outcome.text, error: outcome.error, ...(outcome.retry ? { onUndo: () => void undo(assetId, on) } : {}) });
-  };
-
   // `file`: the one picked by hand, or (B14) the pack's own picture, fetched from where the pack keeps it.
   async function pick(source: Blob | undefined | (() => Promise<Blob | null>)) {
     if (!source || sending) return;
@@ -128,8 +119,9 @@ export function AddPlaceMap({
     const tied = await runCommand(registry, db, user, setPlaceMap, { campaignId, place, assetId: added.value });
     setSending(false);
     onChanged();
-    if (!tied.ok) return show({ text: tied.message, error: true });
-    show({ text: mapAddedWords(place.name), onUndo: () => void undo(added.value, tied.target ?? null) });
+    // No toast (page 92 part 2, nfg-7g, 92-7): the map stands in its place; its Undo is the log's (`undoAddedMap`, the
+    // same path). A refusal after the file was read keeps the error toast (late, 92-10).
+    if (!tied.ok) show({ text: tied.message, error: true });
   }
 
   return (
@@ -161,8 +153,6 @@ export function AddPlaceMap({
 
 /** The eye's name, read aloud as a switch with its state (ds-2). */
 export const MAP_EYE_LABEL = 'The map shown to the players';
-/** The eye's toast (the pieces' words, 5m-3): shown or hidden, then the map's title. */
-export const mapEyeWords = (shown: boolean, title: string) => `${shown ? 'Shown to the players' : 'Hidden from the players'}: ${title}`;
 
 /**
  * The place's map on the GM's place page (the whole Scene's S13; mc-58 with the lead's ruling (c); page 11's frames
@@ -185,11 +175,14 @@ export function PlaceMapPart({
   nameOf,
   keyOf,
   phone = false,
+  onOpen,
 }: {
   db: Db;
   user: CurrentUser;
   campaignId: string;
   place: Pick<Place, 'id' | 'name' | 'version' | 'pack'>;
+  /** Opens the GM's big map in place of the pop-up (dungeon-maps DM4, #957): a level with a grid. The card only opens it. */
+  onOpen?: () => void;
   upTrail?: UpTrail;
   /** The name of a pack place by its entry id (the place whose map a spot shows). */
   nameOf?: (entryId: string) => string | null;
@@ -290,11 +283,34 @@ export function PlaceMapPart({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the copy and the try
   }, [db, campaignId, linkKey]);
   const [open, setOpen] = useState(false);
+  const { glow, glowClass } = useTapGlow();
 
-  if (!state || state.kind === 'none') return null;
+  // A level's map file (DM-D #956; frame 82-7): the pack names the level's VTT file and the level keeps no grid yet.
+  // Read again with the place's map (`key`); a read that fails counts as no file (the map shows as before).
+  const gm = isGm(user, campaignId);
+  const [levelRead, setLevelRead] = useState<{ key: string; placeKey: string; file: LevelFile | 'none' | null } | null>(null);
+  useEffect(() => {
+    if (!gm) return;
+    let live = true;
+    void loadLevelFile(db, place).then((file) => live && setLevelRead({ key, placeKey, file }));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the place, its pack entry and the round
+  }, [db, gm, key]);
+  const levelHere = levelRead?.placeKey === placeKey ? levelRead.file : undefined;
+  const levelFile = levelHere && levelHere !== 'none' && !levelHere.hasGrid ? levelHere : null;
+
+  if (!state) return null;
+  const addLevelFile = (title: string, shownAssetId: string | null) =>
+    levelFile ? <AddLevelFile db={db} user={user} campaignId={campaignId} place={place} level={levelFile} title={title} shownAssetId={shownAssetId} onChanged={again} /> : null;
+  if (state.kind === 'none') return addLevelFile('', null);
   // While the pack's map is tied, its spot says so in one quiet line (B14 audit 2, Francis's words 2026-11-24).
   if (state.kind === 'wanted' && tying)
     return <MapWanted title={state.map.title} file={state.map.file} packed sending sendingWords="Fetching the pack's map…" onAdd={() => undefined} />;
+  // A level's file brings its own picture, so the tile stands where "+ Map" would (nothing until the level is read).
+  if (state.kind === 'wanted' && gm && levelHere === undefined) return null;
+  if (state.kind === 'wanted' && levelFile) return addLevelFile(state.map.title, null);
   if (state.kind === 'wanted') return <AddPlaceMap db={db} user={user} campaignId={campaignId} place={place} map={state.map} packed={state.packed} fetchFailed={!!tieFailed} onChanged={again} />;
 
   const linked = link && assetId && link.key.startsWith(`${assetId}:`) ? link : null;
@@ -308,24 +324,19 @@ export function PlaceMapPart({
   const known = eye?.assetId === assetId ? eye : null;
   const shown = known?.shown ?? null;
 
-  // The toast's Undo takes back the share it names: the line its own run wrote, by that run's request id.
-  const undo = async (requestId: string) => {
-    const eventId = await shareEventOf(db, campaignId, requestId);
-    const undone = eventId ? await runCommand(registry, db, user, undoChange, { campaignId, eventId, authorUserId: user.id }) : null;
-    again();
-    if (!undone) show({ text: 'Nothing to undo.', error: true });
-    else if (!undone.ok) show({ text: undone.message, error: true });
-  };
+  // The eye (page 92 part 2, 92-6): no toast; it glows once and a second tap undoes it; the log keeps its Undo. A
+  // refusal keeps the error toast (the switch gives no button to point at).
   const share = async (next: boolean) => {
-    const requestId = crypto.randomUUID();
-    const done = await runCommand(registry, db, user, shareMap, { campaignId, assetId: state.assetId, shown: next }, { requestId });
+    const done = await runCommand(registry, db, user, shareMap, { campaignId, assetId: state.assetId, shown: next });
     again();
     if (!done.ok) return show({ text: done.message, error: true });
-    show({ text: mapEyeWords(next, state.title), onUndo: () => void undo(requestId) });
+    glow(state.assetId);
   };
   const eyeButton =
     shown !== null ? (
-      <EyeToggle label={MAP_EYE_LABEL} shown={shown} onChange={(next) => void share(next)} />
+      <span className={glowClass('place-map__eye', state.assetId)}>
+        <EyeToggle label={MAP_EYE_LABEL} shown={shown} onChange={(next) => void share(next)} />
+      </span>
     ) : known ? (
       <button type="button" className="button-secondary" aria-label="Whether the players see the map couldn't be read. Try again" onClick={again}>
         Try again
@@ -339,13 +350,14 @@ export function PlaceMapPart({
   return (
     <>
       {phone ? (
-        <button type="button" className="button-secondary place-map__open" onClick={() => setOpen(true)}>
+        <button type="button" className="button-secondary place-map__open" onClick={onOpen ?? (() => setOpen(true))}>
           The map
         </button>
       ) : (
-        <MapCard source={source} title={state.title} tools={eyeButton} onOpen={() => setOpen(true)} onRetry={retry} />
+        <MapCard source={source} title={state.title} tools={eyeButton} onOpen={onOpen ?? (() => setOpen(true))} onRetry={retry} />
       )}
       {open && <MapPopup source={source} place={whose} headTools={eyeButton} mapKey={mapKey} onClose={() => setOpen(false)} onRetry={retry} />}
+      {addLevelFile(state.title, state.from ? null : state.assetId)}
     </>
   );
 }
@@ -423,6 +435,212 @@ export function PlayersMapCard({ db, campaignId, map, label }: { db: Db; campaig
     <>
       <MapCard source={source} title={map.title || undefined} label={label} onOpen={() => setOpen(true)} onRetry={retry} />
       {open && <MapPopup source={source} place={map.title} onClose={() => setOpen(false)} onRetry={retry} />}
+    </>
+  );
+}
+
+// A level's map file (dungeon-maps DM1, DM3; dxa-1, P-10; frame 82-7, approved 2026-12-10; DM-D #956) --------------
+
+/** What a picked file came to: a map with its grid to keep, a picture alone, or the words why it can't be used. */
+export type PickedLevelFile =
+  | { kind: 'map'; lines: string[]; picture: Blob; grid: LevelFileGrid }
+  | { kind: 'picture'; picture: Blob }
+  | { kind: 'error'; words: string };
+
+/** A picture's base64 as a file to send. */
+const blobOf = (picture: { type: string; base64: string }) => new Blob([Uint8Array.from(atob(picture.base64), (c) => c.charCodeAt(0))], { type: picture.type });
+
+/**
+ * Reads a file the GM picked for a level (82-7): a picture (any image) is a picture alone; else the file is read as a
+ * VTT file, its size checked against the app's picture limit before it is read. Nothing is saved here.
+ */
+export async function readLevelFile(file: Blob, level: Pick<LevelFile, 'squareFeet' | 'secrets'>): Promise<PickedLevelFile> {
+  if (file.type.startsWith('image/')) return { kind: 'picture', picture: file };
+  if (file.size > MAX_INPUT_BYTES) return { kind: 'error', words: tooLargeWords(MAX_INPUT_BYTES) };
+  let text: string;
+  try {
+    text = await file.text();
+  } catch {
+    return { kind: 'error', words: NOT_A_MAP_FILE };
+  }
+  const read = readVtt(text, { maxBytes: MAX_INPUT_BYTES, ...(level.squareFeet ? { squareFeet: level.squareFeet } : {}) });
+  if (read.kind === 'error') return read;
+  if (read.kind === 'picture') return { kind: 'picture', picture: blobOf(read.picture) };
+  const grid = levelFileGrid(read, level.secrets, MAP_SIZE);
+  if ('words' in grid) return { kind: 'error', words: grid.words };
+  return { kind: 'map', lines: levelFileLines(read, level.secrets), picture: blobOf(read.picture), grid };
+}
+
+/** What keeping a level's file did, for its one Undo: the shown map hidden (that run's request), the tie, the grid. */
+export interface KeptLevelFile {
+  hid?: string;
+  tie?: ChangeTarget | null;
+  grid?: ChangeTarget | null;
+}
+
+/**
+ * Keeps a picked file for a level, in one tap (82-7's "Use this map" or "Use it as a picture"): the level's own map,
+ * if players see it, is hidden from them first (the database keeps no grid beside a map players see; the driver's
+ * ruling on DM-C's ⚑, after the fog rule: they see a level through its fog); then the picture, made smaller as a
+ * pack's map is, becomes the campaign's copy (place.addMap, hidden) tied to the level (place.setMap); then, for a map,
+ * its grid is kept beside it (place.addGrid). Stops at the first refusal; `done` says what ran, for the Undo.
+ */
+export async function keepLevelFile(
+  db: Db,
+  user: CurrentUser,
+  campaignId: string,
+  place: Pick<Place, 'id' | 'name' | 'version'>,
+  title: string,
+  shownAssetId: string | null,
+  picked: Extract<PickedLevelFile, { kind: 'map' | 'picture' }>,
+): Promise<{ ok: true; done: KeptLevelFile } | { ok: false; message: string; done: KeptLevelFile }> {
+  const done: KeptLevelFile = {};
+  let image: Blob;
+  try {
+    image = await shrinkMap(picked.picture);
+  } catch (problem) {
+    return { ok: false, message: problem instanceof PhotoError ? problem.message : UNREADABLE_MAP_PICTURE, done };
+  }
+  if (shownAssetId) {
+    const shown = await loadMapShown(db, shownAssetId);
+    if (shown === null) return { ok: false, message: "Couldn't check whether players see this level's map. Nothing was added. Try again.", done };
+    if (shown) {
+      const requestId = crypto.randomUUID();
+      const hidden = await runCommand(registry, db, user, shareMap, { campaignId, assetId: shownAssetId, shown: false }, { requestId });
+      if (!hidden.ok) return { ok: false, message: hidden.message, done };
+      done.hid = requestId;
+    }
+  }
+  const added = await runCommand(registry, db, user, addPlaceMap, { campaignId, place, title, image });
+  if (!added.ok) return { ok: false, message: added.message, done };
+  const tied = await runCommand(registry, db, user, setPlaceMap, { campaignId, place, assetId: added.value });
+  if (!tied.ok) return { ok: false, message: tied.message, done };
+  done.tie = tied.target ?? null;
+  if (picked.kind === 'map') {
+    const kept = await runCommand(registry, db, user, addLevelGrid, { campaignId, placeId: place.id, assetId: added.value, ...picked.grid });
+    if (!kept.ok) return { ok: false, message: kept.message, done };
+    done.grid = kept.target ?? null;
+  }
+  return { ok: true, done };
+}
+
+/** Whether keeping a level's file ran any step that its Undo takes back. */
+export const keptAnything = (done: KeptLevelFile) => !!(done.hid || done.tie !== undefined || done.grid !== undefined);
+
+/**
+ * The one Undo of a level's file: the grid, then the tie, then the hide, each its own line's undo, newest first (the
+ * old map tied again, and shown again if it was). Stops at the first that fails, with its words; null when all went.
+ */
+export async function undoLevelFile(db: Db, user: CurrentUser, campaignId: string, done: KeptLevelFile): Promise<string | null> {
+  const undoLine = async (eventId: string | null): Promise<string | null> => {
+    if (!eventId) return COULD_NOT_UNDO;
+    const undone = await runCommand(registry, db, user, undoChange, { campaignId, eventId, authorUserId: user.id });
+    return undone.ok ? null : undone.message;
+  };
+  const latest = async (type: string, on: ChangeTarget | null) => {
+    const found = on ? await findLatestChange(db, campaignId, type, user.id, on) : null;
+    return found?.kind === 'found' ? found.eventId : null;
+  };
+  if (done.grid !== undefined) {
+    const failed = await undoLine(await latest(addLevelGrid.name, done.grid));
+    if (failed) return failed;
+  }
+  if (done.tie !== undefined) {
+    const failed = await undoLine(await latest(setPlaceMap.name, done.tie));
+    if (failed) return failed;
+  }
+  if (done.hid) return undoLine(await shareEventOf(db, campaignId, done.hid));
+  return null;
+}
+
+
+/** The level file's toast once kept (82-7; 06): the one place a map add still says so, as its Undo also shows the map
+ * players saw again (a ⚑ for sitting C after page 92's fewer toasts took "+ Map"'s away). */
+const mapAddedWords = (placeName: string) => `Map added (hidden): ${placeName.trim() || 'this place'}`;
+/**
+ * "Add the map file" on a level (82-7): the tile, the file picker, the pop-up of what the file holds, and the keep
+ * with its toast and one Undo. A file that can't be used says why in a toast that goes by itself; nothing is saved.
+ */
+export function AddLevelFile({
+  db,
+  user,
+  campaignId,
+  place,
+  level,
+  title,
+  shownAssetId,
+  onChanged,
+}: {
+  db: Db;
+  user: CurrentUser;
+  campaignId: string;
+  place: Pick<Place, 'id' | 'name' | 'version'>;
+  level: LevelFile;
+  /** The copy's name: the pack map's title where it names one ('' gives the place's name). */
+  title: string;
+  /** The level's own map copy, which is hidden first if players see it. */
+  shownAssetId: string | null;
+  onChanged: () => void;
+}) {
+  const show = useToast();
+  const picker = useRef<HTMLInputElement>(null);
+  const [sending, setSending] = useState<string | null>(null);
+  const [found, setFound] = useState<{ fileName: string; picked: Extract<PickedLevelFile, { kind: 'map' | 'picture' }> } | null>(null);
+
+  const undo = async (done: KeptLevelFile) => {
+    const failed = await undoLevelFile(db, user, campaignId, done);
+    onChanged();
+    if (failed) show({ text: failed, error: true });
+  };
+
+  async function read(file: File | undefined) {
+    if (!file || sending) return;
+    setSending('Reading the file…');
+    const picked = await readLevelFile(file, level);
+    setSending(null);
+    if (picked.kind === 'error') return show({ text: picked.words, error: true });
+    setFound({ fileName: file.name, picked });
+  }
+
+  async function use() {
+    if (!found) return;
+    const { picked } = found;
+    setFound(null);
+    setSending('Adding the map…');
+    const kept = await keepLevelFile(db, user, campaignId, place, title, shownAssetId, picked);
+    setSending(null);
+    onChanged();
+    const onUndo = keptAnything(kept.done) ? () => void undo(kept.done) : undefined;
+    if (!kept.ok) return show({ text: kept.message, error: true, ...(onUndo ? { onUndo } : {}) });
+    show({ text: mapAddedWords(place.name), ...(onUndo ? { onUndo } : {}) });
+  }
+
+  return (
+    <>
+      <LevelFileTile file={level.file} sending={sending !== null} sendingWords={sending ?? undefined} onAdd={() => picker.current?.click()} />
+      <input
+        ref={picker}
+        type="file"
+        hidden
+        aria-label={`Choose the level's map file: ${level.file}`}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          void read(file);
+        }}
+      />
+      {found && (
+        <LevelFileFound
+          fileName={found.fileName}
+          found={found.picked.kind === 'map' ? { kind: 'map', lines: found.picked.lines, rooms: level.rooms } : { kind: 'picture' }}
+          onPickAnother={() => {
+            setFound(null);
+            picker.current?.click();
+          }}
+          onUse={() => void use()}
+          onClose={() => setFound(null)}
+        />
+      )}
     </>
   );
 }

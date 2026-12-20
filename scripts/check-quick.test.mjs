@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { argChars, changedPaths, chunkPaths, pathChars, coveringDbTests, defaultBase, directTests, notRun, pickFiles, testBudget, verdict, widelyImported } from './check-quick.mjs';
+import { argChars, changedPaths, chunkPaths, pathChars, coveringDbTests, directTests, notRun, pickFiles, testBudget, verdict, widelyImported } from './check-quick.mjs';
 import { withoutGitVariables } from './git-test-env.mjs';
 
 describe('the quick check keeps its tests within a budget', () => {
@@ -20,34 +20,7 @@ describe('the quick check keeps its tests within a budget', () => {
   });
 });
 
-describe('the quick check compares a ticket branch with its integration branch', () => {
-  // A ticket or fix branch (`<spec-name>-<suffix>`) compares with the integration branch it was cut from, so it checks
-  // its own files, not every other ticket's too (retro of the player-pack loop, finding 6).
-  const remotes = ['origin/main', 'origin/bog-loop', 'origin/bog-loop-664-lantern', 'origin/mire'];
-
-  it('takes the longest origin/<prefix> of the branch name that exists', () => {
-    expect(defaultBase('bog-loop-664-lantern', remotes)).toBe('origin/bog-loop');
-    expect(defaultBase('bog-loop-review-fixes', remotes)).toBe('origin/bog-loop');
-    expect(defaultBase('bog-loop-664-lantern-two', remotes)).toBe('origin/bog-loop-664-lantern');
-  });
-
-  // A spec branch whose name starts with another spec's name (`bog-loop-2` beside `bog-loop`) was cut from main, so it
-  // shares no work with that branch that main lacks: it compares with origin/main (review of #710, finding 10).
-  it('skips a prefix branch the current branch was not cut from', () => {
-    const cutFrom = (name) => name === 'origin/bog-loop-664-lantern';
-    expect(defaultBase('bog-loop-2', remotes, () => false)).toBe('origin/main');
-    expect(defaultBase('bog-loop-664-lantern-two', remotes, cutFrom)).toBe('origin/bog-loop-664-lantern');
-    expect(defaultBase('bog-loop-664-lantern-two', remotes, (name) => name === 'origin/bog-loop')).toBe('origin/bog-loop');
-  });
-
-  // Any other branch, the integration branch itself, and a detached HEAD compare with origin/main.
-  it('takes origin/main otherwise', () => {
-    expect(defaultBase('bog-loop', remotes)).toBe('origin/main');
-    expect(defaultBase('main-fix-lantern', remotes)).toBe('origin/main');
-    expect(defaultBase('reed-gate', remotes)).toBe('origin/main');
-    expect(defaultBase('HEAD', remotes)).toBe('origin/main');
-  });
-});
+// Which base the quick check compares with: scripts/diff-base.test.mjs (menu put-away retro, change 9).
 
 describe('the quick check keeps each command line short enough for Windows', () => {
   // Windows refuses a command line over about 8,000 characters ("The command line is too long").
@@ -233,7 +206,7 @@ function runQuickCheck(extraEnv = {}, setup = () => {}) {
     join(bin, 'npx'),
     [
       '#!/bin/sh',
-      'echo "$*" >> "$NPX_LOG"',
+      'case "$1" in eslint) echo "$* [$NODE_OPTIONS]" >> "$NPX_LOG";; *) echo "$*" >> "$NPX_LOG";; esac',
       'case "$*" in *"vitest related"*)',
       '  if [ -n "$SLOW" ]; then printf "total 5\\ndone one\\n" > "$OGHAM_QUICK_PROGRESS"; sleep 30; fi;;',
       'esac',
@@ -286,13 +259,31 @@ describe.skipIf(process.platform === 'win32')('the quick check, run end to end',
     expect(calls).toEqual(['tsc --noEmit']);
   });
 
-  // A long list of paths goes to eslint in parts, so Windows' command line is never too long.
+  // A long list of paths goes to eslint in parts, so Windows' command line is never too long. Each part runs under the
+  // lint's 4 GB heap.
   it('lints the changed files in parts when they pass the limit', () => {
-    const { result, calls } = runQuickCheck({ OGHAM_QUICK_ARG_CHARS: '10' }, (repo) => {
+    const { result, calls } = runQuickCheck({ OGHAM_QUICK_ARG_CHARS: '10', NODE_OPTIONS: '' }, (repo) => {
       writeFileSync(join(repo, 'src', 'b.ts'), 'export const b = 1;\n');
     });
     expect(result.status).toBe(0);
-    expect(calls.filter((call) => call.startsWith('eslint'))).toEqual(['eslint --no-warn-ignored src/a.ts', 'eslint --no-warn-ignored src/b.ts']);
+    expect(calls.filter((call) => call.startsWith('eslint'))).toEqual([
+      'eslint --no-warn-ignored src/a.ts [--max-old-space-size=4096]',
+      'eslint --no-warn-ignored src/b.ts [--max-old-space-size=4096]',
+    ]);
+  });
+
+  // Changed files in two lint groups go to two eslint runs, one per group, in the groups' order (scripts/lint.mjs), so
+  // no run holds more than one group's memory.
+  it('lints the changed files group by group', () => {
+    const { result, calls } = runQuickCheck({ NODE_OPTIONS: '' }, (repo) => {
+      mkdirSync(join(repo, 'src', 'modules'), { recursive: true });
+      writeFileSync(join(repo, 'src', 'modules', 'lantern.ts'), 'export const lantern = 1;\n');
+    });
+    expect(result.status).toBe(0);
+    expect(calls.filter((call) => call.startsWith('eslint'))).toEqual([
+      'eslint --no-warn-ignored src/modules/lantern.ts [--max-old-space-size=4096]',
+      'eslint --no-warn-ignored src/a.ts [--max-old-space-size=4096]',
+    ]);
   });
 
   // When the budget stops the related tests, the last line says how many of them did not run.

@@ -8,12 +8,21 @@
 // Anything else to a test file, or anything it can't read for sure, is blocked with the message below.
 // Except (gd-1, 2026-11-14): a test that is in no commit on the branch yet may be edited, rewritten or deleted freely,
 // and a test file in no commit yet is wholly free; the two rules above hold from the first commit that contains it.
+// And (menu put-away retro, finding 7, 2026-12-12): any edit whose result is the file's text in HEAD goes through, as
+// it only undoes uncommitted work (a .fails removed in the working folder, put back); the committed test is what stays.
+// Not while a reset or an amend has dropped a commit of the file, or a merge is under way (see headOf).
+// And (Scene loop retro, finding 5, 2026-12-16): an edit that removes only the tests of deleted code goes through. Dead
+// code goes with its tests: when a source file a test file imports (a relative import) is gone from the working
+// folder, the edit may remove each test that names something imported from it, and a describe whose every test does,
+// and those import lines; nothing else may change but blank and comment lines (onlyRemovesDeadTests). A test of live
+// code still cannot be weakened. scripts/guard-test-shell.mjs lets `git rm` take a whole test file the same way
+// (isDeadTestFile).
 // The branch is read from the folder of the file being edited, so a helper agent's worktree uses its own branch.
 // Claude Code passes the tool call as JSON on stdin; exit code 2 blocks it and shows the message on stderr.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 
 // Matched in any case: Windows opens Src/ruleText.Test.ts as src/ruleText.test.ts (review-815 second round).
 const TEST_FILES = [
@@ -28,7 +37,8 @@ export const MESSAGE =
   '`it.fails` / `test.fails` (the check passes because it fails); then the fix removes `.fails` and changes ' +
   'nothing else in that test, which must now pass. A test not in a commit yet may be changed freely (gd-1); a ' +
   'committed test allows only two edits: add new tests that are all marked `.fails` (any `import` lines they need ' +
-  'as their own edit), or remove `.fails` alone. ' +
+  'as their own edit), or remove `.fails` alone; and any edit that puts the file back exactly as the last commit ' +
+  'holds it passes, unless a reset or an amend dropped a commit of this file or a merge is under way. ' +
   'Keep helpers inside the new test. Commit only on the branch your brief names. To change a test any other way, ' +
   'do not pick a branch yourself. Stop and report to the driver, who names the branch.';
 
@@ -515,6 +525,197 @@ export function onlyTouchesNewTests(input, readFile, committed) {
   return isAllowedTestChange(before.text, after.text);
 }
 
+const RELATIVE_IMPORT = /^[ \t]*import\s+(?:type\s+)?((?:(?!\sfrom\s)[^;'"])+?)\s+from\s+['"](\.{1,2}\/[^'"]+)['"];?[ \t]*$/gm;
+const SOURCE_EXTENSIONS = ['', '.ts', '.tsx', '.mts', '.js', '.jsx', '.mjs', '/index.ts', '/index.tsx', '/index.js'];
+
+/**
+ * Whether a relative import from `testPath` names a file that is there (any usual extension, or an index). `exists`
+ * says whether one path is on disk; `deleted` whether git lists it as deleted. The import is there when any candidate
+ * is on disk, or when none is listed as deleted (a moved or renamed source keeps its tests: review of PR 1295, delta
+ * finding 1).
+ */
+function importExists(testPath, specifier, exists, deleted) {
+  // `./page.html?raw` and `./x#y` name the file before the `?` or `#` (review of PR 1295, finding 1).
+  const base = resolve(dirname(resolve(testPath)), specifier.replace(/[?#].*$/, ''));
+  const bare = extname(base) ? base.slice(0, -extname(base).length) : base;
+  const candidates = [base, ...SOURCE_EXTENSIONS.map((ext) => bare + ext)];
+  if (candidates.some((path) => exists(path))) return true;
+  return !candidates.some((path) => deleted(path));
+}
+
+/** The local names an import clause binds: `a`, `{ b, c as d }`, `* as e`, `type f`. */
+function importedNames(clause) {
+  const names = [];
+  const braces = /\{([^}]*)\}/.exec(clause);
+  if (braces) {
+    for (const part of braces[1].split(',')) {
+      const name = part.trim().replace(/^type\s+/, '').split(/\s+as\s+/).pop()?.trim();
+      if (name) names.push(name);
+    }
+  }
+  const outside = clause.replace(/\{[^}]*\}/, '').split(',').map((part) => part.trim()).filter(Boolean);
+  for (const part of outside) names.push(part.replace(/^\*\s+as\s+/, '').trim());
+  return names.filter((name) => /^[\w$]+$/.test(name));
+}
+
+/** The import lines of a text whose relative module is gone: { lines, names } (names: what those lines import). */
+function deadImports(text, testPath, exists, deleted) {
+  const lines = [];
+  const names = [];
+  for (const match of text.matchAll(RELATIVE_IMPORT)) {
+    if (importExists(testPath, match[2], exists, deleted)) continue;
+    lines.push(match[0]);
+    names.push(...importedNames(match[1]));
+  }
+  return { lines, names };
+}
+
+const usesAny = (text, names) => names.some((name) => new RegExp(`(?<![\\w$])${name.replace(/\$/g, '\\$')}(?![\\w$])`).test(text));
+
+/**
+ * The spans of `text` that are tests of dead code: each test call that names one of `names`, and each describe whose
+ * every test (at least one) does, outermost only. Null when the text can't be read for sure.
+ */
+function deadTestSpans(text, names) {
+  const calls = findCalls(text);
+  if (!calls) return null;
+  const inside = (outer, inner) => inner.start > outer.start && inner.end <= outer.end;
+  const dead = (call) => usesAny(text.slice(call.start, call.end), names);
+  const spans = [];
+  for (const call of calls) {
+    if (call.kind === 'test' && !dead(call)) continue;
+    if (call.kind === 'describe') {
+      const tests = calls.filter((one) => one.kind === 'test' && inside(call, one));
+      if (tests.length === 0 || !tests.every(dead)) continue;
+    }
+    spans.push(call);
+  }
+  return spans.filter((span) => !spans.some((other) => other !== span && inside(other, span)));
+}
+
+const isCommentLine = (line) => /^\s*(?:\/\/|\/\*|\*)/.test(line);
+
+/** The text without blank lines and lines that hold only a comment. */
+const withoutBlanks = (text) =>
+  text
+    .split('\n')
+    .filter((line) => line.trim() !== '' && !isCommentLine(line))
+    .join('\n');
+
+/** True when every comment line of `after` was already in `before` (as often): comments may go, never come. */
+function addsNoComments(before, after) {
+  const count = new Map();
+  for (const line of before.split('\n')) if (isCommentLine(line)) count.set(line.trim(), (count.get(line.trim()) ?? 0) + 1);
+  for (const line of after.split('\n')) {
+    if (!isCommentLine(line)) continue;
+    const left = count.get(line.trim()) ?? 0;
+    if (left === 0) return false; // A new `/*` … `*/` pair could hide a live test (review of PR 1295, finding 2).
+    count.set(line.trim(), left - 1);
+  }
+  return true;
+}
+
+/**
+ * A `deleted(path)` test for the dead-test rule: true when git lists `path` as deleted against HEAD or against where
+ * the branch left origin/main (`--diff-filter=D -M`, so a moved or renamed file is not deleted). The lists are read
+ * once per repo. When git can't answer, nothing counts as deleted (review of PR 1295, finding 1).
+ */
+export function gitDeleted(git = runGitIn) {
+  const byTop = new Map();
+  const listFor = (path) => {
+    let top;
+    try {
+      top = git(existingDir(path), ['rev-parse', '--show-toplevel']).trim();
+    } catch {
+      return null;
+    }
+    if (!byTop.has(top)) {
+      const names = new Set();
+      const add = (rev) => {
+        try {
+          for (const name of git(top, ['diff', '--name-only', '--diff-filter=D', '-M', rev]).split('\n')) if (name) names.add(name);
+        } catch {
+          // This list is not there: the others still count.
+        }
+      };
+      add('HEAD');
+      try {
+        add(git(top, ['merge-base', 'HEAD', 'origin/main']).trim());
+      } catch {
+        // No origin/main: HEAD alone.
+      }
+      byTop.set(top, names);
+    }
+    return { top, names: byTop.get(top) };
+  };
+  return (path) => {
+    const found = listFor(resolve(path));
+    if (!found) return false;
+    return found.names.has(relative(found.top, resolve(path)).split('\\').join('/'));
+  };
+}
+
+/** The default `deleted` test: git's list with the real git, and "not on disk" with a given `exists` (unit tests). */
+const deletedFor = (exists) => (exists === existsSync ? gitDeleted() : (path) => !exists(path));
+
+/** Runs git in `cwd` and returns what it prints (throws when git fails). */
+const runGitIn = (cwd, args) => runGit(args, cwd); // GIT_* left out, as runGit does.
+
+/** The nearest folder of `path` that is on disk. */
+function existingDir(path) {
+  let dir = dirname(path);
+  while (!existsSync(dir) && dirname(dir) !== dir) dir = dirname(dir);
+  return dir;
+}
+
+/**
+ * True when changing `before` into `after` removes only tests of deleted code (Scene loop retro, finding 5): `after`
+ * is `before` less some of the tests that name what a gone module exported (and less those import lines), blank and
+ * comment lines aside. `exists(path)` says whether a file is there.
+ */
+export function onlyRemovesDeadTests(before, after, testPath, exists = existsSync, deleted = deletedFor(exists)) {
+  if (typeof before !== 'string' || typeof after !== 'string' || before === after) return false;
+  if (!addsNoComments(before, after)) return false;
+  const { lines, names } = deadImports(before, testPath, exists, deleted);
+  if (names.length === 0) return false;
+  const spans = deadTestSpans(before, names);
+  if (!spans) return false;
+  // Every live test of `before` must still be a test call of `after`, word for word: a test moved inside a comment is
+  // no call (review of PR 1295, delta finding 3).
+  const beforeCalls = findCalls(before);
+  const afterCalls = findCalls(after);
+  if (!beforeCalls || !afterCalls) return false;
+  const inDead = (call) => spans.some((span) => call.start >= span.start && call.end <= span.end);
+  const afterTests = new Set(afterCalls.filter((call) => call.kind === 'test').map((call) => after.slice(call.start, call.end)));
+  const liveTests = beforeCalls.filter((call) => call.kind === 'test' && !inDead(call));
+  if (!liveTests.every((call) => afterTests.has(before.slice(call.start, call.end)))) return false;
+  // The dead import lines go as whole lines only, so nothing can be glued to one (delta finding 3).
+  const dead = new Set(lines.map((line) => line.trim()));
+  const dropImports = (text) =>
+    text
+      .split('\n')
+      .filter((line) => !dead.has(line.trim()))
+      .join('\n');
+  const target = withoutBlanks(dropImports(after));
+  // Each dead test may stay or go: try removing every subset is too many, so each must be wholly kept or wholly gone.
+  let rest = before;
+  for (const span of [...spans].sort((a, b) => b.start - a.start)) {
+    const piece = before.slice(span.start, span.end);
+    if (!after.includes(piece)) rest = rest.slice(0, span.start) + rest.slice(span.end);
+  }
+  return withoutBlanks(dropImports(rest)) === target;
+}
+
+/** A whole test file whose every test (at least one) names what a gone module exported: `git rm` may take it. */
+export function isDeadTestFile(text, testPath, exists = existsSync, deleted = deletedFor(exists)) {
+  const { names } = deadImports(text, testPath, exists, deleted);
+  if (names.length === 0) return false;
+  const calls = findCalls(text);
+  if (!calls) return false;
+  const tests = calls.filter((call) => call.kind === 'test');
+  return tests.length > 0 && tests.every((call) => usesAny(text.slice(call.start, call.end), names));
+}
+
 /** Every (before, after) pair the tool call makes, or null when it can't be read for sure. */
 function changesOf(input, readFile) {
   const tool = input?.tool_name;
@@ -536,9 +737,17 @@ function changesOf(input, readFile) {
  * The block message, or null to let the edit through. `branchOf(filePath)` gives the branch the file is on;
  * `readFile(filePath)` gives the file's text now, null if it doesn't exist, undefined if it exists but can't be read;
  * `committedOf(filePath)` gives every version of it the branch has committed (see onlyTouchesNewTests), undefined
- * when it can't tell.
+ * when it can't tell; `headOf(filePath)` gives its text in the last commit (see headOf below).
  */
-export function decide(input, branchOf, readFile = () => null, committedOf = () => undefined, canonical = (p) => p) {
+export function decide(
+  input,
+  branchOf,
+  readFile = () => null,
+  committedOf = () => undefined,
+  canonical = (p) => p,
+  headOf = () => undefined,
+  sourceExists = existsSync,
+) {
   const given = input?.tool_input?.file_path;
   if (typeof given !== 'string') return null;
   const filePath = canonical(given); // In the hook: long names and real case for the folders that exist.
@@ -552,9 +761,16 @@ export function decide(input, branchOf, readFile = () => null, committedOf = () 
   }
   const blocked = `Blocked: ${given.replace(/\\/g, '/')} is a test file and this is the fix branch ${branch}.\n${MESSAGE}`;
   if (readFile(filePath) === undefined) return blocked; // There but unreadable: nothing can be checked.
+  // Menu put-away retro, finding 7: an edit whose result is the file as the last commit holds it (line ends aside)
+  // only undoes uncommitted work, such as a .fails removed in the working folder; the committed test is what stays.
+  const whole = wholeChangeOf(input, readFile);
+  const head = headOf(filePath);
+  if (whole && typeof head === 'string' && whole[1] === head.replace(/\r\n/g, '\n')) return null;
   const changes = changesOf(input, readFile);
   if (changes && changes.every(([before, after]) => isAllowedTestChange(before, after))) return null;
   if (onlyTouchesNewTests(input, readFile, committedOf(filePath))) return null;
+  // Only for a test file that is there: its imports are read beside it (a path the system has not got proves nothing).
+  if (whole && sourceExists(filePath) && onlyRemovesDeadTests(whole[0], whole[1], filePath, sourceExists)) return null;
   return blocked;
 }
 
@@ -626,6 +842,43 @@ export function committedOf(filePath, git = runGit) {
   }
 }
 
+/**
+ * The file's text in HEAD, the last commit of the repo that holds it, when HEAD is the branch's newest commit; null
+ * when HEAD holds no file of that exact name (another case is another file here: a Write must not make a second
+ * copy); undefined when it can't tell: no repo, no commit, a detached HEAD, a merge, cherry-pick or revert under
+ * way (HEAD's text would drop the other side), a commit of this file that an earlier tip of the branch holds and HEAD
+ * does not reach (a reset or an amend dropped it, and HEAD's text could undo it), or any git step failing (review of
+ * #1240). A merge --squash, a cherry-pick -n or a conflicted stash pop leave no marker: what they bring is uncommitted
+ * on this branch, so HEAD's text is still the committed one.
+ * `git(args, cwd, input)` runs git (replaceable in tests).
+ */
+export function headOf(filePath, git = runGit) {
+  const full = resolve(filePath);
+  let dir = dirname(full);
+  while (!existsSync(dir) && dirname(dir) !== dir) dir = dirname(dir);
+  try {
+    const sha = git(['rev-parse', '--verify', 'HEAD'], dir).trim();
+    const top = git(['rev-parse', '--show-toplevel'], dir).trim();
+    const path = relative(resolve(top), full).replace(/\\/g, '/');
+    if (path === '' || path.startsWith('../')) return undefined;
+    const branch = git(['rev-parse', '--abbrev-ref', 'HEAD'], top).trim();
+    if (branch === 'HEAD' || branch === '') return undefined;
+    for (const state of ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD']) {
+      if (existsSync(resolve(top, git(['rev-parse', '--git-path', state], top).trim()))) return undefined;
+    }
+    const tips = git(['reflog', 'show', '--format=%H', `refs/heads/${branch}`, '--'], top).split('\n').filter(Boolean);
+    const revs = [...new Set(tips), `^${sha}`].join('\n') + '\n';
+    // Only a dropped commit that touched this file counts: an amended message elsewhere leaves the allowance on.
+    const dropped = git(['rev-list', '--stdin', '--full-history', '--', `:(icase)${path}`], top, revs);
+    if (dropped.trim() !== '') return undefined;
+    const names = git(['ls-tree', '-r', '-z', '--name-only', '--full-tree', sha], top).split('\0');
+    if (!names.includes(path)) return null;
+    return git(['show', `${sha}:${path}`], top);
+  } catch {
+    return undefined;
+  }
+}
+
 /** The file's text; null when it isn't there; undefined when it is there but can't be read. */
 function readFile(filePath) {
   try {
@@ -646,7 +899,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   } catch {
     process.exit(0); // Not a tool call we understand: let it through.
   }
-  const message = decide(input, branchOf, readFile, committedOf, canonicalPath);
+  const message = decide(input, branchOf, readFile, committedOf, canonicalPath, headOf);
   if (message) {
     console.error(message);
     process.exit(2);

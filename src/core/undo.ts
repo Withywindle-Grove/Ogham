@@ -107,12 +107,26 @@ export const UNDOABLE_MAKINGS: readonly string[] = [
   // EB8 (elb-7 A): Open the way makes the way's state row (Undo marks it undone, and the way closes again). A lock's
   // Yes makes its row inside place.moveOn, listed above.
   'way.open',
+  // The dungeon maps (DM-C, #955): a level's grid, a group's move on it and a reveal each make a row (Undo marks it
+  // undone: the old grid back, the marker back and only that move's explored squares gone, the reveal hidden).
+  'place.addGrid', 'party.step', 'party.place', 'map.reveal',
+  // HO-2: map.setView's first tie for a grid and group makes the group's row (Undo marks it undone, the copy held back;
+  // a later tie is an update and goes back the usual way).
+  'map.setView',
   // The dungeon turn (DT-A, #944): a Player Action, the turn's familiar mark, a hidden way's reveal and a door's first
   // change each make a row (Undo marks it undone; a later change to the same row is put back).
   'turnAction.set', 'turn.setFamiliar', 'way.reveal', 'door.setState',
   // STL3 (#1141): End expedition at a place makes each character's settlement row, and for "Other" the place (Undo
   // marks them undone).
   'expedition.endAt',
+  // The level-up loop (LU2, #824): a party XP line added, a level or XP given, and a share-out's records (Undo marks
+  // each undone; 20261211050000 lists them too).
+  'xp.addToParty', 'xp.give', 'xp.shareOut',
+  // LU7 (#830): a given level, a training asked (and its request), a mentor marked or shown that was not on the list, and
+  // a level's record (Undo marks each undone; 20261211200000 lists them too). A level's garb lines (LU12a, #1329;
+  // deletion exception 5) are removed by its Undo while untouched (private.undo_body's level.confirm branch,
+  // 20261217180000), and refuse it once used.
+  'level.give', 'training.ask', 'mentor.mark', 'mentor.show', 'level.confirm',
 ];
 
 /**

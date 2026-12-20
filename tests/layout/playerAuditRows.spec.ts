@@ -15,6 +15,7 @@
 //   (A score that adds nothing leaves no line: no test character has one, so explain.test.ts covers it.)
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const PHONE = { width: 375, height: 812 };
@@ -35,8 +36,10 @@ async function rowFacts(row: Locator) {
     const box = (e: Element) => e.getBoundingClientRect();
     const main = el.querySelector('.pack__row-main')!;
     const name = el.querySelector('.pack__name')!;
-    const buttons = [...el.children].filter((c) => c !== main && c.matches('button')).map(box);
-    return { row: box(el), main: box(main), name: box(name), buttons };
+    // The Pack tab's pin star at a row's start (LR-6) is not one of the row's buttons; the words start after it.
+    const pin = el.querySelector(':scope > .pack__pin');
+    const buttons = [...el.children].filter((c) => c !== main && c !== pin && c.matches('button')).map(box);
+    return { row: box(el), main: box(main), name: box(name), buttons, start: pin ? box(pin).right : box(el).left };
   });
 }
 
@@ -48,7 +51,9 @@ const noSpill = (page: Page) => page.evaluate(() => document.documentElement.scr
 async function expectButtonsUnder(row: Locator) {
   const f = await rowFacts(row);
   expect(f.buttons.length).toBe(2);
-  expect(Math.abs(f.main.width - f.row.width)).toBeLessThanOrEqual(1);
+  // The words take the row's whole width (after the pin star, where the Pack tab draws one).
+  expect(Math.abs(f.main.right - f.row.right)).toBeLessThanOrEqual(1);
+  expect(f.main.left - f.start).toBeLessThanOrEqual(16);
   const [first, second] = f.buttons as [DOMRect, DOMRect];
   for (const b of [first, second]) expect(b.top).toBeGreaterThanOrEqual(f.main.bottom - 0.5);
   expect(first.top - f.name.bottom).toBeGreaterThanOrEqual(8 - 0.5);
@@ -90,7 +95,7 @@ for (const scheme of SCHEMES) {
     test(`6c. the Pack tab's own At hand rows do the same on a phone (${scheme})`, async ({ page }) => {
       await page.setViewportSize(PHONE);
       await openModes(page);
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+      await openTab(page, 'Pack');
       // The shown tab's (the Player tab stays drawn, hidden, with At hand's own rows: SB-5).
       const pack = page.locator('.player__tab:not([hidden]) .pack');
       await expect(pack.getByRole('button', { name: 'Quiver of Heron bow' })).toBeVisible();

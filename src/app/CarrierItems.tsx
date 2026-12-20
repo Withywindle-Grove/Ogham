@@ -22,7 +22,7 @@ import { allowedByRule, castingStoppedBy, classAllowsWeapon, equipBlocks } from 
 import { ItemRow } from './ItemRow.tsx';
 import { usePlayerView } from './playerView.ts';
 import { rollFace } from './WeaponInHand.tsx';
-import { lightFactsOf } from './AtHandSheets.tsx';
+import { lightActsOf, lightFactsOf } from './AtHandSheets.tsx';
 import { useFoldOpen } from './packOpen.ts';
 import { foldSummary, itemCount, type Run } from './packHelpers.ts';
 import { tinyCountsNothing } from '../modules/inventory/packView.ts';
@@ -127,7 +127,7 @@ export function modeFigureParts(state: ModeState | null): ModeFigureParts | unde
 }
 
 /** A group's explanation, one tap away behind an ⓘ (ruled 2026-10-24: no explanations on screen). */
-function GroupNote({ title, note }: { title: string; note: string }) {
+export function GroupNote({ title, note }: { title: string; note: string }) {
   // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
   const [shown, setShown] = useTabState(false);
   return (
@@ -187,6 +187,10 @@ export function CarrierItems({
   tinyCategories,
   rowNote,
   rowEnd,
+  rowStart,
+  rowTag,
+  rowInside,
+  tinyRows = false,
   newLines = [],
   equip,
 }: {
@@ -209,6 +213,14 @@ export function CarrierItems({
   rowNote?: (line: InventoryLine) => string | null;
   /** What ends each row in place of its chevron (the stash's Take, K12). */
   rowEnd?: (line: InventoryLine) => ReactNode;
+  /** With `flat`: the rows are Tiny things' (the Pack tab's fold, LR-6), so they show no weight. */
+  tinyRows?: boolean;
+  /** What starts each row (the Pack tab's pin star, LR-6). */
+  rowStart?: (line: InventoryLine) => ReactNode;
+  /** A tag after each row's name (the quiver's "In use ✓", LR-6). */
+  rowTag?: (line: InventoryLine) => ReactNode;
+  /** A container's sheet: its things as the Pack tab's rows (LR-7b, #1263), given the container and what is in it. */
+  rowInside?: (container: InventoryLine, inside: InventoryLine[]) => ReactNode;
   /** At hand (M5 gate C3): a weapon's attack bonus and damage from its item data, or null; with a weapon mode's parts (ah-1). */
   weaponLine?: WeaponLine;
   /** At hand (sq-4): that figure's parts, for the breakdown a tap on the weapon's row opens. */
@@ -237,7 +249,7 @@ export function CarrierItems({
   sheetOnly?: string | null;
   /**
    * The `sheetOnly` line never draws a row, whatever its actions: added only for its sheet (it isn't At hand itself),
-   * or lit with Use a charge, its row the light's (Player sitting piece 9, `LitLightUse`).
+   * or lit with Use a charge, its row the light's (Player sitting piece 9; its Use in the light's pop-up, lsc-4).
    */
   sheetAlone?: boolean;
   /** The character's light (the Player screen's), for a light's Light or Put out on its At hand row (Design on #552). */
@@ -272,7 +284,7 @@ export function CarrierItems({
   // leaves its own group, but what's inside it still reads "In the <container>" (Design on #552).
   const shown = new Set(lines.map((l) => l.id));
   const groups = flat
-    ? [{ key: 'pins', title: '', lines }]
+    ? [{ key: tinyRows ? 'tiny' : 'pins', title: '', lines }]
     : (tinyCategories && carrier.locationId === null
         ? packGroupsWithTiny(allLines, mode, rules, tinyCategories, categoryName)
         : groupPack(allLines, mode, rules, categoryName, { stash: carrier.locationId !== null })
@@ -332,7 +344,8 @@ export function CarrierItems({
   const firstOther = groups.findIndex((g) => 'other' in g && g.other);
   // Empty (words batch 1, ruled 2026-10-26): the pack invites the first item (Add item sits above); the stash says what it's for.
   if (groups.length === 0)
-    return <p className="auth__meta">{carrier.locationId ? 'Nothing in the Party stash yet. Things given to it show here.' : 'Nothing carried yet. Add what you take on the road.'}</p>;
+    // The state only (#1133 B, X5): Add item and Give say the rest.
+    return <p className="auth__meta">{carrier.locationId ? 'Nothing in the Party Stash yet.' : 'Nothing carried yet.'}</p>;
   return (
     <>
       {groups.map((group, index) => {
@@ -456,6 +469,8 @@ export function CarrierItems({
                     lightAction={atHand ? lightFor(line) : null}
                     // The Player tab's At hand pop-up shows a burning light's time and refills (tfh-3; page M2, M2n).
                     lightFacts={atHand && playerAtHand ? lightFactsOf(light, line.id) : []}
+                    // The light's own pop-up's Refill and Use a charge, first (lsc-3; page 91, 91-R5).
+                    lightActs={atHand && playerAtHand ? lightActsOf(light, line.id) : null}
                     busy={busy}
                     run={run}
                     entry={entry}
@@ -489,6 +504,9 @@ export function CarrierItems({
                     isNew={isNew.has(line.id)}
                     note={rowNote?.(line) ?? null}
                     end={rowEnd?.(line) ?? null}
+                    start={rowStart?.(line) ?? null}
+                    tag={rowTag?.(line) ?? null}
+                    insideRows={rowInside ? (inside) => rowInside(line, inside) : undefined}
                   />
                   );
                 })}

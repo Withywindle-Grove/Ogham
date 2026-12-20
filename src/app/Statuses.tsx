@@ -5,7 +5,8 @@
 // and how it ends, with Step up / Step down for one with levels and Remove for whoever may (the GM, or the
 // character's owner). + Status picks one of the setting's conditions (a pop-up with a search bar) or takes a typed
 // name, with an optional timer in rounds, turns, hours or days; the GM can keep it secret (Hide time left). Every
-// change happens at once with an Undo toast and is logged. Derived statuses (B25, Can't cast) stay as they are.
+// change happens at once and is logged, its Undo in the log; only a status that leaves (removed, ended) keeps a toast
+// with Undo (page 92 part 2, table 92-T). Derived statuses (B25, Can't cast) stay as they are.
 // From the M5 gate (B6, ruled 2026-11-01; mockup design/mockups/m5-gate/b6-statuses.html): the pop-up is wide (the
 // whole screen on a phone) with the durations on one chip row (1 turn · 1 hour · Until rest · Until removed ·
 // Other…), every status row shows its brief effect under its name, conditions sharing a pack `family` sit behind one
@@ -41,11 +42,15 @@ import {
   loadLastFigures,
   loadStatuses,
   loadStatusSecrets,
+  loadStatusTruths,
   mayAddStatus,
   mayChangeStatus,
   readCondition,
+  hideStatusPart,
   removeStatus,
   setStatusTime,
+  showStatusPart,
+  fromSecretCondition,
   shownName,
   statusEffect,
   statusesEndedWords,
@@ -63,13 +68,20 @@ import {
   type LengthFigures,
   type NewStatus,
   type StatusSecret,
+  type StatusPart,
+  type StatusTruth,
 } from '../modules/expedition/statusPlay.ts';
+import { playersSeeWords, withTruths } from '../modules/expedition/statusTruth.ts';
+import { SecretPartsGroup } from './StatusSecretParts.tsx';
 import { saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
 import { BookPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { ButtonRow, Chip, ListRow, RowList, StatusSymbol, Stepper, Switch, ToggleButton } from '../ui/parts.tsx';
 import { StatusRing, StatusRingMark, StatusRingMore, StatusRingRow, type RingLayout } from '../ui/StatusRing.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { sayFailed, tappedButton } from '../ui/onScreen.ts';
+import { Icon } from '../ui/icons.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useSeesAsGm } from './playerView.ts';
@@ -85,6 +97,12 @@ export interface StatusBook {
   campaignId: string;
   statuses: CharacterStatus[];
   secrets: ReadonlyMap<string, StatusSecret>;
+  /**
+   * KG-5: the truths of the statuses from secret conditions, by status id: the GM's device only (empty for a player
+   * and the GM's view as the player). `statuses` already have them laid over (`withTruths`); the sheet's "What
+   * players see" reads the parts from here. Left out: none.
+   */
+  truths?: ReadonlyMap<string, StatusTruth>;
   now: number;
   units: TimeUnits;
   conditions: Condition[];
@@ -123,10 +141,37 @@ async function loadCasters(
   };
 }
 
+// Reads of one moment, shared (keep pack gaps, the request count gate). The GM's Scene draws two status books, the
+// time strip's and the marching order's, and both read again with the same reload. Their reads leave in the same run
+// of the screen's effects, but the strip's table pins (a database function) leave between them, and the connection
+// never joins a read to one sent before a database function (readFetch.ts), so each read went twice. A read asked
+// in the same run of effects as an equal one, before anything else has run, takes that one's answer: no write and
+// no live update can come between them, so it is as fresh as its own would be. The next task asks afresh.
+const sameMoment = new WeakMap<Db, Map<string, Promise<unknown>>>();
+
+/** `load()` once for all asking with this key in the same moment (before the next microtask); a later ask reads again. */
+export function readOnceThisMoment<T>(db: Db, key: string, load: () => Promise<T>): Promise<T> {
+  let reads = sameMoment.get(db);
+  if (!reads) {
+    reads = new Map();
+    sameMoment.set(db, reads);
+  }
+  const asked = reads.get(key) as Promise<T> | undefined;
+  if (asked) return asked;
+  const read = load();
+  reads.set(key, read);
+  const mine = reads;
+  queueMicrotask(() => {
+    if (mine.get(key) === read) mine.delete(key);
+  });
+  return read;
+}
+
 /**
  * The campaign's statuses as this person may see them (a player's device never gets secret timers). `stored`: a
  * player's own Scene on the campaign store (perf P3a) gives the statuses and the clock read there (null: its first
- * read is still out, so nothing is read yet), and the casters' party and names (perf P3d, #738); the campaign's
+ * read is still out, so nothing is read yet), and the casters' party and names (perf P3d, #738); the GM's own Scene
+ * gives the same from his Scene's slice, with the secret timers (ST3c, #1203); the campaign's
  * settings and setting rules stay outside the store (pa-9) and are read here as before.
  */
 export function useStatusBook(
@@ -134,7 +179,7 @@ export function useStatusBook(
   user: CurrentUser,
   campaignId: string,
   refresh: number,
-  stored?: { statuses: CharacterStatus[]; scene: { clock: { seconds: number } | null }; party?: WentCharacter[]; names?: ReadonlyMap<string, string> } | null,
+  stored?: { statuses: CharacterStatus[]; scene: { clock: { seconds: number } | null }; party?: WentCharacter[]; names?: ReadonlyMap<string, string>; secrets?: Map<string, StatusSecret> } | null,
 ): { book: StatusBook | null | 'error'; reload: () => void } {
   const [book, setBook] = useState<StatusBook | null | 'error'>(null);
   const [version, setVersion] = useState(0);
@@ -145,39 +190,53 @@ export function useStatusBook(
   const storeUnread = stored === null;
   const storedParty = stored?.party;
   const storedNames = stored?.names;
+  // The GM's Scene's slice (ST3c, #1203) gives the secret timers too.
+  const storedSecrets = stored?.secrets;
   const onStore = stored !== undefined;
   // On the store (review S2 of the device copy loop): the settings and setting rules, which stay outside it (pa-9), are
   // read beside the book, again with each value of the store as before, and the book is drawn from the last read of
-  // them, so a change of the store's value (a tap shown at once) draws at once, not one round trip later.
-  const [aside, setAside] = useState<{ settings: Awaited<ReturnType<typeof loadCampaignSettings>>; setting: CampaignSetting | null } | null>(null);
+  // them, so a change of the store's value (a tap shown at once) draws at once, not one round trip later. The GM's
+  // truths (KG-5) are read here too, once per value of the store: the GM's Scene draws two status books on his Scene's
+  // slice (ST3c, #1203), and both read them in this same moment (readOnceThisMoment), so one request serves both; read
+  // in the book's own effect, which runs again when this read lands, each book's went out on its own.
+  const [aside, setAside] = useState<{ settings: Awaited<ReturnType<typeof loadCampaignSettings>>; setting: CampaignSetting | null; truths: Map<string, StatusTruth> | null } | null>(null);
   useEffect(() => {
     if (!onStore || storeUnread) return;
     let current = true;
-    void Promise.all([loadCampaignSettings(db, campaignId), loadCampaignSetting(db, user.id, campaignId)]).then(([settings, setting]) => current && setAside({ settings, setting }));
+    void Promise.all([
+      loadCampaignSettings(db, campaignId),
+      loadCampaignSetting(db, user.id, campaignId),
+      gm ? readOnceThisMoment(db, `truths:${campaignId}`, () => loadStatusTruths(db, campaignId)) : Promise.resolve(new Map<string, StatusTruth>()),
+    ]).then(([settings, setting, truths]) => current && setAside({ settings, setting, truths }));
     return () => {
       current = false;
     };
-  }, [db, user.id, campaignId, refresh, version, onStore, storeUnread, storedStatuses, storedNow]);
+  }, [db, user.id, campaignId, gm, refresh, version, onStore, storeUnread, storedStatuses, storedNow]);
   useEffect(() => {
     if (storeUnread || (onStore && !aside)) return;
     let current = true;
     void Promise.all([
-      storedStatuses ?? loadStatuses(db, campaignId),
-      gm ? loadStatusSecrets(db, campaignId) : Promise.resolve(new Map<string, StatusSecret>()),
+      // Shared with the other status books reading in this same moment (readOnceThisMoment): one request each.
+      storedStatuses ?? readOnceThisMoment(db, `statuses:${campaignId}`, () => loadStatuses(db, campaignId)),
+      gm ? (storedSecrets ?? readOnceThisMoment(db, `secrets:${campaignId}`, () => loadStatusSecrets(db, campaignId))) : Promise.resolve(new Map<string, StatusSecret>()),
       storedNow ?? loadClockNow(db, campaignId),
       aside ? aside.settings : loadCampaignSettings(db, campaignId),
       aside ? aside.setting : loadCampaignSetting(db, user.id, campaignId),
-    ]).then(async ([statuses, secrets, now, settings, setting]) => {
+      // KG-5: the GM's device reads the truth of a secret condition's statuses (the row holds what players read), so
+      // every GM reader shows it; a player's, and the GM's view as the player, read none.
+      aside ? aside.truths : gm ? readOnceThisMoment(db, `truths:${campaignId}`, () => loadStatusTruths(db, campaignId)) : Promise.resolve(new Map<string, StatusTruth>()),
+    ]).then(async ([statuses, secrets, now, settings, setting, truths]) => {
       if (!current) return;
-      if (!statuses || !secrets || now === null) return setBook('error');
+      if (!statuses || !secrets || !truths || now === null) return setBook('error');
       const caps = await loadCasters(db, campaignId, setting?.all, storedParty && storedNames ? { party: storedParty, names: storedNames } : undefined);
       if (!current) return;
       setBook({
         campaignId,
         // pp-16 (64-C3): a status whose time is up has no ring, never "ran out": the database ends it with the clock's
         // move, and a read caught in the middle of that move drops it here at once.
-        statuses: statuses.filter((s) => timerOf(s, secrets, now)?.remaining !== 0),
+        statuses: withTruths(statuses, truths).filter((s) => timerOf(s, secrets, now)?.remaining !== 0),
         secrets,
+        truths,
         now,
         units: campaignUnits(settings ?? null, setting?.rulesSets ?? []),
         conditions: conditionsOf(setting?.all ?? []),
@@ -188,14 +247,14 @@ export function useStatusBook(
     return () => {
       current = false;
     };
-  }, [db, user.id, campaignId, gm, refresh, version, storedStatuses, storedNow, storeUnread, storedParty, storedNames, onStore, aside]);
+  }, [db, user.id, campaignId, gm, refresh, version, storedStatuses, storedNow, storeUnread, storedParty, storedNames, storedSecrets, onStore, aside]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { book, reload };
 }
 
 /**
  * pp-16 (64-C3, 64-C6): one toast, with no Undo, when statuses of this character end on their own since this device's
- * last read, on the Player screen (the player's, and the GM's view of it), as the light's burnout toast: "Reed-pollen
+ * last read, on the Player screen (the player's, and the GM's view of it), as the light's burnout toast did: "Reed-pollen
  * sneeze ended for Bram.", several in one move "3 statuses ended: …". The ring has gone with the read; a status that
  * left it is read once more, and only an end by the clock (not removed, stepped off, rested off or undone) toasts. The
  * first read only notes what is on; a read that fails keeps the last one. pp-17 (`replaced`, the player's view): an
@@ -295,6 +354,7 @@ export function CharacterStatuses({
   onOpenLog,
   hp,
   crowded = 'bare',
+  named = false,
 }: {
   db: Db;
   user: CurrentUser;
@@ -319,6 +379,11 @@ export function CharacterStatuses({
    * held sideways, the 96 px head) they stay bare (Francis, 6 Dec, "C": the aligned top, ls-1, is kept).
    */
   crowded?: 'bare' | 'tile';
+  /**
+   * In the head on a tablet and a PC (mpd-4; frames 89-D1, 89-D3): every count drawn `named`, the ring over its name,
+   * never its time; the time stays in each ring's spoken name and on its tap. Over `crowded` and the one-or-two words.
+   */
+  named?: boolean;
   /** Rings drawn before the statuses in the row (the derived casting status); in the head, drawn in the given layout. */
   extra?: ReactNode | ((layout: RingLayout) => ReactNode);
   /** The sheet's log line opens the log (the Player screen's Log); without it the line has no chevron. */
@@ -338,6 +403,8 @@ export function CharacterStatuses({
   // The GM's time-left taps, one after another, so quick taps land in the order they were made.
   const timeTaps = useRef<Promise<unknown>>(Promise.resolve());
   const show = useToast();
+  // A refusal or an error back while its button is on screen: the pop-up from that button (page 92 part 2, 92-8).
+  const blocked = useBlockedSheet();
   // In the GM's view as the player, the player's statuses and words (pg32-3); his acts there still run as his.
   const viewer = useSeesAsGm(user, character.campaignId) ? 'gm' : 'player';
   const may = mayChangeStatus(user, character);
@@ -351,7 +418,7 @@ export function CharacterStatuses({
   if ((book === null || book === 'error') && downNow) {
     return (
       <div className="char-statuses char-statuses--head">
-        <StatusRingRow>{downRing('beside')}</StatusRingRow>
+        <StatusRingRow>{downRing(named ? 'named' : 'beside')}</StatusRingRow>
       </div>
     );
   }
@@ -360,14 +427,20 @@ export function CharacterStatuses({
   const mine = book.statuses.filter((s) => s.actorId === character.id);
   const opened = mine.find((s) => s.id === open) ?? null;
 
-  /** Runs a status command; on success an Undo toast (the same Undo as the log). */
-  async function act<I, T, O>(command: Command<I, T, O>, input: I, words: string): Promise<boolean> {
+  /**
+   * Runs a status command. Sorted by page 92 part 2 (table 92-T): `words` is the toast with Undo (the same Undo as the
+   * log) for a status that leaves the view (removed, ended by its last step); null for a change the screen shows (a
+   * level, a time, an eye, a status added), which has no toast and its Undo in the log. A refusal is the pop-up from
+   * the tapped `button` while it is on screen, else the error toast.
+   */
+  async function act<I, T, O>(command: Command<I, T, O>, input: I, words: string | null, button: Element | null = tappedButton()): Promise<boolean> {
     const result = await runCommand(registry, db, user, command, input);
     onChanged();
     if (!result.ok) {
-      show({ text: result.message, error: true });
+      sayFailed(blocked.explain, show, result.message, button);
       return false;
     }
+    if (words === null) return true;
     show({
       text: words,
       onUndo: async () => {
@@ -384,6 +457,7 @@ export function CharacterStatuses({
 
   const sheets = (
     <>
+      {blocked.sheet}
       {opened && (
         <StatusSheet
           status={opened}
@@ -404,19 +478,23 @@ export function CharacterStatuses({
           onClose={() => setOpen(null)}
           onStep={async (step) => {
             const last = step === -1 && (opened.level ?? 0) <= 0;
-            const next = opened.levels?.[(opened.level ?? 0) + step]?.name;
-            if (await act(stepStatus, { character, status: opened, step }, last ? `${shownName(opened)} ended on ${character.name}` : `${character.name} is ${next ?? 'changed'} now`)) {
+            // The last step down ends it (it leaves the view: toast with Undo); another level shows on the sheet (no toast).
+            if (await act(stepStatus, { character, status: opened, step }, last ? `${shownName(opened)} ended on ${character.name}` : null)) {
               if (last) setOpen(null);
             }
           }}
           onRemove={async () => {
             if (await act(removeStatus, { character, status: opened }, viewer === 'gm' ? `Ended ${shownName(opened)} on ${character.name}` : `Removed ${shownName(opened)} from ${character.name}`)) setOpen(null);
           }}
-          onSetTime={(secondsLeft, words) => {
-            const next = timeTaps.current.then(() => act(setStatusTime, { character, status: opened, secondsLeft }, `${shownName(opened)} on ${character.name}: ${words}`));
+          onSetTime={(secondsLeft) => {
+            // The time left shows on the sheet (92-7): no toast. The tapped button is taken now, before the queue's wait.
+            const button = tappedButton();
+            const next = timeTaps.current.then(() => act(setStatusTime, { character, status: opened, secondsLeft }, null, button));
             timeTaps.current = next;
             return next;
           }}
+          // An eye is an on/off control (92-6): no toast; the eye changes, a second tap undoes.
+          onEye={(_truth, part, showing) => act(showing ? showStatusPart : hideStatusPart, { character, status: opened, part }, null)}
         />
       )}
       {asking && (
@@ -445,6 +523,11 @@ export function CharacterStatuses({
           loadLast={(conditionId) => loadLastFigures(db, character.campaignId, conditionId, book.secrets)}
           onClose={() => setAdding(false)}
           onAdd={async (status) => {
+            // A status the character has already, that neither stacks nor steps up, changes nothing: the pop-up from Add
+            // says so and the sheet stays open (⚑ 3 of #1337's review, ruled "as recommended", 18 Dec).
+            const button = tappedButton();
+            const before = mine.find((s) => (status.condition ? s.conditionId === status.condition.id : s.conditionId === null && s.name.toLowerCase() === status.name.trim().toLowerCase()));
+            if (before && !before.stacking && !before.levels) return blocked.explain(`${character.name} has ${status.condition?.name ?? status.name.trim()} already`, '', button);
             // pp-17: at the cap, before anything changes, the caster is asked which running effect ends.
             const ask = capAsk(book.statuses, book.casters, { casterId: status.caster, conditionId: status.condition?.id, wearerId: character.id });
             if (ask) {
@@ -452,20 +535,19 @@ export function CharacterStatuses({
               setAsking({ ask, status });
               return;
             }
-            const before = mine.find((s) => (status.condition ? s.conditionId === status.condition.id : s.conditionId === null && s.name.toLowerCase() === status.name.trim().toLowerCase()));
-            const name = status.condition?.name ?? status.name.trim();
-            const words = before?.stacking ? `${name} ×${before.stacks + 1} on ${character.name}` : before?.levels ? `${character.name} steps up: ${name}` : before ? `${character.name} has ${name} already` : `Added ${name} to ${character.name}`;
-            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, words)) setAdding(false);
+            // The status shows in the list as the sheet shuts (92-7): no toast; Undo in the log.
+            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, null, button)) setAdding(false);
           }}
           onCustom={async (custom) => {
             // Kept in the campaign's homebrew as a condition (offered next time), then given like one.
             const data = customCondition(book.conditions, custom.name, custom.does, custom.stacks);
+            const button = tappedButton();
             const saved = await saveCustomStatus(db, user, character.campaignId, data);
-            if (!saved.ok) return show({ text: saved.message, error: true });
+            if (!saved.ok) return sayFailed(blocked.explain, show, saved.message, button);
             const condition = readCondition(saved.value, data);
-            if (!condition) return show({ text: "Couldn't keep that status. Try again.", error: true });
+            if (!condition) return sayFailed(blocked.explain, show, "Couldn't keep that status. Try again.", button);
             const status: NewStatus = { name: condition.name, condition, timer: custom.timer, secret: custom.secret, note: custom.does.trim() || null, untilRest: custom.untilRest };
-            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, `Added ${condition.name} to ${character.name}`)) setAdding(false);
+            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, null, button)) setAdding(false);
           }}
         />
       )}
@@ -512,7 +594,8 @@ export function CharacterStatuses({
     const shown = count <= HEAD_RINGS ? count : Math.min(inView, count);
     // One or two: the name and time in words beside the ring (P2); three or more: the ring alone (P1), or on their own
     // row the tile, its name and time left under each ring (64-C1, approved 2026-12-05; story 85 of the loop).
-    const layout: RingLayout = count <= 2 ? 'beside' : crowded;
+    // On a tablet and a PC every count is `named` (mpd-4).
+    const layout: RingLayout = named ? 'named' : count <= 2 ? 'beside' : crowded;
     return (
       <div className="char-statuses char-statuses--head">
         {count > 0 && (
@@ -580,7 +663,8 @@ export function CharacterStatuses({
                     <span>{`${shownName(s)}${s.stacks > 1 ? ` ×${s.stacks}` : ''}`}</span>
                     {/* B6: the brief effect under the name, for the GM and the player. */}
                     {effect && <span className="char-statuses__effect">{effect}</span>}
-                    <span className="auth__meta">{time.words ?? time.ends}</span>
+                    {/* KG-4 (P-3): a secret condition's secret length has no time words for a player. */}
+                    {(time.words ?? time.ends) && <span className="auth__meta">{time.words ?? time.ends}</span>}
                   </span>
                   <span aria-hidden="true">›</span>
                 </button>
@@ -621,7 +705,7 @@ function useStatusLog(db: Db, user: CurrentUser, campaignId: string, status: Cha
 
 /**
  * A status tapped (plan m5b-creation-retest-3 F, R3-6; mockup players/02): the big ring, "<n> of <m> <units> left",
- * how it ends, what it does, Source, Set by, its log line (a chevron to the log where the screen has one), then the
+ * how it ends, what it does, Source, Set by (none on a player's sheet of a secret condition's status, frame 83-2), its log line (a chevron to the log where the screen has one), then the
  * one action: Step up / Step down for one with levels; Remove for the character's player; End it now for the GM. A
  * GM-only change is named in a line, not offered. The GM's sheet adds the time-left stepper for a timed status
  * (`TimeLeftStepper`, status.setTime; follow-up to the rings).
@@ -639,6 +723,7 @@ function StatusSheet({
   onStep,
   onRemove,
   onSetTime,
+  onEye,
 }: {
   status: CharacterStatus;
   book: StatusBook;
@@ -653,17 +738,31 @@ function StatusSheet({
   onRemove: () => void;
   /** The GM's stepper: the new time left in seconds and in words; true when it went through. */
   onSetTime?: (secondsLeft: number, words: string) => Promise<boolean>;
+  /** KG-5: the GM shows or hides one secret part (status.show, status.hide); true when it went through. */
+  onEye?: (truth: StatusTruth, part: StatusPart, showing: boolean) => Promise<boolean>;
 }) {
   const time = statusTime(status, book.secrets, book.now, book.units, viewer);
-  const view = ringView(status, book, viewer);
+  // KG-5 (P-5): the truth of a status from a secret condition, on the GM's own device only.
+  const truth = viewer === 'gm' ? book.truths?.get(status.id) : undefined;
+  // Frame 83-3: while the pack keeps its length secret, the group's row says so; the head gives the time alone.
+  // KG-5: a secret condition's secret length says it is the GM's on its eye row, so the count leaves the mark out.
+  const view = ringView(status, book, viewer, { hiddenNote: !truth?.parts.includes('duration') });
+  const count = view.count;
   const rules = statusEffect(status, book.conditions);
   const levels = status.levels;
   const at = status.level ?? 0;
   const log = useStatusLog(db, user, character.campaignId, status);
   const timed = time.words !== null;
+  // pp-16 (64-C2): how its length was worked out, where it was; a condition's words for its length; how it ends. KG-4
+  // (P-3): none for a player when a secret condition keeps its length secret.
+  const lengthLine = lengthWords(status, book.secrets, book.units, viewer, book.conditions) ?? (timed ? null : conditionLengthWords(status, book.conditions, book.units)) ?? time.ends;
   const bookLines = useContext(BookPopUpScope);
   const cap = capLine(status, book.statuses, book.casters, book.names, character.id);
-  const source = capSource(status, book.casters) ?? sourceWords(status);
+  // Frame 83-2 (Francis, sitting C, 2026-12-12): a player's sheet of a secret condition's status gives its Source as
+  // "The GM", then the log line, with no Set by row; read from the row alone, so the player's device learns nothing new.
+  const secretToPlayer = viewer === 'player' && fromSecretCondition(status);
+  const source = secretToPlayer ? 'The GM' : (capSource(status, book.casters) ?? sourceWords(status));
+  const setBy = secretToPlayer ? null : (log?.setBy ?? null);
   return (
     // The status's word as the title; whose it is on the first line (Design on #553, 2026-11-07).
     <Dialog label={shownName(status)} onClose={onClose}>
@@ -672,26 +771,35 @@ function StatusSheet({
           <StatusRingMark name={view.name} icon={view.icon} tone={view.tone} fraction={view.fraction} endless={view.endless} big />
           <div>
             <p className="status-sheet__line">{character.name}</p>
-            {view.count && <p className="status-sheet__line status-sheet__count">{view.count}</p>}
+            {count && <p className="status-sheet__line status-sheet__count">{count}</p>}
             {/* pp-17 (64-D2): a capped effect says how many of its caster's run, and on whom. */}
             {cap && <p className="status-sheet__line">{cap}</p>}
             {levels && <p className="status-sheet__line">{`${status.name}, level ${at + 1} of ${levels.length}`}</p>}
             {status.stacks > 1 && <p className="status-sheet__line">{`${status.stacks} stacks`}</p>}
-            {/* pp-16 (64-C2): how its length was worked out, where it was; a condition's words for its length. */}
-            <p className="auth__meta">{lengthWords(status, book.secrets, book.units, viewer, book.conditions) ?? (timed ? null : conditionLengthWords(status, book.conditions, book.units)) ?? time.ends}</p>
+            {lengthLine && <p className="auth__meta">{lengthLine}</p>}
           </div>
         </div>
-        {levels && (
+        {/* KG-4: a level whose name is kept from players is left out of the list; the count above stays. */}
+        {levels?.some((l) => l.name) && (
           <ol className="status-sheet__levels" aria-label="Levels, in order">
-            {levels.map((l, i) => (
-              <li key={l.id} aria-current={i === at ? 'step' : undefined} className={i === at ? 'status-sheet__level status-sheet__level--now' : 'status-sheet__level'}>
-                {i === at ? `${l.name} (now)` : l.name}
-              </li>
-            ))}
+            {levels.map((l, i) =>
+              l.name ? (
+                <li key={l.id} aria-current={i === at ? 'step' : undefined} className={i === at ? 'status-sheet__level status-sheet__level--now' : 'status-sheet__level'}>
+                  {i === at ? `${l.name} (now)` : l.name}
+                </li>
+              ) : null,
+            )}
           </ol>
         )}
         {rules && <p className="status-sheet__rules">{rules}</p>}
         {status.note && status.note !== rules && <p className="status-sheet__rules">{status.note}</p>}
+        {truth && onEye && (
+          <SecretPartsGroup
+            truth={truth}
+            lengthWords={(timed ? statusTime(status, book.secrets, book.now, book.units, viewer, { hiddenNote: false }).words : null) ?? conditionLengthWords(status, book.conditions, book.units) ?? time.ends}
+            onEye={(part, showing) => onEye(truth, part, showing)}
+          />
+        )}
         {bookLines ? (
           // In the book's pop-ups (tfb-1; page M2, frame M2k): "Source" and "Set by" as the book's labelled lines, the
           // log line a row that leads to the log; no line on who changes the time left (voice rule 16, tfw-2; his fix
@@ -700,9 +808,9 @@ function StatusSheet({
             <p className="book-line">
               <span className="book-label">Source</span> {source}
             </p>
-            {log?.setBy && (
+            {setBy && (
               <p className="book-line">
-                <span className="book-label">Set by</span> {log.setBy}
+                <span className="book-label">Set by</span> {setBy}
               </p>
             )}
             {log?.line && <RowList label="About this status">{onOpenLog ? <ListRow title={log.line} onOpen={onOpenLog} openLabel={`Log: ${log.line}. Open the log`} /> : <ListRow title={log.line} />}</RowList>}
@@ -711,7 +819,7 @@ function StatusSheet({
           <>
             <RowList label="About this status">
               <ListRow label title="Source" sub={source} />
-              {log?.setBy && <ListRow label title="Set by" sub={log.setBy} />}
+              {setBy && <ListRow label title="Set by" sub={setBy} />}
               {log?.line && (onOpenLog ? <ListRow label title="Log" sub={log.line} onOpen={onOpenLog} openLabel={`Log: ${log.line}. Open the log`} /> : <ListRow label title="Log" sub={log.line} />)}
             </RowList>
             {viewer === 'player' && timed && <p className="auth__meta">Only the GM changes the time left.</p>}
@@ -745,7 +853,7 @@ const TIME_LEFT_MAX = 999;
 
 /**
  * The GM's time-left stepper (follow-up to the status rings; plan m5b-creation-retest-3 F): − N + in the status's own
- * unit ("turns left"), each tap at once with an Undo toast. Shown only for a timer the GM can read in a unit the clock
+ * unit ("turns left"), each tap at once, no toast (the time shows; Undo in the log; 92-7). Shown only for a timer the GM can read in a unit the clock
  * has (a secret one too: it stays in the GM's table). A tap at 1 or at the top stays tappable and says why: ending it
  * is End it now.
  */
@@ -1085,6 +1193,8 @@ function AddStatus({
     </p>
   );
 
+  // + Status is the GM's (C1); the line is never drawn in the GM's view as the player, which has no + Status.
+  const seenBy = (c: Condition) => (gm ? playersSeeWords(c) : null);
   const conditionRow = (c: Condition) => {
     const meta = conditionMeta(c);
     return (
@@ -1093,6 +1203,13 @@ function AddStatus({
         <span className="add-status__words">
           <span className="add-status__row-name">{c.levels ? meta : meta ? `${c.name}, ${meta}` : c.name}</span>
           {c.note && <span className="add-status__effect">{c.note}</span>}
+          {/* KG-5 (P-4; frame 83-1): a secret condition says what players will read, with the closed eye. */}
+          {seenBy(c) && (
+            <span className="add-status__effect add-status__players-see">
+              <Icon name="eye-shut" size={16} />
+              {seenBy(c)}
+            </span>
+          )}
         </span>
         <button type="button" className="button-secondary add-status__add" aria-label={`Add ${c.name}`} onClick={() => add(c)}>
           Add
@@ -1299,7 +1416,7 @@ function AddStatus({
                 +
               </span>
               <span className="add-status__words">
-                <span className="add-status__row-name">Custom status…</span>
+                <span className="add-status__row-name">Custom status</span>
                 <span className="add-status__effect">A name, what it does, how long.</span>
               </span>
               <span aria-hidden="true">›</span>

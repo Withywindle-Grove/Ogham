@@ -23,10 +23,14 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../scripts/fixtures/m5b-creation.fixture.json?raw";
 import { forgetFileLinks } from "../core/files.ts";
+import { runCommand, type CurrentUser } from "../core/commands.ts";
+import { undoChange } from "../core/undo.ts";
+import { registry } from "./services.ts";
 import { createFakeDb, type FakeWorld } from "../testing/fakeDb.ts";
 import { Root } from "./App.tsx";
 import { forgetCampaignSetting } from "./campaignSetting.ts";
 import { openFullSheetFromMenu } from "../testing/openFullSheet.ts";
+import { findTab, openSections, openTab } from "../testing/playerTabs.ts";
 
 vi.mock("./services.ts", async () => {
   const { createAppRegistry } = await import("./commandRegistry.ts");
@@ -240,11 +244,7 @@ async function openSheet(as: string): Promise<User> {
 /** The GM's Players tab, then Edit in Wren's ⋯ (page 32, pg32-1): Wren's sheet, on its form. */
 async function openSheetAsGm(gm: string): Promise<User> {
   const user = await openCampaign(gm);
-  await user.click(
-    within(
-      await screen.findByRole("navigation", { name: "Campaign sections" }),
-    ).getByRole("button", { name: /^Players/ }),
-  );
+  await openTab(user, /^Players/);
   await user.click(
     await screen.findByRole("button", { name: "More for Wren" }),
   );
@@ -706,9 +706,10 @@ describe("the saves rule line and the literacy line", () => {
 });
 
 describe("Edit", () => {
-  // Purpose: a details edit saves at once and says so with Undo, and Undo puts the old words back.
-  it("saves a backstory at once, and Undo puts the old words back", async () => {
-    const { me, wren } = fenWorld();
+  // Purpose (table 92-T): a details edit saves at once with no toast (its row shows the words), and the log's Undo puts
+  // the old words back.
+  it("saves a backstory at once with no toast, and the log's Undo puts the old words back", async () => {
+    const { me, campaign, wren } = fenWorld();
     const user = await openSheet(me);
     await user.click(within(footOf()).getByRole("button", { name: "Edit" }));
     const form = within(await screen.findByRole("form", { name: "Edit Wren" }));
@@ -722,13 +723,21 @@ describe("Edit", () => {
       "Raised on the ferries.",
     );
     await user.click(sheet.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Backstory saved")).toBeTruthy();
     await waitFor(() =>
       expect(actorOf(wren).backstory).toBe("Raised on the ferries."),
     );
+    expect(screen.queryByText("Backstory saved")).toBeNull();
     // Saved at once: no request, no waiting line.
     expect(world.tables.sheet_changes).toHaveLength(0);
-    await user.click(screen.getByRole("button", { name: "Undo" }));
+    const line = world.tables.events.find((e) => e.type === "character.edit")!;
+    const undone = await runCommand(
+      registry,
+      world.db,
+      { id: me, roles: { [campaign]: "player" } } as CurrentUser,
+      undoChange,
+      { campaignId: campaign, eventId: String(line.id), authorUserId: me },
+    );
+    expect(undone.ok).toBe(true);
     await waitFor(() =>
       expect(actorOf(wren).backstory).toBe("Raised on the barges."),
     );
@@ -768,8 +777,8 @@ describe("Edit", () => {
     const attack = tile.querySelector(".stat-tile__value")!.textContent!;
     expect(attack).toMatch(/^\d+$/);
     const sheet = document.body.textContent!;
-    // The figures the sheet shows: its Movement, save, title and skill rows.
-    for (const shown of ["Movement30", "Save mire12", "Lamplighter", "Hark"]) expect(sheet).toContain(shown);
+    // The figures the sheet shows: its Movement (from lsc-5 the speed in the "Out of a fight" box), save, title and skill rows.
+    for (const shown of ["Out of a fight30", "Save mire12", "Lamplighter", "Hark"]) expect(sheet).toContain(shown);
     cleanup();
     await openSheetAsGm(gm);
     const form = within(await screen.findByRole("form", { name: "Edit Wren" }));
@@ -843,7 +852,8 @@ describe("Edit", () => {
     await user.click(form.getByRole("button", { name: "Movement: 30. Change it" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Movement" }));
     await user.click(dialog.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Movement saved", { selector: ".toast *, .toast" })).toBeTruthy();
+    // No "Movement saved" toast (table 92-T): wait for the dialog to close.
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Movement" })).toBeNull());
     expect(actorOf(wren).edited_fields ?? []).not.toContain("movement");
   });
 
@@ -887,7 +897,8 @@ describe("Edit", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Attack" }));
     expect((dialog.getByRole("textbox") as HTMLInputElement).value).toBe("");
     await user.click(dialog.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Attack saved", { selector: ".toast *, .toast" })).toBeTruthy();
+    // No "Attack saved" toast (table 92-T): wait for the dialog to close.
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Attack" })).toBeNull());
     expect(fieldsOf(wren).attack ?? "").toBe("");
   });
 
@@ -919,7 +930,8 @@ describe("Edit", () => {
     const { me } = fenWorld();
     const user = await openSheet(me);
     const attack = [...document.querySelectorAll(".sheet__vitals .stat-tile")][1]!.querySelector(".stat-tile__value")!.textContent!;
-    const movement = within(screen.getByRole("region", { name: "Movement" })).getByText(/^\d+$/).textContent!;
+    // From lsc-5 the speed is the "Out of a fight" box's figure (the fight's figure has its own box before it).
+    const movement = [...screen.getByRole("region", { name: "Movement" }).querySelectorAll(".sheet__speed-figure")].at(-1)!.textContent!;
     const save = within(screen.getByRole("region", { name: "Saves" })).getByText(/^\d+$/).textContent!;
     const title = document.querySelector(".sheet__identity")!.textContent!.split(",")[0]!;
     await user.click(within(footOf()).getByRole("button", { name: "Edit" }));
@@ -952,12 +964,9 @@ describe("a player's score change is a request", () => {
     // The one accent in the foot is Send to the GM.
     expect(footOf().querySelectorAll(".button-primary")).toHaveLength(1);
     await user.click(edit.getByRole("button", { name: "Send to the GM" }));
-    expect(
-      await screen.findByText("Sent to your GM.", {
-        selector: ".toast *, .toast",
-      }),
-    ).toBeTruthy();
+    // No "Sent to your GM." toast (table 92-T): the waiting line says it.
     await waitFor(() => expect(world.tables.sheet_changes).toHaveLength(1));
+    expect(document.querySelector(".toast")).toBeNull();
     expect(world.tables.sheet_changes[0]).toMatchObject({
       actor_id: wren,
       field: "MUS",
@@ -1072,9 +1081,7 @@ describe("the GM answers a sheet change", () => {
     const ids = fenWorld();
     await asked(ids);
     const user = await openCampaign(ids.gm);
-    const players = within(
-      await screen.findByRole("navigation", { name: "Campaign sections" }),
-    ).getByRole("button", { name: /^Players/ });
+    const players = await findTab(user, /^Players/);
     expect(players.textContent).toMatch(/1/);
     await user.click(players);
     const waiting = (
@@ -1107,42 +1114,32 @@ describe("the GM answers a sheet change", () => {
     expect(screen.queryByText(/Waiting for your GM:/)).toBeNull();
   });
 
-  // Purpose (plan m5b-sheet-revised PR 2, steps 9–11): a waiting sheet change lights the GM's Players tab, named
-  // "Players, 1 waiting: 1 to approve"; opening Players doesn't put it out (the selected tab keeps it); answering the last one
-  // does; Scene and Rules stay unlit throughout.
-  it("lights Players while a change waits, keeps it lit when opened, and puts it out once answered", async () => {
+  // Purpose (plan m5b-sheet-revised PR 2, steps 9–11; mpd-2, mpd-3 on a tablet): a waiting sheet change shows in the
+  // bar's Notices, "Notices, 1 waiting", and in the drawer's Players row, "Players, 1 waiting"; opening Players doesn't
+  // put it out; answering the last one does; Scene and Rules say no count throughout.
+  it("counts the change on Notices and Players while it waits, keeps it when opened, and drops it once answered", async () => {
     const ids = fenWorld();
     await asked(ids);
     const user = await openCampaign(ids.gm);
-    const nav = within(
-      await screen.findByRole("navigation", { name: "Campaign sections" }),
-    );
-    const players = await nav.findByRole("button", {
-      name: "Players, 1 waiting: 1 to approve",
-    });
-    expect(players.classList.contains("section-nav__tab--lit")).toBe(true);
-    for (const name of ["Scene", "Rules"])
-      expect(
-        nav
-          .getByRole("button", { name })
-          .classList.contains("section-nav__tab--lit"),
-      ).toBe(false);
-    await user.click(players);
+    const notices = await screen.findByRole("button", { name: "Notices, 1 waiting" });
+    let sections = await openSections(user);
+    expect(sections.getAllByRole("button").map((b) => b.textContent)).toEqual(["Scene", "Players, 1 waiting", "Rules", "Log"]);
+    await user.click(sections.getByRole("button", { name: "Players, 1 waiting" }));
     await screen.findByRole("group", {
       name: /^Sheet change waiting: Wren, Muscle 13 → 14/,
     });
-    const open = nav.getByRole("button", {
-      name: "Players, 1 waiting: 1 to approve",
-    });
-    expect(open.getAttribute("aria-current")).toBe("page");
-    expect(open.classList.contains("section-nav__tab--lit")).toBe(true);
+    expect(notices.getAttribute("aria-label")).toBe("Notices, 1 waiting");
+    sections = await openSections(user);
+    expect(sections.getByRole("button", { name: "Players, 1 waiting" }).getAttribute("aria-current")).toBe("page");
+    await user.keyboard("{Escape}");
     await user.click(
       within(
         screen.getByRole("group", { name: /^Sheet change waiting: Wren/ }),
       ).getByRole("button", { name: "Approve" }),
     );
-    const unlit = await nav.findByRole("button", { name: "Players" });
-    expect(unlit.classList.contains("section-nav__tab--lit")).toBe(false);
+    expect(await screen.findByRole("button", { name: "Notices" })).toBeTruthy();
+    sections = await openSections(user);
+    expect(sections.getByRole("button", { name: "Players" })).toBeTruthy();
   });
 
   // Purpose: Refuse asks for a reason and records it; the figure stays; the player's sheet says why until put away.
@@ -1150,11 +1147,7 @@ describe("the GM answers a sheet change", () => {
     const ids = fenWorld();
     await asked(ids);
     const user = await openCampaign(ids.gm);
-    await user.click(
-      within(
-        await screen.findByRole("navigation", { name: "Campaign sections" }),
-      ).getByRole("button", { name: /^Players/ }),
-    );
+    await openTab(user, /^Players/);
     const card = within(
       await screen.findByRole("group", {
         name: /^Sheet change waiting: Wren, Muscle 13 → 14/,
@@ -1197,8 +1190,9 @@ describe("the GM answers a sheet change", () => {
     ).toBeTruthy();
   });
 
-  // Purpose: a player with the sheet open is told when the GM answers, approved or refused.
-  it("tells the player with a toast when the GM approves or refuses", async () => {
+  // Purpose (table 92-T): a player with the sheet open sees the GM's answer in place, with no toast: an approved change
+  // leaves its "Waiting for your GM" line, and a refused one says so on the sheet.
+  it("shows the player the GM's answer in place, with no toast, when the GM approves or refuses", async () => {
     const ids = fenWorld();
     await asked(ids, true);
     await openSheet(ids.me);
@@ -1215,7 +1209,8 @@ describe("the GM answers a sheet change", () => {
     expect(approve.error).toBeNull();
     // Back to the player's own sign-in, as their device stays: the campaign store reads as whoever is signed in.
     world.signInAs(ids.me);
-    expect(await screen.findByText("Your GM approved Muscle 14.")).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByText(/Waiting for your GM:/)).toHaveLength(1));
+    expect(screen.queryByText("Your GM approved Muscle 14.")).toBeNull();
     world.signInAs(ids.gm);
     const refuse = await world.db.rpc("answer_sheet_change", {
       change: String(changes[1]!.id),
@@ -1225,9 +1220,11 @@ describe("the GM answers a sheet change", () => {
     });
     expect(refuse.error).toBeNull();
     world.signInAs(ids.me);
-    expect(
-      await screen.findByText("Your GM refused Nimble 15: Not yet"),
-    ).toBeTruthy();
+    const refused = (await screen.findByText(/Your GM refused/)).closest(
+      ".sheet__change",
+    ) as HTMLElement;
+    expect(refused.textContent).toContain("Not yet");
+    expect(document.querySelector(".toast")).toBeNull();
   });
 
   // Purpose: the GM approves a score while the player's Edit is open; the player then saves a detail, and the approved
@@ -1265,11 +1262,7 @@ describe("the GM answers a sheet change", () => {
     await asked(ids);
     fieldsOf(ids.wren).MUS = 15;
     const user = await openCampaign(ids.gm);
-    await user.click(
-      within(
-        await screen.findByRole("navigation", { name: "Campaign sections" }),
-      ).getByRole("button", { name: /^Players/ }),
-    );
+    await openTab(user, /^Players/);
     const card = within(
       await screen.findByRole("group", {
         name: /^Sheet change waiting: Wren, Muscle 13 → 14/,

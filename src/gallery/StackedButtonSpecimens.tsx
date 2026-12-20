@@ -1,4 +1,4 @@
-// The stacked button (stk-1, st-6, stk-2; the shape of the shop's Buy) in the component gallery: the secondary and the
+// The stacked button (stk-2, #1130: the icon at the left of its word; the shape of the shop's Buy) in the component gallery: the
 // primary variant, each with a short word at the least width (88 px) and a long one on one line, widening the button.
 // The icons are the Studio's, from the app's icon table. Invented words only. New pictures: CI draws them and they go
 // to Design.

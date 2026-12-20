@@ -1,7 +1,10 @@
 // The log's record, second half (LW1b, #1086; spec log-words-trial, LW1): one row for each case label of
 // describeEntry's main switch whose first word is not character, inventory, place, town, travel, encounter, company or
 // check, in the switch's order, and one row for the fallback after the switch. Each sentence is copied as describeEntry
-// read it at the record's base (6119c5c9), never edited to pass. Invented names only (hard rule 2).
+// read it at the record's base (6119c5c9), never edited to pass, except the status.show and status.hide rows: those
+// cases came later (KG-4, #970), their rows were added when main was merged into keep-pack-gaps (ad586e9d), and their
+// sentences follow KG-4's own tests (src/core/statusShowLog.test.ts).
+// Invented names only (hard rule 2).
 import { bySam, event, gmReads, playerReads, type LogRecordRow } from './logRecordParts.ts';
 import type { LogEvent, LogNames } from '../core/events.ts';
 
@@ -111,6 +114,10 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('status.step', 'character_statuses', 'status-1', { level: 1 }, { level: 2 })),
   row('status.setTime', priya, 'You changed the time left of Weary on Moss.',
     event('status.setTime', 'character_statuses', 'status-1', { seconds_left: 3600 }, { seconds_left: 1800 })),
+  row('status.show', priya, 'You showed the party what Moss’ Weary does.',
+    event('status.show', 'character_statuses', 'status-1', { note: null }, { note: 'Must follow the marsh lights at night.' })),
+  row('status.hide', priya, 'You hid from the party what Moss’ Weary does.',
+    event('status.hide', 'character_statuses', 'status-1', { note: 'Must follow the marsh lights at night.' }, { note: null })),
   row('status.timerEnd', sam, 'Ended with the clock: Weary on Moss.',
     event('status.timerEnd', 'character_statuses', 'status-1', { ended_at: null }, { ended_at: '2026-12-11T20:30:00Z' }, { actorUserId: null })),
   row('rest.choose', sam, 'You chose rest for Wren.',
@@ -281,6 +288,22 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('rules.homebrew', 'campaign_packs', 'link-homebrew', null, { pack_name: 'Homebrew' })),
   row('library.delete', priya, 'You deleted the setting rules Fenland Ways from your library, so they’re no longer in this campaign.',
     event('library.delete', 'campaign_packs', 'link-fen', { pack_name: 'Fenland Ways' }, null)),
+
+  // The dungeon maps (DM-C, #955): a level's grid, the players' view, the party's moves, reveals. Added when main (the
+  // log's record) met dungeon-maps (DM-E, #957); the sentences are describeEntry's at that merge, as
+  // src/core/events.dungeonMaps.test.ts has them.
+  row('place.addGrid', priya, 'You added the map file’s grid to Old mill.',
+    event('place.addGrid', 'level_grids', 'grid-mill', null, { place_id: 'place-mill', width: 10, height: 8, feet: 5 })),
+  row('map.setView', priya, 'You sent players a new view of a level’s map.',
+    event('map.setView', 'level_grids', 'grid-mill', { view_asset_id: null }, { view_asset_id: 'asset-view' })),
+  row('party.step', priya, 'You moved the party 10 ft on the map.',
+    event('party.step', 'grid_moves', 'move-1', null, { group_number: 1, grid_id: 'grid-mill', kind: 'step', path: [[1, 1], [2, 1]], at_col: 2, at_row: 1, feet: 10, explored: [[1, 1], [2, 1]] })),
+  row('party.place', priya, 'You placed the party on the map.',
+    event('party.place', 'grid_moves', 'move-2', null, { group_number: 1, grid_id: 'grid-mill', kind: 'place', path: [[4, 4]], at_col: 4, at_row: 4, feet: 0, explored: [[4, 4]] })),
+  row('map.reveal', priya, 'You revealed 3. The Larder to players.',
+    event('map.reveal', 'grid_reveals', 'reveal-1', null, { grid_id: 'grid-mill', label: '3. The Larder', squares: [[1, 1]], hidden: false })),
+  row('map.hide', priya, 'You hid a revealed part of the map from players again.',
+    event('map.hide', 'grid_reveals', 'reveal-1', { hidden: false }, { hidden: true })),
 
   // The dungeon turn (DT-A, #944): Player Actions, the familiar mark, a hidden way, a door's state. Added when main
   // (the log's record) met dungeon-turn; the sentences are describeEntry's at that merge.

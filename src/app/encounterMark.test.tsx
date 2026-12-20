@@ -22,6 +22,8 @@ import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { FactsRow } from './SceneBand.tsx';
 import { WaitingPanel } from './WaitingForYou.tsx';
 import { SceneWaitingProvider, useWaitingPanel, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
+import { openTab } from '../testing/playerTabs.ts';
+import { openDue } from '../testing/openWaiting.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -75,7 +77,7 @@ async function openScene(who: string) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: 'Scene' }));
+  await openTab(user, 'Scene');
   await screen.findByRole('heading', { name: 'No session yet' });
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Session 1.');
@@ -160,7 +162,7 @@ describe('no encounter row on the Scene (⚑ 4)', () => {
     const user = await openScene(gm);
     await startExpedition(user);
     await user.click(await screen.findByRole('button', { name: 'Encounter check' }));
-    const due = within(await screen.findByRole('region', { name: 'Due' }));
+    const due = await openDue(user, 'Wandering things, now');
     await user.click(due.getByRole('button', { name: 'Miss, Wandering things, now' }));
     await waitFor(() => expect(toastTexts().some((t) => t.startsWith('Wandering things, now: a miss'))).toBe(true));
     expect(screen.queryByText('Encounter check, nothing due')).toBeNull();

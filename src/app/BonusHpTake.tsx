@@ -2,9 +2,9 @@
 // button, "Take bonus hit points", after the Counts line of a kindred's trait or a picked trait-list entry that grants
 // them (66-A1); at any time (A). Its tap asks for the roll (66-B1), the ask taking the entry's place (the entry closes
 // and Back opens it again): the dice for the character's level named, the figure stepper opening at the middle of what
-// they roll (R6), a step at a limit saying why in a toast; with some left, one more line says the roll takes their
-// place (B; 66-B2). A figure worked out is taken at once. Taking them closes the ask and shows "Took 4 bonus hit points
-// from Bark hide" with Undo (66-C1), the log's Undo (its event reversed). The GM takes them the same way from the GM's
+// they roll (R6), a step at a limit saying why from the tapped button (page 92 part 2, 92-8); with some left, one more
+// line says the roll takes their place (B; 66-B2). A figure worked out is taken at once. Taking them closes the ask; the
+// band shows them, so no toast (92-7, in place of 66-C1's), and Undo is the log's (its event reversed). The GM takes them the same way from the GM's
 // view (66-E1); someone who may not sees the button, and its tap says who may (R8). The ask keeps the tab's form (no
 // `SheetScope.Provider value={false}`): on a phone it is the sheet from the foot, as 66-B3 draws it.
 import { useState, type ReactNode } from 'react';
@@ -13,11 +13,9 @@ import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { KeptBonusHp } from '../core/myCharacters.ts';
 import { possessive } from '../core/nameWords.ts';
 import type { Db } from '../core/supabase.ts';
-import { showUndo } from '../core/commandQueue.ts';
-import { findLatestChange, undoEvent } from '../core/undo.ts';
 import type { CharacterRef } from '../modules/characters/commands.ts';
 import { durationWords, tempHpAtLevel, type TempHpAtLevel } from '../modules/characters/countsLine.ts';
-import { bonusTakeOf, bonusWords, grantBonusHp, tookBonusWords, type BonusHpEnd, type BonusTake } from '../modules/characters/hp.ts';
+import { bonusTakeOf, bonusWords, grantBonusHp, type BonusHpEnd, type BonusTake } from '../modules/characters/hp.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -25,6 +23,7 @@ import type { EntrySection } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Stepper } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { bonusEndOf, endsAtRest, lengthOnClock, useBonusHpHeld } from './bonusHpHeld.ts';
 import { registry } from './services.ts';
 import { whoMayChange } from './whoMayChange.ts';
@@ -104,42 +103,28 @@ export function BonusHpTake({
 
   async function takeThem(amount: number) {
     if (busy) return;
+    // The tapped Take, before any wait: an error back while it is still on screen is its pop-up (page 92 part 2, 92-8).
+    const button = tappedButton();
+    const failed = (words: string) => sayFailed(blocked.explain, toast, words, button);
     setBusy(true);
     const ends = await endsOf(at.duration);
     if (ends === 'unread') {
       setBusy(false);
-      return toast({ text: "Couldn't read the campaign's clock. Nothing was taken. Try again.", error: true });
+      return failed("Couldn't read the campaign's clock. Nothing was taken. Try again.");
     }
     const result = await runCommand(registry, db, user, grantBonusHp, { character, amount, source: { id: sourceId, name: sourceName }, ends });
-    if (!result.ok) {
-      setBusy(false);
-      return toast({ text: result.message, error: true });
-    }
-    // The taking's own event, kept for its Undo (the log's: what was there before comes back, its source and end too).
-    // On the row the command answers (FX3-15, #941).
-    const found = result.target ? await findLatestChange(db, character.campaignId, grantBonusHp.name, user.id, result.target) : null;
-    const eventId = found?.kind === 'found' ? found.eventId : null;
     setBusy(false);
+    if (!result.ok) return failed(result.message);
+    // The band under the hit points shows what was taken (92-7): no toast; Undo in the log.
     onClose();
     onTaken();
-    toast({
-      text: tookBonusWords(amount, sourceName),
-      ...(eventId
-        ? {
-            // On the store, the bonus before shows back at once (DC5, #889; DC1's `showUndo`), before the database answers.
-            onUndo: () =>
-              void undoEvent(registry, db, user, character.campaignId, eventId, showUndo(db, user.id, character.campaignId, grantBonusHp.name, { row: { table: 'actors', id: character.id } })).then((undone) =>
-                undone.ok ? onTaken() : toast({ text: undone.message, error: true }),
-              ),
-          }
-        : {}),
-    });
   }
 
   if (!asking || take.kind !== 'roll') {
     const open = () => {
       if (!registry.can(user, grantBonusHp.name, character)) {
-        return blocked.explain('Take bonus hit points', whoMayChange(user, character, `${possessive(character.name)} bonus hit points`, 'take'));
+        // From the tapped Take, not the centred sheet (review of #1337, Important 4).
+        return blocked.explain('Take bonus hit points', whoMayChange(user, character, `${possessive(character.name)} bonus hit points`, 'take'), tappedButton());
       }
       if (take.kind === 'figure') return void takeThem(take.amount);
       onAsk?.();
@@ -157,28 +142,31 @@ export function BonusHpTake({
   const lasts = durationWords(at.duration);
   const left = held?.amount ?? 0;
   return (
-    <Dialog label="Take bonus hit points" onClose={onClose}>
-      <div className="bonus-ask">
-        <p>{`${possessive(sourceName)} bonus hit points${at.byLevel ? `, at your level (${character.level})` : ''}.${lasts ? ` They last ${lasts}.` : ''}`}</p>
-        {left > 0 && (
+    <>
+      {blocked.sheet}
+      <Dialog label="Take bonus hit points" onClose={onClose}>
+        <div className="bonus-ask">
+          <p>{`${possessive(sourceName)} bonus hit points${at.byLevel ? `, at your level (${character.level})` : ''}.${lasts ? ` They last ${lasts}.` : ''}`}</p>
+          {left > 0 && (
+            <p>
+              <b>{`You have ${bonusWords(left)} left.`}</b> This roll takes its place: it is not added.
+            </p>
+          )}
           <p>
-            <b>{`You have ${bonusWords(left)} left.`}</b> This roll takes its place: it is not added.
+            <b>{`Roll ${take.dice}`}</b>, then set what you rolled.
           </p>
-        )}
-        <p>
-          <b>{`Roll ${take.dice}`}</b>, then set what you rolled.
-        </p>
-        <Stepper label={`Roll ${take.dice}`} value={roll} min={take.min} max={take.max} onChange={setRoll} onLimit={() => toast({ text: `${take.dice} rolls ${take.min} to ${take.max}.` })} />
-        <p className="auth__meta">{`${take.dice} rolls ${take.min} to ${take.max}.`}</p>
-      </div>
-      <div className="dialog__actions">
-        <button type="button" className="button-secondary" onClick={onBack}>
-          Back
-        </button>
-        <button type="button" className="button-primary" onClick={() => void takeThem(roll)}>
-          {busy ? 'Saving…' : `Take ${roll} bonus ${roll === 1 ? 'hit point' : 'hit points'}`}
-        </button>
-      </div>
-    </Dialog>
+          <Stepper label={`Roll ${take.dice}`} value={roll} min={take.min} max={take.max} onChange={setRoll} onLimit={() => blocked.explain(`${take.dice} rolls ${take.min} to ${take.max}.`, '', tappedButton())} />
+          <p className="auth__meta">{`${take.dice} rolls ${take.min} to ${take.max}.`}</p>
+        </div>
+        <div className="dialog__actions">
+          <button type="button" className="button-secondary" onClick={onBack}>
+            Back
+          </button>
+          <button type="button" className="button-primary" onClick={() => void takeThem(roll)}>
+            {busy ? 'Saving…' : `Take ${roll} bonus ${roll === 1 ? 'hit point' : 'hit points'}`}
+          </button>
+        </div>
+      </Dialog>
+    </>
   );
 }

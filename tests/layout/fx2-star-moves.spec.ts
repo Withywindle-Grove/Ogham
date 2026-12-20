@@ -7,7 +7,7 @@
 //      picked gift, in the middle of three, so both buttons show beside its long name.
 //   2. A tap on the down button moves it at once, the pop-up stays open, and the last one has no down button.
 //   3. Item 8: a picked trait opened from its chip under Traits carries the star, a 44 px target.
-//   4. At the limit of pins the star stays a button, and a tap says why.
+//   4. At the limit of pins the star stays a button, and a tap says why in the pop-up from the star (92-8).
 //   5. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem.
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
@@ -87,8 +87,10 @@ for (const size of SIZES) {
       await page.getByRole('dialog', { name: 'Abilities' }).getByRole('button', { name: /^Oath of light/ }).click();
       const entry = page.getByRole('dialog', { name: 'Oath of light' });
       await entry.getByRole('button', { name: 'Pin to top' }).click();
-      const why = page.getByRole('dialog', { name: "Can't pin Oath of light" });
+      // The reason is the pop-up from the tapped star (92-8, page 92 part 2), no longer a dialog of its own.
+      const why = page.locator('body > .button-tip').getByRole('status');
       await expect(why).toBeVisible();
+      await expect(why.getByText("Can't pin Oath of light")).toBeVisible();
       await expect(why.getByText('A character can have 24 pins. Unpin one to make room.')).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
     });

@@ -5,7 +5,7 @@
 //     the warning row "4 pictures did not come with this file." with its quiet line, and the one accent "Import the
 //     .zip…" (Browse it steps down); "1 picture…" for one; after an Update, counting only the maps with no picture kept;
 //     a pack with no map, or an Update whose pictures are all kept, has no row;
-//   * "Import the .zip…": every picture in it, the row goes with the built toast and the pictures are kept with the
+//   * "Import the .zip": every picture in it, the row goes with the built toast and the pictures are kept with the
 //     pack, its words not imported again; one missing, IM1b opens; another pack's .zip, or a file that is not a .zip,
 //     is refused in plain words with the row kept; a pack file gets its own words naming the pack's .zip (fxl-11), a
 //     photo the damaged-zip words (⚑ C-2);
@@ -13,7 +13,7 @@
 //     it; tapped, the Update is undone, the card closes and the toast says so with no Undo; one that can't be made gives
 //     the built words and the card stays; a first import's card has none; the .zip read from the card leaves the Undo
 //     on it; IM1b after an Update has the same Undo (⚑ C-3);
-//   * New campaign: the same row under the pack with "Import the .zip…" a small secondary; Next keeps the accent and
+//   * New campaign: the same row under the pack with "Import the .zip" a small secondary; Next keeps the accent and
 //     Create campaign now works with the row showing; a .zip of the pack read there takes the row away; a pack file
 //     picked there gets fxl-11's words.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -74,21 +74,21 @@ describe("the Rules library: Pictures left behind, at the import's card's top (B
   };
 
   // Purpose (67-9, kept by B3 at the card's top): after a .pack.json that names four maps, the card says four pictures
-  // did not come and where they are, and "Import the .zip…" is its one accent, a plain accent button with no mark (FX5
+  // did not come and where they are, and "Import the .zip" is its one accent, a plain accent button with no mark (FX5
   // ⚑ 2); Browse it steps down. No side sheet, no toast.
-  it('names the pictures left behind, with "Import the .zip…" as its accent', async () => {
+  it('names the pictures left behind, with "Import the .zip" as its accent', async () => {
     await importFile(packFile());
     const card = await doneCard();
     expect(within(card).getByText('4 pictures did not come with this file.')).toBeTruthy();
     expect(within(card).getByText("A .pack.json holds the pack's words only. Its pictures are in the pack's .zip: import that file to bring them.")).toBeTruthy();
-    const zip = within(card).getByRole('button', { name: 'Import the .zip…' });
+    const zip = within(card).getByRole('button', { name: 'Import the .zip' });
     expect(zip.className).toContain('button-primary');
     expect(card.querySelectorAll('.button-primary')).toHaveLength(1);
     expect(within(card).getByRole('button', { name: 'Browse it' }).className).toContain('button-secondary');
     // A plain accent button as 67-9 draws it (FX5 ⚑ 2): no Stacked button, so no mark over its word.
     expect(zip.className).not.toContain('stacked-button');
     expect(zip.querySelector('svg')).toBeNull();
-    expect(zip.textContent).toBe('Import the .zip…');
+    expect(zip.textContent).toBe('Import the .zip');
     // The row heads the card, over what came in.
     expect(within(card).getByText('4 pictures did not come with this file.').compareDocumentPosition(within(card).getByText(/^An adventure:/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -124,7 +124,7 @@ describe("the Rules library: Pictures left behind, at the import's card's top (B
     expect(world.files.has(`pack-files/${packId()}/cellar`)).toBe(true);
   });
 
-  // Purpose (SB-3): a .zip with one picture missing opens IM1b as built: the picture named, "Add it…".
+  // Purpose (SB-3): a .zip with one picture missing opens IM1b as built: the picture named, "Add it".
   it('the .zip with a picture missing: IM1b opens', async () => {
     const user = await importFile(packFile());
     await user.upload(within(await doneCard()).getByLabelText("Choose The Sunken Mill's .zip"), await zipOf(['wheel-room', 'grain-loft', 'sluice-gate']));
@@ -132,9 +132,9 @@ describe("the Rules library: Pictures left behind, at the import's card's top (B
     await within(panel).findByText('1 picture missing: images/cellar.png');
     expect(within(panel).getByText('the-sunken-mill.zip')).toBeTruthy();
     expect(within(panel).getByText('3 maps: Map of wheel-room, Map of grain-loft, Map of sluice-gate.')).toBeTruthy();
-    expect(within(panel).getByRole('button', { name: 'Add it…' })).toBeTruthy();
+    expect(within(panel).getByRole('button', { name: 'Add it' })).toBeTruthy();
     expect(within(panel).queryByText(/did not come with this file/)).toBeNull();
-    expect(within(panel).queryByRole('button', { name: 'Import the .zip…' })).toBeNull();
+    expect(within(panel).queryByRole('button', { name: 'Import the .zip' })).toBeNull();
   });
 
   // Purpose (SB-3): another pack's .zip is refused in plain words and the row stays, so another can be picked.
@@ -148,7 +148,7 @@ describe("the Rules library: Pictures left behind, at the import's card's top (B
     expect(kept()).toEqual([]);
   });
 
-  // Purpose (fxl-11, ⚑ C-1 B; 67-17): a pack file picked under "Import the .zip…" gets its own words in the error toast,
+  // Purpose (fxl-11, ⚑ C-1 B; 67-17): a pack file picked under "Import the .zip" gets its own words in the error toast,
   // naming the pack whose .zip the button wants, and the row stays for another pick.
   it("a pack file: its own words, naming the pack's .zip, the row kept", async () => {
     const user = await importFile(packFile());
@@ -215,7 +215,7 @@ describe("the Update's Undo at the import's card's top (fxl-12, B3)", () => {
   const newer = () => new File([mill(MAPS, { version: '2' })], 'the-sunken-mill.pack.json');
 
   // Purpose (67-18 B, kept by B3): the card after an Update carries Undo at its top's start, a small plain button with
-  // the turned-back arrow, never the toast's underlined word; "Import the .zip…" keeps the one accent after it.
+  // the turned-back arrow, never the toast's underlined word; "Import the .zip" keeps the one accent after it.
   it("carries Undo at its top's start, the accent kept after it", async () => {
     await updateFrom(['wheel-room', 'grain-loft', 'sluice-gate'], newer());
     const card = await doneCard('The Sunken Mill was updated.');
@@ -223,33 +223,35 @@ describe("the Update's Undo at the import's card's top (fxl-12, B3)", () => {
     expect(undo.className).toContain('button-secondary--small');
     expect(undo.className).not.toContain('toast__undo');
     expect(undo.querySelector('svg')).not.toBeNull();
-    const zip = within(card).getByRole('button', { name: 'Import the .zip…' });
+    const zip = within(card).getByRole('button', { name: 'Import the .zip' });
     expect(undo.compareDocumentPosition(zip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(card.querySelectorAll('.button-primary')).toHaveLength(1);
     expect(version()).toBe('2');
   });
 
-  // Purpose (67-18 C): Undo tapped undoes the Update by its own Undo: the pack is back at its version, the card closes,
-  // and the toast says so, with no Undo of its own.
-  it('undoes the Update, closes the card and says so', async () => {
+  // Purpose (67-18 C): Undo tapped undoes the Update by its own Undo: the pack is back at its version and the card
+  // closes, with no toast (a confirmation, page 92 part 2) and no Undo of its own.
+  it('undoes the Update and closes the card, with no toast', async () => {
     const user = await updateFrom(['wheel-room', 'grain-loft', 'sluice-gate'], newer());
     await user.click(within(await doneCard('The Sunken Mill was updated.')).getByRole('button', { name: 'Undo' }));
-    await screen.findByText("The Sunken Mill's update was undone.");
-    expect(version()).toBe('1');
+    await waitFor(() => expect(version()).toBe('1'));
+    await waitFor(() => expect(document.querySelector('.import-card')).toBeNull());
+    expect(screen.queryByText("The Sunken Mill's update was undone.")).toBeNull();
     expect(document.querySelector('.import-card')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   // Purpose: two taps on Undo before the first is done undo the Update once: the second says the last change is still
-  // being saved, and never ends in "That's changed since".
-  it('a second tap while the first runs says so, and undoes nothing twice', async () => {
+  // being saved, in a pop-up (centred: the card's Undo gives no button), never a toast, and never ends in "That's
+  // changed since".
+  it('a second tap while the first runs says so in a pop-up, and undoes nothing twice', async () => {
     await updateFrom(['wheel-room', 'grain-loft', 'sluice-gate'], newer());
     const undo = within(await doneCard('The Sunken Mill was updated.')).getByRole('button', { name: 'Undo' });
     fireEvent.click(undo);
     fireEvent.click(undo);
-    expect(screen.getByText('One moment: the last change is still being saved.')).toBeTruthy();
-    await screen.findByText("The Sunken Mill's update was undone.");
-    expect(version()).toBe('1');
+    expect(screen.getByRole('dialog', { name: 'One moment: the last change is still being saved.' })).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
+    await waitFor(() => expect(version()).toBe('1'));
     expect(screen.queryByText("That's changed since. Here's the latest.")).toBeNull();
     expect(world.tables.packs.filter((p) => p.name === 'The Sunken Mill')).toHaveLength(1);
   });
@@ -289,8 +291,6 @@ describe("the Update's Undo at the import's card's top (fxl-12, B3)", () => {
     await waitFor(() => expect(version()).toBe('1'));
   });
 
-  // Purpose (⚑ C-3): an Update from a .zip with a picture missing opens IM1b, "Updated", with the same Undo at its
-  // foot's start, "Add it…" kept as the accent; tapped, the Update is undone and the toast says so.
   // Purpose (FX3-3, #813; fx3-7): an imported pack's card opens as the centred card on a tablet and the PC, never the
   // Side panel at the right; it is the Sheet, so on a phone it rises from the foot and its foot asks for the toast above
   // it, as every sheet's does.
@@ -303,7 +303,9 @@ describe("the Update's Undo at the import's card's top (fxl-12, B3)", () => {
     expect(within(panel).getByRole('button', { name: 'Undo' }).parentElement!.getAttribute('data-toast-above')).toBe('');
   });
 
-  it('IM1b after an Update has the same Undo', async () => {
+  // Purpose (⚑ C-3): IM1b after an Update carries the same Undo at its foot's start; tapped, the Update is undone and
+  // the panel closes, with no toast (a confirmation, page 92 part 2).
+  it('IM1b after an Update has the same Undo, no toast after it', async () => {
     const user = await updateFrom(['wheel-room'], await zipOf(['wheel-room', 'grain-loft', 'sluice-gate'], mill(MAPS, { version: '2' })));
     const panel = await screen.findByRole('dialog', { name: 'Updated: The Sunken Mill' });
     expect(within(panel).getByText('1 picture missing: images/cellar.png')).toBeTruthy();
@@ -312,15 +314,15 @@ describe("the Update's Undo at the import's card's top (fxl-12, B3)", () => {
     expect(undo.parentElement!.className).toContain('sheet-foot--split');
     // On a phone the sheet asks for a toast above its top edge (67-19 A), as every sheet's foot does (FX3-3).
     expect(undo.parentElement!.getAttribute('data-toast-above')).toBe('');
-    expect(undo.compareDocumentPosition(within(panel).getByRole('button', { name: 'Add it…' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(undo.compareDocumentPosition(within(panel).getByRole('button', { name: 'Add it' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(version()).toBe('2');
     await user.click(undo);
-    await screen.findByText("The Sunken Mill's update was undone.");
-    expect(version()).toBe('1');
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(version()).toBe('1'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByText("The Sunken Mill's update was undone.")).toBeNull();
   });
 
-  // Purpose (⚑ C-3): the missing picture added with "Add it…" closes IM1b with the built toast; the card keeps the
+  // Purpose (⚑ C-3): the missing picture added with "Add it" closes IM1b with the built toast; the card keeps the
   // Update's Undo, and its tap undoes the Update.
   it("IM1b after an Update: the picture added, the card keeps the Update's Undo", async () => {
     const user = await updateFrom(['wheel-room'], await zipOf(['wheel-room', 'grain-loft', 'sluice-gate'], mill(MAPS, { version: '2' })));
@@ -346,20 +348,20 @@ describe('New campaign: the row under the pack', () => {
     );
     await user.type(screen.getByLabelText('Campaign name'), 'The Mill Road');
     await user.click(screen.getByRole('button', { name: 'Next: setting rules' }));
-    await user.upload(await screen.findByLabelText('Import a file…'), file);
+    await user.upload(await screen.findByLabelText('Import a file'), file);
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
     await screen.findByRole('checkbox', { name: 'Pick The Sunken Mill' });
     return user;
   };
   const row = () => screen.getByRole('checkbox', { name: 'Pick The Sunken Mill' }).closest('li')!;
 
-  // Purpose (67-9): the same row stands under the pack, "Import the .zip…" small and plain; Next keeps the accent, and
+  // Purpose (67-9): the same row stands under the pack, "Import the .zip" small and plain; Next keeps the accent, and
   // Create campaign now makes the campaign with the row showing.
-  it('shows the row with a small "Import the .zip…", and never blocks Create campaign', async () => {
+  it('shows the row with a small "Import the .zip", and never blocks Create campaign', async () => {
     const user = await importThere(packFile());
     expect(within(row()).getByText('4 pictures did not come with this file.')).toBeTruthy();
     expect(within(row()).getByText("A .pack.json holds the pack's words only. Its pictures are in the pack's .zip: import that file to bring them.")).toBeTruthy();
-    const zip = within(row()).getByText('Import the .zip…');
+    const zip = within(row()).getByText('Import the .zip');
     expect(zip.className).toContain('button-secondary--small');
     expect(screen.getByRole('button', { name: /^Next/ }).className).toContain('button-primary');
     expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
@@ -393,7 +395,7 @@ describe('New campaign: the row under the pack', () => {
     expect(within(row()).getByText('4 pictures did not come with this file.')).toBeTruthy();
   });
 
-  // Purpose (fxl-11): a pack file picked under the row's "Import the .zip…" gets the same words as on the library's
+  // Purpose (fxl-11): a pack file picked under the row's "Import the .zip" gets the same words as on the library's
   // panel, and the row stays.
   it("a pack file picked there: fxl-11's words, the row stays", async () => {
     const user = await importThere(packFile());

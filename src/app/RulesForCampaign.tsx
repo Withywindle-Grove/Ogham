@@ -40,10 +40,9 @@ import {
 import { stackOrder } from '../modules/library/stack.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
-import { picksBackByPack, picksByPack } from '../modules/library/joinedPicks.ts';
+import { picksByPack } from '../modules/library/joinedPicks.ts';
 import { pickMembers, supplementLayout, supplementRow, type PickMember } from '../modules/library/supplementList.ts';
 import { kindsIn, pageAndWhen, settingChapters } from '../modules/library/settingChapters.ts';
-import { partToastWords } from '../modules/library/partRows.ts';
 import { charactersUsing, loadUsesWorld, partKeys, type UsesWorld } from '../modules/library/pieceUsers.ts';
 import { withMoved, withoutKept, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
 import { inChapters, type SupplementPart } from '../modules/library/supplementParts.ts';
@@ -51,9 +50,11 @@ import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, Supp
 import { SettingGroup } from '../ui/settingGroup.tsx';
 import { loadMethodOf } from './loadMethod.ts';
 import { usePhone } from './useWide.ts';
-import { useSavedToast, useToast } from '../ui/ToastHost.tsx';
+import { useToast } from '../ui/ToastHost.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { SavedBeside, useQuietSaved } from './QuietSaved.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
-import { choicesIfStored, ownEntriesOf, packChoiceOf, ruleChoiceKeys, ruleSourcesOf, settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { choicesIfStored, ownEntriesOf, packChoiceOf, ruleChoiceKeys, settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { kindredChanges, kindredChangeWords, kindredReading, kindredsOf } from '../modules/library/kindredLines.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
@@ -93,6 +94,10 @@ const undoOf = (saved: readonly LinkSaved[]): LinkUpdate[] => saved.map((s) => (
 /** A change to the allowed state when the campaign's rules couldn't be read first: nothing is saved. */
 export const READ_FAILED_WORDS = "Couldn't read this campaign's rules, so nothing changed. Try again.";
 
+/** Reset to the books' defaults with nothing to reset: said from its button (page 92 part 2, ⚑ 10). */
+export const AT_DEFAULTS_WORDS = "The optional rules are at the books' defaults already. Locked ones stay as chosen.";
+/** Copy the set-up before the setting rules have opened: said from its button. */
+export const NOT_OPEN_WORDS = "The setting rules haven't opened yet. Try again in a moment.";
 export const RETIRED_WORDS = 'This campaign is retired: nothing in it can change. Bring it back to change its rules.';
 
 export function RulesForCampaign({
@@ -138,8 +143,11 @@ export function RulesForCampaign({
   // The packs' choices saves, one after another (C3): each reads the links' choices as the last one left them.
   const saving = useRef<Promise<unknown>>(Promise.resolve());
   const toast = useToast();
-  // Changes save at once; "Saved" follows the last one (ruled 2026-10-26).
-  const savedToast = useSavedToast();
+  // Changes save at once; a quiet "Saved" beside the heading follows each, no toast (page 92 part 2, ⚑ 11).
+  const quiet = useQuietSaved();
+  // A refusal the app knows at once: the pop-up from the tapped button (page 92 part 2, ⚑ 10; 92-8).
+  const blocked = useBlockedSheet();
+  const refuse = (words: string, button?: Element | null) => blocked.explain(words, '', button);
   const logVersion = useLogVersion();
 
   useEffect(() => {
@@ -252,8 +260,8 @@ export function RulesForCampaign({
     setBusy(false);
     if (saved.ok) {
       setSettings(next);
-      savedToast();
-    } else toast({ text: saved.message });
+      quiet.saved();
+    } else toast({ text: saved.message, error: true });
   }
 
   // The first day's start time (B13): the setting and, while the clock hasn't moved, the clock, in one logged change.
@@ -265,8 +273,8 @@ export function RulesForCampaign({
     if (saved.ok) {
       setSettings({ ...settings, startTime: { hour: next.hour, minute: next.minute } });
       setStartClock({ clock: saved.value, moved: false });
-      savedToast();
-    } else toast({ text: saved.message });
+      quiet.saved();
+    } else toast({ text: saved.message, error: true });
   }
 
   // Packs' optional-rule choices and allowed state, and the load method when it moves (A3), in one logged change
@@ -320,10 +328,15 @@ export function RulesForCampaign({
     }
   }
 
-  // Undo over confirm (lr-7): the change happens at once; Undo puts back what it moved (a new logged change).
-  async function changeOptions(plan: OptionsPlan, text: string) {
+  // Undo over confirm (lr-7): the change happens at once; Undo puts back what it moved (a new logged change). One rule
+  // chosen that moves nothing else (`inPlace`) shows in its row: no toast, the quiet "Saved" (⚑ 11), its Undo in the log
+  // (page 92 part 2, 92-7).
+  // A change that moves other rules or the load method, a preset or the reset keeps its toast with Undo: what it
+  // moves is out of sight (other rows, folded groups, every character's load).
+  async function changeOptions(plan: OptionsPlan, text: string, inPlace = false) {
     const done = await setOptions(plan.changes.map((c) => ({ linkId: c.linkId, update: (choices: Choices) => withMoved(choices, c.previous, c.next) })), plan.mode?.next);
     if (!done) return;
+    if (inPlace && plan.moves.length <= 1 && !plan.mode) return quiet.saved();
     toast({ text, onUndo: () => void setOptions(undoOf(done), plan.mode?.previous) });
   }
 
@@ -331,34 +344,22 @@ export function RulesForCampaign({
   const allowWith = (linkId: string, update: ChoicesUpdate): Promise<LinkSaved | null> => setOptions([{ linkId, update }], undefined).then((saved) => saved?.[0] ?? null);
 
   // A pick list's members allowed or not (C3, sp-11), each on its own pack's link: a member joining from another pack
-  // (cl-2) is stored on its own (CL-1 B), all in one change. No toast here: closing the pop-up shows one for the visit.
+  // (cl-2) is stored on its own (CL-1 B), all in one change. No toast (page 92 part 2, 92-6): the row's count changes
+  // and glows; each change's Undo is in the log.
   const linkOf = (packId: string) => setting?.packs.find((p) => p.packId === packId)?.id ?? '';
   const picksOn = (members: readonly PickMember[], ids: readonly string[], link: CampaignPack, update: (choices: Choices, memberIds: string[]) => Choices): LinkUpdate[] =>
     picksByPack(members, ids, link.packId).map(({ packId, memberIds }) => ({ linkId: packId === link.packId ? link.id : linkOf(packId), update: (choices: Choices) => update(choices, memberIds) }));
   const allow = (link: CampaignPack, members: readonly PickMember[], ids: readonly string[], allowed: boolean): Promise<boolean> =>
     setOptions(picksOn(members, ids, link, (choices, memberIds) => withPicks(choices, memberIds, allowed)), undefined).then((saved) => saved !== null);
 
-  // A visit's Undo (56-2): each member back as it was when the pop-up opened, in one change.
-  function allowBack(link: CampaignPack, members: readonly PickMember[], visit: { added: string[]; removed: string[] }) {
-    // Matched by pack and member (picksBackByPack), so two packs' members with one id each get their own state back.
-    const updates: LinkUpdate[] = picksBackByPack(members, visit, link.packId).map(({ packId, on, off }) => ({
-      linkId: packId === link.packId ? link.id : linkOf(packId),
-      update: (choices: Choices) => withPicks(withPicks(choices, off, false), on, true),
-    }));
-    void setOptions(updates, undefined);
-  }
-
   // A GM toolkit or adventure article allowed or not (C05, sp-12; 56-3), an adventure's own rules on with it (sp-4): one
-  // change, then a toast with Undo, which puts back only the keys this change moved. Blocked on a retired campaign.
+  // change. An on/off control (page 92 part 2, 92-6): no toast; its switch moves, its row glows once and, switched off,
+  // says who uses it ("Used by 2 characters"); its Undo is in the log, or a second tap. On a retired campaign the
+  // switch's change is refused in the centred pop-up: the Switch gives no button.
   function allowPart(link: CampaignPack, part: SupplementPart, allowed: boolean) {
-    if (retired) return toast({ text: RETIRED_WORDS });
+    if (retired) return refuse(RETIRED_WORDS);
     const entries = ownEntriesOf(setting, link.packId);
-    void allowWith(link.id, (choices) => withPartAllowed(choices, part, allowed, entries)).then((saved) => {
-      if (!saved) return;
-      // Switched off, the toast names who holds something from it (#328; 56-3): "Wren and Pell use it."
-      const users = allowed ? [] : usersOf(partKeys(entries, part.id), link.packId);
-      toast({ text: partToastWords(part.name, allowed, users), onUndo: () => void setOptions(undoOf([saved]), undefined) });
-    });
+    void allowWith(link.id, (choices) => withPartAllowed(choices, part, allowed, entries));
   }
 
   // The app's own rules in their topic groups, shared with campaign creation's App section (tf-7; appRules.tsx).
@@ -428,9 +429,8 @@ export function RulesForCampaign({
   const links: CampaignPack[] = setting ? stackOrder(setting.packs) : [];
   // The rule sources from the setting's one builder (spec setting-in-play): each pack's own rules, a supplement drawn
   // as its group (C2; 56-3) with "Written for" (sp-9) and the classes and kindreds joining its pick lists (cl-2); an
-  // option extending another pack's (of-1) on its base's row, its choices labelled by pack. A setting made by hand
-  // (tests) has none: the same builder reads its entries.
-  const built = !setting ? [] : (setting.ruleSources ?? ruleSourcesOf(setting.packs, (packId) => setting.all.filter((e) => e.packId === packId), (packId) => ownEntriesOf(setting, packId)));
+  // option extending another pack's (of-1) on its base's row, its choices labelled by pack.
+  const built = setting?.ruleSources ?? [];
   const linkByPack = new Map(links.map((link) => [link.packId, link]));
   const sources: (RuleSource & { link: CampaignPack })[] = built.flatMap((source) => {
     const link = linkByPack.get(source.packId);
@@ -471,9 +471,9 @@ export function RulesForCampaign({
   const planWords = (plan: OptionsPlan) =>
     [...plan.moves.map((m) => `${m.name}: ${m.to}`), ...(plan.mode ? [`Load method: ${ENCUMBRANCE_WORDS[plan.mode.next].name}`] : [])].join(', ');
 
-  function chooseOption(link: CampaignPack, option: OptionalRule, choiceId: string) {
-    const blocked = whyBlocked(option);
-    if (blocked) return toast({ text: blocked });
+  function chooseOption(link: CampaignPack, option: OptionalRule, choiceId: string, button?: Element | null) {
+    const why = whyBlocked(option);
+    if (why) return refuse(why, button);
     if (busy || choiceId === choiceOf(option, link.optionChoices)) return;
     const plan = planOf(changesWith(sources, { [link.packId]: { ...link.optionChoices, [option.id]: choiceId } }));
     if (plan.changes.length === 0) return;
@@ -483,12 +483,12 @@ export function RulesForCampaign({
     const warns = plan.moves.some((m) => sources.find((s) => s.packId === m.packId)?.rules.find((r) => r.id === m.ruleId)?.changeLater === 'warn');
     const named = plan.moves.find((m) => m.ruleId === option.id)?.to ?? choiceId;
     if (warns) return setAsking({ option, choiceName: named, plan });
-    void changeOptions(plan, planWords(plan));
+    void changeOptions(plan, planWords(plan), true);
   }
 
   // A pack's preset (A8): its preview first (05: a preview and a confirm), then at once with Undo.
-  function openPreset(packId: string, presetId: string) {
-    if (retired) return toast({ text: RETIRED_WORDS });
+  function openPreset(packId: string, presetId: string, button: Element) {
+    if (retired) return refuse(RETIRED_WORDS, button);
     if (busy) return;
     const plan = presetChanges(sources, packId, presetId, { attaching: false });
     if (plan) setPreview({ plan, options: planOf(plan.changes) });
@@ -510,7 +510,7 @@ export function RulesForCampaign({
       pageAndWhen={pageAndWhen(option)}
       gives={kindreds?.lines(source.packId, { id: option.id, name: option.name, choices: own.choices ?? option.choices }, lineCurrent(source, option))}
       blocked={whyBlocked(option)}
-      onBlocked={(why) => toast({ text: why })}
+      onBlocked={refuse}
       onChoose={(choiceId) => chooseOption(source.link, option, choiceId)}
     />
   );
@@ -526,10 +526,10 @@ export function RulesForCampaign({
               label: offer.source.shortName,
               choices: offer.rule.choices,
               ticked: offer === clash.winner ? offer.choiceId : null,
-              onPick: (choiceId: string) => {
-                const blocked = whyBlocked(offer.rule);
-                if (blocked) return toast({ text: blocked });
-                chooseOption(sources.find((s) => s.packId === offer.source.packId)!.link, offer.rule, choiceId);
+              onPick: (choiceId: string, button: Element) => {
+                const why = whyBlocked(offer.rule);
+                if (why) return refuse(why, button);
+                chooseOption(sources.find((s) => s.packId === offer.source.packId)!.link, offer.rule, choiceId, button);
                 // That pack's rule now counts for the group (logged as a settings change).
                 if (ruleGroupPicksOf(settings)[clash.ruleKey] !== offer.source.packId)
                   void set('ruleGroups', withRuleGroupPick(settings, clash.ruleKey, offer.source.packId).ruleGroups as Json);
@@ -541,7 +541,7 @@ export function RulesForCampaign({
     ) : undefined;
   shown.forEach((source, index) => {
     const changedCount = changedFirst(source.rules, source.choices).changed.length;
-    const presets = <RulePresets presets={source.presets ?? []} onOpen={(presetId) => openPreset(source.packId, presetId)} />;
+    const presets = <RulePresets presets={source.presets ?? []} onOpen={(presetId, button) => openPreset(source.packId, presetId, button)} />;
     // A setting, or an add-on to one, draws in the book's chapters (57-1; Q3 of the sitting of 4 December), read before
     // its hidden follow-ups are left out: they count.
     const tree = inChapters(source) ? settingChapters(sources, source.packId, { kindsAllowed }) : null;
@@ -564,9 +564,8 @@ export function RulesForCampaign({
               return {
                 members,
                 blocked: retired ? RETIRED_WORDS : undefined,
-                onBlocked: (why) => toast({ text: why }),
+                onBlocked: refuse,
                 onChange: (ids, allowed) => allow(source.link, members, ids, allowed),
-                onUndo: (visit) => allowBack(source.link, members, visit),
               };
             }}
             adventureRule={(item) => rowOf(source, item.rule, supplementRow(item, source, shown))}
@@ -600,9 +599,8 @@ export function RulesForCampaign({
                   name={item.group.name}
                   members={members}
                   blocked={retired ? RETIRED_WORDS : undefined}
-                  onBlocked={(why) => toast({ text: why })}
+                  onBlocked={refuse}
                   onChange={(ids, allowed) => allow(source.link, members, ids, allowed)}
-                  onUndo={(visit) => allowBack(source.link, members, visit)}
                 />
               );
             }}
@@ -633,14 +631,26 @@ export function RulesForCampaign({
       name: 'Character fields',
       rules: [],
       summary: fieldCount === 0 ? 'None yet' : fieldCount === 1 ? '1 field' : `${fieldCount} fields`,
-      body: <FieldsEditor key={fieldsVersion} db={db} user={user} campaign={campaign} onChanged={() => setFieldsChanged((n) => n + 1)} />,
+      // Character fields save at once too: the same quiet "Saved" (page 92 part 2, ⚑ 11).
+      body: (
+        <FieldsEditor
+          key={fieldsVersion}
+          db={db}
+          user={user}
+          campaign={campaign}
+          onChanged={() => {
+            setFieldsChanged((n) => n + 1);
+            quiet.saved();
+          }}
+        />
+      ),
     });
   }
 
   // Reset to the books' defaults (lr-6, lr-7): locked rules stay as chosen; rules that ask first are named, and it
   // asks; then it happens at once with Undo.
-  function resetToDefaults() {
-    if (retired) return toast({ text: RETIRED_WORDS });
+  function resetToDefaults(button: Element) {
+    if (retired) return refuse(RETIRED_WORDS, button);
     if (busy) return;
     const edits: Record<string, Choices> = {};
     for (const { packId, rules, choices } of sources) {
@@ -650,7 +660,7 @@ export function RulesForCampaign({
       edits[packId] = next;
     }
     const plan = planOf(changesWith(sources, edits));
-    if (plan.changes.length === 0) return toast({ text: "The optional rules are at the books' defaults already. Locked ones stay as chosen." });
+    if (plan.changes.length === 0) return refuse(AT_DEFAULTS_WORDS, button);
     const apply = () => void changeOptions(plan, "Optional rules reset to the books' defaults");
     const names = plan.moves.filter((m) => sources.find((s) => s.packId === m.packId)?.rules.find((r) => r.id === m.ruleId)?.changeLater === 'warn').map((m) => m.name);
     if (names.length > 0) setResetting({ names, apply });
@@ -658,11 +668,12 @@ export function RulesForCampaign({
   }
   const hasOptions = shown.some((s) => s.rules.length > 0);
 
-  // Copy the set-up (cs-set-1): a plain-text summary on the clipboard, with a toast; a read, so no command and no
-  // log line. Where the clipboard is out of reach (plain http, an older browser) the summary opens to copy by hand.
-  async function copySetup() {
-    // Before the setting rules have opened, the summary would leave out the packs: say so instead.
-    if (!setting) return toast({ text: "The setting rules haven't opened yet. Try again in a moment." });
+  // Copy the set-up (cs-set-1): a plain-text summary on the clipboard, with a toast (the clipboard is out of sight:
+  // page 92 part 2 keeps it); a read, so no command and no log line. Where the clipboard is out of reach (plain http,
+  // an older browser) the summary opens to copy by hand.
+  async function copySetup(button: Element) {
+    // Before the setting rules have opened, the summary would leave out the packs: say so, from the button.
+    if (!setting) return refuse(NOT_OPEN_WORDS, button);
     const text = setupText({
       campaignName: campaign.name,
       packs: links.map((link) => ({ name: link.name, version: link.version })),
@@ -683,7 +694,7 @@ export function RulesForCampaign({
 
   return (
     <div ref={here} className="campaign-rules__screen">
-      <h3 className="label">Rules for this campaign</h3>
+      <SavedBeside heading={<h3 className="label">Rules for this campaign</h3>} shown={quiet.shown} />
       {/* A rule's ⓘ and its choices: the sheet from the foot on a phone (55-9, approved 2026-11-30); from 700 px a
           centred card fitted to its content, as every card (pw-1). */}
       <SheetScope.Provider value>
@@ -692,16 +703,17 @@ export function RulesForCampaign({
       {/* The foot (lr-8): Copy the set-up (cs-set-1), Reset to the books' defaults when there are optional rules, then
           Retire campaign…. */}
       <div className="campaign-rules__foot">
-        <button type="button" className="button-secondary button-secondary--small" onClick={() => void copySetup()}>
+        <button type="button" className="button-secondary button-secondary--small" onClick={(event) => void copySetup(event.currentTarget)}>
           Copy the set-up
         </button>
         {hasOptions && (
-          <button type="button" className="button-secondary button-secondary--small" onClick={resetToDefaults}>
+          <button type="button" className="button-secondary button-secondary--small" onClick={(event) => resetToDefaults(event.currentTarget)}>
             Reset to the books' defaults
           </button>
         )}
         {foot}
       </div>
+      {blocked.sheet}
       {about === 'companies' && (
         <CompaniesAbout onClose={() => setAbout(null)} />
       )}

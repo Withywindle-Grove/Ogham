@@ -1,6 +1,6 @@
 // Checks shared by the layout and gallery tests: sideways scrolling, tap targets, text sizes, accessibility.
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Waits until the page has settled: no CSS transition still running anywhere on it (#246). Every shared measuring
  *  helper here calls it before it reads a box or a colour, so no check measures a sheet still rising or a button
@@ -34,6 +34,18 @@ export async function waitForSettled(page: Page, helper: string): Promise<void> 
       cause: error,
     });
   }
+}
+
+/** The parts a locator finds, for a loop that checks each (#1245): first waits until it finds at least `atLeast`, and
+ *  fails if it never does, so a loop over them never passes by running zero times. `{ atLeast: 0 }` says that none
+ *  is a right answer here. The lint rule tome/layout-loop-runs asks for this, or a count asserted before the loop. */
+export async function allOf(locator: Locator, { atLeast }: { atLeast: number }): Promise<Locator[]> {
+  if (atLeast > 0) {
+    await expect
+      .poll(() => locator.count(), { message: `allOf: expected at least ${atLeast} of ${String(locator)}` })
+      .toBeGreaterThanOrEqual(atLeast);
+  }
+  return locator.all();
 }
 
 /** Problems with the page as it stands: sideways scrolling, small tap targets, small text. It first waits for the

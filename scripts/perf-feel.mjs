@@ -6,7 +6,7 @@
 //
 // It never runs against the main project (checkPerfProject refuses it). It reuses scripts/perf-run.mjs's invented
 // campaign (a GM and six players, hard rule 2), its production build and its seven browsers (WebKit by default), then
-// times each of ten steps a person feels, from the tap to the result on screen ("shown"), and to the device's last
+// times each of eleven steps a person feels, from the tap to the result on screen ("shown"), and to the device's last
 // request answered ("settled"). For each step it also counts the device's requests and their chain depth
 // (scripts/perf-count.mjs: round trips in a row, which a slower network multiplies). Reported, never gated: the
 // counter's counts and depths are the gate (npm run perf:count). Each speed batch row gives its step's before and
@@ -18,6 +18,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { chainDepth } from './perf-count.mjs';
+import { openTab } from '../tests/layout/playerTabs.ts';
 import { CAMPAIGN, checkPerfProject, envFromStatus, GIVEN_ITEM, perfRunSteps, PLACE, PerfStop } from './perf-run.mjs';
 
 const args = process.argv.slice(2);
@@ -42,7 +43,8 @@ const project = checkPerfProject(env);
 const out = resolve(value('--out', `test-results/perf-feel/${new Date().toISOString().replace(/[:.]/g, '-')}`));
 mkdirSync(out, { recursive: true });
 
-const nav = (page, name) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name });
+/** The Menu bar's ≡: there once the campaign's screen is drawn (#1167); `openTab` opens the drawer from it. */
+const menu = (page) => page.getByRole('button', { name: 'Menu' }).first();
 
 /** An invented setting pack: the committed invented fixture, plus generated items (hard rule 2: no game content). */
 function inventedPack() {
@@ -135,7 +137,7 @@ try {
         if (id === 'gm') {
           await p.getByRole('button', { name: 'Start session' }).waitFor({ timeout: 30_000 }).catch(() => undefined);
         } else {
-          await nav(p, 'Pack').waitFor({ timeout: 30_000 }).catch(() => undefined);
+          await menu(p).waitFor({ timeout: 30_000 }).catch(() => undefined);
           await p.waitForFunction(() => !document.body.innerText.includes('Opening…'), null, { timeout: 30_000 }).catch(() => undefined);
         }
         return [id, Date.now() - openAt];
@@ -147,7 +149,7 @@ try {
       // 3-6. The Pack player's tabs: Pack, Scene, Player, Pack again (second visit).
       const tab = async (name, tabName, shown) => {
         const at = mark(name);
-        await nav(packer, tabName).click();
+        await openTab(packer, tabName);
         const ms = await timeShown(shown, packer, at);
         await quiet(name, 'pack-1');
         stepOf(records, name, 'pack-1', at, ms, Date.now());
@@ -166,7 +168,7 @@ try {
       const unpicked = sheet.getByRole('button', { name: 'Where?: Pick a Location' });
       if ((await unpicked.count()) > 0) {
         await unpicked.click();
-        await gm.getByRole('button', { name: /^Other…/ }).click();
+        await gm.getByRole('button', { name: /^Other: / }).click();
         await gm.getByRole('textbox', { name: "A place that isn't listed" }).fill(PLACE);
         await gm.getByRole('button', { name: 'Set place' }).click();
       }
@@ -190,10 +192,10 @@ try {
       for (const [id, ms] of turnShown) stepOf(records, '7 Next turn (GM taps; others follow)', id, turnAt, ms, turnEnd);
 
       // 8. The Pack player gives an item (a tap shown at once, pa-4): shown = the line gone from the list.
-      await nav(packer, 'Pack').click();
+      await openTab(packer, 'Pack');
       await quiet('back to Pack', 'pack-1');
       await packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first().click();
-      await packer.getByRole('button', { name: 'Give to…' }).click();
+      await packer.getByRole('button', { name: 'Give to', exact: true }).click();
       const dialog = packer.getByRole('dialog', { name: `Give ${GIVEN_ITEM}` });
       const target = dialog.getByRole('button', { name: /^Give to / }).first();
       await target.waitFor();
@@ -217,11 +219,23 @@ try {
       stepOf(records, '9 warm start to Your campaigns', 'pack-1', warmAt, warmMs, Date.now());
       const reopenAt = mark('reopen');
       await packer.getByRole('button', { name: CAMPAIGN }).first().click();
-      await nav(packer, 'Pack').waitFor({ timeout: 30_000 });
+      await menu(packer).waitFor({ timeout: 30_000 });
       await packer.waitForFunction(() => !document.body.innerText.includes('Opening…'), null, { timeout: 30_000 }).catch(() => undefined);
       const reopenMs = Date.now() - reopenAt;
       await quiet('reopen', 'pack-1');
       stepOf(records, '10 open the campaign again (warm)', 'pack-1', reopenAt, reopenMs, Date.now());
+
+      // 11. Open from the device copy (DC2, #886; dc-1, page 80-A1; target under 0.3 s): a reload empties the store in
+      // memory, so the campaign opens on what this device saw last time. Timed from the tap on the campaign to the
+      // Player tab's content (its Vitals), with nothing from the network on the way.
+      await packer.reload();
+      await packer.getByRole('button', { name: CAMPAIGN }).first().waitFor({ timeout: 30_000 });
+      await quiet('reload before the copy', 'pack-1');
+      const copyAt = mark('copy');
+      await packer.getByRole('button', { name: CAMPAIGN }).first().click();
+      const copyMs = await timeShown((x) => x.getByRole('region', { name: 'Vitals' }), packer, copyAt);
+      await quiet('open from the copy', 'pack-1');
+      stepOf(records, '11 open from the device copy (Player tab content)', 'pack-1', copyAt, copyMs, Date.now());
     } catch (error) {
       const lines = await b.snapshot(join(out, 'stopped')).catch(() => []);
       console.log(`Stopped: ${error?.message ?? error}\n${lines.join('\n')}`);

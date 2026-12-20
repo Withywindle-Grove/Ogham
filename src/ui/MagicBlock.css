@@ -38,8 +38,8 @@
   white-space: nowrap;
 }
 
-.magic__level .use-pips {
-  font-size: var(--text-16);
+.magic__level .embers {
+  margin-inline-start: var(--space-1);
 }
 
 .magic__tab-title {

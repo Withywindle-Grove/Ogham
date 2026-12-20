@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // Today's weather (M5b; ruled 2026-10-30: D1, S2-1, A8–A12), clicked through like a person would, against the
 // stand-in database. Invented setting rules only.
-//   A player sees the weather due on Scene and in the Player tab's notices box, with the die to roll; entering it
+//   A player sees the weather due on Scene and behind their "!" on every tab (notices-for-the-gm; in the GM's view of
+//   a player, in the notices box, pg32-3), with the die to roll; entering it
 //   in either closes both, and everyone sees the result and each tag in plain words.
 //   The entrant's toast has Undo, which makes it due again.
 //   The result shows at once and stays until tapped (no automatic fold, R3 audit 15); a tap folds it into the icon
@@ -11,6 +12,7 @@
 //   Until the season is known, players read "Waiting for the GM to set the season"; the GM's Which season? ends it.
 //   With "Weather rolled by: GM", players see who rolls it and get no prompt; the setting sits in Table and players.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
@@ -79,12 +81,13 @@ async function open(as: string, tab: 'Scene' | 'Player') {
   const user = userEvent.setup(vi.isFakeTimers() ? { advanceTimers: vi.advanceTimersByTime.bind(vi) } : {});
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  const nav = await screen.findByRole('navigation', { name: /Main|Campaign sections/ });
-  await user.click(within(nav).getByRole('button', { name: tab }));
+  await openTab(user, tab);
   return user;
 }
 
 const card = () => screen.findByRole('region', { name: /weather/i });
+/** The notices: the phone's box with its one notice, or the tablet's Notices in the Menu bar (mpd-3). */
+const NOTICES = /, open it$|^Notices, \d+ new$/;
 /** The GM's Weather fact (S4), which opens the Weather sheet (S10). */
 const weatherFact = async () => within(await screen.findByRole('group', { name: 'Scene facts' })).findByRole('button', { name: /^Weather/ });
 /** The GM's Scene with a session running (the facts row comes with the session), the Weather sheet opened from its fact. */
@@ -111,7 +114,7 @@ describe("the players' weather roll (M5b)", () => {
     expect(shown.getByText('Entered by Sam')).toBeTruthy();
     expect(weatherOf()).toMatchObject([{ campaign_id: campaign, result: 'Sucking mud', tags: ['wet', 'mired'], period: 0 }]);
     // Players never get the GM's Change…, and their device never read the weather table.
-    expect(shown.queryByRole('button', { name: 'Change…' })).toBeNull();
+    expect(shown.queryByRole('button', { name: 'Change' })).toBeNull();
     expect((await world.db.from('library_entries').select('kind').eq('kind', 'table')).data).toEqual([]);
     // Undo from the toast: the record stays, marked undone, and it's due again.
     // The card's title and the toast now read the same words; the toast is the one inside .toast.
@@ -122,14 +125,16 @@ describe("the players' weather roll (M5b)", () => {
     expect(world.tables.weather_rolls.map((w) => w.undone)).toEqual([true]);
   });
 
-  it("the same prompt is in the Player tab's notices box; entering there closes it, and Scene shows the result folded by the date", async () => {
+  it("the same prompt is behind the player's \"!\"; entering there closes it, and Scene shows the result folded by the date", async () => {
+    // Purpose: notices-for-the-gm (92-11): the weather due is a roll the GM asks for now, so on the player's own screen
+    // it stands behind the "!" (not in the Notices box), with its box and Enter roll.
     const { sam, gm, campaign } = await table();
     // The players' facts row comes with the session (S15, as the GM's, T3a).
     world.signInAs(gm);
     await world.db.rpc('start_session', { campaign });
     const user = await open(sam, 'Player');
-    await user.click(await screen.findByRole('button', { name: /, open it$/ }));
-    const notices = within(await screen.findByRole('dialog', { name: 'Notices' }));
+    await user.click(await screen.findByRole('button', { name: /^Urgent, [1-9]\d* waiting$/ }));
+    const notices = within(within(await screen.findByRole('dialog', { name: 'Urgent' })).getByRole('region', { name: 'The GM asks' }));
     await user.type(await notices.findByLabelText('Weather due: roll d6'), '2');
     await user.click(notices.getByRole('button', { name: 'Enter roll' }));
     await waitFor(() => expect(screen.queryByLabelText('Weather due: roll d6')).toBeNull());
@@ -137,7 +142,7 @@ describe("the players' weather roll (M5b)", () => {
     // The Scene's store slice is open from the Player tab too (perf P3b): it reads the roll with the campaign's tick,
     // after the tick's settle, not on the Scene's opening. The roll is in before the Scene opens once that read is.
     await act(async () => new Promise((done) => setTimeout(done, 400)));
-    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     // It was in before this screen opened: folded, the Weather fact says it (S15; the icon by the date went with the
     // old head), and the fact opens it.
     const fact = await weatherFact();
@@ -183,8 +188,9 @@ describe("the players' weather roll (M5b)", () => {
     expect(screen.getByRole('region', { name: "Today's weather" })).toBeTruthy();
   });
 
-  // S10 (st-3): the GM's weather is the Weather fact's sheet, the roll entered by a tap on the table's row.
-  it('the GM sees that the players roll it, can enter it instead from the table, and can change it later, logged as a correction', async () => {
+  // S10 (st-3): the GM's weather is the Weather fact's sheet, the roll entered by a tap on the table's row. The change
+  // shows in the sheet and on the band, so no toast tells it; its Undo is in the log (#1342).
+  it('the GM sees that the players roll it, can enter it instead from the table, and can change it later, logged as a correction with no toast', async () => {
     const { gm } = await table();
     const user = await openGmSheet(gm);
     const due = within(await screen.findByRole('dialog', { name: /Weather$/ }));
@@ -195,8 +201,8 @@ describe("the players' weather roll (M5b)", () => {
     expect(shown.getByText('Entered by Priya.')).toBeTruthy();
     expect(shown.getByText('Logged as a correction.')).toBeTruthy();
     await user.click(shown.getByRole('radio', { name: /Sucking mud/ }));
-    expect(await screen.findByText("Changed today's weather to Sucking mud")).toBeTruthy();
-    expect(weatherOf()).toMatchObject([{ result: 'Sucking mud', corrected_by: gm }]);
+    await waitFor(() => expect(weatherOf()).toMatchObject([{ result: 'Sucking mud', corrected_by: gm }]));
+    expect(screen.queryByText("Changed today's weather to Sucking mud")).toBeNull();
     expect(world.tables.events.find((e) => e.type === 'weather.correct')).toMatchObject({ fiat: true, audience: 'all' });
   });
 
@@ -231,7 +237,7 @@ describe("the players' weather roll (M5b)", () => {
   it("players wait while the season is unknown, in the card and the Player tab's notices box", async () => {
     const { sam } = await table({ start: false });
     const user = await open(sam, 'Player');
-    await user.click(await screen.findByRole('button', { name: /, open it$/ }));
+    await user.click(await screen.findByRole('button', { name: NOTICES }));
     expect(within(await screen.findByRole('dialog', { name: 'Notices' })).getByText('Weather: no season set yet.')).toBeTruthy();
   });
 
@@ -245,7 +251,7 @@ describe("the players' weather roll (M5b)", () => {
   it('"Weather rolled by" sits in Table and players of Rules for this campaign, Players by default', async () => {
     const { gm, campaign } = await table();
     const user = await open(gm, 'Scene');
-    await user.click(within(screen.getByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     await user.click(await screen.findByRole('button', { name: /^Table and players/ }));
     const rule = within(await screen.findByRole('radiogroup', { name: 'Weather rolled by' }));
     expect(rule.getByRole('radio', { name: /^Players/, checked: true })).toBeTruthy();
@@ -265,9 +271,9 @@ describe("the weather prompt in the GM's view as the player (C15c)", () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: "View Wren’s sheet" }));
-    await user.click(await screen.findByRole('button', { name: /, open it$/ }));
+    await user.click(await screen.findByRole('button', { name: NOTICES }));
     const notices = within(await screen.findByRole('dialog', { name: 'Notices' }));
     const before = world.tables.events.length;
     await user.type(await notices.findByLabelText('Weather due: roll d6'), '2');

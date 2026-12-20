@@ -1,6 +1,6 @@
 // The GM's Player Actions (DT2 of docs/specs/dungeon-turn.md; #948; frames 82-1 and 82-11 of
 // design/mockups/december/82-dungeon-exploration-sitting-a.html, approved 2026-12-10; stories 20 to 29).
-//   * The tile (82-1): "Player Actions", a button "<ready> of <n> ready ›", and "<name> is choosing." under it.
+//   * The tile (82-1): "Player Actions" and a button "<ready> of <n> ready ›" filling the tile (no "is choosing." line since #1133 B, G7).
 //   * Its sheet (82-11): "Player Actions, turn 14" (a comma for the drawn middle dot, words rule 11) over "<ready> of <n>
 //     ready" or "Everyone is ready"; a row per character of the group: the action and the party's place, the chance
 //     with its die glyph (DiceWords) or "no roll"; one still choosing reads "Choosing…" with "Set for <name>"; Next turn
@@ -14,13 +14,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { clearTurnAction, setTurnAction } from '../modules/expedition/dungeonTurn.ts';
+import { setTurnAction } from '../modules/expedition/dungeonTurn.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
-import { choosingLine, gmTurnRows, lineFor, NO_ROLL, readyTitle, turnChoices, turnReadiness, type GmTurnRow, type TurnChoice } from '../modules/expedition/turnActions.ts';
+import { gmTurnRows, lineFor, NO_ROLL, readyTitle, turnChoices, turnReadiness, type GmTurnRow, type TurnChoice } from '../modules/expedition/turnActions.ts';
 import { DiceWords } from '../ui/dice.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { useLogChanged } from './campaignLog.tsx';
 import { sheetCounter, TurnActionsSheet, useTurnLines, type TurnActor } from './PlayerTurnActions.tsx';
 import { registry } from './services.ts';
@@ -31,7 +31,6 @@ export const GM_TURN_WORDS = {
   tile: 'Player Actions', // words: names
   setFor: (name: string) => `Set for ${name}`,
   set: 'Set',
-  setToast: (name: string, action: string) => `Set for ${name}: ${action}`,
   nextTurn: 'Next turn',
   reading: "Reading the turn's choices…",
   notRead: "Couldn't read this turn's choices. Check your connection.",
@@ -84,11 +83,15 @@ export function SetForCard({ actor, step, choices, first = null, onSet, onClose 
   );
 }
 
-/** The tile as drawn (82-1): the label, the button and who is choosing (or why there is nothing to count). */
+/**
+ * The tile as drawn (82-1): the label and the button, which grows to fill the tile (#1133 B, G7; Francis, 2026-12-17:
+ * "hide - button can be bigger to fill space": no "… are choosing." line); a line only says why there is nothing to
+ * count (reading, not read, nobody here).
+ */
 export function GmTurnTileView({ title, line, onOpen, cols = 2 }: { title: string; line: string | null; onOpen: () => void; cols?: 1 | 2 | 3 | 4 }) {
   return (
     <Tile cols={cols} phone="full" label={GM_TURN_WORDS.tile} className="gm-turn-actions">
-      <button type="button" className="button-secondary button-secondary--small gm-turn-actions__open" onClick={onOpen}>
+      <button type="button" className="button-secondary gm-turn-actions__open" onClick={onOpen}>
         <span>{title}</span>
         <span aria-hidden="true">›</span>
       </button>
@@ -132,7 +135,7 @@ export function GmPlayerActions({
   onNextTurn: () => void;
   cols?: 1 | 2 | 3 | 4;
 }) {
-  const show = useToast();
+  const { tip, refuse, failed: refused } = useRefusal();
   const logChanged = useLogChanged();
   const { lines, failed, refresh } = useTurnLines(db, storeUser, campaignId);
   const [open, setOpen] = useState(false);
@@ -157,27 +160,21 @@ export function GmPlayerActions({
     seen.current.wasReady = everyone;
   }, [lines, everyone, turnAt]);
 
-  const line = lines === null ? (failed ? GM_TURN_WORDS.notRead : GM_TURN_WORDS.reading) : count.total === 0 ? GM_TURN_WORDS.nobody : choosingLine(count.choosing);
+  const line = lines === null ? (failed ? GM_TURN_WORDS.notRead : GM_TURN_WORDS.reading) : count.total === 0 ? GM_TURN_WORDS.nobody : null;
   const actor = party.find((a) => a.id === setFor) ?? null;
 
+  // Table 92-T: "Still saving…" and a refusal back from the server are the pop-up from the tapped button; the line set
+  // shows in its row, so no toast (a result the screen shows; Undo in the log, turnAction.set).
   async function set(who: TurnActor, choice: TurnChoice, words: string | null) {
-    if (busy.current) return show({ text: 'Still saving…' });
+    const button = tappedButton();
+    if (busy.current) return refuse('Still saving…', button);
     busy.current = true;
     const result = await runCommand(registry, db, user, setTurnAction, { character: who.ref, actionId: choice.id, actionName: choice.name, words });
     busy.current = false;
-    if (!result.ok) return show({ text: result.message, error: true });
+    if (!result.ok) return refused(result.message, button);
     setSetFor(null);
     refresh();
     logChanged();
-    show({
-      text: GM_TURN_WORDS.setToast(who.name, choice.name),
-      onUndo: () =>
-        void runCommand(registry, db, user, clearTurnAction, { character: who.ref }).then((cleared) => {
-          refresh();
-          logChanged();
-          if (!cleared.ok) show({ text: cleared.message, error: true });
-        }),
-    });
   }
 
   return (
@@ -196,6 +193,7 @@ export function GmPlayerActions({
           onClose={() => setOpen(false)}
         />
       )}
+      {tip}
       {open && actor && <SetForCard actor={actor} step={step} choices={choices} first={lineFor(now, actor)?.actionId ?? null} onSet={(choice, words) => void set(actor, choice, words)} onClose={() => setSetFor(null)} />}
     </>
   );

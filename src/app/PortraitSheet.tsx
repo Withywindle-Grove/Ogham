@@ -10,6 +10,7 @@ import { clearPortrait, setPortrait } from '../modules/characters/portraits.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { Portrait, PortraitPicker, type PortraitChoice, type Size as PortraitSize } from './Portrait.tsx';
 import { registry } from './services.ts';
 import { whoMayChange } from './whoMayChange.ts';
@@ -50,21 +51,23 @@ export function PortraitTap({
   const has = character.portraitAssetId !== null;
 
   function tap() {
-    if (!may) return blocked.explain('Portrait', whoMayChange(user, character, `${possessive(character.name)} portrait`));
+    if (!may) return blocked.explain('Portrait', whoMayChange(user, character, `${possessive(character.name)} portrait`), tappedButton());
     setChoice(null);
     setOpen(true);
   }
 
   async function save() {
     // The busy guard (as the quick portrait's, #561): a second tap while it saves waits, and says so.
-    if (saving) return blocked.explain('Still saving', `${possessive(character.name)} portrait is still saving. It closes when it's done.`);
+    // Page 92 part 2: a refusal, or an error back while Save is on screen, is the pop-up from Save (92-8); saved, the
+    // portrait shows it, so no toast (92-7), and the log keeps the Undo.
+    const button = tappedButton();
+    if (saving) return blocked.explain('Still saving', `${possessive(character.name)} portrait is still saving. It closes when it's done.`, button);
     if (choice === null) return setOpen(false);
     setSaving(true);
     const problem = await applyPortrait(db, user, character, choice);
     setSaving(false);
-    if (problem) return toast({ text: problem, error: true });
+    if (problem) return sayFailed(blocked.explain, toast, problem, button);
     setOpen(false);
-    toast({ text: choice === 'remove' ? `${possessive(character.name)} portrait was removed.` : `${possessive(character.name)} portrait was saved.` });
     onSaved?.();
   }
 

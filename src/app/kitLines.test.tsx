@@ -20,6 +20,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -106,8 +107,8 @@ async function toGear(user: User) {
   await user.click(await screen.findByRole('button', { name: /^Guided/ }));
   await screen.findByRole('heading', { name: /^Scores/ });
   await next(user);
+  // The pick moves on to Class (ct-1); a Next there would only say "Pick a class first." from the button.
   await pick(user, 'Bog folk');
-  await next(user);
   await pick(user, 'Lantern Warden');
   await next(user);
   if (heading() === 'Adjust scores') await next(user);
@@ -310,7 +311,9 @@ describe("the setting's given pick in its sheet (of-11, G-83; cts-1, cts-3)", ()
     // Nothing marked: still a tap, and it says what to do.
     expect(takeIt().className).toContain('button-secondary');
     await user.click(takeIt());
-    expect((await screen.findAllByText('Mark a row first.')).length).toBeGreaterThan(0);
+    // Said from Take it (92-8); its pop-up takes the next tap, so it is closed first.
+    expect(await tipSays('Mark a row first.')).toBeTruthy();
+    await closeTip(user);
     await user.click(within(sheet(1)).getByRole('radio', { name: /^1 Reed rope/ }));
     expect(takeIt().className).toContain('button-primary');
     await user.click(takeIt());
@@ -327,10 +330,11 @@ describe("the setting's given pick in its sheet (of-11, G-83; cts-1, cts-3)", ()
     const button = within(sheet(2)).getByRole('button', { name: 'Take these' });
     expect(button.className).toContain('button-secondary');
     await user.click(button);
-    expect((await screen.findAllByText('Mark a row first.')).length).toBeGreaterThan(0);
+    expect(await tipSays('Mark a row first.')).toBeTruthy();
     expect(sheet(2)).toBeTruthy();
     expect(picksOnRecord()).toBe(0);
-    // Marked: Take these is the sheet's accent.
+    // Marked: Take these is the sheet's accent (the pop-up from it closed first: it takes the next tap, 92-8).
+    await closeTip(user);
     await user.click(rowIn(2, /^1 Reed rope/));
     expect(within(sheet(2)).getByRole('button', { name: 'Take these' }).className).toContain('button-primary');
   });
@@ -461,6 +465,9 @@ describe('a given pick put back saves the record first (fix-gear-record-first-2;
     expect(tamsLines().find((l) => l.name === 'Bog eel')?.qty).toBe(4);
     expect(picks()).toBe(2);
     expect(within(sheet()).getByText('1 of 4 marked: Bog eel ×2')).toBeTruthy();
+    // The error came back while Take these is on screen: said from it (92-8), and closed before the next tap.
+    expect(await tipSays('Failed to fetch')).toBeTruthy();
+    await closeTip(user);
     // Take these again, the connection back (the mark is kept): one pick's 2 comes out of the shared line.
     await take();
     await waitFor(() => expect(picks()).toBe(1));

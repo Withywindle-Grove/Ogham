@@ -4,13 +4,14 @@
 // under test-results/layout-screens/fx3-76-*.png, to be set beside the frames. Purposes, in plain words:
 //   76-B1, 76-P1. Each row's weight sits at the right of the name's line, before the chevron, on one line: "100 coins",
 //        "small" for small gear (Chalk); under the name one line, the state words then the description ("Worn. Patched
-//        at the elbows."); the sack that fills shows what it weighs now and "Holds … of 600, …" first in its line.
+//        at the elbows."); the sack is its own box with "Holds … of 200" at its head (LR-6, 85-A1; was its row's line).
 //   76-B2, 76-P2. A long description stops at one line, cut with "…" on screen, its words whole in the page; 999 in a
 //        count and in a weight; a long name wraps (phone) or is cut (tablet) beside the weight, which never wraps.
 //   Each row is one target, 44 px tall at least; nothing scrolls sideways, no text under 14 px, axe finds no serious
 //   problem.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -25,7 +26,7 @@ async function openPack(page: Page, scheme: 'light' | 'dark', scene: '1' | 'mess
   await page.emulateMedia({ colorScheme: scheme });
   await page.goto(`/layout.html?as=player&stash=1&pir=${scene}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   await expect(page.locator('.pack-dress .pack__row-main').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -76,9 +77,8 @@ for (const size of SIZES) {
         expect(coat.targets).toBe(0);
         expect(coat.row.height).toBeGreaterThanOrEqual(44);
         expect((await partsOf(row(page, 'Chalk'))).weightText).toBe('small');
-        const sack = await partsOf(row(page, 'Sack'));
-        expect(sack.lineText).toMatch(/^Holds \d+ of 600, [a-z ]+\. A plain hemp sack with a drawstring\.$/);
-        expect(sack.weightText).toMatch(/^\d+ coins$/);
+        // The sack is its own box now, not a row (LR-6, 85-A1): "Holds … of 200" (its room, `roomLeft`) with its fill bar.
+        await expect(page.getByRole('region', { name: 'Sack' }).locator('.pack-box__room')).toHaveText(/^Holds \d+ of 200$/);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/fx3-76-${size.frame}1-${size.width}-${scheme}.png`, fullPage: true });
@@ -99,7 +99,7 @@ for (const size of SIZES) {
         const arrows = await partsOf(row(page, 'Reed arrows'));
         expect(arrows.weightText).toBe('999 coins');
         await expect(row(page, 'Reed arrows').locator('.pack__qty')).toHaveText(' ×999');
-        for (const name of ['Quilted coat', 'Chalk', 'Reed arrows', 'Sack', CLOAK]) expect((await partsOf(row(page, name))).row.height).toBeGreaterThanOrEqual(44);
+        for (const name of ['Quilted coat', 'Chalk', 'Reed arrows', CLOAK]) expect((await partsOf(row(page, name))).row.height).toBeGreaterThanOrEqual(44);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/fx3-76-${size.frame}2-${size.width}-${scheme}.png`, fullPage: true });
@@ -108,11 +108,11 @@ for (const size of SIZES) {
   }
 }
 
-// Purpose: the Party stash's rows take the same row (pir-1): the ewer's weight at the right and its description under it.
-test('the Party stash: the weight at the right and the description under the name', async ({ page }) => {
+// Purpose: the Party Stash's rows take the same row (pir-1): the ewer's weight at the right and its description under it.
+test('the Party Stash: the weight at the right and the description under the name', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await openPack(page, 'light', '1');
-  await page.getByRole('button', { name: /^Party stash/ }).click();
+  await page.getByRole('button', { name: /^Party Stash/ }).click();
   const ewer = await partsOf(page.locator('.pack__row-main').filter({ has: page.locator('.pack__name', { hasText: 'Silver ewer' }) }).first());
   expect(ewer.weightText).toBe('30 coins');
   expect(ewer.lineText).toBe('A tall ewer with a heron for its spout.');

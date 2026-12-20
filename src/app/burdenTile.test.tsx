@@ -9,6 +9,7 @@
 //   3. Messy: 999 coins past the level of 800 reads "Overloaded".
 //   4. The Pack tab and the full sheet read the same words, and the full sheet has the heading beside Movement (B19).
 import { cleanup, render, screen, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -88,9 +89,9 @@ describe('the burden tile (FX2-5)', () => {
   // Purpose 4, the Pack tab.
   it('reads the same words on the Pack tab', async () => {
     const { user } = await playerTab('burdennames');
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
-    // The Pack says the speed too, so its tile reads the level and its speed, under the same heading.
-    const tile = await screen.findByRole('button', { name: /^Encumbrance: Burdened, speed 60, 412 of 800 coins’ weight\. Open the levels$/ });
+    await openTab(user, 'Pack');
+    // The Pack's Load and movement tile (LR-6, 85-A1) reads the same level and figures; its pop-up keeps the heading.
+    const tile = await screen.findByRole('button', { name: /^Load and movement: Burdened, (.+, )?412 of 800 coins’ weight(, .+)?\. Open the levels$/ });
     await user.click(tile);
     const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
     expect(within(dialog).getByText('Level names')).toBeTruthy();
@@ -108,5 +109,38 @@ describe('the burden tile (FX2-5)', () => {
     const movement = await screen.findByRole('region', { name: 'Movement' }, { timeout: 4000 });
     expect(await within(movement).findByRole('button', { name: /^Encumbrance: Burdened, speed 60, 412 of 800 coins’ weight\. Open the levels$/ })).toBeTruthy();
     expect(within(movement).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Movement', 'Encumbrance']);
+  });
+
+  // Purpose 5 (review of PR 1381, finding 2; FB-11): on the Player tab, when the Pack tab's slice answers last, its coin
+  // still joins Movement's load as it comes, with no tap and no other tab opened.
+  it("adds the purse's coin to Movement's load when the Pack tab's slice answers after the rest", async () => {
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    const sam = world.addPerson('sam@lantern.example', 'Sam');
+    const brannoch = await addP1Character(world, { gm, sam, fenPack: JSON.parse(fixture) as Record<string, Record<string, unknown>[]>, head: 'burdennames' });
+    // The purse rows are made on the first read; then Brannoch's holds 100 coin of an invented kind.
+    world.signInAs(gm);
+    await world.db.from('purses' as never).select('*');
+    world.tables.purses.find((p) => p.actor_id === brannoch)!.coins = { bit: 100 };
+    world.signInAs(sam);
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => PromiseLike<unknown>;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((done) => (release = done));
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+      const real = rpc(name, args) as PromiseLike<unknown> & { setHeader?: (k: string, v: string) => unknown };
+      if (name !== 'pack_for_players') return real;
+      const builder = {
+        setHeader: (key: string, value: string) => (real.setHeader?.(key, value), builder),
+        abortSignal: () => builder,
+        then: (done: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => gate.then(() => real).then(done, fail),
+      };
+      return builder;
+    }) as never);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
+    const movement = await screen.findByRole('region', { name: 'Movement' });
+    expect(await within(movement).findByRole('button', { name: /412 of 800 coins’ weight/ })).toBeTruthy();
+    release();
+    expect(await within(movement).findByRole('button', { name: /512 of 800 coins’ weight/ })).toBeTruthy();
   });
 });

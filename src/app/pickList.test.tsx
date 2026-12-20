@@ -16,6 +16,7 @@ import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -73,10 +74,10 @@ const classesOffered = async (campaignId: string) => {
 };
 
 describe('set-up step 3: a pick list (56-1, 56-2)', () => {
-  // Purpose: the row says "0 of 3 allowed"; two switches in its pop-up, then closing, give one toast, "Allowed 2 new
-  // classes.", and the row and the head's count follow; the campaign keeps them when created, and creation offers only
-  // those two beside the setting's own class, saying nothing of the third.
-  it('allows members, one toast on close, kept when the campaign is created; creation offers only those', async () => {
+  // Purpose: the row says "0 of 3 allowed"; two switches in its pop-up, then closing, give no toast (page 92 part 2,
+  // 92-6): the row and the head's count follow; the campaign keeps them when created, and creation offers only those
+  // two beside the setting's own class, saying nothing of the third.
+  it('allows members, no toast on close, kept when the campaign is created; creation offers only those', async () => {
     packs();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -93,8 +94,8 @@ describe('set-up step 3: a pick list (56-1, 56-2)', () => {
     await user.click(sheet.getByRole('switch', { name: 'Reed witch' }));
     await user.click(sheet.getByRole('switch', { name: 'Heron knight' }));
     await user.click(sheet.getByRole('button', { name: 'Close' }));
-    expect(await screen.findByText('Allowed 2 new classes.')).toBeTruthy();
-    expect(zineGroup().getByRole('button', { name: 'New classes: 2 of 3 allowed. Change' })).toBeTruthy();
+    expect(await zineGroup().findByRole('button', { name: 'New classes: 2 of 3 allowed. Change' })).toBeTruthy();
+    expect(screen.queryByText('Allowed 2 new classes.')).toBeNull();
     expect(zineGroup().getByText('2 rules, 1 on')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
     await waitFor(() => expect(world.tables.campaign_packs.find((l) => l.pack_id === 'pack-zine')?.option_choices).toMatchObject({ '$pick:reed-witch': 'on', '$pick:heron-knight': 'on' }));
@@ -118,7 +119,7 @@ describe('the Rules tab: a pick list', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     const rules = within(await screen.findByRole('region', { name: 'Rules for this campaign' }));
     const zine = within(await rules.findByRole('region', { name: 'The Reed Zine' }));
     await user.click(zine.getByRole('button', { name: /^Optional rules, / }));
@@ -129,9 +130,9 @@ describe('the Rules tab: a pick list', () => {
   const logged = () => world.tables.events.filter((e) => e.type === 'rules.setOptions').length;
 
   // Purpose: three quick switches each save at once as one logged rules.setOptions, none undoing another; closing gives
-  // one toast, "Allowed 3 new classes.", whose Undo switches all three off again in one more change; the rule beside
-  // them keeps its choice throughout.
-  it('saves each switch, one toast on close, its Undo one change reversing all three', async () => {
+  // no toast (page 92 part 2, 92-6), the row's count says it; a switch tapped again switches its member off in one more
+  // change; the rule beside them keeps its choice throughout.
+  it('saves each switch, no toast on close, a second tap one more change', async () => {
     const campaignId = campaign({ 'start-zero': 'on' });
     const { user, zine } = await openList();
     await user.click(zine.getByRole('button', { name: 'New classes: 0 of 3 allowed. Change' }));
@@ -141,14 +142,15 @@ describe('the Rules tab: a pick list', () => {
     expect(logged()).toBe(3);
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     await user.click(sheet.getByRole('button', { name: 'Close' }));
-    expect(await screen.findByText('Allowed 3 new classes.')).toBeTruthy();
     expect(await zine.findByRole('button', { name: 'New classes: 3 of 3 allowed. Change' })).toBeTruthy();
+    expect(screen.queryByText('Allowed 3 new classes.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(await classesOffered(campaignId)).toEqual(['Bog Mage', 'Eel-catcher', 'Heron knight', 'Reed witch']);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(stored()).toEqual({ 'start-zero': 'on', '$pick:reed-witch': 'off', '$pick:heron-knight': 'off', '$pick:eel-catcher': 'off' }));
+    await user.click(zine.getByRole('button', { name: 'New classes: 3 of 3 allowed. Change' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'New classes' })).getByRole('switch', { name: 'Eel-catcher' }));
+    await waitFor(() => expect(stored()).toEqual({ 'start-zero': 'on', '$pick:reed-witch': 'on', '$pick:heron-knight': 'on', '$pick:eel-catcher': 'off' }));
     expect(logged()).toBe(4);
-    expect(await zine.findByRole('button', { name: 'New classes: 0 of 3 allowed. Change' })).toBeTruthy();
-    expect(await classesOffered(campaignId)).toEqual(['Bog Mage']);
+    expect(await classesOffered(campaignId)).toEqual(['Bog Mage', 'Heron knight', 'Reed witch']);
   });
 
   // Purpose: Allow all is one save, and a retired campaign's list says why on a tap and opens nothing (never disabled).

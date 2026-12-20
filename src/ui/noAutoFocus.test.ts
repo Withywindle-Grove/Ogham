@@ -42,12 +42,19 @@ const FOCUS_CALLS: Record<string, number> = {
   // button or a row's radio, never a field.
   '/src/app/EncounterTables.tsx': 3,
   '/src/app/NewCampaign.tsx': 1,
+  // Back to the Menu bar's ≡ when the log opened from the drawer closes (mpd-2, #1167): a button.
+  '/src/app/MenuBarStart.tsx': 1,
   '/src/app/RulesBrowser.tsx': 1,
   '/src/app/RulesForCampaign.tsx': 1,
+  // A row of "Waiting for you" opened by a tap (S8a, #857's review): its card's first button or link, or its heading,
+  // never a text field.
+  '/src/app/sceneWaiting.tsx': 1,
   // The GM's place page (#785): focus given back to where it already was, inside a waiting card whose node just moved
-  // between the strip and the page; never a field the GM hadn't tapped. And (S8a, #857's review) a row of "Waiting for
-  // you" opened by a tap: its card's first button or link, or its heading, never a text field.
-  '/src/app/sceneWaiting.tsx': 2,
+  // between the strip, the page and a pop-up; never a field the GM hadn't tapped (moved out of sceneWaiting.tsx, #1333).
+  '/src/app/waitingCardMoves.ts': 1,
+  // The GM's folded header (FB-6, #1372): the band folding away with the focus in it hands the focus to the strip's
+  // Next turn, else ≡; both buttons, never a field.
+  '/src/app/headerFold.tsx': 1,
   // Its first control or the card on open (never a field), Tab's two wraps round its controls, and (fix-dialog-focus-on-
   // close) back to the control that opened it on every close where focus fell to the page: a control the person had
   // tapped or tabbed to, so never a field the cursor wasn't in already.

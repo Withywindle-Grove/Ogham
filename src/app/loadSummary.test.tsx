@@ -147,9 +147,24 @@ describe('the load bar, variant "speed said once" (the Player screen)', () => {
     const { container } = render(<LoadSummary load={coin(383)} rules={coinRules} from={[]} speedOnce />);
     expect(top(container)).toBe('Unhurried');
     expect(container.textContent).not.toMatch(/speed/i);
-    expect(container.querySelector('.pack__bar')).toBeTruthy();
-    // In coins' weight, as frame P1 says it (Francis's fix 6 of 19 Nov 2026).
-    expect(screen.getByText('383 of 1,200 coins’ weight')).toBeTruthy();
+    // The load bar (M1): a block a level, the first part filled (383 of 450), the second empty.
+    expect(container.querySelectorAll('.load-bar__block')).toHaveLength(2);
+    expect([...container.querySelectorAll<HTMLElement>('.load-bar__fill')].map((f) => f.style.inlineSize)).toEqual(['85.1%', '0%']);
+    // The Load tile's line (85-N, pt-51): the load of the most, then the next level and where it starts.
+    expect(screen.getByText('383 of 1,200, Bowed at 450')).toBeTruthy();
+  });
+
+  // Purpose: in the last level there is no next level to name, so the line is the load of the most alone (85-N).
+  it('names no next level in the last one', () => {
+    render(<LoadSummary load={coin(999)} rules={coinRules} from={[]} speedOnce />);
+    expect(screen.getByText('999 of 1,200')).toBeTruthy();
+  });
+
+  // Purpose: a level with no name (B16) is never named as the next one; the line keeps the figures alone.
+  it('leaves out an unnamed next level', () => {
+    const unnamed = { ...coinRules, coin: { ...coinRules.coin!, tiers: [coinRules.coin!.tiers[0]!, { ...coinRules.coin!.tiers[1]!, label: '' }] } } as EncumbranceRules;
+    render(<LoadSummary load={coin(100)} rules={unnamed} from={[]} speedOnce />);
+    expect(screen.getByText('100 of 1,200')).toBeTruthy();
   });
 
   // Purpose: every other screen (the Pack, the overview, starting gear, the full sheet) still reads the tier with its speed.
@@ -162,8 +177,8 @@ describe('the load bar, variant "speed said once" (the Player screen)', () => {
   it('reads an empty pack: the first tier, an empty bar, 0 of the most', () => {
     const { container } = render(<LoadSummary load={coin(0)} rules={coinRules} from={[]} speedOnce />);
     expect(top(container)).toBe('Unhurried');
-    expect((container.querySelector('.pack__fill') as HTMLElement).style.width).toBe('0%');
-    expect(screen.getByText('0 of 1,200 coins’ weight')).toBeTruthy();
+    expect([...container.querySelectorAll<HTMLElement>('.load-bar__fill')].map((f) => f.style.inlineSize)).toEqual(['0%', '0%']);
+    expect(screen.getByText('0 of 1,200, Bowed at 450')).toBeTruthy();
   });
 
   // Purpose: a heavy pack (999) names the later tier alone, marked as a warning, with its figures and no speed.
@@ -171,7 +186,7 @@ describe('the load bar, variant "speed said once" (the Player screen)', () => {
     const { container } = render(<LoadSummary load={coin(999)} rules={coinRules} from={[]} speedOnce />);
     expect(top(container)).toBe('Bowed');
     expect(container.querySelector('.pack__tier--warn')).toBeTruthy();
-    expect(screen.getByText('999 of 1,200 coins’ weight')).toBeTruthy();
+    expect(screen.getByText('999 of 1,200')).toBeTruthy();
   });
 
   // Purpose: over the most, beside the speed card, the load card shows the warning sign with no words (the speed card
@@ -180,9 +195,27 @@ describe('the load bar, variant "speed said once" (the Player screen)', () => {
     const { container } = render(<LoadSummary load={coin(1250)} rules={coinRules} from={[]} speedOnce />);
     expect(top(container)).toBe('');
     expect(container.querySelector('.pack__tier .warning-sign')).toBeTruthy();
-    expect(screen.getByText('1,250 of 1,200 coins’ weight')).toBeTruthy();
+    expect(screen.getByText('1,250 of 1,200')).toBeTruthy();
+    // Over the most the whole bar is full, in the warning colour.
+    expect(container.querySelector('.load-bar--over')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Stuck in the mud' }));
     expect(screen.getByText('Bowed: up to 1,200 coins, Crawling')).toBeTruthy();
+  });
+
+  // Purpose (#1133 B, K1; Francis, 2026-12-17: "behind i"): small gear's weight is not under the bar; the tier's tap
+  // opens the levels in place (no levels pop-up passed), which say it; the Load tile's short line never says it. The
+  // levels' pop-up the app's hosts open says it too (burdenPopUp.test.tsx).
+  it('puts "Small gear counts as 40" in the levels the tier opens, not under the bar', async () => {
+    const misc = { ...coinRules, coin: { ...coinRules.coin!, miscGearCoin: 40 } } as EncumbranceRules;
+    const pack = render(<LoadSummary load={coin(173)} rules={misc} from={[]} />);
+    expect(screen.queryByText(/Small gear/)).toBeNull();
+    expect(screen.getByText('173 of 1,200 coins')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Unhurried, speed 125' }));
+    expect(screen.getByText('Small gear counts as 40 coins’ weight.')).toBeTruthy();
+    pack.unmount();
+    render(<LoadSummary load={coin(173)} rules={misc} from={[]} speedOnce />);
+    expect(screen.getByText('173 of 1,200, Bowed at 450')).toBeTruthy();
+    expect(screen.queryByText(/Small gear/)).toBeNull();
   });
 
   // Purpose: with no speed card (the Pack, the GM's overview), over the most still says the pack's words beside the sign.

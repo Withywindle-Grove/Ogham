@@ -3,6 +3,7 @@
 // (announced at once), a confirmation as a plain one; neither leaves anything in the page itself.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useEffect } from 'react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toastSeconds } from './parts.tsx';
 import { BookToasts, ErrorToast, NoticeToast, SAVED_DELAY_MS, ToastHost, useSavedToast, useToast } from './ToastHost.tsx';
@@ -83,18 +84,74 @@ describe('the delayed Saved toast', () => {
 describe('how long a toast lasts', () => {
   afterEach(() => vi.useRealTimers());
 
-  // Purpose: a toast is app-wide 5 seconds (tr-2, 2026-11-25; was 6, mm-6): still there at 4.9, gone at 5.
-  it('is still there at 4.9 seconds and gone at 5', () => {
+  // Purpose: a toast is app-wide 3 seconds (page 92 part 2, ⚑ 8, 2026-12-17; was 5, tr-2): still there at 2.9, gone at 3.
+  it('is still there at 2.9 seconds and gone at 3', () => {
     vi.useFakeTimers();
     render(
       <ToastHost>
         <NoticeToast message="Moved Oath." />
       </ToastHost>,
     );
-    act(() => vi.advanceTimersByTime(4900));
+    act(() => vi.advanceTimersByTime(2900));
     expect(screen.getByRole('status').textContent).toBe('Moved Oath.');
     act(() => vi.advanceTimersByTime(100));
     expect(screen.queryByRole('status')).toBeNull();
+  });
+});
+
+// Page 92 part 2, ⚑ 9 (2026-12-17): any tap elsewhere, or a swipe on it, closes the toast; it has no close button.
+describe('how a toast closes early', () => {
+  let undone = 0;
+  let tapped = 0;
+  function Page() {
+    const show = useToast();
+    useEffect(() => show({ text: 'Dropped 3 torches', onUndo: () => (undone += 1) }), [show]);
+    return (
+      <button type="button" onClick={() => (tapped += 1)}>
+        Rope, 50 ft
+      </button>
+    );
+  }
+  const toast = () => document.querySelector('.toast') as HTMLElement | null;
+  const start = () => {
+    undone = 0;
+    tapped = 0;
+    render(
+      <ToastHost>
+        <Page />
+      </ToastHost>,
+    );
+  };
+
+  // Purpose: a tap anywhere outside the toast closes it at once, and that tap still does what it does.
+  it('closes at a tap elsewhere, and the tap still acts', async () => {
+    start();
+    await userEvent.click(screen.getByRole('button', { name: 'Rope, 50 ft' }));
+    expect(toast()).toBeNull();
+    expect(tapped).toBe(1);
+  });
+
+  // Purpose: a tap on the toast's own words or on its Undo is not a tap elsewhere: the words keep it, Undo runs once.
+  it('stays at a tap on its words, and its Undo runs', async () => {
+    start();
+    await userEvent.click(toast()!.querySelector('.toast__text')!);
+    expect(toast()).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(undone).toBe(1);
+    expect(toast()).toBeNull();
+  });
+
+  // Purpose: a swipe on the toast (a press moved a tap's width or more, any way) closes it; a smaller move is still a
+  // hold, so a finger that trembles keeps it.
+  it('closes at a swipe on it, and not at a small move', () => {
+    start();
+    const words = toast()!.querySelector('.toast__text')!;
+    fireEvent.pointerDown(words, { pointerType: 'touch', clientX: 100, clientY: 20 });
+    fireEvent.pointerMove(words, { pointerType: 'touch', clientX: 120, clientY: 24 });
+    expect(toast()).not.toBeNull();
+    fireEvent.pointerMove(words, { pointerType: 'touch', clientX: 180, clientY: 24 });
+    expect(toast()).toBeNull();
+    expect(undone).toBe(0);
   });
 });
 
@@ -129,16 +186,16 @@ describe('a held toast', () => {
     );
   };
 
-  // Purpose: a pointer over the toast holds it as long as it stays; moved away, the toast goes after the 3 seconds it
-  // had left, not a fresh 5.
+  // Purpose: a pointer over the toast holds it as long as it stays; moved away, the toast goes after the 2 seconds it
+  // had left, not a fresh 3.
   it('waits under a pointer and goes on with the time left', () => {
     start();
-    at(2000);
+    at(1000);
     fireEvent.pointerOver(toast(), { pointerType: 'mouse' });
     at(18000);
     expect(toast()).not.toBeNull();
     fireEvent.pointerOut(toast(), { pointerType: 'mouse' });
-    at(2900);
+    at(1900);
     expect(toast()).not.toBeNull();
     at(100);
     expect(toast()).toBeNull();
@@ -147,12 +204,12 @@ describe('a held toast', () => {
   // Purpose: focus on Undo holds the toast; focus leaving lets it go on with the time left.
   it('waits while focus is on its Undo', () => {
     start();
-    at(2000);
+    at(1000);
     focusUndo(true);
     at(18000);
     expect(toast()).not.toBeNull();
     focusUndo(false);
-    at(2900);
+    at(1900);
     expect(toast()).not.toBeNull();
     at(100);
     expect(toast()).toBeNull();
@@ -164,12 +221,12 @@ describe('a held toast', () => {
   for (const end of ['pointerUp', 'pointerCancel', 'pointerOut'] as const) {
     it(`a finger on its words holds it, and ${end} lets it go on`, () => {
       start();
-      at(2000);
+      at(1000);
       fireEvent.pointerDown(words(), { pointerType: 'touch' });
       at(18000);
       expect(toast()).not.toBeNull();
       fireEvent[end](end === 'pointerOut' ? toast() : words(), { pointerType: 'touch' });
-      at(2900);
+      at(1900);
       expect(toast()).not.toBeNull();
       at(100);
       expect(toast()).toBeNull();
@@ -205,8 +262,8 @@ describe('a held toast', () => {
     expect(toast()).toBeNull();
   });
 
-  // Purpose: a held toast is still replaced by a new one (tr-7), and the new one runs its own 5 seconds, not held.
-  it('is still replaced by a new one, which runs its own 5 seconds', () => {
+  // Purpose: a held toast is still replaced by a new one (tr-7), and the new one runs its own 3 seconds, not held.
+  it('is still replaced by a new one, which runs its own 3 seconds', () => {
     const { rerender } = start();
     fireEvent.pointerOver(toast(), { pointerType: 'mouse' });
     at(2000);
@@ -217,7 +274,7 @@ describe('a held toast', () => {
     );
     expect(words().textContent).toBe('Gave 2 rations to Bram');
     expect(toast().classList.contains('toast--held')).toBe(false);
-    at(4900);
+    at(2900);
     expect(toast()).not.toBeNull();
     at(100);
     expect(toast()).toBeNull();
@@ -233,22 +290,22 @@ describe('a held toast', () => {
   });
 });
 
-// tr-8 capped by tr-15, tr-16: an error stays 5 seconds, or 6 when its words take more than two lines, never more; its
-// lines are counted once, when it appears.
+// Page 92 part 2, ⚑ 8 (2026-12-17), keeping tr-15 and tr-16: an error stays 3 seconds, or 6 when its words take more
+// than two lines, never more; its lines are counted once, when it appears.
 describe('an error’s seconds', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
-  // Purpose: the rule itself: 5 for one or two lines, 6 for three, six or sixty, and 5 for an ordinary toast of six lines.
-  it('gives 5 up to two lines and 6 over, never more, and only to an error', () => {
-    expect(toastSeconds({ lines: 1, error: true })).toBe(5);
-    expect(toastSeconds({ lines: 2, error: true })).toBe(5);
+  // Purpose: the rule itself: 3 for one or two lines, 6 for three, six or sixty, and 3 for an ordinary toast of six lines.
+  it('gives 3 up to two lines and 6 over, never more, and only to an error', () => {
+    expect(toastSeconds({ lines: 1, error: true })).toBe(3);
+    expect(toastSeconds({ lines: 2, error: true })).toBe(3);
     expect(toastSeconds({ lines: 3, error: true })).toBe(6);
     expect(toastSeconds({ lines: 6, error: true })).toBe(6);
     expect(toastSeconds({ lines: 60, error: true })).toBe(6);
-    expect(toastSeconds({ lines: 6, error: false })).toBe(5);
+    expect(toastSeconds({ lines: 6, error: false })).toBe(3);
   });
 
   const wait = (ms: number) => {

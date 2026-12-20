@@ -5,10 +5,11 @@
 //   * the "What do you do?" button glows until the character is ready; then it reads "Search, ready" and stops glowing;
 //     a closed turn (Next turn) lights it again;
 //   * the sheet: "What do you do?" under "Wenna, turn 14", the setting's actions, then the place's, then Talk and plan
-//     and Something else…, the line asking the player to describe their aim, and Ready;
-//   * Ready sets the line through turnAction.set; the toast "Ready: Search" says the GM sees it, and its Undo clears
-//     the line (turnAction.clear) so the button glows again; a new choice replaces the old one;
-//   * Ready with nothing chosen, or Something else… with no words, explains why in a pop-up and writes nothing;
+//     and Something else, the line asking the player to describe their aim, and Ready;
+//   * Ready sets the line through turnAction.set and the button says it, with no toast (page 92 part 2, 92-7); a new
+//     choice replaces the old one;
+//   * Ready with nothing chosen, or Something else with no words, explains why in the pop-up from Ready (92-8) and
+//     writes nothing;
 //   * "The party this turn": the other characters of the group, each line or "Choosing…", never a chance;
 //   * a character in another group acts for its own group;
 //   * the turn tile carries the button, and the weather tile shows today's weather icon (else the built cloud).
@@ -129,25 +130,22 @@ describe('the sheet (82-3)', () => {
     const sheet = await screen.findByRole('dialog', { name: /What do you do\?/ });
     expect(within(sheet).getByText('Wenna, turn 14')).toBeTruthy();
     const actions = within(within(sheet).getByRole('group', { name: 'Actions' })).getAllByRole('button').map((b) => b.textContent);
-    expect(actions).toEqual(['Search', 'Listen', 'Ring the drowned bell', 'Talk and plan', 'Something else…']);
+    expect(actions).toEqual(['Search', 'Listen', 'Ring the drowned bell', 'Talk and plan', 'Something else']);
     expect(within(sheet).getByText(TURN_SHEET_WORDS.line)).toBeTruthy();
     expect(within(sheet).getByRole('button', { name: 'Ready' }).className).toContain('button-primary');
   });
 
-  // Purpose: Ready sends the choice; the toast confirms it and its Undo clears the line.
-  it('Ready sets the line, with the toast "Ready: Search" and an Undo that clears it', async () => {
+  // Purpose: Ready sends the choice and the button says it, with no toast (page 92 part 2, 92-7); its Undo is the
+  // log's (turnAction.set's row case in src/testing/answeredRows/dungeonTurn.ts checks the log's Undo).
+  it('Ready sets the line and the button reads "Search, ready", with no toast', async () => {
     draw();
     await userEvent.click(await screen.findByRole('button', { name: 'What do you do?' }));
     await userEvent.click(screen.getByRole('button', { name: 'Search' }));
     await userEvent.click(screen.getByRole('button', { name: 'Ready' }));
-    expect(await screen.findByText('Ready: Search')).toBeTruthy();
-    expect(screen.getByText('The GM sees it.')).toBeTruthy();
-    expect(live()).toMatchObject([{ actor_id: wenna, action_id: 'search', action_name: 'Search', group_number: 1 }]);
     expect(await screen.findByRole('button', { name: 'Search, ready' })).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(live()).toEqual([]));
-    expect(world.tables.turn_actions[0]!.closed).toBe('cleared');
-    expect(await screen.findByRole('button', { name: 'What do you do?' })).toBeTruthy();
+    expect(live()).toMatchObject([{ actor_id: wenna, action_id: 'search', action_name: 'Search', group_number: 1 }]);
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(screen.queryByText('Ready: Search')).toBeNull();
   });
 
   // Purpose: a new idea replaces the first until Next turn; the sheet opens on the current choice.
@@ -162,16 +160,16 @@ describe('the sheet (82-3)', () => {
     expect(live()).toMatchObject([{ action_id: 'ring-bell', action_name: 'Ring the drowned bell' }]);
   });
 
-  // Purpose: Ready never goes dead: tapped too soon it says why in a pop-up and writes nothing.
-  it('Ready with nothing chosen, or Something else… with no words, explains why', async () => {
+  // Purpose: Ready never goes dead: tapped too soon it says why in the pop-up from Ready (92-8) and writes nothing.
+  it('Ready with nothing chosen, or Something else with no words, explains why in the pop-up from Ready', async () => {
     draw();
     await userEvent.click(await screen.findByRole('button', { name: 'What do you do?' }));
     await userEvent.click(screen.getByRole('button', { name: 'Ready' }));
-    expect(await screen.findByRole('dialog', { name: TURN_SHEET_WORDS.pickFirst })).toBeTruthy();
+    expect((await screen.findByRole('status')).textContent).toContain(TURN_SHEET_WORDS.pickFirst);
     await userEvent.keyboard('{Escape}');
-    await userEvent.click(screen.getByRole('button', { name: 'Something else…' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Something else' }));
     await userEvent.click(screen.getByRole('button', { name: 'Ready' }));
-    expect(await screen.findByRole('dialog', { name: TURN_SHEET_WORDS.wordsFirst })).toBeTruthy();
+    expect((await screen.findByRole('status')).textContent).toContain(TURN_SHEET_WORDS.wordsFirst);
     expect(world.tables.turn_actions).toEqual([]);
     await userEvent.keyboard('{Escape}');
     await userEvent.type(screen.getByLabelText('What they do'), 'Pry a stone loose');

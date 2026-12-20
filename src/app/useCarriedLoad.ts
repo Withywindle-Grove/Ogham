@@ -1,6 +1,7 @@
 // A character's load as travel reads it (bq-5, sr-1): what they carry (approved lines, not the ones kept apart: animals,
 // vehicles) in the campaign's encumbrance mode, for the full sheet's Movement and its Pack load (sr-9). In armour
-// mode the GM's Carrying treasure switch counts (eq-3), as on the Pack tab, so the sheet's speed is travel's. Null
+// mode the GM's Carrying treasure switch counts (eq-3), as on the Pack tab, so the sheet's speed is travel's; their own
+// coin weighs one a coin (FB-11). Null
 // while it loads; "error" when it can't be read (Movement then keeps the character's own speed, silently).
 import { useEffect, useMemo, useState } from 'react';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
@@ -9,6 +10,7 @@ import type { CarriedLoad, EncumbranceRules } from '../modules/inventory/encumbr
 import { loadInventory, loadInventorySettings, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { carrierLines, carrierLoad } from '../modules/inventory/packView.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
+import { loadPurse, type Coins } from '../modules/inventory/purse.ts';
 
 export interface Carried {
   load: CarriedLoad;
@@ -30,7 +32,7 @@ export function useCarriedLoad(
   actorId: string,
   rules: EncumbranceRules | null,
   refresh: unknown = 0,
-  stored?: { lines: readonly InventoryLine[]; treasureSwitch: TreasureSwitch } | null,
+  stored?: { lines: readonly InventoryLine[]; treasureSwitch: TreasureSwitch; purse?: Coins | null } | null,
 ): Carried | null | 'error' {
   const [carried, setCarried] = useState<Carried | null | 'error'>(null);
   // On the store: the settings read again with each answer of its lines (a change of them ticks), not of the switch.
@@ -48,23 +50,26 @@ export function useCarriedLoad(
     };
   }, [db, campaignId, rules, refresh, storedLines]);
   const treasureSwitch = stored ? stored.treasureSwitch : null;
+  // On the store, the character's own coin (FB-11) comes with it (the Pack tab's slice), not from a read here: a read on
+  // each answer put one more request on every tap (the perf gate). A purse the reader can't see is no coin.
+  const purse = stored?.purse ?? null;
   const fromStore = useMemo((): Carried | null | 'error' => {
     if (!rules || !storedLines || mode === null) return null;
     if (mode === 'error') return 'error';
-    return { load: carrierLoad([...storedLines], actorId, rules, mode, treasureSwitch), lines: carrierLines([...storedLines], actorId, rules), mode, treasureSwitch };
-  }, [rules, storedLines, mode, actorId, treasureSwitch]);
+    return { load: carrierLoad([...storedLines], actorId, rules, mode, treasureSwitch, purse), lines: carrierLines([...storedLines], actorId, rules), mode, treasureSwitch };
+  }, [rules, storedLines, mode, actorId, treasureSwitch, purse]);
   useEffect(() => {
     if (!campaignId || !rules || stored !== undefined) return;
     let live = true;
-    Promise.all([loadInventory(db, campaignId), loadInventorySettings(db, campaignId), loadTreasureSwitch(db, actorId)]).then(
-      ([inventory, settings, treasureSwitch]) => {
+    Promise.all([loadInventory(db, campaignId), loadInventorySettings(db, campaignId), loadTreasureSwitch(db, actorId), loadPurse(db, campaignId, actorId).catch(() => null)]).then(
+      ([inventory, settings, treasureSwitch, purse]) => {
         if (!live) return;
         if (!inventory || !settings) {
           setCarried('error');
           return;
         }
         setCarried({
-          load: carrierLoad(inventory.lines, actorId, rules, settings.mode, treasureSwitch),
+          load: carrierLoad(inventory.lines, actorId, rules, settings.mode, treasureSwitch, purse),
           lines: carrierLines(inventory.lines, actorId, rules),
           mode: settings.mode,
           treasureSwitch,
