@@ -126,6 +126,27 @@ for (const size of SIZES) {
       await checked(page, `75-D3-${size.name === 'phone' ? 'P3-' : ''}training-mentor-${shot(size.width)}-${scheme}`);
     });
 
+    // Purpose (#1406; 92-T, 92-8): − at one week says "Training takes a week or more." in the pop-up from −, wholly in
+    // view over the sheet, with no centred pop-up and no toast; the weeks stay at 1. Pictures at 1180 and 375.
+    test(`the weeks' limit, said from − (${at})`, async ({ page }) => {
+      await opened(page, size.width, size.height, scheme, 'as=player&p1=1&levelUp=downtime&training=plan');
+      const sheet = await trainingSheet(page);
+      await sheet.getByRole('button', { name: 'Alone', exact: true }).click();
+      const field = sheet.getByRole('textbox', { name: 'Weeks' });
+      const lower = sheet.getByRole('button', { name: 'Lower Weeks' });
+      for (let i = 0; i < 10 && (await field.inputValue()) !== '1'; i++) await lower.click();
+      await expect(field).toHaveValue('1');
+      await lower.click();
+      const tip = page.locator('body > .button-tip');
+      await expect(tip).toBeVisible();
+      await expect(tip).toContainText(/^How many weeks/);
+      await expect(tip).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('dialog', { name: 'How many weeks' })).toHaveCount(0);
+      await expect(page.locator('.toast')).toHaveCount(0);
+      await expect(field).toHaveValue('1');
+      if (size.width === 1180 || size.width === 375) await checked(page, `1406-weeks-limit-${shot(size.width)}-${scheme}`);
+    });
+
     // Purpose (75-P4): with 210 herons in the purse the cost is short: the sheet says how short, in words, and still
     // lets the player ask (the GM decides).
     test(`the training sheet with the cost short (${at})`, async ({ page }) => {
@@ -164,5 +185,44 @@ for (const size of SIZES) {
       await ask.scrollIntoViewIfNeeded();
       await checked(page, `75-D4-gm-request-${shot(size.width)}-${scheme}`);
     });
+
+    // Purpose (#1406; 92-8; review of PR 1441, Important 1): Allow refused while the card is still on screen (the purse
+    // holds 210 herons of the 600) is said in the pop-up from Allow, wholly in view, with no toast; the card stays.
+    if (scheme === 'light' && (size.width === 1180 || size.width === 375)) {
+      test(`the GM's Allow refused, said from Allow (${at})`, async ({ page }) => {
+        await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm-short');
+        await openTab(page, 'Players');
+        const ask = page.getByText(/asks to train for level 4/).first();
+        await expect(ask).toBeVisible();
+        await ask.scrollIntoViewIfNeeded();
+        const allow = page.getByRole('button', { name: 'Allow' }).first();
+        await allow.click();
+        const tip = page.locator('body > .button-tip');
+        await expect(tip).toBeVisible();
+        await expect(tip).toBeInViewport({ ratio: 1 });
+        await expect(page.locator('.toast')).toHaveCount(0);
+        await expect(allow).toBeVisible();
+        await checked(page, `1406-allow-refused-${shot(size.width)}-light`);
+      });
+
+      // Purpose (#1406; 92-8; review 2 of PR 1441, nit 4): the same card behind the GM's Notices pop-up says the refused
+      // Allow from Allow too, over the pop-up, wholly in view, with no toast; the card stays.
+      test(`the GM's Allow refused in Notices, said from Allow (${at})`, async ({ page }) => {
+        await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm-short');
+        await page.getByRole('button', { name: /^Notices, \d+ waiting$/ }).first().click();
+        const notices = page.getByRole('dialog', { name: 'Notices' });
+        await expect(notices).toBeVisible();
+        await expect(notices.getByText(/asks to train for level 4/).first()).toBeVisible();
+        const allow = notices.getByRole('button', { name: 'Allow' }).first();
+        await allow.scrollIntoViewIfNeeded();
+        await allow.click();
+        const tip = page.locator('body > .button-tip');
+        await expect(tip).toBeVisible();
+        await expect(tip).toBeInViewport({ ratio: 1 });
+        await expect(page.locator('.toast')).toHaveCount(0);
+        await expect(allow).toBeVisible();
+        await checked(page, `1406-allow-refused-notices-${shot(size.width)}-light`);
+      });
+    }
   }
 }

@@ -71,7 +71,7 @@ export interface PreviewAbility {
   name: string;
   tag: 'New' | 'Changed';
   from: 'class' | 'race' | 'garb';
-  /** The garb's line under its name ("The Heron Mother’s garb, tier 3. Given free, into your pack"); '' for an ability. */
+  /** The garb's line under its name ("The Heron Mother’s tier 3 garb. Given free, into your pack"); '' for an ability. */
   sub: string;
   /** The ability's own words (Read opens them). */
   note: string;
@@ -82,7 +82,7 @@ export interface PreviewAbility {
   /** The garb's items, given free into the pack (lu-27). */
   itemIds?: string[];
   /**
-   * A garb tier's words for the level's record, its toast and its log line ("The Heron Mother’s garb, tier 3"): its
+   * A garb tier's words for the level's record, its toast and its log line ("The Heron Mother’s tier 3 garb"): its
    * patron and tier, never its items, which the owner may not know yet (hard rule 5; review of #1049 delta 2, Important 1).
    */
   garb?: string;
@@ -215,18 +215,23 @@ function garbOf(input: LevelUpPreviewInput): PreviewAbility[] {
   const patron = input.patron;
   return patron.garb
     .filter((tier) => tier.atSpellLevel > was && tier.atSpellLevel <= now)
-    .map((tier) => ({
-      garb: `${possessive(patron.name)} garb, tier ${tier.atSpellLevel}`,
-      key: `garb:${tier.atSpellLevel}`,
-      name: tier.itemIds.map((id) => input.itemName(id) ?? id).join(', ') || tier.text,
-      tag: 'New' as const,
-      from: 'garb' as const,
-      sub: `${possessive(patron.name)} garb, tier ${tier.atSpellLevel}. Given free, into your pack`,
-      note: tier.text,
-      uses: null,
-      change: null,
-      itemIds: tier.itemIds,
-    }));
+    .map((tier) => {
+      // One phrase, with no comma of its own, for the gain's words and the line under it (#1378; level-up sitting C,
+      // 18 Dec 2026, question 6): a comma would read as two gains in the toast's list.
+      const garb = `${possessive(patron.name)} tier ${tier.atSpellLevel} garb`;
+      return {
+        garb,
+        key: `garb:${tier.atSpellLevel}`,
+        name: tier.itemIds.map((id) => input.itemName(id) ?? id).join(', ') || tier.text,
+        tag: 'New' as const,
+        from: 'garb' as const,
+        sub: `${garb}. Given free, into your pack`,
+        note: tier.text,
+        uses: null,
+        change: null,
+        itemIds: tier.itemIds,
+      };
+    });
 }
 
 function choicesOf(input: LevelUpPreviewInput): PreviewChoice[] {

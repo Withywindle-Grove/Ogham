@@ -99,6 +99,8 @@ describe("the players' weather roll (M5b)", () => {
     const due = within(await card());
     expect(due.getByText('Weather due')).toBeTruthy();
     await user.type(due.getByLabelText('Roll d6 for the weather'), '5');
+    // Enter roll draws the dice at the left of its word (#1133 C-15).
+    expect(due.getByRole('button', { name: 'Enter roll' }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
     await user.click(due.getByRole('button', { name: 'Enter roll' }));
     const shown = within(await screen.findByRole('region', { name: "Today's weather" }));
     expect(shown.getByText("Today's weather: Sucking mud")).toBeTruthy();

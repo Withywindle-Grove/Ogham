@@ -13,7 +13,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { KindChips, KindGroup, PackRow } from '../ui/packList.tsx';
 import { RulesBrowser } from './RulesBrowser.tsx';
 import { PicturesLeftBehindRow } from './PicturesLeftBehind.tsx';
-import { RowList } from '../ui/parts.tsx';
+import { InfoButton, RowList } from '../ui/parts.tsx';
 import { writtenMetaId } from '../modules/library/packMeta.ts';
 import { readStatBlockLayout } from '../modules/library/statBlockLayout.ts';
 
@@ -23,6 +23,13 @@ const KIND_NOTES: Record<PackKind, string> = {
   adventure: 'any number',
   homebrew: 'sits above everything',
 };
+
+/** The setting rules step's words (#1133 R4-4, R4-5, Francis 2026-12-19): the fact on the face, the how-to behind an ⓘ. */
+export const SETUP_WORDS = {
+  emptyLibrary: 'Nothing in your library yet.',
+  importHow: 'Import a file to add some, or go on and add setting rules later.',
+  createNow: 'Create campaign now keeps the defaults for the steps left.',
+} as const;
 
 const PACKS_HELP =
   'Most campaigns play with one setting rules pack. Add an adventure to run it, and homebrew to change the rules your way. ' +
@@ -74,6 +81,7 @@ export function SetupPacksStep({
   counter: { at: number; of: number };
 }) {
   const importId = useId();
+  const [about, setAbout] = useState<'import' | 'now' | null>(null);
   const [shown, setShown] = useState<PackKind | 'all'>('all');
   const [browsing, setBrowsing] = useState<{ pack: LibraryPack; entries: PackEntry[] | null | 'loading' } | null>(null);
   const packs = Array.isArray(library) ? library : [];
@@ -122,18 +130,22 @@ export function SetupPacksStep({
       help={PACKS_HELP}
       onBack={onBack}
       footExtra={
-        <span className="new-campaign__import">
-          <label htmlFor={importId} className="button-secondary button-secondary--small new-campaign__file-button">
-            Import a file
-          </label>
-          <input
-            id={importId}
-            className="new-campaign__file"
-            type="file"
-            // No "accept" list: on an iPhone, files from Google Drive can show greyed out with one (M4b gate); the import reads and checks the file.
-            onChange={onImport}
-          />
-        </span>
+        <>
+          <span className="new-campaign__import">
+            <label htmlFor={importId} className="button-secondary button-secondary--small new-campaign__file-button">
+              Import a file
+            </label>
+            <input
+              id={importId}
+              className="new-campaign__file"
+              type="file"
+              // No "accept" list: on an iPhone, files from Google Drive can show greyed out with one (M4b gate); the import reads and checks the file.
+              onChange={onImport}
+            />
+          </span>
+          {/* #1133 R4-4 (Francis, 2026-12-19): the empty library's how-to went behind an ⓘ beside Import a file. */}
+          {Array.isArray(library) && library.length === 0 && <InfoButton label="Import a file" onOpen={() => setAbout('import')} />}
+        </>
       }
       hint={hint}
       onNext={onNext}
@@ -141,7 +153,7 @@ export function SetupPacksStep({
     >
       {library === null && <p role="status">Opening your library…</p>}
       {library === 'error' && <p className="form-error">Couldn't load your library. You can still go on, and add setting rules later.</p>}
-      {Array.isArray(library) && library.length === 0 && <p className="auth__meta">Nothing in your library yet. Import a file to add some, or go on and add setting rules later.</p>}
+      {Array.isArray(library) && library.length === 0 && <p className="auth__meta">{SETUP_WORDS.emptyLibrary}</p>}
       {packs.length > 0 && <KindChips kinds={present} total={packs.length} selected={showing} onSelect={setShown} />}
       {groups.map((group) => (
         <KindGroup key={group.kind} title={group.title} count={group.items.length} note={KIND_NOTES[group.kind]}>
@@ -167,12 +179,18 @@ export function SetupPacksStep({
           })}
         </KindGroup>
       ))}
-      <p className="auth__meta new-campaign__now">
+      {/* #1133 R4-5 (Francis, 2026-12-19): what Create campaign now does went behind an ⓘ beside it. */}
+      <div className="new-campaign__now">
         <button type="button" className="button-quiet" onClick={onCreateNow}>
           Create campaign now
-        </button>{' '}
-        keeps the defaults for the steps left.
-      </p>
+        </button>
+        <InfoButton label="Create campaign now" onOpen={() => setAbout('now')} />
+      </div>
+      {about && (
+        <Dialog label={about === 'import' ? 'Import a file' : 'Create campaign now'} onClose={() => setAbout(null)}>
+          <p className="reading">{about === 'import' ? SETUP_WORDS.importHow : SETUP_WORDS.createNow}</p>
+        </Dialog>
+      )}
       {browsed}
     </CreationStep>
   );

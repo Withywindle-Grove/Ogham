@@ -6,7 +6,7 @@
 //      #1334, notices-for-the-gm).
 //   2. The camp's talk, It worked and It didn't work, is one group across the step's row: one height, one width.
 //   3. The notices sheet's lone Next (the first of two notices) and lone Back (the last) stand at the foot's right
-//      (ft-1), as before the group, never at its left.
+//      (ft-1), as before the group, never at its left; Back carries its arrow and Next its chevron (#1133 C-29).
 //   4. With three notices, the second's Back and Next are one group across the foot (one height, one width), and Next
 //      pressed from the keyboard, which brings Back in, keeps the focus.
 // The notices open from the box on a phone and from the Menu bar's Notices on a tablet (mpd-3, #1168).
@@ -109,7 +109,7 @@ for (const size of SIZES) {
         }, words);
         expect(m.buttons, `${words} alone (${size.name})`).toBe(1);
         expect(Math.abs(m.footRight - m.right), `${words} at the foot's right (${size.name})`).toBeLessThanOrEqual(1);
-        expect(m.icon, `Back carries its arrow, Next none (${size.name})`).toBe(words === 'Back');
+        expect(m.icon, `Back carries its arrow, Next its chevron (#1133 C-29) (${size.name})`).toBe(true);
         await sheet.screenshot({ path: `test-results/layout-screens/1121a-notices-${picture}-${size.name}-light.png` });
         if (words === 'Next') {
           await sheet.getByRole('button', { name: 'Next' }).click();

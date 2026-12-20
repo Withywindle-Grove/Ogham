@@ -53,7 +53,7 @@ async function openCamp(page: Page, size: Size, scheme: Scheme) {
   await page.setViewportSize(size);
   await page.goto('/layout.html?as=gm&placePage=spots&session=running&taps=live');
   await page.getByRole('button', { name: /The Reed Camp/ }).click();
-  await page.getByRole('button', { name: 'Next day' }).click();
+  await page.getByRole('button', { name: 'Next day', exact: true }).click();
   await page.getByRole('button', { name: 'Notices, 1 waiting' }).click();
   const notices = page.getByRole('dialog', { name: 'Notices' });
   await notices.getByRole('button', { name: 'Miss' }).click();
@@ -156,7 +156,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test('the new day at the tap in the heading and the Menu bar, then the Rest tag beside ⋯, the Light tag on its tile and the camp card untagged', async ({ page }) => {
       await openCamp(page, TABLET, scheme);
       await advanceFromNow(page, 'hold');
-      await page.getByRole('button', { name: 'Next day' }).click();
+      await page.getByRole('button', { name: 'Next day', exact: true }).click();
       await expect(heading(page)).toHaveText('Fen trek, day 2');
       await expect(page.locator('.scene-bar__day').first()).toHaveText('Day 2');
       const toast = page.locator('.toast');
@@ -180,7 +180,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test('no answer: the day goes back with the fade and the error in the pop-up from Next day', async ({ page }) => {
       await openCamp(page, TABLET, scheme);
       await advanceFromNow(page, 'hold');
-      await page.getByRole('button', { name: 'Next day' }).click();
+      await page.getByRole('button', { name: 'Next day', exact: true }).click();
       await expect(heading(page)).toHaveText('Fen trek, day 2');
       await expect(buttonTip(page).getByRole('status')).toContainText("Not saved: the server didn't answer.", { timeout: 15_000 });
       await expect(heading(page)).toHaveText('Fen trek, day 1');
@@ -194,7 +194,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test('on a phone: the new day in the heading and the line at the top, the Rest tag beside ⋯, the Light tag on its tile', async ({ page }) => {
       await openCamp(page, PHONE, scheme);
       await advanceFromNow(page, 'hold');
-      await page.getByRole('button', { name: 'Next day' }).click();
+      await page.getByRole('button', { name: 'Next day', exact: true }).click();
       await expect(heading(page)).toHaveText('Fen trek, day 2');
       await expect(page.locator('.scene-bar--band .scene-bar__day')).toHaveText('Day 2');
       await page.waitForTimeout(1200);
@@ -212,9 +212,9 @@ test('Next day outdoors: no facts row on the GM band, the waiting tag on the Lig
   await page.setViewportSize(TABLET);
   await page.goto('/layout.html?as=gm&placePage=spots&session=running&daylight=1&outdoors=1&taps=live');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.getByRole('button', { name: 'Next day' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next day', exact: true })).toBeVisible();
   await advanceFromNow(page, 'hold');
-  await page.getByRole('button', { name: 'Next day' }).click();
+  await page.getByRole('button', { name: 'Next day', exact: true }).click();
   await expect(heading(page)).toContainText('day 2');
   await page.waitForTimeout(1200);
   await expect(page.getByRole('group', { name: 'Scene facts' })).toHaveCount(0);

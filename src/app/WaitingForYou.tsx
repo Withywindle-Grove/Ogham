@@ -301,6 +301,7 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
               {/* Approve, Edit first and Decline: one group, one size (la-4; page 79, 79-4 G2), the checkbox above it. */}
               <ButtonGroup>
                 <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => void decide(line, carrier, true)}>
+                  <Icon name="check-mark" size={20} />
                   Approve
                 </button>
                 {editing?.id !== line.id && (
@@ -315,6 +316,7 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
                   </button>
                 )}
                 <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => void decide(line, carrier, false)}>
+                  <Icon name="cancel" size={20} />
                   Decline
                 </button>
               </ButtonGroup>

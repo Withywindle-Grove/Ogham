@@ -8,9 +8,13 @@ import type { Db } from '../core/supabase.ts';
 import { noPlayRow, type CharacterPlay } from '../modules/characters/playState.ts';
 import { EntryPanel } from '../ui/creation.tsx';
 import { ButtonRow } from '../ui/parts.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { EntryPinStar } from './player/PlayerTraits.tsx';
 import type { spellFacts } from './spellFacts.ts';
+
+/** Behind the ⓘ in a spell's To cast notice (#1133 C-75, Francis 2026-12-19). */
+export const LEAVES_MEMORY = 'Once cast, it leaves your memory.';
 
 /**
  * A spell opened (loop 9a, RC-7; frame 84-F1 without "What it does in play", approved 2026-12-10, mt-7, mt-19): in the
@@ -83,7 +87,13 @@ export function SpellSheet({
         // The Notice look (mt-38 finding 1): a full box, no side bar.
         <p className="spell-sheet__need" role="note">
           <b>To cast:</b> {facts.castingNeeds}
-          {staysReady ? '' : ' Once cast, it leaves your memory.'}
+          {/* #1133 C-75 (Francis, 2026-12-19): "To cast" stays; what a cast does to the memory goes behind an ⓘ. */}
+          {staysReady ? '' : (
+            <>
+              {' '}
+              <InfoWords title="Once cast" words={LEAVES_MEMORY} />
+            </>
+          )}
         </p>
       )}
     </>

@@ -19,7 +19,8 @@ import type { PackPlace } from '../modules/expedition/placeTree.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { PlaceCard } from './PlaceCard.tsx';
-import { PlacePickerBody } from './PlacePicker.tsx';
+import { PlacePickerBody, PLACES_HOW } from './PlacePicker.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { PlacesSpecimens } from '../gallery/PlacesSpecimens.tsx';
 
 let world: FakeWorld;
@@ -131,11 +132,22 @@ describe('the picker', () => {
     expect(screen.getByRole('button', { name: /Heron Isle \(Hex\), 0412.*here now/ }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('with no packs listing places it says so and offers Other…; loading and offline say so; Move on, unnamed when allowed', async () => {
+  it('with no packs listing places it says so (how to get them behind an ⓘ) and offers Other…; loading and offline say so; Move on, unnamed when allowed', async () => {
     const picked: unknown[] = [];
     render(<PlacePickerBody places={[]} recent={[]} current={null} allowUnnamed onPick={(p) => picked.push(p)} />);
     expect(screen.getByText(/None of this campaign's packs lists places/)).toBeTruthy();
+    // #1133 C-61 (Francis, 2026-12-19): how to get places is off the face, behind an ⓘ beside the fact, and opens from it.
+    expect(screen.queryByText(/attach an adventure or a region/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: PLACES_HOW }));
+    const info = await screen.findByRole('dialog', { name: 'Places from your packs' });
+    expect(within(info).getByText(PLACES_HOW)).toBeTruthy();
+    await userEvent.click(within(info).getByRole('button', { name: 'Got it' }));
     await userEvent.click(screen.getByRole('button', { name: 'Other: a place that isn’t listed' }));
+    // #1133 C-20 (Francis, 2026-12-19): the typed place's two buttons carry the pin and the back arrow.
+    const pin = render(<Icon name="pin" size={20} />).container.querySelector('svg')!.innerHTML;
+    const back = render(<Icon name="back" size={20} />).container.querySelector('svg')!.innerHTML;
+    expect(screen.getByRole('button', { name: 'Move on, unnamed' }).firstElementChild!.innerHTML).toBe(pin);
+    expect(screen.getByRole('button', { name: 'Back to the list' }).firstElementChild!.innerHTML).toBe(back);
     await userEvent.click(screen.getByRole('button', { name: 'Move on, unnamed' }));
     expect(picked).toEqual([{ kind: 'unnamed' }]);
     cleanup();

@@ -11,6 +11,7 @@
 //   RestRule: the rule in the pack's words (ⓘ).
 import { useState } from 'react';
 import { Dialog } from '../ui/Dialog.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { InfoButton, StepSymbol } from '../ui/parts.tsx';
 import { ANSWER_WORDS, type RestAnswer, type RestFlow } from '../modules/expedition/restFlow.ts';
 import './Statuses.css';
@@ -100,9 +101,11 @@ export function RestPrompt({
             {many && <span className="rest-prompt__who">{line.name}</span>}
             {/* The screen's one accent button is the first open Rest (B18: only a prompt carries it). */}
             <button type="button" className={line.id === firstOpen ? 'button-primary' : 'button-secondary'} aria-label={many ? `Rest, ${line.name}` : 'Rest'} onClick={() => answer(line.id, 'rest')}>
+              <Icon name="camping-tent" size={24} />
               Rest
             </button>
             <button type="button" className="button-secondary" aria-label={many ? `Push on, ${line.name}` : 'Push on'} onClick={() => answer(line.id, 'push')}>
+              <Icon name="walk" size={24} />
               Push on
             </button>
             {!many && <InfoButton label="resting" onOpen={onRule} />}
@@ -153,6 +156,7 @@ export function RestPanel({
         <InfoButton label="resting" onOpen={onRule} />
         {onMinimise && (
           <button type="button" className="button-secondary button-secondary--small" onClick={onMinimise}>
+            <Icon name="collapse" size={20} />
             Minimise
           </button>
         )}
@@ -184,10 +188,13 @@ export function RestPanel({
       </ul>
       <div className="rest-panel__actions">
         <ButtonGroup>
+          {/* Each with its icon at the left (#1133 C-9, C-10): the tent rests, the walker pushes on. */}
           <button type="button" className="button-secondary" onClick={() => onAll('rest')}>
+            <Icon name="camping-tent" size={24} />
             Everyone rests
           </button>
           <button type="button" className="button-secondary" onClick={() => onAll('push')}>
+            <Icon name="walk" size={24} />
             No one rests
           </button>
         </ButtonGroup>

@@ -62,6 +62,7 @@ import { dieOf, RollRow } from '../ui/dice.tsx';
 import { forgetKept, keepPicks, type KeptPicks } from './keptCreation.ts';
 import { useBackWord, useCreationLeave, useLeaveWord } from '../ui/creation.tsx';
 import { Note, WarningLine } from '../ui/parts.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { AdjustTile, ApprovalFold, BookTable, CreationStep, EntryPanel, PickRow, PrimeXpTable, ScoresStrip, ScoreTile, ScoreTiles, StartOverCallout, TradeChips } from '../ui/creation.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
@@ -935,7 +936,7 @@ export function GuidedCreation({
       >
         {notice?.step === 'class' && !klass && <Note tone="info">{notice.text}</Note>}
         {classes.length === 0 && <p className="auth__meta">Your setting has no classes to pick from.</p>}
-        {open.length === 0 && classes.length > 0 && <p className="auth__meta">No class is open to this pick. Go back and change it, or ask your GM.</p>}
+        {open.length === 0 && classes.length > 0 && <p className="auth__meta">{NO_CLASS_OPEN}</p>}
         {/* The classes needing the GM's approval fold after the open ones (retest 2), each with the sign and why; a
             closed one's tap opens its entry, which offers Ask the GM to allow it (final drafts C). */}
         <div role="group" aria-label="Classes">
@@ -1301,6 +1302,9 @@ function AbilityExplained({ name, description, note, value, words, capped, onClo
   );
 }
 
+/** No class open to the pick: the fact only (#1133 R4-52, Francis 2026-12-19: the how-to sentence went). */
+export const NO_CLASS_OPEN = 'No class is open to this pick.';
+
 /**
  * "Pick a patron first" (14-05; cs-27, cs-50, picture creation/final 23-H5): Next on the Patron step with none picked.
  * One sentence why, and the two ways out as buttons, the accent outermost: back to the class step (as the pack names
@@ -1311,7 +1315,9 @@ export function PatronFirstDialog({ className, classStep, onBack, onChoose, prev
     <Dialog label="Pick a patron first" onClose={onChoose} preview={preview} noClose>
       <p className="reading">{`${aClass(className)} follows a patron.`}</p>
       <div className="dialog__actions">
+        {/* #1133 R3-14 (Francis, 2026-12-19): back to the class takes the back icon; Choose a patron has none that fits. */}
         <button type="button" className="button-secondary" onClick={onBack}>
+          <Icon name="back" size={20} />
           {`Back to ${classStep}`}
         </button>
         <button type="button" className="button-primary" onClick={onChoose}>
