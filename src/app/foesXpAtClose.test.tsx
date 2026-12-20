@@ -51,13 +51,16 @@ describe("the Foes' XP pop-up (86-A2, A4)", () => {
   const dialog = () => within(screen.getByRole('dialog', { name: 'Foes’ XP' }));
 
   // Purpose: the card's fixed count fills How many, the row's XP and the accent's sum follow it, and the pack's words
-  // stand under the table, their page behind ⓘ (86-A2; D6 of the 17 Dec redraw, #1330); No XP · Add is one button
+  // stand under the table, their page and the lead line behind ⓘ (86-A2; D6 of the 17 Dec redraw, #1330; #1133
+  // C-53); No XP · Add is one button
   // group, each with its icon at the left of its word (la-4; #1330).
   it('opens at a fixed count with the pack’s words, their page behind ⓘ, Add the one accent in a group', () => {
     pop(ask([lurkers]));
     expect((dialog().getByRole('textbox', { name: 'How many Bog lurker' }) as HTMLInputElement).value).toBe('2');
     expect(dialog().getByText('35 each')).toBeTruthy();
-    expect(dialog().getByText('Beaten or got past? Their XP goes to party XP, given out back in safety.')).toBeTruthy();
+    // The lead line is behind the first ⓘ (#1133 C-53), not on the face.
+    expect(dialog().queryByText('Beaten or got past? Their XP goes to party XP, given out back in safety.')).toBeNull();
+    expect(dialog().getByRole('button', { name: 'Beaten or got past? Their XP goes to party XP, given out back in safety.' }).className).toBe('info-button');
     expect(dialog().getByText(NOTE).className).toContain('foes-xp__rule');
     expect(dialog().queryByText(/From your setting/)).toBeNull();
     expect(dialog().getByRole('button', { name: 'From your setting: Fen Almanac, p. 31' }).className).toBe('info-button');

@@ -10,6 +10,7 @@ import { registry } from './services.ts';
 import './CampaignHeading.css';
 import { useLogVersion } from './campaignLog.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 
 /**
@@ -225,10 +226,13 @@ function EditCampaign({
       )}
       <div className="campaign-heading__actions">
         <ButtonGroup>
+          {/* #1133 R3-2 (Francis, 2026-12-19): icon left of each word. */}
           <button type="submit" className="button-secondary" aria-busy={busy}>
+            <Icon name="check-mark" size={20} />
             {busy ? 'Saving…' : 'Save'}
           </button>
           <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
+            <Icon name="cancel" size={20} />
             Cancel
           </button>
         </ButtonGroup>

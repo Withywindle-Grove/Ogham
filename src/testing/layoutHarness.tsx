@@ -1822,6 +1822,11 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
     });
 }
 
+// #1133 group c's pictures (review of PR 1439; tests/layout/campaignScreens1133cScenes.spec.ts), a block of its own:
+// ?g1133c=<scene>, the scenes in src/testing/la1133cCScenes.ts, after the creation world so they can change it.
+const g1133cScene = new URLSearchParams(window.location.search).get('g1133c');
+if (g1133cScene) (await import('./la1133cCScenes.ts')).seed1133cC(world, g1133cScene, { gm, sam, campaign, wren });
+
 // The GM's approval card with scores (plan dec-15 row 9, caf-8), only with ?gmWaiting=1: "The Fen Reckoning" on the
 // invented fixture pack, where Jo's Tam, a bog folk Lantern Warden, waits for the GM (Priya, ?as=gm). Tam's scores were
 // all left at the average (2d8: 9), none rolled; the kindred moved two of them (Nimbleness up one, Grit down one), so
@@ -2408,9 +2413,12 @@ if (p1Page && p1Head) {
   // the Warden's level 4 brings something to show: a row with new hit dice, attack and saves, Beacon call (New), Hark's
   // chance (Changed) and a Fen knack pick (`atLevels`). `previewset`: level 4 gains a set 2 hit points, no roll, and
   // nothing to choose (E3);
-  // `previewmessy`: a long-named new ability, and 12 What changes rows. Invented names and figures.
-  if (levelUpFlag === 'preview' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy') {
+  // `previewmessy`: a long-named new ability, and 12 What changes rows. `previewgarb` (#1378): as `previewset`, and Wren
+  // serves the Heron Mother, whose tier 2 garb (a reed mantle) comes with the second-level spells the Warden casts from
+  // level 4. Invented names and figures.
+  if (levelUpFlag === 'preview' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy' || levelUpFlag === 'previewgarb') {
     const messy = levelUpFlag === 'previewmessy';
+    const set = levelUpFlag === 'previewset' || levelUpFlag === 'previewgarb';
     const rules = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-lantern-rulesSet-lantern-road-rules')!;
     rules.data = { ...(rules.data as Record<string, unknown>), levelUp: { gates: [] } };
     const warden = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-fen-class-lantern-warden')!;
@@ -2418,12 +2426,13 @@ if (p1Page && p1Head) {
     const rows = data.progression as Record<string, unknown>[];
     const row4 = {
       level: 4, hitDice: '4d8', attack: 2, saves: { mire: 10, drown: 11, fever: 12, wisp: 13, barrow: 14 },
-      ...(levelUpFlag === 'previewset' ? { hpGain: { fixed: 2, addCon: false } } : {}),
+      ...(set ? { hpGain: { fixed: 2, addCon: false } } : {}),
+      ...(levelUpFlag === 'previewgarb' ? { spellSlots: [1, 1] } : {}),
     };
     const longName = 'The Lady of the Lanterns’ long-reaching beacon over the drowned stone';
     warden.data = {
       ...data,
-      progression: [...rows, row4],
+      progression: [...(levelUpFlag === 'previewgarb' ? rows.map((r) => ({ ...r, spellSlots: [1] })) : rows), row4],
       // Messy: a long title at level 4 and four class skills that rise, so What changes has 12 rows.
       ...(messy
         ? {
@@ -2437,7 +2446,19 @@ if (p1Page && p1Head) {
         { name: 'Hark', notes: 'When wading.', byLevel: [{ level: 1, chance: '6+ on d6' }, { level: 4, chance: '5+ on d6' }] },
       ],
     };
-    if (levelUpFlag !== 'previewset') world.tables.library_entries.push({
+    if (levelUpFlag === 'previewgarb') {
+      const fill = world.tables.library_entries.find((e) => e.pack_id === 'pack-p1-fen' && e.pack_entry_id === 'fen-fill-level')!;
+      const hook = fill.data as Record<string, unknown>;
+      fill.data = { ...hook, target: [...(hook.target as string[]), 'spellSlots'] };
+      const heron = { id: 'heron-mother', name: 'The Heron Mother', followers: { classes: ['lantern-warden'] }, holyGarb: [{ atSpellLevel: 2, text: 'A reed mantle, grey as the heron’s back', itemIds: ['reed-mantle'] }] };
+      // Ids as uuids: level.confirm sends the garb by its library entry ids, and the stand-in refuses another shape.
+      world.tables.library_entries.push(
+        { id: '0d5e0c1a-4b7e-4c3a-9a51-5f0e6a2b7c20', pack_id: 'pack-p1-fen', kind: 'patron', pack_entry_id: 'heron-mother', name: heron.name, data: heron },
+        { id: '0d5e0c1a-4b7e-4c3a-9a51-5f0e6a2b7c21', pack_id: 'pack-p1-fen', kind: 'item', pack_entry_id: 'reed-mantle', name: 'Reed mantle', data: { id: 'reed-mantle', name: 'Reed mantle', category: 'clothing', weight: 10 } },
+      );
+      Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { creation: { patron: { id: 'heron-mother', name: heron.name } } });
+    }
+    if (!set) world.tables.library_entries.push({
       id: 'entry-pack-p1-fen-traitList-fen-knack', pack_id: 'pack-p1-fen', kind: 'traitList', pack_entry_id: 'fen-knack', name: 'Fen knack',
       data: {
         id: 'fen-knack', name: 'Fen knack', atLevels: [1, 4, 8], forClasses: ['lantern-warden'], source: 'p. 22',
@@ -2462,7 +2483,7 @@ if (p1Page && p1Head) {
     line(9003, 'event.undo', gm, 'level_ups', record.id, record, { ...record, undone: true }, 'request-level-4-undo', 'event-9002', 5);
     line(9004, 'event.undo', gm, 'actors', p1Id, { id: p1Id, level: 4, hp_max: 25 }, { id: p1Id, level: 3, hp_max: 22 }, 'request-level-4-undo', 'event-9001', 5);
   }
-  // &training=plan|short|running|gm (LU10, #832; page 75, 75-D1 to D5, P3, P4), with &levelUp=downtime: the training is
+  // &training=plan|short|running|gm|gm-short (LU10, #832; page 75, 75-D1 to D5, P3, P4), with &levelUp=downtime: the training is
   // rolled (1d4 weeks), costs 50 herons a week times the level, and may be done alone (twice the weeks); three mentors
   // shown, one with a long name and one who trains another class; 840 herons in the purse. `short`: 210 herons, so the
   // cost is short (75-P4). `running`: the GM allowed it with Dame Orrin, week 1 of 3 (75-D5). `gm`: Wren asks the GM to
@@ -2485,7 +2506,7 @@ if (p1Page && p1Head) {
       currency: Array.isArray(data.currency) ? data.currency : [{ key: 'heron', label: 'herons', valueInBase: 1 }],
       levelUp: { gates: [{ kind: 'time', note: 'Wardens rise only between journeys, in downtime.', source: 'p. 40' }, training] },
     };
-    world.tables.purses.push({ id: 'purse-p1-training', campaign_id: campaignId, actor_id: p1Id, location_id: null, coins: { heron: trainingFlag === 'short' ? 210 : 840 }, version: 1 });
+    world.tables.purses.push({ id: 'purse-p1-training', campaign_id: campaignId, actor_id: p1Id, location_id: null, coins: { heron: trainingFlag === 'short' || trainingFlag === 'gm-short' ? 210 : 840 }, version: 1 });
     const mentor = (id: string, name: string, classes: string[], level: number, place: string) => ({
       // A marked mentor is a person (actor), as the database keeps one, so Shown and Show players find the row again.
       id, campaign_id: campaignId, actor_id: `actor-${id}`, pack_id: null, entry_id: null, from_pack: false, marked: true, shown: true, name, classes, level, trains_to: null, place, undone: false, version: 1, created_by: gm, created_at: '2026-12-11T07:00:00Z',
@@ -2500,7 +2521,9 @@ if (p1Page && p1Head) {
       world.tables.places.push({ id: 'place-p1-inn', campaign_id: campaignId, name: 'The Heron Inn', description: '', terrain_id: null, image_asset_id: null, safety: 'safe', settlement: null, version: 1, undone: false, created_by: gm, created_at: '2026-12-10T12:00:00Z', updated_at: '2026-12-10T12:00:00Z' });
       world.tables.group_places.push({ id: 'group-place-p1-inn', campaign_id: campaignId, expedition_id: 'expedition-p1-done', group_number: 1, place_id: 'place-p1-inn', shown: true, moved_on: false, undone: false, created_at: '2026-12-10T12:00:00Z' });
     }
-    if (trainingFlag === 'running' || trainingFlag === 'gm' || trainingFlag === 'gm-town') {
+    // `gm-short` (review of PR 1441, Important 1): as `gm`, with 210 herons in the purse, so the GM's Allow is refused
+    // while the card is still on screen (the cost is 600) and says so from Allow (92-8).
+    if (trainingFlag === 'running' || trainingFlag === 'gm' || trainingFlag === 'gm-town' || trainingFlag === 'gm-short') {
       const requestId = 'request-p1-training';
       const allowed = trainingFlag === 'running';
       world.tables.requests.push({
@@ -4398,6 +4421,15 @@ if (playersMap) {
   createRoot(root).render(
     <StrictMode>
       <EncounterRunLayoutPage state={encounterRun} db={world.db} gm={gm} campaignId={campaign} />
+    </StrictMode>,
+  );
+} else if (new URLSearchParams(window.location.search).get('la1133cE')) {
+  // #1133 C, group e's pictures (the review of PR 1443, finding 1; 1133cGroupE.spec.ts): states no other scene reaches,
+  // drawn alone (src/testing/la1133cEScenes.tsx). Its own block, so nothing else on this page changes.
+  const { La1133cEScene } = await import('./la1133cEScenes.tsx');
+  createRoot(root).render(
+    <StrictMode>
+      <La1133cEScene scene={new URLSearchParams(window.location.search).get('la1133cE')!} db={harnessDb(world.db)} gm={gm} campaignId={campaign} />
     </StrictMode>,
   );
 } else if (viewPopUps) {

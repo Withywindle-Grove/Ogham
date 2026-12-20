@@ -68,6 +68,7 @@ import { campaignUnits, DEFAULT_START_TIME, loadStartClock, setStartTime, startT
 import { loadFieldDefinitions } from '../modules/characters/fields.ts';
 import './EntryEditor.css';
 import { entriesInPlay, fieldsAddedBy, withFieldsAdded } from '../modules/library/optionGate.ts';
+import { scrollIntoViewOwn } from '../ui/ownScroll.ts';
 
 type Settings = Record<string, Json | undefined>;
 
@@ -202,7 +203,7 @@ export function RulesForCampaign({
     if (fieldsFocus === 0) return;
     const group = document.getElementById(`rules-group-${CHARACTER_FIELDS}`);
     group?.querySelector('button')?.focus();
-    group?.scrollIntoView?.({ block: 'start' });
+    scrollIntoViewOwn(group, { block: 'start' });
   }, [fieldsFocus]);
 
   // "Change rules for this campaign" (Setting rules): open the optional-rules groups (on a phone the first) and bring
@@ -217,7 +218,7 @@ export function RulesForCampaign({
       setSetting(found);
       const sources = (found ? stackOrder(found.packs) : []).filter((link) => found!.all.some((e) => e.kind === 'option' && e.packId === link.packId)).map((link) => sourceGroup(link.id));
       setOpen(single ? sources.slice(0, 1) : sources);
-      here.current?.scrollIntoView?.({ block: 'start' });
+      scrollIntoViewOwn(here.current, { block: 'start' });
     });
     return () => {
       current = false;

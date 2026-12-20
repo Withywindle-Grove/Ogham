@@ -14,6 +14,7 @@ import { chanceWords } from '../modules/expedition/play.ts';
 import type { ReadTable, TableRow } from '../modules/expedition/tables.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { DiceWords } from '../ui/dice.tsx';
+import { Icon } from '../ui/icons.tsx';
 import type { SetIconName } from '../ui/iconSet.ts';
 import { StackedButton, StepSymbol } from '../ui/parts.tsx';
 import { TableRollPopUp, type TableTap } from './EncounterTables.tsx';
@@ -207,14 +208,15 @@ export function ReminderCard({
                   </ButtonGroup></div>
                 <div className="scene-card__buttons scene-card__faces" role="group" aria-label={`Change the chance, ${line.name}`}>
                   {/* One tap applies ±1 (ruled 2026-10-29: journey 3 is Next turn → +1 → outcome). */}
+                  {/* Each with its icon at the left (#1133 C-5); the sign is its icon now, as Piece's "+" (#1133 B, I1). */}
                   <button type="button" className="button-secondary" aria-label={`−1 face, ${line.name}`} onClick={() => actions.onModifier(line, '', -1)}>
-                    −1
+                    <Icon name="minus" size={24} />1
                   </button>
                   <button type="button" className="button-secondary" aria-label={`+1 face, ${line.name}`} onClick={() => actions.onModifier(line, '', 1)}>
-                    +1
+                    <Icon name="plus" size={24} />1
                   </button>
                   <button type="button" className="button-secondary button-secondary--small" aria-label={`+ Modifier, ${line.name}`} onClick={() => setModifying(line)}>
-                    + Modifier
+                    <Icon name="plus" size={20} />Modifier
                   </button>
                 </div>
               </>
@@ -243,12 +245,13 @@ export function ReminderCard({
       <div className="scene-card__foot"><ButtonGroup>
           {more > 0 && (
             <button type="button" className="button-secondary button-secondary--small" onClick={() => setAll(true)}>
+              <Icon name="chevron-down" size={20} />
               {`${more} more`}
             </button>
           )}
           {clearable && (
             <button type="button" className="button-secondary" onClick={actions.onAllDone}>
-              All done
+              <Icon name="check-mark" size={24} />All done
             </button>
           )}
         </ButtonGroup></div>
@@ -320,10 +323,10 @@ function ModifierDialog({ line, onClose, onAdd }: { line: CardLine; onClose: () 
       </label>
       <div className="scene-card__buttons" role="group" aria-label="Faces"><ButtonGroup>
           <button type="button" className="button-secondary" aria-label="−1 face" onClick={() => onAdd(label.trim(), -1)}>
-            −1
+            <Icon name="minus" size={24} />1
           </button>
           <button type="button" className="button-secondary" aria-label="+1 face" onClick={() => onAdd(label.trim(), 1)}>
-            +1
+            <Icon name="plus" size={24} />1
           </button>
         </ButtonGroup></div>
     </Dialog>
@@ -367,7 +370,8 @@ export function HitPanel({
       {rowText ? (
         <p className="scene-card__note" role="status">{`Rolled: ${rowText}`}</p>
       ) : (
-        !onTables && !hit?.note && <p className="scene-card__note">No table for this check. Say what happens.</p>
+        // The fact only; "Say what happens." went (#1133 C-41).
+        !onTables && !hit?.note && <p className="scene-card__note">No table for this check.</p>
       )}
       {hit?.swap && <p className="scene-card__note">{`${hit.swap.season}: on ${hit.swap.chance.on.join(', ')} roll its table instead.`}</p>}
       {onTables && (
@@ -376,19 +380,18 @@ export function HitPanel({
         </button>
       )}
       <div className="scene-card__foot">
+        {/* Each with its icon at the left (#1133 C-7). "Players see this result." stands where Reveal is gone: the eye says it only while it shows (C-42, the driver's ruling of 19 Dec 2026). */}
         <button type="button" className={accent ? 'button-primary' : 'button-secondary'} onClick={onClose}>
-          Done
+          <Icon name="check-mark" size={24} />Done
         </button>
         {hidden ? (
           <button type="button" className="button-secondary button-secondary--small" onClick={onReveal}>
-            Reveal to players
+            <Icon name="eye" size={20} />Reveal to players
           </button>
-        ) : (
-          <span className="scene-card__note">Players see this result.</span>
-        )}
+        ) : <span className="scene-card__note">Players see this result.</span>}
         {onSend && (
           <button type="button" className="button-secondary button-secondary--small" onClick={() => onSend(rowText ?? (rollsTable(line) ? line.name : `${line.name}: a hit`))}>
-            Message
+            <Icon name="messages" size={20} />Message
           </button>
         )}
       </div>

@@ -26,6 +26,8 @@ import { foodKindOf } from '../modules/expedition/wildPack.ts';
 import { loadInventory, moveItem, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { Chip, Note, SkeletonRows, Stepper, SyncTag, ValueReturn } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -36,6 +38,14 @@ import { registry } from './services.ts';
 import './CampCard.css';
 import { possessive } from '../core/nameWords.ts';
 import { useViewer } from './playerView.ts';
+
+/** Words behind the camp card's ⓘ (#1133 C-34, C-35; Francis's pick of 19 Dec 2026): off the face, a tap away. */
+export const CAMP_WORDS = {
+  quick: 'Quick camp',
+  quickAbout: 'Quick camp: one tap, as the optional rule says. The night passes on Next day.',
+  nightGm: 'Next day asks it first, while the camp is up; a hit asks Which watch? on its waiting card.',
+  nightPlayer: 'The GM rolls it in the night.',
+} as const;
 
 export interface CampMember {
   id: string;
@@ -235,9 +245,11 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
             {/* A button group (la-4; 79-4 G2; #1121): one height, equal widths, filling the step's row. */}
             <ButtonGroup>
               <button type="button" className="button-secondary" onClick={() => void talkNow('worked')}>
+                <Icon name="check-mark" size={20} />
                 It worked
               </button>
               <button type="button" className="button-secondary" onClick={() => void talkNow('failed')}>
+                <Icon name="cross" size={20} />
                 It didn’t work
               </button>
             </ButtonGroup>
@@ -287,7 +299,8 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
           />
         );
       case 'night':
-        return <p className="camp__note">{gm ? 'Next day asks it first, while the camp is up; a hit asks Which watch? on its waiting card.' : 'The GM rolls it in the night.'}</p>;
+        // Its how-to opens from the ⓘ beside the step's name (#1133 C-34): nothing on the face.
+        return null;
       case 'sleep':
         return (
           <SleepStep
@@ -357,12 +370,19 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
       {refusal.sheet}
       <h3 className="camp__title">{title}</h3>
       {camp.quick ? (
-        <p className="camp__note">Quick camp: one tap, as the optional rule says. The night passes on Next day.</p>
+        // The how-to opens from the ⓘ beside "Quick camp" (#1133 C-35).
+        <p className="camp__name">
+          {CAMP_WORDS.quick}
+          <InfoWords title={CAMP_WORDS.quick} words={CAMP_WORDS.quickAbout} />
+        </p>
       ) : (
         <ol className="camp__steps">
           {info.steps.map((step) => (
             <li key={step.id} className="camp__step">
-              <p className="camp__name">{step.name}</p>
+              <p className="camp__name">
+                {step.name}
+                {step.part === 'night' && <InfoWords title={step.name} words={gm ? CAMP_WORDS.nightGm : CAMP_WORDS.nightPlayer} />}
+              </p>
               {step.note && <p className="camp__note">{step.note}</p>}
               <StepTap db={atOnce ? db : null} campaignId={campaign.id} keys={tapKeys(step)}>
                 {stepBody(step)}
@@ -463,7 +483,7 @@ function FuelSheet({ info, mine, carried, loading, onClose, onPut }: { info: Cam
         ) : fuel === null ? (
           <p className="camp__note">The setting names no firewood for this fire.</p>
         ) : rows.length === 0 ? (
-          <p className="camp__note">No firewood in your packs. Someone with some can add it, or gather more.</p>
+          <p className="camp__note">No firewood in your packs.</p>
         ) : (
           rows.map(({ m, line }) => (
             <div key={line.id} className="camp__row">

@@ -6,7 +6,7 @@
 //   name: 44 px high at least, its words wrapping inside the row, its block no taller than its rows. Two pieces are two
 //   rows, one under the other. 12 px (--space-3) stand between the bar and the rows, and between the rows and the sheet.
 //   A tap opens the pop-up in its own form: centred on a tablet, the sheet from the foot on a phone. The line scrolls
-//   away with the page, and the bar stays. Nothing scrolls sideways and axe finds no serious problem, in light and dark
+//   away with the page; the bar slides away too and comes back on a scroll up (#1461). Nothing scrolls sideways and axe finds no serious problem, in light and dark
 //   at 1180 × 820 and 375 px. Each run saves named pictures into layout-screens, for the built screen beside frame 60-8:
 //   full-sheet-flag-<width>-<scheme>.png (one piece) and full-sheet-flag-two-<width>-<scheme>.png.
 import { expect, type Page } from '@playwright/test';
@@ -75,6 +75,16 @@ for (const size of [
         await page.setViewportSize({ width: size.width, height: 400 });
         await page.locator('.sheet__foot').scrollIntoViewIfNeeded();
         await expect(lines(page)).not.toBeInViewport();
+        // The bar slides away on the scroll down (#1461), and a scroll up of 200 px brings it back with its title.
+        const row = page.locator('.top-row').first();
+        await expect(row).toHaveClass(/top-row--away/);
+        await page.evaluate(async () => {
+          for (let i = 1; i <= 4; i++) {
+            window.scrollBy(0, -50);
+            await new Promise((r) => requestAnimationFrame(() => r(null)));
+          }
+        });
+        await expect(row).not.toHaveClass(/top-row--away/);
         await expect(page.locator('.top-row__title')).toBeInViewport();
       });
 

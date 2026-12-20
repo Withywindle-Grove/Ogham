@@ -35,10 +35,27 @@ async function checked(page: Page, name: string) {
 
 /** The level notice's Level up, then the preview with the roll and the knack made, then Confirm. */
 async function confirmLevel(page: Page) {
+  await openSheet(page);
+  const sheet = page.getByRole('dialog', { name: /reaches level 4/ });
+  await sheet.getByRole('button', { name: 'Lower Hit points rolled' }).click();
+  await sheet.getByRole('button', { name: 'Fen knack, choose' }).click();
+  const picker = page.getByRole('dialog', { name: 'Fen knack' });
+  await picker.getByRole('checkbox', { name: /Reed-step/ }).click();
+  await picker.getByRole('button', { name: 'Done' }).click();
+  await sheet.getByRole('button', { name: 'Confirm level 4' }).click();
+  await expect(sheet).toHaveCount(0);
+}
+
+/** The level notice's Level up: the preview's sheet, open. */
+async function openSheet(page: Page) {
   await expect(page.locator('.player-level')).toBeVisible();
   // Where the notices open: the box on a phone, the bar's Notices on a tablet and a PC (as buttonGroup1121a.spec.ts).
   const box = page.locator('.notices-box, .top-row--menu-bar .notices-button').first();
   await expect(box).toBeVisible();
+  // The phone's box is drawn before the notices load, as "No notices": wait for the level notice (or a count) to reach
+  // it before reading its words. textContent does not wait, so it read "No notices", took the sheet's way and found no
+  // sheet (CI WebKit, 20 Dec).
+  if (await box.evaluate((el) => el.classList.contains('notices-box'))) await expect(box).toHaveText(/Ready for level 4|\d+ notices/);
   if (((await box.textContent()) ?? '').includes('Ready for level 4')) await box.click();
   else {
     await box.click();
@@ -58,13 +75,6 @@ async function confirmLevel(page: Page) {
   await page.getByRole('dialog', { name: 'Ready for level 4' }).getByRole('button', { name: 'Level up' }).click();
   const sheet = page.getByRole('dialog', { name: /reaches level 4/ });
   await expect(sheet).toBeVisible();
-  await sheet.getByRole('button', { name: 'Lower Hit points rolled' }).click();
-  await sheet.getByRole('button', { name: 'Fen knack, choose' }).click();
-  const picker = page.getByRole('dialog', { name: 'Fen knack' });
-  await picker.getByRole('checkbox', { name: /Reed-step/ }).click();
-  await picker.getByRole('button', { name: 'Done' }).click();
-  await sheet.getByRole('button', { name: 'Confirm level 4' }).click();
-  await expect(sheet).toHaveCount(0);
 }
 
 /** The GM's log, the way this width offers it (`openTab`, tests/layout/playerTabs.ts). */
@@ -91,6 +101,24 @@ for (const size of SIZES) {
       await expect(page.locator('.player-level')).toContainText('level 4');
       await checked(page, `75-F1-confirmed-toast-${shot(size.width)}-${scheme}`);
     });
+
+    // Purpose (#1378; 75-F1; review of PR 1440, Important 1): a level that brings a garb tier says it in the toast as
+    // "The Heron Mother’s tier 2 garb", one gain, with no comma of its own.
+    if (scheme === 'light' && (size.width === 1180 || size.width === 375)) {
+      test(`after Confirm, the toast names the garb (${at})`, async ({ page }) => {
+        await opened(page, size.width, size.height, scheme, 'as=player&p1=1&levelUp=previewgarb');
+        await openSheet(page);
+        const sheet = page.getByRole('dialog', { name: /reaches level 4/ });
+        await sheet.getByRole('button', { name: 'Confirm level 4' }).click();
+        await expect(sheet).toHaveCount(0);
+        const toast = page.locator('.toast').filter({ hasText: /reached level 4\. Hit points/ });
+        await expect(toast).toBeVisible();
+        await expect(toast).toContainText('Beacon call, The Heron Mother’s tier 2 garb.');
+        // The Player tab behind the toast has caught up (review 2 of PR 1440, nit 3), as the 75-F1 test waits.
+        await expect(page.locator('.player-level')).toContainText('level 4');
+        await checked(page, `1378-toast-garb-${shot(size.width)}-light`);
+      });
+    }
 
     // Purpose (75-F2; lu-31, lu-32): the GM's log names the level and the mentor, with the hit points and gains under
     // it; the GM's Undo line on top says the level waits again and the training stays done; a line's actions are one

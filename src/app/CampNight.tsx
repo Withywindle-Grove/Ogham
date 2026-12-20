@@ -15,10 +15,19 @@ import { offWatch, ordinal, putOnWatch, sleepRecords, splitEvenly, watchBoxCount
 import { campSleep as sleepFacts } from '../modules/expedition/sleep.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { Dialog } from '../ui/Dialog.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { Chip, Note, RemoveChip, Stepper, TickConfirm } from '../ui/parts.tsx';
 import type { CampInfo } from './campView.ts';
 import type { CampMember } from './CampCard.tsx';
 import { possessive } from '../core/nameWords.ts';
+
+/** Words behind the watches' ⓘ (#1133 C-39, C-40; Francis's pick of 19 Dec 2026). */
+export const WATCH_WORDS = {
+  everyone: 'Everyone is on a watch.',
+  moveHere: 'To move someone here, take them off their watch first (✕).',
+  cap: `Up to ${WATCH_MAX} on each watch.`,
+} as const;
 
 const hoursWords = (minutes: number) => (minutes % 60 === 0 ? `${minutes / 60} ${minutes === 60 ? 'hour' : 'hours'}` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`);
 
@@ -138,9 +147,14 @@ export function WatchesStep({ info, members, mine, watches, casters, order, onSe
                 ))}
             </div>
           ) : (
-            <p className="camp__note">Everyone is on a watch. To move someone here, take them off their watch first (✕).</p>
+            // The how-to opens from the ⓘ beside the fact (#1133 C-39).
+            <p className="camp__note">
+              {WATCH_WORDS.everyone}
+              <InfoWords title={WATCH_WORDS.everyone} words={WATCH_WORDS.moveHere} />
+            </p>
           )}
-          <p className="camp__note">{`Up to ${WATCH_MAX} on each watch.`}</p>
+          {/* The cap opens from an ⓘ at the right, where its line stood (#1133 C-40). */}
+          <InfoWords title={`Add to the ${ordinal(adding)} watch`} words={WATCH_WORDS.cap} end />
         </Dialog>
       )}
     </>
@@ -222,7 +236,9 @@ export function SleepStep({ info, step, gm, members, mine, entries, carried, fir
                   <p className="camp__note">{`${ability ? `Roll ${ability}` : 'Roll to sleep'}${mods ? `, ${mods}` : ''}`}</p>
                   <div className="camp__buttons">
                     <input className="travel__roll-input" inputMode="numeric" aria-label={`${possessive(m.name)} roll`} value={rolls[m.id] ?? ''} onChange={(e) => setRolls({ ...rolls, [m.id]: e.target.value })} />
+                    {/* Slept well takes the sleeper (#1133 C-4); Slept badly has no icon of the app's for its act. */}
                     <button type="button" className="button-secondary" onClick={() => onSleep(m, { roll: rolls[m.id], outcome: 'good' })}>
+                      <Icon name="night-sleep" size={24} />
                       Slept well
                     </button>
                     <button type="button" className="button-secondary" onClick={() => onSleep(m, { roll: rolls[m.id], outcome: 'bad' })}>

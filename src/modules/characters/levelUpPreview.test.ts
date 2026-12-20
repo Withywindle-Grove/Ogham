@@ -104,8 +104,9 @@ describe('Abilities and traits', () => {
   });
 
   // Purpose (story 65, lu-27; 75-E3): a garb tier reached with the new spell level, New and given free into the pack;
-  // its words for the record name the patron and tier, not the items (hard rule 5).
-  it('puts a garb tier reached at the new spell level in, given free', () => {
+  // its words for the record name the patron and tier, not the items (hard rule 5), as "The Heron Mother’s tier 3 garb",
+  // with no comma of its own (#1378; level-up sitting C, 18 Dec 2026, question 6).
+  it('puts a garb tier reached at the new spell level in, given free, as “The Heron Mother’s tier 3 garb”', () => {
     const patron = readPatron({
       packEntryId: 'heron-mother',
       name: 'The Heron Mother',
@@ -119,12 +120,12 @@ describe('Abilities and traits', () => {
       name: 'Silver-threaded stole',
       tag: 'New',
       from: 'garb',
-      sub: 'The Heron Mother’s garb, tier 3. Given free, into your pack',
+      sub: 'The Heron Mother’s tier 3 garb. Given free, into your pack',
       note: 'A silver-threaded stole',
       uses: null,
       change: null,
       itemIds: ['silver-stole'],
-      garb: 'The Heron Mother’s garb, tier 3',
+      garb: 'The Heron Mother’s tier 3 garb',
     });
   });
 });

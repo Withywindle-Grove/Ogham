@@ -47,7 +47,8 @@ async function passFirstScreen(page, ctx) {
   const asking = nameHeading(page);
   await campaigns.or(asking).first().waitFor();
   if (!(await asking.isVisible())) return;
-  await page.getByLabel('Your name').fill(BENCH_NAME);
+  // Exact: the name's ⓘ, "About Your name" (#1133 R4-59), has the words too.
+  await page.getByLabel('Your name', { exact: true }).fill(BENCH_NAME);
   await page.getByRole('button', { name: 'Continue' }).click();
   try {
     await campaigns.waitFor({ timeout: 30_000 });

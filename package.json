@@ -58,6 +58,7 @@
     "docs:fold": "node scripts/fold-09.mjs",
     "docs:merge": "node scripts/docs-merge.mjs",
     "pr-text:stale": "node scripts/pr-text-stale.mjs",
+    "handoffs": "node scripts/handoffs.mjs",
     "usage:report": "node scripts/usage-report.mjs"
   },
   "dependencies": {
