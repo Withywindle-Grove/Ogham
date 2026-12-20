@@ -107,12 +107,14 @@ export function sparkShown(line: Pick<InventoryLine, 'category' | 'identified' |
 }
 
 /**
- * Whether a line's type (its category's name) is left out for who looks (review of PR 1060, finding 1; pt-25, hard rule 5):
- * a player, on a magic-category line whose spark is not shown, sees it "as any plain thing", so no "Magic rings" in the
- * sheet's Type or Divide's line. The GM's own view always reads it. Until the database hides the category itself.
+ * Whether a line's type is left out for who looks (review of PR 1060; pt-25, hard rule 5; ruling (b), 20 Dec, 85-F1): a
+ * player reads no type on a line not identified whose "magic" is untold, whatever category it carries (the database sends
+ * the face's, "ring"), so the type never tells magic from plain; nor on a magic category whose spark is shut. The GM does.
  */
 export function typeHidden(line: Pick<InventoryLine, 'category' | 'identified' | 'revealedFields'>, gm: boolean): boolean {
-  return !gm && /(^|-)magic(-|$)/.test(line.category) && !sparkShown(line, false);
+  if (gm) return false;
+  if (line.identified === false && !(line.revealedFields ?? []).includes('magic')) return true;
+  return /(^|-)magic(-|$)/.test(line.category) && !sparkShown(line, false);
 }
 
 /**

@@ -310,6 +310,18 @@ describe('the Pack tab view model: things kept apart whose type is hidden', () =
   const skiff = () => line('Gull skiff', { category: 'magic-misc', revealedFields: ['magic'], details: { vehicle: {} } });
   const others = (groups: readonly PackTabGroup[]) => groups.flatMap((g) => (g.kind === 'other' ? [[g.category, names(g)]] : []));
 
+  // Purpose (second delta review of PR 1060, finding 3; Francis's ruling (b), 20 Dec): the database sends a hidden magic
+  // thing's face category ("misc" for "magic-misc"); a player's Pack still puts it in the last group with no category,
+  // never under "Misc", and a plain kept-apart thing beside it keeps its own group.
+  it('puts a hidden thing carrying its face’s category in the last group with no category, for a player', () => {
+    const face = line('Reed barge', { category: 'misc', identified: false, details: { vehicle: {} } });
+    const view = packTabView(input([face, cart()], { rules: noApart }));
+    expect(others(view.groups)).toEqual([
+      ['vehicle', ['Peat cart']],
+      ['', ['Reed barge']],
+    ]);
+  });
+
   it('puts an untold magic thing kept apart in one group with no category, last, for a player', () => {
     const view = packTabView(input([barge(), cart(), skiff()], { rules: noApart }));
     expect(others(view.groups)).toEqual([

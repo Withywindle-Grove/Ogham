@@ -186,15 +186,23 @@ describe('a row', () => {
       expect(markerOf(ring({ identified: true, revealedFields: ['name'] }), rules, { gm: true })).toBe('magic');
     });
 
-    // Purpose (review of PR 1060, finding 1; pt-25): a player does not read an untold magic thing's type, as with its
-    // spark; once "magic" is told, or on one never hidden, the type shows; the GM always reads it; a plain one always.
-    it('leaves the type out for a player exactly where the spark is hidden', () => {
+    // Purpose (review of PR 1060, finding 1 and second delta finding 3; pt-25; Francis's ruling (b) of 20 Dec): a player
+    // reads no type on a thing still hidden, whatever category its line carries (the face's "ring" as the database
+    // sends it, or the true one), so a plain unidentified thing says none either; once "magic" is told, or on one never
+    // hidden, the type shows; with the true name told and the spark shut, a magic category's type stays out; the GM
+    // always reads it.
+    it('leaves the type out for a player while the thing is hidden, whatever its category', () => {
       expect(typeHidden(ring(), false)).toBe(true);
+      expect(typeHidden(ring({ category: 'ring' }), false)).toBe(true);
+      expect(typeHidden(line('Rope', { identified: false }), false)).toBe(true);
       expect(typeHidden(ring({ identified: true, revealedFields: ['name'] }), false)).toBe(true);
+      expect(typeHidden(ring({ identified: true, revealedFields: ['name'], category: 'ring' }), false)).toBe(false);
       expect(typeHidden(ring({ revealedFields: ['magic'] }), false)).toBe(false);
+      expect(typeHidden(line('Old sword', { category: 'weapon', identified: false, revealedFields: ['magic'] }), false)).toBe(false);
       expect(typeHidden(line('Glow wand', { category: 'magic-wand' }), false)).toBe(false);
+      expect(typeHidden(line('Rope'), false)).toBe(false);
       expect(typeHidden(ring(), true)).toBe(false);
-      expect(typeHidden(line('Rope', { identified: false }), false)).toBe(false);
+      expect(typeHidden(ring({ category: 'ring' }), true)).toBe(false);
     });
 
     it('gives a plain thing no spark, for anyone', () => {

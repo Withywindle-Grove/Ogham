@@ -151,14 +151,17 @@ describe("the item's pop-up and the item's entry read alike (FX2-8)", () => {
     expect(sheet.textContent).not.toMatch(/Bonus|\+1|Value|Cost/);
   });
 
-  // Purpose (review of PR 1060, finding 1; its delta review's nit on ItemSheet's field line): outside the Pack tab, a
-  // player's sheet of an untold magic ring has no "Gear" line with the category's word; once "magic" is told, it has.
+  // Purpose (review of PR 1060, finding 1; its delta review's nit on ItemSheet's field line; second delta finding 3 and
+  // Francis's ruling (b), 20 Dec): outside the Pack tab, a player's sheet of an untold magic ring, carrying its face's
+  // category ("ring") as the database sends it, has no "Gear" line with the category's word; once "magic" is told, the
+  // line carries the true category and the sheet has it.
   it('leaves the category’s Gear line off an untold magic thing for its player, and shows it once magic is told', () => {
-    const ring = line('Plain silver ring', 'magic-ring', { category: 'magic-ring', slot: 'ring', weightCoin: 1 }, { identified: false });
+    const ring = line('Plain silver ring', 'ring', { category: 'ring', slot: 'ring', weightCoin: 1 }, { identified: false });
     const { unmount } = render(<Sheet item={ring} />);
     expect(fieldLines(screen.getByRole('region', { name: 'Plain silver ring' }))).toEqual(['Weight 1 coin']);
     unmount();
-    render(<Sheet item={{ ...ring, revealedFields: ['magic'] }} />);
+    const told = line('Plain silver ring', 'magic-ring', { category: 'magic-ring', slot: 'ring', weightCoin: 1 }, { identified: false });
+    render(<Sheet item={{ ...told, revealedFields: ['magic'] }} />);
     expect(fieldLines(screen.getByRole('region', { name: 'Plain silver ring' }))[0]).toBe('Gear Ring');
   });
 });

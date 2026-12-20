@@ -294,14 +294,16 @@ describe('Divide', () => {
 
 describe('what a player reads in Divide (review of PR 1060)', () => {
   it('does not name an untold magic thing’s type, only its weight', async () => {
-    // Purpose (finding 1; pt-25, hard rule 5): a hidden ring in the stash reads as any plain thing, so its line in
-    // Divide says no "Magic ring", as its sheet says no Type; the candlestick's line still says "Treasure, 20".
+    // Purpose (finding 1, second delta finding 3; pt-25, hard rule 5; Francis's ruling (b), 20 Dec): a hidden ring in the
+    // stash, carrying its face's category as the database sends it ("ring"), reads as any plain thing, so its line in
+    // Divide says no type, neither "Magic ring" nor "Ring", as its sheet says no Type; the candlestick's line still says
+    // "Treasure, 20".
     await divideWorld();
-    world.tables.inventory_lines.push({ ...line('line-ring', 'Plain silver ring', 'magic-ring', 5, { location: stashId() }), identified: false, appears_as: 'Plain silver ring', revealed_fields: [] });
+    world.tables.inventory_lines.push({ ...line('line-ring', 'Plain silver ring', 'ring', 5, { location: stashId() }), identified: false, appears_as: 'Plain silver ring', revealed_fields: [] });
     const { sheet } = await openDivide();
     const ring = thingGroup(sheet, 'Plain silver ring').closest('li')!;
     expect(ring.textContent).not.toMatch(/magic/i);
-    expect(within(ring as HTMLElement).getByText('5')).toBeTruthy();
+    expect(ring.querySelector('.divide__thing-meta')!.textContent).toBe('5');
     expect(within(sheet).getByText('Treasure, 20')).toBeTruthy();
   });
 
