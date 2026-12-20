@@ -1,0 +1,1 @@
+- 2026-12-08 — [pack] every adventure pack: one area piece per bold lead-in, with its full book text; the GM decides what to show — Francis (F-016, feedback log). A person's or creature's lead-in fills that one's own piece, never a second (pack pass 1, question 1, A, 2026-12-10). The Images role writes the dungeon map fields from the VTT side files (dungeon maps, PR 972).
