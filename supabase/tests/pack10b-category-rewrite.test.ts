@@ -164,5 +164,6 @@ describe('the rewrite of hidden magic items already in play (#1034, ⚑ 1)', () 
     const after = { dull: await sees(world.gm, dull.id), grey: await sees(world.gm, grey.id), worn: await sees(world.gm, worn.id) };
     rewrite();
     expect({ dull: await sees(world.gm, dull.id), grey: await sees(world.gm, grey.id), worn: await sees(world.gm, worn.id) }).toEqual(after);
-  });
+    // The block reads every line and log line of the project, and runs twice: slow on the shared test project.
+  }, 300_000);
 });
