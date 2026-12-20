@@ -1,7 +1,8 @@
 // The top row slides away on every screen, for players and the GM (#1461; Francis 20 Dec 2026: "The header should fold
 // on every screen player and gm"), with the GM's Scene fold's rules (FB-6; ff-4; headerFoldRules.ts):
 //   - at the top of the page, and until the page has scrolled past the row, it is as built;
-//   - a scroll down past it slides it away ('strip' in the fold's words: here nothing is left of it);
+//   - a scroll down past it slides its bar away ('strip' in the fold's words); what hangs below the bar (the GM's
+//     Compact time strip, DG2; the View band, page 32) and the cover over the status bar stay in view;
 //   - a scroll up of about 150 px brings it back over the page ('band'); a scroll down slides it away again;
 //   - a new urgent or notice item brings it back (F-082, ruled 17 Dec), and so does the keyboard's focus moving into it;
 //   - while one of its own menus is open, or the keyboard's focus is in it, it stays.
@@ -14,7 +15,7 @@ import { FOLD_START, foldOnAlert, foldOnScroll, newArrived, type FoldState } fro
  * `held`: one of its menus is open, or the keyboard's focus is in it; it stays in view.
  */
 export function awayOnScroll(state: FoldState, y: number, rowHeight: number, held: boolean): FoldState {
-  const past = y > 0 && y > rowHeight;
+  const past = y > rowHeight;
   if (held) return past ? { mode: 'band', lastY: y, peak: y } : { mode: 'top', lastY: y, peak: y };
   return foldOnScroll(state, y, past, false);
 }
@@ -26,7 +27,22 @@ export function isAway(state: FoldState): boolean {
 
 /** Something in the row is open, or the keyboard's focus is in it: it must not slide away under the person. */
 function heldOpen(el: HTMLElement): boolean {
-  return el.querySelector('[aria-expanded="true"], :focus-visible, dialog[open]') !== null;
+  return el.querySelector('[aria-expanded="true"], :focus-visible, [role="dialog"]') !== null;
+}
+
+/**
+ * How far the bar slides (`by`: the row less its safe-area cover and what hangs below the bar) and what stays in view
+ * while it is away (`stays`: the cover and what hangs below), in px.
+ */
+export function awayLengths(el: HTMLElement): { by: number; stays: number } {
+  const box = el.getBoundingClientRect();
+  const cover = parseFloat(getComputedStyle(el).paddingTop) || 0;
+  // The bar ends where what hangs below it begins (a gap between them goes with the bar); with nothing below, at the
+  // row's foot.
+  const below = Array.from(el.children).find((child) => child.classList.contains('top-row__below'));
+  const end = below ? below.getBoundingClientRect().top - box.top : box.height;
+  const by = Math.max(0, end - cover);
+  return { by, stays: Math.max(0, box.height - by) };
 }
 
 /**

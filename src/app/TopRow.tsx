@@ -17,7 +17,7 @@ import './TopRow.css';
 import { usePhone } from './useWide.ts';
 import type { FoldParts } from './headerFold.tsx';
 import { useWaitingPopUps } from './sceneWaiting.tsx';
-import { useTopRowAway } from './topRowAway.ts';
+import { awayLengths, useTopRowAway } from './topRowAway.ts';
 
 // The one row at the top of every screen but sign-in and Your campaigns (2026-10-23): a back link on the left, the GM's
 // Reference (open book, M5 gate B4), Log and ⋯ on the right (Log inside a campaign only). At a campaign screen's top
@@ -190,12 +190,20 @@ export function TopRow({
       watch?.disconnect();
     };
   }, [named, shownTitle]);
-  // Its height, for what sticks below it (the landscape tabs, Add item's search). It grows with the text size.
+  const waiting = useWaitingPopUps();
+  const waitingIds = alerts ?? (waiting?.all ?? []).map((item) => item.id);
+  const away = useTopRowAway(row, scrollAway && !bare, waitingIds);
+  // Its height, for what sticks below it (the landscape tabs, Add item's search). It grows with the text size. Away
+  // (#1461), only what stays in view counts: the safe area and what hangs below the bar (awayLengths).
   useEffect(() => {
     const el = row.current;
     if (!el || typeof ResizeObserver !== 'function') return;
     const root = document.documentElement.style;
-    const measure = () => root.setProperty('--top-row-h', `${el.getBoundingClientRect().height}px`);
+    const measure = () => {
+      const lengths = awayLengths(el);
+      el.style.setProperty('--top-row-away-by', `${lengths.by}px`);
+      root.setProperty('--top-row-h', `${away ? lengths.stays : el.getBoundingClientRect().height}px`);
+    };
     const watch = new ResizeObserver(measure);
     watch.observe(el);
     measure();
@@ -203,10 +211,7 @@ export function TopRow({
       watch.disconnect();
       root.removeProperty('--top-row-h');
     };
-  }, []);
-  const waiting = useWaitingPopUps();
-  const waitingIds = alerts ?? (waiting?.all ?? []).map((item) => item.id);
-  const away = useTopRowAway(row, scrollAway && !bare && !fold, waitingIds);
+  }, [away]);
   const awayClass = away ? ' top-row--away' : '';
   if (bare) {
     return (

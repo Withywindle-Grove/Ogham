@@ -32,6 +32,15 @@ describe('awayOnScroll', () => {
     expect(isAway(awayOnScroll(held, 900 + FOLD_AGAIN_AFTER, ROW, false))).toBe(true);
   });
 
+  // Purpose: the held rule comes before the scroll rules: held past the row it is back ('band'), so a let-go scroll up or a
+  // small scroll down from there keeps it; were held to give 'top', the scroll down below would slide it away at once.
+  it('held past the row keeps it back, not as at the top', () => {
+    const held = awayOnScroll(FOLD_START, 900, ROW, true);
+    expect(held.mode).toBe('band');
+    expect(isAway(awayOnScroll(held, 900 + FOLD_AGAIN_AFTER - 1, ROW, false))).toBe(false);
+    expect(isAway(awayOnScroll(held, 890, ROW, false))).toBe(false);
+  });
+
   // Purpose: at the top of the page it is as built, even from away.
   it('is back at the top of the page', () => {
     const away = awayOnScroll(FOLD_START, 900, ROW, false);

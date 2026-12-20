@@ -3,8 +3,9 @@
 //   1. A player's Scene at 1180 px: at the top the Menu bar is in view; scrolled down it has slid away (above the
 //      screen); a scroll up of about 150 px brings it back; back at the top it is as built.
 //   2. A player's Scene on a phone (375 px): the same slide.
-//   3. The GM's Players tab at 1180 px: the Menu bar slides away too; the GM's Scene keeps its own fold (the strip
-//      stays in view; headerFold.spec.ts checks the rest).
+//   3. The GM's Players tab at 1180 px: the Menu bar slides away too, and the Compact time strip under it (DG2) stays
+//      in view at the top with its Next turn; the GM's Scene keeps its own fold (the strip stays in view;
+//      headerFold.spec.ts checks the rest).
 //   4. The keyboard's focus moving into the row brings it back.
 //   5. Nothing scrolls sideways, no target under 44 px, and axe finds no serious problem, light and dark.
 // Named pictures go to test-results/layout-screens (tra-…). Every name is invented (hard rule 2).
@@ -30,8 +31,9 @@ async function scrollTo(page: Page, y: number) {
   }, y);
 }
 
-/** The row's bottom edge on screen: at or under 0 (plus the safe area, none here) it has slid away. */
-const rowBottom = (page: Page) => row(page).evaluate((el) => el.getBoundingClientRect().bottom);
+/** The bar's bottom edge on screen (its right group, ✉ and the rest): at or under 0 (plus the safe area, none here) it has
+ * slid away. What hangs below the bar stays, so the row's own bottom is not the bar's. */
+const barBottom = (page: Page) => row(page).locator('.top-row__end').first().evaluate((el) => el.getBoundingClientRect().bottom);
 
 async function openPlayerScene(page: Page) {
   await page.goto('/layout.html?as=player&placePage=spots&session=running');
@@ -51,7 +53,7 @@ async function scrollDown(page: Page) {
       return page.locator('.top-row--away').count();
     })
     .toBe(1);
-  await expect.poll(() => rowBottom(page)).toBeLessThanOrEqual(1);
+  await expect.poll(() => barBottom(page)).toBeLessThanOrEqual(1);
   return max;
 }
 
@@ -66,8 +68,11 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(row(page)).not.toHaveClass(/top-row--away/);
       await page.screenshot({ path: `test-results/layout-screens/tra-1-player-top-1180-${scheme}.png` });
       const max = await scrollDown(page);
-      test.skip(max < 400, 'the page is too short to scroll back 150 px');
+      // The harbour's Scene is long enough to scroll back 150 px and still be past the row.
+      expect(max).toBeGreaterThanOrEqual(400);
       await page.screenshot({ path: `test-results/layout-screens/tra-2-player-away-1180-${scheme}.png` });
+      // Away, the row's bar is still in the page for a screen reader and the Tab key: axe finds no serious problem.
+      expect(await accessibilityProblems(page)).toEqual([]);
       await scrollTo(page, max - 100);
       await expect(row(page)).toHaveClass(/top-row--away/);
       await scrollTo(page, max - 200);
@@ -80,7 +85,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(row(page)).not.toHaveClass(/top-row--away/);
     });
 
-    // Purpose (4): the keyboard's focus moving into the slid-away row brings it back.
+    // Purpose (4): the keyboard's focus moving into the slid-away row brings it back, in view.
     test('the focus brings it back', async ({ page }) => {
       await openPlayerScene(page);
       await scrollDown(page);
@@ -88,9 +93,10 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await row(page).getByRole('button').first().focus();
       await expect(row(page)).not.toHaveClass(/top-row--away/);
+      await expect.poll(() => row(page).evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0);
     });
 
-    // Purpose (3): the GM's Players tab slides its Menu bar away too; on the GM's Scene the row never slides away, as it
+    // Purpose (3): the GM's Players tab slides its Menu bar away too and keeps the Compact time strip in view; on the GM's Scene the row never slides away, as it
     // folds its own way (the strip stays in view).
     test("the GM's Players tab and Scene", async ({ page }) => {
       await page.goto('/layout.html?as=gm&placePage=spot&session=running');
@@ -106,8 +112,17 @@ for (const scheme of ['light', 'dark'] as const) {
       await scrollTo(page, 0);
       await openTab(page, 'Players');
       const max = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
-      test.skip(max <= 120, 'the Players page is too short to scroll past the row');
+      // The Players page is long enough to scroll past the row.
+      expect(max).toBeGreaterThan(120);
       await scrollDown(page);
+      // The Compact time strip hangs below the bar (DG2): the bar slides away, the strip and its Next turn stay in view,
+      // at the top of the screen.
+      const compact = row(page).locator('.time-strip--compact');
+      await expect(compact).toBeVisible();
+      // At the top: only the strip's own margins (two small spaces) above it, never the bar's height.
+      await expect.poll(() => compact.evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBeLessThanOrEqual(24);
+      expect(await compact.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0);
+      await expect(compact.getByRole('button', { name: /Next turn/ })).toBeInViewport();
       await page.screenshot({ path: `test-results/layout-screens/tra-5-gm-players-away-1180-${scheme}.png` });
     });
   });

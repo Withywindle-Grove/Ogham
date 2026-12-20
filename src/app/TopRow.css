@@ -1,6 +1,6 @@
 /* The single top row: back link left, Log and ⋯ right. Spans every column of a two-pane screen. It stays at the
-   top as you scroll (2026-10-23): the screen's title below it scrolls away, the row itself never changes height,
-   so the page doesn't jump. Its background reaches the page's side margins so nothing shows beside it, and it
+   top as you scroll (2026-10-23), except that its bar slides away on a scroll down (#1461, below): the screen's
+   title below it scrolls away, the row itself never changes height, so the page doesn't jump. Its background reaches the page's side margins so nothing shows beside it, and it
    clears the iPhone's notch and status bar. TopRow.tsx keeps --top-row-h at its height for whatever sticks below
    it. Nothing here may clip: the ⋯ menu and the log open from inside the row. */
 
@@ -19,24 +19,31 @@
   min-width: 0;
 }
 
-/* The row slides away on a scroll down and comes back on a scroll up (#1461, topRowAway.ts), on every screen but the GM's
-   Scene (FB-6, below). Away, it keeps only the strip over the status bar (the safe area), so nothing shows under the
-   clock; what sticks below it moves up to the top of the screen (--top-row-h reads 0 while it is away). Reduced motion:
-   no slide. */
+/* The row's bar slides away on a scroll down and comes back on a scroll up (#1461, topRowAway.ts), on every screen but
+   the GM's Scene (FB-6, below). It slides by the bar's height alone (--top-row-away-by, set by TopRow.tsx): the cover
+   over the status bar (the safe area) and what hangs below the bar (the GM's Compact time strip, DG2; the View band,
+   page 32) stay in view, and --top-row-h then counts only those, so what sticks below moves up with them. The bar's own
+   parts fade as they go; they stay in the Tab order, and the focus moving in brings the bar back. Reduced motion: no
+   slide. */
 .top-row {
   transition: transform var(--press-flash) ease-out;
 }
 
-.top-row--away {
-  transform: translateY(calc(-100% + env(safe-area-inset-top)));
+.top-row > :not(.top-row__below, .top-row__fold-band) {
+  transition: opacity var(--press-flash) ease-out;
 }
 
-html:has(.top-row--away) {
-  --top-row-h: 0px !important;
+.top-row--away {
+  transform: translateY(calc(-1 * var(--top-row-away-by, 0px)));
+}
+
+.top-row--away > :not(.top-row__below, .top-row__fold-band) {
+  opacity: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .top-row {
+  .top-row,
+  .top-row > :not(.top-row__below, .top-row__fold-band) {
     transition: none;
   }
 }

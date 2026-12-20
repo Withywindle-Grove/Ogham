@@ -1,0 +1,68 @@
+// @vitest-environment jsdom
+// The top row's host (#1461; topRowAway.ts, useTopRowAway): what a scroll, a new item waiting and an open menu do to a
+// real element. The pure steps are in topRowAway.test.ts; the real screen in tests/layout/topRowAway.spec.ts.
+import { act, render } from '@testing-library/react';
+import { useRef } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FOLD_AGAIN_AFTER } from './headerFoldRules.ts';
+import { useTopRowAway } from './topRowAway.ts';
+
+function Row({ alerts, open = false }: { alerts: readonly string[]; open?: boolean }) {
+  const row = useRef<HTMLDivElement>(null);
+  const away = useTopRowAway(row, true, alerts);
+  return (
+    <div ref={row} data-away={away ? 'yes' : 'no'}>
+      {open && <div role="dialog" aria-label="Log" />}
+    </div>
+  );
+}
+
+function scrollTo(y: number) {
+  act(() => {
+    Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+  });
+}
+
+const awayNow = (view: ReturnType<typeof render>) => view.container.firstElementChild?.getAttribute('data-away');
+
+beforeEach(() => {
+  // A frame at once; its id 0 says none is waiting, as the host reads it after the step has run.
+  vi.stubGlobal('requestAnimationFrame', (step: FrameRequestCallback) => {
+    step(0);
+    return 0;
+  });
+  vi.stubGlobal('cancelAnimationFrame', () => undefined);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+});
+
+describe('useTopRowAway', () => {
+  // Purpose: a new item waiting brings the slid-away row back; what waited at the first read, or an item going, does not.
+  it('comes back for a new item only', () => {
+    const view = render(<Row alerts={['urgent:light']} />);
+    scrollTo(900);
+    expect(awayNow(view)).toBe('yes');
+    view.rerender(<Row alerts={['urgent:light', 'notice:1']} />);
+    expect(awayNow(view)).toBe('no');
+    scrollTo(900 + FOLD_AGAIN_AFTER);
+    expect(awayNow(view)).toBe('yes');
+    view.rerender(<Row alerts={['notice:1']} />);
+    expect(awayNow(view)).toBe('yes');
+  });
+
+  // Purpose: while a pop-up drawn inside the row is open (the Log or Reference panel, role "dialog"), a scroll down
+  // never slides the row away from under it.
+  it('stays while a pop-up inside it is open', () => {
+    const view = render(<Row alerts={[]} open />);
+    scrollTo(900);
+    scrollTo(1200);
+    expect(awayNow(view)).toBe('no');
+    view.rerender(<Row alerts={[]} />);
+    scrollTo(1200 + FOLD_AGAIN_AFTER);
+    expect(awayNow(view)).toBe('yes');
+  });
+});
