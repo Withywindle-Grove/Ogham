@@ -119,10 +119,13 @@ for (const size of [
         await expect(rows(page).first()).toContainText('7. The ferry stage');
       });
 
-      // Purpose: none (the setting lists none: one quiet line) and one place; the place's pop-up keeps its own form.
+      // Purpose: none (the setting lists none: one quiet line, its second sentence behind an ⓘ since #1133 rule 4, R4-47)
+      // and one place; the place's pop-up keeps its own form.
       test('none and one place; a place opened', async ({ page }) => {
         await openTown(page, '&townPlaces=0');
-        await expect(places(page).getByText('The setting lists no shops or lodgings. An adventure\'s town adds its own.')).toBeVisible();
+        await expect(places(page).getByText('The setting lists no shops or lodgings.')).toBeVisible();
+        await expect(places(page).getByText(/An adventure's town adds its own/)).toHaveCount(0);
+        await expect(places(page).getByRole('button', { name: "An adventure's town adds its own." })).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
         await openTown(page, '&townPlaces=1');
         await expect(rows(page)).toHaveCount(1);

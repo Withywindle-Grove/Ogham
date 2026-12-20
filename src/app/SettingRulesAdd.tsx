@@ -5,6 +5,9 @@ import { OptionalRules } from './OptionalRules.tsx';
 import { countsLine } from './PackPreview.tsx';
 import { ErrorToast } from '../ui/ToastHost.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
+import './SettingRules.css';
 
 /** Setting rules being added that have optional rules: they're picked first. imported: just put in the library. */
 export interface Choosing {
@@ -33,8 +36,13 @@ export function SettingRulesAdd({
   const importId = useId();
   return (
     <div className="setting-rules__add">
-      <p className="label">Add more setting rules</p>
-      <p className="gm__meta">From your library, or import a JSON or Markdown file. Newer additions sit on top, under any homebrew.</p>
+      {/* #1133 C, R4-18 (Francis, 2026-12-19: "take your advice"): where they come from and where they sit, behind the ⓘ
+          beside the heading. */}
+      {/* Beside the label, not inside it: inside, the label's small caps would draw this ⓘ smaller and in another form. */}
+      <div className="setting-rules__label-info">
+        <p className="label">Add more setting rules</p>
+        <InfoWords title="Add more setting rules" words="From your library, or import a JSON or Markdown file. Newer additions sit on top, under any homebrew." />
+      </div>
       {adding ? (
         notYetAttached.length === 0 ? (
           <p className="gm__meta">Everything in your library is already in this campaign.</p>
@@ -98,9 +106,12 @@ export function ChooseOptions({
       <div className="setting-rules__actions">
         <ButtonGroup>
           <button type="button" className="button-secondary" aria-busy={busy} onClick={onAdd}>
+            {/* #1133 C, R3-29: the plus and the cancel at the left of their words. */}
+            <Icon name="plus" size={20} />
             Add to this campaign
           </button>
           <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
+            <Icon name="cancel" size={20} />
             Cancel
           </button>
         </ButtonGroup>

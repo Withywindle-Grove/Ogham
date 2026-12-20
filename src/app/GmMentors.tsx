@@ -13,6 +13,7 @@ import { loadMentors } from '../modules/characters/trainingData.ts';
 import { packMentorsOf } from '../modules/characters/training.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { useLogVersion } from './campaignLog.tsx';
@@ -32,6 +33,12 @@ export interface MentorRow {
   from: string;
   row: Mentor | null;
 }
+
+/** Where the list's mentors come from, behind ⓘ beside Mentors (#1133 rule 4, R4-40). */
+export const MENTORS_FROM = 'From your packs and people you marked';
+
+/** The empty list's second sentence, behind ⓘ beside Mark a person as a mentor (#1133 rule 4, R4-41). */
+export const PACK_NAMES_MENTORS = 'A pack names them where its people train others.';
 
 /** What "Mark a person as a mentor" says until its pop-up has an approved picture. */
 export const MARK_MENTOR_LATER = {
@@ -95,8 +102,9 @@ export function GmMentors({ db, user, campaignId, setting }: { db: Db; user: Cur
   return (
     <section className="gm-mentors" aria-label="Mentors">
       <div className="gm-mentors__head">
+        {/* Where mentors come from, behind ⓘ beside the heading (#1133 rule 4, R4-40). */}
         <h2 className="gm-mentors__title">Mentors</h2>
-        <span className="gm-mentors__say">From your packs and people you marked</span>
+        <InfoWords title="Where mentors come from" words={MENTORS_FROM} />
       </div>
       {rows === null ? (
         <SkeletonRows rows={2} label="Reading the mentors" />
@@ -105,7 +113,7 @@ export function GmMentors({ db, user, campaignId, setting }: { db: Db; user: Cur
           Couldn’t read the mentors. Check your connection and try again.
         </p>
       ) : list.length === 0 ? (
-        <p className="training__hint">No mentors yet. A pack names them where its people train others.</p>
+        <p className="training__hint">No mentors yet.</p>
       ) : (
         <ul className="training__mentors">
           {list.map((item) => (
@@ -131,9 +139,13 @@ export function GmMentors({ db, user, campaignId, setting }: { db: Db; user: Cur
           ))}
         </ul>
       )}
-      <button type="button" className="button-quiet button-quiet--inline gm-mentors__mark" onClick={() => blocked.explain(MARK_MENTOR_LATER.title, MARK_MENTOR_LATER.why)}>
-        Mark a person as a mentor
-      </button>
+      {/* The empty list's second sentence, behind ⓘ beside Mark a person as a mentor (#1133 rule 4, R4-41). */}
+      <div className="gm-mentors__mark-row">
+        <button type="button" className="button-quiet button-quiet--inline gm-mentors__mark" onClick={() => blocked.explain(MARK_MENTOR_LATER.title, MARK_MENTOR_LATER.why)}>
+          Mark a person as a mentor
+        </button>
+        {Array.isArray(rows) && list.length === 0 && <InfoWords title="Who trains" words={PACK_NAMES_MENTORS} />}
+      </div>
       {blocked.sheet}
       {tip}
     </section>

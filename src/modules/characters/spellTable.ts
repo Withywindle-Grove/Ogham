@@ -109,3 +109,15 @@ export function filterSpellTable(rows: readonly SpellTableRow[], filter: SpellTa
     (r) => r.listId === filter.list && (filter.level === null || r.level === filter.level) && (filter.pack === null || r.pack.id === filter.pack) && (!find || r.name.toLocaleLowerCase().includes(find)),
   );
 }
+
+/**
+ * The lists a character casts from (F-045; 84-R4): its class's list first, then each other list it holds a spell from
+ * (in its book, or ready today, a known cantrip with them), in the packs' order. Only lists the table has; empty when the
+ * character has none, and Spell lists then shows every list.
+ */
+export function ownSpellLists(table: SpellTable, classList: string | null): string[] {
+  const held = new Set(table.rows.filter((r) => r.inBook || r.inMemory > 0).map((r) => r.listId));
+  const ids = table.lists.map((l) => l.id);
+  const first = classList && ids.includes(classList) ? [classList] : [];
+  return [...first, ...ids.filter((id) => id !== classList && held.has(id))];
+}

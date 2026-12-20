@@ -1,0 +1,268 @@
+// #1133 rules 3 and 4 on the GM's fields, entries, rules and tables (group b; Francis's pick of 2026-12-19, built
+// without a drawing under #1133's waiver, approved from these pictures). Measured in a real browser on a phone (375 px)
+// and a landscape tablet (1180 px), light. Purposes, in plain words:
+//   1. Rules for this campaign with Character fields open and one field: the heading's ⓘ, each row's Edit, Hide and
+//      Delete with their icons left of the words, Reset at the foot with its arrow; nothing runs off the screen.
+//   2. The field form (a number): Add field and Cancel with their icons, the ⓘ beside Type, and no line under it.
+//   3. The entry editor (a new item): Save and Cancel with their icons, the ⓘ beside Save and beside each hinted label,
+//      and no hint under a field.
+//   4. The encounter tables with none in the setting: the one sentence, with no second.
+//   (Review of PR 1446, finding 1: each state the change touches, pictured.)
+//   5. The form of a made field: Save and Cancel, Type's ⓘ (R3-18, R4-23); Edit, Hide and Delete one height.
+//   6. Every field hidden: + Add a field with its ⓘ beside it (R4-21); Hidden fields with its ⓘ beside the fold,
+//      outside its summary; Show and Delete with their icons, one height (R3-17, R4-22).
+//   7. The rules' pop-ups: "Change …?" with Change to and Not now (R3-20), "Reset to the books' defaults?" with Reset
+//      and Not now (R3-21), and an optional rule's ask with Change it and Keep (R3-22).
+//   8. The entry editor with words it can't show: a label and its ⓘ with no box, a duration different for each class,
+//      and a row's cell that is only an ⓘ (R4-27).
+//   9. Roll for a name over two tables: the list with no "tables give names" line (R4-53).
+//  10. Creation's Details step: Body's Roll row with its die and the ⓘ right after it, the roll line behind it (R4-54,
+//      the driver's ruling on PR 1446), the ⓘ 44 px and centred on the die's line; with Body's measures as words only
+//      (no die), 06's words alone and no ⓘ; with no describing table its one sentence.
+//  11. The Table library with no table: its one sentence (R4-58).
+// Named pictures go to test-results/layout-screens for Francis to look at. Every name is invented (hard rule 2).
+import { expect, type Locator, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
+import { departStart } from './depart.ts';
+import { layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
+
+const SIZES = [
+  { name: '375', width: 375, height: 812 },
+  { name: '1180', width: 1180, height: 820 },
+] as const;
+
+const campaignRow = (page: Page) => page.getByRole('button', { name: /The Drowned Marches/ });
+const shot = (page: Page, screen: string, size: string) => page.screenshot({ path: `test-results/layout-screens/1133c-b-${screen}-${size}-light.png`, fullPage: true });
+
+/** The icon stands left of the button's words, and the button is at least 44 px tall. */
+async function iconLeft(button: Locator, at: string) {
+  const m = await button.evaluate((b) => {
+    const icon = b.querySelector('svg');
+    const words = [...b.childNodes].find((n) => n.nodeName !== 'svg' && (n.textContent ?? '').trim() !== '');
+    const range = document.createRange();
+    if (words) range.selectNodeContents(words);
+    return {
+      icon: !!icon,
+      beside: !!icon && !!words && icon.getBoundingClientRect().right <= range.getBoundingClientRect().left + 0.5,
+      height: b.getBoundingClientRect().height,
+    };
+  });
+  expect(m.icon, `an icon (${at})`).toBe(true);
+  expect(m.beside, `the icon left of the words (${at})`).toBe(true);
+  expect(m.height, `44 px (${at})`).toBeGreaterThanOrEqual(44);
+}
+
+async function openRules(page: Page) {
+  await page.goto('/layout.html?as=gm');
+  await campaignRow(page).click();
+  await openTab(page, 'Rules');
+}
+
+for (const size of SIZES) {
+  test.describe(`${size.name} px`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.emulateMedia({ colorScheme: 'light' });
+    });
+
+    test('1 and 2: Character fields and the field form', async ({ page }) => {
+      await openRules(page);
+      await page.getByRole('button', { name: /^Character fields/ }).click();
+      await page.getByRole('button', { name: '+ Add a field' }).click();
+      await page.getByLabel('Name', { exact: true }).fill('Grit of the Long Causeway Wardens');
+      await page.getByLabel('Type').selectOption('Number');
+      await expect(page.getByRole('button', { name: 'About the type' })).toBeVisible();
+      await iconLeft(page.getByRole('button', { name: 'Add field' }), `Add field, ${size.name}`);
+      await iconLeft(page.getByRole('button', { name: 'Cancel' }), `Cancel, ${size.name}`);
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'field-form', size.name);
+
+      await page.getByRole('button', { name: 'Add field' }).click();
+      const edit = page.getByRole('button', { name: 'Edit Grit of the Long Causeway Wardens' });
+      await expect(edit).toBeVisible();
+      await expect(page.getByRole('button', { name: 'About character fields' })).toBeVisible();
+      await iconLeft(edit, `Edit, ${size.name}`);
+      await iconLeft(page.getByRole('button', { name: 'Hide Grit of the Long Causeway Wardens' }), `Hide, ${size.name}`);
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'rules-fields', size.name);
+    });
+
+    test('3: the entry editor', async ({ page }) => {
+      await openRules(page);
+      await page.getByRole('button', { name: '+ New homebrew entry' }).click();
+      await page.getByRole('button', { name: 'Item', exact: true }).click();
+      const form = page.getByRole('form', { name: 'New item' });
+      await expect(form).toBeVisible();
+      await expect(form.getByRole('button', { name: 'Saved in this campaign’s homebrew.' })).toBeVisible();
+      // The hint is the ⓘ's spoken name (06, ⓘ variant words), never a line on the form's face.
+      const category = form.getByRole('button', { name: 'For example gear, weapon, armour.' });
+      await expect(category).toBeVisible();
+      await expect(form.getByText('For example gear, weapon, armour.')).toHaveCount(0);
+      await iconLeft(form.getByRole('button', { name: 'Save', exact: true }), `Save, ${size.name}`);
+      await iconLeft(form.getByRole('button', { name: 'Cancel' }), `Cancel, ${size.name}`);
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'entry-editor', size.name);
+      await category.click();
+      // 06's reading pop-up (InfoWords): titled by the field, its words, and Got it.
+      const hint = page.getByRole('dialog', { name: 'Category' });
+      await expect(hint).toContainText('For example gear, weapon, armour.');
+      await expect(hint.getByRole('button', { name: 'Got it' })).toBeVisible();
+      await shot(page, 'entry-editor-hint', size.name);
+    });
+
+    test('5 and 6: a made field’s form, a hidden field, and no field shown', async ({ page }) => {
+      await openRules(page);
+      await page.getByRole('button', { name: /^Character fields/ }).click();
+      await page.getByRole('button', { name: '+ Add a field' }).click();
+      await page.getByLabel('Name', { exact: true }).fill('Grit of the Long Causeway Wardens');
+      await page.getByRole('button', { name: 'Add field' }).click();
+      // Edit, Hide and Delete share one height (rule 3: buttons in a group share their size).
+      const heights = await Promise.all(['Edit', 'Hide', 'Delete'].map(async (act) => (await page.getByRole('button', { name: `${act} Grit of the Long Causeway Wardens` }).boundingBox())!.height));
+      expect(new Set(heights).size, `Edit, Hide and Delete: ${heights.join(', ')} px`).toBe(1);
+      await page.getByRole('button', { name: 'Edit Grit of the Long Causeway Wardens' }).click();
+      await expect(page.getByRole('button', { name: 'About the type' })).toBeVisible();
+      await iconLeft(page.getByRole('button', { name: 'Save', exact: true }), `Save, ${size.name}`);
+      await iconLeft(page.getByRole('button', { name: 'Cancel' }), `Cancel, ${size.name}`);
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'field-form-made', size.name);
+      await page.getByRole('button', { name: 'Cancel' }).click();
+
+      // Every field hidden: none shown, + Add a field with its ⓘ (R4-21), and the hidden ones in their fold.
+      const hide = page.getByRole('list', { name: 'Character fields' }).getByRole('button', { name: /^Hide / });
+      while ((await hide.count()) > 0) await hide.first().click();
+      await expect(page.getByRole('button', { name: 'About adding a field' })).toBeVisible();
+      await page.getByText(/^Hidden fields \(6\)$/).click();
+      const show = page.getByRole('button', { name: 'Show Grit of the Long Causeway Wardens' });
+      const remove = page.getByRole('button', { name: 'Delete Grit of the Long Causeway Wardens' });
+      await iconLeft(show, `Show, ${size.name}`);
+      await iconLeft(remove, `Delete, ${size.name}`);
+      expect((await show.boundingBox())!.height).toBe((await remove.boundingBox())!.height);
+      const about = page.getByRole('button', { name: 'About hidden fields' });
+      expect(await about.evaluate((b) => b.closest('summary') === null)).toBe(true);
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'rules-fields-hidden', size.name);
+      // A tap on the ⓘ opens its words and leaves the fold as it is.
+      await about.click();
+      await expect(page.locator('.button-tip')).toBeVisible();
+      expect(await page.locator('details.archived').evaluate((d) => (d as HTMLDetailsElement).open)).toBe(true);
+    });
+
+    test('7: the rules’ pop-ups', async ({ page }) => {
+      await openRules(page);
+      const head = page.getByRole('button', { name: /^Optional rules: River Rules/ });
+      await head.scrollIntoViewIfNeeded();
+      if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+      await page.getByRole('switch', { name: 'Lanterns need oil' }).click();
+      const change = page.getByRole('dialog', { name: 'Change Lanterns need oil?' });
+      await iconLeft(change.getByRole('button', { name: /^Change to/ }), `Change to, ${size.name}`);
+      await iconLeft(change.getByRole('button', { name: 'Not now' }), `Not now, ${size.name}`);
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'rules-change', size.name);
+      await change.getByRole('button', { name: 'Not now' }).click();
+
+      const reset = page.getByRole('button', { name: "Reset to the books' defaults" });
+      await reset.scrollIntoViewIfNeeded();
+      await iconLeft(reset, `Reset to the books' defaults, ${size.name}`);
+      await reset.click();
+      const resetting = page.getByRole('dialog', { name: "Reset to the books' defaults?" });
+      await iconLeft(resetting.getByRole('button', { name: 'Reset', exact: true }), `Reset, ${size.name}`);
+      await iconLeft(resetting.getByRole('button', { name: 'Not now' }), `Not now, ${size.name}`);
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'rules-reset', size.name);
+
+      await page.goto('/layout.html?la1133cB=ask');
+      await page.getByRole('button', { name: 'Quick' }).click();
+      await iconLeft(page.getByRole('button', { name: 'Change it' }), `Change it, ${size.name}`);
+      await iconLeft(page.getByRole('button', { name: 'Keep' }), `Keep, ${size.name}`);
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'rules-ask', size.name);
+    });
+
+    test('8: the entry editor with words it can’t show', async ({ page }) => {
+      await page.goto('/layout.html?la1133cB=kept');
+      const detailed = 'More detailed than this form allows (for example, different for each class); kept as it is.';
+      const spell = page.getByRole('form', { name: 'Edit Ward of the long reeds' });
+      await expect(spell.getByRole('button', { name: detailed })).toBeVisible();
+      await expect(spell.getByRole('button', { name: 'Different for each class; kept as it is.' })).toBeVisible();
+      await expect(spell.getByText(detailed)).toHaveCount(0);
+      const lurker = page.getByRole('form', { name: 'Edit Bog lurker' });
+      await expect(lurker.getByRole('button', { name: detailed })).toBeVisible();
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'entry-editor-kept', size.name);
+      await spell.getByRole('button', { name: 'Different for each class; kept as it is.' }).click();
+      const about = page.getByRole('dialog', { name: 'Duration' });
+      await expect(about).toContainText('A number, or a formula like 2 + level.');
+      await shot(page, 'entry-editor-kept-duration', size.name);
+    });
+
+    test('9 and 10: creation’s names and details', async ({ page }) => {
+      await page.goto('/layout.html?la1133cB=names');
+      await page.getByRole('button', { name: 'Roll for a name' }).click();
+      const list = page.getByRole('dialog', { name: 'Roll for a name' });
+      await expect(list.getByRole('group', { name: 'Name tables' })).toBeVisible();
+      await expect(list.getByText(/tables give names/)).toHaveCount(0);
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'name-tables', size.name);
+
+      await page.goto('/layout.html?la1133cB=details');
+      await expect(page.getByText('Roll for each at the table, or type them.')).toHaveCount(0);
+      const roll = page.locator('.roll-row').getByRole('button', { name: 'Roll for each at the table, or type them.' });
+      const m = await roll.evaluate((b) => {
+        const die = b.closest('.roll-row')!.querySelector('svg')!.getBoundingClientRect();
+        const own = b.getBoundingClientRect();
+        const centre = (r: DOMRect) => r.top + r.height / 2;
+        return { after: own.left >= die.right - 0.5, offCentre: Math.abs(centre(own) - centre(die)), height: own.height, width: own.width };
+      });
+      expect(m.after, 'the ⓘ right after the die').toBe(true);
+      // The die and the ⓘ on one centre line (review 10 of PR 1446, nit 3).
+      expect(m.offCentre, 'the ⓘ centred on the die’s line').toBeLessThanOrEqual(1);
+      expect(Math.min(m.height, m.width)).toBeGreaterThanOrEqual(44);
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'details', size.name);
+      await roll.click();
+      await expect(page.getByRole('dialog', { name: 'Rolling at the table' })).toContainText('Roll for each at the table, or type them.');
+      await shot(page, 'details-roll', size.name);
+
+      // Body's measures as words only (no die the app draws): 06's words alone on the Roll row, never a lone ⓘ.
+      await page.goto('/layout.html?la1133cB=nodie');
+      const body = page.locator('.roll-row', { hasText: 'Roll for each at the table, or type them.' });
+      await expect(body).toBeVisible();
+      await expect(body.locator('svg')).toHaveCount(0);
+      await expect(body.getByRole('button')).toHaveCount(0);
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'details-nodie', size.name);
+
+      await page.goto('/layout.html?la1133cB=nodetail');
+      await expect(page.getByText('Your setting has no detail tables for stone kin.', { exact: true })).toBeVisible();
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'details-none', size.name);
+    });
+
+    test('11: the Table library with no table', async ({ page }) => {
+      await page.goto('/layout.html?as=gm');
+      await campaignRow(page).click();
+      await page.getByRole('button', { name: 'Table library ›' }).click();
+      const library = page.getByRole('dialog', { name: 'Table library' });
+      await expect(library.getByText('No tables in your setting rules yet.', { exact: true })).toBeVisible();
+      await expect(library.getByText(/A pack with tables adds them here/)).toHaveCount(0);
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'table-library-empty', size.name);
+    });
+
+    test('4: the encounter tables with none in the setting', async ({ page }) => {
+      await page.goto('/layout.html?as=gm');
+      await campaignRow(page).click();
+      await page.getByRole('button', { name: 'Start session' }).click();
+      await page.getByRole('button', { name: 'Depart' }).click();
+      await departStart(page);
+      await page.getByRole('button', { name: 'Time options' }).click();
+      await page.getByRole('button', { name: 'Encounter tables' }).click();
+      const tables = page.getByRole('dialog', { name: 'Encounter tables' });
+      await expect(tables.getByText('No encounter tables in this setting.', { exact: true })).toBeVisible();
+      await expect(tables.getByText(/A pack with tables adds them here/)).toHaveCount(0);
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'encounter-tables-empty', size.name);
+    });
+  });
+}

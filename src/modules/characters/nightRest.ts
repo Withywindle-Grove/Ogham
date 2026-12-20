@@ -30,10 +30,15 @@ export function restRowPowers(row: RestRow): string {
   return row.usesBack.map((p) => `${p.name}, ${usesWords(p.uses)}`).join('. ');
 }
 
-/** One caster's spells after the rest: the chosen set (or today's) ready, nothing chosen anew, no casts. */
+/**
+ * One caster's spells after the rest: the chosen set (or today's) ready, cut to the patron's penalty, nothing chosen
+ * anew, no casts; with no book at hand, what is still in memory ready and the choice kept (MP-2, `afterRest`).
+ */
 export interface SpellsBack {
   characterId: string;
   ready: PreparedSpell[];
+  /** The choice kept while an arcane caster's book is not at hand (MP-2); absent: nothing is left chosen. */
+  chosen?: PreparedSpell[];
 }
 
 /** What Apply rest changes. */
@@ -65,10 +70,12 @@ export function restApply(characters: readonly RestCharacter[], marks: RestMarks
     const row = rows.get(c.id);
     const on = row !== undefined && marks[c.id] !== false;
     if (row?.caster && on) {
-      const after = afterRest(c.play);
-      // A caster's first rest is always written (fsr-5): it closes the first spells, changes or not.
-      const changes = c.play.chosen !== null || Object.keys(c.play.spellsCast).length > 0 || c.play.restedOnce === false;
-      if (changes) spells.push({ characterId: c.id, ready: after.prepared });
+      const after = afterRest(c.play, c.limits);
+      // A caster's first rest is always written (fsr-5): it closes the first spells, changes or not. A penalty that
+      // cuts today's set changes it too (MP-2).
+      const cutsToday = after.prepared.length !== c.play.prepared.length;
+      const changes = c.play.chosen !== null || Object.keys(c.play.spellsCast).length > 0 || c.play.restedOnce === false || cutsToday;
+      if (changes) spells.push({ characterId: c.id, ready: after.prepared, ...(after.chosen ? { chosen: after.chosen } : {}) });
     }
     const names = c.powers.filter((p) => (perOf(p.refill) === 'rest' && on) || (perOf(p.refill) === 'day' && newDay)).map((p) => p.name);
     if (names.length > 0) refills[c.id] = [...new Set(names)];

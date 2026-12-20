@@ -222,8 +222,9 @@ describe('The eyes on a place’s sheet (piece I, TC5)', () => {
     await waitFor(() => expect(shownIds()).toEqual([description.id]));
   });
 
-  // Purpose (tri-4): if the part's show fails after the row was shown, the row is put back and the toast says why.
-  it('puts the row back when the part can’t be shown', async () => {
+  // Purpose (tri-4; #1393): if the part's show fails after the row was shown, the row is put back, the toast says why,
+  // and no row glows (the change never landed).
+  it('puts the row back when the part can’t be shown, and lights no row', async () => {
     show(await inTown());
     const rpc = world.db.rpc.bind(world.db);
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
@@ -233,10 +234,65 @@ describe('The eyes on a place’s sheet (piece I, TC5)', () => {
     await screen.findByText('That group has moved on from there.');
     await waitFor(() => expect(chapelRow()?.shown ?? false).toBe(false));
     expect(shownNow()).toBe(0);
+    expect(document.querySelector('.reveal-glow')).toBeNull();
   });
 
-  // Purpose (TW2): the picture's row has its eye, which shows the picture alone.
-  it('shows the picture by its own eye', async () => {
+  // Purpose (#1393; page 92 part 2, 92-6): a part's row on the sheet glows once after its eye's tap, in place of a
+  // toast, and the glow fades; the other parts' rows stay unlit.
+  it('lights a part’s row once after its eye’s tap, then lets the glow fade', async () => {
+    const at = await inTown();
+    await chapelMadeAndShown();
+    show(at);
+    const user = await openChapel();
+    const rowOf = async (label: string) => (await eye(label)).closest('li')!;
+    expect((await rowOf('The lantern')).classList.contains('reveal-glow')).toBe(false);
+    await user.click(await eye('The lantern'));
+    await waitFor(async () => expect((await rowOf('The lantern')).classList.contains('reveal-glow')).toBe(true));
+    expect((await rowOf('the description')).classList.contains('reveal-glow')).toBe(false);
+    await waitFor(async () => expect((await rowOf('The lantern')).classList.contains('reveal-glow')).toBe(false), { timeout: 2000 });
+  });
+
+  // Purpose (#1393, review of PR 1450 finding 1): a second eye tapped while the first eye's change is still being
+  // written is ignored (one change at a time), so its row does not glow and its eye stays closed; the first row glows
+  // once its change has landed.
+  it('does not light a second row whose tap was ignored while the first change was written', async () => {
+    const at = await inTown();
+    await chapelMadeAndShown();
+    show(at);
+    const user = await openChapel();
+    const rowOf = async (label: string) => (await eye(label)).closest('li')!;
+    await eye('the description');
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const rpc = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => held.then(() => rpc(name as never, args as never))) as never);
+    await user.click(await eye('The lantern'));
+    await user.click(await eye('the description'));
+    expect((await rowOf('The lantern')).classList.contains('reveal-glow')).toBe(false);
+    expect((await rowOf('the description')).classList.contains('reveal-glow')).toBe(false);
+    release();
+    await waitFor(async () => expect((await rowOf('The lantern')).classList.contains('reveal-glow')).toBe(true));
+    expect((await rowOf('the description')).classList.contains('reveal-glow')).toBe(false);
+    await waitFor(async () => expect((await eye('The lantern')).getAttribute('aria-checked')).toBe('true'));
+    expect((await eye('the description')).getAttribute('aria-checked')).toBe('false');
+    expect(shownNow()).toBe(1);
+  });
+
+  // Purpose (#1393; page 92 part 2, 92-9): a show that also shows the place's row keeps its toast with Undo, and the
+  // part's row glows as well.
+  it('lights the part’s row as well when its show keeps a toast', async () => {
+    show(await inTown());
+    const user = await openChapel();
+    await user.click(await eye('the description'));
+    await screen.findByText('Shown: 1. The Lantern Chapel and its description');
+    await waitFor(async () => expect((await eye('the description')).closest('li')!.classList.contains('reveal-glow')).toBe(true));
+  });
+
+  // Purpose (#1393; TW2): the picture's row has its eye, which shows the picture alone with no toast; the picture's
+  // box glows once (the driver's ruling on PR 1450's ⚑1).
+  it('shows the picture by its own eye, and its box glows once', async () => {
     const at = await inTown();
     await chapelMadeAndShown(true);
     show(at);
@@ -247,16 +303,19 @@ describe('The eyes on a place’s sheet (piece I, TC5)', () => {
     expect(document.querySelector('.toast')).toBeNull();
     const picture = world.tables.place_pieces.find((pc) => pc.kind === 'picture' && !pc.undone)!;
     expect(world.tables.town_piece_shows.map((s) => s.piece_id)).toEqual([picture.id]);
+    await waitFor(() => expect(document.querySelector('.town-sheet__picture')!.classList.contains('reveal-glow')).toBe(true));
+    await waitFor(() => expect(document.querySelector('.town-sheet__picture')!.classList.contains('reveal-glow')).toBe(false), { timeout: 2000 });
   });
 
-  // Purpose (User Story 50): between expeditions an eye opens "Not shown yet" and writes nothing.
-  it('opens “Not shown yet” between expeditions and writes nothing', async () => {
+  // Purpose (User Story 50; #1393): between expeditions an eye opens "Not shown yet", writes nothing, and no row glows.
+  it('opens “Not shown yet” between expeditions, writes nothing and lights no row', async () => {
     show(await inTown({ between: true }));
     const user = await openChapel();
     const before = world.tables.events.length;
     await user.click(await eye('the description'));
     await screen.findByRole('dialog', { name: 'Not shown yet' });
     expect(world.tables.events.length).toBe(before);
+    expect(document.querySelector('.reveal-glow')).toBeNull();
   });
 
   // Purpose (tri-3): a place with no description shows the pack's one line for it first, with the crossed eye and
