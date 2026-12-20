@@ -13,6 +13,7 @@ import { Root } from './App.tsx';
 import { forgetFileLinks } from '../core/files.ts';
 import { rememberInviteFromAddress } from './pendingInvite.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
+import { Icon } from '../ui/icons.tsx';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { addItem, moveItem } from '../modules/inventory/inventory.ts';
@@ -141,11 +142,19 @@ describe('signing in', () => {
     expect(screen.getByText('wren@lantern.example')).toBeTruthy();
     expect(world.codesSentTo).toEqual(['wren@lantern.example']);
 
+    // #1133 R3-46: the code step's two buttons draw an icon left of their words.
+    expect(screen.getByRole('button', { name: /^Send a new code/ }).querySelector('svg.icon')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Use a different email' }).querySelector('svg.icon')).not.toBeNull();
     // The sixth digit signs in; no need to tap Sign in.
     await user.type(screen.getByLabelText('Sign-in code'), FAKE_EMAIL_CODE);
     const name = await screen.findByLabelText('Your name');
     // P25: the box asks for a table name, so a browser's autofill doesn't put the email in it.
     expect([name.getAttribute('autocomplete'), name.getAttribute('name')]).toEqual(['nickname', 'table-name']);
+    // #1133 R4-59: who sees the name is behind the name's ⓘ, not under the box.
+    expect(screen.queryByText('Shown to your GM and fellow players.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'About Your name' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Your name' })).getByText('Shown to your GM and fellow players.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.clear(name);
     await user.type(name, 'Wren');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
@@ -234,6 +243,38 @@ describe('your campaigns', () => {
 
     await openMenuItem(user, 'Your campaigns');
     expect(await screen.findByText('The Lantern Road')).toBeTruthy();
+  });
+
+  // Purpose (#1133 group c, Francis 2026-12-19): the campaign list, the new campaign's first step and its setting
+  // rules step keep one fact on the face and move each how-to behind an ⓘ (R4-1 to R4-5); the first step's buttons
+  // draw an icon left of their words (R3-40).
+  it('the campaign list and a new campaign: facts on the face, how-to behind an ⓘ, icons on the first step', async () => {
+    world.signInAs(world.addPerson('wren@lantern.example', 'Wren'));
+    const user = openApp();
+    expect(await screen.findByText('No campaigns yet.')).toBeTruthy();
+    expect(screen.queryByText(/Start one as GM, or enter an invite code/)).toBeNull();
+    expect(screen.queryByText(/You can be the GM in one campaign/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'About invite codes' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Have an invite code?' })).getByText('Start one as GM, or enter an invite code from your GM.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'About Start a new campaign' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Start a new campaign' })).getByText(/You can be the GM in one campaign/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    await user.click(screen.getByRole('button', { name: '+ Start a new campaign (as GM)' }));
+    expect(screen.queryByText(/You'll be its GM/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancel' }).querySelector('svg.icon')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Next: setting rules' }).querySelector('svg.icon')).not.toBeNull();
+    await user.type(screen.getByLabelText('Campaign name'), 'The Lantern Road');
+    await user.click(screen.getByRole('button', { name: 'Next: setting rules' }));
+    expect(await screen.findByText('Nothing in your library yet.')).toBeTruthy();
+    expect(screen.queryByText(/Import a file to add some/)).toBeNull();
+    expect(screen.queryByText(/keeps the defaults for the steps left/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'About Import a file' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Import a file' })).getByText(/Import a file to add some/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'About Create campaign now' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Create campaign now' })).getByText(/keeps the defaults for the steps left/)).toBeTruthy();
   });
 });
 
@@ -1586,7 +1627,8 @@ describe('invites', () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
-      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'arcane' },
+      // No casting kind, so Next rest still opens Prepare (MP-3 #991 moved an arcane caster to Memorise: memoriseSheet.test.tsx).
+      spellcasting: { listId: 'warden-list', type: 'book' },
       progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [2, 1] }],
     });
     (world.tables.library_entries.find((e) => e.pack_entry_id === 'fill-level')!.data as Record<string, unknown>).target = ['hitDice', 'attack', 'saves', 'spellSlots'];
@@ -1667,7 +1709,8 @@ describe('invites', () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
-      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'arcane' },
+      // No casting kind, so Next rest still opens Prepare (MP-3 #991 moved an arcane caster to Memorise: memoriseSheet.test.tsx).
+      spellcasting: { listId: 'warden-list', type: 'book' },
       progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [2] }],
     });
     (world.tables.library_entries.find((e) => e.pack_entry_id === 'fill-level')!.data as Record<string, unknown>).target = ['hitDice', 'attack', 'saves', 'spellSlots'];
@@ -1738,7 +1781,8 @@ describe('invites', () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
-      spellcasting: { listId: 'warden-list', type: 'divine', castingType: 'divine' },
+      // No casting kind, so Next rest still opens Prepare (MP-4 #992 moved a divine caster to Pray: praySheet.test.tsx).
+      spellcasting: { listId: 'warden-list', type: 'divine' },
       progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [1] }],
     });
     (world.tables.library_entries.find((e) => e.pack_entry_id === 'fill-level')!.data as Record<string, unknown>).target = ['hitDice', 'attack', 'saves', 'spellSlots'];
@@ -1784,7 +1828,8 @@ describe('invites', () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
-      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'arcane' },
+      // No casting kind, so Next rest still opens Prepare (MP-3 #991 moved an arcane caster to Memorise: memoriseSheet.test.tsx).
+      spellcasting: { listId: 'warden-list', type: 'book' },
       progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [1] }],
     });
     (world.tables.library_entries.find((e) => e.pack_entry_id === 'fill-level')!.data as Record<string, unknown>).target = ['hitDice', 'attack', 'saves', 'spellSlots'];
@@ -1827,7 +1872,8 @@ describe('invites', () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
-      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'arcane' },
+      // No casting kind, so Next rest still opens Prepare (MP-3 #991 moved an arcane caster to Memorise: memoriseSheet.test.tsx).
+      spellcasting: { listId: 'warden-list', type: 'book' },
       progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [2] }],
     });
     (world.tables.library_entries.find((e) => e.pack_entry_id === 'fill-level')!.data as Record<string, unknown>).target = ['hitDice', 'attack', 'saves', 'spellSlots'];
@@ -1903,7 +1949,8 @@ describe('invites', () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
-      spellcasting: { listId: 'warden-list', type: 'book', castingType: 'arcane' },
+      // No casting kind, so Next rest still opens Prepare (MP-3 #991 moved an arcane caster to Memorise: memoriseSheet.test.tsx).
+      spellcasting: { listId: 'warden-list', type: 'book' },
       progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { R: 12 }, spellSlots: [1] }],
     });
     (world.tables.library_entries.find((e) => e.pack_entry_id === 'fill-level')!.data as Record<string, unknown>).target = ['hitDice', 'attack', 'saves', 'spellSlots'];
@@ -1936,7 +1983,7 @@ describe('invites', () => {
   //   * its head reads as the book writes a spell's: Level, Range and Duration each a labelled line, no "Rules" label;
   //   * its whole description shows as the pack sets it out: the paragraph, the bold lead-in, every item of the list;
   //   * its page is the last line, and Cast stays at its foot;
-  //   * the tab's own content (Prepare, the spells) is in the book's faces, and so is Prepare's own screen (dec-8 C);
+  //   * the tab's own content (Next rest, the spells) is in the book's faces, and so is the Pray sheet it opens (MP-4);
   //   * Prepare shows the spell book before its word with its chevron; Cast at the foot is the magic palm before its
   //     word, and a spent spell's "Got it" the tick before its word (ic-2; at the left since #1130).
   it('the Magic tab: the opened spell reads in the book’s format, its whole description set out as the pack gives it', async () => {
@@ -1961,7 +2008,7 @@ describe('invites', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Magic');
 
-    // The tab's own content is in the book's faces (the lead's rule under pq-1), and so is Prepare's screen (piece C).
+    // The tab's own content is in the book's faces (the lead's rule under pq-1), and so is the Pray sheet (MP-4).
     expect((await screen.findByRole('region', { name: 'Spells' })).closest('.book-type')).not.toBeNull();
     expect(screen.getByRole('button', { name: /^(Memorise|Pray)$/ }).closest('.book-type')).not.toBeNull();
     // Next rest's Pray (RC-6, 84-B1): the sunrise left of its word (the button's Beside shape; Francis, 11 Dec 2026).
@@ -1970,8 +2017,9 @@ describe('invites', () => {
     expect(prepareIcons).toHaveLength(1);
     expect(prepareIcons[0]!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.sunrise.d);
     expect(prepareRow.classList.contains('stacked-button--beside')).toBe(true);
+    // A divine caster's Pray (MP-4 #992) opens in the book's faces, as Prepare did.
     await user.click(prepareRow);
-    const prepare = await screen.findByRole('dialog', { name: 'Prepare' });
+    const prepare = await screen.findByRole('dialog', { name: 'Pray' });
     expect(prepare.closest('.book-type')).not.toBeNull();
     await user.click(within(prepare).getByRole('button', { name: 'Close' }));
 
@@ -2320,6 +2368,10 @@ describe('invites', () => {
 
     await user.click(screen.getByRole('button', { name: 'Set AC' }));
     await user.type(screen.getByLabelText('AC'), '13');
+    // #1133 C-26 (Francis, 2026-12-19): Set carries the tick and Cancel the cross, at the left of their words.
+    const acPop = within(screen.getByRole('dialog', { name: 'Armour class' }));
+    expect(acPop.getByRole('button', { name: 'Set' }).firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
+    expect(acPop.getByRole('button', { name: 'Cancel' }).firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.cancel.d);
     await user.click(screen.getByRole('button', { name: 'Set' }));
     await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === reed)?.ac_override).toBe(13));
     expect(await screen.findByRole('button', { name: "Armour class 13: how it's worked out" })).toBeTruthy();
@@ -2530,6 +2582,8 @@ describe('several characters, removing and restoring', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Delete Hollis' }));
     expect(screen.getByText('They were never approved, so they are deleted for good.')).toBeTruthy();
+    // #1133 R3-41: the panel's three buttons each draw an icon left of their words.
+    for (const name of ['Download a copy', 'Delete', 'Cancel']) expect(screen.getByRole('button', { name }).querySelector('svg.icon')).not.toBeNull();
     await user.click(screen.getByRole('button', { name: 'Download a copy' }));
     expect(await screen.findByText('Copy of Hollis downloaded.')).toBeTruthy();
     expect(downloaded).toEqual([expect.stringMatching(/^hollis-\d{4}-\d{2}-\d{2}\.json$/)]);
@@ -2990,6 +3044,8 @@ describe('companies', () => {
     await joUser.click(screen.getByRole('button', { name: 'Party' }));
     const invitation = within(await screen.findByRole('group', { name: 'Invitation from The Reed Cutters' }));
     expect(invitation.getByText(/as a co-founder/)).toBeTruthy();
+    // Accept and Decline each draw their icon left of the word (#1133 rule 3, R3-6).
+    for (const name of ['Accept', 'Decline']) expect(invitation.getByRole('button', { name }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
     await joUser.click(invitation.getByRole('button', { name: 'Accept' }));
     await waitFor(() => expect(screen.getAllByText('Ash').filter((el) => !el.closest('.top-row'))).not.toHaveLength(0));
     expect(world.tables.companies.find((c) => c.name === 'The Reed Cutters')?.founder_ids).toHaveLength(2);
@@ -3088,12 +3144,16 @@ describe('companies', () => {
 
     await user.click(screen.getByRole('button', { name: 'Parties options' }));
     await user.click(screen.getByRole('button', { name: 'New party (GM)' }));
+    // Create party and Cancel each draw their icon left of the word (#1133 rule 3, R3-5).
+    for (const name of ['Create party', 'Cancel']) expect(screen.getByRole('button', { name }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
     await user.click(screen.getByRole('button', { name: 'Create party' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Give the party a name.');
     await user.type(screen.getByLabelText('Party name'), 'The Sluice Gate Company');
     await user.click(screen.getByRole('button', { name: 'Create party' }));
     // Each change says itself in place, with no toast (review Important 4).
     expect(await screen.findByRole('button', { name: 'Rename The Sluice Gate Company' })).toBeTruthy();
+    // Rename and Delete each draw their icon left of the word (#1133 rule 3, R3-4).
+    for (const name of ['Rename The Sluice Gate Company', 'Delete The Sluice Gate Company']) expect(screen.getByRole('button', { name }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
 
     await user.selectOptions(await screen.findByLabelText('Party for Wren'), 'The Sluice Gate Company');
     await waitFor(() => expect(world.tables.actors.find((a) => a.name === 'Wren')!.company_id).toBeTruthy());
@@ -4005,7 +4065,8 @@ describe('Campaign → Setting rules', () => {
   async function openRules(user: ReturnType<typeof openApp>) {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Rules');
-    expect(await screen.findByText('No setting rules yet. Add your setting to fill them in.')).toBeTruthy();
+    // The first sentence only (#1133 C, R4-15): Add more setting rules, under it, says the rest.
+    expect(await screen.findByText('No setting rules yet.')).toBeTruthy();
   }
 
   // B15 (ruled 2026-10-25), rebuilt 2026-11-02 (lr-7): one optional-rules group per source, set-up step 3's rows,
@@ -4038,7 +4099,11 @@ describe('Campaign → Setting rules', () => {
     await user.keyboard('{Escape}');
     // Warn: it asks first, then changes.
     await user.click(rules.getByRole('switch', { name: 'Slow healing' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Change Slow healing?' })).getByRole('button', { name: 'Change to Yes' }));
+    // #1133 c, R3-20: Change to <choice> with the tick, Not now with the cross.
+    const change = within(await screen.findByRole('dialog', { name: 'Change Slow healing?' }));
+    expect(change.getByRole('button', { name: 'Change to Yes' }).querySelector('svg path')?.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
+    expect(change.getByRole('button', { name: 'Not now' }).querySelector('svg path')?.getAttribute('d')).toBe(ICON_SET.cancel.d);
+    await user.click(change.getByRole('button', { name: 'Change to Yes' }));
     await waitFor(() => expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'lantern-oil': 'off', 'slow-healing': 'on' }));
     expect(await rules.findByRole('button', { name: 'Optional rules: River Rules, 3 rules, 2 changed' })).toBeTruthy();
     // Allow: at once, logged, shown by the switch with no toast; a second tap puts it back.
@@ -4054,7 +4119,9 @@ describe('Campaign → Setting rules', () => {
     expect(await rules.findByRole('button', { name: 'Optional rules: River Rules, 3 rules, 2 changed' })).toBeTruthy();
   });
 
-  it('"Reset to the books\' defaults" asks first when it would change a rule that warns, then undoes', async () => {
+  // Purpose (#1133 c, R3-19, R3-21): also that Reset (at the foot and in its pop-up) draws the turned-back arrow, and
+  // Not now the cross, left of their words.
+  it('"Reset to the books\' defaults" asks first when it would change a rule that warns, then undoes; each button has its icon', async () => {
     const gm = gmWithLibrary();
     const campaign = world.tables.members.find((m) => m.user_id === gm)!.campaign_id;
     world.tables.campaign_packs.push({ id: 'link-river', campaign_id: campaign, pack_id: 'pack-river', pack_name: 'River Rules', option_choices: { 'slow-healing': 'on', 'lantern-oil': 'off' }, priority: 1 });
@@ -4065,6 +4132,10 @@ describe('Campaign → Setting rules', () => {
     await user.click(screen.getByRole('button', { name: "Reset to the books' defaults" }));
     const ask = within(screen.getByRole('dialog', { name: "Reset to the books' defaults?" }));
     expect(ask.getByText(/This changes Slow healing\./)).toBeTruthy();
+    const pathOf = (name: string, scope: Pick<typeof screen, 'getByRole'> = screen) => scope.getByRole('button', { name }).querySelector('svg path')?.getAttribute('d');
+    expect(pathOf("Reset to the books' defaults")).toBe(ICON_SET['anticlockwise-rotation'].d);
+    expect(pathOf('Reset', ask)).toBe(ICON_SET['anticlockwise-rotation'].d);
+    expect(pathOf('Not now', ask)).toBe(ICON_SET.cancel.d);
     await user.click(ask.getByRole('button', { name: 'Not now' }));
     expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'slow-healing': 'on', 'lantern-oil': 'off' });
     await user.click(screen.getByRole('button', { name: "Reset to the books' defaults" }));
@@ -4100,7 +4171,8 @@ describe('Campaign → Setting rules', () => {
     expect(await rules.findAllByRole('button', { name: / \((Reed Zine|River Rules)\)$/ })).toHaveLength(1);
     await user.click(rules.getByRole('button', { name: /^Encumbrance, / }));
     const callout = within(await rules.findByRole('group', { name: 'Choice for encumbrance' }));
-    expect(callout.getByText(/Two packs offer it; one choice counts/)).toBeTruthy();
+    // The line stands behind the ⓘ beside the card's line (#1133 C, R4-30).
+    expect(rules.getByRole('button', { name: 'Two packs offer it; one choice counts.' })).toBeTruthy();
     expect(rules.getAllByRole('group', { name: /^Choice for/ })).toHaveLength(1);
     // Every pack's choices under its name; the homebrew on top counts, so its choice is ticked and no other.
     expect(callout.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Reed Zine, By weight', 'Reed Zine, By slots', 'River Rules, By weight', 'River Rules, By slots']);
@@ -4399,6 +4471,8 @@ describe('deleting setting rules', () => {
     await deleteFromMenu(user);
     const confirm = within(await screen.findByRole('group', { name: 'Delete River Rules' }));
     expect(confirm.getByText(/No campaign uses it/)).toBeTruthy();
+    // Each of the confirm's buttons draws its icon at the left of its words (#1133 C, R3-36).
+    for (const name of ['Delete for good', 'Cancel']) expect(confirm.getByRole('button', { name }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
     await user.click(confirm.getByRole('button', { name: 'Delete for good' }));
     expect(await screen.findByText('River Rules was deleted.')).toBeTruthy();
     expect(world.tables.packs).toEqual([]);
@@ -4466,6 +4540,9 @@ describe('retiring a campaign', () => {
     expect(retire.compareDocumentPosition(settingRules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(retire);
     expect(screen.getByText(/nothing in it can change and nobody can join/)).toBeTruthy();
+    // #1133 R3-42: Retire and Cancel each draw an icon left of their words.
+    expect(screen.getByRole('button', { name: 'Retire' }).querySelector('svg.icon')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancel' }).querySelector('svg.icon')).not.toBeNull();
     await user.click(screen.getByRole('button', { name: 'Retire' }));
 
     // On a tablet the banner's place is the bar's Retired mark (mpd-7).
@@ -4699,7 +4776,8 @@ describe('stacking setting rules', () => {
   async function openRules(user: ReturnType<typeof openApp>) {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Rules');
-    await screen.findByText('When two have the same entry, the higher one wins.');
+    // The order's ⓘ beside the heading shows once the rows can move (#1133 C, R4-16).
+    await screen.findByRole('button', { name: 'When two have the same entry, the higher one wins.' });
   }
   const packNames = () => [...document.querySelectorAll('.setting-rules__pack .setting-rules__name')].map((n) => n.textContent);
   const hitDie = (article: ReturnType<typeof within>) => article.getByText('Hit die').nextSibling?.textContent;
@@ -4733,6 +4811,8 @@ describe('stacking setting rules', () => {
     await user.click(article.getByRole('button', { name: 'See the River Rules version' }));
     expect(article.getByText('The River Rules version, not used')).toBeTruthy();
     expect(hitDie(article)).toBe('d8');
+    // The version buttons draw their icons at the left of their words (#1133 C, R3-33).
+    for (const name of ['Back to the one used', 'Use this version']) expect(article.getByRole('button', { name }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
     await user.click(article.getByRole('button', { name: 'Use this version' }));
     article = within(await screen.findByRole('article', { name: 'Lantern Warden' }));
     expect(await article.findByText('Also in Fen Rules. River Rules wins for this one, by your choice.')).toBeTruthy();
@@ -4775,12 +4855,20 @@ describe('stacking setting rules', () => {
     expect(screen.queryByText(/Bog lurker/)).toBeNull();
   });
 
-  it('the list says how to reorder (N21); with setting rules and no character fields there is no Character fields group (N20)', async () => {
+  // Purpose: how to reorder (N21) and which one wins open from the ⓘ beside the heading, not from lines on the screen
+  // (#1133 C, R4-16 and R4-17); with setting rules and no character fields there is no Character fields group (N20).
+  it('the ⓘ beside the heading says how to reorder (N21); with setting rules and no character fields there is no Character fields group (N20)', async () => {
     const { gm } = twoPacks();
     world.signInAs(gm);
     const user = openApp();
     await openRules(user);
-    expect(screen.getByText('Press and hold a row to move it.')).toBeTruthy();
+    expect(screen.queryByText('Press and hold a row to move it.')).toBeNull();
+    expect(screen.queryByText('When two have the same entry, the higher one wins.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'When two have the same entry, the higher one wins.' }));
+    const about = within(screen.getByRole('dialog', { name: 'The order of the setting rules' }));
+    expect(about.getByText('When two have the same entry, the higher one wins.')).toBeTruthy();
+    expect(about.getByText('Press and hold a row to move it.')).toBeTruthy();
+    await user.click(about.getByRole('button', { name: 'Got it' }));
     expect(await screen.findByRole('button', { name: /^Characters, / })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Character fields/ })).toBeNull();
   });
@@ -6255,6 +6343,12 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(screen.getByRole('button', { name: 'Make an item' }));
     await user.type(await screen.findByLabelText('Name'), 'Mossy idol');
     await user.type(screen.getByLabelText('Weight in coins (optional)'), '15');
+    // #1133 C-73 (Francis, 2026-12-19): "The GM approves it." is off the face, behind an ⓘ beside Add, and opens from it.
+    expect(screen.queryByText('The GM approves it.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'The GM approves it.' }));
+    const approves = within(await screen.findByRole('dialog', { name: 'Who approves it' }));
+    expect(approves.getByText('The GM approves it.')).toBeTruthy();
+    await user.click(approves.getByRole('button', { name: 'Got it' }));
     await user.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Mossy idol', approval: 'pending', how_got: 'found', cost: '' }]));
     // It isn't in the pack and counts for nothing until approved; the player is told, and sees it waiting.
@@ -6339,6 +6433,9 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(screen.queryByRole('button', { name: 'Choose Glow wand' })).toBeNull();
     await user.type(screen.getByLabelText('Search items'), 'torch');
     await user.click(screen.getByRole('button', { name: 'Choose Reed torches (6)' }));
+    // #1133 C-31 (Francis, 2026-12-19): the accent Add carries the plus at the left of its words.
+    const plusIcon = render(<Icon name="plus" size={20} />).container.querySelector('svg')!.innerHTML;
+    expect(screen.getByRole('button', { name: 'Add 1 Reed torches (6)' }).firstElementChild!.innerHTML).toBe(plusIcon);
     await user.click(screen.getByRole('button', { name: 'Add 1 Reed torches (6)' }));
     await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Reed torch', qty: 6, per_units: 6, how_got: 'found', cost: '' }]));
 

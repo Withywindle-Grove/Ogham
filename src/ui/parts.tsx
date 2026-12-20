@@ -272,14 +272,15 @@ export function Stepper({ label, value, min, max, onChange, onLimit, figure }: {
   };
   return (
     <div className={figure === undefined ? 'stepper' : 'stepper stepper--figure'} role="group" aria-label={label}>
+      {/* #1133 R3-51 (Francis, 2026-12-19): − and + drawn as icons, as on the HP box (I3). */}
       <button type="button" className="stepper__step" aria-label={`Less ${label}`} onClick={() => step(-1)}>
-        −
+        <Icon name="minus" size={20} />
       </button>
       <output className="stepper__value" aria-live="polite">
         {figure ?? value}
       </output>
       <button type="button" className="stepper__step" aria-label={`More ${label}`} onClick={() => step(1)}>
-        +
+        <Icon name="plus" size={20} />
       </button>
     </div>
   );
@@ -319,8 +320,9 @@ export function TypedStepper({
     // No group name of its own: the box already carries `label`, and a second element named the same would make
     // "the field labelled Muscle" ambiguous (the caller's tile or row names the group).
     <span className="typed-stepper">
+      {/* #1133 R3-51 (Francis, 2026-12-19): − and + drawn as icons, as on the HP box (I3). */}
       <button type="button" className="button-secondary typed-stepper__step" aria-label={`Lower ${label}`} onClick={() => onStep(-1)}>
-        −
+        <Icon name="minus" size={20} />
       </button>
       <input
         id={id}
@@ -334,7 +336,7 @@ export function TypedStepper({
         onChange={(e) => onChange(e.target.value)}
       />
       <button type="button" className="button-secondary typed-stepper__step" aria-label={`Raise ${label}`} onClick={() => onStep(1)}>
-        +
+        <Icon name="plus" size={20} />
       </button>
     </span>
   );
@@ -358,13 +360,16 @@ export function ToggleButton({ label, on, onChange, glow = false }: { label: str
  * state with the Selected wash and a soft glow when on; a screen reader hears the name, "switch" and its state.
  * Variant **bare switch** (tg-1, frame P1 of december/14): the track alone, a 44 px target, its name read aloud only,
  * where the row beside it already says what it turns (a light's lit or out).
+ * Variant **favoured switch** (MP-6 #994; page 84, 84-N2b): on, the track glows gold (`--glow-favoured`), the patron's
+ * favour; the GM's "Favoured" in the patron's pop-up.
  */
 export function Switch(
-  props: { on: boolean; onChange: (on: boolean) => void } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
+  props: { on: boolean; onChange: (on: boolean) => void; favoured?: boolean } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
 ) {
   const { on, onChange } = props;
+  const className = `switch${props.bare ? ' switch--bare' : ''}${props.favoured ? ' switch--favoured' : ''}`;
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={props.bare ? props.label : undefined} className={props.bare ? 'switch switch--bare' : 'switch'} onClick={() => onChange(!on)}>
+    <button type="button" role="switch" aria-checked={on} aria-label={props.bare ? props.label : undefined} className={className} onClick={() => onChange(!on)}>
       {!props.bare && <span className="switch__name">{props.label}</span>}
       <span className="switch__track" aria-hidden="true">
         <span className="switch__thumb" data-mark={on ? 'tick' : 'cross'}>
@@ -1294,6 +1299,8 @@ export function Toast({
       )}
       {onUndo ? (
         <button type="button" className={button} onClick={onUndo}>
+          {/* #1133 R3-50 (Francis, 2026-12-19): Undo's turned-back arrow, as elsewhere. The action's icon is its caller's. */}
+          <Icon name="anticlockwise-rotation" size={20} />
           Undo
         </button>
       ) : (

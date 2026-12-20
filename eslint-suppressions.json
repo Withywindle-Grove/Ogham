@@ -92,11 +92,6 @@
       "count": 1
     }
   },
-  "src/app/FieldsEditor.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    }
-  },
   "src/app/FinishCreation.tsx": {
     "tome/max-lines": {
       "count": 1

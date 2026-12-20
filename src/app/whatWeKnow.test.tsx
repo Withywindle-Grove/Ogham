@@ -35,13 +35,19 @@ describe('knownSummary', () => {
 });
 
 describe('the What we know card and panel', () => {
-  // Purpose: with nothing shown, the card says so and the panel explains where things will gather.
-  it('shows "Nothing shared yet" on the card and the panel when nothing was shown', async () => {
+  // Purpose: with nothing shown, the card says so, the panel says so, and the panel's ⓘ explains where things will
+  // gather (#1133 R4-60: that sentence is behind the ⓘ, not on the face).
+  it('shows "Nothing shared yet" on the card and the panel, and the ⓘ says where things gather, when nothing was shown', async () => {
     render(<WhatWeKnow db={fakeDb([])} campaignId="camp" />);
+    const user = userEvent.setup();
     const card = await screen.findByRole('button', { name: 'What we know: Nothing shared yet' });
-    await userEvent.setup().click(card);
+    await user.click(card);
     const panel = within(await screen.findByRole('dialog', { name: 'What we know' }));
-    expect(panel.getByText(/Nothing shared yet\. Places and maps the GM shows you gather here\./)).toBeTruthy();
+    expect(panel.getByText('Nothing shared yet.')).toBeTruthy();
+    expect(panel.queryByText(/gather here/)).toBeNull();
+    await user.click(panel.getByRole('button', { name: 'About What we know' }));
+    const about = screen.getAllByRole('dialog', { name: 'What we know' }).at(-1)!;
+    expect(within(about).getByText('Places and maps the GM shows you gather here.')).toBeTruthy();
   });
 
   // Purpose: two pieces of one place and one piece of another count as two places, and the panel lists both places and every piece's text.

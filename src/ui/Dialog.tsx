@@ -6,6 +6,7 @@
 // scrolls on its own (the Player screen in landscape) never clips or covers it (M5 gate fix).
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { Icon } from './icons.tsx';
 import { CloseButton } from './parts.tsx';
 import { useTabShown } from './tabShown.ts';
 import './Dialog.css';
@@ -259,6 +260,7 @@ export function Dialog({
   table = false,
   headAction,
   titleIcon,
+  titleMark,
   bookHeading = false,
   picture = false,
   over,
@@ -310,6 +312,11 @@ export function Dialog({
    * screen reader (the title's words name the pop-up); a container's sheet on the Pack tab shows its bag.
    */
   titleIcon?: ReactNode;
+  /**
+   * Variant "Title mark" (page 84, frames 84-N1 and 84-N1b; MP-5 #993): a mark after the title's words, read with them
+   * (the patron's mask, read "Favoured" or "Disfavoured"); a long title wraps before it.
+   */
+  titleMark?: ReactNode;
   /** The title as a book's heading (dec-10 S3, cs-4): an entry in the book format, inside creation's book type. */
   bookHeading?: boolean;
   /**
@@ -356,7 +363,7 @@ export function Dialog({
   largeTitle?: boolean;
   /**
    * Variant **step back** (06, Close; enc-22; page 65, frames 65-4 to 65-6, 65-12 B to D): a pop-up that is one step of
-   * a run carries a quiet "‹ Back" at its head's left, spoken "Back to <step>": it goes back a step inside the run
+   * a run carries a quiet Back (the back icon, then the word; #1133 R3-52) at its head's left, spoken "Back to <step>": it goes back a step inside the run
    * (`onBack`) and never closes it. Only with `onBack`; the ✕ keeps its place and its 44 px.
    */
   backTo?: string;
@@ -452,7 +459,7 @@ export function Dialog({
     return (
       <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
         <div className={`dialog__head${head ? ' dialog__head--figure' : ''}`}>
-          <Title label={label} over={over} bookHeading={titled} plain={plainTitle} icon={titleIcon} large={largeTitle} />
+          <Title label={label} over={over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={onClose} />}
@@ -470,7 +477,8 @@ export function Dialog({
           <div className="dialog__bar">
             {onBack && (
               <button type="button" className="dialog__back" aria-label="Back" onClick={onBack}>
-                <span aria-hidden="true">‹</span>
+                {/* #1133 R3-52 (Francis, 2026-12-19): the back icon, not the "‹" character. */}
+                <Icon name="back" size={20} />
               </button>
             )}
             <h2 className="dialog__title dialog__title--bar">{label}</h2>
@@ -545,16 +553,17 @@ export function Dialog({
         >
           {onBack && backTo !== undefined ? (
             <button type="button" className="dialog__back dialog__back--step" aria-label={`Back to ${backTo}`} onClick={onBack}>
-              <span aria-hidden="true">‹</span> Back
+              <Icon name="back" size={20} />
+              Back
             </button>
           ) : (
             onBack && (
               <button type="button" className="dialog__back" aria-label="Back" onClick={onBack}>
-                <span aria-hidden="true">‹</span>
+                <Icon name="back" size={20} />
               </button>
             )
           )}
-          <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} large={largeTitle} />
+          <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={() => close.current()} />}
@@ -583,11 +592,12 @@ export function GotItFoot({ onClose, action }: { onClose: () => void; /** A plai
 }
 
 /** The head's title; with `over`, the small line over it (the picture pop-up's place name), read as one heading. */
-function Title({ label, over, bookHeading, plain = false, icon, large = false }: { label: string; over?: ReactNode; bookHeading: boolean; plain?: boolean; icon?: ReactNode; large?: boolean }) {
+function Title({ label, over, bookHeading, plain = false, icon, mark, large = false }: { label: string; over?: ReactNode; bookHeading: boolean; plain?: boolean; icon?: ReactNode; mark?: ReactNode; large?: boolean }) {
   const title = (
-    <h2 className={`dialog__title${bookHeading ? ' book-heading' : ''}${plain ? ' dialog__title--plain' : ''}${icon ? ' dialog__title--icon' : ''}${large ? ' dialog__title--large' : ''}`}>
+    <h2 className={`dialog__title${bookHeading ? ' book-heading' : ''}${plain ? ' dialog__title--plain' : ''}${icon || mark ? ' dialog__title--icon' : ''}${large ? ' dialog__title--large' : ''}`}>
       {icon}
-      {label}
+      {mark ? <span className="dialog__title-words">{label}</span> : label}
+      {mark}
     </h2>
   );
   if (!over) return title;

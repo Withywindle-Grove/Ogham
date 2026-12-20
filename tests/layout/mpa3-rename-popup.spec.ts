@@ -1,7 +1,8 @@
 // PR 1182 review, finding 8 (#1169, ruling mpd-7; frame 89-D5, approved 2026-12-11): the "Edit the campaign" pop-up
 // that the campaign's name in the GM's Menu bar opens, drawn for sitting C. Purposes, each a plain sentence:
 //   1. At 820 and 1180, light and dark, the name in the bar opens the pop-up with the campaign's name, the sigil, Save
-//      and Cancel; nothing runs off the page and the shared checks pass. Named pictures go to
+//      and Cancel, each with its icon left of the word (#1133 R3-2); nothing runs off the page and the shared checks
+//      pass. Named pictures go to
 //      test-results/layout-screens (mpa3-rename-<width>-<scheme>.png).
 //   2. The pop-up names its form once: the dialog is "Edit the campaign", and the form inside it takes no second name.
 import { expect, type Page } from '@playwright/test';
@@ -37,6 +38,8 @@ for (const width of [820, 1180]) {
         await expect(dialog.locator('#campaign-rename')).toHaveValue(CAMPAIGN);
         await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
         await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeVisible();
+        // #1133 R3-2 (Francis, 2026-12-19): Save and Cancel each draw their icon left of the word.
+        for (const name of ['Save', 'Cancel']) await expect(dialog.getByRole('button', { name, exact: true }).locator('svg.icon:first-child')).toHaveCount(1);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/mpa3-rename-${width}-${scheme}.png` });

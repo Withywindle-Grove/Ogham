@@ -38,6 +38,7 @@ import { homebrewItem } from './packHelpers.ts';
 import { registry } from './services.ts';
 import { answeredRow } from './undoWords.ts';
 import './PackScreen.css';
+import { InfoWords } from '../ui/InfoWords.tsx';
 
 /** The most of one thing added at once (the stepper's top: a count, never a weight). */
 const MOST = 999;
@@ -271,14 +272,16 @@ export function PackAddItem({
             />
           </div>
         )}
-        {!gm && <p className="auth__meta">The GM approves it.</p>}
         {gmNote}
         {warning}
         {placesSheet}
         {blocked.sheet}
         <div className="dialog__actions">
           {placeButton}
+          {/* #1133 C-73 (Francis, 2026-12-19): who approves it, behind an ⓘ beside Add, which has Add item's plus. */}
+          {!gm && <InfoWords title="Who approves it" words="The GM approves it." />}
           <button type="button" className="button-primary" aria-busy={busy} onClick={() => void add()}>
+            <Icon name="plus" size={20} />
             {busy ? 'Adding…' : 'Add'}
           </button>
         </div>
@@ -379,7 +382,8 @@ export function PackAddItem({
           Not here? Make an item
         </button>
         <button type="button" className="button-primary" aria-busy={busy} onClick={() => void add()}>
-          {/* On a phone the accent reads "Add 1" (85-P2); the thing's name stays for a screen reader. */}
+          {/* #1133 C-31: the plus at the left. On a phone the accent reads "Add 1" (85-P2); the name stays for a screen reader. */}
+          <Icon name="plus" size={20} />
           {busy ? (
             'Adding…'
           ) : chosen ? (

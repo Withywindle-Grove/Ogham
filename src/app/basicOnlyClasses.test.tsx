@@ -159,12 +159,14 @@ describe('the Class step under a method that hides a marked class (fxb-1, fxb-2)
     expect(rowNamed('Fen Cantor')?.[1]).toBe(false);
   });
 
-  // Purpose: with every class marked and left out, the step shows its built line.
+  // Purpose: with every class marked and left out, the step shows its built line, the fact only (#1133 R4-52: the
+  // how-to sentence went).
   it('shows the built line when every class is hidden', async () => {
     fenWorld([CHAPLAIN, LONG]);
     const user = openApp();
     await toClass(user, 'Point buy');
-    expect(screen.getByText('No class is open to this pick. Go back and change it, or ask your GM.')).toBeTruthy();
+    expect(screen.getByText('No class is open to this pick.')).toBeTruthy();
+    expect(screen.queryByText(/Go back and change it/)).toBeNull();
     expect(classRows()).toEqual([]);
   });
 

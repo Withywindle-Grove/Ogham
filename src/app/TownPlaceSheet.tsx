@@ -12,7 +12,8 @@
 // people says so while the rest opens.
 // The eyes (piece I, TC5; tri-2 to tri-4): on a pack's place one level under the town, an eye on the description, each
 // part and the picture's row, in the line's slot at its end (the built Eye toggle); a tap is the parent's (`onFlip`),
-// at once with a toast and Undo, and the words and eyes are read again on the parent's `version` (the old ones stay until then).
+// at once, and the words and eyes are read again on the parent's `version` (the old ones stay until then). A part's row
+// (the picture's too) glows once after its eye's tap, in place of a toast (page 92 part 2, 92-6; #1393).
 // Between expeditions an eye opens "Not shown yet" and writes nothing. With no description, the pack's one line for the
 // place (`identity`, as the town's list shows it) stands first with the crossed eye, "Only you see this." (tri-3):
 // never sent. A place inside a place has no eyes (two levels down, tr-1).
@@ -28,6 +29,7 @@ import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { PlacePeople, usePlacePeople } from './KeeperBox.tsx';
 import { EyeToggle, ListRow, RowList, SkeletonRows, Switch } from '../ui/parts.tsx';
+import { useTapGlow } from './tapGlow.ts';
 import { NOT_SHOWN_YET } from './GmPlacePage.tsx';
 import { PlacePicture } from './PlaceCard.tsx';
 import { short } from './placeActions.ts';
@@ -43,14 +45,21 @@ export interface EyePart {
   index: number;
 }
 
+/** The key a row glows by after its eye's tap (#1393): the place's entry and the row's place among its parts (-1 for
+ *  the picture), so a step to another place on the same sheet lights none of its rows. */
+const glowKey = (entryId: string | null, index: number) => `${entryId ?? ''}:${index}`;
+
 /** The sheet's eyes (piece I): the group's visit to the town, whether it is between expeditions, and the tap. */
 export interface SheetEyes {
   visitId: string;
   between: boolean;
   /** Counts the parent's writes (a tap, its Undo): the sheet reads its words and eyes again on each. */
   version: number;
-  /** Show or hide the part, at once, with the toast and its Undo (the parent's). */
-  onFlip: (part: EyePart, show: boolean) => void;
+  /**
+   * Show or hide the part, at once, with the toast and its Undo (the parent's). True once the change has landed; false
+   * when it was refused, or ignored because another eye's change was still being written.
+   */
+  onFlip: (part: EyePart, show: boolean) => Promise<boolean>;
 }
 
 /** A part in an eye's spoken name and a plain toast: "the picture", "the description", its lead, or its first words. */
@@ -164,10 +173,17 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
   // The pack's one line for the place, the GM's alone, only when it has no description (tri-3).
   const gmLine = here.kind === 'town' && entryId && words && words !== 'failed' && !words.pieces.some((p) => p.kind === 'description') ? here.place.words : '';
 
+  // An eye's tap: no toast for the part alone (92-6); once the change has landed its row glows once, and the eye's
+  // look changes. A tap refused, or ignored while another eye's change is written, does not glow. A row glows by its
+  // place in the list (the picture's -1): a pack's place made by the tap reads its parts again under new ids.
+  const { glow, glowClass } = useTapGlow();
   const flip = (part: EyePart, show: boolean) => {
     if (!eyes) return;
     if (eyes.between) return blocked.explain(NOT_SHOWN_YET.title, NOT_SHOWN_YET.why);
-    eyes.onFlip(part, show);
+    const at = entryId;
+    void eyes.onFlip(part, show).then((landed) => {
+      if (landed) glow(glowKey(at, part.index));
+    });
   };
   const eyeOf = (part: EyePart) => {
     if (!eyes || !words || words === 'failed') return null;
@@ -215,7 +231,7 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
           <div ref={body} className={`town-sheet${picture || withPeople ? ' town-sheet--two' : ''}`}>
             {picture && (
               <div className="town-sheet__left">
-                <div className="town-sheet__picture">
+                <div className={glowClass('town-sheet__picture', glowKey(entryId, -1))}>
                   <PlacePicture db={db} campaignId={campaignId} assetId={picture} name={title} />
                   {words && words !== 'failed' && words.picturePieceId && eyeOf({ id: words.picturePieceId, kind: 'picture', text: '', index: -1 })}
                 </div>
@@ -250,7 +266,7 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
                     </li>
                   )}
                   {words.pieces.map((piece, index) => (
-                    <li key={piece.id} className={`town-sheet__part${eyes ? ' town-sheet__part--eye' : ''}`}>
+                    <li key={piece.id} className={glowClass(`town-sheet__part${eyes ? ' town-sheet__part--eye' : ''}`, glowKey(entryId, index))}>
                       <span className="town-sheet__words">
                         {piece.lead && <strong className="town-sheet__lead">{`${leadWords(piece.lead)} `}</strong>}
                         {piece.text}

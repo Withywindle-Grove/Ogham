@@ -27,6 +27,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { StatusIcon } from '../ui/icons.tsx';
 import { ButtonRow } from '../ui/parts.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
@@ -132,7 +133,8 @@ export function TurnActionsSheet({
   };
   return (
     <SheetScope.Provider value={sheet}>
-      <Dialog label={label} over={counter} onClose={onClose} preview={preview}>
+      {/* #1133 C-33 (Francis, 2026-12-19): the sheet's how-to line behind an ⓘ beside its title. */}
+      <Dialog label={label} over={counter} onClose={onClose} preview={preview} headAction={hint ? <InfoWords title={label} words={hint} /> : undefined}>
         <div className="turn-actions">
           <ButtonRow label={TURN_SHEET_WORDS.actions} options={choices.map((c) => ({ value: c.id, label: c.label }))} value={chosen} onChange={setChosen} small />
           {choice?.needsWords && (
@@ -143,7 +145,6 @@ export function TurnActionsSheet({
               <input id="turn-actions-words" className="field__input" maxLength={200} value={words} onChange={(e) => setWords(e.target.value)} />
             </div>
           )}
-          {hint && <p className="turn-actions__hint">{hint}</p>}
           <button type="button" className="button-primary turn-actions__ready" onClick={(event) => ready(event.currentTarget)}>
             {readyLabel}
           </button>

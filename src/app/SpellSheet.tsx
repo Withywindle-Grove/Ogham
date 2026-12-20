@@ -8,9 +8,13 @@ import type { Db } from '../core/supabase.ts';
 import { noPlayRow, type CharacterPlay } from '../modules/characters/playState.ts';
 import { EntryPanel } from '../ui/creation.tsx';
 import { ButtonRow } from '../ui/parts.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { EntryPinStar } from './player/PlayerTraits.tsx';
 import type { spellFacts } from './spellFacts.ts';
+
+/** Behind the ⓘ in a spell's To cast notice (#1133 C-75, Francis 2026-12-19). */
+export const LEAVES_MEMORY = 'Once cast, it leaves your memory.';
 
 /**
  * A spell opened (loop 9a, RC-7; frame 84-F1 without "What it does in play", approved 2026-12-10, mt-7, mt-19): in the
@@ -34,6 +38,7 @@ export function SpellSheet({
   onClose,
   onChanged,
   staysReady = false,
+  memorisedReversed = false,
 }: {
   db: Db;
   user: CurrentUser;
@@ -50,6 +55,8 @@ export function SpellSheet({
   /** An always-ready spell (a cantrip group at will or with uses a day): it never leaves the memory, so the Notice
    *  does not say it does. */
   staysReady?: boolean;
+  /** Memorised the reversed way (MP-3, story 11): the sheet is titled by the reversed name, and Cast says it. */
+  memorisedReversed?: boolean;
 }) {
   // Its whole description (mm-12): its notes, else its blurb, as the book sets them out.
   const described = facts.describe(choice);
@@ -65,6 +72,7 @@ export function SpellSheet({
   const reversed = facts.reversedOf(choice);
   const reversedName = reversed ? reversed.name || `${choice.name}, reversed` : '';
   const twoWay = !!onCast && !!reversed && facts.reverseOf(spell)?.at === 'cast';
+  const title = memorisedReversed && reversedName ? reversedName : choice.name;
   const extra = (
     <>
       {line.length > 0 && <FactsLine className="book-line spell-sheet__facts" facts={line} />}
@@ -79,7 +87,13 @@ export function SpellSheet({
         // The Notice look (mt-38 finding 1): a full box, no side bar.
         <p className="spell-sheet__need" role="note">
           <b>To cast:</b> {facts.castingNeeds}
-          {staysReady ? '' : ' Once cast, it leaves your memory.'}
+          {/* #1133 C-75 (Francis, 2026-12-19): "To cast" stays; what a cast does to the memory goes behind an ⓘ. */}
+          {staysReady ? '' : (
+            <>
+              {' '}
+              <InfoWords title="Once cast" words={LEAVES_MEMORY} />
+            </>
+          )}
         </p>
       )}
     </>
@@ -98,7 +112,7 @@ export function SpellSheet({
   );
   return (
     <EntryPanel
-      name={choice.name}
+      name={title}
       headAction={<EntryPinStar db={db} user={user} character={character} name={choice.name} kind="spell" pinKey={spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} />}
       headings={[]}
       extra={extra}
@@ -107,7 +121,7 @@ export function SpellSheet({
       {...(ways
         ? { foot: ways }
         : onCast
-          ? { action: { label: 'Cast', spoken: `Cast ${choice.name}`, icon: 'magic-palm' as const, onAction: () => onCast(false) } }
+          ? { action: { label: 'Cast', spoken: `Cast ${title}`, icon: 'magic-palm' as const, onAction: () => onCast(false) } }
           : { backLabel: 'Got it', backIcon: 'check-mark' as const })}
       asSheet
     />

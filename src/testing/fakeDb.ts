@@ -64,6 +64,7 @@ export interface FakeWorld {
     | 'rolls'
     | 'character_layouts'
     | 'character_play'
+    | 'patron_standings'
     | 'company_invitations'
     | 'campaign_clocks'
     | 'sessions'
@@ -202,6 +203,8 @@ export function createFakeDb(): FakeWorld {
     rolls: [],
     character_layouts: [],
     character_play: [],
+    // MP-1 (#989; …_mp1_989_patron_standing.sql): a character's standing with its patron, the GM's to set.
+    patron_standings: [],
     company_invitations: [],
     // The clock, sessions and expeditions (M5 step 5).
     campaign_clocks: [],
@@ -499,6 +502,11 @@ export function createFakeDb(): FakeWorld {
           ? markOwner(row)
             ? 'owner'
             : 'gm'
+        : // Like the database (MP-1): a patron standing's lines are its character's player's and the GM's.
+          table === 'patron_standings'
+          ? markOwner(row)
+            ? 'owner'
+            : 'gm'
         : // Like the database (December step 6a): a purse's lines are its player's (the GM reads every line), a party's
           // or the GM's own character's the GM's alone; the stash's coin lines everyone's.
           table === 'purses'
@@ -591,7 +599,7 @@ export function createFakeDb(): FakeWorld {
       audience,
       owner_user_id:
         audience === 'owner'
-          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? row.player_user_id)) ?? null)
+          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'patron_standings' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? row.player_user_id)) ?? null)
           : null,
       // Like the database (fm-1): a group's line keeps its group and who was in it then; a note's copies its entry's.
       group_number: groupLine ? Number(row.group_number) : null,
@@ -1317,6 +1325,7 @@ export function createFakeDb(): FakeWorld {
   const changeRow = (
     table:
       | 'campaign_clocks'
+      | 'patron_standings'
       | 'sessions'
       | 'expeditions'
       | 'campaigns'
@@ -3631,6 +3640,36 @@ export function createFakeDb(): FakeWorld {
       const timed = secret ?? (row.ends_at !== null ? row : undefined);
       if (!timed) return plain('That status has no timer.');
       changeRow(secret ? 'status_secrets' : 'character_statuses', timed, { ends_at: now + left, total_seconds: Math.max(Number(timed.total_seconds ?? left), left) }, tag);
+      return copy(row);
+    },
+    // MP-1, as public.set_patron_standing (…_mp1_989_patron_standing.sql): the GM sets a character's whole standing; a
+    // missing row is made favoured with nothing on a line of its own, so the change is an update and undoes.
+    set_patron_standing: (args, tag) => {
+      const actor = tables.actors.find((a) => a.id === args.actor);
+      if (!actor || !isGmOf(actor.campaign_id)) return refused("You don't have permission to do that.");
+      if (typeof args.favoured !== 'boolean') return plain('Favoured or not?');
+      const words = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
+      let row = tables.patron_standings.find((s) => s.actor_id === actor.id);
+      if (row && repeated(tag, actor.id)) return copy(row);
+      if (!row) {
+        row = { actor_id: actor.id, campaign_id: actor.campaign_id, favoured: true, since: null, rolls: null, spells_a_day: [], other: null, why: null, atone: null };
+        tables.patron_standings.push(row);
+        log('patron_standings', null, structuredClone(row), tag ? { ...tag, requestId: newId('request'), type: 'patron_standings.insert' } : tag);
+      }
+      changeRow(
+        'patron_standings',
+        row,
+        {
+          favoured: args.favoured,
+          since: row.favoured !== args.favoured ? clockNow(actor.campaign_id) : row.since,
+          rolls: typeof args.rolls === 'number' ? args.rolls : null,
+          spells_a_day: Array.isArray(args.spells_a_day) ? args.spells_a_day : [],
+          other: words(args.other),
+          why: words(args.why),
+          atone: words(args.atone),
+        },
+        tag,
+      );
       return copy(row);
     },
     // KG-5, as private.set_status_part (…_kg2_968_secret_statuses.sql): the GM shows or hides one secret part.
@@ -6464,7 +6503,9 @@ export function createFakeDb(): FakeWorld {
   }
 
   // Like cast_spell (dec-8 piece A): one casting of a ready spell spent (1) or given back (-1), never more than the
-  // times it is ready nor below 0; the owner of an approved character or the GM (private.may_play).
+  // times it is ready nor below 0; the owner of an approved character or the GM (private.may_play). With `reversed`
+  // (MP-1): only the entries memorised the reversed way count, under "~<level>:<spell>"; the level 0 book path is the
+  // normal way only.
   async function castSpellRpc(args: Row, tag: string | null): Promise<Result> {
     const spell = String(args.spell ?? '');
     const level = Number(args.spell_level);
@@ -6486,14 +6527,15 @@ export function createFakeDb(): FakeWorld {
     const member = !!actor && tables.members.some((m) => m.campaign_id === actor.campaign_id && m.user_id === me());
     if (!actor || (actor.approval ?? 'approved') !== 'approved' || !(isGmOf(actor.campaign_id) || (member && actor.owner_user_id === me()))) return refused("You don't have permission to do that.");
     const found = tables.character_play.find((p) => p.actor_id === actor.id);
-    const ready = Array.isArray(found?.prepared) ? (found.prepared as { spell?: unknown; level?: unknown }[]) : [];
-    let times = ready.filter((p) => p.spell === spell && p.level === level).length;
+    const reversed = args.reversed === true;
+    const ready = Array.isArray(found?.prepared) ? (found.prepared as { spell?: unknown; level?: unknown; reversed?: unknown }[]) : [];
+    let times = ready.filter((p) => p.spell === spell && p.level === level && (p.reversed === true) === reversed).length;
     // A level-0 spell in the book but not ready is an always-ready glimmer (SB-1): counted up to its uses a day, or,
     // with none, up to 999 and never refused (the count is kept so the cast is logged; the screen shows none).
-    const atWill = times === 0 && level === 0 && Array.isArray(actor.spell_book) && (actor.spell_book as unknown[]).includes(spell);
+    const atWill = times === 0 && level === 0 && !reversed && Array.isArray(actor.spell_book) && (actor.spell_book as unknown[]).includes(spell);
     if (atWill) times = uses ?? 999;
     if (times === 0) return { data: null, error: { message: "That spell isn't ready." } };
-    const key = `${level}:${spell}`;
+    const key = `${reversed ? '~' : ''}${level}:${spell}`;
     const spent = { ...((found?.spells_cast as Record<string, number> | undefined) ?? {}) };
     const now = atWill && uses === null ? Math.min(Math.min(spent[key] ?? 0, times) + change, 999) : Math.min(spent[key] ?? 0, times) + change;
     if (now > times) return { data: null, error: { message: 'Every casting of that spell is spent.' } };
@@ -6570,11 +6612,12 @@ export function createFakeDb(): FakeWorld {
       return { data: null, error: { message: 'A count of casts must be a whole number, 0 or more.' } };
     }
     // Casts kept: given, or today's; trimmed to the new ready set.
-    const ready = Array.isArray(args.new_ready) ? (args.new_ready as { spell?: unknown; level?: unknown }[]) : [];
+    const ready = Array.isArray(args.new_ready) ? (args.new_ready as { spell?: unknown; level?: unknown; reversed?: unknown }[]) : [];
     const source = (given ?? tables.character_play.find((p) => p.actor_id === actor.id)?.spells_cast ?? {}) as Record<string, number>;
     const kept = Object.fromEntries(
       Object.entries(source).flatMap(([key, n]) => {
-        const most = Math.min(n, ready.filter((r) => `${String(r.level)}:${String(r.spell)}` === key).length);
+        // Matched by way (MP-1): a "~" key to the entries memorised the reversed way.
+        const most = Math.min(n, ready.filter((r) => `${r.reversed === true ? '~' : ''}${String(r.level)}:${String(r.spell)}` === key).length);
         return most > 0 ? [[key, most]] : [];
       }),
     );
@@ -8497,6 +8540,7 @@ const LOGGED = [
   'trainings', 'mentors',
   // LU12a (#1329), LU12b (#834): the level-up record, so level.confirm's Undo marks it undone here too.
   'level_ups',
+  'patron_standings',
 ] as const;
 
 /**
