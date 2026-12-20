@@ -138,44 +138,45 @@ describe('4. book mode’s text (fx3-10, replacing sf-24\'s quiet line; page 77,
   const text = { blocks: [{ kind: 'p' as const, lead: '', text: 'A cog on her side on the bar.' }], firstLine: 'A cog on her side on the bar.' };
   const eel: BookDetail = { name: 'Eel', shown: block([{ label: 'Level', value: '2' }]), source: null };
   const harlShort: HandRow<BookDetail> = { form: 'short', kind: 'npc', name: 'Old Harl', count: null, detail: harl, words: 'Same stat line as the Ferryman.' };
-  // A place with pieces: its one piece says the book's paragraph.
-  const fold = (hasPieces: boolean, rows: { statLines: HandRow<BookDetail>[]; items: HandRow<BookDetail>[] } | null, words: { blocks: RuleBlock[]; firstLine: string } | null = text) =>
-    bookFoldOf(hasPieces ? [{ text: 'A cog on her side on the bar.' }] : [], words, rows);
+  const fold = (rows: { statLines: HandRow<BookDetail>[]; items: HandRow<BookDetail>[] } | null, words: { blocks: RuleBlock[]; firstLine: string } | null = text) =>
+    bookFoldOf(words, rows);
 
-  // Purpose: on a place whose pieces say every book word, book mode (pp93-1; 93-16) holds only the rows no piece names,
-  // under "Stat lines", with no book words and no quiet line; it has no eye.
-  it('holds only the rows when the pieces say every word', () => {
-    render(<BookTextBody fold={fold(true, { statLines: [full(eel), harlShort], items: [] })!} />);
+  // Purpose: on a place whose pieces say every book word, book mode still shows the book's words whole (bk-1, Francis
+  // 2026-12-20: the fallback when the app can't model something), then the rows no piece names under "Stat lines"; it
+  // has no eye.
+  it("shows the book's words whole, then the rows, on a place whose pieces say them", () => {
+    render(<BookTextBody fold={fold({ statLines: [full(eel), harlShort], items: [] })!} />);
     const body = screen.getByRole('region', { name: 'From the book' });
+    expect(within(body).getByText('A cog on her side on the bar.')).toBeTruthy();
     expect(within(body).getByRole('heading', { name: 'Stat lines' })).toBeTruthy();
     expect(within(body).getByRole('button', { name: 'Eel: read it' })).toBeTruthy();
     expect(within(body).getByRole('button', { name: 'Old Harl: read it' })).toBeTruthy();
-    expect(screen.queryByText(/A cog on her side/)).toBeNull();
     expect(screen.queryByText(/on their own rows/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Show players|Hide from players/ })).toBeNull();
   });
 
-  // Purpose: on a place whose pieces say every book word and no row left, no fold is drawn.
-  it('draws no fold when every word is said and no row is left', () => {
-    expect(fold(true, { statLines: [], items: [] })).toBeNull();
-  });
-
-  // Purpose: on a place with pieces, book mode shows the book's lines no piece says, a person's "Wants" and "Fears"
-  // (#1299), above the rows; the paragraph a piece says shows only as the list's sub-heading, its first sentence.
-  it("shows the book's lines no piece says on a place with pieces", () => {
+  // Purpose: book mode keeps every block of the book in its order, a person's "Wants" and "Fears" list after her
+  // paragraph, with no sub-heading the book does not print (bk-1, replacing #1299's labels).
+  it("keeps every block of the book in its order", () => {
     const book = { blocks: [...text.blocks, { kind: 'list' as const, items: ['Wants: The eel dead.', 'Fears: The bar at low tide.'] }], firstLine: text.firstLine };
-    render(<BookTextBody fold={fold(true, { statLines: [full(eel)], items: [] }, book)!} />);
+    render(<BookTextBody fold={fold({ statLines: [full(eel)], items: [] }, book)!} />);
     const body = screen.getByRole('region', { name: 'From the book' });
+    expect(within(body).getByText('A cog on her side on the bar.')).toBeTruthy();
     expect(within(body).getByText('Wants: The eel dead.')).toBeTruthy();
     expect(within(body).getByText('Fears: The bar at low tide.')).toBeTruthy();
-    expect(within(body).getByRole('heading', { name: 'A cog on her side on the bar.' })).toBeTruthy();
-    expect(within(body).getAllByText(/A cog on her side/)).toHaveLength(1);
+    expect(within(body).queryByRole('heading', { name: 'A cog on her side on the bar.' })).toBeNull();
     expect(within(body).getByRole('button', { name: 'Eel: read it' })).toBeTruthy();
   });
 
-  // Purpose: a place with no pieces keeps the book's words in book mode, then its rows, "Stat line" over one.
-  it("keeps the book's words on a place with no pieces", () => {
-    render(<BookTextBody fold={fold(false, { statLines: [full(ferryman)], items: [full(oil)] })!} />);
+  // Purpose: with no book text and no rows, there is no book mode.
+  it('has no book mode with no book text and no rows', () => {
+    expect(fold({ statLines: [], items: [] }, null)).toBeNull();
+    expect(fold(null, null)).toBeNull();
+  });
+
+  // Purpose: book mode keeps the book's words, then the rows, "Stat line" over one and "Items" over the things.
+  it("keeps the book's words, then the rows", () => {
+    render(<BookTextBody fold={fold({ statLines: [full(ferryman)], items: [full(oil)] })!} />);
     const body = screen.getByRole('region', { name: 'From the book' });
     expect(within(body).getByText('A cog on her side on the bar.')).toBeTruthy();
     expect(within(body).getByRole('heading', { name: 'Stat line' })).toBeTruthy();
@@ -185,7 +186,7 @@ describe('4. book mode’s text (fx3-10, replacing sf-24\'s quiet line; page 77,
 
   // Purpose: a place with rows for book mode but no book text still has them, so no row is lost.
   it('stands with rows and no book text', () => {
-    render(<BookTextBody fold={fold(false, { statLines: [full(ferryman)], items: [] }, null)!} />);
+    render(<BookTextBody fold={fold({ statLines: [full(ferryman)], items: [] }, null)!} />);
     expect(screen.getByRole('button', { name: 'Ferryman: read it' })).toBeTruthy();
   });
 });
@@ -217,7 +218,7 @@ describe("5. a thing's row keeps its name (fx3-13; page 77, 77-G1, replacing 67-
 
   // Purpose: book mode reads the same row, "Lamp oil ×12".
   it('reads the same in book mode', () => {
-    render(<BookTextBody fold={bookFoldOf([], null, { statLines: [], items: [item(oil, '12')] })!} />);
+    render(<BookTextBody fold={bookFoldOf(null, { statLines: [], items: [item(oil, '12')] })!} />);
     expect(screen.getByRole('button', { name: 'Lamp oil: read it' }).textContent).toBe('Lamp oil ×12One flask fills a lantern once.');
   });
 });

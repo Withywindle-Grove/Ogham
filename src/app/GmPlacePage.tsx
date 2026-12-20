@@ -533,9 +533,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const cardEntry = reading ? (aheadNow?.entry ?? null) : readEntry;
   const cardEntryRead = reading ? aheadNow !== null : entry?.key === packKey;
   const cardFacts = reading ? (cardEntry ? readPlaceFacts(cardEntry.data) : null) : facts;
-  // The book's text, "From the book" (fx3-10; page 77, 77-H1; #1299): on the party's place with pieces, only the book's words
-  // no piece says and the rows no piece names; reading ahead, the read place's book words, as on a place with none.
-  const bookFold = bookFoldOf(reading ? [] : ordered, cardFacts?.text ?? null, !reading && cardLines ? cardLines.fold : null);
+  // The book's text, "From the book" (fx3-10; page 77, 77-H1; bk-1): the book's words whole, even those a piece says,
+  // and the rows no piece names; reading ahead, the read place's words.
+  const bookFold = bookFoldOf(cardFacts?.text ?? null, !reading && cardLines ? cardLines.fold : null);
   // Book mode (pp93-1; 93-16; F-062): the book button shows the card's book text in place of its place rows, and a
   // second tap brings them back. Kept for the card's own place: another place (the party moving, reading ahead or back)
   // opens with its rows.

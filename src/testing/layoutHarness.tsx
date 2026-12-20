@@ -2927,7 +2927,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
           { statBlockId: 'reed-eel', count: 1 },
           ...(messy ? [{ statBlockId: 'reed-no-such-beast', count: 2, appearance: 'Something big turns over in the silt.' }] : []),
         ],
-        // The book as the pieces say it, then lines no piece says (#1299): the fold keeps those, over its rows.
+        // The book as the pieces say it, then lines no piece says: the fold keeps every block whole (bk-1), over its rows.
         gm: {
           text: {
             blocks: [
