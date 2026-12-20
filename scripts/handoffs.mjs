@@ -1,22 +1,31 @@
 // Hand-offs between tickets (retro of Magic 9b, finding 1). MP-2's status said what MP-3's Cast button must pass; the
 // MP-3 brief did not carry it, the builder saw it and left it, and the first review of PR 1320 rated it Important.
 //
-// Usage: npm run handoffs -- <spec PR> --briefs <folder>
-// - Lists every `[hand-off #<n>] <duty>` line (one per line, a bullet or bold mark allowed) in the pull request's
-//   text and in the comments of the tickets it closes (its `Closes #<n>`, `Fixes #<n>` and `Resolves #<n>` lines).
+// Usage: npm run handoffs -- <spec PR> --briefs <folder> [--fix-lines <file>]
+// - Lists every `[hand-off #<n>] <duty>` line (one per line; a bullet, a number, a bold mark and a colon after the mark
+//   allowed) in the pull request's text and in the comments of the tickets it closes (its `Closes #<n>`, `Fixes #<n>`
+//   and `Resolves #<n>` lines).
+// - Lists as "not read" a line that starts like a hand-off but misses the form (`[handoff …]`, `[hand-off MP-3]`, two
+//   tickets in one mark, a mark behind a checkbox or another tag), and any other line under a `Hand-offs` heading
+//   (but "none"): a dropped line would let the fault through with a green tool (review of PR 1479, Important 2).
 // - Marks each "in brief" when one file in the briefs folder (grimoire-notes `scratch/<loop>/briefs/`, read with its
 //   subfolders) holds the ticket's number and the duty's words, else "not in brief". The words match without case,
-//   spacing, backticks or a last full stop.
-// Exit 0: every duty is in a brief, or there is none. Exit 1: a duty is not in a brief (put it into the ticket's brief
+//   spacing, backticks or a last full stop. With --fix-lines <file>, a duty that file holds (its ticket number and
+//   words) is marked "in fix-lines" and counts as carried.
+// Exit 0: every duty is carried, or there is none. Exit 1: a duty is not carried, or a line is not read (put it into the ticket's brief
 // as a must-do, or into the review's fix-lines.md). Exit 2: not checked (the arguments, GitHub or the folder).
 // The driver runs it before each ticket thread and before the review brief (.claude/agents/driver.md).
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { githubRepo } from './tip-green.mjs';
 
-const HANDOFF = /^\s*(?:[-*+]\s+)?(?:\*\*)?\[hand-off #(\d+)\](?:\*\*)?\s+(.+?)\s*$/i;
+const HANDOFF = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*)?\[hand-off #(\d+)\](?:\*\*)?:?\s+(.+?)\s*$/i;
+/** The marks a line may open with before a near-miss hand-off: a bullet or number, a checkbox, bold, other tags. */
+const LEAD = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[[ xX]\]\s+)?(?:\*\*)?(?:\[(?!hand)[^\]]*\](?:\*\*)?:?\s*)*/i;
+/** A heading: a Markdown heading, a bold line alone, or a numbered item that opens in bold (as pr-text:scan reads it). */
+const HEADING = /^\s*(?:#{1,6}\s+.*|\*\*[^*]+\*\*:?\s*|\d+\.\s+\*\*.*)$/;
 
 /** The hand-off lines of a text, as { ticket, duty }, in order. */
 export function handoffLines(text) {
@@ -25,6 +34,26 @@ export function handoffLines(text) {
     .map((line) => HANDOFF.exec(line))
     .filter(Boolean)
     .map((m) => ({ ticket: Number(m[1]), duty: m[2] }));
+}
+
+/**
+ * The lines of a text that look like hand-offs but miss the form, and the other lines under a `Hand-offs` heading
+ * (but "none"), as written. A mention in the middle of a sentence is not read.
+ */
+export function unreadLines(text) {
+  const unread = [];
+  let inSection = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (HANDOFF.test(line)) continue;
+    if (HEADING.test(line)) {
+      inSection = /\bhand-?offs?\b/i.test(line);
+      continue;
+    }
+    const rest = line.replace(LEAD, '');
+    if (/^\[hand-?\s*offs?\b/i.test(rest)) unread.push(line.trim());
+    else if (inSection && line.trim() && !/^(?:[-*+]\s+)?none\.?$/i.test(line.trim())) unread.push(line.trim());
+  }
+  return unread;
 }
 
 /** The ticket numbers a pull request's text closes, each once, in order. */
@@ -78,39 +107,48 @@ export function githubReader({ cwd = process.cwd(), env = process.env } = {}) {
 }
 
 function parse(argv) {
-  const opts = { pr: undefined, briefs: undefined };
+  const opts = { pr: undefined, briefs: undefined, fixLines: undefined };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--briefs') opts.briefs = argv[++i];
+    else if (argv[i] === '--fix-lines') opts.fixLines = argv[++i];
     else if (/^\d+$/.test(argv[i]) && !opts.pr) opts.pr = argv[i];
     else return { error: `not understood: ${argv[i]}` };
   }
-  if (!opts.pr || !opts.briefs) return { error: 'a pull request number and --briefs <folder> are needed' };
+  if (!opts.pr || !opts.briefs || (argv.includes('--fix-lines') && !opts.fixLines))
+    return { error: 'a pull request number and --briefs <folder> are needed, and --fix-lines takes a file' };
   return opts;
 }
 
 export function run(argv, { cwd = process.cwd(), env = process.env, log = console.log, reader } = {}) {
   const opts = parse(argv);
   if (opts.error) {
-    log(`${opts.error}\nUsage: npm run handoffs -- <spec PR> --briefs <folder>`);
+    log(`${opts.error}\nUsage: npm run handoffs -- <spec PR> --briefs <folder> [--fix-lines <file>]`);
     return 2;
   }
   let briefs;
+  let fixLines = [];
   try {
     briefs = readBriefs(resolve(cwd, opts.briefs));
+    if (opts.fixLines) fixLines = [{ name: basename(opts.fixLines), text: readFileSync(resolve(cwd, opts.fixLines), 'utf8') }];
   } catch (error) {
-    log(`Not checked: the briefs folder could not be read (${error.message}).`);
+    log(`Not checked: the briefs folder or the fix-lines file could not be read (${error.message}).`);
     return 2;
   }
   const lines = [];
+  const unread = [];
+  const read = (text, from) => {
+    lines.push(...handoffLines(text).map((line) => ({ ...line, from })));
+    unread.push(...unreadLines(text).map((line) => ({ line, from })));
+  };
   try {
     const github = reader ?? githubReader({ cwd, env });
     const body = github.pullBody(opts.pr);
-    lines.push(...handoffLines(body).map((line) => ({ ...line, from: `pull request ${opts.pr}` })));
-    for (const n of closedTickets(body)) {
-      for (const comment of github.issueComments(n)) lines.push(...handoffLines(comment).map((line) => ({ ...line, from: `#${n}` })));
-    }
+    read(body, `pull request ${opts.pr}`);
+    for (const n of closedTickets(body)) for (const comment of github.issueComments(n)) read(comment, `#${n}`);
   } catch (error) {
-    log(`Not checked: GitHub could not be read (${String(error.message).split('\n')[0]}).`);
+    // gh's own reason (404, not signed in) is on its stderr; the message's first line is only "Command failed".
+    const reason = String(error.stderr ?? '').trim().split('\n')[0] || String(error.message).split('\n')[0];
+    log(`Not checked: GitHub could not be read (${reason}).`);
     return 2;
   }
   const seen = new Set();
@@ -120,8 +158,16 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
     if (seen.has(key)) continue;
     seen.add(key);
     const brief = inBrief(line, briefs);
-    if (!brief) open++;
-    log(`- [hand-off #${line.ticket}] ${line.duty}: ${brief ? `in brief (${brief})` : 'not in brief'} (from ${line.from})`);
+    const fixLine = brief ? null : inBrief(line, fixLines);
+    if (!brief && !fixLine) open++;
+    const mark = brief ? `in brief (${brief})` : fixLine ? `in fix-lines (${fixLine})` : 'not in brief';
+    log(`- [hand-off #${line.ticket}] ${line.duty}: ${mark} (from ${line.from})`);
+  }
+  for (const { line, from } of unread) log(`- not read: ${line} (from ${from})`);
+  if (unread.length) {
+    log(`${unread.length} not read: write each as "[hand-off #<n>] <duty>", one ticket number per line, and run it again.`);
+    if (open) log(`${open} not in brief: put each into its ticket's brief as a must-do, or into the review's fix-lines.md.`);
+    return 1;
   }
   if (seen.size === 0) {
     log(`No hand-off lines in pull request ${opts.pr} or its tickets' comments.`);
@@ -131,7 +177,7 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
     log(`${open} not in brief: put each into its ticket's brief as a must-do, or into the review's fix-lines.md.`);
     return 1;
   }
-  log('Every hand-off is in a brief.');
+  log('Every hand-off is in a brief or the fix-lines file.');
   return 0;
 }
 

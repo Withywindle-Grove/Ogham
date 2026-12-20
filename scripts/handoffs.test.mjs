@@ -4,14 +4,17 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { closedTickets, handoffLines, inBrief, readBriefs, run } from './handoffs.mjs';
+import { closedTickets, handoffLines, inBrief, readBriefs, run, unreadLines } from './handoffs.mjs';
 
-let root;
-afterEach(() => root && rmSync(root, { recursive: true, force: true }));
+const roots = [];
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
 
 /** A briefs folder holding the given files ({ 'name.md': text }; a name with `/` makes its folder). */
 function briefsFolder(files) {
-  root = mkdtempSync(join(tmpdir(), 'handoffs-'));
+  const root = mkdtempSync(join(tmpdir(), 'handoffs-'));
+  roots.push(root);
   for (const [name, text] of Object.entries(files)) {
     const path = join(root, name);
     mkdirSync(join(path, '..'), { recursive: true });
@@ -59,8 +62,73 @@ describe('the hand-off check', () => {
     const briefs = readBriefs(folder);
     expect(inBrief({ ticket: 212, duty: 'The Lantern Warden button must pass the `reversed` flag.' }, briefs)).toBe('brief-212.md');
     expect(inBrief({ ticket: 213, duty: 'Bog lurker rows keep their order' }, briefs)).toBeNull();
-    // 2120 is not 212.
-    expect(inBrief({ ticket: 21, duty: 'Nothing here' }, readBriefs(briefsFolder({ 'b.md': 'Row: #212\nNothing here.' })))).toBeNull();
+    // 21 and 12 are not 212: the number needs its own edges on both sides.
+    const other = readBriefs(briefsFolder({ 'b.md': 'Row: #212\nNothing here.' }));
+    expect(inBrief({ ticket: 21, duty: 'Nothing here' }, other)).toBeNull();
+    expect(inBrief({ ticket: 12, duty: 'Nothing here' }, other)).toBeNull();
+  });
+
+  // A brief in a subfolder counts.
+  it('reads briefs in subfolders', () => {
+    const briefs = readBriefs(briefsFolder({ 'tickets/brief-213.md': 'Row: #213\nKeep the order.\n' }));
+    expect(inBrief({ ticket: 213, duty: 'Keep the order' }, briefs)).toBe('tickets/brief-213.md');
+  });
+
+  // A numbered line or a colon after the mark still reads as a hand-off line.
+  it('reads a numbered hand-off line and one with a colon', () => {
+    expect(handoffLines('1. [hand-off #212]: Pass the flag\n2) **[hand-off #213]**: Keep the order')).toEqual([
+      { ticket: 212, duty: 'Pass the flag' },
+      { ticket: 213, duty: 'Keep the order' },
+    ]);
+  });
+
+  // A line that looks like a hand-off but does not fit the form, or any other line under a Hand-offs heading, is
+  // listed as not read (review of PR 1479, Important 2): a dropped line was the retro's fault with a green tool.
+  it('lists near-miss hand-off lines as not read', () => {
+    const text = [
+      '- [handoff #212] no hyphen',
+      '- [hand-off MP-3] a key, not a number',
+      '- [ ] [hand-off #213] a checkbox',
+      '- [note] [hand-off #214] behind another tag',
+      '[hand-off #215, #216] two tickets',
+      'A mention of [hand-off #217] mid-line is not read.',
+      '## Hand-offs',
+      '- [hand-off #218] Pass the flag',
+      '- MP-4 must keep the order',
+      'None',
+      '',
+      '## Manual checks',
+      '1. Open the sheet',
+    ].join('\n');
+    expect(handoffLines(text)).toEqual([{ ticket: 218, duty: 'Pass the flag' }]);
+    expect(unreadLines(text)).toEqual([
+      '- [handoff #212] no hyphen',
+      '- [hand-off MP-3] a key, not a number',
+      '- [ ] [hand-off #213] a checkbox',
+      '- [note] [hand-off #214] behind another tag',
+      '[hand-off #215, #216] two tickets',
+      '- MP-4 must keep the order',
+    ]);
+  });
+
+  // A duty the driver put into the review's fix-lines file counts as carried (review of PR 1479, Important 1).
+  it('counts a duty in the fix-lines file', () => {
+    const folder = briefsFolder({ 'briefs/brief-1.md': 'Row: #1\n', 'review/fix-lines.md': '- [fix] #212: pass the reversed flag\n' });
+    const lines = [];
+    const code = run(['88', '--briefs', join(folder, 'briefs'), '--fix-lines', join(folder, 'review', 'fix-lines.md')], {
+      reader: reader({ body: '[hand-off #212] Pass the reversed flag' }),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(0);
+    expect(lines.join('\n')).toContain('in fix-lines (fix-lines.md)');
+  });
+
+  // A near-miss line makes the run exit 1, even when no well-formed line is there.
+  it('exits 1 on a line it cannot read', () => {
+    const folder = briefsFolder({});
+    const lines = [];
+    expect(run(['88', '--briefs', folder], { reader: reader({ body: '- [hand-off MP-3] Pass the flag' }), log: (l) => lines.push(l) })).toBe(1);
+    expect(lines.join('\n')).toContain('not read: - [hand-off MP-3] Pass the flag (from pull request 88)');
   });
 
   // The check reads the pull request's text and each closed ticket's comments; exit 1 lists the duty no brief holds.
