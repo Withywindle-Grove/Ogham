@@ -46,6 +46,26 @@ afterEach(() => {
 });
 
 describe('useTopRowAway', () => {
+  // Purpose: a menu open in what stays in view below the bar (the Compact strip's) does not hold the bar: it slides away.
+  it('is not held by what stays below the bar', () => {
+    function WithBelow() {
+      const row = useRef<HTMLDivElement>(null);
+      const away = useTopRowAway(row, true, []);
+      return (
+        <div ref={row} data-away={away ? 'yes' : 'no'}>
+          <div className="top-row__below">
+            <button type="button" aria-expanded="true">
+              Season
+            </button>
+          </div>
+        </div>
+      );
+    }
+    const view = render(<WithBelow />);
+    scrollTo(900);
+    expect(awayNow(view)).toBe('yes');
+  });
+
   // Purpose: while one of its menus is open (its button says so, aria-expanded), a scroll down never slides the row away.
   it('stays while one of its menus is open', () => {
     const view = render(<Row alerts={[]} menu />);

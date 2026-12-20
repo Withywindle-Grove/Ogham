@@ -4,7 +4,8 @@
 //   - a scroll down past it slides its bar away ('strip' in the fold's words); what hangs below the bar (the GM's
 //     Compact time strip, DG2; the View band, page 32) and the cover over the status bar stay in view;
 //   - a scroll up of about 150 px brings it back over the page ('band'); a scroll down slides it away again;
-//   - a new urgent or notice item brings it back (F-082, ruled 17 Dec), and so does the keyboard's focus moving into it;
+//   - a new urgent or notice item brings it back (F-082, ruled 17 Dec), and so does the keyboard's focus moving into its
+//     bar (not into what stays in view below it);
 //   - while one of its own menus or a pop-up drawn inside it is open, or the keyboard's focus is in it, it stays.
 // The GM's Scene keeps its own fold (headerFold.tsx), so the row there never slides away.
 import { useEffect, useRef, useState, type RefObject } from 'react';
@@ -25,9 +26,14 @@ export function isAway(state: FoldState): boolean {
   return state.mode === 'strip';
 }
 
-/** Something in the row is open, or the keyboard's focus is in it: it must not slide away under the person. */
+/** Whether `node` is in the row's bar: in the row, not in what stays in view below it (`.top-row__below`). */
+function inBar(row: HTMLElement, node: Element): boolean {
+  return row.contains(node) && !node.closest('.top-row__below');
+}
+
+/** Something in the bar is open, or the keyboard's focus is in it: it must not slide away under the person. */
 function heldOpen(el: HTMLElement): boolean {
-  return el.querySelector('[aria-expanded="true"], :focus-visible, [role="dialog"]') !== null;
+  return Array.from(el.querySelectorAll('[aria-expanded="true"], :focus-visible, [role="dialog"]')).some((node) => inBar(el, node));
 }
 
 /**
@@ -76,8 +82,7 @@ export function useTopRowAway(row: RefObject<HTMLElement | null>, on: boolean, a
     // focused by a mouse-down in Chromium) does not, or the bar would push the button from under the pointer.
     const onFocus = (event: FocusEvent) => {
       const at = event.target;
-      if (!(at instanceof Element) || !row.current?.contains(at) || at.closest('.top-row__below')) return;
-      back.current();
+      if (at instanceof Element && row.current && inBar(row.current, at)) back.current();
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('focusin', onFocus);

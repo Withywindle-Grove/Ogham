@@ -371,7 +371,8 @@ span.top-row__title-tap {
 /* A tap on the bar's own buttons never scrolls the page (FB-6: the strip's Next turn). The page's scroll padding
    (base.css) keeps what it scrolls to below this row; the row's own buttons sit inside that padding, so focusing one
    scrolled the page up about 260 px. A negative margin of the row's height puts them back in view for that rule. What
-   hangs under the row (the Compact strip, the folded band) is already below it and keeps none. Not while the strip
+   hangs under the row (the Compact strip, the folded band) is already below it and keeps none, except while the bar
+   is away (#1461, .top-row--away above): then it sits inside the padding and takes the same margin. Not while the strip
    shows: there the page has no scroll padding (below), and this margin would itself scroll the page up in WebKit. */
 html:not(:has(.top-row__fold-next)) .top-row > :not(.top-row__below, .top-row__fold-band),
 html:not(:has(.top-row__fold-next)) .top-row > :not(.top-row__below, .top-row__fold-band) * {
