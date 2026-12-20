@@ -46,6 +46,7 @@ import { loadTravelView, loadTurnTravellers, terrainOf, type TravelView } from '
 import type { Traveller } from '../modules/expedition/travel.ts';
 import type { DungeonTurnParts } from './GmPlacePage.tsx';
 import { CallerTile } from './CallerTile.tsx';
+import { LightTile } from './LightTile.tsx';
 import { CampCard } from './CampCard.tsx';
 import { campInfo } from './campView.ts';
 import { campsOn, loadCamps, type CampRow } from '../modules/expedition/campPlay.ts';
@@ -641,6 +642,8 @@ export function PartyGroups({
         belowParty={mentorsOf(n)}
         dungeon={dungeon}
         caller={callerTile}
+        // The Light tile (GP5 #1389; 93-21, 93-22): this group's lights, as the time strip offers them.
+        light={<LightTile group={n} />}
         onChanged={() => setVersion((v) => v + 1)}
       />
     );

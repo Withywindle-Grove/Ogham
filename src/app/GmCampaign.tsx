@@ -83,6 +83,7 @@ import { LogView } from './LogView.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
 import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
+import { SceneLightProvider } from './sceneLight.tsx';
 import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
 import type { SceneTopWords } from './SceneBarWords.tsx';
@@ -650,12 +651,14 @@ export function GmCampaign({
                 its "Waiting for you" holds the strip's encounter cards (sceneWaiting.tsx). */}
             <SceneCardProvider>
               <SceneMoveProvider>
+                <SceneLightProvider>
                 <PartyGroups
                   db={db}
                   user={user}
                   campaign={campaign}
                   lead={<SceneTime db={db} user={user} campaign={campaign} onTopActions={bar ? setSceneTop : undefined} />}
                 />
+                </SceneLightProvider>
               </SceneMoveProvider>
             </SceneCardProvider>
             <LogView db={db} user={user} campaignId={campaign.id} recent={5} />

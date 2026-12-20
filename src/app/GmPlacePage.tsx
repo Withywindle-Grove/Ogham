@@ -174,6 +174,8 @@ export interface GmPlacePageProps {
   dungeon?: DungeonTurnParts | null;
   /** The Caller tile (GP4 #1388; pp93-1, 93-22): it opens the right column, at its left; null where there is none. */
   caller?: ReactNode;
+  /** The Light tile (GP5 #1389; pp93-1, 93-21, 93-22): beside the Caller; null where there is none. */
+  light?: ReactNode;
   onChanged: () => void;
 }
 
@@ -240,7 +242,7 @@ const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) =
 /** The other pieces' own words, which the description marks. */
 const namedIn = (pieces: readonly Piece[]): string[] => pieces.flatMap((p) => (p.kind !== 'description' && p.lead ? [p.lead] : []));
 
-export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, checks, recent, regionalTables, terrain = null, phone = false, oneColumn = false, marching = null, turns = null, townRules = null, town = null, dungeon = null, caller = null, belowParty = null, onChanged }: GmPlacePageProps) {
+export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, checks, recent, regionalTables, terrain = null, phone = false, oneColumn = false, marching = null, turns = null, townRules = null, town = null, dungeon = null, caller = null, light = null, belowParty = null, onChanged }: GmPlacePageProps) {
   const place = row?.place ?? null;
   const pieces = row?.pieces ?? [];
   const picture = row?.picture ?? null;
@@ -884,8 +886,13 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // the card. A dungeon keeps 82-1's own tiles (DT6).
   const tiled = !inDungeon;
   // The right column opens with the Caller tile at its left, in a dungeon or not (pp93-1, 93-22; GP4 #1388): the Party
-  // tile went. On a phone it follows the card, across (93-P8).
-  const sideTiles = caller && <TileGrid className="place-page__side-tiles">{caller}</TileGrid>;
+  // tile went. On a phone it follows the card, across (93-P8). The Light tile beside it (GP5 #1389; 93-21, 93-22).
+  const sideTiles = (caller || light) && (
+    <TileGrid className="place-page__side-tiles">
+      {caller}
+      {light}
+    </TileGrid>
+  );
 
   // The card in LA1's order: the trail and the head (the book button beside Move on), the map at a place that holds
   // Locations, then (one column) the map and the Locations, the pieces (or, in book mode, the book's text), the foot

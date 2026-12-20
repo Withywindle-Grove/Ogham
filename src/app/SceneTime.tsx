@@ -42,10 +42,13 @@ import { loadHeldItems, type HeldItem } from '../modules/characters/restLoad.ts'
 import { useTapState, WAITING_AFTER, wentBackWords } from './tapShown.tsx';
 import { addHandModifier, allDone, cardFrom, addCheckNow, checkAgain, checkNowLines, groupOfCheckName, mergeCard, perGroup, takeOne, withoutLines, type CardLine } from '../modules/expedition/card.ts';
 import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.ts';
+import { lightNow } from '../modules/expedition/light.ts';
+import { ringFraction } from '../modules/expedition/statusLook.ts';
 import { DEPTH_LABEL, depthModifier, depthWords, hasRoll, readDungeonExit, type DungeonExit, type RolledExit } from '../modules/expedition/dungeonExit.ts';
 import { askRequests, escapePromptOf } from '../modules/requests/requests.ts';
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
 import { moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type MoveRequest, type SceneMover } from './sceneMove.tsx';
+import { SceneLightOffer } from './sceneLight.tsx';
 import { METHOD_WORDS } from '../core/moveWords.ts';
 import { chainAreaOf } from '../modules/expedition/areas.ts';
 import type { MethodChange, MethodNow } from '../modules/expedition/moveOnRows.ts';
@@ -132,7 +135,7 @@ import {
   type WentCharacter,
 } from '../modules/expedition/play.ts';
 import { linkDetailsOf } from './placeLinesAtHand.ts';
-import { lightDueIn, lightItemTitle, loadPartyLights, type PartyLight } from '../modules/expedition/lightPlay.ts';
+import { isCastLight, lightDueIn, lightItemTitle, loadPartyLightRows, type CharacterLight, type PartyLight } from '../modules/expedition/lightPlay.ts';
 import { engineStatuses, loadRests, REST_ANSWER_WORDS, restNow, restRuleWords, statusEffects, type CharacterRest } from '../modules/expedition/statusPlay.ts';
 import { answerOf, answerRest, callRest, flipped, forcedRestGroups, pushedOn, restArg, restFlows, type RestFlow } from '../modules/expedition/restFlow.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
@@ -552,8 +555,11 @@ export function SceneTime({
   const [pins, setPins] = useState<TablePin[] | null>(null);
   // Everyone's lit lights (M5 step 7), named with their characters: they burn on the clock (the database burns them
   // out as it moves); the engine says which warn or burn out on an advance, and what Set time… runs out.
-  const [ownLights, setLights] = useState<Awaited<ReturnType<typeof loadPartyLights>>>([]);
+  const [ownLights, setLights] = useState<PartyLight[] | null>([]);
   const lights = sliceTime ? sliceTime.lights : ownLights;
+  // Every light row as stored (GP5 #1389): the GM's Light tile lists those put out or burnt out too.
+  const [ownLightRows, setLightRows] = useState<CharacterLight[]>([]);
+  const lightRows = sliceTime ? (sliceTime.lightRows ?? []) : ownLightRows;
   // The party's groups in play (DG14): with a split, each group gets its own wandering checks on the same schedule.
   const [groupNumbers, setGroupNumbers] = useState<number[]>([1]);
   // Statuses and rest (M5 step 9): the statuses on now (their timers on the hour track and in Set time…'s line), who
@@ -764,7 +770,11 @@ export function SceneTime({
   useEffect(() => {
     if (!ownReads) return;
     let current = true;
-    void loadPartyLights(db, campaign.id).then((found) => current && setLights(found));
+    void loadPartyLightRows(db, campaign.id).then((found) => {
+      if (!current) return;
+      setLights(found?.party ?? null);
+      setLightRows(found?.rows ?? []);
+    });
     return () => {
       current = false;
     };
@@ -2492,12 +2502,29 @@ export function SceneTime({
   const factGroups = gm || myGroups.length === 0 ? groupsInPlay : myGroups;
   const factFlows = gm || myFlows.length === 0 ? flows : myFlows;
   const myGroupNumber = myGroups[0]?.number ?? 1;
-  // The light by group, for the Light fact and a player's Light pop-up (PL8).
+  // The light by group, for the Light fact and a player's Light pop-up (PL8); for the GM's Light tile (GP5 #1389) each
+  // light's own name, its carrier and the share of its burn left, and the group's lights not lit now.
+  const rowOf = (actorId: string) => lightRows.find((l) => l.actorId === actorId);
   const lightGroups = factGroups.map((g) => ({
     group: g.number,
     name: groupName(g.number),
     dark: darkGroups.includes(g),
-    lights: sceneNow.lights.filter((r) => g.ids.includes(r.light.id)).map((r) => ({ name: r.light.name, stepsLeft: r.stepsLeft, typeId: r.light.typeId })),
+    lights: sceneNow.lights
+      .filter((r) => g.ids.includes(r.light.id))
+      .map((r) => {
+        const row = rowOf(r.light.id);
+        return { name: r.light.name, stepsLeft: r.stepsLeft, typeId: r.light.typeId, light: r.light.lightName, carrier: r.light.who, fraction: ringFraction(lightNow(r.light, now).left, row?.fullSeconds ?? row?.burnSeconds) };
+      }),
+    unlit: g.ids.flatMap((id) => {
+      const row = rowOf(id);
+      if (!row || sceneNow.lights.some((r) => r.light.id === id)) return [];
+      // Burnt out: the database marked it, or its time ran out before the clock's next move reached the database. Put
+      // out: it keeps its time left. A row never lit (no time kept, never out) is no light to list.
+      const burnt = row.outAt !== null || row.litAt !== null;
+      if (!burnt && row.leftSeconds === null) return [];
+      const why = burnt ? (isCastLight(row) ? ('ended' as const) : ('burnt' as const)) : ('out' as const);
+      return [{ light: row.name, carrier: nameOf(id), why }];
+    }),
   }));
   const bandFacts: Fact[] =
     sessionNow === 'none'
@@ -2556,6 +2583,16 @@ export function SceneTime({
   // rest the move brings waits for the Scene's read (DC4, MOVE_BRINGS).
   const menuWeather = gm && expedition ? bandWeather() !== null : false;
   const restWaiting = followingLate && bandRest !== null && MOVE_BRINGS.has('rest');
+  // gpp-12 (GP5 #1389): the GM's light goes to the place page's Light tile, where the Light fact stood (a town's mode
+  // has none, mc-69): each group's lights, the waiting tag while the move's read is out, the light types' rules.
+  const lightRules = lightRuleLines(lightGroups, (id) => {
+    const entry = entryByRef(setting?.all, 'lightType', id);
+    return entry ? { name: entry.name, notes: entry.data.notes, packId: entry.packId } : undefined;
+  });
+  const lightOffer =
+    gm && !compact && expedition && mode && sessionNow !== 'none' && !isPartOfDay(mode.step.unit)
+      ? { groups: lightGroups, stepWord, waiting: followingLate && MOVE_BRINGS.has('light'), rules: lightRules, links: settingLinks }
+      : null;
   // The band's menu (S3, st-4; page 16, T6b and T5): what the band's icon buttons don't hold, each with its icon. Make
   // camp, Quick camp and Encounter check went to the band (S2). The town's two switches and Start downtime stay until
   // their own rows (S6's tile; the town's top) give them a home.
@@ -3250,6 +3287,7 @@ export function SceneTime({
   );
   const gmBand = (
     <BookFaces>
+      <SceneLightOffer light={lightOffer} />
       {onTopActions ? <SendSceneTop to={onTopActions} session={barSession} date={barDate} /> : <SceneBandTopLine session={barSession} date={barDate} />}
       {/* One row (pp93-1; 93-18C): the turn title and its buttons. During an expedition no facts, no strip and no fold
           mark (gpp-5); in town and downtime the facts stay under it, with the tap that moves the day on (gpp-4). */}
@@ -3328,10 +3366,7 @@ export function SceneTime({
         <LightFactSheet
           lines={lightSheetLines(lightGroups, stepWord)}
           // pp-15: "The rule." a lit light type with `notes`, its link marks read over this person's setting.
-          rules={lightRuleLines(lightGroups, (id) => {
-            const entry = entryByRef(setting?.all, 'lightType', id);
-            return entry ? { name: entry.name, notes: entry.data.notes, packId: entry.packId } : undefined;
-          })}
+          rules={lightRules}
           links={settingLinks}
           // PL8: the player's one act here, lighting their own light as At hand does; none with nothing to light.
           view={tableView?.light ?? null}

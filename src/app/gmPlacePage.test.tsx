@@ -178,7 +178,7 @@ function PausedStrip() {
   return null;
 }
 
-function page(trip: string, row: GroupPlace | null, opts: { phone?: boolean; waiting?: number; paused?: boolean; caller?: ReactNode } = {}) {
+function page(trip: string, row: GroupPlace | null, opts: { phone?: boolean; waiting?: number; paused?: boolean; caller?: ReactNode; light?: ReactNode } = {}) {
   const onChanged = vi.fn();
   const view = render(
     <ToastHost>
@@ -197,6 +197,7 @@ function page(trip: string, row: GroupPlace | null, opts: { phone?: boolean; wai
           recent={[]}
           phone={opts.phone}
           caller={opts.caller}
+          light={opts.light}
           marching={<section aria-label="Marching order">Marching order</section>}
           onChanged={onChanged}
         />
@@ -853,6 +854,22 @@ describe('the page in tiles outside a dungeon (LA7, #903; 79-9 B; the Caller til
     expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
     const marching = within(side).getByRole('region', { name: 'Marching order' });
     expect(grid.compareDocumentPosition(marching) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // Purpose (pp93-1; 93-22; GP5 #1389; story 33): the Light tile stands beside the Caller tile, in the same grid at the
+  // right column's head; another group's page, with no Caller tile, keeps its Light tile there alone.
+  it('the Light tile beside the Caller tile; alone on another group’s page', async () => {
+    const LIGHT = <div className="tile tile--cols-2 light-tile" data-testid="light-tile" />;
+    const { trip, row } = await at('jetty');
+    const first = page(trip, row, { caller: CALLER, light: LIGHT });
+    await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` });
+    const grid = first.container.querySelector('.place-page__side-tiles') as HTMLElement;
+    expect([...grid.children].map((c) => (c as HTMLElement).dataset.testid)).toEqual(['caller-tile', 'light-tile']);
+    cleanup();
+    const second = page(trip, row, { light: LIGHT });
+    await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` });
+    const alone = second.container.querySelector('.place-page__side-tiles') as HTMLElement;
+    expect([...alone.children].map((c) => (c as HTMLElement).dataset.testid)).toEqual(['light-tile']);
   });
 
   // Purpose (GP4 #1388): with no Caller tile handed in (another group's page) the right column has no tiles grid.
