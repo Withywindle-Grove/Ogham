@@ -351,10 +351,13 @@ function Answer({ decide, onAnswer }: { decide: boolean; onAnswer: (yes: boolean
     <div className="move-sheet__ask">
       <p className="move-sheet__question">{decide ? 'Do they get through?' : 'Do they go?'}</p>
       <div className="move-sheet__two">
+        {/* #1133 C-19 (Francis, 2026-12-19): each button of the pair has its icon at the left of its word. */}
         <button type="button" className={decide ? 'button-secondary' : 'button-primary'} onClick={() => onAnswer(true)}>
+          <Icon name="check-mark" size={20} />
           Yes
         </button>
         <button type="button" className="button-secondary" onClick={() => onAnswer(false)}>
+          <Icon name="cancel" size={20} />
           No
         </button>
       </div>
@@ -467,7 +470,7 @@ export function MoveOnSheet({
   }
   return (
     <Dialog key="list" label={`From ${here}, where to?`} over="Move on" onClose={onClose} preview={preview} wide>
-      {destinations.length === 0 && <p className="move-sheet__none">No ways on from here in your packs. Somewhere else takes the party anywhere.</p>}
+      {destinations.length === 0 && <p className="move-sheet__none">No ways on from here in your packs.</p>}
       <div className="move-sheet__rows">
         <AreaRows rows={destinations} level={3}>
           {(d) => {
@@ -655,10 +658,12 @@ export function CallerAskCard({
       <div className={aside ? 'caller-ask__one' : 'move-sheet__two'}>
         {!aside && (
           <button type="button" className="button-secondary" onClick={onNotNow}>
+            <Icon name="cancel" size={20} />
             Not now
           </button>
         )}
         <button type="button" className={accent && !aside ? 'button-primary' : 'button-secondary'} onClick={onMove}>
+          <StepIcon name="travel" size={20} />
           Move
         </button>
       </div>
