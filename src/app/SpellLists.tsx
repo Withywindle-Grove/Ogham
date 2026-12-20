@@ -27,6 +27,7 @@ import { ButtonRow } from '../ui/parts.tsx';
 import type { characterFigures } from './fromSetting.ts';
 import { SpellSheet } from './SpellSheet.tsx';
 import { spellFacts } from './spellFacts.ts';
+import { searchDone } from '../ui/searchDone.ts';
 import './SpellLists.css';
 
 type Figures = ReturnType<typeof characterFigures>;
@@ -112,7 +113,7 @@ export function SpellListsSheet({
               <label className="visually-hidden" htmlFor={findId}>
                 Find a spell
               </label>
-              <input id={findId} className="field__input" type="search" autoComplete="off" placeholder="Find a spell" value={filter.find} onChange={(e) => set({ find: e.target.value })} />
+              <input id={findId} className="field__input" type="search" {...searchDone} autoComplete="off" placeholder="Find a spell" value={filter.find} onChange={(e) => set({ find: e.target.value })} />
             </div>
             {(table.lists.length > 1 || others.length > 0) && (
               <div className="spell-lists__lists">

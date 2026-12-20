@@ -26,6 +26,7 @@ import { RuleText } from '../ui/RuleText.tsx';
 import { forSale } from './AddItem.tsx';
 import { PacksButton, PacksSheet, TypeGroup } from './EquipmentFilters.tsx';
 import { ItemEntry } from './ItemEntry.tsx';
+import { searchDone } from '../ui/searchDone.ts';
 import './EquipmentSheets.css';
 
 type Setting = Pick<CampaignSetting, 'packs' | 'all' | 'ownEntries' | 'ruleSources' | 'items' | 'rulesSets'>;
@@ -161,7 +162,7 @@ export function EquipmentLists({ setting, gm, lines, onClose, onPick }: {
           <input
             id={`${id}-search`}
             className="field__input"
-            type="search"
+            type="search" {...searchDone}
             autoComplete="off"
             placeholder="Search the lists"
             value={query}

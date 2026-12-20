@@ -41,6 +41,7 @@ import { bundleOf, copyOf } from './itemCopy.ts';
 import { homebrewItem } from './packHelpers.ts';
 import { registry } from './services.ts';
 import { answeredRow } from './undoWords.ts';
+import { searchDone } from '../ui/searchDone.ts';
 import './PackScreen.css';
 
 /** The most of one thing added at once (the stepper's top: a count, never a weight). */
@@ -319,7 +320,7 @@ export function PackAddItem({
           <input
             id={`${id}-search`}
             className="field__input"
-            type="search"
+            type="search" {...searchDone}
             autoComplete="off"
             placeholder="Search items"
             value={query}
