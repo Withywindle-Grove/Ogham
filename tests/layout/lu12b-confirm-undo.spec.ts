@@ -52,6 +52,10 @@ async function openSheet(page: Page) {
   // Where the notices open: the box on a phone, the bar's Notices on a tablet and a PC (as buttonGroup1121a.spec.ts).
   const box = page.locator('.notices-box, .top-row--menu-bar .notices-button').first();
   await expect(box).toBeVisible();
+  // The phone's box is drawn before the notices load, as "No notices": wait for the level notice (or a count) to reach
+  // it before reading its words. textContent does not wait, so it read "No notices", took the sheet's way and found no
+  // sheet (CI WebKit, 20 Dec).
+  if (await box.evaluate((el) => el.classList.contains('notices-box'))) await expect(box).toHaveText(/Ready for level 4|\d+ notices/);
   if (((await box.textContent()) ?? '').includes('Ready for level 4')) await box.click();
   else {
     await box.click();
