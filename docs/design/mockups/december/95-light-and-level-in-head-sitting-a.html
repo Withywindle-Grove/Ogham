@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 95, the light and the level in the Player head (Francis, 2026-12-20). Drawn 2026-12-20 on the real screen; waiting on Francis.</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), as on pages 90 and 93. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-7:48px;
+    --text-14:14px; --text-16:16px; --text-24:24px; --text-30:30px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --line-body:1.5; --radius:4px; --radius-sheet:20px;
+    --device-tablet-w:1180px;
+  }
+  body { margin:0; padding:var(--space-5); background:#8A8378; font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:#191714; }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:#fff; }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:#fff; }
+  .note { max-width:var(--device-tablet-w); background:#fff; padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; margin-bottom:var(--space-4); }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:#fff; margin:0 0 var(--space-1); max-width:580px; }
+  .frame { display:inline-block; margin:0 var(--space-5) var(--space-5) 0; vertical-align:top; }
+  .frame img { display:block; border-radius:var(--radius-sheet); outline:1px solid #191714; }
+  .half img { width:580px; }
+  .phone img { width:375px; }
+  .clip img { width:600px; border-radius:var(--radius); }
+  table { border-collapse:collapse; background:#fff; font-size:var(--text-14); max-width:var(--device-tablet-w); }
+  td, th { border:1px solid #D6D3CC; padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+</style>
+</head>
+<body>
+<h1>Page 95: the light and the level beside the statuses (Player tab, tablet)</h1>
+<div class="note"><p><b>Waiting on Francis.</b> Asked 2026-12-20: “What goes into the dead space at the top to the right of statuses … light and level make sense, mock it up.”</p>
+<p><b>What is drawn.</b> Drawn on the real built screen (the layout page’s invented character) and changed by a script (grimoire-notes <code>scratch/light-level-head/draw.cjs</code>). The dashed blue line only marks what is new; it is not in the app. Nothing else changes: the same light ring, the same taps (the ring puts the light out, the name opens its pop-up; the level opens how it is worked out), the same words. The two tiles leave the left column, so At hand moves up.</p>
+<p><b>Rules drawn.</b> The head stays one row, 96 px, the portrait’s height. The light comes first, then the level, right-aligned. With no light carried, the level stands alone at the right. A one-tap notice goes under the rings, whole. On a 1024 tablet the head shows three rings before “+N”. A light’s name takes two lines at most. Phone: no change.</p></div>
+<h2>As built today (main 6284f779)</h2>
+<div class="row" data-frame="95-0"><div class="frame half"><p class="cap">95-0 · as built · light · 1180 · the empty space right of the statuses; the light and the level are tiles lower in the left column</p><img src="png/95-0-now-1180-light.png" alt="Player tab with four statuses and empty space at the right of the head; the light and level tiles under the weapon"></div></div>
+<h2>95-1 · The light and the level beside the statuses (recommended, option A)</h2>
+<div class="row" data-frame="95-1"><div class="frame half"><p class="cap">95-1 · light · 1180 · the lantern ring and its name, then the class, level, experience bar and party, right-aligned in the head; At hand moves up</p><img src="png/95-1-head-1180-light.png" alt="Head with portrait, four statuses, and at the right the lantern ring and the level"></div><div class="frame half"><p class="cap">95-1 · dark · 1180</p><img src="png/95-1-head-1180-dark.png" alt="The same, dark"></div></div>
+<h2>95-2 · Many statuses (nine: four rings and “+5”)</h2>
+<div class="row" data-frame="95-2"><div class="frame half"><p class="cap">95-2 · light · 1180 · four rings, “+5”, then the light and the level: the head stays one row, 96 px</p><img src="png/95-2-crowded-1180-light.png" alt="Head with four rings, a +5 circle, the lantern and the level"></div><div class="frame half"><p class="cap">95-2 · dark · 1180</p><img src="png/95-2-crowded-1180-dark.png" alt="The same, dark"></div></div>
+<h2>95-3 · A one-tap notice in the head</h2>
+<div class="row" data-frame="95-3"><div class="frame half"><p class="cap">95-3 · light · 1180 · the notice goes under the rings, whole (the built rule when it does not fit beside them); the head grows while it shows</p><img src="png/95-3-notice-1180-light.png" alt="Head with a Level 4 waits notice under the rings, the lantern and level at right"></div><div class="frame half"><p class="cap">95-3 · dark · 1180</p><img src="png/95-3-notice-1180-dark.png" alt="The same, dark"></div></div>
+<h2>95-4 · The smaller tablet, 1024 × 768, many statuses</h2>
+<div class="row" data-frame="95-4"><div class="frame half"><p class="cap">95-4 · light · 1024 · three rings before “+6” (four do not fit beside the light and the level)</p><img src="png/95-4-crowded-1024-light.png" alt="Head at 1024 with three rings, +6, the lantern and the level"></div></div>
+<h2>95-5 · Messy data</h2>
+<div class="row" data-frame="95-5"><div class="frame half"><p class="cap">95-5a · the lantern not lit: its grey ring, as built</p><img src="png/95-5a-unlit-1180-light.png" alt="Head with a grey unlit lantern ring"></div><div class="frame half"><p class="cap">95-5b · 999 turns and a long light name: two lines, then “…”; the name opens the light’s pop-up as today</p><img src="png/95-5b-longlight-1180-light.png" alt="Head with a 999 ring and Hooded lantern of th…"></div><div class="frame half"><p class="cap">95-5c · no class: “Level 3” alone, as the tile shows it</p><img src="png/95-5c-classless-1180-light.png" alt="Head with Level 3 and the party, no class"></div></div>
+<h2>95-6 · Option B: the same two in their tiles</h2>
+<div class="row" data-frame="95-6"><div class="frame half"><p class="cap">95-6 · light · 1180 · the tile surface kept; the head grows to 112 px</p><img src="png/95-6-tiles-1180-light.png" alt="Head with the lantern and level each in a tinted tile"></div></div>
+<h2>95-7 · PC, 1440 × 900 (no change from the tablet but the width)</h2>
+<div class="row" data-frame="95-7"><div class="frame half"><p class="cap">95-7 · light · 1440 · many statuses</p><img src="png/95-7-pc-1440-light.png" alt="PC head with four rings, +5, lantern and level"></div></div>
+<h2>95-P · Phone, 375 (Claude’s to approve): no change</h2>
+<div class="row" data-frame="95-P"><div class="frame phone"><p class="cap">95-P1 · light · the head as built: no room beside the rings</p><img src="png/95-P1-phone-375-light.png" alt="Phone head with portrait and three rings"></div><div class="frame phone"><p class="cap">95-P1 · dark</p><img src="png/95-P1-phone-375-dark.png" alt="The same, dark"></div><div class="frame phone"><p class="cap">95-P2 · the light and the level stay tiles, under the weapon, as built</p><img src="png/95-P2-phone-tiles-375-light.png" alt="Phone with the lantern and level tiles under the weapon"></div></div>
+<h2>The critique (impeccable critique), by number</h2>
+<div class="note"><p>Heuristics, 0 to 4: status 4, words 4, control 3, consistency 3, errors 3, recognition 4, efficiency 4, minimal 3, recovery 3, help 3: <b>34 of 40</b>.</p>
+<ol>
+<li><b>Works:</b> the two things a player checks every turn (light left, how close the next level is) are now in the first glance, beside the statuses, with no scroll; the head keeps one height (96 px), so the columns under it do not move.</li>
+<li><b>Weight:</b> the light ring is 96 px, the portrait’s size and twice a status ring. It pulls the eye to the right. The glow is the “lit” signal, so it is kept; a smaller ring (the status ring’s 52 px) would not hold “999 turns”. (quieter)</li>
+<li><b>Two headings:</b> “Lantern Warden, level 3” is bold, like the light’s name. Both read as headings in one band. Fine at the table; a regular weight would make the level quieter. (typeset)</li>
+<li><b>Jump:</b> a one-tap notice puts a second row in the head (95-3), so the page under it moves down 56 px while the notice shows. Today, with four rings, the notice sits beside them and nothing moves. Rare (one notice at a time) and it already happens with more rings. (layout)</li>
+<li><b>Recall:</b> at 1024 the head shows three rings, not four, before “+N” (95-4). One more status is a tap away. (adapt)</li>
+<li><b>Long names:</b> a long light name stops at two lines with “…” (95-5b). Its full name is in its pop-up, one tap. (harden)</li>
+<li><b>Option B</b> (tiles, 95-6) puts two tinted boxes in a band that has none: heavier, and the head grows to 112 px. A is calmer.</li>
+<li><b>Party name</b> (“The Beacon Keepers”) stays as the level’s quiet last line, as in the tile. It could go to make the band quieter; it is not shown anywhere else on the Player tab.</li>
+</ol></div>
+<h2>⚑ For Francis</h2>
+<div class="note"><ol>
+<li>⚑1 Option A, bare in the head (recommended), or B, in tiles.</li>
+<li>⚑2 Keep the party name under the level (recommended), or drop it.</li>
+</ol><p>Phone (95-P) approved by Claude after your picks: no change; the head has no room beside the rings at 375.</p></div>
+</body>
+</html>
