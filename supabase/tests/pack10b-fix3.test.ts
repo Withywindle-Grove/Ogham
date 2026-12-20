@@ -17,8 +17,8 @@
 //      it is magic); hiding "magic" then names it by the face's word; hiding both at once does too. No read of a
 //      player's holds the truth while the hide stands.
 //   F6 The look's edit: an emptied "appears as" names it by the face's word.
-//   G1 A tell the GM undoes (rather than hides): the lines made between the tell and its Undo that held the true name (a
-//      removal and its Undo) are the GM's; no read of a player's holds the true name; the GM reads them.
+//   G1 A tell the GM undoes (rather than hides): the lines made between the tell and its Undo that held the told charges
+//      (a charge used, and its Undo) are the GM's; no read of a player's holds them or the truth; the GM reads them.
 //   G2 A part merged back into its stack: "the true name" told on six arrows, two handed to Ash, handed back (the part
 //      joins the stack and goes), then the true name and the spark hidden on the stack: the part's own log lines (its
 //      making and its removal) are the GM's; no read of a player's holds the truth; the GM reads them.
@@ -35,6 +35,7 @@ import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
+import { useCharge } from '../../src/modules/inventory/charges.ts';
 import { addItem, editItemLook, moveItem, removeItem, tellItem, untellItem, type CarrierRef, type InventoryLine } from '../../src/modules/inventory/inventory.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { importPack } from '../../src/modules/library/library.ts';
@@ -206,17 +207,23 @@ describe("F. a hidden magic item's face never names its magic category (finding 
 });
 
 describe("G. a tell undone, and a part merged back, keep what was told the GM's (finding 2)", () => {
-  it("G1: the lines between a tell and its Undo that held the true name are the GM's", async () => {
+  it("G1: the lines between a tell and its Undo that held the told charges are the GM's", async () => {
     const wand = await pack('wand-01');
-    await ok(as(world.gm, tellItem, { line: refOf(wand), fact: 'name' }));
-    await ok(as(world.playerA, removeItem, { line: refOf(await lineRow(world.gm, wand.id)), qty: 1, of: 1 }));
-    await undo((await lastOfType(wand.id, 'inventory.remove')).id);
-    // Before the tell's Undo, the removal's line holds the true name for the player (it was told then).
-    expect(leaksIn(await sees(world.playerA, wand.id), ['cinder moth'])).toEqual(['cinder moth']);
+    must(await world.admin.from('inventory_lines').update({ charges_hidden: true }).eq('id', wand.id).select('id'));
+    must(await world.admin.from('inventory_line_secrets').insert({ id: wand.id, campaign_id: world.campaignId, charges_total: 3 }).select('id'));
+    await ok(as(world.gm, tellItem, { line: refOf(await lineRow(world.gm, wand.id)), fact: 'charges' }));
+    expect(await lineRow(world.playerA, wand.id)).toMatchObject({ charges_left: 3, category: 'magic-wand' });
+    await ok(as(world.playerA, useCharge, { line: refOf(await lineRow(world.gm, wand.id)), hidden: false }));
+    await undo((await lastOfType(wand.id, 'inventory.useCharge')).id);
+    // The log lines that hold a told count (a number, not the null of a count still hidden).
+    const holdsCount = (log: LogLine[]) => log.filter((e) => typeof e.before?.charges_left === 'number' || typeof e.after?.charges_left === 'number').map((e) => e.type);
+    // Before the tell's Undo, the charge's lines hold the told count for the player (it was told then).
+    expect(holdsCount(await eventsOn(world.playerA, wand.id))).toContain('inventory.useCharge');
     await undo((await lastOfType(wand.id, 'inventory.tell')).id);
-    expect(await faceOf(world.playerA, wand.id)).toEqual({ name: 'Wand', column: 'wand', copy: 'wand' });
+    expect(await lineRow(world.playerA, wand.id)).toMatchObject({ name: 'Wand', category: 'wand', charges_hidden: true, charges_left: null });
+    for (const person of [world.playerA, world.playerB]) expect(holdsCount(await eventsOn(person, wand.id))).toEqual([]);
     await forPlayers(wand.id, WAND);
-    expect((await eventsOn(world.gm, wand.id)).map((e) => e.type)).toEqual(expect.arrayContaining(['inventory.tell', 'inventory.remove']));
+    expect(holdsCount(await eventsOn(world.gm, wand.id))).toEqual(expect.arrayContaining(['inventory.tell', 'inventory.useCharge']));
   });
 
   it("G2: a part merged back into its stack: once the stack's truth is hidden, the part's lines are the GM's", async () => {
