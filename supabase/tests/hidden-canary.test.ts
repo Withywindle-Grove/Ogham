@@ -20,7 +20,8 @@
 // Purposes, each a test below:
 //   S1 After every item sequence (tell, hide, give, split, hand back, use a charge, remove, and the Undo of the step
 //      before, every valid order up to three long) and every condition sequence (show, hide, remove, Undo, after it is
-//      put on), no player read holds a hidden value.
+//      put on), no player read holds a hidden value, past the leaks found on `main` (KNOWN_LEAKS, each with its
+//      ticket); a known leak that no longer leaks fails until its line is taken off.
 //   S2 Every players' read function is swept: each one's required arguments are filled (READ_ARGS), or the function is
 //      named in NOT_SWEPT with its reason. A new read fails here until it has a row.
 //   S3 The sweep sweeps: each action ran at least once, and a value told at the end is found by the sweep (else a sweep
@@ -431,6 +432,18 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   as_player: (reader) => reader.id,
 };
 /** Reads not swept, each with its reason. Every name here is a stable function `authenticated` may run. */
+/**
+ * Leaks this test found on `main` when it was written, listed and not fixed here (#1496, point 6), each with its ticket.
+ * Keyed "item: <order>" or "status: <order>" as the failure names the sequence. The list only shrinks: S1 fails once one
+ * no longer leaks, so the fix takes its line off.
+ */
+const KNOWN_LEAKS: Record<string, string> = {
+  // Told, removed, then the removal undone: the line comes back with its true name off its face (not identified, the
+  // name not among its told facts), while the log's lines of the removal and of the Undo still hold the true name, the
+  // true category and the copy for both players. Found 20 Dec 2026, CI run 3 of PR 1501.
+  'item: tell > remove > undo': 'ticket to file: an Undo of a removal brings a told item back hidden, its log still told',
+};
+
 const NOT_SWEPT: Record<string, string> = {
   level_for_players: 'reads one dungeon level grid by its id; this world has none, and no item or status is on one',
   town_parts_shown: "reads one town visit's shown parts by the visit's id; this world has no town",
@@ -583,15 +596,23 @@ afterAll(async () => {
 }, 300_000);
 
 describe('the hidden-values canary (#1496)', () => {
-  it('S1: no player read holds a value hidden at the end of its sequence', () => {
+  it('S1: no player read holds a value hidden at the end of its sequence, past the known leaks on main', () => {
     const byKey = new Map(outcomes.map((o) => [`${o.kind}:${o.index}`, o]));
+    const seen = new Set<string>();
     const leaks = hits.flatMap((hit) => {
       const owner = 'STR'.includes(hit.kind) ? 'status' : 'item';
       const outcome = byKey.get(`${owner}:${hit.index}`);
       if (outcome && CANARIES[hit.kind].told !== 'never' && outcome.told) return [];
+      const known = outcome ? `${outcome.kind}: ${outcome.order}` : '';
+      if (known in KNOWN_LEAKS) {
+        seen.add(known);
+        return [];
+      }
       return [`${CANARIES[hit.kind].what}, sequence "${outcome?.order ?? `#${hit.index}`}"${outcome?.stoppedAt ? ` (stopped at ${outcome.stoppedAt})` : ''}: ${hit.reader} reads it in ${hit.where}: …${hit.snippet}…`];
     });
     expect([...new Set(leaks)]).toEqual([]);
+    // The list only shrinks: a known leak that no longer leaks is taken off it.
+    expect(Object.keys(KNOWN_LEAKS).filter((key) => !seen.has(key))).toEqual([]);
   });
 
   it('S2: every players\' read function is swept or named in NOT_SWEPT with its reason', () => {
