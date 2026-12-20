@@ -7,36 +7,47 @@
 // (`npm run db:local`); invented names only (grey rods, the Restless lure).
 //
 // The canaries: each sequence gets its own entry, so every hidden value holds the sequence's own number (#### below).
-//   an item's true name            "Lantern rod Q7N####"     told by "tell" (its true name), hidden again by "hide"
-//   its true category              "magic-q7c####"           told with the name (a magic item's tell tells the spark)
-//   its copy (what it does)        "Q7D#### hums at dusk."   told with the name (the item then reads as identified)
-//   its GM-only notes              "Q7G#### marks the maker." never told
-//   a secret condition's true name "Marsh lure Q7S####"      shown by "show", hidden again by "hide"
-//   its secret effect              "Q7T#### follows the lights." never shown
-//   its condition id               "lure-q7r####"            back on the status only once nothing is hidden: never here
-// A value told at the end of its sequence (on any line of it, a removed one by what it held when it went) is the
-// players' to read; every other hit fails, naming the sequence, the reader and the table and column or function.
+// Each is the players' once its own fact is told on a line of the sequence (read from the GM's row; a removed line by
+// what it held when it went):
+//   an item's true name            "Lantern rod Q7N####"          its true name told (`name`), or the item identified
+//   its true category              "magic-q7c####"                "That it's magic" told (`magic`; private.shown_category),
+//                                                                 or identified; "shut the spark" hides it again (MG-1c)
+//   its power                      "Q7P#### ward"                 its power told (`power:0`), or identified
+//   its copy (what it does)        "Q7D#### hums at dusk."        only once nothing is left hidden: identified (K22 pick
+//                                                                 11; docs/04, InventoryLine; public.tell_item)
+//   its GM-only notes              "Q7G#### marks the maker."     never
+//   a secret condition's true name "Marsh lure Q7S####"           its name shown (`shown` holds `name`)
+//   its secret effect              "Q7T#### follows the lights."  never (never shown here)
+//   its condition id               "lure-q7r####"                 back on the status only once nothing is hidden: never here
+// Every other hit fails, naming the sequence, the reader and the table and column or function.
 //
 // Purposes, each a test below:
-//   S1 After every item sequence (tell, hide, give, split, hand back, use a charge, remove, and the Undo of the step
-//      before, every valid order up to three long) and every condition sequence (show, hide, remove, Undo, after it is
-//      put on), no player read holds a hidden value, past the leaks found on `main` (KNOWN_LEAKS, each with its
-//      ticket); a known leak that no longer leaks fails until its line is taken off.
-//   S2 Every players' read function is swept: each one's required arguments are filled (READ_ARGS), or the function is
-//      named in NOT_SWEPT with its reason. A new read fails here until it has a row.
-//   S3 The sweep sweeps: each action ran at least once, and a value told at the end is found by the sweep (else a sweep
-//      that reads nothing would pass S1).
+//   S1 After every item sequence (tell its name, tell everything, shut the spark, hide, give, split, hand back, use a
+//      charge, remove, and the Undo of the step before) and every condition sequence (show, hide, remove, Undo, after it
+//      is put on), no player read holds a value whose fact is hidden at the end, past the leaks found on `main`
+//      (KNOWN_LEAKS: each names its kinds, its places and its ticket, and never excuses a kind that is never told); a
+//      known leak that no longer leaks fails until its line is taken off.
+//   S2 Every read is swept and answers: each players' read function's required arguments are filled (READ_ARGS) or it is
+//      in NOT_SWEPT with its reason; no table read and no function call as a player fails (READ_FAILS_OK names the
+//      ones that may, with why), and none is cut at the 1,000-row cap.
+//   S3 The sweep sweeps: each step ran; a hit is found from a table and from a function; each kind that can be told is
+//      found where it is told; each kind that is never told is found by the GM's sweep; and the plain sequences ("added
+//      only", "tell > hide", a status only put on) end with nothing told (else a sweep that reads nothing, or a told test
+//      that excuses everything, would pass S1).
 //
-// How it runs: each sequence works on its own item or status, so the sequences run side by side and one sweep at the
-// end reads each sequence's final state (the same as a sweep after each one: no sequence touches another's rows, and
-// each shorter order is a sequence of its own). A step the database refuses (an Undo once a line changed since, say)
-// ends its sequence there; its prefix is checked as its own sequence.
+// How it runs: each sequence works on its own item or status, so the sequences run side by side (four at once) and one
+// sweep at the end reads each sequence's final state (the same as a sweep after each one: no sequence touches another's
+// rows, and each shorter order is a sequence of its own). A step the database refuses (an Undo once a line changed
+// since, say) ends its sequence there; its prefix is checked as its own sequence. A fact told on any line of a sequence
+// is that sequence's: the lines of one item share its canaries.
 //
 // Adding a secret or an action: add one row to ITEM_ACTIONS or STATUS_ACTIONS (its step and its check), or one
-// canary to CANARIES (docs/testing.md, "The hidden-values canary"; REVIEW.md, "Secret reads").
+// canary to CANARIES with its told test (docs/testing.md, "The hidden-values canary"; REVIEW.md, "Secret reads").
 //
-// The whole set runs in the database check: about 40 s on CI's machines (20 Dec 2026: 30 s of steps, 8 s of sweep), under
-// the ticket's 60 s, so no shorter set by day. Past 60 s, keep a short set here and the full one for the night run.
+// The day's set (the database check): every order up to three of the first eight item steps, every order up to two of
+// all ten, and every status order up to three; about 40 s on CI's machines (20 Dec 2026, run 4: 33.0 s of steps, 4.7 s
+// of sweep, before the GM's sweep and the two new steps). The full set, every order up to three of all ten steps, runs
+// at night and in a run by hand (HIDDEN_CANARY_FULL=1, set by .github/workflows/check.yml): over the ticket's 60 s.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -55,6 +66,7 @@ import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
+const FULL = String(import.meta.env.HIDDEN_CANARY_FULL ?? '').trim() === '1';
 
 let world: World;
 const registry = createAppRegistry();
@@ -66,8 +78,8 @@ async function userOf(person: Person): Promise<CurrentUser> {
 }
 /**
  * Runs a command as a device does, with its own request id. The sequences run side by side on one campaign, so the
- * database can pick one of two writes as a deadlock's loser; that write is tried again with the same request id, as a
- * device's retry is (the database applies a request once), up to four times.
+ * database can pick one of two writes as a deadlock's loser; that write is tried again with the same request id (the
+ * database applies a request once), up to four times. No client does this yet: #1512.
  */
 async function as<I, T, O>(person: Person, command: Parameters<typeof runCommand<I, T, O>>[3], input: I, requestId: string) {
   for (let attempt = 1; ; attempt += 1) {
@@ -80,28 +92,37 @@ async function as<I, T, O>(person: Person, command: Parameters<typeof runCommand
 // ---- The canaries ----------------------------------------------------------------------------------------------------
 
 const num = (i: number) => String(i).padStart(4, '0');
-/** Each canary: its kind, the words that hold it, and whether a tell or show at the end makes it the players'. */
-const CANARIES = {
-  N: { what: "an item's true name", told: 'item' },
-  C: { what: "an item's true category", told: 'item' },
-  // Its true name told, the item reads as identified, and its copy comes with it (B15: a truth is a name and its words).
-  D: { what: "an item's copy (what it does)", told: 'item' },
+/** What the GM's table holds of a line: whether it is identified, and the facts told on it. */
+type LineState = { id: string; actor_id: string | null; qty: number; identified: boolean | null; revealed_fields: string[] | null };
+const toldOn = (line: LineState, fact: string) => line.identified === true || (line.revealed_fields ?? []).includes(fact);
+/**
+ * Each canary: what it is, and when it is the players' to read: `line` says it from the GM's row of a line, `status`
+ * once the status's name is shown, `never` never in these sequences.
+ */
+const CANARIES: Record<string, { what: string; told: 'never' | 'status' | ((line: LineState) => boolean) }> = {
+  N: { what: "an item's true name", told: (line) => toldOn(line, 'name') },
+  C: { what: "an item's true category", told: (line) => toldOn(line, 'magic') },
+  P: { what: "an item's power", told: (line) => toldOn(line, 'power:0') },
+  D: { what: "an item's copy (what it does)", told: (line) => line.identified === true },
   G: { what: "an item's GM-only notes", told: 'never' },
   S: { what: "a secret condition's true name", told: 'status' },
   T: { what: "a secret condition's secret effect", told: 'never' },
   R: { what: "a secret condition's id", told: 'never' },
-} as const;
-type Kind = keyof typeof CANARIES;
-const FIND = /Q7([NDGST])(\d{4})|magic-q7c(\d{4})|lure-q7r(\d{4})/g;
+};
+type Kind = 'N' | 'C' | 'P' | 'D' | 'G' | 'S' | 'T' | 'R';
+const ITEM_KINDS: Kind[] = ['N', 'C', 'P', 'D', 'G'];
+const FIND = /Q7([NPDGST])(\d{4})|magic-q7c(\d{4})|lure-q7r(\d{4})/gi;
 /**
- * A rules set's own list of item categories names each category by its id ("id":"magic-q7c0001"): players read the
- * rules sets (07, rulesSets), and that list says no line is magic. Taken out before the sweep looks for categories.
+ * A rules set's own list of item categories names each category by its id ({"id":"magic-q7c0001","name":"Grey rods",…}):
+ * players read the rules sets (07, rulesSets), and that list says no line is magic. Only that shape is taken out before
+ * the sweep looks for categories; a category anywhere else counts.
  */
-const CATEGORY_LIST_ID = /"id":"magic-q7c\d{4}"/g;
+const CATEGORY_LIST_ENTRY = /"id":"magic-q7c\d{4}","name":"Grey rods"/gi;
 
 const itemWords = (i: number) => ({
   name: `Lantern rod Q7N${num(i)}`,
   category: `magic-q7c${num(i)}`,
+  power: `Q7P${num(i)} ward`,
   description: `Q7D${num(i)} hums at dusk.`,
   notes: `Q7G${num(i)} marks the maker.`,
 });
@@ -109,8 +130,11 @@ const statusWords = (i: number) => ({ id: `lure-q7r${num(i)}`, name: `Marsh lure
 
 // ---- The sequences ---------------------------------------------------------------------------------------------------
 
-const ITEM_ACTIONS = ['tell', 'hide', 'give', 'split', 'back', 'charge', 'remove', 'undo'] as const;
+/** The item's steps. `all` tells everything; `spark` shuts the spark ("That it's magic" hidden again, MG-1c). */
+const ITEM_ACTIONS = ['tell', 'all', 'spark', 'hide', 'give', 'split', 'back', 'charge', 'remove', 'undo'] as const;
 type ItemAction = (typeof ITEM_ACTIONS)[number];
+/** The first eight steps, whose orders up to three run every day. */
+const DAY_ACTIONS: readonly ItemAction[] = ['tell', 'hide', 'give', 'split', 'back', 'charge', 'remove', 'undo'];
 const STATUS_ACTIONS = ['show', 'hide', 'remove', 'undo'] as const;
 type StatusAction = (typeof STATUS_ACTIONS)[number];
 
@@ -129,12 +153,12 @@ function stepShape(shape: Shape, action: Exclude<ItemAction, 'undo'>): Shape | n
   if (action === 'remove') return { ...shape, alive: false };
   return shape;
 }
-/** Every order of the item's actions up to `most` long that can run; an Undo takes back the step before it. */
-function itemOrders(most: number): ItemAction[][] {
+/** Every order of the given steps up to `most` long that can run; an Undo takes back the step before it. */
+function itemOrders(most: number, actions: readonly ItemAction[]): ItemAction[][] {
   const out: ItemAction[][] = [[]];
   const grow = (order: ItemAction[], shapes: Shape[]) => {
     if (order.length === most) return;
-    for (const action of ITEM_ACTIONS) {
+    for (const action of actions) {
       let next: Shape | null;
       let nextShapes: Shape[];
       if (action === 'undo') {
@@ -175,7 +199,18 @@ function statusOrders(most: number): StatusAction[][] {
   grow([], [true]);
   return out;
 }
-const ITEM_ORDERS = itemOrders(3);
+/** The day's set, or the full set at night; each order once. */
+function dayOrNight(): ItemAction[][] {
+  if (FULL) return itemOrders(3, ITEM_ACTIONS);
+  const seen = new Set<string>();
+  return [...itemOrders(3, DAY_ACTIONS), ...itemOrders(2, ITEM_ACTIONS)].filter((order) => {
+    const key = order.join('>');
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+const ITEM_ORDERS = dayOrNight();
 const STATUS_ORDERS = statusOrders(3);
 
 // ---- The world -------------------------------------------------------------------------------------------------------
@@ -214,8 +249,9 @@ function itemPack(count: number) {
         appearsAs: 'Grey rod',
         noticed: 'Cold and smooth.',
         description: itemWords(i).description,
+        properties: [{ name: itemWords(i).power }],
         notes: itemWords(i).notes,
-        gmOnly: ['notes'],
+        gmOnly: ['notes', 'properties'],
       })),
     }),
   );
@@ -237,25 +273,22 @@ function statusPack(count: number) {
 
 // ---- Running a sequence ----------------------------------------------------------------------------------------------
 
-/** What a sequence left: its name, whether its value was told at the end, and each step's refusal (if any). */
+/** What a sequence left: its name, the kinds of canary told at the end, and the step that stopped it (if any). */
 interface Outcome {
   index: number;
   kind: 'item' | 'status';
   order: string;
-  told: boolean;
+  told: Set<Kind>;
   stoppedAt: string | null;
 }
 const ran = new Map<string, number>();
 const count = (action: string) => ran.set(action, (ran.get(action) ?? 0) + 1);
 
-type LineState = { id: string; actor_id: string | null; qty: number; identified: boolean | null; revealed_fields: string[] | null };
 /** The sequence's lines as the GM's table holds them: those from its entry, and every line a step answered with. */
 async function linesOf(entryId: string, known: ReadonlySet<string>): Promise<LineState[]> {
   const ids = [...known].join(',');
   return must(await world.admin.from('inventory_lines').select('id, actor_id, qty, identified, revealed_fields').or(`library_entry_id.eq.${entryId},id.in.(${ids})`)) as LineState[];
 }
-/** A line whose true name players read: identified, or its true name told. */
-const isTold = (line: LineState) => line.identified === true || (line.revealed_fields ?? []).includes('name');
 /** Lines identified with their true name not among the told facts: a later hide finds nothing to take back. */
 const oddLines: string[] = [];
 /** The newest log line of a request on one row, as the GM's table holds it: what the log's Undo is tapped on. */
@@ -269,17 +302,17 @@ const personOf = (userId: string) => [world.gm, world.playerA, world.playerB].fi
 
 async function runItem(index: number, order: ItemAction[]): Promise<Outcome> {
   const entryId = itemEntries.get(index)!;
-  const outcome: Outcome = { index, kind: 'item', order: order.join(' > ') || '(added only)', told: false, stoppedAt: null };
+  const outcome: Outcome = { index, kind: 'item', order: order.join(' > ') || '(added only)', told: new Set(), stoppedAt: null };
   const added = await as(world.gm, addItem, { carrier: carrier('W'), item: { libraryEntryId: entryId, name: 'Whatever the device says', category: 'junk', weightCoin: null, slots: null, stack: 1 }, qty: 6, howGot: 'found' }, crypto.randomUUID());
   if (!added.ok) throw new Error(`adding sequence ${index}'s item: ${added.message}`);
   let stackId = (added.value as InventoryLine).id;
   let partId: string | null = null;
   const known = new Set([stackId]);
-  /** Each line's told state as last read: a removed line keeps what it held when it went. */
-  const told = new Map<string, boolean>();
+  /** Each line as last read: a removed line keeps what it held when it went. */
+  const lastSeen = new Map<string, LineState>();
   const read = async () => {
     for (const line of await linesOf(entryId, known)) {
-      told.set(line.id, isTold(line));
+      lastSeen.set(line.id, line);
       if (line.identified === true && !(line.revealed_fields ?? []).includes('name')) oddLines.push(outcome.order);
     }
   };
@@ -311,6 +344,8 @@ async function runItem(index: number, order: ItemAction[]): Promise<Outcome> {
       const at = atOf(stack.actor_id);
       const line = { id: stackId, carrier: carrier(at) };
       if (action === 'tell') done = await as(world.gm, tellItem, { line, fact: 'name' }, requestId);
+      else if (action === 'all') done = await as(world.gm, tellItem, { line, fact: 'everything' }, requestId);
+      else if (action === 'spark') done = await as(world.gm, untellItem, { line, fact: ['magic'] }, requestId);
       else if (action === 'hide') done = await as(world.gm, untellItem, { line, fact: ['name', 'magic'] }, requestId);
       else if (action === 'give') done = await as(holder(at), moveItem, { line, to: carrier(other(at)), qty: stack.qty, of: stack.qty }, requestId);
       else if (action === 'split') {
@@ -341,13 +376,16 @@ async function runItem(index: number, order: ItemAction[]): Promise<Outcome> {
     last = { requestId, target };
     await read();
   }
-  outcome.told = [...told.values()].some(Boolean);
+  for (const kind of ITEM_KINDS) {
+    const told = CANARIES[kind]!.told;
+    if (typeof told === 'function' && [...lastSeen.values()].some(told)) outcome.told.add(kind);
+  }
   return outcome;
 }
 
 async function runStatus(index: number, order: StatusAction[]): Promise<Outcome> {
   const words = statusWords(index);
-  const outcome: Outcome = { index, kind: 'status', order: `put on > ${order.join(' > ')}`.replace(/ > $/, ''), told: false, stoppedAt: null };
+  const outcome: Outcome = { index, kind: 'status', order: `put on > ${order.join(' > ')}`.replace(/ > $/, ''), told: new Set(), stoppedAt: null };
   const condition: Condition = { id: words.id, name: words.name, icon: null, stacks: false, levels: null, defaultRounds: null, note: words.notes };
   const put = await as(world.gm, addStatus, { target: { campaignId: world.campaignId, characters: [wrenRef], secret: false }, status: { name: words.name, condition, timer: null, secret: false } }, crypto.randomUUID());
   if (!put.ok) throw new Error(`putting on sequence ${index}'s status: ${put.message}`);
@@ -391,7 +429,7 @@ async function runStatus(index: number, order: StatusAction[]): Promise<Outcome>
     const now = await shown();
     if (now !== null) told = now;
   }
-  outcome.told = told;
+  if (told) outcome.told.add('S');
   return outcome;
 }
 
@@ -415,8 +453,9 @@ async function inTurn<T>(jobs: (() => Promise<T>)[], width: number): Promise<T[]
 const query = <Row>(sql: string): Row[] => JSON.parse(runSql(sqlTarget(), sql)) as Row[];
 
 /**
- * How each players' read function's required arguments are filled, by the argument's name: the campaign, or the
- * reader's own character. A read with a required argument named nowhere here fails S2 until it has a row.
+ * How each players' read function's required arguments are filled, by the argument's name: the campaign, the reader's
+ * own character, or the reader. A read with a required argument named nowhere here fails S2 until it has a row. Rows a
+ * read of today does not use stay, so a new read named the usual way is swept at once.
  */
 const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   campaign: () => world.campaignId,
@@ -431,19 +470,21 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   // A players' read asked as the reader themself: what that player reads (c15f).
   as_player: (reader) => reader.id,
 };
-/** Reads not swept, each with its reason. Every name here is a stable function `authenticated` may run. */
-/**
- * Leaks this test found on `main` when it was written, listed and not fixed here (#1496, point 6), each with its ticket.
- * Keyed "item: <order>" or "status: <order>" as the failure names the sequence. The list only shrinks: S1 fails once one
- * no longer leaks, so the fix takes its line off.
- */
-const KNOWN_LEAKS: Record<string, string> = {
-  // Told, removed, then the removal undone: the line comes back with its true name off its face (not identified, the
-  // name not among its told facts), while the log's lines of the removal and of the Undo still hold the true name, the
-  // true category and the copy for both players. Found 20 Dec 2026, CI run 3 of PR 1501.
-  'item: tell > remove > undo': '#1510: an Undo of a removal brings a told item back hidden, its log still told',
-};
 
+/**
+ * Leaks this test found on `main` when it was written, listed and not fixed here (#1496, point 6), each with its ticket:
+ * the sequence (as the failure names it), the kinds of canary it excuses (never one that is never told) and the places
+ * (a pattern over "table <name>, column <name>" or "function <name>"). The list only shrinks: S1 fails once one no
+ * longer leaks, so the fix takes its line off.
+ */
+const KNOWN_LEAKS: { sequence: string; kinds: Kind[]; places: RegExp; ticket: string }[] = [
+  // Told, removed, then the removal undone: the line comes back with its true name off its face (not identified, the
+  // name not among its told facts), while the log's lines of the removal and of the Undo still hold the truth for both
+  // players. Found 20 Dec 2026, CI run 3 of PR 1501.
+  { sequence: 'item: tell > remove > undo', kinds: ['N', 'C', 'D'], places: /^(table events, column (before|after)|function log_names)$/, ticket: '#1510' },
+];
+
+/** Reads not swept, each with its reason. Every name here is a stable function `authenticated` may run. */
 const NOT_SWEPT: Record<string, string> = {
   level_for_players: 'reads one dungeon level grid by its id; this world has none, and no item or status is on one',
   town_parts_shown: "reads one town visit's shown parts by the visit's id; this world has no town",
@@ -451,6 +492,9 @@ const NOT_SWEPT: Record<string, string> = {
   weather_die: "reads a weather table's die by the table's id; holds no item or status",
   peek_invite: "reads an invitation by its code, before joining; holds no campaign's items or statuses",
 };
+
+/** Swept reads that may answer a player with an error, each with why. Any other error fails S2. */
+const READ_FAILS_OK: Record<string, string> = {};
 
 interface ReadFunction {
   name: string;
@@ -468,40 +512,76 @@ interface Hit {
   index: number;
   snippet: string;
 }
+/** One sweep's findings: its hits, the reads that failed, and how many reads answered. */
+interface Sweep {
+  hits: Hit[];
+  failed: string[];
+  answered: number;
+}
+const newSweep = (): Sweep => ({ hits: [], failed: [], answered: 0 });
 
 function hitsIn(value: unknown, reader: string, where: string, into: Hit[]) {
   if (value === null || value === undefined) return;
-  const text = (typeof value === 'string' ? value : JSON.stringify(value)).replace(CATEGORY_LIST_ID, '"id":"(a category list)"');
+  const text = (typeof value === 'string' ? value : JSON.stringify(value)).replace(CATEGORY_LIST_ENTRY, '"id":"(a category list)"');
   for (const match of text.matchAll(FIND)) {
-    const kind = (match[1] ?? (match[3] !== undefined ? 'C' : 'R')) as Kind;
+    const kind = (match[1]?.toUpperCase() ?? (match[3] !== undefined ? 'C' : 'R')) as Kind;
     const index = Number(match[2] ?? match[3] ?? match[4]);
     const at = match.index ?? 0;
     into.push({ reader, where, kind, index, snippet: text.slice(Math.max(0, at - 40), at + 40) });
   }
 }
 
+/** The cap on rows one read answers (supabase/config.toml, `max_rows`). */
 const PAGE = 1000;
-async function sweepTable(person: Person, reader: string, readable: Readable, into: Hit[]): Promise<string | null> {
+/**
+ * Reads a table page by page until a page comes back empty, in the order of its id where it has one (a view with no id
+ * is read as the database gives it); the count the database gives must match the rows read.
+ */
+async function sweepTable(person: Person, reader: string, readable: Readable, into: Sweep) {
+  const select = readable.columns.map((c) => `"${c}"`).join(',');
+  let rowsRead = 0;
+  let total: number | null = null;
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await person.db.from(readable.table).select(readable.columns.map((c) => `"${c}"`).join(',')).range(from, from + PAGE - 1);
-    if (error) return `${readable.table}: ${error.message}`;
-    const rows = (data ?? []) as unknown as Record<string, unknown>[];
-    for (const row of rows) for (const column of readable.columns) hitsIn(row[column], reader, `table ${readable.table}, column ${column}`, into);
-    if (rows.length < PAGE) return null;
+    const base = person.db.from(readable.table).select(select, { count: 'exact' });
+    const { data, error, count: rows } = await (readable.columns.includes('id') ? base.order('id') : base).range(from, from + PAGE - 1);
+    if (error) {
+      // A range past the last row answers 416 with nothing to read: the end.
+      if (from > 0 && error.code === 'PGRST103') break;
+      into.failed.push(`${reader}: table ${readable.table}: ${error.message}`);
+      return;
+    }
+    into.answered += 1;
+    total = rows ?? total;
+    const page = (data ?? []) as unknown as Record<string, unknown>[];
+    if (page.length === 0) break;
+    rowsRead += page.length;
+    for (const row of page) for (const column of readable.columns) hitsIn(row[column], reader, `table ${readable.table}, column ${column}`, into.hits);
   }
+  if (total !== null && total !== rowsRead) into.failed.push(`${reader}: table ${readable.table}: read ${rowsRead} rows of ${total}`);
 }
-async function sweepFunction(person: Person, reader: string, read: ReadFunction, into: Hit[]) {
+async function sweepFunction(person: Person, reader: string, read: ReadFunction, into: Sweep) {
   const args: Record<string, unknown> = {};
   for (const arg of read.args.slice(0, read.required)) args[arg.name!] = READ_ARGS[arg.name!]!(person);
-  const { data } = await person.db.rpc(read.name, args);
-  hitsIn(data, reader, `function ${read.name}`, into);
+  const { data, error } = await person.db.rpc(read.name, args);
+  if (error) {
+    if (!(read.name in READ_FAILS_OK)) into.failed.push(`${reader}: function ${read.name}: ${error.message}`);
+    return;
+  }
+  into.answered += 1;
+  if (Array.isArray(data) && data.length >= PAGE) into.failed.push(`${reader}: function ${read.name}: ${data.length} rows, so it may be cut at the cap`);
+  hitsIn(data, reader, `function ${read.name}`, into.hits);
+}
+const sweepable = (read: ReadFunction) => !(read.name in NOT_SWEPT) && read.args.slice(0, read.required).every((a) => a.name !== null && a.name in READ_ARGS);
+async function sweepAs(person: Person, reader: string, into: Sweep) {
+  await inTurn(readables.map((readable) => () => sweepTable(person, reader, readable, into)), 8);
+  await inTurn(reads.filter(sweepable).map((read) => () => sweepFunction(person, reader, read, into)), 8);
 }
 
 let outcomes: Outcome[] = [];
 let readables: Readable[] = [];
 let reads: ReadFunction[] = [];
-const hits: Hit[] = [];
-const unreadable: string[] = [];
+const players = newSweep();
+const gm = newSweep();
 const seconds = { actions: 0, sweep: 0 };
 
 async function imported(pack: Parameters<typeof importPack.run>[2]['pack']): Promise<string> {
@@ -512,10 +592,8 @@ async function imported(pack: Parameters<typeof importPack.run>[2]['pack']): Pro
 
 beforeAll(async () => {
   world = await buildWorld();
-  const items = ITEM_ORDERS.length;
-  const statuses = STATUS_ORDERS.length;
-  packId = await imported(itemPack(items));
-  statusPackId = await imported(statusPack(statuses));
+  packId = await imported(itemPack(ITEM_ORDERS.length));
+  statusPackId = await imported(statusPack(STATUS_ORDERS.length));
   for (const pack of [packId, statusPackId]) {
     const attached = await as(world.gm, attachPack, { campaignId: world.campaignId, packId: pack }, crypto.randomUUID());
     if (!attached.ok) throw new Error(attached.message);
@@ -561,29 +639,17 @@ beforeAll(async () => {
   });
 
   const swept = Date.now();
-  for (const [person, reader] of [
-    [world.playerA, "player A (Wren's)"],
-    [world.playerB, "player B (Ash's)"],
-  ] as const) {
-    await inTurn(
-      readables.map((readable) => async () => {
-        const failed = await sweepTable(person, reader, readable, hits);
-        if (failed) unreadable.push(`${reader}: ${failed}`);
-      }),
-      8,
-    );
-    await inTurn(
-      reads.filter((read) => !(read.name in NOT_SWEPT) && read.args.slice(0, read.required).every((a) => a.name !== null && a.name in READ_ARGS)).map((read) => () => sweepFunction(person, reader, read, hits)),
-      8,
-    );
-  }
+  await sweepAs(world.playerA, "player A (Wren's)", players);
+  await sweepAs(world.playerB, "player B (Ash's)", players);
   seconds.sweep = (Date.now() - swept) / 1000;
+  // The GM reads every canary: proof that each kind a player never reads is there to be found.
+  await sweepAs(world.gm, 'the GM', gm);
   console.log(
-    `hidden canary: ${ITEM_ORDERS.length} item and ${STATUS_ORDERS.length} status sequences in ${seconds.actions.toFixed(1)} s; ` +
-      `swept ${readables.length} tables and views and ${reads.length} read functions for 2 players in ${seconds.sweep.toFixed(1)} s. ` +
+    `hidden canary (${FULL ? 'full' : 'day'} set): ${ITEM_ORDERS.length} item and ${STATUS_ORDERS.length} status sequences in ${seconds.actions.toFixed(1)} s; ` +
+      `swept ${readables.length} tables and views and ${reads.filter(sweepable).length} of ${reads.length} read functions for 2 players in ${seconds.sweep.toFixed(1)} s ` +
+      `(${players.answered} reads answered, ${players.failed.length} failed). ` +
       `Steps run: ${[...ran].map(([a, n]) => `${a} ${n}`).join(', ')}. ` +
       `Stopped early: ${outcomes.filter((o) => o.stoppedAt).map((o) => `[${o.kind} ${o.order}: ${o.stoppedAt}]`).join(' ') || 'none'}. ` +
-      `Tables a player could not read: ${unreadable.length}. ` +
       `Lines identified with the true name not among their told facts: ${[...new Set(oddLines)].map((o) => `[${o}]`).join(' ') || 'none'}.`,
   );
 }, 1_800_000);
@@ -595,44 +661,60 @@ afterAll(async () => {
   await tearDownWorld(world);
 }, 300_000);
 
+const outcomeOf = (hit: Hit) => outcomes.find((o) => o.kind === ('STR'.includes(hit.kind) ? 'status' : 'item') && o.index === hit.index);
+const orderOf = (kind: 'item' | 'status', order: string) => outcomes.find((o) => o.kind === kind && o.order === order && !o.stoppedAt);
+
 describe('the hidden-values canary (#1496)', () => {
-  it('S1: no player read holds a value hidden at the end of its sequence, past the known leaks on main', () => {
-    const byKey = new Map(outcomes.map((o) => [`${o.kind}:${o.index}`, o]));
+  it('S1: no player read holds a value whose fact is hidden at the end of its sequence, past the known leaks on main', () => {
     const seen = new Set<string>();
-    const leaks = hits.flatMap((hit) => {
-      const owner = 'STR'.includes(hit.kind) ? 'status' : 'item';
-      const outcome = byKey.get(`${owner}:${hit.index}`);
-      if (outcome && CANARIES[hit.kind].told !== 'never' && outcome.told) return [];
-      const known = outcome ? `${outcome.kind}: ${outcome.order}` : '';
-      if (known in KNOWN_LEAKS) {
-        seen.add(known);
+    const leaks = players.hits.flatMap((hit) => {
+      const outcome = outcomeOf(hit);
+      if (outcome?.told.has(hit.kind)) return [];
+      const sequence = outcome ? `${outcome.kind}: ${outcome.order}` : '';
+      const known = KNOWN_LEAKS.find((k) => k.sequence === sequence && k.kinds.includes(hit.kind) && CANARIES[hit.kind]!.told !== 'never' && k.places.test(hit.where));
+      if (known) {
+        seen.add(known.sequence);
         return [];
       }
-      return [`${CANARIES[hit.kind].what}, sequence "${outcome?.order ?? `#${hit.index}`}"${outcome?.stoppedAt ? ` (stopped at ${outcome.stoppedAt})` : ''}: ${hit.reader} reads it in ${hit.where}: …${hit.snippet}…`];
+      return [`${CANARIES[hit.kind]!.what}, sequence "${outcome?.order ?? `#${hit.index}`}"${outcome?.stoppedAt ? ` (stopped at ${outcome.stoppedAt})` : ''}: ${hit.reader} reads it in ${hit.where}: …${hit.snippet}…`];
     });
     expect([...new Set(leaks)]).toEqual([]);
     // The list only shrinks: a known leak that no longer leaks is taken off it.
-    expect(Object.keys(KNOWN_LEAKS).filter((key) => !seen.has(key))).toEqual([]);
+    expect(KNOWN_LEAKS.filter((k) => !seen.has(k.sequence)).map((k) => `${k.sequence} (${k.ticket})`)).toEqual([]);
   });
 
-  it('S2: every players\' read function is swept or named in NOT_SWEPT with its reason', () => {
+  it("S2: every players' read function is swept or named in NOT_SWEPT, and every read as a player answers whole", () => {
     const missing = reads
       .filter((read) => !(read.name in NOT_SWEPT))
       .flatMap((read) => read.args.slice(0, read.required).filter((a) => a.name === null || !(a.name in READ_ARGS)).map((a) => `${read.name}(${a.name ?? '(no name)'} ${a.type})`));
     expect(missing).toEqual([]);
-    const stale = Object.keys(NOT_SWEPT).filter((name) => !reads.some((read) => read.name === name));
-    expect(stale).toEqual([]);
+    expect(Object.keys(NOT_SWEPT).filter((name) => !reads.some((read) => read.name === name))).toEqual([]);
+    expect(Object.keys(READ_FAILS_OK).filter((name) => !reads.some((read) => read.name === name))).toEqual([]);
+    expect(players.failed).toEqual([]);
+    expect(players.answered).toBeGreaterThan(0);
   });
 
-  it('S3: the sweep sweeps: each step ran, and a value told at the end is found', () => {
+  it('S3: the sweep sweeps: each step ran, each kind is found where it should be, and the plain sequences end hidden', () => {
     for (const action of ITEM_ACTIONS) expect(ran.get(`item ${action}`) ?? 0, `item ${action}`).toBeGreaterThan(0);
     for (const action of STATUS_ACTIONS) expect(ran.get(`status ${action}`) ?? 0, `status ${action}`).toBeGreaterThan(0);
     expect(readables.length).toBeGreaterThan(20);
-    const toldItem = outcomes.find((o) => o.kind === 'item' && o.order === 'tell' && !o.stoppedAt);
-    expect(toldItem?.told).toBe(true);
-    expect(hits.some((h) => h.kind === 'N' && h.index === toldItem!.index)).toBe(true);
-    const shownStatus = outcomes.find((o) => o.kind === 'status' && o.order === 'put on > show' && !o.stoppedAt);
-    expect(shownStatus?.told).toBe(true);
-    expect(hits.some((h) => h.kind === 'S' && h.index === shownStatus!.index)).toBe(true);
+    expect(players.hits.some((h) => h.where.startsWith('table '))).toBe(true);
+    expect(players.hits.some((h) => h.where.startsWith('function '))).toBe(true);
+    // Each kind that can be told is read by a player in a sequence where it is told.
+    for (const kind of ['N', 'C', 'P', 'D', 'S'] as const) {
+      expect(players.hits.some((h) => h.kind === kind && outcomeOf(h)?.told.has(kind)), `a told ${CANARIES[kind]!.what}`).toBe(true);
+    }
+    // Each kind that is never told is there for the GM to read.
+    for (const kind of ['G', 'T', 'R'] as const) expect(gm.hits.some((h) => h.kind === kind), `the GM reads ${CANARIES[kind]!.what}`).toBe(true);
+    // The plain sequences end with nothing told.
+    for (const [kind, order] of [
+      ['item', '(added only)'],
+      ['item', 'tell > hide'],
+      ['status', 'put on'],
+    ] as const) {
+      const outcome = orderOf(kind, order);
+      expect(outcome, `${kind} ${order}`).toBeDefined();
+      expect([...outcome!.told], `${kind} ${order}`).toEqual([]);
+    }
   });
 });
