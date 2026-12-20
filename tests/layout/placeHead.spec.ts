@@ -395,6 +395,60 @@ test.describe('reading ahead with book text (phone, 375 px)', () => {
     // The book button shows the breakwater's own book text.
     await book.click();
     await expect(book).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('region', { name: 'From the book' }).getByText(/The gap silts a little more each winter/)).toBeVisible();
+    const text = page.getByRole('region', { name: 'From the book' });
+    await expect(text.getByText(/The gap silts a little more each winter/)).toBeVisible();
+    // Book mode while reading ahead, for the review's pairs (three-loop retro of 20 Dec 2026, finding 2; 93-16, #1386).
+    await text.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    expect(await layoutProblems(page)).toEqual([]);
+    await page.screenshot({ path: 'test-results/layout-screens/reading-ahead-book-on-375.png' });
   });
 });
+
+// Reading ahead a place with book text on a tablet (93-16 as drawn, #1386; three-loop retro of 20 Dec 2026, finding 2:
+// no built picture showed the book button while reading ahead). Purpose, in plain words: at 1180 px, light and dark,
+// reading ahead the breakwater (`&aheadBook=1`), the head holds the book button alone (no Move on), at least 44 px tall;
+// a tap presses it and shows the breakwater's own book text in place of its rows, not the party's place's text; a
+// second tap brings the rows back; nothing scrolls sideways, and axe finds no serious problem.
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`reading ahead with book text (tablet, 1180 px, ${scheme})`, () => {
+    test.use({ viewport: { width: 1180, height: 820 }, colorScheme: scheme });
+    test('the head holds the book button, and book mode shows the read place’s text', async ({ page }) => {
+      test.setTimeout(60_000);
+      await page.goto('/layout.html?as=gm&placePage=spot&session=running&kinds=p2p&aheadBook=1');
+      await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+      await expect(page.getByRole('heading', { name: '1. The jetty' })).toBeVisible();
+      await page.getByRole('navigation', { name: 'Where it sits' }).getByRole('button', { name: 'The Drowned Harbour' }).click();
+      await page.getByRole('dialog', { name: 'The Drowned Harbour: Locations' }).getByRole('button', { name: /^3\. The breakwater/ }).click();
+      await expect(page.getByRole('heading', { name: '3. The breakwater' })).toBeVisible();
+      await expect(page.locator('.place-page__ahead').getByRole('status')).toHaveText('Reading ahead. The party is at 1. The jetty.');
+
+      const actions = page.locator('.place-page__head-actions');
+      const book = actions.getByRole('button', { name: 'From the book', exact: true });
+      await expect(actions.getByRole('button')).toHaveCount(1);
+      await expect(book).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Move on' })).toHaveCount(0);
+      const bookBox = await book.boundingBox();
+      if (!bookBox) throw new Error('not drawn');
+      expect(Math.round(bookBox.height)).toBeGreaterThanOrEqual(44);
+      await page.screenshot({ path: `test-results/layout-screens/reading-ahead-book-1180-${scheme}.png`, fullPage: true });
+
+      // Book mode: the breakwater's own text in place of its rows, never the jetty's.
+      await book.click();
+      await expect(book).toHaveAttribute('aria-pressed', 'true');
+      const text = page.getByRole('region', { name: 'From the book', exact: true });
+      await expect(text.getByText(/The gap silts a little more each winter/)).toBeVisible();
+      await expect(text.getByText(/The fourth mooring ring is new iron/)).toHaveCount(0);
+      await expect(page.getByText('Two oars wide. The tide runs hard through it on the ebb.')).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/reading-ahead-book-on-1180-${scheme}.png`, fullPage: true });
+
+      // A second tap brings the rows back.
+      await book.click();
+      await expect(book).toHaveAttribute('aria-pressed', 'false');
+      await expect(text).toHaveCount(0);
+      await expect(page.getByText('Two oars wide. The tide runs hard through it on the ebb.')).toBeVisible();
+    });
+  });
+}
