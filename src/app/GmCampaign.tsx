@@ -50,7 +50,8 @@ import './GmCampaign.css';
 import { LogSheet, useLogVersion } from './campaignLog.tsx';
 import { useMedia, usePhone, useWide } from './useWide.ts';
 import { noteTab, tabRestored, tabToRestore } from './placeOnReload.ts';
-import { gmPhoneTabs, gmTabs, waitingTotal, type GmWaiting } from './navTabs.ts';
+import { gmPhoneTabs, gmTabs, waitingTotal, type GmWaiting, type PlayTab } from './navTabs.ts';
+import { gmPlayTab, partySettlement, PlayTabMenuItems, SettlementTab, usePartyPlace, useSettlementSize } from './SettlementTab.tsx';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { SectionNav } from '../ui/SectionNav.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
@@ -159,6 +160,26 @@ export function GmCampaign({
   );
   useEffect(() => tabRestored(campaign.id), [campaign.id]);
   useEffect(() => noteTab(campaign.id, section), [campaign.id, section]);
+  // The play tab follows the party (STL5, SM3; ts-3): Scene while an expedition is open, Settlement while the party is
+  // in a settlement. The ⋯ opens the other one (87-B2) until the party's tab changes. `section` 'scene' is that slot.
+  const party = usePartyPlace(db, campaign.id);
+  const partyTab = gmPlayTab(party);
+  const settlement = partySettlement(party?.whereabouts ?? null);
+  const [otherFrom, setOtherFrom] = useState<PlayTab | null>(null);
+  // Start expedition on the Settlement tab (ts-34): the Scene, with its Depart sheet asked for once more. Any other way
+  // of leaving or opening the tab puts the ask back to 0, so a Scene drawn again later doesn't open Depart by itself.
+  const [departAsked, setDepartAsked] = useState(0);
+  // A change of the party's tab (an expedition starts or ends) puts the other tab away: the GM follows the party again.
+  const [partySeen, setPartySeen] = useState(partyTab);
+  if (partySeen !== partyTab) {
+    setPartySeen(partyTab);
+    setOtherFrom(null);
+    setDepartAsked(0);
+  }
+  const viewed: PlayTab = otherFrom === partyTab ? (partyTab === 'scene' ? 'settlement' : 'scene') : partyTab;
+  const playShown: PlayTab = viewed === 'settlement' && !settlement ? 'scene' : viewed;
+  // The settlement's size, for the top bar on the Settlement tab (⚑1 of #1143).
+  const settlementSize = useSettlementSize(db, settlement?.placeId ?? null);
   // The phone's tab bar (Design on #549): Scene, Players, Rules and Log, the waiting count a badge on Players; Log opens
   // the full-screen log, closing it comes back here with focus on Log.
   const phone = usePhone();
@@ -410,7 +431,7 @@ export function GmCampaign({
 
   // The Compact time strip (DG2): under the top row on every GM screen but Scene (which has the whole strip), shown
   // only while an expedition is under way. Its "Scene ›" comes back to Scene.
-  const onScene = section === 'scene' && !stashOpen && !sheetFor && !editFor;
+  const onScene = section === 'scene' && playShown === 'scene' && !stashOpen && !sheetFor && !editFor;
   // Page 71's pill and Error line on the GM's Scene, from his Scene's slice (ST3a, #1200), as on a player's.
   const sceneStates = useGmSceneStates(db, onScene && !viewing ? user.id : null, campaign.id);
   // Outside the provider of what waits, as it always was: its cards stand where it draws them.
@@ -516,7 +537,8 @@ export function GmCampaign({
   }
 
   // Changing section: the tab row's, the phone's tab bar's (with its Log) and the drawer's Sections rows (mpd-2).
-  const select = (next: 'scene' | 'players' | 'rules' | 'log') => {
+  // Settlement is the Scene's slot (STL5): its tab and row open `section` 'scene', which shows the party's tab.
+  const select = (next: 'scene' | 'settlement' | 'players' | 'rules' | 'log') => {
     if (next === 'log') {
       logOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setLogOpen(true);
@@ -528,8 +550,27 @@ export function GmCampaign({
       setInviting(false);
       setWaitingAt(null);
     }
-    setSection(next);
+    setDepartAsked(0);
+    setSection(next === 'settlement' ? 'scene' : next);
   };
+
+  // The play tab's own items (87-B2): the other tab, while there is a settlement to view; Asynchronous on Settlement.
+  // In the phone's ⋯; on a tablet and a PC, whose Menu bar has no ⋯ (mpd-1), first in the drawer's As the GM (STL5).
+  const playItems = section === 'scene' && settlement && (
+    <PlayTabMenuItems
+      db={db}
+      user={user}
+      campaign={campaign}
+      showing={playShown}
+      onView={() => {
+        setOtherFrom(playShown === partyTab ? partyTab : null);
+        setDepartAsked(0);
+      }}
+    />
+  );
+  // On the Settlement tab the top bar names the settlement and its size, between the start and the end (⚑1 of #1143,
+  // ruled 2026-12-20: 87-A1, 87-B1); the campaign's name, sigil and rename tap stay on every other tab.
+  const onSettlement = section === 'scene' && playShown === 'settlement' && settlement !== null;
 
   // A tablet and a PC (mpd-1, mpd-2, mpd-3, mpd-7; frames 89-D5, 89-D6): ≡ with the drawer's Sections (Players with what
   // waits in its words), then Notices, counting every slow item and opening its pop-up (notices-for-the-gm; 92-2), then
@@ -542,13 +583,14 @@ export function GmCampaign({
       onBack={onBack}
       drawer={heading.name}
       menuBar={{
-        sections: <DrawerSections tabs={gmTabs(gmWaiting)} current={section} onSelect={select} />,
+        sections: <DrawerSections tabs={gmTabs(gmWaiting, playShown)} current={section === 'scene' ? playShown : section} onSelect={select} />,
         notices: <GmNoticesDoor players={playersCount} onScene={section === 'scene'} toScene={() => select('scene')} />,
         urgent: <GmUrgentDoor onScene={section === 'scene'} toScene={() => select('scene')} />,
         mark: <RetiredRailMark db={db} user={user} campaign={campaign} onChanged={onRetiredChange} />,
-        ...(heading.sigilAssetId ? { sigil: <Portrait db={db} campaignId={campaign.id} assetId={heading.sigilAssetId} name={heading.name} size="small" /> } : {}),
-        ...(retired ? {} : { titleTap: { label: `Rename ${heading.name} and change its sigil`, onOpen: () => setRenaming(true) } }),
+        ...(heading.sigilAssetId && !onSettlement ? { sigil: <Portrait db={db} campaignId={campaign.id} assetId={heading.sigilAssetId} name={heading.name} size="small" /> } : {}),
+        ...(retired || onSettlement ? {} : { titleTap: { label: `Rename ${heading.name} and change its sigil`, onOpen: () => setRenaming(true) } }),
       }}
+      {...(onSettlement ? { title: settlement.name, titleAside: settlementSize } : {})}
       catchingUp={pill}
       fold={foldParts(fold, heading.name)}
     />
@@ -558,8 +600,9 @@ export function GmCampaign({
       back="Your campaigns"
       backShort="Campaigns"
       onBack={onBack}
-      actions={section === 'scene' ? sceneActions : undefined}
+      actions={section === 'scene' && playShown === 'scene' ? sceneActions : undefined}
       drawer={campaign.name}
+      {...(onSettlement ? { title: settlement.name } : {})}
       logTab
       catchingUp={pill}
       fold={foldParts(fold, campaign.name)}
@@ -567,7 +610,9 @@ export function GmCampaign({
         notices: <GmNoticesDoor players={playersCount} onScene={section === 'scene'} toScene={() => select('scene')} />,
         urgent: <GmUrgentDoor onScene={section === 'scene'} toScene={() => select('scene')} />,
       }}
-    />
+    >
+      {playItems}
+    </TopRow>
   );
 
   return (
@@ -594,7 +639,7 @@ export function GmCampaign({
     <WaitingPopUps playersRead={playersCount.read} />
     <HeaderFoldAlerts fold={fold} />
     {/* The drawer's gear opens the campaign's settings, Rules for this campaign (Design on #549). */}
-    <CampaignMenuProvider gm={campaignItems} device={deviceRows} settings={() => setSection('rules')}>
+    <CampaignMenuProvider gm={bar && playItems ? <>{playItems}{campaignItems}</> : campaignItems} device={deviceRows} settings={() => setSection('rules')}>
       <HeaderFoldProvider fold={fold}>
       <BelowTopRowProvider below={compactStrip}>
     <section className={bar ? 'gm gm--bar' : 'gm'}>
@@ -621,7 +666,7 @@ export function GmCampaign({
           <CampaignHeading db={db} user={user} campaign={campaign} editable={!retired} titleClassName="gm__title" />
           <RetiredBanner db={db} user={user} campaign={campaign} onChanged={onRetiredChange} />
           {/* Players carries a quiet count of what waits for the GM: one-off items and characters to approve. */}
-          <SectionNav label="Campaign sections" tabs={phone ? gmPhoneTabs(gmWaiting) : gmTabs(gmWaiting)} current={section} onSelect={select} />
+          <SectionNav label="Campaign sections" tabs={phone ? gmPhoneTabs(gmWaiting, playShown) : gmTabs(gmWaiting, playShown)} current={section === 'scene' ? playShown : section} onSelect={select} />
           {logOpen && (
             <LogSheet
               onClose={() => {
@@ -633,7 +678,16 @@ export function GmCampaign({
         </div>
       )}
       <div className="gm__main">
-        {section === 'scene' ? (
+        {section === 'scene' && playShown === 'settlement' && settlement ? (
+          <SettlementTab
+            gm
+            settlement={settlement}
+            onStartExpedition={() => {
+              setOtherFrom('settlement');
+              setDepartAsked((n) => n + 1);
+            }}
+          />
+        ) : section === 'scene' ? (
           <>
             {/* The pill's sentence on a phone, the page's first line (pst-12); the Error line over the last content (pst-4). */}
             {phone && sceneStates.sayShown && <CatchingUpSay />}
@@ -652,7 +706,7 @@ export function GmCampaign({
                   db={db}
                   user={user}
                   campaign={campaign}
-                  lead={<SceneTime db={db} user={user} campaign={campaign} onTopActions={setSceneActions} />}
+                  lead={<SceneTime db={db} user={user} campaign={campaign} onTopActions={setSceneActions} askDepart={departAsked} />}
                 />
               </SceneMoveProvider>
             </SceneCardProvider>

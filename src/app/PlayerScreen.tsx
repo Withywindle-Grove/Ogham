@@ -18,6 +18,7 @@ import { LogSheet, useLevelVersion, useLogVersion, usePartyXpVersion } from './c
 import { useMedia, usePhone, useWide } from './useWide.ts';
 import { useCutEdges } from './useCutEdges.ts';
 import { phoneTabs, playerTabs, type PlayerTab } from './navTabs.ts';
+import { settlementOf, SettlementTab, useSettlementSize, useWhereabouts } from './SettlementTab.tsx';
 import { noteTab, tabRestored, tabToRestore } from './placeOnReload.ts';
 import { hasSpells, MagicTab } from './MagicTab.tsx';
 import { forgetCampaignSetting, loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
@@ -259,6 +260,9 @@ export function PlayerScreen({
   const spendSheet = useSpendSheetState(db, user);
   const messaging = useMessaging();
   const waiting = messaging && messaging.user.roles[campaign.id] !== 'gm' ? messaging.unread : 0;
+  // Where the character is (STL5, SM3): in a settlement, its tab is Settlement in the Scene's place.
+  const settlement = settlementOf(useWhereabouts(db, campaign.id), character.id);
+  const settlementSize = useSettlementSize(db, settlement?.placeId ?? null);
   // Log in a phone's tab bar (slice E) opens the whole log full screen, as the top row's Log does elsewhere (06: full
   // screen on every device); closing it comes back to the tab you were on, focus on Log.
   const [logOpen, setLogOpen] = useState(false);
@@ -266,6 +270,8 @@ export function PlayerScreen({
   const select = (next: PlayerTab) => {
     // The Pack tab, tapped on the stash's screen, returns to the pack (K11).
     if (next === 'pack') setStashOpen(false);
+    // Scene and Settlement are one slot (STL5): which shows follows the character, never a tap.
+    if (next === 'settlement') return setTab('scene');
     if (next !== 'log') return setTab(next);
     logOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setLogOpen(true);
@@ -614,7 +620,11 @@ export function PlayerScreen({
   // Beside ≡ the character's name on Player, "<name>’s pack" on Pack, the campaign's on Scene (Design on #549, mockup 17).
   // On Player, in two columns, the bar reads the name, "the" kindred and the title (dec-13 C2, frame P1).
   const topRow = (playerTitle: string, sections?: ReactNode) => {
-    const title = tab === 'scene' ? (phone ? undefined : '') : tab === 'pack' ? `${possessive(character.name)} pack` : playerTitle;
+    // The Settlement tab's bar names the settlement (⚑1 of #1143, ruled 2026-12-20; 87-A1, 87-P1), with its size on a
+    // tablet and a PC once readable (a player reads none until SM6).
+    // `tab` 'scene' is Settlement's slot (STL5); `current`, declared below, is not read here, as the Party page calls this first.
+    const inSettlement = tab === 'scene' && settlement !== null;
+    const title = inSettlement ? settlement.name : tab === 'scene' ? (phone ? undefined : '') : tab === 'pack' ? `${possessive(character.name)} pack` : playerTitle;
     // A tablet and a PC at the campaign's top level (mpd-1, mpd-2; frames 89-D1, 89-D3): the Menu bar. ≡ opens the
     // drawer, its Sections the tabs, then Log; Notices beside ≡; the name, the kindred and the title in the middle on
     // every tab, so the bar never changes between them; Messages at the right. A sub-screen keeps its own (mpd-6).
@@ -642,7 +652,7 @@ export function PlayerScreen({
       ) : (
         notices
       );
-      return <TopRow onBack={view ? (onYourCampaigns ?? onBack) : onBack} named={Boolean(view)} drawer={heading ? heading.name : campaign.name} title={playerTitle} catchingUp={pill} menuBar={{ sections, notices: start, urgent }} />;
+      return <TopRow onBack={view ? (onYourCampaigns ?? onBack) : onBack} named={Boolean(view)} drawer={heading ? heading.name : campaign.name} title={inSettlement ? settlement.name : playerTitle} titleAside={inSettlement ? settlementSize : null} catchingUp={pill} menuBar={{ sections, notices: start, urgent }} />;
     }
     // On the stash's screen (K11, PK4): the bar reads "Party Stash"; its way back, in words, returns to the pack:
     // "‹ Wren’s pack", on a phone too, in ≡'s place (fx3-8, frame 77-F1); in the GM's view too (ff-10), before its bar.
@@ -701,7 +711,8 @@ export function PlayerScreen({
 
   // The Magic tab (mp-20, mm-2; dec-8 B): for a character with spells. Should they go (a level lost), Player shows.
   const magic = !!setting && !!play && hasSpells(figures, play, character.level);
-  const current: Tab = tab === 'magic' && !magic ? 'player' : tab;
+  // In a settlement the character's player sees Settlement in the Scene's place, never both (STL5, SM3; ts-3).
+  const current: Tab = tab === 'magic' && !magic ? 'player' : tab === 'scene' && settlement ? 'settlement' : tab;
   // The picked trait-list entries' powers with uses (07 entries[].abilities, G-213; retest 4 T9): Traits rows with dots.
   // The same reading as the full sheet's foot (`powersWithUses`).
   const traitPowers: LimitedAbility[] = setting
@@ -755,7 +766,7 @@ export function PlayerScreen({
   // In the GM's view the Scene is its player's (C15f, pg32-5): whose group, requests and Rest it shows.
   const scenePlayer = view ? (character.ownerUserId ?? user.id) : undefined;
   // The drawer's Sections (mpd-2; frame 89-D2): the tabs, the open one marked, the Pack's count in its words.
-  const sections = <DrawerSections tabs={playerTabs(magic, packNew)} current={current} onSelect={select} />;
+  const sections = <DrawerSections tabs={playerTabs(magic, packNew, !!settlement)} current={current} onSelect={select} />;
   const top = topRow(bar || (wide && current === 'player') ? nameKindredTitle(character.name, figures.shownRace, title) : character.name, sections);
   // No answer (pst-4): the Error line tops a tab that shows its last content; a Scene or a Pack with nothing read yet
   // shows the line alone (D2), and the Player tab's own first-open error says the same words (C11, online).
@@ -855,7 +866,7 @@ export function PlayerScreen({
     <section className={wide ? (tab === 'scene' || current === 'magic' ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : current === 'pack' ? 'player player--wide player--pack' : 'player player--wide') : 'player'}>
       {top}
       {/* The phone's tab bar (and a phone on its side's tab row); a tablet and a PC change tab from the drawer (mpd-1, mpd-2). */}
-      {!bar && <SectionNav label="Main" tabs={phone ? phoneTabs(waiting, magic, packNew) : playerTabs(magic, packNew)} current={current} onSelect={select} />}
+      {!bar && <SectionNav label="Main" tabs={phone ? phoneTabs(waiting, magic, packNew, !!settlement) : playerTabs(magic, packNew, !!settlement)} current={current} onSelect={select} />}
       {logOpen && (
         <LogSheet
           // The phone's Log is one of its tabs: the card heads it as it heads the others (K18c).
@@ -1029,6 +1040,8 @@ export function PlayerScreen({
             {!view?.player && <LogView db={db} user={user} campaignId={character.campaignId} recent={RECENT_LINES} />}
           </KeptTab>
         )}
+        {/* The Settlement tab (STL5, SM3; 87-A1, 87-P1): drawn while the character is in a settlement. */}
+        {settlement && current === 'settlement' && <SettlementTab gm={false} settlement={settlement} />}
         {drawn.has('pack') && (
           <KeptTab shown={current === 'pack' && !lineAlone}>
           <PackScreen

@@ -37,8 +37,6 @@ import { dropUndo, undoGone } from '../core/tapUndo.ts';
 import { undoAnswered, whyNotUndone } from './undoWords.ts';
 import { bonusHpNow, setHp, splitHpChange } from '../modules/characters/hp.ts';
 import { addToPartyXp } from '../modules/characters/partyXp.ts';
-import { itemPowersOf } from '../modules/characters/itemPowers.ts';
-import { loadHeldItems, type HeldItem } from '../modules/characters/restLoad.ts';
 import { useTapState, WAITING_AFTER, wentBackWords } from './tapShown.tsx';
 import { addHandModifier, allDone, cardFrom, addCheckNow, checkAgain, checkNowLines, groupOfCheckName, mergeCard, perGroup, takeOne, withoutLines, type CardLine } from '../modules/expedition/card.ts';
 import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.ts';
@@ -87,10 +85,7 @@ import {
   advanceTimeBy,
   advanceLabel,
   betweenLine,
-  endDowntime,
-  loadParty,
   nextPartOfDay,
-  startDowntime,
   campaignUnits,
   DEFAULT_START_TIME,
   setStartTime,
@@ -111,7 +106,6 @@ import {
   loadWhoWent,
   noteLine,
   PLACE_NAME_MAX,
-  passDowntime,
   restRefills,
   whoWentOf,
   resumedMidDungeon,
@@ -158,7 +152,7 @@ import { useHeaderFoldSlots } from './headerFold.tsx';
 import { shortTurn } from './headerFoldRules.ts';
 import { usePhone } from './useWide.ts';
 import { DiceWords } from '../ui/dice.tsx';
-import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departAreaMethod, departAreaName, departMethodOf, departModeOf, departSetByLine, departSourceLine, lightFact, lightLeftWords, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, partOfDayWords, placeMethodOf, regionOfChain, restEveryWords, restFact, restSheetLines, seasonIconOf, settingRule, sessionLine, sessionLineParts, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
+import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departAreaMethod, departAreaName, departMethodOf, departModeOf, departSetByLine, departSourceLine, lightFact, lightLeftWords, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, partOfDayWords, placeMethodOf, regionOfChain, restEveryWords, restFact, restSheetLines, seasonIconOf, settingRule, sessionLine, sessionLineParts, sessionStateOf, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { BandTool, BandTools, DepartButton, FactSheet, FactsRow, NextTurnButton, SceneBand, SessionButton, type DateLine } from './SceneBand.tsx';
 import { useSceneTopOpen } from './sceneTopOpen.ts';
@@ -174,7 +168,7 @@ import { dayStartWords, loadTravelView, travelDayStarts } from './travelView.ts'
 import { ordinal, watchesOf } from '../modules/expedition/camp.ts';
 import type { NightAsked } from '../modules/expedition/nightCheck.ts';
 import { readsNightResults, stepPlan, type AdvanceStep, type StepScene } from '../modules/expedition/stepPlan.ts';
-import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup, Stepper, Switch } from '../ui/parts.tsx';
+import { ActionBar, ButtonRow, DamagePad, SkeletonRows, StackedButton, StackedGroup, Stepper, Switch } from '../ui/parts.tsx';
 import { Icon as UiIcon, StepIcon } from '../ui/icons.tsx';
 import { PlacePicker, placeWords, type PickedPlace } from './PlacePicker.tsx';
 import { loadLastShownPlaces, loadPackPlaces, loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
@@ -221,7 +215,7 @@ import { WeatherSheet } from './WeatherSheet.tsx';
 import { LightFactSheet, type CharacterLightView } from './LightSection.tsx';
 import './SceneTime.css';
 import { EndCard, RestLines } from './EndCard.tsx';
-import { SafePlaceQuestion, StayingAWhile } from './EndSafety.tsx';
+import { SafePlaceQuestion } from './EndSafety.tsx';
 import { ShareXpRow, type RunCommand } from './ShareXp.tsx';
 import { entryByRef, ofKindByRef } from '../modules/library/stack.ts';
 
@@ -247,8 +241,6 @@ const AT_ONCE_ON_SCENE: ReadonlySet<string> = new Set([
   'check.record', 'check.again', 'check.now', 'reminder.add', 'reminder.edit',
 ]);
 
-/** Start downtime's words when the characters or what they carry can't be read (one sentence for each read that fails). */
-const CHARACTERS_UNREAD = "Couldn't read the characters. Check your connection and try again.";
 // Refusals said in the pop-up from the tapped button (92-8; #1342), in the words the toasts used.
 const STEP_UNREAD = "This mode's step can't be read. Check its setting rules.";
 const PLACE_GONE = "That place isn't in an attached pack any more.";
@@ -264,6 +256,7 @@ export function SceneTime({
   tableView,
   player,
   onOpenPack,
+  askDepart = 0,
 }: {
   db: Db;
   user: CurrentUser;
@@ -276,6 +269,11 @@ export function SceneTime({
   onOpenScene?: () => void;
   /** The find card's "and N more" on the players' Scene (K18d): the host opens the Pack at the new rows. */
   onOpenPack?: () => void;
+  /**
+   * The Settlement tab's Start expedition (STL5, SM3; ts-34, the Scene's own button reused): each new count opens the
+   * Depart sheet, once the scene is read, while a session runs and no expedition is open. 0: never asked.
+   */
+  askDepart?: number;
   /**
    * The players' live table view (B18, M5 gate): `prompts` join the prompt slot under the time band (the rest prompt
    * and the weather card are the strip's own); `body` is the marching order and the place, given the Rest button
@@ -370,14 +368,14 @@ export function SceneTime({
   const [ended, setEnded] = useState<Expedition | null>(null);
   // The row End expedition answered it changed (FX3-15): the end card's Undo takes back that end.
   const endRow = useRef<ChangeTarget | null>(null);
-  // Start downtime's full rest (M5b step 6a): who rested, shown with Undo until closed; null when none to show.
-  const [downtimeBegan, setDowntimeBegan] = useState<WentCharacter[] | null | 'none'>('none');
-  // The row Start downtime answered it changed (FX3-15): the panel's Undo takes back that change.
-  const downtimeRow = useRef<ChangeTarget | null>(null);
-  // In a safe place? (m8b-0 delivery 5, ruled 2026-11-06): the answer is kept with the expedition's end (`ended`);
-  // after Yes the summary offers Start downtime · Not yet, and Not yet puts that offer away on this screen.
-  const [notYet, setNotYet] = useState(false);
-  const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'leave' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | 'method' | 'giveXp' | null>(null);
+  const [asking, setAsking] = useState<'by' | 'part' | 'checklist' | 'date' | 'season' | 'no-check' | 'leave' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | 'method' | 'giveXp' | null>(null);
+  // The Settlement tab's Start expedition (STL5): a new ask opens Depart once the scene is read (between expeditions,
+  // a session running), as the band's own Depart would.
+  const [departAsked, setDepartAsked] = useState(0);
+  if (gm && askDepart !== departAsked && scene !== null && scene !== 'error') {
+    setDepartAsked(askDepart);
+    if (askDepart > 0 && !scene.expedition && scene.session) setAsking('depart');
+  }
   // FX2-14 (72-G2): the session number's pop-up, opened from "Session 4." in the GM's head.
   const [numberOpen, setNumberOpen] = useState(false);
   // Once a player lights their light from the Light pop-up, focus goes back to the Light fact, which then names the
@@ -1024,12 +1022,10 @@ export function SceneTime({
   const units = campaignUnits(settings, rulesSets);
   const exploration = readExploration(rulesSets);
   const choices = setting ? settledChoices(setting) : {};
-  const { clock, session, expedition, seasonNotNow: seasonDeclined, played = false, campaignMode = 'downtime', lastMode = null } = scene;
-  // Between expeditions (dt-2, M5b step 6a): in Adventure ("in town": End expedition leaves the party there, and End
-  // downtime comes back to it), or in Downtime (Start downtime).
-  // The town's top (S5, T4) and downtime's (T5): decided in one place each (sceneTop.ts).
-  const inTown = showsTownTop({ expedition, campaignMode });
-  const inDowntime = showsDowntimeTop({ expedition, campaignMode });
+  const { clock, session, expedition, seasonNotNow: seasonDeclined, played = false, lastMode = null } = scene;
+  // Between expeditions (dt-2, M5b step 6a): the town's top (S5, T4), decided in one place (sceneTop.ts). Downtime's
+  // top (T5) went with Start downtime and End downtime (STL5, SM3; ts-2): no campaign's mode is read here.
+  const inTown = showsTownTop({ expedition });
   // B7's fold (M5 gate) is gone: st-2 (page 16, T3b, T9b) keeps a paused Scene as it was left, for the GM (S9) and
   // for players (S15).
   const sessionNow = sessionStateOf({ session, played });
@@ -1513,20 +1509,6 @@ export function SceneTime({
     return true;
   }
 
-  async function downtime(seconds: number, words: string) {
-    if (!clock) return;
-    // The step plan (CS1): the jump, the reminders that fell due in the gap (one card with counts) and its words. A jump
-    // past a morning turns the town switches off with it, in its request (ap5-6, sw-3; CS2): its Undo puts them back.
-    const plan = stepPlan(stepScene(), { kind: 'downtime', from: now, seconds, words, schedules, info: scheduleInfo });
-    if (!plan) return;
-    const moved = await actOn(passDowntime, { campaignId: campaign.id, clock, seconds: plan.seconds, resetTown: plan.town !== null });
-    if (!moved) return;
-    townOff(plan.town);
-    if (gm && plan.lines.length > 0) addToCard(plan.lines, plan.title);
-    // Kept: the step's toast carries the band's Undo, as Next turn's does (mc-57, st-1; #1342).
-    show({ text: plan.toast, onUndo: () => void undoNewest('time.downtime', moved.on) });
-  }
-
   // The card's buttons --------------------------------------------------------------------------------------------
 
   const stepWord = mode ? stepUnit(mode, units) : 'turn';
@@ -1958,43 +1940,6 @@ export function SceneTime({
   }
 
   /**
-   * Start downtime (ST10, split by dt-2): a full rest for every character in play, then Downtime; one request, so the
-   * toast's and the panel's Undo put it all back (the rest, the mode and the town switches).
-   */
-  async function beginDowntime() {
-    if (busy.current) return;
-    // What they carry, for their items' powers (RC-10, #988): a full rest gives those uses back too. Read beside the party,
-    // for every approved character the scene knows (review fixes B, nit 2), so the chain gets no longer; one in play the
-    // scene does not know yet is read after.
-    const known = marchers.map((m) => m.id);
-    const [party, heldKnown] = await Promise.all([loadParty(db, campaign.id), loadHeldItems(db, known)]);
-    if (party === null || heldKnown === null) return refusal.failed(CHARACTERS_UNREAD);
-    const unknown = party.map((w) => w.ref.id).filter((id) => !known.includes(id));
-    const heldMore = unknown.length > 0 ? await loadHeldItems(db, unknown) : new Map<string, HeldItem[]>();
-    if (heldMore === null) return refusal.failed(CHARACTERS_UNREAD);
-    const held = new Map([...heldKnown, ...heldMore]);
-    const entry = (kind: string, id: string | null) => (id ? (entryByRef(setting?.all, kind, id)?.data ?? null) : null);
-    const refills = restRefills(
-      party.map((w) => ({ id: w.ref.id, level: w.level, klass: entry('class', w.classRef), race: entry('race', w.raceRef), items: itemPowersOf(held.get(w.ref.id) ?? [], w.level) })),
-    );
-    const done = await actOn(startDowntime, { campaignId: campaign.id, refills });
-    if (!done) return;
-    downtimeRow.current = done.on;
-    if (endToast.current !== null) toasts.take(endToast.current);
-    endToast.current = null;
-    setEnded(null);
-    setSwitches({ ...SWITCHES_OFF });
-    setDowntimeBegan(party);
-  }
-
-  async function finishDowntime() {
-    const done = await actOn(endDowntime, { campaignId: campaign.id });
-    if (!done) return;
-    // No toast: the band is back to adventure time (92-7); the Undo is in the log.
-    setDowntimeBegan('none');
-  }
-
-  /**
    * The morning's reset (sw-3), when the step plan said the move reached it: the move's own request turned both town
    * switches off (CS2, #1097), so they show off here at once. Gives the card's line.
    */
@@ -2127,8 +2072,6 @@ export function SceneTime({
     const taken: CheckReveal[] = [];
     for (const reveal of standing) if (await takeBackNow(reveal)) taken.push(reveal);
     setEnded(done);
-    // In a safe place? is the summary's first line, unanswered: no downtime offer until a Yes.
-    setNotYet(false);
     // The party stays in Adventure, in this mode (dt-2): its step is the strip's main advance in town.
     setModeId(done.mode);
     // Start downtime turns the town switches off (sw-3; the database does it with the move into Downtime).
@@ -2308,17 +2251,6 @@ export function SceneTime({
         <MenuItem icon="fast-forward-button" onClick={() => setAsking('by')}>
           Advance by
         </MenuItem>
-        {/* Downtime's other moves (page 16, T5: with Advance by…). Downtime's top is provisional (dw-1). */}
-        {inDowntime && (
-          <MenuItem icon="fast-forward-button" onClick={() => void downtime(units.week!, '1 week')}>
-            +1 week
-          </MenuItem>
-        )}
-        {inDowntime && (
-          <MenuItem icon="calendar" onClick={() => setAsking('day')}>
-            To day
-          </MenuItem>
-        )}
         {/* Reminders (st-3): the Reminders sheet (S10, T6). */}
         {sessionNow === 'running' && (
           <MenuItem icon="ringing-bell" onClick={() => setAsking('reminders')}>
@@ -2328,16 +2260,6 @@ export function SceneTime({
         {expedition && (
           <MenuItem icon="flag-objective" sub="You'll be asked whether the party is somewhere safe" onClick={askEnd}>
             End expedition
-          </MenuItem>
-        )}
-        {inTown && (
-          <MenuItem icon="scene" sub="A full rest for everyone, then time passes by the day" onClick={() => void beginDowntime()}>
-            Start downtime
-          </MenuItem>
-        )}
-        {inDowntime && (
-          <MenuItem icon="flag-objective" sub="Back to adventure time; the party stays where it is" onClick={() => void finishDowntime()}>
-            End downtime
           </MenuItem>
         )}
         {session && (
@@ -2574,7 +2496,7 @@ export function SceneTime({
     // In a dark mode (a dungeon) the sun's line is hidden; Light is the only light fact (⚑ 1 on #958, "yes, b").
     light: townPart
       ? partOfDayWords(townPart)
-      : inTown || inDowntime || (expedition && darkMode(mode?.pace ?? null, settings?.travellingInDarkness === true))
+      : inTown || (expedition && darkMode(mode?.pace ?? null, settings?.travellingInDarkness === true))
         ? null
         : lightLeftWords(daylightOn(daylightOf(rulesSets), { date, season: date?.season ?? null }), sceneNow.minuteOfDay),
     // While the date is unset the line is the tap (st-2): the calendar's start, or (no calendar) the hour play starts.
@@ -2647,15 +2569,12 @@ export function SceneTime({
     else setAsking('check');
   };
   const advanceNow = () => void withSeason((engine) => nextStep(engine), advanceLabel(mode!, units), isPartOfDay(mode!.step.unit) ? nextPartOfDay : advanceTime);
-  // The band's one step (Next turn, Advance time, Next day), also the folded strip's (FB-6; 94-4).
+  // The band's one step (Next turn, Advance time), also the folded strip's (FB-6; 94-4).
   const stepButton = (
     <>
       {sessionNow === 'running' && expedition && mode && <NextTurnButton label={advanceLabel(mode, units)} accent={false} onTap={() => !bandHeld && !unitHeld && advanceNow()} />}
       {/* In town (T4) the step reads "Advance time" whatever its length (ic-5); the mode's own words stay for the log. */}
       {sessionNow === 'running' && inTown && !ended && <NextTurnButton label={TOWN_STEP_LABEL} accent={false} onTap={() => !bandHeld && void stepInTown()} />}
-      {/* Downtime (page 16, T5): "Next day", no accent; +1 week and To day… are in ⋯. Downtime's top is a placeholder
-          (dw-1) and will be redesigned with lodging and activities. */}
-      {sessionNow === 'running' && inDowntime && !ended && <NextTurnButton label="Next day" accent={false} onTap={() => !bandHeld && void downtime(units.day!, '1 day')} />}
     </>
   );
   const bandActions = (
@@ -2672,10 +2591,9 @@ export function SceneTime({
       )}
       {sessionNow !== 'running' && <SessionButton resume={sessionNow !== 'none'} accent={owner === 'session'} onTap={() => !bandHeld && void beginSession()} />}
       {stepButton}
-      {/* Depart (ic-5, T4): opens the Depart sheet; the accent in town, plain in downtime (the lead, 2026-11-15: downtime
-          keeps a way to start an expedition). Only while a session runs (p2p-4; page 24, DP2; B6): with no session, or a
-          paused one, Start or Resume stands alone. */}
-      {sessionNow === 'running' && (inTown || inDowntime) && !ended && <DepartButton label={DEPART_LABEL} accent={owner === 'expedition'} onTap={() => !bandHeld && setAsking('depart')} />}
+      {/* Depart (ic-5, T4): opens the Depart sheet, the accent in town. Only while a session runs (p2p-4; page 24, DP2;
+          B6): with no session, or a paused one, Start or Resume stands alone. */}
+      {sessionNow === 'running' && inTown && !ended && <DepartButton label={DEPART_LABEL} accent={owner === 'expedition'} onTap={() => !bandHeld && setAsking('depart')} />}
     </>
   );
   // What waits (S8b; st-1, wy-1; notices-for-the-gm): where the GM's place page shows, the reminder card's lines, the
@@ -2944,7 +2862,6 @@ export function SceneTime({
                   if (done) setEnded(done);
                 }}
                 onDone={() => setEnded(null)}
-                staying={endShown.endedSafe === true && !notYet && inTown ? <StayingAWhile onStart={() => void beginDowntime()} onNotYet={() => setNotYet(true)} /> : null}
               />
             ),
           },
@@ -3539,20 +3456,6 @@ export function SceneTime({
 
           {!gm && <PlayerReference reminders={reminders ?? []} />}
 
-          {gm && downtimeBegan !== 'none' && inDowntime && (
-            <div className="time-strip__end" role="status">
-              <div className="time-strip__end-head">
-                <h3 className="label">Downtime began</h3>
-                <CloseButton onClose={() => setDowntimeBegan('none')} />
-              </div>
-              <div className="time-strip__controls">
-                <button type="button" className="button-secondary" onClick={() => void undoNewest('downtime.start', downtimeRow.current, () => setDowntimeBegan('none'))}>
-                  Undo
-                </button>
-              </div>
-              <FullRestPanel db={db} user={user} setting={setting} clockNow={clock?.seconds ?? null} who={downtimeBegan} none="No characters in play." />
-            </div>
-          )}
           {/* The card after an expedition ends (S19): an item of "Waiting for you", first of all; drawn here while no panel shows. */}
           {endItems.length > 0 && <WaitingSource sourceKey="end" items={endItems} />}
 
@@ -3583,16 +3486,6 @@ export function SceneTime({
                 const ranOut = correction ? ranOutLine(correction) : null;
                 // The band shows the time (92-7): a toast only when something ran out with it, out of sight (92-9).
                 if (moved && ranOut) show({ text: `Set the time to ${clockWords(to, units)}, ${ranOut}`, onUndo: () => void undoNewest('time.set', moved.on) });
-              }}
-            />
-          )}
-          {asking === 'day' && clock && (
-            <ToDayDialog
-              today={sceneNow.campaignDay}
-              onClose={() => setAsking(null)}
-              onConfirm={(day) => {
-                setAsking(null);
-                void downtime((day - sceneNow.campaignDay) * units.day!, `to day ${day}`);
               }}
             />
           )}
@@ -3892,34 +3785,6 @@ function ToATime({ units, now, onConfirm }: { units: TimeUnits; now: number; onC
   );
 }
 
-function ToDayDialog({ today, onClose, onConfirm }: { today: number; onClose: () => void; onConfirm: (day: number) => void }) {
-  const [day, setDay] = useState(String(today + 1));
-  const [problem, setProblem] = useState<string | null>(null);
-  return (
-    <Dialog label="To day…" onClose={onClose}>
-      <NumberField label="Day" value={day} onChange={setDay} />
-      {problem && (
-        <p className="form-error" role="alert">
-          {problem}
-        </p>
-      )}
-      <ActionBar>
-        <button
-          type="button"
-          className="button-primary"
-          onClick={() => {
-            const d = wholeOf(day);
-            if (!d || d <= today) return setProblem(`It's day ${today} now: pick a later day.`);
-            onConfirm(d);
-          }}
-        >
-          {wholeOf(day) ? `Go to day ${wholeOf(day)}` : 'Go to day'}
-        </button>
-      </ActionBar>
-    </Dialog>
-  );
-}
-
 /** "Took 3 hours." or "No time passed.": the end card's line and its toast's (S19). */
 function tookWords(expedition: Expedition): string {
   const took = expedition.summary?.seconds ?? 0;
@@ -3948,7 +3813,6 @@ function EndSummary({
   onUndo,
   onAnswer,
   onDone,
-  staying,
 }: {
   db: Db;
   user: CurrentUser;
@@ -3974,8 +3838,6 @@ function EndSummary({
   /** In a safe place? answered (or changed): Yes or No. */
   onAnswer: (safe: boolean) => void;
   onDone: () => void;
-  /** After Yes to In a safe place?: Staying a while? · Start downtime · Not yet. */
-  staying: ReactNode;
 }) {
   const logVersion = useLogVersion();
   const [rested, setRested] = useState(expedition.summary?.fullRest === true);
@@ -4023,12 +3885,8 @@ function EndSummary({
       onRest={() => void rest()}
       onUndo={onUndo}
       onDone={onDone}
-      safePlace={
-        <>
-          <SafePlaceQuestion answer={expedition.endedSafe} onAnswer={onAnswer} />
-          {staying}
-        </>
-      }
+      // Start downtime left the screens (STL5, SM3; ts-2): no "Staying a while?" after Yes.
+      safePlace={<SafePlaceQuestion answer={expedition.endedSafe} onAnswer={onAnswer} />}
       share={<ShareXpRow db={db} campaignId={campaign.id} setting={setting} safe={expedition.endedSafe} whoWent={expedition.whoWent} when={shareWhen} run={actOn} undo={undoNewest} />}
     >
       {asking && (

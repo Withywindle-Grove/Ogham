@@ -5,8 +5,7 @@
 //   moves morning → afternoon → night → the next morning, each a Simple log line.
 //   End expedition leaves the campaign in Adventure, in town, with no expedition: the strip offers the town's Next
 //   part of day and Start expedition again; Undo on its summary brings the expedition back.
-//   Start downtime (⋯) gives every character in play a full rest once (who went and who stayed) and switches to
-//   Downtime; Undo reverses both. End downtime (⋯) returns to Adventure.
+//   Start downtime and End downtime are on no screen (STL5, ts-2): a campaign stored in Downtime reads as in town.
 //   A town switch left on turns off at the next morning part, not at midnight.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -144,61 +143,30 @@ describe('time in town (M5b step 6a)', () => {
     expect(tripsUnderWay()).toHaveLength(0);
   });
 
-  // Purpose: Start downtime applies a full rest to every character once, and Undo reverses both.
-  it('Start downtime gives every character a full rest once and switches to Downtime; Undo reverses both', async () => {
-    const { gm, wren, ash, row } = table();
+  // Purpose: Start downtime and End downtime left the screens (STL5, ts-2): a campaign stored in Downtime (a new one)
+  // reads as in town, with the town's step and Depart, and neither downtime button is offered, before or after an
+  // expedition; the full rest stays on the end card (sb-2), and the stored mode is left as it is.
+  it('a campaign stored in Downtime reads as in town; no downtime button anywhere', async () => {
+    const { gm, wren, row } = table();
     const user = await openGm(gm);
+    expect(row().mode ?? 'downtime').toBe('downtime');
+    expect(screen.getByRole('button', { name: 'Depart' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Next day' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Time options' }));
+    expect(screen.queryByRole('button', { name: /Start downtime/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /End downtime/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click((await departModes(user)).getByRole('button', { name: 'Market town' }));
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Market town, morning' });
-    // Start downtime isn't offered while an expedition is under way.
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    expect(screen.queryByRole('button', { name: /Start downtime/ })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'End expedition' }));
-    await screen.findByText('Expedition ended');
-
-    await menuItem(user, 'Start downtime');
-    expect(await screen.findByText('Downtime began')).toBeTruthy();
-    expect(await screen.findByRole('heading', { name: 'Downtime' })).toBeTruthy();
-    expect(row().mode).toBe('downtime');
-    expect(spent(wren)).toEqual({});
-    expect(spent(ash)).toEqual({});
-    expect(screen.getByText('Rest and day abilities are back.')).toBeTruthy();
-    expect(screen.getByText('A quiet night heals a little.')).toBeTruthy();
-    expect(await screen.findByRole('button', { name: 'Heal Ash' })).toBeTruthy();
-    // One request: one Simple line, both characters' uses in it, once.
-    const lines = world.tables.events.filter((e) => e.type === 'downtime.start');
-    expect(new Set(lines.map((e) => e.request_id)).size).toBe(1);
-    expect(lines.filter((e) => e.target_table === 'character_play')).toHaveLength(2);
-    expect(lines.every((e) => e.level === 'simple')).toBe(true);
-    // Downtime's own moves now.
-    // (Next day, the band's one button in Downtime now, st-1; "+1 day" is gone.)
-    expect(screen.getByRole('button', { name: 'Next day' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: '+1 day' })).toBeNull();
-
-    await user.click(within(screen.getByText('Downtime began').closest('.time-strip__end') as HTMLElement).getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(row().mode).toBe('adventure'));
+    await menuItem(user, 'End expedition');
+    const summary = await screen.findByRole('region', { name: 'Expedition ended' });
+    expect(within(summary).queryByRole('button', { name: 'Start downtime' })).toBeNull();
+    expect(within(summary).getByRole('button', { name: 'Full rest' })).toBeTruthy();
     expect(spent(wren)).toEqual({ 'Lantern ward': 2 });
-    expect(spent(ash)).toEqual({ 'Lantern ward': 2 });
-    expect(await screen.findByRole('heading', { name: 'Market town, morning' })).toBeTruthy();
-  });
-
-  // Purpose: End downtime returns to Adventure, with no toast: the band's heading shows it, the Undo is in the log
-  // (92-T; #1342).
-  it('End downtime (⋯) returns to Adventure, with no expedition and no toast', async () => {
-    const { gm, row } = table();
-    const user = await openGm(gm);
-    // A new campaign starts in Downtime; Start downtime isn't offered there, End downtime is.
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     expect(screen.queryByRole('button', { name: /Start downtime/ })).toBeNull();
-    const end = screen.getByRole('button', { name: /End downtime/ });
-    expect(end.textContent).toContain('Back to adventure time; the party stays where it is');
-    await user.click(end);
-    expect(await screen.findByRole('heading', { name: 'Market town, morning' })).toBeTruthy();
-    expect(row().mode).toBe('adventure');
-    expect(tripsUnderWay()).toHaveLength(0);
-    expect(screen.queryByText('Downtime ended, back to adventure time')).toBeNull();
-    expect(world.tables.events.filter((e) => e.type === 'downtime.end').map((e) => e.level)).toEqual(['simple']);
+    expect(world.tables.events.some((e) => e.type === 'downtime.start' || e.type === 'downtime.end')).toBe(false);
   });
 
   // Purpose: in a town mode the switches reset at the morning part (sw-3), not when the day changes at midnight.

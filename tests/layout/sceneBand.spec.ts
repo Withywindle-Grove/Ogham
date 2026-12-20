@@ -326,7 +326,8 @@ for (const size of [
       // and whichever sit side by side share one height.
       for (const quay of [
         { town: 'town', step: 'Advance time' },
-        { town: 'downtime', step: 'Next day' },
+        // A campaign stored in Downtime reads as in town since STL5 (ts-2): Advance time, never Next day.
+        { town: 'downtime', step: 'Advance time' },
       ] as const) {
         test(`one height in ${quay.town === 'town' ? 'town' : 'downtime'}`, async ({ page }) => {
           await openQuay(page, quay.town);

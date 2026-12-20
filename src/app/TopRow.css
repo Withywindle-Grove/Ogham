@@ -209,6 +209,15 @@ body:has(.creation-step__bar--app) .top-row__back {
   padding-inline: var(--space-2);
 }
 
+/* Variant "Settlement head" (STL5, ⚑1 of #1143; 87-A1, 87-B1): the settlement's size after its name, muted in the body
+   face at 14; a long name ends in "…" with it. */
+.top-row__title-aside {
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: var(--text-14);
+  font-weight: 400;
+}
+
 /* What sits under the Menu bar (the GM's view's band, the Compact time strip) keeps a gap from the bar's groups: it never
    touches them (review of PR 1182, round 3). */
 .top-row--menu-bar > .top-row__below {
