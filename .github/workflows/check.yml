@@ -109,7 +109,9 @@ jobs:
   # `Pictures: none, no frame named` (dungeon turn retro, finding 2) (scripts/review-covers.mjs --local-review). It also
   # fails when the newest automatic review comment says the review didn't run, unless the pull request's text holds the line
   # `Automatic review: not run, Francis said go (<date>)` (retro of the speed batch, finding 2: PR 906 merged after its
-  # review stopped at the turn limit). A comment posted or replaced after the label: re-run this job.
+  # review stopped at the turn limit). It also fails when a ticket the text closes has no `## #<n>` section (npm run
+  # pr-text:check; retro of Magic 9b, finding 6). A comment posted or replaced, or the text fixed, after the label: re-run
+  # this job (it does not run on an edit of the text).
   local-review:
     needs: pick
     if: github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'Spec:') && contains(github.event.pull_request.labels.*.name, 'ready')
@@ -145,6 +147,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node scripts/review-covers.mjs --local-review "$PR_NUMBER" | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"
+      # Red when a ticket the text closes has no "## #<n>" section (retro of Magic 9b, finding 6; scripts/pr-text-check.mjs).
+      # It runs after the comment check, whatever that found. Not checked (exit 2, GitHub unreadable) is a warning only.
+      - name: A section for each ticket the pull request closes
+        if: ${{ !cancelled() }}
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set +e
+          if [ ! -f scripts/pr-text-check.mjs ]; then echo "Not checked: this branch has no scripts/pr-text-check.mjs yet (merge main in)."; exit 0; fi
+          node scripts/pr-text-check.mjs "$PR_NUMBER" > sections.txt 2>&1
+          rc=$?
+          cat sections.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" = 2 ]; then echo "::warning title=Pull request text::npm run pr-text:check -- $PR_NUMBER could not check; see the summary."; exit 0; fi
+          exit "$rc"
 
   # Works out what the pull request (or, on main, the merge) changes. Every other job reads its answers.
   # kind: docs when every changed path is a docs or process file (scripts/docs-only.mjs: docs/ except

@@ -49,6 +49,7 @@
     "names:check": "node scripts/check-names.mjs --all",
     "pr-text:scan": "node scripts/pr-text-scan.mjs",
     "pr-text:post": "node scripts/pr-text-post.mjs",
+    "pr-text:check": "node scripts/pr-text-check.mjs",
     "migrations:pending": "node scripts/migrations-pending.mjs",
     "migrations:clash": "node scripts/migrations-clash.mjs",
     "hooks:install": "node scripts/hooks-install.mjs",
