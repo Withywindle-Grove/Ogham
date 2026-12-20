@@ -1,0 +1,3 @@
+- 2026-12-08 — [packs] every adventure pack: one area piece per bold lead-in, with its full book text; the GM decides what to show — Francis (F-016, feedback log)
+- 2026-12-10 — [packs] a person's or creature's lead-in fills that one's own piece, never a second — pack pass 1, question 1, ruled A
+- 2026-12-20 — [packs] the Images role writes the level's `vtt` block from the file; a room's squares stay by hand — the script writes a point a room, not an outline (ticket #1492; dungeon maps, PR 972)
