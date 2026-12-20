@@ -1,1 +1,0 @@
-- 2026-12-19 — [items] "Magic" stays beside the spark on a magic item's row and sheet (MG-4 #1034, ⚑ 2) — Why: Francis ruled "keep" at 19:28 UTC, 19 Dec 2026; the line written by the review's fix round (PR 1060).
