@@ -2238,7 +2238,7 @@ test.describe('landscape tablet (1024×768): what the GM’s Menu bar keeps', ()
   }
 });
 
-// M5 gate fix (gate items 7, 8): on the iPad in landscape the Player screen's column scrolls on its own; a pop-up
+// M5 gate fix (gate items 7, 8): on the iPad in landscape the Player screen's column scrolled on its own then; a pop-up
 // opened from it (+ Status, a skill's details) opens over the whole screen, centred and uncovered, not inside the column.
 // Since plan m5b-players-screens-standard D the skills sit in the sheet beside the column (folded), so the skill's
 // details are opened from there.

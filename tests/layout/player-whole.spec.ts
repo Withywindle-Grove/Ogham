@@ -17,9 +17,8 @@ async function openPlayer(page: Page) {
 }
 
 // A full-page picture with every sticky and fixed part let go (the top row, the phone's tab bar), so each stands where
-// the page puts it and none covers the page's middle (as townPage.spec.ts takes its pictures). On a tablet held sideways
-// the left column also scrolls inside itself when taller than the screen (the plan keeps it so); the picture lets that
-// go too, so the column is drawn to its foot (the level block and Details) and not cut at the screen's height.
+// the page puts it and none covers the page's middle (as townPage.spec.ts takes its pictures). The left column scrolls
+// with the page (ps-scroll-1), so the full-page picture draws it to its foot (the level block and Details).
 async function letGo(page: Page) {
   await page.evaluate(() => {
     for (const el of document.querySelectorAll<HTMLElement>('body *')) {
@@ -27,10 +26,6 @@ async function letGo(page: Page) {
       if (['sticky', 'fixed'].includes(style.position)) {
         el.style.position = 'relative';
         el.style.inset = 'auto';
-      }
-      if (el.classList.contains('player__pane--play') && ['auto', 'scroll'].includes(style.overflowY)) {
-        el.style.maxHeight = 'none';
-        el.style.overflowY = 'visible';
       }
     }
   });

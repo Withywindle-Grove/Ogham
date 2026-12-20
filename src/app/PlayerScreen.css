@@ -60,7 +60,12 @@
   border-left: none;
 }
 
-/* The right column: its parts one above the other, as the left's. */
+/* The right column: its parts one above the other, as the left's. It runs the row's height, so the rule at its left
+   edge runs the whole page when the left column is the taller (ps-scroll-1). */
+.player--play > .player__right {
+  align-self: stretch;
+}
+
 .player__right {
   display: flex;
   flex-direction: column;
@@ -454,55 +459,6 @@
   font-family: var(--font-heading);
   font-size: var(--text-label);
   font-weight: var(--weight-heading);
-}
-
-/* Landscape tablet: the play column stays in view and scrolls on its own beside the full sheet. */
-.player--wide > .player__pane--play {
-  position: sticky;
-  top: calc(var(--top-row-h, 0px) + var(--pad));
-  max-height: calc(100dvh - var(--top-row-h, 0px) - 2 * var(--pad));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  /* Scrolling clips what reaches the column's edge, and its boxes fill it edge to edge, so a box's 1 px side borders
-     sat on the very edge and rounding or a scroll bar cut them (H3, fb-6). The clipping edge moves out into the gap
-     beside the column by a small step on each side, and the boxes keep their width and place. */
-  padding-inline: var(--space-2);
-  margin-inline: calc(-1 * var(--space-2));
-  /* Its own scroll bar, between the two columns, is fully transparent (Francis, 20 Nov, on H3's ⚑ 1); the column still
-     scrolls by touch, wheel and keyboard. */
-  scrollbar-color: transparent transparent;
-}
-
-/* The left column says more lies beyond (plan dec-14 row 5, frame 38-5): a 16 px fade on an edge only while something
-   is cut there (`useCutEdges`, `useCutEdges.ts`, sets the two classes). A mask, not a layer over the column: it draws
-   nothing, so it never catches a tap, and what fades shows the page behind it. Only the mask's alpha counts, so the
-   opaque stop is any opaque token (Ink) and the faded edge is transparent. */
-.player--wide > .player__pane--cut-above {
-  --cut-above: transparent;
-}
-
-.player--wide > .player__pane--cut-below {
-  --cut-below: transparent;
-}
-
-.player--wide > :is(.player__pane--cut-above, .player__pane--cut-below) {
-  mask-image: linear-gradient(
-    to bottom,
-    var(--cut-above, var(--ink)),
-    var(--ink) var(--space-4),
-    var(--ink) calc(100% - var(--space-4)),
-    var(--cut-below, var(--ink))
-  );
-}
-
-/* A browser without `scrollbar-color` (Safari before it, older Chromium) draws the bar from these: a transparent thumb
-   and track, at the bar's own width, so nothing moves. */
-@supports not (scrollbar-color: transparent transparent) {
-  .player--wide > .player__pane--play::-webkit-scrollbar,
-  .player--wide > .player__pane--play::-webkit-scrollbar-thumb,
-  .player--wide > .player__pane--play::-webkit-scrollbar-track {
-    background-color: transparent;
-  }
 }
 
 /* A phone in landscape keeps the bottom tabs, so the room for them stays. */
