@@ -3,11 +3,10 @@
 //   1. A player's Scene at 1180 px: at the top the Menu bar is in view; scrolled down it has slid away (above the
 //      screen); a scroll up of about 150 px brings it back; back at the top it is as built.
 //   2. A player's Scene on a phone (375 px): the same slide.
-//   3. The GM's Players tab at 1180 px: the Menu bar slides away too, and the Compact time strip under it (DG2) stays
-//      in view at the top with its Next turn; the GM's Scene keeps its own fold (the strip stays in view;
-//      headerFold.spec.ts checks the rest).
-//   4. The keyboard's focus moving into the bar brings it back; the focus on the kept Compact strip's Next turn leaves
-//      the bar away and the page where it was, and a click there turns the turn.
+//   3. The GM's Players tab at 1180 px during an adventure: the Menu bar slides away with the Compact time strip under
+//      it (Francis, 20 Dec, "Strip goes away too"), and a scroll up of about 150 px brings both back; the GM's Scene
+//      keeps its own fold (the strip stays in view; headerFold.spec.ts checks the rest).
+//   4. The keyboard's focus moving into the row brings it back.
 //   5. The GM's Rules tab between expeditions (its Compact strip empty): the whole row slides away.
 //   6. Nothing scrolls sideways, no target under 44 px, and axe finds no serious problem, light and dark.
 // Named pictures go to test-results/layout-screens (tra-…). Every name is invented (hard rule 2).
@@ -33,9 +32,9 @@ async function scrollTo(page: Page, y: number) {
   }, y);
 }
 
-/** The bar's bottom edge on screen (its right group, ✉ and the rest): at or under 0 (plus the safe area, none here) it has
- * slid away. What hangs below the bar stays, so the row's own bottom is not the bar's. */
-const barBottom = (page: Page) => row(page).locator('.top-row__end').first().evaluate((el) => el.getBoundingClientRect().bottom);
+/** The row's bottom edge on screen, what hangs below its bar included: at or under 0 (plus the safe area, none here) it
+ * has slid away. */
+const barBottom = (page: Page) => row(page).evaluate((el) => el.getBoundingClientRect().bottom);
 
 async function openPlayerScene(page: Page) {
   await page.goto('/layout.html?as=player&placePage=spots&session=running');
@@ -98,8 +97,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect.poll(() => row(page).evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0);
     });
 
-    // Purpose (3): the GM's Players tab slides its Menu bar away too and keeps the Compact time strip in view; on the GM's Scene the row never slides away, as it
-    // folds its own way (the strip stays in view).
+    // Purpose (3): during an adventure the GM's Players tab slides its Menu bar away with the Compact time strip, and a
+    // scroll up brings both back; on the GM's Scene the row never slides away, as it folds its own way (its strip stays).
     test("the GM's Players tab and Scene", async ({ page }) => {
       await page.goto('/layout.html?as=gm&placePage=spot&session=running');
       await page.getByRole('button', { name: HARBOUR }).click();
@@ -116,31 +115,18 @@ for (const scheme of ['light', 'dark'] as const) {
       const max = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
       // The Players page is long enough to scroll past the row.
       expect(max).toBeGreaterThan(120);
-      await scrollDown(page);
-      // The Compact time strip hangs below the bar (DG2): the bar slides away, the strip and its Next turn stay in view,
-      // at the top of the screen.
+      // The Compact time strip is there during the adventure, and it has slid away with the bar (scrollDown waits for
+      // the row's bottom at the screen's top edge).
       const compact = row(page).locator('.time-strip--compact');
-      await expect(compact).toBeVisible();
-      // At the top: only the strip's own margins (two small spaces) above it, never the bar's height.
-      await expect.poll(() => compact.evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBeLessThanOrEqual(24);
-      expect(await compact.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0);
-      await expect(compact.getByRole('button', { name: /Next turn/ })).toBeInViewport();
+      await expect(compact).toHaveCount(1);
+      const end = await scrollDown(page);
+      await expect(compact).not.toBeInViewport();
       await page.screenshot({ path: `test-results/layout-screens/tra-5-gm-players-away-1180-${scheme}.png` });
-      // The kept strip's Next turn: the focus landing on it (a mouse-down focuses a button in Chromium) neither scrolls
-      // the page nor brings the bar back over it, so the button stays under the pointer.
-      const heading = (await compact.locator('.time-strip__compact-title').innerText()).trim();
-      const next = compact.getByRole('button', { name: /Next turn/ });
-      const before = await page.evaluate(() => window.scrollY);
-      await next.focus();
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
-      expect(await page.evaluate(() => window.scrollY)).toBe(before);
-      await expect(row(page)).toHaveClass(/top-row--away/);
-      await expect.poll(() => barBottom(page)).toBeLessThanOrEqual(1);
-      // A click with the focus elsewhere (the mouse-down focuses it) lands on Next turn and turns the turn.
-      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-      const box = await next.boundingBox();
-      await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
-      await expect(compact.locator('.time-strip__compact-title')).not.toHaveText(heading);
+      // A scroll up of about 150 px brings the bar and the strip back, Next turn in view.
+      expect(end).toBeGreaterThanOrEqual(400);
+      await scrollTo(page, end - 200);
+      await expect(row(page)).not.toHaveClass(/top-row--away/);
+      await expect(compact.getByRole('button', { name: /Next turn/ })).toBeInViewport();
     });
 
     // Purpose (5): between expeditions the GM's Compact strip's slot is there but empty, drawn as nothing; the bar still

@@ -1,5 +1,5 @@
 /* The single top row: back link left, Log and ⋯ right. Spans every column of a two-pane screen. It stays at the
-   top as you scroll (2026-10-23); its bar slides away on a scroll down and comes back on a scroll up (#1461,
+   top as you scroll (2026-10-23); it slides away on a scroll down and comes back on a scroll up (#1461,
    below). The screen's title below it scrolls away; the row itself never changes height, so the page doesn't jump.
    Its background reaches the page's side margins so nothing shows beside it, and it
    clears the iPhone's notch and status bar. TopRow.tsx keeps --top-row-h at its height for whatever sticks below
@@ -20,18 +20,17 @@
   min-width: 0;
 }
 
-/* The row's bar slides away on a scroll down and comes back on a scroll up (#1461, topRowAway.ts), on every screen but
-   the GM's Scene (FB-6, below). It slides by the bar's height alone (--top-row-away-by, set by TopRow.tsx): the cover
-   over the status bar (the safe area) and what hangs below the bar (the GM's Compact time strip, DG2; the View band,
-   page 32) stay in view, and --top-row-h then counts only those, so what sticks below moves up with them. The bar's own
+/* The row slides away on a scroll down and comes back on a scroll up (#1461, topRowAway.ts), on every screen but the
+   GM's Scene (FB-6, below), with what hangs below its bar (the GM's Compact time strip, DG2; the View band, page 32:
+   Francis's card, 20 Dec, "Strip goes away too"). Only the cover over the status bar (the safe area) stays
+   (--top-row-away-by, set by TopRow.tsx), and --top-row-h then counts only it, so what sticks below moves up. Its
    parts fade as they go and take no taps (where a safe area leaves them under its cover); they stay in the Tab order,
-   and the focus moving in brings the bar back. Reduced motion: no
-   slide. */
+   and the focus moving in brings the row back. Reduced motion: no slide. */
 .top-row {
   transition: transform var(--press-flash) ease-out;
 }
 
-.top-row > :not(.top-row__below, .top-row__fold-band) {
+.top-row > :not(.top-row__fold-band) {
   transition: opacity var(--press-flash) ease-out;
 }
 
@@ -39,21 +38,14 @@
   transform: translateY(calc(-1 * var(--top-row-away-by, 0px)));
 }
 
-.top-row--away > :not(.top-row__below, .top-row__fold-band) {
+.top-row--away > :not(.top-row__fold-band) {
   opacity: 0;
   pointer-events: none;
 }
 
-/* Away, what stays below the bar sits inside the page's scroll padding (--top-row-h counts it): a focus there (a
-   mouse-down on the Compact strip's Next turn) must not scroll the page up, which would bring the bar back over it. */
-.top-row--away > .top-row__below,
-.top-row--away > .top-row__below * {
-  scroll-margin-top: calc(-1 * var(--top-row-h, 0px));
-}
-
 @media (prefers-reduced-motion: reduce) {
   .top-row,
-  .top-row > :not(.top-row__below, .top-row__fold-band) {
+  .top-row > :not(.top-row__fold-band) {
     transition: none;
   }
 }
@@ -371,8 +363,7 @@ span.top-row__title-tap {
 /* A tap on the bar's own buttons never scrolls the page (FB-6: the strip's Next turn). The page's scroll padding
    (base.css) keeps what it scrolls to below this row; the row's own buttons sit inside that padding, so focusing one
    scrolled the page up about 260 px. A negative margin of the row's height puts them back in view for that rule. What
-   hangs under the row (the Compact strip, the folded band) is already below it and keeps none, except while the bar
-   is away (#1461, .top-row--away above): then it sits inside the padding and takes the same margin. Not while the strip
+   hangs under the row (the Compact strip, the folded band) is already below it and keeps none. Not while the strip
    shows: there the page has no scroll padding (below), and this margin would itself scroll the page up in WebKit. */
 html:not(:has(.top-row__fold-next)) .top-row > :not(.top-row__below, .top-row__fold-band),
 html:not(:has(.top-row__fold-next)) .top-row > :not(.top-row__below, .top-row__fold-band) * {

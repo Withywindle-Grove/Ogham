@@ -194,7 +194,7 @@ export function TopRow({
   const waitingIds = alerts ?? (waiting?.all ?? []).map((item) => item.id);
   const away = useTopRowAway(row, scrollAway && !bare, waitingIds);
   // Its height, for what sticks below it (the landscape tabs, Add item's search). It grows with the text size. Away
-  // (#1461), only what stays in view counts: the safe area and what hangs below the bar (awayLengths).
+  // (#1461), only what stays in view counts: the safe area's cover (awayLengths).
   useEffect(() => {
     const el = row.current;
     if (!el || typeof ResizeObserver !== 'function') return;

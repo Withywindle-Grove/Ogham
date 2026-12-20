@@ -1,11 +1,11 @@
 // The top row slides away on every screen, for players and the GM (#1461; Francis 20 Dec 2026: "The header should fold
 // on every screen player and gm"), with the GM's Scene fold's rules (FB-6; ff-4; headerFoldRules.ts):
 //   - at the top of the page, and until the page has scrolled past the row, it is as built;
-//   - a scroll down past it slides its bar away ('strip' in the fold's words); what hangs below the bar (the GM's
-//     Compact time strip, DG2; the View band, page 32) and the cover over the status bar stay in view;
+//   - a scroll down past it slides it away ('strip' in the fold's words), with what hangs below its bar (the GM's
+//     Compact time strip, DG2; the View band, page 32: Francis's card, 20 Dec, "Strip goes away too"); only the cover
+//     over the status bar stays;
 //   - a scroll up of about 150 px brings it back over the page ('band'); a scroll down slides it away again;
-//   - a new urgent or notice item brings it back (F-082, ruled 17 Dec), and so does the keyboard's focus moving into its
-//     bar (not into what stays in view below it);
+//   - a new urgent or notice item brings it back (F-082, ruled 17 Dec), and so does the keyboard's focus moving into it;
 //   - while one of its own menus or a pop-up drawn inside it is open, or the keyboard's focus is in it, it stays.
 // The GM's Scene keeps its own fold (headerFold.tsx), so the row there never slides away.
 import { useEffect, useRef, useState, type RefObject } from 'react';
@@ -26,30 +26,19 @@ export function isAway(state: FoldState): boolean {
   return state.mode === 'strip';
 }
 
-/** Whether `node` is in the row's bar: in the row, not in what stays in view below it (`.top-row__below`). */
-function inBar(row: HTMLElement, node: Element): boolean {
-  return row.contains(node) && !node.closest('.top-row__below');
-}
-
-/** Something in the bar is open, or the keyboard's focus is in it: it must not slide away under the person. */
+/** Something in the row is open, or the keyboard's focus is in it: it must not slide away under the person. */
 function heldOpen(el: HTMLElement): boolean {
-  return Array.from(el.querySelectorAll('[aria-expanded="true"], :focus-visible, [role="dialog"]')).some((node) => inBar(el, node));
+  return el.querySelector('[aria-expanded="true"], :focus-visible, [role="dialog"]') !== null;
 }
 
 /**
- * How far the bar slides (`by`: the row less its safe-area cover and what hangs below the bar) and what stays in view
- * while it is away (`stays`: the cover and what hangs below), in px.
+ * How far the row slides (`by`: all of it but its safe-area cover) and what stays in view while it is away (`stays`:
+ * the cover), in px.
  */
 export function awayLengths(el: HTMLElement): { by: number; stays: number } {
-  const box = el.getBoundingClientRect();
-  const cover = parseFloat(getComputedStyle(el).paddingTop) || 0;
-  // The bar ends where what hangs below it begins (a gap between them goes with the bar); with nothing below, at the
-  // row's foot.
-  // A below with no box (the GM's empty Compact strip between expeditions, `display: none`) counts as none.
-  const below = Array.from(el.children).find((child) => child.classList.contains('top-row__below') && child.getClientRects().length > 0);
-  const end = below ? below.getBoundingClientRect().top - box.top : box.height;
-  const by = Math.max(0, end - cover);
-  return { by, stays: Math.max(0, box.height - by) };
+  const height = el.getBoundingClientRect().height;
+  const cover = Math.min(height, parseFloat(getComputedStyle(el).paddingTop) || 0);
+  return { by: height - cover, stays: cover };
 }
 
 /**
@@ -78,11 +67,8 @@ export function useTopRowAway(row: RefObject<HTMLElement | null>, on: boolean, a
       if (!frame) frame = requestAnimationFrame(read);
     };
     back.current = () => apply(foldOnAlert(state.current, false));
-    // The focus moving into the bar brings it back; into what stays in view below it (the Compact strip's Next turn,
-    // focused by a mouse-down in Chromium) does not, or the bar would push the button from under the pointer.
     const onFocus = (event: FocusEvent) => {
-      const at = event.target;
-      if (at instanceof Element && row.current && inBar(row.current, at)) back.current();
+      if (event.target instanceof Node && row.current?.contains(event.target)) back.current();
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('focusin', onFocus);
