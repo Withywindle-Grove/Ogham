@@ -115,6 +115,8 @@ beforeEach(() => {
         holdNextRead = false;
         return new Promise<void>((done) => {
           if (!held) return void setTimeout(done, 20);
+          // A listener added after the abort never fires, so an already aborted read answers at once.
+          if (signal?.aborted) return void done();
           releaseHeld = done;
           signal?.addEventListener('abort', () => done());
         })
@@ -309,14 +311,18 @@ describe('the kept setting rules', () => {
     usePackStore(memoryPackStore());
     try {
       entriesSlow = true;
+      // The older read is held open until the newer one replaces it, so it is still out then on a busy machine too.
+      holdNextRead = true;
       const row = world.tables.campaigns.find((c) => c.id === campaignId);
       if (!row) throw new Error('no campaign');
       row.settings = { marker: 'old' };
       const older = loadCampaignSetting(world.db, reader, campaignId);
-      await waitFor(() => expect(entryReads).toBe(1), { interval: 1 });
+      await waitFor(() => expect(entryReads).toBe(1));
       row.settings = { marker: 'new' };
       forgetCampaignSetting(campaignId);
       const newer = loadCampaignSetting(world.db, reader, campaignId);
+      // The older read was aborted by now; this release changes nothing then, and keeps the test from hanging if it was not.
+      releaseHeld();
       await Promise.all([older, newer]);
       await storeSettled();
       // The store was used at all: without one the older read stores nothing, and the test would prove nothing.

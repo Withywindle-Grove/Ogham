@@ -494,16 +494,18 @@ describe('Encounter waiting (M5b step 2)', () => {
     await screen.findByRole('heading', { name: 'Creeping, turn 3' });
     await user.click((await openDue(user, 'Wandering things')).getByRole('button', { name: 'Hit, Wandering things' }));
     await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
-    // Its card waits behind the "!", the only urgent item.
-    await screen.findByRole('button', { name: 'Urgent, 1 waiting' });
     // The hit's toast stands over its pop-up; its Undo is tapped while it stands (any tap elsewhere closes it, page 92
-    // part 2, ⚑ 9), and the encounter it queued is no longer in "Waiting for you".
-    await user.click(await toastUndo(/^Wandering things: a hit/));
+    // part 2, ⚑ 9), and the encounter it queued is no longer in "Waiting for you". The pointer rests on the Undo, which
+    // holds the toast while its card reaches the "!", the only urgent item, however busy the machine is.
+    const undo = await toastUndo(/^Wandering things: a hit/);
+    await user.hover(undo);
+    await screen.findByRole('button', { name: 'Urgent, 1 waiting' });
+    await user.click(undo);
     const hit = screen.queryByRole('dialog', { name: 'Wandering things, Hit' });
     if (hit) await user.click(within(hit).getByRole('button', { name: 'Close' }));
-    // The hit's card was the only urgent item: once the undo lands, the "!" goes. Waited for, so a busy machine's slow
-    // undo can't take the "!" away between its tap and its pop-up opening (#1487).
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^Urgent, \d+ waiting$/ })).toBeNull());
+    // Once the undo lands, the "!" goes quiet. Waited for, so a busy machine's slow undo can't take the card away
+    // between the "!"'s tap and its pop-up opening (#1487).
+    await screen.findByRole('button', { name: 'Urgent, nothing waiting' });
     expect(await notWaiting(user, 'An encounter: Wandering things')).toBe(true);
     expect(waitingCards()).toHaveLength(0);
   });
