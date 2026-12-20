@@ -43,6 +43,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { InfoButton } from '../ui/parts.tsx';
 import { tablesOf } from '../modules/expedition/placeRules.ts';
 import { listChangeWords, listTapped } from '../modules/characters/spellListPick.ts';
+import { searchDone } from '../ui/searchDone.ts';
 
 type Group = 'given' | 'choose' | 'roll' | 'cantrips' | LearnKey;
 /** A group the player picks from by ticking spells: Pick N, the cantrips, a Learned at level N. */
@@ -265,7 +266,7 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
             <label className="label" htmlFor={`${id}-${group}-search`}>
               Search spells
             </label>
-            <input id={`${id}-${group}-search`} className="field__input" type="search" autoComplete="off" value={query[group] ?? ''} onChange={(e) => setQuery({ ...query, [group]: e.target.value })} />
+            <input id={`${id}-${group}-search`} className="field__input" type="search" {...searchDone} autoComplete="off" value={query[group] ?? ''} onChange={(e) => setQuery({ ...query, [group]: e.target.value })} />
           </div>
         )}
         {shown.length === 0 && <p className="creation-group__line">No spell by that name.</p>}

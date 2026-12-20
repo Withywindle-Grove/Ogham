@@ -22,6 +22,7 @@ import { SPECIAL_NOTE } from '../modules/characters/creationSteps.ts';
 import { ApprovalFold, BookTapTable, CreationStep, languageFoldLabel, EntryPanel, OtherRow, PickGroup, PickRow, type BookTapRow } from '../ui/creation.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
+import { searchDone } from '../ui/searchDone.ts';
 
 /** Above this many rows the list gets a search field (mockup creation/07). */
 const SEARCH_ABOVE = 12;
@@ -238,7 +239,7 @@ export function LanguagesStep({
             <label className="label" htmlFor={`${id}-search`}>
               Search languages
             </label>
-            <input id={`${id}-search`} className="field__input" type="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input id={`${id}-search`} className="field__input" type="search" {...searchDone} autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
         )}
         {plan.offered.length === 0 && <p className="creation-group__line">{LANGUAGE_WORDS.none}</p>}

@@ -89,6 +89,7 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useSeesAsGm } from './playerView.ts';
 import { registry } from './services.ts';
 import { DOWN_RING, headStatusList, ringView } from './statusRings.ts';
+import { searchDone } from '../ui/searchDone.ts';
 import './Statuses.css';
 
 /** The lines behind a status's ⓘ (#1133 C-66, C-69; Francis, 2026-12-19). */
@@ -1418,7 +1419,7 @@ function AddStatus({
           <span className="label">Find a status</span>
           <input
             className="field__input"
-            type="search"
+            type="search" {...searchDone}
             value={typed}
             maxLength={80}
             placeholder="Search statuses…"

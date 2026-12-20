@@ -22,6 +22,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { TableListItem, TableRows } from './EncounterTables.tsx';
 import { Lines } from './RulesBrowser.tsx';
 import { useWide } from './useWide.ts';
+import { searchDone } from '../ui/searchDone.ts';
 import './GmReference.css';
 import { asOfWords, loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { bookView } from '../modules/library/settingInPlay.ts';
@@ -204,7 +205,7 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
       <label className="label" htmlFor={searchId}>
         Search the rules
       </label>
-      <input id={searchId} className="field__input" type="search" autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <input id={searchId} className="field__input" type="search" {...searchDone} autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} />
     </div>
   );
 

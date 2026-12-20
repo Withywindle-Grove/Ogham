@@ -17,6 +17,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { checkEquip, EquipWarningCard, type EquipCheck } from './EquipWarning.tsx';
 import { registry } from './services.ts';
+import { searchDone } from '../ui/searchDone.ts';
 import './PackScreen.css';
 import { useErrorToast } from '../ui/ToastHost.tsx';
 import { isWornSlot, roomLeft } from '../modules/inventory/packView.ts';
@@ -281,7 +282,7 @@ export function AddItem({
             <input
               id={searchId}
               className="field__input"
-              type="search"
+              type="search" {...searchDone}
               autoComplete="off"
               // The shop shows its placeholder, its label kept for a screen reader (cs-21).
               placeholder="Search items"

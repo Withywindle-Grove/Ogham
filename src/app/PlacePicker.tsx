@@ -31,6 +31,7 @@ import { Icon } from '../ui/icons.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { Note, SkeletonRows } from '../ui/parts.tsx';
+import { searchDone } from '../ui/searchDone.ts';
 import './PlacePicker.css';
 
 /** Behind the ⓘ when no pack lists places (#1133 C-61). */
@@ -155,7 +156,7 @@ export function PlacePickerBody({ places, recent, current, offline = false, allo
     <div className="place-pick">
       <label className="field" htmlFor={field}>
         <span className="label">Search places by name or map number</span>
-        <input id={field} className="field__input place-pick__field" aria-label="Search places by name or map number" value={query} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
+        <input id={field} className="field__input place-pick__field" {...searchDone} aria-label="Search places by name or map number" value={query} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
       </label>
       {offline && <Note tone="info">You're offline. Recently visited places and Other still work; a pack's list needs a connection the first time.</Note>}
       {q ? (
@@ -489,7 +490,7 @@ export function LocationsPickerBody({
     <div className="depart-pick" ref={list}>
       <label className="field" htmlFor={field}>
         <span className="label">Search places by name or map number</span>
-        <input id={field} className="field__input place-pick__field" aria-label="Search places by name or map number" value={query} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
+        <input id={field} className="field__input place-pick__field" {...searchDone} aria-label="Search places by name or map number" value={query} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
       </label>
       {q ? (
         results.length + arrivals.length > 0 ? (

@@ -36,6 +36,7 @@ import { countsLine, PackPreview, type Preview } from './PackPreview.tsx';
 import { RulesBrowser, type BrowsedEntry } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
 import { TopRow } from './TopRow.tsx';
+import { searchDone } from '../ui/searchDone.ts';
 import './LibraryScreen.css';
 import { ErrorToast, NoticeToast, useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -595,7 +596,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
               <input
                 id={findId}
                 className="field__input library__find"
-                type="search"
+                type="search" {...searchDone}
                 aria-label="Find a pack"
                 placeholder="Find a pack"
                 value={find}
