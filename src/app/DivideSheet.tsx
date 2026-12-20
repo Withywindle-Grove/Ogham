@@ -28,6 +28,7 @@ import { SkeletonRows, StackedButton, WarningLine } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
+import { usePlayerView } from './playerView.ts';
 import { registry } from './services.ts';
 import './DivideSheet.css';
 
@@ -138,7 +139,9 @@ export function DivideSheet({
     sharerIds,
   );
   // An untold magic thing's type is not said to a player (review of PR 1060, finding 1; pt-25): its weight alone.
-  const gm = isGm(user, campaignId);
+  // The GM's view as the player reads as the player does (docs/06, What players see).
+  const inView = usePlayerView() !== null;
+  const gm = isGm(user, campaignId) && !inView;
   const categoryName = (id: string) => setting.itemCategories.get(id)?.name ?? (id ? `${id.charAt(0).toUpperCase()}${id.slice(1).replace(/[-_]+/g, ' ')}` : 'Other');
 
   const toggleSharer = (actorId: string) => {
