@@ -260,3 +260,15 @@ export async function loadLevelFile(db: Db, place: { id: string; pack?: { packId
     hasGrid: (grids.data ?? []).length > 0,
   };
 }
+
+/**
+ * A dungeon's levels in the pack's order, lowest first (dmr-r1; #1417 item 6): by the importer's `order`, each level's
+ * place in the pack's list, never by the order the database reads them back in (an Update rewrites rows). A level with
+ * no `order` (a pack imported before it was kept) comes after those with one, in the order read. Pure.
+ */
+export function inLevelOrder<Level extends { order: number | null }>(levels: readonly Level[]): Level[] {
+  return levels
+    .map((level, read) => ({ level, read }))
+    .sort((a, b) => (a.level.order ?? Infinity) - (b.level.order ?? Infinity) || a.read - b.read)
+    .map(({ level }) => level);
+}
