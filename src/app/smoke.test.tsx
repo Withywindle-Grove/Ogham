@@ -4012,7 +4012,8 @@ describe('Campaign → Setting rules', () => {
   async function openRules(user: ReturnType<typeof openApp>) {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Rules');
-    expect(await screen.findByText('No setting rules yet. Add your setting to fill them in.')).toBeTruthy();
+    // The first sentence only (#1133 C, R4-15): Add more setting rules, under it, says the rest.
+    expect(await screen.findByText('No setting rules yet.')).toBeTruthy();
   }
 
   // B15 (ruled 2026-10-25), rebuilt 2026-11-02 (lr-7): one optional-rules group per source, set-up step 3's rows,
@@ -4107,7 +4108,8 @@ describe('Campaign → Setting rules', () => {
     expect(await rules.findAllByRole('button', { name: / \((Reed Zine|River Rules)\)$/ })).toHaveLength(1);
     await user.click(rules.getByRole('button', { name: /^Encumbrance, / }));
     const callout = within(await rules.findByRole('group', { name: 'Choice for encumbrance' }));
-    expect(callout.getByText(/Two packs offer it; one choice counts/)).toBeTruthy();
+    // The line stands behind the ⓘ beside the card's line (#1133 C, R4-30).
+    expect(rules.getByRole('button', { name: 'Two packs offer it; one choice counts.' })).toBeTruthy();
     expect(rules.getAllByRole('group', { name: /^Choice for/ })).toHaveLength(1);
     // Every pack's choices under its name; the homebrew on top counts, so its choice is ticked and no other.
     expect(callout.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Reed Zine, By weight', 'Reed Zine, By slots', 'River Rules, By weight', 'River Rules, By slots']);
@@ -4406,6 +4408,8 @@ describe('deleting setting rules', () => {
     await deleteFromMenu(user);
     const confirm = within(await screen.findByRole('group', { name: 'Delete River Rules' }));
     expect(confirm.getByText(/No campaign uses it/)).toBeTruthy();
+    // Each of the confirm's buttons draws its icon at the left of its words (#1133 C, R3-36).
+    for (const name of ['Delete for good', 'Cancel']) expect(confirm.getByRole('button', { name }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
     await user.click(confirm.getByRole('button', { name: 'Delete for good' }));
     expect(await screen.findByText('River Rules was deleted.')).toBeTruthy();
     expect(world.tables.packs).toEqual([]);
@@ -4706,7 +4710,8 @@ describe('stacking setting rules', () => {
   async function openRules(user: ReturnType<typeof openApp>) {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Rules');
-    await screen.findByText('When two have the same entry, the higher one wins.');
+    // The order's ⓘ beside the heading shows once the rows can move (#1133 C, R4-16).
+    await screen.findByRole('button', { name: 'When two have the same entry, the higher one wins.' });
   }
   const packNames = () => [...document.querySelectorAll('.setting-rules__pack .setting-rules__name')].map((n) => n.textContent);
   const hitDie = (article: ReturnType<typeof within>) => article.getByText('Hit die').nextSibling?.textContent;
@@ -4740,6 +4745,8 @@ describe('stacking setting rules', () => {
     await user.click(article.getByRole('button', { name: 'See the River Rules version' }));
     expect(article.getByText('The River Rules version, not used')).toBeTruthy();
     expect(hitDie(article)).toBe('d8');
+    // The version buttons draw their icons at the left of their words (#1133 C, R3-33).
+    for (const name of ['Back to the one used', 'Use this version']) expect(article.getByRole('button', { name }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
     await user.click(article.getByRole('button', { name: 'Use this version' }));
     article = within(await screen.findByRole('article', { name: 'Lantern Warden' }));
     expect(await article.findByText('Also in Fen Rules. River Rules wins for this one, by your choice.')).toBeTruthy();
@@ -4782,12 +4789,20 @@ describe('stacking setting rules', () => {
     expect(screen.queryByText(/Bog lurker/)).toBeNull();
   });
 
-  it('the list says how to reorder (N21); with setting rules and no character fields there is no Character fields group (N20)', async () => {
+  // Purpose: how to reorder (N21) and which one wins open from the ⓘ beside the heading, not from lines on the screen
+  // (#1133 C, R4-16 and R4-17); with setting rules and no character fields there is no Character fields group (N20).
+  it('the ⓘ beside the heading says how to reorder (N21); with setting rules and no character fields there is no Character fields group (N20)', async () => {
     const { gm } = twoPacks();
     world.signInAs(gm);
     const user = openApp();
     await openRules(user);
-    expect(screen.getByText('Press and hold a row to move it.')).toBeTruthy();
+    expect(screen.queryByText('Press and hold a row to move it.')).toBeNull();
+    expect(screen.queryByText('When two have the same entry, the higher one wins.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'When two have the same entry, the higher one wins.' }));
+    const about = within(screen.getByRole('dialog', { name: 'The order of the setting rules' }));
+    expect(about.getByText('When two have the same entry, the higher one wins.')).toBeTruthy();
+    expect(about.getByText('Press and hold a row to move it.')).toBeTruthy();
+    await user.click(about.getByRole('button', { name: 'Got it' }));
     expect(await screen.findByRole('button', { name: /^Characters, / })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Character fields/ })).toBeNull();
   });

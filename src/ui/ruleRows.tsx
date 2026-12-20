@@ -47,6 +47,8 @@ import { Dialog, SheetScope } from './Dialog.tsx';
 import { ButtonRow, InfoButton, Switch, WarningLine } from './parts.tsx';
 import './ruleRows.css';
 import { ButtonGroup } from './ButtonGroup.tsx';
+import { Icon } from './icons.tsx';
+import { InfoWords } from './InfoWords.tsx';
 
 export { fromSeveralPacks, switchChoices, type RuleChoice };
 
@@ -828,9 +830,12 @@ export function PickListSheet({ name, members, onChange, onClose }: { name: stri
             {pickCountWords(on.length, members.length)}
           </p>
           <button type="button" className="button-secondary" onClick={() => change(members.map((m) => m.id), true)}>
+            {/* #1133 C, R3-23 (Francis, 2026-12-19: "take your advice"): the tick and the cancel at the left of their words. */}
+            <Icon name="check-mark" size={20} />
             Allow all {members.length}
           </button>
           <button type="button" className="button-secondary" onClick={() => change(members.map((m) => m.id), false)}>
+            <Icon name="cancel" size={20} />
             Allow none
           </button>
         </div>
@@ -893,8 +898,8 @@ export const countingWords = (choice: string, pack: string): string => `${choice
  * mark the one that counts. The packs' order doesn't matter here: the pick is the campaign's answer.
  * It folds as the groups around it do (rc-fold, Francis 2026-11-20: "it takes up too much screen real estate and
  * never closes"; his pictures approved with fixes the same day): folded, a plain row like theirs, "▸ Initiative ties,
- * Roll again (Fen Rules)", no box; open, the box under the row, "Two packs offer it; one choice counts." first (the
- * topic is on the row, not again). Folded as it first shows while a choice counts, open while none does, and open
+ * Roll again (Fen Rules)", no box; open, the box under the row (the topic is on the row, not again). "Two packs offer it;
+ * one choice counts." stands behind the ⓘ beside the row (#1133 C, R4-30, 2026-12-19). Folded as it first shows while a choice counts, open while none does, and open
  * from the start where the GM is meant to pick (`startOpen`, the new campaign's step). Plain component state, nothing
  * stored: a pick inside never folds it shut.
  */
@@ -904,10 +909,14 @@ export function RuleKeyCard({ topic, packs, startOpen = false }: { topic: string
   const [open, setOpen] = useState(startOpen || !counting);
   return (
     <div className="rule-card">
-      <GroupToggle name={capital(topic)} count={counting ? countingWords(counting.choice, counting.pack) : 'nothing picked yet'} open={open} onToggle={() => setOpen((o) => !o)} />
+      {/* #1133 C, R4-30 (Francis, 2026-12-19: "take your advice"): "Two packs offer it; one choice counts." moved behind
+          the ⓘ beside the rule's name. */}
+      <div className="rule-card__head">
+        <GroupToggle name={capital(topic)} count={counting ? countingWords(counting.choice, counting.pack) : 'nothing picked yet'} open={open} onToggle={() => setOpen((o) => !o)} />
+        <InfoWords title={capital(topic)} words={`${many} packs offer it; one choice counts.`} />
+      </div>
       {open && (
         <div className="creation-callout rule-key" role="group" aria-label={`Choice for ${topic}`}>
-          <p className="creation-callout__text">{many} packs offer it; one choice counts.</p>
           {packs.map((pack) => (
             <div key={pack.label} className="rule-key__pack" role="group" aria-label={pack.label}>
               <p className="rule-key__pack-name" aria-hidden="true">
@@ -965,10 +974,13 @@ export function RuleClashCallout({
   const many = COUNT_WORDS[offers.length] ?? String(offers.length);
   return (
     <div className="rule-card">
-      <GroupToggle name={title ?? capital(topic)} count={countingWords(now.choice, now.pack)} open={open} onToggle={() => setOpen((o) => !o)} />
+      {/* #1133 C, R4-30: the line moved behind the ⓘ beside the rule's name. */}
+      <div className="rule-card__head">
+        <GroupToggle name={title ?? capital(topic)} count={countingWords(now.choice, now.pack)} open={open} onToggle={() => setOpen((o) => !o)} />
+        <InfoWords title={title ?? capital(topic)} words={`${many} packs offer it; one choice counts for the campaign.`} />
+      </div>
       {open && (
         <div className="creation-callout rule-clash" role="group" aria-label={title ?? `Choice for ${topic}`}>
-          <p className="creation-callout__text">{many} packs offer it; one choice counts for the campaign:</p>
           <div className="creation-callout__actions">
             <ButtonGroup>
               {offers.map((offer) => (
@@ -1068,9 +1080,12 @@ export function RulePresetPreview({
               onClose();
             }}
           >
+            {/* #1133 C, R3-24: the tick and the cancel at the left of their words. */}
+            <Icon name="check-mark" size={20} />
             Use {name}
           </button>
           <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
+            <Icon name="cancel" size={20} />
             Not now
           </button>
         </div>
