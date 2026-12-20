@@ -504,7 +504,7 @@ describe("the camp card in the GM's view as a player (#1071)", () => {
   const viewExploration = readExploration([viewRules]);
 
   // Purpose: in the GM's view as Sam, the camp card lists only Sam's characters to eat, hides the GM-only "Not eaten
-  // yet" line, and reads the player's night note; a tap on Eat still runs (as the GM, through can()).
+  // yet" line, and offers the player's night note behind its ⓘ; a tap on Eat still runs (as the GM, through can()).
   it("lists only the viewed player's characters and hides the GM-only lines; the GM's taps still run", async () => {
     // Moss (Kit's) carries food too: the view as Sam never offers it to Reed.
     const withMoss = () => {
@@ -523,12 +523,86 @@ describe("the camp card in the GM's view as a player (#1071)", () => {
     );
     expect(screen.getAllByRole('button', { name: 'Eat' }).length).toBe(1);
     expect(screen.queryByText(/Not eaten yet|Everyone has eaten/)).toBeNull();
-    expect(screen.getByText('The GM rolls it in the night.')).toBeTruthy();
+    // The player's night note is behind the ⓘ beside the step's name (#1133 C-34), not on the face.
+    expect(screen.queryByText('The GM rolls it in the night.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'The GM rolls it in the night.' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Eat' }));
     const sheet = await screen.findByRole('dialog', { name: 'What does Reed the Ferrywarden eat?' });
     await within(sheet).findByText('Eel ×2 (fresh)');
     expect(within(sheet).queryByText(/Moss/)).toBeNull();
     await userEvent.click(within(sheet).getByText('Eel ×2 (fresh)'));
     expect(rpc).toHaveBeenCalledWith('eat_at_camp', expect.objectContaining({ camp: 'camp-1', actor: 'reed', line: 'eel' }));
+  });
+});
+
+// #1133 group e (rules 3 and 4; Francis's pick of 19 Dec 2026, "Take your advice"): the camp's buttons draw their icon at
+// the left of the word, and its explainer lines are off the face, behind an ⓘ or gone.
+describe('the camp card, #1133 group e', () => {
+  const iconFirst = (button: HTMLElement) => button.firstElementChild?.tagName.toLowerCase() === 'svg';
+
+  // Purpose (C-3): the camp's talk answers It worked and It didn't work each draw their icon first.
+  it("the camp's talk: It worked and It didn't work each draw their icon first", () => {
+    show([], gmUser);
+    expect(iconFirst(screen.getByRole('button', { name: 'It worked' }))).toBe(true);
+    expect(iconFirst(screen.getByRole('button', { name: 'It didn’t work' }))).toBe(true);
+  });
+
+  // Purpose (C-4): Slept well draws its icon first; Slept badly has none of the app's that fits, so it stays words only.
+  it('the sleep step: Slept well draws its icon first, Slept badly none', () => {
+    showNight();
+    expect(iconFirst(screen.getByRole('button', { name: 'Slept well' }))).toBe(true);
+    expect(screen.getByRole('button', { name: 'Slept badly' }).querySelector('svg')).toBeNull();
+  });
+
+  // Purpose (C-35): a quick camp's how-to is off the face; it opens from the ⓘ beside "Quick camp".
+  it("a quick camp: its line opens from the ⓘ beside Quick camp, not the face", async () => {
+    const db = { rpc, from: () => table() } as unknown as Db;
+    const info = campInfo({ setting, mode, modes: exploration.modes, units, choices: {}, gm: false })!;
+    render(
+      <ToastHost>
+        <CampCard db={db} user={player} campaign={campaign} groupLabel={null} info={info} camp={{ ...camp, quick: true }} entries={[]} members={members} now={0} hour={3600} onChanged={() => undefined} />
+      </ToastHost>,
+    );
+    const about = 'Quick camp: one tap, as the optional rule says. The night passes on Next day.';
+    expect(screen.getByText('Quick camp')).toBeTruthy();
+    expect(screen.queryByText(about)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: about }));
+    expect(within(await screen.findByRole('dialog', { name: 'Quick camp' })).getByText(about)).toBeTruthy();
+  });
+
+  // Purpose (C-36): with no firewood in the player's packs, the fuel sheet says that fact only; "Someone with some can
+  // add it, or gather more." is gone.
+  it('the fuel sheet with no firewood says the fact only', async () => {
+    const noWood = () => {
+      const chain = table();
+      chain.then = (resolve: (v: unknown) => void) => resolve({ data: lines.filter((l) => l.id !== 'wood'), error: null });
+      return chain;
+    };
+    const db = { rpc, from: noWood } as unknown as Db;
+    const info = campInfo({ setting, mode, modes: exploration.modes, units, choices: {}, gm: false })!;
+    render(
+      <ToastHost>
+        <CampCard db={db} user={player} campaign={campaign} groupLabel={null} info={info} camp={camp} entries={[]} members={members} now={0} hour={3600} onChanged={() => undefined} />
+      </ToastHost>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Add firewood from packs' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Add firewood from packs' }));
+    expect(await sheet.findByText('No firewood in your packs.')).toBeTruthy();
+    expect(sheet.queryByText(/gather more/)).toBeNull();
+  });
+
+  // Purpose (C-39, C-40): with everyone on a watch, the + Add pop-up says so; how to move someone and the cap open from
+  // their ⓘ, neither on the face.
+  it("the watches' + Add with everyone on a watch: the how-to and the cap open from their ⓘ", async () => {
+    showNight([entry('watches', { actorId: 'reed', watches: [['reed', 'moss']] })]);
+    await userEvent.click(screen.getByRole('button', { name: 'Add to the 2nd watch' }));
+    const pop = within(screen.getByRole('dialog', { name: 'Add to the 2nd watch' }));
+    expect(pop.getByText('Everyone is on a watch.')).toBeTruthy();
+    const move = 'To move someone here, take them off their watch first (✕).';
+    expect(pop.queryByText(move)).toBeNull();
+    expect(pop.queryByText('Up to 3 on each watch.')).toBeNull();
+    expect(pop.getByRole('button', { name: 'Up to 3 on each watch.' })).toBeTruthy();
+    await userEvent.click(pop.getByRole('button', { name: move }));
+    expect(within(await screen.findByRole('dialog', { name: 'Everyone is on a watch.' })).getByText(move)).toBeTruthy();
   });
 });

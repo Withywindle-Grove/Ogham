@@ -15,6 +15,7 @@ import { amountWords } from '../modules/inventory/coinWords.ts';
 import type { RequirementGate } from '../modules/library/levelUpRules.ts';
 import { costWords, trainingOf, weeksOpening, type TrainingMentor } from '../modules/characters/training.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { tappedButton } from '../ui/onScreen.ts';
 import { AverageStepper, useAverageField } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
@@ -113,7 +114,8 @@ export function TrainingSheet({
   function choose(value: 'alone' | 'mentor') {
     setMissing(null);
     if (value === 'alone' && !read.aloneAllowed) {
-      return blocked.explain('Training alone', `Your setting asks for a mentor to train ${article(plan.className)}. Pick one the GM has shown you.`);
+      // Said from the tapped Alone (92-8; #1406).
+      return blocked.explain('Training alone', `Your setting asks for a mentor to train ${article(plan.className)}. Pick one the GM has shown you.`, tappedButton());
     }
     setWho(value);
     if (value === 'mentor') setPicking(true);
@@ -190,7 +192,8 @@ export function TrainingSheet({
                     }}
                     onStep={(by) => {
                       setMissing(null);
-                      if (by < 0 && roll <= 1) return blocked.explain('How many weeks', 'Training takes a week or more.');
+                      // Said from the tapped − (92-8; #1406), as the level-up preview's hit point stepper does.
+                      if (by < 0 && roll <= 1) return blocked.explain('How many weeks', 'Training takes a week or more.', tappedButton());
                       weeks.onStep(by);
                     }}
                   />

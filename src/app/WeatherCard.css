@@ -126,3 +126,24 @@
 .weather-sheet__now > p {
   margin: 0;
 }
+
+/* The GM's sheet: a label or a button with its ⓘ beside it (#1133 C-49, C-50), the ⓘ's 44 px reach kept out of
+   the label's line. */
+.weather-sheet__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.weather-sheet__label .info-button {
+  margin-block: calc(var(--space-3) * -1);
+  /* The ⓘ keeps its own face, not the label's small capitals (review 5 of PR 1443, nit 4). */
+  font-family: var(--font-body);
+  font-variant: normal;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.weather-sheet__season {
+  align-items: center;
+}

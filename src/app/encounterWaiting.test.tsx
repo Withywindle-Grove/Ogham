@@ -186,7 +186,7 @@ describe('Encounter waiting (M5b step 2)', () => {
     }
 
     // Purpose (EN6 A; finding 1, "Preview, then send"): "Reveal" opens the words as the row has them, in a box the GM
-    // may change, under "An encounter", with the line saying what goes; nothing reaches the players on "Reveal", and
+    // may change, under "An encounter", with an ⓘ saying what goes; nothing reaches the players on "Reveal", and
     // while the pop-up is open its "Show players" is its one accent. The card keeps its own tiers (F-059, 92-12b): before
     // a run, Start encounter the accent and Done secondary; the eye stays closed.
     it('the closed eye opens the row’s words and sends nothing; Show players is the pop-up’s one accent', async () => {
@@ -197,7 +197,9 @@ describe('Encounter waiting (M5b step 2)', () => {
       const pop = await openReveal(user);
       expect(pop.getByText('An encounter')).toBeTruthy();
       expect(pop.getByRole('textbox', { name: 'What players will see' })).toHaveProperty('value', 'Bog lurkers, 1d4');
-      expect(pop.getByText('Players get these words and nothing else.')).toBeTruthy();
+      // What goes is behind the ⓘ under the box (#1133 C-51), not on the face.
+      expect(pop.queryByText('Players get these words and nothing else.')).toBeNull();
+      expect(pop.getByRole('button', { name: 'Players get these words and nothing else.' })).toBeTruthy();
       expect(world.tables.check_reveals).toHaveLength(0);
       expect(pop.getAllByRole('button').filter((b) => b.className.includes('button-primary'))).toHaveLength(1);
       expect(pop.getByRole('button', { name: 'Show players' }).className).toContain('button-primary');

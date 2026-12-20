@@ -16,6 +16,7 @@ import { coinLine, type Denomination } from '../modules/inventory/coinWords.ts';
 import type { Request } from '../modules/requests/requests.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { useRefusal } from '../ui/refusal.tsx';
 import { useErrorToast, useToast } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
 import './Portrait.css';
@@ -77,19 +78,22 @@ export function TrainingRequestCard({
   const [busy, setBusy] = useState(false);
   const setProblem = useErrorToast();
   const show = useToast();
+  // Sorted by 92-T (#1406): an error back while the tapped answer is on screen is said from it (92-8), else the error
+  // toast (92-10); the answer itself takes the card away, so it keeps its toast with Undo (92-9); an Undo refused after
+  // the card has gone keeps its error toast (92-10).
+  const { tip, failed } = useRefusal();
 
-  async function answer(allow: boolean) {
+  async function answer(allow: boolean, button: Element) {
     if (!asked || busy) return;
     setBusy(true);
-    setProblem(null);
     const training = await loadTraining(db, asked.trainingId);
     if (!training) {
       setBusy(false);
-      return setProblem('Couldn’t read that training. Check your connection and try again.');
+      return failed('Couldn’t read that training. Check your connection and try again.', button);
     }
     const done = allow ? await runCommand(registry, db, user, allowTraining, { training }) : await runCommand(registry, db, user, notYetTraining, { training });
     setBusy(false);
-    if (!done.ok) return setProblem(done.message);
+    if (!done.ok) return failed(done.message, button);
     onChanged();
     const on = answeredRow(done);
     if (allow) {
@@ -126,15 +130,16 @@ export function TrainingRequestCard({
       </span>
       {/* One button group, icon left of each word (la-4, 09 la-1130-icon-left; page 75's redraw, 75-D4; #1330). */}
       <ButtonGroup className="training__answers">
-        <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void answer(false)}>
+        <button type="button" className="button-secondary" aria-busy={busy} onClick={(event) => void answer(false, event.currentTarget)}>
           <Icon name="cancel" size={20} />
           Not yet
         </button>
-        <button type="button" className="button-primary" aria-busy={busy} onClick={() => void answer(true)}>
+        <button type="button" className="button-primary" aria-busy={busy} onClick={(event) => void answer(true, event.currentTarget)}>
           <Icon name="check-mark" size={20} />
           Allow
         </button>
       </ButtonGroup>
+      {tip}
     </li>
   );
 }

@@ -19,13 +19,6 @@
   margin: 0;
 }
 
-.reveal-words__goes {
-  margin: 0;
-  font-size: var(--text-14);
-  line-height: var(--line-body);
-  color: var(--muted);
-}
-
 /* The eye before the word, as EN6 draws it. */
 .reveal-words__show {
   display: inline-flex;

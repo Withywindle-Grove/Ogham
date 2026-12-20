@@ -33,6 +33,7 @@ import {
 } from '../modules/expedition/travel.ts';
 import { enterLostRoll, forceMarch, resolveLost, setLost, setTravelBudget, spendTravelDay, startTravelDay, travelMove, type TravelGroup } from '../modules/expedition/travelPlay.ts';
 import { Dialog } from '../ui/Dialog.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { ButtonRow, Chip, InfoButton, Note } from '../ui/parts.tsx';
 import { TRAVEL_PLACE_WORDS } from '../core/travelWords.ts';
@@ -347,6 +348,8 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
           <span>{text.shortfall}</span>
           {!gm && forcedNow && (
             <button type="button" className="button-secondary button-secondary--small" onClick={() => void forced()}>
+              {/* The same act as the group's Force march, the same icon (#1133 C-12; review 9 of PR 1443). */}
+              <Icon name="run" size={20} />
               Force march
             </button>
           )}
@@ -367,8 +370,8 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
           />
           <div className="travel__actions">
             {/* One button group (la-4; page 79, 79-4 G2; #1121): the list where four don't fit, one size of words. Move
-                takes the footprints, as the move-on screen's step does; the others have no icon of the app's for their
-                act yet (#1133). */}
+                takes the footprints, as the move-on screen's step does; Set by hand the quill (#1133 C-11); Spend the day
+                looking and Mark lost have no icon of the app's for their act (#1133). */}
             <ButtonGroup>
               <button type="button" className="button-secondary button-secondary--small" onClick={() => setMoving(true)}>
                 <StepIcon name="travel" size={20} />
@@ -378,6 +381,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
                 Spend the day looking
               </button>
               <button type="button" className="button-secondary button-secondary--small" onClick={() => setByHand('hand')}>
+                <Icon name="edit" size={20} />
                 Set by hand
               </button>
               {!lost && (
@@ -395,6 +399,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
           {forcedNow && !text.shortfall && (
             <span className="travel__button-with-info">
               <button type="button" className="button-secondary" onClick={() => void forced()}>
+                <Icon name="run" size={24} />
                 Force march
               </button>
               <InfoButton label="About forced marches" onOpen={() => setForcedInfo(true)} />
@@ -429,9 +434,11 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
               {/* One button group (la-4; 79-4 G2; #1121). */}
               <ButtonGroup>
                 <button type="button" className="button-secondary button-secondary--small" onClick={() => void resolve('found')}>
+                  <Icon name="check-mark" size={20} />
                   Found the way
                 </button>
                 <button type="button" className="button-secondary button-secondary--small" onClick={() => void resolve('still')}>
+                  <Icon name="cross" size={20} />
                   Still lost
                 </button>
               </ButtonGroup>
@@ -556,13 +563,18 @@ function NumberDialog({
   return (
     <Dialog label={label} onClose={onClose}>
       {blocked.sheet}
-      <p className="travel__note">{hint}</p>
-      <input className="travel__roll-input travel__roll-input--wide" inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} aria-label={label} />
+      {/* The how-to opens from the ⓘ beside the number (#1133 C-48), not on the face. */}
+      <span className="travel__field-with-info">
+        <input className="travel__roll-input travel__roll-input--wide" inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} aria-label={label} />
+        <InfoWords title={label} words={hint} />
+      </span>
       <div className="travel__actions">
         <button type="button" className="button-primary" onClick={(event) => save(event.currentTarget)}>
+          <Icon name="check-mark" size={24} />
           Save
         </button>
         <button type="button" className="button-secondary" onClick={onClose}>
+          <Icon name="cancel" size={24} />
           Cancel
         </button>
       </div>
@@ -575,7 +587,7 @@ function NumberDialog({
  * the check chances for where the party goes, what the move sets off (alsoWhen, D9) and the GM's warnings (never a
  * block). Move is the sheet's one accent.
  */
-function MoveDialog({
+export function MoveDialog({
   view,
   row,
   who,
@@ -656,9 +668,7 @@ function MoveDialog({
             ))}
           </div>
         </div>
-      ) : (
-        <p className="travel__note">The pack names no terrain: write the cost below.</p>
-      )}
+      ) : null}
       <div className="travel__pick">
         <span className="label">Place (optional)</span>
         <div className="place-pick__line">
@@ -668,6 +678,7 @@ function MoveDialog({
           </button>
           {picked && (
             <button type="button" className="button-secondary button-secondary--small" onClick={() => setPicked(null)}>
+              <Icon name="cancel" size={20} />
               Clear
             </button>
           )}
@@ -702,9 +713,11 @@ function MoveDialog({
       ))}
       <div className="travel__actions">
         <button type="button" className="button-primary" onClick={(event) => go(event.currentTarget)}>
+          <StepIcon name="travel" size={24} />
           Move
         </button>
         <button type="button" className="button-secondary" onClick={onClose}>
+          <Icon name="cancel" size={24} />
           Cancel
         </button>
       </div>

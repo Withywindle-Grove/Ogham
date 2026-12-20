@@ -6,11 +6,15 @@
 import { useId, useState } from 'react';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { WarningLine } from '../ui/parts.tsx';
 import './RevealToPlayers.css';
 
 /** The most the database keeps of a reveal's words (`show_check_words`, sf-7a): the box takes no more. */
 export const REVEAL_WORDS_MAX = 2000;
+
+/** What goes to the players, behind the box's ⓘ (#1133 C-51; Francis's pick of 19 Dec 2026). */
+export const REVEAL_GOES = 'Players get these words and nothing else.';
 
 /**
  * A send that fails (N5; page 44, EN7 C): nothing reached a player, and the way to try again: the eye beside the card's
@@ -49,7 +53,6 @@ export function RevealToPlayers({ start, onShow, onClose }: { start: string; onS
             rows={revealRows(words)}
             maxLength={REVEAL_WORDS_MAX}
             value={words}
-            aria-describedby={`${id}-goes`}
             onChange={(e) => {
               setWords(e.target.value);
               if (e.target.value.trim()) setEmpty(false);
@@ -60,9 +63,8 @@ export function RevealToPlayers({ start, onShow, onClose }: { start: string; onS
               <WarningLine>Write what the players will see.</WarningLine>
             </p>
           )}
-          <p id={`${id}-goes`} className="reveal-words__goes">
-            Players get these words and nothing else.
-          </p>
+          {/* What goes opens from the ⓘ under the box, at its right (#1133 C-51). */}
+          <InfoWords title="What players will see" words={REVEAL_GOES} end />
         </div>
         <div className="dialog__actions">
           <button type="button" className="button-primary reveal-words__show" onClick={show}>

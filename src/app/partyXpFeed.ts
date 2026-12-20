@@ -1,5 +1,6 @@
 // Party XP fed at an arrival (the level-up loop, LU3, #826): the module's count (modules/characters/partyXpFeed.ts),
-// handed the campaign's setting as the app keeps it. Run after Where now? and Move on succeed, on the GM's device.
+// handed the campaign's setting as the app keeps it. Run on the GM's device after each arrival that makes a place the
+// group's succeeds: Where now?, Move on, and the big map's walk, put down and ways (#1417 item 1).
 import type { CommandRegistry, CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { countTreasureOnArrival as count } from '../modules/characters/partyXpFeed.ts';

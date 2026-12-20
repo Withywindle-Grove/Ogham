@@ -320,6 +320,25 @@ describe('Activity buttons (M5b step 3)', () => {
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('undo_activity', { run_id: 'run-1' }));
   });
 
+  // Purpose (#1133 C-1, C-2; Francis's pick of 19 Dec 2026): every button of an activity's sheet draws its icon first,
+  // at the left of its word: Ask the GM and Cancel on a secret one's; It worked, It didn't work and Cancel on one with a
+  // chance; Done on one with none.
+  it('an activity sheet’s buttons each draw their icon at the left of the word', async () => {
+    show();
+    const user = userEvent.setup();
+    const iconFirst = (button: HTMLElement) => expect(button.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    await user.click(await screen.findByRole('button', { name: 'Sing low, 1 point' }));
+    let sheet = within(await screen.findByRole('dialog', { name: 'Sing low' }));
+    for (const name of ['Ask the GM', 'Cancel']) iconFirst(sheet.getByRole('button', { name }));
+    await user.click(sheet.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Gather reeds' }));
+    sheet = within(await screen.findByRole('dialog', { name: 'Gather reeds' }));
+    for (const name of ['It worked', "It didn't work", 'Cancel']) iconFirst(sheet.getByRole('button', { name }));
+    await user.click(sheet.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Sit quietly' }));
+    iconFirst(within(await screen.findByRole('dialog', { name: 'Sit quietly' })).getByRole('button', { name: 'Done' }));
+  });
+
   it('an activity with no chance asks only for Done', async () => {
     show();
     const user = userEvent.setup();
