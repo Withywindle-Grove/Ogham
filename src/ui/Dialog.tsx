@@ -3,7 +3,7 @@
 // field: that would open the keyboard (ruled 2026-11-01, M5 gate A4, replacing 2026-10-24's "popups open at their
 // first field"). So focus goes to its first control when that's a button or a switch, and to the card itself when it's
 // a field; a field takes focus on a tap. It opens on the page itself (a portal into the body), so a column that
-// scrolls on its own (the Player screen in landscape) never clips or covers it (M5 gate fix).
+// clips what it holds never clips or covers it (M5 gate fix).
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseButton } from './parts.tsx';

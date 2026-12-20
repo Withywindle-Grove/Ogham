@@ -625,9 +625,6 @@
   grid-area: list;
 }
 
-/* Beside the Player screen, the load sits in the right-hand column (moved there by the screen). It scrolls with the
-   page and the list, as one (Francis, 20 Dec 2026, ps-scroll-1; it no longer stays in view, which LR-6 had). */
-
 /* Something worn or held against the rules (ruled 2026-10-25): the reason, marked in the warning colour and "!". */
 .pack__problem {
   margin: 0;

@@ -60,7 +60,12 @@
   border-left: none;
 }
 
-/* The right column: its parts one above the other, as the left's. */
+/* The right column: its parts one above the other, as the left's. It runs the row's height, so the rule at its left
+   edge runs the whole page when the left column is the taller (ps-scroll-1). */
+.player--play > .player__right {
+  align-self: stretch;
+}
+
 .player__right {
   display: flex;
   flex-direction: column;
@@ -455,10 +460,6 @@
   font-size: var(--text-label);
   font-weight: var(--weight-heading);
 }
-
-/* Landscape tablet: the play column scrolls with the page, beside the right column, as one (Francis, 20 Dec 2026,
-   ps-scroll-1; it no longer scrolls on its own, and with it went its fades, plan dec-14 row 5, and its clear scroll
-   bar, H3). */
 
 /* A phone in landscape keeps the bottom tabs, so the room for them stays. */
 @media (min-width: 600px) and (max-width: 1023px) and (max-height: 500px) {

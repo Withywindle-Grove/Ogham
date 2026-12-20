@@ -6,9 +6,11 @@
 // 2. The play column scrolls with the page, as one with the right column (ps-scroll-1, Francis 20 Dec 2026; it scrolled
 //    on its own from the m4b retest, which clipped its boxes' borders, fb-6). It neither scrolls inside itself nor
 //    sticks, so nothing clips its boxes, and a wheel over it moves the page and both columns together.
+// 3. Sideways a tab change opens the new tab at the page's top (SB-5).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { allOf } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const P1_CAMPAIGN = /The Storm Lantern Road/;
 
@@ -90,4 +92,21 @@ test('a wheel over the play column scrolls the page and both columns (short-wind
   const rightAfter = (await right.boundingBox())!;
   expect(Math.abs(leftBefore.y - leftAfter.y - moved)).toBeLessThanOrEqual(1);
   expect(Math.abs(rightBefore.y - rightAfter.y - moved)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: 'test-results/layout-screens/ps-scroll-1-player-scrolled.png' });
+});
+
+// On a tablet held sideways a tab change opens the new tab at the page's top (SB-5): scrolled down on the Player tab,
+// the Pack opens at its top, and back on the Player tab, the Player tab does too.
+test('sideways, a tab change opens the new tab at the top of the page (1180×600)', async ({ page }) => {
+  await openPlayer(page, { width: 1180, height: 600 }, false);
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await openTab(page, 'Pack');
+  await expect(page.getByRole('group', { name: 'Pack at a glance' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await openTab(page, 'Player');
+  await expect(page.locator('.player__pane--play .hp-box')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });

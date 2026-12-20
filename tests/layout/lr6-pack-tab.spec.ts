@@ -167,6 +167,7 @@ for (const scheme of SCHEMES) {
       // The list and the tiles moved up together, by the page's scroll.
       expect(Math.abs(listBefore.y - listAfter.y - moved)).toBeLessThanOrEqual(1);
       expect(Math.abs(tilesBefore.y - tilesAfter.y - moved)).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: `test-results/layout-screens/ps-scroll-1-pack-scrolled-${scheme}.png` });
     });
   });
 }
