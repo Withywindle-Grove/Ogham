@@ -191,22 +191,10 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page)).toEqual([]);
     });
 
-    // C-21 on the screen that draws it: the GM's place page's + Piece form, its Add with
-    // the plus. C-54 and C-55 were already done on the place page (#1133 B), so nothing else of the card is pictured.
-    test("the place page's + Piece form: Add with the plus", async ({ page }) => {
-      await page.goto('/layout.html?as=gm&placePage=spot&session=running');
-      await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      await expect(page.locator('.place-page__name')).toBeVisible();
-      await page.locator('.place-page__foot').getByRole('button', { name: '+ Piece' }).click();
-      const end = page.locator('.place-page__form-end');
-      await iconFirst(end.getByRole('button', { name: 'Add', exact: true }));
-      await iconFirst(end.getByRole('button', { name: 'Cancel' }));
-      await settled(page, 'piece form');
-      await end.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-      await page.screenshot({ path: shot('place-page-piece-form', size.width) });
-      expect(await layoutProblems(page)).toEqual([]);
-      expect(await accessibilityProblems(page)).toEqual([]);
-    });
+    // (Gone: C-21's check, "the place page's + Piece form: Add with the plus". The form left the GM's place page with its
+    // "+ Piece" row (gpp-1; gm-place-page GP3, #1387), and a piece's edit opens the Edit piece sheet (sf-16), whose Save
+    // is the sheet's own accent with no icon, so no screen draws the form's Add or Save. The `place.addPiece` command
+    // and its own tests stand.)
 
     // C-24: a status's sheet, the GM's: Step up, Step down and End it now (a status with levels) with their icons, one
     // button group with Even rows; and a lone End it now under the time-left stepper.
