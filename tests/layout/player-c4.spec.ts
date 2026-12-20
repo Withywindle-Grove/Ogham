@@ -66,9 +66,18 @@ for (const size of SIZES) {
       ).toEqual([]);
 
       // Opened: every line in the book's form, whole inside the column; the heading has not moved (measured once it is
-      // in view, so the click itself scrolls nothing).
+      // in view, so the click itself scrolls nothing, and once it holds still: the scroll that brings it into view can
+      // slide the top row away, and the column that sticks under the row moves up with it, #1461).
       await fold.scrollIntoViewIfNeeded();
-      const top = (await fold.boundingBox())!.y;
+      let top = (await fold.boundingBox())!.y;
+      await expect
+        .poll(async () => {
+          const was = top;
+          await page.waitForTimeout(200);
+          top = (await fold.boundingBox())!.y;
+          return Math.abs(top - was);
+        })
+        .toBeLessThanOrEqual(1);
       await fold.click();
       await expect(fold).toHaveAttribute("aria-expanded", "true");
       await expect(details.locator(".player-details")).toBeVisible();

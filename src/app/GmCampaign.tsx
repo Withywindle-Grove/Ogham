@@ -196,7 +196,9 @@ export function GmCampaign({
   // Folding when idle (FB-14, ff-6): the GM's switch in This device, off unless turned on; shown with the Menu bar only,
   // as a phone shows the strip and never the band back (ff-5), so there it would change nothing.
   const [idleFold, setIdleFold] = useIdleFold();
-  const fold = useHeaderFold(section === 'scene' && !stashOpen && !viewing && !sheetFor && !editFor, !bar, idleFold);
+  // The Scene folds its own way (FB-6); everywhere else the top row slides away on a scroll down (#1461, TopRow).
+  const sceneFold = section === 'scene' && !stashOpen && !viewing && !sheetFor && !editFor;
+  const fold = useHeaderFold(sceneFold, !bar, idleFold);
   const deviceRows = bar ? <Switch label="Fold the header when idle" on={idleFold} onChange={setIdleFold} /> : undefined;
   // The campaign's name and sigil for the Menu bar (mpd-7), read again after a save from its pop-up. Read only with the
   // bar: a phone's `CampaignHeading` reads its own (PR 1182 review, nit).
@@ -551,6 +553,7 @@ export function GmCampaign({
       }}
       catchingUp={pill}
       fold={foldParts(fold, heading.name)}
+      scrollAway={!sceneFold}
     />
   ) : (
     // A phone and a phone on its side (#1336; 92-P5, 92-P5s): ≡, Notices, the name, the "!" and ✉; Reference in the drawer.
@@ -563,6 +566,7 @@ export function GmCampaign({
       logTab
       catchingUp={pill}
       fold={foldParts(fold, campaign.name)}
+      scrollAway={!sceneFold}
       phoneRow={{
         notices: <GmNoticesDoor players={playersCount} onScene={section === 'scene'} toScene={() => select('scene')} />,
         urgent: <GmUrgentDoor onScene={section === 'scene'} toScene={() => select('scene')} />,
