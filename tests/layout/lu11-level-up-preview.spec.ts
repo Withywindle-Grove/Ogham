@@ -122,6 +122,21 @@ for (const size of SIZES) {
       if (size.width === 1180 || size.width === 375) await checked(page, `75-RA-stepper-limit-${shot(size.width)}-${scheme}`);
     });
 
+    // Purpose (#1406; 92-T, 92-8): Confirm with something left says "Not ready yet" in the pop-up from Confirm, wholly
+    // in view, with no centred pop-up and no toast. Pictures at 1180 and 375.
+    test(`Not ready yet, said from Confirm (${at})`, async ({ page }) => {
+      const sheet = await openPreview(page, size.width, size.height, scheme, 'preview');
+      await sheet.getByRole('button', { name: 'Confirm level 4' }).click();
+      const tip = page.locator('body > .button-tip');
+      await expect(tip).toBeVisible();
+      await expect(tip).toContainText(/^Not ready yet/);
+      await expect(tip).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('dialog', { name: 'Not ready yet' })).toHaveCount(0);
+      await expect(page.locator('.toast')).toHaveCount(0);
+      await expect(sheet).toBeVisible();
+      if (size.width === 1180 || size.width === 375) await checked(page, `1406-not-ready-from-confirm-${shot(size.width)}-${scheme}`);
+    });
+
     // Purpose (75-E3): a set gain: no roll, the reason said, nothing to choose; the foot Ready.
     test(`the preview with a set gain (${at})`, async ({ page }) => {
       const sheet = await openPreview(page, size.width, size.height, scheme, 'previewset');
@@ -132,6 +147,25 @@ for (const size of SIZES) {
       await targetsAndAccent(sheet);
       await checked(page, `75-E3-preview-set-gain-${shot(size.width)}-${scheme}`);
     });
+
+    // Purpose (#1378; 75-E3; review of PR 1440, Important 1): a garb tier the level reaches reads "The Heron Mother’s
+    // tier 2 garb. Given free, into your pack" under its item, and its Read pop-up opens on the same words.
+    if (scheme === 'light' && (size.width === 1180 || size.width === 375)) {
+      test(`the preview with a garb tier, and its Read (${at})`, async ({ page }) => {
+        const sheet = await openPreview(page, size.width, size.height, scheme, 'previewgarb');
+        const line = sheet.getByText('The Heron Mother’s tier 2 garb. Given free, into your pack', { exact: true });
+        await expect(line).toBeVisible();
+        await targetsAndAccent(sheet);
+        // At 375 the garb's row is below the fold: bring it into the picture (review 2 of PR 1440, nit 2).
+        await line.scrollIntoViewIfNeeded();
+        await expect(line).toBeInViewport({ ratio: 1 });
+        await checked(page, `1378-preview-garb-${shot(size.width)}-light`);
+        await sheet.getByRole('button', { name: 'Read Reed mantle' }).click();
+        const read = page.getByRole('dialog', { name: 'Reed mantle' });
+        await expect(read.getByText('The Heron Mother’s tier 2 garb. Given free, into your pack.', { exact: true })).toBeVisible();
+        await checked(page, `1378-garb-read-${shot(size.width)}-light`);
+      });
+    }
   }
 
   // Purpose (messy data): a long-named ability and 12 What changes rows still fit, the foot kept, at each width.
