@@ -131,22 +131,32 @@
 }
 
 /* A column a little wider than its circle (circles only, #1128), so three ranks share the GM's narrow column. */
+/* The columns of one line share its height, the circles centred in each (93-23). */
 .marching--across .sortable__row {
   flex: 1 1 5rem;
-  align-items: flex-start;
+  align-items: stretch;
   min-inline-size: 0;
 }
 
+.marching--across .sortable__content {
+  display: flex;
+}
+
+/* The column's box is fainter than a rank's top to bottom (gpp-6; 93-23): its fill at 40%, its edge at half strength,
+   on the GM's card and the players' alike. */
 .marching--across .marching__rank {
-  display: block;
-  border: 0;
-  background: none;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  border: var(--line-hair) solid var(--rank-edge-faint);
+  background: var(--rank-fill-faint);
 }
 
 .marching--across .marching__abreast {
   flex-direction: column;
   align-items: center;
-  padding-block: 0;
+  padding: var(--space-2);
   /* 8 px between the stacked circles: each is a tap (06, 8 px between targets). */
   gap: var(--space-2);
 }

@@ -27,7 +27,7 @@
 //     proposed"; one "Answer" button.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useContext, useState } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { runCommand } from '../core/commands.ts';
@@ -43,7 +43,6 @@ import { ProposalsWaiting } from '../ui/MoveOnParts.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
 import { byKey, GmPlacePage, numberedName } from './GmPlacePage.tsx';
-import type { PlaceTiles } from './gmPlaceTiles.ts';
 import { WaitingForYou, WaitingPanel } from './WaitingForYou.tsx';
 import { accentOwner, SceneWaitingProvider, useStripPaused, useWaitingPanel, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
 
@@ -179,7 +178,7 @@ function PausedStrip() {
   return null;
 }
 
-function page(trip: string, row: GroupPlace | null, opts: { phone?: boolean; waiting?: number; paused?: boolean; tiles?: PlaceTiles } = {}) {
+function page(trip: string, row: GroupPlace | null, opts: { phone?: boolean; waiting?: number; paused?: boolean; caller?: ReactNode } = {}) {
   const onChanged = vi.fn();
   const view = render(
     <ToastHost>
@@ -197,7 +196,7 @@ function page(trip: string, row: GroupPlace | null, opts: { phone?: boolean; wai
           checks={[SETTING_CHECK]}
           recent={[]}
           phone={opts.phone}
-          tiles={opts.tiles}
+          caller={opts.caller}
           marching={<section aria-label="Marching order">Marching order</section>}
           onChanged={onChanged}
         />
@@ -815,15 +814,20 @@ describe('Waiting for you, left out while empty', () => {
   });
 });
 
-describe('the page in tiles outside a dungeon (LA7, #903; 79-9 B)', () => {
-  const TILES: PlaceTiles = { party: { here: 4, hurt: [{ name: 'Pell', hp: 3, max: 9 }] } };
+describe('the page in tiles outside a dungeon (LA7, #903; 79-9 B; the Caller tile, GP4 #1388)', () => {
+  /** The Caller tile as the Scene hands it in (CallerTile has its own tests): a tile the right column holds. */
+  const CALLER = (
+    <div className="tile tile--cols-2 caller-tile" data-testid="caller-tile">
+      Caller Wren of the Lantern Wardens
+    </div>
+  );
 
   // Purpose (pp93-1; 93-22; stories 15, 16): the card's top holds no Checks here and no turn tile (the turn is in the
   // band's title): the name, then the pieces, then Knowledge and Rules as one group at the card's foot (GP3, #1387),
   // then Notes; no tiles grid in the card.
   it('no Checks here and no turn tile: the name, the pieces, then Knowledge and Rules, then Notes', async () => {
     const { trip, row } = await at('jetty');
-    page(trip, row, { tiles: TILES });
+    page(trip, row, { caller: CALLER });
     const card = await screen.findByRole('region', { name: 'Where the party is' });
     await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` });
     expect(within(card).queryByText('Checks here')).toBeNull();
@@ -834,59 +838,61 @@ describe('the page in tiles outside a dungeon (LA7, #903; 79-9 B)', () => {
     expect(within(card.querySelector('.button-group') as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(['Knowledge', 'Rules']);
   });
 
-  // Purpose (92-1; notices-for-the-gm, #1334): the party tile stands across in the right column, alone (no Waiting for
-  // you beside it): how many are here, who is hurt.
-  it('the party tile across in the right column: “4 here” and “Pell at 3 of 9 HP”', async () => {
+  // Purpose (pp93-1; 93-22; GP4 #1388; stories 29, 31): the right column opens with the Caller tile, the first thing in
+  // it, before the Tables and the marching order; there is no Party tile and no Waiting for you.
+  it('the Caller tile opens the right column; no Party tile', async () => {
     const { trip, row } = await at('jetty');
-    const { container } = page(trip, row, { tiles: TILES });
+    const { container } = page(trip, row, { caller: CALLER });
     await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` });
-    const grid = container.querySelector('.place-page__side-tiles') as HTMLElement;
-    expect(grid.closest('.place-page__side')).toBeTruthy();
+    const side = container.querySelector('.place-page__side') as HTMLElement;
+    const grid = side.querySelector('.place-page__side-tiles') as HTMLElement;
+    expect(side.firstElementChild).toBe(grid);
+    expect(within(grid).getByTestId('caller-tile').textContent).toBe('Caller Wren of the Lantern Wardens');
+    expect(screen.queryByText('Party')).toBeNull();
+    expect(screen.queryByText(/ here$/)).toBeNull();
     expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
-    const party = grid.querySelector('.place-page__party-tile') as HTMLElement;
-    expect(party.textContent).toBe('Party4 herePell at 3 of 9 HP');
-    expect(party.className).toContain('tile--cols-4');
-    expect(grid.children).toHaveLength(1);
+    const marching = within(side).getByRole('region', { name: 'Marching order' });
+    expect(grid.compareDocumentPosition(marching) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  // Purpose: nobody hurt leaves the party tile's line out.
-  it('nobody hurt: no line', async () => {
+  // Purpose (GP4 #1388): with no Caller tile handed in (another group's page) the right column has no tiles grid.
+  it('no Caller tile: no tiles grid in the right column', async () => {
     const { trip, row } = await at('jetty');
-    const { container } = page(trip, row, { tiles: { party: { here: 2, hurt: [] } } });
+    const { container } = page(trip, row);
     await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` });
-    expect(container.querySelector('.place-page__party-tile')?.textContent).toBe('Party2 here');
+    expect(container.querySelector('.place-page__side-tiles')).toBeNull();
   });
 
   // Purpose (pp93-1; story 15): a place typed by hand, with the setting's check alone, has no Checks here either: the
   // setting's line is not on the card.
   it('a place typed by hand: no Checks here, no setting’s line', async () => {
     const { trip, row } = await at('typed');
-    page(trip, row, { tiles: TILES });
+    page(trip, row, { caller: CALLER });
     expect(await screen.findByRole('heading', { name: 'Fenwick Hole', level: 2 })).toBeTruthy();
     expect(screen.queryByText('Checks here')).toBeNull();
     expect(screen.queryByText(/Wandering encounters/)).toBeNull();
   });
 
   // Purpose (notices-for-the-gm, #1334; was review of #1280, nit 1): what waits no longer moves the right column: the
-  // party tile stands across whether nothing waits or something does.
-  it('the party tile across whether nothing waits or something does', async () => {
+  // Caller tile (GP4 #1388) opens the right column whether nothing waits or something does.
+  it('the Caller tile first in the right column whether nothing waits or something does', async () => {
     const { trip, row } = await at('jetty');
-    const first = page(trip, row, { tiles: TILES });
+    const first = page(trip, row, { caller: CALLER });
     await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` });
     const quiet = first.container.querySelector('.place-page__side-tiles') as HTMLElement;
     expect(quiet.className).not.toContain('--beside');
-    expect(quiet.querySelector('.place-page__party-tile')?.className).toContain('tile--cols-4');
+    expect(quiet.parentElement?.firstElementChild).toBe(quiet);
     cleanup();
-    const second = page(trip, row, { tiles: TILES, waiting: 1 });
+    const second = page(trip, row, { caller: CALLER, waiting: 1 });
     await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` });
     const busy = second.container.querySelector('.place-page__side-tiles') as HTMLElement;
     expect(busy.className).not.toContain('--beside');
-    expect(busy.querySelector('.place-page__party-tile')?.className).toContain('tile--cols-4');
+    expect(busy.parentElement?.firstElementChild).toBe(busy);
   });
 
-  // Purpose (notices-for-the-gm, #1334; was review of #1280, Important 1): in the day view's one column on a wider
-  // screen the card comes first, with no Waiting for you before it; the party tile follows the card, across.
-  it('in one column (the day view): the card first, the party after it', async () => {
+  // Purpose (notices-for-the-gm, #1334; was review of #1280, Important 1; GP4 #1388, 93-P8): in the day view's one
+  // column on a wider screen the card comes first, with no Waiting for you before it; the Caller tile follows the card.
+  it('in one column (the day view): the card first, the Caller tile after it', async () => {
     const { trip, row } = await at('jetty');
     const { container } = render(
       <ToastHost>
@@ -902,7 +908,7 @@ describe('the page in tiles outside a dungeon (LA7, #903; 79-9 B)', () => {
             checks={[SETTING_CHECK]}
             recent={[]}
             oneColumn
-            tiles={TILES}
+            caller={CALLER}
             onChanged={vi.fn()}
           />
         </SceneWaitingProvider>
@@ -911,9 +917,8 @@ describe('the page in tiles outside a dungeon (LA7, #903; 79-9 B)', () => {
     const card = await screen.findByRole('region', { name: 'Where the party is' });
     expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
     await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` });
-    const party = container.querySelector('.place-page__party-tile') as HTMLElement;
-    expect(card.compareDocumentPosition(party) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(party.className).toContain('tile--cols-4');
+    const caller = within(container).getByTestId('caller-tile');
+    expect(card.compareDocumentPosition(caller) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(container.querySelector('.place-page__waiting-cell')).toBeNull();
   });
 });
