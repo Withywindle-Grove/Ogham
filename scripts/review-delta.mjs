@@ -3,26 +3,32 @@
 // fell between two reviews. This prints the range from the last reviewed head to the pull request's head, so a delta
 // brief copies it and never picks a base by hand.
 //
-// Usage: npm run review:delta -- <pull request number>
+// Usage: npm run review:delta -- <pull request number> [--body-out <file>]
 // The reviewed heads: each `Reviewed: <sha>` line at the start of a line in a comment on the pull request (as
 // `npm run review:covers` reads them). The last one is the reviewed commit nearest the head that the head descends from.
 // It prints:
 //   - the range, `<last reviewed>..<head>`, for the delta brief;
 //   - the commits in it that no earlier range holds: not reachable from any reviewed head, nor from the base branch
-//     (main's own commits came in through a merge); each merge among them is read with `git show --remerge-diff`.
+//     (main's own commits came in through a merge); each merge among them is read with `git show --remerge-diff`;
+//   - the path of the file it wrote the pull request's live text to (three-loop retro of 20 Dec 2026, finding 2: two
+//     delta reviews read an old saved copy of the text and could not read the live one). `--body-out <file>` names the
+//     file (the brief names one beside the loop's notes, `scratch/<loop>/pr-<n>-body.md`); with none it is
+//     `test-results/review/pr-<n>-body.md` under the folder it runs in (ignored by git). It is written before the range,
+//     so exit 2 has it too.
 // Exit 0: the range printed (it may hold no commit: the review covers the head).
 // Exit 2: no `Reviewed:` line names a commit in the head's history; the whole pull request is the range.
 // Exit 3: it could not read GitHub or git.
 // OGHAM_REVIEW_DELTA_DATA (for testing only): a JSON file read in place of GitHub, `{ "head": "<sha>", "base": "<ref>",
-// "comments": ["<body>", …] }`; nothing is fetched.
+// "body": "<the pull request's text>", "comments": ["<body>", …] }`; nothing is fetched.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { withoutGitVariables } from './git-test-env.mjs';
 import { lastReviewed, reviewedLines } from './review-covers.mjs';
 import { githubRepo } from './tip-green.mjs';
 
-const USAGE = 'Usage: npm run review:delta -- <pull request number>';
+const USAGE = 'Usage: npm run review:delta -- <pull request number> [--body-out <file>]';
 
 function git(cwd, ...args) {
   return execFileSync('git', args, { cwd, env: withoutGitVariables(process.env), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -55,7 +61,7 @@ function gh(apiPath) {
   return { json: JSON.parse(out.stdout) };
 }
 
-/** The pull request's head, base and comment bodies from GitHub (fetched so git can read them), or { error }. */
+/** The pull request's head, base, text and comment bodies from GitHub (fetched so git can read them), or { error }. */
 function readGitHub(repo, n, cwd) {
   const pr = gh(`repos/${repo}/pulls/${n}`);
   if (pr.error) return { error: pr.error };
@@ -67,13 +73,20 @@ function readGitHub(repo, n, cwd) {
     comments.push(...res.json.map((c) => c.body));
     if (res.json.length < 100) break;
   }
-  return { head: pr.json.head.sha, base: `origin/${pr.json.base.ref}`, comments };
+  return { head: pr.json.head.sha, base: `origin/${pr.json.base.ref}`, body: pr.json.body ?? '', comments };
 }
 
 /** Runs the command; returns the exit code. */
 export function run(argv, { cwd = process.cwd(), env = process.env, log = console.log } = {}) {
-  const n = argv[0];
-  if (!/^\d+$/.test(n ?? '')) {
+  const args = [...argv];
+  let bodyOut = null;
+  const at = args.indexOf('--body-out');
+  if (at !== -1) {
+    bodyOut = args[at + 1] ?? '';
+    args.splice(at, 2);
+  }
+  const n = args[0];
+  if (!/^\d+$/.test(n ?? '') || args.length > 1 || bodyOut === '' || bodyOut?.startsWith('--')) {
     log(USAGE);
     return 3;
   }
@@ -98,6 +111,15 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
     log(`review:delta: #${n}: not read. Could not read GitHub: ${read.error}`);
     return 3;
   }
+  const bodyFile = resolve(cwd, bodyOut ?? join('test-results', 'review', `pr-${n}-body.md`));
+  try {
+    mkdirSync(dirname(bodyFile), { recursive: true });
+    writeFileSync(bodyFile, read.body ?? '');
+  } catch (e) {
+    log(`review:delta: #${n}: the pull request's text was not written to ${bodyFile}: ${e.message.split('\n')[0]}`);
+    return 3;
+  }
+  log(`review:delta: #${n}: the pull request's live text is in ${bodyFile} (give the reviewer this file, not a saved copy).`);
   try {
     const head = git(cwd, 'rev-parse', `${read.head}^{commit}`);
     const shas = reviewedLines(read.comments ?? []);
