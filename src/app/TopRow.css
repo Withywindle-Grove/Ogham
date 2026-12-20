@@ -21,8 +21,8 @@
 }
 
 /* The row slides away on a scroll down and comes back on a scroll up (#1461, topRowAway.ts), on every screen but the
-   GM's Scene (FB-6, below), with what hangs below its bar (the GM's Compact time strip, DG2; the View band, page 32:
-   Francis's card, 20 Dec, "Strip goes away too"). Only the cover over the status bar (the safe area) stays
+   GM's Scene (FB-6, below), with what hangs below its bar (the GM's Compact time strip, DG2, by Francis's card, 20 Dec,
+   "Strip goes away too"; the View band, page 32, read as part of the "whole header" that card names). Only the cover over the status bar (the safe area) stays
    (--top-row-away-by, set by TopRow.tsx), and --top-row-h then counts only it, so what sticks below moves up. Its
    parts fade as they go and take no taps (where a safe area leaves them under its cover); they stay in the Tab order,
    and the focus moving in brings the row back. Reduced motion: no slide. */

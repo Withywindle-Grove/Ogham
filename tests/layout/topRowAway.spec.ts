@@ -34,7 +34,7 @@ async function scrollTo(page: Page, y: number) {
 
 /** The row's bottom edge on screen, what hangs below its bar included: at or under 0 (plus the safe area, none here) it
  * has slid away. */
-const barBottom = (page: Page) => row(page).evaluate((el) => el.getBoundingClientRect().bottom);
+const rowBottom = (page: Page) => row(page).evaluate((el) => el.getBoundingClientRect().bottom);
 
 async function openPlayerScene(page: Page) {
   await page.goto('/layout.html?as=player&placePage=spots&session=running');
@@ -54,7 +54,7 @@ async function scrollDown(page: Page) {
       return page.locator('.top-row--away').count();
     })
     .toBe(1);
-  await expect.poll(() => barBottom(page)).toBeLessThanOrEqual(1);
+  await expect.poll(() => rowBottom(page)).toBeLessThanOrEqual(1);
   return max;
 }
 
@@ -112,9 +112,6 @@ for (const scheme of ['light', 'dark'] as const) {
       // Players, through the drawer's Sections.
       await scrollTo(page, 0);
       await openTab(page, 'Players');
-      const max = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
-      // The Players page is long enough to scroll past the row.
-      expect(max).toBeGreaterThan(120);
       // The Compact time strip is there during the adventure, and it has slid away with the bar (scrollDown waits for
       // the row's bottom at the screen's top edge).
       const compact = row(page).locator('.time-strip--compact');
@@ -126,7 +123,17 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(end).toBeGreaterThanOrEqual(400);
       await scrollTo(page, end - 200);
       await expect(row(page)).not.toHaveClass(/top-row--away/);
-      await expect(compact.getByRole('button', { name: /Next turn/ })).toBeInViewport();
+      const next = compact.getByRole('button', { name: /Next turn/ });
+      await expect(next).toBeInViewport();
+      // Back at a scrolled place, a click on Next turn turns the turn.
+      const heading = (await compact.locator('.time-strip__compact-title').innerText()).trim();
+      await next.click();
+      await expect(compact.locator('.time-strip__compact-title')).not.toHaveText(heading);
+      // Slid away again, the keyboard's focus moving onto the strip's Next turn brings the row back.
+      await scrollDown(page);
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await next.focus();
+      await expect(row(page)).not.toHaveClass(/top-row--away/);
     });
 
     // Purpose (5): between expeditions the GM's Compact strip's slot is there but empty, drawn as nothing; the bar still
@@ -141,8 +148,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(row(page).locator(':scope > .top-row__below')).toHaveCount(1);
       // The page is short at 820 px tall: a tablet with its keyboard up, or a PC window made short, leaves room to scroll.
       await page.setViewportSize({ width: 1180, height: 420 });
+      // scrollDown waits for the whole row, its bar and the empty slot, above the screen's top edge.
       await scrollDown(page);
-      await expect.poll(() => row(page).evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(1);
     });
   });
 }

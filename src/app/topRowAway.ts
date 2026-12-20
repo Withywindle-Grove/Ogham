@@ -2,7 +2,8 @@
 // on every screen player and gm"), with the GM's Scene fold's rules (FB-6; ff-4; headerFoldRules.ts):
 //   - at the top of the page, and until the page has scrolled past the row, it is as built;
 //   - a scroll down past it slides it away ('strip' in the fold's words), with what hangs below its bar (the GM's
-//     Compact time strip, DG2; the View band, page 32: Francis's card, 20 Dec, "Strip goes away too"); only the cover
+//     Compact time strip, DG2, by Francis's card, 20 Dec, "Strip goes away too"; the View band, page 32, read as part of
+//     the "whole header" that card names); only the cover
 //     over the status bar stays;
 //   - a scroll up of about 150 px brings it back over the page ('band'); a scroll down slides it away again;
 //   - a new urgent or notice item brings it back (F-082, ruled 17 Dec), and so does the keyboard's focus moving into it;
