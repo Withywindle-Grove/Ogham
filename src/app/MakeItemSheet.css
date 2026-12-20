@@ -1,0 +1,41 @@
+/* Make an item (85-D1; MG-2, #1032): the fields one under another; the type's own field, then the weight, How many
+   and Value side by side where there is room, wrapping on a phone (one column at 375 px, 06's phone rules). */
+.make-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.make-item > .field,
+.make-item__row > .field {
+  margin: 0;
+}
+
+.make-item__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3) var(--space-6);
+}
+
+/* The weight's stepper, "or" and the small chip on one line, wrapping under it where the line is short. */
+.make-item__weight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The foot (85-D1): where it goes at the left, the accent at the right. */
+.make-item__foot {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The made-thing sheet's heading (85-D2's \`.bname\`): the book's heading in the accent, as the item sheet's
+   (ItemSheet.css). \`.made-thing\` marks the sheet's body, its loading and its failed state alike (delta review of
+   PR 1060, finding 2). */
+.dialog:has(> .made-thing) > .dialog__head .book-heading {
+  color: var(--accent);
+}

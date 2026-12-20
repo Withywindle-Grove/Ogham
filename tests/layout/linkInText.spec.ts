@@ -99,7 +99,11 @@ for (const size of [
         await openTown(page);
         const watch = page.locator('.place-page__card').getByRole('group', { name: 'The watch' });
         const line = watch.locator('p', { hasText: 'By night.' });
-        await line.scrollIntoViewIfNeeded();
+        // Room under the page, then the line in the middle of the window: with the one-row band (pp93-1) the 1024 px
+        // page scrolls only a few px, which left the line at the window's foot and the point under a link off-screen.
+        // `!important`: the tablet's own room at the foot (`.gm:not(.gm--sub) .gm__main`) outranks a plain rule.
+        await page.addStyleTag({ content: '.gm__main { padding-bottom: 1200px !important; }' });
+        await line.evaluate((el) => el.scrollIntoView({ block: 'center' }));
         await checkLinks(line);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '.place-page')).toEqual([]);

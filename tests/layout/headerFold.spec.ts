@@ -4,8 +4,9 @@
 //   1. 94-3: at the top of the page the Menu bar and the band are as built: no strip, no band over the page.
 //   2. 94-4: scrolled down past the band, the Menu bar is the slim strip: the turn in the title's place (the campaign's
 //      name still in its spoken words), Next turn before the "!", 44 px; the band's holder is hidden and inert.
-//   3. 94-5: a scroll up of about 150 px brings the band back over the page, folded, with "Show the top"; a shorter one
-//      does not; a scroll down folds it again; "Show the top" goes back to the top of the page.
+//   3. 94-5: a scroll up of about 150 px brings the band back over the page, folded: the one-row band (pp93-1, 93-18C),
+//      with no fold mark during an expedition (gpp-5); a shorter one does not; a scroll down folds it again; back at the
+//      top of the page the band over it goes.
 //   4. 94-6: after the strip's Next turn brings a new urgent item (the rest due), the band is back with the lit "!", and
 //      no pop-up opens.
 //   5. 94-P2: on a phone the strip is ≡, "Turn …", Next turn, the "!" and ✉ on one line; a scroll up never brings the
@@ -71,12 +72,15 @@ for (const scheme of ['light', 'dark'] as const) {
       if (scheme === 'light') await page.screenshot({ path: 'test-results/layout-screens/fb6-94-3-top-1180-light.png' });
     });
 
-    // Purpose (94-4, ff-5): scrolled past the band, the strip holds the turn and Next turn before the "!"; the campaign's
-    // name is still in the title's spoken words; the band's holder is hidden from screen readers and the Tab key.
-    test('scrolling down: the slim strip', async ({ page }) => {
+    // Purpose (94-4, ff-5; gpp-3): scrolled past the band, the strip holds the turn and Next turn before the "!", and the
+    // Scene's session line and date (in the bar at the top) leave it; the campaign's name is still in the title's spoken
+    // words; the band's holder is hidden from screen readers and the Tab key.
+    test('scrolling down: the slim strip, with no session line or date', async ({ page }) => {
       await openGm(page, 'placePage=spot&session=running', HARBOUR);
       const heading = (await page.locator('.time-strip .scene-band__heading').innerText()).trim();
+      await expect(row(page).locator('.top-row__words').first()).toBeVisible();
       await scrollDown(page);
+      await expect(row(page).locator('.top-row__words')).toHaveCount(0);
       await expect(strip(page)).toHaveText(heading);
       await expect(row(page).locator('.top-row__title')).toContainText('The Drowned Marches of the Lantern Coast');
       const next = row(page).getByRole('button', { name: 'Next turn' });
@@ -99,8 +103,9 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await page.evaluate(() => window.scrollY)).toBe(y);
     });
 
-    // Purpose (94-5, ff-4): a scroll up of about 150 px brings the band back over the page, folded; a shorter one does
-    // not; scrolling down folds it again; its "Show the top" goes back to the top of the page.
+    // Purpose (94-5, ff-4; pp93-1, gpp-5): a scroll up of about 150 px brings the band back over the page, folded, the
+    // one-row band with no fold mark during an expedition; a shorter one does not; scrolling down folds it again; back
+    // at the top of the page the band over it goes.
     test('scrolling up: the band comes back, folded', async ({ page }) => {
       await openGm(page, 'placePage=spot&session=running', HARBOUR);
       const max = await scrollDown(page);
@@ -111,8 +116,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(band.locator('.scene-band')).toBeVisible();
       await expect(strip(page)).toHaveCount(0);
       await expect(row(page).getByText(HARBOUR)).toBeVisible();
+      await expect(row(page).locator('.top-row__words').first()).toBeVisible();
       await expect(band.getByRole('button', { name: 'Next turn' })).toBeVisible();
-      await expect(band.getByRole('button', { name: 'Show the top' })).toBeVisible();
+      await expect(band.getByRole('button', { name: /^(Fold the top away|Show the top)$/ })).toHaveCount(0);
       // Over the page, under the bar, with a shadow.
       const bar = (await row(page).boundingBox())!;
       const drawn = (await band.locator('.scene-fold-band').boundingBox())!;
@@ -124,11 +130,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await scrollTo(page, max - 150);
       await expect(shownBand(page)).toHaveCount(0);
       await expect(strip(page)).toBeVisible();
-      await scrollTo(page, max - 400);
-      await shownBand(page).getByRole('button', { name: 'Show the top' }).click();
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      await scrollTo(page, 0);
       await expect(row(page).locator('.top-row__fold-band')).toHaveCount(0);
-      await expect(page.locator('.time-strip .scene-band__fold')).toHaveAttribute('aria-expanded', 'true');
     });
 
     // Purpose (94-6; F-082 ruled 17 Dec; page 92 ⚑5): a new urgent item (the rest due, after the strip's Next turn) brings
@@ -138,7 +141,9 @@ for (const scheme of ['light', 'dark'] as const) {
     test('a new urgent item: the band comes back, the "!" lit', async ({ page }) => {
       await page.setViewportSize({ width: 1180, height: 520 });
       await openGm(page, '', /The Weary Causeway/);
-      await page.addStyleTag({ content: 'html { overflow-anchor: none; } .gm__main { padding-bottom: 1200px; }' });
+      // `!important`: the tablet's own room at the foot (`.gm:not(.gm--sub) .gm__main`) outranks a plain rule, and the
+      // one-row band (pp93-1) leaves a page too short to hold the scroll without it.
+      await page.addStyleTag({ content: 'html { overflow-anchor: none; } .gm__main { padding-bottom: 1200px !important; }' });
       await expect(row(page).getByRole('button', { name: /^Urgent, [1-9]/ })).toHaveCount(0);
       // 300 px past the page's band, scrolling down only.
       const y = await page.evaluate(() => Math.round(document.querySelector('.time-strip .scene-band')!.getBoundingClientRect().bottom + window.scrollY + 300));

@@ -8,7 +8,7 @@ Open the pull request's Vercel preview and add `/gallery.html` to its address. T
 4. Scroll to the last section, **A sheet's foot**, and look at its last three pop-ups:
    - **Moon opals:** Done (the accent) and Add sit side by side at the right, each the same width (88 px).
    - **Signs of the bog lurker:** "Roll them all at the table" is on one line, and its button is as wide as it needs, at the right.
-   - **Storm lantern, 4 herons:** Buy, Leave it and Ask the price are all **one width**, the widest one's. On an iPad they sit in one row at the right. On a phone they stack, each at the right, Buy on top, still one width.
+   - **Storm lantern, 4 herons:** Buy, Leave it and Ask a price are all **one width**, the widest one's. On an iPad they sit in one row at the right. On a phone they stack, each at the right, Buy on top, still one width.
 5. Scroll to **A night's rest**. Apply rest is a little wider than before (8 px at each side) and still on one line.
 
 ## Gallery pictures expected to change

@@ -105,6 +105,15 @@ describe('the item fields reader', () => {
     ]);
   });
 
+  // Purpose: a made thing's value (MG-2, B2: kept apart as `madeValue`, so no total counts it) reads "Value" on its sheet, a weapon's too.
+  it('reads a made thing’s value as Value, whatever its kind', () => {
+    const whistle = { name: 'Bone whistle', data: { category: 'weapon', weapon: { damage: '1d2' }, madeValue: { heron: 2 }, weightCoin: 1 } };
+    expect(itemFields(whistle, { rulesSets }).figures).toEqual([
+      { label: 'Value', value: '2 herons' },
+      { label: 'Weight', value: '1 coin' },
+    ]);
+  });
+
   // Purpose: armour keeps one bonus row, named "Armour bonus" (F-038), whether the bonus is its block's magic bonus, its own words, or both.
   it('gives armour one "Armour bonus" row, never a bare "Bonus"', () => {
     const labelsOf = (data: Record<string, unknown>) => itemFields({ name: 'Reed mail', data: { category: 'armour', slot: 'armour', ...data } }).lines.filter((l) => /bonus/i.test(l.label));

@@ -18,13 +18,16 @@ import { endSession, setSessionNumber, startSession } from './play.ts';
 import { sessionLine, sessionLineParts, sessionNumberLine, sessionNumberOf } from './sceneTop.ts';
 
 describe('the session line in two parts (72-G2)', () => {
-  // Purpose: the GM's head shows "Session 4." as its own part (the link) and the region after it; with no session yet
-  // there is no link and the campaign's name stands alone; the joined line is the one the players read.
-  it('splits "Session 4." from the rest', () => {
+  // Purpose: the GM's Menu bar shows "Session 4." as its own part (the link) and the region after it; before the first
+  // session both parts are empty, so the bar has no session line (gpp-13), while the players' joined line still reads
+  // the campaign's name; once a session runs the line returns.
+  it('splits "Session 4." from the rest, and gives no line before the first session', () => {
     const at = { campaignName: 'The Reed Marches' };
     expect(sessionLineParts({ ...at, state: 'running', sessionNumber: 4, region: 'Saltwick Island' })).toEqual({ session: 'Session 4.', rest: 'Saltwick Island.' });
     expect(sessionLineParts({ ...at, state: 'paused', sessionNumber: 4, region: null })).toEqual({ session: 'Session 4.', rest: '' });
-    expect(sessionLineParts({ ...at, state: 'none', sessionNumber: null, region: 'Saltwick Island' })).toEqual({ session: null, rest: 'The Reed Marches' });
+    expect(sessionLineParts({ ...at, state: 'none', sessionNumber: null, region: 'Saltwick Island' })).toEqual({ session: null, rest: '' });
+    expect(sessionLine({ ...at, state: 'none', sessionNumber: null, region: 'Saltwick Island' })).toBe('The Reed Marches');
+    expect(sessionLineParts({ ...at, state: 'running', sessionNumber: 1, region: null })).toEqual({ session: 'Session 1.', rest: '' });
     expect(sessionLineParts({ ...at, state: 'running', sessionNumber: null, region: null })).toEqual({ session: null, rest: 'The Reed Marches' });
     expect(sessionLine({ ...at, state: 'running', sessionNumber: 999, region: 'Saltwick Island' })).toBe('Session 999. Saltwick Island.');
   });

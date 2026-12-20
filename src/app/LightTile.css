@@ -1,0 +1,115 @@
+/* The Light tile (GP5 #1389; frames 93-21 to 93-21pb, 93-22, 93-P8): the whole tile is one button, a flame centred in
+   the 96 px light ring. Lit: the ring and a filled flame in the light's glow, with its halo (as the light ring's lit
+   look). Dark: the no-light colours, the band's Light fact in the dark (st-5): the cool ground and edge, its glow, the
+   ring and an outline flame in `--info`. */
+.light-tile {
+  position: relative;
+}
+
+.light-tile__button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-block-size: calc(var(--light-ring) + var(--space-5));
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  color: var(--light-glow);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--press-flash);
+}
+
+.light-tile__button:active {
+  background: var(--tint);
+}
+
+.light-tile__ring {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--light-ring);
+  block-size: var(--light-ring);
+  border: var(--space-2) solid currentColor;
+  border-radius: 50%;
+}
+
+.light-tile--lit .light-tile__ring {
+  box-shadow:
+    0 0 var(--space-4) var(--space-1) color-mix(in srgb, var(--light-glow) 45%, transparent),
+    inset 0 0 var(--space-5) var(--space-1) color-mix(in srgb, var(--light-glow) 22%, transparent);
+}
+
+/* Lit: the flame filled. */
+.light-tile--lit .light-tile__ring svg {
+  fill: currentColor;
+}
+
+.light-tile--dark {
+  border: var(--line-selected) solid var(--info);
+  background: var(--info-1);
+  box-shadow: 0 0 var(--space-2) var(--line-hair) var(--info-2);
+}
+
+.light-tile--dark .light-tile__button {
+  color: var(--info);
+}
+
+.light-tile--dark .light-tile__ring {
+  background: radial-gradient(circle, var(--info-2), transparent 70%);
+}
+
+/* Quiet (gpp-18; Francis, 20 Dec 2026): nothing lit in daylight, not dark by the Scene's rule. The tile's plain ground
+   and edge, the ring and an outline flame in the muted ink: no glow, no warning, no no-light colours. */
+.light-tile--quiet .light-tile__button {
+  color: var(--muted);
+}
+
+/* The move's read is out (gpp-12; DC4): the dashed tag in the tile's top corner. */
+.light-tile__waiting {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+}
+
+/* The pop-up's rows (93-21p, 93-21pb): the Pack tab's small ring, then the light's name over its carrier and time. */
+.light-tile__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.light-tile__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.light-tile__row--out .status-ring__symbol {
+  color: var(--muted);
+}
+
+.light-tile__words {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.light-tile__name {
+  font-weight: var(--weight-book-name);
+}
+
+.light-tile__line {
+  color: var(--muted);
+}
+
+.light-tile__last {
+  color: var(--warning);
+  font-weight: var(--weight-book-name);
+}

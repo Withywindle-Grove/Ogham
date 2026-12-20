@@ -5,6 +5,8 @@
 //   * the GM's place card has a Rules button at a place whose pack gives rules; the sheet lists the stand-in check
 //     first with its toggle on and a sentence naming what it stands in for, then the place's other rules, the one the
 //     pack keeps for the GM closed and saying so;
+//   * the stand-in check's own sentence from the pack is behind an ⓘ under its switch, opening in a pop-up, and never
+//     reaches a player (gpp-7);
 //   * switching the stand-in off happens at once with no toast, says the setting's check applies here, is logged, and a
 //     second tap puts it back; a player then reads no place check (the setting's holds);
 //   * a tap on an eye opens a rule to players at once, with no toast and a second tap to undo it;
@@ -27,7 +29,7 @@ import { loadPlayersCheck, loadPlayersRules, setRuleEye } from '../modules/exped
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { PlaceCard, PlaceLine } from './PlaceCard.tsx';
-import { PlaceRuleButtons, ruleButtonLook, useLastGoodRules } from './PlaceRules.tsx';
+import { PlaceRuleButtons, ruleButtonLook, useLastGoodRules, usePlayersRules } from './PlaceRules.tsx';
 import type { PlayersRule, RuleButton } from '../modules/expedition/placeRules.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 
@@ -122,6 +124,21 @@ function gmCard(row: Awaited<ReturnType<typeof atTheJetty>>['row']) {
   );
 }
 
+/** A player's Rules button and its sheets, as their place card draws them (rp-7). */
+function PlayersRules({ rules }: { rules: readonly PlayersRule[] }) {
+  const { open, sheets } = usePlayersRules({ rules, here: '1 The jetty' });
+  return (
+    <>
+      {open && (
+        <button type="button" onClick={open}>
+          Rules
+        </button>
+      )}
+      {sheets}
+    </>
+  );
+}
+
 describe("the GM's Rules sheet (01-04, 02-23)", () => {
   it('lists the stand-in check first with its toggle on, then the other rules, the GM-only one closed and saying so', async () => {
     const { row } = await atTheJetty(false);
@@ -165,9 +182,11 @@ describe("the GM's Rules sheet (01-04, 02-23)", () => {
   });
 
   // Purpose (G-27, dg-3, user story 24): at a place whose pack says "none" and has no rules of its own, the place card
-  // still has Rules (the "none" counts as a stand-in), and the sheet shows the same card as "Checks here": "No
-  // encounters here." with its switch on, the pack's sentence and whose rule it is; switched off, encounters as usual.
-  it('a “none” place: Rules opens the same card as “Checks here”, and its switch works the same way', async () => {
+  // still has Rules (the "none" counts as a stand-in), and the sheet shows the "none" check's card (the place page's
+  // "Checks here" went in pp93-1): "No encounters here." with its switch on and whose rule it is, the pack's sentence
+  // not on its line but behind an ⓘ (gpp-15) that opens it in the gpp-7 pop-up, word for word; switched off,
+  // encounters as usual, the ⓘ still there. A player's reads and Rules carry neither the sentence nor the ⓘ.
+  it('a “none” place: Rules opens the “No encounters here.” card, its sentence behind an ⓘ, and its switch works', async () => {
     const QUAY = { id: 'the-quay', name: '1. The Quay', type: 'area', encounterCheck: { none: true, note: 'The harbour watch keeps the quay quiet.' } };
     world.tables.library_entries.push({ id: 'entry-the-quay', pack_id: 'pack-reed', kind: 'location', pack_entry_id: QUAY.id, name: QUAY.name, data: QUAY });
     await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
@@ -179,13 +198,87 @@ describe("the GM's Rules sheet (01-04, 02-23)", () => {
     const sheet = within(await screen.findByRole('dialog', { name: 'Rules' }));
     const toggle = await sheet.findByRole('switch', { name: 'No encounters here.' });
     expect(toggle.getAttribute('aria-checked')).toBe('true');
-    expect(sheet.getByText('The harbour watch keeps the quay quiet. 1. The Quay’s own rule.')).toBeTruthy();
+    expect(sheet.getByText('1. The Quay’s own rule.')).toBeTruthy();
+    expect(sheet.queryByText(/harbour watch/)).toBeNull();
     expect(sheet.queryByText('This place has no rules of its own.')).toBeNull();
+    const about = sheet.getByRole('button', { name: 'About No encounters here' });
+    expect(toggle.closest('.place-rules__stand-in')!.contains(about)).toBe(true);
+    expect(toggle.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(about);
+    const popUp = await screen.findByRole('dialog', { name: 'No encounters here' });
+    expect(popUp.querySelector('.place-rules__check-sentence')!.textContent).toBe('The harbour watch keeps the quay quiet.');
+    await userEvent.click(within(popUp).getByRole('button', { name: /close/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'No encounters here' })).toBeNull());
     await userEvent.click(toggle);
     await waitFor(() => expect(sheet.getByRole('switch', { name: 'Encounters as usual here.' }).getAttribute('aria-checked')).toBe('false'));
     expect(screen.queryByText("1. The Quay’s “No encounters here” is off. The setting's Wandering encounters applies here.")).toBeNull();
     expect(document.querySelector('.toast')).toBeNull();
     expect(sheet.getByText("The setting's Wandering encounters applies here again, until you switch this back.")).toBeTruthy();
+    expect(sheet.getByRole('button', { name: 'About No encounters here' })).toBeTruthy();
+    // A player's reads carry neither the sentence nor the ⓘ's words, and their Rules has no ⓘ.
+    const [check, rules] = await asPlayer(() => Promise.all([loadPlayersCheck(world.db, campaign), loadPlayersRules(world.db, campaign)]));
+    for (const read of [check, rules]) expect(JSON.stringify(read)).not.toContain('harbour watch');
+    cleanup();
+    render(<PlayersRules rules={rules!} />);
+    expect(screen.queryByRole('button', { name: /^About / })).toBeNull();
+    expect(screen.queryByText(/harbour watch/)).toBeNull();
+  });
+
+  // Purpose (gpp-15): a "none" place whose pack gives no sentence has no ⓘ on its card, only whose rule it is.
+  it('a “none” place with no sentence of its own has no ⓘ', async () => {
+    const DOCKS = { id: 'the-docks', name: 'The Docks', type: 'area', encounterCheck: { none: true } };
+    world.tables.library_entries.push({ id: 'entry-the-docks', pack_id: 'pack-reed', kind: 'location', pack_entry_id: DOCKS.id, name: DOCKS.name, data: DOCKS });
+    await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
+    const moved = await runCommand(registry, world.db, gm(), setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: DOCKS.id, name: DOCKS.name, data: DOCKS } });
+    if (!moved.ok) throw new Error(moved.message);
+    const trip = String(world.tables.expeditions.at(-1)!.id);
+    gmCard((await loadGroupPlaces(world.db, campaign, trip))!.get(1)!);
+    await userEvent.click(await screen.findByRole('button', { name: 'Rules' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Rules' }));
+    await sheet.findByRole('switch', { name: 'No encounters here.' });
+    expect(sheet.getByText('The Docks’ own rule.')).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: /^About / })).toBeNull();
+  });
+
+  // Purpose (gpp-7; #1133 B, G1): the place's own check sentence from the pack shows on the GM's Rules sheet under the
+  // check's switch, behind an ⓘ that opens it in a pop-up, word for word; a place whose check gives no sentence has no
+  // ⓘ; and the sentence never reaches a player: not in their check or rules reads, and their Rules has no ⓘ for it.
+  it("the check's own sentence is behind an ⓘ under its switch, in a pop-up, and never reaches a player", async () => {
+    const SENTENCE = 'Roll when a boat crosses the open water at night.';
+    const harbour = world.tables.library_entries.find((e) => e.pack_entry_id === 'drowned-harbour')!;
+    harbour.data = { ...HARBOUR, encounterCheck: { ...HARBOUR.encounterCheck, note: SENTENCE } };
+    const { row } = await atTheJetty(true);
+    gmCard(row);
+    await userEvent.click(await screen.findByRole('button', { name: 'Rules' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Rules' }));
+    const toggle = await sheet.findByRole('switch', { name: /Encounters on the water/ });
+    // Not shown on the sheet itself: only the ⓘ, under the switch, in the check's card.
+    expect(sheet.queryByText(SENTENCE)).toBeNull();
+    const about = sheet.getByRole('button', { name: 'About Encounters on the water' });
+    const card = toggle.closest('.place-rules__stand-in')!;
+    expect(card.contains(about)).toBe(true);
+    expect(toggle.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(about);
+    const popUp = within(await screen.findByRole('dialog', { name: 'Encounters on the water' }));
+    expect(popUp.getByText(SENTENCE)).toBeTruthy();
+    // A player's reads carry neither the sentence nor the ⓘ's words.
+    const [check, rules] = await asPlayer(() => Promise.all([loadPlayersCheck(world.db, campaign), loadPlayersRules(world.db, campaign)]));
+    for (const read of [check, rules]) expect(JSON.stringify(read)).not.toContain('boat crosses');
+    cleanup();
+    render(<PlayersRules rules={rules!} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Rules' }));
+    expect(screen.queryByRole('button', { name: /^About / })).toBeNull();
+    expect(screen.queryByText(SENTENCE)).toBeNull();
+  });
+
+  // Purpose (gpp-7): with no sentence in the pack's check, the Rules sheet has no ⓘ for it.
+  it('a check with no sentence of its own has no ⓘ', async () => {
+    const { row } = await atTheJetty(false);
+    gmCard(row);
+    await userEvent.click(await screen.findByRole('button', { name: 'Rules' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Rules' }));
+    await sheet.findByRole('switch', { name: /Encounters on the water/ });
+    expect(sheet.queryByRole('button', { name: /^About / })).toBeNull();
   });
 
   // Purpose (page 92 part 2, 92-6): a tap on a rule's eye closes it to players at once with no toast; a second tap opens

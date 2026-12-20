@@ -373,6 +373,7 @@ export function readPackJson(fileText: string): ReadResult {
       continue;
     }
     const seen = new Set<string>();
+    let levels = 0;
     value.forEach((raw, index) => {
       if (!isObject(raw)) return problems.push(`${key}: entry ${index + 1} isn't an entry; skipped.`);
       // A patch has no id of its own in the file (07, of-13): its place in the list names it, so an update replaces
@@ -504,8 +505,14 @@ export function readPackJson(fileText: string): ReadResult {
         }
       }
       // A person keeps their place in the pack's list (`order`, the importer's; 07 §5, TC4): a place's sheet lists its
-      // people in it, so the pack's writer puts the keeper first. Never written back to a file (exportPack).
-      entries.push({ kind, packEntryId: id, name, data: kind === 'npc' ? { ...data, order: index } : data });
+      // people in it, so the pack's writer puts the keeper first. So does a dungeon's level (a place with a `vtt` block;
+      // dmr-r1, lowest first; #1417 item 6): the big map orders the levels by it, whatever order the database reads them
+      // back in. A level is numbered among the levels only, so another place added or taken out leaves the levels'
+      // `order` as it was (an Update compares data whole). Never written back to a file (exportPack, which lists the
+      // levels in it).
+      const level = kind === 'location' && isObject(data.vtt);
+      const order = kind === 'npc' ? index : level ? levels++ : undefined;
+      entries.push({ kind, packEntryId: id, name, data: order === undefined ? data : { ...data, order } });
     });
   }
 

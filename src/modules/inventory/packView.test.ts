@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { combineEncumbrance } from './encumbrance.ts';
 import type { InventoryLine } from './inventory.ts';
-import { amountText, atHandAction, packRowLine, rowWeight, atHandLines, inWeaponBlock, lightCarriesUse, oneUpVerb, countWords, groupPack, markerOf, possessive, roomLeft, shownName, stackable, wornText } from './packView.ts';
+import { amountText, atHandAction, packRowLine, rowWeight, atHandLines, inWeaponBlock, lightCarriesUse, oneUpVerb, countWords, groupPack, markerOf, possessive, roomLeft, shownName, sparkShown, stackable, typeHidden, wornText } from './packView.ts';
 
 // Invented items only (hard rule 2).
 let next = 0;
@@ -151,20 +151,81 @@ describe('a row', () => {
     expect(markerOf(line('Rope'), rules)).toBeNull();
   });
 
+  // Purpose: the spark waits for the GM (MG-4 #1034, pt-25; 85-F1, 85-F1b): a hidden magic item looks plain to a player
+  // until the GM tells "magic", then keeps it; a magic item never hidden has it; the GM sees it always.
+  describe('the spark (MG-4)', () => {
+    const ring = (over: Partial<InventoryLine> = {}) => line('Plain silver ring', { category: 'magic-ring', identified: false, revealedFields: [], ...over });
+
+    it('hides the spark from a player while "magic" is untold', () => {
+      expect(sparkShown(ring(), false)).toBe(false);
+      expect(markerOf(ring(), rules)).toBeNull();
+      expect(markerOf(ring(), rules, { gm: false })).toBeNull();
+    });
+
+    it('shows the spark to a player once the GM tells "magic", and with the true name told too', () => {
+      expect(sparkShown(ring({ revealedFields: ['magic'] }), false)).toBe(true);
+      expect(markerOf(ring({ identified: true, revealedFields: ['magic', 'name'] }), rules)).toBe('magic');
+    });
+
+    it('shows the spark once "magic" is told on a magic item whose category says nothing (a bonus sword)', () => {
+      expect(markerOf(line('Old sword', { category: 'weapon', identified: false, revealedFields: ['magic'] }), rules)).toBe('magic');
+    });
+
+    it('hides it again from a player when the GM shuts the spark while the true name stays told (B5, B6)', () => {
+      expect(markerOf(ring({ identified: true, revealedFields: ['name'] }), rules)).toBeNull();
+    });
+
+    it('shows the spark on a magic item that was never hidden', () => {
+      expect(markerOf(line('Glow wand', { category: 'magic-wand', identified: true, revealedFields: [] }), rules)).toBe('magic');
+      expect(markerOf(line('Glow wand', { category: 'magic-wand' }), rules)).toBe('magic');
+    });
+
+    it('always shows the spark to the GM, hidden or not', () => {
+      expect(sparkShown(ring(), true)).toBe(true);
+      expect(markerOf(ring(), rules, { gm: true })).toBe('magic');
+      expect(markerOf(ring({ identified: true, revealedFields: ['name'] }), rules, { gm: true })).toBe('magic');
+    });
+
+    // Purpose (review of PR 1060, finding 1, second delta finding 3, third delta finding 3; pt-25; Francis's ruling (b)
+    // of 20 Dec): a player reads no type on a thing still hidden, whatever category its line carries (the face's "ring"
+    // as the database sends it, or the true one), so a plain unidentified thing says none either; once "magic" is told,
+    // on one never hidden, or with the true name told (the line then carries the face's category, "Type Ring"), the type
+    // shows; the GM always reads it.
+    it('leaves the type out for a player while the thing is not identified and its magic untold, whatever its category', () => {
+      expect(typeHidden(ring(), false)).toBe(true);
+      expect(typeHidden(ring({ category: 'ring' }), false)).toBe(true);
+      expect(typeHidden(line('Rope', { identified: false }), false)).toBe(true);
+      expect(typeHidden(ring({ identified: true, revealedFields: ['name'], category: 'ring' }), false)).toBe(false);
+      expect(typeHidden(ring({ revealedFields: ['magic'] }), false)).toBe(false);
+      expect(typeHidden(line('Old sword', { category: 'weapon', identified: false, revealedFields: ['magic'] }), false)).toBe(false);
+      expect(typeHidden(line('Glow wand', { category: 'magic-wand' }), false)).toBe(false);
+      expect(typeHidden(line('Rope'), false)).toBe(false);
+      expect(typeHidden(ring(), true)).toBe(false);
+      expect(typeHidden(ring({ category: 'ring' }), true)).toBe(false);
+    });
+
+    it('gives a plain thing no spark, for anyone', () => {
+      expect(markerOf(line('Rope', { identified: false }), rules, { gm: true })).toBeNull();
+      expect(markerOf(line('Rope'), rules)).toBeNull();
+    });
+  });
+
   // Purpose: an item marked `treasure: true` is treasure whatever its category (bq3-9): the row's marker says so.
   it('marks an item that says treasure: true as treasure', () => {
     expect(markerOf(line('Heron idol', { category: 'art', details: { treasure: true } }), rules)).toBe('treasure');
   });
 
-  // Purpose (FB-10, #1395): once one piece of an item's magic is told (its bonus, and with it "That it's magic"), a
-  // player's row shows the magic marker though its category is plain; nothing told, no marker; the GM's own row keeps
-  // the category's marker alone; treasure still wins over a told magic.
-  it('marks a plain item magic for a player once a piece of its magic is told, and not for the GM', () => {
+  // Purpose (FB-10, #1395; Francis, 20 Dec, first review of PR 1060 finding 3): once one piece of an item's magic is
+  // told (its bonus, and with it "That it's magic"), a player's row shows the magic marker though its category is plain;
+  // nothing told, no marker; the GM's own row shows it too ("to the GM always"), and on an untold plain thing shows none;
+  // treasure still wins over a told magic.
+  it('marks a plain item magic for a player and the GM once a piece of its magic is told', () => {
     const cutlass = line('Notched cutlass', { category: 'weapon', identified: false, revealedFields: ['magic', 'bonus'] });
     expect(markerOf(cutlass, rules)).toBe('magic');
     expect(markerOf({ ...cutlass, revealedFields: [] }, rules)).toBeNull();
     expect(markerOf({ ...cutlass, revealedFields: ['bonus'] }, rules)).toBeNull();
-    expect(markerOf(cutlass, rules, { gm: true })).toBeNull();
+    expect(markerOf(cutlass, rules, { gm: true })).toBe('magic');
+    expect(markerOf({ ...cutlass, revealedFields: [] }, rules, { gm: true })).toBeNull();
     expect(markerOf(line('Glow wand', { category: 'magic-wand' }), rules, { gm: true })).toBe('magic');
     expect(markerOf({ ...cutlass, category: 'gem' }, rules)).toBe('treasure');
   });

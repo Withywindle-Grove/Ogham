@@ -7,8 +7,8 @@
 //   2. A 0 entry: Set stays a button and its tap says why in a pop-up that fits the screen.
 //   3. 72-G3: Set changes the head to "Session 2.", with no toast (the head shows it, 92-T; #1342).
 //   4. Session 999: the head's link keeps to its line and its 44 px.
-//   5. On a phone the band's session line is hidden, as built (T8a: the top bar names the campaign), so there is no
-//      link there (⚑ in the ticket's status).
+//   5. On a phone the session line is in the small line at the band's top (gpp-3, 93-P8; #1385, replacing T8a's hidden
+//      line), its "Session 4." the link, 44 px tall, opening the pop-up. From 600 px the link is in the Menu bar.
 //   Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no serious
 //   accessibility problem; at 1180 × 820, the PC and 375 px, in light and dark.
 // Named pictures go to test-results/layout-screens for sitting C.
@@ -52,10 +52,16 @@ for (const size of SIZES) {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
       if (size.name === 'phone') {
-        // Purpose 5: the phone's band hides the session line (T8a), so no link stands there.
-        test('no session line on a phone, as built', async ({ page }) => {
+        // Purpose 5 (gpp-3, 93-P8; #1385, which replaced T8a's hidden line): on a phone the session line is in the small
+        // line at the band's top, its "Session 4." the link, 44 px tall, opening the pop-up inside the screen.
+        test("the link in the band's top line on a phone", async ({ page }) => {
           await openScene(page, 4);
-          await expect(page.getByRole('button', { name: 'Session 4. Change the number' })).toBeHidden();
+          const link = page.getByRole('region', { name: 'Time' }).getByRole('button', { name: 'Session 4. Change the number' });
+          await expect(link).toBeVisible();
+          expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+          await link.click();
+          await expect(page.getByRole('dialog', { name: 'Session number' })).toBeVisible();
+          await insideScreen(page, 'Session number');
           expect(await layoutProblems(page)).toEqual([]);
           expect(await accessibilityProblems(page)).toEqual([]);
         });

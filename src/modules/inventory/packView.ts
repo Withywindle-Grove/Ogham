@@ -90,14 +90,39 @@ function stashGroups(all: InventoryLine[], byName: (a: InventoryLine, b: Invento
 }
 
 /**
- * A small marker for magic or treasure: treasure by isTreasure (bq3-9), magic from the category; for a player, also once
- * any piece of its magic is told ("That it's magic" is told with it: tell_item, pick 6; FB-10, #1395, Francis 19 Dec
- * 05:18 UTC). `gm`: the GM's own view keeps the category's marker alone, as before (the ruling's scope).
+ * Whether the spark shows on a line (MG-4 #1034, pt-25; frames 85-F1, 85-F1b): once the GM has told "magic", for good;
+ * on a magic item never hidden (its true name never told, as `hiddenFacts` reads it: B5, B6); to the GM always, by its
+ * category or a told "magic" (Francis, 20 Dec, narrowing FB-10). A hidden magic item, and one whose spark the GM shut
+ * while its true name stays told, looks plain to a player. Magic is read from the category, as before; a told "magic"
+ * says it whatever the category.
+ */
+export function sparkShown(line: Pick<InventoryLine, 'category' | 'identified' | 'revealedFields'>, gm: boolean): boolean {
+  const told = line.revealedFields ?? [];
+  const magicCategory = /(^|-)magic(-|$)/.test(line.category);
+  // The GM's own view: always, on a magic category or a thing told magic whatever its category (spec 10b "to the GM
+  // always"; Francis, 20 Dec 00:00 UTC, first review of PR 1060 finding 3, narrowing FB-10's "category alone").
+  if (told.includes('magic')) return true;
+  if (gm) return magicCategory;
+  return magicCategory && line.identified !== false && !told.includes('name');
+}
+
+/**
+ * Whether a line's type is left out for who looks (review of PR 1060; pt-25, hard rule 5; ruling (b), 20 Dec, 85-F1): a
+ * player reads no type on a line not identified whose "magic" is untold, whatever category it carries (the database sends
+ * the face's, "ring"), so the type never tells magic from plain. The GM's view as the player reads the face too
+ * (`asPlayerSees`, playerFace.ts). The GM's own view reads it always.
+ */
+export function typeHidden(line: Pick<InventoryLine, 'identified' | 'revealedFields'>, gm: boolean): boolean {
+  return !gm && line.identified === false && !(line.revealedFields ?? []).includes('magic');
+}
+
+/**
+ * A small marker for magic or treasure: treasure by isTreasure (bq3-9), magic by the spark's rule for who looks
+ * (`sparkShown`; a player unless `gm`, so a reader that forgets says less, hard rule 5).
  */
 export function markerOf(line: InventoryLine, rules: EncumbranceRules, { gm = false }: { gm?: boolean } = {}): 'magic' | 'treasure' | null {
   if (isTreasure(line, rules)) return 'treasure';
-  if (/(^|-)magic(-|$)/.test(line.category)) return 'magic';
-  return !gm && (line.revealedFields ?? []).includes('magic') ? 'magic' : null;
+  return sparkShown(line, gm) ? 'magic' : null;
 }
 
 // A figure with its thousands mark ("4,995 coins", review of PR 1053), as the load line writes it.

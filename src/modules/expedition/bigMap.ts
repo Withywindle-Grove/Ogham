@@ -13,7 +13,7 @@ import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 import type { GridDoor, GridWall, Square } from './dungeonMaps.ts';
 import type { TurnFeet } from './gridFeet.ts';
-import { levelOf, type LevelPlace } from './levelFile.ts';
+import { inLevelOrder, levelOf, type LevelPlace } from './levelFile.ts';
 import { readRoute } from '../library/routes.ts';
 import { doorOfRoute, inRoom, readDoorPoint, readLevelMap, type LevelRoom } from './levelMap.ts';
 import type { SquarePoint } from './vttReader.ts';
@@ -100,23 +100,24 @@ export function readGridRow(row: unknown): LevelGridRow | null {
 
 /**
  * The levels around a pack place: the levels (places with a `vtt` block) that share the place's level's parent, in the
- * pack's order. Null when it couldn't be read; 'none' when the place is on no level.
+ * pack's order (`inLevelOrder`). Null when it couldn't be read; 'none' when the place is on no level.
  */
 export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack?: { packId: string; entryId: string } | null }): Promise<BigMapLevels | 'none' | null> {
   if (!place.pack) return 'none';
   const { packId, entryId } = place.pack;
   const [locations, routes, reveals] = await Promise.all([
-    readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['parentId', 'vtt', 'key'] }).then(rowsOf),
+    readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['parentId', 'vtt', 'key', 'order'] }).then(rowsOf),
     readEntries(db, { packIds: [packId], kinds: ['route'] }).then(rowsOf),
     loadWayReveals(db, campaignId, packId),
   ]);
   if (!locations || !routes || !reveals) return null;
-  const places: (LevelPlace & { name: string; key: string | null })[] = locations.map((row) => ({
+  const places: (LevelPlace & { name: string; key: string | null; order: number | null })[] = locations.map((row) => ({
     id: row.packEntryId,
     name: row.name,
     parentId: typeof row.data.parentId === 'string' ? row.data.parentId : null,
     vtt: readLevelMap(row.data) !== null,
     key: typeof row.data.key === 'string' ? row.data.key.trim() || null : typeof row.data.key === 'number' ? String(row.data.key) : null,
+    order: typeof row.data.order === 'number' && Number.isFinite(row.data.order) ? row.data.order : null,
   }));
   const byId = new Map(places.map((p) => [p.id, p]));
   // The level's own row, from the same read (one pack's places, as written).
@@ -124,7 +125,7 @@ export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack
   const levelId = levelOf(entryId, byId);
   const level = levelId ? byId.get(levelId) : undefined;
   if (!level) return 'none';
-  const siblings = places.filter((p) => p.vtt && p.parentId === level.parentId);
+  const siblings = inLevelOrder(places.filter((p) => p.vtt && p.parentId === level.parentId));
   const ids = siblings.map((p) => p.id);
   const made = await db.from('places').select('id, pack_entry_id').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false).in('pack_entry_id', ids);
   if (made.error) return null;

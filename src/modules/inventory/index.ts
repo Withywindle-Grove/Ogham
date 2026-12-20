@@ -3,7 +3,8 @@ import type { CommandRegistry } from '../../core/commands.ts';
 import { recharge, revealCharges, revealSpent, setCharges, useCharge } from './charges.ts';
 import { setCarryingTreasure } from './treasureSwitch.ts';
 import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin } from './purse.ts';
-import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, useItem } from './inventory.ts';
+import { divideStash } from './stashDivide.ts';
+import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, untellItem, useItem } from './inventory.ts';
 
 export function registerInventory(registry: CommandRegistry): void {
   registry.register(addItem);
@@ -38,4 +39,7 @@ export function registerInventory(registry: CommandRegistry): void {
   registry.register(spendCoin);
   registry.register(giveCoin);
   registry.register(takeCoin);
+  // MG-1 (#1031): divide the stash in one step, and the GM hides a told fact again.
+  registry.register(divideStash);
+  registry.register(untellItem);
 }

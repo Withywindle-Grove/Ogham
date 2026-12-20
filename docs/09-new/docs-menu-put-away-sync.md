@@ -1,1 +1,0 @@
-- 2026-12-13 — [process] Menu put-away docs-sync: the card words in 05 (Player screen) now say the head holds the portrait and statuses only on a tablet and a PC (mpd-4); ruling `menu-put-away-b-2026-12-11.md` marked absorbed; 06 rows were already current from the build — Why: the loop is on main (#1182), so its ruling is absorbed
