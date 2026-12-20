@@ -4,6 +4,7 @@
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ActionBar, ButtonRow, InfoButton, ListRow, OptionRow, RowList, WarningSign } from './parts.tsx';
 import { GroupToggle, RuleSourceGroup, type RuleSourceRow } from './ruleRows.tsx';
+import { scrollIntoViewOwn } from './ownScroll.ts';
 import './organisms.css';
 
 /** A working panel for the GM's note on a sent-back character: in the page, its space kept, until resent. */
@@ -277,7 +278,7 @@ export function RulesForThisCampaign({
     const id = opened.current;
     if (id === null || !open.includes(id)) return;
     opened.current = null;
-    groupEls.current.get(id)?.scrollIntoView?.({ block: 'start' });
+    scrollIntoViewOwn(groupEls.current.get(id), { block: 'start' });
   }, [open]);
   return (
     <section className="campaign-rules" aria-label={label}>
