@@ -74,8 +74,14 @@ async function checkGroup(page: Page, actions: Locator, words: string[]): Promis
 /** The edit mark stands beside "Edit first", never over it. */
 async function checkEditMark(actions: Locator) {
   const edit = actions.getByRole('button', { name: 'Edit first' });
-  const [icon, button] = await Promise.all([edit.locator('svg').boundingBox(), edit.boundingBox()]);
-  expect(icon!.y + icon!.height).toBeGreaterThan(button!.y + button!.height / 2);
+  // Both boxes in one frame: on a phone the sheet slides up for 200 ms, and two separate reads caught it at two
+  // heights (CI WebKit, 20 Dec: the icon 42 px "above" its own button).
+  const { iconBottom, middle } = await edit.evaluate((b) => {
+    const icon = b.querySelector('svg')!.getBoundingClientRect();
+    const button = b.getBoundingClientRect();
+    return { iconBottom: icon.bottom, middle: button.top + button.height / 2 };
+  });
+  expect(iconBottom).toBeGreaterThan(middle);
 }
 
 async function checkPageAndShoot(page: Page, actions: Locator, picture: string) {
