@@ -1822,6 +1822,11 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
     });
 }
 
+// #1133 group c's pictures (review of PR 1439; tests/layout/campaignScreens1133cScenes.spec.ts), a block of its own:
+// ?g1133c=<scene>, the scenes in src/testing/la1133cCScenes.ts, after the creation world so they can change it.
+const g1133cScene = new URLSearchParams(window.location.search).get('g1133c');
+if (g1133cScene) (await import('./la1133cCScenes.ts')).seed1133cC(world, g1133cScene, { gm, sam, campaign, wren });
+
 // The GM's approval card with scores (plan dec-15 row 9, caf-8), only with ?gmWaiting=1: "The Fen Reckoning" on the
 // invented fixture pack, where Jo's Tam, a bog folk Lantern Warden, waits for the GM (Priya, ?as=gm). Tam's scores were
 // all left at the average (2d8: 9), none rolled; the kindred moved two of them (Nimbleness up one, Grit down one), so
@@ -4291,6 +4296,8 @@ const playerTurn = new URLSearchParams(window.location.search).get('playerTurn')
 const gmTurn = new URLSearchParams(window.location.search).get('gmTurn');
 const hiddenHere = new URLSearchParams(window.location.search).get('hiddenHere');
 const trap = new URLSearchParams(window.location.search).get('trap');
+// #1133 C, group f: five sheets no other scene opens, drawn alone (src/testing/la1133cScenes.tsx).
+const la1133c = new URLSearchParams(window.location.search).get('la1133c');
 const bigMap = new URLSearchParams(window.location.search).get('bigMap');
 const playersMap = new URLSearchParams(window.location.search).get('playersMap');
 if (playersMap) {
@@ -4414,6 +4421,14 @@ if (playersMap) {
   createRoot(root).render(
     <StrictMode>
       <PlayersPlaceCardLayoutPage state={placeCard} />
+    </StrictMode>,
+  );
+} else if (la1133c) {
+  // #1133 C, group f's pictures (la1133cF.spec.ts): its own block, so nothing else on this page changes.
+  const { La1133cScene } = await import('./la1133cScenes.tsx');
+  createRoot(root).render(
+    <StrictMode>
+      <La1133cScene scene={la1133c} db={harnessDb(world.db)} gm={gm} campaignId={campaign} />
     </StrictMode>,
   );
 } else if (mapParts) {

@@ -90,10 +90,23 @@
   color: var(--ink);
 }
 
-.picker__note {
-  font-size: var(--text-meta);
-  color: var(--muted);
-  line-height: 1.4;
+/* #1133 R4-2: the new campaign button with its ⓘ beside it. */
+.picker__new-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.picker__new-row .picker__new {
+  flex: 1;
+  min-width: 0;
+}
+
+/* #1133 R4-1: the invite code's label with its ⓘ. */
+.invite-box__label-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .invite-box {

@@ -411,7 +411,7 @@ for (const size of [
       await page.getByRole('article', { name: 'Rope, 50 ft' }).getByRole('button', { name: 'Edit as homebrew' }).click();
       const form = page.getByRole('form', { name: 'Edit Rope, 50 ft' });
       await form.getByLabel('Weight (coins)').fill('20');
-      // Exact: the form's "Saved in this campaign's homebrew…" info button also holds "Save".
+      // Exact: the form's ⓘ beside Save is a button whose name starts "Saved in this campaign's homebrew" (group b).
       await form.getByRole('button', { name: 'Save', exact: true }).click();
       let ask = page.getByRole('dialog', { name: 'Make your edit count?' });
       await expect(ask.getByRole('button', { name: 'Put yours on top' })).toBeVisible();

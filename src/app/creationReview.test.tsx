@@ -542,6 +542,9 @@ describe('the creation review (cr-18)', () => {
     expect(notSent.getByText('Your GM didn’t get it')).toBeTruthy();
     expect(notSent.getByRole('button', { name: 'Try again' }).className).toContain('button-primary');
     expect(notSent.getByRole('button', { name: 'Save and leave' })).toBeTruthy();
+    // #1133 R3-9: both draw an icon left of their words.
+    expect(notSent.getByRole('button', { name: 'Try again' }).querySelector('svg.icon')).not.toBeNull();
+    expect(notSent.getByRole('button', { name: 'Save and leave' }).querySelector('svg.icon')).not.toBeNull();
     await user.click(notSent.getByRole('button', { name: 'Close' }));
     online.mockReturnValue(true);
     await user.click(screen.getByRole('button', { name: 'Send to the GM' }));
@@ -687,6 +690,9 @@ describe('the creation review (cr-18)', () => {
     // la-4 (79-4 G2; #1121): the pair is one button group inside the foot's own box, in the same order.
     const group = sheet.getByRole('button', { name: 'Keep going' }).closest('.dialog__actions > .button-group');
     expect([...(group?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toEqual(['Keep going', 'Start over']);
+    // #1133 R3-10: Start over draws the turned-back arrow; Keep going has no icon that fits.
+    expect(sheet.getByRole('button', { name: 'Start over' }).querySelector('svg.icon')).not.toBeNull();
+    expect(sheet.getByRole('button', { name: 'Keep going' }).querySelector('svg.icon')).toBeNull();
     await user.click(sheet.getByRole('button', { name: 'Keep going' }));
     expect(tams()).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Start over' }));

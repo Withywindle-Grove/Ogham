@@ -3,8 +3,9 @@
 // What it checks, in plain words:
 //   1. 82-13 C: the turn tile holds "What do you do?" across it, at least 44 px tall, ringed in the lit-light glow; the
 //      weather tile beside it shows its icon; after Ready the button reads "Search, ready" with no ring.
-//   2. 82-3: the sheet's title, counter, actions, line, Ready (the one accent) and "The party this turn"; a tap on
-//      Ready with nothing chosen opens its pop-up from Ready (92-T).
+//   2. 82-3: the sheet's title, counter, actions, Ready (the one accent) and "The party this turn", its how-to line
+//      behind an ⓘ beside the title (#1133 C-33, Francis 2026-12-19); a tap on Ready with nothing chosen opens its
+//      pop-up from Ready (92-T).
 //   3. Messy data: a long activity, a long name and the player's own words wrap inside the sheet; two characters of one
 //      player each have a button; each weather icon draws in its tile.
 //   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
@@ -64,10 +65,14 @@ for (const size of SIZES) {
         await page.evaluate(() => document.fonts.ready);
         await expect(sheet.getByText('Wenna, turn 14')).toBeVisible();
         await expect(sheet.getByRole('button', { name: 'Search' })).toHaveAttribute('aria-pressed', 'true');
-        await expect(sheet.getByText("Select one of these actions and describe to the GM what you'd like to accomplish this turn.")).toBeVisible();
+        // #1133 C-33 (Francis, 2026-12-19): the how-to line is behind an ⓘ beside the sheet's title, not on its face.
+        const line = "Select one of these actions and describe to the GM what you'd like to accomplish this turn.";
+        await expect(sheet.getByText(line)).toHaveCount(0);
+        await expect(sheet.getByRole('button', { name: line })).toBeVisible();
         await expect(sheet.locator('.button-primary')).toHaveCount(1);
         await expect(sheet.getByRole('region', { name: 'The party this turn' }).getByRole('listitem')).toHaveCount(3);
         await page.screenshot({ path: `test-results/layout-screens/82-3-turn-sheet-${size.name}-${scheme}.png` });
+        if (scheme === 'light' && size.name !== 'pc') await page.screenshot({ path: `test-results/layout-screens/1133c-f-turn-sheet-${size.width}-light.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         // Ready with nothing chosen: from the tile, a fresh sheet.
@@ -88,7 +93,7 @@ for (const size of SIZES) {
         await page.evaluate(() => document.fonts.ready);
         await expect(sheet.getByLabel('What they do')).toBeVisible();
         const frame = await box(sheet);
-        for (const part of await allOf(sheet.locator('.button-row button, .turn-actions__row, .turn-actions__hint'), { atLeast: 1 })) {
+        for (const part of await allOf(sheet.locator('.button-row button, .turn-actions__row'), { atLeast: 1 })) {
           const at = await box(part);
           expect(at.x + at.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
         }
