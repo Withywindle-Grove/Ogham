@@ -243,6 +243,27 @@ describe('the feeders of Waiting for you (S8b)', () => {
     expect(document.querySelector('.rest-panel')!.closest('[role="dialog"]')).toBeTruthy();
   });
 
+  // Purpose (#1505, Francis's game feedback, 20 Dec): once the GM has answered for everyone in the sheet, the rest is
+  // no longer an item waiting for the GM, though the sheet stays open until closed; Next turn still applies it.
+  it('takes "Rest is due" out of what waits once everyone has answered, and Next turn still applies it', async () => {
+    const t = await table();
+    scene(t);
+    const user = userEvent.setup();
+    for (const to of [2, 3, 4]) await nextTurn(user, to);
+    await within(await screen.findByRole('region', { name: 'Waiting for you' })).findAllByRole('button', { name: 'Answer, Rest is due' }, { timeout: 5000 });
+    await openWaiting(user, 'Rest is due');
+    await user.click(await panel().findByRole('button', { name: 'Answer, Rest is due' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rest is due' });
+    await user.click(within(dialog).getByRole('button', { name: /^Wren: .*Tap to change$/ }));
+    // The sheet stays open with the answer in it, so the GM can still flip it.
+    expect(await within(dialog).findByRole('region', { name: 'Rest due, 1 of 1 answered' })).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: /^Close/ }));
+    expect(await notWaiting(user, 'Rest is due')).toBe(true);
+    await nextTurn(user, 5);
+    // Next turn applied the answer: Wren's rest row says she rested.
+    await waitFor(() => expect(world.tables.character_rests.some((r) => r.rested_at !== null)).toBe(true));
+  });
+
   // Purpose (sf-4, F5 a): an encounter check's hit is one item, the encounter's one card, with the check's note for
   // its words and its Done the card's own accent (F-059's tiers, 92-12: no run to start); the hit's own card is not a
   // second item. Done closes it.

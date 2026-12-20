@@ -81,6 +81,13 @@ export function restFlows(input: {
 }
 
 /**
+ * Whether an open flow still waits for answers (#1505, Francis's game feedback, 20 Dec): once every member has
+ * answered, nothing waits for the GM, so the "Rest is due" item leaves Notices and the "!"; the answers still apply
+ * with the next move (B5).
+ */
+export const restAwaitsAnswers = (flow: RestFlow): boolean => flow.open && flow.answered < flow.members.length;
+
+/**
  * The groups whose rest a forced march makes due tonight (D4, ruled 2026-11-03 SC-4-3 A): today's travel row counts a
  * forced march, and the group has a camp for that same day that Next day hasn't applied yet.
  */
