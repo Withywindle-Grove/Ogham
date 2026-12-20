@@ -419,13 +419,14 @@ describe('Move on, wired to the time strip', () => {
       );
     }
     render(<Rereads />);
-    const user = userEvent.setup();
     const first = await screen.findByText(MOVE_ON_PLAYERS_UNREAD);
+    // The re-read stands for the log changing, not a tap on the page (a tap elsewhere would close the toast, page 92
+    // part 2, ⚑ 9): the test's own button is pressed without a pointer.
     failing = false;
-    await user.click(screen.getByRole('button', { name: 'Re-read' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Re-read' }));
     await waitFor(() => expect(world.db.rpc).toHaveBeenCalledTimes(2));
     failing = true;
-    await user.click(screen.getByRole('button', { name: 'Re-read' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Re-read' }));
     await waitFor(() => expect(world.db.rpc).toHaveBeenCalledTimes(3));
     await new Promise((r) => setTimeout(r, 200));
     // The host shows one toast at a time and draws each new one as a new element: the first still standing means no second was shown.

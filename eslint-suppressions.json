@@ -41,7 +41,7 @@
   },
   "src/app/AppUpdate.test.tsx": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 6
+      "count": 1
     }
   },
   "src/app/CallsToAdventure.tsx": {
@@ -89,11 +89,6 @@
   },
   "src/app/EquipWarning.test.ts": {
     "tome/no-screen-import": {
-      "count": 1
-    }
-  },
-  "src/app/FieldsEditor.tsx": {
-    "@typescript-eslint/no-misused-promises": {
       "count": 1
     }
   },
@@ -169,16 +164,13 @@
     }
   },
   "src/app/MarchingOrder.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    },
     "tome/max-lines": {
       "count": 1
     }
   },
   "src/app/Messages.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 3
+      "count": 2
     },
     "tome/max-lines": {
       "count": 1
@@ -254,7 +246,7 @@
   },
   "src/app/SceneTime.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 8
+      "count": 7
     },
     "tome/max-lines": {
       "count": 1

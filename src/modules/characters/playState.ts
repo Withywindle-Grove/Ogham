@@ -15,10 +15,11 @@ import { ofKindByRef } from '../library/stack.ts';
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
-/** One slot used: the pack's spell id at a spell level. A spell prepared twice is listed twice. */
+/** One slot used: the pack's spell id at a spell level. A spell prepared twice (or both ways, MP-2) is listed twice. */
 export interface PreparedSpell {
   spell: string;
   level: number;
+  reversed?: true; // memorised its reversed way (`reverseAt: "memorise"`; MP-1, MP-2): its castings counted apart (`castKey`)
 }
 
 /**
@@ -58,9 +59,18 @@ export interface CharacterPlay {
    * False with no row yet: until then, and while nothing is cast, a choice is ready at once (`firstSpellsOpen`).
    */
   restedOnce: boolean;
+  /**
+   * Set only when the character has no play row yet (`readPlay(null)`): its first Use or first pin makes the row, and
+   * the log offers no Undo on a line that made a row (`mayUndo`), so those keep their toast with Undo (review of #1337,
+   * Important 1).
+   */
+  noRow?: true;
 }
 
-const EMPTY: CharacterPlay = { pins: [], prepared: [], usesSpent: {}, acOverride: null, formId: null, chosen: null, spellsCast: {}, restedOnce: false };
+const EMPTY: CharacterPlay = { pins: [], prepared: [], usesSpent: {}, acOverride: null, formId: null, chosen: null, spellsCast: {}, restedOnce: false, noRow: true };
+
+/** Whether the character has no play row yet, so a change that makes it has no Undo in the log (see `noRow`). */
+export const noPlayRow = (play: Pick<CharacterPlay, 'noRow'>): boolean => play.noRow === true;
 
 /** The most an AC set by hand may be, either way (the database checks the same). */
 export const AC_LIMIT = 999;
@@ -69,10 +79,11 @@ export const AC_LIMIT = 999;
 export const FORM_ID_LIMIT = 80;
 export const FORM_NAME_LIMIT = 120;
 
-/** A stored spell list read safely: entries without a spell id or a whole-number level are left out. */
+/** A stored spell list read safely: entries without a spell id or a whole-number level are left out; `reversed: true` kept (MP-2). */
 export function readSpellList(value: unknown): PreparedSpell[] {
+  const way = (p: Record<string, unknown>) => (p.reversed === true ? { reversed: true as const } : {});
   return Array.isArray(value)
-    ? value.flatMap((p) => (isRecord(p) && typeof p.spell === 'string' && Number.isInteger(p.level) ? [{ spell: p.spell, level: p.level as number }] : []))
+    ? value.flatMap((p) => (isRecord(p) && typeof p.spell === 'string' && Number.isInteger(p.level) ? [{ spell: p.spell, level: p.level as number, ...way(p) }] : []))
     : [];
 }
 

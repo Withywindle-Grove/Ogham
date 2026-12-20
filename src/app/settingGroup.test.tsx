@@ -218,23 +218,50 @@ describe('the Rules tab: a follow-up that moves the load method', () => {
 });
 
 describe('the Rules tab: a GM toolkit (57-1, 57-5)', () => {
-  // Purpose: switching the toolkit off while Wren carries one of its things names Wren in the toast; its row says it is
-  // off and in use, its chapter's line says "GM toolkit off"; Undo turns it back on.
-  it('names who uses the toolkit switched off; Undo turns it back on', async () => {
+  // Purpose: switching the toolkit off while Wren carries one of its things gives no toast (an on/off control, page 92
+  // part 2, 92-6): its row says it is off and in use, its chapter's line says "GM toolkit off"; a second tap turns it
+  // back on.
+  it('says on its row who uses the toolkit switched off, with no toast; a second tap turns it back on', async () => {
     fenRules();
     const wren = world.addCharacter(campaignId, 'Wren');
     world.tables.inventory_lines.push({ id: 'line-moss', campaign_id: campaignId, actor_id: wren, name: 'Mire moss', qty: 1, source_pack_id: 'fen', source_entry_id: 'mire-moss' });
     const { user, setting } = await openRules('Fen Rules', 'Adventuring');
     const row = () => within(setting.getByRole('group', { name: 'Advice for the party' }));
     await user.click(row().getByRole('switch', { name: 'Advice for the party', checked: true }));
-    expect(await screen.findByText('Switched off Advice for the party. Wren uses it.')).toBeTruthy();
-    expect(stored()['$part:advice']).toBe('off');
     expect(await row().findByText('GM toolkit, switched off. 1 item')).toBeTruthy();
+    expect(stored()['$part:advice']).toBe('off');
     expect(row().getByText('Used by 1 character')).toBeTruthy();
+    expect(screen.queryByText('Switched off Advice for the party. Wren uses it.')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(setting.getByRole('button', { name: 'Adventuring, 3 choices, none on; GM toolkit off' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await user.click(row().getByRole('switch', { name: 'Advice for the party', checked: false }));
     expect(await row().findByText('GM toolkit, on from the start. 1 item')).toBeTruthy();
     expect(row().queryByText(/Used by/)).toBeNull();
+  });
+
+  // Purpose (#1360; page 92 part 2, 92-6): the toolkit's row glows once after its switch, in place of the toast that
+  // went, and the glow fades; the row stays unlit before the tap.
+  it('lights the toolkit’s row once after its switch, then lets the glow fade', async () => {
+    fenRules();
+    const { user, setting } = await openRules('Fen Rules', 'Adventuring');
+    const row = () => setting.getByRole('group', { name: 'Advice for the party' });
+    expect(row().classList.contains('reveal-glow')).toBe(false);
+    await user.click(within(row()).getByRole('switch', { name: 'Advice for the party', checked: true }));
+    await waitFor(() => expect(row().classList.contains('reveal-glow')).toBe(true));
+    await waitFor(() => expect(row().classList.contains('reveal-glow')).toBe(false), { timeout: 2000 });
+  });
+
+  // Purpose (#1360, review of PR 1447 finding 2; 92-6 pairs the glow with the row's words changing): on a retired
+  // campaign the switch is refused with its pop-up, nothing changes, and the row does not glow.
+  it('leaves the toolkit’s row unlit when its switch is refused on a retired campaign', async () => {
+    fenRules();
+    world.tables.campaigns.find((c) => c.id === campaignId)!.retired_at = '2026-10-22T09:00:00Z';
+    const { user, setting } = await openRules('Fen Rules', 'Adventuring');
+    const row = () => setting.getByRole('group', { name: 'Advice for the party' });
+    await user.click(within(row()).getByRole('switch', { name: 'Advice for the party', checked: true }));
+    expect(await screen.findByText(/This campaign is retired: nothing in it can change\./)).toBeTruthy();
+    expect(within(row()).getByRole('switch', { name: 'Advice for the party' }).getAttribute('aria-checked')).toBe('true');
+    expect(row().classList.contains('reveal-glow')).toBe(false);
   });
 
   // Purpose: the toolkit's ⓘ says what off does before the GM switches it.
@@ -339,16 +366,18 @@ describe('the Rules tab: a pick list and the adventures in the chapters (62-1)',
   });
 
   // Purpose: the setting's adventure is in one Adventures fold after the chapters, off until allowed; allowing it saves
-  // at once with Undo and brings its own rule under it, on (sp-4), exactly as a supplement's.
-  it('allows an adventure from the Adventures fold', async () => {
+  // at once with no toast (page 92 part 2, 92-6) and brings its own rule under it, on (sp-4), exactly as a
+  // supplement's; a second tap switches it off again.
+  it('allows an adventure from the Adventures fold, a second tap switching it off', async () => {
     withLists();
     const { user, setting } = await openRules('Fen Rules');
     await user.click(setting.getByRole('button', { name: 'Adventures, 1, none allowed' }));
     await user.click(setting.getByRole('switch', { name: /^Up the Slow River/ }));
     await waitFor(() => expect(stored()).toMatchObject({ '$part:river': 'on', 'rising-water': 'on' }));
     expect(await setting.findByText('From Up the Slow River')).toBeTruthy();
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(stored()['$part:river']).toBeUndefined());
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await user.click(setting.getByRole('switch', { name: /^Up the Slow River/ }));
+    await waitFor(() => expect(stored()['$part:river']).toBe('off'));
   });
 });
 

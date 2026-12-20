@@ -31,38 +31,26 @@
   display: block;
 }
 
-/* Three stacked buttons of 88 px and their two gaps: in a card narrower than that, the buttons stand one under
-   another, each the card's width, as they did before #1130: the met card's Again and Done (`StackedGroup`,
-   EncounterMetCard.tsx) and the waiting card's answers (below), however many. */
+/* In a card narrower than two buttons beside each other, the buttons' row stands one under another, each the card's
+   width, as it did before #1130 (`EncounterButtons`, EncounterMetCard.tsx). The row is a button group (la-4), which
+   also turns into its list by itself where a word doesn't fit its share (the Larger text). */
 @container encounter-card (max-width: 280px) {
-  .waiting-encounter > .stacked-group {
-    display: grid;
-    grid-auto-flow: row;
-  }
-
   .waiting-encounter > .waiting-encounter__answers {
     grid-auto-flow: row;
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-/* The waiting card's answers (Reveal or Revealed, Again, Done) are a button group (`ButtonGroup`; la-4, 79-4 G2): one
-   equal column each, one height, on one row while every word fits its share beside its icon; where one doesn't, the
-   group turns into its list by itself, one under another, each the card's width (a portrait tablet's card at the
-   Larger text: the second review of #1130, nit 1). The text size scales only the text tokens, through --text-scale
-   (src/ui/textSize.ts), never the rem, so no rem or px width here can follow it; the group's own measure does.
-   A card narrower than 352 px stands its three as the list already, before any word overflows: "Revealed" beside its
-   eye needs about 110 px, more than a third of a phone's card (the review of #1130, nit 5), and "Reveal" fits there,
-   so without this a tap on Reveal would turn the row into the list, and no button may move when it does (EN1 C). */
-@container encounter-card (max-width: 352px) {
-  .waiting-encounter > .waiting-encounter__answers:has(> :nth-child(3)) {
-    grid-auto-flow: row;
-    grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: 1fr;
-  }
+/* The head (F-059; 92-12): "An encounter" at the left, the reveal's eye at the right, level with it. */
+.waiting-encounter__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
-/* What was picked, a quiet line, with "Change…" at its end (EN1 B). */
+/* What was picked, a quiet line, with "Change ›" (the quiet link) at its end (EN1 B; F-059). */
 .waiting-encounter__picked {
   display: flex;
   align-items: center;
@@ -107,18 +95,15 @@
   overflow-wrap: anywhere;
 }
 
-/* Again on the buttons' row (es-2; 78-4): the small secondary, no mark, its column's width and the row's height, its
-   word the size of its neighbours' (the stacked button's 14 px), as 78-4 draws the two alike. Done beside it (78-4,
-   78-P4; sitting C fix 2) is a plain button, its tick beside the word, the same width, height and word size: in the
-   waiting card's answers and in the met card's own group of two (EncounterMetCard.tsx). */
-.waiting-encounter > .stacked-group > .waiting-encounter__again,
-.waiting-encounter > .stacked-group > .waiting-encounter__done,
+/* The buttons' row (`EncounterButtons`; F-059's tiers, 92-12 and 92-12b): each button its column's width and the
+   row's height. Again is the small secondary, no mark (es-2; 78-4); Done (78-4, 78-P4; sitting C fix 2) and Start
+   encounter are plain buttons, the icon beside the word, at their tier's own size, as 92-12 and 92-12b draw them. */
+.waiting-encounter__answers > .waiting-encounter__start,
 .waiting-encounter__answers > .waiting-encounter__again,
 .waiting-encounter__answers > .waiting-encounter__done {
   align-self: stretch;
   justify-self: stretch;
   inline-size: 100%;
-  font-size: var(--text-14);
 }
 
 .waiting-encounter__picked > button,
@@ -126,9 +111,3 @@
   flex: none;
 }
 
-/* On a phone the met card's two take half the card each (EN4 C). */
-@media (max-width: 599px) {
-  .waiting-encounter > .stacked-group {
-    display: grid;
-  }
-}

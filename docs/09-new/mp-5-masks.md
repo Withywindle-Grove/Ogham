@@ -1,0 +1,5 @@
+- 2026-12-19 — [words] The patron's pop-up (MP-5, #993; page 84, 84-N1): "Patron deity" for every patron until the pack format can say a patron's kind — Francis, 19 Dec 2026, 20:44 UTC
+- 2026-12-19 — [ui] Pray in disfavour (84-D2): the frowning mask leads the displeased Notice, in place of the warning sign — Francis, 19 Dec 2026, 20:44 UTC
+- 2026-12-19 — [ui] [words] The patron's pop-up (84-N1): no middle dots; "Day 1" with no calendar; "Full entry ›" and "Rules: Deity disfavour ›" as drawn — Francis, 19 Dec 2026, 20:44 UTC
+- 2026-12-19 — [ui] The Serves tile (84-R): the mask after the patron's name — Francis, 19 Dec 2026, 20:44 UTC
+- 2026-12-19 — [ui] The patron's masks' art approved: a smiling gold mask (favoured) and a frowning violet one (displeased) — Francis, 19 Dec 2026, 20:44 UTC

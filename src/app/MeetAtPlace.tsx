@@ -4,11 +4,14 @@
 // can meet the party (the piece-kind rule, placeMeet.ts). One such piece: the tap runs `encounter.meet` for it, and the
 // run of sheets opens over the new "An encounter" card in "Waiting for you" (runAsk.tsx asks the cards' run host).
 // Two or more: "Who do they meet?" first, the find sheet's rows, one a piece by its name and count, then "All of them";
-// a row's tap meets that piece, "All of them" every one. The pick writes nothing by itself.
+// a row's tap meets that piece, "All of them" every one. The pick writes nothing by itself. A refusal while Start
+// encounter is still on screen (one piece: no sheet between) is the pop-up from that button; from the picker's rows,
+// which give no button, the error toast (page 92 part 2, 92-8; nfg-7h).
 import { useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { meetEncounter } from '../modules/expedition/encounterPlay.ts';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
@@ -19,6 +22,7 @@ import type { Meetable } from './placeMeet.ts';
 import { useAskRun } from './runAsk.tsx';
 import { registry } from './services.ts';
 import './HoardSheet.css';
+import { sayFailed } from '../ui/onScreen.ts';
 
 /** The words of "Who do they meet?"'s last row. */
 export const ALL_OF_THEM = 'All of them';
@@ -48,18 +52,19 @@ export function useMeetAtPlace({
   label?: string;
 }): { button: ReactNode; sheet: ReactNode } {
   const show = useToast();
+  const blocked = useBlockedSheet();
   const ask = useAskRun();
   const changed = useLogChanged();
   const [picking, setPicking] = useState(false);
   const busy = useRef(false);
 
-  const meet = async (picked: readonly Meetable[]) => {
+  const meet = async (picked: readonly Meetable[], button: Element | null = null) => {
     setPicking(false);
     if (!placeId || busy.current) return;
     busy.current = true;
     const result = await runCommand(registry, db, user, meetEncounter, { campaignId, placeId, pieces: picked.map((m) => m.meet), group });
     busy.current = false;
-    if (!result.ok) return show({ text: result.message, error: true });
+    if (!result.ok) return sayFailed(blocked.explain, show, result.message, button);
     // The card is drawn by the Scene's waiting cards, read again now; the run opens over it once it is there.
     ask(result.value.id);
     changed();
@@ -67,12 +72,12 @@ export function useMeetAtPlace({
 
   const button =
     meetables.length > 0 && placeId ? (
-      <button type="button" className="button-secondary" aria-haspopup="dialog" onClick={() => (meetables.length === 1 ? void meet(meetables) : setPicking(true))}>
+      <button type="button" className="button-secondary" aria-haspopup="dialog" onClick={(event) => (meetables.length === 1 ? void meet(meetables, event.currentTarget) : setPicking(true))}>
         <Icon name="hunting-horn" size={20} />
         {label}
       </button>
     ) : null;
-  const sheet = picking ? (
+  const picker = picking ? (
     <Dialog label="Who do they meet?" over={placeName || undefined} onClose={() => setPicking(false)}>
       <RowList label="Who do they meet?" dotted>
         {meetables.map((m) => (
@@ -82,5 +87,12 @@ export function useMeetAtPlace({
       </RowList>
     </Dialog>
   ) : null;
+  const sheet =
+    picker || blocked.sheet ? (
+      <>
+        {picker}
+        {blocked.sheet}
+      </>
+    ) : null;
   return { button, sheet };
 }

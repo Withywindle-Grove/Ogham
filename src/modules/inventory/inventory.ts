@@ -30,6 +30,7 @@ import {
 import { encumbranceModeOf, rechargeDefaultOf, type EncumbranceMode } from '../../core/campaignSettings.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
+import { shownPlaceName } from '../../core/nameWords.ts';
 import type { FactId } from './hiddenFacts.ts';
 import { equipPlan } from './wieldHands.ts';
 
@@ -1017,7 +1018,7 @@ export function inventoryOf(
   return { lines: withTruths(read, pointsAtTruth(read) ? readTruths(truthRows) : []), stashId: stash ? String(stash.id) : null };
 }
 
-/** A carrier with a name to show ("Ash", "Party stash"). */
+/** A carrier with a name to show ("Ash", "Party Stash"). */
 export type NamedCarrier = CarrierRef & { name: string };
 
 /** Who can carry things in a campaign: approved characters still in play, and the Party stash. */
@@ -1042,7 +1043,7 @@ export function carriersOf(
   const carrying = actors.filter((a) => (a.approval === undefined || a.approval === 'approved') && a.status !== 'archived');
   return [
     ...carrying.map((a) => ({ campaignId, actorId: a.id, locationId: null, ownerUserId: a.owner_user_id, archived: false, name: a.name })),
-    ...places.map((l) => ({ campaignId, actorId: null, locationId: l.id, ownerUserId: null, archived: false, name: l.name })),
+    ...places.map((l) => ({ campaignId, actorId: null, locationId: l.id, ownerUserId: null, archived: false, name: shownPlaceName(l.name) })),
   ];
 }
 

@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../../core/files.ts';
 import { PIN_LIMIT } from '../../modules/characters/playState.ts';
+import { tipSays } from '../../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { addP1Character, P1_CAMPAIGN } from '../../testing/layoutP1Character.ts';
 import { Root } from '../App.tsx';
@@ -200,15 +201,15 @@ describe('the moves in a pinned one’s pop-up (FX2-6, item 4)', () => {
 });
 
 describe('the star at the limit of pins (FX2-6)', () => {
-  // Purpose 3: the star stays a button and says why.
-  it('keeps the star a button at the limit, and says why', async () => {
+  // Purpose 3: the star stays a button and says why in the pop-up from the star.
+  it('keeps the star a button at the limit, and the pop-up from the star says why', async () => {
     const full: Pins = Array.from({ length: PIN_LIMIT }, (_, i) => ({ kind: 'spell', key: `spell-${i}` }));
     const { user, stored } = await asOwnPlayer(full);
     const entry = await fromFoot(user, 'Abilities', /^Oath of light/, 'Oath of light');
     const button = star(entry)!;
     expect(button.hasAttribute('disabled')).toBe(false);
     await user.click(button);
-    expect(await screen.findByRole('dialog', { name: "Can't pin Oath of light" })).toBeTruthy();
+    expect(await tipSays("Can't pin Oath of light")).toBeTruthy();
     expect(stored()).toHaveLength(PIN_LIMIT);
   });
 });

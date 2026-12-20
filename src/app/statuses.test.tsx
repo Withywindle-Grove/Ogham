@@ -15,10 +15,13 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { ICON_SET } from '../ui/iconSet.ts';
+import { Icon } from '../ui/icons.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { MarchingOrder } from './MarchingOrder.tsx';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -96,7 +99,8 @@ const toastUndo = async (text: string) => within((await screen.findByText(text))
 const statusesOn = (actor: string) => world.tables.character_statuses.filter((s) => s.actor_id === actor && s.ended_at === null && !s.undone);
 
 describe('statuses on characters', () => {
-  it("a custom status (B6): a name, What it does and Stacks; kept in the homebrew and offered next time; its effect shows under its name; Undo takes it off", async () => {
+  it("a custom status (B6): a name, What it does and Stacks; kept in the homebrew and offered next time; its effect shows under its name; no toast, and the log's Undo takes it off", async () => {
+    // Purpose: adding a custom status makes no toast (it shows in the list); the log's Undo takes it off again.
     const t = table();
     marching(t, 'gm');
     const user = userEvent.setup();
@@ -111,29 +115,37 @@ describe('statuses on characters', () => {
     expect(document.activeElement).not.toBe(within(add).getByRole('searchbox'));
     await user.type(within(add).getByRole('searchbox'), 'Muddy boots');
     expect(within(add).getByText('No status called “Muddy boots”. Make it a custom status below.')).toBeTruthy();
+    // #1133 C-68 (Francis, 2026-12-19): the Custom status row has no line under it; its fields say what it asks.
+    expect(within(add).queryByText('A name, what it does, how long.')).toBeNull();
     await user.click(within(add).getByRole('button', { name: /Custom status/ }));
+    // #1133 C-25 (Francis, 2026-12-19): Add to Wren carries the plus and Cancel the cross, at the left of their words.
+    const plus = render(<Icon name="plus" size={20} />).container.querySelector('svg')!.innerHTML;
+    expect(within(add).getByRole('button', { name: 'Add to Wren' }).firstElementChild!.innerHTML).toBe(plus);
+    expect(within(add).getByRole('button', { name: 'Cancel' }).firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.cancel.d);
     expect((within(add).getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Muddy boots');
     await user.type(within(add).getByRole('textbox', { name: 'What it does' }), 'Squelches with every step.');
     await user.click(within(add).getByRole('button', { name: 'Stacks' }));
     await user.click(within(add).getByRole('button', { name: 'Add to Wren' }));
-    expect(await screen.findByText('Added Muddy boots to Wren')).toBeTruthy();
+    await waitFor(() => expect(statusesOn(t.wren)).toHaveLength(1));
+    expect(screen.queryByText('Added Muddy boots to Wren')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(statusesOn(t.wren).map((s) => [s.name, s.source, s.condition_id, s.stacking, s.note])).toEqual([['Muddy boots', 'condition', 'muddy-boots', true, 'Squelches with every step.']]);
     // Kept in the campaign's homebrew as a condition.
     const kept = world.tables.library_entries.find((e) => e.kind === 'condition' && e.pack_entry_id === 'muddy-boots');
     expect(kept?.data).toMatchObject({ name: 'Muddy boots', notes: 'Squelches with every step.', stacks: true });
-    expect(await within(card).findByText('Squelches with every step.')).toBeTruthy();
-    expect(within(card).getByText('Lasts until removed.')).toBeTruthy();
-    // Offered next time, with its effect, like a pack condition.
+    // The log's Undo (page 92 part 2) takes it off.
+    expect(await undoNewestFromLog(world, t.users.gm, t.campaign, 'status.add')).toMatchObject({ ok: true });
+    await waitFor(() => expect(statusesOn(t.wren)).toEqual([]));
+    // Offered next time, with its effect, like a pack condition; added again from the list.
     await user.click(within(card).getByRole('button', { name: 'Add a status to Wren' }));
     add = await screen.findByRole('dialog', { name: 'Add a status to Wren' });
     await user.type(within(add).getByRole('searchbox'), 'muddy');
-    expect(await within(add).findByRole('button', { name: 'Add Muddy boots' })).toBeTruthy();
-    await user.click(within(add).getByRole('button', { name: 'Cancel' }));
+    await user.click(await within(add).findByRole('button', { name: 'Add Muddy boots' }));
+    await waitFor(() => expect(statusesOn(t.wren).map((s) => s.name)).toEqual(['Muddy boots']));
+    expect(await within(card).findByText('Squelches with every step.')).toBeTruthy();
+    expect(within(card).getByText('Lasts until removed.')).toBeTruthy();
     await user.click(within(card).getByRole('button', { name: 'Close' }));
     expect(await screen.findByRole('button', { name: 'Wren, Muddy boots. Details' })).toBeTruthy();
-    await user.click(await toastUndo('Added Muddy boots to Wren'));
-    await waitFor(() => expect(statusesOn(t.wren)).toEqual([]));
-    expect(await screen.findByRole('button', { name: 'Wren. Details' })).toBeTruthy();
   });
 
   it("a custom status can't take a name the setting has: it says to add it from the list", async () => {
@@ -153,7 +165,8 @@ describe('statuses on characters', () => {
     expect(statusesOn(t.wren)).toEqual([]);
   });
 
-  it('a family row opens the pack\'s kinds, each with its effect and Add; the duration chosen first carries over; the card shows the kind\'s name', async () => {
+  it('a family row opens the pack\'s kinds, each with its effect and Add; the duration chosen first carries over; the card shows the kind\'s name, with no toast', async () => {
+    // Purpose: adding a kind from a family makes no toast; the card lists it by name with its effect.
     const t = table();
     marching(t, 'gm');
     const user = userEvent.setup();
@@ -169,7 +182,8 @@ describe('statuses on characters', () => {
     expect(within(kinds).getAllByRole('listitem')).toHaveLength(2);
     expect(within(kinds).getByText('Bleeds a little at every step.')).toBeTruthy();
     await user.click(within(kinds).getByRole('button', { name: 'Add Reed cut' }));
-    expect(await screen.findByText('Added Reed cut to Wren')).toBeTruthy();
+    await waitFor(() => expect(statusesOn(t.wren)).toHaveLength(1));
+    expect(screen.queryByText('Added Reed cut to Wren')).toBeNull();
     expect(statusesOn(t.wren).map((s) => [s.name, s.condition_id, s.total_seconds, s.unit])).toEqual([['Reed cut', 'reed-cut', TURN, 'turn']]);
     expect(await within(card).findByText('Bleeds a little at every step.')).toBeTruthy();
   });
@@ -189,6 +203,7 @@ describe('statuses on characters', () => {
   });
 
   it('a condition found with the search bar; one that stacks shows ×2 the second time; the GM’s End it now ends it, with Undo', async () => {
+    // Purpose: adding shows in place with no toast (×2 on the second); End it now is a removal, so its toast keeps Undo.
     const t = table();
     marching(t, 'gm');
     const user = userEvent.setup();
@@ -202,7 +217,8 @@ describe('statuses on characters', () => {
       expect(within(add).getByText('Weary, stacks')).toBeTruthy();
       expect(within(add).getByText('Slow and sore.')).toBeTruthy();
       await user.click(within(add).getByRole('button', { name: 'Add Weary' }));
-      expect(await screen.findByText(time === 1 ? 'Added Weary to Wren' : 'Weary ×2 on Wren')).toBeTruthy();
+      await waitFor(() => expect(statusesOn(t.wren).map((s) => s.stacks)).toEqual([time]));
+      expect(screen.queryByText(time === 1 ? 'Added Weary to Wren' : 'Weary ×2 on Wren')).toBeNull();
       await user.click(within(card).getByRole('button', { name: 'Close' }));
     }
     expect(statusesOn(t.wren).map((s) => s.stacks)).toEqual([2]);
@@ -231,8 +247,8 @@ describe('statuses on characters', () => {
     await waitFor(() => expect(statusesOn(t.wren).map((s) => s.stacks)).toEqual([2]));
   });
 
-  // Purpose (#711): the status toast's Undo takes Weary off Wren, not a status added to Ash after it.
-  it('Undo on Wren’s new status leaves a later status added to Ash', async () => {
+  // Purpose (#711): the log's Undo of Wren's new status takes Weary off Wren, not a status added to Ash after it.
+  it('the log’s Undo on Wren’s new status leaves a later status added to Ash', async () => {
     const t = table();
     marching(t, 'gm');
     const user = userEvent.setup();
@@ -242,19 +258,26 @@ describe('statuses on characters', () => {
     const add = await screen.findByRole('dialog', { name: 'Add a status to Wren' });
     await user.type(within(add).getByRole('searchbox'), 'wea');
     await user.click(within(add).getByRole('button', { name: 'Add Weary' }));
-    expect(await screen.findByText('Added Weary to Wren')).toBeTruthy();
+    await waitFor(() => expect(statusesOn(t.wren)).toHaveLength(1));
+    expect(screen.queryByText('Added Weary to Wren')).toBeNull();
     // Meanwhile the GM adds a typed status to Ash (another row, the same kind of change), after Wren's.
     const { runCommand } = await import('../core/commands.ts');
     const { createAppRegistry } = await import('./commandRegistry.ts');
     const { addStatus } = await import('../modules/expedition/statusPlay.ts');
     const ash = { id: t.ash, campaignId: t.campaign, ownerUserId: t.jo };
     expect(await runCommand(createAppRegistry(), world.db, t.users.gm, addStatus, { target: { campaignId: t.campaign, characters: [ash], secret: false }, status: { name: 'Mud in the eyes', condition: null, timer: null, secret: false } })).toMatchObject({ ok: true });
-    await user.click(await toastUndo('Added Weary to Wren'));
+    // The newest status.add by the GM is Ash's; Wren's line is the one to undo, so undo it by its own event.
+    const wrenEvent = world.tables.events.find((e) => e.type === 'status.add')!;
+    const { runCommand: run } = await import('../core/commands.ts');
+    const { createAppRegistry: registry } = await import('./commandRegistry.ts');
+    const { undoChange } = await import('../core/undo.ts');
+    expect(await run(registry(), world.db, t.users.gm, undoChange, { campaignId: t.campaign, eventId: String(wrenEvent.id), authorUserId: t.gm })).toMatchObject({ ok: true });
     await waitFor(() => expect(statusesOn(t.wren)).toEqual([]));
     expect(statusesOn(t.ash)).toHaveLength(1);
   });
 
-  it('levels step up and down in the sheet; down from the first ends it', async () => {
+  it('levels step up and down in the sheet with no toast; down from the first ends it, and that toast stays', async () => {
+    // Purpose: a step to another level makes no toast (the sheet shows the level); the last step down ends it, with its toast.
     const t = table();
     marching(t, 'gm');
     const user = userEvent.setup();
@@ -267,9 +290,14 @@ describe('statuses on characters', () => {
     await user.click(await within(card).findByRole('button', { name: /^Dazed/ }));
     let sheet = await screen.findByRole('dialog', { name: 'Dazed' });
     expect(within(sheet).getByText('Dazed, level 1 of 3')).toBeTruthy();
+    // #1133 C-24 (Francis, 2026-12-19): Step up carries the plus, Step down the minus and Remove the cross.
+    const drawn = (name: 'plus' | 'minus') => render(<Icon name={name} size={20} />).container.querySelector('svg')!.innerHTML;
+    expect(within(sheet).getByRole('button', { name: 'Step up' }).firstElementChild!.innerHTML).toBe(drawn('plus'));
+    expect(within(sheet).getByRole('button', { name: 'Step down (ends it)' }).firstElementChild!.innerHTML).toBe(drawn('minus'));
+    expect(within(sheet).getByRole('button', { name: /^(Remove|End it now)$/ }).firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.cancel.d);
     await user.click(within(sheet).getByRole('button', { name: 'Step up' }));
-    expect(await screen.findByText('Ash is Reeling now')).toBeTruthy();
     sheet = await screen.findByRole('dialog', { name: 'Reeling' });
+    expect(screen.queryByText('Ash is Reeling now')).toBeNull();
     expect(within(sheet).getByText('Reeling (now)')).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: 'Step down' }));
     sheet = await screen.findByRole('dialog', { name: 'Dazed' });

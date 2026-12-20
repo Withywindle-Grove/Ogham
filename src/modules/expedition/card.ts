@@ -62,6 +62,8 @@ export interface CardLine {
   recharge: { lineId: string; amount: string } | null;
   /** When it falls due next, on the clock ("next at turn 16"); null when it doesn't repeat on its own. */
   nextAt: number | null;
+  /** A light's line: its owner's and its own name apart, for the light's item behind the GM's "!" (92-5). */
+  light?: { who: string; lightName: string; spell: boolean };
 }
 
 const ORDER: CardGroup[] = ['procedure', 'light', 'rest', 'gm'];

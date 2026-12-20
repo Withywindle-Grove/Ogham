@@ -100,7 +100,8 @@ import { stepTitle as guideTitle } from '../modules/characters/creationGuide.ts'
 
 import { Dialog } from '../ui/Dialog.tsx';
 import { PinnedNote, ReviewScreen } from '../ui/organisms.tsx';
-import { ErrorToast, NoticeToast, useErrorToast, useToast, type ToastRequest } from '../ui/ToastHost.tsx';
+import { NoticeToast, useErrorToast, useToast, type ToastRequest } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { reviewDetails } from './reviewDetails.ts';
 import { fromGmWords, givenToMe } from '../modules/characters/giving.ts';
@@ -391,7 +392,14 @@ function CreateCharacterSteps({
   const [breakdown, setBreakdown] = useState<{ title: string; lines: string[] } | null>(null);
   const [backstory, setBackstory] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Table 92-T: a refusal (known at once, or back while the tapped button is on screen) is the pop-up from that button,
+  // else an error toast; `setError(null)` clears nothing, the pop-up goes at the next tap.
+  const { tip: refusalTip, refuse, failed: refusedBack } = useRefusal();
+  const setError = (message: string | null) => {
+    if (message) refusedBack(message, tappedButton());
+  };
+  /** A step's save refused by the server: from the step's tapped button while it is on screen, else an error toast. */
+  const stepFailed = (message: string) => refusedBack(message, tappedButton());
   // Who they are's send that failed (follow-up E, mockup creation/13): on the foot's ▲ line, Next the retry; offline
   // says so in its own words.
   const [sendFailed, setSendFailed] = useState<string | null>(null);
@@ -985,7 +993,7 @@ function CreateCharacterSteps({
     // A trait list is listed to finish under its own id, and walked as "trait:<id>".
     const walked = traits.some((t) => t.id === step) ? `trait:${step}` : step;
     if (laterPlanned.includes(walked)) return setLater({ character: ref, creation: asRecord(data.character.creation), steps: [walked], at: 0, review: true });
-    toast({ text: `${toFinishName(step)} can't be changed here. Ask your GM.` });
+    refuse(`${toFinishName(step)} can't be changed here. Ask your GM.`);
   };
   // What each section says and every step's check, from the draft as saved.
   const buildReview = (data: ReviewData): ReviewBuilt => {
@@ -1159,7 +1167,8 @@ function CreateCharacterSteps({
       } else if (step === 'gear') {
         const rules = setting?.encumbrance;
         // The load as the Pack tab counts it (C-D1), the GM's Carrying treasure switch included (C-D2).
-        const load = rules ? carrierLoad(data.lines, c.id, rules, data.mode, data.treasureSwitch) : null;
+        // No purse yet (FB-11): coin goes only to an approved character, and this is a draft.
+        const load = rules ? carrierLoad(data.lines, c.id, rules, data.mode, data.treasureSwitch, null) : null;
         // The coin's "from …" names the pick that added it (cw-11, rc-2).
         const pickName = (listId: string) => {
           const trait = traits.find((t) => t.id === listId);
@@ -1281,7 +1290,7 @@ function CreateCharacterSteps({
         onSend={async (data) => {
           const sent = await runCommand(registry, db, user, sendCharacter, { character: refOf(data.character) });
           if (!sent.ok) {
-            toast({ text: sent.message });
+            stepFailed(sent.message);
             return false;
           }
           // The player lands on the campaign after sending (A6).
@@ -1299,11 +1308,11 @@ function CreateCharacterSteps({
         onStartOver={async (data) => {
           const gone = await runCommand(registry, db, user, deleteCharacter, { character: refOf(data.character) });
           if (!gone.ok) {
-            toast({ text: gone.message });
+            stepFailed(gone.message);
             return false;
           }
           forgetKept(user.id, campaign.id);
-          toast({ text: 'Started over: creation begins again at step 1.' });
+          // Step 1 opens again: no toast (table 92-T, a result the screen shows).
           onStartOver();
           return true;
         }}
@@ -1387,7 +1396,7 @@ function CreateCharacterSteps({
           onSave={async (book) => {
             const saved = await runCommand(registry, db, user, setSpellBook, { character, spellIds: book });
             if (!saved.ok) {
-              toast({ text: saved.message });
+              stepFailed(saved.message);
               return false;
             }
             // The picked list goes with the step's picks (cl-4), through the creation command; fixed once approved (saveToFinish).
@@ -1401,9 +1410,9 @@ function CreateCharacterSteps({
               : async (book) => {
                   // What's picked so far goes in the book; First spells goes on the To finish card.
                   const saved = await runCommand(registry, db, user, setSpellBook, { character, spellIds: book });
-                  if (!saved.ok) return toast({ text: saved.message });
+                  if (!saved.ok) return stepFailed(saved.message);
                   const listed = await saveToFinish(db, user, later.character, 'spells', true, keepList);
-                  if (!listed.ok) return toast({ text: listed.message });
+                  if (!listed.ok) return stepFailed(listed.message);
                   advance(listed.creation);
                 }
           }
@@ -1444,7 +1453,7 @@ function CreateCharacterSteps({
               ? undefined
               : async () => {
                   const listed = await saveToFinish(db, user, later.character, 'gear', true);
-                  if (!listed.ok) return toast({ text: listed.message });
+                  if (!listed.ok) return stepFailed(listed.message);
                   advance(listed.creation);
                 }
           }
@@ -1471,12 +1480,12 @@ function CreateCharacterSteps({
             const next = { ...fieldInputs, [languagesField.key]: languageText(list) };
             const fields = readFieldInputs(fieldDefs, next, { creating: true });
             if (!fields.ok) {
-              toast({ text: fields.message });
+              stepFailed(fields.message);
               return false;
             }
             const saved = await runCommand(registry, db, user, editCharacter, { character: later.character, changes: { fields: fields.values } });
             if (!saved.ok) {
-              toast({ text: saved.message });
+              stepFailed(saved.message);
               return false;
             }
             setFieldInputs(next);
@@ -1491,7 +1500,7 @@ function CreateCharacterSteps({
               ? undefined
               : () =>
                   void saveToFinish(db, user, later.character, 'languages', true).then((saved) => {
-                    if (!saved.ok) return toast({ text: saved.message });
+                    if (!saved.ok) return stepFailed(saved.message);
                     advance(saved.creation);
                   })
           }
@@ -1519,7 +1528,7 @@ function CreateCharacterSteps({
           onSave={async (picks) => {
             const saved = await runCommand(registry, db, user, editCharacter, { character: later.character, changes: { weaponSkills: picks } });
             if (!saved.ok) {
-              toast({ text: saved.message });
+              stepFailed(saved.message);
               return false;
             }
             // A weapon not the class's (R3-5) is flagged for the GM, as a closed class is.
@@ -1532,7 +1541,7 @@ function CreateCharacterSteps({
               ? undefined
               : () =>
                   void saveToFinish(db, user, later.character, 'weaponSkills', true).then((saved) => {
-                    if (!saved.ok) return toast({ text: saved.message });
+                    if (!saved.ok) return stepFailed(saved.message);
                     advance(saved.creation);
                   })
           }
@@ -1562,7 +1571,7 @@ function CreateCharacterSteps({
           onSave={async (points) => {
             const saved = await runCommand(registry, db, user, editCharacter, { character: later.character, changes: { expertise: points } });
             if (!saved.ok) {
-              toast({ text: saved.message });
+              stepFailed(saved.message);
               return false;
             }
             const done = await saveToFinish(db, user, later.character, 'expertise', false);
@@ -1580,10 +1589,10 @@ function CreateCharacterSteps({
                     const before = await loadSavedExpertise(db, later.character.id);
                     if (!before || !sameExpertise(points, readExpertise(before.expertise))) {
                       const kept = await runCommand(registry, db, user, editCharacter, { character: later.character, changes: { expertise: points } });
-                      if (!kept.ok) return toast({ text: kept.message });
+                      if (!kept.ok) return stepFailed(kept.message);
                     }
                     const listed = await saveToFinish(db, user, later.character, 'expertise', true);
-                    if (!listed.ok) return toast({ text: listed.message });
+                    if (!listed.ok) return stepFailed(listed.message);
                     advance(listed.creation);
                   })()
           }
@@ -1601,21 +1610,21 @@ function CreateCharacterSteps({
         const next = { ...fieldInputs, [trait.field.key]: traitValues(trait, picks) };
         const fields = readFieldInputs(fieldDefs, next, { creating: true });
         if (!fields.ok) {
-          toast({ text: fields.message });
+          stepFailed(fields.message);
           return false;
         }
         const saved = await runCommand(registry, db, user, editCharacter, { character: later.character, changes: { fields: fields.values } });
         if (!saved.ok) {
-          toast({ text: saved.message });
+          stepFailed(saved.message);
           return false;
         }
         setFieldInputs(next);
         const gear = await grantTraitGear(db, user, setting, later.character, trait.id, pickedGearEntry(trait.list, picks), rolled);
-        if (!gear.ok) toast({ text: gear.message });
+        if (!gear.ok) stepFailed(gear.message);
         else if (grantedWords(gear))
           toast({
             text: grantedWords(gear),
-            ...(gear.added.length > 0 ? { onUndo: () => void undoTraitGear(db, user, later.character, trait.id).then((undone) => !undone.ok && toast({ text: undone.message })) } : {}),
+            ...(gear.added.length > 0 ? { onUndo: () => void undoTraitGear(db, user, later.character, trait.id).then((undone) => !undone.ok && toast({ text: undone.message, error: true })) } : {}),
           });
         return true;
       };
@@ -1653,7 +1662,7 @@ function CreateCharacterSteps({
                     if (unchanged && toFinishOf(later.creation).includes(trait.id)) return advance(later.creation);
                     if (trait.list.rolls > 1 && picks.length > 0 && !unchanged && !(await savePicks(picks, rolled))) return;
                     const done = await saveToFinish(db, user, later.character, trait.id, true);
-                    if (!done.ok) return toast({ text: done.message });
+                    if (!done.ok) return stepFailed(done.message);
                     advance(done.creation);
                   })()
           }
@@ -1838,7 +1847,7 @@ function CreateCharacterSteps({
     const garbSwap = done.ok && !done.value.changed && (patronChanged || resumeAt === 'patron') ? await swapPatronGarb(db, user, setting, done.value.character, { level: atLevel, classRef: choice.klass.packEntryId, raceRef: choice.race?.packEntryId ?? null }, fieldDefs, next.gearHere) : null;
     const garbFailed = !!garbSwap && !garbSwap.ok;
     setBusy(false);
-    if (!done.ok) return toast({ text: done.message });
+    if (!done.ok) return stepFailed(done.message);
     // The record as the swap left it, failed or not, so Gear on a walk back never takes the old garb out twice.
     const redone = garbSwap?.creation ?? done.value.creation;
     setRedo(null);
@@ -1860,22 +1869,13 @@ function CreateCharacterSteps({
       // follow it is the ruled error alone (tr-20, tr-23: under the word limit, tr-19); the patron line is not joined
       // on, since the screen shows the patron and the leaning. A try of the garb again (the patron unchanged, the swap run) names the patron, never "Scores
       // saved.", which nothing here saved (#727 review).
-      const retried = !patronChanged && !!garbSwap && (garbFailed || (garbSwap.ok && garbSwap.creation !== null));
-      const said = byPatron?.patron
-        ? patronPickToast({
-            name: byPatron.patron.name,
-            alignment: byPatron.change && 'set' in byPatron.change ? { word: (alignmentField?.label ?? 'alignment').toLowerCase(), name: byPatron.change.set } : null,
-            cleared: byPatron.change && 'clear' in byPatron.change ? { word: (alignmentField?.label ?? 'alignment').toLowerCase(), name: byPatron.wasAlignment } : null,
-            also: byPatron.also?.label ?? null,
-          })
-        : retried && choice.patron
-          ? patronPickToast({ name: choice.patron.name })
-          : patronChanged || retried
-            ? choice.patronLater
-              ? 'Patron put off: it stays on your To finish list.'
-              : 'Patron taken off.'
-            : 'Scores saved.';
-      toast(garbFailed ? { text: GARB_SWAP_FAILED, error: true } : { text: said });
+      // Table 92-T: only a patron that changed the alignment or another field keeps its toast (a change elsewhere); the
+      // patron alone, put off, taken off, tried again or "Scores saved." show on the review (a result the screen shows).
+      const alignment = byPatron?.change && 'set' in byPatron.change ? { word: (alignmentField?.label ?? 'alignment').toLowerCase(), name: byPatron.change.set } : null;
+      const cleared = byPatron?.change && 'clear' in byPatron.change ? { word: (alignmentField?.label ?? 'alignment').toLowerCase(), name: byPatron.wasAlignment } : null;
+      const also = byPatron?.also?.label ?? null;
+      if (garbFailed) toast({ text: GARB_SWAP_FAILED, error: true });
+      else if (byPatron?.patron && (alignment || cleared || also)) toast({ text: patronPickToast({ name: byPatron.patron.name, alignment, cleared, also }) });
       setReviewVersion((v) => v + 1);
       return;
     }
@@ -1889,8 +1889,8 @@ function CreateCharacterSteps({
         void (async () => {
           // On the row the command answers (FX3-15, #941).
           const undone = done.target ? await undoLatest(registry, db, user, campaign.id, 'creation.redo', done.target) : ({ kind: 'nothing' } as const);
-          if (undone.kind !== 'undone') return toast({ text: "Couldn't undo that. Check your connection and try again." });
-          if (!undone.result.ok) return toast({ text: undone.result.message });
+          if (undone.kind !== 'undone') return toast({ text: "Couldn't undo that. Check your connection and try again.", error: true });
+          if (!undone.result.ok) return toast({ text: undone.result.message, error: true });
           // Back to the draft as it was: the old choice, the review read again.
           if (was) setChosen(was);
           setLater(null);
@@ -1898,8 +1898,8 @@ function CreateCharacterSteps({
           setWhoChange(false);
           setKeptHp(c.hpMax);
           setFieldInputs(base);
+          // The review shows it as it was: no toast (table 92-T, a result the screen shows).
           setReviewVersion((v) => v + 1);
-          toast({ text: 'Put back as it was.' });
         })();
       },
     });
@@ -2042,7 +2042,8 @@ function CreateCharacterSteps({
         if (writeAlso) setField(also.key, was.also);
         if (alignmentChanged) setField(alignmentKey, was.alignment);
       };
-      if (value)
+      // Table 92-T: the pick shows in its row, so a toast only when it changed another field too (a change elsewhere).
+      if (value && (alignmentChanged || writeAlso))
         toast({
           text: tablePickToast({ label: field.label, picked: value, alignment: alignmentChanged ? { word: alignmentWord, name: sets.name } : null, also: writeAlso ? also.label : null }),
           onUndo: undo,
@@ -2119,9 +2120,10 @@ function CreateCharacterSteps({
           // Walking back (ct3-5): the draft is made, so the guided steps open as a redo of it, every value kept.
           if (walkBack && draftRef) {
             const ref = draftRef;
+            const button = tappedButton();
             return void loadMyCharacters(db, campaign.id, user.id).then((mine) => {
               const c = mine?.find((x) => x.id === ref.id);
-              if (!c) return toast({ text: "Couldn't open the earlier steps. Check your connection and try again." });
+              if (!c) return refusedBack("Couldn't open the earlier steps. Check your connection and try again.", button);
               setRedo({ ref, character: c });
               setResumeAt('adjust');
               setResumeUnpick(false);
@@ -2140,6 +2142,8 @@ function CreateCharacterSteps({
         hint={sendFailed ?? check.hint}
         stop={!!sendFailed}
         busy={busy}
+        // Kept as a toast (not the pop-up from Next): in the tests this Next also runs on the class step's Next tap that
+        // opens Who they are, and a pop-up there would take the next tap (the Name field's). Reported for its own ticket.
         onNext={() => (check.problem ? toast({ text: check.problem }) : void send())}
       >
         <CharacterFields
@@ -2186,7 +2190,7 @@ function CreateCharacterSteps({
                   const next = now === null ? (hpAverage ?? range.min) : now + by;
                   setHpTouched(true);
                   if (next < range.min || next > range.max)
-                    return toast({ text: hpRule.dice ? `${hpRule.dice} gives ${range.min}–${range.max}.` : `Hit points run from ${range.min} to ${range.max}.` });
+                    return refuse(hpRule.dice ? `${hpRule.dice} gives ${range.min}–${range.max}.` : `Hit points run from ${range.min} to ${range.max}.`);
                   setHp(String(next));
                 }}
               />
@@ -2406,7 +2410,7 @@ function CreateCharacterSteps({
             </div>
           </Dialog>
         )}
-        <ErrorToast message={error} />
+        {refusalTip}
       </CreationStep>
     );
   }
@@ -2433,7 +2437,7 @@ function CreateCharacterSteps({
         hpAsk={hpAsk}
         traitLists={lists}
       />
-      <ErrorToast message={error} />
+      {refusalTip}
       <div className="footer-buttons">
         {/* Back to "How do you want to make them?" when the setting offers Guided. */}
         {setting?.all.some((e) => e.kind === 'class') && (
@@ -2545,7 +2549,7 @@ export function PlayerCampaign({
   };
 
   const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { tip, failed } = useRefusal();
   const [ownFields, setFieldDefs] = useState<FieldDefinition[]>([]);
   const campaignFields = hostOnStore ? (host?.fields ?? []) : ownFields;
   // A field whose option is off isn't on the cards (of-9), nor one not for the character's class or kindred (cs-3).
@@ -2623,13 +2627,14 @@ export function PlayerCampaign({
   const others = current.filter((c) => !c.active);
 
   async function makeActive(character: MyCharacter) {
-    setError(null);
+    const button = tappedButton();
     const result = await runCommand(registry, db, user, setActiveCharacter, { campaignId: campaign.id, character });
-    // Making one active goes straight to its Player screen (A8, ruled 2026-10-25).
+    // Making one active goes straight to its Player screen (A8, ruled 2026-10-25), which shows it: no toast (table
+    // 92-T, a result the screen shows). A refusal is the pop-up from the tapped button while it is on screen.
     if (result.ok) {
-      reload(`${character.name} is now your active character.`);
+      reload();
       setShowList(false);
-    } else setError(result.message);
+    } else failed(result.message, button);
   }
 
   const remove = (character: MyCharacter) => (
@@ -2738,12 +2743,13 @@ export function PlayerCampaign({
   // for approval (M1's second frame, approved 2026-11-19); Save or Cancel comes back to the list with its line.
   const editing = current.find((c) => c.id === editingId && (c.approval === 'approved' || c.approval === 'pending'));
   if (editing) {
-    const done = (message: string | null) => {
+    // Back on the list, which shows the change: no toast (table 92-T, a confirmation).
+    const done = () => {
       setEditingId(null);
-      reload(message ?? undefined);
+      reload();
     };
     return wrap(
-      <CharacterSheet key={editing.id} db={db} user={user} characterId={editing.id} backLabel="Your characters" onBack={() => done(null)} onEdited={done} />,
+      <CharacterSheet key={editing.id} db={db} user={user} characterId={editing.id} backLabel="Your characters" onBack={done} onEdited={done} />,
     );
   }
   // Edit, with the quill, at the top right of an approved or waiting character's card (tfr-4; the stacked button the
@@ -2817,7 +2823,7 @@ export function PlayerCampaign({
       <CampaignHeading db={db} user={user} campaign={campaign} editable={false} titleClassName="auth__title" />
       <RetiredBanner db={db} user={user} campaign={campaign} />
       <NoticeToast message={notice} />
-      <ErrorToast message={error} />
+      {tip}
       {characters === null && <p role="status">Opening…</p>}
       {characters === 'error' && (
         <>
@@ -2841,7 +2847,7 @@ export function PlayerCampaign({
       )}
       {active && (
         <div className="character-card" {...opensOnTap(() => setShowList(false))}>
-          <CardHeading db={db} user={user} character={active} company={companyOf(active)} onOpen={() => setShowList(false)} onPortrait={reload} action={editOn(active)}>
+          <CardHeading db={db} user={user} character={active} company={companyOf(active)} onOpen={() => setShowList(false)} onPortrait={() => reload()} action={editOn(active)}>
             <span className="auth__meta character-card__line">
               Playing, level {active.level}
               {active.hpMax !== null && `, ${active.hpMax} HP`}
@@ -2857,7 +2863,7 @@ export function PlayerCampaign({
       {others.map((character) =>
         character.approval === 'rejected' || character.approval === 'draft' ? (
           <div key={character.id} className={`character-card${character.approval === 'rejected' ? ' character-card--sent-back' : ''}`} {...opensOnTap(() => setReviewing(character.id))}>
-            <CardHeading db={db} user={user} character={character} company={companyOf(character)} onOpen={() => setReviewing(character.id)} onPortrait={reload}>
+            <CardHeading db={db} user={user} character={character} company={companyOf(character)} onOpen={() => setReviewing(character.id)} onPortrait={() => reload()}>
               <span className="auth__meta character-card__line">
                 {character.approval === 'draft' ? 'Not sent yet, tap to continue' : 'Your GM sent them back, tap to open'}
               </span>
@@ -2872,7 +2878,7 @@ export function PlayerCampaign({
               character={character}
               company={companyOf(character)}
               onOpen={character.approval === 'approved' ? () => void makeActive(character) : undefined}
-              onPortrait={reload}
+              onPortrait={() => reload()}
               action={editOn(character)}
             >
               <span className="auth__meta character-card__line">
@@ -2979,6 +2985,7 @@ function CharacterReview({
     };
   }, [db, character.id, draft]);
   const toast = useToast();
+  const { tip, refuse, failed } = useRefusal();
   // Fill in inputs for fields that arrive after the screen first opened.
   const inputs = { ...startInputs, ...fieldInputs };
   // A guided character sent back (or asked for a different level, ruled 2026-10-25): the setting's filled values
@@ -3073,14 +3080,17 @@ function CharacterReview({
   // The sent-back screen's words (cs-53, 22-G5): "Send to the GM" whether sent before or not; "Add to the party" (cs-24).
   const actionWords = atOnce && draft ? 'Add to the party' : 'Send to the GM';
 
+  // Table 92-T: a name, HP or field to fix opens its step (the tapped Send is covered), so its toast stays; the patron
+  // held and a refusal back from the server are the pop-up from the tapped Send while it is on screen.
   async function send() {
     if (busy) return;
+    const button = tappedButton();
     setAsking(null);
     if (!name.trim()) return (setEditing('who'), toast({ text: 'Give your character a name.' }));
     if (hpNow === null) return (setEditing('hp'), toast({ text: HP_ERROR }));
     // No patron yet (the lead's ruling, 2026-11-11), or a closed one kept from before: never sent so.
     const patronHeld = patronProblemIn(setting?.all ?? [], character.classRef, creation, alignmentNamesOf(fieldDefs, setting?.rulesSets ?? []));
-    if (patronHeld) return toast({ text: patronHeld });
+    if (patronHeld) return refuse(patronHeld, button);
     const fields = readFieldInputs(fieldDefs, inputs);
     if (!fields.ok) return (setEditing('details'), toast({ text: fields.message }));
     setBusy(true);
@@ -3101,12 +3111,12 @@ function CharacterReview({
     const pictureProblem = edited.ok ? await applyPortrait(db, user, character, portrait) : null;
     if (pictureProblem) {
       setBusy(false);
-      return toast({ text: pictureProblem });
+      return failed(pictureProblem, button);
     }
     const sent = edited.ok ? await runCommand(registry, db, user, draft ? sendCharacter : resubmitCharacter, { character }) : edited;
     setBusy(false);
     // The player lands on the campaign after sending (A6).
-    if (!sent.ok) return toast({ text: sent.message });
+    if (!sent.ok) return failed(sent.message, button);
     if (!draft) onSent({ text: `Sent ${name.trim()} to your GM again.` });
     else if (sent.value.approval === 'approved') onSent(await joinedToast(db, user, character.campaignId, { id: character.id, name: name.trim() }, toast));
     else onSent({ text: `Sent ${name.trim()} to your GM.` });
@@ -3116,7 +3126,7 @@ function CharacterReview({
     if (!isReviewStep(id)) return;
     if (FIXABLE.has(id)) setEditing(id);
     else if (SHOPPING.has(id) && canShop) setShopping(true);
-    else toast({ text: `${stepTitle(id)} can't be changed here. Ask your GM if it needs to.` });
+    else refuse(`${stepTitle(id)} can't be changed here. Ask your GM if it needs to.`);
   };
   const firstFix = asking?.find((item) => item.fixable);
   const fix = (step: ReviewStep) => (SHOPPING.has(step) ? setShopping(true) : setEditing(step));
@@ -3161,6 +3171,7 @@ function CharacterReview({
 
   return (
     <>
+      {tip}
       {/* In the book's type (cs-53), as the review is. */}
       <BookType>
       <ReviewScreen
@@ -3344,7 +3355,7 @@ function CardHeading({
   company: string | null;
   children: ReactNode;
   onOpen?: () => void;
-  onPortrait?: (message: string) => void;
+  onPortrait?: () => void;
   /** The card's own button at its top right (Edit, tfr-4), beside the name and its lines. */
   action?: ReactNode;
 }) {
@@ -3388,7 +3399,7 @@ function QuickPortrait({
   db: Db;
   user: CurrentUser;
   character: MyCharacter;
-  onDone: (message: string) => void;
+  onDone: () => void;
   /** The picture itself, which is what's tapped. */
   children: ReactNode;
 }) {
@@ -3408,7 +3419,8 @@ function QuickPortrait({
       const image = await shrinkImage(file);
       const problem = await applyPortrait(db, user, character, { blob: image, previewUrl: '' });
       if (problem) setError(problem);
-      else onDone(`${possessive(character.name)} portrait was saved.`);
+      // The card shows the new picture: no toast (table 92-T, a result the screen shows).
+      else onDone();
     } catch (thrown) {
       setError(thrown instanceof PhotoError ? thrown.message : "Couldn't read that picture. Try a JPEG or PNG.");
     } finally {

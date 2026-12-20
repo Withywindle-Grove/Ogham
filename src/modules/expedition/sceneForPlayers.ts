@@ -34,8 +34,7 @@ import { readPlayerCalls, type CallSend } from '../library/callCards.ts';
 import { readWaysOn, type WayOn } from '../library/waysOn.ts';
 import type { CampEntry } from './camp.ts';
 import { readCamps, type CampRow } from './campPlay.ts';
-import type { Lit } from './light.ts';
-import { readPartyLights, toCharacterLight, type CharacterLight } from './lightPlay.ts';
+import { readPartyLights, toCharacterLight, type CharacterLight, type PartyLight } from './lightPlay.ts';
 import { readMarchers, toMarchingOrder, type Marcher, type MarchingOrder } from './marchingPlay.ts';
 import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type SharedKnowledge } from './placeKnowledge.ts';
 import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
@@ -135,7 +134,7 @@ export interface PlayersTime {
   /** loadReminders. */
   reminders: Reminder[];
   /** loadPartyLights: the lit lights, named. */
-  lights: (Lit & { name: string; typeId: string | null })[];
+  lights: PartyLight[];
   /** loadGroupMembers. */
   members: GroupOf;
   /** loadMarchers. */

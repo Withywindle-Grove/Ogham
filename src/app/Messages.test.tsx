@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 // Messaging (M5b g4), clicked through against the stand-in database. Invented people and words.
-//   The GM's ✉ opens Messages; New message picks a character, Send lands it in that thread with an Undo toast; the
-//   player's ✉ then counts "1 unread" (a number with words, never a colour alone) and their Scene shows the silent
-//   card, no preview; Open shows the thread and reads the message, so the count goes; the other player sees nothing.
-//   Undo on the toast takes the message back from the player.
+//   The GM's ✉ opens Messages; New message picks a character, Send lands it in that thread (no toast: the thread
+//   shows it, table 92-T); the player's ✉ then counts "1 unread" (a number with words, never a colour alone) and their
+//   Scene shows the silent card, no preview; Open shows the thread and reads the message, so the count goes; the
+//   other player sees nothing.
+//   The log's Undo of a send takes that message back from the player.
 //   Disappears once read: the player sees it with Close; after Close it is gone from their thread; the GM's keeps it.
 //   A player's composer has no Attach; the GM's has Attach → A file.
 //   A picture that isn't JPEG, PNG, WebP or GIF is sent as JPEG; Send waits for it; one the device can't read is refused
@@ -14,6 +15,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { runCommand } from '../core/commands.ts';
+import { undoChange } from '../core/undo.ts';
 import { sendMessages } from '../modules/messages/messages.ts';
 import { registry } from './services.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -83,8 +85,15 @@ async function gmWrites(t: Table, text: string, options: { disappears?: boolean 
   await user.type(screen.getByLabelText('Message'), text);
   if (options.disappears) await user.click(screen.getByRole('switch', { name: 'Disappears once read' }));
   await user.click(screen.getByRole('button', { name: 'Send' }));
-  await screen.findByText('Sent to Wren');
+  // No toast after a send (table 92-T): wait for the message itself.
+  await waitFor(() => expect(rows().map((m) => m.body)).toContain(text));
   return { user, view };
+}
+
+/** The log's Undo of the GM's send that wrote `body`: undoChange on that send's own `message.send` line. */
+function logUndo(t: Table, body: string) {
+  const line = world.tables.events.find((e) => e.type === 'message.send' && JSON.stringify(e.after ?? {}).includes(body))!;
+  return runCommand(registry, world.db, t.users.gm, undoChange, { campaignId: t.campaign, eventId: String(line.id), authorUserId: t.gm });
 }
 
 describe('messaging', () => {
@@ -117,10 +126,12 @@ describe('messaging', () => {
     expect(screen.queryByRole('article', { name: 'Message from the GM' })).toBeNull();
   });
 
-  it('Undo on the toast takes the message back from the player', async () => {
+  // Purpose (table 92-T): Send leaves no toast; the log's Undo of the send takes the message back from the player.
+  it("the log's Undo of a send takes the message back from the player", async () => {
     const t = table();
-    const { user, view } = await gmWrites(t, 'You hear chanting.');
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    const { view } = await gmWrites(t, 'You hear chanting.');
+    expect(document.querySelector('.toast')).toBeNull();
+    expect((await logUndo(t, 'You hear chanting.')).ok).toBe(true);
     await waitFor(() => expect(rows()).toEqual([]));
     view.unmount();
     open(t, 'sam');
@@ -128,19 +139,19 @@ describe('messaging', () => {
     expect(screen.queryByRole('article', { name: 'Message from the GM' })).toBeNull();
   });
 
-  // Purpose (review of #414): the toast's Undo takes back this send, found by its own request id; a message the GM
-  // sent from another tab while the toast was up stays sent.
-  it('Undo on the toast takes back this send, not a newer one the GM sent from another tab', async () => {
+  // Purpose (review of #414; table 92-T): the log's Undo of one send takes back that send only; a message the GM sent
+  // after it from another tab stays sent.
+  it("the log's Undo of a send takes back that send, not a newer one the GM sent from another tab", async () => {
     const t = table();
-    const { user } = await gmWrites(t, 'You hear chanting.');
-    // Another tab: the same GM sends again within the toast's seconds.
+    await gmWrites(t, 'You hear chanting.');
+    // Another tab: the same GM sends again.
     const otherTab = await runCommand(registry, world.db, t.users.gm, sendMessages, {
       campaignId: t.campaign,
       to: [{ id: t.wren, ownerUserId: t.sam }],
       draft: { body: 'Meet at the ford.', disappears: false, attachment: null },
     });
     expect(otherTab.ok).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect((await logUndo(t, 'You hear chanting.')).ok).toBe(true);
     await waitFor(() => expect(rows().map((m) => m.body)).toEqual(['Meet at the ford.']));
   });
 
@@ -179,8 +190,7 @@ describe('messaging', () => {
     expect(screen.queryByRole('button', { name: 'Attach' })).toBeNull();
     await user.type(screen.getByLabelText('Message'), 'Is the figure moving at all?');
     await user.click(screen.getByRole('button', { name: 'Send' }));
-    await screen.findByText('Sent to the GM');
-    expect(rows().map((m) => [m.actor_id, m.from_gm, m.player_user_id])).toEqual([[t.wren, false, t.sam]]);
+    await waitFor(() => expect(rows().map((m) => [m.actor_id, m.from_gm, m.player_user_id])).toEqual([[t.wren, false, t.sam]]));
     cleanup();
 
     open(t, 'gm');
@@ -191,6 +201,33 @@ describe('messaging', () => {
     await user.click(screen.getByRole('button', { name: 'Attach' }));
     expect(await screen.findByRole('button', { name: 'A file' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Handouts' })).toBeTruthy();
+  });
+
+  /** The GM's thread with Wren open, and its Attach pop-up. */
+  async function gmAttach() {
+    const t = table();
+    open(t, 'gm');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Messages' }));
+    await user.click(await screen.findByRole('button', { name: /^Wren/ }));
+    await user.click(await screen.findByRole('button', { name: 'Attach' }));
+    return { user, attach: await screen.findByRole('dialog', { name: 'Attach' }) };
+  }
+
+  // Purpose (#1430, line 1): the GM's Attach pop-up names no plan or later work: its note reads only "A picture from
+  // this device, up to 10 MB."
+  it('Attach reads "A picture from this device, up to 10 MB." and names no plan', async () => {
+    const { attach } = await gmAttach();
+    expect(within(attach).getByText('A picture from this device, up to 10 MB.')).toBeTruthy();
+    expect(within(attach).queryByText(/M8b|From the adventure/)).toBeNull();
+  });
+
+  // Purpose (#1430, line 2): Handouts refuses with "No handouts yet. Attach a file for now.", naming no plan.
+  it('Handouts says "No handouts yet. Attach a file for now." and names no plan', async () => {
+    const { user, attach } = await gmAttach();
+    await user.click(within(attach).getByRole('button', { name: 'Handouts' }));
+    expect(await screen.findByText('No handouts yet. Attach a file for now.')).toBeTruthy();
+    expect(screen.queryByText(/M8b/)).toBeNull();
   });
 
   /** The GM's thread with Wren open, and its file picker (the picker takes a HEIC from a device whose browser names it one). */
@@ -233,8 +270,7 @@ describe('messaging', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect(rows()).toEqual([]);
     open();
-    await screen.findByText('Sent to Wren');
-    expect(rows().map((m) => [m.body, m.attachment_name, m.attachment_type])).toEqual([['The ledger.', 'ledger.heic', 'image/jpeg']]);
+    await waitFor(() => expect(rows().map((m) => [m.body, m.attachment_name, m.attachment_type])).toEqual([['The ledger.', 'ledger.heic', 'image/jpeg']]));
   });
 
   // Purpose (review of #475, finding 2): a pick refused for its size takes the place of one still being made ready, so
@@ -273,13 +309,14 @@ describe('messaging', () => {
     expect(screen.getByRole('button', { name: 'Send' }).getAttribute('aria-busy')).toBe('true');
     await user.type(screen.getByLabelText('Message'), ' Burn it.');
     open();
-    await screen.findByText('Sent to Wren');
-    expect(rows().map((m) => m.body)).toEqual(['The ledger. Burn it.']);
-    expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('');
+    await waitFor(() => expect(rows().map((m) => m.body)).toEqual(['The ledger. Burn it.']));
+    await waitFor(() => expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe(''));
     expect(screen.getByRole('button', { name: 'Send' }).getAttribute('aria-busy')).toBe('false');
   });
 
-  it('offline, Send keeps the message on this device and sends it when the connection is back', async () => {
+  // Purpose (table 92-T): offline, the thread's own line says "Sends when back online" (no toast says it again); the
+  // message goes when the connection is back, with no "Sent" toast.
+  it('offline, Send keeps the message on this device, says so once in the thread, and sends it when the connection is back', async () => {
     const t = table();
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
     open(t, 'sam');
@@ -287,13 +324,14 @@ describe('messaging', () => {
     await user.click(await screen.findByRole('button', { name: 'Messages' }));
     await user.type(await screen.findByLabelText('Message'), 'We wait by the stair.');
     await user.click(screen.getByRole('button', { name: 'Send' }));
-    expect(await screen.findAllByText('Sends when back online')).toHaveLength(2);
+    expect(await screen.findAllByText('Sends when back online')).toHaveLength(1);
+    expect(document.querySelector('.toast')).toBeNull();
     expect(rows()).toEqual([]);
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
     act(() => {
       fireEvent(window, new Event('online'));
     });
     await waitFor(() => expect(rows().map((m) => m.body)).toEqual(['We wait by the stair.']));
-    await screen.findByText('Sent to the GM');
+    expect(screen.queryByText('Sent to the GM')).toBeNull();
   });
 });

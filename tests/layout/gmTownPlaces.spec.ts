@@ -65,9 +65,9 @@ for (const size of [
         await shot(page, `eight-${size.width}-${scheme}`);
       });
 
-      // Purpose (TW1d): leftovers stand under their label with their eyes open (no count since #1133 B, G3); Hide all hides
-      // them and the label goes; the eye's toast offers Undo.
-      test('still shown from before, and Hide all', async ({ page }) => {
+      // Purpose (TW1d; page 92 part 2, 92-6 and 92-7): leftovers stand under their label with their eyes open (no count
+      // since #1133 B, G3); Hide all hides them and the label goes, with no toast; an eye's tap glows on its row, with no toast.
+      test('still shown from before, and Hide all, with no toast', async ({ page }) => {
         await openTown(page, '&townPlaces=5&leftovers=1');
         const before = places(page).getByRole('group', { name: 'Still shown from before' });
         await expect(before.getByText('The Tinker’s Stall')).toBeVisible();
@@ -76,10 +76,18 @@ for (const size of [
         expect(await accessibilityProblems(page, '.place-page')).toEqual([]);
         await shot(page, `leftovers-${size.width}-${scheme}`);
         await places(page).getByRole('button', { name: 'Hide all places in town' }).click();
-        await expect(page.getByText('Hidden from players: 2 places')).toBeVisible();
         await expect(before).toHaveCount(0);
         await expect(openEyes(page)).toHaveCount(0);
         await expect(places(page).getByRole('button', { name: 'Hide all places in town' })).toHaveCount(0);
+        await expect(page.locator('.toast')).toHaveCount(0);
+        // An eye opened: it glows on its row (the reveal glow), its words change, and no toast comes.
+        const eye = rows(page).first().getByRole('switch');
+        await eye.click();
+        await expect(eye).toHaveAttribute('aria-checked', 'true');
+        await expect(rows(page).first().locator('.gm-town__eye.reveal-glow')).toHaveCount(1);
+        await expect(page.locator('.toast')).toHaveCount(0);
+        expect(await layoutProblems(page)).toEqual([]);
+        await shot(page, `92-6-town-eye-${size.width}-${scheme}`);
       });
 
       // Purpose (TW12): nine places show eight (three on a phone) and "Show all 9"; forty bring the find field.
@@ -100,10 +108,13 @@ for (const size of [
         await expect(rows(page).first()).toContainText('7. The ferry stage');
       });
 
-      // Purpose: none (the setting lists none: one quiet line) and one place; the place's pop-up keeps its own form.
+      // Purpose: none (the setting lists none: one quiet line, its second sentence behind an ⓘ since #1133 rule 4, R4-47)
+      // and one place; the place's pop-up keeps its own form.
       test('none and one place; a place opened', async ({ page }) => {
         await openTown(page, '&townPlaces=0');
-        await expect(places(page).getByText('The setting lists no shops or lodgings. An adventure\'s town adds its own.')).toBeVisible();
+        await expect(places(page).getByText('The setting lists no shops or lodgings.')).toBeVisible();
+        await expect(places(page).getByText(/An adventure's town adds its own/)).toHaveCount(0);
+        await expect(places(page).getByRole('button', { name: "An adventure's town adds its own." })).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
         await openTown(page, '&townPlaces=1');
         await expect(rows(page)).toHaveCount(1);

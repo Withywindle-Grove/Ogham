@@ -119,6 +119,40 @@ describe('run', () => {
     expect(lines).toEqual(['No migration on a remote branch that origin/main lacks before 20261101000000.']);
   });
 
+  // With --main <file> (MAIN's applied list, one name a line, as db:push:main reports it), each pending line says
+  // whether MAIN holds it (dungeon maps retro, finding 1: DM-C was pending on a branch and taken to be on MAIN). Two
+  // invented pending files, one in the list, as a bare stamp (how the report names a file MAIN holds with no local
+  // copy). A prose line that names the other file is not a list line, so it stays "not on MAIN" (review of PR 1434).
+  it('marks each pending file on MAIN or not on MAIN with --main', () => {
+    const list = path.join(repo, 'main-db.txt');
+    writeFileSync(list, "# MAIN, 19 Dec\nNot yet pushed: 20261120000000_bog_lurker.sql\n    20261101000000_lantern_wardens.sql\n    20261110000000\n");
+    const lines = [];
+    expect(run(['--before', '20261121000000', '--main', list], { cwd: repo, log: (l) => lines.push(l) })).toBe(0);
+    expect(lines[0]).toBe('20261110000000_mossy_tower.sql  mossy-tower  on MAIN');
+    expect(lines[1]).toBe('20261120000000_bog_lurker.sql  bog-lurker  not on MAIN');
+    expect(lines).toContain(`Read against MAIN's list in ${list} (2 applied).`);
+    rmSync(list);
+  });
+
+  // Without --main, the lines are as before (db:push:main reads them).
+  it('leaves the lines unmarked without --main', () => {
+    const lines = [];
+    run(['--before', '20261121000000'], { cwd: repo, log: (l) => lines.push(l) });
+    expect(lines[1]).toBe('20261120000000_bog_lurker.sql  bog-lurker');
+  });
+
+  // A list it cannot read, or one with no migration in it, stops with exit 2: no file is called "not on MAIN" on a guess.
+  it('exits 2 for a --main list it cannot read or that names no migration', () => {
+    const empty = path.join(repo, 'empty.txt');
+    writeFileSync(empty, '\n');
+    for (const file of [path.join(repo, 'no-such.txt'), empty]) {
+      const errors = [];
+      expect(run(['--main', file], { cwd: repo, log: () => {}, error: (l) => errors.push(l) })).toBe(2);
+      expect(errors.join('\n')).toContain(file);
+    }
+    rmSync(empty);
+  });
+
   it('prints the usage and exits 2 on a bad argument', () => {
     const errors = [];
     expect(run(['--after', 'x'], { cwd: repo, error: (l) => errors.push(l) })).toBe(2);
@@ -310,6 +344,12 @@ describe('parseArgs and timestampOf', () => {
     expect(parseArgs(['--before', '20261203100000_x.sql'])).toEqual({ before: '20261203100000_x.sql' });
     expect(parseArgs(['--before'])).toHaveProperty('error');
     expect(parseArgs(['--before', 'soon'])).toHaveProperty('error');
+    expect(parseArgs(['--main', 'a.txt', '--before', '20261203100000'])).toEqual({ main: 'a.txt', before: '20261203100000' });
+    expect(parseArgs(['--main'])).toHaveProperty('error');
+    expect(parseArgs(['--main', 'a.txt', '--main', 'b.txt'])).toHaveProperty('error');
+    expect(parseArgs(['--touches', 'x', '--main', 'a.txt'])).toHaveProperty('error');
+    for (const inherited of ['constructor', 'toString', '__proto__']) expect(parseArgs([inherited, 'x'])).toHaveProperty('error');
+    expect(parseArgs(['--touches', 'public.x'])).toEqual({ touches: 'public.x' });
     expect(timestampOf('supabase/migrations/20261203100000_x.sql')).toBe('20261203100000');
   });
 });

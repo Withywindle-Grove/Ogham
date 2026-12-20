@@ -73,6 +73,7 @@ import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { addItem, loadInventory, loadInventorySettings, removeItem, setItemQty, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { carrierLoad, isContainer } from '../modules/inventory/packView.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
+import { loadPurse, type Coins } from '../modules/inventory/purse.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { entryByRef, idsOfEntry, type ResolvedEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { AddItem, forSale } from './AddItem.tsx';
@@ -86,7 +87,8 @@ import { dieOf, RollRow } from '../ui/dice.tsx';
 import { WarningLine } from '../ui/parts.tsx';
 import { fromLabel, LONG_ROWS, rowBands, trinketName, trinketOf, typedRow, type TrinketPick } from '../modules/characters/kindredTables.ts';
 import { creationTablesOf, OneTableSheet } from './KindredTables.tsx';
-import { useErrorToast, useToast } from '../ui/ToastHost.tsx';
+import { useToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { blurbOf } from '../modules/characters/creationGuide.ts';
 import { patronGarbGiven } from './patronGarb.ts';
 import { garbMissingLine } from '../modules/characters/patrons.ts';
@@ -184,8 +186,14 @@ export function StartingGear({
   const [opened, setOpened] = useState<string | null>(null);
   const [shopping, setShopping] = useState(false);
   const [busy, setBusy] = useState(false);
-  const setProblem = useErrorToast();
   const toast = useToast();
+  // A refusal says why from the tapped button, until the next tap (page 92 part 2, 92-8). A save's error comes back
+  // from the button the tap that started it pressed, while it is still on screen; else it is the error toast (92-10).
+  const { tip, refuse, failed } = useRefusal();
+  const tapped = useRef<Element | null>(null);
+  const setProblem = (message: string | null) => {
+    if (message) failed(message, tapped.current);
+  };
 
   // Starting coin (cw-11, Design's answer 2): the stepper starts at the setting's usual (the money dice's average,
   // rounded down, times its "× N") until the player steps or types it. Untouched, the record says so (`moneyTouched: false`, read by slice D's `coinRolled`), so
@@ -228,9 +236,9 @@ export function StartingGear({
   const stepCoin = (by: 1 | -1) => {
     const now = moneyNow ?? usual ?? 0;
     const step = diceTimes(moneyRoll);
-    if (by < 0 && now <= 0) return void toast({ text: 'Starting coin can’t go below 0.' });
+    if (by < 0 && now <= 0) return refuse('Starting coin can’t go below 0.');
     const next = Math.min(999999, Math.max(0, now + by * step));
-    if (next === now) return void toast({ text: 'That’s as high as starting coin goes here: type it if you rolled more.' });
+    if (next === now) return refuse('That’s as high as starting coin goes here: type it if you rolled more.');
     setCoin(String(next));
   };
   // Coins a trait-list entry adds (rc-2 `money`, kept on the record by list), in the money's coin.
@@ -338,14 +346,14 @@ export function StartingGear({
   // What the character already has, the class checks, the campaign's encumbrance mode and the GM's Carrying treasure
   // switch (C-D2; unread follows the pack, as the Pack tab does): read again after each change. With them, the given
   // gear as saved (gate walk 2026-11-06): a record handed in from before the gear was given must never give it again.
-  const [pack, setPack] = useState<{ context: EquipContext | null; lines: InventoryLine[]; mode: EncumbranceMode; treasureSwitch: TreasureSwitch; savedGiven: { id: string; qty: number }[] | null; savedGarb: ReturnType<typeof patronGarbGiven> } | null>(null);
+  const [pack, setPack] = useState<{ context: EquipContext | null; lines: InventoryLine[]; mode: EncumbranceMode; treasureSwitch: TreasureSwitch; purse: Coins | null; savedGiven: { id: string; qty: number }[] | null; savedGarb: ReturnType<typeof patronGarbGiven> } | null>(null);
   const [packVersion, setPackVersion] = useState(0);
   useEffect(() => {
     let current = true;
-    void Promise.all([loadEquipContext(db, user.id, character.campaignId, character.id), loadInventory(db, character.campaignId), loadInventorySettings(db, character.campaignId), loadCreationRecord(db, character.id), loadTreasureSwitch(db, character.id).catch(() => null)]).then(([context, inventory, settings, saved, treasureSwitch]) => {
+    void Promise.all([loadEquipContext(db, user.id, character.campaignId, character.id), loadInventory(db, character.campaignId), loadInventorySettings(db, character.campaignId), loadCreationRecord(db, character.id), loadTreasureSwitch(db, character.id).catch(() => null), loadPurse(db, character.campaignId, character.id).catch(() => null)]).then(([context, inventory, settings, saved, treasureSwitch, purse]) => {
       if (!current) return;
       const savedGiven = saved && isRecord(saved.creation) ? givenGearOf(saved.creation) : null;
-      setPack({ context, lines: (inventory?.lines ?? []).filter((l) => l.actorId === character.id), mode: settings?.mode ?? 'none', treasureSwitch, savedGiven, savedGarb: saved ? patronGarbGiven(saved.creation) : null });
+      setPack({ context, lines: (inventory?.lines ?? []).filter((l) => l.actorId === character.id), mode: settings?.mode ?? 'none', treasureSwitch, purse, savedGiven, savedGarb: saved ? patronGarbGiven(saved.creation) : null });
     });
     return () => {
       current = false;
@@ -356,7 +364,8 @@ export function StartingGear({
   const rules = setting.encumbrance;
   // The load tier, live (cr-14): what the pack holds now, in the campaign's mode, as the Pack screen counts it (C-D1).
   const treasureSwitch = pack?.treasureSwitch ?? null;
-  const load: CarriedLoad = carrierLoad(mine, character.id, rules, mode, treasureSwitch);
+  // Their own coin weighs too (FB-11): a draft has none, an approved character's purse counts.
+  const load: CarriedLoad = carrierLoad(mine, character.id, rules, mode, treasureSwitch, pack?.purse ?? null);
   const hasBackpack = mine.find(isContainer) ?? null;
   const asLine = (piece: KitPiece<ResolvedEntry>, n: number) =>
     ({ id: `kit-${n}`, name: piece.name, details: piece.data, sourceEntryId: piece.item.packEntryId, equipped: true }) as unknown as InventoryLine;
@@ -500,11 +509,13 @@ export function StartingGear({
   async function run(work: () => Promise<unknown>) {
     if (busy || working.current) return;
     working.current = true;
+    tapped.current = tappedButton();
     setBusy(true);
     try {
       await work();
     } finally {
       working.current = false;
+      tapped.current = null;
       setBusy(false);
     }
   }
@@ -639,7 +650,7 @@ export function StartingGear({
   async function takeKit(kit: ResolvedEntry, picks: number[][]) {
     const price = kitPrice(kit.data, coins, unit) ?? 0;
     const short = shortOf(price, (moneyNow ?? 0) * unit.valueInBase - live.current.spent, moneyNow !== null, show);
-    if (short) return void toast({ text: short });
+    if (short) return refuse(short, tapped.current);
     const pieces = placed(entriesOf(kitTaken(kit.data, picks, ctx)));
     const carried = cantUse(pieces);
     // si-2: the toast says what the class can't use, and that it's carried.
@@ -658,10 +669,9 @@ export function StartingGear({
   function takeOff(kit: ResolvedEntry) {
     const taken = takenOf(kit);
     if (!taken) return;
-    if (!refunds || taken.lines.length === 0) return toast({ text: `${kit.name} is in the pack: change it from the Pack screen.` });
-    void run(async () => {
-      if (await remove(taken)) toast({ text: `Put ${kit.name} back${taken.price > 0 ? `, ${show(taken.price)} returned` : ''}.` });
-    });
+    if (!refunds || taken.lines.length === 0) return refuse(`${kit.name} is in the pack: change it from the Pack screen.`);
+    // Shown in place (92-T: a confirmation): the row is unpicked and the coin left goes up; no toast.
+    void run(() => remove(taken));
   }
 
   /**
@@ -670,7 +680,7 @@ export function StartingGear({
    */
   function openRolls(kit: ResolvedEntry, only?: number) {
     const taken = takenOf(kit);
-    if (taken && (!refunds || taken.lines.length === 0)) return toast({ text: `${kit.name} is in the pack: change it from the Pack screen.` });
+    if (taken && (!refunds || taken.lines.length === 0)) return refuse(`${kit.name} is in the pack: change it from the Pack screen.`);
     const fresh = noRollPicks(kit.data, ctx);
     const was = taken ? (rollPicks[kit.packEntryId] ?? taken.picks ?? fresh) : fresh;
     setOpened(null);
@@ -837,10 +847,9 @@ export function StartingGear({
   const lastBought = [...bought].reverse().find((p) => p.lines.length > 0) ?? null;
   function undoLast() {
     const last = lastBought;
-    if (!last || !refunds) return toast({ text: 'Nothing to undo.' });
-    void run(async () => {
-      if (await remove(last)) toast({ text: `Put ${last.label} back.` });
-    });
+    if (!last || !refunds) return refuse('Nothing to undo.');
+    // Shown in place (92-T: a confirmation): the coin left and the "Last bought" line change; no toast.
+    void run(() => remove(last));
   }
 
   /**
@@ -860,7 +869,7 @@ export function StartingGear({
 
   async function next() {
     const problem = gearProblem({ moneyRoll, money: moneyNow, left, show });
-    if (problem) return void toast({ text: onLater ? `${problem.replace(/\.$/, '')}, or Decide later.` : problem });
+    if (problem) return refuse(onLater ? `${problem.replace(/\.$/, '')}, or Decide later.` : problem);
     // Outside the dice: said in words, then on (never blocked); the GM sees it as an exception.
     if (coinOutside) toast({ text: `${coinOutside}. Your GM sees it when you send.` });
     if (kitsOver) toast({ text: `${kitsOverWords(kitsTaken)}. Your GM sees it when you send.` });
@@ -917,41 +926,44 @@ export function StartingGear({
   // Browse the shop: the Add item sheet, creation variant (06; mockup creation/06 §2).
   if (shopping) {
     return (
-      <AddItem
-        db={db}
-        user={user}
-        campaign={{ id: character.campaignId, name: '' }}
-        carrier={{ ...carrier, name }}
-        setting={setting}
-        mode={mode}
-        containers={mine.filter(isContainer)}
-        lines={mine}
-        shop={{
-          // The top says the coin to spend and nothing else (cs-21, 21-F5): no load line.
-          top: moneyLine,
-          price: (entry) => {
-            const price = priced(entry);
-            return price === null ? null : show(price);
-          },
-          short: (entry, qty) => shortOf((priced(entry) ?? 0) * qty, left, moneyNow !== null, show),
-          cost: (entry, qty) => show((priced(entry) ?? 0) * qty),
-          note: (entry) => {
-            // A thing the class may not use is listed and says so, and Buy still works (cr-14): "A Reed Witch can't use
-            // it." then the pack's reason (cs-21, 21-F5).
-            const check = typeof entry.data.slot === 'string' ? equipCheckWith(pack?.context ?? null, asLine({ item: entry, name: entry.name, qty: 1, data: entry.data }, -1), mine) : null;
-            const why = check?.blocked[0] ?? '';
-            if (!why) return '';
-            const said = classEntry ? `${classEntry.name} can't use ${entry.name}` : '';
-            return said && why.startsWith(said) ? `${/^[aeiou]/i.test(classEntry!.name) ? 'An' : 'A'} ${classEntry!.name} can't use it${why.slice(said.length)}` : why;
-          },
-          onBought: (entry, line, qty) => {
-            const price = (priced(entry) ?? 0) * qty;
-            // As many as this buy added, not the joined stack's count (caf-1).
-            void recordBuy(shopPurchase(entry.name, qty, price, line, qty * bundleOf(entry)), show(price));
-          },
-          onDone: () => setShopping(false),
-        }}
-      />
+      <>
+        <AddItem
+          db={db}
+          user={user}
+          campaign={{ id: character.campaignId, name: '' }}
+          carrier={{ ...carrier, name }}
+          setting={setting}
+          mode={mode}
+          containers={mine.filter(isContainer)}
+          lines={mine}
+          shop={{
+            // The top says the coin to spend and nothing else (cs-21, 21-F5): no load line.
+            top: moneyLine,
+            price: (entry) => {
+              const price = priced(entry);
+              return price === null ? null : show(price);
+            },
+            short: (entry, qty) => shortOf((priced(entry) ?? 0) * qty, left, moneyNow !== null, show),
+            cost: (entry, qty) => show((priced(entry) ?? 0) * qty),
+            note: (entry) => {
+              // A thing the class may not use is listed and says so, and Buy still works (cr-14): "A Reed Witch can't use
+              // it." then the pack's reason (cs-21, 21-F5).
+              const check = typeof entry.data.slot === 'string' ? equipCheckWith(pack?.context ?? null, asLine({ item: entry, name: entry.name, qty: 1, data: entry.data }, -1), mine) : null;
+              const why = check?.blocked[0] ?? '';
+              if (!why) return '';
+              const said = classEntry ? `${classEntry.name} can't use ${entry.name}` : '';
+              return said && why.startsWith(said) ? `${/^[aeiou]/i.test(classEntry!.name) ? 'An' : 'A'} ${classEntry!.name} can't use it${why.slice(said.length)}` : why;
+            },
+            onBought: (entry, line, qty) => {
+              const price = (priced(entry) ?? 0) * qty;
+              // As many as this buy added, not the joined stack's count (caf-1).
+              void recordBuy(shopPurchase(entry.name, qty, price, line, qty * bundleOf(entry)), show(price));
+            },
+            onDone: () => setShopping(false),
+          }}
+        />
+        {tip}
+      </>
     );
   }
 
@@ -1166,14 +1178,14 @@ export function StartingGear({
         picked: times > 0,
         times,
         // Past N a tap marks nothing and says why (cs-50); no row is greyed.
-        onPick: () => (mk.length >= pick.upTo ? toast({ text: pickFull(pick) }) : setMk([...mk, r])),
+        onPick: () => (mk.length >= pick.upTo ? refuse(pickFull(pick)) : setMk([...mk, r])),
         onPutBack: () => setMk(mk.filter((_, n) => n !== mk.lastIndexOf(r))),
       };
     });
     const take = () => {
       // Marks the same as what is taken: nothing to take, so no event; the sheet closes (as Take it does, T1). Nothing
       // marked and nothing taken: say what to do (cts-5 b; never a disabled button).
-      if (sameRows(mk, taken)) return mk.length === 0 ? toast({ text: 'Mark a row first.' }) : setPickOpen(null);
+      if (sameRows(mk, taken)) return mk.length === 0 ? refuse('Mark a row first.') : setPickOpen(null);
       const want = mk;
       void run(async () => {
         if (!(await takePicks(pick, rows, want))) return;
@@ -1241,7 +1253,7 @@ export function StartingGear({
               source={sourceOf(entry)}
               picked
               given
-              onPick={() => toast({ text: `${entry.name} is given to everyone in your setting: it stays in the pack.` })}
+              onPick={() => refuse(`${entry.name} is given to everyone in your setting: it stays in the pack.`)}
             />
           ))}
         </FoldedGroup>
@@ -1257,7 +1269,7 @@ export function StartingGear({
               source={sourceOf(entry)}
               picked
               given
-              onPick={() => toast({ text: `${entry.name} comes with your kindred: it stays in the pack.` })}
+              onPick={() => refuse(`${entry.name} comes with your kindred: it stays in the pack.`)}
             />
           ))}
         </FoldedGroup>
@@ -1273,7 +1285,7 @@ export function StartingGear({
               source={sourceOf(entry)}
               picked
               given
-              onPick={() => toast({ text: `${entry.name} is your patron's holy garb, given free: it stays in the pack.` })}
+              onPick={() => refuse(`${entry.name} is your patron's holy garb, given free: it stays in the pack.`)}
             />
           ))}
         </FoldedGroup>
@@ -1404,9 +1416,8 @@ export function StartingGear({
                             className="button-secondary button-secondary--small"
                             aria-label={`Put back ${several ? 'one ' : ''}${row.name}, ${back} back`}
                             onClick={() =>
-                              void run(async () => {
-                                if (await remove(last, true, true)) toast({ text: several ? `Put one ${row.name} back.` : `Put ${row.name} back.` });
-                              })
+                              // Shown in place (92-T: a confirmation): the row's count and the coin left change; no toast.
+                              void run(() => remove(last, true, true))
                             }
                           >
                             {several ? 'Put back one' : 'Put back'}
@@ -1437,6 +1448,7 @@ export function StartingGear({
       {tally}
       {panel}
       {sequence}
+      {tip}
     </CreationStep>
   );
 }

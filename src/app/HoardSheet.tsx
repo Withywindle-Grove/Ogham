@@ -276,14 +276,14 @@ export function useHoards({
    * offering where to send it again. Refused (the thing was used or passed on): the error toast with the reason, as every
    * refused command on this page says it (sf-27: the refusal pop-up is drawn after 5 Dec).
    */
-  async function takeBack(went: { to: string | null; eventId: string }, rows: readonly HoardRow[]) {
+  async function takeBack(went: { to: string | null; eventId: string }) {
     if (busy) return;
     setBusy(true);
     const undone = await runCommand(registry, db, user, undoFind, { campaignId: campaign.id, eventId: went.eventId });
     setBusy(false);
     if (!undone.ok) return show({ text: undone.message, error: true });
+    // No toast (page 92 part 2, nfg-7g, 92-7): the sheet stays and says it is here again, offering where to send it.
     refresh();
-    show({ text: takenBackWords(went.to, nameOf, rows) });
   }
 
   /** A magic item's piece, its eye tapped while hidden (HM3): shown, and the item named wherever it is held. */
@@ -336,7 +336,7 @@ export function useHoards({
           went={singleWent ? sentPieceWords(singleWent.to, nameOf, sentStep(singleWent.seq)) : null}
           onCharacter={() => setOpen({ ...open, step: 'who', rows: [single] })}
           onStash={() => void send(null, [single])}
-          onTakeBack={() => singleWent && void takeBack(singleWent, [single])}
+          onTakeBack={() => singleWent && void takeBack(singleWent)}
           onEdit={() => {
             setOpen(null);
             onEdit(open.piece);
@@ -574,7 +574,8 @@ export function WhichCharacter({ characters, onBack, onPick, onClose, preview = 
     <Dialog label="Send to" onBack={onBack} onClose={onClose} preview={preview}>
       <div className="hoard-sheet">
         {characters.length === 0 ? (
-          <p>No character can take it yet. Send it to the party stash instead.</p>
+          // #1133 C-65 (Francis, 2026-12-19): the fact alone; To the party stash says the rest.
+          <p>No character can take it yet.</p>
         ) : (
           <RowList label="Characters" dotted>
             {characters.map((c) => (

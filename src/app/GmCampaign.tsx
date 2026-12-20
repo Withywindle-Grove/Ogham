@@ -1,11 +1,14 @@
 import { RulesForCampaign } from './RulesForCampaign.tsx';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { companiesOn } from '../core/companies.ts';
-import { countWaiting, WaitingForYou } from './WaitingForYou.tsx';
+import { countWaiting, PlayersWaitingSource, WaitingForYou } from './WaitingForYou.tsx';
+import { AT_RISK_TITLE, RELOAD_WORDS, useHeldReload } from './AppUpdate.tsx';
+import { APP_KEY } from './waitingPopUpState.ts';
+import { GmNoticesDoor, GmUrgentDoor, WaitingPopUps } from './WaitingPopUps.tsx';
 import { SheetChangeCard, type WaitingChange } from './SheetChangeCards.tsx';
 import { loadSheetChanges, type SheetChange } from '../modules/characters/sheetChanges.ts';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { BlockedSheet, useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { createInvite, revokeInvite } from '../core/campaignCommands.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import {
@@ -39,7 +42,6 @@ import { Portrait } from './Portrait.tsx';
 import { RemoveCharacter } from './RemoveCharacter.tsx';
 import { GiveCharacter } from './GiveCharacter.tsx';
 import { RetireCampaign, RetiredBanner, RetiredRailMark } from './Retired.tsx';
-import { NoticesButton } from './NoticesButton.tsx';
 import { SettingRules } from './SettingRules.tsx';
 import { registry } from './services.ts';
 import { BelowTopRowProvider, TopRow } from './TopRow.tsx';
@@ -62,11 +64,12 @@ import { coinsOf } from '../modules/characters/startingGear.ts';
 import { addTypedToHomebrew, typedOnCharacter } from './homebrewAdds.ts';
 import { CastingStatus } from './EquipWarning.tsx';
 import { ReviewScreen } from '../ui/organisms.tsx';
-import { Chip } from '../ui/parts.tsx';
+import { Chip, StackedButton, Switch } from '../ui/parts.tsx';
 import { GmException } from './GmException.tsx';
 import { reviewSections } from './reviewSections.ts';
 import { abilityNames } from '../modules/characters/creation.ts';
-import { ErrorToast, NoticeToast, useToast } from '../ui/ToastHost.tsx';
+import { NoticeToast, useToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { ViewBand } from '../ui/ViewBand.tsx';
 import { loadCharacter, type MyCharacter } from '../core/myCharacters.ts';
@@ -80,8 +83,10 @@ import { LogView } from './LogView.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
 import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
-import { SceneWaitingProvider, useWaitingState } from './sceneWaiting.tsx';
+import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
+import { foldParts, HeaderFoldAlerts, HeaderFoldProvider, useHeaderFold } from './headerFold.tsx';
+import { useIdleFold } from './idleFold.ts';
 import { useGmSceneStates } from './gmSceneStates.tsx';
 import { CatchingUpSay, PlayerStateLine } from './player/PlayerStates.tsx';
 import { BookType } from '../ui/creation.tsx';
@@ -186,14 +191,21 @@ export function GmCampaign({
   // as two queries, as the Player screen asks them (#1168), so a test's window that reads widths only is never one.
   const sideways = useMedia(SHORT) && !wide;
   const bar = !phone && !sideways;
+  // The header folds on Scene as the page scrolls (FB-6, #1372; ff-4, ff-5; 94-3 to 94-6, 94-P2): the phone's row (no
+  // Menu bar) shows the strip only.
+  // Folding when idle (FB-14, ff-6): the GM's switch in This device, off unless turned on; shown with the Menu bar only,
+  // as a phone shows the strip and never the band back (ff-5), so there it would change nothing.
+  const [idleFold, setIdleFold] = useIdleFold();
+  const fold = useHeaderFold(section === 'scene' && !stashOpen && !viewing && !sheetFor && !editFor, !bar, idleFold);
+  const deviceRows = bar ? <Switch label="Fold the header when idle" on={idleFold} onChange={setIdleFold} /> : undefined;
   // The campaign's name and sigil for the Menu bar (mpd-7), read again after a save from its pop-up. Read only with the
   // bar: a phone's `CampaignHeading` reads its own (PR 1182 review, nit).
   const [headingVersion, setHeadingVersion] = useState(0);
   const heading = useCampaignHeading(db, campaign, headingVersion, bar);
   const [renaming, setRenaming] = useState(false);
-  // Notices with nothing waiting (#1257, Francis 13 Dec): a tap says so in a pop-up and the GM stays where they are.
-  const [nothingWaits, setNothingWaits] = useState(false);
-  const show = useToast();
+  // The Scene's items as they were when Scene was last open (nfg-b4): Notices and the "!" keep counting them on Players
+  // and Rules, and across a sub-screen (the stash, a player's view), where the provider is not drawn.
+  const [sceneStub, setSceneStub] = useState<SceneStub>({ state: 'unknown', items: [] });
   // Waiting for you (2026-10-23; M5 step 12; bq3-8): players' one-offs to approve, requests to answer, bases to pick.
   const [waitingList, setWaitingList] = useState({ oneOffs: 0, bases: 0, requests: 0, asks: 0, read: false });
   // Whether the waiting sheet changes were read (#1257): until they have (and the counts, `waitingList.read`), or after
@@ -230,22 +242,15 @@ export function GmCampaign({
     toAnswer: waitingList.requests,
     toPick: waitingList.bases,
   };
-  // Notices with nothing waiting (#1257; frame 89-D7) says so, but only once the players, the waiting counts and the
-  // waiting sheet changes have been read: while one loads or after one failed, the count is unknown and Notices opens
-  // Players (review of PR 1262 and its automatic review). Something arriving puts the pop-up away for good, so it
-  // never comes back unasked (delta review 1).
-  const gmWaitingTotal = waitingTotal(gmWaiting);
-  // A caller's ask waits on Scene, not in the count, but it is still something waiting (covering review of PR 1056).
-  const knownNothingWaits = Array.isArray(players) && waitingList.read && changesRead && gmWaitingTotal === 0 && waitingList.asks === 0;
-  if (nothingWaits && !knownNothingWaits) setNothingWaits(false);
-  // With only a caller's ask waiting, Notices opens Scene, whose Waiting for you answers it (sc-1); only once every read
-  // of what waits is in, as for "Nothing waits for you.": while one is unknown, Players.
-  const onlyAsksWait = Array.isArray(players) && waitingList.read && changesRead && gmWaitingTotal === 0 && waitingList.asks > 0;
+  // What Notices knows of the players' side (#1257; notices-for-the-gm, "Notices"): their count, and whether every read
+  // of it (the players, the waiting counts, the sheet changes) is in; while one loads or after one failed, "nothing
+  // waits" is unknown and Notices's pop-up says "Still reading what waits." (review of PR 1262 and its automatic review).
+  const playersCount = { total: waitingTotal(gmWaiting), read: Array.isArray(players) && waitingList.read && changesRead, asks: waitingList.asks };
   const archived = Array.isArray(players)
     ? players.flatMap((player) => player.characters.filter((c) => c.archived).map((character) => ({ player, character })))
     : [];
-  const done = (message: string) => {
-    setReviewed(message);
+  const done = (message: string | null) => {
+    if (message) setReviewed(message);
     reload();
   };
 
@@ -408,7 +413,9 @@ export function GmCampaign({
   const onScene = section === 'scene' && !stashOpen && !sheetFor && !editFor;
   // Page 71's pill and Error line on the GM's Scene, from his Scene's slice (ST3a, #1200), as on a player's.
   const sceneStates = useGmSceneStates(db, onScene && !viewing ? user.id : null, campaign.id);
+  // Outside the provider of what waits, as it always was: its cards stand where it draws them.
   const compactStrip = onScene ? null : (
+    <WithoutWaiting>
     <SceneTime
       db={db}
       user={user}
@@ -421,11 +428,12 @@ export function GmCampaign({
         setSection('scene');
       }}
     />
+    </WithoutWaiting>
   );
 
   if (stashOpen) {
     return (
-      <CampaignMenuProvider gm={campaignItems}>
+      <CampaignMenuProvider gm={campaignItems} device={deviceRows}>
       <BelowTopRowProvider below={compactStrip}>
         <section className="gm gm--sub">
           <TopRow back="Players" onBack={() => setStashOpen(false)} />
@@ -440,7 +448,7 @@ export function GmCampaign({
   if (viewing) {
     // The GM's view as the player (tfg-1; page 32): the character's Player screen, the band under its top row.
     return (
-      <CampaignMenuProvider gm={campaignItems}>
+      <CampaignMenuProvider gm={campaignItems} device={deviceRows}>
         <CharacterView
           db={db}
           user={user}
@@ -472,16 +480,16 @@ export function GmCampaign({
 
   if (editFor) {
     // Edit from a row's ⋯ (pg32-1; ⚑ 44, the driver's call): the sheet's form straight away, as the player's Edit on
-    // Your characters opens it; Save or Cancel comes back to Players with its line.
-    const back = (message: string | null) => {
+    // Your characters opens it; Save or Cancel comes back to Players, which shows the change: no toast (table 92-T, a
+    // confirmation).
+    const back = () => {
       setEditFor(null);
-      if (message) setReviewed(message);
       reload();
     };
     return (
-      <CampaignMenuProvider gm={campaignItems}>
+      <CampaignMenuProvider gm={campaignItems} device={deviceRows}>
         <BelowTopRowProvider below={compactStrip}>
-          <CharacterSheet key={editFor} db={db} user={user} characterId={editFor} backLabel="Players" onBack={() => back(null)} onEdited={back} />
+          <CharacterSheet key={editFor} db={db} user={user} characterId={editFor} backLabel="Players" onBack={back} onEdited={back} />
         </BelowTopRowProvider>
       </CampaignMenuProvider>
     );
@@ -489,7 +497,7 @@ export function GmCampaign({
 
   if (sheetFor) {
     return (
-      <CampaignMenuProvider gm={campaignItems}>
+      <CampaignMenuProvider gm={campaignItems} device={deviceRows}>
       <BelowTopRowProvider below={compactStrip}>
         <CharacterSheet
           db={db}
@@ -524,10 +532,9 @@ export function GmCampaign({
   };
 
   // A tablet and a PC (mpd-1, mpd-2, mpd-3, mpd-7; frames 89-D5, 89-D6): ≡ with the drawer's Sections (Players with what
-  // waits in its words), then Notices, counting what waits for the GM and opening Players, then a retired campaign's
-  // mark; the campaign's name in the middle, its sigil before it, the tap that renames it; Messages at the right. The
-  // drawer's Log and Reference are the Menu bar's own (MenuBarStart). With nothing waiting, Notices opens "Nothing waits
-  // for you." instead (#1257; `knownNothingWaits` above), and with only a caller's ask waiting it opens Scene (sc-1).
+  // waits in its words), then Notices, counting every slow item and opening its pop-up (notices-for-the-gm; 92-2), then
+  // a retired campaign's mark; the campaign's name in the middle, its sigil before it, the tap that renames it; the
+  // urgent "!" and Messages at the right (92-1). The drawer's Log and Reference are the Menu bar's own (MenuBarStart).
   // Page 71's pill on the GM's Scene (ST3a, #1200), on either top row.
   const pill = section === 'scene' ? sceneStates.pill : undefined;
   const top = bar ? (
@@ -536,25 +543,62 @@ export function GmCampaign({
       drawer={heading.name}
       menuBar={{
         sections: <DrawerSections tabs={gmTabs(gmWaiting)} current={section} onSelect={select} />,
-        notices: <NoticesButton count={gmWaitingTotal} countWord="waiting" onOpen={() => (knownNothingWaits ? setNothingWaits(true) : select(onlyAsksWait ? 'scene' : 'players'))} />,
+        notices: <GmNoticesDoor players={playersCount} onScene={section === 'scene'} toScene={() => select('scene')} />,
+        urgent: <GmUrgentDoor onScene={section === 'scene'} toScene={() => select('scene')} />,
         mark: <RetiredRailMark db={db} user={user} campaign={campaign} onChanged={onRetiredChange} />,
         ...(heading.sigilAssetId ? { sigil: <Portrait db={db} campaignId={campaign.id} assetId={heading.sigilAssetId} name={heading.name} size="small" /> } : {}),
         ...(retired ? {} : { titleTap: { label: `Rename ${heading.name} and change its sigil`, onOpen: () => setRenaming(true) } }),
       }}
       catchingUp={pill}
+      fold={foldParts(fold, heading.name)}
     />
   ) : (
-    <TopRow back="Your campaigns" backShort="Campaigns" onBack={onBack} actions={section === 'scene' ? sceneActions : undefined} drawer={campaign.name} logTab catchingUp={pill} />
+    // A phone and a phone on its side (#1336; 92-P5, 92-P5s): ≡, Notices, the name, the "!" and ✉; Reference in the drawer.
+    <TopRow
+      back="Your campaigns"
+      backShort="Campaigns"
+      onBack={onBack}
+      actions={section === 'scene' ? sceneActions : undefined}
+      drawer={campaign.name}
+      logTab
+      catchingUp={pill}
+      fold={foldParts(fold, campaign.name)}
+      phoneRow={{
+        notices: <GmNoticesDoor players={playersCount} onScene={section === 'scene'} toScene={() => select('scene')} />,
+        urgent: <GmUrgentDoor onScene={section === 'scene'} toScene={() => select('scene')} />,
+      }}
+    />
   );
 
   return (
-    // The drawer's gear opens the campaign's settings, Rules for this campaign (Design on #549).
-    <CampaignMenuProvider gm={campaignItems} settings={() => setSection('rules')}>
+    // What waits for the GM, above the top row and every tab (notices-for-the-gm, "The provider"): the players' items
+    // and the Waiting for approval cards are fed here, on every tab; the Scene's sources register while Scene is open.
+    <SceneWaitingProvider sceneOpen={section === 'scene'} stub={sceneStub} onStub={setSceneStub} playersFed>
+    <PlayersWaitingSource db={db} user={user} campaign={campaign} onChanged={reload} />
+    {/* "A new version is ready", with Reload: an item in Notices, no toast (table 92-T). */}
+    <AppUpdateWaiting />
+    <ApprovalWaitingSource
+      changes={waitingChanges}
+      characters={waiting}
+      card={(item) =>
+        'change' in item ? (
+          <SheetChangeCard db={db} user={user} waiting={item} onAnswered={reload} />
+        ) : (
+          // The GM's approval card in the book's type (cs-47), its buttons both plain (cs-25).
+          <BookType>
+            <ApprovalRow db={db} user={user} player={item.player} character={item.character} campaignName={campaign.name} fieldDefs={fieldDefs} fieldsLoaded={fieldsLoaded} onReviewed={done} />
+          </BookType>
+        )
+      }
+    />
+    <WaitingPopUps playersRead={playersCount.read} />
+    <HeaderFoldAlerts fold={fold} />
+    {/* The drawer's gear opens the campaign's settings, Rules for this campaign (Design on #549). */}
+    <CampaignMenuProvider gm={campaignItems} device={deviceRows} settings={() => setSection('rules')}>
+      <HeaderFoldProvider fold={fold}>
       <BelowTopRowProvider below={compactStrip}>
     <section className={bar ? 'gm gm--bar' : 'gm'}>
       {top}
-      {/* Drawn only while nothing waits: something arriving behind it closes it. */}
-      {nothingWaits && knownNothingWaits && <BlockedSheet title="Nothing waits for you." why="" onClose={() => setNothingWaits(false)} />}
       {renaming && (
         <EditCampaignDialog
           db={db}
@@ -564,8 +608,8 @@ export function GmCampaign({
           onClose={() => setRenaming(false)}
           onSaved={() => {
             setRenaming(false);
+            // Its heading shows the change: no toast (table 92-T, a confirmation).
             setHeadingVersion((v) => v + 1);
-            show({ text: 'Campaign saved.' });
           }}
         />
       )}
@@ -604,14 +648,12 @@ export function GmCampaign({
                 its "Waiting for you" holds the strip's encounter cards (sceneWaiting.tsx). */}
             <SceneCardProvider>
               <SceneMoveProvider>
-                <SceneWaitingProvider>
                 <PartyGroups
                   db={db}
                   user={user}
                   campaign={campaign}
                   lead={<SceneTime db={db} user={user} campaign={campaign} onTopActions={setSceneActions} />}
                 />
-                </SceneWaitingProvider>
               </SceneMoveProvider>
             </SceneCardProvider>
             <LogView db={db} user={user} campaignId={campaign.id} recent={5} />
@@ -630,8 +672,8 @@ export function GmCampaign({
               fieldsFocus={fieldsFocus}
               foot={!retired && onRetiredChange && <RetireCampaign db={db} user={user} campaign={campaign} onRetired={onRetiredChange} />}
             />
-            <h2 className="gm__section-title">Setting rules</h2>
             <SettingRules
+              heading={<h2 className="gm__section-title">Setting rules</h2>}
               db={db}
               user={user}
               campaign={campaign}
@@ -645,10 +687,10 @@ export function GmCampaign({
             {/* Players holds what waits for the GM (only when something does, first), players and characters,
                 Companies, and the Party stash (2026-10-23). */}
             {waitingItems > 0 && (
-              <SceneWaitingProvider>
+              <>
                 <WaitingForYou db={db} user={user} campaign={campaign} onChanged={reload} />
                 <OpenWaitingAt target={waitingAt} onLanded={() => setWaitingAt(null)} />
-              </SceneWaitingProvider>
+              </>
             )}
             <div className="gm__section-head">
               <h2 className="gm__section-title">Players and characters</h2>
@@ -690,23 +732,12 @@ export function GmCampaign({
             {(waiting.length > 0 || waitingChanges.length > 0) && (
               <div className="gm__block" id="gm-waiting-approval">
                 <h3 className="label">Waiting for approval</h3>
+                {/* The cards are fed to the provider (ApprovalWaitingSource): drawn here, unless the open Notices takes them. */}
                 {waitingChanges.map((w) => (
-                  <SheetChangeCard key={w.change.id} db={db} user={user} waiting={w} onAnswered={reload} />
+                  <CardHost key={w.change.id} id={`change:${w.change.id}`} />
                 ))}
-                {waiting.map(({ player, character }) => (
-                  // The GM's approval card in the book's type (cs-47), its buttons both plain (cs-25).
-                  <BookType key={character.id}>
-                  <ApprovalRow
-                    db={db}
-                    user={user}
-                    player={player}
-                    character={character}
-                    campaignName={campaign.name}
-                    fieldDefs={fieldDefs}
-                    fieldsLoaded={fieldsLoaded}
-                    onReviewed={done}
-                  />
-                  </BookType>
+                {waiting.map(({ character }) => (
+                  <CardHost key={character.id} id={`character:${character.id}`} />
                 ))}
               </div>
             )}
@@ -781,8 +812,51 @@ export function GmCampaign({
       </div>
     </section>
           </BelowTopRowProvider>
+      </HeaderFoldProvider>
     </CampaignMenuProvider>
+    </SceneWaitingProvider>
   );
+}
+
+type ApprovalItem = WaitingChange | { player: Player; character: PlayerCharacter };
+
+/**
+ * The GM's side (notices-for-the-gm, "Toasts (part 2)"): while a version is held, one item in the Notices pop-up, kind
+ * "app" ("Scene, app"), with Reload; read on every tab. Draw it inside the GM's waiting provider.
+ */
+function AppUpdateWaiting() {
+  const reload = useHeldReload();
+  const items: WaitingSourceItem[] = reload
+    ? [
+        {
+          id: 'app:new-version',
+          kind: 'app',
+          title: AT_RISK_TITLE,
+          actions: [{ id: 'reload', label: RELOAD_WORDS, icon: 'refresh' }],
+          onAction: reload,
+          card: (
+            <section className="waiting-rest" aria-label={AT_RISK_TITLE}>
+              <h3 className="waiting-rest__title">{AT_RISK_TITLE}</h3>
+              <StackedButton icon="refresh" label={RELOAD_WORDS} variant="secondary" onClick={reload} />
+            </section>
+          ),
+        },
+      ]
+    : [];
+  return <>{useWaitingSource(APP_KEY, items, { inPlace: false })}</>;
+}
+
+/**
+ * The Players tab's Waiting for approval (each waiting sheet change, each character waiting for approval), fed to the
+ * provider as the source `approval` (notices-for-the-gm, "The provider"; nfg-b1): the Players tab draws each card where
+ * it always stood, and the open Notices pop-up takes it meanwhile ("Players, ‹name›").
+ */
+function ApprovalWaitingSource({ changes, characters, card }: { changes: WaitingChange[]; characters: { player: Player; character: PlayerCharacter }[]; card: (item: ApprovalItem) => ReactNode }) {
+  const items: WaitingSourceItem[] = [
+    ...changes.map((w): WaitingSourceItem => ({ id: `change:${w.change.id}`, kind: 'playerItem', title: `Sheet change waiting: ${w.character}`, player: w.character, actions: [], card: card(w) })),
+    ...characters.map((c): WaitingSourceItem => ({ id: `character:${c.character.id}`, kind: 'playerItem', title: `New character waiting: ${c.character.name}`, player: c.character.name, actions: [], card: card(c) })),
+  ];
+  return <>{useWaitingSource('approval', items, { inPlace: false })}</>;
 }
 
 /**
@@ -808,7 +882,7 @@ function OpenWaitingAt({ target, onLanded }: { target: { at: WaitingTarget; n: n
  * The GM's view as the player (page 32, M3c to M3k; tfg-1, pg32-2, pg32-7, pg32-8): the character's own Player screen,
  * hosted here, with the View band under the top row on every tab. Whose view it is comes at once from the Players list
  * (so the band and the top row show while the character reads), and follows it: given to another player while open,
- * the band follows with a toast; removed, a toast and back to Players. A read that fails says so with Try again, and
+ * the band follows (no toast); removed, a toast and back to Players. A read that fails says so with Try again, and
  * "‹ Players" still goes back.
  */
 function CharacterView({
@@ -866,18 +940,11 @@ function CharacterView({
   }, [db, characterId, logVersion, version]);
   const shownName = character && character !== 'error' ? character.name : name;
 
-  // Whose view the band names: the Players list's answer, kept while it can't tell; `moved` once it changed here, only
-  // from an answer already known (the first answer is no change of owner).
+  // Whose view the band names: the Players list's answer, kept while it can't tell. Given away while open (pg32-7a), the
+  // band names the new owner: no toast (table 92-T, a result the screen shows).
   const answer = who && who !== 'gone' ? who : null;
-  const [owner, setOwner] = useState<{ player: string | null; known: boolean; moved: boolean }>({ player: answer?.player ?? null, known: !!answer, moved: false });
-  if (answer && (!owner.known || answer.player !== owner.player)) setOwner({ player: answer.player, known: true, moved: owner.known });
-  useEffect(() => {
-    if (!owner.moved) return;
-    // Given away while open (pg32-7a): "Wren is now Robin's."; given back to the GM, page 13's words.
-    show({ text: owner.player === null ? `${shownName} is yours again.` : `${shownName} is now ${possessive(owner.player)}.` });
-    // Only when the owner changes, not when the name reads again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [owner]);
+  const [owner, setOwner] = useState<{ player: string | null; known: boolean }>({ player: answer?.player ?? null, known: !!answer });
+  if (answer && (!owner.known || answer.player !== owner.player)) setOwner({ player: answer.player, known: true });
   const gone = who === 'gone';
   useEffect(() => {
     if (!gone) return;
@@ -978,15 +1045,15 @@ function RestoreButton({
   onDone: (message: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { tip, failed } = useRefusal();
 
   async function restore() {
+    const button = tappedButton();
     setBusy(true);
-    setError(null);
     const result = await runCommand(registry, db, user, restoreCharacter, { character });
     setBusy(false);
     if (result.ok) onDone(`${character.name} is back in the campaign (not active; their player can make them active).`);
-    else setError(result.message);
+    else failed(result.message, button);
   }
 
   return (
@@ -1000,7 +1067,7 @@ function RestoreButton({
       >
         Restore
       </button>
-      <ErrorToast message={error} />
+      {tip}
     </>
   );
 }
@@ -1020,21 +1087,21 @@ function NewInvite({
 }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { tip, failed } = useRefusal();
   const [code, setCode] = useState<string | null>(null);
 
   async function make(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    const button = tappedButton();
     setBusy(true);
-    setError(null);
     const result = await runCommand(registry, db, user, createInvite, { campaignId: campaign.id, email: note });
     setBusy(false);
     if (result.ok) {
       setCode(result.value.code);
       onMade();
     } else {
-      setError(result.message);
+      failed(result.message, button);
     }
   }
 
@@ -1074,7 +1141,7 @@ function NewInvite({
           We don't email invites yet. Copy or share the link.
         </p>
       </div>
-      <ErrorToast message={error} />
+      {tip}
       <div className="gm__actions">
         <button type="submit" className="button-secondary" aria-busy={busy}>
           {busy ? 'Making…' : 'Make invite link'}
@@ -1137,16 +1204,16 @@ function WaitingInvites({
   onChange: () => void;
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { tip, failed } = useRefusal();
   const [copied, setCopied] = useState<string | null>(null);
 
   async function revoke(invite: WaitingInvite) {
+    const button = tappedButton();
     setBusyId(invite.id);
-    setError(null);
     const result = await runCommand(registry, db, user, revokeInvite, { campaignId: campaign.id, inviteId: invite.id });
     setBusyId(null);
     if (result.ok) onChange();
-    else setError(result.message);
+    else failed(result.message, button);
   }
 
   async function copy(invite: WaitingInvite) {
@@ -1193,7 +1260,7 @@ function WaitingInvites({
           {copied}
         </p>
       )}
-      <ErrorToast message={error} />
+      {tip}
     </div>
   );
 }
@@ -1223,7 +1290,8 @@ function ApprovalRow({
   fieldDefs: FieldDefinition[];
   /** The field list has loaded: Approve holds until it has (nit 4 of #665; the Conductor, 2026-11-13). */
   fieldsLoaded: boolean;
-  onReviewed: (message: string) => void;
+  /** The line the Players tab says (a toast), or null when the screen shows the change itself. */
+  onReviewed: (message: string | null) => void;
 }) {
   const [sendingBack, setSendingBack] = useState(false);
   const blocked = useBlockedSheet();
@@ -1250,11 +1318,11 @@ function ApprovalRow({
   const [adding, setAdding] = useState<string | null>(null);
   async function addToHomebrew(entry: (typeof typed)[number]) {
     if (!setting || adding) return;
+    const button = tappedButton();
     setAdding(entry.name);
-    setError(null);
     const done = await addTypedToHomebrew(db, user, setting, { id: character.campaignId, name: campaignName }, entry);
     setAdding(null);
-    if (!done.ok) return setError(done.message);
+    if (!done.ok) return failed(done.message, button);
     setAdded((was) => [...was, entry.name]);
     setSettingVersion((v) => v + 1);
   }
@@ -1285,7 +1353,7 @@ function ApprovalRow({
   const [ticked, setTicked] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { tip, refuse, failed } = useRefusal();
 
   // The exceptions first (final drafts D, mockup creation/final/07): each with the pack's reason and Allow it / Take it
   // off. Allow it is the approval itself (Design, 2026-11-07): it settles the exception here, and Approve's log line
@@ -1306,8 +1374,8 @@ function ApprovalRow({
   const languagesKey = fieldDefs.find((f) => f.key.toLowerCase() === 'languages')?.key ?? null;
   async function takeOff(e: (typeof exceptions)[number]) {
     if (busy || !languagesKey) return;
+    const button = tappedButton();
     setBusy(true);
-    setError(null);
     const fields = (typeof character.fields === 'object' && character.fields !== null ? character.fields : {}) as FieldValues;
     const left = languageList(fields[languagesKey]).filter((n) => n.trim().toLowerCase() !== e.name.trim().toLowerCase());
     const result = await runCommand(registry, db, user, editCharacter, {
@@ -1315,21 +1383,22 @@ function ApprovalRow({
       changes: { fields: { ...fields, [languagesKey]: languageText(left) }, creation: withoutException(character.creation, e) },
     });
     setBusy(false);
-    if (result.ok) onReviewed(`Took ${e.name} off ${character.name}.`);
-    else setError(result.message);
+    // The exception's row goes and the review shows the language gone: no toast (table 92-T, a result the screen shows).
+    if (result.ok) onReviewed(null);
+    else failed(result.message, button);
   }
 
   async function approve() {
     if (busy) return;
     // Never disabled: with an exception still open, Approve says what's left to settle.
-    if (unsettled.length > 0) return setError(`${unsettled.length} ${unsettled.length === 1 ? 'thing' : 'things'} to settle: Allow it or Take it off first.`);
+    if (unsettled.length > 0) return refuse(`${unsettled.length} ${unsettled.length === 1 ? 'thing' : 'things'} to settle: Allow it or Take it off first.`);
     // Never approved on a check it couldn't make (the Conductor's ruling, 2026-11-13): until the field list and the
     // setting have loaded, the patron check can't tell which patrons are closed, so Approve says so and waits.
-    if (!fieldsLoaded || !setting) return setError(STILL_LOADING);
+    if (!fieldsLoaded || !setting) return refuse(STILL_LOADING);
     // A character that somehow arrived without the patron its class needs is not approved (the lead's ruling, 2026-11-11).
-    if (patronNeededIn(setting?.all ?? [], character.classRef, character.creation, alignmentNamesOf(fieldDefs, setting?.rulesSets ?? []))) return setError(patronFirstForGm(character.name, entryByRef(setting?.all, 'class', character.classRef)?.name ?? ''));
+    if (patronNeededIn(setting?.all ?? [], character.classRef, character.creation, alignmentNamesOf(fieldDefs, setting?.rulesSets ?? []))) return refuse(patronFirstForGm(character.name, entryByRef(setting?.all, 'class', character.classRef)?.name ?? ''));
+    const button = tappedButton();
     setBusy(true);
-    setError(null);
     const result = await runCommand(registry, db, user, reviewCharacter, {
       character,
       decision: 'approved' as const,
@@ -1337,14 +1406,14 @@ function ApprovalRow({
     });
     setBusy(false);
     if (result.ok) onReviewed(`${character.name} approved at level ${character.level}.`);
-    else setError(result.message);
+    else failed(result.message, button);
   }
 
   async function sendBack(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    const button = tappedButton();
     setBusy(true);
-    setError(null);
     const result = await runCommand(
       registry,
       db,
@@ -1354,7 +1423,7 @@ function ApprovalRow({
     );
     setBusy(false);
     if (result.ok) onReviewed(`Sent back to ${player.name}${note.trim() ? ' with a note' : ''}. They can edit and send it again.`);
-    else setError(result.message);
+    else failed(result.message, button);
   }
 
   return (
@@ -1465,7 +1534,7 @@ function ApprovalRow({
               onClick={(event) => {
                 if (askingLevel !== character.level) return;
                 event.preventDefault();
-                blocked.explain('Same level', `${character.name} is already level ${character.level}. Choose a different level to ask for.`);
+                blocked.explain('Same level', `${character.name} is already level ${character.level}. Choose a different level to ask for.`, event.currentTarget);
               }}
             >
               {busy ? 'Sending…' : askingLevel !== null ? `Ask for level ${askingLevel}` : 'Send back'}
@@ -1498,7 +1567,7 @@ function ApprovalRow({
           <RemoveCharacter db={db} user={user} character={character} campaignName={campaignName} onDone={onReviewed} />
         </div>
       )}
-      <ErrorToast message={error} />
+      {tip}
     </div>
   );
 }

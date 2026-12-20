@@ -13,7 +13,7 @@ import { isJoin } from './undo.ts';
 import { oneUpVerb, usedWords } from './useWords.ts';
 import { aUnit, chargeUnitOf, countOf } from './chargeUnit.ts';
 import { ENCUMBRANCE_WORDS, isEncumbranceMode } from './campaignSettings.ts';
-import { possessive, withThe } from './nameWords.ts';
+import { possessive, shownPlaceName, STASH_NAME, withThe } from './nameWords.ts';
 import { APP_HELD_ID, APP_HELD_NAME, APP_THROWN_ID, APP_THROWN_NAME } from './appGrip.ts';
 
 export interface LogEvent {
@@ -305,7 +305,7 @@ export async function loadLogNames(db: Db, campaignId: string, me: string): Prom
       lines.map((i) => [i.id, { category: String(i.category ?? ''), details: (i.item_data && typeof i.item_data === 'object' ? i.item_data : {}) as Record<string, unknown>, stack: Number(i.stack ?? 1), qty: Number(i.qty ?? 1) }]),
     ),
     itemPlaces: new Map(lines.map((i) => [i.id, { actor_id: i.actor_id, location_id: i.location_id, container_line_id: i.container_line_id }])),
-    places: new Map(rows('locations').map((l) => [l.id, l.name])),
+    places: new Map(rows('locations').map((l) => [l.id, shownPlaceName(l.name)])),
     stashIds: new Set(rows('locations').filter((l) => l.kind === 'stash').map((l) => l.id)),
     lights: new Map(rows('character_lights').map((l) => [l.id, { who: characters.get(l.actor_id) ?? '', name: l.name }])),
     statuses: new Map(rows('character_statuses').map((st) => [st.id, { who: characters.get(st.actor_id) ?? '', name: statusRowName(st) }])),
@@ -502,6 +502,19 @@ export async function undoTarget(db: Db, campaignId: string, entry: LogEntry): P
   return (others.find((e) => e.target_table === 'campaign_clocks') ?? others[0])?.id ?? main.id;
 }
 
+/**
+ * Kinds of line the log no longer shows (FB-9, #1379; Francis, 18 Dec 2026: saved marching orders leave the app, past
+ * log lines too). The events stay stored (hard rule 4); only the log's lines are left out.
+ */
+const RETIRED_LOG_TYPES: ReadonlySet<string> = new Set(['marching.usePreset', 'marching.savePreset', 'marching.deletePreset']);
+
+/** Whether the log shows a line: not one of a retired kind, nor the Undo of one (its kind read from `eventTypes`). */
+export function shownInLog(entry: LogEntry, eventTypes: ReadonlyMap<string, string>): boolean {
+  if (RETIRED_LOG_TYPES.has(entry.main.type)) return false;
+  const undone = entry.main.revertsEventId ? eventTypes.get(entry.main.revertsEventId) : undefined;
+  return !(undone && RETIRED_LOG_TYPES.has(undone));
+}
+
 /** Groups events into lines (one per action), newest first. */
 export function groupEntries(events: LogEvent[]): LogEntry[] {
   const groups = new Map<string, LogEvent[]>();
@@ -567,7 +580,6 @@ function listWords(words: string[]): string {
 const isObj = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const listOf = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
 const signedWords = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
-
 /** The facts in `more` and not in `less` (what a tell added, or an Undo took away), "magic" first. */
 function factsBetween(more: unknown, less: unknown): string[] {
   const had = new Set(listOf(less));
@@ -750,6 +762,8 @@ export type LogSentence = (entry: LogEntry, words: LogWords) => string | null;
 /** Where describeEntry finds a kind's sentence: the registry, passed in by the caller (core imports no module). */
 export interface LogSentences {
   sentenceOf(kind: string): LogSentence | undefined;
+  /** The commands' own sentences for an Undo's line (`describeUndo`), each null where the line isn't theirs. */
+  undoSentences?(): readonly LogSentence[];
 }
 
 /**
@@ -832,7 +846,7 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     return many ? `${n} ${many}` : `${name} ×${n}`;
   };
   const carrier = (row: Record<string, unknown>) =>
-    row.location_id ? withThe(named(names.places, row.location_id, 'Party stash')) : named(names.characters, row.actor_id, 'a character');
+    row.location_id ? withThe(named(names.places, row.location_id, STASH_NAME)) : named(names.characters, row.actor_id, 'a character');
   // Where a line was or is: "Wren's pack", or "the Party stash".
   const packOf = (row: Record<string, unknown>) => (row.location_id ? carrier(row) : `${possessive(carrier(row))} pack`);
   const backWith = (row: Record<string, unknown>) => (row.location_id ? `back in ${carrier(row)}` : `back with ${carrier(row)}`);
@@ -1039,6 +1053,11 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       return to === 'the stash' ? `${giver} put ${coinAmount()} in the stash` : `${giver} gave ${to} ${coinAmount()}`;
     }
     case 'event.undo': {
+      // A command's own words for an Undo of its change (describeUndo; review of #1049, nit 7), before core's cases.
+      for (const sentence of sentences?.undoSentences?.() ?? []) {
+        const said = sentence(entry, { names, who, by, gm, named });
+        if (typeof said === 'string') return said;
+      }
       // A move between linked places undone (Move on; ruled by the lead, 2026-11-11): the line says the party is back,
       // and where. The GM's copy has the move's record in it; a player's has the clock's part alone, and names a place
       // only when it has been shown to their group (public.party_moves).
@@ -1110,6 +1129,12 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
               ? 'an encounter’s answer'
             : main.targetTable === 'check_dismissals'
               ? 'a dismissed check'
+            : main.targetTable === 'level_grids'
+              ? 'a map’s grid'
+            : main.targetTable === 'grid_moves'
+              ? 'a move on the map'
+            : main.targetTable === 'grid_reveals'
+              ? 'a reveal on the map'
             : main.targetTable === 'turn_actions'
               ? 'a choice for the turn'
             : main.targetTable === 'turn_states'

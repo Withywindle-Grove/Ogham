@@ -213,12 +213,12 @@ describe('the Player screen brought to frame P1', () => {
   });
 
   // Purpose 4.
-  // From mpa2 (#1168, mpd-1) a tablet's Menu bar holds Messages alone at its end; Log is the drawer's, after the tabs.
-  it('keeps Messages alone at the end of the Menu bar, and puts Log in the drawer after the tabs', async () => {
+  // From mpa2 (#1168, mpd-1) a tablet's Menu bar holds Messages at its end; Log is the drawer's, after the tabs. Since
+  // notices-for-the-gm (92-11) the player's "!" stands just before Messages, and nothing else is there.
+  it('keeps only the "!" then Messages at the end of the Menu bar, and puts Log in the drawer after the tabs', async () => {
     const { user } = await brannoch();
     const names = [...document.querySelectorAll('.top-row__end button')].map((b) => b.getAttribute('aria-label'));
-    expect(names.filter((n) => !n?.startsWith('Messages'))).toEqual([]);
-    expect(names.some((n) => n?.startsWith('Messages'))).toBe(true);
+    expect(names.map((n) => (n?.startsWith('Messages') ? 'Messages' : n))).toEqual(['Urgent, nothing waiting', 'Messages']);
     const rows = (await openSections(user)).getAllByRole('button').map((b) => b.textContent);
     expect(rows.at(-1)).toBe('Log');
   });
@@ -380,8 +380,8 @@ describe('the Player screen brought to frame P1', () => {
     await vi.waitFor(() => expect(after.querySelector('.list-row__sub')?.textContent).toBe('All pinned: they are in the list above'));
   });
 
-  // Purpose P4a: an ability's entry on the Player tab carries the star; a tap pins it, and pinned it reads "Unpin".
-  it('pins an ability without uses from its entry’s star', async () => {
+  // Purpose P4a: an ability's entry on the Player tab carries the star; a tap pins it with no toast, and pinned it reads "Unpin".
+  it('pins an ability without uses from its entry’s star, with no toast', async () => {
     landscape();
     const { user } = await brannoch();
     await user.click(await screen.findByRole('button', { name: /^Abilities/ }));
@@ -391,10 +391,10 @@ describe('the Player screen brought to frame P1', () => {
     const star = within(entry).getByRole('button', { name: 'Pin to top' });
     expect(star.getAttribute('aria-pressed')).toBe('false');
     await user.click(star);
-    expect(await screen.findByText('Oath of light pinned to the top')).toBeTruthy();
     await vi.waitFor(() => expect(world.tables.character_play[0]!.pins).toEqual([{ kind: 'trait', key: 'Oath of light' }]));
     await vi.waitFor(() => expect(within(screen.getByRole('dialog', { name: 'Oath of light' })).getByRole('button', { name: 'Unpin' }).getAttribute('aria-pressed')).toBe('true'));
     expect(await within(screen.getByRole('region', { name: 'Abilities and traits' })).findByRole('button', { name: 'Oath of light, pinned' })).toBeTruthy();
+    expect(screen.queryByText('Oath of light pinned to the top')).toBeNull();
   });
 
   // Purpose P4b: the full sheet's own page carries no star on an entry.

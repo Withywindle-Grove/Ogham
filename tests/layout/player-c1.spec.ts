@@ -1,20 +1,21 @@
 // Row C1 of plans/test-feedback-2026-11-19.md (tfn-1, tfn-2; mockup page M1, frames M1a to M1f, approved 2026-11-19
 // with fixes): the Player tab's notices box and its sheet, in a real browser. On a tablet and a PC the box is gone since
 // the Menu bar (mpd-3, #1168): the bar's Notices counts the notices and opens the same sheet. Purposes, each a test below:
-//   1. Tablet: with "No light" standing (The Weary Causeway, nothing to light), the bar's Notices reads "Notices, 1 new"
-//      with its badge, the head has no box, and no strip (the notice has no one-tap action, mpd-8).
+//   1. Tablet: with "No light" standing (The Weary Causeway, nothing to light), the bar's Notices does not count it
+//      (it moved to the player's "!", notices-for-the-gm, 92-11), the "!" holds it, the head has no box and no strip.
 //   2. Tablet: with nothing, Notices has no badge and is named "Notices"; a tap opens "Nothing new." (never a dead
 //      button); under the head the two columns start level (la-11).
 //   3. Phone: the box with nothing is quiet and with something lit, and the two stay apart with the hue taken away: the
 //      lit box's edge is heavier and its words bold (never the glow alone).
-//   4. The notices open one at a time: "No light" with its light, the sheet on screen, inside 375 px.
-//   5. The weather roll can be entered from the sheet: the box for the dice and Enter roll, the roll's notice then gone.
+//   4. "No light" is in the Urgent pop-up behind the "!" (92-11, 92-P4), the pop-up on screen, inside 375 px.
+//   5. The weather roll can be entered from the Urgent pop-up (a roll the GM asks for now, 92-11): the box for the dice
+//      and Enter roll, the item then gone.
 //   6. "Opening…" and the offline line are not in the box (the screen's own lines stay where they are).
 //   7. A change waiting for the GM and a long level title (p1=bare): the head, its line and the box stay inside the
 //      screen; the change is in the sheet. (A long name and nine statuses: player-c2.spec.ts's messy test.)
 //   8. Two notices (p1=finish): "1 of 2", Next and Back; "To finish"'s step opens as a Sheet, its own form on the
 //      Player tab before C1, over the Notices sheet, on screen and inside 375 px.
-//   9. Turning a tablet (1180 to 820 and back): an open Notices sheet stays open and a half-typed weather roll stays
+//   9. Turning a tablet (1180 to 820 and back): an open Urgent pop-up stays open and a half-typed weather roll stays
 //      typed.
 //   Each at a 375 px phone and a 1180 px tablet where it says so, in light and dark, with the shared checks (no
 //   sideways scroll, 44 px targets, nothing under 14 px, axe).
@@ -45,9 +46,9 @@ const boxOf = async (page: Page, selector: string) => (await page.locator(select
 const settled = (page: Page) => page.waitForFunction(() => [...document.querySelectorAll('.dialog__backdrop')].every((b) => b.getAnimations({ subtree: true }).every((a) => a.playState !== 'running')));
 
 /** The sheet sits inside the screen, its every part too. */
-async function onScreen(page: Page, width: number, height: number) {
+async function onScreen(page: Page, width: number, height: number, name = 'Notices') {
   await settled(page);
-  const sheet = await boxOf(page, '[role="dialog"][aria-label="Notices"]');
+  const sheet = await boxOf(page, `[role="dialog"][aria-label="${name}"]`);
   expect(sheet.x).toBeGreaterThanOrEqual(-0.5);
   expect(sheet.x + sheet.width).toBeLessThanOrEqual(width + 0.5);
   expect(sheet.y).toBeGreaterThanOrEqual(-0.5);
@@ -58,12 +59,13 @@ for (const scheme of SCHEMES) {
   test.describe(`the notices (${scheme})`, () => {
     test.use({ colorScheme: scheme });
 
-    test(`tablet: with "No light" the bar's Notices counts it; no box and no strip in the head (${scheme})`, async ({ page }) => {
+    test(`tablet: with "No light" the "!" holds it, Notices does not count it; no box and no strip in the head (${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: SIZES[1].width, height: SIZES[1].height });
       await open(page, '/layout.html?as=player', /The Weary Causeway/);
-      const notices = page.locator('.top-row--menu-bar').getByRole('button', { name: 'Notices, 1 new' });
+      await expect(page.locator('.top-row--menu-bar').getByRole('button', { name: 'Urgent, 1 waiting' })).toBeVisible();
+      const notices = page.locator('.top-row--menu-bar').getByRole('button', { name: 'Notices', exact: true });
       await expect(notices).toBeVisible();
-      await expect(notices.locator('.notices-button__badge')).toHaveText('1');
+      await expect(notices.locator('.notices-button__badge')).toHaveCount(0);
       await expect(page.locator('.notices-box')).toHaveCount(0);
       await expect(page.locator('.notice-strip')).toHaveCount(0);
       await expect(page.locator('.player__pane--play .no-light')).toHaveCount(0);
@@ -106,27 +108,28 @@ for (const scheme of SCHEMES) {
     });
 
     for (const size of SIZES) {
-      test(`"No light" in the sheet with its light, the sheet on screen (${size.name}, ${scheme})`, async ({ page }) => {
+      test(`"No light" in the Urgent pop-up, the pop-up on screen (${size.name}, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await open(page, '/layout.html?as=player', /The Weary Causeway/);
-        await opener(page).click();
-        const sheet = page.getByRole('dialog', { name: 'Notices' });
+        await page.getByRole('button', { name: 'Urgent, 1 waiting' }).click();
+        const sheet = page.getByRole('dialog', { name: 'Urgent' });
         await expect(sheet.getByText('No light', { exact: true })).toBeVisible();
-        await onScreen(page, size.width, size.height);
+        await onScreen(page, size.width, size.height, 'Urgent');
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
         await page.screenshot({ path: `test-results/c1/no-light-${size.name}-${scheme}.png` });
       });
 
-      test(`the weather roll is entered from the sheet, and its notice goes (${size.name}, ${scheme})`, async ({ page }) => {
+      test(`the weather roll is entered from the Urgent pop-up, and its item goes (${size.name}, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await open(page, '/layout.html?as=player', /The Wet Road/);
         await page.screenshot({ path: `test-results/c1/tab-${size.name}-${scheme}.png` });
-        await opener(page).click();
-        const sheet = page.getByRole('dialog', { name: 'Notices' });
+        await page.getByRole('button', { name: /^Urgent, [1-9]\d* waiting$/ }).click();
+        const sheet = page.getByRole('dialog', { name: 'Urgent' });
+        await expect(sheet.getByRole('region', { name: 'The GM asks' })).toBeVisible();
         const roll = sheet.getByLabel('Weather due: roll d6');
         await expect(roll).toBeVisible();
-        await onScreen(page, size.width, size.height);
+        await onScreen(page, size.width, size.height, 'Urgent');
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
         await page.screenshot({ path: `test-results/c1/weather-${size.name}-${scheme}.png` });
@@ -196,16 +199,16 @@ for (const scheme of SCHEMES) {
   });
 }
 
-test('turning a tablet keeps the Notices sheet open and the typed weather roll', async ({ page }) => {
+test('turning a tablet keeps the Urgent pop-up open and the typed weather roll', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await open(page, '/layout.html?as=player', /The Wet Road/);
-  await opener(page).click();
-  await page.getByRole('dialog', { name: 'Notices' }).getByLabel('Weather due: roll d6').fill('4');
+  await page.getByRole('button', { name: /^Urgent, [1-9]\d* waiting$/ }).click();
+  await page.getByRole('dialog', { name: 'Urgent' }).getByLabel('Weather due: roll d6').fill('4');
   // Upright: one column, the same bar.
   await page.setViewportSize({ width: 820, height: 1180 });
   await expect(page.locator('.top-row--menu-bar .notices-button')).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Notices' }).getByLabel('Weather due: roll d6')).toHaveValue('4');
+  await expect(page.getByRole('dialog', { name: 'Urgent' }).getByLabel('Weather due: roll d6')).toHaveValue('4');
   // And back again.
   await page.setViewportSize({ width: 1180, height: 820 });
-  await expect(page.getByRole('dialog', { name: 'Notices' }).getByLabel('Weather due: roll d6')).toHaveValue('4');
+  await expect(page.getByRole('dialog', { name: 'Urgent' }).getByLabel('Weather due: roll d6')).toHaveValue('4');
 });

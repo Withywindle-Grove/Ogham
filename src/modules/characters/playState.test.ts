@@ -4,8 +4,9 @@ import { limitedAbilities, powersWithUses, preparedByLevel, preparedProblem, rea
 
 // Invented content only (hard rule 2).
 describe('what a character has prepared and spent (Player screen redesign, ruled 2026-10-26)', () => {
-  it('reads the stored row, dropping anything malformed; nothing stored reads as empty', () => {
-    expect(readPlay(null)).toEqual({ pins: [], prepared: [], usesSpent: {}, acOverride: null, formId: null, chosen: null, spellsCast: {}, restedOnce: false });
+  // Nothing stored also says there is no row yet (`noRow`), so a first Use or pin keeps its toast (review of #1337).
+  it('reads the stored row, dropping anything malformed; nothing stored reads as empty, with no row', () => {
+    expect(readPlay(null)).toEqual({ pins: [], prepared: [], usesSpent: {}, acOverride: null, formId: null, chosen: null, spellsCast: {}, restedOnce: false, noRow: true });
     expect(
       readPlay({
         prepared: [{ spell: 'glimmer', level: 1 }, { spell: 3, level: 1 }, { spell: 'mist', level: 1.5 }],

@@ -1,0 +1,55 @@
+/* The GM's parts of the patron's pop-up (loop 9b, MP-6 #994; 84-N2, 84-N2b, 84-N3), at the larger reading size
+   (mt-35): "Favoured" and its switch one row, the whole row the target; Penalty, Why (optional) and To atone (optional)
+   as small-capital section heads over a rule, as 84-N2 draws them; the three picks wrap, 8 px apart; the fields the
+   whole width. */
+.gm-patron {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.gm-patron__favoured > .switch {
+  inline-size: 100%;
+}
+
+.gm-patron__section {
+  display: block;
+  margin: var(--space-3) 0 0;
+  padding-block-end: var(--space-1);
+  border-block-end: var(--line-hair) solid var(--rule);
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: 400;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.gm-patron__picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.gm-patron__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.gm-patron__input {
+  inline-size: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: var(--text-16);
+  /* Grows with its words (84-N2): `field-sizing` where the browser has it, else WordsField sets the height from its
+     words (review of PR 1320, nit 4). No grip: the frame draws none. */
+  resize: none;
+  field-sizing: content;
+  min-block-size: var(--tap);
+}
+
+.gm-patron .list-row__title {
+  overflow-wrap: anywhere;
+}

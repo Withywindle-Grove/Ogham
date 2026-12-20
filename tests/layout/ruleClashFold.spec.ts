@@ -36,7 +36,9 @@ for (const size of [
       await expect(page.getByRole('button', { name: /^Ac style, / })).toHaveAttribute('aria-expanded', 'false');
       // Folded, no choice shows.
       await expect(page.getByRole('group', { name: /^Choice for/ })).toHaveCount(0);
-      const [l, card] = await Promise.all([line.boundingBox(), line.locator('xpath=..').boundingBox()]);
+      // The card, not the line's parent: since #1133 C (R4-30) the line and its ⓘ share a row inside the card.
+      const ruleCard = line.locator('xpath=ancestor::div[@class="rule-card"]');
+      const [l, card] = await Promise.all([line.boundingBox(), ruleCard.boundingBox()]);
       expect(l!.height).toBeGreaterThanOrEqual(44);
       expect(l!.x).toBeGreaterThanOrEqual(card!.x);
       expect(l!.x + l!.width).toBeLessThanOrEqual(card!.x + card!.width + 0.5);
@@ -55,7 +57,7 @@ for (const size of [
       expect(Math.abs(chevA!.x - chevB!.x)).toBeLessThanOrEqual(0.5);
       expect(Math.abs(wordsA!.x - wordsB!.x)).toBeLessThanOrEqual(0.5);
       const rule = (el: Element) => getComputedStyle(el).borderBottom;
-      expect(await line.locator('xpath=..').evaluate(rule)).toBe(await sister.locator('xpath=..').evaluate(rule));
+      expect(await ruleCard.evaluate(rule)).toBe(await sister.locator('xpath=..').evaluate(rule));
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
     });

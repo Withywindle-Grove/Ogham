@@ -83,3 +83,5 @@ The retro citations that once sat inside the rules of `.claude/agents/driver.md`
 - New 09 lines wait in docs/09-new/ (retro loop 7b, adventure-format): a … — retro loop 7b, adventure-format
 - On a branch named fix-…, the first commit adds the failing test marked … — retro of the reader faults loop, finding 3
 - Test files change only through the Edit or Write tool (the tools the t … — retro of encounter loop B, finding 7: #801 and #802 logged a breach for it
+- Sitting C waits for the loop's Pack Creator ticket … — retro of the dungeon maps loop, finding 4: PR 972 added pack fields and no step asked which packs needed them
+- A paste for Francis's PC is posted in full in the thread … — retro of the dungeon maps loop: Francis's MAIN push paste sat in the notes only

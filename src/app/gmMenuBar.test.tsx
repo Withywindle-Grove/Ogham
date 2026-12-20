@@ -3,21 +3,24 @@
 // media queries, so these screens are a tablet's. Purposes, each a plain sentence:
 //   1. The GM's bar has no tab row and no heading row; ≡'s drawer starts with Sections (Scene marked, Players, Rules,
 //      Log) and has Reference then Parties under As the GM.
-//   2. Notices names what waits for the GM, and a tap opens Players.
+//   2. Notices names what waits for the GM, and a tap opens the Notices pop-up with the waiting character's card under
+//      Players, its source line naming it (notices-for-the-gm); the GM stays on Scene.
 //   3. The name in the bar opens "Edit the campaign"; Save shows the new name in the bar and says "Campaign saved.".
 //   4. In the GM's view of a player, the drawer's Your campaigns goes back to Your campaigns, not to Players.
 //   5. With nothing waiting, Notices opens "Nothing waits for you." and the GM stays on Scene; ✕ closes it (#1257).
-//   6. When the players can't be read, the count is unknown: Notices opens Players, which says it couldn't load them
-//      (review of PR 1262, Important 1).
+//   6. When the players can't be read, the count is unknown: Notices opens its pop-up saying "Still reading what waits.",
+//      never "Nothing waits for you." (review of PR 1262, Important 1; notices-for-the-gm, Notices's three answers).
 //   7. Something arriving behind the pop-up closes it, and once the count is back to 0 it does not come back unasked
 //      (delta review 1 of PR 1262, nit 1).
 //   8. When the other waiting reads fail (inventory, requests, or sheet changes), the count shown as 0 is unknown:
-//      Notices opens Players and no pop-up shows (the automatic review of PR 1262).
+//      Notices opens its pop-up saying "Still reading what waits.", not "Nothing waits for you." (the automatic review
+//      of PR 1262).
 //   9. When only the requests read fails, the one-off waiting in the inventory still counts: "Notices, 1 waiting", as on
 //      main (delta review 3 of PR 1262, nit 1).
-//  10. With only a caller's ask waiting, Notices opens Scene (here from Players), where Waiting for you answers it (sc-1).
-//  11. With an ask and something else waiting, Notices opens Players (sc-1's "only").
-//  12. With an ask waiting but the players unread, Notices opens Players, as case 6 (sc-1, unknown counts).
+//  10. With only a caller's ask waiting, Notices counts it and, from Players, goes to Scene and opens its pop-up there
+//      (sc-1; nfg-b4): never "Nothing waits for you.".
+//  11. With an ask and a character waiting, Notices counts both and opens its pop-up with the character's card.
+//  12. With an ask waiting but the players unread, Notices opens its pop-up saying "Still reading what waits.", as case 6.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -79,14 +82,21 @@ describe("the GM's Menu bar", () => {
     expect(within(drawer.getByRole('region', { name: 'As the GM' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Reference', 'Parties']);
   });
 
-  it('2. Notices names what waits and opens Players', async () => {
+  it('2. Notices names what waits and opens its pop-up with the card under Players', async () => {
     table();
     const user = await openCampaign();
-    await user.click(screen.getByRole('button', { name: 'Notices, 1 waiting' }));
-    expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Notices, 1 waiting' }));
+    const popUp = within(await screen.findByRole('dialog', { name: 'Notices' }));
+    const players = within(popUp.getByRole('region', { name: 'Players' }));
+    expect(players.getByRole('heading', { name: 'Players' })).toBeTruthy();
+    expect(players.getByText('Players, Hollis')).toBeTruthy();
+    expect(await players.findByText('New character waiting: Hollis')).toBeTruthy();
+    expect(popUp.getByText('1 waiting')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Players and characters' })).toBeNull();
   });
 
-  it('3. the name in the bar renames the campaign', async () => {
+  // Purpose (table 92-T): the rename shows in the bar, so Save leaves no "Campaign saved." toast.
+  it('3. the name in the bar renames the campaign, with no toast', async () => {
     const { campaign } = table();
     const user = await openCampaign();
     await user.click(await findRenameTap('The Ash Barrows'));
@@ -95,15 +105,15 @@ describe("the GM's Menu bar", () => {
     await user.type(dialog.getByLabelText('Campaign name'), 'The Reedmouth Delve');
     await user.click(dialog.getByRole('button', { name: 'Save' }));
     expect(await findRenameTap('The Reedmouth Delve')).toBeTruthy();
-    expect(await screen.findByText('Campaign saved.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit the campaign' })).toBeNull());
+    expect(screen.queryByText('Campaign saved.')).toBeNull();
     expect(world.tables.campaigns.find((c) => c.id === campaign)?.name).toBe('The Reedmouth Delve');
   });
 
   it("4. in the GM's view of a player, the drawer's Your campaigns goes to Your campaigns", async () => {
     table();
     const user = await openCampaign();
-    await user.click(screen.getByRole('button', { name: /^Notices/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'View Wren’s sheet' }));
     await screen.findByRole('button', { name: '‹ Players' });
     await user.click(await screen.findByRole('button', { name: 'Menu' }));
@@ -127,7 +137,7 @@ describe("the GM's Menu bar", () => {
     expect(sections.getByRole('button', { name: 'Scene' }).getAttribute('aria-current')).toBe('page');
   });
 
-  it("6. when the players can't be read, Notices opens Players and its \"Couldn't load\" line", async () => {
+  it("6. when the players can't be read, Notices opens its pop-up saying it is still reading", async () => {
     table({ pending: false });
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -136,8 +146,8 @@ describe("the GM's Menu bar", () => {
     await user.click(open);
     await findRenameTap('The Ash Barrows');
     await user.click(screen.getByRole('button', { name: 'Notices' }));
-    expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
-    expect(await screen.findByText(/^Couldn't load the players and invites\./)).toBeTruthy();
+    const popUp = within(await screen.findByRole('dialog', { name: 'Notices' }));
+    expect(popUp.getByRole('status').textContent).toBe('Still reading what waits.');
     expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
   });
 
@@ -159,7 +169,7 @@ describe("the GM's Menu bar", () => {
     expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
   });
 
-  it.each(['inventory_lines', 'requests', 'sheet_changes'] as const)('8. when the %s read fails, Notices shows no count but opens Players, with no pop-up', async (failing) => {
+  it.each(['inventory_lines', 'requests', 'sheet_changes'] as const)('8. when the %s read fails, Notices shows no count and its pop-up says it is still reading', async (failing) => {
     table({ pending: false });
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -169,41 +179,45 @@ describe("the GM's Menu bar", () => {
     await findRenameTap('The Ash Barrows');
     await playersRead(user);
     await user.click(screen.getByRole('button', { name: 'Notices' }));
-    expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
+    const popUp = within(await screen.findByRole('dialog', { name: 'Notices' }));
+    expect(popUp.getByRole('status').textContent).toBe('Still reading what waits.');
     expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
   });
 
-  // Purpose (sitting C of the scene loop, sc-1): a caller's ask waiting on the GM is something waiting, and only Scene's
-  // Waiting for you answers it, so with only an ask waiting Notices opens Scene, from another section too, and never says
-  // "Nothing waits for you.".
-  it('10. with only a caller’s ask waiting, Notices opens Scene', async () => {
+  // Purpose (sitting C of the scene loop, sc-1; nfg-b4): a caller's ask waiting on the GM is something waiting, and only
+  // the Scene's card answers it, so with only an ask waiting Notices counts it and, from another section, goes to Scene
+  // with its pop-up open; it never says "Nothing waits for you.".
+  it('10. with only a caller’s ask waiting, Notices counts it and opens its pop-up on Scene', async () => {
     const { campaign, sam } = table({ pending: false });
     addAsk(campaign, sam);
     const user = await openCampaign();
     await playersRead(user);
     await openTab(user, /^Players/);
     await screen.findByRole('heading', { name: 'Players and characters' });
-    await user.click(screen.getByRole('button', { name: /^Notices/ }));
+    await user.click(screen.getByRole('button', { name: 'Notices, 1 waiting' }));
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Players and characters' })).toBeNull());
+    expect(await screen.findByRole('dialog', { name: 'Notices' })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
+    await user.click(within(screen.getByRole('dialog', { name: 'Notices' })).getByRole('button', { name: 'Close' }));
     const sections = await openSections(user);
     expect(sections.getByRole('button', { name: 'Scene' }).getAttribute('aria-current')).toBe('page');
   });
 
-  // Purpose (sc-1, its "only"): an ask with something else waiting is not only an ask, so Notices opens Players, where
-  // the other thing waits.
-  it('11. with an ask and a character waiting, Notices opens Players', async () => {
+  // Purpose (sc-1; notices-for-the-gm, Notices): an ask with something else waiting counts both, and the pop-up holds the
+  // other thing's card.
+  it('11. with an ask and a character waiting, Notices counts both and opens its pop-up', async () => {
     const { campaign, sam } = table();
     addAsk(campaign, sam);
     const user = await openCampaign();
     await playersRead(user);
-    await user.click(screen.getByRole('button', { name: 'Notices, 1 waiting' }));
-    expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Notices, 2 waiting' }));
+    const popUp = within(await screen.findByRole('dialog', { name: 'Notices' }));
+    expect(await popUp.findByText('New character waiting: Hollis')).toBeTruthy();
   });
 
-  // Purpose (sc-1, unknown counts): with an ask waiting but the players unread, what else waits is unknown, so Notices
-  // opens Players and its "Couldn't load" line, as with nothing known to wait (case 6).
-  it("12. with an ask waiting and the players unread, Notices opens Players", async () => {
+  // Purpose (sc-1, unknown counts): with an ask waiting but the players unread, what else waits is unknown, so Notices's
+  // pop-up says it is still reading, as with nothing known to wait (case 6).
+  it("12. with an ask waiting and the players unread, Notices's pop-up says it is still reading", async () => {
     const { campaign, sam } = table({ pending: false });
     addAsk(campaign, sam);
     const user = userEvent.setup();
@@ -213,8 +227,8 @@ describe("the GM's Menu bar", () => {
     await user.click(open);
     await findRenameTap('The Ash Barrows');
     await user.click(screen.getByRole('button', { name: /^Notices/ }));
-    expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
-    expect(await screen.findByText(/^Couldn't load the players and invites\./)).toBeTruthy();
+    const popUp = within(await screen.findByRole('dialog', { name: 'Notices' }));
+    expect(popUp.getByRole('status').textContent).toBe('Still reading what waits.');
   });
 
   it('9. when only the requests read fails, the waiting one-off still counts on Notices', async () => {

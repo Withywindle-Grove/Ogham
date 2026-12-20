@@ -13,6 +13,7 @@ import type { Db } from '../core/supabase.ts';
 import { isCastLight, leftWords, lightState, secondsLeft } from '../modules/expedition/lightPlay.ts';
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
+import { loadPurse, type Coins } from '../modules/inventory/purse.ts';
 import { atHandLines, carrierLoad } from '../modules/inventory/packView.ts';
 import { hasModeButton, modeLine, modeState, weaponModesOf } from '../modules/inventory/weaponModes.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
@@ -88,7 +89,6 @@ export function CharacterOverview({
     carrier: { id: character.id, campaignId: character.campaignId, ownerUserId: character.ownerUserId, archived: character.archived, level: character.level },
     setting,
     refresh,
-    quiet: true,
   });
   const { light, now, lines } = view;
   const statuses = useStatusBook(db, user, character.campaignId, refresh);
@@ -105,10 +105,24 @@ export function CharacterOverview({
       current = false;
     };
   }, [db, character.id, refresh]);
+  // Their own coin (FB-11), one weight a coin; none when the reader can't see the purse. A failed read is handled as no
+  // coin (cs-22), never the last character's: the load then reads as useCarriedLoad's does when it can't read, with the
+  // speed the lines give (review of PR 1381, nit 10; the overview draws no error line, no frame has one).
+  const [purse, setPurse] = useState<Coins | null>(null);
+  useEffect(() => {
+    let current = true;
+    loadPurse(db, character.campaignId, character.id).then(
+      (found) => current && setPurse(found),
+      () => current && setPurse(null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [db, character.campaignId, character.id, refresh]);
   const load: CarriedLoad = useMemo(() => {
     if (!rules) return { mode: 'none' };
-    return carrierLoad(lines, character.id, rules, encumbranceModeOf(settings), treasureSwitch);
-  }, [lines, character.id, rules, settings, treasureSwitch]);
+    return carrierLoad(lines, character.id, rules, encumbranceModeOf(settings), treasureSwitch, purse);
+  }, [lines, character.id, rules, settings, treasureSwitch, purse]);
   const speed = load.mode === 'coin' || load.mode === 'slot' ? (load.tier?.movement ?? null) : null;
   const atHand = setting ? atHandLines(lines.filter((l) => l.approval === 'approved'), setting.charges) : [];
   const hp = showHp ? hpWords(character.hpCurrent, character.hpMax) : null;

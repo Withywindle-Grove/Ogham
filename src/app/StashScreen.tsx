@@ -38,6 +38,7 @@ import { registry } from './services.ts';
 import './PackScreen.css';
 import './PurseSheet.css';
 import { possessive } from '../core/nameWords.ts';
+import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 
 /** How many of the stash's recent lines show (PK4 draws three, PK9b four). */
 const RECENT = 4;
@@ -232,8 +233,9 @@ export function StashScreen({
     .slice(0, RECENT);
 
   async function undo(move: StashMove) {
+    const button = tappedButton();
     const done = await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId: move.eventId, authorUserId: user.id });
-    if (!done.ok) return show({ text: done.message, error: true });
+    if (!done.ok) return sayFailed(blocked.explain, show, done.message, button);
     setAgain((n) => n + 1);
     onChanged();
   }
@@ -298,7 +300,7 @@ export function StashScreen({
   );
 
   return (
-    <section className="pack stash" aria-label="Party stash">
+    <section className="pack stash" aria-label="Party Stash">
       {!online && (
         // Offline (PK7b): the word with the warning sign at the top, and the stash shown as last read, said once.
         <>
@@ -318,7 +320,7 @@ export function StashScreen({
         </div>
       )}
       {coin}
-      {lines.length > 0 ? list(rowNote, takeEnd) : <p className="stash__empty">Nothing in the Party stash yet.</p>}
+      {lines.length > 0 ? list(rowNote, takeEnd) : <p className="stash__empty">Nothing in the Party Stash yet.</p>}
       <div className="pack__foot">
         <span className="auth__meta">{itemCount(lines.length)}</span>
         <StackedButton icon="open-chest" label="Put in" onClick={onPutIn} />

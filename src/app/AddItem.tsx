@@ -18,7 +18,7 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { checkEquip, EquipWarningCard, type EquipCheck } from './EquipWarning.tsx';
 import { registry } from './services.ts';
 import './PackScreen.css';
-import { useErrorToast, useToast } from '../ui/ToastHost.tsx';
+import { useErrorToast } from '../ui/ToastHost.tsx';
 import { isWornSlot, roomLeft } from '../modules/inventory/packView.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { DestinationList, StockRow, type Destination } from '../ui/parts.tsx';
@@ -27,6 +27,7 @@ import { rememberPlace, startingPlace } from './lastPlace.ts';
 import { ItemEntry } from './ItemEntry.tsx';
 import { useLinkDetails } from './LinkedNote.tsx';
 import { bundleOf, copyOf } from './itemCopy.ts';
+import { tappedButton } from '../ui/onScreen.ts';
 
 /** Whether a shop sells it (07, forSale): as the pack says, else everything but the magic categories. */
 export function forSale(entry: { data: Record<string, unknown> }): boolean {
@@ -95,7 +96,6 @@ export function AddItem({
   const setProblem = useErrorToast();
   // Going straight on runs the same equip checks as Wear it / In hand on the Pack (ruled 2026-10-25).
   const [warned, setWarned] = useState<{ check: EquipCheck; item: ItemCopy } | null>(null);
-  const toast = useToast();
   const bySlots = mode === 'slot';
 
   // The shop offers what's for sale at a price ("For sale in shops", ruled 2026-10-23). Only items that exist under
@@ -121,7 +121,7 @@ export function AddItem({
   // Where it goes (B19): the place list for an item with this slot; it starts on the last place used for that kind.
   const placesFor = (itemSlot: string): Destination[] => [
     ...(carrier.actorId ? [{ id: 'equipped', name: isWornSlot(itemSlot) ? 'Worn' : 'In hand', group: 'Equipped' as const }] : []),
-    { id: 'carried', name: carrier.actorId ? 'Carried' : 'Party stash', group: 'Containers' as const },
+    { id: 'carried', name: carrier.actorId ? 'Carried' : 'Party Stash', group: 'Containers' as const },
     ...containers.map((c) => {
       const room = roomLeft(c, lines, mode);
       return { id: c.id, name: c.name, group: 'Containers' as const, room: room ? `${room.left} of ${room.of} left` : undefined, blocked: room && room.left === 0 ? 'Full' : undefined };
@@ -149,10 +149,11 @@ export function AddItem({
   async function add(event: FormEvent) {
     event.preventDefault();
     setProblem(null);
-    // The shop answers what can't be afforded instead of buying it (never greyed).
+    // The shop answers what can't be afforded instead of buying it (never greyed): the pop-up from the tapped button
+    // (page 92 part 2, 92-8), not a toast.
     if (!picked) return;
     const short = shop.short(picked, qty);
-    if (short) return toast({ text: short });
+    if (short) return blocked.explain(short, '', (event.nativeEvent as SubmitEvent).submitter ?? null);
     const item = copyOf(picked);
 
     if (place === 'equipped' && carrier.actorId) {
@@ -202,8 +203,9 @@ export function AddItem({
   /** The shop's Add on a single item: bought at once, carried (how many is asked only for a stackable one). */
   async function buyNow(entry: ResolvedEntry) {
     if (busy) return;
+    // A refusal the app knows at once: a pop-up, not a toast (page 92 part 2, 92-T).
     const short = shop.short(entry, 1);
-    if (short) return toast({ text: short });
+    if (short) return blocked.explain(short, '', tappedButton());
     setProblem(null);
     setBusy(true);
     const item = copyOf(entry);
@@ -317,6 +319,8 @@ export function AddItem({
               Done shopping
             </button>
           </div>
+          {/* Buy's refusal (what can't be afforded) from the list: the pop-up (page 92 part 2, 92-T). */}
+          {blocked.sheet}
         </>
       )}
 
@@ -338,7 +342,7 @@ export function AddItem({
             {bundle > 1 && <span className="auth__meta">, {`${bundle} × ${typeof picked.data.unitName === 'string' ? picked.data.unitName : 'unit'} each`}</span>}
           </p>
           <p className="pack__count">
-            <button type="button" className="button-quiet" aria-label="One fewer" onClick={() => (qty <= 1 ? blocked.explain("Can't go lower", 'One is the fewest you can add.') : count(qty - 1))}>
+            <button type="button" className="button-quiet" aria-label="One fewer" onClick={(event) => (qty <= 1 ? blocked.explain("Can't go lower", 'One is the fewest you can add.', event.currentTarget) : count(qty - 1))}>
               −
             </button>
             <span>{qty}</span>
@@ -360,7 +364,7 @@ export function AddItem({
             destinations={placesFor(slot)}
             selected={place}
             onSelect={setPlace}
-            onBlocked={(why) => toast({ text: why === 'Full' ? 'That container is full.' : why })}
+            onBlocked={(why) => blocked.explain(why === 'Full' ? 'That container is full.' : why, '', tappedButton())}
           />
           {warned && (
             <EquipWarningCard

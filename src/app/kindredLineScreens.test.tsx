@@ -277,13 +277,15 @@ describe('the “Change <rule>?” pop-up: who gains and loses abilities (ka-8; 
     expect(within(dialog).queryByText(/characters (gain|lose)/)).toBeNull();
   });
 
-  // Purpose: a rule that does not ask first gets no pop-up: it changes at once with its toast, as today.
-  it('opens no pop-up for a rule that does not ask first', async () => {
+  // Purpose: a rule that does not ask first gets no pop-up: it changes at once, shown by its switch, with no toast
+  // (it moves nothing else; page 92 part 2, 92-6).
+  it('opens no pop-up and no toast for a rule that does not ask first', async () => {
     attach('fen', 'Fen Rules', {}, [...RULES, ...KINDREDS]);
     const { user, rules } = await openRules(/^Optional rules: Fen Rules/);
     await user.click(rules.getByRole('switch', { name: 'Open lineages' }));
     await waitFor(() => expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'open-lineages': 'on' }));
-    expect(await screen.findByText('Open lineages: On')).toBeTruthy();
+    await waitFor(() => expect(rules.getByRole('switch', { name: 'Open lineages' }).getAttribute('aria-checked')).toBe('true'));
+    expect(screen.queryByText('Open lineages: On')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

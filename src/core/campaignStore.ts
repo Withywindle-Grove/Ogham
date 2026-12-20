@@ -29,6 +29,7 @@
 import { CopyKeeper } from './storeCopy.ts';
 import { listenToCampaign } from './storeTicks.ts';
 import { NOT_HELD, Predictions, ReadWaits, type HeldPrediction, type ReadAnswer, type StorePrediction } from './storeHeld.ts';
+import type { Slice } from './storeSlice.ts';
 import type { Db } from './supabase.ts';
 import { forgetTapsOf } from './tapUndo.ts';
 
@@ -55,36 +56,6 @@ export const CATCHING_UP_AFTER = 1000;
 
 const UNREAD: ScreenState<never> = Object.freeze({ status: 'unread', value: null, failed: false });
 
-interface Slice {
-  screen: string;
-  reader: StoreReader<unknown>;
-  state: ScreenState<unknown>;
-  listeners: Set<() => void>;
-  /** The tick the last answer was read at (-1: none). */
-  tick: number;
-  reading: boolean;
-  /** The read out was sent at a wake: another wake signal of the same return adds nothing. */
-  wakeRead: boolean;
-  /** One more read is wanted after this one, up to this tick (Infinity: unknown); null: none. */
-  again: number | null;
-  /** Ticks went unheard (nothing listened): read again when it is next shown; until a read then answers, from before. */
-  stale: boolean;
-  /** A read with last content on screen has been out for CATCHING_UP_AFTER (pst-3). */
-  catchingUp: boolean;
-  /** The second counting towards `catchingUp`, from the read's start; null: none counting. */
-  slowTimer: ReturnType<typeof setTimeout> | null;
-  /** When the newest read got no answer (ms since the epoch; 0: none), each one a new time. */
-  noAnswerAt: number;
-  /** The taps' predictions (P7a), and what the screen shows: `state` with them made (the same object until either changes). */
-  held: Predictions;
-  shown: ScreenState<unknown>;
-  /** The number of the newest read that answered (0: none), and the waits for a read sent after a mark (afterRead). */
-  answeredSeq: number;
-  afters: ReadWaits;
-  /** The content is the device copy's, not yet replaced by an answer (dc-1). */
-  fromCopy: boolean;
-}
-
 export class CampaignStore {
   private readonly slices = new Map<string, Slice>();
   /**
@@ -92,6 +63,8 @@ export class CampaignStore {
    * slices: watching shows nothing).
    */
   private readonly waiters = new Map<string, Set<() => void>>();
+  /** Who looks at a slice's content without showing it (`watchShown`). */
+  private readonly lookers = new Map<string, Set<() => void>>();
   private shown = 0;
   private stopListening: (() => void) | null = null;
   /** Raised by a clear: an answer to a read sent before it is dropped. */
@@ -194,6 +167,17 @@ export class CampaignStore {
     return () => void waiters.delete(listener);
   }
 
+  /**
+   * `listener` is told each time what the screen shows changes (an answer, a prediction, a clear). It does not show the
+   * screen (no read): a part that only looks at another tab's slice is drawn again when that slice answers. Gives back
+   * the function that stops it.
+   */
+  watchShown(screen: string, listener: () => void): () => void {
+    const lookers = this.lookers.get(screen) ?? new Set<() => void>();
+    this.lookers.set(screen, lookers.add(listener));
+    return () => void lookers.delete(listener);
+  }
+
   /** Reads the screen again (a Try again). */
   refresh(screen: string): void {
     const slice = this.slices.get(screen);
@@ -245,6 +229,7 @@ export class CampaignStore {
     if (shown === slice.shown) return;
     slice.shown = shown;
     for (const listener of [...slice.listeners]) listener();
+    for (const looker of [...(this.lookers.get(slice.screen) ?? [])]) looker();
   }
 
   /** A read is wanted, for a change up to tick `upTo` (Infinity: any); `wake`: the device came back. */

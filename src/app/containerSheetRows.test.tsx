@@ -144,12 +144,15 @@ describe("a container's things as the tab's rows on its sheet (LR-7b, 85-B2)", (
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it("pins a thing from the sheet's row at once, with Undo in the toast", async () => {
+  // Purpose (page 92 part 2, 92-6): the row's star is an on/off control: a tap pins at once with no toast, and a second
+  // tap unpins.
+  it("pins a thing from the sheet's row at once with no toast, and a second tap unpins", async () => {
     fenWorld();
     const { user, sheet } = await openSackSheet();
     await user.click(within(sheet).getByRole('button', { name: 'Pin Hand drum' }));
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Hand drum')!.pinned).toBe(true));
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await user.click(await within(sheet).findByRole('button', { name: 'Unpin Hand drum' }));
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Hand drum')!.pinned).toBe(false));
   });
 

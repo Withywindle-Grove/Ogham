@@ -1,12 +1,13 @@
 // Move on's ways take the button fill (#1118; la-1, la-2; page 79, 79-1 D, and 79-6 L2 for the light fill, Linen),
-// and the GM's Waiting for you puts a made-up item's Approve, Edit first and Decline in one group (#1121; la-4; 79-4
-// G2), read in a real browser at 375 and 1180 px, light and dark. Purposes, in plain words:
+// and what waits for the GM (Notices on the Scene since #1334; the Players tab) puts a made-up item's Approve, Edit
+// first and Decline in one group (#1121; la-4; 79-4 G2), read in a real browser at 375 and 1180 px, light and dark.
+// Purposes, in plain words:
 //   1. Every way button in the GM's Move on is filled with the button fill (Linen in light, Vellum in dark), as every
 //      other ordinary button is.
 //   2. The made-up item's Approve, Edit first and Decline are one group: one height, one width, side by side, 44 px
 //      targets, the group as wide as its row (or the group's list, one under another, where the words don't fit).
-//      On the place page's side panel at 1180 the group is its list; on the Players tab, where the panel spans the
-//      page, it is one row (79-4 G2), and on a phone it is the list.
+//      In the Scene's Notices pop-up (on a phone from its top row, #1336) and on the Players tab, where
+//      the panel spans the page, it is one row at 1180 where it fits (79-4 G2), and on a phone it is the list.
 //   3. After Edit first, the group holds Approve and Decline, still one group of one height and one width.
 //   4. Neither screen scrolls sideways, and axe finds no serious problem.
 // Named pictures go to test-results/layout-screens for sitting C. Every name is invented (hard rule 2).
@@ -21,6 +22,14 @@ const SIZES = [
 ] as const;
 
 const ITEM_GROUP = 'Lantern of the drowned ferryman for Wren of the Lantern Wardens';
+
+/** The place page with the made-up item waiting; opens Notices and gives the item's group in it (#1334). */
+async function openNotices(page: Page) {
+  await page.goto('/layout.html?as=gm&placePage=spot&session=running&madeUp=1');
+  await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+  await page.getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
+  return page.getByRole('dialog', { name: 'Notices' }).getByRole('group', { name: ITEM_GROUP });
+}
 
 /** The button fill as the browser writes it, and the fill of each element the locator finds. */
 async function fillsOf(page: Page, where: Locator) {
@@ -96,11 +105,9 @@ for (const size of SIZES) {
         await page.screenshot({ path: `test-results/layout-screens/1118-way-fill-${size.name}-${scheme}.png` });
       });
 
-      // Purpose 2 and 4: the made-up item's three buttons are one group in the place page's Waiting for you.
-      test("Waiting for you: a made-up item's Approve, Edit first and Decline are one group", async ({ page }) => {
-        await page.goto('/layout.html?as=gm&placePage=spot&session=running&madeUp=1');
-        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        const actions = page.getByRole('group', { name: ITEM_GROUP });
+      // Purpose 2 and 4: the made-up item's three buttons are one group in the Scene's Notices (#1334).
+      test("Notices: a made-up item's Approve, Edit first and Decline are one group", async ({ page }) => {
+        const actions = await openNotices(page);
         await checkGroup(page, actions, ['Approve', 'Edit first', 'Decline']);
         await checkEditMark(actions);
         await checkPageAndShoot(page, actions, `1121-made-up-group-${size.name}-${scheme}`);
@@ -119,10 +126,8 @@ for (const size of SIZES) {
       });
 
       // Purpose 3 and 4: after Edit first the group holds Approve and Decline, still one group.
-      test("Waiting for you: after Edit first, Approve and Decline stay one group", async ({ page }) => {
-        await page.goto('/layout.html?as=gm&placePage=spot&session=running&madeUp=1');
-        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        const actions = page.getByRole('group', { name: ITEM_GROUP });
+      test("Notices: after Edit first, Approve and Decline stay one group", async ({ page }) => {
+        const actions = await openNotices(page);
         await actions.getByRole('button', { name: 'Edit first' }).click();
         await expect(page.getByRole('group', { name: 'Edit Lantern of the drowned ferryman' })).toBeVisible();
         await checkGroup(page, actions, ['Approve', 'Decline']);

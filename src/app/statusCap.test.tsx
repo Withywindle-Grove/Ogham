@@ -10,7 +10,8 @@
 //      a row ends that one and puts the new one on in one request (one log line naming both), and the GM gets one toast
 //      with no Undo.
 //   4. Closing the pop-up (✕ or Escape) changes nothing: the new one does not go on, the running ones stay.
-//   5. A capped condition already on the wearer is stacked or kept as built, never asked (it ends nothing).
+//   5. A capped condition already on the wearer is stacked or kept as built, never asked (it ends nothing); one that
+//      neither stacks nor steps up says so in the pop-up from the tap, and the sheet stays open.
 //   6. The status sheet of a capped effect says "2 of 2 running" and on whom, and its Source names the caster's ability.
 //   7. The wearer's player's screen gets the toast when their ward is ended this way ("Mist ward ended for …"), with
 //      no Undo; a plain removal still gives none.
@@ -22,6 +23,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { addStatus, removeStatus, toCharacterStatus } from '../modules/expedition/statusPlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { tipSays } from '../testing/buttonTip.ts';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER } from '../testing/layoutP1Character.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { Root } from './App.tsx';
@@ -106,7 +108,8 @@ async function plusStatus(user: ReturnType<typeof userEvent.setup>, who: string)
 }
 
 describe('the cap that asks first (pp-17)', () => {
-  it('"Whose?" offers the characters with the ability, and the status keeps the caster; under the cap nothing is asked', async () => {
+  it('"Whose?" offers the characters with the ability, and the status keeps the caster with no toast; under the cap nothing is asked', async () => {
+    // Purpose: choosing a caster adds the status at once; the list shows it and no "Added" toast says so.
     const t = table();
     ward(t, 'ward-bram', t.bram, 'mist-ward', 2, '2026-12-06T09:00:00Z');
     marching(t);
@@ -114,10 +117,19 @@ describe('the cap that asks first (pp-17)', () => {
     const { add } = await plusStatus(user, 'Ada Fenwright');
     await user.click(within(add).getByRole('button', { name: 'Add Lamp ward' }));
     expect(await within(add).findByRole('heading', { name: 'Whose?' })).toBeTruthy();
+    // #1133 C-69 (Francis, 2026-12-19): the fact stays; that it counts toward its caster's limit is behind an ⓘ.
+    expect(within(add).getByText(/^Lamp ward on Ada Fenwright\.\s*$/)).toBeTruthy();
+    expect(within(add).queryByText(/counts toward its caster's limit/)).toBeNull();
+    await user.click(within(add).getByRole('button', { name: "It counts toward its caster's limit." }));
+    const limit = await screen.findByRole('dialog', { name: "Its caster's limit" });
+    expect(within(limit).getByText("It counts toward its caster's limit.")).toBeTruthy();
+    await user.click(within(limit).getByRole('button', { name: 'Got it' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: "Its caster's limit" })).toBeNull());
     const rows = within(within(add).getByRole('list', { name: 'Whose it is' })).getAllByRole('button');
     expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['Ada Fenwright, Lantern wards: 1 of 2 running', "No one's (not counted)"]);
     await user.click(rows[0]!);
-    expect(await screen.findByText('Added Lamp ward to Ada Fenwright')).toBeTruthy();
+    await waitFor(() => expect(on(t.ada)).toHaveLength(1));
+    expect(screen.queryByText('Added Lamp ward to Ada Fenwright')).toBeNull();
     expect(screen.queryByRole('dialog', { name: 'Which ward ends?' })).toBeNull();
     expect(on(t.ada).map((s) => [s.name, s.caster_id])).toEqual([['Lamp ward', t.ada]]);
     expect(on(t.bram)).toHaveLength(1);
@@ -125,7 +137,7 @@ describe('the cap that asks first (pp-17)', () => {
 
   // Purpose (#631 ⚑1, ruled A): a capped condition from a scroll or a potion goes on from "Whose?" with no caster, its
   // last row "No one's (not counted)", and counts toward no one's cap (nothing asked even with Ada at hers).
-  it('"Whose?" ends with "No one\'s (not counted)": the status goes on with no caster, counted by no one', async () => {
+  it('"Whose?" ends with "No one\'s (not counted)": the status goes on with no caster and no toast, counted by no one', async () => {
     const t = table();
     ward(t, 'ward-bram', t.bram, 'mist-ward', 2, '2026-12-06T09:00:00Z');
     ward(t, 'ward-cole', t.cole, 'lamp-ward', 5, '2026-12-06T09:10:00Z');
@@ -134,7 +146,8 @@ describe('the cap that asks first (pp-17)', () => {
     const { add } = await plusStatus(user, 'Ada Fenwright');
     await user.click(within(add).getByRole('button', { name: 'Add Lamp ward' }));
     await user.click(await within(add).findByRole('button', { name: "No one's (not counted)" }));
-    expect(await screen.findByText('Added Lamp ward to Ada Fenwright')).toBeTruthy();
+    await waitFor(() => expect(on(t.ada)).toHaveLength(1));
+    expect(screen.queryByText('Added Lamp ward to Ada Fenwright')).toBeNull();
     expect(screen.queryByRole('dialog', { name: 'Which ward ends?' })).toBeNull();
     expect(on(t.ada).map((s) => [s.name, s.caster_id])).toEqual([['Lamp ward', null]]);
     expect(on(t.bram)).toHaveLength(1);
@@ -161,13 +174,15 @@ describe('the cap that asks first (pp-17)', () => {
     expect(within(add).getByText('3 turns. Last time: 7.')).toBeTruthy();
   });
 
-  it('a condition no ability caps asks nothing and keeps no caster', async () => {
+  it('a condition no ability caps asks nothing, keeps no caster and makes no toast', async () => {
+    // Purpose: an uncapped condition goes straight on; the list shows it and no "Added" toast says so.
     const t = table();
     marching(t);
     const user = userEvent.setup();
     const { add } = await plusStatus(user, 'Ada Fenwright');
     await user.click(within(add).getByRole('button', { name: 'Add Fen chill' }));
-    expect(await screen.findByText('Added Fen chill to Ada Fenwright')).toBeTruthy();
+    await waitFor(() => expect(on(t.ada)).toHaveLength(1));
+    expect(screen.queryByText('Added Fen chill to Ada Fenwright')).toBeNull();
     expect(on(t.ada).map((s) => [s.name, s.caster_id])).toEqual([['Fen chill', null]]);
   });
 
@@ -187,8 +202,15 @@ describe('the cap that asks first (pp-17)', () => {
     const rows = within(within(ask).getByRole('list')).getAllByRole('button');
     expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['End Mist ward on Bram Underhollow, the oldest, 2 turns left', `End Lamp ward on ${COLE}, 5 turns left`]);
     expect(within(rows[0]!).getByText('The oldest. 2 turns left')).toBeTruthy();
-    expect(within(ask).getByText('Close this and nothing changes: Lamp ward does not go on.')).toBeTruthy();
-    // No accent and no Got it: only the rows and ✕.
+    // #1133 C-69 (Francis, 2026-12-19): what closing does is off the face, behind an ⓘ beside the cap's line.
+    expect(within(ask).queryByText('Close this and nothing changes: Lamp ward does not go on.')).toBeNull();
+    await user.click(within(ask).getByRole('button', { name: 'Close this and nothing changes: Lamp ward does not go on.' }));
+    const closing = await screen.findByRole('dialog', { name: 'If you close this' });
+    expect(within(closing).getByText('Close this and nothing changes: Lamp ward does not go on.')).toBeTruthy();
+    await user.click(within(closing).getByRole('button', { name: 'Got it' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'If you close this' })).toBeNull());
+    expect(on(t.ada)).toHaveLength(0);
+    // No accent and no Got it: only the rows, the ⓘ and ✕.
     expect(ask.querySelector('.button-primary')).toBeNull();
     expect(within(ask).queryByRole('button', { name: 'Got it' })).toBeNull();
     await user.click(rows[0]!);
@@ -244,17 +266,24 @@ describe('the cap that asks first (pp-17)', () => {
     expect(screen.queryByText(/ended for/)).toBeNull();
   });
 
-  it('a capped condition the wearer already has is never asked (it ends nothing)', async () => {
+  it('a capped condition the wearer already has is never asked, ends nothing, and says so in the pop-up from the tap', async () => {
+    // Purpose: adding a ward the wearer has already asks nothing and ends no ward; the pop-up from the tapped button
+    // says "has Lamp ward already" and the sheet stays open (⚑ 3 of #1337's review, ruled "as recommended", 18 Dec);
+    // no toast, and nothing is written.
     const t = table();
     ward(t, 'ward-bram', t.bram, 'mist-ward', 2, '2026-12-06T09:00:00Z');
     ward(t, 'ward-cole', t.cole, 'lamp-ward', 5, '2026-12-06T09:10:00Z');
     marching(t);
+    const statusesBefore = world.tables.character_statuses.length;
     const user = userEvent.setup();
     const { add } = await plusStatus(user, COLE);
     await user.click(within(add).getByRole('button', { name: 'Add Lamp ward' }));
     await user.click(await within(add).findByRole('button', { name: /^Ada Fenwright, Lantern wards/ }));
-    expect(await screen.findByText(`${COLE} has Lamp ward already`)).toBeTruthy();
+    expect(await tipSays(`${COLE} has Lamp ward already`)).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: `Add a status to ${COLE}` })).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(screen.queryByRole('dialog', { name: 'Which ward ends?' })).toBeNull();
+    expect(world.tables.character_statuses).toHaveLength(statusesBefore);
     expect(world.tables.character_statuses.filter((s) => s.ended_at !== null)).toHaveLength(0);
   });
 

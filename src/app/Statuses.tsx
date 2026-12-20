@@ -5,7 +5,8 @@
 // and how it ends, with Step up / Step down for one with levels and Remove for whoever may (the GM, or the
 // character's owner). + Status picks one of the setting's conditions (a pop-up with a search bar) or takes a typed
 // name, with an optional timer in rounds, turns, hours or days; the GM can keep it secret (Hide time left). Every
-// change happens at once with an Undo toast and is logged. Derived statuses (B25, Can't cast) stay as they are.
+// change happens at once and is logged, its Undo in the log; only a status that leaves (removed, ended) keeps a toast
+// with Undo (page 92 part 2, table 92-T). Derived statuses (B25, Can't cast) stay as they are.
 // From the M5 gate (B6, ruled 2026-11-01; mockup design/mockups/m5-gate/b6-statuses.html): the pop-up is wide (the
 // whole screen on a phone) with the durations on one chip row (1 turn · 1 hour · Until rest · Until removed ·
 // Other…), every status row shows its brief effect under its name, conditions sharing a pack `family` sit behind one
@@ -70,7 +71,7 @@ import {
   type StatusPart,
   type StatusTruth,
 } from '../modules/expedition/statusPlay.ts';
-import { partToastWords, playersSeeWords, withTruths } from '../modules/expedition/statusTruth.ts';
+import { playersSeeWords, withTruths } from '../modules/expedition/statusTruth.ts';
 import { SecretPartsGroup } from './StatusSecretParts.tsx';
 import { saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
@@ -78,13 +79,24 @@ import { BookPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { ButtonRow, Chip, ListRow, RowList, StatusSymbol, Stepper, Switch, ToggleButton } from '../ui/parts.tsx';
 import { StatusRing, StatusRingMark, StatusRingMore, StatusRingRow, type RingLayout } from '../ui/StatusRing.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { Icon } from '../ui/icons.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useSeesAsGm } from './playerView.ts';
 import { registry } from './services.ts';
 import { DOWN_RING, headStatusList, ringView } from './statusRings.ts';
 import './Statuses.css';
+
+/** The lines behind a status's ⓘ (#1133 C-66, C-69; Francis, 2026-12-19). */
+export const STATUS_INFO_WORDS = {
+  timeLeft: 'Only the GM changes the time left.',
+  counts: "It counts toward its caster's limit.",
+  closeIt: (name: string) => `Close this and nothing changes: ${name} does not go on.`,
+} as const;
 
 /** The Player screen's head shows every status up to this many; with more, some and "+N" (ps-5: "four in view"). */
 export const HEAD_RINGS = 4;
@@ -251,7 +263,7 @@ export function useStatusBook(
 
 /**
  * pp-16 (64-C3, 64-C6): one toast, with no Undo, when statuses of this character end on their own since this device's
- * last read, on the Player screen (the player's, and the GM's view of it), as the light's burnout toast: "Reed-pollen
+ * last read, on the Player screen (the player's, and the GM's view of it), as the light's burnout toast did: "Reed-pollen
  * sneeze ended for Bram.", several in one move "3 statuses ended: …". The ring has gone with the read; a status that
  * left it is read once more, and only an end by the clock (not removed, stepped off, rested off or undone) toasts. The
  * first read only notes what is on; a read that fails keeps the last one. pp-17 (`replaced`, the player's view): an
@@ -400,6 +412,8 @@ export function CharacterStatuses({
   // The GM's time-left taps, one after another, so quick taps land in the order they were made.
   const timeTaps = useRef<Promise<unknown>>(Promise.resolve());
   const show = useToast();
+  // A refusal or an error back while its button is on screen: the pop-up from that button (page 92 part 2, 92-8).
+  const blocked = useBlockedSheet();
   // In the GM's view as the player, the player's statuses and words (pg32-3); his acts there still run as his.
   const viewer = useSeesAsGm(user, character.campaignId) ? 'gm' : 'player';
   const may = mayChangeStatus(user, character);
@@ -422,14 +436,20 @@ export function CharacterStatuses({
   const mine = book.statuses.filter((s) => s.actorId === character.id);
   const opened = mine.find((s) => s.id === open) ?? null;
 
-  /** Runs a status command; on success an Undo toast (the same Undo as the log). */
-  async function act<I, T, O>(command: Command<I, T, O>, input: I, words: string): Promise<boolean> {
+  /**
+   * Runs a status command. Sorted by page 92 part 2 (table 92-T): `words` is the toast with Undo (the same Undo as the
+   * log) for a status that leaves the view (removed, ended by its last step); null for a change the screen shows (a
+   * level, a time, an eye, a status added), which has no toast and its Undo in the log. A refusal is the pop-up from
+   * the tapped `button` while it is on screen, else the error toast.
+   */
+  async function act<I, T, O>(command: Command<I, T, O>, input: I, words: string | null, button: Element | null = tappedButton()): Promise<boolean> {
     const result = await runCommand(registry, db, user, command, input);
     onChanged();
     if (!result.ok) {
-      show({ text: result.message, error: true });
+      sayFailed(blocked.explain, show, result.message, button);
       return false;
     }
+    if (words === null) return true;
     show({
       text: words,
       onUndo: async () => {
@@ -446,6 +466,7 @@ export function CharacterStatuses({
 
   const sheets = (
     <>
+      {blocked.sheet}
       {opened && (
         <StatusSheet
           status={opened}
@@ -466,20 +487,23 @@ export function CharacterStatuses({
           onClose={() => setOpen(null)}
           onStep={async (step) => {
             const last = step === -1 && (opened.level ?? 0) <= 0;
-            const next = opened.levels?.[(opened.level ?? 0) + step]?.name;
-            if (await act(stepStatus, { character, status: opened, step }, last ? `${shownName(opened)} ended on ${character.name}` : `${character.name} is ${next || 'changed'} now`)) {
+            // The last step down ends it (it leaves the view: toast with Undo); another level shows on the sheet (no toast).
+            if (await act(stepStatus, { character, status: opened, step }, last ? `${shownName(opened)} ended on ${character.name}` : null)) {
               if (last) setOpen(null);
             }
           }}
           onRemove={async () => {
             if (await act(removeStatus, { character, status: opened }, viewer === 'gm' ? `Ended ${shownName(opened)} on ${character.name}` : `Removed ${shownName(opened)} from ${character.name}`)) setOpen(null);
           }}
-          onSetTime={(secondsLeft, words) => {
-            const next = timeTaps.current.then(() => act(setStatusTime, { character, status: opened, secondsLeft }, `${shownName(opened)} on ${character.name}: ${words}`));
+          onSetTime={(secondsLeft) => {
+            // The time left shows on the sheet (92-7): no toast. The tapped button is taken now, before the queue's wait.
+            const button = tappedButton();
+            const next = timeTaps.current.then(() => act(setStatusTime, { character, status: opened, secondsLeft }, null, button));
             timeTaps.current = next;
             return next;
           }}
-          onEye={(truth, part, showing) => act(showing ? showStatusPart : hideStatusPart, { character, status: opened, part }, partToastWords(truth, part, showing))}
+          // An eye is an on/off control (92-6): no toast; the eye changes, a second tap undoes.
+          onEye={(_truth, part, showing) => act(showing ? showStatusPart : hideStatusPart, { character, status: opened, part }, null)}
         />
       )}
       {asking && (
@@ -508,6 +532,11 @@ export function CharacterStatuses({
           loadLast={(conditionId) => loadLastFigures(db, character.campaignId, conditionId, book.secrets)}
           onClose={() => setAdding(false)}
           onAdd={async (status) => {
+            // A status the character has already, that neither stacks nor steps up, changes nothing: the pop-up from Add
+            // says so and the sheet stays open (⚑ 3 of #1337's review, ruled "as recommended", 18 Dec).
+            const button = tappedButton();
+            const before = mine.find((s) => (status.condition ? s.conditionId === status.condition.id : s.conditionId === null && s.name.toLowerCase() === status.name.trim().toLowerCase()));
+            if (before && !before.stacking && !before.levels) return blocked.explain(`${character.name} has ${status.condition?.name ?? status.name.trim()} already`, '', button);
             // pp-17: at the cap, before anything changes, the caster is asked which running effect ends.
             const ask = capAsk(book.statuses, book.casters, { casterId: status.caster, conditionId: status.condition?.id, wearerId: character.id });
             if (ask) {
@@ -515,20 +544,19 @@ export function CharacterStatuses({
               setAsking({ ask, status });
               return;
             }
-            const before = mine.find((s) => (status.condition ? s.conditionId === status.condition.id : s.conditionId === null && s.name.toLowerCase() === status.name.trim().toLowerCase()));
-            const name = status.condition?.name ?? status.name.trim();
-            const words = before?.stacking ? `${name} ×${before.stacks + 1} on ${character.name}` : before?.levels ? `${character.name} steps up: ${name}` : before ? `${character.name} has ${name} already` : `Added ${name} to ${character.name}`;
-            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, words)) setAdding(false);
+            // The status shows in the list as the sheet shuts (92-7): no toast; Undo in the log.
+            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, null, button)) setAdding(false);
           }}
           onCustom={async (custom) => {
             // Kept in the campaign's homebrew as a condition (offered next time), then given like one.
             const data = customCondition(book.conditions, custom.name, custom.does, custom.stacks);
+            const button = tappedButton();
             const saved = await saveCustomStatus(db, user, character.campaignId, data);
-            if (!saved.ok) return show({ text: saved.message, error: true });
+            if (!saved.ok) return sayFailed(blocked.explain, show, saved.message, button);
             const condition = readCondition(saved.value, data);
-            if (!condition) return show({ text: "Couldn't keep that status. Try again.", error: true });
+            if (!condition) return sayFailed(blocked.explain, show, "Couldn't keep that status. Try again.", button);
             const status: NewStatus = { name: condition.name, condition, timer: custom.timer, secret: custom.secret, note: custom.does.trim() || null, untilRest: custom.untilRest };
-            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, `Added ${condition.name} to ${character.name}`)) setAdding(false);
+            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, null, button)) setAdding(false);
           }}
         />
       )}
@@ -744,15 +772,34 @@ function StatusSheet({
   const secretToPlayer = viewer === 'player' && fromSecretCondition(status);
   const source = secretToPlayer ? 'The GM' : (capSource(status, book.casters) ?? sourceWords(status));
   const setBy = secretToPlayer ? null : (log?.setBy ?? null);
+  const timeInfo = viewer === 'player' && timed && !bookLines;
+  const remove = (
+    <button type="button" className="button-secondary" onClick={onRemove}>
+      <Icon name="cancel" size={20} />
+      {viewer === 'gm' ? 'End it now' : 'Remove'}
+    </button>
+  );
   return (
     // The status's word as the title; whose it is on the first line (Design on #553, 2026-11-07).
     <Dialog label={shownName(status)} onClose={onClose}>
       <div className="status-sheet">
         <div className="status-sheet__head">
-          <StatusRingMark name={view.name} icon={view.icon} tone={view.tone} fraction={view.fraction} endless={view.endless} big />
+          <StatusRingMark name={view.name} icon={view.icon} tone={view.tone} fraction={view.fraction} endless={view.endless} secret={view.secret} big />
           <div>
             <p className="status-sheet__line">{character.name}</p>
-            {count && <p className="status-sheet__line status-sheet__count">{count}</p>}
+            {/* #1133 C-66 (Francis, 2026-12-19): who changes the time left, behind an ⓘ beside the time (a player's
+                sheet, outside the book's pop-ups, where voice rule 16 leaves it out). */}
+            {count && (
+              <p className="status-sheet__line status-sheet__count">
+                {count}
+                {timeInfo && (
+                  <>
+                    {' '}
+                    <InfoWords title="Time left" words={STATUS_INFO_WORDS.timeLeft} />
+                  </>
+                )}
+              </p>
+            )}
             {/* pp-17 (64-D2): a capped effect says how many of its caster's run, and on whom. */}
             {cap && <p className="status-sheet__line">{cap}</p>}
             {levels && <p className="status-sheet__line">{`${status.name}, level ${at + 1} of ${levels.length}`}</p>}
@@ -803,26 +850,28 @@ function StatusSheet({
               {setBy && <ListRow label title="Set by" sub={setBy} />}
               {log?.line && (onOpenLog ? <ListRow label title="Log" sub={log.line} onOpen={onOpenLog} openLabel={`Log: ${log.line}. Open the log`} /> : <ListRow label title="Log" sub={log.line} />)}
             </RowList>
-            {viewer === 'player' && timed && <p className="auth__meta">Only the GM changes the time left.</p>}
+            {!count && timeInfo && <InfoWords title="Time left" words={STATUS_INFO_WORDS.timeLeft} end />}
           </>
         )}
         {viewer === 'gm' && may && onSetTime && <TimeLeftStepper status={status} book={book} onSetTime={onSetTime} />}
         <div className="dialog__actions status-sheet__actions">
+          {/* #1133 C-24 (Francis, 2026-12-19): plus, minus and the cross at the left of the words. With levels, the three
+              are one button group (la-4; #1133 rule 3), one height and one width, as the list too (`evenRows`); alone, End
+              it now (or Remove) keeps its own width at the foot's right (ft-1). */}
           {may && levels && (
-            <>
+            <ButtonGroup evenRows>
               <button type="button" className="button-secondary" onClick={() => onStep(1)}>
+                <Icon name="plus" size={20} />
                 Step up
               </button>
               <button type="button" className="button-secondary" onClick={() => onStep(-1)}>
+                <Icon name="minus" size={20} />
                 {at <= 0 ? 'Step down (ends it)' : 'Step down'}
               </button>
-            </>
+              {remove}
+            </ButtonGroup>
           )}
-          {may && (
-            <button type="button" className="button-secondary" onClick={onRemove}>
-              {viewer === 'gm' ? 'End it now' : 'Remove'}
-            </button>
-          )}
+          {may && !levels && remove}
         </div>
       </div>
     </Dialog>
@@ -834,7 +883,7 @@ const TIME_LEFT_MAX = 999;
 
 /**
  * The GM's time-left stepper (follow-up to the status rings; plan m5b-creation-retest-3 F): − N + in the status's own
- * unit ("turns left"), each tap at once with an Undo toast. Shown only for a timer the GM can read in a unit the clock
+ * unit ("turns left"), each tap at once, no toast (the time shows; Undo in the log; 92-7). Shown only for a timer the GM can read in a unit the clock
  * has (a secret one too: it stays in the GM's table). A tap at 1 or at the top stays tappable and says why: ending it
  * is End it now.
  */
@@ -1002,12 +1051,18 @@ function LengthAsk({
         </p>
       )}
       <div className="dialog__actions">
-        <button type="button" className="button-secondary" onClick={onBack}>
-          Back
-        </button>
-        <button type="button" className="button-primary" onClick={add}>
-          {busy ? 'Saving…' : `Add ${condition.name}`}
-        </button>
+        {/* #1133 C-25 (Francis, 2026-12-19): the back arrow and the plus at the left of the words. */}
+        {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`evenRows`). */}
+        <ButtonGroup evenRows>
+          <button type="button" className="button-secondary" onClick={onBack}>
+            <Icon name="back" size={20} />
+            Back
+          </button>
+          <button type="button" className="button-primary" onClick={add}>
+            <Icon name="plus" size={20} />
+            {busy ? 'Saving…' : `Add ${condition.name}`}
+          </button>
+        </ButtonGroup>
       </div>
     </div>
   );
@@ -1220,6 +1275,7 @@ function AddStatus({
   const close = (
     <div className="dialog__actions">
       <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
+        <Icon name="cancel" size={20} />
         Cancel
       </button>
     </div>
@@ -1268,7 +1324,10 @@ function AddStatus({
             </button>
             <h3 className="add-status__title">Whose?</h3>
           </div>
-          <p>{`${asked.name} on ${who}. It counts toward its caster's limit.`}</p>
+          {/* #1133 C-69 (Francis, 2026-12-19): the fact stays; the cap's rule behind an ⓘ beside it. */}
+          <p>
+            {`${asked.name} on ${who}.`} <InfoWords title="Its caster's limit" words={STATUS_INFO_WORDS.counts} />
+          </p>
           <ul className="cap-ask__rows" aria-label="Whose it is">
             {view.casters.map((c) => {
               const cap = capOn(c, asked.id)!;
@@ -1317,12 +1376,18 @@ function AddStatus({
           <ToggleButton label="Stacks" on={stacks} onChange={setStacks} />
           {errorLine}
           <div className="dialog__actions">
-            <button type="submit" className="button-primary">
-              {busy ? 'Saving…' : `Add to ${who}`}
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
-              Cancel
-            </button>
+            {/* #1133 C-25 (Francis, 2026-12-19): the plus and the cross at the left of the words. */}
+            {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`evenRows`). */}
+            <ButtonGroup evenRows>
+              <button type="submit" className="button-primary">
+                <Icon name="plus" size={20} />
+                {busy ? 'Saving…' : `Add to ${who}`}
+              </button>
+              <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
+                <Icon name="cancel" size={20} />
+                Cancel
+              </button>
+            </ButtonGroup>
           </div>
         </form>
       </Dialog>
@@ -1397,8 +1462,8 @@ function AddStatus({
                 +
               </span>
               <span className="add-status__words">
+                {/* #1133 C-68 (Francis, 2026-12-19): no line under it; its fields say what it asks. */}
                 <span className="add-status__row-name">Custom status</span>
-                <span className="add-status__effect">A name, what it does, how long.</span>
               </span>
               <span aria-hidden="true">›</span>
             </button>
@@ -1454,7 +1519,11 @@ function CapAskSheet({
     <SheetScope.Provider value>
       <Dialog label={capAskTitle(ask.cap.ability)} onClose={onClose}>
         <div className="cap-ask">
-          <p>{`${ask.caster.name}'s ${ask.cap.ability}: ${runningWords(ask.running.length, ask.cap.count)}. End one, and ${newName} goes on ${wearer}.`}</p>
+          {/* #1133 C-69 (Francis, 2026-12-19): what closing does, behind an ⓘ beside the cap's line. */}
+          <p>
+            {`${ask.caster.name}'s ${ask.cap.ability}: ${runningWords(ask.running.length, ask.cap.count)}. End one, and ${newName} goes on ${wearer}.`}{' '}
+            <InfoWords title="If you close this" words={STATUS_INFO_WORDS.closeIt(newName)} />
+          </p>
           <ul className="cap-ask__rows" aria-label={`Running ${ask.cap.ability}, the oldest first`}>
             {ask.running.map((s, i) => {
               const time = statusTime(s, book.secrets, book.now, book.units, viewer);
@@ -1470,7 +1539,6 @@ function CapAskSheet({
               );
             })}
           </ul>
-          <p className="auth__meta cap-ask__foot">{`Close this and nothing changes: ${newName} does not go on.`}</p>
         </div>
       </Dialog>
     </SheetScope.Provider>

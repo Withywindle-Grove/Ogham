@@ -9,6 +9,8 @@
 //   A row with one line under its name is no taller than page 57 draws it (73 px), and a name's ⓘ follows its last word,
 //   however the name wraps.
 //   Each test saves a named picture of its frame into layout-screens, for the built screen beside the approved one.
+//   92-6 (#1360): a toolkit switched glows its row once, no toast, on the Rules tab and on set-up step 3. Pictures named
+//   1360-toolkit-glow-built-* and 1360-toolkit-glow-setup-built-*.
 //   Page 62 (frames 62-1 and 62-3, approved 2026-12-04; 62-4's states): a pick list is a row right under the core rule
 //   it limits, its button "9 of 12 allowed ▾" and its ⓘ; the Adventures fold comes after the last chapter, an
 //   adventure's own rule one indent in, at its row's edge; an add-on is headed "Written for <setting>."; a chapter's line
@@ -51,9 +53,71 @@ async function openSetUp(page: Page, ...settings: string[]) {
 async function picture(page: Page, part: Locator, frame: string, scheme: string) {
   const width = page.viewportSize()!.width;
   const height = page.viewportSize()!.height;
-  await page.setViewportSize({ width, height: 3000 });
+  // At least 3000 px, and taller for a part that is (the whole page at 375 px, review 10 of PR 1452, nit 3), so the
+  // page never scrolls and a sticky bar never lands on the part.
+  const tall = Math.ceil((await part.evaluate((el) => el.scrollHeight)) + 100);
+  await page.setViewportSize({ width, height: Math.max(3000, tall) });
   await part.screenshot({ path: `test-results/layout-screens/${frame}-built-${width}-${scheme}.png` });
   await page.setViewportSize({ width, height });
+}
+
+/**
+ * Stops the page's timers 50 ms ahead of its clock (as `revealGlow.spec.ts`): reading the clock and pausing it are two
+ * round trips, so a pause aimed at a time already gone is refused once; the second try lands.
+ */
+async function pauseClockNow(page: Page) {
+  for (let attempt = 1; ; attempt++) {
+    const now = await page.evaluate(() => Date.now());
+    try {
+      await page.clock.pauseAt(now + 50);
+      return;
+    } catch (error) {
+      if (attempt >= 2 || !String(error).includes('Cannot fast-forward to the past')) throw error;
+    }
+  }
+}
+
+/**
+ * A toolkit's switch tapped off (92-6, #1360): its line says so, no toast, its row glows; the page's timers stop while
+ * the group is pictured with the row glowing (checked after the picture), then run past the glow's 1 s and it goes.
+ * The page needs `page.clock.install()` before it opens.
+ */
+async function glowsOnce(page: Page, group: Locator, around: Locator, name: string, frame: string, scheme: string) {
+  const row = group.getByRole('group', { name, exact: true });
+  await expect(row).not.toHaveClass(/reveal-glow/);
+  const before = await row.getByRole('switch', { name }).boundingBox();
+  const rowBefore = await row.boundingBox();
+  await row.getByRole('switch', { name }).click();
+  await expect(row.getByText(/^GM toolkit, switched off\./)).toBeVisible();
+  await expect(row).toHaveClass(/reveal-glow/, { timeout: 500 });
+  await pauseClockNow(page);
+  // The reduced-motion look is a 1 s animation on the browser's own clock, which `page.clock` does not stop: held
+  // where it is, so a slow run still pictures the glow (review of PR 1452, minor 1). The fill is the row's layer
+  // behind it (its `::before`), so its animations are the subtree's.
+  await row.evaluate((el) => el.getAnimations({ subtree: true }).forEach((a) => a.pause()));
+  await expect(page.locator('.toast')).toHaveCount(0);
+  // 92-6 (reviews of PR 1452, findings 1): the fill reaches 8 px past the row on each side, so its words sit 8 px
+  // inside it, with rounded corners; the row's own box, its switch and its dotted rule do not move or widen; nothing
+  // scrolls sideways while it glows.
+  const look = await row.evaluate((el) => {
+    const layer = getComputedStyle(el, '::before');
+    return { inset: [layer.left, layer.right], radius: layer.borderTopLeftRadius, animations: el.getAnimations({ subtree: true }).length };
+  });
+  expect(look.inset).toEqual(['-8px', '-8px']);
+  expect(look.radius).not.toBe('0px');
+  expect(look.animations, 'the glow is drawn').toBeGreaterThan(0);
+  const rowNow = await row.boundingBox();
+  expect([rowNow?.x, rowNow?.width], 'the row keeps its box').toEqual([rowBefore?.x, rowBefore?.width]);
+  expect((await row.getByRole('switch', { name }).boundingBox())?.x, 'the switch stays where it was').toBe(before?.x);
+  expect(await layoutProblems(page)).toEqual([]);
+  // Pictured with what is around the group (the page, as the fill reaches past the screen's column), so the ring's sides
+  // show too (review of PR 1452, minor 2).
+  await picture(page, around, frame, scheme);
+  await expect(row, 'the row still glows as pictured').toHaveClass(/reveal-glow/);
+  await page.clock.runFor(1100);
+  await expect(row).not.toHaveClass(/reveal-glow/);
+  // The timers run again for the checks that follow (axe waits on them).
+  await page.clock.resume();
 }
 
 async function check(page: Page, group: Locator, width: number) {
@@ -127,8 +191,8 @@ for (const size of [
         await picture(page, group, '57-2-off', scheme);
         await group.getByRole('switch', { name: 'Open every calling to every kindred' }).click();
         await expect(group.getByText('Follows Open every calling to every kindred')).toBeVisible();
-        // The toast has gone, so the picture is the group's alone.
-        await expect(page.getByText('Open every calling to every kindred: On')).toBeHidden({ timeout: 15000 });
+        // No toast (#1341; page 92 part 2, 92-6), so the picture is the group's alone.
+        await expect(page.locator('.toast')).toHaveCount(0);
         await check(page, group, size.width);
         await picture(page, group, '57-2-on', scheme);
       });
@@ -306,6 +370,44 @@ for (const size of [
         expect(m.near, 'the line 8 px from every target').toEqual([]);
         await check(page, group, size.width);
         await picture(page, group.getByRole('group', { name: 'Player characters', exact: true }), 'nothing-allowed', scheme);
+      });
+
+      // Purpose (#1360; page 92 part 2, 92-6): a toolkit's switch gives no toast; its row glows once, its line changes,
+      // and the glow goes. The picture is the row's chapter as the row glows (its outer ring and the rows beside it),
+      // for the built screen beside 92-6: the page's timers stand still from just after the glow lands, so it is still
+      // on when the picture is taken (checked after it), and they then run past the glow's 1 s to take it away.
+      test('92-6: a toolkit switched, its row glows once', async ({ page }) => {
+        await page.clock.install();
+        const group = await openSetting(page, 'Fen Rules, Advanced', ['Adventuring']);
+        await glowsOnce(page, group, page.locator('body'), 'Advice for the party', '1360-toolkit-glow', scheme);
+        await check(page, group, size.width);
+      });
+
+      // Purpose (#1360, review 10 of PR 1452, finding 1): the toolkit's new look stays on the toolkit's row: an
+      // adventure's row in a setting's chapters still glows as every part row does, with no inside space, square, and
+      // no layer behind it.
+      test('92-6: an adventure switched keeps the part rows’ own glow', async ({ page }) => {
+        const group = await openSetting(page, 'Fen Rules, Advanced', ['Adventures']);
+        const row = group.locator('.part-row').filter({ hasText: 'Up the Slow River' });
+        const before = await row.evaluate((el) => [getComputedStyle(el).paddingInlineStart, getComputedStyle(el).paddingInlineEnd]);
+        await row.getByRole('switch').click();
+        await expect(row).toHaveClass(/reveal-glow/, { timeout: 500 });
+        const look = await row.evaluate((el) => {
+          const css = getComputedStyle(el);
+          return { padding: [css.paddingInlineStart, css.paddingInlineEnd], radius: css.borderTopLeftRadius, layer: getComputedStyle(el, '::before').content };
+        });
+        expect(look).toEqual({ padding: before, radius: '0px', layer: 'none' });
+      });
+
+      // Purpose (#1360, review of PR 1447 finding 1): set-up step 3 draws the same toolkit row; there too its switch
+      // gives no toast, its row glows once with its line changed, and the glow goes; its own picture.
+      test('92-6: a toolkit switched on set-up step 3, its row glows once', async ({ page }) => {
+        await page.clock.install();
+        await openSetUp(page, 'Fen Rules, Advanced', 'Fen Rules, Basic');
+        const basic = page.getByRole('region', { name: 'Fen Rules, Basic' });
+        await expect(basic.getByText('GM toolkit, on from the start. 214 creatures, 999 items')).toBeVisible();
+        await glowsOnce(page, basic, page.locator('body'), 'Monsters, treasure and tables', '1360-toolkit-glow-setup', scheme);
+        await check(page, basic, size.width);
       });
 
       test('57-5: a toolkit off and in use; a rule run by hand', async ({ page }) => {

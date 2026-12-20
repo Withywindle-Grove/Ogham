@@ -4,6 +4,9 @@
 //
 // Usage: git fetch origin, then npm run migrations:pending [-- --before <timestamp or migration file name>]
 //        npm run migrations:pending -- --touches <object>   the pending files that touch one object (see touching)
+//        npm run migrations:pending -- --main <file> [--before …]   marks each pending line "on MAIN" or "not on MAIN"
+// --main reads MAIN's applied list (one migration a line, as db:push:main's report gives it; the driver keeps it in
+// grimoire-notes memory/main-db.md), matched by timestamp (dungeon maps retro, finding 1: DM-C was taken to be on MAIN).
 // It fetches nothing itself: it reads the remote branches as the last fetch left them (refs/remotes/origin).
 // Prints one line per migration file and branch, oldest first: "<file>  <branch>". Then the overlap report (retro of
 // the performance loop, finding 4a): a pending migration stamped older than main's newest is applied out of order by
@@ -15,7 +18,10 @@
 // Speed batch SB-3 replaced a function from main's copy after keep pack gaps' KG-2 had changed it on another branch;
 // loops:overlap compares files, so it missed it. The driver reads this after a builder's first push and before the TEST
 // and MAIN pushes, and runs --touches before a migration brief. It never fails.
+// The clash check of pending branches against each other is scripts/migrations-clash.mjs (npm run migrations:clash).
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { withoutGitVariables } from './git-test-env.mjs';
 
@@ -250,14 +256,32 @@ export function touching(pending, object, { cwd = process.cwd() } = {}) {
   return found;
 }
 
-const USAGE = 'Usage: npm run migrations:pending [-- --before <timestamp or migration file name>] [-- --touches <function, table or view, or "<trigger or policy> on <table>">]';
+const USAGE =
+  'Usage: npm run migrations:pending [-- [--before <timestamp or migration file name>] [--main <file of MAIN\'s applied migrations>]] [-- --touches <function, table or view, or "<trigger or policy> on <table>">]';
 
-/** Reads the arguments: an optional --before <value>, or --touches <object>. Returns { before, touches } or { error }. */
+/**
+ * Reads the arguments: --before <value> and --main <file>, each at most once, or --touches <object> alone. Returns
+ * { before, main, touches } (those given) or { error }.
+ */
 export function parseArgs(argv) {
-  if (argv.length === 0) return {};
-  if (argv[0] === '--before' && argv.length === 2 && timestampOf(argv[1])) return { before: argv[1] };
-  if (argv[0] === '--touches' && argv.length === 2 && argv[1].trim()) return { touches: argv[1].trim() };
-  return { error: USAGE };
+  if (argv[0] === '--touches') return argv.length === 2 && argv[1].trim() ? { touches: argv[1].trim() } : { error: USAGE };
+  const args = {};
+  for (let i = 0; i < argv.length; i += 2) {
+    const [flag, value] = [argv[i], argv[i + 1]];
+    const key = new Map([['--before', 'before'], ['--main', 'main']]).get(flag);
+    if (!key || Object.hasOwn(args, key) || value === undefined) return { error: USAGE };
+    if (key === 'before' ? !timestampOf(value) : !value.trim()) return { error: USAGE };
+    args[key] = value;
+  }
+  return args;
+}
+
+/**
+ * The timestamps in MAIN's applied list: only lines that are wholly a stamp or `<stamp>_<name>.sql` (indent allowed),
+ * so a prose line naming a file not yet pushed never marks it "on MAIN" (review of PR 1434, nit 2).
+ */
+export function mainStamps(text) {
+  return new Set(text.split(/\r?\n/).flatMap((line) => /^\s*(\d{14})(?:_\S+\.sql)?\s*$/.exec(line)?.[1] ?? []));
 }
 
 /** The report's lines that scripts/db-push-main.mjs reads: an overlap stops a push; only a "none" line lets it on. */
@@ -274,6 +298,20 @@ export function run(argv, { cwd = process.cwd(), log = console.log, error = cons
     error(args.error);
     return 2;
   }
+  let onMain;
+  if (args.main) {
+    const file = path.resolve(cwd, args.main);
+    try {
+      onMain = mainStamps(readFileSync(file, 'utf8'));
+    } catch {
+      error(`--main ${file}: cannot read it. ${USAGE}`);
+      return 2;
+    }
+    if (onMain.size === 0) {
+      error(`--main ${file}: names no migration (one <timestamp>_<name>.sql a line). ${USAGE}`);
+      return 2;
+    }
+  }
   const pending = pendingMigrations({ cwd, before: args.before });
   if (pending.length === 0) {
     log(NOTHING_PENDING + (args.before ? ` before ${timestampOf(args.before)}.` : '.'));
@@ -289,7 +327,9 @@ export function run(argv, { cwd = process.cwd(), log = console.log, error = cons
     for (const { file, branches, touched } of found) log(`  ${file} (${branches.join(', ')}): ${touched.join(', ')}`);
     return 0;
   }
-  for (const { file, branch } of pending) log(`${file}  ${branch}`);
+  const mark = (file) => (onMain ? (onMain.has(timestampOf(file)) ? '  on MAIN' : '  not on MAIN') : '');
+  for (const { file, branch } of pending) log(`${file}  ${branch}${mark(file)}`);
+  if (onMain) log(`Read against MAIN's list in ${path.resolve(cwd, args.main)} (${onMain.size} applied).`);
   const overlap = overlaps(pending, { cwd });
   log('');
   if (overlap.length === 0) {

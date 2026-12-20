@@ -4,9 +4,12 @@
 // the stand-in database. In plain words:
 //   * a pack town lists its own places (one level under it) in the map key's order, "1. The Lantern Chapel", with each
 //     one's line; a place inside a place is not on the list; a town with none lists the setting's shops and lodgings;
-//   * a row's eye shows the place to the players at once (one log line, Undo); a pack's shop is kept as a shop;
+//     with none there either, "The setting lists no shops or lodgings." and the rest behind ⓘ (#1133 rule 4, R4-47);
+//   * a row's eye shows the place to the players at once (one log line; no toast, the eye glows and a second tap hides
+//     it: page 92 part 2, 92-6); a pack's shop is kept as a shop;
 //   * no "N of M shown" count (#1133 B, G3): the open eyes say what players see, leftovers included; Hide all hides exactly that, in one log line with
-//     one Undo, and is absent with nothing shown; a leftover stands under "Still shown from before" only while shown;
+//     the log's one Undo and no toast, and is absent with nothing shown; a leftover stands under "Still shown from
+//     before" only while shown;
 //   * eight rows, then "Show all N" (three on a phone); a find field past twenty places;
 //   * a closed place says "Closed today."; a failed read says so with Try again; Things to do folds a note under its row.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -153,15 +156,18 @@ describe('Places in town on the GM’s card (piece F, TC2)', () => {
     expect(within(places()).getByText('Shop, sells')).toBeTruthy();
   });
 
-  // Purpose: the eye shows a place at once, one log line, with Undo; a pack's shop is kept as a shop (piece C reads it)
-  // and made a place of the campaign so an ask at it is answered at once.
-  it('shows a place with its eye, and keeps a pack’s shop as a shop', async () => {
+  // Purpose: the eye shows a place at once, one log line, with no toast: the eye glows once and a second tap hides it
+  // again (page 92 part 2, 92-6); a pack's shop is kept as a shop (piece C reads it) and made a place of the campaign so
+  // an ask at it is answered at once.
+  it('shows a place with its eye, which glows with no toast, and keeps a pack’s shop as a shop', async () => {
     seed(OWN);
     show(await inTown());
     const user = userEvent.setup();
-    await user.click(await within(await screen.findByRole('group', { name: 'Places in town' })).findByRole('switch', { name: 'Shown to players: 3. The Reed Market' }));
-    await screen.findByText('Shown to players: 3. The Reed Market');
-    expect(stored()['place:market']).toMatchObject({ kind: 'shop', shown: true });
+    const market = await within(await screen.findByRole('group', { name: 'Places in town' })).findByRole('switch', { name: 'Shown to players: 3. The Reed Market' });
+    await user.click(market);
+    await waitFor(() => expect(stored()['place:market']).toMatchObject({ kind: 'shop', shown: true }));
+    await waitFor(() => expect(within(places()).getByRole('switch', { name: 'Shown to players: 3. The Reed Market' }).parentElement!.classList.contains('reveal-glow')).toBe(true));
+    expect(document.querySelector('.toast')).toBeNull();
     expect(lines()).toHaveLength(1);
     await waitFor(() => expect(openEyes()).toHaveLength(1));
     // Review Spec 2 (stories 57, 58): the shop shown is made a place of the campaign, one level under the town, so an
@@ -171,7 +177,8 @@ describe('Places in town on the GM’s card (piece F, TC2)', () => {
     await user.click(within(places()).getByRole('switch', { name: 'Shown to players: 1. The Lantern Chapel' }));
     await waitFor(() => expect(stored()['place:chapel']).toMatchObject({ kind: 'other', shown: true }));
     expect(made('chapel')).toEqual([]);
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    // A second tap on the eye hides it again.
+    await user.click(within(places()).getByRole('switch', { name: 'Shown to players: 1. The Lantern Chapel' }));
     await waitFor(() => expect(stored()['place:chapel']?.shown ?? false).toBe(false));
   });
 
@@ -188,14 +195,14 @@ describe('Places in town on the GM’s card (piece F, TC2)', () => {
     );
     const user = userEvent.setup();
     await user.click(await within(await screen.findByRole('group', { name: 'Places in town' })).findByRole('switch', { name: 'Shown to players: 3. The Reed Market' }));
-    await screen.findByText('Shown to players: 3. The Reed Market');
-    expect(stored()['place:market']).toMatchObject({ shown: true });
+    await waitFor(() => expect(stored()['place:market']).toMatchObject({ shown: true }));
     expect(rpc.mock.calls.filter(([name]) => name === 'show_place_piece')).toEqual([]);
   });
 
   // Purpose (TW1d, hx-2): the leftovers players still see have their eyes open; Hide all hides exactly those shown, in
-  // one log line with one Undo; the leftovers' label goes with them and comes back on Undo.
-  it('hides what players see, leftovers included, with one Undo', async () => {
+  // one log line with no toast (page 92 part 2, 92-7: the eyes shut in place); the log's one Undo brings back what it
+  // hid.
+  it("hides what players see, leftovers included, with no toast; the log's one Undo brings them back", async () => {
     seed(OWN);
     show(
       await inTown({
@@ -210,15 +217,17 @@ describe('Places in town on the GM’s card (piece F, TC2)', () => {
     expect(within(before).getByText('A common lodging')).toBeTruthy();
     expect(openEyes()).toHaveLength(2);
     await user.click(within(places()).getByRole('button', { name: 'Hide all places in town' }));
-    await screen.findByText('Hidden from players: 2 places');
-    expect(lines()).toHaveLength(1);
+    await waitFor(() => expect(lines()).toHaveLength(1));
     await waitFor(() => expect(within(places()).queryByRole('group', { name: 'Still shown from before' })).toBeNull());
     expect(openEyes()).toHaveLength(0);
     expect(within(places()).queryByRole('button', { name: 'Hide all places in town' })).toBeNull();
     expect(stored()['service:stall']!.shown).toBe(false);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await within(places()).findByRole('group', { name: 'Still shown from before' });
-    expect(openEyes()).toHaveLength(2);
+    expect(document.querySelector('.toast')).toBeNull();
+    // The log's Undo on Hide all's one line.
+    const undone = await runCommand(registry, world.db, gm(), undoChange, { campaignId: campaign, eventId: String(lines()[0]!.id), authorUserId: gmId });
+    expect(undone.ok).toBe(true);
+    expect(stored()['service:stall']!.shown).toBe(true);
+    expect(stored()['lodging:a common lodging']!.shown).toBe(true);
   });
 
   // Purpose (#533, hard rule 5): a place shown before an Update renamed it has one row, its eye open, as players still see
@@ -233,28 +242,24 @@ describe('Places in town on the GM’s card (piece F, TC2)', () => {
     expect(openEyes()).toHaveLength(1);
     expect(within(places()).queryByRole('group', { name: 'Still shown from before' })).toBeNull();
     await userEvent.setup().click(eye);
-    await screen.findByText('Hidden from players: 1. The Lantern Chapel');
-    expect(Object.values(stored()).filter((e) => e.shown)).toEqual([]);
+    await waitFor(() => expect(Object.values(stored()).filter((e) => e.shown)).toEqual([]));
   });
 
   // Purpose (#847, FX3-14): Undo on the older of two shows in one town takes back that place's own change only, never
-  // the newer show of another place on the same town row. One toast shows at a time, so the newer show comes from the
-  // GM's other device; the toast's Undo and the log's Undo of the older line refuse alike, and both places stay shown.
-  it('leaves a newer place shown when Undo is tapped on an older show in the same town', async () => {
+  // the newer show of another place on the same town row. The newer show comes from the GM's other device; the eye's
+  // show has no toast (page 92 part 2, 92-6), so the log's Undo of the older line is the door: it refuses, and both
+  // places stay shown.
+  it("leaves a newer place shown when the log's Undo is tapped on an older show in the same town", async () => {
     seed(OWN);
     const trip = await inTown();
     show(trip);
     const user = userEvent.setup();
     await user.click(await within(await screen.findByRole('group', { name: 'Places in town' })).findByRole('switch', { name: 'Shown to players: 1. The Lantern Chapel' }));
-    await screen.findByText('Shown to players: 1. The Lantern Chapel');
+    await waitFor(() => expect(stored()['place:chapel']?.shown).toBe(true));
     const town = (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!.place!;
     const newer = await runCommand(registry, world.db, gm(), showTownPlace, { campaignId: campaign, place: town, entry: { key: 'place:hall', name: 'Wardens’ Hall', group: 'other' }, shown: true });
     expect(newer.ok).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await screen.findByText("That's changed since. Undo the later change first.");
-    expect(stored()['place:hall']?.shown).toBe(true);
-    expect(stored()['place:chapel']?.shown).toBe(true);
-    // The log's door on the older line: the same refusal, the same state.
+    // The log's door on the older line: refused, and both stay shown.
     const older = lines().find((e) => JSON.stringify(e.after).includes('place:chapel') && !JSON.stringify(e.after).includes('place:hall'))!;
     const fromLog = await runCommand(registry, world.db, gm(), undoChange, { campaignId: campaign, eventId: String(older.id), authorUserId: gmId });
     expect(fromLog.ok ? null : fromLog.message).toBe("That's changed since. Undo the later change first.");
@@ -304,6 +309,18 @@ describe('Places in town on the GM’s card (piece F, TC2)', () => {
     await within(await screen.findByRole('group', { name: 'Places in town' })).findByText('Closed today.');
     expect(screen.getByText('Closed today.').closest('.list-row')!.textContent).toContain('5. Hob Tanner’s (bladesmith)');
     expect(within(places()).getByText(`6. ${long}`)).toBeTruthy();
+  });
+
+  // Purpose (#1133 rule 4, R4-47): a town with no places and a setting with none says "The setting lists no shops or
+  // lodgings." alone; that an adventure's town adds its own opens from the ⓘ beside it.
+  it('says the setting lists no shops or lodgings, with the rest behind ⓘ', async () => {
+    seed([]);
+    show(await inTown(), { services: [], lodgings: [], lifestyles: [] });
+    const user = userEvent.setup();
+    const line = await within(await screen.findByRole('group', { name: 'Places in town' })).findByText(/^The setting lists no shops or lodgings\./);
+    expect(line.textContent).toBe('The setting lists no shops or lodgings. ⓘ');
+    await user.click(within(line).getByRole('button', { name: "An adventure's town adds its own." }));
+    expect(within(screen.getByRole('dialog', { name: 'Shops and lodgings' })).getByText("An adventure's town adds its own.")).toBeTruthy();
   });
 
   // Purpose: a failed read says so, with Try again, which reads it again.

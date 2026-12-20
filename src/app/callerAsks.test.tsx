@@ -10,7 +10,7 @@
 //   - The caller's withdraw takes the card away.
 //   - A way whose lock the GM decides asks "Do they get through?" first: No answers the ask No and moves nothing,
 //     and its Undo puts the ask back; Yes moves.
-//   - A new ask brings the GM's toast "Wren asks to move on", with no Undo; an ask already waiting brings none.
+//   - A new ask brings no toast (page 92 part 2, 92-T); its card arrives.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -240,21 +240,22 @@ describe('the caller’s ask on the GM’s Scene', () => {
     expect(status('ask-1')).toBe('answered');
   }, 30000);
 
-  // Purpose (SC1, story 22): the GM's toast tells of a new ask, with no Undo; an ask waiting when the page opened brings none.
-  it('a new ask brings the GM’s toast, an old one none', async () => {
+  // Purpose (page 92 part 2, 92-T: a card that is ready waits where the GM looks for it): a new ask brings no toast; its
+  // card arrives, and the ask waiting before brings none either.
+  it('a new ask brings no toast; its card arrives', async () => {
     const t = await table();
     t.ask('ask-1');
     scene(t);
     await card();
-    expect(toastWords()).not.toContain('Wren asks to move on');
+    expect(toastWords()).toEqual([]);
     act(() => {
       world.tables.requests.find((r) => r.id === 'ask-1')!.status = 'withdrawn';
     });
     t.ask('ask-2', { at: '2026-12-11T10:05:00Z' });
     await userEvent.setup().click(screen.getByRole('button', { name: 'Another device wrote' }));
-    await waitFor(() => expect(toastWords()).toContain('Wren asks to move on'));
-    const toast = [...document.querySelectorAll('.toast')].find((n) => n.textContent?.includes('Wren asks to move on'))!;
-    expect(within(toast as HTMLElement).queryByRole('button', { name: 'Undo' })).toBeNull();
+    await waitFor(() => expect(world.tables.requests.find((r) => r.id === 'ask-2')).toBeTruthy());
+    expect(await card()).toBeTruthy();
+    expect(toastWords()).toEqual([]);
   }, 30000);
 });
 

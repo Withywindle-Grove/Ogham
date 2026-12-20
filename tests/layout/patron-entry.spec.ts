@@ -3,7 +3,8 @@
 // ?magic=1&embers=divine&magicTab=1&patronEntry=1: Wren, a divine Lantern Warden serving the Lantern Saint of the
 // Drowned Abbey Bells (a 44-letter name), whose entry holds a long title, garb by tier, strictures, prayer, two swapped
 // spells (one with a 78-letter name) and a mark. At 1180 and 375 px, light and dark. Purposes, each a plain sentence:
-//   1. The whole Serves tile is one 44 px tap, and it opens the patron's entry as a sheet named for the patron.
+//   1. The whole Serves tile is one 44 px tap; it opens the patron's pop-up, whose Full entry › opens the patron's
+//      entry as a sheet named for the patron (MP-5 #993).
 //   2. The entry reads in the book format, in the pack's words: the title line, the headings, and the source line
 //      naming the pack last.
 //   3. Its plain ✕ is a 44 px target and closes it, back to the tab.
@@ -50,6 +51,9 @@ for (const size of SIZES) {
         await expect(tile).toContainText(NAME);
         await expectTarget(tile, 'the Serves tile');
         await tile.click();
+        // The tile opens the patron's pop-up (MP-5, 84-N1b); its Full entry › opens the whole entry in its place.
+        await page.getByRole('dialog', { name: NAME }).getByRole('button', { name: 'Full entry ›' }).click();
+        await expect(page.getByRole('button', { name: 'Full entry ›' })).toHaveCount(0);
         const sheet = page.getByRole('dialog', { name: NAME });
         await expect(sheet).toBeVisible();
         await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));

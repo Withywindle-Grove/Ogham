@@ -68,7 +68,7 @@ describe('a light tap shown at once', () => {
     const shown = shownScene(made(change, { [SCENE_SLICE]: scene([out, tamLight]) }));
     expect(wrenOf(shown)).toMatchObject({ litAt: 400, burnSeconds: 250, leftSeconds: null, outAt: null, version: 4 });
     expect(shown.shared!.lights[1]).toBe(tamLight);
-    expect(shown.time!.lights).toEqual([{ id: 'wren', litAt: 400, seconds: 250, warnSeconds: 60, name: "Wren’s reed torch", typeId: 'reed-torch' }]);
+    expect(shown.time!.lights).toEqual([{ id: 'wren', litAt: 400, seconds: 250, warnSeconds: 60, name: "Wren’s reed torch", typeId: 'reed-torch', who: 'Wren', lightName: 'Reed torch', spell: false }]);
     expect(shown.shared!.finds).toBe(finds);
   });
 
@@ -96,7 +96,7 @@ describe('a light tap shown at once', () => {
     const before = scene([torch]);
     const shown = shownScene(made(change, { [SCENE_SLICE]: before }));
     expect(wrenOf(shown)).toEqual({ ...torch, keepLit: true });
-    expect(shown.time!.lights).toEqual([{ ...before.time!.lights[0], name: "Wren’s reed torch" }]);
+    expect(shown.time!.lights).toEqual([{ ...before.time!.lights[0], name: "Wren’s reed torch", who: 'Wren', lightName: 'Reed torch', spell: false }]);
   });
 
   it('refills a holder for its whole length from now, and refills and lights another holder as it is lit', () => {
@@ -133,7 +133,7 @@ describe('a light tap shown at once', () => {
     (shownScene(now).shared!.lights as CharacterLight[])[0] = { ...wrenOf(shownScene(now)), keepLit: true };
     const back = shownScene(undone(change, was, now));
     expect(wrenOf(back)).toEqual({ ...torch, keepLit: true });
-    expect(back.time!.lights).toEqual([{ id: 'wren', litAt: 100, seconds: 600, warnSeconds: 60, name: "Wren’s reed torch", typeId: 'reed-torch' }]);
+    expect(back.time!.lights).toEqual([{ id: 'wren', litAt: 100, seconds: 600, warnSeconds: 60, name: "Wren’s reed torch", typeId: 'reed-torch', who: 'Wren', lightName: 'Reed torch', spell: false }]);
     expect(storeMapping.undo!(change, new Map())).toEqual([]);
   });
 });

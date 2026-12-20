@@ -12,16 +12,17 @@ import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
+import { Icon } from '../ui/icons.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import './PackScreen.css';
-import { useErrorToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 
 export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db; user: CurrentUser; campaign: OpenCampaign; character: MyCharacter; onDone: () => void }) {
   const id = useId();
   const blocked = useBlockedSheet();
   const [board, setBoard] = useState<CompanyBoard | null | 'error'>(null);
   const [busy, setBusy] = useState(false);
-  const setProblem = useErrorToast();
+  const { tip, failed } = useRefusal();
   const [name, setName] = useState('');
   const [cofounders, setCofounders] = useState<string[]>([]);
   const logVersion = useLogVersion();
@@ -35,12 +36,13 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
     };
   }, [load, logVersion]);
 
+  // Table 92-T: a refusal back while the tapped button is on screen is the pop-up from it, else an error toast.
   async function act(write: () => Promise<{ ok: boolean; message?: string }>) {
+    const button = tappedButton();
     setBusy(true);
-    setProblem(null);
     const result = await write();
     setBusy(false);
-    if (!result.ok) return setProblem(result.message ?? 'Something went wrong.');
+    if (!result.ok) return failed(result.message ?? 'Something went wrong.', button);
     setBoard((await load()) ?? 'error');
   }
 
@@ -97,9 +99,11 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
                   <div key={w.id} className="pack__actions" role="group" aria-label={`${nameOf(w.actorId)} asks to join`}>
                     <span>{nameOf(w.actorId)}</span>
                     <button type="button" className="button-secondary" aria-busy={busy} onClick={() => answer(w.id, true)}>
+                      <Icon name="check-mark" size={20} />
                       Accept
                     </button>
                     <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => answer(w.id, false)}>
+                      <Icon name="cancel" size={20} />
                       Decline
                     </button>
                   </div>
@@ -116,6 +120,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
                     <span>{c.name}</span>
                     {sent ? (
                       <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => takeBack(sent.id)}>
+                        <Icon name="anticlockwise-rotation" size={20} />
                         Take back the invite
                       </button>
                     ) : (
@@ -125,6 +130,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
                         aria-busy={busy}
                         onClick={() => void act(() => runCommand(registry, db, user, inviteToCompany, { campaignId: campaign.id, companyId: mine.id, characterId: c.id, member: true }))}
                       >
+                        <Icon name="players" size={20} />
                         Invite {c.name}
                       </button>
                     )}
@@ -146,9 +152,11 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
                     {w.kind === 'cofounder' ? ', as a co-founder' : ''}
                   </span>
                   <button type="button" className="button-secondary" aria-busy={busy} onClick={() => answer(w.id, true)}>
+                    <Icon name="check-mark" size={20} />
                     Accept
                   </button>
                   <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => answer(w.id, false)}>
+                    <Icon name="cancel" size={20} />
                     Decline
                   </button>
                 </div>
@@ -193,7 +201,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
               onClick={(event) => {
                 if (name.trim()) return;
                 event.preventDefault();
-                blocked.explain("Can't found it yet", 'The party needs a name. Type one above, then found it.');
+                blocked.explain("Can't found it yet", 'The party needs a name. Type one above, then found it.', event.currentTarget);
               }}
             >
               Found it
@@ -211,6 +219,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
                     <span>{co.name}</span>
                     {asked ? (
                       <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => takeBack(asked.id)}>
+                        <Icon name="anticlockwise-rotation" size={20} />
                         Take back the request
                       </button>
                     ) : (
@@ -220,6 +229,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
                         aria-busy={busy}
                         onClick={() => void act(() => runCommand(registry, db, user, askToJoin, { campaignId: campaign.id, companyId: co.id, character: ref }))}
                       >
+                        <Icon name="players" size={20} />
                         Ask to join {co.name}
                       </button>
                     )}
@@ -230,6 +240,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
           )}
         </>
       )}
+      {tip}
     </section>
   );
 }

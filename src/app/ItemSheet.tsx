@@ -1,7 +1,7 @@
 // The item sheet (docs/06 "Item sheet"; plan m5b-players-screens-standard C; page 85, 85-B1 and 85-B2, LR-7): an item's
 // details in the book format and what can be done with it, a Sheet opened from its row in the Pack or At hand. The
-// name with the pin star and ✕, the facts and words, then Move to as buttons three a row of this character's places
-// (the one it is in first, pressed; one tap moves, with Undo), then Give to, Use a charge and Drop in the leaving fill, and the
+// name with the pin star and ✕, the facts and words, then Move to as radio rows of this character's places, each with
+// what it holds (ff-7; the one it is in first, chosen; one tap moves, with Undo), then Give to, Use a charge and Drop in the leaving fill, and the
 // source line last. A container's sheet adds what it holds and weighs empty, its fill bar, its things, and Empty. Give
 // to and Drop on a stack open the MoveSheet (ItemMoves.tsx) for how many. After an action the item closes and the
 // screen goes back to the top of the Pack (ruled 2026-10-24).
@@ -32,10 +32,11 @@ import {
   type NamedCarrier,
 } from '../modules/inventory/inventory.ts';
 import { amountText, isContainer, isWornSlot, heldIn, rowWeight, showsAtHandByItself, stackable, withThe } from '../modules/inventory/packView.ts';
-import { moveToPlaces, type MovePlace } from '../modules/inventory/moveToPlaces.ts';
+import { moveToPlaces, placeHolds, type MovePlace } from '../modules/inventory/moveToPlaces.ts';
 import { toLoadLine } from '../modules/inventory/encumbrance.ts';
 import { withTheStart } from '../core/nameWords.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { RadioRow, RadioRows } from '../ui/RadioRows.tsx';
 import { describeEntry, sourceLine } from '../modules/library/describe.ts';
 import { itemFields } from '../modules/library/itemFields.ts';
 import { categoryName, categoryWord } from '../modules/library/categoryWord.ts';
@@ -127,6 +128,8 @@ export function toldTraits(line: Pick<InventoryLine, 'revealedFields' | 'details
   return traits ? `${traits.charAt(0).toUpperCase()}${traits.slice(1)}.` : null;
 }
 
+/** A bonus that is a bare signed number ("+1", "−2"): the one the Attack line holds (F-038). */
+const BARE_BONUS = /^[+−-]\d+$/;
 /** The gmOnly keys a fact speaks for (K22b's list): the GM's line says them as facts, not again as hidden fields. */
 const FACT_KEYS = new Set(['name', 'bonus', 'cursed', 'properties', 'abilities', 'fields', 'weapon', 'armour']);
 
@@ -273,9 +276,6 @@ export function ItemSheet(props: ItemSheetProps) {
   const inside = isContainer(line) ? lines.filter((l) => l.containerLineId === line.id && !l.equipped) : [];
   const room = isContainer(line) ? heldIn(line, lines, mode) : null;
   const weighsEmpty = isContainer(line) ? (toLoadLine(line).container?.weightEmpty ?? (mode === 'slot' ? line.slots : line.weightCoin)) : null;
-  // Move to (pt-8, finding 4; 85-B1, 85-B2): this character's places, the one it is in first; the Party stash is
-  // `others`' (Give to's list has it first).
-  const stash = others.find((o) => o.locationId !== null) ?? null;
   const toast = useToast();
   // The player's own Pack on the campaign store: Give to shows at once (perf P7b).
   const atOnce = useContext(AtOnce);
@@ -324,11 +324,16 @@ export function ItemSheet(props: ItemSheetProps) {
       ]
     : [];
   // A container's "weighs 20 empty" says its weight, so its sheet leaves the Weight line out (85-B2).
+  // A weapon's Bonus rows go where its Attack row shows (F-038, ruled 17 Dec, "Fold into the Attack line"): the Attack
+  // line already holds both numbers. Only a bare number goes ("+1"); a bonus in words ("+1 to saves") is not the Attack
+  // line's and stays (review of PR 1381, nit 4).
+  const attackShown = !!weapon && (weaponRolls.length > 0 || weaponRows.length > 0);
+  const shownFields = attackShown ? { ...fields, lines: fields.lines.filter((l) => !(l.label === 'Bonus' && BARE_BONUS.test(l.value ?? ''))) } : fields;
   const fieldLines = factsFirst
-    ? { ...fields, figures: [], lines: fields.lines.filter((l) => l.label !== 'Gear' && l.label !== 'Treasure') }
+    ? { ...shownFields, figures: [], lines: shownFields.lines.filter((l) => l.label !== 'Gear' && l.label !== 'Treasure') }
     : dressed && room && weighsEmpty != null
-      ? { ...fields, figures: fields.figures.filter((f) => f.label !== 'Weight') }
-      : fields;
+      ? { ...shownFields, figures: shownFields.figures.filter((f) => f.label !== 'Weight') }
+      : shownFields;
   // The item's own words for the At hand pop-up, as built (its description and notes).
   const ownNotes = ['description', 'notes'].map((key) => detailData[key]).filter((v): v is string => typeof v === 'string' && v.trim() !== '');
   // Once everything is told the item's own description stands where its look stood (pick 11, his fix).
@@ -444,8 +449,10 @@ export function ItemSheet(props: ItemSheetProps) {
       return on.write();
     }, true);
     if (!done) return;
-    // Every put-on has Undo in its toast (LR-7): what it put away (sc-4), else that it's worn or in hand; then whether it
-    // stops casting (B25). Undo is the log's Undo of the put-on, which brings back what was put away.
+    // A toast with Undo only when the put-on changes something out of sight (page 92 part 2, 92-9): what it put away
+    // (sc-4), and whether it stops casting (B25, the warning); its Undo is the log's Undo of the put-on, which brings
+    // back what was put away. Worn or in hand alone is a result the row shows: no toast, the log keeps its Undo (92-7).
+    if (plan.putAway.length === 0 && !check.stopsCasting) return;
     const said = plan.putAway.length > 0 ? plan.words : `${shownName(line.name)} ${isWornSlot(slot) ? 'worn' : 'in hand'}`;
     toast({ text: [said, check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoLeaving(anyway ? equipAnyway.name : equipItem.name, on.row()) });
   }
@@ -456,17 +463,13 @@ export function ItemSheet(props: ItemSheetProps) {
     if (check.blocked.length === 0 && check.warnings.length === 0) return putOn(false, check);
     setWarned(check);
   }
-  /** Pin or unpin (plan C): the star beside ✕; the sheet closes and a toast says so, with Undo. */
+  /**
+   * Pin or unpin (plan C): the star beside ✕; the sheet closes. An on/off control, so no toast (page 92 part 2, 92-6):
+   * the row's star shows it, and the log keeps its Undo.
+   */
   function togglePin() {
     if (busy) return;
-    const pinned = !line.pinned;
-    void run(() => runCommand(registry, db, user, pinItem, { line: ref, pinned }), true).then((done) => {
-      if (!done) return;
-      toast({
-        text: pinned ? `${line.name} pinned to the top` : `${line.name} unpinned`,
-        onUndo: () => void run(() => runCommand(registry, db, user, pinItem, { line: { id: line.id, carrier }, pinned: !pinned })),
-      });
-    });
+    void run(() => runCommand(registry, db, user, pinItem, { line: ref, pinned: !line.pinned }), true);
   }
   /** Use a charge (today's action, reached from the sheet on the Pack; At hand's row carries it too): a toast with Undo. */
   const spendCharge = useSpendCharge({ db, user, campaign, line, carrier, busy, run, offReason, onNote, gmHere });
@@ -480,19 +483,20 @@ export function ItemSheet(props: ItemSheetProps) {
   const star = pinnable ? <PinStar pinned={line.pinned} onToggle={togglePin} /> : undefined;
   const source = packShortName ? sourceLine(line.details.source, packShortName, () => undefined, undefined, sourceTitles) : null;
   const counted = charged && may && (line.chargesHidden || line.chargesLeft !== null);
-  const places = may && !waiting ? moveToPlaces(line, lines, mode, { carrier, stash, rules }) : [];
+  // Move to (pt-8, finding 4; 85-B1, 85-B2): this character's places, the one it is in first; no Party Stash (F-070):
+  // Give to lists it first.
+  const places = may && !waiting ? moveToPlaces(line, lines, mode, { carrier, rules }) : [];
   /**
-   * A tap on a Move to place (pt-8): the place it is in does nothing; one that cannot take it says why in a pop-up (hard
-   * rule 10); any other moves all of it there at once, with Undo in the toast (the built commands: put-on, move, give).
+   * A tap on a Move to place (pt-8): the place it is in does nothing; one that cannot take it says why in the pop-up from
+   * the tapped row (hard rule 10; page 92 part 2, 92-8); any other moves all of it there at once, with Undo in the toast (the built commands: put-on, move, give).
    */
-  function moveTo(place: MovePlace) {
+  function moveTo(place: MovePlace, row: Element) {
     if (busy || place.current) return;
-    if (place.kind === 'equip') return blockedEquip ? blocked.explain(blockedEquip, '') : void putOnOrOff();
+    if (place.kind === 'equip') return blockedEquip ? blocked.explain(blockedEquip, '', row) : void putOnOrOff();
     if (place.kind === 'loose') return onMove(line.qty, { kind: 'carried' }, 'put');
-    if (place.kind === 'stash') return onMove(line.qty, { kind: 'give', to: place.to }, 'give');
     const there = withTheStart(place.line.name);
-    if (place.why === 'full') return blocked.explain(`${there} is full`, 'Make room in it, or choose another place.');
-    if (place.why === 'kind') return blocked.explain(`${there} can’t take ${shownName(line.name)}`, 'It holds only its own kind of thing.');
+    if (place.why === 'full') return blocked.explain(`${there} is full`, 'Make room in it, or choose another place.', row);
+    if (place.why === 'kind') return blocked.explain(`${there} can’t take ${shownName(line.name)}`, 'It holds only its own kind of thing.', row);
     return onMove(line.qty, { kind: 'container', containerId: place.line.id, name: place.line.name }, 'put');
   }
   const moveSheet = moving && <MoveSheet action={moving} line={line} lines={lines} recipients={recipients} mode={mode} busy={busy} onClose={() => setMoving(null)} onConfirm={onMove} />;
@@ -566,9 +570,8 @@ export function ItemSheet(props: ItemSheetProps) {
   return (
     // In the book's type (the Pack tab, K29; the Player tab) a thing's sheet takes its name as the entry's heading (PK8,
     // psw-4). Only in the Pack's dress does it lose its panel and take 16 px rows (PK8; the Player tab keeps pq-1's).
-    // A container's sheet on the Pack tab shows its bag before its name (85-B2; ruling 14 of sitting C), the icon its
-    // Move to buttons give a container.
-    <Dialog label={title} onClose={onClose} headAction={star} preview={preview} bookHeading={inBook} titleIcon={dressed && room ? <Icon name={PLACE_ICON.container} size={24} /> : undefined}>
+    // A container's sheet on the Pack tab shows its bag before its name (85-B2; ruling 14 of sitting C).
+    <Dialog label={title} onClose={onClose} headAction={star} preview={preview} bookHeading={inBook} titleIcon={dressed && room ? <Icon name="swap-bag" size={24} /> : undefined}>
       <div id={id} className={`pack__sheet${dressed ? ' pack__sheet--thing' : ''}`} role="region" aria-label={title}>
         {problem && (
           <p className="pack__problem" role="note">
@@ -630,7 +633,7 @@ export function ItemSheet(props: ItemSheetProps) {
         {/* The GM's line under the item's figures, after its details (M3g2; audit fix 7, 2026-11-24). */}
         {gmLine && <GmLine>{gmLine}</GmLine>}
         {patchLines.length > 0 && <p className="auth__meta">Changed by your rules: {patchLines.join('; ')}.</p>}
-        {weapon && (weaponRolls.length > 0 || weaponRows.length > 0) && (
+        {attackShown && (
           // The weapon's figure (C3) opens where it comes from (sq-4), as every figure does.
           <RowList>
             <ListRow title="Attack" sub={weapon} onOpen={() => setFigure(true)} />
@@ -806,7 +809,7 @@ export function ItemSheet(props: ItemSheetProps) {
                       type="button"
                       className="button-quiet"
                       aria-label={`One fewer ${line.name}`}
-                      onClick={() => (held ? undefined : line.qty <= 1 ? toast({ text: `One is the fewest. To be rid of it, Drop it.` }) : void tapRun(() => runCommand(registry, db, user, setItemQty, { line: ref, qty: line.qty - 1 })))}
+                      onClick={(event) => (held ? undefined : line.qty <= 1 ? blocked.explain('One is the fewest.', 'To be rid of it, Drop it.', event.currentTarget) : void tapRun(() => runCommand(registry, db, user, setItemQty, { line: ref, qty: line.qty - 1 })))}
                     >
                       −
                     </button>
@@ -816,11 +819,12 @@ export function ItemSheet(props: ItemSheetProps) {
                   </span>
                 </div>
               )}
-              {/* What shows At hand by itself can be hidden and shown again (ruled 2026-10-23); a pin is the star above. */}
-              {carrier.actorId && !pinnable && (
+              {/* Hide from At hand left the item sheet (F-071): At hand's own pop-up hides a thing. What is hidden keeps
+                  Show in At hand here, its one way back (ruled 2026-10-23); a pin is the star above. */}
+              {carrier.actorId && !pinnable && line.atHandHidden && (
                 <ListRow
-                  title={line.atHandHidden ? 'Show in At hand' : 'Hide from At hand'}
-                  onOpen={() => (held ? undefined : void tapRun(() => runCommand(registry, db, user, hideFromAtHand, { line: ref, hidden: !line.atHandHidden }), true))}
+                  title="Show in At hand"
+                  onOpen={() => (held ? undefined : void tapRun(() => runCommand(registry, db, user, hideFromAtHand, { line: ref, hidden: false }), true))}
                   chevron={false}
                 />
               )}
@@ -846,27 +850,24 @@ export function ItemSheet(props: ItemSheetProps) {
               )}
             </RowList>
             {places.length > 0 && (
-              // Move to (pt-8; 85-B1, 85-B2; ruling 7b of sitting C): separate buttons three a row, the place it is in
-              // first and pressed, in its "here" look; one tap moves all of it.
-              <div className="pack__move-to" role="group" aria-labelledby={`${id}-move`}>
+              // Move to (pt-8; 85-B1, 85-B2; ff-7, 94-7C, 94-P3): radio rows, the place it is in first and chosen, what
+              // each place holds at the right; one tap moves all of it.
+              <div className="pack__move-to">
                 <span className="label" id={`${id}-move`}>
                   {isContainer(line) ? `Move ${withThe(shownName(line.name))} and all in it to` : 'Move to'}
                 </span>
-                <ButtonGroup rowsOfThree>
+                <RadioRows labelledBy={`${id}-move`}>
                   {places.map((place) => (
-                    <button
+                    <RadioRow
                       key={place.kind === 'container' ? place.line.id : place.kind}
-                      type="button"
-                      className="button-secondary button-secondary--small"
-                      aria-pressed={place.current}
-                      aria-busy={busy}
-                      onClick={() => moveTo(place)}
-                    >
-                      <Icon name={PLACE_ICON[place.kind === 'equip' ? place.words : place.kind]} size={24} />
-                      {placeWords(place)}
-                    </button>
+                      name={placeWords(place)}
+                      aside={holdsWords(placeHolds(place, lines))}
+                      checked={place.current}
+                      busy={busy}
+                      onPick={(row) => moveTo(place, row)}
+                    />
                   ))}
-                </ButtonGroup>
+                </RadioRows>
               </div>
             )}
             {/* Empty (pt-19), then what takes it out of the pack in the leaving fill (K1 Rose, pt-17, pt-39; no words
@@ -893,7 +894,7 @@ export function ItemSheet(props: ItemSheetProps) {
                   Give to
                 </button>
                 {counted && (
-                  <button type="button" className={LEAVING} aria-busy={busy} onClick={spendCharge}>
+                  <button type="button" className={LEAVING} aria-busy={busy} onClick={() => spendCharge()}>
                     <Icon name="round-bottom-flask" size={24} />
                     {spendOneWords(unit)}
                   </button>
@@ -931,21 +932,16 @@ export function ItemSheet(props: ItemSheetProps) {
 
 const LEAVING = 'button-secondary button-secondary--small button-secondary--leaving';
 
-/** Each place's icon (85-B1's, from the icon set): a container the bag, Worn the boot, In hand the hand that grabs. */
-const PLACE_ICON = {
-  Worn: 'leather-boot',
-  'In hand': 'grab',
-  loose: 'open-palm',
-  container: 'swap-bag',
-  stash: 'open-chest',
-} as const;
+/** What a place holds, at its row's right (ff-7, 94-7C): "empty", "1 thing", "4 things". */
+function holdsWords(things: number): string {
+  return things === 0 ? 'empty' : things === 1 ? '1 thing' : `${things.toLocaleString('en')} things`;
+}
 
-/** A place's words on its button: the container's name, "Worn" or "In hand", "Carried loose", the stash's name. */
+/** A place's words on its row: the container's name, "Worn" or "In hand", "Carried loose". */
 function placeWords(place: MovePlace): string {
   if (place.kind === 'container') return shownName(place.line.name);
   if (place.kind === 'equip') return place.words;
-  if (place.kind === 'loose') return 'Carried loose';
-  return place.to.name;
+  return 'Carried loose';
 }
 
 /**

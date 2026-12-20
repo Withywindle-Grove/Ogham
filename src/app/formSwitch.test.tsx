@@ -100,15 +100,18 @@ describe('the class form switch (eq-8)', () => {
     expect(new Set(events.map((e) => e.request_id)).size).toBe(1);
     await waitFor(() => expect(within(screen.getByRole('group', { name: 'Form' })).getByRole('button', { name: 'Dusk phase ✓' }).getAttribute('aria-pressed')).toBe('true'));
     expect(screen.getByText('Knives only; no armour or shield.')).toBeTruthy();
-    await user.click(await toastUndo(/Wren is now in Dusk phase\. Iron coat came off and is carried: Phase kin can't use Iron coat in Dusk phase\./));
+    // The warning toast (page 92 part 2, 92-9): the switch in bold, what came off on its warning line.
+    expect(screen.getByText(/Iron coat came off and is carried: Phase kin can't use Iron coat in Dusk phase\./).closest('.toast')).toBeTruthy();
+    await user.click(await toastUndo(/^Wren is now in Dusk phase\.$/));
     await waitFor(() => expect(t.lineOf('line-coat').equipped).toBe(true));
     expect(t.play()?.form_id ?? null).toBeNull();
     await waitFor(() => expect(within(screen.getByRole('group', { name: 'Form' })).getByRole('button', { name: 'Dawn phase ✓' }).getAttribute('aria-pressed')).toBe('true'));
   });
 
-  // Purpose: the GM switches any character's form from the sheet (View sheet); a form that takes nothing off says
-  // only the switch; tapping the current form says it's already that one, and nothing is written.
-  it('the GM switches a form that takes nothing off; the current form says so when tapped', async () => {
+  // Purpose: the GM switches any character's form from the sheet (View sheet); tapping the current form says it's
+  // already that one in the pop-up from that chip, and nothing is written; a form that takes nothing off shows in the
+  // chips with no toast (page 92 part 2, 92-7, 92-8).
+  it('the GM switches a form that takes nothing off with no toast; the current form says so from its chip', async () => {
     const t = table();
     Object.assign(t.lineOf('line-coat'), { equipped: false });
     world.signInAs(t.gm);
@@ -120,11 +123,17 @@ describe('the class form switch (eq-8)', () => {
     await user.click(await screen.findByRole('button', { name: "View Wren’s sheet" }));
     const form = within(await screen.findByRole('group', { name: 'Form' }));
     await user.click(form.getByRole('button', { name: 'Dawn phase ✓' }));
-    expect(await screen.findByText('Wren is already in Dawn phase.')).toBeTruthy();
+    const already = await screen.findByText('Wren is already in Dawn phase.');
+    expect(already.closest('.button-tip')).toBeTruthy();
+    expect(already.closest('.toast')).toBeNull();
     expect(t.play()).toBeNull();
+    // The pop-up closes at the next tap, which does nothing else; the tap after it switches.
+    await user.keyboard('{Escape}');
     await user.click(form.getByRole('button', { name: 'Dusk phase' }));
     await waitFor(() => expect(t.play()?.form_id).toBe('dusk-phase'));
-    expect(await screen.findByText('Wren is now in Dusk phase.')).toBeTruthy();
+    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Form' })).getByRole('button', { name: 'Dusk phase ✓' }).getAttribute('aria-pressed')).toBe('true'));
+    expect(screen.queryByText(/Wren is now in Dusk phase/)).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(world.tables.events.filter((e) => e.type === 'character.setForm')).toHaveLength(1);
   });
 });

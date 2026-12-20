@@ -25,6 +25,8 @@ const lurker = {
   description: 'A grey shape under the duckweed. Drags its prey under and holds it there.',
   hp: '2d8',
   hpAverage: 9,
+  // Its kinds, set after the hit points in the quiet colour (ff-2; page 94, 94-1R).
+  kinds: ['beast', 'fen'],
   fields: {
     Size: 'Medium beast',
     Wits: 'animal wits',
@@ -136,7 +138,7 @@ const warden: BookDetail = {
 export function StatBlockSpecimens({ Specimen }: { Specimen: (props: { name: string; children: ReactNode }) => ReactElement }) {
   return (
     <>
-      <Specimen name="1. A detail row's pop-up, a creature (EN3 A): the name as the head with the X on its line, no title line; how many, the description, the descriptor in small capitals, the figures in the pack's groups with a rule between, the abilities, the source">
+      <Specimen name="1. A detail row's pop-up, a creature (EN3 A): the name with its count as the head (“Bog lurker (2)”, ff-1) with the X on its line, no title line; the description, the descriptor in small capitals, the figures in the pack's groups with a rule between, the kinds after Hit points (ff-2), the abilities, the source">
         <BookDetailPopUp detail={creatureDetail(ref(lurker, FEN, '2'))} onClose={() => undefined} preview />
       </Specimen>
       <Specimen name="3. The encounter's creatures as detail rows (EN1 B): the whole row the tap, between dotted rules, the name with its count (a dice count after a comma), its stat line, the arrow; one not in the packs says so">
@@ -152,7 +154,7 @@ export function StatBlockSpecimens({ Specimen }: { Specimen: (props: { name: str
       <Specimen name="3. The pop-up, a named character (EN3 B): their kind, their words, then the block they use under its name">
         <BookDetailPopUp detail={harl} onClose={() => undefined} preview />
       </Specimen>
-      <Specimen name="3. The pop-up, an item (EN3 C): how many, then its rule">
+      <Specimen name="3. The pop-up, an item (EN3 C): how many in its title, then its rule">
         <BookDetailPopUp detail={oil} onClose={() => undefined} preview />
       </Specimen>
       <Specimen name="3. The pop-up, messy (EN3 D): a very long name wraps under the X's line; no stat block in the packs">

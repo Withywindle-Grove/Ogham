@@ -31,7 +31,7 @@ export function addTimedStatuses(status: (id: string, conditionId: string, name:
 /**
  * 64-C3, C6: `window.__timedEnds('one')` moves the GM's clock on one turn, as his Advance by… does, so Reed-pollen
  * sneeze runs out (the database ends it with the move); `'several'` first brings Mire-sleep's end into that turn too,
- * so two end in one move. The storm lantern keeps 3 of its turns, so no burnout toast comes with it. `back` signs the
+ * so two end in one move. The storm lantern keeps 3 of its turns, so it does not burn out with it. `back` signs the
  * page's own person in again.
  */
 export function exposeTimedEnds(world: FakeWorld, gm: string, back: () => void): void {

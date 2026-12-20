@@ -4,7 +4,8 @@
 // database. In plain words:
 //   * the first tap on a place nobody has touched shows the part and its row in one tap, writes three lines (the row,
 //     the place made, the part), says both in one toast, and its Undo hides both; the place stays made;
-//   * on a place already shown and made, a tap writes one line; a second tap hides it; each has its Undo;
+//   * on a place already shown and made, a tap writes one line; a second tap hides it; neither has a toast (the log's
+//     Undo is the way back);
 //   * the town too, when players don't see it yet, named in the same toast;
 //   * if the part's show fails, the row's show is put back and the toast says why;
 //   * the picture's row has its eye;
@@ -16,6 +17,7 @@ import userEvent from '@testing-library/user-event';
 import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { undoChange } from '../core/undo.ts';
 import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
 import { setPlacePicture } from '../modules/expedition/placePicture.ts';
 import { forgetPackPlaces, loadGroupPlaces, setPlace, showPiece, type GroupPlace } from '../modules/expedition/placePlay.ts';
@@ -176,46 +178,53 @@ describe('The eyes on a place’s sheet (piece I, TC5)', () => {
     expect(shownNow()).toBe(1);
   });
 
-  // Purpose: on a place already shown and made, a tap writes one line ("Shown to players: …"); a second tap hides it
-  // ("Hidden from players: …"); the hide's Undo shows it again.
-  it('shows and hides a part of a shown place, one line each, with Undo', async () => {
+  // Purpose (page 92 part 2, 92-6): on a place already shown and made, a tap writes one line and has no toast (the eye
+  // reads open); a second tap hides it, again with no toast; a third shows it again.
+  it('shows and hides a part of a shown place, one line each, with no toast', async () => {
     const at = await inTown();
     await chapelMadeAndShown();
     show(at);
     const user = await openChapel();
     await user.click(await eye('The lantern'));
-    await screen.findByText('Shown to players: The lantern');
-    expect([lines('town.showPlace'), lines('place.fromPack'), lines('town.showPiece')]).toEqual([0, 1, 1]);
     await waitFor(async () => expect((await eye('The lantern')).getAttribute('aria-checked')).toBe('true'));
+    expect([lines('town.showPlace'), lines('place.fromPack'), lines('town.showPiece')]).toEqual([0, 1, 1]);
+    expect(screen.queryByText('Shown to players: The lantern')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     await user.click(await eye('The lantern'));
-    await screen.findByText('Hidden from players: The lantern');
+    await waitFor(async () => expect((await eye('The lantern')).getAttribute('aria-checked')).toBe('false'));
     expect(shownNow()).toBe(0);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Hidden from players: The lantern')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    await user.click(await eye('The lantern'));
     await waitFor(() => expect(shownNow()).toBe(1));
     await waitFor(async () => expect((await eye('The lantern')).getAttribute('aria-checked')).toBe('true'));
   });
 
-  // Purpose (seam 2, #711; review of #784, finding 4): Undo on one part's show hides that part again and leaves another
-  // part of the same place shown after it.
-  it('Undo on one part’s show leaves a later show of another part', async () => {
+  // Purpose (seam 2, #711; review of #784, finding 4; page 92 part 2): the log's Undo on one part's show hides that
+  // part again and leaves another part of the same place shown after it.
+  it('the log’s Undo on one part’s show leaves a later show of another part', async () => {
     const at = await inTown();
     await chapelMadeAndShown();
     show(at);
     const user = await openChapel();
     await user.click(await eye('The lantern'));
-    await screen.findByText('Shown to players: The lantern');
+    await waitFor(() => expect(shownNow()).toBe(1));
+    expect(document.querySelector('.toast')).toBeNull();
+    const lanternShow = world.tables.town_piece_shows.find((s) => s.shown === true)!;
     // Meanwhile the GM shows the chapel's description (another part, the same kind of change), after the lantern.
     const visit = (await loadGroupPlaces(world.db, campaign, at.trip))!.get(1)!;
     const description = world.tables.place_pieces.find((pc) => String(pc.body).startsWith('A squat stone chapel'))!;
     expect(await runCommand(registry, world.db, gm(), showTownPiece, { campaignId: campaign, visitId: visit.id, pieceId: String(description.id) })).toMatchObject({ ok: true });
     const shownIds = () => world.tables.town_piece_shows.filter((s) => s.shown === true && !s.undone).map((s) => s.piece_id);
     expect(shownIds()).toHaveLength(2);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    const line = [...world.tables.events].reverse().find((e) => e.target_table === 'town_piece_shows' && e.target_id === lanternShow.id && !e.reverts_event_id)!;
+    expect(await runCommand(registry, world.db, gm(), undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: gmId })).toMatchObject({ ok: true });
     await waitFor(() => expect(shownIds()).toEqual([description.id]));
   });
 
-  // Purpose (tri-4): if the part's show fails after the row was shown, the row is put back and the toast says why.
-  it('puts the row back when the part can’t be shown', async () => {
+  // Purpose (tri-4; #1393): if the part's show fails after the row was shown, the row is put back, the toast says why,
+  // and no row glows (the change never landed).
+  it('puts the row back when the part can’t be shown, and lights no row', async () => {
     show(await inTown());
     const rpc = world.db.rpc.bind(world.db);
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
@@ -225,28 +234,88 @@ describe('The eyes on a place’s sheet (piece I, TC5)', () => {
     await screen.findByText('That group has moved on from there.');
     await waitFor(() => expect(chapelRow()?.shown ?? false).toBe(false));
     expect(shownNow()).toBe(0);
+    expect(document.querySelector('.reveal-glow')).toBeNull();
   });
 
-  // Purpose (TW2): the picture's row has its eye, which shows the picture alone.
-  it('shows the picture by its own eye', async () => {
+  // Purpose (#1393; page 92 part 2, 92-6): a part's row on the sheet glows once after its eye's tap, in place of a
+  // toast, and the glow fades; the other parts' rows stay unlit.
+  it('lights a part’s row once after its eye’s tap, then lets the glow fade', async () => {
+    const at = await inTown();
+    await chapelMadeAndShown();
+    show(at);
+    const user = await openChapel();
+    const rowOf = async (label: string) => (await eye(label)).closest('li')!;
+    expect((await rowOf('The lantern')).classList.contains('reveal-glow')).toBe(false);
+    await user.click(await eye('The lantern'));
+    await waitFor(async () => expect((await rowOf('The lantern')).classList.contains('reveal-glow')).toBe(true));
+    expect((await rowOf('the description')).classList.contains('reveal-glow')).toBe(false);
+    await waitFor(async () => expect((await rowOf('The lantern')).classList.contains('reveal-glow')).toBe(false), { timeout: 2000 });
+  });
+
+  // Purpose (#1393, review of PR 1450 finding 1): a second eye tapped while the first eye's change is still being
+  // written is ignored (one change at a time), so its row does not glow and its eye stays closed; the first row glows
+  // once its change has landed.
+  it('does not light a second row whose tap was ignored while the first change was written', async () => {
+    const at = await inTown();
+    await chapelMadeAndShown();
+    show(at);
+    const user = await openChapel();
+    const rowOf = async (label: string) => (await eye(label)).closest('li')!;
+    await eye('the description');
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const rpc = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => held.then(() => rpc(name as never, args as never))) as never);
+    await user.click(await eye('The lantern'));
+    await user.click(await eye('the description'));
+    expect((await rowOf('The lantern')).classList.contains('reveal-glow')).toBe(false);
+    expect((await rowOf('the description')).classList.contains('reveal-glow')).toBe(false);
+    release();
+    await waitFor(async () => expect((await rowOf('The lantern')).classList.contains('reveal-glow')).toBe(true));
+    expect((await rowOf('the description')).classList.contains('reveal-glow')).toBe(false);
+    await waitFor(async () => expect((await eye('The lantern')).getAttribute('aria-checked')).toBe('true'));
+    expect((await eye('the description')).getAttribute('aria-checked')).toBe('false');
+    expect(shownNow()).toBe(1);
+  });
+
+  // Purpose (#1393; page 92 part 2, 92-9): a show that also shows the place's row keeps its toast with Undo, and the
+  // part's row glows as well.
+  it('lights the part’s row as well when its show keeps a toast', async () => {
+    show(await inTown());
+    const user = await openChapel();
+    await user.click(await eye('the description'));
+    await screen.findByText('Shown: 1. The Lantern Chapel and its description');
+    await waitFor(async () => expect((await eye('the description')).closest('li')!.classList.contains('reveal-glow')).toBe(true));
+  });
+
+  // Purpose (#1393; TW2): the picture's row has its eye, which shows the picture alone with no toast; the picture's
+  // box glows once (the driver's ruling on PR 1450's ⚑1).
+  it('shows the picture by its own eye, and its box glows once', async () => {
     const at = await inTown();
     await chapelMadeAndShown(true);
     show(at);
     const user = await openChapel();
     await user.click(await eye('the picture'));
-    await screen.findByText('Shown to players: the picture');
+    await waitFor(() => expect(world.tables.town_piece_shows).toHaveLength(1));
+    expect(screen.queryByText('Shown to players: the picture')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     const picture = world.tables.place_pieces.find((pc) => pc.kind === 'picture' && !pc.undone)!;
     expect(world.tables.town_piece_shows.map((s) => s.piece_id)).toEqual([picture.id]);
+    await waitFor(() => expect(document.querySelector('.town-sheet__picture')!.classList.contains('reveal-glow')).toBe(true));
+    await waitFor(() => expect(document.querySelector('.town-sheet__picture')!.classList.contains('reveal-glow')).toBe(false), { timeout: 2000 });
   });
 
-  // Purpose (User Story 50): between expeditions an eye opens "Not shown yet" and writes nothing.
-  it('opens “Not shown yet” between expeditions and writes nothing', async () => {
+  // Purpose (User Story 50; #1393): between expeditions an eye opens "Not shown yet", writes nothing, and no row glows.
+  it('opens “Not shown yet” between expeditions, writes nothing and lights no row', async () => {
     show(await inTown({ between: true }));
     const user = await openChapel();
     const before = world.tables.events.length;
     await user.click(await eye('the description'));
     await screen.findByRole('dialog', { name: 'Not shown yet' });
     expect(world.tables.events.length).toBe(before);
+    expect(document.querySelector('.reveal-glow')).toBeNull();
   });
 
   // Purpose (tri-3): a place with no description shows the pack's one line for it first, with the crossed eye and

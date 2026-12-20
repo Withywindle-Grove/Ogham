@@ -9,6 +9,8 @@ import { readSceneForPlayers, type PlayersScene } from '../modules/expedition/sc
 import { readPackForPlayers, type PackForPlayers } from '../modules/inventory/packForPlayers.ts';
 import { readGmClock, type GmClock } from '../modules/expedition/play.ts';
 import { readSceneForGm, type GmScene } from '../modules/expedition/sceneForGm.ts';
+import type { MoveOnFrom } from '../modules/expedition/wayStates.ts';
+import type { Coins } from '../modules/inventory/purse.ts';
 import { readTurnActions, type TurnLine } from '../modules/expedition/turnActions.ts';
 import { registerStoreCopy } from '../core/storeCopy.ts';
 import { deviceCopy } from './packCache.ts';
@@ -134,6 +136,31 @@ export function usePack(db: Db, userId: string | null, campaignId: string): Stor
 }
 
 /**
+ * A character's coin as the Pack tab's slice holds it now (FB-11, #1399), looked at without showing the slice (nothing
+ * is read): the Player tab's Movement weighs it without a read of its own on each tap (perf gate). Null while the slice
+ * holds no answer, or holds no purse the reader can see. The slice is read beside the Scene at the open, and again when
+ * the Pack tab shows.
+ */
+export function packSlicePurse(db: Db, userId: string, campaignId: string, actorId: string): Coins | null {
+  const state = campaignStore(db, userId, campaignId).snapshot<PackForPlayers>(PACK_SLICE);
+  return state.status === 'read' ? (state.value?.purses.get(actorId) ?? null) : null;
+}
+
+const noPurse = () => null;
+
+/**
+ * `packSlicePurse`, watched (review of PR 1381, finding 2): the screen draws again when the Pack tab's slice answers,
+ * though nothing shows the slice (`watchShown`, as `useCatchingUp` watches: no read is sent, the perf gate holds). With `userId`
+ * null, null.
+ */
+export function usePackSlicePurse(db: Db, userId: string | null, campaignId: string, actorId: string): Coins | null {
+  const store = userId === null ? null : campaignStore(db, userId, campaignId);
+  const subscribe = useCallback((told: () => void) => (store ? store.watchShown(PACK_SLICE, told) : () => undefined), [store]);
+  const snapshot = useCallback(() => (userId === null ? null : packSlicePurse(db, userId, campaignId, actorId)), [db, userId, campaignId, actorId]);
+  return useSyncExternalStore(store ? subscribe : nothing, store ? snapshot : noPurse, store ? snapshot : noPurse);
+}
+
+/**
  * The GM's clock (DC4, #887; dc-3) from the store of `userId`: the GM, on his own Scene, whose heading reads it, so the
  * main advance's new time shows at the tap. Null: not on the store (a player, the GM's view as a player, the compact
  * strip), and nothing is read. The rest of the GM's Scene keeps its own reads.
@@ -149,6 +176,15 @@ export function useGmClock(db: Db, userId: string | null, campaignId: string): S
  */
 export function useGmScene(db: Db, userId: string | null, campaignId: string): StoreRead<GmScene> {
   return useCampaignStore(db, userId, campaignId, GM_SCENE_SLICE, readSceneForGm);
+}
+
+/**
+ * Move on's campaign rows as the GM's Scene's slice holds them now (ST3c, #1203), looked at without showing the slice
+ * (nothing is read): null while it holds no answer. Move on starts its reads from them, and checks them (FB-3, #1369).
+ */
+export function gmSceneMoveOnRows(db: Db, userId: string, campaignId: string): MoveOnFrom | null {
+  const state = campaignStore(db, userId, campaignId).snapshot<GmScene>(GM_SCENE_SLICE);
+  return state.status === 'read' ? (state.value?.place.moveOnFrom ?? null) : null;
 }
 
 /**

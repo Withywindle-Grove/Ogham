@@ -251,7 +251,9 @@ describe('the view (C15b; M3c, M3d, M3j, M3k)', () => {
     await screen.findByRole('button', { name: 'Invite a player' });
   });
 
-  it('given to Robin while open, the band follows with a toast; removed while open, a toast and back to Players', async () => {
+  // Purpose (table 92-T): given to another player while open, the band shows the new owner, so no toast; removed while
+  // open, the view closes, so its toast stays (out of sight) and Players opens.
+  it('given to Robin while open, the band follows with no toast; removed while open, a toast and back to Players', async () => {
     const user = await openPlayers();
     await user.click(screen.getByRole('button', { name: "View Wren’s sheet" }));
     await screen.findByRole('region', { name: 'Vitals' });
@@ -259,8 +261,8 @@ describe('the view (C15b; M3c, M3d, M3j, M3k)', () => {
     const robin = world.tables.members.find((m) => m.campaign_id === campaign && m.active_actor_id === tam)!.user_id as string;
     // Another of the GM's devices gives Wren to Robin.
     expect((await runCommand(registry, world.db, gmUser, reassignCharacter, { character: toCharacterRef(actor(wren) as never), to: { userId: robin, role: 'player' } })).ok).toBe(true);
-    expect(await screen.findByText('Wren is now Robin’s.')).toBeTruthy();
     await waitFor(() => expect(band().getAttribute('aria-label')).toBe('Robin’s view of Wren. What you do here is logged as yours.'));
+    expect(screen.queryByText('Wren is now Robin’s.')).toBeNull();
     expect(screen.getByRole('region', { name: 'Vitals' })).toBeTruthy();
 
     expect((await runCommand(registry, world.db, gmUser, archiveCharacter, { character: toCharacterRef(actor(wren) as never) })).ok).toBe(true);

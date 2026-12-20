@@ -32,13 +32,19 @@ vi.mock('./services.ts', async () => {
 
 let world: FakeWorld;
 
-/** A window this many pixels wide: matchMedia answers min-width and max-width queries for it. */
-function windowOf(width: number) {
+/**
+ * A window this many pixels wide (and, given, high): matchMedia answers min-width and max-width queries for it, and
+ * max-height ones once a height is given (a phone on its side, #1336).
+ */
+function windowOf(width: number, height?: number) {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
   window.matchMedia = ((query: string) => {
     const min = /min-width:\s*(\d+)px/.exec(query);
     const max = /max-width:\s*(\d+)px/.exec(query);
-    const matches = (!min || width >= Number(min[1])) && (!max || width <= Number(max[1])) && Boolean(min || max);
+    const maxHeight = /max-height:\s*(\d+)px/.exec(query);
+    const matches = maxHeight
+      ? height !== undefined && height <= Number(maxHeight[1])
+      : (!min || width >= Number(min[1])) && (!max || width <= Number(max[1])) && Boolean(min || max);
     return { matches, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false };
   }) as typeof window.matchMedia;
 }
@@ -254,6 +260,48 @@ describe("the GM's phone", () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: LONG })).toBeNull());
     const nav = screen.getByRole('navigation', { name: 'Campaign sections' });
     expect(within(nav).getByRole('button', { name: 'Rules' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  // Purpose (#1336, frames 92-P5 and 92-P5r): the GM's phone top row is ≡, Notices, the campaign's name, the "!" and
+  // ✉, in that order, with no Reference in it; Reference is the first row of the drawer's As the GM and opens the
+  // reference; Notices counts what waits (Hollis, sent for approval) and opens the Notices pop-up as on a tablet.
+  it('carries Notices and the "!" in the Menu bar\'s order, and Reference moves into the drawer', async () => {
+    windowOf(375);
+    const t = table();
+    const user = await openAs(t.gm);
+    const row = document.querySelector('.top-row') as HTMLElement;
+    await within(row).findByRole('button', { name: 'Notices, 1 waiting' });
+    const order = [...row.querySelectorAll<HTMLElement>('button, .top-row__title')].map((el) =>
+      el.classList.contains('top-row__title') ? 'title' : (el.getAttribute('aria-label') ?? '').replace(/,.*$/, ''),
+    );
+    expect(order).toEqual(['Menu', 'Notices', 'title', 'Urgent', 'Messages']);
+    expect(within(row).getByText(LONG)).toBeTruthy();
+    expect(within(row).queryByRole('button', { name: 'Reference' })).toBeNull();
+    await user.click(within(row).getByRole('button', { name: 'Menu' }));
+    const drawer = await screen.findByRole('dialog', { name: LONG });
+    const asGm = within(drawer).getByRole('region', { name: 'As the GM' });
+    expect(within(asGm).getAllByRole('button')[0]?.textContent).toBe('Reference');
+    await user.click(within(asGm).getByRole('button', { name: 'Reference' }));
+    expect(await screen.findByRole('dialog', { name: 'Reference' })).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reference' })).toBeNull());
+    await user.click(within(row).getByRole('button', { name: 'Notices, 1 waiting' }));
+    expect(await screen.findByRole('dialog', { name: 'Notices' })).toBeTruthy();
+  });
+
+  // Purpose (#1336, frame 92-P5s): a phone on its side (667 × 375) has the same row, ≡ in place of the back link,
+  // Notices and the "!", no Reference (the drawer holds it), and the quiet "!" opens "Nothing urgent.".
+  it('on its side has the same row: ≡, Notices, the "!", and no back link', async () => {
+    windowOf(667, 375);
+    const t = table();
+    const user = await openAs(t.gm);
+    const row = document.querySelector('.top-row') as HTMLElement;
+    expect(await within(row).findByRole('button', { name: 'Menu' })).toBeTruthy();
+    expect(within(row).getByRole('button', { name: 'Notices, 1 waiting' })).toBeTruthy();
+    expect(row.querySelector('.top-row__back')).toBeNull();
+    expect(within(row).queryByRole('button', { name: 'Reference' })).toBeNull();
+    await user.click(within(row).getByRole('button', { name: 'Urgent, nothing waiting' }));
+    expect(await screen.findByText('Nothing urgent.')).toBeTruthy();
   });
 });
 

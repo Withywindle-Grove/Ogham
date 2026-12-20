@@ -2,7 +2,7 @@ import { moved, SortableList } from '../ui/SortableList.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { asOfWords, forgetCampaignSetting, loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { ruleSourcesOf } from '../modules/library/settingInPlay.ts';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import { ruleGroupPicksOf, withRuleGroupPick } from '../core/campaignSettings.ts';
 import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
@@ -41,8 +41,11 @@ import { SettingRulesPack, type LayoutOffer, type Layouts, type PackNeeds } from
 import './SettingRules.css';
 import { useLogVersion } from './campaignLog.tsx';
 import { ErrorToast, NoticeToast, useToast } from '../ui/ToastHost.tsx';
+import { SavedBeside, useQuietSaved } from './QuietSaved.tsx';
 import { possessive } from '../core/nameWords.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 
 // GM: Campaign → Setting rules. The packs this campaign uses (newest on top, one SettingRulesPack each: its
 // optional rules, updating from a newer file, removing it from the campaign); adding more from your library or by
@@ -56,6 +59,7 @@ export function SettingRules({
   onFieldsChanged,
   onChangeOptions,
   onEditFields,
+  heading,
 }: {
   db: Db;
   user: CurrentUser;
@@ -66,6 +70,9 @@ export function SettingRules({
   onChangeOptions?: () => void;
   /** The homebrew's "Edit character fields": opens Character fields in Rules for this campaign (N20). */
   onEditFields?: () => void;
+  /** The screen's heading: the quiet "Saved" stands beside it (⚑ 11; review Important 8). Without one (a test's bare
+   * screen), "Saved" stands alone at the top. */
+  heading?: ReactNode;
 }) {
   const [attached, setAttached] = useState<CampaignPack[] | null | 'error'>(null);
   // When the device's stored copy served offline (perf fix 2b): when it was saved; null online.
@@ -91,6 +98,9 @@ export function SettingRules({
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const toast = useToast();
+  // A save whose result shows in the list (a pack added, a rule group's pick): a quiet "Saved" at the top, under the
+  // Setting rules heading, no toast (page 92 part 2, ⚑ 11). What leaves the view or lands elsewhere keeps its toast.
+  const quiet = useQuietSaved();
   const [preview, setPreview] = useState<Preview | null>(null);
   // Counts the GM's finished changes: a pack's open optional rules or remove confirm, and the library list, close.
   const [settled, setSettled] = useState(0);
@@ -147,12 +157,16 @@ export function SettingRules({
     setChoosing(null);
     setVersion((v) => v + 1);
   };
-  const run = async (action: () => Promise<{ ok: boolean; message?: string }>, message: string): Promise<boolean> => {
+  // `message` null: the result shows in place, so the quiet "Saved" says it.
+  const run = async (action: () => Promise<{ ok: boolean; message?: string }>, message: string | null): Promise<boolean> => {
     setBusy(true);
     setNotice(null);
     const result = await action();
     setBusy(false);
-    if (result.ok) done(message);
+    if (result.ok) {
+      done(message);
+      if (message === null) quiet.saved();
+    }
     else setProblem(result.message ?? 'Something went wrong.');
     return result.ok;
   };
@@ -165,16 +179,16 @@ export function SettingRules({
   };
 
   /** The GM's answer to "New choice for <topic>": that pack's rule now counts for the group (logged as a settings change). */
-  async function pickGroup(ruleKey: string, topic: string, packId: string, packName: string, already: boolean) {
-    // The choice that already counts: nothing to write, the offer is answered.
+  async function pickGroup(ruleKey: string, packId: string, already: boolean) {
+    // The choice that already counts: nothing to write, the offer is answered and goes (no toast, page 92 part 2).
     if (already) {
       setNewChoices((all) => all.filter((c) => c.ruleKey !== ruleKey));
-      setNotice(`${packName} keeps deciding ${topic} for this campaign.`);
       return;
     }
+    // Saved: the offer goes and the rule's row says which pack decides; the quiet "Saved", no toast.
     const saved = await run(
       () => runCommand(registry, db, user, updateCampaign, { campaignId: campaign.id, settings: withRuleGroupPick(settings, ruleKey, packId) as Json }),
-      `${packName} now decides ${topic} for this campaign.`,
+      null,
     );
     if (saved) setNewChoices((all) => all.filter((c) => c.ruleKey !== ruleKey));
   }
@@ -224,7 +238,9 @@ export function SettingRules({
       setPreview(null);
       return setChoosing({ packId, name, options, choices: defaultChoices(options), imported });
     }
-    const added = await run(attach(packId), imported ? `${name} was added to your library and this campaign.` : `${name} was added to this campaign.`);
+    // Added to the campaign only: its row shows in the list (the quiet "Saved"); from a file, the library's copy is out
+    // of sight, so the toast stays.
+    const added = await run(attach(packId), imported ? `${name} was added to your library and this campaign.` : null);
     if (added) await offerLayout(packId, name, found);
   }
 
@@ -281,7 +297,7 @@ export function SettingRules({
           const { packId, name } = choosing;
           const added = await run(
             attach(packId, choosing.choices),
-            choosing.imported ? `${name} was added to your library and this campaign.` : `${name} was added to this campaign.`,
+            choosing.imported ? `${name} was added to your library and this campaign.` : null,
           );
           const found = added ? await loadPackEntries(db, packId) : null;
           if (found) await offerLayout(packId, name, found);
@@ -379,9 +395,12 @@ export function SettingRules({
                   setAfterEdit(afterEdit.exception ? { ...afterEdit, higher: null } : null);
                 }}
               >
+                {/* #1133 C, R3-25 (Francis, 2026-12-19: "take your advice"): each word with its icon at the left. */}
+                <Icon name="chevron-up" size={20} />
                 Put yours on top
               </button>
               <button type="button" className="button-secondary button-secondary--small" onClick={() => setAfterEdit(afterEdit.exception ? { ...afterEdit, higher: null } : null)}>
+                <Icon name="check-mark" size={20} />
                 Keep the order
               </button>
             </ButtonGroup>
@@ -404,9 +423,12 @@ export function SettingRules({
                   setAfterEdit(null);
                 }}
               >
+                {/* #1133 C, R3-26. */}
+                <Icon name="edit" size={20} />
                 Use your edit
               </button>
               <button type="button" className="button-secondary button-secondary--small" onClick={() => setAfterEdit(null)}>
+                <Icon name="check-mark" size={20} />
                 Keep the exception
               </button>
             </ButtonGroup>
@@ -515,6 +537,22 @@ export function SettingRules({
 
   return (
     <div className="setting-rules">
+      {/* The quiet "Saved" beside the Setting rules heading (⚑ 11); always in the page, heard when it comes. */}
+      {/* #1133 C, R4-16 and R4-17 (Francis, 2026-12-19: "take your advice"): how the order works, behind one ⓘ beside the
+          heading, while the rows can move. */}
+      <SavedBeside
+        heading={
+          <>
+            {heading}
+            {movable && (
+              <InfoWords title="The order of the setting rules" words="When two have the same entry, the higher one wins.">
+                <p className="reading">Press and hold a row to move it.</p>
+              </InfoWords>
+            )}
+          </>
+        }
+        shown={quiet.shown}
+      />
       {followUp}
       {blocked.sheet}
       {/* The result as a toast where the eye is (T1, retest 4), not a line at the top of a long list. */}
@@ -534,7 +572,8 @@ export function SettingRules({
       )}
       {Array.isArray(attached) && attached.length === 0 && (
         // The words guide's empty line (06); the character fields are no longer "below" (N20).
-        <p className="gm__meta">No setting rules yet. Add your setting to fill them in.</p>
+        // The first sentence only (#1133 C, R4-15): Add more setting rules, under it, says the rest.
+        <p className="gm__meta">No setting rules yet.</p>
       )}
       {offered.map((clash) => (
         <RuleClashCallout
@@ -545,13 +584,11 @@ export function SettingRules({
           nowNote={clash.picked ? 'kept' : 'on top'}
           offers={clash.offers.map((offer) => ({
             label: `${offer.source.shortName}, ${offer.choiceName}`,
-            onOpen: () => void pickGroup(clash.ruleKey, clash.topic, offer.source.packId, offer.source.name, offer === clash.winner && clash.picked),
+            onOpen: () => void pickGroup(clash.ruleKey, offer.source.packId, offer === clash.winner && clash.picked),
           }))}
         />
       ))}
-      {movable && <p className="gm__meta">When two have the same entry, the higher one wins.</p>}
-      {/* The gesture isn't discoverable otherwise (N21, ruled 2026-10-28). */}
-      {movable && <p className="gm__meta">Press and hold a row to move it.</p>}
+      {/* The order's two lines (the gesture isn't discoverable otherwise, N21) stand behind the ⓘ beside the heading. */}
 
       {Array.isArray(attached) &&
         (movable ? (
@@ -588,12 +625,15 @@ export function SettingRules({
                 setBrowsing(true);
               }}
             >
+              {/* #1133 C, R3-27: the scales, and the plus in place of "+" (its name for a screen reader keeps the "+"). */}
+              <Icon name="scales" size={20} />
               Browse these rules
             </button>
           )}
           {!campaign.retiredAt && !picking && (
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setPicking(true)}>
-              + New homebrew entry
+            <button type="button" className="button-secondary button-secondary--small" aria-label="+ New homebrew entry" onClick={() => setPicking(true)}>
+              <Icon name="plus" size={20} />
+              New homebrew entry
             </button>
           )}
         </ButtonGroup>
@@ -616,7 +656,9 @@ export function SettingRules({
                   {KIND_WORDS[kind][0].charAt(0).toUpperCase() + KIND_WORDS[kind][0].slice(1)}
                 </button>
               ))}
+              {/* #1133 C, R3-28: no icon fits a kind (Class, Spell, Item); Cancel takes its own. */}
               <button type="button" className="button-secondary button-secondary--small" onClick={() => setPicking(false)}>
+                <Icon name="cancel" size={20} />
                 Cancel
               </button>
             </ButtonGroup>

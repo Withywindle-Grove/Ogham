@@ -69,10 +69,13 @@ export function Note({ tone, children }: { tone: 'warning' | 'danger' | 'info'; 
   );
 }
 
-/** ⓘ: opens its explanation (the only place explanations live on play screens). */
-export function InfoButton({ label, onOpen }: { label: string; onOpen: () => void }) {
+/**
+ * ⓘ: opens its explanation (the only place explanations live on play screens). `said`: its spoken name in place of
+ * "About <label>", where the line it holds is its name (`InfoWords`; page 75's redraw, D6).
+ */
+export function InfoButton({ label, onOpen, said }: { label: string; onOpen: () => void; said?: string }) {
   return (
-    <button type="button" className="info-button" aria-label={`About ${label}`} onClick={onOpen}>
+    <button type="button" className="info-button" aria-label={said ?? `About ${label}`} onClick={onOpen}>
       <span aria-hidden="true">ⓘ</span>
     </button>
   );
@@ -173,8 +176,11 @@ export function ButtonRow<T extends string>({
   reaction = false,
 }: {
   label: string;
-  /** `range` and `meaning`: a reaction row's two lines of words (the `reaction` variant only). */
-  options: { value: T; label: string; range?: string; meaning?: string | null }[];
+  /**
+   * `range` and `meaning`: a reaction row's two lines of words (the `reaction` variant only). `icon`: the option's icon
+   * from the app's set, at the left of its word (09 `la-1130-icon-left`; training's Alone and With a mentor, #1330).
+   */
+  options: { value: T; label: string; range?: string; meaning?: string | null; icon?: SetIconName }[];
   value: T | null;
   onChange: (value: T) => void;
   /** The small secondary size (still 44 px tall): the Magic section's tabs when full size would take more than two rows (sr-4). */
@@ -234,6 +240,7 @@ export function ButtonRow<T extends string>({
       {options.map((o) => (
         <button key={o.value} type="button" className={small ? 'button-secondary button-secondary--small' : 'button-secondary'} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
           {tick && value === o.value && <span aria-hidden="true">✓ </span>}
+          {o.icon && <Icon name={o.icon} size={20} />}
           {o.label}
         </button>
       ))}
@@ -351,13 +358,16 @@ export function ToggleButton({ label, on, onChange, glow = false }: { label: str
  * state with the Selected wash and a soft glow when on; a screen reader hears the name, "switch" and its state.
  * Variant **bare switch** (tg-1, frame P1 of december/14): the track alone, a 44 px target, its name read aloud only,
  * where the row beside it already says what it turns (a light's lit or out).
+ * Variant **favoured switch** (MP-6 #994; page 84, 84-N2b): on, the track glows gold (`--glow-favoured`), the patron's
+ * favour; the GM's "Favoured" in the patron's pop-up.
  */
 export function Switch(
-  props: { on: boolean; onChange: (on: boolean) => void } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
+  props: { on: boolean; onChange: (on: boolean) => void; favoured?: boolean } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
 ) {
   const { on, onChange } = props;
+  const className = `switch${props.bare ? ' switch--bare' : ''}${props.favoured ? ' switch--favoured' : ''}`;
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={props.bare ? props.label : undefined} className={props.bare ? 'switch switch--bare' : 'switch'} onClick={() => onChange(!on)}>
+    <button type="button" role="switch" aria-checked={on} aria-label={props.bare ? props.label : undefined} className={className} onClick={() => onChange(!on)}>
       {!props.bare && <span className="switch__name">{props.label}</span>}
       <span className="switch__track" aria-hidden="true">
         <span className="switch__thumb" data-mark={on ? 'tick' : 'cross'}>
@@ -1121,16 +1131,23 @@ export function ValueReturn({ at, className, children }: { at: number; /** The v
   );
 }
 
-/** How long a toast lasts, app-wide (tr-2, 2026-11-25; was 6, mm-6). Keep `--toast-time` in tokens.css the same. */
-export const TOAST_SECONDS = 5;
+/**
+ * How long a toast lasts, app-wide (page 92 part 2, ⚑ 8, 2026-12-17; was 5, tr-2; was 6, mm-6). Keep `--toast-time` in
+ * tokens.css the same.
+ */
+export const TOAST_SECONDS = 3;
 
 /**
- * An error toast's seconds (tr-8 capped by tr-15): its ordinary time, and one second more when its words take more than
- * two lines, never more. Every other toast keeps its time whatever its length. `lines` is read once, when it appears (tr-16).
+ * An error toast's seconds (tr-15, page 92 part 2, ⚑ 8): its ordinary time, and twice that when its words take more
+ * than two lines (3 and 6), never more. Every other toast keeps its time whatever its length. `lines` is read once,
+ * when it appears (tr-16). A caller's own time (the gallery's still specimens, 600) doubles the same way.
  */
 export function toastSeconds({ lines, error, seconds = TOAST_SECONDS }: { lines: number; error: boolean; seconds?: number }): number {
-  return error && lines > 2 ? seconds + 1 : seconds;
+  return error && lines > 2 ? seconds * 2 : seconds;
 }
+
+/** How far a press on the toast moves, any way, before it is a swipe that closes it: one tap's width (`--tap`). */
+const SWIPE_PX = 44;
 
 /** How many lines the toast's words take as laid out now: their height over their line height (0 where nothing is laid out). */
 function linesOf(words: HTMLElement): number {
@@ -1144,10 +1161,11 @@ type Hold = 'pointer' | 'finger' | 'focus';
 
 /**
  * The toast (one at a time, above the tab bar; la-6, 79-8 T1): a light card, a mark in a small disc, what happened in
- * bold and a muted line under it, Undo or the toast's action as a small button, and a draining bar. It lasts 5 seconds
+ * bold and a muted line under it, Undo or the toast's action as a small button, and a draining bar. It lasts 3 seconds
  * (an error over two lines 6, never more) and holds while a mouse pointer is over it, a finger is down on its body, or
- * focus is inside it, going on with the time left (tr-2, tr-15, tr-22). No close ✕ (tr-8). Under reduced motion the
- * bar holds still and fades over the toast's time (tr-10).
+ * focus is inside it, going on with the time left (page 92 part 2, ⚑ 8; tr-15, tr-22). Any tap elsewhere, or a swipe
+ * on it, closes it at once (⚑ 9); the tap elsewhere still does what it does. No close ✕ (tr-8). Under reduced motion
+ * the bar holds still and fades over the toast's time (tr-10).
  */
 export function Toast({
   text,
@@ -1177,6 +1195,17 @@ export function Toast({
   error?: boolean;
 }) {
   const words = useRef<HTMLSpanElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const pressedAt = useRef<{ x: number; y: number } | null>(null);
+  // Any tap elsewhere closes it (page 92 part 2, ⚑ 9); the tap is not taken from the page.
+  useEffect(() => {
+    const press = (e: PointerEvent) => {
+      if (e.target instanceof Node && card.current?.contains(e.target)) return;
+      onDone();
+    };
+    document.addEventListener('pointerdown', press, true);
+    return () => document.removeEventListener('pointerdown', press, true);
+  }, [onDone]);
   // The seconds are fixed when the toast appears (tr-16): the lines are counted once, before the timer starts.
   const [time, setTime] = useState<number | null>(null);
   const [holds, setHolds] = useState<ReadonlySet<Hold>>(() => new Set());
@@ -1213,6 +1242,7 @@ export function Toast({
   const button = 'button-secondary button-secondary--small toast__undo';
   return (
     <div
+      ref={card}
       className={`toast${error ? ' toast--error' : ''}${held ? ' toast--held' : ''}`}
       role={error ? 'alert' : 'status'}
       style={style}
@@ -1222,9 +1252,26 @@ export function Toast({
         hold('finger', false);
       }}
       // A finger on the toast's body holds it (tr-15); on Undo or the action it is that button's own press (tr-22).
-      onPointerDown={(e) => e.pointerType !== 'mouse' && !onButton(e.target) && hold('finger', true)}
-      onPointerUp={() => hold('finger', false)}
-      onPointerCancel={() => hold('finger', false)}
+      onPointerDown={(e) => {
+        pressedAt.current = onButton(e.target) ? null : { x: e.clientX, y: e.clientY };
+        if (e.pointerType !== 'mouse' && !onButton(e.target)) hold('finger', true);
+      }}
+      // A swipe on it (a press moved a tap's width or more, any way) closes it (page 92 part 2, ⚑ 9).
+      onPointerMove={(e) => {
+        const from = pressedAt.current;
+        if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) >= SWIPE_PX) {
+          pressedAt.current = null;
+          onDone();
+        }
+      }}
+      onPointerUp={() => {
+        pressedAt.current = null;
+        hold('finger', false);
+      }}
+      onPointerCancel={() => {
+        pressedAt.current = null;
+        hold('finger', false);
+      }}
       onFocus={() => hold('focus', true)}
       onBlur={(e) => {
         if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) hold('focus', false);
@@ -2181,6 +2228,7 @@ export function StackedButton({
   pressed,
   wide = false,
   beside = false,
+  busy,
 }: {
   /**
    * An icon from the set, or one of the app's line icons where an approved frame draws one (Hide all's closed eye, B3);
@@ -2213,10 +2261,12 @@ export function StackedButton({
    * pull request changes); it goes, with its callers' `beside`, once that pull request is merged.
    */
   beside?: boolean;
+  /** Its request is on its way (`aria-busy`): a tap meanwhile does nothing, as the caller guards (LogView's Undo). */
+  busy?: boolean;
 }) {
   const classes = [variant === 'primary' ? 'button-primary' : 'button-secondary', 'stacked-button', wide && 'stacked-button--wide', beside && 'stacked-button--beside', className].filter(Boolean).join(' ');
   return (
-    <button type={submit ? 'submit' : 'button'} className={classes} aria-label={ariaLabel} aria-haspopup={hasPopup} aria-pressed={pressed} onClick={onClick}>
+    <button type={submit ? 'submit' : 'button'} className={classes} aria-label={ariaLabel} aria-haspopup={hasPopup} aria-pressed={pressed} aria-busy={busy} onClick={onClick}>
       <Icon name={icon ?? GENERIC_MARK} size={24} />
       <span>{label}</span>
     </button>

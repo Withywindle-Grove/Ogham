@@ -441,7 +441,8 @@ describe("the GM's place, travel, rest and camp read from his Scene's slice (ST3
     await settle();
     const afterMove = names.splice(0);
     await user.click(await screen.findByRole('button', { name: 'Make camp' }));
-    expect(await screen.findByText('Camp made')).toBeTruthy();
+    // Make camp has no toast (the camp card shows it, #1342): wait for the camp.
+    await waitFor(() => expect(world.tables.camps.some((c) => !c.undone)).toBe(true));
     await settle();
     const afterCamp = names.splice(0);
     for (const [step, sent] of Object.entries({ afterTurn, afterMove, afterCamp })) {

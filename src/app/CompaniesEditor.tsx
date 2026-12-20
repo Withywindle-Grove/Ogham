@@ -12,9 +12,12 @@ import { Portrait } from './Portrait.tsx';
 import { registry } from './services.ts';
 import './CompaniesEditor.css';
 import { useLogVersion } from './campaignLog.tsx';
-import { ErrorToast, NoticeToast } from '../ui/ToastHost.tsx';
+import { useToast } from '../ui/ToastHost.tsx';
+import { sayFailed } from '../ui/onScreen.ts';
+import { tappedButton } from '../ui/refusal.tsx';
 import { possessive } from '../core/nameWords.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
 
 type Placed = { player: Player; character: PlayerCharacter };
 
@@ -29,13 +32,10 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
   const [editing, setEditing] = useState<Company | 'new' | null>(null);
   const [busy, setBusy] = useState(false);
   const blocked = useBlockedSheet();
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const reload = (message?: string) => {
-    setNotice(message ?? null);
-    setError(null);
-    setVersion((v) => v + 1);
-  };
+  const toast = useToast();
+  // A change says itself in place (the party's list, the character's row): no toast, Undo in the log (table 92-T;
+  // review Important 4). A refusal is the pop-up from the tapped button, else the error toast.
+  const reload = () => setVersion((v) => v + 1);
 
   useEffect(() => {
     let current = true;
@@ -57,30 +57,23 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
   const current = everyone.filter(({ character }) => !character.archived);
   const inCompany = (companyId: string | null) => everyone.filter(({ character }) => character.companyId === companyId);
 
-  async function run(action: () => Promise<CommandResult<unknown>>, message: string) {
+  async function run(action: () => Promise<CommandResult<unknown>>) {
+    const button = tappedButton();
     setBusy(true);
-    setError(null);
     const result = await action();
     setBusy(false);
-    if (result.ok) reload(message);
-    else setError(result.message);
+    if (result.ok) reload();
+    else sayFailed(blocked.explain, toast, result.message, button);
   }
 
   const move = (character: PlayerCharacter, companyId: string | null) => {
     // The busy guard covers buttons only: a choice made while the last one saves waits, and says so (review, #561).
     if (busy) return blocked.explain('Still saving', `The last change is still saving. Choose ${possessive(character.name)} party again in a moment.`);
-    const name = Array.isArray(companies) ? companies.find((c) => c.id === companyId)?.name : undefined;
-    void run(
-      () => runCommand(registry, db, user, assignCompany, { character, companyId }),
-      name ? `${character.name} is now in ${name}.` : `${character.name} is in no party now.`,
-    );
+    void run(() => runCommand(registry, db, user, assignCompany, { character, companyId }));
   };
 
   const remove = (company: Company) =>
-    void run(
-      () => runCommand(registry, db, user, deleteCompany, { campaignId: campaign.id, companyId: company.id }),
-      `${company.name} was deleted.`,
-    );
+    void run(() => runCommand(registry, db, user, deleteCompany, { campaignId: campaign.id, companyId: company.id }));
 
   return (
     <div className="companies">
@@ -106,12 +99,10 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
           company={null}
           onDone={(message) => {
             setEditing(null);
-            if (message) reload(message);
+            if (message) reload();
           }}
         />
       )}
-      <NoticeToast message={notice} />
-      <ErrorToast message={error} />
       {companies === null && <p role="status">Opening…</p>}
       {companies === 'error' && (
         <>
@@ -138,7 +129,7 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
                     company={company}
                     onDone={(message) => {
                       setEditing(null);
-                      if (message) reload(message);
+                      if (message) reload();
                     }}
                   />
                 </li>
@@ -157,6 +148,7 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
                       aria-busy={busy}
                       onClick={() => setEditing(company)}
                     >
+                      <Icon name="edit" size={20} />
                       Rename
                     </button>
                     {inCompany(company.id).length === 0 && (
@@ -167,6 +159,7 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
                         aria-busy={busy}
                         onClick={() => remove(company)}
                       >
+                        <Icon name="delete" size={20} />
                         Delete
                       </button>
                     )}
@@ -296,9 +289,12 @@ function CompanyForm({
       <div className="companies__form-actions">
         <ButtonGroup>
           <button type="submit" className="button-secondary" aria-busy={busy}>
+            {/* Icon left of the word (#1133 rule 3, R3-5): check-mark for Save, plus for Create party. */}
+            <Icon name={company ? 'check-mark' : 'plus'} size={20} />
             {busy ? 'Saving…' : company ? 'Save' : 'Create party'}
           </button>
           <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => onDone()}>
+            <Icon name="cancel" size={20} />
             Cancel
           </button>
         </ButtonGroup>

@@ -7,8 +7,10 @@
 //     Talk and plan and Something else… (the player's words) as buttons; the line telling the player to describe their
 //     aim; Ready (the accent); under it "The party this turn", the other characters of the group, each its action and
 //     place or "Choosing…", never a chance (sb-2).
-//   * Ready runs `turnAction.set` (DT-A); the toast "Ready: <action>" / "The GM sees it." has Undo, which runs
-//     `turnAction.clear`, so the line clears and the button glows again. A new choice replaces the old until Next turn.
+//   * Ready runs `turnAction.set` (DT-A); the button then reads "<action>, ready", so no toast (page 92 part 2, 92-7:
+//     a result the screen shows; nfg-7h); its Undo is the log's. A new choice replaces the old until Next turn. A
+//     refusal (nothing picked, no words, still saving, the server's no while the sheet stands, the turn unread) is the
+//     pop-up from the tapped button (92-8).
 // The lines come from the campaign store (`useTurnActions`) on the player's own Scene; in the GM's view as a player
 // (not on the store) they are read here, again at each change of the log.
 // The pure parts are in src/modules/expedition/turnActions.ts.
@@ -17,7 +19,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { groupOf, type GroupOf } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
 import type { CharacterRef } from '../modules/characters/commands.ts';
-import { clearTurnAction, setTurnAction } from '../modules/expedition/dungeonTurn.ts';
+import { setTurnAction } from '../modules/expedition/dungeonTurn.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import { lineFor, partyThisTurn, readTurnActions, turnButton, turnChoices, WHAT_DO_YOU_DO, type PartyTurnRow, type TurnCharacter, type TurnChoice, type TurnLine } from '../modules/expedition/turnActions.ts';
@@ -25,11 +27,13 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { StatusIcon } from '../ui/icons.tsx';
 import { ButtonRow } from '../ui/parts.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
 import { useTurnActions } from './useCampaignStore.ts';
 import './PlayerTurnActions.css';
+import { sayFailed } from '../ui/onScreen.ts';
 
 export const TURN_SHEET_WORDS = {
   title: WHAT_DO_YOU_DO,
@@ -38,8 +42,6 @@ export const TURN_SHEET_WORDS = {
   party: 'The party this turn',
   actions: 'Actions',
   words: 'What they do',
-  toast: (action: string) => `Ready: ${action}`,
-  toastDetail: 'The GM sees it.',
   pickFirst: 'Pick an action first',
   pickWhy: 'Tap one of the actions, then Ready.',
   wordsFirst: 'Say what they do first',
@@ -56,9 +58,9 @@ export function sheetCounter(name: string, step: string | null): string {
  * The turn tile's button (82-13 C): the bolt and its words across the tile; `glows` the lit-light ring until Ready.
  * `name`: the character it is for, said to a screen reader where a player has more than one in play.
  */
-export function TurnActionButton({ label, glows, name = null, onOpen }: { label: string; glows: boolean; name?: string | null; onOpen: () => void }) {
+export function TurnActionButton({ label, glows, name = null, onOpen }: { label: string; glows: boolean; name?: string | null; onOpen: (button: HTMLElement) => void }) {
   return (
-    <button type="button" className={`button-secondary turn-actions__button${glows ? ' turn-actions__button--glow' : ''}`} onClick={onOpen} {...(name ? { 'aria-label': `${name}: ${label}` } : {})}>
+    <button type="button" className={`button-secondary turn-actions__button${glows ? ' turn-actions__button--glow' : ''}`} onClick={(event) => onOpen(event.currentTarget)} {...(name ? { 'aria-label': `${name}: ${label}` } : {})}>
       <StatusIcon name="bolt" size={20} />
       <span className="turn-actions__button-words">{name ? `${name}: ${label}` : label}</span>
     </button>
@@ -107,7 +109,8 @@ export function TurnActionsSheet({
   /** The character's live line's action, chosen as the sheet opens; null: nothing chosen yet. */
   first?: string | null;
   firstWords?: string;
-  onReady: (choice: TurnChoice, words: string | null) => void;
+  /** `button`: the tapped Ready, for a refusal's pop-up from it (92-8). */
+  onReady: (choice: TurnChoice, words: string | null, button: HTMLElement) => void;
   onClose: () => void;
   /** In place, for the gallery (Dialog's preview). */
   preview?: boolean;
@@ -123,14 +126,15 @@ export function TurnActionsSheet({
   const blocked = useBlockedSheet();
   const choice = choices.find((c) => c.id === chosen) ?? null;
   const said = words.trim();
-  const ready = () => {
-    if (!choice) return blocked.explain(TURN_SHEET_WORDS.pickFirst, TURN_SHEET_WORDS.pickWhy);
-    if (choice.needsWords && !said) return blocked.explain(TURN_SHEET_WORDS.wordsFirst, TURN_SHEET_WORDS.wordsWhy);
-    onReady(choice, choice.needsWords || said ? said || null : null);
+  const ready = (button: HTMLElement) => {
+    if (!choice) return blocked.explain(TURN_SHEET_WORDS.pickFirst, TURN_SHEET_WORDS.pickWhy, button);
+    if (choice.needsWords && !said) return blocked.explain(TURN_SHEET_WORDS.wordsFirst, TURN_SHEET_WORDS.wordsWhy, button);
+    onReady(choice, choice.needsWords || said ? said || null : null, button);
   };
   return (
     <SheetScope.Provider value={sheet}>
-      <Dialog label={label} over={counter} onClose={onClose} preview={preview}>
+      {/* #1133 C-33 (Francis, 2026-12-19): the sheet's how-to line behind an ⓘ beside its title. */}
+      <Dialog label={label} over={counter} onClose={onClose} preview={preview} headAction={hint ? <InfoWords title={label} words={hint} /> : undefined}>
         <div className="turn-actions">
           <ButtonRow label={TURN_SHEET_WORDS.actions} options={choices.map((c) => ({ value: c.id, label: c.label }))} value={chosen} onChange={setChosen} small />
           {choice?.needsWords && (
@@ -141,8 +145,7 @@ export function TurnActionsSheet({
               <input id="turn-actions-words" className="field__input" maxLength={200} value={words} onChange={(e) => setWords(e.target.value)} />
             </div>
           )}
-          {hint && <p className="turn-actions__hint">{hint}</p>}
-          <button type="button" className="button-primary turn-actions__ready" onClick={ready}>
+          <button type="button" className="button-primary turn-actions__ready" onClick={(event) => ready(event.currentTarget)}>
             {readyLabel}
           </button>
           <PartyThisTurn rows={party} />
@@ -235,6 +238,7 @@ export function PlayerTurnActions({
   placeName: (placeId: string) => string | null;
 }) {
   const show = useToast();
+  const blocked = useBlockedSheet();
   const logChanged = useLogChanged();
   const { lines, failed, refresh } = useTurnLines(db, storeUser, campaignId);
   const [open, setOpen] = useState<string | null>(null);
@@ -244,32 +248,24 @@ export function PlayerTurnActions({
   const many = actors.length > 1;
   const actor = actors.find((a) => a.id === open) ?? null;
 
-  async function ready(who: TurnActor, choice: TurnChoice, words: string | null) {
-    if (busy.current) return show({ text: 'Still saving…' });
+  async function ready(who: TurnActor, choice: TurnChoice, words: string | null, button: HTMLElement) {
+    if (busy.current) return blocked.explain('Still saving…', '', button);
     busy.current = true;
     const result = await runCommand(registry, db, user, setTurnAction, { character: who.ref, actionId: choice.id, actionName: choice.name, words });
     busy.current = false;
-    if (!result.ok) return show({ text: result.message, error: true });
+    // The sheet stands while Ready is answered: a refusal is the pop-up from Ready; gone by then, the error toast.
+    if (!result.ok) return sayFailed(blocked.explain, show, result.message, button);
+    // No toast (92-7): the button reads "<action>, ready"; the log keeps the Undo (turnAction.set).
     setOpen(null);
     refresh();
     logChanged();
-    show({
-      text: TURN_SHEET_WORDS.toast(choice.name),
-      detail: TURN_SHEET_WORDS.toastDetail,
-      onUndo: () =>
-        void runCommand(registry, db, user, clearTurnAction, { character: who.ref }).then((cleared) => {
-          refresh();
-          logChanged();
-          if (!cleared.ok) show({ text: cleared.message, error: true });
-        }),
-    });
   }
 
   return (
     <div className="turn-actions__buttons">
       {actors.map((a) => {
         const button = turnButton(now, a);
-        return <TurnActionButton key={a.id} label={button.label} glows={lines !== null && button.glows} name={many ? a.name : null} onOpen={() => (failed && lines === null ? show({ text: TURN_SHEET_WORDS.notRead, error: true }) : setOpen(a.id))} />;
+        return <TurnActionButton key={a.id} label={button.label} glows={lines !== null && button.glows} name={many ? a.name : null} onOpen={(button) => (failed && lines === null ? blocked.explain(TURN_SHEET_WORDS.notRead, '', button) : setOpen(a.id))} />;
       })}
       {actor && (
         <TurnActionsSheet
@@ -278,10 +274,11 @@ export function PlayerTurnActions({
           party={partyThisTurn(now, party, actor.id, placeName)}
           first={lineFor(now, actor)?.actionId ?? null}
           firstWords={lineFor(now, actor)?.words ?? ''}
-          onReady={(choice, words) => void ready(actor, choice, words)}
+          onReady={(choice, words, button) => void ready(actor, choice, words, button)}
           onClose={() => setOpen(null)}
         />
       )}
+      {blocked.sheet}
     </div>
   );
 }

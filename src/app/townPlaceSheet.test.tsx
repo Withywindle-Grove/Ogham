@@ -238,9 +238,9 @@ describe('A place in town opened in the wide sheet (piece G, TC3)', () => {
     await sheet.findByText('A squat stone chapel with a brass lantern over its door.');
   });
 
-  // Purpose (mc-15, TW2): "Open today" is the switch; a flip writes `town.openPlace` at once, the row says "Closed
-  // today.", and the toast's Undo opens it again.
-  it('sets Open today at once, with Undo', async () => {
+  // Purpose (mc-15, TW2; page 92 part 2, 92-6): "Open today" is the switch; a flip writes `town.openPlace` at once,
+  // the row says "Closed today.", no toast, and a second flip opens it again.
+  it('sets Open today at once, with no toast; a second flip opens it again', async () => {
     seed(OWN);
     show(await inTown());
     const user = userEvent.setup();
@@ -252,7 +252,8 @@ describe('A place in town opened in the wide sheet (piece G, TC3)', () => {
     await waitFor(() => expect(sheet.getByRole('switch', { name: 'Open today' }).getAttribute('aria-checked')).toBe('false'));
     expect(world.tables.events.filter((e) => e.type === 'town.openPlace' && !e.undone)).toHaveLength(1);
     expect(within(places()).getByText(/Closed today\./)).toBeTruthy();
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(document.querySelector('.toast')).toBeNull();
+    await user.click(sheet.getByRole('switch', { name: 'Open today' }));
     await waitFor(() => expect(sheet.getByRole('switch', { name: 'Open today' }).getAttribute('aria-checked')).toBe('true'));
   });
 

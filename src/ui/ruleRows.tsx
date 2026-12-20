@@ -36,18 +36,19 @@
 //     one quiet button per preset, opening its preview.
 //   RulePresetPreview: what a preset would change ("Creation method: Basic → Advanced"), the load method it moves,
 //     the rules it leaves and why; "Use <preset>" applies it at once (the caller shows Undo), "Not now" closes.
-import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { abilityWords, type RowKindredLine } from '../modules/library/kindredLines.ts';
 import { partFold, type PartRow } from '../modules/library/partRows.ts';
 import { offAndUsedWords, usedByWords } from '../modules/library/pieceUsers.ts';
 import { fromSeveralPacks, switchChoices, type RuleChoice } from '../modules/library/ruleChoices.ts';
-import { pickCountWords, pickVisit, pickVisitWords, type PickMember, type SupplementItem, type SupplementLayout } from '../modules/library/supplementList.ts';
+import { pickCountWords, pickVisit, type PickMember, type SupplementItem, type SupplementLayout } from '../modules/library/supplementList.ts';
 import type { SupplementPart } from '../modules/library/supplementParts.ts';
 import { Dialog, SheetScope } from './Dialog.tsx';
 import { ButtonRow, InfoButton, Switch, WarningLine } from './parts.tsx';
-import { useToast } from './ToastHost.tsx';
 import './ruleRows.css';
 import { ButtonGroup } from './ButtonGroup.tsx';
+import { Icon } from './icons.tsx';
+import { InfoWords } from './InfoWords.tsx';
 
 export { fromSeveralPacks, switchChoices, type RuleChoice };
 
@@ -174,9 +175,12 @@ export function RuleRow({
   onChoose: (choiceId: string) => void;
   /** "Decided above · Fen Rules · weight": a clash callout decides it, so the row has no control of its own. */
   decided?: string;
-  /** Why it can't change now (a locked rule in play); a tap on its control says so through `onBlocked`. */
+  /**
+   * Why it can't change now (a locked rule in play); a tap on its control says so through `onBlocked`, given the
+   * tapped control, so the pop-up points at it (page 92 part 2, ⚑ 10).
+   */
   blocked?: string;
-  onBlocked?: (why: string) => void;
+  onBlocked?: (why: string, button: Element | null) => void;
   /** The app doesn't apply this option yet (`manual: true`, ex-7): the row says so, and the line opens its rules. */
   manual?: boolean;
   /**
@@ -197,8 +201,10 @@ export function RuleRow({
   // The line whose "and N more ›" pop-up is open (ka-7; 73-A2), by its place among `gives`.
   const [more, setMore] = useState<number | null>(null);
   const moreLine = more === null ? undefined : gives[more];
+  // The row's control, for the pop-up from the button: a Switch or a segment row gives no event, so their box points.
+  const controlRef = useRef<HTMLDivElement>(null);
   const choose = (choiceId: string) => {
-    if (blocked) return onBlocked?.(blocked);
+    if (blocked) return onBlocked?.(blocked, controlRef.current);
     if (choiceId !== current) onChoose(choiceId);
   };
   const currentChoice = choices.find((c) => c.id === current);
@@ -222,7 +228,7 @@ export function RuleRow({
         type="button"
         className="button-secondary rule-row__value"
         aria-label={`${name}: ${currentName}, ${at}. Change`}
-        onClick={() => (blocked ? onBlocked?.(blocked) : setOpen(true))}
+        onClick={(event) => (blocked ? onBlocked?.(blocked, event.currentTarget) : setOpen(true))}
       >
         <span className="rule-row__value-name">{currentName}</span>
         <span className="rule-row__value-count">{at}</span>
@@ -288,7 +294,11 @@ export function RuleRow({
           </span>
         )}
       </div>
-      {control && <div className={pair ? 'rule-row__control rule-row__control--switch' : 'rule-row__control'}>{control}</div>}
+      {control && (
+        <div ref={controlRef} className={pair ? 'rule-row__control rule-row__control--switch' : 'rule-row__control'}>
+          {control}
+        </div>
+      )}
       {open && (
         <RuleChoiceSheet name={name} meta={source} about={about} choices={choices} current={current} defaultChoice={defaultChoice} onChoose={onChoose} onClose={() => setOpen(false)} />
       )}
@@ -605,11 +615,13 @@ export function PartRows({
 }) {
   // The folded ids as the fold opened (null while it is folded).
   const [held, setHeld] = useState<string[] | null>(null);
+  // A switch tapped: no toast (page 92 part 2, 92-6); its row glows once and its words change.
+  const [glowing, glow] = useRowGlow();
   const fold = partFold(rows, held);
   const used = (r: PartRow) => (r.allowed ? 0 : (users?.(r.part).length ?? 0));
   const row = (r: PartRow) => (
     <Fragment key={r.part.id}>
-      <div className="rule-row part-row">
+      <div className={glowing === r.part.id ? `rule-row part-row ${ROW_GLOW}` : 'rule-row part-row'}>
         <Switch
           label={
             <span className="part-row__text">
@@ -628,7 +640,10 @@ export function PartRows({
             </span>
           }
           on={r.allowed}
-          onChange={(allowed) => onAllow?.(r.part, allowed)}
+          onChange={(allowed) => {
+            glow(r.part.id);
+            onAllow?.(r.part, allowed);
+          }}
         />
       </div>
       {r.allowed && r.rules.length > 0 && (
@@ -654,15 +669,45 @@ export function PartRows({
   );
 }
 
+/** The reveal glow's class (spd-4; `.reveal-glow`, parts.css; `src/app/revealGlow.ts` holds it for the app's reveals). */
+export const ROW_GLOW = 'reveal-glow';
+/** How long a row carries it: the longer of its two looks (`--reveal-glow-still`, 1 s), as `REVEAL_GLOW_MS`. */
+export const ROW_GLOW_MS = 1000;
+
+/**
+ * An on/off control's row after a tap (page 92 part 2, 92-6; F-026): it glows once, in place of a toast. Gives the id
+ * glowing now (null for none) and the call that starts one; a new tap restarts it on its own row.
+ */
+export function useRowGlow(): [string | null, (id: string) => void] {
+  const [glowing, setGlowing] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+    },
+    [],
+  );
+  const glow = useCallback((id: string) => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    setGlowing(id);
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      setGlowing(null);
+    }, ROW_GLOW_MS);
+  }, []);
+  return [glowing, glow];
+}
+
 /** A pick list's change, as its caller saves it: these members allowed or not. False when it did not save (they go back). */
 export type PickChange = (memberIds: readonly string[], allowed: boolean) => boolean | void | Promise<boolean>;
 
 /**
  * A pick list's row (C3, sp-11; mockup december/56, frames 56-1 and 56-2, approved 2026-11-30): its name and the list's
  * state as a button with ▾ (tf-3), "0 of 16 allowed ▾", opening the choices' pop-up in its pick-many variant
- * (`PickListSheet`). Its members save at once through `onChange`; closing the pop-up shows one toast for the visit's
- * net change ("Allowed 3 kin-classes.", `pickVisitWords`), its Undo putting each member back (`onUndo`, else two
- * `onChange`s). Blocked (a retired campaign), a tap says why and opens nothing.
+ * (`PickListSheet`). Its members save at once through `onChange`. Closing the pop-up after a change shows no toast
+ * (page 92 part 2, 92-6: an on/off control): the row's count changes and the row glows once (spd-4); a switch tapped
+ * again undoes, and each change has its Undo in the log. Blocked (a retired campaign), a tap says why from the button
+ * and opens nothing.
  *   In a setting's chapters (page 62, 62-1 and 62-3, approved 2026-12-04) it says what it changes under its name
  * (`line`, "Changes Classes and levels") and has its ⓘ (`about`, critique finding 2 of page 62).
  */
@@ -670,7 +715,6 @@ export function PickListRow({
   name,
   members,
   onChange,
-  onUndo,
   blocked,
   onBlocked,
   line,
@@ -686,19 +730,18 @@ export function PickListRow({
   /** A Warning line under its line while none of it is allowed: "No class is allowed: nobody can make a character." (62-4). */
   nobody?: string;
   onChange: PickChange;
-  /** The visit's Undo as one change: the members allowed since it opened go off, those switched off come back. */
-  onUndo?: (visit: { added: string[]; removed: string[] }) => void;
   blocked?: string;
-  onBlocked?: (why: string) => void;
+  /** A tap while blocked: why, and the tapped button for the pop-up from the button (page 92 part 2, ⚑ 10). */
+  onBlocked?: (why: string, button: Element) => void;
 }) {
-  const toast = useToast();
   const [open, setOpen] = useState<string[] | null>(null);
+  const [glowing, glow] = useRowGlow();
   const [info, setInfo] = useState(false);
   const count = pickCountWords(members.filter((m) => m.allowed).length, members.length);
   // A member off that characters use (#328; 56-3): "Ash-kin is off and used by 2 characters" under the list's name.
   const offAndUsed = members.filter((m) => !m.allowed && (m.usedBy?.length ?? 0) > 0);
   return (
-    <div className="rule-row rule-pick" role="group" aria-label={name}>
+    <div className={glowing ? `rule-row rule-pick ${ROW_GLOW}` : 'rule-row rule-pick'} role="group" aria-label={name}>
       <div className="rule-row__text">
         <span className="rule-row__name">
           {name}
@@ -722,7 +765,7 @@ export function PickListRow({
           className="button-secondary rule-row__value rule-pick__button"
           aria-haspopup="dialog"
           aria-label={`${name}: ${count}. Change`}
-          onClick={() => (blocked ? onBlocked?.(blocked) : setOpen(members.filter((m) => m.allowed).map((m) => m.id)))}
+          onClick={(event) => (blocked ? onBlocked?.(blocked, event.currentTarget) : setOpen(members.filter((m) => m.allowed).map((m) => m.id)))}
         >
           <span className="rule-row__value-name">{count}</span>
           <span className="rule-row__value-open" aria-hidden="true">
@@ -743,17 +786,8 @@ export function PickListRow({
           onClose={(now) => {
             const visit = pickVisit(open, now);
             setOpen(null);
-            const names = (ids: readonly string[]) => ids.flatMap((id) => members.filter((m) => m.id === id).map((m) => m.name));
-            // A member switched off that characters use is named with them (#328; 56-3).
-            const inUse = members.filter((m) => visit.removed.includes(m.id) && (m.usedBy?.length ?? 0) > 0).map((m) => ({ name: m.name, users: m.usedBy! }));
-            const text = pickVisitWords(name, names(visit.added), names(visit.removed), inUse);
-            if (!text) return;
-            const undo = () => {
-              if (onUndo) return onUndo(visit);
-              if (visit.added.length > 0) void onChange(visit.added, false);
-              if (visit.removed.length > 0) void onChange(visit.removed, true);
-            };
-            toast({ text, onUndo: undo });
+            // No toast (92-6): the count says it, and the row glows once when the visit changed something.
+            if (visit.added.length > 0 || visit.removed.length > 0) glow(name);
           }}
         />
       )}
@@ -796,9 +830,12 @@ export function PickListSheet({ name, members, onChange, onClose }: { name: stri
             {pickCountWords(on.length, members.length)}
           </p>
           <button type="button" className="button-secondary" onClick={() => change(members.map((m) => m.id), true)}>
+            {/* #1133 C, R3-23 (Francis, 2026-12-19: "take your advice"): the tick and the cancel at the left of their words. */}
+            <Icon name="check-mark" size={20} />
             Allow all {members.length}
           </button>
           <button type="button" className="button-secondary" onClick={() => change(members.map((m) => m.id), false)}>
+            <Icon name="cancel" size={20} />
             Allow none
           </button>
         </div>
@@ -845,7 +882,8 @@ export interface RuleKeyPack {
   label: string;
   choices: readonly RuleChoice[];
   ticked: string | null;
-  onPick: (choiceId: string) => void;
+  /** The tapped choice's button comes too, for a refusal's pop-up from the button (page 92 part 2, ⚑ 10). */
+  onPick: (choiceId: string, button: Element) => void;
 }
 
 /** A topic as the start of a line: "Initiative ties". */
@@ -860,8 +898,8 @@ export const countingWords = (choice: string, pack: string): string => `${choice
  * mark the one that counts. The packs' order doesn't matter here: the pick is the campaign's answer.
  * It folds as the groups around it do (rc-fold, Francis 2026-11-20: "it takes up too much screen real estate and
  * never closes"; his pictures approved with fixes the same day): folded, a plain row like theirs, "▸ Initiative ties,
- * Roll again (Fen Rules)", no box; open, the box under the row, "Two packs offer it; one choice counts." first (the
- * topic is on the row, not again). Folded as it first shows while a choice counts, open while none does, and open
+ * Roll again (Fen Rules)", no box; open, the box under the row (the topic is on the row, not again). "Two packs offer it;
+ * one choice counts." stands behind the ⓘ beside the row (#1133 C, R4-30, 2026-12-19). Folded as it first shows while a choice counts, open while none does, and open
  * from the start where the GM is meant to pick (`startOpen`, the new campaign's step). Plain component state, nothing
  * stored: a pick inside never folds it shut.
  */
@@ -871,10 +909,14 @@ export function RuleKeyCard({ topic, packs, startOpen = false }: { topic: string
   const [open, setOpen] = useState(startOpen || !counting);
   return (
     <div className="rule-card">
-      <GroupToggle name={capital(topic)} count={counting ? countingWords(counting.choice, counting.pack) : 'nothing picked yet'} open={open} onToggle={() => setOpen((o) => !o)} />
+      {/* #1133 C, R4-30 (Francis, 2026-12-19: "take your advice"): "Two packs offer it; one choice counts." moved behind
+          the ⓘ beside the rule's name. */}
+      <div className="rule-card__head">
+        <GroupToggle name={capital(topic)} count={counting ? countingWords(counting.choice, counting.pack) : 'nothing picked yet'} open={open} onToggle={() => setOpen((o) => !o)} />
+        <InfoWords title={capital(topic)} words={`${many} packs offer it; one choice counts.`} />
+      </div>
       {open && (
         <div className="creation-callout rule-key" role="group" aria-label={`Choice for ${topic}`}>
-          <p className="creation-callout__text">{many} packs offer it; one choice counts.</p>
           {packs.map((pack) => (
             <div key={pack.label} className="rule-key__pack" role="group" aria-label={pack.label}>
               <p className="rule-key__pack-name" aria-hidden="true">
@@ -887,7 +929,7 @@ export function RuleKeyCard({ topic, packs, startOpen = false }: { topic: string
                   className="button-secondary rule-sheet__choice"
                   aria-pressed={choice.id === pack.ticked}
                   aria-label={`${pack.label}, ${choice.name}${choice.pack && choice.pack !== pack.label ? `, from ${choice.pack}` : ''}`}
-                  onClick={() => pack.onPick(choice.id)}
+                  onClick={(event) => pack.onPick(choice.id, event.currentTarget)}
                 >
                   <span className="rule-sheet__choice-name">
                     {choice.id === pack.ticked && <span aria-hidden="true">✓ </span>}
@@ -932,10 +974,13 @@ export function RuleClashCallout({
   const many = COUNT_WORDS[offers.length] ?? String(offers.length);
   return (
     <div className="rule-card">
-      <GroupToggle name={title ?? capital(topic)} count={countingWords(now.choice, now.pack)} open={open} onToggle={() => setOpen((o) => !o)} />
+      {/* #1133 C, R4-30: the line moved behind the ⓘ beside the rule's name. */}
+      <div className="rule-card__head">
+        <GroupToggle name={title ?? capital(topic)} count={countingWords(now.choice, now.pack)} open={open} onToggle={() => setOpen((o) => !o)} />
+        <InfoWords title={title ?? capital(topic)} words={`${many} packs offer it; one choice counts for the campaign.`} />
+      </div>
       {open && (
         <div className="creation-callout rule-clash" role="group" aria-label={title ?? `Choice for ${topic}`}>
-          <p className="creation-callout__text">{many} packs offer it; one choice counts for the campaign:</p>
           <div className="creation-callout__actions">
             <ButtonGroup>
               {offers.map((offer) => (
@@ -955,13 +1000,13 @@ export function RuleClashCallout({
 }
 
 /** A pack's presets (A8; 05 Optional rules grouped): "Presets ·" then one quiet button per preset, opening its preview. */
-export function RulePresets({ presets, onOpen }: { presets: readonly { id: string; name: string }[]; onOpen: (presetId: string) => void }) {
+export function RulePresets({ presets, onOpen }: { presets: readonly { id: string; name: string }[]; onOpen: (presetId: string, button: Element) => void }) {
   if (presets.length === 0) return null;
   return (
     <div className="rule-presets" role="group" aria-label="Presets">
       <span className="rule-presets__label">Presets:</span>
       {presets.map((preset) => (
-        <button key={preset.id} type="button" className="button-secondary button-secondary--small rule-presets__preset" aria-haspopup="dialog" onClick={() => onOpen(preset.id)}>
+        <button key={preset.id} type="button" className="button-secondary button-secondary--small rule-presets__preset" aria-haspopup="dialog" onClick={(event) => onOpen(preset.id, event.currentTarget)}>
           {preset.name}
         </button>
       ))}
@@ -1035,9 +1080,12 @@ export function RulePresetPreview({
               onClose();
             }}
           >
+            {/* #1133 C, R3-24: the tick and the cancel at the left of their words. */}
+            <Icon name="check-mark" size={20} />
             Use {name}
           </button>
           <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
+            <Icon name="cancel" size={20} />
             Not now
           </button>
         </div>

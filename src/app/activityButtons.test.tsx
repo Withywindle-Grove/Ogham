@@ -170,8 +170,8 @@ describe('Activity buttons (M5b step 3)', () => {
     expect(offeredActivities(view, 'marsh', skilled).map((u) => u.activity.id)).toEqual(['gather-reeds', 'sing-low', 'set-snares', 'sit-quietly']);
   });
 
-  // Purpose: a secret activity shows as a request button with its cost; tapping it opens a sheet whose Ask the GM sends the request (kind secretActivity, with who, group and spend) and a toast says so.
-  it('a secret activity asks the GM through a request with its cost, and the toast says it was sent', async () => {
+  // Purpose: a secret activity shows as a request button with its cost; tapping it opens a sheet whose Ask the GM sends the request (kind secretActivity, with who, group and spend), the sheet closes, and no toast says so (page 92 part 2: the button says it waits).
+  it('a secret activity asks the GM through a request with its cost, with no toast', async () => {
     show();
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Sing low, 1 point' }));
@@ -183,7 +183,9 @@ describe('Activity buttons (M5b step 3)', () => {
         expect.objectContaining({ kind: 'secretActivity', body: 'Sing low', cost_text: '1 point', prompt: { activityId: 'sing-low', group: 1, actorIds: ['reed'], spend: 1 } }),
       ),
     );
-    expect(await screen.findByText('Sent to the GM: Sing low')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sing low' })).toBeNull());
+    expect(screen.queryByText('Sent to the GM: Sing low')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
   });
 
   // Purpose (C15d; page 32, M3f2): in the GM's view as the player, a secret activity's Ask the GM opens "Only Sam can send
@@ -245,15 +247,19 @@ describe('Activity buttons (M5b step 3)', () => {
     expect(within(dialog).getByRole('button', { name: 'Done' })).toBeTruthy();
   });
 
-  // Purpose: while the GM hasn't answered, the button says so and a second tap explains instead of opening a sheet.
-  it('with a request already waiting, the button says so and a tap explains', async () => {
+  // Purpose: while the GM hasn't answered, the button says so and a second tap explains in the pop-up from that button
+  // (page 92 part 2, 92-8), not a toast, instead of opening a sheet.
+  it('with a request already waiting, the button says so and a tap explains in the pop-up from it', async () => {
     waitingRows = [
       { id: 'req-1', campaign_id: 'camp', requester_id: 'sam', kind: 'secretActivity', direction: 'playerAsks', status: 'waiting', prompt: { activityId: 'sing-low' }, text: 'Sing low', version: 1, created_at: '2026-11-03T10:00:00Z' },
     ];
     show();
     const button = await screen.findByRole('button', { name: 'Sing low, waiting for the GM' });
     await userEvent.setup().click(button);
-    expect(await screen.findByText("Already asked: the GM hasn't answered Sing low yet.")).toBeTruthy();
+    const tip = await screen.findByRole('status');
+    expect(tip.textContent).toContain("Already asked: the GM hasn't answered Sing low yet.");
+    expect(tip.closest('.button-tip')).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

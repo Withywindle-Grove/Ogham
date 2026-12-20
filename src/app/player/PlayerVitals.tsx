@@ -25,6 +25,8 @@ import { useSeesAsGm } from '../playerView.ts';
 import { lineNow, pickBaseArmour } from '../pickBase.ts';
 import { registry } from '../services.ts';
 import { answeredRow, undoAnswered } from '../undoWords.ts';
+import { Icon } from '../../ui/icons.tsx';
+import { ButtonGroup } from '../../ui/ButtonGroup.tsx';
 import './PlayerTiles.css';
 
 /** A caption's parts joined by commas, never a middle dot (plan m5b-players-screens-standard A2): "Melee +1, Missile +0". */
@@ -32,8 +34,8 @@ const commas = (text: string) => text.replace(/ · /g, ', ');
 
 /**
  * The vitals: hit points largest, in the HP box (ruled 2026-11-08, mockup players/04 C): the figure at the left (a
- * tap types a value), − and + at the right, each tap at once; taps within two seconds fold into one setHp with one
- * Undo toast. AC and the attack figure beside, one quiet line each; a tap says how each is worked out (2026-10-26).
+ * tap types a value), − and + at the right, each tap at once; taps within two seconds fold into one setHp, one log line
+ * with its Undo, no toast (page 92 part 2, 92-7). AC and the attack figure beside, one quiet line each; a tap says how each is worked out (2026-10-26).
  * As tiles (la-5; 79-11): hit points a 2×2 tile (across on a phone), Armour class and Attack stacked beside it; with
  * only one of them, hit points take one row; with neither, the width.
  */
@@ -69,7 +71,7 @@ export function PlayerVitals({
   worn: WornGear[] | null;
   /** The AC set by hand (Set AC, ruled 2026-10-29); null when the worked-out AC shows. */
   acOverride: number | null;
-  /** The HP at which the rules set marks a character Down (`downAtOf`); null: the toast never says Down. */
+  /** The HP at which the rules set marks a character Down (`downAtOf`); null: the words never say Down. */
   downAt: number | null;
   onSaved?: () => void;
   /** The most hit points were set ("Set max", N24), so the character is read again. */
@@ -147,8 +149,11 @@ export function PlayerVitals({
     if (!result.ok) return setError(result.message);
     setOpen(null);
     onAcSaved?.();
+    // Page 92 part 2 (table 92-T): the base chosen is a result the AC tile shows, so no toast (Undo in the log); a base
+    // the class can't wear takes the armour off, a change elsewhere, so its warning toast with Undo stays.
+    if (!result.value.cameOff) return;
     toast({
-      text: result.value.cameOff ?? `${choosingFor.name}: ${figures.baseArmour(id)?.name ?? id}`,
+      text: result.value.cameOff,
       onUndo: async () => {
         await undoAnswered((on) => undoLatest(registry, db, user, character.campaignId, 'inventory.setBaseArmour', on), answeredRow(result));
         onAcSaved?.();
@@ -176,6 +181,8 @@ export function PlayerVitals({
     if (busy) return;
     const typedAc = readHpInput(typed);
     if (typedAc === null || Math.abs(typedAc) > AC_LIMIT) return setError(`Type a whole number from -${AC_LIMIT} to ${AC_LIMIT}, like 7 or -2.`);
+    // The AC tile shows the number set (page 92 part 2, 92-7), but the log offers no Undo on a character's first Set AC
+    // (its play row is made then, `mayUndo`), so the toast with Undo stays (the spec: no log Undo is a scope check).
     const before = acOverride;
     if (!(await saveAc(typedAc))) return;
     setOpen(null);
@@ -184,10 +191,9 @@ export function PlayerVitals({
 
   async function clearAc() {
     if (busy || acOverride === null) return;
-    const before = acOverride;
+    // The worked-out AC shows again (92-7): no toast; Undo in the log.
     if (!(await saveAc(null))) return;
     setOpen(null);
-    toast({ text: 'AC set by hand cleared', onUndo: () => void saveAc(before) });
   }
 
   // How many tiles stand beside hit points (79-11): two stack beside its 2×2; one sits beside it, one row high.
@@ -276,12 +282,18 @@ export function PlayerVitals({
               </p>
             )}
             <div className="hp__keypad-actions">
-              <button type="submit" className="button-primary">
-                Set
-              </button>
-              <button type="button" className="button-secondary button-secondary--small" onClick={() => setOpen(null)}>
-                Cancel
-              </button>
+              {/* #1133 C-26 (Francis, 2026-12-19): the tick and the cross at the left of the words. */}
+              {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`evenRows`). */}
+              <ButtonGroup evenRows>
+                <button type="submit" className="button-primary">
+                  <Icon name="check-mark" size={20} />
+                  Set
+                </button>
+                <button type="button" className="button-secondary button-secondary--small" onClick={() => setOpen(null)}>
+                  <Icon name="cancel" size={20} />
+                  Cancel
+                </button>
+              </ButtonGroup>
             </div>
           </form>
         </Dialog>

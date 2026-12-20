@@ -7,11 +7,12 @@
 //     card's words;
 //   * "From the book" shows only where the place has read-aloud words;
 //   * a room's one creature is named on its button, "Start encounter: Bog lurker ×3";
-//   * the right column holds Player Actions beside Waiting for you; its sheet's Next turn runs the band's own Next turn,
+//   * the right column holds Player Actions across, with no Waiting for you beside it (notices-for-the-gm, #1334); its
+//     sheet's Next turn runs the band's own Next turn,
 //     and says why where no band is there to run it;
 //   * a place's own "none" reads "None here" on the check tile;
 //   * outside a dungeon none of these tiles is drawn.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -140,7 +141,8 @@ describe('the GM’s place page in a dungeon', () => {
     // la-12: the die's glyph stands before the roll.
     expect(checkTile.querySelector('.dice-words__roll svg, .dice-words__roll [role="img"]')).not.toBeNull();
     const turn = within(card()).getByText('Dungeon, turn 14');
-    expect(within(card()).getByText('120 ft a turn')).toBeTruthy();
+    // The turn's feet left (#957): nothing moved yet this turn, so all 120 of them.
+    expect(await within(card()).findByText('120 of 120 ft left')).toBeTruthy();
     const knowledge = within(card()).getByRole('button', { name: 'Knowledge' });
     const hidden = within(card()).getByRole('button', { name: 'Hidden here' });
     const book = within(card()).getByText('From the book').closest<HTMLElement>('.tile')!;
@@ -193,9 +195,9 @@ describe('the GM’s place page in a dungeon', () => {
     expect(await within(card()).findByRole('button', { name: 'Start encounter' })).toBeTruthy();
   });
 
-  // Purpose (DT6, DT2; 82-1): Player Actions stands beside Waiting for you in the right column, and its sheet's Next
-  // turn runs the band's own Next turn.
-  it('puts Player Actions beside Waiting for you, its Next turn running the band’s', async () => {
+  // Purpose (DT6, DT2; 82-1; notices-for-the-gm 92-1): Player Actions stands in the right column with no Waiting for
+  // you beside it, and its sheet's Next turn runs the band's own Next turn.
+  it('puts Player Actions in the right column with no Waiting for you, its Next turn running the band’s', async () => {
     const t = await table({ playerView: { text: ROOM_WORDS } });
     const next = vi.fn(() => true);
     const user = page(t, {
@@ -208,7 +210,8 @@ describe('the GM’s place page in a dungeon', () => {
     });
     const row = await within(side()).findByRole('group', { name: 'This turn' });
     expect(within(row).getByText('Player Actions')).toBeTruthy();
-    expect(within(row).getByRole('region', { name: 'Waiting for you' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
+    expect(document.querySelector('.place-page__waiting-cell')).toBeNull();
     await user.click(within(row).getByRole('button', { name: /ready|No one/ }));
     await user.click(await screen.findByRole('button', { name: 'Next turn' }));
     expect(next).toHaveBeenCalledTimes(1);
@@ -247,7 +250,8 @@ describe('the GM’s place page in a dungeon', () => {
     expect(await within(card()).findByRole('button', { name: 'Rules' })).toBeTruthy();
   });
 
-  // Purpose: outside a dungeon the page is as it was: no turn tiles, no Player Actions, no From the book.
+  // Purpose: outside a dungeon the page has no turn tiles, no Player Actions, no From the book, and (notices-for-the-gm)
+  // no Waiting for you.
   it('draws none of the dungeon’s tiles outside a dungeon', async () => {
     const t = await table({ playerView: { text: ROOM_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' }] });
     page(t, { dungeon: null });
@@ -255,7 +259,7 @@ describe('the GM’s place page in a dungeon', () => {
     expect(within(card()).queryByText('Dungeon, turn 14')).toBeNull();
     expect(within(card()).queryByText('From the book')).toBeNull();
     expect(within(card()).queryByRole('button', { name: 'Hidden here' })).toBeNull();
-    await waitFor(() => expect(side().textContent).toContain('Waiting for you'));
+    expect(side().textContent).not.toContain('Waiting for you');
     expect(within(side()).queryByText('Player Actions')).toBeNull();
   });
 });

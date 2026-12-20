@@ -11,13 +11,16 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { CurrentUser } from '../core/commands.ts';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { undoChange } from '../core/undo.ts';
+import { createAppRegistry } from './commandRegistry.ts';
 import { forgetPackPlaces, loadGroupPlaces, type Place } from '../modules/expedition/placePlay.ts';
 import type { PackPlace } from '../modules/expedition/placeTree.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { PlaceCard } from './PlaceCard.tsx';
-import { PlacePickerBody } from './PlacePicker.tsx';
+import { PlacePickerBody, PLACES_HOW } from './PlacePicker.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { PlacesSpecimens } from '../gallery/PlacesSpecimens.tsx';
 
 let world: FakeWorld;
@@ -129,11 +132,22 @@ describe('the picker', () => {
     expect(screen.getByRole('button', { name: /Heron Isle \(Hex\), 0412.*here now/ }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('with no packs listing places it says so and offers Other…; loading and offline say so; Move on, unnamed when allowed', async () => {
+  it('with no packs listing places it says so (how to get them behind an ⓘ) and offers Other…; loading and offline say so; Move on, unnamed when allowed', async () => {
     const picked: unknown[] = [];
     render(<PlacePickerBody places={[]} recent={[]} current={null} allowUnnamed onPick={(p) => picked.push(p)} />);
     expect(screen.getByText(/None of this campaign's packs lists places/)).toBeTruthy();
+    // #1133 C-61 (Francis, 2026-12-19): how to get places is off the face, behind an ⓘ beside the fact, and opens from it.
+    expect(screen.queryByText(/attach an adventure or a region/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: PLACES_HOW }));
+    const info = await screen.findByRole('dialog', { name: 'Places from your packs' });
+    expect(within(info).getByText(PLACES_HOW)).toBeTruthy();
+    await userEvent.click(within(info).getByRole('button', { name: 'Got it' }));
     await userEvent.click(screen.getByRole('button', { name: 'Other: a place that isn’t listed' }));
+    // #1133 C-20 (Francis, 2026-12-19): the typed place's two buttons carry the pin and the back arrow.
+    const pin = render(<Icon name="pin" size={20} />).container.querySelector('svg')!.innerHTML;
+    const back = render(<Icon name="back" size={20} />).container.querySelector('svg')!.innerHTML;
+    expect(screen.getByRole('button', { name: 'Move on, unnamed' }).firstElementChild!.innerHTML).toBe(pin);
+    expect(screen.getByRole('button', { name: 'Back to the list' }).firstElementChild!.innerHTML).toBe(back);
     await userEvent.click(screen.getByRole('button', { name: 'Move on, unnamed' }));
     expect(picked).toEqual([{ kind: 'unnamed' }]);
     cleanup();
@@ -358,14 +372,18 @@ describe('the place card with a pack (one line, one Undo; delivery 6)', () => {
     );
   };
 
-  it('picking a pack place moves the party there in one request: one line, one Undo for the place, its pieces and the move', async () => {
+  // Purpose (page 92 part 2, 92-7): picking a pack place moves the party there in one request with no toast (the card
+  // reads the new place); the one log line's Undo takes the place, its pieces and the move back together.
+  it('picking a pack place moves the party there in one request: one line, no toast, one log Undo for the place, its pieces and the move', async () => {
     const trip = await start();
     const view = render(await card(trip));
     await userEvent.click(screen.getByRole('button', { name: 'Set place' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Show Fen Marches' }));
     await userEvent.click(screen.getByRole('button', { name: 'Show the places in The Long Fen (Region)' }));
     await userEvent.click(screen.getByRole('button', { name: 'Heron Isle (Hex), 0412' }));
-    expect(await screen.findByText('The party is at Heron Isle (Hex), 0412')).toBeTruthy();
+    await waitFor(() => expect(world.tables.places.find((p) => p.pack_entry_id === 'hex-0412')).toBeTruthy());
+    expect(screen.queryByText('The party is at Heron Isle (Hex), 0412')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     const place = world.tables.places.find((p) => p.pack_entry_id === 'hex-0412');
     expect(place).toBeTruthy();
     expect(world.tables.place_pieces.filter((p) => p.place_id === place!.id)).toHaveLength(1);
@@ -375,22 +393,24 @@ describe('the place card with a pack (one line, one Undo; delivery 6)', () => {
     expect(new Set(lines.map((e) => e.request_id)).size).toBe(1);
     expect(lines.map((e) => e.target_table).sort()).toEqual(['group_places', 'place_notes', 'place_pieces', 'places']);
     expect(world.tables.events.filter((e) => e.type === 'place.fromPack')).toHaveLength(0);
-    // Undo takes it all back together.
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    // The log's Undo (the door LogView uses) takes it all back together.
+    expect(await runCommand(createAppRegistry(), world.db, gm(), undoChange, { campaignId: campaign, eventId: String(lines[0]!.id), authorUserId: gmId })).toMatchObject({ ok: true });
     await waitFor(() => expect(world.tables.places.find((p) => p.id === place!.id)?.undone).toBe(true));
     expect(world.tables.place_pieces.filter((p) => p.place_id === place!.id).every((p) => p.undone)).toBe(true);
     expect(world.tables.group_places.filter((g) => g.place_id === place!.id).every((g) => g.undone)).toBe(true);
     view.unmount();
   });
 
-  it('shows Part of and Here: N places, no Players see and no Rename (p2p-11); a tap on a related place moves the party with an Undo toast', async () => {
+  // Purpose (p2p-11; page 92 part 2): Part of and Here: N places show, with no Players see and no Rename; a tap on a
+  // related place moves the party with no toast (the card reads the new place).
+  it('shows Part of and Here: N places, no Players see and no Rename (p2p-11); a tap on a related place moves the party with no toast', async () => {
     const trip = await start();
     render(await card(trip));
     await userEvent.click(screen.getByRole('button', { name: 'Set place' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Show Fen Marches' }));
     await userEvent.click(screen.getByRole('button', { name: 'Show the places in The Long Fen (Region)' }));
     await userEvent.click(screen.getByRole('button', { name: 'Heron Isle (Hex), 0412' }));
-    await screen.findByText('The party is at Heron Isle (Hex), 0412');
+    await waitFor(() => expect(world.tables.places.some((p) => p.pack_entry_id === 'hex-0412')).toBe(true));
     cleanup();
     render(await card(trip));
     expect(await screen.findByRole('heading', { name: 'Heron Isle (Hex), 0412' })).toBeTruthy();
@@ -404,16 +424,17 @@ describe('the place card with a pack (one line, one Undo; delivery 6)', () => {
     expect(screen.queryByRole('button', { name: 'The Sunken Chapel (Area)' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Show the places here' }));
     await userEvent.click(screen.getByRole('button', { name: 'The Sunken Chapel (Area)' }));
-    expect(await screen.findByText('The party is at The Sunken Chapel (Area)')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+    await waitFor(() => expect(world.tables.places.find((p) => p.pack_entry_id === 'chapel')).toBeTruthy());
+    expect(screen.queryByText('The party is at The Sunken Chapel (Area)')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     const chapel = world.tables.places.find((p) => p.pack_entry_id === 'chapel');
-    expect(chapel).toBeTruthy();
     expect(world.tables.group_places.some((g) => g.place_id === chapel!.id && !g.moved_on && !g.undone)).toBe(true);
     // Picking the hex again from Part of finds the same place, not a second one.
     cleanup();
     render(await card(trip));
     await userEvent.click(await screen.findByRole('button', { name: 'Part of Heron Isle (Hex), 0412' }));
-    await screen.findByText('The party is at Heron Isle (Hex), 0412');
+    const hex = world.tables.places.find((p) => p.pack_entry_id === 'hex-0412')!;
+    await waitFor(() => expect(world.tables.group_places.some((g) => g.place_id === hex.id && !g.moved_on && !g.undone)).toBe(true));
     expect(world.tables.places.filter((p) => p.pack_entry_id === 'hex-0412' && !p.undone)).toHaveLength(1);
   });
 });

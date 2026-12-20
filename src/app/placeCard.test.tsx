@@ -5,20 +5,23 @@
 //   B1 (M5b g2): a place is a list of pieces. The header counts "N of M pieces shown"; each piece's eye button is
 //   labelled "Show players" while hidden and "Hide from players" while shown; a place with no pieces shows "+ Piece"
 //   alone; 50 pieces all list (the card grows, the page scrolls); a treasure's value stays on the GM's kind line.
-//   Clicked through on the stand-in database: Show, then Undo hides it again; Hide all, then Undo shows exactly what
-//   was shown, in the same order; + Piece adds a hidden piece.
+//   Clicked through on the stand-in database (no toasts, page 92 part 2): Show, then the log's Undo hides it again; Hide
+//   all, then the log's Undo shows exactly what was shown, in the same order; + Piece adds a hidden piece.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { CurrentUser } from '../core/commands.ts';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { undoChange } from '../core/undo.ts';
+import { createAppRegistry } from './commandRegistry.ts';
 import { loadGroupPlaces, type GroupPlace, type Piece } from '../modules/expedition/placePlay.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
-import { StepIcon } from '../ui/icons.tsx';
+import { ICON_SET } from '../ui/iconSet.ts';
+import { Icon, StepIcon } from '../ui/icons.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import { namedParts, NotesFold, PlaceCard } from './PlaceCard.tsx';
+import { namedParts, NotesFold, PLACE_ADD_WORDS, PlaceCard } from './PlaceCard.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -161,6 +164,34 @@ describe('the place card as pieces (B1)', () => {
     expect(screen.queryByText(/pieces? shown/)).toBeNull();
   });
 
+  // Purpose (#1133 C-55; Francis, 2026-12-19): the how-to line beside + Piece is off the card's face, behind an ⓘ beside
+  // the button, and opens from it.
+  it('keeps + Piece’s how-to behind an ⓘ beside it', async () => {
+    card(row([]));
+    expect(screen.queryByText(PLACE_ADD_WORDS.piece)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: PLACE_ADD_WORDS.piece }));
+    const info = await screen.findByRole('dialog', { name: 'Piece' });
+    expect(within(info).getByText(PLACE_ADD_WORDS.piece)).toBeTruthy();
+  });
+
+  // Purpose (#1133 C-55, C-54; Francis, 2026-12-19): + Picture's how-to line is behind an ⓘ beside it; once there is a
+  // picture, no line under it says who sees it (its eye says so), hidden or shown.
+  it('keeps + Picture’s how-to behind an ⓘ, and no line under a picture', async () => {
+    card(row([]));
+    expect(screen.getByRole('button', { name: '+ Picture' })).toBeTruthy();
+    expect(screen.queryByText(PLACE_ADD_WORDS.picture)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: PLACE_ADD_WORDS.picture }));
+    expect(within(await screen.findByRole('dialog', { name: 'Picture' })).getByText(PLACE_ADD_WORDS.picture)).toBeTruthy();
+    cleanup();
+    for (const shown of [false, true]) {
+      card({ ...row([]), picture: { id: 'pic', assetId: 'asset-1', shown, shownAt: shown ? '2026-11-01T12:00:00Z' : null } });
+      expect(screen.getByRole('button', { name: shown ? 'Hide the picture from players' : 'Show players the picture' })).toBeTruthy();
+      expect(screen.queryByText(/^Shown to /)).toBeNull();
+      expect(screen.queryByText(/players see it once you show it/)).toBeNull();
+      cleanup();
+    }
+  });
+
   it('lists all 50 pieces of a crowded place', () => {
     card(row(Array.from({ length: 50 }, (_, i) => piece(`p${i}`, `Piece number ${i + 1}`, i < 3))));
     expect(screen.getAllByRole('button', { name: /^(Show players|Hide from players)$/ })).toHaveLength(50);
@@ -241,8 +272,16 @@ const shownNow = (world: ReturnType<typeof createFakeDb>) =>
     .sort((a, b) => String(a.shown_at).localeCompare(String(b.shown_at)))
     .map((s) => s.piece_id);
 
+/** The log's Undo (the door LogView uses) on the newest log line that `pick` chooses: `undoChange` on that line's id. */
+async function logUndo(world: ReturnType<typeof createFakeDb>, campaign: string, user: CurrentUser, pick: (e: Record<string, unknown>) => boolean) {
+  const line = [...world.tables.events].reverse().find((e) => !e.reverts_event_id && pick(e))!;
+  return runCommand(createAppRegistry(), world.db, user, undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: user.id });
+}
+
 describe('showing pieces, clicked through (B1)', () => {
-  it('Show, then Undo hides it again', async () => {
+  // Purpose (page 92 part 2, 92-6): a piece's eye shows it with no toast (the count and the eye say so); the log's Undo
+  // on that show hides it again.
+  it('Show has no toast, and the log’s Undo hides it again', async () => {
     const { world, campaign, user } = table();
     render(
       <ToastHost>
@@ -250,15 +289,16 @@ describe('showing pieces, clicked through (B1)', () => {
       </ToastHost>,
     );
     await userEvent.click((await screen.findAllByRole('button', { name: 'Show players' }))[1]!);
-    expect(await screen.findByText('Shown to the party: An archway to the east')).toBeTruthy();
-    expect(shownNow(world)).toEqual(['arch']);
     await waitFor(() => expect(screen.getByText('1 of 3 pieces shown')).toBeTruthy());
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(shownNow(world)).toEqual(['arch']);
+    expect(document.querySelector('.toast')).toBeNull();
+    expect((await logUndo(world, campaign, user, (e) => e.target_table === 'piece_shows' && e.type === 'place.showPiece'))).toMatchObject({ ok: true });
     await waitFor(() => expect(shownNow(world)).toEqual([]));
-    await waitFor(() => expect(screen.getByText('0 of 3 pieces shown')).toBeTruthy());
   });
 
-  it('Hide all, then Undo shows exactly what was shown, in the same order', async () => {
+  // Purpose (review ⚑ 4, kept): Hide all hides every piece and keeps its toast with Undo; the log's Undo on its one
+  // line shows exactly what was shown, in the same order.
+  it('Hide all keeps its toast with Undo, and the log’s Undo shows exactly what was shown, in the same order', async () => {
     const { world, campaign, user } = table();
     render(
       <ToastHost>
@@ -272,9 +312,11 @@ describe('showing pieces, clicked through (B1)', () => {
     await waitFor(() => expect(screen.getByText('2 of 3 pieces shown')).toBeTruthy());
     expect(shownNow(world)).toEqual(['drain', 'stairs']);
     await userEvent.click(screen.getByRole('button', { name: 'Hide all' }));
-    expect(await screen.findByText('Hidden from the party: 2 pieces')).toBeTruthy();
-    expect(shownNow(world)).toEqual([]);
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(shownNow(world)).toEqual([]));
+    await waitFor(() => expect(screen.getByText('0 of 3 pieces shown')).toBeTruthy());
+    const toast = (await screen.findByText('Hidden from the party: 2 pieces')).closest('.toast') as HTMLElement;
+    expect(within(toast).getByRole('button', { name: 'Undo' })).toBeTruthy();
+    expect(await logUndo(world, campaign, user, (e) => e.type === 'place.hideAll')).toMatchObject({ ok: true });
     await waitFor(() => expect(shownNow(world)).toEqual(['drain', 'stairs']));
   });
 
@@ -288,6 +330,9 @@ describe('showing pieces, clicked through (B1)', () => {
     await userEvent.click(await screen.findByRole('button', { name: '+ Piece' }));
     await userEvent.click(screen.getByRole('button', { name: 'Clue' }));
     await userEvent.type(screen.getByLabelText('What players will see'), 'Wet footprints to the lectern');
+    // #1133 C-21 (Francis, 2026-12-19): Add carries the plus at the left of its word.
+    const plus = render(<Icon name="plus" size={20} />).container.querySelector('svg')!.innerHTML;
+    expect(screen.getByRole('button', { name: 'Add' }).firstElementChild!.innerHTML).toBe(plus);
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(screen.getByText('0 of 4 pieces shown')).toBeTruthy());
     expect(world.tables.place_pieces.at(-1)).toMatchObject({ kind: 'clue', body: 'Wet footprints to the lectern', position: 3 });
@@ -318,6 +363,8 @@ describe('showing pieces, clicked through (B1)', () => {
     const formGroup = screen.getByRole('button', { name: 'Save' }).closest('.button-group')!;
     expect([...formGroup.children].map((b) => b.textContent)).toEqual(['Save', 'Cancel']);
     for (const b of formGroup.children) expect(b.className).toBe('button-secondary button-secondary--small');
+    // #1133 C-21 (Francis, 2026-12-19): Save carries the tick at the left of its word, as Cancel its cross.
+    expect(screen.getByRole('button', { name: 'Save' }).firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
     expect(formGroup.contains(screen.getByRole('button', { name: 'Remove this piece' }))).toBe(false);
     expect(screen.queryByRole('button', { name: '+ Piece' })).toBeNull();
     // Cancel: the form goes and + Piece is back.
@@ -325,7 +372,9 @@ describe('showing pieces, clicked through (B1)', () => {
     expect(screen.getByRole('button', { name: '+ Piece' })).toBeTruthy();
   });
 
-  it('Save changes the piece (its kind and words) with Undo; a shown piece says who sees it', async () => {
+  // Purpose (page 92 part 2, 92-7): Save changes the piece (its kind and words) with no toast, the row reading its new
+  // words; the log's Undo puts the old ones back; a shown piece says who sees it.
+  it('Save changes the piece (its kind and words) with no toast; the log’s Undo puts it back; a shown piece says who sees it', async () => {
     const { world, campaign, user } = table();
     world.tables.piece_shows.push({ id: 'show-arch', campaign_id: campaign, group_place_id: 'visit', piece_id: 'arch', group_number: 1, shown: true, shown_at: '2026-11-01T12:01:00Z', undone: false });
     render(
@@ -338,12 +387,13 @@ describe('showing pieces, clicked through (B1)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clue' }));
     await userEvent.type(screen.getByLabelText('What players will see'), ', dark beyond');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Piece changed: An archway to the east, dark beyond')).toBeTruthy();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Edit piece: An archway to the east, dark beyond' })).toBeTruthy());
+    expect(screen.queryByText('Piece changed: An archway to the east, dark beyond')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(world.tables.place_pieces.find((p) => p.id === 'arch')).toMatchObject({ kind: 'clue', body: 'An archway to the east, dark beyond', position: 1 });
     expect(shownNow(world)).toEqual(['arch']);
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit piece: An archway to the east' })).toBeTruthy());
+    expect(await logUndo(world, campaign, user, (e) => e.target_table === 'place_pieces' && e.target_id === 'arch')).toMatchObject({ ok: true });
+    await waitFor(() => expect(world.tables.place_pieces.find((p) => p.id === 'arch')!.body).toBe('An archway to the east'));
     expect(world.tables.place_pieces.find((p) => p.id === 'arch')).toMatchObject({ kind: 'exit', body: 'An archway to the east' });
   });
 
@@ -382,7 +432,9 @@ describe('showing pieces, clicked through (B1)', () => {
     expect(screen.getByRole('button', { name: 'Edit piece: An archway to the east' })).toBeTruthy();
   });
 
-  it('Where now? back to a place visited before brings back what was shown, and the toast counts them', async () => {
+  // Purpose (page 92 part 2, 92-7; review ⚑ 5): Where now? back to a place visited before brings back what was shown;
+  // no "The party is at" toast, but "2 pieces shown again" with Undo, as Depart says it (the players' side can't be seen).
+  it('Where now? back to a place visited before brings back what was shown, and says "2 pieces shown again"', async () => {
     const { world, campaign, user } = table();
     render(
       <ToastHost>
@@ -395,11 +447,12 @@ describe('showing pieces, clicked through (B1)', () => {
     await waitFor(() => expect(screen.getByText('2 of 3 pieces shown')).toBeTruthy());
     const goTo = (name: string) => typePlace(userEvent, name, 'Change place');
     await goTo('The Bone Stair');
-    expect(await screen.findByText('The party is at The Bone Stair')).toBeTruthy();
     await waitFor(() => expect(screen.getByRole('heading', { name: 'The Bone Stair' })).toBeTruthy());
     await goTo('The Moth Gallery');
-    expect(await screen.findByText('The party is at The Moth Gallery, 2 pieces shown again')).toBeTruthy();
     await waitFor(() => expect(screen.getByText('2 of 3 pieces shown')).toBeTruthy());
+    expect(screen.queryByText(/The party is at/)).toBeNull();
+    const toast = (await screen.findByText('2 pieces shown again')).closest('.toast') as HTMLElement;
+    expect(within(toast).getByRole('button', { name: 'Undo' })).toBeTruthy();
     // The new visit's shows, in the old order; the old visit's stand as they were (its own record).
     const here = world.tables.group_places.find((g) => !g.moved_on && !g.undone)!;
     expect(here.id).not.toBe('visit');

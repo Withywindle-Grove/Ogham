@@ -7,8 +7,9 @@
 //   Each container is its own box, open at first, with "Holds X of Y" and a › that opens its sheet; its fold is kept on
 //   this device under one key per container ("box:<line id>"), and a folded box shows its summary line.
 //   Every row has a pin star; a tap pins the item at once with an Undo toast, and Undo unpins it.
-//   The tiles: Load and movement, Heaviest (the heaviest things, each opening its sheet) and Party stash (the Purse tile
-//   is in packCoin.test.tsx); Made by you shows only while something waits for the GM.
+//   The tiles: Load and movement, Heaviest (the heaviest things, each opening its sheet) and Party Stash (the Purse tile
+//   is in packCoin.test.tsx); Made by you shows only while something waits for the GM. The GM's view of a character has
+//   the Party Stash tile too, and the stash's screen comes back to that character's pack (ff-10).
 //   The load row, the stash row and the waiting card are no longer in the list: their tiles carry them.
 //   An empty pack says so in the list.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -27,6 +28,7 @@ vi.mock('./services.ts', async () => {
 let world: FakeWorld;
 let campaign = '';
 let wren = '';
+let gmId = '';
 type User = ReturnType<typeof userEvent.setup>;
 
 beforeEach(() => {
@@ -49,6 +51,7 @@ const idOf = (name: string) => `line-${name.toLowerCase().replace(/\W+/g, '-')}`
 /** Wren in coin mode with invented tiers, and the given lines (a stash line has no actor). */
 function fenWorld(lines: { name: string; weight?: number; stash?: boolean; extra?: Record<string, unknown> }[]) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
+  gmId = gm;
   const sam = world.addPerson('wren@lantern.example', 'Sam');
   campaign = world.addCampaign('The Ash Barrows', gm);
   wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
@@ -198,27 +201,69 @@ describe('the Pack tab (LR-6, 85-A1)', () => {
     expect(box.querySelector('.load-bar--over')).not.toBeNull();
   });
 
-  it('every row has a pin star; a tap pins at once with an Undo toast, and Undo unpins', async () => {
+  // Purpose (page 92 part 2, 92-6): the pin star is an on/off control: a tap pins at once with no toast, the star
+  // glows once, and a second tap unpins; each tap is its own logged pin.
+  it('every row has a pin star; a tap pins at once with no toast and the star glows, and a second tap unpins', async () => {
     fenWorld(loose);
     const user = await openPack();
     const star = screen.getByRole('button', { name: 'Pin Copper kettle' });
     expect(star.getAttribute('aria-pressed')).toBe('false');
     await user.click(star);
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Copper kettle')!.pinned).toBe(true));
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    const pinned = await screen.findByRole('button', { name: 'Unpin Copper kettle' });
+    expect(pinned.classList.contains('reveal-glow')).toBe(true);
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await user.click(pinned);
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Copper kettle')!.pinned).toBe(false));
-    // The toast's Undo is the log's (cs-40): it reverts the pin's own event, never a second pin run the other way.
-    const pins = world.tables.events.filter((e) => e.type === 'inventory.pin');
-    expect(pins).toHaveLength(1);
-    expect(world.tables.events.some((e) => e.reverts_event_id === pins[0]!.id)).toBe(true);
+    expect(world.tables.events.filter((e) => e.type === 'inventory.pin')).toHaveLength(2);
   });
 
-  it('the tiles: Load and movement, Heaviest opening its sheet, Party stash; no Made by you while nothing waits', async () => {
+  // Purpose (ff-10, F-085; 94-10B): the GM's view of a character has the Party Stash tile too; it opens the stash's
+  // screen, whose bar reads "Party Stash" and whose way back returns to the character's pack, not to Players.
+  it("the GM's view of Wren's Pack has the Party Stash tile, and the stash's screen comes back to Wren's pack", async () => {
+    fenWorld([...loose, { name: 'Silver ewer', stash: true }]);
+    world.signInAs(gmId);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openTab(user, /^Players/);
+    await user.click(await screen.findByRole('button', { name: 'Open Wren’s pack' }));
+    const tiles = within(await screen.findByRole('group', { name: 'Pack at a glance' }));
+    await user.click(await tiles.findByRole('button', { name: /^Party Stash: 1 thing/ }));
+    expect(await screen.findByRole('region', { name: 'Party Stash' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /Wren’s pack/ }));
+    expect(await within(await screen.findByRole('group', { name: 'Pack at a glance' })).findByRole('button', { name: /^Party Stash: / })).toBeTruthy();
+  });
+
+  // Purpose (review of PR 1381, finding 1; cs-41): in the GM's view of Wren, with a character of the GM's own in the
+  // campaign, the stash's screen takes for Wren only: Wren's room shows, never the GM's character's, there is no
+  // "You are taking for" choice, and Take sends the thing to Wren.
+  it("the GM's view of Wren's stash takes for Wren, not for the GM's own character", async () => {
+    fenWorld([...loose, { name: 'Silver ewer', stash: true }]);
+    world.addCharacter(campaign, 'Ash', { ownerId: gmId });
+    world.signInAs(gmId);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openTab(user, /^Players/);
+    await user.click(await screen.findByRole('button', { name: 'Open Wren’s pack' }));
+    const tiles = within(await screen.findByRole('group', { name: 'Pack at a glance' }));
+    await user.click(await tiles.findByRole('button', { name: /^Party Stash: 1 thing/ }));
+    const stash = await screen.findByRole('region', { name: 'Party Stash' });
+    expect(await screen.findByRole('region', { name: 'Wren’s room' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Ash’s room' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'You are taking for' })).toBeNull();
+    await user.click(within(stash).getByRole('button', { name: 'Take Silver ewer' }));
+    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Silver ewer')!.actor_id).toBe(wren));
+  });
+
+  it('the tiles: Load and movement, Heaviest opening its sheet, Party Stash; no Made by you while nothing waits', async () => {
     fenWorld([...loose, { name: 'Silver ewer', stash: true }]);
     const user = await openPack();
     const tiles = within(screen.getByRole('group', { name: 'Pack at a glance' }));
     expect(tiles.getByRole('button', { name: /^Load and movement: Light, 40 ft a turn, 115 of 1,000 coins’ weight/ })).toBeTruthy();
-    expect(tiles.getByRole('button', { name: /^Party stash: / })).toBeTruthy();
+    expect(tiles.getByRole('button', { name: /^Party Stash: / })).toBeTruthy();
     expect(tiles.queryByRole('button', { name: /^Made by you/ })).toBeNull();
     const heaviest = tiles.getAllByRole('button', { name: /^Heaviest: / }).map((b) => b.getAttribute('aria-label'));
     expect(heaviest[0]).toMatch(/^Heaviest: Anvil stone, /);
@@ -237,9 +282,9 @@ describe('the Pack tab (LR-6, 85-A1)', () => {
   });
 
   // Purpose (review of PR 1053, finding 6; pt-29, 85-A1): with a bow and two kinds of arrow in the quiver, the kind the
-  // bow fires reads "In use", the other offers "Fire these"; a tap makes the bow fire those at once, with an Undo toast
-  // that takes back that one change (the log's Undo, cs-40), and the marks swap and swap back.
-  it('the quiver: the kind in use reads In use, Fire these fires the other, and Undo takes it back', async () => {
+  // bow fires reads "In use", the other offers "Fire these"; a tap makes the bow fire those at once with no toast (a pick
+  // the screen shows, page 92 part 2, 92-7), the marks swap, and Fire these on the first kind swaps them back.
+  it('the quiver: the kind in use reads In use, Fire these fires the other with no toast, and back again', async () => {
     const mode = (id: string, name: string, itemId: string) => ({ id, name, draws: { itemId } });
     fenWorld([
       { name: 'Quiver', weight: 5, extra: { item_data: { container: { capacityCount: 24, holds: ['ammunition'] } } } },
@@ -256,15 +301,13 @@ describe('the Pack tab (LR-6, 85-A1)', () => {
 
     await user.click(within(quiver).getByRole('button', { name: 'Fire Silver-tipped arrows instead' }));
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Fen bow')!.mode_id).toBe('silver'));
-    expect(await screen.findByText('Fen bow fires Silver-tipped arrows')).toBeTruthy();
     await waitFor(() => expect(within(rowOf('Silver-tipped arrows')).getByText(/In use/)).toBeTruthy());
-    expect(within(quiver).getByRole('button', { name: 'Fire Heron-fletched arrows instead' })).toBeTruthy();
+    expect(screen.queryByText('Fen bow fires Silver-tipped arrows')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await user.click(within(quiver).getByRole('button', { name: 'Fire Heron-fletched arrows instead' }));
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Fen bow')!.mode_id).toBe('heron'));
-    const set = world.tables.events.filter((e) => e.type === 'item.setMode');
-    expect(set).toHaveLength(1);
-    expect(world.tables.events.some((e) => e.reverts_event_id === set[0]!.id)).toBe(true);
+    expect(world.tables.events.filter((e) => e.type === 'item.setMode')).toHaveLength(2);
   });
 
   it('an empty pack says so in the list', async () => {

@@ -21,7 +21,6 @@ import { HP_MAX_FIELD, requestSheetChange, type SheetChange } from '../modules/c
 import { traitListsOf, traitLookup } from '../modules/characters/traitLists.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { ListRow, RowList, ScoreRow, Stepper } from '../ui/parts.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
 import { CampaignFields } from './CampaignFields.tsx';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { acStyleOf, attackStyleOption, characterFigures } from './fromSetting.ts';
@@ -85,7 +84,6 @@ export function SheetEdit({
   /** Done: `message` for the foot's status line (null: nothing was saved or sent). */
   onDone: (message: string | null) => void;
 }) {
-  const toast = useToast();
   // A player's score or Max HP on an approved character goes to the GM (B6); the GM's, or a draft's, applies at once.
   const asks = !isGm(user, character.campaignId) && character.approval === 'approved';
   const figures = characterFigures(setting, character, fieldDefs);
@@ -174,7 +172,7 @@ export function SheetEdit({
   const detailRows: DetailRow[] = [
     { key: 'name', label: 'Name', value: character.name, kind: 'name', id: 'name' },
     ...(played
-      ? detailLines(details, played.tables, played.physical, played.kindred.name).map((l): DetailRow => {
+      ? detailLines(details, played.tables, played.physical, played.kindred.name, { keepAveraged: true }).map((l): DetailRow => {
           const physical = PHYSICAL.some((p) => p.key === l.key);
           return { key: `detail:${l.key}`, label: l.label, value: physical ? (details[l.key as 'age'] ?? '') : (details.tables[l.key] ?? l.value), kind: physical ? 'physical' : 'detail', id: l.key };
         })
@@ -205,10 +203,10 @@ export function SheetEdit({
     { key: 'backstory', label: 'Backstory', value: character.backstory, kind: 'backstory', id: 'backstory' },
   ];
 
-  /** Saves one detail at once (character.edit), with Undo putting the old words back. */
+  /** Saves one detail at once (character.edit); its Undo is the log's. */
   async function saveDetail(row: DetailRow, next: string | boolean): Promise<boolean> {
     if (busy) return false;
-    // A speed typed here is marked as typed by hand (mv-2); its Undo puts the mark back as it was.
+    // A speed typed here is marked as typed by hand (mv-2).
     // Saved unchanged, a speed keeps its mark as it was (an unmarked one stays the rules' figure; review of PR 1052).
     const unchanged = row.kind === 'field' && next === (fieldInputsFrom(fieldDefs, character.fields)[row.id] ?? '');
     const marks = row.kind === 'field' && !unchanged ? speedEditMarks(fieldDefs.find((f) => f.key === row.id)?.fill, (character.editedFields ?? []).includes(row.id)) : {};
@@ -229,7 +227,6 @@ export function SheetEdit({
       setError(changes);
       return false;
     }
-    const before = changesFor(row.kind === 'field' ? (fieldInputsFrom(fieldDefs, character.fields)[row.id] ?? '') : row.value, marks.undo);
     setBusy(true);
     setError(null);
     const result = await runCommand(registry, db, user, editCharacter, { character, changes, scoreKeys }, { reason });
@@ -238,21 +235,9 @@ export function SheetEdit({
       setError(result.message);
       return false;
     }
+    // The row shows the new value: no toast (table 92-T, a result the screen shows); Undo in the log (character.edit).
     setDetailsSaved((n) => n + 1);
     onDetailSaved();
-    toast({
-      text: `${row.label} saved`,
-      ...(typeof before !== 'string'
-        ? {
-            onUndo: () =>
-              void runCommand(registry, db, user, editCharacter, { character, changes: before, scoreKeys }, { reason }).then((undone) => {
-                if (!undone.ok) return toast({ text: undone.message, error: true });
-                setDetailsSaved((n) => Math.max(0, n - 1));
-                onDetailSaved();
-              }),
-          }
-        : {}),
-    });
     return true;
   }
 
@@ -277,7 +262,7 @@ export function SheetEdit({
         sent.push(change.field);
       }
       setBusy(false);
-      toast({ text: staged.length === 1 ? 'Sent to your GM.' : `${staged.length} changes sent to your GM.` });
+      // The sheet says "Sent to your GM." in its own line: no toast (table 92-T, a confirmation).
       return onDone('Sent to your GM.');
     }
     const changes: CharacterChanges = {};

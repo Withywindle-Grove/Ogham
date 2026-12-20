@@ -14,7 +14,9 @@ import { pathToFileURL } from 'node:url';
 
 /**
  * Step 1. The build part is `npm run build` without its type check, which the types part already does. Lint keeps to
- * one thread: each more (eslint --concurrency) takes about 2.7 GB, and the PC's seats share its memory.
+ * one thread: each more (eslint --concurrency) takes about 2.7 GB, and the PC's seats share its memory. One `eslint .`
+ * outgrew Node's usual 4 GB heap (19 Dec 2026), so `npm run lint` (scripts/lint.mjs) lints in groups, one process at a
+ * time, each under 4 GB, and prints each group's memory.
  */
 export const STATIC_PARTS = [
   { name: 'types', command: 'npm run typecheck' },
@@ -30,8 +32,12 @@ export const STATIC_PARTS = [
 
 const seconds = (since) => Math.round((Date.now() - since) / 1000);
 
-/** Runs every part at once, prints each one's output as it ends, and resolves the names of those that failed. */
-export async function runTogether(parts, print = (text) => process.stdout.write(text)) {
+/**
+ * Runs every part at once, prints each one's output as it ends, and resolves the names of those that failed. Lines
+ * that start `lint: WARNING` (scripts/lint.mjs: a lint group near its heap cap) are also added to `warnings`, for the
+ * check to repeat by its last line.
+ */
+export async function runTogether(parts, print = (text) => process.stdout.write(text), warnings = []) {
   const results = await Promise.all(
     parts.map(
       ({ name, command }) =>
@@ -42,7 +48,9 @@ export async function runTogether(parts, print = (text) => process.stdout.write(
           const end = (ok, why) => {
             if (ended) return;
             ended = true;
-            print(`\n== ${name}: ${ok ? 'passed' : `FAILED (${why})`} after ${seconds(started)} s\n${Buffer.concat(output)}`);
+            const text = Buffer.concat(output).toString();
+            warnings.push(...text.split(/\r?\n/).filter((line) => line.startsWith('lint: WARNING')));
+            print(`\n== ${name}: ${ok ? 'passed' : `FAILED (${why})`} after ${seconds(started)} s\n${text}`);
             resolve(ok ? null : name);
           };
           const child = spawn(command, { shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -68,7 +76,14 @@ function runAlone(command) {
 
 async function main(args) {
   const started = Date.now();
+  const warnings = [];
+  // A lint group near its heap cap, repeated by the last line so it is read on a passing check too (lint prints it
+  // twice).
+  const repeatWarnings = () => {
+    for (const warning of new Set(warnings)) console.log(`\n${warning}`);
+  };
   const fail = (names) => {
+    repeatWarnings();
     console.error(`\ncheck: FAILED after ${seconds(started)} s: ${names}.`);
     return 1;
   };
@@ -76,12 +91,13 @@ async function main(args) {
   if (unknown.length > 0) return fail(`unknown option ${unknown.join(' ')}`);
   const staticOnly = args.includes('--static');
 
-  const failed = await runTogether(STATIC_PARTS);
+  const failed = await runTogether(STATIC_PARTS, undefined, warnings);
   if (failed.length > 0) return fail(`${failed.join(', ')}${staticOnly ? '' : ' (the unit tests were not run)'}`);
   if (!staticOnly) {
     if (!(await runAlone('npm test'))) return fail('unit tests');
     await runAlone('node scripts/slow-tests.mjs');
   }
+  repeatWarnings();
   console.log(`\ncheck: passed after ${seconds(started)} s.`);
   return 0;
 }

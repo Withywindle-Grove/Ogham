@@ -19,8 +19,6 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { fileLinks, UNREADABLE_PICTURE } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoChange, type UndoLatest } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
 import {
   ATTACHMENT_MAX_BYTES,
   attachmentPath,
@@ -32,7 +30,6 @@ import {
   MESSAGE_MAX,
   messageLine,
   readMessages,
-  sendEventId,
   sendMessages,
   threadsByCharacter,
   toMarkRead,
@@ -45,6 +42,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Chip, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { LogPanel, useLogVersion } from './campaignLog.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { MAX_INPUT_BYTES, messagePicture, PhotoError, SHOWN_AS_IS } from './image.ts';
@@ -73,7 +71,8 @@ interface MessagingValue {
   reload: () => void;
   open: (view?: MessagesView) => void;
   /** Sends now, or keeps it for when the connection is back. Gives back whether it went (null: kept). */
-  send: (to: Character[], draft: Draft) => Promise<boolean | null>;
+  /** `button`: the tapped Send, for the pop-up from it when the send is refused (table 92-T). */
+  send: (to: Character[], draft: Draft, button?: Element | null) => Promise<boolean | null>;
 }
 
 const Context = createContext<MessagingValue | null>(null);
@@ -81,7 +80,7 @@ const Context = createContext<MessagingValue | null>(null);
 const online = () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false);
 
 export function Messaging({ db, user, campaign, children }: { db: Db; user: CurrentUser; campaign: OpenCampaign; children: ReactNode }) {
-  const show = useToast();
+  const { tip, failed } = useRefusal();
   const logVersion = useLogVersion();
   // A player's messages are in the campaign store (perf P3b); the GM's are read here (⚑ 17).
   const onStore = !isGm(user, campaign.id);
@@ -111,44 +110,31 @@ export function Messaging({ db, user, campaign, children }: { db: Db; user: Curr
     };
   }, [db, campaign.id, logVersion, version, onStore]);
 
+  // Table 92-T: the message shows in its thread, so no toast ("✓ Sent to …", a result the screen shows); Undo in the
+  // log (message.send). A refusal is the pop-up from the tapped Send while it is on screen, else an error toast.
   const sendNow = useCallback(
-    async (to: Character[], draft: Draft): Promise<boolean> => {
-      // The send's own request id: its toast's Undo finds this send by it, never a newer one from another tab.
-      const requestId = crypto.randomUUID();
-      const result = await runCommand(registry, db, user, sendMessages, { campaignId: campaign.id, to, draft }, { requestId });
+    async (to: Character[], draft: Draft, button: Element | null = null): Promise<boolean> => {
+      const result = await runCommand(registry, db, user, sendMessages, { campaignId: campaign.id, to, draft });
       reload();
       if (!result.ok) {
-        show({ text: result.message, error: true });
+        failed(result.message, button);
         return false;
       }
-      const names = to.map((c) => c.name);
-      show({
-        text: user.roles[campaign.id] === 'gm' ? `Sent to ${names.join(', ') || 'the character'}` : 'Sent to the GM',
-        onUndo: async () => {
-          const eventId = await sendEventId(db, campaign.id, requestId);
-          const undone: UndoLatest = eventId
-            ? { kind: 'undone', result: await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) }
-            : { kind: 'nothing' };
-          const notUndone = whyNotUndone(undone);
-          reload();
-          if (notUndone) show({ text: notUndone, error: true });
-        },
-      });
       return true;
     },
-    [db, user, campaign.id, reload, show],
+    [db, user, campaign.id, reload, failed],
   );
 
   const send = useCallback(
-    async (to: Character[], draft: Draft): Promise<boolean | null> => {
+    async (to: Character[], draft: Draft, button: Element | null = null): Promise<boolean | null> => {
+      // Offline, it waits in the thread as "Sends when back online": no toast (a result the screen shows).
       if (!online()) {
         setPending((p) => [...p, { id: crypto.randomUUID(), to, draft }]);
-        show({ text: 'Sends when back online' });
         return null;
       }
-      return sendNow(to, draft);
+      return sendNow(to, draft, button);
     },
-    [sendNow, show],
+    [sendNow],
   );
 
   // Back online: what waited goes, in order; whatever fails stays and the person is told.
@@ -186,6 +172,7 @@ export function Messaging({ db, user, campaign, children }: { db: Db; user: Curr
   return (
     <Context.Provider value={value}>
       {children}
+      {tip}
       {view && (
         <LogPanel onClose={() => setView(null)} label="Messages">
           <MessagesScreen start={view} onClose={() => setView(null)} />
@@ -315,7 +302,7 @@ export function MessagesScreen({ start, onClose }: { start: MessagesView; onClos
 function Thread({ title, messages, as, onBack }: { title: string; messages: Message[]; as: Character[]; onBack: () => void }) {
   const messaging = useContext(Context)!;
   const { db, user, campaign, pending } = messaging;
-  const show = useToast();
+  const { tip, failed } = useRefusal();
   const gm = user.roles[campaign.id] === 'gm';
   const [asId, setAsId] = useState<string | null>(as[0]?.id ?? null);
   const writingAs = as.find((c) => c.id === asId) ?? as[0] ?? null;
@@ -338,14 +325,17 @@ function Thread({ title, messages, as, onBack }: { title: string; messages: Mess
   }, [messages.length, pending.length]);
 
   async function close(message: Message) {
+    const button = tappedButton();
     const result = await runCommand(registry, db, user, readMessages, { campaignId: campaign.id, messageIds: [message.id], recipient: true });
-    if (!result.ok) show({ text: result.message, error: true });
+    // Table 92-T: from the tapped ✕ while it is on screen, else an error toast.
+    if (!result.ok) failed(result.message, button);
     messaging.reload();
   }
 
   const mine = pending.filter((p) => (writingAs ? p.to.some((c) => c.id === writingAs.id) : true));
   return (
     <section className="messages" aria-label={`Messages with ${title}`}>
+      {tip}
       <div className="messages__bar">
         {gm && (
           <button type="button" className="button-quiet messages__back" onClick={onBack}>
@@ -449,7 +439,7 @@ function when(iso: string): string {
 
 function NewMessage({ text, onBack, onSent }: { text: string; onBack: () => void; onSent: () => void }) {
   const messaging = useContext(Context)!;
-  const show = useToast();
+  const { tip, refuse } = useRefusal();
   const characters = messaging.characters ?? [];
   const gm = messaging.user.roles[messaging.campaign.id] === 'gm';
   const own = gm ? characters : characters.filter((c) => c.ownerUserId === messaging.user.id);
@@ -478,13 +468,15 @@ function NewMessage({ text, onBack, onSent }: { text: string; onBack: () => void
         </div>
       )}
       {gm && <p className="messages__note">Pick one or more characters: a message to several lands in each one's thread. What everyone hears, say aloud.</p>}
+      {tip}
       <Composer
         to={to}
         initial={text}
         onSent={onSent}
         before={() => {
           if (to.length === 0) {
-            show({ text: gm ? 'Pick at least one character.' : 'Pick the character you write as.', error: true });
+            // Table 92-T: a refusal known at once, the pop-up from the tapped Send.
+            refuse(gm ? 'Pick at least one character.' : 'Pick the character you write as.');
             return false;
           }
           return true;
@@ -499,6 +491,7 @@ function NewMessage({ text, onBack, onSent }: { text: string; onBack: () => void
 function Composer({ to, initial = '', before, onSent }: { to: Character[]; initial?: string; before?: () => boolean; onSent: () => void }) {
   const messaging = useContext(Context)!;
   const show = useToast();
+  const { tip, refuse } = useRefusal();
   const field = useId();
   const gm = messaging.user.roles[messaging.campaign.id] === 'gm';
   const [body, setBody] = useState(initial);
@@ -513,6 +506,7 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
   const [attaching, setAttaching] = useState(false);
   const [busy, setBusy] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const attachButton = useRef<HTMLButtonElement>(null);
   /** The picked picture while it is made ready to send (null when it can't be); a newer pick takes its place. */
   const preparing = useRef<Promise<{ blob: Blob; name: string } | null> | null>(null);
   /** The attachment as it stands, read by a Send that waited for a picture (its own render's is older). */
@@ -527,11 +521,12 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
     // Any pick, refused or not, takes the place of one still being made ready (#454, review of #475).
     preparing.current = null;
     if (!file) return;
-    if (!file.type.startsWith('image/')) return show({ text: "That isn't a picture. Choose a photo or image file.", error: true });
+    // Table 92-T: a refusal known at once, from Attach (the file picker has closed; with no Attach on the page, a toast).
+    if (!file.type.startsWith('image/')) return refuse("That isn't a picture. Choose a photo or image file.", attachButton.current);
     // The 10 MB is the sent file's: a picture redrawn as JPEG is checked as it will go, by sendMessages. One to be
     // redrawn is refused, in the same words, before it is opened when it is too large to open safely (review of #475).
     const largest = SHOWN_AS_IS.includes(file.type) ? ATTACHMENT_MAX_BYTES : MAX_INPUT_BYTES;
-    if (file.size > largest) return show({ text: 'That picture is too large. Choose one under 10 MB.', error: true });
+    if (file.size > largest) return refuse('That picture is too large. Choose one under 10 MB.', attachButton.current);
     const job = messagePicture(file).then(
       (blob) => ({ blob, name: file.name }),
       (problem: unknown) => {
@@ -548,6 +543,7 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
 
   async function send() {
     if (busy) return;
+    const button = tappedButton();
     if (before && !before()) return;
     // A picture still being made ready: Send waits for it (and for any picked meanwhile), and sends nothing when the
     // last one waited for can't be made ready (its refusal is shown).
@@ -560,9 +556,9 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
     }
     const sending = attached.current;
     const words = written.current;
-    if (!words.trim() && !sending) return show({ text: 'Write something to send.', error: true });
+    if (!words.trim() && !sending) return refuse('Write something to send.', button);
     setBusy(true);
-    const went = await messaging.send(to, { body: words, disappears, attachment: sending });
+    const went = await messaging.send(to, { body: words, disappears, attachment: sending }, button);
     setBusy(false);
     if (went === false) return;
     // Only what was sent leaves the field: words typed while it went stay.
@@ -575,6 +571,7 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
 
   return (
     <div className="messages__composer">
+      {tip}
       <div className="messages__write">
         <label className="field messages__field" htmlFor={field}>
           <span className="label">Message</span>
@@ -583,7 +580,7 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
         {/* Attach and Send together, their foot on the field's foot, wrapping under it on a phone (tf-9). */}
         <div className="messages__send">
           {gm && (
-            <button type="button" className="button-secondary" onClick={() => setAttaching(true)}>
+            <button ref={attachButton} type="button" className="button-secondary" onClick={() => setAttaching(true)}>
               Attach
             </button>
           )}
@@ -610,9 +607,9 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
           <button
             type="button"
             className="button-secondary"
-            onClick={() => {
-              setAttaching(false);
-              show({ text: 'No handouts yet: Handouts come with M8b. Attach a file for now.' });
+            onClick={(event) => {
+              // Table 92-T: a refusal known at once, the pop-up from Handouts; Attach stays open for A file.
+              refuse('No handouts yet. Attach a file for now.', event.currentTarget);
             }}
           >
             Handouts
@@ -620,7 +617,7 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
           <button type="button" className="button-secondary" onClick={() => picker.current?.click()}>
             A file
           </button>
-          <p className="messages__note">A picture from this device, up to 10 MB. From the adventure comes with M8b.</p>
+          <p className="messages__note">A picture from this device, up to 10 MB.</p>
           <button type="button" className="button-secondary button-secondary--small" onClick={() => setAttaching(false)}>
             Cancel
           </button>

@@ -531,8 +531,8 @@ describe('The travel card (M5b step 1)', () => {
   });
 
   // Purpose: the GM marks a group lost and gets the Lost card with Found the way and Still lost; Still lost counts the
-  // morning, Found the way ends it and the card goes away.
-  it('Mark lost shows the Lost card to the GM, with Found the way and Still lost', async () => {
+  // morning, Found the way ends it and the card goes away. The card itself shows each result, so no toast tells it (#1342).
+  it('Mark lost shows the Lost card to the GM, with Found the way and Still lost, and no toast', async () => {
     const { gm, campaign, wren, ash } = table();
     withRules(campaign, gm);
     carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
@@ -548,8 +548,8 @@ describe('The travel card (M5b step 1)', () => {
     for (const b of day.children) expect(b.className).toBe('button-secondary button-secondary--small');
     await user.click(markLost);
     const lostCard = within(await screen.findByRole('group', { name: 'Lost' }));
-    await screen.findByText('The party is lost');
     expect(world.tables.group_lost).toHaveLength(1);
+    expect(screen.queryByText('The party is lost')).toBeNull();
     expect(lostCard.getByRole('button', { name: 'Found the way' })).toBeTruthy();
     // Found the way and Still lost are one button group (#1121).
     const answers = lostCard.getByRole('button', { name: 'Found the way' }).closest('.button-group')!;
@@ -610,8 +610,8 @@ describe('The travel card (M5b step 1)', () => {
   });
 
   // Purpose: when the GM opens Getting lost, the player sees Lost for their group and can enter the recovery roll,
-  // which the GM then sees as rolled.
-  it('a player sees Lost, and can enter the roll, when Getting lost is open', async () => {
+  // which the card shows in place as rolled (no toast, #1342) and the GM then sees as rolled.
+  it('a player sees Lost, and can enter the roll shown in place, when Getting lost is open', async () => {
     const { gm, sam, campaign, wren, ash } = table({ gettingLost: 'open' });
     withRules(campaign, gm);
     carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
@@ -627,7 +627,6 @@ describe('The travel card (M5b step 1)', () => {
     expect(lostCard.queryByRole('button', { name: 'Found the way' })).toBeNull();
     await user.type(lostCard.getByLabelText('Roll'), '4');
     await user.click(lostCard.getByRole('button', { name: 'Enter roll' }));
-    await screen.findByText('Recovery roll: 4');
     await waitFor(() => expect(world.tables.group_lost[0]).toMatchObject({ roll: '4' }));
     expect(await lostCard.findByText('Rolled 4')).toBeTruthy();
     cleanup();

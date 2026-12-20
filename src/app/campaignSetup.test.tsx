@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { findCampaignTitle } from '../testing/gmBar.ts';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -148,7 +149,9 @@ describe('set-up step 2: setting rules on the shell', () => {
     expect(screen.getByRole('checkbox', { name: 'Pick Fen Rules, Advanced' }).getAttribute('aria-checked')).toBe('true');
   });
 
-  it("an adventure whose base isn't picked stops Next with the words; picking the base goes on", async () => {
+  // Purpose (table 92-T): Next with a missing base says the words in the step status and in the pop-up from Next (a
+  // refusal); once that closes, picking the base lets Next go on.
+  it("an adventure whose base isn't picked stops Next with the words in the pop-up from Next; picking the base goes on", async () => {
     fenRules();
     addPack('The Drowned Abbey', 'adventure', { id: 'abbey', requires: [{ packId: 'fen-rules' }] });
     const user = await toPacksStep();
@@ -157,8 +160,9 @@ describe('set-up step 2: setting rules on the shell', () => {
     expect(screen.getByText('Needs: Fen Rules, Advanced.')).toBeTruthy();
     expect(screen.getByRole('status', { name: 'Step status' }).textContent).toBe(words);
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect(await screen.findAllByText(words)).toHaveLength(2);
+    expect(await tipSays(words)).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Setting rules' })).toBeTruthy();
+    await closeTip(user);
 
     await user.click(screen.getByRole('checkbox', { name: 'Pick Fen Rules, Advanced' }));
     expect(screen.getByText('needs Fen Rules, Advanced ✓')).toBeTruthy();
@@ -230,7 +234,8 @@ describe('set-up step 3: optional rules by source', () => {
     const callouts = screen.getAllByRole('group', { name: 'Choice for item load' });
     expect(callouts).toHaveLength(1);
     const callout = within(callouts[0]!);
-    expect(callout.getByText(/Two packs offer it; one choice counts/)).toBeTruthy();
+    // "Two packs offer it; one choice counts." stands behind the ⓘ beside the card's line (#1133 C, R4-30).
+    expect(screen.getByRole('button', { name: 'Two packs offer it; one choice counts.' })).toBeTruthy();
     // Every pack's choices under its name; the homebrew sits on top, so its choice is the one ticked.
     expect(within(callout.getByRole('group', { name: 'Zine' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Zine, Item counts', 'Zine, Weight']);
     expect(within(callout.getByRole('group', { name: 'Fen Rules' })).getAllByRole('button')).toHaveLength(2);

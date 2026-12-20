@@ -6,7 +6,9 @@
 //   item from the town's list (the setting's items for sale) or
 //   Something not listed…; it goes through the at-once answer (town.askFor, TC12; tn-7, tn-8; TC13 piece A): where the
 //   day's stock has decided the thing, the answer card shows it straight away, with no toast (sb5-6) and no GM card;
-//   else it waits for the GM, with today's toast and Undo (the player's withdraw).
+//   else it waits for the GM, with no toast: the player's "Sent to the GM" card shows it, with Cancel (page 92 part 2,
+//   92-T, a confirmation; story 66; nfg-7h). Every send here is the same; a refusal while the pop-up's button stands is
+//   the pop-up from that button (92-8), else the error toast.
 //   Sell… (ST6): an item from the character's pack (how many, for a stack), and the buyer (a shop the GM shows that
 //   buys, or someone by name); the GM makes an offer.
 //   Where you stay (ST7, dt-11): the lodgings the GM shows, open, with their rates (picked at once, Undo on the
@@ -27,9 +29,10 @@ import { inTownOrder, shownInPlay, townPlaceName, townPlacesOf, type TownRules }
 import type { SceneTown } from '../modules/expedition/townPlaces.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
-import { loadRequests, sendRequest, withdrawRequest, type Request } from '../modules/requests/requests.ts';
+import { loadRequests, sendRequest, type Request } from '../modules/requests/requests.ts';
 import { askFor, chooseStay, currentStay, type BuyPrompt, loadStatusChanges, morningOf, overnightLines, stayFor, type StatusChange } from '../modules/requests/townRequests.ts';
-import { Dialog } from '../ui/Dialog.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { HowMany, OptionRow } from '../ui/parts.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -42,6 +45,7 @@ import { usePlayerOnly } from './playerOnly.tsx';
 import { registry } from './services.ts';
 import { usePlayersScene } from './useCampaignStore.ts';
 import './TownScreen.css';
+import { sayFailed } from '../ui/onScreen.ts';
 
 export interface TownActionsProps {
   db: Db;
@@ -108,6 +112,9 @@ function askShops(town: SceneTown, rules: TownRules | null): AskShop[] {
 export function TownActions(props: TownActionsProps) {
   const { db, user, campaign, town, rules, character } = props;
   const show = useToast();
+  const blocked = useBlockedSheet();
+  // A refusal, at once or back from the server: the pop-up from the tapped button while it stands (92-8), else the error toast.
+  const refuse = (words: string, button: Element | null) => (sayFailed(blocked.explain, show, words, button));
   const logVersion = useLogVersion();
   const [open, setOpen] = useState<Open>(props.stayOpen ? 'stay' : null);
   const [ownRequests, setRequests] = useState<Request[]>([]);
@@ -140,16 +147,16 @@ export function TownActions(props: TownActionsProps) {
   const stay = currentStay(requests, character.id, town.name);
   const asking = { id: character.id, campaignId: campaign.id, ownerUserId: user.id };
 
-  async function send(kind: 'sell' | 'lodging' | 'askGm', text: string, prompt: Record<string, unknown>, costText = '') {
+  /** A request to the GM (Sell, Somewhere else, Things to do): no toast once sent (92-T); the card says it waits. */
+  async function send(kind: 'sell' | 'lodging' | 'askGm', text: string, prompt: Record<string, unknown>, costText = '', button: Element | null = null) {
     if (playerOnly.blocked('sendRequest')) return false;
     const done = await runCommand(registry, db, user, sendRequest, { character: asking, kind, text, costText, prompt });
     reread();
     if (!done.ok) {
-      show({ text: done.message, error: true });
+      refuse(done.message, button);
       return false;
     }
     setOpen(null);
-    show({ text: 'Sent to the GM', onUndo: () => void undoNewest(sendRequest.name, done.target ?? null) });
     return true;
   }
 
@@ -163,39 +170,32 @@ export function TownActions(props: TownActionsProps) {
   /**
    * Ask for… (TC13 piece A): through town.askFor, with the campaign day as the clock counts it (as stock.set's). An ask
    * answered at once raises no toast: its answer card is the news (sb5-6; tn-8, an answer given is not unsent). An ask
-   * that waits keeps "Sent to the GM" and Undo, the player's withdraw of that very request (town.askFor itself is not
-   * undoable). A failed ask sends nothing and keeps the dialog open.
+   * that waits has none either (92-T): the player's "Sent to the GM" card shows it, and its Cancel is the way back
+   * (town.askFor itself is not undoable in the log). A failed ask sends nothing and keeps the dialog open.
    */
-  async function askForThing(text: string, prompt: BuyPrompt) {
+  async function askForThing(text: string, prompt: BuyPrompt, button: Element | null = null) {
     if (playerOnly.blocked('sendRequest')) return false;
     // Ask for… needs the campaign's units to name the day; without them there is no day to name.
     if (!props.units) {
-      show({ text: "Couldn't read the campaign's clock. Nothing was sent. Try again.", error: true });
+      refuse("Couldn't read the campaign's clock. Nothing was sent. Try again.", button);
       return false;
     }
     const done = await runCommand(registry, db, user, askFor, { character: asking, text, day: readClock(props.now, props.units).day, prompt });
     reread();
     if (!done.ok) {
-      show({ text: done.message, error: true });
+      refuse(done.message, button);
       return false;
     }
     setOpen(null);
-    if (done.value.status !== 'waiting') return true;
-    const request = done.value;
-    const withdraw = async () => {
-      const gone = await runCommand(registry, db, user, withdrawRequest, { request });
-      if (!gone.ok) show({ text: gone.message, error: true });
-      reread();
-    };
-    show({ text: 'Sent to the GM', onUndo: () => void withdraw() });
     return true;
   }
 
-  async function stayAt(key: string, name: string, rate: string) {
+  /** A listed lodging, picked at once: its toast with Undo stays (92-T), since Where you stay is off the screen (finding 10). */
+  async function stayAt(key: string, name: string, rate: string, button: Element | null = null) {
     if (playerOnly.blocked('stayHere')) return;
     const done = await runCommand(registry, db, user, chooseStay, { character: asking, stay: { listed: true, key, name, rate, at: props.now, town: town.name } });
     reread();
-    if (!done.ok) return show({ text: done.message, error: true });
+    if (!done.ok) return refuse(done.message, button);
     setOpen(null);
     show({ text: `Staying at ${name}${rate ? `, ${rate}` : ''}`, onUndo: () => void undoNewest(chooseStay.name, done.target ?? null) });
   }
@@ -217,13 +217,15 @@ export function TownActions(props: TownActionsProps) {
           lodgings={lodgings}
           rules={rules}
           current={stay?.name ?? null}
-          onStay={(key, name, rate) => void stayAt(key, name, rate)}
-          onElsewhere={(name) => send('lodging', `Staying at ${name}`, { listed: false, key: '', name, rate: '', at: props.now, town: town.name })}
+          onStay={(key, name, rate, button) => void stayAt(key, name, rate, button)}
+          onElsewhere={(name, button) => send('lodging', `Staying at ${name}`, { listed: false, key: '', name, rate: '', at: props.now, town: town.name }, '', button)}
           onClose={() => setOpen(null)}
         />
       )}
       {playerOnly.sheet}
-      {open === 'todo' && <ThingsToDo todo={todo} onSend={(t, text) => send('askGm', text, { townActivity: t?.id ?? null, name: t?.name ?? '', rule: t?.rule ?? '' }, t?.cost ?? '')} onClose={() => setOpen(null)} />}
+      {/* The pop-up from a pop-up's button keeps its own form. */}
+      <SheetScope.Provider value={false}>{blocked.sheet}</SheetScope.Provider>
+      {open === 'todo' && <ThingsToDo todo={todo} onSend={(t, text, button) => send('askGm', text, { townActivity: t?.id ?? null, name: t?.name ?? '', rule: t?.rule ?? '' }, t?.cost ?? '', button)} onClose={() => setOpen(null)} />}
     </section>
   );
 }
@@ -250,7 +252,7 @@ export function TownTile({ icon, name, line, onOpen }: { icon: IconName; name: s
   );
 }
 
-type Send = (kind: 'sell' | 'lodging' | 'askGm', text: string, prompt: Record<string, unknown>, costText?: string) => Promise<boolean>;
+type Send = (kind: 'sell' | 'lodging' | 'askGm', text: string, prompt: Record<string, unknown>, costText?: string, button?: Element | null) => Promise<boolean>;
 
 function SomethingField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   const id = useId();
@@ -273,7 +275,7 @@ function Problem({ text }: { text: string | null }) {
 }
 
 /** Ask for… (ST5): the shop, then an item from the town's list or Something not listed…. */
-function AskFor({ shops, setting, onAsk, onClose }: { shops: readonly AskShop[]; setting: CampaignSetting | null; onAsk: (text: string, prompt: BuyPrompt) => Promise<boolean>; onClose: () => void }) {
+function AskFor({ shops, setting, onAsk, onClose }: { shops: readonly AskShop[]; setting: CampaignSetting | null; onAsk: (text: string, prompt: BuyPrompt, button: Element) => Promise<boolean>; onClose: () => void }) {
   const findId = useId();
   const [shop, setShop] = useState(shops.length === 1 ? shops[0]!.key : null);
   const [find, setFind] = useState('');
@@ -322,7 +324,7 @@ function AskFor({ shops, setting, onAsk, onClose }: { shops: readonly AskShop[];
         <button
           type="button"
           className="button-primary"
-          onClick={() => {
+          onClick={(event) => {
             if (!chosen) return setProblem('Pick a shop first.');
             if (!chosen.open) return setProblem(`${chosen.name} is closed just now.`);
             const name = other !== null ? other.trim() : picked?.name;
@@ -331,7 +333,7 @@ function AskFor({ shops, setting, onAsk, onClose }: { shops: readonly AskShop[];
             const price = other === null && picked ? priceText(picked.data.value) : '';
             // The shop by its numbered name where it has a map number, its plain name where not (townPlaceName).
             const shop = townPlaceName(chosen);
-            void onAsk(`${name}, ${shop}`, { serviceId: chosen.stockKey, shop, itemId: other === null ? (picked?.packEntryId ?? null) : null, item: name, price });
+            void onAsk(`${name}, ${shop}`, { serviceId: chosen.stockKey, shop, itemId: other === null ? (picked?.packEntryId ?? null) : null, item: name, price }, event.currentTarget);
           }}
         >
           Send to the GM
@@ -393,7 +395,7 @@ function SellItem({ db, campaignId, characterId, buyers, onSend, onClose }: { db
         <button
           type="button"
           className="button-primary"
-          onClick={() => {
+          onClick={(event) => {
             if (!picked) return setProblem('Pick what you sell.');
             const shop = buyers.find((b) => b.key === buyer);
             if (!shop && buyer !== 'person') return setProblem('Pick who buys it.');
@@ -402,7 +404,7 @@ function SellItem({ db, campaignId, characterId, buyers, onSend, onClose }: { db
             if (!who) return setProblem('Say who buys it.');
             setProblem(null);
             const count = Math.min(qty, picked.qty);
-            void onSend('sell', `${picked.name}${count > 1 ? ` ×${count}` : ''} to ${who}`, { lineId: picked.id, item: picked.name, itemId: picked.sourceEntryId, qty: count, of: picked.qty, serviceId: shop?.service.id ?? null, buyer: who });
+            void onSend('sell', `${picked.name}${count > 1 ? ` ×${count}` : ''} to ${who}`, { lineId: picked.id, item: picked.name, itemId: picked.sourceEntryId, qty: count, of: picked.qty, serviceId: shop?.service.id ?? null, buyer: who }, '', event.currentTarget);
           }}
         >
           Send to the GM
@@ -424,8 +426,8 @@ function WhereYouStay({
   lodgings: SceneTown['places'];
   rules: TownRules | null;
   current: string | null;
-  onStay: (key: string, name: string, rate: string) => void;
-  onElsewhere: (name: string) => Promise<boolean>;
+  onStay: (key: string, name: string, rate: string, button: Element) => void;
+  onElsewhere: (name: string, button: Element) => Promise<boolean>;
   onClose: () => void;
 }) {
   const known = townPlacesOf(rules);
@@ -442,23 +444,22 @@ function WhereYouStay({
         <OptionRow name="Somewhere else" summary="A friend, a temple cot, your own hall: the GM says yes" selected={pick === 'elsewhere'} onPick={() => setPick('elsewhere')} />
       </div>
       {pick === 'elsewhere' && <SomethingField label="Where" value={elsewhere} onChange={setElsewhere} />}
-      <p className="place-card__hint">The cost is noted in words for now; purses come later. Change any time.</p>
       <Problem text={problem} />
       <div className="pack__actions">
         <button
           type="button"
           className="button-primary"
-          onClick={() => {
+          onClick={(event) => {
             if (pick === 'elsewhere') {
               if (!elsewhere.trim()) return setProblem('Say where you stay.');
               setProblem(null);
-              return void onElsewhere(elsewhere.trim());
+              return void onElsewhere(elsewhere.trim(), event.currentTarget);
             }
             const l = lodgings.find((x) => x.key === pick);
             if (!l) return setProblem('Pick where you stay.');
             if (!l.open) return setProblem(`${l.name} is closed just now.`);
             setProblem(null);
-            onStay(l.key, l.name, rateOf(l.key));
+            onStay(l.key, l.name, rateOf(l.key), event.currentTarget);
           }}
         >
           Stay here
@@ -476,7 +477,7 @@ interface TodoItem {
 }
 
 /** Things to do (ST8): each with its rule one tap away, and Something else…; the GM narrates what comes of it. */
-function ThingsToDo({ todo, onSend, onClose }: { todo: readonly TodoItem[]; onSend: (t: TodoItem | null, text: string) => Promise<boolean>; onClose: () => void }) {
+function ThingsToDo({ todo, onSend, onClose }: { todo: readonly TodoItem[]; onSend: (t: TodoItem | null, text: string, button: Element) => Promise<boolean>; onClose: () => void }) {
   const [pick, setPick] = useState<string | null>(null);
   const [other, setOther] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -496,15 +497,15 @@ function ThingsToDo({ todo, onSend, onClose }: { todo: readonly TodoItem[]; onSe
         <button
           type="button"
           className="button-primary"
-          onClick={() => {
+          onClick={(event) => {
             if (pick === 'other') {
               if (!other.trim()) return setProblem('Say what you do.');
               setProblem(null);
-              return void onSend(null, other.trim());
+              return void onSend(null, other.trim(), event.currentTarget);
             }
             if (!chosen) return setProblem('Pick something to do.');
             setProblem(null);
-            void onSend(chosen, chosen.name);
+            void onSend(chosen, chosen.name, event.currentTarget);
           }}
         >
           Send to the GM

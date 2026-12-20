@@ -43,6 +43,12 @@
   --book-subhead: var(--ink); /* the book format's sub-headings (finding 1 of page 70): ink in light, muted in dark */
   --book-band: #efefef; /* a book table's alternate rows (ds-8, dec-10 S3): ink 7% over the pop-up */
   --scrim: rgb(0 0 0 / 35%);
+  --fog: #3b332b; /* the players' map's fog (82-2 P, 82-6; #959): the same in light and dark, it is painted on the map's picture */
+  /* the patron's masks (loop 9b, MP-5; 84-N1, 84-N1b): the face and its glow, gold favoured, violet disfavoured; the
+     features in the mask's own ink. The same in light and dark: they are painted on the mask */
+  --glow-favoured: #e6ba66;
+  --glow-disfavoured: #9c8beb;
+  --mask-ink: #2a2118;
   /* accent ramp: 1–2 quiet fills, 3 the token, 4–5 stronger */
   --accent-1: #e9e1dd;
   --accent-2: #d0bcb6;
@@ -181,6 +187,12 @@
   --tap-step: 48px;
   /* The light tile's ring (lsc-1; page 91): 96 px across, its own tap. */
   --light-ring: 96px;
+  /* A button across its tile (Memorise, Pray, Spellbook; magic-bento-18-dec, page 84, 84-R1): never wider than this, which
+     binds only on a PC. */
+  --tile-button-max: 320px;
+  /* A row's own big button (Cast, Turn; magic-bento-18-dec, 84-R1): 128 px wide, and at least 96 px on a phone (84-RP1). */
+  --row-button-width: 128px;
+  --row-button-width-phone: 96px;
   --tab-bar: 62px;
   /* A Scene fact tile's narrowest (S4): its icon, padding and a 20 px value such as "On every move", whole on one line;
      scaled with the device's text size. */
@@ -189,7 +201,10 @@
      2026-11-14), scaled with the device's text size. */
   --place-name-floor: calc(208px * var(--text-scale, 1));
   --press-flash: 150ms;
-  --toast-time: 5s;
+  --toast-time: 3s;
+  /* The pop-up from the button's width on a tablet (page 92 part 2, 92-8), scaled with the device's text size; on a
+     phone it takes the width between the margins (92-P3). */
+  --button-tip-width: calc(280px * var(--text-scale, 1));
   /* A value a refused or unanswered tap sent back fades from the press flash's tint to none, once (pst-8, perf P7b). */
   --value-return: 600ms;
   /* A reveal arriving on a player's device (spd-4, page 90): the Selected fill and ring fade to the part's own look,
