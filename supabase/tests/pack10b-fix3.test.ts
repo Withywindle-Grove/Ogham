@@ -9,7 +9,7 @@
 //   F1 A hidden magic wand made with no "appears as" is named by its face's word ("Wand"), never the true category's
 //      ("Wand of power"): no read of a player's (row or log) holds the true category, its word or the true name.
 //   F2 A category whose magic word is not first ("misc-magic") is magic: the line carries "misc" and the word "Misc",
-//      and "That it's magic" is a fact the GM can tell (the true category comes back).
+//      and "That it's magic" is a fact the GM can tell (the true category comes back; the name stays "Misc").
 //   F3 A category that is only "magic" shows no word: no category on the line or its copy, and the name "Item".
 //   F4 A player's read of the entries (public.campaign_library) names each by its face's word and carries the face's
 //      category.
@@ -24,6 +24,8 @@
 //      making and its removal) are the GM's; no read of a player's holds the truth; the GM reads them.
 //   E1 An entry that goes after its line was made: the GM's own read still names the true category (kept for the GM
 //      alone); a player's names none; a tell of the charges on the line leaves the face's category.
+//   J1 (fix 3b, 20261219230000) The same hidden arrows with no "appears as" added twice to one carrier join one stack,
+//      named by the face's word.
 //   R  The one rewrite, replayed (its block between its two marker lines): lines as the database stored them before it
 //      (the true category, and its word as the name) read as the face after it: in play with the entry gone (R1), thrown
 //      away with the entry gone (R2), in play in "misc-magic" with its entry there (R3); the GM's read names the true
@@ -156,7 +158,9 @@ describe("F. a hidden magic item's face never names its magic category (finding 
     await forPlayers(lantern.id, LANTERN);
     expect(await truthOf(lantern.id)).toBe('misc-magic');
     expect(await ok(as(world.gm, tellItem, { line: refOf(lantern), fact: 'magic' }))).toBeTruthy();
-    expect(await lineRow(world.playerA, lantern.id)).toMatchObject({ category: 'misc-magic', revealed_fields: ['magic'] });
+    // Telling "magic" alone leaves the face's word as the name (tell_item renames only when the true name is told), while
+    // a hide of the true name with the spark told names it by the true category's word (F5): the driver's ⚑ on fix 3.
+    expect(await lineRow(world.playerA, lantern.id)).toMatchObject({ name: 'Misc', category: 'misc-magic', revealed_fields: ['magic'] });
   });
 
   it('F3: a category that is only "magic" shows no word: no category, and the name "Item"', async () => {
@@ -259,6 +263,16 @@ describe('E. an entry that goes keeps its truth for the GM alone (ruling (a))', 
     expect(await lineRow(world.playerA, wand.id)).toMatchObject({ category: 'wand', charges_left: 3 });
     await forPlayers(wand.id, WAND);
     expect(await truthOf(wand.id)).toBe('magic-wand');
+  });
+});
+
+describe('J. the same hidden thing added again joins its stack (fix 3b)', () => {
+  it("J1: hidden arrows with no \"appears as\" added twice to Ash join one stack named by the face's word", async () => {
+    const first = await pack('arrows-04', ash(), 6);
+    expect(await faceOf(world.playerB, first.id)).toEqual({ name: 'Arrows', column: 'arrows', copy: 'arrows' });
+    const second = await pack('arrows-04', ash(), 6);
+    expect(second.id).toBe(first.id);
+    expect(await lineRow(world.gm, first.id)).toMatchObject({ qty: 12, name: 'Arrows', category: 'arrows' });
   });
 });
 
