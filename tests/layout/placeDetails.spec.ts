@@ -60,9 +60,9 @@ for (const size of SIZES) {
         await expect(page.getByRole('dialog', { name: 'Ferryman (3)' }).getByText(/How many/)).toHaveCount(0);
       });
 
-      // Purpose: DT1 A and DT2 A as 77-H1 changes them (fx3-10, #1299), in book mode (pp93-1): the book's text holds the
-      // rows no piece names and only the book words no piece says, with no quiet line.
-      test('book mode keeps only the rows no piece names and the words no piece says', async ({ page }) => {
+      // Purpose: DT1 A and DT2 A as 77-H1 changes them (fx3-10), in book mode (pp93-1): the book's text holds the book's
+      // words whole, even those a piece says (bk-1, Francis 2026-12-20), then the rows no piece names, with no quiet line.
+      test('book mode keeps the book words whole and the rows no piece names', async ({ page }) => {
         await open(page, scheme, '1');
         await foldRow(page).click();
         const fold = bookText(page);
@@ -70,7 +70,7 @@ for (const size of SIZES) {
         await expect(fold.getByRole('button', { name: 'Eel: read it' })).toBeVisible();
         await expect(fold.getByText('Same stat line as the Ferryman.')).toBeVisible();
         await expect(fold.getByText(/on their own rows/)).toHaveCount(0);
-        await expect(fold.getByText(/A cog on her side/)).toHaveCount(0);
+        await expect(fold.getByText(/A cog on her side/)).toBeVisible();
         await expect(fold.getByText('Wants: the wreck stripped before the tide turns.')).toBeVisible();
         await expect(fold.getByRole('button', { name: /Show players|Hide from players/ })).toHaveCount(0);
         await fold.getByRole('button', { name: 'Old Harl: read it' }).scrollIntoViewIfNeeded();
@@ -126,7 +126,7 @@ for (const scheme of ['light', 'dark'] as const) {
 }
 
 // 77-H1 (fx3-10; page 77, approved 2026-12-09: tablet by Francis, phone by Claude) in book mode (pp93-1; 93-16), on
-// the wreck, whose pieces say the book's words: book mode holds only the unsaid lines and the rows left.
+// the wreck, whose pieces say the book's words: book mode holds the book's words whole (bk-1) and the rows left.
 for (const size of [
   { name: 'tablet', width: 1180, height: 820 },
   { name: 'phone', width: 375, height: 812 },
@@ -135,10 +135,10 @@ for (const size of [
     test.describe(`77-H1 in book mode (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, reducedMotion: 'reduce' });
 
-      // Purpose: the book button keeps its 44 px target; pressed, the book lines no piece says ("Wants", "Fears";
-      // #1299) stand under the first sentence of the said paragraph before them, as a sub-heading, then the rows; the
-      // words the pieces say stand nowhere else; nothing scrolls sideways and axe finds no problem.
-      test('book mode holds the unsaid lines and the rows', async ({ page }) => {
+      // Purpose: the book button keeps its 44 px target; pressed, every block of the book stands in its order, word for
+      // word, the ones a piece says too (bk-1, Francis 2026-12-20), with no sub-heading the book does not print, then the
+      // rows; nothing scrolls sideways and axe finds no problem.
+      test('book mode holds the whole book text and the rows', async ({ page }) => {
         await open(page, scheme, '1');
         const row = foldRow(page);
         expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -146,9 +146,9 @@ for (const size of [
         const fold = bookText(page);
         await expect(fold.getByRole('button', { name: 'Eel: read it' })).toBeVisible();
         await expect(fold.getByText('Fears: Old Harl at dusk.')).toBeVisible();
-        await expect(fold.getByRole('heading', { name: 'Three men sleep under the sailcloth, a boat hook beside them.' })).toBeVisible();
-        await expect(fold.getByText(/A cog on her side/)).toHaveCount(0);
-        await expect(fold.getByText(/Black water/)).toHaveCount(0);
+        await expect(fold.getByRole('heading', { name: 'Three men sleep under the sailcloth, a boat hook beside them.' })).toHaveCount(0);
+        await expect(fold.getByText(/A cog on her side/)).toBeVisible();
+        await expect(fold.getByText(/Black water/)).toBeVisible();
         await expect(fold.getByText(/on their own rows/)).toHaveCount(0);
         // The text near the top of the screen, as 77-H1 draws its rows.
         await fold.evaluate((el) => el.scrollIntoView({ block: 'start' }));

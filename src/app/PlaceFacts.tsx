@@ -254,9 +254,9 @@ export const BOOK_MODE_NAME = 'From the book'; // words: names
 
 /**
  * The book's own text for the GM about a place, as book mode shows it in place of the place rows (gt-1; pp93-1; frame
- * 93-16; F-062): what `bookFoldOf` holds (fx3-10; page 77, 77-H1; #1299): on a place with pieces, the book's words no
- * piece says and the rows no piece names; on a place with none, the book's words, drawn by the shared rule-text part
- * (its lists and boxed asides, nothing trimmed, mc-34; F18: the section stays whole), then any rows. No crossed eye
+ * 93-16; F-062): what `bookFoldOf` holds (fx3-10; page 77, 77-H1; bk-1): the book's words whole, even those a piece says,
+ * drawn by the shared rule-text part (its lists and boxed asides, nothing trimmed, mc-34; F18: the section stays whole),
+ * then the rows no piece names. No crossed eye
  * (F17: only the GM's device reads it).
  */
 export function BookTextBody({ fold }: { fold: BookFold<BookDetail> }) {
