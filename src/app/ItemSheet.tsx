@@ -262,7 +262,8 @@ export function ItemSheet(props: ItemSheetProps) {
   const unidentified = line.identified === false;
   // The GM's own sheet outside the view reads the true name, "Players see: …" under it (K22g, 4; ⚑ 10, the driver's call).
   const title = shownName(gmHere && unidentified && entry ? entry.name : line.name);
-  // The spark before the name (MG-4, pt-25; 85-F1, 85-F1b): by the row's rule, the GM's own view always.
+  // The spark before the name (MG-4, pt-25; 85-F1, 85-F1b, 85-F2): by the row's rule; the GM's own view on a magic
+  // category or a thing told magic (Francis, 20 Dec).
   const spark = sparkShown(line, gmHere) ? <Spark /> : undefined;
   const charged = chargesOf(line, chargeRules, rechargeDefault);
   // The count's unit (G-233): the line's copy's on the holder's sheet and in the GM's view as the player; the GM's copy's,
@@ -531,16 +532,22 @@ export function ItemSheet(props: ItemSheetProps) {
           also={alsoHomebrew}
           onAlso={setAlsoHomebrew}
           onProblem={(words) => blocked.explain(words, '', tappedButton())}
-          onSendBack={() => (online ? void run(() => runCommand(registry, db, user, declineItem, { line: ref }), true) : offline(SEND_BACK_OFFLINE_WHY))}
+          // Approve and Send back as from Notices (85-D2, "Undo on each"; delta review of PR 1060, finding 3): the
+          // same words, and the toast's Undo is the log's (`leaving`).
+          onSendBack={() => (online ? void leaving(declineItem.name, () => runCommand(registry, db, user, declineItem, { line: ref }), `Sent back ${line.name}`) : offline(SEND_BACK_OFFLINE_WHY))}
           onApprove={(edits) =>
             online
-              ? void run(async () => {
-                  if (alsoHomebrew) {
-                    const saved = await runCommand(registry, db, user, saveHomebrewEntry, { campaignId: campaign.id, campaignName: campaign.name, kind: 'item', data: madeHomebrewItem(line, edits) });
-                    if (!saved.ok) return saved;
-                  }
-                  return runCommand(registry, db, user, approveItem, { line: ref, edits });
-                }, true)
+              ? void leaving(
+                  approveItem.name,
+                  async () => {
+                    if (alsoHomebrew) {
+                      const saved = await runCommand(registry, db, user, saveHomebrewEntry, { campaignId: campaign.id, campaignName: campaign.name, kind: 'item', data: madeHomebrewItem(line, edits) });
+                      if (!saved.ok) return saved;
+                    }
+                    return runCommand(registry, db, user, approveItem, { line: ref, edits });
+                  },
+                  `Approved ${edits ? edits.name.trim() : line.name}`,
+                )
               : offline(APPROVE_OFFLINE_WHY)
           }
           onClose={onClose}

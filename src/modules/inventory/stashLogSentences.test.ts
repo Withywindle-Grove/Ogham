@@ -1,6 +1,7 @@
 // The log sentences of a division (#1438) and of a hide (review of PR 1060, nit: inventory.untell had none, cs-42),
 // each written in its command's module. Invented names only (hard rule 2). Purposes, in plain words:
-//   1. A division reads "Sam divided the party stash and gave out 2 things."; with only coin moved, no things.
+//   1. A division reads "Sam divided the party stash and gave out 2 things."; with only coin moved, no things; a chest
+//      given with its contents is one thing.
 //   2. A hide reads what was hidden, of which item, from whom: the spark, the true name, or several facts; the party
 //      for a thing in the stash.
 //   3. Through the registry, describeEntry asks each command's own sentence, not core's default.
@@ -56,6 +57,22 @@ describe('a division’s log line (#1438)', () => {
     expect(describeEntry(entry([purse, ewer]), names(), registry)).toBe('Sam divided the party stash and gave out 1 thing.');
     expect(describeEntry(entry([purse]), names(), registry)).toBe('Sam divided the party stash.');
     expect(divideSentence(entry([purse]), { names: names(), who: 'You', by: (s) => `You ${s}.`, gm: 'You', named: () => '' })).toBe('You divided the party stash.');
+  });
+
+  // Purpose (delta review of PR 1060, nit): a chest given with three things in it, which follow it in the same change,
+  // is one thing given, as the toast says: a content is known by where it is now, or by the container its change records.
+  it('counts a container given with its contents as one thing', () => {
+    const chest = ev({ targetId: 'line-chest', before: { actor_id: null, location_id: 'stash' }, after: { actor_id: 'actor-wren', location_id: null } });
+    const inside = ['line-cup', 'line-comb', 'line-pin'].map((targetId) => ev({ targetId, before: { actor_id: null, location_id: 'stash' }, after: { actor_id: 'actor-wren', location_id: null } }));
+    const places = new Map([
+      ['line-chest', { actor_id: 'actor-wren', location_id: null, container_line_id: null }],
+      ['line-cup', { actor_id: 'actor-wren', location_id: null, container_line_id: 'line-chest' }],
+      ['line-comb', { actor_id: 'actor-wren', location_id: null, container_line_id: 'line-chest' }],
+    ]);
+    const pin = inside[2]!;
+    pin.before = { ...pin.before, container_line_id: 'line-chest' };
+    pin.after = { ...pin.after, container_line_id: 'line-chest' };
+    expect(describeEntry(entry([chest, ...inside]), names({ itemPlaces: places }), registry)).toBe('Sam divided the party stash and gave out 1 thing.');
   });
 });
 

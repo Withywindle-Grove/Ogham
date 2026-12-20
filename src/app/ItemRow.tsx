@@ -226,7 +226,8 @@ export function ItemRow({
   // In the GM's view as the player the row is the player's: no hidden count (pg32-3, pg32-4).
   const view = usePlayerView();
   const gmHere = isGm(user, campaign.id) && view === null;
-  // The spark (MG-4, pt-25): a player sees it once the GM tells "magic", or on a magic item never hidden; the GM always.
+  // The spark (MG-4, pt-25): a player sees it once the GM tells "magic", or on a magic item never hidden; the GM on a
+  // magic category or a thing told magic (Francis, 20 Dec).
   const marker = markerOf(line, rules, { gm: gmHere });
   // ST5 (spd-4): an item told (its truth shown, B15) while the row shows arrives with the reveal glow, once; never on
   // the GM's own screen. The truth's piece names the telling.

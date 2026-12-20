@@ -21,7 +21,7 @@ const RULES_SETS = [
     id: 'fen-rules',
     currency: [{ key: 'heron', label: 'herons', unitName: 'heron', pluralName: 'herons', valueInBase: 1 }],
     encumbrance: { treasureWeights: { jewellery: null } },
-    itemCategories: [{ id: 'light', name: 'Lights', singular: 'Light' }, { id: 'jewellery', name: 'Jewellery' }],
+    itemCategories: [{ id: 'light', name: 'Lights', singular: 'Light' }, { id: 'jewellery', name: 'Jewellery' }, { id: 'magic-ring', name: 'Magic rings', singular: 'Ring' }],
     itemQualities: [
       { name: 'Missile', text: 'Thrown or shot; uses sling stones.' },
       { name: 'Blunt', text: 'Strikes without an edge.' },
@@ -149,5 +149,16 @@ describe("the item's pop-up and the item's entry read alike (FX2-8)", () => {
     expect(fieldLines(sheet)).toEqual(['Weapon Old bronze sword', 'Damage 1d8']);
     expect(sheet.textContent).toContain('Green with age.');
     expect(sheet.textContent).not.toMatch(/Bonus|\+1|Value|Cost/);
+  });
+
+  // Purpose (review of PR 1060, finding 1; its delta review's nit on ItemSheet's field line): outside the Pack tab, a
+  // player's sheet of an untold magic ring has no "Gear" line with the category's word; once "magic" is told, it has.
+  it('leaves the category’s Gear line off an untold magic thing for its player, and shows it once magic is told', () => {
+    const ring = line('Plain silver ring', 'magic-ring', { category: 'magic-ring', slot: 'ring', weightCoin: 1 }, { identified: false });
+    const { unmount } = render(<Sheet item={ring} />);
+    expect(fieldLines(screen.getByRole('region', { name: 'Plain silver ring' }))).toEqual(['Weight 1 coin']);
+    unmount();
+    render(<Sheet item={{ ...ring, revealedFields: ['magic'] }} />);
+    expect(fieldLines(screen.getByRole('region', { name: 'Plain silver ring' }))[0]).toBe('Gear Ring');
   });
 });

@@ -208,15 +208,17 @@ describe('a row', () => {
     expect(markerOf(line('Heron idol', { category: 'art', details: { treasure: true } }), rules)).toBe('treasure');
   });
 
-  // Purpose (FB-10, #1395): once one piece of an item's magic is told (its bonus, and with it "That it's magic"), a
-  // player's row shows the magic marker though its category is plain; nothing told, no marker; the GM's own row keeps
-  // the category's marker alone; treasure still wins over a told magic.
-  it('marks a plain item magic for a player once a piece of its magic is told, and not for the GM', () => {
+  // Purpose (FB-10, #1395; Francis, 20 Dec, first review of PR 1060 finding 3): once one piece of an item's magic is
+  // told (its bonus, and with it "That it's magic"), a player's row shows the magic marker though its category is plain;
+  // nothing told, no marker; the GM's own row shows it too ("to the GM always"), and on an untold plain thing shows none;
+  // treasure still wins over a told magic.
+  it('marks a plain item magic for a player and the GM once a piece of its magic is told', () => {
     const cutlass = line('Notched cutlass', { category: 'weapon', identified: false, revealedFields: ['magic', 'bonus'] });
     expect(markerOf(cutlass, rules)).toBe('magic');
     expect(markerOf({ ...cutlass, revealedFields: [] }, rules)).toBeNull();
     expect(markerOf({ ...cutlass, revealedFields: ['bonus'] }, rules)).toBeNull();
-    expect(markerOf(cutlass, rules, { gm: true })).toBeNull();
+    expect(markerOf(cutlass, rules, { gm: true })).toBe('magic');
+    expect(markerOf({ ...cutlass, revealedFields: [] }, rules, { gm: true })).toBeNull();
     expect(markerOf(line('Glow wand', { category: 'magic-wand' }), rules, { gm: true })).toBe('magic');
     expect(markerOf({ ...cutlass, category: 'gem' }, rules)).toBe('treasure');
   });

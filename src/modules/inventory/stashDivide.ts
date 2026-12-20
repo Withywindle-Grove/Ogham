@@ -34,10 +34,16 @@ export const NOBODY_SHARES = 'Choose who shares.';
 
 /**
  * A division's log line (#1438): "Sam divided the party stash and gave out 2 things.", or "… divided the party stash."
- * when only coin moved. The things are its lines whose carrier changed off the stash.
+ * when only coin moved. The things are its lines whose carrier changed off the stash, less a container's contents,
+ * which follow it (`private.carry_contents`) in the same change: a chest with three things in it is one thing given, as
+ * the toast says (delta review of PR 1060, nit). A line's container is the change's own, else where the line is now.
  */
-export const divideSentence: LogSentence = (entry, { by }) => {
-  const given = new Set(entry.events.filter((e) => e.targetTable === 'inventory_lines' && e.after && ('actor_id' in e.after || 'location_id' in e.after)).map((e) => e.targetId)).size;
+export const divideSentence: LogSentence = (entry, { by, names }) => {
+  const moved = entry.events.filter((e) => e.targetTable === 'inventory_lines' && e.after && ('actor_id' in e.after || 'location_id' in e.after));
+  const ids = new Set(moved.map((e) => String(e.targetId)));
+  const containerOf = (e: (typeof moved)[number]) =>
+    e.after && 'container_line_id' in e.after ? e.after.container_line_id : names.itemPlaces?.get(String(e.targetId))?.container_line_id;
+  const given = new Set(moved.filter((e) => !ids.has(String(containerOf(e)))).map((e) => e.targetId)).size;
   return by(given === 0 ? 'divided the party stash' : `divided the party stash and gave out ${given.toLocaleString('en')} ${given === 1 ? 'thing' : 'things'}`);
 };
 

@@ -240,6 +240,22 @@ describe('Divide', () => {
     expect(stashPurse()).toEqual({ crown: 41, heron: 6 });
   });
 
+  it('"Recently" keeps the division’s line when the thing given can no longer be named', async () => {
+    // Purpose (delta review of PR 1060, nit on StashScreen): a division's line names no thing, so when the one thing it
+    // gave out is not among the lines Sam's screen reads (here taken out of the stand-in table), "Wren divided the
+    // stash." still shows.
+    await divideCandlestickToMoss();
+    cleanup();
+    world.tables.inventory_lines = world.tables.inventory_lines.filter((l) => l.id !== 'line-candlestick');
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openTab(user, 'Pack');
+    await user.click(await screen.findByRole('button', { name: /^Party Stash/ }));
+    const recent = await screen.findByRole('region', { name: 'Recently' });
+    expect(await within(recent).findByText('Wren divided the stash.')).toBeTruthy();
+  });
+
   it('the toast’s Undo puts all of it back, though the candlestick went to another player’s character', async () => {
     // Purpose: the toast's door reverses the whole division in one change, coin and thing.
     const user = await divideCandlestickToMoss();
