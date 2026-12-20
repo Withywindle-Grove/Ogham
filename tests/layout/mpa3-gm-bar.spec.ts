@@ -8,7 +8,8 @@
 //   3. Notices says in its name how much waits for the GM, and a tap opens its pop-up, "Notices", in the middle
 //      (notices-for-the-gm, #1333; frame 92-2), the GM staying on Scene.
 //   4. The campaign's name in the bar is the tap that renames it: a 60-character name saved there shows in the bar,
-//      cut with "…", and nothing runs off the page.
+//      cut with "…" where it does not fit (at 820 always; at 1180 with no session it may stand whole), and nothing runs
+//      off the page.
 //   5. A retired campaign shows its Retired mark after Notices; its pop-up holds the banner's words and Bring back, and
 //      its name is not a tap.
 //   6. A phone keeps its heading row and its tab bar, with no Menu bar.
@@ -145,7 +146,7 @@ for (const width of [820, 1180]) {
   test.describe(`a 60-character name saved from the bar (${width}px)`, () => {
     test.use({ viewport: { width, height: 820 } });
 
-    test('4. the name in the bar opens Edit the campaign; the long name is cut with "…", nothing overflows, and no toast', async ({ page }) => {
+    test('4. the name in the bar opens Edit the campaign; the long name is cut with "…" where it does not fit (always at 820), nothing overflows, and no toast', async ({ page }) => {
       const long = 'The Lanterns of the Seven Drowned Marches and Their Kin XXXX';
       expect(long).toHaveLength(60);
       await open(page);
@@ -156,10 +157,15 @@ for (const width of [820, 1180]) {
       await expect(dialog).toHaveCount(0);
       const name = bar(page).getByRole('button', { name: `Rename ${long} and change its sigil` });
       await expect(name).toBeVisible();
-      // Cut with "…" at both widths: on the Scene the bar also holds the session line and the date, and the title
-      // gives way first (gpp-3, #1385; 93-22; it fitted whole at 1180 before). Either way it ends before Messages.
-      const cut = await name.locator('.top-row__title').evaluate((el) => el.scrollWidth > el.clientWidth + 1);
-      expect(cut).toBe(true);
+      // Cut with "…" at 820: the bar also holds the date (and with a session the session line), and the title gives
+      // way first (gpp-3, #1385; 93-22). At 1180 with no session it sits on the edge: in Chromium the name needs
+      // 551 px and has 551, so it stands whole, and one engine's wider glyphs cut it (Linux WebKit) where another's
+      // don't (Windows WebKit, Home One's run on e3202b5c). There it may be whole or cut, always with "…" if cut.
+      // Either way it ends before Messages.
+      const title = await name.locator('.top-row__title').evaluate((el) => ({ cut: el.scrollWidth > el.clientWidth + 1, ellipsis: getComputedStyle(el).textOverflow, overflow: getComputedStyle(el).overflowX }));
+      if (width < 1180) expect(title.cut, 'the name cut at 820').toBe(true);
+      expect(title.ellipsis, 'cut with "…"').toBe('ellipsis');
+      expect(title.overflow, 'cut inside its box').toBe('hidden');
       const t = (await name.boundingBox())!;
       const messages = (await bar(page).getByRole('button', { name: /^Messages/ }).boundingBox())!;
       expect(t.x + t.width).toBeLessThanOrEqual(messages.x + 0.5);

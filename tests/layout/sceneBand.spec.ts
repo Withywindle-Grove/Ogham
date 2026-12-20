@@ -221,9 +221,14 @@ for (const size of [
       test('nothing between the band and the page', async ({ page }) => {
         await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=4');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+        // The place's page drawn first: the band draws before it, so Next turn could be tapped and the page read while
+        // it still loaded (Windows WebKit, Home One's run on e3202b5c: no `.place-page` yet). Since #1385 no fold tap
+        // came first to give it that time.
+        await expect(page.locator('.place-page__name')).toBeVisible();
         await page.getByRole('button', { name: 'Next turn' }).click();
         await expect(page.locator('.toast').filter({ hasText: /, nothing due\./ })).toHaveCount(1);
         await expect(page.getByText(/, nothing due$/)).toHaveCount(0);
+        await expect(page.locator('.place-page__name')).toBeVisible();
         const between = await page.evaluate(() => {
           const band = document.querySelector('.scene-band')!;
           const placePage = document.querySelector('.place-page')!;

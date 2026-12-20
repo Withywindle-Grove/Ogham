@@ -188,10 +188,16 @@ for (const size of SIZES) {
         await openPage(page, '&map=added&asks=1');
         await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);
         await expect(page.locator('.place-page__waiting-cell')).toHaveCount(0);
-        const caller = await box(page.locator('.caller-tile'));
-        const grid = await box(page.locator('.place-page__side-tiles'));
-        expect(Math.abs(caller.x - grid.x)).toBeLessThan(1.5);
-        expect(Math.abs(caller.y - grid.y)).toBeLessThan(1.5);
+        // The Caller tile at the grid's top left: both read in one go, polled until the page settles. Measured one after
+        // the other, the page moved 24 px between the two reads on a phone (Windows WebKit, Home One's run on e3202b5c),
+        // where both stand at the same place once it has settled (Chromium: 16, 1214 each).
+        const callerFirst = () =>
+          page.evaluate(() => {
+            const caller = document.querySelector('.caller-tile')?.getBoundingClientRect();
+            const grid = document.querySelector('.place-page__side-tiles')?.getBoundingClientRect();
+            return !!caller && !!grid ? Math.max(Math.abs(caller.x - grid.x), Math.abs(caller.y - grid.y)) : Infinity;
+          });
+        await expect.poll(callerFirst).toBeLessThan(1.5);
         await expect(page.locator('.place-page__move').first()).toHaveClass(/button-primary/);
         await expect(page.getByRole('button', { name: /^Notices, [1-9]\d* waiting$/ })).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/92-1-place-page-${size.name}-${scheme}.png`, fullPage: true });

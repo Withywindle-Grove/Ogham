@@ -182,11 +182,26 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(page.getByRole('group', { name: 'Sequence of play' })).toHaveCount(0);
         const band = page.locator('.scene-band');
         await expect(band.locator('.scene-band__due-line')).toHaveCount(0);
-        const { line } = await gmTopLine(page);
-        const [top, heading, next, tool] = await Promise.all([box(line), box(band.getByRole('heading')), box(page.getByRole('button', { name: 'Next day' })), box(page.getByRole('group', { name: 'Quick actions' }))]);
-        expect(heading.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
-        expect(next.y).toBeGreaterThanOrEqual(heading.y + heading.height - 1);
-        expect(tool.y).toBeGreaterThanOrEqual(next.y + next.height - 1);
+        await gmTopLine(page);
+        await expect(band.getByRole('button', { name: 'Next day' })).toBeVisible();
+        // The four read in one go, polled until the band settles: read one after the other, the page moved 21 px
+        // between Next day and the icon buttons (Windows WebKit, Home One's run on e3202b5c: the buttons at 368, Next
+        // day's foot at 381), where settled they stand 8 px under it (Chromium: 389 and 381).
+        const inOrder = () =>
+          band.evaluate((el) => {
+            const at = (part: Element | null | undefined) => part?.getBoundingClientRect();
+            const top = at(document.querySelector('.scene-bar--band'));
+            const heading = at(el.querySelector('.scene-band__heading'));
+            const next = at(el.querySelector('.scene-band__next'));
+            const tool = at(el.querySelector('[role="group"][aria-label="Quick actions"]'));
+            if (!top || !heading || !next || !tool) return 'not drawn';
+            const out: string[] = [];
+            if (heading.y < top.bottom - 1) out.push(`the heading (${heading.y}) under the line (${top.bottom})`);
+            if (next.y < heading.bottom - 1) out.push(`Next day (${next.y}) under the heading (${heading.bottom})`);
+            if (tool.y < next.bottom - 1) out.push(`the icon buttons (${tool.y}) under Next day (${next.bottom})`);
+            return out;
+          });
+        await expect.poll(inOrder).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/scene-phone-folded${name ? '-long' : ''}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
