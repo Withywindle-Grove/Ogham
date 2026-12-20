@@ -351,3 +351,50 @@ for (const size of [
     });
   });
 }
+
+// The book button beside Back to the party (review of PR 1405, finding 2; the unit test in gmPlacePage.test.tsx checks
+// the order). Purpose, in plain words: on a phone, reading ahead a place with book text of its own (`&aheadBook=1`), the
+// fixed bar holds Back to the party and then the book button, each at least 44 px tall, the token gap (8 px) between
+// them, both inside the 375 px width and nothing cut; nothing scrolls sideways, and axe finds no serious problem.
+test.describe('reading ahead with book text (phone, 375 px)', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+  test('the bar holds Back to the party and the book button', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto('/layout.html?as=gm&placePage=spot&session=running&kinds=p2p&aheadBook=1');
+    await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+    await expect(page.getByRole('heading', { name: '1. The jetty' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'Where it sits' }).getByRole('button', { name: 'The Drowned Harbour' }).click();
+    await page.getByRole('dialog', { name: 'The Drowned Harbour: Locations' }).getByRole('button', { name: /^3\. The breakwater/ }).click();
+    await expect(page.getByRole('heading', { name: '3. The breakwater' })).toBeVisible();
+    await expect(page.locator('.place-page__ahead').getByRole('status')).toHaveText('Reading ahead. The party is at 1. The jetty.');
+
+    const bar = page.locator('.place-page__bar');
+    const back = bar.getByRole('button', { name: 'Back to the party' });
+    const book = bar.getByRole('button', { name: 'From the book' });
+    await expect(back).toBeVisible();
+    await expect(book).toBeVisible();
+    await expect(bar.getByRole('button')).toHaveCount(2);
+    const [backBox, bookBox] = await Promise.all([back.boundingBox(), book.boundingBox()]);
+    if (!backBox || !bookBox) throw new Error('not drawn');
+    for (const box of [backBox, bookBox]) {
+      expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(375 + 0.5);
+    }
+    // Back to the party first, then the book button, the token gap (8 px) between them.
+    expect(Math.round(bookBox.x - (backBox.x + backBox.width))).toBe(8);
+    // Nothing cut: each button's words and icon fit inside it.
+    for (const button of [back, book]) {
+      expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await layoutProblems(page)).toEqual([]);
+    expect(await accessibilityProblems(page)).toEqual([]);
+    await page.screenshot({ path: 'test-results/layout-screens/reading-ahead-book-375.png' });
+
+    // The book button shows the breakwater's own book text.
+    await book.click();
+    await expect(book).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('region', { name: 'From the book' }).getByText(/The gap silts a little more each winter/)).toBeVisible();
+  });
+});

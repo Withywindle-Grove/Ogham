@@ -2566,6 +2566,7 @@ if (p1Page && p1Head) {
 //              (Not `&unread=1`: that is #844's, the hidden part never kept; gmHiddenFacts.spec.ts uses it on this page.)
 //   &arrival=1  with &kinds=p2p: the breakwater is the harbour's arrival place (`arrivalId`; FX3-2, page 77's 77-D1 stand-in);
 //               with &ways=1 the party has stood there and moved on, so no one's Where to? lists it.
+//   &aheadBook=1  with &kinds=p2p: the breakwater has book text of its own (reading it ahead shows the book button).
 //   ?placePage=wreck  the party at the wreck (B15, page 30, HM1 to HM5; approved 2026-11-20): a hoard with its own words
 //                (the Strongbox, as page 30 draws it: 240 herons, moon opals ×2, swords ×4, daggers ×5 and a hooded
 //                lantern) and the lantern's truth as a piece of its own (Lantern of the Drowned); the description shown,
@@ -2707,6 +2708,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       identity: 'A drowned wall with a gap a boat can thread.',
       // Read ahead with &kinds=p2p (B2, LA3): its own pieces.
       ...(p2pKinds ? { playerView: { text: 'A drowned wall of fitted stone, awash at high water; a boat can thread the gap at its middle.', aspects: [{ lead: 'Gap', text: 'Two oars wide. The tide runs hard through it on the ebb.' }, { lead: 'Iron rings', text: 'Six of them; the fourth is new iron.' }] } } : {}),
+      // &aheadBook=1 with &kinds=p2p (review of PR 1405, finding 2): the breakwater has book text of its own, so reading it
+      // ahead draws the book button (on a phone, in the fixed bar beside Back to the party).
+      ...(p2pKinds && new URLSearchParams(window.location.search).get('aheadBook') === '1'
+        ? { gm: { text: { blocks: [{ p: 'The gap silts a little more each winter; by spring only a skiff gets through, and only at the top of the tide.' }] } } }
+        : {}),
     },
     { id: 'customs-shed', key: '4', name: 'The customs shed', identity: 'Stilted, shuttered, a light some nights.' },
     { id: 'sea-cave', key: '5', name: 'The sea cave', identity: 'Only at low water, and only through the gap.' },
