@@ -13,7 +13,8 @@
 //   * the Languages search with no match says the fact only (R4-55);
 //   * low scores offer Start over and Keep them, each with its icon (R3-12);
 //   * a kit's roll at the table, in its own pop-up: Back and Done with their icons (R3-11);
-//   * "Which season?" from the Weather sheet: the seasons and Not now, and its ⓘ opens what picking does (R4-6);
+//   * "Which season?" from the Weather sheet (the band's ⋯ > Weather, gpp-12): the seasons and Not now, and its ⓘ
+//     opens what picking does (R4-6);
 //   * What we know with nothing shared: the fact, and the ⓘ beside the title (R4-60);
 //   * the step back: the back icon in a full pop-up's bar (a table from the Table library), and the back icon in a
 //     sheet's head (a town place's part) (R3-52, both forms).
@@ -229,10 +230,13 @@ for (const size of [
     });
 
     // Purpose: "Which season?" from the Weather sheet shows the seasons and Not now; its ⓘ opens what picking does (R4-6).
+    // The GM reaches the Weather sheet from the band's ⋯ during an expedition (gpp-12, #1416): the band's Weather fact,
+    // this test's first door, went with gpp-5 (#1385).
     test('Which season? and its ⓘ', async ({ page }) => {
       await page.goto('/layout.html?as=gm&date=1&g1133c=season');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
-      await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Weather/ }).click();
+      await page.getByRole('button', { name: 'Time options' }).click();
+      await page.locator('.more-menu__panel').getByRole('button', { name: 'Weather', exact: true }).click();
       await page.getByRole('button', { name: 'Which season?', exact: true }).click();
       const ask = page.getByRole('dialog', { name: 'Which season?' });
       await expect(ask.getByRole('button', { name: 'autumn', exact: true })).toBeVisible();

@@ -1,7 +1,7 @@
 // Small helpers shared by the Pack's parts (PackScreen, LoadSummary, CarrierItems, ItemRow, ItemSheet, ChargesDialog).
 import { capitalised, chargeUnitOf, countOf, fullCountOf, type ChargeUnit } from '../core/chargeUnit.ts';
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
-import type { InventoryLine } from '../modules/inventory/inventory.ts';
+import type { ApproveEdits, InventoryLine } from '../modules/inventory/inventory.ts';
 import type { TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { countWords, shownName, stackable } from '../modules/inventory/packView.ts';
 
@@ -77,6 +77,11 @@ export function homebrewItem(line: Pick<InventoryLine, 'name' | 'category' | 'we
     ...(line.slots !== null ? { slots: line.slots } : {}),
     ...(line.stack > 1 ? { stack: line.stack } : {}),
   };
+}
+
+/** A made thing's homebrew entry, with the GM's edits when Approve saves the form (MG-3; the card's, the sheet's, the pack's door). */
+export function madeHomebrewItem(line: InventoryLine, edits?: ApproveEdits): Record<string, unknown> {
+  return homebrewItem(edits ? { ...line, name: edits.name.trim(), category: edits.category ?? line.category, weightCoin: edits.weightCoin, slots: edits.slots, details: edits.details ?? line.details } : line);
 }
 
 type Secret = { total: number | null; spent: boolean } | null;

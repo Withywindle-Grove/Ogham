@@ -1,0 +1,1 @@
+- 2026-12-20 — [ui] `gpp-17` On the GM's place page the Caller tile's party circles open across the whole right column, under the tile, not inside the half-width tile 93-22 draws (six circles at 44 px do not fit half the column) — Francis, card, 20 Dec 2026, 00:47 UTC

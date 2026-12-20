@@ -1,0 +1,79 @@
+/* The GM Scene's session line and date out of the band (pp93-1, gpp-3; page 93, 93-18C, 93-22, 93-P8). Tokens only.
+   On the Menu bar each keeps to one line and ends in "…" past its share (the bar's title gives way first; its whole
+   words stay in the text, for screen readers); on a phone the two form one small line at the band's top, wrapping. */
+
+.scene-bar__session,
+.scene-bar__date {
+  font-size: var(--text-16);
+  line-height: var(--line-heading);
+}
+
+/* The session line in the book's small capitals (the band's own, 93-22). */
+.scene-bar__session {
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-descriptor);
+}
+
+/* "Session 4." (FX2-14): a quiet link, underlined in the accent as the band's was, 44 px tall. */
+.scene-bar__link,
+.scene-bar__date--tap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+  cursor: pointer;
+}
+
+.scene-bar__link {
+  text-decoration-color: var(--accent);
+}
+
+.scene-bar__date {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.scene-bar__date .icon {
+  flex: none;
+  color: var(--muted);
+}
+
+/* "Day 1" in the small capitals, the calendar's date in the text face (93-22). */
+.scene-bar__day {
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-descriptor);
+}
+
+/* The phone's line at the band's top (93-P8): small, muted, wrapping, in the text face throughout. */
+.scene-bar--band {
+  margin: 0 0 var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+.scene-bar--band .scene-bar__session,
+.scene-bar--band .scene-bar__date,
+.scene-bar--band .scene-bar__day {
+  display: inline;
+  font-family: inherit;
+  font-weight: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.scene-bar--band .scene-bar__link,
+.scene-bar--band .scene-bar__date--tap {
+  display: inline-flex;
+  min-height: var(--tap);
+}

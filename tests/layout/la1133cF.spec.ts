@@ -191,22 +191,10 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page)).toEqual([]);
     });
 
-    // C-21 on the screen that draws it: the GM's place page's + Piece form, its Add with
-    // the plus. C-54 and C-55 were already done on the place page (#1133 B), so nothing else of the card is pictured.
-    test("the place page's + Piece form: Add with the plus", async ({ page }) => {
-      await page.goto('/layout.html?as=gm&placePage=spot&session=running');
-      await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      await expect(page.locator('.place-page__name')).toBeVisible();
-      await page.locator('.place-page__foot').getByRole('button', { name: '+ Piece' }).click();
-      const end = page.locator('.place-page__form-end');
-      await iconFirst(end.getByRole('button', { name: 'Add', exact: true }));
-      await iconFirst(end.getByRole('button', { name: 'Cancel' }));
-      await settled(page, 'piece form');
-      await end.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-      await page.screenshot({ path: shot('place-page-piece-form', size.width) });
-      expect(await layoutProblems(page)).toEqual([]);
-      expect(await accessibilityProblems(page)).toEqual([]);
-    });
+    // (Gone: C-21's check, "the place page's + Piece form: Add with the plus". The form left the GM's place page with its
+    // "+ Piece" row (gpp-1; gm-place-page GP3, #1387), and a piece's edit opens the Edit piece sheet (sf-16), whose Save
+    // is the sheet's own accent with no icon, so no screen draws the form's Add or Save. The `place.addPiece` command
+    // and its own tests stand.)
 
     // C-24: a status's sheet, the GM's: Step up, Step down and End it now (a status with levels) with their icons, one
     // button group with Even rows; and a lone End it now under the time-left stepper.
@@ -337,9 +325,10 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
     });
 
-    // C-31 and C-73: Add item's accent with the plus ("Add 1" on a phone, 85-P2); the one-off's ⓘ and its Add with the
-    // plus.
-    test("Add item's accent, and the one-off's ⓘ and Add, with the plus", async ({ page }) => {
+    // C-31 and C-73: Add item's accent with the plus ("Add 1" on a phone, 85-P2). Pack 10b's make sheet replaces C-73's
+    // one-off form: a player's sheet keeps who approves it behind the head's ⓘ and its accent has its icon first; the
+    // sheet that asks no approval adds at once, and its Add has the plus.
+    test("Add item's accent, and the make sheet's ⓘ and accent with their icons", async ({ page }) => {
       await page.goto('/layout.html?as=player&lr7=1&lr8=1');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await openTab(page, 'Pack');
@@ -352,13 +341,28 @@ for (const size of SIZES) {
       await page.screenshot({ path: shot('add-item', size.width) });
       expect(await layoutProblems(page)).toEqual([]);
       await sheet.getByRole('button', { name: /Make an item/ }).click();
-      const oneOff = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'The GM approves it.' }) });
-      await expect(oneOff.getByText('The GM approves it.')).toHaveCount(0);
-      await iconFirst(oneOff.getByRole('button', { name: 'Add', exact: true }));
+      const make = page.getByRole('dialog', { name: 'Make an item' });
+      const waits = /^Your GM sees it first\./;
+      await expect(make.getByRole('button', { name: waits })).toBeVisible();
+      await expect(make.getByText(waits)).toHaveCount(0);
+      await iconFirst(make.getByRole('button', { name: 'Send to the GM', exact: true }));
       await settled(page, 'one-off');
       await page.screenshot({ path: shot('one-off', size.width) });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+    });
+
+    test("the make sheet where the GM does not approve: its Add has the plus", async ({ page }) => {
+      await page.goto('/layout.html?as=player&lr7=1&lr8=1&noApprove=1');
+      await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+      await openTab(page, 'Pack');
+      await page.getByRole('button', { name: 'Add item' }).click();
+      await page.getByRole('dialog', { name: 'Add item' }).getByRole('button', { name: /Make an item/ }).click();
+      const make = page.getByRole('dialog', { name: 'Make an item' });
+      await iconFirst(make.getByRole('button', { name: 'Add', exact: true }));
+      await settled(page, 'gm make');
+      await page.screenshot({ path: shot('one-off-gm', size.width) });
+      expect(await layoutProblems(page)).toEqual([]);
     });
 
     // C-61: the place picker with no pack that lists places: the fact kept, how to get places behind an ⓘ.

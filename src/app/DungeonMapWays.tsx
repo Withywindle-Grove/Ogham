@@ -21,6 +21,7 @@ import { loadReadablePlaceEntry, setPlace } from '../modules/expedition/placePla
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { TakeStairs } from '../ui/DungeonMapParts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { countTreasureOnArrival } from './partyXpFeed.ts';
 import { registry } from './services.ts';
 
 /** One Undo's steps, newest first: the command's name and the row it answered. */
@@ -126,6 +127,8 @@ export function useLevelWays({
     const moved = entry ? await runCommand(registry, db, user, setPlace, { campaignId, group: g, name: '', packEntry: entry }) : null;
     busyRef.current = false;
     if (moved && !moved.ok) show({ text: moved.message, error: true });
+    // Arrived: the group's treasure counts there, as Move on and Where now? count it (LU3, lu-3; #1417 item 1).
+    if (moved?.ok && moved.value.placeId) void countTreasureOnArrival(registry, db, user, { campaignId, placeId: moved.value.placeId, group: g });
     arrived(at);
     return {
       steps: [...(moved?.ok ? [{ name: setPlace.name, target: moved.target ?? null }] : []), { name: command.name, target: made.target ?? null }],

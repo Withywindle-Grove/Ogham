@@ -1,28 +1,31 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { loadCampaignHeading } from '../core/myCampaigns.ts';
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { MenuItem, MenuItems, MoreMenu, MoreSheet } from '../ui/MoreMenu.tsx';
-import { LogButton, useLogVersion } from './campaignLog.tsx';
+import { LogButton } from './campaignLog.tsx';
 import { ReferenceButton, useReferenceMenuItem } from './GmReference.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { MenuBarStart } from './MenuBarStart.tsx';
 import { MenuBarTitle } from './MenuBarTitle.tsx';
 import { MessagesButton, useMessaging } from './Messages.tsx';
 import { usePlayerView } from './playerView.ts';
-import { Portrait } from './Portrait.tsx';
+import { CampaignBack, type StoredHeading } from './CampaignBack.tsx';
 import { ShellMenuItems } from './shellMenu.tsx';
 import { DrawerStart } from './DrawerStart.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { OfflinePill } from '../ui/parts.tsx';
 import './TopRow.css';
 import { usePhone } from './useWide.ts';
+import { useTitleCut } from './useTitleCut.ts';
 import type { FoldParts } from './headerFold.tsx';
+import { useWaitingPopUps } from './sceneWaiting.tsx';
+import { awayLengths, useTopRowAway } from './topRowAway.ts';
 
 // The one row at the top of every screen but sign-in and Your campaigns (2026-10-23): a back link on the left, the GM's
 // Reference (open book, M5 gate B4), Log and ⋯ on the right (Log inside a campaign only). At a campaign screen's top
 // level the back link shows the campaign's sigil and name ("‹ The Ash Barrows"); sub-screens name where they go back to
 // ("‹ Players"). The ⋯ holds the screen's own options, then This device, Rules library and Sign out. It stays at the top
-// as you scroll (2026-10-23). Below it, inside a provider: what the screen's owner puts there (DG2's Compact time strip).
+// as you scroll (2026-10-23). Below it, on every screen inside a provider: what the screen's owner puts there (the GM's
+// Compact time strip during an adventure, DG2), so it stays in view as you scroll too.
 const BelowTopRow = createContext<ReactNode>(null);
 
 /** What shows under the top row on every screen below this (DG2: the GM's Compact time strip). */
@@ -30,6 +33,7 @@ export function BelowTopRowProvider({ below, children }: { below: ReactNode; chi
   return <BelowTopRow.Provider value={below}>{children}</BelowTopRow.Provider>;
 }
 export { DrawerStart };
+export type { StoredHeading };
 
 /** The "Catching up…" pill's sentence, tapped (pst-6, reworded by dc-4). */
 export const CATCHING_UP_SAY = 'Showing what this device saw last time. Fresh values are on the way.';
@@ -53,6 +57,8 @@ export function TopRow({
   menuBar,
   phoneRow,
   fold,
+  scrollAway = true,
+  alerts,
 }: {
   /** Where the back link goes, in words: "Your campaigns", "Players". */
   back?: string;
@@ -128,11 +134,18 @@ export function TopRow({
     sigil?: ReactNode;
     /** The title as a tap (mpd-7): the GM's "Rename <campaign> and change its sigil". */
     titleTap?: { label: string; onOpen: () => void };
+    /** The GM Scene's session line, after the left group, and its date, before "!" (gpp-3; 93-22), one line each. */
+    session?: ReactNode;
+    date?: ReactNode;
   };
   /** The GM's phone row (#1336; 92-P5, 92-P5s): ≡, `notices`, the name, `urgent`, ✉; Reference in the drawer. Given on a phone and on its side (≡ there too). */
   phoneRow?: { notices: ReactNode; urgent: ReactNode };
   /** The GM's header folded on Scene (FB-6; 94-4, 94-5, 94-P2): the strip's title and Next turn, the band over the page. */
   fold?: FoldParts;
+  /** Slides away on a scroll down and comes back on a scroll up (#1461; topRowAway.ts); false where the screen folds its own way (the GM's Scene). */
+  scrollAway?: boolean;
+  /** The ids of what waits (urgent and notice items): a new one brings the row back. The GM's come from what waits above the row. */
+  alerts?: readonly string[];
 }) {
   const row = useRef<HTMLDivElement>(null);
   const phone = usePhone();
@@ -159,35 +172,24 @@ export function TopRow({
     if (at === null || at === document.body) heading.current?.focus({ preventScroll: true });
     // Again when the view's row turns into the Menu bar once the screen has opened (a new title element).
   }, [named, inBar]);
-  // Whether the standard bar's title is cut, ending in "…" (dec-14 row 3, ruled 2026-11-24, 2 and 8): a screen whose
-  // head can carry the name (the Player tab on a tablet held upright, PlayerScreen.css) then takes it out of the bar,
-  // so the name shows once. Measured, not guessed: the span keeps its box while hidden, so the reading stays steady.
-  // Not in the GM's view (`named`), whose title takes the focus as the view opens.
+  // Whether the standard bar's title is cut (useTitleCut): a screen whose head can carry the name (the Player tab on a
+  // tablet held upright, PlayerScreen.css) then takes it out of the bar, so the name shows once. Not in the GM's view.
   const shownTitle = menuBar ? (title ?? drawer) : standard ? (title ?? (withDrawer ? drawer : undefined)) : undefined;
-  const [cut, setCut] = useState(false);
-  useEffect(() => {
-    const el = heading.current;
-    if (!el || named || !shownTitle) {
-      setCut(false);
-      return;
-    }
-    let current = true;
-    const measure = () => current && setCut(el.scrollWidth > el.clientWidth + 1);
-    measure();
-    void document.fonts?.ready.then(measure);
-    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
-    watch?.observe(el);
-    return () => {
-      current = false;
-      watch?.disconnect();
-    };
-  }, [named, shownTitle]);
-  // Its height, for what sticks below it (the landscape tabs, Add item's search). It grows with the text size.
+  const cut = useTitleCut(heading, !named && Boolean(shownTitle), shownTitle);
+  const waiting = useWaitingPopUps();
+  const waitingIds = alerts ?? (waiting?.all ?? []).map((item) => item.id);
+  const away = useTopRowAway(row, scrollAway && !bare, waitingIds);
+  // Its height, for what sticks below it (the landscape tabs, Add item's search). It grows with the text size. Away
+  // (#1461), only what stays in view counts: the safe area's cover (awayLengths).
   useEffect(() => {
     const el = row.current;
     if (!el || typeof ResizeObserver !== 'function') return;
     const root = document.documentElement.style;
-    const measure = () => root.setProperty('--top-row-h', `${el.getBoundingClientRect().height}px`);
+    const measure = () => {
+      const lengths = awayLengths(el);
+      el.style.setProperty('--top-row-away-by', `${lengths.by}px`);
+      root.setProperty('--top-row-h', `${away ? lengths.stays : el.getBoundingClientRect().height}px`);
+    };
     const watch = new ResizeObserver(measure);
     watch.observe(el);
     measure();
@@ -195,7 +197,8 @@ export function TopRow({
       watch.disconnect();
       root.removeProperty('--top-row-h');
     };
-  }, []);
+  }, [away]);
+  const awayClass = away ? ' top-row--away' : '';
   if (bare) {
     return (
       <div ref={row} className="top-row top-row--standard">
@@ -222,9 +225,11 @@ export function TopRow({
   );
   if (menuBar) {
     return (
-      <div ref={row} className="top-row top-row--standard top-row--menu-bar">
+      <div ref={row} className={`top-row top-row--standard top-row--menu-bar${awayClass}`}>
         <div className="top-row__lead top-row__lead--menu-bar">
           <MenuBarStart drawerTitle={drawer ?? shownTitle ?? ''} onYourCampaigns={onBack} {...menuBar} />
+          {/* The Scene's session line and date (gpp-3; 93-22) leave while the header is folded to its strip (ff-5; 94-4). */}
+          {menuBar.session && !fold?.title && <span className="top-row__words">{menuBar.session}</span>}
         </div>
         {fold?.title ? (
           <span className="top-row__title top-row__title--centred">{fold.title}</span>
@@ -239,6 +244,7 @@ export function TopRow({
           <span />
         )}
         <div className="top-row__end">
+          {menuBar.date && !fold?.title && <span className="top-row__words">{menuBar.date}</span>}
           {pillAtEnd}
           <span className="top-row__group top-row__group--end">
             {fold?.next}
@@ -260,7 +266,7 @@ export function TopRow({
       </MenuItems>
     ) : null;
     return (
-      <div ref={row} className="top-row top-row--standard">
+      <div ref={row} className={`top-row top-row--standard${awayClass}`}>
         <div className={`top-row__lead${named && !withDrawer && !campaign ? ' top-row__lead--named' : ''}${(campaign && !withDrawer) || (worded && back) ? ' top-row__lead--worded' : ''}`}>
           {worded && back ? (
             <button type="button" className="button-quiet top-row__back" aria-label={`Back to ${back}`} onClick={onBack}>
@@ -315,7 +321,7 @@ export function TopRow({
   }
 
   return (
-    <div ref={row} className="top-row">
+    <div ref={row} className={`top-row${awayClass}`}>
       {withDrawer ? (
         <DrawerStart title={title ?? drawer} drawerTitle={drawer} onYourCampaigns={onBack} after={fold?.title ? undefined : phoneRow?.notices} named={fold?.title} />
       ) : (
@@ -359,42 +365,5 @@ export function TopRow({
       {below && <div className="top-row__below">{below}</div>}
       {fold?.band}
     </div>
-  );
-}
-
-/** The heading from the campaign store (perf P3b, #727): the name and the sigil's id; null until its first read. */
-export type StoredHeading = { name: string; sigilAssetId: string | null } | null;
-
-// "‹ [sigil] The Ash Barrows": the sigil only when the campaign has a picture; a long name ends in "…" on
-// screen (the whole name stays in the text, for screen readers). The sigil's picture is read by `Portrait`, outside
-// the store (⚑ 14).
-function CampaignBack({ db, campaign, version = 0, heading: stored }: { db: Db; campaign: OpenCampaign; version?: number; heading?: StoredHeading }) {
-  const logVersion = useLogVersion();
-  const onStore = stored !== undefined;
-  const [ownHeading, setHeading] = useState<{ name: string; sigilAssetId: string | null }>({ name: campaign.name, sigilAssetId: null });
-  const heading = onStore ? (stored ?? { name: campaign.name, sigilAssetId: null }) : ownHeading;
-
-  useEffect(() => {
-    if (onStore) return;
-    let current = true;
-    loadCampaignHeading(db, campaign.id).then(
-      (found) => current && found && setHeading(found),
-      () => undefined,
-    );
-    return () => {
-      current = false;
-    };
-  }, [db, campaign.id, version, logVersion, onStore]);
-
-  return (
-    <>
-      ‹{' '}
-      {heading.sigilAssetId && (
-        <span className="top-row__sigil">
-          <Portrait db={db} campaignId={campaign.id} assetId={heading.sigilAssetId} name={heading.name} size="small" />{' '}
-        </span>
-      )}
-      {heading.name}
-    </>
   );
 }

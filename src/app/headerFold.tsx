@@ -29,8 +29,6 @@ export interface HeaderFold {
   setNextSlot: (el: HTMLElement | null) => void;
   setBandSlot: (el: HTMLElement | null) => void;
   alert: () => void;
-  /** The band's "Show the top": back to the top of the page, where the band is whole. */
-  toTop: () => void;
 }
 
 const HeaderFoldContext = createContext<HeaderFold | null>(null);
@@ -42,10 +40,6 @@ export function HeaderFoldProvider({ fold, children }: { fold: HeaderFold; child
 /** The fold, inside the GM's campaign screen; null elsewhere (a player's screens, the gallery). */
 export function useHeaderFoldSlots(): HeaderFold | null {
   return useContext(HeaderFoldContext);
-}
-
-function reducedMotion(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 /**
@@ -116,11 +110,10 @@ export function useHeaderFold(on: boolean, phone: boolean, idle = false): Header
     to?.focus({ preventScroll: true });
   }, [mode, bandSlot, nextSlot]);
   const alert = useCallback(() => apply(foldOnAlert(state.current, phone)), [apply, phone]);
-  const toTop = useCallback(() => window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' }), []);
   const shown: FoldMode = on ? mode : 'top';
   return useMemo(
-    () => ({ mode: shown, phone, setBand, turnSlot, nextSlot, bandSlot, setTurnSlot, setNextSlot, setBandSlot, alert, toTop }),
-    [shown, phone, turnSlot, nextSlot, bandSlot, alert, toTop],
+    () => ({ mode: shown, phone, setBand, turnSlot, nextSlot, bandSlot, setTurnSlot, setNextSlot, setBandSlot, alert }),
+    [shown, phone, turnSlot, nextSlot, bandSlot, alert],
   );
 }
 

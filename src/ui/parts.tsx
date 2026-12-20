@@ -591,6 +591,19 @@ export function PinnedMark() {
 }
 
 /**
+ * **Spark** (MG-4 #1034; pt-25; page 85, frames 85-A1 and 85-F1b, approved 2026-12-10): the blue crystal before a magic
+ * item's name, on its row and its sheet, where `markerOf` says its viewer knows it is magic. Hidden from a screen
+ * reader: the row's line says "Magic" in words.
+ */
+export function Spark() {
+  return (
+    <span className="spark">
+      <Icon name="crystal-shine" size={20} />
+    </span>
+  );
+}
+
+/**
  * **Pinned block** and **Pinned row** (row P3 of plans/test-feedback-2026-11-19; page 28, frames M4a to M4f, approved
  * 2026-11-20; euf-5, pg28-6): a pinned ability or trait in the Player tab's right column's list, as a box around its
  * one List row. `block`: one with something to do (its uses), the weapon in hand's ink edge, its row with Use and the
