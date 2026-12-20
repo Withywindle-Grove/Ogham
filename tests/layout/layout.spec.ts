@@ -1860,15 +1860,31 @@ for (const size of [{ name: 'short phone', width: 375, height: 667 }]) {
   });
 }
 
-// The sticky top row (ruled 2026-10-23), at the largest text: scroll a long page and the row stays at the top with
-// the back link, Log and ⋯, whole and uncovered; the screen's title has scrolled away; Log and ⋯ work from it and
-// the page keeps its place. Phone landscape too, the shortest screen.
+// The sticky top row (ruled 2026-10-23; slides away on a scroll down since #1461, Francis 2026-12-20), at the largest
+// text: scroll a long page and the row slides away; a scroll up of about 150 px brings it back at the top with the
+// back link, Log and ⋯, whole and uncovered; the screen's title has scrolled away; Log and ⋯ work from it and the
+// page keeps its place. Phone landscape too, the shortest screen.
 // A tap where the button is on screen. (Playwright's click scrolls a button "into view" first, and treats one in the
 // sticky row as needing it; a finger doesn't.)
 const tap = async (page: Page, button: ReturnType<Page['locator']>) => {
   const box = (await button.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 };
+
+/** Scrolled down a long page, the top row has slid away (#1461); a scroll up of 200 px brings it back at the top. */
+async function rowBack(page: Page) {
+  const row = page.locator('.top-row').first();
+  await expect(row).toHaveClass(/top-row--away/);
+  await page.evaluate(async () => {
+    for (let i = 1; i <= 4; i++) {
+      window.scrollBy(0, -50);
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+    }
+  });
+  await expect(row).not.toHaveClass(/top-row--away/);
+  // Its slide back (150 ms) has ended.
+  await expect.poll(async () => Math.round((await row.boundingBox())!.y)).toBe(0);
+}
 
 for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390 }]) {
   test.describe(`${size.name} (${size.width}×${size.height})`, () => {
@@ -1880,14 +1896,15 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
     // on its side keeps the back link, Log and ⋯.
     const phone = size.width < 600;
     const menuBar = !phone && size.height > 500;
-    test(`the top row stays at the top of a long page, with ${phone ? '≡ (Log in the tab bar, no ⋯)' : menuBar ? '≡ and Notices (Log in the drawer, no ⋯)' : 'the back link, Log and ⋯'}`, async ({ page }) => {
+    test(`the top row comes back at the top of a long page on a scroll up, with ${phone ? '≡ (Log in the tab bar, no ⋯)' : menuBar ? '≡ and Notices (Log in the drawer, no ⋯)' : 'the back link, Log and ⋯'}`, async ({ page }) => {
       await larger(page);
       await openPack(page);
       // A long Pack: room below to scroll on a tall iPad.
       await page.evaluate(() => document.querySelector('.player')!.append(Object.assign(document.createElement('div'), { style: 'height: 1500px' })));
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      await rowBack(page);
       const scrolled = await page.evaluate(() => window.scrollY);
-      expect(scrolled).toBeGreaterThan(0);
 
       const row = page.locator('.top-row');
       const bar = (await row.boundingBox())!;
@@ -2037,7 +2054,7 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
     });
 
     if (size.width >= WIDE) {
-      test('neither the player nor the GM has a side column; the GM’s Menu bar stays at the top (mpd-1, #1169)', async ({ page }) => {
+      test('neither the player nor the GM has a side column; the GM’s Menu bar comes back at the top on a scroll up (mpd-1, #1169, #1461)', async ({ page }) => {
         await openPack(page);
         await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
 
@@ -2048,11 +2065,12 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
         await expect(page.locator('.gm__side')).toHaveCount(0);
         await longer(page, '.gm');
         await page.evaluate(() => window.scrollTo(0, 900));
-        expect(Math.round((await page.locator('.top-row--menu-bar').boundingBox())!.y)).toBe(0);
+        await rowBack(page);
+        await expect(page.locator('.top-row--menu-bar')).toHaveCount(1);
       });
     } else {
       // Plan m5b-players-screens-standard D: Edit moved to the sheet's foot, beside Back; the bar keeps Log and ⋯.
-      test('on the full sheet, the bar stays at the top and Edit sits in the foot beside Back', async ({ page }) => {
+      test('on the full sheet, the bar comes back at the top on a scroll up and Edit sits in the foot beside Back', async ({ page }) => {
         await larger(page);
         await page.goto('/layout.html?as=player');
         await campaignRow(page).click();
@@ -2060,8 +2078,8 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
         await page.getByRole('dialog').getByRole('button', { name: 'Full character sheet', exact: true }).click();
         await longer(page, '.sheet');
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await rowBack(page);
         const row = page.locator('.top-row');
-        expect(Math.round((await row.boundingBox())!.y)).toBe(0);
         await expect(row.getByRole('button', { name: 'Edit' })).toHaveCount(0);
         const foot = page.locator('.sheet__foot');
         const edit = (await foot.getByRole('button', { name: 'Edit' }).boundingBox())!;

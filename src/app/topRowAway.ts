@@ -7,7 +7,8 @@
 //     over the status bar stays;
 //   - a scroll up of about 150 px brings it back over the page ('band'); a scroll down slides it away again;
 //   - a new urgent or notice item brings it back (F-082, ruled 17 Dec), and so does the keyboard's focus moving into it;
-//   - while one of its own menus or a pop-up drawn inside it is open, or the keyboard's focus is in it, it stays.
+//   - while one of its own menus or a pop-up drawn inside it is open, or the keyboard's focus is in it, it stays;
+//   - a move up the page makes itself as it gets shorter (a group folding above) does not bring it back.
 // The GM's Scene keeps its own fold (headerFold.tsx), so the row there never slides away.
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { FOLD_START, foldOnAlert, foldOnScroll, newArrived, type FoldState } from './headerFoldRules.ts';
@@ -15,10 +16,15 @@ import { FOLD_START, foldOnAlert, foldOnScroll, newArrived, type FoldState } fro
 /**
  * The next state after a scroll to `y`. `rowHeight`: the row's own height, the scroll past which it may slide away.
  * `held`: one of its menus or a pop-up inside it is open, or the keyboard's focus is in it; it stays in view.
+ * `shrank`: the page got shorter since the last reading. A move up then is the page's own (a group folded above), not
+ * the person's, so the row keeps its place (it wins over the scroll rule; `held` wins over it). A move down is read as
+ * ever.
  */
-export function awayOnScroll(state: FoldState, y: number, rowHeight: number, held: boolean): FoldState {
+export function awayOnScroll(state: FoldState, y: number, rowHeight: number, held: boolean, shrank = false): FoldState {
   const past = y > rowHeight;
   if (held) return past ? { mode: 'band', lastY: y, peak: y } : { mode: 'top', lastY: y, peak: y };
+  // The page's own move up: the row keeps its place, and the next scroll is measured from here.
+  if (shrank && y < state.lastY) return past ? { mode: state.mode, lastY: y, peak: y } : { mode: 'top', lastY: y, peak: y };
   return foldOnScroll(state, y, past, false);
 }
 
@@ -59,10 +65,14 @@ export function useTopRowAway(row: RefObject<HTMLElement | null>, on: boolean, a
       setAway(isAway(next));
     };
     let frame = 0;
+    let pageHeight = document.documentElement.scrollHeight;
     const read = () => {
       frame = 0;
       const el = row.current;
-      if (el) apply(awayOnScroll(state.current, window.scrollY, el.getBoundingClientRect().height, heldOpen(el)));
+      const height = document.documentElement.scrollHeight;
+      const shrank = height < pageHeight;
+      pageHeight = height;
+      if (el) apply(awayOnScroll(state.current, window.scrollY, el.getBoundingClientRect().height, heldOpen(el), shrank));
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(read);

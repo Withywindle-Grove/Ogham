@@ -41,6 +41,20 @@ describe('awayOnScroll', () => {
     expect(isAway(awayOnScroll(held, 890, ROW, false))).toBe(false);
   });
 
+  // Purpose: a move up that the page makes itself as it gets shorter (a group folding above) does not bring the row
+  // back, where the scroll rule alone would; the next scroll is measured from there. A move down on a shorter page is
+  // read as ever, and held still wins over the rule.
+  it('stays away when a shorter page moves up by itself, and held wins over that', () => {
+    const away = awayOnScroll(FOLD_START, 900, ROW, false);
+    expect(isAway(awayOnScroll(away, 900 - BAND_BACK_AFTER - 100, ROW, false))).toBe(false);
+    const kept = awayOnScroll(away, 900 - BAND_BACK_AFTER - 100, ROW, false, true);
+    expect(isAway(kept)).toBe(true);
+    expect(isAway(awayOnScroll(kept, 900 - 2 * BAND_BACK_AFTER - 100, ROW, false))).toBe(false);
+    const back = awayOnScroll(away, 900 - BAND_BACK_AFTER, ROW, false);
+    expect(isAway(awayOnScroll(back, 900 + 200, ROW, false, true))).toBe(true);
+    expect(isAway(awayOnScroll(away, 600, ROW, true, true))).toBe(false);
+  });
+
   // Purpose: at the top of the page it is as built, even from away.
   it('is back at the top of the page', () => {
     const away = awayOnScroll(FOLD_START, 900, ROW, false);
